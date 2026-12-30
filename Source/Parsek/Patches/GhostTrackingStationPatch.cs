@@ -933,8 +933,8 @@ namespace Parsek.Patches
     /// 1.12.5) calls <c>RequestVessel(v)</c> for a vessel that is not the selected one, and
     /// <c>RequestVessel</c> runs <c>SetVessel</c> one frame later from a coroutine. The
     /// Prefix arms the popup intent before <c>RequestVessel</c> runs, so
-    /// <see cref="GhostTrackingRequestVesselPatch"/> sees it and does not relabel the click
-    /// as a list row click.
+    /// <see cref="GhostTrackingRequestVesselPatch"/> sees it and does not take the click for a
+    /// list row click, which opens no popup.
     /// </summary>
     [HarmonyPatch(typeof(SpaceTracking), "onVesselIconClick")]
     internal static class GhostTrackingVesselIconClickPatch
@@ -968,38 +968,33 @@ namespace Parsek.Patches
     }
 
     /// <summary>
-    /// A ghost's Tracking Station list row click opens the ghost popup, as its icon click does
-    /// (owner ruling 2026-11-29 12:36: every visible ghost has a "Ghost: name" row, and
-    /// clicking the row opens the ghost popup). Decompiled KSP 1.12.5: the row's
+    /// A ghost's Tracking Station list row click selects and focuses the ghost and opens no
+    /// popup (owner ruling 2026-12-30, replacing 2026-11-29); only an icon or marker click on
+    /// the map opens it. Decompiled KSP 1.12.5: the row's
     /// <c>TrackingStationWidget.onToggle</c> invokes its click handler only while the mouse
     /// is over the row, and <c>SpaceTracking.ConstructUIList</c> binds that handler to
     /// <c>RequestVessel</c>, whose only other caller is <c>onVesselIconClick</c>. So a
     /// <c>RequestVessel</c> for a ghost is a player click; when no icon click armed the
-    /// intent on this frame (<see cref="GhostTrackingStationSelection.ShouldArmRowClickPopupIntent"/>),
-    /// it is the row's, and the Prefix arms the popup intent that
-    /// <see cref="GhostTrackingSetVesselPatch"/> reads one frame later. Stock-driven
-    /// <c>SetVessel</c> calls (the scene's initial focus, a list rebuild) never pass here and
-    /// stay focus-only.
+    /// intent on this frame, it is the row's, and
+    /// <see cref="GhostTrackingStationSelection.TakeListRowClick"/> drops an intent an earlier
+    /// icon click left behind (it lives 30 frames), which
+    /// <see cref="GhostTrackingSetVesselPatch"/> would read one frame later.
     /// </summary>
     [HarmonyPatch(typeof(SpaceTracking), "RequestVessel")]
     internal static class GhostTrackingRequestVesselPatch
     {
-        internal const string Source = "vessel list row click";
-
         static void Prefix(Vessel v)
         {
             if (v == null || !GhostMapPresence.IsGhostMapVessel(v.persistentId))
                 return;
 
-            int frame = UnityEngine.Time.frameCount;
-            if (!GhostTrackingStationSelection.ShouldArmRowClickPopupIntent(v.persistentId, frame))
+            if (!GhostTrackingStationSelection.TakeListRowClick(v.persistentId, UnityEngine.Time.frameCount))
                 return;
 
-            GhostTrackingStationSelection.RememberSetVesselPopupIntent(v.persistentId, Source, frame);
             ParsekLog.Info("GhostMap",
                 string.Format(
                     CultureInfo.InvariantCulture,
-                    "Tracking Station ghost row click routed to popup: vessel='{0}' pid={1}",
+                    "Tracking Station ghost row click: focus only, no popup: vessel='{0}' pid={1}",
                     v.vesselName ?? "(unknown)",
                     v.persistentId));
         }
@@ -1034,7 +1029,7 @@ namespace Parsek.Patches
     }
 
     /// <summary>
-    /// A second click on the same ghost list row opens the popup again. Decompiled KSP
+    /// A second click on the same ghost list row focuses the ghost again. Decompiled KSP
     /// 1.12.5 <c>TrackingStationWidget.onToggle(bool st)</c> invokes the row's click handler
     /// only when the widget is not yet <c>selected</c> and the mouse is over it, then sets
     /// <c>selected</c>; afterwards only a double-click reaches the handler. Stock clears
@@ -1141,17 +1136,21 @@ namespace Parsek.Patches
         }
 
         /// <summary>
-        /// Pure over the intent state: false when an icon click already armed the popup
-        /// intent for <paramref name="ghostPid"/> on <paramref name="currentFrame"/> (the
-        /// icon click's own <c>RequestVessel</c>), true otherwise (a list row click).
+        /// Whether a <c>RequestVessel</c> for <paramref name="ghostPid"/> is a list row click,
+        /// which opens no popup: any intent left by an earlier icon click is dropped. False when
+        /// an icon click armed the intent for this ghost on <paramref name="currentFrame"/> (the
+        /// icon click's own <c>RequestVessel</c>); its intent stays.
         /// </summary>
-        internal static bool ShouldArmRowClickPopupIntent(uint ghostPid, int currentFrame)
+        internal static bool TakeListRowClick(uint ghostPid, int currentFrame)
         {
             if (ghostPid == 0)
                 return false;
             bool armedThisFrame = setVesselPopupIntentGhostPid == ghostPid
                 && setVesselPopupIntentUntilFrame == currentFrame + PopupIntentLifetimeFrames;
-            return !armedThisFrame;
+            if (armedThisFrame)
+                return false;
+            ClearSetVesselPopupIntent("list-row-click");
+            return true;
         }
 
         internal static bool ShouldShowPopupForSetVessel(

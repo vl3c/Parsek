@@ -273,14 +273,56 @@ namespace Parsek
         internal static int CaptureModQuery(StrategyConversionQuery query, double ut, string reason)
         {
             var rows = new List<GameAction>();
-            GameAction funds = BuildChangeRow(StockPool.Funds, query.InputFunds, ut, reason);
-            if (funds != null) rows.Add(funds);
-            GameAction science = BuildChangeRow(StockPool.Science, query.InputScience, ut, reason);
-            if (science != null) rows.Add(science);
+            AddChangeRows(rows, StockPool.Funds, query.InputFunds, ut, reason, ModMoneyScope.CurrentPayers);
+            AddChangeRows(rows, StockPool.Science, query.InputScience, ut, reason, ModMoneyScope.CurrentPayers);
             if (rows.Count > 0)
                 LedgerOrchestrator.OnLiveOnlyIncome(ut, rows, reason);
             return rows.Count;
         }
+
+        /// <summary>
+        /// Pure: adds the rows of one change of <paramref name="pool"/>: one under
+        /// <paramref name="reason"/>, or one for each of <paramref name="payers"/> the mod owed some of
+        /// this currency, at its share of what stock moved. The shares add up to the change also when a
+        /// strategy or stock's reputation curve made it another number than the mod asked for. A change
+        /// none of them was owed goes to the first.
+        /// </summary>
+        internal static void AddChangeRows(
+            List<GameAction> rows, StockPool pool, double delta, double ut, string reason,
+            IList<ModMoneyScope.Payer> payers)
+        {
+            if (payers == null || payers.Count == 0)
+            {
+                GameAction only = BuildChangeRow(pool, delta, ut, reason);
+                if (only != null) rows.Add(only);
+                return;
+            }
+            double owed = 0.0;
+            int last = 0;
+            for (int i = 0; i < payers.Count; i++)
+            {
+                double share = OwedTo(payers[i], pool);
+                if (!(share > 0.0)) continue;
+                owed += share;
+                last = i;
+            }
+            double left = delta;
+            for (int i = 0; i <= last; i++)
+            {
+                double share = OwedTo(payers[i], pool);
+                if (owed > 0.0 && !(share > 0.0)) continue;
+                double part = i == last ? left : delta * (share / owed);
+                left -= part;
+                GameAction row = BuildChangeRow(pool, part, ut, ModMoneyScope.WithSubject(reason, payers[i].Subject));
+                if (row == null) continue;
+                row.PayerPartId = payers[i].PartId;
+                row.EarnedUT = payers[i].EarnedUT;
+                rows.Add(row);
+            }
+        }
+
+        private static double OwedTo(ModMoneyScope.Payer payer, StockPool pool)
+            => pool == StockPool.Funds ? payer.Funds : pool == StockPool.Science ? payer.Science : payer.Reputation;
 
         /// <summary>
         /// Pure: <paramref name="query"/> with a strategy's share in its inputs, as the pools move.
@@ -335,11 +377,11 @@ namespace Parsek
         /// </summary>
         internal static bool CaptureModReputation(double delta, double ut, string reason)
         {
-            GameAction row = BuildChangeRow(StockPool.Reputation, delta, ut, reason);
-            if (row == null)
-                return false;
-            LedgerOrchestrator.OnLiveOnlyIncome(ut, new List<GameAction> { row }, reason);
-            return true;
+            var rows = new List<GameAction>();
+            AddChangeRows(rows, StockPool.Reputation, delta, ut, reason, ModMoneyScope.CurrentPayers);
+            if (rows.Count > 0)
+                LedgerOrchestrator.OnLiveOnlyIncome(ut, rows, reason);
+            return rows.Count > 0;
         }
 
         /// <summary>Pure: reputation a supported mod took (a live-only loss that is not a cheat).

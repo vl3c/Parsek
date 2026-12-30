@@ -2436,6 +2436,21 @@ answers with the whole physics ladder (`physicsWarpRates.Length - 1`, the tail o
 apply to the physics ladder (`maxPhysicsRate_index` is a HIGH-mode gate that indexes the
 rails array, so it is not the physics ceiling).
 
+**A ship still moving on the ground waits at 1x first (2026-12-30).** Stock's
+`TimeWarp.Update` keeps a landed ship in physics warp while its surface speed squared is over
+`GThreshold` (0.1, so about 0.32 m/s) and returns it to rails below that. A `WarpToUT` sent
+right after a load met the rover while it still settled on its suspension, picked rung 3 of the
+physics ladder, and the 4x physics threw it on its wheels until they broke (RLH-9, todo
+LANDED-ROVER-HOST-BREAKS-WHEELS-AT-LOAD); the whole span then ran at 4x too. With the auto
+ladder the applier now asks for no rung while stock is in physics mode at 1x and the active ship
+touches the ground or did within the last second (`TestCommandWarpToUT.ShouldWaitForGroundRest`),
+for at most `GroundRestMaxWaitSeconds` (15 s of wall time, one budget per warp); a ship that
+still moves then gets the physics ladder as before. It logs `warptout waits at 1x for the ship
+to come to rest on the ground mode= landed= srfSpeed= reachedUT= ut= maxWait=` and `warptout
+ground wait over waited=<s>s gaveUp=<bool> ...`. Not held back: `ladder=phys`, a warp already
+above 1x, a ship in the air or on water, a kerbal on foot, and a far watch's drone. A
+`detach=true` start that waits answers `requested=-1 applied=0`.
+
 **The ladder is advisory; the read-back is truth.** Stock owns the real clamps - a body's
 rails altitude limit, a vessel under acceleration, an SOI-transition guard - and applies
 them inside `TimeWarp.SetRate`. The pure `TestCommandWarpToUT.SelectRateIndex` picks the
@@ -2514,7 +2529,7 @@ between `warptout detached start` and the detached `warptout complete`.
 **Pure decision.** `TestCommandWarpToUT` (`ResolveTargetUt`, `ResolveMaxRate`,
 `IsForwardWarp`, `EvaluateFeasibility`, `EvaluateSceneFeasibility`,
 `IsTransientPhysicsHoldOnly`, `ShouldDeferForPhysicsHold`, `HasReached`, `SelectRateIndex`,
-`BottomRungIndex`, `MinRealSecondsForRung`, `ShouldSetRateInstantly`, `DecideWarpCompletion`, `BuildCompletePayload`,
+`BottomRungIndex`, `MinRealSecondsForRung`, `ShouldSetRateInstantly`, `ShouldWaitForGroundRest`, `DecideWarpCompletion`, `BuildCompletePayload`,
 `ResolveDetach`, `DecideDetachedWarp`, `DetachedWarpYieldsTo`, `BuildDetachedPayload`, and the refusal-reason constants) plus
 `TestCommandDispatcher.IsWarpScene` and the `WarpToUT` dispatch case,
 xUnit-covered in `TestCommandWarpToUTTests.cs`. The partial

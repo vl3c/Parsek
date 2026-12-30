@@ -755,6 +755,26 @@ namespace Parsek
         internal bool IsLiveOnlyIncome => !string.IsNullOrEmpty(IncomeReason);
 
         /// <summary>
+        /// A mod's payment for what one ship earned (<see cref="ModMoneyScope.Payer"/>): the launch
+        /// id of a part of that ship, 0 on every other row. A saved flight that ended with the part
+        /// holds the payment on every later timeline (<see cref="LiveOnlyIncome"/>, "Ships").
+        /// Additive key <see cref="PayerPartIdKey"/>, written only when set.
+        /// </summary>
+        public uint PayerPartId;
+
+        /// <summary>ConfigNode key for <see cref="PayerPartId"/>; absent reads 0.</summary>
+        internal const string PayerPartIdKey = "payerPart";
+
+        /// <summary>
+        /// The UT by which the ship had earned a mod's payment, NaN when that is the payment's own.
+        /// Additive key <see cref="EarnedUTKey"/>, written only when set.
+        /// </summary>
+        public double EarnedUT = double.NaN;
+
+        /// <summary>ConfigNode key for <see cref="EarnedUT"/>; absent reads NaN.</summary>
+        internal const string EarnedUTKey = "earnedUT";
+
+        /// <summary>
         /// The id of the uninstall gap takeover that filed this row (the ledger's
         /// <c>GAP_TAKEOVER</c> record id): a row dated at the reinstall moment for what
         /// the player did while Parsek was uninstalled. Null on every other row. Persisted
@@ -1814,6 +1834,10 @@ namespace Parsek
                 node.AddValue(AwardCorrectionKey, AwardCorrection.ToString());
             if (!string.IsNullOrEmpty(IncomeReason))
                 node.AddValue(IncomeReasonKey, IncomeReason);
+            if (PayerPartId != 0u)
+                node.AddValue(PayerPartIdKey, PayerPartId.ToString(IC));
+            if (!double.IsNaN(EarnedUT) && !double.IsInfinity(EarnedUT))
+                node.AddValue(EarnedUTKey, EarnedUT.ToString("R", IC));
             if (!string.IsNullOrEmpty(TakeoverId))
                 node.AddValue(TakeoverIdKey, TakeoverId);
             if (FlightGone)
@@ -2030,6 +2054,11 @@ namespace Parsek
                 bool.TryParse(correctionStr, out a.AwardCorrection);
             string incomeStr = node.GetValue(IncomeReasonKey);
             a.IncomeReason = string.IsNullOrEmpty(incomeStr) ? null : incomeStr;
+            if (uint.TryParse(node.GetValue(PayerPartIdKey), NumberStyles.None, IC, out uint payerPart))
+                a.PayerPartId = payerPart;
+            if (double.TryParse(node.GetValue(EarnedUTKey), NumberStyles.Float, IC, out double earnedUt)
+                && !double.IsNaN(earnedUt) && !double.IsInfinity(earnedUt))
+                a.EarnedUT = earnedUt;
             string takeoverStr = node.GetValue(TakeoverIdKey);
             a.TakeoverId = string.IsNullOrEmpty(takeoverStr) ? null : takeoverStr;
             string flightGoneStr = node.GetValue(FlightGoneKey);

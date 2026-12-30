@@ -6234,8 +6234,8 @@ namespace Parsek.InGameTests
         private const int GhostPopupWaitFrames = 120;
 
         [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
-            Description = "Map icons step 4: an orbiting ghost's 'Ghost: <name>' list row click (twice) and its icon click open the ghost popup")]
-        public IEnumerator TrackingStationGhostRowAndIconClick_OpenPopup()
+            Description = "An orbiting ghost's 'Ghost: <name>' list row click (twice, and once more over the open popup) focuses the ghost with no popup, and its icon click opens the ghost popup")]
+        public IEnumerator TrackingStationGhostRowClick_NoPopup_IconClickOpensIt()
         {
             using (var scope = new SyntheticTrackingStationRecordingScope("popup-click"))
             using (var capture = new TrackingStationLogCapture())
@@ -6282,62 +6282,19 @@ namespace Parsek.InGameTests
                 InGameAssert.IsNotNull(
                     AccessTools.Field(typeof(TrackingStationWidget), "onClickEventHandler").GetValue(row),
                     "The ghost row should have a click handler");
-                ClickTrackingStationRow(row);
-
-                int rowFrames = 0;
-                while (!host.IsGhostPopupOpenForGhost(ghostPid) && rowFrames < GhostPopupWaitFrames)
-                {
-                    rowFrames++;
-                    yield return null;
-                }
-                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
-                    CultureInfo.InvariantCulture,
-                    "A list row click should open the ghost popup within {0} frames", GhostPopupWaitFrames));
-
-                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-row-done");
-                int closeFrames = 0;
-                while (host.IsGhostPopupOpenForGhost(ghostPid) && closeFrames < GhostPopupWaitFrames)
-                {
-                    closeFrames++;
-                    yield return null;
-                }
-                InGameAssert.IsFalse(host.IsGhostPopupOpenForGhost(ghostPid),
-                    "The ghost popup should close when the selection is cleared");
+                yield return ClickGhostRowExpectNoPopup(host, tracking, ghost, "The first row click");
 
                 // Second click on the same row: stock's widget keeps its `selected` flag after
                 // the first click (SetVessel never runs for a ghost), so only the re-click
                 // patch lets a single click reach the handler again.
-                ClickTrackingStationRow(row);
-                int reclickFrames = 0;
-                while (!host.IsGhostPopupOpenForGhost(ghostPid) && reclickFrames < GhostPopupWaitFrames)
-                {
-                    reclickFrames++;
-                    yield return null;
-                }
-                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
-                    CultureInfo.InvariantCulture,
-                    "A second click on the same row should open the ghost popup again within {0} frames",
-                    GhostPopupWaitFrames));
-                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-reclick-done");
-                closeFrames = 0;
-                while (host.IsGhostPopupOpenForGhost(ghostPid) && closeFrames < GhostPopupWaitFrames)
-                {
-                    closeFrames++;
-                    yield return null;
-                }
+                yield return ClickGhostRowExpectNoPopup(host, tracking, ghost, "The second row click");
 
-                // Icon click: stock's own icon click handler.
-                AccessTools.Method(typeof(SpaceTracking), "onVesselIconClick")
-                    .Invoke(tracking, new object[] { ghost });
-                int iconFrames = 0;
-                while (!host.IsGhostPopupOpenForGhost(ghostPid) && iconFrames < GhostPopupWaitFrames)
-                {
-                    iconFrames++;
-                    yield return null;
-                }
-                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
-                    CultureInfo.InvariantCulture,
-                    "An icon click should open the ghost popup within {0} frames", GhostPopupWaitFrames));
+                yield return ClickGhostIconExpectPopup(host, tracking, ghost);
+
+                // Right after the icon click, whose popup intent is still alive.
+                yield return ClickGhostRowExpectNoPopup(host, tracking, ghost, "A row click over the open popup");
+
+                yield return ClickGhostIconExpectPopup(host, tracking, ghost);
 
                 // Esc: stock closes the popup itself (its OnDismiss, then Dismiss). It stays closed.
                 PopupDialog escPopup = DialogEscapeInGameTests.FindPopup(ParsekTrackingStation.GhostPopupDialogName);
@@ -6353,18 +6310,75 @@ namespace Parsek.InGameTests
                 Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-done");
                 yield return null;
 
-                AssertNoCapturedTrackingStationErrors(capture, "TS ghost row and icon click popup");
+                AssertNoCapturedTrackingStationErrors(capture, "TS ghost row and icon click");
 
                 ParsekLog.Info("TestRunner",
                     string.Format(CultureInfo.InvariantCulture,
-                        "TrackingStationGhostRowAndIconClick_OpenPopup: ghostPid={0} rowFrames={1} reclickFrames={2} iconFrames={3} escClosed=true",
-                        ghostPid, rowFrames, reclickFrames, iconFrames));
+                        "TrackingStationGhostRowClick_NoPopup_IconClickOpensIt: ghostPid={0} rowClicks=3 rowPopups=0 iconPopups=2 escClosed=true",
+                        ghostPid));
             }
         }
 
+        /// <summary>Frames a list row click is watched for a popup: longer than an icon click's
+        /// popup intent lives (30).</summary>
+        private const int GhostRowNoPopupFrames = 40;
+
+        /// <summary>Clicks a ghost's list row and requires what the player sees: the map focuses
+        /// the ghost, and no popup is open or opens.</summary>
+        private static IEnumerator ClickGhostRowExpectNoPopup(
+            ParsekTrackingStation host, SpaceTracking tracking, Vessel ghost, string what)
+        {
+            // Looked up at each click: a new vessel (an asteroid) makes stock rebuild the list.
+            TrackingStationWidget row = FindTrackingStationRow(tracking, ghost);
+            InGameAssert.IsNotNull(row, what + " needs the ghost's Tracking Station list row");
+            PlanetariumCamera.fetch.SetTarget(ghost.mainBody);
+            ClickTrackingStationRow(row);
+            yield return ExpectGhostFocusedWithoutPopup(host, ghost, what);
+        }
+
+        private static IEnumerator ExpectGhostFocusedWithoutPopup(
+            ParsekTrackingStation host, Vessel ghost, string what)
+        {
+            uint ghostPid = ghost.persistentId;
+            int frames = 0;
+            while ((PlanetariumCamera.fetch.target != ghost.mapObject || host.IsGhostPopupOpenForGhost(ghostPid))
+                && frames < GhostPopupWaitFrames)
+            {
+                frames++;
+                yield return null;
+            }
+            InGameAssert.IsTrue(PlanetariumCamera.fetch.target == ghost.mapObject,
+                what + " should focus the ghost on the map");
+            InGameAssert.IsTrue(Parsek.Patches.GhostTrackingStationSelection.HasSelectedGhost
+                    && Parsek.Patches.GhostTrackingStationSelection.SelectedGhost.GhostPid == ghostPid,
+                what + " should select the ghost");
+            for (int i = 0; i < GhostRowNoPopupFrames; i++)
+            {
+                InGameAssert.IsFalse(host.IsGhostPopupOpenForGhost(ghostPid), what + " should leave no ghost popup open");
+                yield return null;
+            }
+        }
+
+        /// <summary>Clicks a ghost's map icon through stock's own handler and requires the popup.</summary>
+        private static IEnumerator ClickGhostIconExpectPopup(
+            ParsekTrackingStation host, SpaceTracking tracking, Vessel ghost)
+        {
+            AccessTools.Method(typeof(SpaceTracking), "onVesselIconClick")
+                .Invoke(tracking, new object[] { ghost });
+            int frames = 0;
+            while (!host.IsGhostPopupOpenForGhost(ghost.persistentId) && frames < GhostPopupWaitFrames)
+            {
+                frames++;
+                yield return null;
+            }
+            InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghost.persistentId), string.Format(
+                CultureInfo.InvariantCulture,
+                "An icon click should open the ghost popup within {0} frames", GhostPopupWaitFrames));
+        }
+
         [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
-            Description = "Map icons step 9: a landed ghost has a 'Ghost: <name>' Tracking Station row (a Placed map vessel, never a surface situation) whose click opens the ghost popup")]
-        public IEnumerator TrackingStationLandedGhostRowClick_OpensPopup()
+            Description = "Map icons step 9: a landed ghost has a 'Ghost: <name>' Tracking Station row (a Placed map vessel, never a surface situation) whose click focuses it with no popup")]
+        public IEnumerator TrackingStationLandedGhostRowClick_FocusesIt()
         {
             using (var scope = new SyntheticTrackingStationRecordingScope(
                 "landed-row", BuildSyntheticTrackingStationLandedRecording))
@@ -6407,28 +6421,17 @@ namespace Parsek.InGameTests
                 }
                 InGameAssert.IsNotNull(row, string.Format(CultureInfo.InvariantCulture,
                     "The landed ghost '{0}' should have a Tracking Station list row", ghost.vesselName));
-                ClickTrackingStationRow(row);
-
-                int rowFrames = 0;
-                while (!host.IsGhostPopupOpenForGhost(ghostPid) && rowFrames < GhostPopupWaitFrames)
-                {
-                    rowFrames++;
-                    yield return null;
-                }
-                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
-                    CultureInfo.InvariantCulture,
-                    "A landed ghost's list row click should open the ghost popup within {0} frames",
-                    GhostPopupWaitFrames));
+                yield return ClickGhostRowExpectNoPopup(host, tracking, ghost, "A landed ghost's row click");
 
                 Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-landed-row-test-done");
                 yield return null;
 
-                AssertNoCapturedTrackingStationErrors(capture, "TS landed ghost row click popup");
+                AssertNoCapturedTrackingStationErrors(capture, "TS landed ghost row click");
 
                 ParsekLog.Info("TestRunner",
                     string.Format(CultureInfo.InvariantCulture,
-                        "TrackingStationLandedGhostRowClick_OpensPopup: ghostPid={0} name='{1}' situation={2} rowFrames={3}",
-                        ghostPid, ghost.vesselName, ghost.situation, rowFrames));
+                        "TrackingStationLandedGhostRowClick_FocusesIt: ghostPid={0} name='{1}' situation={2} rowPopups=0",
+                        ghostPid, ghost.vesselName, ghost.situation));
             }
         }
 
