@@ -1465,7 +1465,9 @@ ship from its last point onto the orbit predicted from there. An expectation fil
 sample beside their straight line is `not measured`, with how many and how far, and never ok; one on the line is good. Nothing is a share of the distance to a body. A sample within a tick of a
 joint between two pieces of a recording may stand on either piece, up to a tick of its way further. The body is the one the
 calculated flight has. Beside the live station of a dock the place is `not measured` unless the sample says how far that station
-was. **Parts:** as many must be drawn as the game counts on the ghost, that count is held to the recording (what the ship began with, less
+was. A ship that still comes over from its own path to that station is drawn between the two, by the way the station is turned, which nothing here
+knows: how far from the station that can put it (from the one share less the other to both, `side` and `over` in the row) and how far off its place (twice `side`) is `not measured`, and more is a fault. While a ship is
+docked at a real station the map shows the station alone, which the calculated check accepts. **Parts:** as many must be drawn as the game counts on the ghost, that count is held to the recording (what the ship began with, less
 what its events drop or destroy; a recording without that count in the expectation file is `not measured`), and a loop draws as many as the rewatch did when both are in the samples; samples without
 the counts are `not measured`. **Hidden as too far away** is a fault for the watched ship and for one that should stand inside the range of
 a mesh (50 km, read from `ParsekConfig.cs`) from the scene, else `not measured`; a ghost whose mesh is off has no place. The first line of a ghost whose mesh comes on, or is said to be hidden, within a second is

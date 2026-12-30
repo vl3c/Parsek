@@ -69,6 +69,31 @@ namespace Parsek
             };
         }
 
+        /// <summary>What a flight from the ground does with the ground after the stations it waits for: a landing there waits in
+        /// its last orbit as one after changed laps does. Null, with one line naming why, for a flight with no landing or
+        /// one that cannot wait: it is flown as recorded.</summary>
+        private static LandingAfterLaps ReadLandingAfterTheStations(in LaunchPlanRequest request)
+        {
+            if (!request.Settings.LandsAfterItsStations)
+                return null;
+            var run = new PhasingKnobInput
+            {
+                RunStartUT = request.StationLock.Meeting.UT, RunEndUT = request.StationLock.Meeting.UT, BodyName = request.Extraction.LaunchBodyName,
+            };
+            var landing = new LandingAfterLaps();
+            string refusal = ReadLanding(
+                landing, run, request.Tree, request.Extraction, request.MemberWindowByIndex, request.Committed, request.Bodies,
+                HiddenAtTheStation(request), request.Settings.KnowsLoneStands, LandingWait.TurnsOfASettledLaunch);
+            if (refusal == null && landing.Wait != null)
+                AddDroppedStages(
+                    landing, run, run.BodyName, request.Tree, request.MemberWindowByIndex, request.Committed, request.Bodies);
+            if (!SuppressLogging && (refusal != null || landing.Wait != null))
+                ParsekLog.VerboseRateLimited("Mission", "landing-after-stations|" + request.Mission.Id,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' tree={request.Tree?.Id ?? "?"} landing after its stations: " +
+                    (refusal == null ? $"[{landing}]" : refusal + "; it comes down where the recorded waits put it"), 60.0);
+            return refusal == null && landing.Wait != null ? landing : null;
+        }
+
         // The dropped stages that ride a member and come down after the laps begin or fly on beside the
         // ship's wait. A stage cut into several rows is one stage: it goes whole or not at all.
         private static void AddDroppedStages(
@@ -274,7 +299,7 @@ namespace Parsek
         private static string ReadLanding(
             LandingAfterLaps landing, PhasingKnobInput run, RecordingTree tree, in ConstraintExtraction extraction,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed,
-            IBodyInfo bodyInfo, HashSet<int> hidden, bool knowsLoneStands)
+            IBodyInfo bodyInfo, HashSet<int> hidden, bool knowsLoneStands, int turns = LandingWait.TurnsLookedThrough)
         {
             string body = null;
             bool drawn = false, twoBodies = false;
@@ -307,7 +332,7 @@ namespace Parsek
             if (!TryFindLastWholeOrbit(line, body, run.RunEndUT, landers[0].Key, limits.Value, out OrbitSegment last))
                 return "no whole orbit between the laps and the way down";
             string problem;
-            LandingWait wait = LandingWait.TryBuild(last, bodyInfo.GravParameter(body), bodyInfo.RotationPeriod(body), out problem);
+            LandingWait wait = LandingWait.TryBuild(last, bodyInfo.GravParameter(body), bodyInfo.RotationPeriod(body), out problem, turns);
             if (wait == null)
                 return problem;
             foreach (double ut in CollectDockEventUTs(tree, shipIds))
