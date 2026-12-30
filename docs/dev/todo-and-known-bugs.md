@@ -21,6 +21,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LAUNCH-BUY-MISSING-PARTS: after a rewind the launch window lists parts to buy but gives no way to buy them~~ [ASKED by the owner 2026-12-30; launch, career, stock screens; BUILT 2026-12-30, unit tests, lane LS-4 green `2026-12-30_2206`]
+
+- After a rewind a ship built with parts bought later on the timeline does not launch: stock's "Unavailable Experimental Parts" window lists them with one button, "Unable to Launch", and the player had to find each one in R&D or the part list.
+- Built: one more button above it, "Buy all parts for 12,000 funds". With some parts still locked in the tech tree it buys the others and says so, "Buy 2 unlocked parts for 2,000 funds"; the locked ones stay in the window until they are researched (owner, 2026-12-30). After the purchase the launch checks go on by themselves. The rule is in the game actions design, section 3.13, "Buying a ship's missing parts at launch".
+- It is stock's own second button of that window, not a Parsek one (`UI/StockUiMissingParts.cs`, `Patches/MissingPartsPurchasePatches.cs`), in the VAB, the SPH and the Space Center's launch pad and runway lists.
+- Left: with money for some of the parts and not for all, the button is greyed; those are bought one by one as before.
+
 ## ~~TS-LIST-CLICK-OPENS-GHOST-POPUP: a click on a ghost in the Tracking Station list opens its Warp to Spawn popup~~ [ASKED by the owner 2026-12-30; Tracking Station, low; FIXED 2026-12-30, unit tests; lanes H23 `2026-12-30_2123` and PP-133 `2026-12-30_2125` green]
 
 - It was built that way on the owner's ruling of 2026-11-29 (todo TS-GHOST-ROW-CLICK-POPUP, volume 12); he replaced it: a click in the list should not show the popup.

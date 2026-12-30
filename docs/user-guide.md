@@ -504,6 +504,8 @@ A click that reaches the action some other way (another mod, a different button)
 
 ### Career Actions Outside a Flight
 
+**Buying a ship's missing parts at launch.** When you launch a ship with parts you have not bought, for example one built with parts from later on the timeline, stock's "Unavailable Experimental Parts" window has one more button above "Unable to Launch": `Buy all parts for 12,000 funds`. It buys every listed part and the launch goes on. When some of the parts are still locked in the tech tree it buys only the others (`Buy 2 unlocked parts for 2,000 funds`); research the rest in R&D first. When you cannot pay for them the button is greyed and the window says why.
+
 Research, part purchases, building upgrades, hires and contracts you handle at the Space Center are on the timeline the moment you do them, with or without a flight. Archiving a recording hides its rows only; its rewards stay and its ghost still flies.
 
 ## Automatic Behaviors

@@ -2350,6 +2350,17 @@ pointer parked off the map carries icons and no label text.
 | Logistics launcher tint | `ParsekUI.DrawWindow` | wherever the main window draws | none | the ONLY at-a-glance broken-route signal (red), and the cyan pending-candidate hint |
 | Mission Rewatch entry curtain (owner approval 2026-12-01 17:14Z) | `FarWatchController.DrawRewatchCurtain`, called first in `ParsekFlight.OnGUI` (`GUI.DrawTexture`, so in no `.gui.json`) | FLIGHT, the rewatch visit's flight only | none | nothing: a black screen over the view from the visit's first frame until the pad framing is on screen (at most 20 s), so the drone's parking orbit is never seen (design-mission-rewatch.md 11 item 16) |
 
+**The purchase button on stock's missing-parts launch window** (owner ruling 2026-12-30) is not
+counted above: it draws no Parsek surface. Stock's "Unavailable Experimental Parts" window (the
+`TestWarning` dialog of `PreFlightCheck`, from the VAB, the SPH and the Space Center's launch pad
+and runway lists) has one button, "Unable to Launch". `Patches/MissingPartsPurchasePatches.cs` gives
+that check stock's own proceed option, which stock lays above it: `Buy all parts for <x> funds`, or
+`Buy <n> unlocked parts for <x> funds` while some listed parts are still locked in the tech tree
+(the owner's words, 2026-12-30); no part to buy, no button. A price the player cannot pay greys the
+button through stock's `OptionInteractableCondition`, and the reason, or the note about later
+purchases, is one line under stock's list (`UI/StockUiMissingParts.cs`, `ReservationExplanation`).
+The rule is `docs/parsek-game-actions-and-resources-recorder-design.md` 3.13. Lane LS-4.
+
 **The main menu version line** (owner request 2026-12-14) is not counted above: it draws no
 Parsek surface. `UI/MainMenuVersionAddon.cs` appends `<version> Parsek ` (the DLC entry's shape,
 pure half `UI/MainMenuVersionLine.cs`) as the last line of stock's own main-menu version readout
