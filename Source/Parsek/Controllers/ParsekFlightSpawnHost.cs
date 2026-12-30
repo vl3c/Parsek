@@ -2204,6 +2204,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Where the clock really ends when a candidate's Warp is pressed now: its spawn or just
+        /// before its departure (<see cref="WarpToRecordingEnd"/>, <see cref="WarpToDeparture"/>),
+        /// or the alarm on the way.
+        /// </summary>
+        internal static double SpawnWarpEndUT(NearbySpawnCandidate cand, double currentUT)
+        {
+            double targetUT = cand.willDepart
+                ? TimeJumpManager.ResolveJumpLeadTarget(cand.departureUT, currentUT)
+                : cand.endUT;
+            return JumpAlarmStop.Preview(currentUT, targetUT).UT;
+        }
+
+        /// <summary>
+        /// Called while the pointer is on a live Warp button of Real Spawn Control, which asks no
+        /// question: the ships its jump would lose, for the button's hover.
+        /// </summary>
+        internal static void ReadSpawnWarpLosses(JumpLossHover hover, NearbySpawnCandidate cand, double currentUT)
+            => hover.Read(cand.recordingId, SpawnWarpEndUT(cand, currentUT),
+                Time.realtimeSinceStartup, TimeJumpManager.LossHoverBeforeJump);
+
+        /// <summary>
         /// The ghost Real Spawn Control reads for a recording: its first run while that is out
         /// (<see cref="GhostPlaybackLogic.ResolveFirstRunGhost"/>), else the drawn one.
         /// </summary>

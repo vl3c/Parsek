@@ -55,7 +55,32 @@ namespace Parsek.Tests
                 Assert.Equal(GhostMapPresence.TrackingStationGhostSource.Placed, Ask(rec, ut, out TrajectoryPoint at, out _));
                 if (ut >= 200) Assert.Equal(200, at.ut);
             }
-            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None, Ask(rec, 5000, out _, out _));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None, Ask(rec, 5000, out _, out string why));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipVesselRemoved, why);
+        }
+
+        // catches: the log naming what the resolver tried last ("no-state-vector-point", or "terminal-Landed" with an orbit
+        // on the way) when the ship leaves the list, not the removal that ended its wait.
+        [Fact]
+        public void TheReasonItLeaves_IsTheRemoval_WithAnOrbitOnTheWayToo()
+        {
+            Recording rec = ShipRemovedLaterWaitsTests.RemovedLater(TerminalState.Landed);
+            rec.OrbitSegments.Add(new OrbitSegment
+                { bodyName = "Kerbin", startUT = 120, endUT = 160, semiMajorAxis = 700000, eccentricity = 0.01 });
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.Placed, Ask(rec, 4999, out _, out string waiting));
+            Assert.NotEqual(GhostMapPresence.TrackingStationGhostSkipVesselRemoved, waiting);
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None, Ask(rec, 5000, out _, out string why));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipVesselRemoved, why);
+        }
+
+        // catches: the removal named for a ship the list leaves out for a reason of its own.
+        [Fact]
+        public void AReasonOfItsOwn_IsKept_PastTheRemovalToo()
+        {
+            Recording rec = ShipRemovedLaterWaitsTests.RemovedLater(TerminalState.Landed);
+            rec.PlaybackEnabled = false;
+            Ask(rec, 5000, out _, out string why);
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipPlaybackDisabled, why);
         }
 
         // catches: the wait given to every landed ship, whose real ship stands there from its end on.
@@ -65,7 +90,8 @@ namespace Parsek.Tests
             Recording rec = LandedShipBetweenFlightsTests.Flight("first", 100, 200, TerminalState.Landed);
             RecordingStore.AddRecordingWithTreeForTesting(rec);
             Assert.Equal(GhostMapPresence.TrackingStationGhostSource.Placed, Ask(rec, 150, out _, out _));
-            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None, Ask(rec, 250, out _, out _));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None, Ask(rec, 250, out _, out string why));
+            Assert.Equal("no-state-vector-point", why);
         }
 
         [Theory]
@@ -77,7 +103,7 @@ namespace Parsek.Tests
             Recording rec = ShipRemovedLaterWaitsTests.RemovedLater(TerminalState.Landed);
             rec.IsDebris = debris;
             rec.LoopPlayback = looped;
-            Assert.Equal(waits, GhostMapPresence.WaitsWhereItLanded(rec, 300));
+            Assert.Equal(waits, GhostMapPresence.WaitsWhereItLanded(rec, 300, out _));
         }
 
         // ---- the ships a rewind holds back ----

@@ -2236,6 +2236,7 @@ namespace Parsek
                 // atmosphere at orbital speed (repro at logs/2026-05-19_1847_refly-
                 // booster-explosion, log line 18:44:50.128).
                 HardenGhostVesselPartPhysics(v, logContext);
+                nextLaunchTimeRefresh = 0f; // its launch time is the build's until RefreshGhostLaunchTimes
                 NormalizeGhostOrbitDriverTargetIdentity(v, logContext);
                 // ProtoVessel.Load leaves Vessel.lastSituation at its default, so the first
                 // stock updateSituation would announce (none) -> ORBITING and pay the orbit
