@@ -754,6 +754,9 @@ namespace Parsek
         /// <summary>The model turns the pivot's local x around by a negative scale
         /// (<see cref="GhostPlaybackLogic.StockTrackingOffset"/>).</summary>
         public bool mirrored;
+        /// <summary>Which axes the scales above the pivot turn around, 1 or -1 each
+        /// (<see cref="GhostPlaybackLogic.MirroredTurn"/>).</summary>
+        public Vector3 parentSigns = Vector3.one;
         /// <summary>The pivot's rotation axis, in the pivot's own local frame.</summary>
         public Vector3 axisLocal = Vector3.up;
         /// <summary>The second pivot of a mod's two-way tracker, tilted by the target's height; null on
@@ -1610,7 +1613,12 @@ namespace Parsek
         public List<AudioGhostInfo> audioInfos = new List<AudioGhostInfo>();
         public List<WaterfallPlumeSet> waterfallPlumeSets = new List<WaterfallPlumeSet>();
         public List<GhostPulseEngine> pulseEngines = new List<GhostPulseEngine>();
+<<<<<<< HEAD
         public List<GhostContrailNozzle> contrailNozzles = new List<GhostContrailNozzle>();
+=======
+        /// <summary>The fold of each net hook, by part, for the net that may hold it.</summary>
+        internal Dictionary<uint, ModClipGhostInfo> netHookClips = new Dictionary<uint, ModClipGhostInfo>();
+>>>>>>> origin/main
         /// <summary>The skin each variant part's visuals were built with, keyed by persistentId.</summary>
         public Dictionary<uint, GhostAppliedSkin> appliedSkins = new Dictionary<uint, GhostAppliedSkin>();
         /// <summary>
@@ -1709,7 +1717,8 @@ namespace Parsek
         public float partScale = 1f;
 
         /// <summary>The visuals were built from a hidden copy in the shape the player gave a procedural
-        /// part (<see cref="ProceduralPartCopy"/>), not from the prefab.</summary>
+        /// part (<see cref="ProceduralPartCopy"/>), not from the prefab, or its tank was built at the saved
+        /// length (<see cref="GhostConfigurableTank"/>).</summary>
         public bool proceduralShape;
 
         /// <summary>The model was drawn at the width and height a player gave a test weight

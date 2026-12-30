@@ -3,7 +3,7 @@ id = "PP-164-contrails-behind-replays"
 # =====================================================================================
 # PP-164: THE TRAILS OF THE MOD CONTRAILS BEHIND A REPLAYED JET, INSTALL modded-planes.
 # AUTHORED 2026-12-30 (todo CONTRAILS-ON-REPLAYS; docs/dev/design-part-ghost-parity.md "Contrails
-# behind replayed jets"). First flight 2026-12-30_1343, green in 145 s.
+# behind replayed jets"). Green 2026-12-30_1343 and _1401, 143 s.
 #
 # THE HOST. WRC-1's: `air-circuit-recorded`, the stock Mallard's circuit at about 1 km, looped
 # every 400 s, longer than its 397 s, so one replay flies at a time. The real Mallard floats at the splash point with the

@@ -207,7 +207,11 @@ namespace Parsek
                             build.raiseLightVisualOnly, build.raiseRcsVisualOnly,
                             waterfallPlumeSets: build.waterfallPlumeSets, pulseEngines: build.pulseEngines,
                             tiledShip: build.tiledShip, partIndex: build.nextPartIndex - 1,
+<<<<<<< HEAD
                             contrailNozzles: build.contrailNozzles);
+=======
+                            netHookClips: build.netHookClips);
+>>>>>>> origin/main
                         if (partVisualAdded)
                             build.visualCount++;
                         else
@@ -393,6 +397,7 @@ namespace Parsek
             }
 
             BuildInheritedCarriedShrouds(build, rec);
+            BuildRecoveryNets(build);
             GhostDecal.AttachAll(build.root, build.partNodes, build.rootName,
                 pid => FindGhostPartTransform(build.root, pid));
             AttachJointTurns(build, rec);
@@ -1142,7 +1147,11 @@ namespace Parsek
             bool raiseLightVisualOnly, bool raiseRcsVisualOnly,
             bool meshesAndJettisonOnly = false, List<WaterfallPlumeSet> waterfallPlumeSets = null,
             List<GhostPulseEngine> pulseEngines = null, GhostTiledShip tiledShip = null, int partIndex = -1,
+<<<<<<< HEAD
             bool withFairingPanels = false, List<GhostContrailNozzle> contrailNozzles = null)
+=======
+            Dictionary<uint, ModClipGhostInfo> netHookClips = null, bool withFairingPanels = false)
+>>>>>>> origin/main
         {
             meshCount = 0;
             appliedSkin = null;
@@ -1528,6 +1537,15 @@ namespace Parsek
                 prefab, cloneMap, persistentId, partName, partNode);
             BuildAdjustableFairing(fairingPlan, modelRoot, modelNode.transform, cloneMap,
                 persistentId, partName, ref jettisonInfo);
+            bool lengthened = BuildConfigurableTank(GhostConfigurableTank.Resolve(partConfig, partNode), modelRoot,
+                cloneMap, persistentId, partName);
+            if (BuildExtensibleMast(GhostExtensibleMast.Resolve(partConfig, partNode), modelRoot, modelNode.transform,
+                cloneMap, persistentId, partName) || lengthened)
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.proceduralShape = true;
+            }
 
             // Engine plates show only the selected mount pattern.
             ApplyDynamicNodeMeshVisibility(
@@ -1585,13 +1603,15 @@ namespace Parsek
             TryBuildWaterfallPlumes(prefab, modelRoot, modelNode.transform, cloneMap, selectedVariantGameObjects,
                 b9Selections, b9HiddenNames, persistentId, partName, partSize, waterfallPlumeSets,
                 out HashSet<int> plumeEngineModules, out HashSet<int> plumeRcsModules);
+            FindFlamelessWaterfallModules(prefab, partName, b9Selections,
+                out HashSet<int> flamelessEngineModules, out HashSet<int> flamelessRcsModules);
 
             // Detect engine parts and clone FX particle systems
             // selectedVariantGameObjects is null when no variant rules exist or when
             // the base-implicit variant is selected (prefab defaults, no geometry toggling).
             engineInfos = EngineFxBuilder.TryBuildEngineFX(prefab, persistentId, partName, modelRoot,
                 modelNode.transform, cloneMap, selectedVariantGameObjects, partSize, plumeEngineModules,
-                b9Selections);
+                b9Selections, flamelessEngineModules);
             GhostFxFingerprint.LogEngineInfos(partName, engineInfos);
             AddContrailNozzles(prefab, persistentId, partName, modelRoot, modelNode.transform, cloneMap,
                 ref engineInfos, contrailNozzles);
@@ -1599,7 +1619,7 @@ namespace Parsek
             // Detect RCS parts and clone FX particle systems
             rcsInfos = TryBuildRcsFX(prefab, persistentId, partName, modelRoot,
                 modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize,
-                damagedFilterNames, plumeRcsModules);
+                damagedFilterNames, plumeRcsModules, flamelessRcsModules);
             GhostFxFingerprint.LogRcsInfos(partName, rcsInfos);
 
             string ladderAnimName;
@@ -1767,6 +1787,9 @@ namespace Parsek
 
             // A mod module's other clips and hidden objects, after everything whose material clones
             // they reuse.
+            ModClipGhostInfo hookFold = netHookClips != null
+                ? BindNetHook(prefab, modelRoot, modelNode.transform, cloneMap) : null;
+            if (hookFold != null) netHookClips[persistentId] = hookFold;
             if (hasModPartModules)
                 BuildModPartClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, deployableInfo, heatInfo, lightInfo, colorChangerInfos, ref synthesizedMotionInfos);
