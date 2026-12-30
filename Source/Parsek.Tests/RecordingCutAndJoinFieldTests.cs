@@ -198,8 +198,8 @@ namespace Parsek.Tests
             .Add("read only while the flight is being committed, before the cut",
                 CutFate.FirstHalf, JoinFate.LaterWhenSet,
                 "SceneExitSituation", "MaxDistanceFromLaunch")
-            .Add("written on a row its own commit has already cut. SplitLaterFlightOffLiveCopy needs it to stay: the mark is the old tip's",
-                CutFate.FirstHalf, JoinFate.LaterWhenSet,
+            .Add("it is about the row's end. The optimizer pass moves it, not SplitAtSection: SplitLaterFlightOffLiveCopy needs it to stay on the old tip",
+                CutFate.SecondHalf, JoinFate.LaterWhenSet,
                 "TerminalSpawnSupersededByRecordingId")
             .Add("the player's choices for the row",
                 CutFate.BothHalves, JoinFate.NotJoined,
@@ -275,6 +275,9 @@ namespace Parsek.Tests
             .ReFlyDiffers("the replaced half never spawns, so the stamp does not move",
                 CutFate.FirstHalf,
                 "VesselSpawned", "SpawnedVesselPersistentId")
+            .ReFlyDiffers("the replaced half never spawns, so the mark does not move",
+                CutFate.FirstHalf,
+                "TerminalSpawnSupersededByRecordingId")
             .ReFlyDiffers("renumbered with the list",
                 CutFate.Divided,
                 "LoopSyncParentIdx")

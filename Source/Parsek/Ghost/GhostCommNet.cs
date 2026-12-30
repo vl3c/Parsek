@@ -1079,8 +1079,8 @@ namespace Parsek
         /// superseded or retired recording is not on the timeline, so CommNet's hold, map
         /// presence and the watch's coast all skip it. Playback visibility is NOT read here:
         /// the playback toggle and the ghost-hide rule are display-only, and CommNet relays a
-        /// hidden ghost's vessel as it does a drawn one (lane CN-1); only the watch, which must
-        /// draw the takeover, adds <see cref="Recording.GhostVisible"/> on its own side.
+        /// hidden ghost's vessel as it does a drawn one (lane CN-1). The watch reads
+        /// <see cref="Recording.GhostVisible"/> only at the takeover, where a hidden carrier shows nothing.
         /// </summary>
         internal static bool IsContinuationCarrierCandidate(
             Recording carrier,

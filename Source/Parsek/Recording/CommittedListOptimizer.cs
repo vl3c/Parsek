@@ -629,6 +629,7 @@ namespace Parsek
                     original.ChildBranchPointId,
                     second.StartUT);
                 AssignSplitChildBranchPoint(original, second, childBranchPointMovesToSecond);
+                MoveTerminalSpawnMarkToSplitTail(original, second);
                 // second.ParentRecordingId stays the original's own parent link (copied by
                 // SplitAtSection); it is not a link to the original.
 
@@ -688,6 +689,24 @@ namespace Parsek
                     $"[{FormatSortedIds(heldForRoutes)}] - a supply route's source recordings stay whole");
 
             return splitCount;
+        }
+
+        /// <summary>
+        /// The mark that a later flight owns the row's end goes with the end: the second half carries the
+        /// terminal state and the snapshot, so without the mark it would put a second ship beside the later
+        /// flight's. A held flight is marked before its commit cuts it. Not in SplitAtSection: a cut that
+        /// appends a later flight to a live copy leaves the mark on the old tip.
+        /// </summary>
+        private static void MoveTerminalSpawnMarkToSplitTail(Recording original, Recording second)
+        {
+            string by = original.TerminalSpawnSupersededByRecordingId;
+            if (string.IsNullOrEmpty(by))
+                return;
+            second.TerminalSpawnSupersededByRecordingId = by;
+            original.TerminalSpawnSupersededByRecordingId = null;
+            ParsekLog.Info("RecordingStore",
+                $"Optimization split: end-spawn mark moved with the end: from={original.RecordingId} " +
+                $"to={second.RecordingId} supersededBy={by}");
         }
 
         /// <summary>
