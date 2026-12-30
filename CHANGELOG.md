@@ -16,6 +16,8 @@ Not released yet.
   big to store,** and keep the period you had. (TYPED-PERIOD-NOT-FINITE)
 - **A free stand-in comes only for a kerbal who is at home but booked for a later flight,** until
   that kerbal is real again. For one who is away you hire. (DESIGN-REVIEW-2026-12-23)
+- **The Missions window and the Mission Profile name the stand-in who flew,** with how the flight
+  ended for them, instead of the kerbal they replaced. (DESIGN-REVIEW-2026-12-23)
 - **Unfinished Flights lists only ships that crashed or are still falling.** A ship left safely in
   orbit keeps Fly and Seal on its own row. (DESIGN-REVIEW-2026-12-23)
 - **After a rewind a ship comes back without the stored parts a supply route brought later,** and

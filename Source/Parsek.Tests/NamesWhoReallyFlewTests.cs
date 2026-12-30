@@ -119,6 +119,56 @@ namespace Parsek.Tests
                 RecordingStore.CommittedRecordings.Single(r => r.RecordingId == "A"), RecordingStore.CommittedRecordings));
         }
 
+        // ---------------- the Missions window and the Mission Profile ----------------
+
+        [Fact]
+        public void TheMissionsWindow_AndTheMissionProfile_NameWhoFlew_WithHisOwnEnding()
+        {
+            JebIsUpInA_HanleyDiedInB();
+            RecordingTree tree = RecordingStore.CommittedTrees.Single(t => t.Recordings.ContainsKey("B"));
+
+            MissionStructure structure = MissionStructureBuilder.Build(tree, KerbalsModule.WhoSatInSeatOf);
+            Assert.Equal(new[] { Hanley }, structure.LegsById["B"].CrewNames);
+            Assert.Equal(new[] { Hanley }, MissionPresentation.ComputeSummaryFacts(
+                structure, MissionThroughLineBuilder.Build(structure), MissionCompositionBuilder.Build(structure)).CrewNames);
+            // The Profile lists the crew of a line that flew somewhere.
+            tree.Recordings["B"].TrackSections.AddRange(new ProfilePiece("path")
+                .Sec(SegmentEnvironment.ExoBallistic, 411, 425, alt0: 80000, alt1: 90000).Build().TrackSections);
+            MissionProfile profile = MissionProfileBuilder.BuildProfile(
+                new MissionProfileRequest
+                {
+                    Tree = tree, Structure = structure, Mission = new Mission("m", tree.Id, "Synthetic"),
+                    BodyFacts = RecordingOptimizer.StockBodyFacts,
+                    DateFormatter = ut => ut.ToString("F0", CultureInfo.InvariantCulture),
+                });
+            Assert.Contains(profile.SummaryFacts, f => f == "Crew of B: Hanley Kerman (lost)");
+
+            // Loops and routes read the seats as before: whose they are.
+            Assert.Equal(new[] { Jeb }, MissionStructureBuilder.Build(tree).LegsById["B"].CrewNames);
+        }
+
+        [Fact]
+        public void TheMissionsWindow_NamesBoth_WhenTheOwnerWasAboardToo()
+        {
+            JebIsUpInA_HanleyDiedInB(jebAboardBToo: true);
+            RecordingTree tree = RecordingStore.CommittedTrees.Single(t => t.Recordings.ContainsKey("B"));
+
+            Assert.Equal(new[] { Hanley, Jeb },
+                MissionStructureBuilder.Build(tree, KerbalsModule.WhoSatInSeatOf).LegsById["B"].CrewNames);
+        }
+
+        // The windows are the ones that hand the crew module's answer in.
+        [Theory]
+        [InlineData("MissionsWindowUI.ViewData.cs", 1)]
+        [InlineData("StructureListWindowUI.cs", 2)]
+        public void EveryWindowThatShowsCrew_AsksWhoSatThere(string file, int builds)
+        {
+            string code = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "UI", file)));
+            Assert.Equal(builds, code.Split(new[] { "MissionStructureBuilder.Build" }, StringSplitOptions.None).Length - 1);
+            Assert.Equal(builds, code.Split(new[] { "KerbalsModule.WhoSatInSeatOf" }, StringSplitOptions.None).Length - 1);
+        }
+
         // ---------------- the Kerbals window ----------------
 
         private static KerbalsWindowUI.KerbalsViewModel Window(Func<string, bool> reFlyReachable = null)
