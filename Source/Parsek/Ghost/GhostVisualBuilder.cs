@@ -207,11 +207,8 @@ namespace Parsek
                             build.raiseLightVisualOnly, build.raiseRcsVisualOnly,
                             waterfallPlumeSets: build.waterfallPlumeSets, pulseEngines: build.pulseEngines,
                             tiledShip: build.tiledShip, partIndex: build.nextPartIndex - 1,
-<<<<<<< HEAD
+                            netHookClips: build.netHookClips,
                             contrailNozzles: build.contrailNozzles);
-=======
-                            netHookClips: build.netHookClips);
->>>>>>> origin/main
                         if (partVisualAdded)
                             build.visualCount++;
                         else
@@ -1147,11 +1144,8 @@ namespace Parsek
             bool raiseLightVisualOnly, bool raiseRcsVisualOnly,
             bool meshesAndJettisonOnly = false, List<WaterfallPlumeSet> waterfallPlumeSets = null,
             List<GhostPulseEngine> pulseEngines = null, GhostTiledShip tiledShip = null, int partIndex = -1,
-<<<<<<< HEAD
-            bool withFairingPanels = false, List<GhostContrailNozzle> contrailNozzles = null)
-=======
-            Dictionary<uint, ModClipGhostInfo> netHookClips = null, bool withFairingPanels = false)
->>>>>>> origin/main
+            Dictionary<uint, ModClipGhostInfo> netHookClips = null, bool withFairingPanels = false,
+            List<GhostContrailNozzle> contrailNozzles = null)
         {
             meshCount = 0;
             appliedSkin = null;

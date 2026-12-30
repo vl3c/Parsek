@@ -1613,12 +1613,9 @@ namespace Parsek
         public List<AudioGhostInfo> audioInfos = new List<AudioGhostInfo>();
         public List<WaterfallPlumeSet> waterfallPlumeSets = new List<WaterfallPlumeSet>();
         public List<GhostPulseEngine> pulseEngines = new List<GhostPulseEngine>();
-<<<<<<< HEAD
         public List<GhostContrailNozzle> contrailNozzles = new List<GhostContrailNozzle>();
-=======
         /// <summary>The fold of each net hook, by part, for the net that may hold it.</summary>
         internal Dictionary<uint, ModClipGhostInfo> netHookClips = new Dictionary<uint, ModClipGhostInfo>();
->>>>>>> origin/main
         /// <summary>The skin each variant part's visuals were built with, keyed by persistentId.</summary>
         public Dictionary<uint, GhostAppliedSkin> appliedSkins = new Dictionary<uint, GhostAppliedSkin>();
         /// <summary>
