@@ -157,7 +157,7 @@ The order to take the open ones: `plans/plan-one-launch-planner.md` 4.2.
 
 - `ROUTES-FINISH-1-0-6`: what is left to build and test for routes.
 - `ROUTE-DOCKED-TIME-IN-RUN`, `LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT`: docked time at stops in orbit (loops from station to station, and routes that go on to another station, done 2026-12-27).
-- `ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION` (between moons done 2026-12-27), `TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK`: small route bugs.
+- `ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION` (between moons done 2026-12-27), `PUSHED-STATION-LONG-STAYS`: small route bugs.
 - Loops and routes together: `LOOPS-FOLLOW-STATIONS`, `LOOPS-SHIP-AT-EVERY-WINDOW`, `MOON-TURN`,
   `LOOP-MOON-TOUR-DRIFTS`, `LOOP-STATIONS-OF-TWO-PLANETS`, `STATION-GROUND-STATION`, `LONGER-LOW-ORBIT`,
   `TILTED-MOON-STATION-FEW-LAUNCHES`, `REAIM-LANDING-ARRIVAL-TURN`, `FLYBY-SEAM-CENSUS-MISSES-JUMPS`,
@@ -203,7 +203,7 @@ questions asked later, when their step starts, are at the end of `plans/plan-one
 | 12-23 19:17 a cleaner path from space up to a station ("probably") | 12-23 21:05 the flown path is kept |
 | 09-04 a lost surface depot is matched within 500 m | 12-13 100 m |
 | 12-13 a lost depot is never replaced by a ship launched after the route was recorded (never built) | 12-29 17:40 (his time) "yes, if we build something there, it can take the route cargo" (5.4) |
-| 12-10 (about 500 m in low orbit) and 12-12 (2 m/s) from which a station counts as moved | 12-29 17:36 and 19:55 (his time) always 5 m/s, farther while the ship can reach; the 5 m/s are built |
+| 12-10 (about 500 m in low orbit) and 12-12 (2 m/s) from which a station counts as moved | 12-29 17:36 and 19:55 (his time) always 5 m/s, farther while the ship can reach; built |
 | a flight is offered as a route only when all of it is sealed | 12-27 19:45 launch to the last undock is the supply run, offered without Seal (5.4) |
 | 11-18 (Q17) no part of a route's flight can be re-flown | 12-27 19:45 only the part up to the last undock the route uses (5.4) |
 | slingshots out of scope | 12-23 20:41, 20:44 they loop and can be routes |
@@ -300,6 +300,8 @@ decisions behind it.
   Mun too, "it looks better on the map", so only trips from one planet to another overlap; "having one rule for everything is not good" (11:02).
 - 2026-12-30 19:36 his time: "for short routes definitely make sure we finish the current one before we send another - i prefer it to be more rare but
   not crowded". Confirms one ship at a time near one planet; planet to planet stays one for each window.
+- 2026-12-30 20:15 his time, on a card that offered to wait for dropped stages: "and what if the stage stays in orbit? we don't care about what debris
+  does". Stages never delay a launch, as since 11-24.
 - 12-24 10:57 (card) a round, level low orbit is left at any point of a lap. 10:58 (card) a pass that turned the path by less than 5
   degrees is left out, the one exception to the design rule. 11:04 (card) the flight time stays within 20% of the flown one, for at most 10% more (built the same day, `parsek-missions-design.md` 7.5).
 - 12-23 12:07 nothing flies until the next launch after switching on. 12:09 loops keep to the best
@@ -332,7 +334,9 @@ Looped missions:
   no need to repeat it at the bottom text". Built for the create and the trim form (design 6.8, "The UI").
 - 2026-12-30 18:25 his time, on a picture of a route's row without its buttons: "i want to be able to clock anywhere in this area (excluding buttons from
   Advanced UI mode) to expand the route", "expand and contract, toggle". Built for candidate rows too. 18:26, on the "Next launch window on ..." line
-  under the cargo rows: "move that line closer to the top". Built: right under "Delivers each run".
+  under the cargo rows: "move that line closer to the top". 20:18, on that line right under "Delivers each
+  run": "i think "Delivers each run:" line should be exactly above the cargo list; maybe put the "Next launch window" line at the very top above
+  "Delivers.."". Built so: next run, what each run delivers, cargo rows.
 - 2026-12-29, the design review (`plans/plan-design-review-2026-12-23.md`, his marks and comments, 17:23 to 17:45 his time):
   - What a route brought to a ship is taken out again when a rewind goes back to before it: "when we rewind, we restore the state of the ship at that
     particular moment - so if it was half empty, it goes back to being half empty, and requires the routes to play out to fill it back up". Built since
@@ -342,7 +346,7 @@ Looped missions:
   - A flight that only took cargo is not offered as a route; routes that exist keep running: yes. Not built yet (plan item 23).
   - A docking push must not stop a route: "docking pushes the station a bit - this is normal in gameplay". Decided at 19:55 his time in a third document, after two analyses he asked for:
     "A. Always 5 m/s, farther while the ship can reach". Pushes of up to 5 m/s in total never stop a route; beyond that it goes on while the ship can reach the station with at most 100 m/s;
-    farther off it waits. Loops use the same limit and never stop. Numbers, arguments and what was not taken: `route-and-loop-rules.md`, "When a station counts as moved". Simulator first, then the build (plan item 24).
+    farther off it waits. Loops use the same limit and never stop. Numbers, arguments and what was not taken: `route-and-loop-rules.md`, "When a station counts as moved". Simulator first, then the build (plan item 24, built 2026-12-30).
 - 2026-12-27 19:56Z, on runs that fill a station's inventory with the same parts: "a cargo configurator for the supply route where we can
   select what we leave out of delivery - probably as a list with each item having a toggle.. and a number of inventory spaces that specific
   part can occupy!"
@@ -404,7 +408,7 @@ Looped missions:
 Loops, stations and layout (2026-12-10 to 12-12):
 
 - Looped docking to another mission's station is timed by the live station and approaches it live while it is on
-  its recorded orbit (within what a push of 5 m/s can do, 2026-12-29; before, about 500 m and 2 m/s). The stop outside those
+  its recorded orbit (within what a push of 5 m/s can do, or as far as the ship's last coast reaches, 2026-12-29; before, about 500 m and 2 m/s). The stop outside those
   limits was replaced 2026-12-24 (5.2): the loop goes on with recorded ghosts, without a message (phasing doc 5.8).
   Routes hold, with one paused and one resumed screen message (5.9). `LOOPED-DOCK-LIVE-STATION`, design 7.2.
 - 2026-12-12 18:27Z: no second Fable review of the looped-docking PRs ("I agree with the 'No'"),

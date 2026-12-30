@@ -445,6 +445,23 @@ namespace Parsek
             => TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing)
                 ? ChangedSecondsBefore(timing, ut) - StayCutSecondsBefore(ut) : 0.0;
 
+        /// <summary>The recorded instant from which on the launch <paramref name="cycleIndex"/> flies to
+        /// <paramref name="ut"/> without another wait or other laps than recorded; minus infinity when it changes nothing
+        /// before that. Pure.</summary>
+        internal double LastChangeEndsAt(long cycleIndex, double ut)
+        {
+            double last = double.NegativeInfinity;
+            if (!TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
+                return last;
+            for (int i = 0; i < (timing.Inserts?.Count ?? 0); i++)
+                if (timing.Inserts[i].Applies && timing.Inserts[i].AtUT < ut)
+                    last = Math.Max(last, timing.Inserts[i].AtUT + (timing.Inserts[i].Holds ? 0.0 : timing.Inserts[i].LapSeconds));
+            for (int i = 0; i < (timing.Cuts?.Count ?? 0); i++)
+                if (timing.Cuts[i].StartUT < ut)
+                    last = Math.Max(last, timing.Cuts[i].StartUT + timing.Cuts[i].LengthSeconds);
+            return last;
+        }
+
         // How much later than recorded a launch gets to a recorded instant, docked time left out not counted.
         private double ChangedSecondsBefore(in LaunchTimingEntry timing, double ut)
         {

@@ -463,7 +463,7 @@ namespace Parsek.Tests
             double first = GhostPlaybackLogic.NextLoopLaunchUT(asSaved, 0.0);
 
             StationLiveOrbit moved = saved;
-            moved.Elements.semiMajorAxis += 20000.0;
+            moved.Elements.semiMajorAxis += 60000.0;
             f.Source.Live[livePid] = moved;
             GhostPlaybackLogic.LoopUnitSet afterMove = Built();
             GhostPlaybackLogic.LoopUnit goesOn = Assert.Single(afterMove.UnitsByOwner.Values);

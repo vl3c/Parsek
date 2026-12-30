@@ -97,7 +97,7 @@ steps = [
   # save above back.
   { cmd = "UiAction", args = { op = "open", window = "logistics" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
-  # The route is active now, so the open row shows the next run's line under what it delivers.
+  # The route is active now, so the open row starts with the next run's line, above what it delivers.
   { cmd = "CaptureScreenshot", args = { label = "rvr30-next" }, expect = "OK" },
   { cmd = "RunTests", args = { category = "LogisticsRowClick" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit",                                                     expect = "OK" },

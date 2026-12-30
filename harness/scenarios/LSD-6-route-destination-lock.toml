@@ -55,7 +55,7 @@ tier = "operator"
 #   2. Seal the tree, `RouteCommand create` ("LSD6 Ore Run", Paused), warp to UT 4200 (a
 #      Paused route runs nothing; the warp only fixes the clock for the waits below).
 #   3. `activate`, a 1x wait to UT 4210 (the route tick runs at 1 Hz game time, so the hold
-#      memory seeds UNHELD, a Verbose line), `SetVesselOrbit op=shift dSma=20000` on Station B,
+#      memory seeds UNHELD, a Verbose line), `SetVesselOrbit op=shift dSma=60000` on Station B,
 #      a 1x wait to UT 4225 (the next tick rebuilds, reads B Moved, posts the paused message),
 #      TimeJump of two Station A laps (to about 8139) across the dock crossings: the first is BLOCKED (EndpointLost, the
 #      stop detail `stop-0-endpoint-station-off-orbit:Moved`, one RouteHeld row), the jump snaps
@@ -68,13 +68,14 @@ tier = "operator"
 # THE NUMBERS, derived (none measured):
 #   The move: Station B's saved orbit sma=699760.95 ecc=0.010282 (scan of the fixture's
 #        persistent.sfs). op=shift keeps the eccentricity, the angles and the mean anomaly at
-#        the move's UT and adds 20000 m: sma 719760.95, periapsis 719760.95 x (1 - 0.010282) -
-#        600000 = about 112360 m, apoapsis about 127162 m (inside Kerbin's SOI, far over the
+#        the move's UT and adds 60000 m: sma 759760.95, periapsis 759760.95 x (1 - 0.010282) -
+#        600000 = about 151949 m, apoapsis about 167573 m (inside Kerbin's SOI, far over the
 #        seam's 71 km floor). At UT 4210 B's mean anomaly is about 0.86 rad (0.5045 at 3900.37
-#        plus 310 s of a 1957 s period), its radius about 695.1 km, scaled by 1.02858 at the same
-#        anomaly: posDelta about 19.9 km (the pattern allows 19.7 to 20.2 km).
+#        plus 310 s of a 1957 s period), its radius about 695.1 km, scaled by 1.08574 at the same
+#        anomaly: posDelta about 59.6 km (the pattern allows 59.0 to 60.9 km; 20 km until 2026-12-30).
 #   The verdict: `StationOrbitMatch` moves a station by its meeting-point miss against
-#        `ComputeMoveLimitMeters` (about 500 m in LKO) or by a speed delta over 2.0 m/s: a 20 km
+#        what a push of 5 m/s does (`ReachOfAPush`: about 6 km and 15 m/s in LKO) or its ship's last
+#        coast reaches (`StationReach`): a 60 km
 #        higher orbit of the same shape is Moved by distance (the patterns still allow `:speed`).
 #   The clock: activation re-anchors the loop at its UT; the first dock crossing falls one span
 #        (A undock 471.57 -> B dock 633.95, 162 s) later, about UT 4362, past the move (4210) and
@@ -140,7 +141,7 @@ tier = "operator"
 #   8 tier operator until the first green flight (expected wall about 2 to 3 min).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "LSD-6 hold half (todo ROUTES-FINISH-1-0-6 C3, lock plan steps 1a and 2b), re-driven for the circling rule and flown green 2026-12-23_1648: on bdock-redock-transfer-recorded the route from Station A to Station B is locked to its destination B (BuildMission names it, the lock reads it Locked from the B dock by its UT); the seam moves Station B 20 km up and the route pauses (reading Moved, a BLOCKED crossing with stop-0-endpoint-station-off-orbit, one RouteHeld row, the paused message, no Ore moved); the seam puts B back and the route resumes on the station ladder (a real base at the old clock's cycle-23 launch, the resumed message, three FIRED runs, A 15, B 180)."
+description = "LSD-6 hold half (todo ROUTES-FINISH-1-0-6 C3, lock plan steps 1a and 2b), re-driven for the circling rule and flown green 2026-12-23_1648: on bdock-redock-transfer-recorded the route from Station A to Station B is locked to its destination B (BuildMission names it, the lock reads it Locked from the B dock by its UT); the seam moves Station B 60 km up and the route pauses (reading Moved, a BLOCKED crossing with stop-0-endpoint-station-off-orbit, one RouteHeld row, the paused message, no Ore moved); the seam puts B back and the route resumes on the station ladder (a real base at the old clock's cycle-23 launch, the resumed message, three FIRED runs, A 15, B 180)."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-hold", "destination-station", "dock", "LSD-6",
         "pending-flight"]
@@ -166,12 +167,12 @@ steps = [
   { cmd = "MissionMark",         args = { label = "lsd6-create" },                        expect = "OK" },
   { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "LSD6 Ore Run" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT",            args = { ut = "4200", maxRate = "50" },                  expect = "OK", budget = 300 },
-  # 3: activate, let the hold memory seed unheld, move Station B 20 km up on rails.
+  # 3: activate, let the hold memory seed unheld, move Station B 60 km up on rails.
   { cmd = "RouteCommand",        args = { action = "activate", route = "LSD6 Ore Run" },  expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "lsd6-active" },                        expect = "OK" },
   { cmd = "WarpToUT",            args = { ut = "4210", maxRate = "1" },                   expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "lsd6-move" },                          expect = "OK" },
-  { cmd = "SetVesselOrbit",      args = { pid = "2710513000", op = "shift", dSma = "20000" }, label = "mv", expect = "OK" },
+  { cmd = "SetVesselOrbit",      args = { pid = "2710513000", op = "shift", dSma = "60000" }, label = "mv", expect = "OK" },
   { cmd = "WarpToUT",            args = { ut = "4225", maxRate = "1" },                   expect = "OK", budget = 120 },
   # Whole Station A laps each time: a jump leaves the focused Station A where it is, so any
   # other length puts it out of step with Station B.
@@ -233,14 +234,14 @@ required = [
   "BuildMission: id=[^ \\r\\n]+ tree=[0-9a-f]{32} [^\\r\\n]*originStation=2710512000 destinationStation=2710513000 destinationStop=0 dockUT=633\\.95[0-9]* ",
   "Route destination lock: mission='[^'\\r\\n]*' tree=[0-9a-f]{32} focus pid=2710513000 dockUT=633\\.95 ignoredAnchors=[0-9]+ unresolvedAnchors=0 ignoredDocks=0 lock=Locked source=(?:dock|relative) bp=[^ \\r\\n]+ meetingUT=[0-9.]+",
   "Station route reading seeded: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=false [^\\r\\n]* lock=Locked -> the route runs",
-  # 3. THE HOLD: activated, seeded unheld before the move, Station B moved 20 km up by the seam,
+  # 3. THE HOLD: activated, seeded unheld before the move, Station B moved 60 km up by the seam,
   # the destination reading turns Moved, the paused message, the blocked crossing and its
   # history row at stop 0, and neither station's Ore moved.
   "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD6 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
   "(?s)MISSIONMARK label=lsd6-active (?:(?!MISSIONMARK label=lsd6-move ).)*?Station route hold seeded: route='LSD6 Ore Run' id=[^ \\r\\n]+ held=false ",
-  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?setvesselorbit applied: op=shift pid=2710513000 vessel='Station B' body=Kerbin ut=42[0-9]{2}\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=20000\\.0 dInc=0\\.000 smaBefore=6997[0-9]{2}\\.[0-9] smaAfter=7197[0-9]{2}\\.[0-9] incBefore=[0-9.]+ incAfter=[0-9.]+ ecc=0\\.010[0-9]{3} peAfter=112[0-9]{3} apAfter=127[0-9]{3} posDelta=(?:19[7-9]|20[0-2])[0-9]{2}\\.[0-9] memory=new",
+  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?setvesselorbit applied: op=shift pid=2710513000 vessel='Station B' body=Kerbin ut=42[0-9]{2}\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=60000\\.0 dInc=0\\.000 smaBefore=6997[0-9]{2}\\.[0-9] smaAfter=7597[0-9]{2}\\.[0-9] incBefore=[0-9.]+ incAfter=[0-9.]+ ecc=0\\.010[0-9]{3} peAfter=15[12][0-9]{3} apAfter=16[78][0-9]{3} posDelta=(?:59[0-9]|60[0-9])[0-9]{2}\\.[0-9] memory=new",
   "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?Station route reading changed: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=true class=Moved [^\\r\\n]* lock=NotMatched -> the route holds its runs and hides its ghost until the station matches again",
-  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?Station route hold screen message: route='LSD6 Ore Run' id=[^ \\r\\n]+ held text='Supply route LSD6 Ore Run paused: Station B (?:was moved off the orbit the route was recorded to\\. Put it back to resume deliveries|now passes the docking point at a different speed\\. Put it back on its recorded orbit to resume deliveries)\\.'",
+  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?Station route hold screen message: route='LSD6 Ore Run' id=[^ \\r\\n]+ held text='Supply route LSD6 Ore Run paused: Station B (?:was moved off the orbit the route was recorded to \\((?:59|60)\\.[0-9] km off(?:, the ship can follow it up to [0-9.]+ k?m)?[^)]*\\)\\. Put it back to resume deliveries|now passes the docking point at a different speed\\. Put it back on its recorded orbit to resume deliveries)\\.'",
   "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED kind=EndpointLost reason=stop-0-endpoint-station-off-orbit:Moved(?::speed)? shortfall=0 - no run, holdRow=1, ",
   "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?RouteHeld: route [^ \\r\\n]+ kind=EndpointLost detail=stop-0-endpoint-station-off-orbit:Moved(?::speed)? shortfall=0 cycle=cycle-[0-9]+ ut=[0-9.E+]+ - hold row written",
   "(?s)MISSIONMARK label=lsd6-held (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=150\\.0000 actual=1(?:49|50)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=45\\.0000 actual=4[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",

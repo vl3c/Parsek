@@ -622,7 +622,8 @@ namespace Parsek
             StationLiveOrbit live = geometry.ReadStationOrbit(first.Lock.Candidate.StationPid, first.Lock.Candidate.StationGuid);
             reason = TurnsUnevenly;
             // One that starts there leaves with the station as it stands, and hardly ever finds a tilted one turned as its path is.
-            if (live.Found && !(LowOrbitWait.IsRound(live.Elements) && LowOrbitWait.IsLevel(live.Elements)))
+            double pushedShare = LapAt(first.Lock.Meeting, live, planet, first.Lock.Match.PassUT)?.PushedShare ?? 0.0;
+            if (live.Found && !(LowOrbitWait.IsRound(live.Elements, pushedShare) && LowOrbitWait.IsLevel(live.Elements, pushedShare)))
                 return false;
             StationTurn turn = StationTurn.TryBuild(
                 live, first.Lock.Meeting, first.Timing.LivePhaseBiasSeconds, leavesUT, out reason, StationLeaveBlend.MaxGapAtLeaveMeters);
