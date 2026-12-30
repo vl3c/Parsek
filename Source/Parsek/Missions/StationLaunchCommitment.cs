@@ -132,6 +132,15 @@ namespace Parsek
                 runs[missionId] = run;
         }
 
+        /// <summary>What a supply route flew at its last build, whatever times it (<c>MissionLoopUnitBuilder.FinishesItsLostRun</c>):
+        /// beside <see cref="RunOf"/>, which keeps by what its ship set off.</summary>
+        internal static LoopRun RouteRunOf(string missionId, string flight) => RunOf(RouteRunKey(missionId), flight);
+
+        internal static void KeepRouteRun(string missionId, LoopRun run) => KeepRun(RouteRunKey(missionId), run);
+
+        // A mission id holds no line break.
+        private static string RouteRunKey(string missionId) => string.IsNullOrEmpty(missionId) ? null : missionId + "\nrun";
+
         /// <summary>The unit the scenes were handed, where a hand-over made it another one than the kept run's.</summary>
         internal static void KeepDrawnUnit(string missionId, in GhostPlaybackLogic.LoopUnit unit)
         {
@@ -141,8 +150,10 @@ namespace Parsek
 
         internal static void ForgetRun(string missionId)
         {
-            if (missionId != null)
-                runs.Remove(missionId);
+            if (missionId == null)
+                return;
+            runs.Remove(missionId);
+            runs.Remove(RouteRunKey(missionId));
         }
 
         /// <summary>Names a loop's chain of launches by what its flights are counted from: the start of the

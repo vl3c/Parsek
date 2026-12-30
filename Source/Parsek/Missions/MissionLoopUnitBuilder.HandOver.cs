@@ -89,6 +89,9 @@ namespace Parsek
                 // The next change of its stations is judged by the launches the player sees, not by the first build's.
                 StationLaunchCommitment.KeepDrawnUnit(mission.Id, unit);
             }
+            if (!isLoop && FinishesItsLostRun(mission, unit, committed, bodyInfo as IStationGeometrySource, out UnitTiming ending)
+                && !BuildOnce(ending, out unit, out memberArray))
+                return false;
             if (!isLoop)
                 unit = KeepsShipOnItsWay(mission, unit, committed, bodyInfo as IStationGeometrySource);
             // Which build is the last one is known only here, so a loop's chain of launches is announced here:
@@ -377,7 +380,8 @@ namespace Parsek
             string flight = FlightKey(mission, unit, committed);
             StationLaunchCommitment.LoopRun last = StationLaunchCommitment.RunOf(mission.Id, flight)?.OnRowsOf(unit.OwnerIndex);
             bool betweenPlanets = MeetsAStationInItsWindows(unit) || (last != null && MeetsAStationInItsWindows(last.Unit));
-            if (unit.RelaunchSchedule?.IsStationLocked != true && !betweenPlanets)
+            // Pushed, its station may no longer time its launches, or time them for the first time.
+            if (unit.RelaunchSchedule?.IsStationLocked != true && !betweenPlanets && unit.StationApproach == null && last?.Unit.StationApproach == null)
             {
                 StationLaunchCommitment.ForgetRun(mission.Id);
                 return false;
