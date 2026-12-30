@@ -235,7 +235,7 @@ the station by many km) is fitted the same way, by the coast, not by a faster ap
 that the ship slides over to the station in the last two kilometres, as before. The same holds the other way round for the first coast after an undock (BUILT 2026-12-27,
 `StationLeaveCoast.cs`, not flown yet): it starts at the real station, joins the flown path by its end and moves no launch, dock or landing.
 
-**The limit (owner, 2026-12-29; point 1's first sentence, 2 to 6 BUILT 2026-12-29 for the 5 m/s, lanes FFL-164 and FFL-165 owed; "farther while the ship can reach" and the slide of 5 minutes NOT BUILT; on the simulator, tab "Pushed station", seen by him).** It replaces the 500 m of 12-10 and the 2 m/s or 2% of 12-12. His words at 17:36 his time: "docking pushes the station a bit - this is normal in gameplay;
+**The limit (owner, 2026-12-29; point 1's first sentence, 2 to 6 BUILT 2026-12-29 for the 5 m/s, lanes FFL-164 (route) and FFL-165 (loop), first flights owed; "farther while the ship can reach" and the slide of 5 minutes NOT BUILT; on the simulator, tab "Pushed station", seen by him).** It replaces the 500 m of 12-10 and the 2 m/s or 2% of 12-12. His words at 17:36 his time: "docking pushes the station a bit - this is normal in gameplay;
 also while docking some players turn RCS on in the station which changes its orbit a bit.. so maybe we should accept up to 5 m/s changes and +/- 5km changes in orbital
 parameters AP/PE". After an Opus and a Fable analysis on his word he picked at 19:55 "A. Always 5 m/s, farther while the ship can reach":
 
@@ -636,7 +636,7 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
 - A loop from a station round the planet to the moon and back to the same station is timed to that station twice, when it leaves and when
   it docks. A supply route does the same when it brings its cargo to a base on the moon and comes back to that station.
 - When the station a ship is on its way to is moved, that ship flies on to the place it left for; the next launches go where the station is now.
-  Built for loops, and since 12-27 for routes between moons and between stations round one body (section 4), and since 12-29 for a route's ship between planets when the station it LEFT is moved. A station it is still to dock with at another planet it follows:
+  Built for loops (since 12-29 also when a push within the limit leaves the station in place but changes its lap, and with it the launches), and since 12-27 for routes between moons and between stations round one body (section 4), and since 12-29 for a route's ship between planets when the station it LEFT is moved. A station it is still to dock with at another planet it follows:
   the way there is aimed at that station until the dock, so the drawn ship moves when the station does and still docks with it when the cargo is delivered.
   A route's ship keeps the way it left on only until its next dock: docked it is at the real station, and leaves with it. It comes in at that real station, without a step, while that is up to
   50 km from the place it left for, which covers a nudge too small to hold the route; farther off it flies on to that place and is at the station from the dock on.

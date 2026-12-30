@@ -98,6 +98,30 @@ namespace Parsek.Tests
             GhostMapPresence.NoteMapLoopUnits(Units);
         }
 
+        /// <summary>The loop built again at <paramref name="ut"/> in the same game, as when a station's orbit reads differently. It shows
+        /// the run that is finished first, then its own launches: <see cref="FollowBuild"/>.</summary>
+        internal void BuildAgain(double ut)
+        {
+            Assert.True(FurtherShips.Count == 0, "a rebuild on the way is written for one ship");
+            World.BuildUT = World.ClockUT = ut;
+            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, RecordingStore.CommittedTrees.ToList(), Committed, 30.0, World.Bodies,
+                TransitedBodyRotationMode.Loose, false, out built));
+            Show(built.At(ut));
+        }
+
+        private GhostPlaybackLogic.LoopUnit built;
+
+        /// <summary>The unit that plays is over with the run under way.</summary>
+        internal bool FinishesARun => built.MemberIndices != null && !ReferenceEquals(built.RelaunchSchedule, Unit.RelaunchSchedule);
+
+        /// <summary>True when another unit's clock runs from <paramref name="ut"/> on.</summary>
+        internal bool FollowBuild(double ut)
+        {
+            if (built.MemberIndices == null || ReferenceEquals(built.At(ut).RelaunchSchedule, Unit.RelaunchSchedule)) return false;
+            Show(built.At(ut));
+            return true;
+        }
+
         /// <summary>The further ships of a flight that leaves at every window, each on rows of its own, and those that part from
         /// the first on the way and fly on by themselves.</summary>
         internal readonly List<ReplayLaneModel> FurtherShips = new List<ReplayLaneModel>();
