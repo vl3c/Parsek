@@ -107,6 +107,8 @@ namespace Parsek
         private readonly Leg[] legs;
         // Those that end at a station: all but the last one of a ship that flies on, and those down to the ground.
         private readonly int[] docks;
+        // The waits before the landings asked for so far, while the launches are searched; null after that.
+        private Dictionary<(LandingWait, double), (bool, double)> landingsRead;
         // The passes of the station each way from the ground ends at, for one it stands there for; null else.
         private readonly StationNextPass[] fromTheGround;
         // A recorded instant on each part of the path: the docks, the last orbit before a landing, and the stay on the ground.
@@ -243,13 +245,15 @@ namespace Parsek
             Leg[] legs, double daySeconds, double spacingSeconds, double mostGapSeconds, LowOrbitCompanions companions, out string reason,
             double spanSeconds, double askedSpacingSeconds, LandingAfterLaps landing = null, bool fartherOff = false)
         {
+            // Every read asks for the same ways down, and on a slowly turning body one looks through hundreds of laps.
+            var landings = new Dictionary<(LandingWait, double), (bool, double)>();
             TurnedStationsLaunch Within(double meters, bool anyPass) => Read(
                 Array.ConvertAll(legs, l =>
                 {
                     l.From = l.From.LeftWithin(meters);
                     l.To = anyPass ? l.To?.MetAtAnyPass() : l.To;
                     return l;
-                }), daySeconds, spacingSeconds, companions, spanSeconds, askedSpacingSeconds, landing);
+                }), daySeconds, spacingSeconds, companions, spanSeconds, askedSpacingSeconds, landing, landings);
 
             TurnedStationsLaunch grid = fartherOff ? Within(LeftWithinMeters[LeftWithinMeters.Length - 1], true) : Within(0.0, false);
             for (int i = -1; fartherOff && i < LeftWithinMeters.Length - 1 && !double.IsInfinity(grid.MeanGapSeconds); i++)
@@ -268,9 +272,9 @@ namespace Parsek
 
         private static TurnedStationsLaunch Read(
             Leg[] legs, double daySeconds, double spacingSeconds, LowOrbitCompanions companions, double spanSeconds, double askedSpacingSeconds,
-            LandingAfterLaps landing)
+            LandingAfterLaps landing, Dictionary<(LandingWait, double), (bool, double)> landings)
         {
-            var grid = new TurnedStationsLaunch(legs, daySeconds, companions, landing) { AskedSpacingSeconds = askedSpacingSeconds };
+            var grid = new TurnedStationsLaunch(legs, daySeconds, companions, landing) { AskedSpacingSeconds = askedSpacingSeconds, landingsRead = landings };
             // The launch at step 0 is the recorded one, which always fits and tells nothing.
             int good = 0, flown = 0;
             double back = double.NegativeInfinity;
@@ -285,6 +289,7 @@ namespace Parsek
                 back = launch.LeavesAfterSeconds + (launch.LeavesDockedTimeOut
                     ? grid.SpacingAfter(launch, spacingSeconds, spanSeconds) : spacingSeconds + launch.ExtraSeconds);
             }
+            grid.landingsRead = null;
             grid.UsableShare = good / (double)StepsProbed;
             grid.MeanGapSeconds = StepsProbed * grid.PeriodSeconds / flown;
             return grid;
@@ -355,9 +360,17 @@ namespace Parsek
             if (wait == null)
                 return true;
             StationTurn from = legs[Math.Max(0, Array.FindLastIndex(legs, before - 1, l => !double.IsNaN(l.WaitUT)))].From;
-            bool fits = wait.TryRead(late - from.Radians(late) / (2.0 * Math.PI) * daySeconds, 0.0, out seconds, out _);
+            double shift = late - from.Radians(late) / (2.0 * Math.PI) * daySeconds;
+            if (landingsRead != null && landingsRead.TryGetValue((wait, shift), out (bool Fits, double Seconds) known))
+            {
+                seconds = known.Seconds;
+                return known.Fits;
+            }
+            bool fits = wait.TryRead(shift, 0.0, out seconds, out _);
             if (!(seconds > 0.0))
                 seconds = 0.0;
+            if (landingsRead != null)
+                landingsRead[(wait, shift)] = (fits, seconds);
             return fits;
         }
 

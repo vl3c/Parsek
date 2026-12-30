@@ -46,6 +46,9 @@ namespace Parsek.Tests.LoopRules
             ["K, ground, L, C"] = () => new[] { K, G, L, C },
             ["pad, K, ground, L"] = () => new[] { Pad, K, G, L },
             ["pad, K, L, ground, C"] = () => new[] { Pad, K, L, G, C },
+            ["pad, K, L, ground, L"] = () => new[] { Pad, K, L, G, Stop.Again("L") },
+            ["Mun, K, L, ground, L"] = () => new[]
+                { Stop.Station("K", "Mun", 100e3), Stop.Station("L", "Mun", 170e3), Stop.Ground("Mun", 0.0, 60.0), Stop.Again("L") },
             ["pad, K, ground, L, ground"] = () => new[] { Pad, K, G, L, Pad },
             ["K, L, ground, C, ground"] = () => new[] { K, L, G, C, Pad },
             ["K, L, ground, C, orbit"] = () => new[] { K, L, G, C, Stop.Orbit("Kerbin", 100e3, 2) },
@@ -57,7 +60,7 @@ namespace Parsek.Tests.LoopRules
 
         // A run ends at its last dock with the station it was at before the landing, so as a route that one never comes down.
         public static IEnumerable<object[]> LoopsAndRoutes => Flights.Keys.SelectMany(k => new[] { new object[] { k, false }, new object[] { k, true } })
-            .Where(x => !(x[0].Equals("K, L, ground, L") && x[1].Equals(true)));
+            .Where(x => !(((string)x[0]).EndsWith("K, L, ground, L", StringComparison.Ordinal) && x[1].Equals(true)));
 
         private LoopFlight Play(string flight, bool asRoute)
         {
@@ -86,8 +89,10 @@ namespace Parsek.Tests.LoopRules
         [MemberData(nameof(LoopsAndRoutes))]
         public void EveryDockAndLandingAreMet_NothingJumps_AndItLeavesOften(string flight, bool asRoute)
         {
-            // From a stretched orbit no coast takes up some of the ways down (todo LOOP-WAY-DOWN-STEPS-BEHIND-SEVERAL-STATIONS).
-            AuditResult audit = MeetsAll(Play(flight, asRoute), flight.StartsWith("stretched", StringComparison.Ordinal) ? 20000.0 : 20.0);
+            // From a stretched orbit, or a low one of the Mun, no coast takes up some of the ways down (todo
+            // LOOP-WAY-DOWN-STEPS-BEHIND-SEVERAL-STATIONS).
+            double jump = flight.StartsWith("stretched", StringComparison.Ordinal) ? 20000.0 : flight.StartsWith("Mun", StringComparison.Ordinal) ? 5000.0 : 20.0;
+            AuditResult audit = MeetsAll(Play(flight, asRoute), jump);
             Assert.InRange((audit.Launches[3].LaunchUT - audit.Launches[0].LaunchUT) / 3.0, 0.0, 10.0 * Day);
             Assert.Contains(log, x => x.Contains("Launch plan:") && x.Contains("method=ground-on-the-way"));
         }
@@ -191,6 +196,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("K, L, ground, C", 0.4)]
         [InlineData("K, L, ground, C", 0.7)]
         [InlineData("pad, K, L, ground, C", 0.7)]
+        [InlineData("pad, K, L, ground, L", 0.5)]
         public void ShipsUnderWayAtTheUpdate_FinishAsTheyStarted_AndTheNextOnesMeetAll(string flight, double updatedAt)
         {
             LoopFlight l = Play(flight, false);
@@ -219,6 +225,8 @@ namespace Parsek.Tests.LoopRules
                 }
             }
             Assert.True(seen > 5, "seen: " + seen);
+            // Its earlier timing reads the flight without the bodies: a reader that throws there leaves it another timing than it had.
+            Assert.DoesNotContain(log, x => x.Contains("Mission trip:") && !x.Contains("problem=none"));
             Assert.True(GhostPlaybackLogic.NextLoopLaunchUT(after.Unit, updatedUT) >= after.Unit.EarlierRun.UntilUT);
         }
 

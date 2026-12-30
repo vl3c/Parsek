@@ -287,8 +287,11 @@ namespace Parsek
             MissionTripStop last = trip.Stops.Count > 0 ? trip.Stops[trip.Stops.Count - 1] : null;
             string home = null, away = null;
             bool again = last != null && ReferenceEquals(last.Station, station);
-            bool comesBack = again && (FlewToAnotherBody(bp, last.UndockUT, out home, out away) || (LeftAnotherStation(trip, station) && CameDown(bp, last.UndockUT)))
-                && TripTiming.PartsDocksBackAt(partsDocksBackBy, home);
+            // Read without the bodies, a flight on its earlier timing has every dock back as part of the one before.
+            bool comesBack = again && partsDocksBackBy != null
+                && (FlewToAnotherBody(bp, last.UndockUT, out home, out away)
+                    ? TripTiming.PartsDocksBackAt(partsDocksBackBy, home)
+                    : LeftAnotherStation(trip, station) && CameDown(bp, last.UndockUT));
             if (again && !comesBack)
             {
                 last.Docks++;
