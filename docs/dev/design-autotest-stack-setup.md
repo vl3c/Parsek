@@ -1315,6 +1315,21 @@ Each: trigger -> expected behavior -> v1 or deferred.
   settings.cfg, copy the DLL, and DELETE the MM cache; aimed at the dev tree they
   would corrupt the clone source. v1 (guard is live; the destructive primitives
   it protects are the deferred live phases).
+- **EC-17 A mod left behind by an earlier provision.** Trigger: a mod was taken out
+  of a profile (or its folder or DLL changed name), and a copy made before that still
+  holds it. CLONE and INSTALL place what the profile names and touch nothing else, so
+  KSP loads the old mod and the lane flies another mod set than its profile says
+  (2026-12-29: `modded-scrapyard` kept ProbesBeforeCrew and CommunityTechTree, PP-170
+  INVALID twice). Expected: right after PREFLIGHT, before any write to the game, a
+  provision (`--dry-run` and `--repair` too) refuses and names each one. It moves and
+  deletes nothing: the folder may belong to another branch's profile. Move it out of
+  GameData, for example to `logs/provision-leftovers/<copy>/`, and provision again.
+  What counts (`provlib.leftover_gamedata_entries`): an entry of GameData the profile
+  does not name that is or holds a `.dll` or `.cfg` outside PluginData, so what KSP and
+  mods write themselves (the ModuleManager cache, `ScattererAtmosphereCache`) does not;
+  and in a folder several pins share (`SpaceY`), only a path another pin declares.
+  `provision.py --check-leftovers` lists them for every copy at once; it only reads and
+  takes no lock.
 
 ## What Doesn't Change
 
