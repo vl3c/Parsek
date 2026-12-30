@@ -352,6 +352,8 @@ _MODULE = _allowed(
     # Konstruction and Wild Blue.
     "transformDeltas variantApplied variantIndex isVisible decalURL isReversed nameTagURL "
     "currentOptionIndex showBracing showClosedMesh red green blue level "
+    # KIU Pack.
+    "segments heightSegments railPositions hookRopePairs animatedExtraHookIds "
     # The mod modules' own (ModPartModuleTable, KerBalloonModule).
     "actuatorSpeed AnimationSpeed animSpeed controlAuthority currentPosition "
     "currentRotationAngle decalsVisible experimentLimit experimentsLimit flapSpeed hasBurst "
@@ -360,6 +362,8 @@ _MODULE = _allowed(
     "meshesVisible PartialDeployPercentage pitchaxis primaryDeployLimit primaryPanelIndex "
     "rollaxis rotationDegPerSec rotationState targetPosition travelDistance turbineMinRPS "
     "turbineStateID velocityMetersPerSec yawaxis "
+    "targetXTransFrame targetYTransFrame targetXRotFrame targetYRotFrame animationComplete "
+    "animPosition bottomProgress topProgress prepareProgress releaseProgress bufferElapsed "
     # The two values of a Textures Unlimited paint (PartPaint.Rows).
     "currentTextureSet persistentData",
     COLORZONE_DATA=_allowed("Name PrimarySwatch SecondarySwatch"),

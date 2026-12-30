@@ -24541,6 +24541,111 @@ class PartParityStationMovingLanesShapeTests(unittest.TestCase):
                 self.assertEqual(1, sum(bool(re.search(p, line)) for p in required))
 
 
+class PartParityKiuLanesShapeTests(unittest.TestCase):
+    """PP-144 to PP-146 (todo KIU-PACK-SUPPORT): the parts of the KIU Pack on modded-kiu, stowed,
+    with longer tanks, opened, in motion and at work, report-only."""
+
+    # Lane -> {label: (selection, run steps)}; then the lines the game writes on a good run.
+    LANES = {
+        "PP-144-part-parity-kiu-stowed.toml": {
+            "pp144": ({"skins": "all"}, 3), "pp144s": ({"skins": "shaped"}, 1)},
+        "PP-145-part-parity-kiu-states.toml": {
+            "pp145": ({"states": "all"}, 2), "pp145m": ({"motion": "all"}, 2)},
+        "PP-146-part-parity-kiu-fx.toml": {"pp146": ({"fx": "all"}, 4)},
+    }
+    FX = ("[Parsek][VERBOSE][PartParity] case x: authored FX vessel part=KCLV.ZQ-3.Engine family=plume "
+          "state=full module=ModuleEnginesFX midx=3 engineId=TQ12A_V3_Stock_Mode%d multiMode=false ")
+    LINES = {
+        "PP-144-part-parity-kiu-stowed.toml": [
+            "[Parsek][VERBOSE][GhostVisual]     Configurable tank 'KCLV.CZ-10B.Stage1.Tank' pid=100000: "
+            "segments=5 bottom=-3.00 top=2.00"],
+        "PP-145-part-parity-kiu-states.toml": [
+            "[Parsek][INFO][PartParity] state cases: states=all contexts=none install=110 (",
+            "[Parsek][INFO][PartParity] motion cases: motion=all contexts=none install=70 ("],
+        "PP-146-part-parity-kiu-fx.toml": [
+            "[Parsek][INFO][PartParity] fx cases: fx=all contexts=none install=135 (", FX % 1, FX % 9],
+    }
+
+    def test_each_lane_sweeps_the_pack_in_resumable_steps(self):
+        for name, labels in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-kiu", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual("fixtures/saves/eva2-lko-crewed", spec["fixture"]["saveTemplate"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual(list(labels), partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
+                for label, (selection, runs) in labels.items():
+                    mine = [s for s in sweeps if s["args"]["label"] == label]
+                    reset = selection if "motion" in selection else {}
+                    self.assertEqual(dict(reset, label=label, op="reset"), mine[0]["args"])
+                    self.assertEqual(runs, len(mine[1:]), label)
+                    for step in mine[1:]:
+                        args = dict(step["args"])
+                        self.assertEqual(int(args.pop("maxSeconds")) + 60, step["budget"])
+                        self.assertEqual(dict(selection, source="KIU", label=label, op="run",
+                                              controls="true"), args)
+                total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+                self.assertEqual("none", spec["retry"]["policy"])
+                self.assertEqual(0, spec["expectations"]["recordings"]["count"]["max"])
+
+    def test_every_pin_matches_one_line_of_a_good_run(self):
+        for name, labels in self.LANES.items():
+            with self.subTest(lane=name):
+                contracts = load_spec(name)["expectations"]["logContracts"]
+                lines = list(self.LINES[name])
+                for label in labels:
+                    lines.append("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                                 "label=%s done=true next=78 cases=78 complete=78 crashed=0 "
+                                 "setupFaults=0 controls=ok wall=301.4" % (label, label))
+                    lines.append("[Parsek][INFO][TestCommands] partparitysweep complete label=%s "
+                                 "elapsed=301.6s label=%s done=true next=78" % (label, label))
+                self.assertEqual(len(lines), len(contracts["required"]))
+                for line in lines:
+                    self.assertEqual(1, sum(bool(re.search(p, line)) for p in contracts["required"]), line)
+                    self.assertFalse(any(re.search(p, line) for p in contracts["forbidden"]))
+                unfinished = [l.replace("done=true", "done=false") for l in lines if "done=true" in l]
+                self.assertFalse(any(re.search(p, l) for p in contracts["required"] for l in unfinished))
+
+
+class KiuTowerAndNetLaneShapeTests(unittest.TestCase):
+    """PP-156 (todo KIU-PACK-SUPPORT): one in-game batch of two cells on modded-kiu."""
+
+    LINES = [
+        "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=KiuPack scene=FLIGHT",
+        "[Parsek][VERBOSE][GhostVisual]     Extensible mast 'KCLV.CZ-10B.Launch.Erector' pid=3051: "
+        "segments=15 rise=6.50 sections=3",
+        "[Parsek][VERBOSE][GhostVisual]     Recovery net 'KIU.LHZ': plane=66.5 rails=-2.80,2.80,-2.80,2.80 "
+        "carriages=8 hooks=4 caughtParts=5 sink=11.56",
+        "[Parsek][VERBOSE][Spawner] Regenerated vessel identity: pid=1, 6 part(s) regenerated, "
+        "0 old PID(s) cleaned from registry scienceDataRemapped=0 netRecoveryRemapped=9 x",
+        "[Parsek][INFO][TestRunner] KIU Pack tower replayed, released: real=210 ghost=210 worst=0.001 m misses=0",
+        "[Parsek][INFO][TestRunner] KIU Pack catch as saved: cables worst=0.012 m elapsed=2.60 s",
+        "[Parsek][INFO][TestRunner] KIU Pack: a put-back booster was let go, parts=5",
+    ]
+
+    def test_the_lane_runs_the_batch_and_records_nothing(self):
+        spec = load_spec("PP-156-kiu-tower-and-net.toml")
+        self.assertEqual("modded-kiu", spec["instanceProfile"])
+        self.assertEqual("operator", spec["tier"])
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertEqual([{"category": "KiuPack"}],
+                         [s["args"] for s in spec["driver"]["steps"] if s["cmd"] == "RunTests"])
+        total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        self.assertEqual(0, spec["expectations"]["recordings"]["count"]["max"])
+
+    def test_every_pin_matches_one_line_of_a_good_run(self):
+        contracts = load_spec("PP-156-kiu-tower-and-net.toml")["expectations"]["logContracts"]
+        self.assertEqual(len(self.LINES), len(contracts["required"]))
+        for line in self.LINES:
+            self.assertEqual(1, sum(bool(re.search(p, line)) for p in contracts["required"]), line)
+            self.assertFalse(any(re.search(p, line) for p in contracts["forbidden"]), line)
+
+
 class PartParityFirespitterPoseLanesShapeTests(unittest.TestCase):
     """PP-70 and PP-71 (todo FIRESPITTER-WINGS): the parts Firespitter moves by code, in motion and
     at their end poses, report-only. Both also require one flap and one air brake case that reached

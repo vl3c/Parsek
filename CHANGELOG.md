@@ -57,6 +57,8 @@ Not released yet.
 
 Not released yet.
 
+- **KIU Pack on replays:** longer tanks, all engine flames, the moving launch tower and a booster in
+  the net; one on a ship Parsek put back can be let go. (KIU-PACK-SUPPORT)
 - **A flight can no longer be re-flown once one of its kerbals has flown again,** so nobody is in
   two places. The crew list says it before you seat them. (DESIGN-REVIEW-2026-12-23)
 - **Ships come back exactly where they stood, base modules close together too,** and on the nearest
@@ -239,6 +241,8 @@ Not released yet.
   cut. (LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT)
 - **A looped flight to a moon no longer misses it** because its own lander, crew or a rescue ship it
   brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
+- **A looped flight that docks with a Kerbin station before the Mun or another planet** meets it on
+  every launch, on the way back too, and no longer jumps on the way. (MOON-TURN)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way
@@ -450,6 +454,7 @@ Not released yet.
   ship that was there before it. (DESIGN-REVIEW-2026-12-23)
 - **Time jumps stop at alarms, as time warp does:** Fast-Forward, every Warp to and Real Spawn
   Control end just before one; press again to go on. (DESIGN-REVIEW-2026-12-23)
+- **The Parsek toolbar icon is redrawn,** with clearer lines and a larger blue circle.
 
 ## 1.0.6
 

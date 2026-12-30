@@ -62,6 +62,7 @@ namespace Parsek
         private readonly HashSet<string> open = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<MissionTripStation> stations = new List<MissionTripStation>();
         private string problem;
+        private IBodyInfo partsDocksBackBy;
 
         private MissionTripReader(RecordingTree tree)
         {
@@ -91,12 +92,13 @@ namespace Parsek
         /// <summary>
         /// The trip of the tree's recordings that <paramref name="memberWindows"/> (indices into
         /// <paramref name="committed"/>) draws; members of another tree are left out. Null when the
-        /// tree has no drawn recording of the mission's own ships.
+        /// tree has no drawn recording of the mission's own ships. With <paramref name="partsDocksBackBy"/> a dock back at
+        /// one station after a flight to another body is a stop of its own (<see cref="TripTiming.PartsDocksBackAt"/>).
         /// </summary>
         internal static MissionTrip Read(
             RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            IReadOnlyList<Recording> committed)
+            IReadOnlyList<Recording> committed, IBodyInfo partsDocksBackBy = null)
         {
             if (tree?.Recordings == null || memberWindows == null || committed == null)
                 return null;
@@ -108,7 +110,7 @@ namespace Parsek
                     && tree.Recordings.ContainsKey(rec.RecordingId))
                     windows[rec.RecordingId] = kv.Value;
             }
-            return windows.Count == 0 ? null : new MissionTripReader(tree).Read(windows);
+            return windows.Count == 0 ? null : new MissionTripReader(tree) { partsDocksBackBy = partsDocksBackBy }.Read(windows);
         }
 
         /// <summary>The ships that came with the flight of <paramref name="tree"/>; null for none. Pure.</summary>
@@ -283,7 +285,10 @@ namespace Parsek
         private void AddDock(MissionTrip trip, BranchPoint bp, MissionTripStation station)
         {
             MissionTripStop last = trip.Stops.Count > 0 ? trip.Stops[trip.Stops.Count - 1] : null;
-            if (last != null && ReferenceEquals(last.Station, station))
+            string home = null, away = null;
+            bool again = last != null && ReferenceEquals(last.Station, station);
+            bool comesBack = again && FlewToAnotherBody(bp, last.UndockUT, out home, out away) && TripTiming.PartsDocksBackAt(partsDocksBackBy, home);
+            if (again && !comesBack)
             {
                 last.Docks++;
                 if (!double.IsNaN(last.UndockUT))
@@ -300,7 +305,28 @@ namespace Parsek
                 StationGuid = guid,
                 DockUT = bp.UT,
                 OnGround = stack != null && IsGround(stack),
+                ComesBack = comesBack,
+                ComesBackFromAMoon = comesBack && string.Equals(partsDocksBackBy.ReferenceBodyName(away), home, StringComparison.Ordinal),
             });
+        }
+
+        // The ship that docks here round `home` was at another body since `sinceUT`, last at `away`: it comes back from a trip of
+        // its own, and nothing holds the station to where it left it.
+        private bool FlewToAnotherBody(BranchPoint dock, double sinceUT, out string home, out string away)
+        {
+            home = away = null;
+            if (partsDocksBackBy == null || double.IsNaN(sinceUT))
+                return false;
+            foreach (Recording parent in RecordingsOf(dock.ParentRecordingIds))
+                for (Recording rec = ContentsOf(parent).Own ? parent : null; rec != null && rec.EndUT > sinceUT; rec = BeforeIt(rec))
+                    for (int i = (rec.OrbitSegments?.Count ?? 0) - 1; i >= 0 && rec.OrbitSegments[i].endUT > sinceUT; i--)
+                        if (!string.Equals(home = home ?? rec.OrbitSegments[i].bodyName, away = rec.OrbitSegments[i].bodyName, StringComparison.Ordinal))
+                            return true;
+            return false;
+
+            Recording BeforeIt(Recording rec)
+                => RecordingsOf(Find(rec.ParentBranchPointId)?.ParentRecordingIds).Find(p => p.StartUT < rec.StartUT && ContentsOf(p).Own)
+                    ?? (EarlierPieceOf(rec) is Recording piece && piece.StartUT < rec.StartUT ? piece : null);
         }
 
         // The pid and guid the station docked with: the dock's target, else its own recording.

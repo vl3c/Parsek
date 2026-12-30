@@ -197,6 +197,19 @@ namespace Parsek.Tests
             Assert.Equal(before + 1, rig.Charges);
         }
 
+        // The pulse engines are ModuleEnginesFX, so no engine of the part owns the old part flames
+        // (LegacyFxModuleIndex is -1) and the first one is asked for its model's emitters before it is left out.
+        [Fact]
+        public void AnEngineWithNoOldPartFlames_IsStillAskedForItsModelsEmitters()
+        {
+            string code = SourceScanText.ReadCode(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", "EngineFxBuilder.cs"));
+            int branch = code.IndexOf("if (moduleIndex != legacyModule)", StringComparison.Ordinal);
+            int pulsed = code.IndexOf("if (moduleIndex == 0 && AddPulsedModelEmitters(", StringComparison.Ordinal);
+            int left = code.IndexOf("engine-legacy-handled-", StringComparison.Ordinal);
+            Assert.True(branch > 0 && pulsed > branch && left > pulsed);
+        }
+
         [Fact]
         public void TheBinder_GivesAnEngineItsSail()
         {

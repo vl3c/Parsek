@@ -21,14 +21,15 @@
       }
     },
     "pp67": {
-      "runs": ["2026-12-29_1122_PP-67-part-parity-usi-states", "2026-12-29_1142_PP-67-part-parity-usi-states"],
-      "writtenUtc": "2026-12-29T17:34:49Z",
+      "runs": ["2026-12-29_1122_PP-67-part-parity-usi-states", "2026-12-29_1142_PP-67-part-parity-usi-states", "2026-12-30_1251_PP-67-part-parity-usi-states"],
+      "writtenUtc": "2026-12-30T13:08:53Z",
       "cases": 166,
       "notRun": [],
       "judged": {},
       "why": {
         "atlas.harvester.*": "an empty deploy clip, so the test finds no pose to compare; the pictures match (USI-KONSTRUCTION-AND-MKS)",
         "ha.jaw*": "an empty deploy clip, so the test finds no pose to compare; the pictures match (USI-FOUNDRIES-PARTS)",
+        "minisub.radialballast*": "the two end caps share surfaces, so the graphics card picks one or the other (USI-FOUNDRIES-PARTS)",
         "ranger.sifter*": "an empty deploy clip, so the test finds no pose to compare; the pictures match (USI-KONSTRUCTION-AND-MKS)"
       },
       "fails": {
@@ -37,6 +38,7 @@
         "atlas.harvester.sm--default--deployed--cc1e3b9b": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
         "atlas.harvester.sm.a--default--deployed--436496e4": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
         "ha.jaw--default--deployed--4844ea9f": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
+        "minisub.radialballast--default--stowed--stacked--faeb1611": {"color-blob": 3.7},
         "ranger.sifter--default--deployed--9118d83c": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null}
       }
     },

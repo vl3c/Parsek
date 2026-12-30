@@ -101,6 +101,20 @@ namespace Parsek.Tests
             Assert.Equal("2", m[5].GetValue("selectedEngine"));
         }
 
+        // KIU Pack's Zhuque-3 cluster: the mod runs the engine of the saved mode and shuts the others down.
+        [Fact]
+        public void ClusterMode_IsTheCasesEngine()
+        {
+            ConfigNode config = Part(Module(EngineModeClusterPlan.ModuleName));
+            ConfigNode saved = Part(Module(EngineModeClusterPlan.ModuleName, "currentMode", "9"));
+            Assert.True(PartParityFxEngineCharge.AuthorClusterMode(config, saved, "TQ12A_V3_Stock_Mode3"));
+            Assert.Equal("3", saved.GetNode("MODULE").GetValue("currentMode"));
+            Assert.False(PartParityFxEngineCharge.AuthorClusterMode(config, saved, "other"));
+            Assert.False(PartParityFxEngineCharge.AuthorClusterMode(config, saved, null));
+            Assert.False(PartParityFxEngineCharge.AuthorClusterMode(Part(), saved, "TQ12A_V3_Stock_Mode5"));
+            Assert.Equal("3", saved.GetNode("MODULE").GetValue("currentMode"));
+        }
+
         [Fact]
         public void EngineChoice_IsNotAuthoredWithoutTheSwitch()
         {

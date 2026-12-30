@@ -228,7 +228,8 @@ namespace Parsek.TestCommands
                 PartParityFxEngineCharge.AuthorModule(info.partConfig, modName, mn);
             });
             bool chosen = o.Family == PartParityFxRules.FamilyPlume
-                && PartParityFxEngineCharge.AuthorEngineChoice(info.partConfig, subject, o.RecorderKeyIndex);
+                && (PartParityFxEngineCharge.AuthorEngineChoice(info.partConfig, subject, o.RecorderKeyIndex)
+                    || PartParityFxEngineCharge.AuthorClusterMode(info.partConfig, subject, o.EngineId));
             List<string> fuels = PartParityFxEngineCharge.ReactorFuels(info.partConfig);
             foreach (string fuel in fuels)
                 PartParityStateDriver.AddResource(subject, fuel, PartParityFxEngineCharge.FuelAmount);

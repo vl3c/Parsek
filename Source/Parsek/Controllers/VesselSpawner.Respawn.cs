@@ -377,6 +377,8 @@ namespace Parsek
             int frozenCrewRemapped = FrozenCrewSnapshot.RemapPartUids(spawnNode, uidMap);
             // Background Resource Processing names its tanks and converters' parts by flightID.
             int backgroundRemapped = BackgroundResourceBridge.RemapFlightIds(spawnNode, uidMap);
+            // A booster hanging in the KIU Pack's net: without them it can never be let go.
+            int netRecoveryRemapped = VesselSnapshotOps.RemapNetRecoveryIds(spawnNode, pidMap, uidMap);
             // A kerbal's KSP Tethers line names the part it is clipped to by both ids.
             int linesKept = KspTethersSpawn.RemapLines(spawnNode, uidMap, pidMap, ReadLivePartPids);
             int dockRowsCopied = VesselNameStore.CopyDockAbsorbsForUidMap(uidMap,
@@ -389,6 +391,7 @@ namespace Parsek
                 $", dockRefsRemapped={dockRefsRemapped} seatOccupantsRemapped={seatOccupantsRemapped}" +
                 $" scienceDataRemapped={scienceDataRemapped} frozenCrewRemapped={frozenCrewRemapped}" +
                 (backgroundRemapped > 0 ? $" backgroundRemapped={backgroundRemapped}" : "") +
+                (netRecoveryRemapped > 0 ? $" netRecoveryRemapped={netRecoveryRemapped}" : "") +
                 (linesKept > 0 ? $" linesKept={linesKept}" : "") +
                 $" dockAbsorbRowsCopied={dockRowsCopied}" +
                 $" launchNumbersKept={VesselSnapshotOps.DescribeLaunchNumbers(spawnNode)} launchCounter={game.launchID}" +

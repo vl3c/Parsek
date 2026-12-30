@@ -2,6 +2,8 @@ namespace Parsek
 {
     internal static partial class MissionLoopUnitBuilder
     {
+        private const string WholePeriods = "whole-periods";
+
         /// <summary>
         /// The one table that decides when a looped mission or a supply route launches
         /// (<see cref="LaunchPlanner"/>), the first method that applies wins. A flight that waits for long comes first: every row after it plays that wait
@@ -36,7 +38,7 @@ namespace Parsek
                 "planet-to-own-moon", "planet-to-tilted-moon", "moon-to-moon"),
             new LaunchMethod("tour", TimeByTour,
                 "fits-no-rule"),
-            new LaunchMethod("whole-periods", TimeByWholePeriods,
+            new LaunchMethod(WholePeriods, TimeByWholePeriods,
                 "ground-to-orbit", "ground-to-station", "station-to-station", "next-station", "orbit-to-landing",
                 "planet-to-own-moon", "moon-to-moon", "planet-to-tilted-moon"),
             new LaunchMethod("between-planets", TimeBetweenPlanets,
