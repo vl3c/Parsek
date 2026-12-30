@@ -351,7 +351,7 @@ namespace Parsek.Tests
                 source("Recording/FlightRecorder.cs"));
             Assert.Contains("recorder?.TickToolLook(Time.realtimeSinceStartup);", source("Controllers/ParsekFlight.cs"));
             string loads = source("Controllers/ParsekScenario.OffTimeline.cs");
-            Assert.Equal(2, Regex.Matches(loads, @"if \(RaceGate\.HasRaceMark\) CheatSwitchMemory\.Remember\(\); OffTimelineMode\.Enter\(").Count);
+            Assert.Equal(3, Regex.Matches(loads, @"if \(RaceGate\.HasRaceMark\) CheatSwitchMemory\.Remember\(\); OffTimelineMode\.Enter\(").Count);
             Assert.Equal(2, Regex.Matches(loads, @"CheatSwitchMemory\.PutBack\(").Count);
             Assert.Contains("OffTimelineMode.Clear(\"main-menu\"); CheatSwitchMemory.PutBack(\"main-menu\");", source("Controllers/ParsekScenario.SceneTransitions.cs"));
         }

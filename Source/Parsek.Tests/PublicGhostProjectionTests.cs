@@ -289,6 +289,7 @@ namespace Parsek.Tests
                 + "Flag1TexturePath = Tundra/logo\nFlagNote = secret\n}\n"
                 + "MODULE\n{\nname = ModuleSimpleAdjustableFairing\ndeployed = True\nnumSegments = 4\n}\n"
                 + "MODULE\n{\nname = FSpropellerTweak\nbladeNumber = 5\nbladeLengthSlider = 1.5\nengineLengthSlider = 0.5\n}\n"
+                + "MODULE\n{\nname = " + KspWheelModule.SidedModelModuleName + "\n" + ProceduralPartShape.MirroredKey + " = True\n}\n"
                 + "MODULE\n{\nname = ModuleKPBSModelSwitch\nnumModel = 2\n}\n"
                 + "MODULE\n{\nname = ModuleKPBSMeshToggle\ntransformsVisible = False\n}\n"
                 + "MODULE\n{\nname = FSanimateManually\ninvertMotion = True\n}\n"
@@ -303,6 +304,7 @@ namespace Parsek.Tests
                 "bladeNumber = 5", "bladeLengthSlider = 1.5", "engineLengthSlider = 0.5", "invertMotion = True",
                 "numModel = 2", "transformsVisible = False",
                 "EngineIgnited = True", "flameout = True", "isJettisoned = True", "parsekPanelKept = True",
+                "isClone = True",
             })
                 Assert.Contains("\t" + kept + "\n", shared);
         }

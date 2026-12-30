@@ -46,7 +46,7 @@ namespace Parsek.Tests
             "RunSpawnDeathChecks", "FlushDeferredSpawns", "RetryHeldGhostSpawns",
             // The network, the own lane's map vessels, markers and labels, loops and routes.
             "GhostCommNetManager", "DriveGhostCommNet", "CheckPendingMapVessels", "CoastLineEndGhost", "SetLoopUnits", "Reaim",
-            "DriveMissionLoopUnits", "DriveMapPresence", "ParsekFlightMapMarkers", "DrawGhostLabels",
+            "DriveMissionLoopUnits", "DriveMapPresence", "ParsekFlightMapMarkers",
             // A rival's loop is a few numbers of his standing; the code that plans and draws the player's own knows nothing of it.
             "LoopUnit", "LoopTails", "PlainLoop", "PlannedLoops", "PlaybackRows", "LaunchList", "LaunchStretch", "DrawnLaunch",
             // The player's own recordings, career and replay state.

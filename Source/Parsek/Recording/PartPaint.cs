@@ -134,7 +134,10 @@ namespace Parsek
                 }
                 if (place.Length != 3 || !int.TryParse(place[1], System.Globalization.NumberStyles.None,
                     System.Globalization.CultureInfo.InvariantCulture, out int number)) return null;
-                ConfigNode module = ModuleOf(painted, place[0], number);
+                // The text can come from a rival's file, whose craft was looked through before: nothing but paint.
+                PartPaintRow row = RowOf(place[0]);
+                ConfigNode module = row != null && Array.IndexOf(row.Keys, place[2]) >= 0
+                    ? ModuleOf(painted, place[0], number) : null;
                 if (module == null) continue;
                 module.SetValue(place[2], value, true);
                 written++;

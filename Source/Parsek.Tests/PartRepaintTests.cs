@@ -124,6 +124,21 @@ namespace Parsek.Tests
         public void ATextThePartCannotWear_PaintsNothing(string text)
             => Assert.Null(PartPaint.Painted(Part(Switch("Plain", "0;")), text));
 
+        // catches: a hand-made text in a rival's file that gives a procedural part of the craft a size no file may hold.
+        [Theory]
+        [InlineData("TexturesUnlimited|ProceduralShapePolygon 0 cornerCount=1000000")]
+        [InlineData("TexturesUnlimited|KSPTextureSwitch 0 name=ProceduralShapePolygon")]
+        [InlineData("TexturesUnlimited|KSPTextureSwitch 0 cornerCount=1000000")]
+        public void ATextThatIsMoreThanPaint_WritesNothing(string text)
+        {
+            ConfigNode part = Part(Switch("Plain", "0;"), Module("ProceduralShapePolygon", "cornerCount", "8", "length", "4"));
+            Assert.Null(PartPaint.Painted(part, text));
+            ConfigNode painted = PartPaint.Painted(part, text + "|KSPTextureSwitch 0 currentTextureSet=Metal");
+            Assert.Equal(new[] { "KSPTextureSwitch", "ProceduralShapePolygon" }, painted.GetNodes("MODULE").Select(m => m.GetValue("name")));
+            Assert.Equal("Metal 8", painted.GetNodes("MODULE")[0].GetValue("currentTextureSet") + " " + painted.GetNodes("MODULE")[1].GetValue("cornerCount"));
+            Assert.Null(painted.GetNodes("MODULE")[0].GetValue("cornerCount"));
+        }
+
         // ---- one event per finished repaint -----------------------------------
 
         private static List<PartEvent> Steps(string start, params (double ut, string text)[] polls)

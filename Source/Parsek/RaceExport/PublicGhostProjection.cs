@@ -108,7 +108,7 @@ namespace Parsek
                 "blinkEnabled", "onMillis", "offMillis",
                 // KSPWheel (KspWheelSpec): which way a gear faces and how it was set up.
                 "springRating", "invertTrackTexture", "steeringLocked", "steeringLimit", "isFlipped",
-                "strutRotation", "wheelRotation", "strutExtension", "ControlValue",
+                "strutRotation", "wheelRotation", "strutExtension", "ControlValue", "isClone",
                 // Konstruction: how far a crane's, a claw's or a wheel's own parts have gone (KonstructionServo).
                 "transformDeltas",
                 // Wild Blue: the shown meshes, a decal's and a name tag's picture, a lamp's colour and strength.

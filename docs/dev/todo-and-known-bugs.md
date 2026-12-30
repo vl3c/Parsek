@@ -3848,14 +3848,15 @@ Konstruction's arms. A shared craft holds only the values on `PublicGhostProject
 ship showed each such part's first look. The list has them now. The fields of a mod's module come from
 `ModPartModuleTable`, and `FieldsOf` had missed some that the ghost reads of a saved craft: where a docking ring or a lab
 arm stands, how far a drill or a centrifuge was set to open, a wing's own speeds, a balloon's state.
-`TheFieldsOfAModModule_ComeFromItsTable` now fails when the readers of a saved pose name a field the list lacks.
+`TheFieldsOfAModModule_ComeFromItsTable` now fails when the readers of a saved pose name a field the list lacks. A paint that comes from a rival's file writes paint values only (`PartPaint.Painted`), so it
+cannot give a procedural part a size the craft's own check refuses. The mirrored side of a KSPWheel gear is shared too.
 
 ---
 
 ## MP-KRASH-PRACTICE: a KRASH practice flight in a multiplayer game was never tried [OPEN, minor; filed 2026-12-30]
 
 Parsek is off during a practice (design-teleport-test-mode.md 14), so nothing of it is shared or scored, and KRASH puts
-the save back when it ends. By the code the race pauses as after a load fault and goes on by itself. No lane flies it.
+the save back when it ends. By the code the race pauses as after a load fault and goes on by itself; the game's own cheat switches come back with it. No lane flies it.
 
 ---
 

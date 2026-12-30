@@ -133,6 +133,8 @@ namespace Parsek
                     // The player pressed KRASH's own button a moment ago, so only a game opened on a
                     // practice left running says anything. Its stores are not the timeline's yet.
                     bool opensGame = !initialLoadDone;
+                    if (RaceGate.HasRaceMark)
+                        CheatSwitchMemory.Remember();
                     OffTimelineMode.Enter(folder, OffTimelineMode.PracticeReturnSaveName, startUT,
                         opensGame ? "game opened in a KRASH practice flight" : "KRASH practice flight started",
                         OffTimelineCause.Practice);
@@ -147,9 +149,9 @@ namespace Parsek
                 case OffTimelineLoadDecision.StayOffAnnounce:
                 {
                     OffTimelineMode.TryReadMarker(node, out string returnSave, out double markedSince);
+                    OffTimelineCause cause = OffTimelineMode.ReadCause(node);
                     if (RaceGate.HasRaceMark)
                         CheatSwitchMemory.Remember();
-                    OffTimelineCause cause = OffTimelineMode.ReadCause(node);
                     OffTimelineMode.Enter(folder, returnSave, markedSince, "marked save loaded", cause);
                     stashNode = node;
                     if (cause == OffTimelineCause.Practice)
