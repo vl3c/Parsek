@@ -97,8 +97,8 @@ namespace Parsek.Tests
             Assert.Equal("CAREER", plan.Link.GameMode);
             Assert.Equal(RaceDifficulty.Digest(race.Difficulty), race.DifficultyDigest);
             Assert.Equal(race.DifficultyDigest, plan.Link.DifficultyDigest);
-            // Nothing chosen: the sets the creator has.
-            Assert.Equal(new[] { "making-history", "restock-plus" }, race.PartSets);
+            // Every part counts, whatever the creator has (owner, 2026-12-30).
+            Assert.Equal(new[] { "all-parts" }, race.PartSets);
             Assert.Equal(race.PartSets, plan.Link.PartSets);
             // The newest table this build ships. With none, no key: a frozen id is never named early.
             Assert.Equal(RaceContentTables.CurrentId, race.ContentTableId);
@@ -131,7 +131,6 @@ namespace Parsek.Tests
             request.AllowUnscoredPlay = false;
             request.TestGame = true;
             request.EndRealTime = Now.AddDays(3);
-            request.PartSets = new[] { "restock-plus", "breaking-ground" };
             request.SaveName = "camp-b";
             RaceCreatePlan plan;
             string reason;
@@ -144,7 +143,6 @@ namespace Parsek.Tests
             Assert.True(race.AlternateSites && race.NoRetakes && race.TestGame && plan.Link.AlternateSites);
             Assert.Equal(" testGame=true mods=none", plan.LogTail);
             Assert.Equal(Now.AddDays(3), race.EndRealTime);
-            Assert.Equal(new[] { "breaking-ground", "restock-plus" }, race.PartSets);
             Assert.Equal("camp-b", plan.SaveName);
         }
 
@@ -180,7 +178,6 @@ namespace Parsek.Tests
             Assert.Equal("look-invalid", Refused(r => r.Look = -1));
             Assert.Equal("look-invalid", Refused(r => r.Look = RaceSlots.LookCount));
             Assert.Equal("end-date-past", Refused(r => r.EndRealTime = Now));
-            Assert.Equal("part-set-unknown", Refused(r => r.PartSets = new[] { "near-future" }));
             Assert.Equal("folder-path-unsafe", Refused(r => r.SharedFolderPath = "Sync\\Race"));
             Assert.Equal("folder-path-unsafe", Refused(r => r.SharedFolderPath = null));
             Assert.Equal("folder-characters", Refused(r => r.SharedFolderPath = "//server/race"));
@@ -525,6 +522,11 @@ namespace Parsek.Tests
             Assert.Null(RaceInstallCheck.Check(race, makingHistory));
             makingHistory.KerbinDifference = "mod:KSCSwitcher";
             Assert.Equal("kerbin-changed mod:KSCSwitcher", RaceInstallCheck.Check(race, makingHistory));
+            // Every part counts: the other launch sites still come with the expansion.
+            race.PartSets = new[] { "all-parts" };
+            Assert.Equal("making-history-missing", RaceInstallCheck.Check(race, stock));
+            makingHistory.KerbinDifference = null;
+            Assert.Null(RaceInstallCheck.Check(race, makingHistory));
             race.PartSets = new[] { "restock-plus", "near-future" };
             Assert.Equal("part-set-unknown", RaceInstallCheck.Check(race, makingHistory));
             // A race of a newer Parsek names a table this build does not ship.

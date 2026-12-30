@@ -17,8 +17,8 @@ namespace Parsek
     }
 
     /// <summary>
-    /// Which parts keep a flight from scoring (design 7.12): one outside the race's counted part sets,
-    /// and a counted one whose values are not the race content table's.
+    /// Which parts keep a flight from scoring (design 7.12): one whose values are not the race content table's, and, in a
+    /// race made before all parts counted, one outside its part sets.
     /// </summary>
     internal static class UncountedParts
     {
@@ -65,7 +65,7 @@ namespace Parsek
                 if (part.IsClamp || part.Name == null || IsBuiltIn(part.Name) || listed.Contains(part.Name))
                     continue;
                 List<FlownPart> list =
-                    table.CountedPart(part.Name, partSets) == null ? uncounted
+                    !RacePartSets.CountsAll(partSets) && table.CountedPart(part.Name, partSets) == null ? uncounted
                     : changedNames.Contains(part.Name) || changedNames.Contains(RaceContentDiff.VariantKey(part.Name, part.VariantName)) ? changed
                     : null;
                 if (list == null)

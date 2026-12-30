@@ -107,7 +107,7 @@ namespace Parsek.Tests.Race
             string reason;
             RaceCreatePlan.TryBuild(new RaceCreateRequest
             {
-                RaceName = "Mods", DisplayName = "Ana", SharedFolderPath = SharedPath, SaveName = Ana, PartSets = new string[0], TestGame = true,
+                RaceName = "Mods", DisplayName = "Ana", SharedFolderPath = SharedPath, SaveName = Ana, TestGame = true,
                 AllowUnscoredPlay = false, Mods = mods,
             }, Install(), out plan, out reason);
             Assert.Equal(expected, reason);

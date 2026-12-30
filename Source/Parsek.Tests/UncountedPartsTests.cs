@@ -37,6 +37,28 @@ namespace Parsek.Tests
             Assert.Equal((set == "" ? "" : name) + "|", Classify(RacePartSets.All.Where(s => s != set).ToArray(), Part(name)));
         }
 
+        /// <summary>Owner, 2026-12-30: every part counts. What stays guarded is a part whose values are not the game's.</summary>
+        [Fact]
+        public void WhereAllPartsCount_OnlyAChangedOneDoesNot()
+        {
+            Assert.Equal("|", Classify(RacePartSets.OfNewRace, Part("miniFuelTank"), Part("liquidEngineT91"), Part("rotor"), Part("restock.tank"),
+                Part("mumech.box"), Part("other")));
+            Assert.Equal("|rotor,copy,adapter", Classify(RacePartSets.OfNewRace, new[] { "rotor", "copy", "adapter:Solid" },
+                Part("rotor"), Part("copy_12"), Part("adapter", "Solid"), Part("other")));
+        }
+
+        [Fact]
+        public void TheTokenForAllParts_StandsAlone_AndIsNoSetOfATable()
+        {
+            string[] sets;
+            Assert.True(RacePartSets.TryOrder(new[] { "restock-plus", "all-parts", "making-history" }, out sets));
+            Assert.Equal(new[] { "all-parts" }, sets);
+            Assert.True(RacePartSets.TryOrder(new[] { "restock-plus", "making-history" }, out sets));
+            Assert.Equal(new[] { "making-history", "restock-plus" }, sets);
+            Assert.False(RacePartSets.TryOrder(new[] { "all-parts", "near-future" }, out sets));
+            Assert.DoesNotContain(RacePartSets.AllParts, RacePartSets.All);
+        }
+
         [Fact]
         public void AModsPartNeverCounts_AndIsNamedOnce()
         {

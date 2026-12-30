@@ -47,7 +47,8 @@ namespace Parsek
         /// Planets Mod makes Eeloo a moon of its Sarnus, and what the creator does not have, the game does not have (R7-17). A
         /// creator whose Kerbin is another one, or who has a cheat on that changes gravity, makes no game (<see cref="KerbinFingerprint"/>).</para>
         /// <para>Every part of a mod of the game is in the set that always counts. A part of the shipped table keeps its
-        /// versions there while the creator's is one of them; else his is the only one.</para>
+        /// versions there while the creator's is one of them; else his is the only one. One the creator does not have stands
+        /// there without any: the game's mods may change it, and nobody can say how.</para>
         /// </summary>
         /// <param name="world">Of the creator's KSP, for the planets.</param>
         internal static byte[] Build(RaceContentTable shipped, RaceContentSeen seen, RaceWorldReading world, ICollection<RaceGameMod> gameMods)
@@ -109,9 +110,12 @@ namespace Parsek
                         part.Values.Variants.Select(v => new KeyValuePair<string, string>(v.Name, v.Hash)));
                 }
             }
+            var installed = new HashSet<string>(seen.Parts.Select(p => GameplayFingerprint.Clean(p.Name)), StringComparer.Ordinal);
             foreach (RaceContentPart part in shipped.Parts.Values.Where(p => !here.ContainsKey(p.Name)))
             {
                 Add(body, "part", part.Name, part.Set);
+                if (!installed.Contains(part.Name))
+                    continue;
                 foreach (RacePartVersion version in part.Versions)
                     AddVersion(body, string.Join(",", version.Sources), version.Node, version.EntryCost, version.ValuesHash, version.Modules, version.Variants);
             }

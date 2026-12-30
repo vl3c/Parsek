@@ -4432,6 +4432,25 @@ Gates: `RaceSetupFormTests`, `RaceJoinFormTests`, `RaceSetupTextTests`, `RaceSet
 
 ---
 
+## MP-ALL-PARTS-SCORE: every part gives points in a multiplayer game [BUILT 2026-12-30, branch `mp/all-parts-score`; owner ruling of that day; design 7.2, 7.12]
+
+What: the three ticks for Making History, Breaking Ground and ReStock+ are gone from Create. A new game writes `SET = all-parts`
+(`RaceCore/RacePartSets.cs`), and with it `UncountedParts.Classify` leaves out only changed parts. A game made before keeps its sets and
+the old rule; a build from before refuses a new game with `part-set-unknown`.
+
+- **Still guarded:** a part of the table with other values, as before. A part no table has scores only when its mod is one everybody is free
+  to have (`RaceModCatalog.IsFreeToHave`); a loose patch's copy of a stock part, or a part of another version of a game's mod, is listed as
+  changed. It is no line of the content check, so nobody is refused for it.
+- **An expansion the creator lacks:** in a game with gameplay mods the table names its parts without values, because a mod of the game may
+  change them on a rival's KSP. They count as they are; before, such a rival would have been refused in a strict game.
+- **Automation:** `RaceSetup parts=` is gone (no lane used it). RACE-15 stays the lane of the old rule: its game file has no set ticked.
+
+Owed on the PC: RACE-1 (the new token in the files), RACE-15, RACE-19 and RACE-21 (the page without ticks, pictures).
+
+Gates: `UncountedPartsTests`, `RaceContentCheckTests`, `RaceModsTests`, `RaceSetupFormTests`, `RaceJoinTests`.
+
+---
+
 ## MP-UNCOUNTED-PARTS-WARNING: a flight with parts that do not count says so while Revert still works [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-22, design 7.12; live since the content table `race-content-1` (2026-12-23); in-game proof owed]
 
 What: `RaceCore/UncountedParts.cs` sorts a vessel's parts into the ones outside the game's part sets and

@@ -13,8 +13,6 @@ namespace Parsek
         internal int? Suit;
         internal string SharedFolderPath;
         internal bool AlternateSites;
-        /// <summary>Null: the sets this install has (owner, 2026-12-22).</summary>
-        internal string[] PartSets;
         /// <summary>
         /// The folders of the gameplay mods of the game (<see cref="RaceInstalledMod"/>). Null, as the Create page has it: all this
         /// install has (owner, 2026-12-29). Only the automation seam names some.
@@ -39,6 +37,7 @@ namespace Parsek
         internal string GameMode;
         /// <summary>The <see cref="RaceDifficulty"/> keys with their values, in order.</summary>
         internal ConfigNode Difficulty;
+        /// <summary>The tokens of <see cref="RacePartSets.All"/> that are installed.</summary>
         internal string[] PartSets;
         /// <summary>What the creator's game counts days in (<c>ParsekTimeFormat.Calendar</c>).</summary>
         internal GameCalendar Calendar;
@@ -93,7 +92,6 @@ namespace Parsek
         {
             plan = null;
             string raceName, displayName;
-            string[] partSets;
             string bad = RaceNames.CheckGame(request.RaceName, out raceName);
             if (bad != null)
                 return Refuse(RaceSetupReasons.RaceNamePrefix + bad, out reason);
@@ -104,8 +102,6 @@ namespace Parsek
                 return Refuse(RaceSetupReasons.LookInvalid, out reason);
             if (request.EndRealTime <= install.UtcNow)
                 return Refuse(RaceSetupReasons.EndDatePast, out reason);
-            if (!RacePartSets.TryOrder((ICollection<string>)request.PartSets ?? install.PartSets, out partSets))
-                return Refuse(RaceSetupReasons.PartSetUnknown, out reason);
             string folder;
             bad = CheckFolderPath(request.SharedFolderPath, out folder);
             if (bad != null)
@@ -131,7 +127,7 @@ namespace Parsek
                 NoRetakes = request.NoRetakes,
                 TestGame = request.TestGame,
                 SiteTableId = RaceFormat.SiteTableKerbinEquator1,
-                PartSets = partSets,
+                PartSets = RacePartSets.OfNewRace,
                 ContentTableId = RaceContentTables.CurrentId,
                 AllowUnscoredPlay = request.AllowUnscoredPlay,
                 ParsekVersion = install.ParsekVersion,
@@ -157,7 +153,7 @@ namespace Parsek
             var player = new PlayerManifest(RaceIds.NewPlayerId(), displayName, request.Look, RaceSlots.CreatorSlot,
                 install.UtcNow, race.RaceId, suit: request.Suit);
             var local = new RaceLocal { SharedFolderPath = folder, DisplayName = displayName, Look = request.Look, Suit = player.Suit };
-            var built = new RaceCreatePlan(BuildLink(race, player, partSets),
+            var built = new RaceCreatePlan(BuildLink(race, player, race.PartSets),
                 request.SaveName ?? RaceNames.BuildSaveName(raceName, displayName, budget), folder, request.Look, player.Suit, race.TestGame,
                 RaceJoinPlan.Names(gameMods.ConvertAll(m => m.FolderName)))
             {

@@ -129,7 +129,8 @@ namespace Parsek
 
         /// <summary>
         /// The counted parts with other values, in dot form, and behind a part's name the variants of it
-        /// that have (<see cref="VariantKey"/>): a flight is judged by the variant it flew.
+        /// that have (<see cref="VariantKey"/>): a flight is judged by the variant it flew. Where all parts count also a part
+        /// the table does not have: a copy that a patch made of a part, or one of another version of the game's mods.
         /// </summary>
         internal readonly HashSet<string> Changed = new HashSet<string>(StringComparer.Ordinal);
 
@@ -209,7 +210,14 @@ namespace Parsek
             foreach (RaceSeenPart part in seen.Parts)
             {
                 RaceContentPart known = table.CountedPart(part.Name, partSets);
-                if (known != null)
+                if (known == null)
+                {
+                    // Nothing says what such a part should be, so only one that every player is free to have is not held
+                    // against its flights. No line of the check: the game itself is not another one for it.
+                    if (RacePartSets.CountsAll(partSets) && !RaceModCatalog.IsFreeToHave(part.FolderName))
+                        diff.Changed.Add(part.Name);
+                }
+                else if (known.Versions.Count > 0)
                     ComparePart(part, known.Match(part.Values, tree ? part.Node : null, entryCosts ? part.EntryCost : (int?)null, changedResources),
                         known, seen, diff, parts, used);
             }

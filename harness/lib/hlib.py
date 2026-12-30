@@ -7399,7 +7399,7 @@ def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
 RACESETUP_VERB = "RaceSetup"
 RACESETUP_ACTIONS: Tuple[str, ...] = ("create", "join")
 RACESETUP_REQUIRED_KEYS: Tuple[str, ...] = ("race", "name", "folder", "mode", "preset")
-RACESETUP_OPTIONAL_KEYS: Tuple[str, ...] = ("look", "sites", "noRetakes", "parts", "mods",
+RACESETUP_OPTIONAL_KEYS: Tuple[str, ...] = ("look", "sites", "noRetakes", "mods",
                                             "unscored", "endDate", "as",
                                             UNSCORED_CONFIRM_KEY)
 RACESETUP_START_OVER_KEY = "startOverPlayerId"
@@ -7413,8 +7413,6 @@ RACESETUP_ARG_KEYS: Tuple[str, ...] = (("action",) + RACESETUP_REQUIRED_KEYS
                                        + RACESETUP_OPTIONAL_KEYS
                                        + (RACESETUP_START_OVER_KEY, RACESETUP_ANYWAY_KEY))
 RACESETUP_SWITCH_VALUES: Tuple[str, ...] = ("off", "on")
-RACESETUP_PART_TOKENS: Tuple[str, ...] = ("mh", "bg", "rsp")
-RACESETUP_PARTS_INSTALLED = "installed"
 # `mods=`: the gameplay mods of the game as folders under GameData, or one of these; absent is all.
 RACESETUP_MODS_VALUES: Tuple[str, ...] = ("all", "none")
 RACESETUP_ARG_INVALID_REASON = "racesetup-arg-invalid"
@@ -7488,12 +7486,6 @@ def validate_race_setup_step(index: int, step_args: Dict, run_save_name: Optiona
     if look is not None and not re.match(r"^[0-9]+$", str(look)):
         errors.append("%s.look: %r is not a whole number; the seam answers REJECTED %s"
                       % (where, look, RACESETUP_ARG_INVALID_REASON))
-    parts = step_args.get("parts")
-    if "parts" in read and parts is not None and parts != RACESETUP_PARTS_INSTALLED \
-            and any(t not in RACESETUP_PART_TOKENS for t in str(parts).split(",")):
-        errors.append("%s.parts: %r must be %r or a comma list of %s; the seam answers REJECTED %s"
-                      % (where, parts, RACESETUP_PARTS_INSTALLED, ", ".join(RACESETUP_PART_TOKENS),
-                         RACESETUP_ARG_INVALID_REASON))
     mods = step_args.get("mods")
     if "mods" in read and mods is not None:
         folders = str(mods).split(",")

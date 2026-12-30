@@ -15,10 +15,10 @@ namespace Parsek
         // One left edge for every field and switch of a page, also inside a scroll list.
         private const float RowWidth = 440f, FieldWidth = 300f;
         /// <summary>
-        /// The page of the mods without its list, with some room to spare: RACE-21 measured 285 before the parts that count stood on it, and
+        /// The page of the mods without its list, with some room to spare: RACE-21 measured 285 before the text on the parts stood on it, and
         /// sees that the page fits. The list's least height shows four rows; a 1080p screen at UI Scale 2 has 540.
         /// </summary>
-        private const float ModsPageRest = 410f, LeastModList = 100f;
+        private const float ModsPageRest = 372f, LeastModList = 100f;
         // A pasted link has up to nine characters for one of the path, and one cut short would name another folder.
         private const int MaxPathTyped = 1200, PathShown = 46;
         internal const string PathEndsIn = "\nIt ends in ";
@@ -91,9 +91,6 @@ namespace Parsek
             return parts;
         }
 
-        /// <summary>What the page of the mods is higher by where the other launch sites are on: their sentence is the longer one.</summary>
-        private float LaunchSitesLine => create.AlternateSites ? 17f : 0f;
-
         /// <summary>
         /// The height of the list of mods where the window has <paramref name="room"/> units of height; 0 when too little
         /// is left for a list of its own, and the rows then stand in the page's (<see cref="ToFit"/>).
@@ -105,19 +102,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The sets of parts that count, the gameplay mods of this install, which the game uses, and who can play without them (owner,
-        /// 2026-12-29; multiplayer plan R1-28).
+        /// Which parts count, the gameplay mods of this install, which the game uses, and who can play without them (owner,
+        /// 2026-12-29 and 2026-12-30; multiplayer plan R1-28).
         /// </summary>
         private List<DialogGUIBase> CreateModsPage()
         {
-            float listHeight = ModListHeight(Room() - LaunchSitesLine);
+            float listHeight = ModListHeight(Room());
             var parts = new List<DialogGUIBase>
             {
                 new DialogGUILabel("Parts that score:", true),
                 WhiteLabel(RaceSetupText.PartsThatCount(create.AlternateSites)),
-                new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.MiddleLeft,
-                    Array.ConvertAll(RacePartSets.All, set => (DialogGUIBase)new DialogGUIToggle(create.Counts(set),
-                        () => create.PartSetLabel(set), on => create.SetCounts(set, on), 142f, 34f))),
                 new DialogGUILabel("Gameplay mods:", true),
             };
             if (create.Mods.Count == 0)

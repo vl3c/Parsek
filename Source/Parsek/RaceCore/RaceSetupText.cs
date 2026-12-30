@@ -233,12 +233,12 @@ namespace Parsek
                     : "You can play, but a flight with one of these parts does not score.");
         }
 
-        /// <summary>What the ticks of the part sets do, on the page of the mods.</summary>
+        /// <summary>Which parts count, on the page of the mods (owner, 2026-12-30): all of them, with nothing to choose.</summary>
         internal static string PartsThatCount(bool otherLaunchSites)
         {
-            return "KSP's own parts always count. Tick which of these count too: a ship with an unticked part on board earns no points. "
+            return "All of them: KSP's own, and those of its expansions and of your mods. "
                 + (otherLaunchSites ? "The other launch sites are on: only players who have Making History can join."
-                    : "Players without them can still join.");
+                    : "Players who lack an expansion can still join, with fewer parts.");
         }
 
         /// <summary>

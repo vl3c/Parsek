@@ -11,7 +11,6 @@ namespace Parsek
     internal sealed class RaceSetupForm
     {
         private readonly string[] installed;
-        private readonly List<string> counted;
 
         internal string RaceName = "";
         internal string DisplayName = "";
@@ -26,17 +25,14 @@ namespace Parsek
         /// (owner, 2026-12-29); a file that does not say still means on (<see cref="RaceManifest.AllowUnscoredPlay"/>).
         /// </summary>
         internal bool AllowUnscoredPlay;
-        /// <summary>On at first (owner, 2026-12-26).</summary>
 
         /// <summary>The gameplay mods of this install, in the order the page lists them: the game's mods, all of them (owner, 2026-12-29).</summary>
         internal readonly List<RaceInstalledMod> Mods;
 
-        /// <summary>The sets this install has are ticked at first (owner, 2026-12-22).</summary>
         internal RaceSetupForm(string[] installedPartSets, List<RaceInstalledMod> installedMods)
         {
             Mods = installedMods.FindAll(m => m.IsGameplay && !m.IsTestTool);
             installed = installedPartSets;
-            counted = new List<string>(installedPartSets);
         }
 
         /// <summary>The other launch sites come with it, for everybody in the race.</summary>
@@ -49,27 +45,6 @@ namespace Parsek
         internal void TakeFromPanel(bool allowOtherLaunchSites)
         {
             AlternateSites = HasMakingHistory && allowOtherLaunchSites;
-        }
-
-        internal bool Counts(string set)
-        {
-            return counted.Contains(set);
-        }
-
-        internal void SetCounts(string set, bool counts)
-        {
-            counted.Remove(set);
-            if (counts)
-                counted.Add(set);
-        }
-
-        /// <summary>The set's name, and what is odd about the choice: it is final.</summary>
-        internal string PartSetLabel(string set)
-        {
-            string name = RaceSetupText.PartSet(set);
-            if (Array.IndexOf(installed, set) < 0)
-                return name + "\n(not installed)";
-            return Counts(set) ? name : name + "\n(installed, earns no points)";
         }
 
         /// <summary>The mod's name, its version and its parts.</summary>
@@ -95,7 +70,6 @@ namespace Parsek
                 Suit = Suit,
                 SharedFolderPath = SharedFolder,
                 AlternateSites = AlternateSites,
-                PartSets = counted.ToArray(),
                 EndRealTime = end,
                 NoRetakes = NoRetakes,
                 AllowUnscoredPlay = AllowUnscoredPlay,

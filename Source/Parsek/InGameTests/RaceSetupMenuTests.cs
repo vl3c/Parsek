@@ -330,7 +330,7 @@ namespace Parsek.InGameTests
             ParsekLog.Info(Tag, "JoinPagesOpen: both pages opened, the taken color was greyed");
         }
 
-        /// <summary>The sets of parts, a plain row for each gameplay mod of this install, and the two choices for players who differ.</summary>
+        /// <summary>Which parts count, a plain row for each gameplay mod of this install, and the two choices for players who differ.</summary>
         private static IEnumerator CheckMods(RaceSetupDialog dialog)
         {
             List<RaceInstalledMod> mods = RaceModProbe.Read().FindAll(m => m.IsGameplay && !m.IsTestTool);
@@ -340,9 +340,8 @@ namespace Parsek.InGameTests
             InGameAssert.AreEqual(mods.Count > 0, Shows(RaceSetupText.PlayWithoutAMod), "the page says how to play without a mod");
             InGameAssert.AreEqual(mods.Count == 0, Shows(RaceSetupText.NoGameplayMods), "or that it has none");
             List<DialogGUIToggle> toggles = Toggles();
-            int sets = RacePartSets.All.Length;
-            InGameAssert.IsTrue(toggles.Count == sets + 2 && toggles[sets] == strict && toggles[sets + 1] == relaxed,
-                "the sets of parts, then the two choices, the strict one first, and nothing else to tick");
+            InGameAssert.IsTrue(toggles.Count == 2 && toggles[0] == strict && toggles[1] == relaxed,
+                "the two choices, the strict one first, and nothing else to tick");
             InGameAssert.IsTrue(strict.toggle.isOn && !relaxed.toggle.isOn, "only players with exactly these mods can play at first");
             CheckFits();
             yield return Shot("r128-create-mods");

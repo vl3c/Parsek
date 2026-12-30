@@ -315,6 +315,30 @@ namespace Parsek.Tests
             Assert.True(!diff.Any, string.Join("; ", diff.Differences.Select(d => d.What + ":" + d.Id)));
         }
 
+        /// <summary>
+        /// The creator has no Breaking Ground, and one of the game's mods changes its parts. A rival with it plays the same
+        /// game and scores with them: what the mod makes of them stands in no file (owner, 2026-12-30).
+        /// </summary>
+        [Fact]
+        public void AnExpansionTheCreatorDoesNotHave_CountsAsItIs()
+        {
+            seen.Parts.RemoveAll(p => p.Name == "rotor");
+            RaceContentTable table = Read(Bytes(seen, "MechJeb2"));
+            Assert.Empty(table.Parts["rotor"].Versions);
+            Assert.NotEmpty(table.Parts["liquidEngineT91"].Versions);
+            RaceContentSeen rival = SyntheticRaceContent.Seen();
+            RaceSeenPart rotor = rival.Parts.Single(p => p.Name == "rotor");
+            rotor.Node = "start";
+            rotor.EntryCost = 1;
+            RaceContentDiff diff = Compare(table, rival);
+            Assert.False(diff.Any, RaceSetupText.Describe(diff));
+            Assert.Empty(diff.Changed);
+            Assert.NotNull(table.CountedPart("rotor", RacePartSets.OfNewRace));
+            // Any other part of the game is still held to the creator's.
+            rival.Parts.Single(p => p.Name == "rtg").EntryCost = 1;
+            Assert.Equal(new[] { "rtg" }, Compare(table, rival).Changed);
+        }
+
         [Fact]
         public void AChangedCopyOfAMod_IsADifferenceFromTheGame()
         {
@@ -652,7 +676,7 @@ namespace Parsek.Tests
             form.Show(view, install);
             string rules = form.Rules(mode => mode);
             Assert.Contains("\nMods of this game: Community Tech Tree 3.4.4, MechJeb 2 2.14.3.0.", rules);
-            Assert.Contains("the mods of this game", rules);
+            Assert.Contains("\nParts that score: all of them.\n", rules);
             Assert.Contains("Other versions of this game's mods: Community Tech Tree 3.4.4 (here 3.0). You can play; parts with other values do not score.",
                 form.Notes());
             Assert.Contains("You have exactly the gameplay mods of this game.", form.Notes());

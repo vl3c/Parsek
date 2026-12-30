@@ -47,7 +47,7 @@ namespace Parsek.Tests.Race
             string reason;
             Assert.True(RaceCreatePlan.TryBuild(new RaceCreateRequest
             {
-                RaceName = "One Pad", DisplayName = "Ana", SharedFolderPath = SharedPath, SaveName = Ana, PartSets = new string[0], TestGame = true,
+                RaceName = "One Pad", DisplayName = "Ana", SharedFolderPath = SharedPath, SaveName = Ana, TestGame = true,
             }, Install(), out RaceCreatePlan create, out reason), reason);
             Setup(create);
             Begin(inFlight: true);

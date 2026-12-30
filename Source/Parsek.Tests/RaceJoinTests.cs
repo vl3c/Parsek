@@ -44,6 +44,16 @@ namespace Parsek.Tests
             return Player(InMemoryRaceFolder.PlayerId(id), name, look, slot, minute);
         }
 
+        /// <summary>The game as one made before every part counted (2026-12-30), with these sets ticked.</summary>
+        internal static InMemoryRaceFolder WithPartSets(InMemoryRaceFolder shared, params string[] sets)
+        {
+            string text = System.Text.Encoding.UTF8.GetString(shared.Files["race.cfg"]);
+            const string now = "SET = all-parts";
+            Assert.Contains(now, text);
+            shared.Files["race.cfg"] = System.Text.Encoding.UTF8.GetBytes(text.Replace(now, string.Join("\r\n", sets.Select(s => "SET = " + s))));
+            return shared;
+        }
+
         /// <summary>The joiner's PC: no Making History, no Mech, another Parsek, and Kopernicus.</summary>
         internal static RaceInstall Install()
         {
@@ -156,7 +166,11 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "Mech" }, plan.Mods.Missing);
             Assert.Equal(new[] { "Kopernicus" }, plan.Mods.Extra);
             Assert.Equal(new[] { "Parsek 1.0.3.0 (here 1.0.4.0)" }, plan.Mods.Changed);
+            Assert.Empty(plan.MissingPartSets);
+            Assert.Equal(new[] { "all-parts" }, plan.Link.PartSets);
+            plan = Plan(Request(), WithPartSets(Shared(), "restock-plus", "making-history"));
             Assert.Equal(new[] { "making-history" }, plan.MissingPartSets);
+            Assert.Equal(new[] { "making-history", "restock-plus" }, plan.Link.PartSets);
             Assert.Equal("none", RaceJoinPlan.Names(new string[0]));
             string many = RaceJoinPlan.Names(Enumerable.Range(1, 25).Select(i => "m" + i).ToArray());
             Assert.EndsWith(",m20,+5", many);

@@ -25,15 +25,10 @@ namespace Parsek.Tests
             };
         }
 
-        [Theory]
-        [InlineData("")]
-        [InlineData("restock-plus")]
-        [InlineData("making-history,breaking-ground,restock-plus")]
-        public void AnUntouchedPageAsksForTheDefaults(string installed)
+        [Fact]
+        public void AnUntouchedPageAsksForTheDefaults()
         {
-            string[] sets = installed.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
-            RaceCreateRequest request = Request(Filled(sets));
-            Assert.Equal(sets, request.PartSets);
+            RaceCreateRequest request = Request(Filled("restock-plus"));
             Assert.False(request.AlternateSites);
             Assert.False(request.NoRetakes);
             Assert.False(request.AllowUnscoredPlay);
@@ -52,9 +47,6 @@ namespace Parsek.Tests
             form.AllowUnscoredPlay = true;
             form.AlternateSites = true;
             form.End = " 2027-01-31 20:00 ";
-            form.SetCounts("restock-plus", false);
-            form.SetCounts("breaking-ground", true);
-            form.SetCounts("breaking-ground", true);
 
             RaceCreatePlan plan;
             string reason;
@@ -67,7 +59,8 @@ namespace Parsek.Tests
             Assert.Equal(3, plan.Look);
             Assert.True(race.NoRetakes && race.AlternateSites);
             Assert.True(race.AllowUnscoredPlay);
-            Assert.Equal(new[] { "making-history", "breaking-ground" }, race.PartSets);
+            // Not one: every part counts (owner, 2026-12-30).
+            Assert.Equal(new[] { "all-parts" }, race.PartSets);
             Assert.Equal(new DateTime(2027, 1, 31, 20, 0, 0, DateTimeKind.Local).ToUniversalTime(), race.EndRealTime);
         }
 
@@ -81,19 +74,6 @@ namespace Parsek.Tests
             Assert.False(form.TryRequest(out request, out problem));
             Assert.Null(request);
             Assert.Equal(RaceSetupText.EndUnreadable, problem);
-        }
-
-        [Fact]
-        public void PartSetLabelsSayWhatIsOddAboutTheChoice()
-        {
-            RaceSetupForm form = Filled("making-history");
-            Assert.Equal("Making History", form.PartSetLabel("making-history"));
-            Assert.Equal("ReStock+\n(not installed)", form.PartSetLabel("restock-plus"));
-            form.SetCounts("making-history", false);
-            form.SetCounts("restock-plus", true);
-            Assert.Equal("Making History\n(installed, earns no points)", form.PartSetLabel("making-history"));
-            Assert.Equal("ReStock+\n(not installed)", form.PartSetLabel("restock-plus"));
-            Assert.True(form.Counts("restock-plus"));
         }
 
         /// <summary>Owner, 2026-12-29: a plain list, and the game takes every gameplay mod there is at Create.</summary>
@@ -149,15 +129,15 @@ namespace Parsek.Tests
             }
         }
 
-        /// <summary>The words settled on 2026-12-29. The page is a line higher for the longer one (<c>LaunchSitesLine</c>).</summary>
+        /// <summary>Owner, 2026-12-30. Two lines either way, which the height of the page counts with.</summary>
         [Fact]
-        public void WhatTheTicksOfThePartSetsDo()
+        public void EveryPartCounts()
         {
-            Assert.Equal("KSP's own parts always count. Tick which of these count too: a ship with an unticked part on board earns no points. "
-                + "Players without them can still join.", RaceSetupText.PartsThatCount(false));
+            Assert.Equal("All of them: KSP's own, and those of its expansions and of your mods. "
+                + "Players who lack an expansion can still join, with fewer parts.", RaceSetupText.PartsThatCount(false));
             Assert.EndsWith(" The other launch sites are on: only players who have Making History can join.", RaceSetupText.PartsThatCount(true));
             Assert.InRange(RaceSetupText.PartsThatCount(false).Length, 100, 170);
-            Assert.InRange(RaceSetupText.PartsThatCount(true).Length, 176, 255);
+            Assert.InRange(RaceSetupText.PartsThatCount(true).Length, 100, 170);
         }
 
         /// <summary>The lengths keep the height the pages count with: about 88 characters a line, two lines on Create and on Join, and one.</summary>
@@ -310,16 +290,12 @@ namespace Parsek.Tests
             Assert.True(form.CanJoin);
             Assert.False(form.IsFull || form.StillArriving);
             Assert.Null(form.NoRoom);
-            Assert.Equal("mode of CAREER. The game never ends.\nParts that score: the base game, Making History, ReStock+.\n"
+            Assert.Equal("mode of CAREER. The game never ends.\nParts that score: all of them.\n"
                 + "A KSP with other gameplay mods, another tech tree or changed parts can play, without scoring.",
                 form.Rules(mode => "mode of " + mode));
-            Assert.Contains("Breaking Ground does not count in this game and you have it: a ship with one of its parts on board earns no points.",
-                Shown(shared, installed: new[] { "making-history", "breaking-ground" }).Notes());
-            Assert.DoesNotContain(Shown(shared, installed: new[] { "making-history", "breaking-ground" }).Notes(), n => n.StartsWith("Making History", StringComparison.Ordinal));
             Assert.Equal(new[]
             {
                 "You have exactly the gameplay mods of this game.",
-                "Making History counts in this game and you do not have it: you can still join, with fewer parts.",
                 "Mods you do not have: Mech.",
                 "Mods only you have: Kopernicus.",
                 "Mods in another version: Parsek 1.0.3.0 (here 1.0.4.0).",
@@ -329,6 +305,19 @@ namespace Parsek.Tests
             RaceJoinPlan plan = RaceJoinPlanTests.Plan(form.Request(), shared);
             Assert.Equal(0, plan.Look);
             Assert.Equal(1, plan.Link.SiteSlot);
+        }
+
+        [Fact]
+        public void AGameMadeBeforeAllPartsCounted_KeepsItsSets()
+        {
+            InMemoryRaceFolder shared = RaceJoinPlanTests.WithPartSets(RaceJoinPlanTests.Shared(), "making-history", "restock-plus");
+            RaceJoinForm form = Shown(shared);
+            Assert.StartsWith("CAREER. The game never ends.\nParts that score: the base game, Making History, ReStock+.\n", form.Rules(mode => mode));
+            Assert.Contains("Making History counts in this game and you do not have it: you can still join, with fewer parts.", form.Notes());
+            string[] others = { "making-history", "breaking-ground" };
+            Assert.Contains("Breaking Ground does not count in this game and you have it: a ship with one of its parts on board earns no points.",
+                Shown(shared, installed: others).Notes());
+            Assert.DoesNotContain(Shown(shared, installed: others).Notes(), n => n.StartsWith("Making History", StringComparison.Ordinal));
         }
 
         [Fact]

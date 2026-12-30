@@ -124,7 +124,7 @@ Assert.Equal("content-differs Eeloo's radius (280000, stock 210000, and 12 more)
             string reason;
             Assert.True(RaceCreatePlan.TryBuild(new RaceCreateRequest
             {
-                RaceName = "Planets", DisplayName = "Ana", SharedFolderPath = SharedPath, SaveName = Ana, PartSets = new string[0], TestGame = true,
+                RaceName = "Planets", DisplayName = "Ana", SharedFolderPath = SharedPath, SaveName = Ana, TestGame = true,
                 AllowUnscoredPlay = false,
             }, Install(), out create, out reason), reason);
             CheckTwice(create);

@@ -1303,7 +1303,8 @@ Singleplayer / Multiplayer before the career type selection".
   - Three part set checkboxes (Making History, Breaking Ground, ReStock+), and one line says that the
     base game's parts always count. The installed ones are ticked at first (owner, 2026-12-22); one
     that is not installed is not ticked and says "(not installed)", and an installed one the creator
-    unticks says "(installed, earns no points)", because the choice is final.
+    unticks says "(installed, earns no points)", because the choice is final. Gone since 2026-12-30: every part
+    counts (owner, design 7.2), and the page says so in one text.
   - The line under "no retakes" follows the switch (owner, 2026-12-29; both texts in design 7.11): off, a rewind can
     take a first back; on, it cannot, and someone who joins late can win only firsts nobody has yet. The page says once that only the player's own name, color
     and suit can change after Create.
@@ -2659,7 +2660,7 @@ holds), R1-22 (its two handlers on `ParsekRaceBoot`). A
 5. **Where does a player reopen a saved multiplayer game?** Answered (owner, 2026-12-22): from stock's
    Resume Saved and also from Start New, Multiplayer (R1-26).
 6. **Which part sets are ticked when a game is created?** Answered (owner, 2026-12-22): the ones the
-   creator has installed (R1-15).
+   creator has installed (R1-15). Replaced (owner, 2026-12-30): none is ticked, every part counts.
 7. **May players in one multiplayer game mix ReStock and stock?** Answered (owner, 2026-12-22, card
    "Both versions count"): yes. ReStock's and ReStock+'s versions of stock parts score like stock's
    own, and small differences such as side-mounted engines and moved attach points are accepted (Q-27,

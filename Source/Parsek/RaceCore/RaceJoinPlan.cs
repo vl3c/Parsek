@@ -104,7 +104,7 @@ namespace Parsek
 
         internal readonly RaceModDiff Mods;
 
-        /// <summary>The counted part sets this install lacks.</summary>
+        /// <summary>The counted part sets this install lacks; none where all parts count, and nobody says what the others have.</summary>
         internal readonly string[] MissingPartSets;
 
         /// <summary>The game's mods this install has in another version.</summary>
@@ -121,7 +121,7 @@ namespace Parsek
             noRetakes = view.Race.NoRetakes;
             Mods = RaceModDiff.Compare(view.Race.ModList, install.ModList);
             OtherModVersions = RaceModCheck.OtherVersions(view.Mods, install.Mods);
-            MissingPartSets = Array.FindAll(link.PartSets, set => Array.IndexOf(install.PartSets, set) < 0);
+            MissingPartSets = RacePartSets.Missing(link.PartSets, install.PartSets);
         }
 
         internal override string Action => StartsOver ? "StartOver" : "Join";

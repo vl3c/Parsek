@@ -29,7 +29,7 @@ tier = "operator"
 # in words, stock's difficulty panel stands in the page's place and the page comes back, the
 # last page shows the four colors, and the four suits as pictures (photographs of a kerbal since 2026-12-23); a color is picked and the suit stays, what was typed is kept, and no save and no file
 # is made. Between the two stands the page of the gameplay mods (R1-28): this install's two are listed
-# as plain rows without a tick, below the ticks of the part sets (owner, 2026-12-29), and only players with exactly these mods can play at first; the
+# as plain rows without a tick, below the text on the parts that score (owner, 2026-12-29), and only players with exactly these mods can play at first; the
 # other choice is kept over Back. STILL OWED: the same on an install without expansions, where two
 # pictures show the suits worn instead.
 #
