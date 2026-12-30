@@ -91,6 +91,7 @@ namespace Parsek.Tests
         [InlineData("ResourceScanUnlockPlanetPatch", "resource scan recording")]
         [InlineData("ResourceScanUnlockBiomePatch", "resource scan recording")]
         [InlineData("ClaimedVesselLaunchSiteTestPatch", "ghost vessels")]
+        [InlineData("MissingPartsRunNextTestPatch", "buying a ship's missing parts at launch")]
         [InlineData("CanAffordLaunchTestPatch", "launch cost reservations")]
         [InlineData("VesselSpawnDialogLaunchButtonPatch", "launch cost reservations")]
         [InlineData("LaunchSiteFlyoutPointerEnterPatch", "launch cost reservations")]

@@ -1,0 +1,173 @@
+schema = 1
+id = "LS-4-launch-buy-missing-parts"
+# =====================================================================================
+# LS-4: THE PURCHASE BUTTON ON STOCK'S "UNAVAILABLE EXPERIMENTAL PARTS" LAUNCH WINDOW
+# (owner ruling 2026-12-30, design 3.13 "Buying a ship's missing parts at launch").
+#
+# THE RULE UNDER TEST. Stock lists a ship's parts the career does not own and offers only
+# "Unable to Launch". Parsek adds a button above it that buys the listed parts whose tech is
+# researched. Never a locked one, never below zero funds. Then the launch checks go on.
+#
+# WHAT IT PROVES, through `LaunchSiteProbe probe=parts` (presses stock's own Launch, reads
+# the window, presses its first button through that button's own callback):
+#   A (editor, some parts locked, 1,000 funds)   the button is greyed with the reason, and a
+#       press behind the grey buys nothing: the same window again.
+#   B (editor, some parts locked, enough funds)  "Buy N unlocked parts for 1,600 funds": they
+#       are bought, the window comes back with the locked parts and stock's one button. The
+#       purchase is in persistent.sfs (the next load is that file).
+#   C (Space Center picker, V's own case)        parts bought later on the timeline, a
+#       Rewind-to-Launch before that, the ship launched: "Buy all parts for 2,400 funds" with
+#       the earlier-purchase note; bought at the clock, and the launch goes on into FLIGHT.
+#       At the crossing the later purchases are not charged.
+#
+# THE HOST. `career-pad-craft-purchase` (RW-23's: entry purchases on, funds 500000, science
+# 100, the Jumping Flea on the pad pid 2905720181, only `start` researched).
+#
+# THE SHIPS. GS1 Auto-Chute Booster lists Decoupler.1 (engineering101, 1600) and liquidEngine2
+# (basicRocketry, entry cost 0) as unlocked, and fuelTankSmall, parachuteRadial and
+# probeCoreOcto2.v2 as locked. CS Flea Probe lists fuelTankSmallFlat (basicRocketry, 1200)
+# and radialDecoupler (stability, 1200), every other part of it is bought in the host.
+#
+# STATUS: AUTHORED 2026-12-30, NEVER FLOWN.
+# =====================================================================================
+tier = "operator"
+description = "The purchase button on stock's missing-parts launch window: on career-pad-craft-purchase the GS1 booster is launched from the VAB with 1,000 funds (button greyed, a press buys nothing) and with enough (the unlocked parts are bought, the locked ones stay listed), then two parts are bought at UT 200, a Rewind-to-Launch goes before that, and the CS Flea Probe launched from the Space Center picker buys both and flies; the later purchases are not charged at the crossing."
+instanceProfile = "stock-minimal"
+tags = ["LS-4", "career", "ledger", "launch", "stock-ui", "part-purchase", "editor",
+        "rewind", "rewind-to-launch", "ground-truth", "ingame-batch", "reading-run"]
+
+[fixture]
+saveTemplate = "fixtures/saves/career-pad-craft-purchase"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "KscAction",      args = { action = "research-node", node = "basicRocketry" },   expect = "OK", budget = 60 },
+  { cmd = "KscAction",      args = { action = "research-node", node = "engineering101" },  expect = "OK", budget = 60 },
+  { cmd = "SaveGame",       args = { name = "ls4-start" },                                 expect = "OK", budget = 120 },
+
+  # ---- A: 1,000 funds, the button greyed, a press behind it buys nothing ----
+  { cmd = "KscAction",      args = { action = "cheat-currency", pool = "funds", amount = "-499000" }, expect = "OK", budget = 60 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "GS1 Auto-Chute Booster" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ls4-a" },                                    expect = "OK" },
+  { cmd = "LaunchSiteProbe", args = { probe = "parts", answer = "proceed", shot = "ls4-a-not-enough-funds" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ls4-a-done" },                               expect = "OK" },
+
+  # ---- B: some parts locked, the unlocked ones bought ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "ls4-start", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "GS1 Auto-Chute Booster" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ls4-b" },                                    expect = "OK" },
+  { cmd = "LaunchSiteProbe", args = { probe = "parts", answer = "proceed", shot = "ls4-b-some-locked" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ls4-b-done" },                               expect = "OK" },
+  # Nothing saved here on purpose: the purchase itself writes persistent.sfs, as stock's does.
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "KscAction",      args = { action = "research-node", node = "stability" },       expect = "OK", budget = 60 },
+
+  # ---- C: V, the pad Flea, recorded 60..100, committed, recovered (RW-23's shape) ----
+  { cmd = "WarpToUT",       args = { ut = "60", maxRate = "100" },                         expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "ls4-setup" },                                 expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "ls4-setup", focusPid = "2905720181" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "100" },                                         expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "2905720181" },                               expect = "OK", budget = 60 },
+  # ---- the two parts bought at UT 200, in R&D ----
+  { cmd = "WarpToUT",       args = { ut = "200", maxRate = "100" },                        expect = "OK", budget = 120 },
+  { cmd = "StockScreen",    args = { screen = "rnd", act = "open" },                       expect = "OK" },
+  { cmd = "StockScreen",    args = { screen = "rnd", act = "select", item = "basicRocketry" }, expect = "OK" },
+  { cmd = "KscAction",      args = { action = "purchase-part", part = "fuelTankSmallFlat" }, expect = "OK", budget = 60 },
+  { cmd = "StockScreen",    args = { screen = "rnd", act = "select", item = "stability" }, expect = "OK" },
+  { cmd = "KscAction",      args = { action = "purchase-part", part = "radialDecoupler" }, expect = "OK", budget = 60 },
+  { cmd = "StockScreen",    args = { screen = "rnd", act = "close" },                      expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ls4-before-rewind" },                        expect = "OK" },
+  # ---- the rewind before the purchases, then the launch from the Space Center ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ls4-c" },                                    expect = "OK" },
+  { cmd = "LaunchSiteProbe", args = { facility = "VAB", craft = "CS Flea Probe", probe = "parts", answer = "proceed", shot = "ls4-c-buy-all" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ls4-c-done" },                               expect = "OK" },
+  # ---- past the later purchases, the save, the ground truth ----
+  { cmd = "WarpToUT",       args = { ut = "260" },                                         expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "ls4-crossed" },                              expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["funds", "recalc-engine", "ksp-state-patcher", "ground-truth-harness"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# V only; the launch in C is unrecorded.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # ---- A: greyed with the reason, and the press behind it buys nothing ----
+  "MISSIONMARK label=ls4-a ut=(?:(?!MISSIONMARK label=ls4-a-done )[\\s\\S])*?launchsiteprobe dialog path=editor name=TestWarning buttons=2 labels=\\[Buy [12] unlocked parts? for 1,600 funds\\|Unable to Launch\\] interactable=0,1 proceedOffered=1 proceedInteractable=0 title=Unavailable Experimental Parts description=[^\\n]*Not enough funds\\. Needs 1,600 funds, 1,000 free\\.",
+  "MISSIONMARK label=ls4-a ut=(?:(?!MISSIONMARK label=ls4-a-done )[\\s\\S])*?\\[MissingParts\\] Missing parts not bought, the window is shown again(?:(?!MISSIONMARK label=ls4-a-done )[\\s\\S])*?launchsiteprobe reopened path=editor labels=\\[Buy [12] unlocked parts? for 1,600 funds\\|Unable to Launch\\]",
+
+  # ---- B: the unlocked parts bought, the window back with the locked ones ----
+  "MISSIONMARK label=ls4-b ut=(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?launchsiteprobe dialog path=editor name=TestWarning buttons=2 labels=\\[Buy [12] unlocked parts? for 1,600 funds\\|Unable to Launch\\] interactable=1,1 ",
+  "MISSIONMARK label=ls4-b ut=(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?Game state: PartPurchased 'Decoupler\\.1' \\(chargedCost=1600, entryCost=1600, costsFunds=True\\)",
+  "MISSIONMARK label=ls4-b ut=(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?\\[MissingParts\\] Bought missing parts: bought=[12] freeWithThem=0 of listed=[45] price=1600 fundsBefore=500000 fundsAfter=498400",
+  "MISSIONMARK label=ls4-b ut=(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?\\[MissingParts\\] Resuming the launch checks after the purchase: partTypesStillMissing=3(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?launchsiteprobe reopened path=editor labels=\\[Unable to Launch\\] title=Unavailable Experimental Parts ",
+  "MISSIONMARK label=ls4-b ut=(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?launchsiteprobe complete path=editor [^\\n]* pressed=proceed outcome=reopened [^\\n]* lockHeld=0 ",
+
+  # ---- C: after the rewind, everything bought from the Space Center and the ship flies ----
+  "MISSIONMARK label=ls4-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=ls4-c ut=",
+  "MISSIONMARK label=ls4-c ut=(?:(?!MISSIONMARK label=ls4-c-done )[\\s\\S])*?launchsiteprobe dialog path=spacecenter name=TestWarning buttons=2 labels=\\[Buy all parts for 2,400 funds\\|Unable to Launch\\] interactable=1,1 proceedOffered=1 proceedInteractable=1 title=Unavailable Experimental Parts description=[^\\n]*The 2 unlocked parts are purchased later on timeline\\. You can purchase earlier: the later purchases are then not charged\\.",
+  "MISSIONMARK label=ls4-c ut=(?:(?!MISSIONMARK label=ls4-c-done )[\\s\\S])*?\\[MissingParts\\] Bought missing parts: bought=2 freeWithThem=0 of listed=2 price=2400 ",
+  "MISSIONMARK label=ls4-c ut=(?:(?!MISSIONMARK label=ls4-c-done )[\\s\\S])*?\\[MissingParts\\] Resuming the launch checks after the purchase: partTypesStillMissing=0",
+  "MISSIONMARK label=ls4-c ut=(?:(?!MISSIONMARK label=ls4-c-done )[\\s\\S])*?launchsiteprobe complete path=spacecenter [^\\n]* pressed=proceed outcome=launched ",
+  # The purchases at UT 200, walked after the early ones, are not charged.
+  "MISSIONMARK label=ls4-c ut=[\\s\\S]*?FundsSpending not charged: part 'fuelTankSmallFlat' is already owned at ut=(?:19[0-9]|20[0-9])\\.",
+  "MISSIONMARK label=ls4-c ut=[\\s\\S]*?FundsSpending not charged: part 'radialDecoupler' is already owned at ut=(?:19[0-9]|20[0-9])\\.",
+
+  # ---- the ground truth ----
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "result: hardFailures=[1-9]",
+  "Missing parts offer failed",
+  "filed StockPoolAdjustment amount=",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  # A buys nothing.
+  "MISSIONMARK label=ls4-a ut=(?:(?!MISSIONMARK label=ls4-a-done )[\\s\\S])*?(?:Game state: PartPurchased|Bought missing parts)",
+  # A locked part is never bought.
+  "Game state: PartPurchased '(?:fuelTankSmall|parachuteRadial|probeCoreOcto2\\.v2)'",
+]
+
+[runtime]
+budgetSeconds = 4800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Reflection;
 using HarmonyLib;
 using KSP.UI;
@@ -34,6 +35,7 @@ namespace Parsek.TestCommands
             OpenPicker,
             SelectCraft,
             AwaitDialog,
+            Shoot,
             Settle,
         }
 
@@ -53,6 +55,7 @@ namespace Parsek.TestCommands
             internal bool ProceedOffered;
             internal string ProceedInteractable;
             internal string Pressed;
+            internal bool ShotTaken;
         }
 
         private LaunchSiteProbePending launchSiteProbePending;
@@ -87,6 +90,8 @@ namespace Parsek.TestCommands
                     ArgOrNull(cmd, TestCommandLaunchSiteProbe.FacilityArg),
                     ArgOrNull(cmd, TestCommandLaunchSiteProbe.CraftArg),
                     ArgOrNull(cmd, TestCommandLaunchSiteProbe.AnswerArg),
+                    ArgOrNull(cmd, TestCommandLaunchSiteProbe.ProbeArg),
+                    ArgOrNull(cmd, TestCommandLaunchSiteProbe.ShotArg),
                     out LaunchSiteProbeRequest request, out string reject, out string detail))
             {
                 ParsekLog.Warn(Tag, $"launchsiteprobe rejected reason={reject} {detail}");
@@ -109,8 +114,8 @@ namespace Parsek.TestCommands
                 bool unlocked = InputLockManager.IsUnlocked(ControlTypes.EDITOR_LAUNCH);
                 p.Site = editor != null ? editor.launchSiteName : null;
                 p.ObstructingBefore = CountObstructions(p.Site, out p.FirstBefore);
-                string gate = TestCommandLaunchSiteProbe.DecideEditorGate(editor != null, parts, unlocked, p.ObstructingBefore);
-                bool lockOnly = TestCommandLaunchSiteProbe.EditorLockIsOnlyBlocker(editor != null, parts, unlocked, p.ObstructingBefore);
+                string gate = TestCommandLaunchSiteProbe.DecideEditorGate(editor != null, parts, unlocked, p.ObstructingBefore, request.Target);
+                bool lockOnly = TestCommandLaunchSiteProbe.EditorLockIsOnlyBlocker(editor != null, parts, unlocked, p.ObstructingBefore, request.Target);
                 if (gate != null && !lockOnly)
                 {
                     string why = "scene=" + sceneName + " parts=" + Int(parts) + " unlocked=" + Bool(unlocked)
@@ -268,7 +273,7 @@ namespace Parsek.TestCommands
                     if (framesInStage < TestCommandLaunchSiteProbe.SelectSettleFrames) return;
                     p.Site = p.Facility != null ? p.Facility.launchSiteName : null;
                     p.ObstructingBefore = CountObstructions(p.Site, out p.FirstBefore);
-                    string siteGate = TestCommandLaunchSiteProbe.DecideSiteGate(p.ObstructingBefore);
+                    string siteGate = TestCommandLaunchSiteProbe.DecideSiteGate(p.ObstructingBefore, p.Request.Target);
                     if (siteGate != null)
                     {
                         ClosePickerIfOpen("site clear");
@@ -301,20 +306,32 @@ namespace Parsek.TestCommands
                     PopupDialog target = null;
                     PopupDialog other = null;
                     string expectedTitle = null;
-                    LaunchSiteClear test = LiveLaunchSiteTest(p);
-                    if (test != null) expectedTitle = test.GetWarningTitle();
-                    string targetName = p.Request.Path == LaunchSiteProbePath.SpaceCenter
-                        ? TestCommandLaunchSiteProbe.SpaceCenterDialogName
-                        : TestCommandLaunchSiteProbe.EditorDialogName;
+                    LaunchSiteProbePath shape = TestCommandLaunchSiteProbe.ButtonShape(p.Request.Path, p.Request.Target);
+                    string abortLabel = null;
+                    if (p.Request.Target == LaunchSiteProbeTarget.Parts)
+                    {
+                        expectedTitle = KSP.Localization.Localizer.Format(TestCommandLaunchSiteProbe.PartsTitleLocKey);
+                        abortLabel = KSP.Localization.Localizer.Format(TestCommandLaunchSiteProbe.PartsAbortLocKey);
+                    }
+                    else
+                    {
+                        LaunchSiteClear test = LiveLaunchSiteTest(p);
+                        if (test != null)
+                        {
+                            expectedTitle = test.GetWarningTitle();
+                            abortLabel = test.GetAbortOption();
+                        }
+                    }
+                    string targetName = TestCommandLaunchSiteProbe.TargetDialogName(p.Request.Path, p.Request.Target);
                     if (!sceneLeft)
                     {
                         foreach (PopupDialog popup in Object.FindObjectsOfType<PopupDialog>())
                         {
                             MultiOptionDialog d = popup != null ? popup.dialogToDisplay : null;
                             if (d == null || d.name != targetName) continue;
-                            // The editor's PreFlightCheck names every failed test's dialog
-                            // TestWarning; the launch-site one carries the test's own title.
-                            if (p.Request.Path == LaunchSiteProbePath.Editor
+                            // PreFlightCheck names every failed test's dialog TestWarning;
+                            // the one probed carries its test's own title.
+                            if (shape == LaunchSiteProbePath.Editor
                                 && !string.Equals(d.title, expectedTitle, StringComparison.Ordinal))
                             {
                                 other = popup;
@@ -358,19 +375,41 @@ namespace Parsek.TestCommands
                                 + " waited=" + inStage.ToString("F1", CultureInfo.InvariantCulture) + "s", null, now);
                             return;
                     }
-                    ReadAndPressLaunchSiteDialog(p, target, test, now);
+                    if (p.Request.Shot != null && !p.ShotTaken)
+                    {
+                        p.Stage = LaunchSiteProbeStage.Shoot;
+                        p.StageStartFrame = Time.frameCount;
+                        p.StageStartTime = now;
+                        return;
+                    }
+                    ReadAndPressLaunchSiteDialog(p, target, abortLabel, now);
+                    return;
+                }
+                case LaunchSiteProbeStage.Shoot:
+                {
+                    if (!p.ShotTaken)
+                    {
+                        if (framesInStage < TestCommandLaunchSiteProbe.ShotLayoutFrames) return;
+                        ShootLaunchSiteDialog(p.Request.Shot);
+                        p.ShotTaken = true;
+                        p.StageStartTime = now;
+                        return;
+                    }
+                    if (inStage < TestCommandLaunchSiteProbe.ShotSeconds) return;
+                    p.Stage = LaunchSiteProbeStage.AwaitDialog;
+                    p.StageStartFrame = Time.frameCount;
+                    p.StageStartTime = now;
                     return;
                 }
                 case LaunchSiteProbeStage.Settle:
                 {
-                    string dialogName = p.Request.Path == LaunchSiteProbePath.SpaceCenter
-                        ? TestCommandLaunchSiteProbe.SpaceCenterDialogName
-                        : TestCommandLaunchSiteProbe.EditorDialogName;
-                    bool dialogOpen = !sceneLeft && FindPopupByName(dialogName) != null;
+                    PopupDialog open = sceneLeft ? null : FindPopupByName(
+                        TestCommandLaunchSiteProbe.TargetDialogName(p.Request.Path, p.Request.Target));
+                    bool dialogOpen = open != null;
                     bool expired = DeferralBudget.ShouldTimeout(completionStartedAt, now,
                         DeferralBudget.BudgetSeconds(TestCommandLaunchSiteProbe.Verb));
                     LaunchSiteProbeSettleOutcome settle = TestCommandLaunchSiteProbe.DecideSettle(
-                        sceneLeft, dialogOpen, framesInStage, inStage, expired);
+                        sceneLeft, dialogOpen, framesInStage, inStage, expired, p.Request.Target);
                     if (settle == LaunchSiteProbeSettleOutcome.NotYet) return;
                     if (settle == LaunchSiteProbeSettleOutcome.TimedOut)
                     {
@@ -378,10 +417,12 @@ namespace Parsek.TestCommands
                             + " dialogOpen=" + Bool(dialogOpen) + " pressed=" + TestCommandLaunchSiteProbe.Token(p.Pressed), null, now);
                         return;
                     }
-                    if (settle == LaunchSiteProbeSettleOutcome.Stayed && p.Request.Path == LaunchSiteProbePath.SpaceCenter)
+                    if (settle == LaunchSiteProbeSettleOutcome.Reopened) CloseReopenedDialog(p, open);
+                    if (settle != LaunchSiteProbeSettleOutcome.Launched && p.Request.Path == LaunchSiteProbePath.SpaceCenter)
                         ClosePickerIfOpen("probe settled");
                     FinishLaunchSiteProbe(p, "OK", null,
-                        settle == LaunchSiteProbeSettleOutcome.Launched ? "launched" : "stayed", now);
+                        settle == LaunchSiteProbeSettleOutcome.Launched ? "launched"
+                        : settle == LaunchSiteProbeSettleOutcome.Reopened ? "reopened" : "stayed", now);
                     return;
                 }
             }
@@ -403,7 +444,7 @@ namespace Parsek.TestCommands
 
         // Reads the dialog (labels, interactable states, title, description), logs it, and
         // presses the chosen button through its own callback.
-        private void ReadAndPressLaunchSiteDialog(LaunchSiteProbePending p, PopupDialog popup, LaunchSiteClear test,
+        private void ReadAndPressLaunchSiteDialog(LaunchSiteProbePending p, PopupDialog popup, string abortLabel,
             double now)
         {
             MultiOptionDialog dialog = popup.dialogToDisplay;
@@ -427,8 +468,8 @@ namespace Parsek.TestCommands
                 }
                 interactable.Add(on);
             }
-            string abortLabel = test != null ? test.GetAbortOption() : null;
-            LaunchSiteProbeButtons roles = TestCommandLaunchSiteProbe.ClassifyButtons(p.Request.Path, labels, abortLabel);
+            LaunchSiteProbeButtons roles = TestCommandLaunchSiteProbe.ClassifyButtons(
+                TestCommandLaunchSiteProbe.ButtonShape(p.Request.Path, p.Request.Target), labels, abortLabel);
             p.DialogName = dialog != null ? dialog.name : null;
             p.ButtonCount = labels.Count;
             p.ProceedOffered = roles.ProceedIndex >= 0;
@@ -456,6 +497,37 @@ namespace Parsek.TestCommands
             p.StageStartFrame = Time.frameCount;
             p.StageStartTime = now;
             DialogGuiButtonOptionSelectedMethod.Invoke(buttons[index], null);
+        }
+
+        // The window that came back after the purchase: logged, then closed with its last
+        // button (abort in every PreFlightCheck window), so nothing modal stays behind.
+        private static void CloseReopenedDialog(LaunchSiteProbePending p, PopupDialog popup)
+        {
+            List<DialogGUIButton> buttons = GetDialogButtons(popup);
+            var labels = new List<string>(buttons.Count);
+            for (int i = 0; i < buttons.Count; i++) labels.Add(buttons[i] != null ? buttons[i].OptionText : null);
+            MultiOptionDialog dialog = popup.dialogToDisplay;
+            ParsekLog.Info(Tag, TestCommandLaunchSiteProbe.FormatReopenedLine(p.Request.Path,
+                dialog != null ? dialog.title : null, labels, dialog != null ? dialog.message : null));
+            if (buttons.Count > 0 && DialogGuiButtonOptionSelectedMethod != null)
+                DialogGuiButtonOptionSelectedMethod.Invoke(buttons[buttons.Count - 1], null);
+        }
+
+        // One PNG of the open window, in the folder run.py harvests. A failed capture never
+        // changes what the probe does: the lane's log contract judges the window by its text.
+        private static void ShootLaunchSiteDialog(string label)
+        {
+            try
+            {
+                string dir = Path.Combine(KSPUtil.ApplicationRootPath, TestCommandCaptureScreenshot.ScreenshotsDirName);
+                Directory.CreateDirectory(dir);
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, TestCommandCaptureScreenshot.FileNameFor(label)));
+                ParsekLog.Info(Tag, "launchsiteprobe shot label=" + label);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, "launchsiteprobe shot failed label=" + label + ": " + ex.GetType().Name + ": " + ex.Message);
+            }
         }
 
         // The picker's own Close button, when the picker is still up (a probe that ends
