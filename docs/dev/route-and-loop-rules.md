@@ -128,6 +128,9 @@ i actually prefer one ship at a time for the Mun, it looks better on the map". G
 | From one planet to another, also to or from its moons | One for each window (12-20 14:56) | A missed window costs a year or more. They overlap only where the flight is longer than the window: 2 or 3 to Jool, 1 to Duna, Eve and Moho |
 
 - The next ship leaves after the end of the whole run, the way home included when the route has one.
+- **Rarer rather than crowded** (12-30 19:36), after watching a station supply route: "for short routes definitely make sure we finish the current one
+  before we send another - i prefer it to be more rare but not crowded". Short is read as the first three rows of the table; planet to planet keeps one
+  ship for each window. It holds as well when a station is pushed or the game is loaded while a ship is on its way (`RouteRunsApartTests`).
 - **A full destination stops the route** (12-24 11:02): "make sure that sending stops when the destination is full of delivered resources; the
   point of supply routes is to keep it topped up". So a ship leaves only when some stop has room for something it brings. Read from this: room that a
   ship already under way will fill does not count, and neither does cargo that the start station needs for that ship. On arrival the
