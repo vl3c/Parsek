@@ -103,11 +103,11 @@ namespace Parsek
         internal bool OwnsWarp => state == FarWatchState.Following || state == FarWatchState.HandoverOut;
 
         /// <summary>Whether a warp raise waits for the ship that comes back (<see cref="FarWatchWarpLimits.RefusesRaiseWhileShipReturns"/>).</summary>
-        internal bool RefusesWarpRaise(int currentIndex, int requestedIndex)
+        internal bool RefusesWarpRaise(int currentIndex, int requestedIndex, bool stockWarpTo)
         {
             if (state == FarWatchState.Idle && !settleWatch.Armed)
                 return false;
-            if (!FarWatchWarpLimits.RefusesRaiseWhileShipReturns(state, settleWatch.Armed,
+            if (!FarWatchWarpLimits.RefusesRaiseWhileShipReturns(state, shipSpotCaptured, stockWarpTo, settleWatch.Armed,
                     settleWatch.Armed && IsActiveVesselCore(settleShip), currentIndex, requestedIndex))
                 return false;
             ParsekLog.InfoRateLimited(WarpTag, "warp-raise-ship-returns", string.Format(ic,

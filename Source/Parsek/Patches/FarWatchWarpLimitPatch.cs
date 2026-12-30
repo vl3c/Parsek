@@ -94,11 +94,14 @@ namespace Parsek
     /// <summary>
     /// A warp raise while a far watch puts the player's ship back (8.4): every warp key, button and
     /// <c>TimeWarp.SetRate</c> call goes through stock's private <c>setRate</c>, and one that asks for
-    /// more than the present rate is refused until the ship stands. Any exception leaves it to stock.
+    /// more than the present rate is refused until the ship stands. Stock's own warp-to is let through:
+    /// its coroutine ends when the rate is still 1x after its request. Any exception leaves it to stock.
     /// </summary>
     [HarmonyPatch]
     internal static class FarWatchReturnWarpPatch
     {
+        private static AccessTools.FieldRef<TimeWarp, bool> autoWarpEngagedRef;
+
         static MethodBase TargetMethod()
         {
             return AccessTools.Method(typeof(TimeWarp), "setRate",
@@ -111,7 +114,11 @@ namespace Parsek
             try
             {
                 FarWatchController fw = ParsekFlight.Instance != null ? ParsekFlight.Instance.FarWatch : null;
-                if (__instance == null || fw == null || !fw.RefusesWarpRaise(__instance.current_rate_index, rateIdx))
+                if (__instance == null || fw == null || rateIdx <= __instance.current_rate_index)
+                    return true;
+                if (autoWarpEngagedRef == null)
+                    autoWarpEngagedRef = AccessTools.FieldRefAccess<TimeWarp, bool>("autoWarpEngaged");
+                if (!fw.RefusesWarpRaise(__instance.current_rate_index, rateIdx, autoWarpEngagedRef(__instance)))
                     return true;
                 __result = false;
                 return false;

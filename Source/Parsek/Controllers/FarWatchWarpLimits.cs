@@ -261,11 +261,13 @@ namespace Parsek
         /// from the hand-back's 1x drop until the landed ship has unpacked and stands. Warp raised in
         /// that time is physics warp over the unpack, and it throws a parked ship into the air. Only a
         /// raise is refused; the watch-end step sets 1x or carries the rate once the ship stands.
+        /// Never for a ship that was not on the ground, nor for stock's own warp-to: that one ends
+        /// silently when its raise fails at 1x, and the carry then flew past its target.
         /// </summary>
-        internal static bool RefusesRaiseWhileShipReturns(FarWatchState state, bool settleArmed, bool settleShipActive,
-            int currentIndex, int requestedIndex)
+        internal static bool RefusesRaiseWhileShipReturns(FarWatchState state, bool shipOnGround, bool stockWarpTo,
+            bool settleArmed, bool settleShipActive, int currentIndex, int requestedIndex)
         {
-            if (requestedIndex <= currentIndex)
+            if (requestedIndex <= currentIndex || !shipOnGround || stockWarpTo)
                 return false;
             return state == FarWatchState.HandoverBack || state == FarWatchState.Teardown
                 || (settleArmed && settleShipActive);

@@ -61,16 +61,28 @@ namespace Parsek.Tests
         [Fact]
         public void AWarpRaise_WaitsUntilTheShipStandsAgain()
         {
-            Assert.True(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.HandoverBack, false, false, 0, 2));
-            Assert.True(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Teardown, false, false, 0, 1));
-            Assert.True(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Idle, true, true, 0, 2));
+            Assert.True(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.HandoverBack, true, false, false, false, 0, 2));
+            Assert.True(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Teardown, true, false, false, false, 0, 1));
+            Assert.True(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Idle, true, false, true, true, 0, 2));
             // Slower or the same is never refused, nor a raise once the ship stands or another ship is flown.
-            Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.HandoverBack, false, false, 2, 0));
-            Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Teardown, true, true, 2, 2));
-            Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Idle, false, false, 0, 5));
-            Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Idle, true, false, 0, 5));
+            Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.HandoverBack, true, false, false, false, 2, 0));
+            Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Teardown, true, false, true, true, 2, 2));
+            Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Idle, true, false, false, false, 0, 5));
+            Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Idle, true, false, true, false, 0, 5));
             foreach (FarWatchState s in new[] { FarWatchState.Spawning, FarWatchState.HandoverOut, FarWatchState.Following, FarWatchState.Aborted })
-                Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(s, false, false, 0, 5));
+                Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(s, true, false, false, false, 0, 5));
+        }
+
+        // catches: a stock warp-to under way, cut off at the hand-back, after which the carried rate had no stop.
+        [Fact]
+        public void AStockWarpTo_AndAShipInOrbit_KeepTheirWarp()
+        {
+            foreach (FarWatchState s in new[] { FarWatchState.HandoverBack, FarWatchState.Teardown, FarWatchState.Idle })
+            {
+                Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(s, true, true, true, true, 0, 5));
+                Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(s, false, false, true, true, 0, 5));
+            }
+            Assert.Equal(typeof(bool), HarmonyLib.AccessTools.Field(typeof(TimeWarp), "autoWarpEngaged").FieldType);
         }
 
         [Fact]
