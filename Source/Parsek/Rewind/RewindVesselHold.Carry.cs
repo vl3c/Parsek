@@ -76,6 +76,9 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>The holds a load brought over (<see cref="CarryHolds"/>) that no scan has checked yet.</summary>
+        internal static List<Hold> CarriedHolds() => holds.FindAll(h => h.Carried);
+
         /// <summary>
         /// Pure: the holds of <paramref name="parsekNode"/> other than rescue pickup holds: a landed
         /// save's ships that are held in its world.
@@ -249,6 +252,34 @@ namespace Parsek
                     entry.FirstClaimUT, h.Entry.FirstClaimUT, entry.Evidence ?? "(none)", entry.FlyingRecordingIds.Count));
             }
             return held;
+        }
+
+        /// <summary>
+        /// Pure: does a saved flight of another ship that goes on after <paramref name="landingUT"/>
+        /// carry <paramref name="kerbal"/> (a crew row of <paramref name="rows"/>)? A flight that ended
+        /// before the landing says only where he came from, one of the held ship that he is aboard it.
+        /// </summary>
+        internal static bool FliesOnAnotherShipLater(
+            string kerbal, Hold hold, double landingUT, IReadOnlyList<GameAction> rows,
+            IReadOnlyList<Recording> recordings)
+        {
+            for (int i = 0; rows != null && i < rows.Count; i++)
+            {
+                GameAction row = rows[i];
+                if (row == null || row.Type != GameActionType.KerbalAssignment
+                    || !string.Equals(row.KerbalName, kerbal, StringComparison.Ordinal))
+                    continue;
+                for (int r = 0; recordings != null && r < recordings.Count; r++)
+                {
+                    Recording rec = recordings[r];
+                    if (rec != null && string.Equals(rec.RecordingId, row.RecordingId, StringComparison.Ordinal)
+                        && rec.EndUT > landingUT
+                        && !VesselLaunchIdentity.SpawnStampHeldBy(rec, hold.Entry.Pid, hold.Entry.LaunchGuid)
+                        && !VesselLaunchIdentity.LiveVesselIsRecordedLaunch(rec, hold.Entry.Pid, hold.Entry.LaunchGuid))
+                        return true;
+                }
+            }
+            return false;
         }
 
         private static List<ReFlyHoldEntry> EntriesOf(Hold hold, IList<ReFlyHoldEntry> entries)

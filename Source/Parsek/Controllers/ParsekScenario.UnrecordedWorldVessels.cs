@@ -720,7 +720,7 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static UnrecordedWorldVessels.CrewFact ReadCrewFact(
+        internal static UnrecordedWorldVessels.CrewFact ReadCrewFact(
             KerbalRoster roster, string name, bool aboardRestored, double landingUT)
         {
             ProtoCrewMember pcm = roster != null && !string.IsNullOrEmpty(name) ? roster[name] : null;

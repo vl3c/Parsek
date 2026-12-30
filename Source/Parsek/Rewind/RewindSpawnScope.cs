@@ -621,6 +621,11 @@ namespace Parsek
         internal static HashSet<uint> ResolveRewindStripSpawnedPids(double adjustedUT)
         {
             var recordings = RecordingStore.CollectAllCommittedRecordings();
+            // The session's holds the load after this brings over (ParsekScenario.LoadRewindVesselHolds):
+            // a ship the save never knew comes back through its hold alone.
+            RewindContext.RewindSaveInventory?.NoteHeldShips(
+                RewindVesselHold.CarryHolds(RewindVesselHold.Holds, null, savedIsLandedFile: false,
+                    adjustedUT, RewindContext.RewindSaveInventory.Vessels), adjustedUT);
             RewindSpawnStripScope scope = ResolveRewindSpawnStripScope(
                 recordings, adjustedUT,
                 ForeignInventoryTransfer.CollectForeignAdoptedVesselMemberRecordingIds(RecordingStore.CommittedTrees),

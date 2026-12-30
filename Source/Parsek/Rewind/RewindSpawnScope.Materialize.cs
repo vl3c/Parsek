@@ -20,6 +20,23 @@ namespace Parsek
             /// <summary>Every VESSEL of the save's FLIGHTSTATE: (persistentId, launch guid or null).</summary>
             internal readonly List<(uint pid, string guid)> Vessels = new List<(uint pid, string guid)>();
 
+            /// <summary>
+            /// The ships an earlier hold brings over this load although the save's world lacks them
+            /// (<see cref="NoteHeldShips"/>).
+            /// </summary>
+            internal readonly List<(uint pid, string guid)> HeldShips = new List<(uint pid, string guid)>();
+
+            /// <summary>The clock of the landing <see cref="HeldShips"/> was read for (NaN: none noted).</summary>
+            internal double HeldShipsLandingUT = double.NaN;
+
+            internal void NoteHeldShips(IReadOnlyList<RewindVesselHold.Hold> holds, double landingUT)
+            {
+                HeldShips.Clear();
+                HeldShipsLandingUT = landingUT;
+                for (int i = 0; holds != null && i < holds.Count; i++)
+                    HeldShips.Add((holds[i].Entry.Pid, VesselLaunchIdentity.NormalizeGuid(holds[i].Entry.LaunchGuid)));
+            }
+
             /// <summary>The recording ids the save's Parsek scenario holds.</summary>
             internal readonly HashSet<string> KnownRecordingIds = new HashSet<string>(StringComparer.Ordinal);
 
@@ -250,6 +267,25 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when an earlier hold brings the end vessel of <paramref name="rec"/> over this load
+        /// (<see cref="RewindSaveInventory.HeldShips"/>, <see cref="RewindVesselHold.CarryHolds"/>):
+        /// the landed world lacks it, but its end spawn must not bring it back as well. The hold keeps
+        /// the ship until its later flight, or puts it back itself when no flight uses it any more. A
+        /// recording still under way at the landing is not answered for: its ghost plays on.
+        /// </summary>
+        internal static bool HoldBringsVesselOf(RewindSaveInventory inventory, Recording rec)
+        {
+            if (inventory == null || rec == null || !(rec.EndUT <= inventory.HeldShipsLandingUT))
+                return false;
+            for (int i = 0; i < inventory.HeldShips.Count; i++)
+                if (VesselLaunchIdentity.SpawnStampHeldBy(rec, inventory.HeldShips[i].pid, inventory.HeldShips[i].guid)
+                    || VesselLaunchIdentity.LiveVesselIsRecordedLaunch(
+                        rec, inventory.HeldShips[i].pid, inventory.HeldShips[i].guid))
+                    return true;
+            return false;
+        }
+
+        /// <summary>
         /// True when a vessel of <paramref name="inventory"/> is positively the vessel the
         /// recording flew: pid equal and both launch guids known and equal
         /// (<see cref="VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch"/>). A pid
@@ -318,7 +354,8 @@ namespace Parsek
             Func<Recording, bool> isRecoveredByLedger,
             Func<Recording, bool> isTerminatedByLedger)
         {
-            if (holder == null || inventory == null || SaveHoldsVesselOf(inventory, holder))
+            if (holder == null || inventory == null || SaveHoldsVesselOf(inventory, holder)
+                || HoldBringsVesselOf(inventory, holder))
                 return KeptHolderVerdict.Present;
             if (!inventory.HasParsekScenario || inventory.KnowsRecording(holder.RecordingId))
                 return KeptHolderVerdict.KnownToSave;
@@ -425,6 +462,11 @@ namespace Parsek
                     return UnknownHistoryVerdict.LatchSpanning;
                 }
                 reason = "the restored save holds a vessel of the same launch";
+                return UnknownHistoryVerdict.SkippedPresent;
+            }
+            if (HoldBringsVesselOf(inventory, rec))
+            {
+                reason = "a hold from before this load brings its vessel over";
                 return UnknownHistoryVerdict.SkippedPresent;
             }
             if (inventory.KnowsChainOf(rec))

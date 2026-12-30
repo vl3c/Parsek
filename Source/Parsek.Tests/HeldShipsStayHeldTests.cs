@@ -322,7 +322,7 @@ namespace Parsek.Tests
                 CapturedWorldVessel.FromVesselNode(hold.Snapshot, false),
                 name => name == "Bob Kerman"
                     ? UnrecordedWorldVessels.CrewFact.AtComplex : UnrecordedWorldVessels.CrewFact.Aboard,
-                _ => false);
+                _ => false, _ => false);
             Assert.Equal(new[] { "Val Kerman" }, copy.StrippedCrew.Select(c => c.Key).ToArray());
         }
 

@@ -95,10 +95,13 @@ namespace Parsek
                     foreach (var ship in ReadVesselCrews(protoVessels))
                         aboard.UnionWith(ship.crew);
                     KerbalRoster roster = HighLogic.CurrentGame.CrewRoster;
+                    IReadOnlyList<GameAction> crewRows = EffectiveState.ComputeELS();
+                    IReadOnlyList<Recording> flights = EffectiveState.ComputeERS();
                     UnrecordedWorldVessels.CopyDecision copy = UnrecordedWorldVessels.DecideReturn(
                         CapturedWorldVessel.FromVesselNode(hold.Snapshot, isGhost: false),
                         name => ReadCrewFact(roster, name, aboard.Contains(name), nowUT),
-                        name => PreRewindWorldCapture.TryGetVesselKerbal(name, out ConfigNode _));
+                        name => PreRewindWorldCapture.TryGetVesselKerbal(name, out ConfigNode _),
+                        name => RewindVesselHold.FliesOnAnotherShipLater(name, hold, nowUT, crewRows, flights));
                     if (liveWorld)
                         ParsekFlight.Instance?.ReleaseRescuePodHold(hold.Entry.Pid, nowUT);
                     if (!CopyUnrecordedVessel(copy, roster, flightState, liveWorld, "held-ship-returned " + source))

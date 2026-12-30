@@ -692,18 +692,22 @@ namespace Parsek
 
         /// <summary>
         /// Pure: the copy of one ship that comes back whatever recording covers it (a held ship no
-        /// saved flight uses any more). Its crew is decided as for any other copy, with one difference:
+        /// saved flight uses any more). Its crew is decided as for any other copy, with two differences:
         /// a kerbal who stands at the complex is seated, because the hold sent him there when it took
-        /// his ship out of the world.
+        /// his ship out of the world; and one who is reserved is seated unless
+        /// <paramref name="fliesElsewhereLater"/>, because the flight that left him aboard this very ship
+        /// reserves him for as long as he is there.
         /// </summary>
         internal static CopyDecision DecideReturn(
-            CapturedWorldVessel ship, Func<string, CrewFact> crewFactOf, Func<string, bool> hasCapturedKerbal)
+            CapturedWorldVessel ship, Func<string, CrewFact> crewFactOf, Func<string, bool> hasCapturedKerbal,
+            Func<string, bool> fliesElsewhereLater)
         {
             var d = new CopyDecision { Vessel = ship, Verdict = CopyVerdict.BringBack };
             DecideCopyCrew(d, name =>
                 {
                     CrewFact fact = crewFactOf(name);
-                    return fact == CrewFact.AtComplex ? CrewFact.Free : fact;
+                    return fact == CrewFact.AtComplex
+                        || fact == CrewFact.Reserved && !fliesElsewhereLater(name) ? CrewFact.Free : fact;
                 }, hasCapturedKerbal, new HashSet<string>(StringComparer.Ordinal), new List<string>());
             return d;
         }
