@@ -1,9 +1,8 @@
 # Shared boot: several harness lanes in one KSP process
 
-Status: BUILT 2026-12-21 behind `run.py --shared-boot`, default off, NOT YET FLOWN in the real game.
-Proven only over the fake KSP (`harness/lib/test_shared_boot.py`) and in xUnit
-(`TestCommandFlushAndQuitTests`). Section 8 says what the first flights must show before anyone turns
-it on for a tier.
+Status: BUILT 2026-12-21 behind `run.py --shared-boot`, first flown 2026-12-22, ON for the daily tier
+since 2026-12-30 (`tier_runner.SHARED_BOOT_TIERS`), off everywhere else. Section 8 says what a tier's
+lanes must show before it is turned on for them, and what the daily ones showed.
 
 Code: `harness/lib/sharedboot.py` (pure rules), `harness/run.py` (`SharedSession`, `SharedLane`,
 `SharedBoot`), `harness/tools/shared_boot_plan.py` (the eligible set), and the seam's
@@ -171,6 +170,8 @@ flight has shown KSP's working set over a full boot.
 3. Read KSP's memory after the eighth lane, and the boot and lane-change times from the log.
 4. Fly the same 8 in reverse order. A lane green in one order only names a leak.
 5. Plant one defect that a lane catches alone and see it caught at place 5 of a boot.
+
+The daily tier, all five done: `docs/dev/autotest-status/2026-12-30-daily-shared-start.md`.
 
 Later, each on its own evidence: parallel-runner children, one `RunTests` lane last in a boot, and
 injected lanes once the injector can run beside a KSP at the main menu.

@@ -2148,6 +2148,13 @@ behind a busy machine, classifying the whole invocation, and leaving a one-line
 trace to read afterwards. It never decides a verdict, never re-runs a scenario,
 and never provisions.
 
+The `daily` tier flies with `run.py --shared-boot`: its eligible lanes (23 of 41 on 2026-12-30)
+share a KSP process, eight at most, and fly before the others ("Several lanes in one KSP process"
+below). A lane that is not a clean PASS there flies again alone, and only that flight counts; the
+tally leaves the first one out and says how many there were. No other tier and no full run shares
+(`tier_runner.SHARED_BOOT_TIERS`). `python run.py --tier daily` flies every lane alone, and so
+does the runner with `PARSEK_HARNESS_SERIAL_VERIFY=1`.
+
 | Tier | Specs | What it is |
 |---|---|---|
 | `daily` | 27 | the everyday set |
@@ -2352,7 +2359,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
 
 ### Several lanes in one KSP process (`run.py --shared-boot`)
 
-`run.py --shared-boot[=N]` (default off; N is the most lanes per boot, default 8, 2 to 20) flies
+`run.py --shared-boot[=N]` (default off, on in `tier_runner.py --tier daily`; N is the most lanes per
+boot, default 8, 2 to 20) flies
 eligible lanes that need the same boot in one KSP process, so only the first pays the boot. It
 works with `--lease`; it is refused with `--slot`, `--hold` and `--serial-verify`.
 
@@ -2366,7 +2374,8 @@ works with `--lease`; it is refused with `--slot`, `--hold` and `--serial-verify
   any other. Anything else from a shared boot is written as `INVALID` subkind `shared-boot-refly`,
   `mode = "shared-boot-provisional"`: no counter, index or coverage reader takes it, and the lane
   flies again alone at the end of the selection. The flight alone is the lane's verdict. The log
-  line `shared-boot re-flight ... LEAK SUSPECT` names a lane that was red only in the shared boot:
+  line `shared-boot re-flight ... LEAK SUSPECT` names a lane that was red only in the shared boot
+  (its line in `summary.txt` ends with `mode=shared-boot-provisional`):
   read its `sharedBoot.after` list, and file what leaked.
 - **Its KSP.log** is the boot, one `[harness-shared-boot]` line, then only that lane's part.
 - `flight_efficiency.py` leaves these runs out, and their `wallSeconds` holds no boot.
