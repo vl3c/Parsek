@@ -83,6 +83,7 @@ namespace Parsek
             {
                 WhiteLabel(SpaceRaceText.StageLength),
                 FieldRow("Ends on (your time):", newEnd, "2027-01-31 20:00", 16, text => newEnd = text),
+                EndButtonRow(false, text => newEnd = text),
                 WhiteLabel(() => changeAnswer),
                 BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Choose", () => StartStage(newEnd))),
             };
