@@ -104,6 +104,8 @@ Not released yet.
   did. (KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP)
 - **Konstruction's arms and shipyard frames move on replays,** and so do MKS's habitat ring and
   inflatable tank. (USI-KONSTRUCTION-AND-MKS)
+- **MKS colony rewards and WOLF payments count once after a rewind,** and a Wild Blue laboratory's
+  new science after a saved flight counts in full. (USI-KONSTRUCTION-AND-MKS)
 - **Ships built at a base are recorded from the build, with the base:** Konstruction's shipyards,
   Extraplanetary Launchpads. A rewind no longer lets you spend the parts twice.
 - **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
