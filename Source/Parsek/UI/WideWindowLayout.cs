@@ -46,6 +46,17 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The left edge a window first opens at: <paramref name="x"/>, moved left until the
+        /// whole width is on the screen (scaled-root units), never past the left edge. A screen
+        /// width of zero or less means no screen is known and leaves it.
+        /// </summary>
+        internal static float CapFirstOpenX(float x, float width, float screenWidth)
+        {
+            if (screenWidth <= 0f || x + width <= screenWidth) return x;
+            return width >= screenWidth ? 0f : screenWidth - width;
+        }
+
+        /// <summary>
         /// The resize floor a window can actually have on this screen: its own minimum, or
         /// the screen width when the screen is narrower than that minimum. A screen size of
         /// zero or less (headless, or a Screen read that failed) leaves the minimum as is.

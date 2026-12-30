@@ -158,7 +158,7 @@ namespace Parsek.Tests
             RouteTrimService.FillRunGaps(preview, now);
 
             string line = lines.Last(l => l.Contains("Trim run gaps: "));
-            output.WriteLine(RouteTrimPresentation.SummaryLine("Route", preview, null) + " | " + line);
+            output.WriteLine(RouteTrimPresentation.SummaryLine("Route", preview) + " | " + line);
             Assert.Equal(before, (scratch.RunLengthSeconds, scratch.DispatchInterval, scratch.LoopAnchorUT));
             Assert.Null(StationLaunchCommitment.LaunchesForTesting(scratchMission));
             Assert.False(StationLoopCancel.TryGetRouteBackingReading(scratchMission, out _)
@@ -203,7 +203,7 @@ namespace Parsek.Tests
             ParsekTimeFormat.KerbinTimeOverrideForTesting = true;
             Assert.Contains("basis=ReaimWindows", lines.Last(l => l.Contains("Trim run gaps: ")));
             Assert.InRange(preview.RunGapSeconds, 19.6e6, 19.7e6); // the Kerbin to Duna synodic period
-            Assert.EndsWith(" Runs about every 2y 57d.", RouteTrimPresentation.SummaryLine("Route", preview, null));
+            Assert.EndsWith(" Runs about every 2y 57d.", RouteTrimPresentation.SummaryLine("Route", preview));
         }
 
         // The loop unit and the station readings of the route a trim makes, null when it makes none.

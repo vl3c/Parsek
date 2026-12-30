@@ -426,13 +426,13 @@ namespace Parsek
         // ------------------------------------------------------------------ result lines
 
         /// <summary>
-        /// One result sentence for a preview: <c>"Now: KSC -&gt; Depot A. Delivers 200.0
-        /// LiquidFuel to Depot A. One run takes 3d 5h."</c>, with <paramref name="dockedClause"/>
-        /// (<see cref="DockedClause"/>) after the run length, then <see cref="RunGapSentence"/>. Null for a null or refused
-        /// preview (the caller shows the refusal instead). Pure.
+        /// One result sentence for a preview: <c>"Now: KSC -&gt; Depot A. One run takes 3d 5h."</c>,
+        /// with <paramref name="dockedClause"/> (<see cref="DockedClause"/>) after the run length,
+        /// then <see cref="RunGapSentence"/>. It names no cargo: the rows' Cargo column lists it
+        /// (owner, 2026-12-30) and <see cref="WarningLine"/> says what a trim drops. Null for a null
+        /// or refused preview (the caller shows the refusal instead). Pure.
         /// </summary>
-        internal static string SummaryLine(string prefix, RouteTrimPreview preview, Func<string, string> partTitle,
-            string dockedClause = null)
+        internal static string SummaryLine(string prefix, RouteTrimPreview preview, string dockedClause = null)
         {
             if (preview == null || !preview.Eligible)
                 return null;
@@ -441,22 +441,6 @@ namespace Parsek
               .Append(string.IsNullOrEmpty(preview.OriginName) ? "-" : preview.OriginName)
               .Append(" -> ")
               .Append(string.IsNullOrEmpty(preview.DestinationName) ? "-" : preview.DestinationName)
-              .Append(". ");
-            var clauses = new List<string>();
-            for (int i = 0; i < preview.Stops.Count; i++)
-            {
-                RouteTrimPreviewStop stop = preview.Stops[i];
-                if (stop == null)
-                    continue;
-                string at = string.IsNullOrEmpty(stop.Name) ? "-" : stop.Name;
-                string pickup = FormatCargoList(stop.Pickup, stop.InventoryPickup, partTitle);
-                if (pickup.Length > 0)
-                    clauses.Add("picks up " + pickup + " at " + at);
-                string delivery = FormatCargoList(stop.Delivery, stop.InventoryDelivery, partTitle);
-                if (delivery.Length > 0)
-                    clauses.Add("delivers " + delivery + " to " + at);
-            }
-            sb.Append(clauses.Count > 0 ? UpperFirst(string.Join(", ", clauses.ToArray())) : "Carries nothing")
               .Append(". One run takes ")
               .Append(RouteCreationFormatters.FormatTransitTime(preview.TransitSeconds))
               .Append(dockedClause ?? string.Empty)
@@ -485,8 +469,7 @@ namespace Parsek
         /// for a refusal sentence. Pure.
         /// </summary>
         internal static string ResultLine(RouteTrimWindowMode mode, RouteTrimSelection selection,
-            RouteTrimPreview preview, Func<string, string> partTitle, out bool refused,
-            string dockedClause = null)
+            RouteTrimPreview preview, out bool refused, string dockedClause = null)
         {
             refused = false;
             if (mode == RouteTrimWindowMode.None)
@@ -501,12 +484,11 @@ namespace Parsek
                 refused = true;
                 return preview?.Sentence ?? RouteTrimRefusals.UnknownSentence;
             }
-            return SummaryLine(mode == RouteTrimWindowMode.Create ? RoutePrefix : AfterPrefix, preview, partTitle,
-                dockedClause);
+            return SummaryLine(mode == RouteTrimWindowMode.Create ? RoutePrefix : AfterPrefix, preview, dockedClause);
         }
 
         /// <summary>
-        /// The one amber line under the result: a mining start's ghost note, or what the
+        /// The one amber line under the result: a mining start's ghost note, then what the
         /// trim no longer delivers, said by the cut that drops it. Null when there is
         /// nothing to warn about. Pure.
         /// </summary>
@@ -515,14 +497,23 @@ namespace Parsek
         {
             if (preview == null || !preview.Eligible)
                 return null;
+            string dropped = DroppedDeliverySentence(choice, preview, partTitle);
             if (RouteTrimChoice.StartKindOf(choice) == RouteStartKind.Harvest)
             {
                 string first = preview.Stops.Count > 0 && preview.Stops[0] != null
                     ? preview.Stops[0].Name : null;
                 return "The ghost shows the miner working"
                     + (string.IsNullOrEmpty(miningBodyName) ? string.Empty : " on " + miningBodyName)
-                    + ", then the flight to " + (string.IsNullOrEmpty(first) ? "the first stop" : first) + ".";
+                    + ", then the flight to " + (string.IsNullOrEmpty(first) ? "the first stop" : first) + "."
+                    + (dropped == null ? string.Empty : " " + dropped);
             }
+            return dropped;
+        }
+
+        // What the trim no longer delivers, said by the cut that drops it; null when nothing.
+        private static string DroppedDeliverySentence(RouteTrimChoice choice, RouteTrimPreview preview,
+            Func<string, string> partTitle)
+        {
             int count;
             string lost = FormatLost(preview, partTitle, out count);
             if (lost.Length == 0)
