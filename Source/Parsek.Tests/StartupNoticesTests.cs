@@ -54,6 +54,7 @@ namespace Parsek.Tests
         [InlineData("CheatRendezvousTargetPatch", "ghost vessels")]
         [InlineData("CheatCometKillPatch", "ghost vessels")]
         [InlineData("GhostTrackingFlyPatch", "ghost vessels")]
+        [InlineData("WindowWarpKeysPatch", "warp keys over Parsek windows")]
         [InlineData("TechResearchPatch", "tech tree reservations")]
         [InlineData("RDTechPurchasePartPatch", "tech tree reservations")]
         [InlineData("FacilityUpgradePatch", "facility upgrade reservations")]
