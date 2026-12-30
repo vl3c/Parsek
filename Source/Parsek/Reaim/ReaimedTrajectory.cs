@@ -94,7 +94,7 @@ namespace Parsek.Reaim
         // KeptFirstLeg.ThrustTurn there.
         private readonly KeyValuePair<double, Quaternion>[] aimedBurns;
         private readonly LaunchCutClock tour; // the turns of a tour's launch, null on every other window
-        private readonly ReaimedTrajectory asFlown; // a tour's: this launch with the recording's samples in it
+        private ReaimedTrajectory asFlown; // a tour's: this launch with the recording's samples in it
         private readonly bool hasSamples;           // true on that one alone
         private readonly double terminalInclination = double.NaN, terminalLan, terminalArgPe; // a tour's, NaN: as recorded
         private static readonly List<TrajectoryPoint> EmptyPoints = new List<TrajectoryPoint>();
@@ -235,6 +235,7 @@ namespace Parsek.Reaim
             var window = (ReaimedTrajectory)MemberwiseClone();
             window.inner = leaving;
             window.segments = orbits;
+            window.asFlown = asFlown?.WithLeave(leaving, orbits);
             window.WithoutLeave = this;
             return window;
         }

@@ -38,5 +38,8 @@ namespace Parsek
         /// <summary>True when the recording is on the way between two planets at <paramref name="recordedUT"/>: there it
         /// is on the launch's own orbits alone, whatever was recorded.</summary>
         bool FliesAnArcAt(string recordingId, double recordedUT);
+        /// <summary>True for a ship beside a station round the body the arcs go round (the Sun) at
+        /// <paramref name="recordedUT"/>: the launch is aimed at where that station is then.</summary>
+        bool IsAimedAtStation(string bodyName, double recordedUT);
     }
 }

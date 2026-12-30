@@ -71,7 +71,7 @@ namespace Parsek
         /// How launch <paramref name="copyCycle"/> (or the primary's at <paramref name="liveUT"/>) of row
         /// <paramref name="index"/> leaves the station its recording starts beside, or null when it goes over to its own
         /// path beside it (<see cref="StationLeaveBlend"/>). The same object for the same launch. A copy with a clock of
-        /// its own, and a flight whose every launch has a path of its own, have none.
+        /// its own has none.
         /// </summary>
         internal StationLeaveCoast LeaveOf(
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, double liveUT, long copyCycle)
@@ -180,6 +180,9 @@ namespace Parsek
         {
             if (!KeepsTheClock(unit, cycle, stretch.EndUT, offset))
                 return "it waits beside the station";
+            // Aimed at the station itself, which it does not have at its recorded place.
+            if (unit.PathOf(cycle)?.IsAimedAtStation(last.Sections[last.Index].bodyFixedFrames[0].bodyName, stretch.EndUT) == true)
+                return "the launch's own path is beside the station";
             if (!TryReadOwnAnchors(stretch, rec, out List<double> times))
                 return "too few samples beside the station";
             Setting s = Read(units, index, unit, rec, last, liveUT: stretch.EndUT + offset, atUT: times[1], offset: offset, copy: false, before: null);
