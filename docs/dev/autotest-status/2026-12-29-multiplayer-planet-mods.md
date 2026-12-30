@@ -8,7 +8,8 @@ One new lane and one that moved, for the rule of design 7.2 "Every player has th
 
 **RACE-62's first flight** (c628f326bf, DLL sha256 prefix eaa8e9fb1562): all but one thing right. The check of the places had the space center object and the
 recovery point 312 m off at site 1, the pad, the runway and the ground right. Kopernicus stands KSP's `SpaceCenter` object on the middle of the KSC when KSP
-starts (`Components/KSC.cs`, `Start`: its local position becomes the city's); stock has it 312 m further west. Parsek had turned it from where it stood, as it
+starts (`Components/KSC.cs`, `Start`: the object, a child of the city, gets the
+city's own local position, which is still about zero that early); stock has it 312 m further west. Parsek had turned it from where it stood, as it
 should, and the check knew stock's place alone. `TestCommandSitesCheck` knows both since then, holds the object and the recovery point to the same one of them,
 and keeps its 3 m. `SpaceRace` read 1 passed, 1 skipped: its ladder cell compares points with KSP's payments, which ProbesBeforeCrew changes on this
 install (`stockPay=false`). Pinned so.

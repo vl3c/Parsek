@@ -42,7 +42,7 @@ tier = "operator"
 # =====================================================================================
 description = "A multiplayer game on Outer Planets Mod (R7-17): a save of a game with KSP's own planets is refused by the names of the planets it does not have; a game made there has the mod's planets, an orbit of Sarnus is on both players' boards, and the second player's space center, launch pad and camera stand right at site 1 under Kopernicus."
 instanceProfile = "modded-planets"
-tags = ["race", "RACE-62", "planet-pack", "outer-planets", "modded-planets", "content-check", "refusal", "sandbox", "new-game", "two-saves", "editor", "teleport", "board", "sites", "ingame-batch", "never-flown"]
+tags = ["race", "RACE-62", "planet-pack", "outer-planets", "modded-planets", "content-check", "refusal", "sandbox", "new-game", "two-saves", "editor", "teleport", "board", "sites", "ingame-batch"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-sandbox"
