@@ -83,6 +83,9 @@ namespace Parsek
             }
         }
 
+        private bool TryFindAim(double ut, long cycle, out IAimedLaunch aim)
+            => GhostPlaybackLogic.TryGetAimedLaunch(unit, ut, cycle, out aim, out _, out _);
+
         /// <summary>The coasts before a dock are aimed for each launch, and what is flown between them moves with the station. An
         /// orbit is told as the launch's own; a sample is told to be on it, or to be moved.</summary>
         private void LookWhereItIsAimed(int index, double ut, double at, ref ShownAt look)
@@ -91,7 +94,7 @@ namespace Parsek
             // While it comes over to the station from its own path, that path is the aimed one too.
             bool comes = look.AtStation != null;
             if (plan?.Coast == null || look.On.HasValue || refusal != null || (comes && !(at < HandOverEndUT(index, plan) && look.AtStation == SideOf(index, plan, at)))
-                || !GhostPlaybackLogic.TryGetAimedLaunch(unit, ut, GhostPlaybackLogic.PrimaryCopyCycle, out IAimedLaunch aim, out _, out _))
+                || !TryFindAim(ut, GhostPlaybackLogic.PrimaryCopyCycle, out IAimedLaunch aim))
                 return;
             StationApproachCoast.AimedApproach aimed = StationApproachCoast.AimedApproach.Of(aim, ShipRowId.Recorded(rows[index].RecordingId));
             if (aimed == null || !aimed.TryTellMove(at, out OrbitSegment? coast, out OrbitSegment then, out Vector3d offset))
@@ -109,6 +112,9 @@ namespace Parsek
             side.StationThenOffset = offset;
             side.SlidesFromUT = aimed.SlidesFromUT;
             side.SlidesUntilUT = aimed.SlidesUntilUT;
+            // At the dock the ship may wait for the station with its own clock standing.
+            if (at < plan.DockUT - TrajectoryMath.EdgeHoleSeconds)
+                side.AheadSeconds = AheadOf(side, aimed.StationUT(at), ClockUT(ut));
             look.AtStation = side;
             look.On = coast;
         }
@@ -118,7 +124,7 @@ namespace Parsek
         private void LookOnItsWayDown(int index, double ut, double at, ref ShownAt look)
         {
             Recording rec = rows[index];
-            if (refusal != null || look.On.HasValue || !GhostPlaybackLogic.TryGetAimedLaunch(unit, ut, GhostPlaybackLogic.PrimaryCopyCycle, out IAimedLaunch aim, out _, out _)
+            if (refusal != null || look.On.HasValue || !TryFindAim(ut, GhostPlaybackLogic.PrimaryCopyCycle, out IAimedLaunch aim)
                 || !WayDownCoast.TryTellMove(aim, ShipRowId.Recorded(rec.RecordingId), at, out OrbitSegment now, out OrbitSegment then, out bool isSpread))
                 return;
             if (isSpread || look.AtStation != null || look.Tilt.HasValue)
@@ -301,6 +307,16 @@ namespace Parsek
             }
             look.AtStation = read.AtStation;
             look.On = coast.HasValue && look.Tilt.HasValue ? look.Tilt.Value.Turn(coast.Value) : coast;
+        }
+
+        // Closer than this nobody sees that the path is not where the station is.
+        private const double SamePathMeters = 0.5;
+
+        private double AheadOf(LaunchSide side, double stationUT, double clockUT)
+        {
+            OrbitSegment orbit = side.StationOrbit;
+            double lap = LapSeconds(orbit), ahead = lap > 0.0 ? Math.IEEERemainder(stationUT - clockUT, lap) : stationUT - clockUT;
+            return Math.Abs(ahead) * Math.Sqrt(bodies.GravParameter(orbit.bodyName) / Math.Abs(orbit.semiMajorAxis)) > SamePathMeters ? ahead : double.NaN;
         }
 
         private static void SetLeave(LaunchSide side, StationLeaveCoast coast, in OrbitSegment then)

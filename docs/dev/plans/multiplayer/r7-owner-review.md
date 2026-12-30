@@ -832,7 +832,9 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *What changed in the own game* (`docs/dev/route-and-loop-rules.md`, "The limit"): a flight with several docks flies a coast of its own to each, and a ship that no coast brings to its station keeps its path and slides over in the last
   minutes, by at most 30 m/s. The same on the way out.
 - *Told by:* the approach of the recording that docks (`StationApproachCoast.AimedApproach.Of`), and two new words in a `BESIDE`: `slides` and `slidesBack`, the dates between which the ship goes from its own path to where it is moved with
-  the station, or back. The rival's game works the place out with the own game's formula (`StationApproachCoast.SlidOver`). Where the recording has an orbit, the slide is told as the arcs the own game flies.
+  the station, or back. The rival's game works the place out with the own game's formula (`StationSlide`, which hangs on no plan of a loop). Where the recording has an orbit, the slide is told as the arcs the own game flies.
+  A third word, `ahead`: the own game may aim a launch at the station as it stands a part of a second earlier or later (0.16 s, 84 m, at a pushed station round the Mun), and the ship comes to its real place in the last seconds. Untold, a
+  rival saw the ship jump by 20 m where the arcs end.
 - *Proof:* the routes of `LoopRules/LaunchListTests` (several stations), and its rows with a station pushed by 10 to 28 km.
 
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)

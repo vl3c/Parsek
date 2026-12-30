@@ -51,9 +51,6 @@ namespace Parsek
         private const double SlideArcMetersPerSecond = 5000.0;
         // The longest of them, as a share of a lap: near a whole one no arc joins its ends.
         private const double SlideArcLap = 0.125;
-        // So near it a ship that slides keeps the side of the station it was recorded on, as a share of how far that is from the
-        // middle of its body. It costs the ship at most a hundredth of its height above that middle.
-        private const double BesideShare = 0.01;
         // A ship that circles on while the clock waits is drawn on the orbit it is on at that very instant.
         private const double JustAfterSeconds = 0.05;
         private const int LaunchesKept = 16;
@@ -227,21 +224,8 @@ namespace Parsek
             return x * x * (3.0 - 2.0 * x);
         }
 
-        /// <summary>Where a ship recorded at <paramref name="place"/>, beside a station at <paramref name="then"/>, is when it has
-        /// slid <paramref name="share"/> of the way to the station's place <paramref name="now"/>, from 0 (its own place) to 1 (moved
-        /// as far as the station). It goes round the body and keeps its height: straight across, a long slide would lead through
-        /// the ground. Pure.</summary>
-        internal static Vector3d SlidOver(Vector3d place, Vector3d then, Vector3d now, double share)
-        {
-            Vector3d axis = Vector3d.Cross(then, now);
-            double degrees = Math.Atan2(axis.magnitude, Vector3d.Dot(then, now)) * (180.0 / Math.PI);
-            axis = axis.magnitude > 0.0 ? axis.normalized : new Vector3d(0.0, 0.0, 1.0);
-            TrajectoryMath.AxisTurn whole = TrajectoryMath.AxisTurn.About(axis, degrees);
-            // Turned with the station, a ship beside it would stand on another side of it: made good there, and only there.
-            Vector3d beside = then - place;
-            double near = beside.sqrMagnitude / (BesideShare * BesideShare * then.sqrMagnitude);
-            return TrajectoryMath.AxisTurn.About(axis, share * degrees).Rotate(place) + (now - whole.Rotate(then)) * share + (whole.Rotate(beside) - beside) * (share / (1.0 + near * near));
-        }
+        /// <inheritdoc cref="StationSlide.SlidOver"/>
+        internal static Vector3d SlidOver(Vector3d place, Vector3d then, Vector3d now, double share) => StationSlide.SlidOver(place, then, now, share);
 
         /// <summary>What <paramref name="orbits"/>, sorted by time, are between the two times on a path that
         /// <paramref name="moved"/> makes of each place and its time: arcs between places of that path. Empty where
@@ -579,6 +563,10 @@ namespace Parsek
             }
 
             private bool IsFlownBy(string recordingId) => string.Equals(recordingId, owner.plan.CarrierRecordingId, StringComparison.Ordinal);
+
+            /// <summary>The date at which the station is where the path of the ship moves with it at recorded time <paramref name="ut"/>, by
+            /// any number of its laps.</summary>
+            internal double StationUT(double ut) => passUT + (ut - owner.meeting.UT);
 
             /// <summary>The recorded dates between which the ship slides over to the station (<see cref="SlidOver"/>); not a number
             /// when a coast brings it there.</summary>

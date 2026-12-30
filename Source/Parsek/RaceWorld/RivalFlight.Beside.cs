@@ -43,6 +43,8 @@ namespace Parsek
             /// <summary>The recorded dates between which the ship slides over to it, or back from it.</summary>
             internal double? SlidesFromUT, SlidesUntilUT;
             internal bool SlidesBack;
+            /// <summary>How far ahead of the ship's clock its path has the station it moves with.</summary>
+            internal double? AheadSeconds;
             internal TrajectoryMath.AxisTurn? Tilt;
             /// <summary>What the ship flies on its way there in place of the recording.</summary>
             internal BallisticExtrapolator.TwoBodyOrbit? Aimed;
@@ -106,6 +108,7 @@ namespace Parsek
                 station.SlidesFromUT = beside.SlidesFromUT;
                 station.SlidesUntilUT = beside.SlidesUntilUT;
                 station.SlidesBack = beside.SlidesBack;
+                station.AheadSeconds = beside.AheadSeconds;
             }
             if (beside.Along.Count > 1)
                 station.Way = new LoopStationApproachFrame { ReanchoredFrames = SamplesOf(beside.Along), BesideFrames = beside.Places.Count > 0 ? SamplesOf(beside.Places) : null };
@@ -331,15 +334,16 @@ namespace Parsek
             {
                 Vector3d then = station.Then.Value.GetPositionAtUT(recordedUT) + station.ThenOffset;
                 // Its own game moves it with the station of the ship's clock, which runs ahead or behind where the ship hurries.
-                Vector3d was = station.Turned(station.Tilt?.Rotate(then) ?? then, part.Turn, ut), there = station.Turned(station.Told.GetPositionAtUT(station.ByShipsClock ? part.ClockUT(ut) : ut), 0.0, ut);
-                place = station.SlidesFromUT.HasValue ? StationApproachCoast.SlidOver(place, was, there, ShareSlid(station, recordedUT)) : place + (there - was);
+                double at = station.AheadSeconds.HasValue ? part.ClockUT(ut) + station.AheadSeconds.Value : station.ByShipsClock ? part.ClockUT(ut) : ut;
+                Vector3d was = station.Turned(station.Tilt?.Rotate(then) ?? then, part.Turn, ut), there = station.Turned(station.Told.GetPositionAtUT(at), 0.0, ut);
+                place = station.SlidesFromUT.HasValue ? StationSlide.SlidOver(place, was, there, ShareSlid(station, recordedUT)) : place + (there - was);
             }
             return true;
         }
 
         private static double ShareSlid(in BesideStation station, double recordedUT)
         {
-            double slid = StationApproachCoast.Eased((recordedUT - station.SlidesFromUT.Value) / (station.SlidesUntilUT.Value - station.SlidesFromUT.Value));
+            double slid = StationHurry.Eased((recordedUT - station.SlidesFromUT.Value) / (station.SlidesUntilUT.Value - station.SlidesFromUT.Value));
             return station.SlidesBack ? 1.0 - slid : slid;
         }
 

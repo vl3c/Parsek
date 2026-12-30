@@ -43,6 +43,10 @@ namespace Parsek
         /// is moved with it all the time.</summary>
         internal double? SlidesFromUT, SlidesUntilUT;
         internal bool SlidesBack;
+        /// <summary>With <see cref="Then"/>: the path of the ship moves with the station as it is so many seconds after the date of the
+        /// ship's own clock. Its game may aim it a little early or late, and it comes to its place beside the station from there. Null
+        /// for a path that is where the station is.</summary>
+        internal double? AheadSeconds;
         /// <summary>In order of date. Between two of them the ship is on the line; before the first and after the last it is
         /// there. Empty for a ship that never leaves its own path, and for one that comes in along the orbit up to the dock.</summary>
         internal readonly List<StandingLoopPlace> Places = new List<StandingLoopPlace>();

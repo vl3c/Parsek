@@ -446,6 +446,19 @@ namespace Parsek.Tests
             beside.SlidesFromUT = was.SlidesFromUT;
             beside.SlidesBack = !back;
             Assert.False(LoopLaunches.IsSameBeside(was, beside));
+            beside.SlidesBack = back;
+            beside.AheadSeconds = 0.0004;
+            Assert.True(LoopLaunches.IsSameBeside(was, beside));
+            beside.AheadSeconds = 0.17;
+            Assert.False(LoopLaunches.IsSameBeside(was, beside));
+        }
+
+        [Fact]
+        public void AShipWhosePathIsAheadOfItsStation_IsReadAndWritten()
+        {
+            Standing read = Read(With(WithAStation("ahead", "-0.1625")));
+            Assert.Empty(read.LoopsPassedOver);
+            Assert.Equal(-0.1625, Read(StandingCodec.Write(read, 1)).Loops.Single().LoopWays[0].Ships[0].Besides.Single().AheadSeconds);
         }
 
         [Fact]
@@ -469,6 +482,8 @@ namespace Parsek.Tests
         [InlineData("comes", "20 NaN", "bad-number:comes")]
         [InlineData("leaves", "20 20", "bad-value:leaves")]
         [InlineData("slides", "40 20", "bad-value:slides")]
+        [InlineData("ahead", "NaN", "bad-number:ahead")]
+        [InlineData("ahead", "soon", "bad-value:ahead")]
         [InlineData("slides", "20 NaN", "bad-number:slides")]
         [InlineData("then", "Kerbin 25461697 0.95 24 65 11 2.5 100 1 -2", "bad-value:orbit")]
         [InlineData("then", "1 2 3", "bad-value:then")]

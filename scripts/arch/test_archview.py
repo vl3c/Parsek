@@ -4213,7 +4213,9 @@ class RealTreeSmokeTests(unittest.TestCase):
         # every module that sorts points, segments or sections, Core's own files among them: 17.
         # StationHurry.cs (the clock of a looped ship that flies faster or slower to its station) is
         # read by Missions, RaceCore and RaceWorld: 18.
-        self.assertEqual(self.by_name["Core"]["files"], 18)
+        # StationSlide.cs (how a looped ship slides over to a station that stands elsewhere) is read by
+        # Missions and RaceWorld: 19.
+        self.assertEqual(self.by_name["Core"]["files"], 19)
 
     def test_kernel_files_resolve_to_core(self):
         kernel = [
@@ -4235,6 +4237,7 @@ class RealTreeSmokeTests(unittest.TestCase):
             "Core/ListVersion.cs",
             "Core/LiveStationIdentity.cs",
             "Core/StationHurry.cs",
+            "Core/StationSlide.cs",
         ]
         for name in kernel:
             self.assertEqual(self.model["fileModules"][name], "Core")
