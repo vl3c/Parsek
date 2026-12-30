@@ -203,7 +203,7 @@ questions asked later, when their step starts, are at the end of `plans/plan-one
 | 12-23 19:17 a cleaner path from space up to a station ("probably") | 12-23 21:05 the flown path is kept |
 | 09-04 a lost surface depot is matched within 500 m | 12-13 100 m |
 | 12-13 a lost depot is never replaced by a ship launched after the route was recorded (never built) | 12-29 17:40 (his time) "yes, if we build something there, it can take the route cargo" (5.4) |
-| 12-10 (about 500 m in low orbit) and 12-12 (2 m/s) from which a station counts as moved | 12-29 17:36 (his time) wider, up to 5 m/s; details open (5.1), not built |
+| 12-10 (about 500 m in low orbit) and 12-12 (2 m/s) from which a station counts as moved | 12-29 17:36 and 19:55 (his time) always 5 m/s, farther while the ship can reach; the 5 m/s are built |
 | a flight is offered as a route only when all of it is sealed | 12-27 19:45 launch to the last undock is the supply run, offered without Seal (5.4) |
 | 11-18 (Q17) no part of a route's flight can be re-flown | 12-27 19:45 only the part up to the last undock the route uses (5.4) |
 | slingshots out of scope | 12-23 20:41, 20:44 they loop and can be routes |
@@ -397,7 +397,7 @@ Looped missions:
 Loops, stations and layout (2026-12-10 to 12-12):
 
 - Looped docking to another mission's station is timed by the live station and approaches it live while it is on
-  its recorded orbit (position within about 500 m scaled by orbit, speed within 2 m/s). The stop outside those
+  its recorded orbit (within what a push of 5 m/s can do, 2026-12-29; before, about 500 m and 2 m/s). The stop outside those
   limits was replaced 2026-12-24 (5.2): the loop goes on with recorded ghosts, without a message (phasing doc 5.8).
   Routes hold, with one paused and one resumed screen message (5.9). `LOOPED-DOCK-LIVE-STATION`, design 7.2.
 - 2026-12-12 18:27Z: no second Fable review of the looped-docking PRs ("I agree with the 'No'"),

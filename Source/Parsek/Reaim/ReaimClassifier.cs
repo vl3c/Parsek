@@ -161,7 +161,9 @@ namespace Parsek.Reaim
         // there; null for none.
         internal StationMetNext NextStation;
 
-        // The stations round several moons of the target that MoonAim can have in place at a launch; null for none.
+        // The stations round moons of the target that a launch can have in place: with several moons those MoonAim names for
+        // it (IMoonStationsInWindow), with one moon always (StationMetNext.InPlaceAtEveryLaunch).
+        // Null for none.
         internal StationMetNext[] MoonStations;
 
         // A supply route's flight: no ship leaves for a window that does not find all of them in place.
@@ -170,7 +172,7 @@ namespace Parsek.Reaim
         /// <summary>Whether loop window <paramref name="window"/> finds station <paramref name="pid"/> in place, when it is
         /// one of those; true for any other station.</summary>
         internal bool MeetsMoonStation(uint pid, long window)
-            => MoonStations == null || !System.Array.Exists(MoonStations, s => s.Pid == pid)
+            => MoonStations == null || !System.Array.Exists(MoonStations, s => s.Pid == pid && !s.InPlaceAtEveryLaunch)
                 || (MoonAimIn(window) as IMoonStationsInWindow)?.MeetsStation(pid) == true;
 
         /// <summary>The same for all of them.</summary>

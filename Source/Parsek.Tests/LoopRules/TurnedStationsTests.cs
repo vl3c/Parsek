@@ -859,7 +859,7 @@ namespace Parsek.Tests.LoopRules
 
         private static StationTurn Turn(StationLiveOrbit o)
         {
-            StationTurn t = StationTurn.TryBuild(o, 0.0, 5000.0, out string reason);
+            StationTurn t = StationTurn.TryBuild(o, default(StationMeetingPoint), 0.0, 5000.0, out string reason);
             Assert.True(t != null, reason);
             return t;
         }
@@ -890,7 +890,7 @@ namespace Parsek.Tests.LoopRules
         {
             StationLiveOrbit o = Orbit(150e3, 0.0, 0.02);
             double lap = Turn(o).PeriodSeconds;
-            StationTurn t = StationTurn.TryBuild(o, lapsAhead * lap, 5000.0, out string reason);
+            StationTurn t = StationTurn.TryBuild(o, default(StationMeetingPoint), lapsAhead * lap, 5000.0, out string reason);
             Assert.True(t != null, reason);
             for (int k = 0; k < 400; k++)
                 Assert.InRange(t.Radians((k + 1) * 0.01 * lap) - t.Radians(k * 0.01 * lap), 0.0, 0.03 * Tau);
@@ -916,10 +916,10 @@ namespace Parsek.Tests.LoopRules
             leaves.Elements.eccentricity = 1.2;
             foreach (StationLiveOrbit o in new[] { gone, landed, leaves })
             {
-                Assert.Null(StationTurn.TryBuild(o, 0.0, 5000.0, out string reason));
+                Assert.Null(StationTurn.TryBuild(o, default(StationMeetingPoint), 0.0, 5000.0, out string reason));
                 Assert.Contains("no orbit to read", reason);
             }
-            Assert.Null(StationTurn.TryBuild(Orbit(150e3), double.NaN, 5000.0, out _));
+            Assert.Null(StationTurn.TryBuild(Orbit(150e3), default(StationMeetingPoint), double.NaN, 5000.0, out _));
         }
 
         // catches: the two laps taken for unrelated, where 2 to 3 line up every other lap or never.

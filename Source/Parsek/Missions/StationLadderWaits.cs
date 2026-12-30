@@ -56,11 +56,13 @@ namespace Parsek
     {
         internal const string WaitPlaceGone = "no such place in the recording";
         internal const string WaitLapChanged = "its lap is another one";
+        // Two pushes of the most a station may take apart, 5% of its speed each way, change its lap by less.
+        private const double MostDockedLapChange = 0.35;
         internal const string WaitOutOfLimits = "more laps than the place takes";
 
         /// <summary>The changed laps of a launch as it saves them: one entry per place whose laps
         /// differ from the recording, then the circling of the leg after them; null for none. Pure.</summary>
-        internal static LadderWait[] ToWaits(LadderPlace[] places, long[] steps, LadderCircling back = null)
+        internal static LadderWait[] ToWaits(LadderPlace[] places, long[] steps, LadderCircling back = null, double[] laps = null)
         {
             List<LadderWait> waits = null;
             for (int i = 0; steps != null && i < places.Length; i++)
@@ -70,7 +72,7 @@ namespace Parsek
                 waits = waits ?? new List<LadderWait>();
                 waits.Add(new LadderWait
                 {
-                    Kind = places[i].Kind, AtUT = places[i].StartUT, Steps = steps[i], StepSeconds = places[i].LapSeconds,
+                    Kind = places[i].Kind, AtUT = places[i].StartUT, Steps = steps[i], StepSeconds = laps?[i] ?? places[i].LapSeconds,
                 });
             }
             if (back != null)
@@ -122,8 +124,16 @@ namespace Parsek
         /// asked here (<see cref="ReadCirclingBack"/>), nor is a turned one (<see cref="ReadTurned"/>). Pure.
         /// </summary>
         internal static long[] ReadWaits(LadderPlace[] places, IReadOnlyList<LadderWait> waits, out string problem)
+            => ReadWaits(places, waits, out problem, out _);
+
+        /// <summary>The same. A docked lap is the station's own (<see cref="StationLadderStay.WithLapOf"/>), which a push
+        /// changes while a run is under way: such a run keeps the laps it was launched with, in
+        /// <paramref name="laps"/> per place; null while every lap is its place's. Pure.</summary>
+        internal static long[] ReadWaits(
+            LadderPlace[] places, IReadOnlyList<LadderWait> waits, out string problem, out double[] laps)
         {
             problem = null;
+            laps = null;
             var steps = new long[places.Length];
             for (int w = 0; w < (waits?.Count ?? 0); w++)
             {
@@ -136,7 +146,9 @@ namespace Parsek
                     if (places[i].Kind != wait.Kind
                         || !(Math.Abs(places[i].StartUT - wait.AtUT) <= CommitmentMoveSlackSeconds))
                         continue;
-                    if (!(Math.Abs(places[i].LapSeconds - wait.StepSeconds) <= CommitmentMoveSlackSeconds))
+                    bool sameLap = Math.Abs(places[i].LapSeconds - wait.StepSeconds) <= CommitmentMoveSlackSeconds;
+                    if (!sameLap && !(wait.Kind == WaitKind.DockedLaps
+                            && Math.Abs(places[i].LapSeconds - wait.StepSeconds) <= MostDockedLapChange * places[i].LapSeconds))
                         why = WaitLapChanged;
                     else if (wait.Steps < places[i].MinSteps || wait.Steps > places[i].MaxSteps)
                         why = WaitOutOfLimits;
@@ -144,6 +156,8 @@ namespace Parsek
                     {
                         why = null;
                         steps[i] = wait.Steps;
+                        if (!sameLap)
+                            (laps = laps ?? Array.ConvertAll(places, p => p.LapSeconds))[i] = wait.StepSeconds;
                     }
                     break;
                 }

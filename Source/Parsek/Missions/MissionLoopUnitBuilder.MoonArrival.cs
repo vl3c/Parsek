@@ -78,6 +78,7 @@ namespace Parsek
                 if (without == null)
                 {
                     LogMoonStation(request.Mission, station, "timed: every launch takes a turn that has it at the dock");
+                    clock.StationThere = station;
                     return null;
                 }
                 outcome.TurnedCompanions.Clear();
@@ -105,7 +106,7 @@ namespace Parsek
             clock = default(ClockOfTheTurn);
             StationLockResult read = request.TargetStation;
             StationLap lap = LapToTurnTo(request, read, true);
-            if (read.Match.Class != StationOrbitClass.Match || !(lap?.MissShare <= StationLap.MaxMissShare))
+            if (read.Match.Class != StationOrbitClass.Match || !(lap?.StretchedShare <= StationLap.MaxMissShare))
                 return OrbitArrivalTurn.ReasonStationOffTheTurn;
             if (!LandingTurnHold.GroundComesRound(request.Bodies.OrbitPeriod(request.MoonBeforeTheStation), read.Match.PeriodSeconds))
                 return OrbitArrivalTurn.ReasonStationTooSlow;
@@ -239,6 +240,8 @@ namespace Parsek
             public double LandsEverySeconds;
             /// <summary>What has to be in place at the moon as well.</summary>
             public LandingTurnHold.PlaceAtMoon Place;
+            /// <summary>The dock with the station round the moon that <see cref="Place"/> has in place; null for none.</summary>
+            public StationLockResult? StationThere;
             /// <summary><see cref="LandingTurnHold.Terms.WaitsInOrbit"/>.</summary>
             public bool WaitsInOrbit;
         }

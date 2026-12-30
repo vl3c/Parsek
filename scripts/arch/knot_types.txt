@@ -669,6 +669,7 @@ TourShipLaunches                        cut 1
 TourSide                                cut 1
 TourStation                             cut 1
 TourStationVisit                        cut 1
+TourStay                                cut 1
 TourTie                                 cut 1
 TourWayThere                            cut 1
 TracedPathTreatment                     core

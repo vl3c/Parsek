@@ -13,9 +13,9 @@ namespace Parsek
     {
         /// <summary>The docked wait a mission hands its station ladder, unset when it hands none.</summary>
         private static StationLadderStay LadderStayOf(
-            Mission mission, bool waitsAfterDock, double spanStartUT, double spanEndUT, LapsBesideOtherShips beside)
+            Mission mission, bool waitsAfterDock, in StationLockResult station, double spanStartUT, double spanEndUT, LapsBesideOtherShips beside)
         {
-            StationLadderStay stay = waitsAfterDock ? mission.RouteLadderStay : default;
+            StationLadderStay stay = waitsAfterDock ? mission.RouteLadderStay.WithLapOf(station) : default;
             stay.SpanSeconds = spanEndUT - spanStartUT;
             return StayBeside(stay, beside);
         }
@@ -193,7 +193,7 @@ namespace Parsek
                 request, FindMemberIndex(request.Committed, request.MemberIndices, reading.Candidate.Carrier));
             // A route knows its docked stay; a loop reads it from the recording.
             if (!request.Settings.CountsFromItsAnchor)
-                leg.Stay = LadderStayOf(mission, true, request.SpanStartUT, request.SpanEndUT, beside);
+                leg.Stay = LadderStayOf(mission, true, request.StationLock, request.SpanStartUT, request.SpanEndUT, beside);
             else if (request.StationLock.HaveMeeting)
                 ReadWaitAtDestination(request, beside, out leg.Stay);
             string why = reading.State + " (" + reading.Reason + ")";

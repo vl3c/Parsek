@@ -11,9 +11,6 @@ const PUSH = 5, // m/s that a station may be pushed, all together: never a reaso
   SLIDE = 300, // s: a ship that has no coast to aim slides over in the last 5 minutes
   SLIDE_FAST = 30, // m/s that it slides at most: with more to go it starts earlier
   STEEP = 1.5, // the fastest part of a smooth change, against its mean
-  NOW_PUSH = 0.4, // today's game: a push of this size, by how far off the station is
-  NOW_SPEED = 2, // and by its speed, m/s
-  NOW_SHARE = 0.02,
   APART = 30, // m: a station this near to its place needs no other coast
   STARTS = 4,
   SHORTEST = 30; // s: of a coast that can be aimed
@@ -124,9 +121,9 @@ function follow(f, by, mode, coast = aim(f, station(f, by))) {
   const now = station(f, by),
     gap = gapOf(f, now),
     speed = speedOf(f, now),
-    // as far off, and as much faster or slower, as the largest push allowed can bring it. Today's game takes the distance of a much smaller one
-    worst = station(f, { push: mode == "new" ? pushMost(f) : NOW_PUSH }),
-    small = gap <= gapOf(f, worst) + 1 && speed <= (mode == "new" ? speedOf(f, worst) + 0.01 : Math.min(NOW_SPEED, NOW_SHARE * f.vs)),
+    // as far off, and as much faster or slower, as the largest push allowed can bring it, in today's game too: that one stops there
+    worst = station(f, { push: pushMost(f) }),
+    small = gap <= gapOf(f, worst) + 1 && speed <= speedOf(f, worst) + 0.01,
     most = mode == "new" ? reachMost(f) : REACH * GROW,
     aimed = coast && coast.cost <= most ? coast : null,
     how = gap <= APART ? "same" : !small && !(mode == "new" && aimed) ? "far" : aimed ? "aim" : "slide",

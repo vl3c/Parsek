@@ -19,7 +19,7 @@ namespace Parsek
 
         private readonly TwoBodyOrbit orbit;
         private readonly Vector3d left, leftVelocity;
-        private readonly double leavesUT, biasSeconds, missLimitMeters, aheadRadians;
+        private readonly double leavesUT, biasSeconds, missLimitMeters, slantLimit, aheadRadians;
 
         internal string BodyName { get; }
         internal double PeriodSeconds { get; }
@@ -27,7 +27,8 @@ namespace Parsek
         /// <summary>How fast the station goes round the body's axis (radians per second, signed).</summary>
         internal double Rate { get; }
 
-        private StationTurn(in TwoBodyOrbit orbit, in StationLiveOrbit live, double biasSeconds, double leavesUT, double mostMeters)
+        private StationTurn(
+            in TwoBodyOrbit orbit, in StationLiveOrbit live, in StationMeetingPoint meeting, double biasSeconds, double leavesUT, double mostMeters)
         {
             this.orbit = orbit;
             this.leavesUT = leavesUT;
@@ -37,19 +38,24 @@ namespace Parsek
             // Where the recording had the station: the live one is so many seconds of its lap ahead of it.
             orbit.GetStateAtUT(leavesUT - biasSeconds, out left, out leftVelocity);
             Rate = TwoPi / orbit.Period * Math.Sign(left.x * leftVelocity.y - left.y * leftVelocity.x);
-            missLimitMeters = Math.Min(mostMeters, StationOrbitMatch.ComputeMoveLimitMeters(
+            // The place it is left at is read off its orbit of now: on another side of the lap a push shows twice.
+            StationOrbitMatch.DriftOf(meeting, live, orbit, out double pushed, out double pushedSpeed);
+            missLimitMeters = Math.Min(mostMeters, 2.0 * pushed + StationOrbitMatch.ComputeMoveLimitMeters(
                 live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter, left.magnitude,
                 StationOrbitMatch.StationMoveToleranceDeltaV));
+            slantLimit = StationOverhead.SlantLimit + 2.0 * pushedSpeed / leftVelocity.magnitude;
             aheadRadians = AngleAt(0.0, 0.0);
         }
 
         /// <summary>The turn of a ship that leaves <paramref name="live"/> at the recorded instant
         /// <paramref name="leavesUT"/>, that station <paramref name="biasSeconds"/> ahead of the recording
         /// (<see cref="StationOrbitMatchResult.BiasSeconds"/>). Null with <paramref name="reason"/> when it has no
-        /// orbit that goes round the body's axis. <paramref name="mostMeters"/>: the most it may stand off the turned place
+        /// orbit that goes round the body's axis. <paramref name="meeting"/>: where it was met, which tells how far it was
+        /// pushed since. <paramref name="mostMeters"/>: the most it may stand off the turned place
         /// where the path begins, when that is less than a station that is met may. Pure.</summary>
         internal static StationTurn TryBuild(
-            in StationLiveOrbit live, double biasSeconds, double leavesUT, out string reason, double mostMeters = double.PositiveInfinity)
+            in StationLiveOrbit live, in StationMeetingPoint meeting, double biasSeconds, double leavesUT, out string reason,
+            double mostMeters = double.PositiveInfinity)
         {
             reason = "the station the ship leaves has no orbit to read";
             if (!live.Found || live.OnSurface || double.IsNaN(biasSeconds + leavesUT) || double.IsInfinity(biasSeconds + leavesUT)
@@ -57,7 +63,7 @@ namespace Parsek
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(live.Elements, live.BodyGravParameter, out TwoBodyOrbit orbit)
                 || !(orbit.Period > 0.0))
                 return null;
-            var turn = new StationTurn(orbit, live, biasSeconds, leavesUT, mostMeters);
+            var turn = new StationTurn(orbit, live, meeting, biasSeconds, leavesUT, mostMeters);
             reason = turn.Rate != 0.0 ? null : "the station the ship leaves goes over the poles";
             return reason == null ? turn : null;
         }
@@ -92,7 +98,7 @@ namespace Parsek
         {
             orbit.GetStateAtUT(leavesUT + offsetSeconds, out Vector3d at, out Vector3d velocity);
             return (at - StationOverhead.Turned(left, angle)).magnitude <= missLimitMeters
-                && (velocity - StationOverhead.Turned(leftVelocity, angle)).magnitude <= StationOverhead.SlantLimit * leftVelocity.magnitude;
+                && (velocity - StationOverhead.Turned(leftVelocity, angle)).magnitude <= slantLimit * leftVelocity.magnitude;
         }
 
         /// <summary>The first time from <paramref name="offsetSeconds"/> on at which the station takes the ship along: at

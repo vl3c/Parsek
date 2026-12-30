@@ -171,17 +171,13 @@ namespace Parsek.Tests
             string read = r.Class + " " + r.SpeedDeltaMetersPerSecond.ToString("F3", CultureInfo.InvariantCulture)
                 + " m/s, " + r.MissDistanceMeters.ToString("F0", CultureInfo.InvariantCulture) + " m";
             Assert.True(r.Class == StationOrbitClass.Match, read);
-            Assert.InRange(r.SpeedDeltaMetersPerSecond, 1.85, 1.95);
+            // The first section alone; the coast after it reads 1.91 m/s and is asked only where this one is over the limit.
+            Assert.InRange(r.SpeedDeltaMetersPerSecond, 2.50, 2.55);
 
-            // The first section alone read 2.52 m/s.
-            StationMeetingPoint stubOnly = m;
-            stubOnly.HasSettledVelocity = false;
-            StationOrbitMatchResult before = StationOrbitMatch.Classify(stubOnly, null, live);
-            Assert.True(before.MovedBySpeed);
-            Assert.InRange(before.SpeedDeltaMetersPerSecond, 2.50, 2.55);
-
-            // Pushed further by the player after the flight, it still holds the route.
+            // A small push after the flight is followed, a large one holds the route.
             live.Elements.semiMajorAxis += 1500.0;
+            Assert.Equal(StationOrbitClass.Match, StationOrbitMatch.Classify(m, null, live).Class);
+            live.Elements.semiMajorAxis += 20000.0;
             Assert.Equal(StationOrbitClass.Moved, StationOrbitMatch.Classify(m, null, live).Class);
         }
 

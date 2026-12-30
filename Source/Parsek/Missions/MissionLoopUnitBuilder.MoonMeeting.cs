@@ -79,6 +79,10 @@ namespace Parsek
                     if (!end.IsStart && end.Lock.Meeting.UT > next.Meeting.UT + StationOriginLock.UndockMatchSeconds)
                         further.Add(end.Lock);
             }
+            // One that only comes back to the station it left docks there last: that dock is met, and drawn against the real one, like any other.
+            else if (!several && met != null && !met.IsStart
+                && stations.Find(e => !e.IsStart && e != met && e.Lock.Meeting.UT > met.Lock.Meeting.UT + StationOriginLock.UndockMatchSeconds) is StationEnd home)
+                next = home.Lock;
             // Each way is tied to the planet where the flight touches it: at a station of its own, or on its ground.
             double outUT = trip.CrossingUTs[0], homeUT = trip.HomeUT;
             // Of two stations of the planet on one way (StationHop) these are the ones next to the moon.
@@ -621,7 +625,7 @@ namespace Parsek
             if (live.Found && !(LowOrbitWait.IsRound(live.Elements) && LowOrbitWait.IsLevel(live.Elements)))
                 return false;
             StationTurn turn = StationTurn.TryBuild(
-                live, first.Timing.LivePhaseBiasSeconds, leavesUT, out reason, StationLeaveBlend.MaxGapAtLeaveMeters);
+                live, first.Lock.Meeting, first.Timing.LivePhaseBiasSeconds, leavesUT, out reason, StationLeaveBlend.MaxGapAtLeaveMeters);
             if (turn == null)
                 return false;
             var withTheFirst = new TrajectoryMath.BoundaryFrame.BodyRotation

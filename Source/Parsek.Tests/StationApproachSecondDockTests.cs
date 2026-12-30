@@ -437,7 +437,7 @@ namespace Parsek.Tests
             Assert.Null(Later(Plan(1u, 77, 500.0, 550.0, 580.0, 633.95, false, tug), out string kept));
             Assert.Contains("does not leave the previous station", kept);
 
-            F.MoveStation(f, F.StationBPid, 5000.0);
+            F.MoveStation(f, F.StationBPid, 20000.0);
             StationLockMemo.ResetForTesting();
             reading = StationOriginLock.ReadReturn(trip, f.Tree, windows, f.Committed, f.Source);
             Assert.Null(Later(null, out string moved));

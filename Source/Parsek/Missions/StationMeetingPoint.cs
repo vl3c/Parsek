@@ -124,9 +124,9 @@ namespace Parsek
         /// The longest span between the two samples a velocity is derived from. The coasting
         /// estimate (<see cref="TryCoastingVelocity"/>) keeps terms up to the jerk; what it drops
         /// is of order r w^4 h^3 / 48 (w the orbit's angular rate, h the span), which in the
-        /// tightest orbit (low Kerbin orbit, w = 0.0034 rad/s) is 0.002 m/s at 10 s, two
+        /// tightest orbit (low Kerbin orbit, w = 0.0034 rad/s) is 0.002 m/s at 10 s, a ten
         /// thousandth of the station speed limit
-        /// (<see cref="StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond"/>). Recorded
+        /// (<see cref="StationOrbitMatch.ReachOfAPush"/>). Recorded
         /// samples near a meeting are far denser; a sparser pair leaves the velocity unknown. The
         /// same bound caps how far after the dock the docked stack's first section may start.
         /// </summary>
@@ -732,8 +732,7 @@ namespace Parsek
 
         /// <summary>
         /// How far apart (m/s) two pair readings may be and still read as the same velocity:
-        /// half the speed limit (<see cref="StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond"/>),
-        /// so an accepted reading cannot straddle the limit by more than its own spread. A
+        /// a third of the smallest speed limit a station has (<see cref="StationOrbitMatch.ReachOfAPush"/>, 3 m/s round Gilly). A
         /// sample whose position is a physics frame off its stamped UT (seen on a Relative
         /// section's opening sample, todo ROUTE-STATION-SPEED-CHECK-FALSE-MOVED) reads tens of
         /// m/s off over a 0.2 s pair.

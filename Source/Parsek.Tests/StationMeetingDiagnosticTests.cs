@@ -427,8 +427,9 @@ namespace Parsek.Tests
                 && l.Contains("StationMeeting: mission='Loopy' tree=t1 source=dock station=999 ")
                 && l.Contains(" class=Match ")
                 && l.Contains(" lock=Locked lockSource=dock "));
-            // One live read per build: the line reuses the lock's reading.
-            Assert.Equal(1, src.StationReads);
+            // Two live reads: the lock's, which the line reuses, and the place of the station the loop is kept with, so that
+            // the run under way is known once the station is pushed.
+            Assert.Equal(2, src.StationReads);
 
             // The same build without the station seam: no line, and no station lock.
             int before = logLines.Count;
@@ -471,10 +472,18 @@ namespace Parsek.Tests
 
             // The lock reads the live station in every build (the Missions window and the scene
             // drivers must build the same unit); only the line is suppressed.
-            Assert.Equal(1, src.StationReads);
+            int quietReads = src.StationReads;
+            Assert.InRange(quietReads, 1, 3);
             Assert.DoesNotContain(logLines, l => l.Contains("StationMeeting:"));
             Assert.Equal(SingleUnit(logged).CadenceSeconds, SingleUnit(quiet).CadenceSeconds);
             Assert.Equal(SingleUnit(logged).PhaseAnchorUT, SingleUnit(quiet).PhaseAnchorUT);
+
+            // The line asks the station nothing of its own.
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            src.StationReads = 0;
+            MissionLoopUnitBuilder.Build(missions, new[] { tree }, committed, 30.0, src);
+            Assert.Contains(logLines, l => l.Contains("StationMeeting:"));
+            Assert.Equal(quietReads, src.StationReads);
         }
 
         private static GhostPlaybackLogic.LoopUnit SingleUnit(GhostPlaybackLogic.LoopUnitSet set)
