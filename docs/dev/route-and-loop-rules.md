@@ -131,6 +131,8 @@ i actually prefer one ship at a time for the Mun, it looks better on the map". G
 - **Rarer rather than crowded** (12-30 19:36), after watching a station supply route: "for short routes definitely make sure we finish the current one
   before we send another - i prefer it to be more rare but not crowded". Short is read as the first three rows of the table; planet to planet keeps one
   ship for each window. It holds as well when a station is pushed or the game is loaded while a ship is on its way (`RouteRunsApartTests`).
+- **Dropped stages do not count** (12-30 20:15, asked whether the next ship should wait for them): "and what if the stage stays in orbit? we don't care
+  about what debris does". Only the ship decides when the next one leaves; a stage still falling then is drawn as before.
 - **A full destination stops the route** (12-24 11:02): "make sure that sending stops when the destination is full of delivered resources; the
   point of supply routes is to keep it topped up". So a ship leaves only when some stop has room for something it brings. Read from this: room that a
   ship already under way will fill does not count, and neither does cargo that the start station needs for that ship. On arrival the
