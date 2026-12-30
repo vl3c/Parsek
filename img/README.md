@@ -10,9 +10,9 @@ All drawings are SVG; the PNG files are renders of them (headless Chromium) on a
 | `parsek logo - square painted.svg`, `- 730.png` | The painted square logo. Not used in the game: the basic one reads better small. |
 | `parsek logo - wide.svg`, `.png` | The basic wide logo. |
 | `parsek logo - wide painted.svg`, `.png` | The painted wide logo. |
-| `parsek banner.svg`, `.png`, `- 2x.png` | The banner: painted wide logo, name and feature words (1600 x 420, and twice that). |
+| `parsek banner.svg`, `.png`, `- 2x.png` | The banner: painted wide logo, name and feature words (1600 x 420, and twice that). The repo README shows the `- 2x.png`. |
 | `parsek banner - basic.svg`, `.png` | The same banner with the basic wide logo. |
-| `ksp-parsek-stylized.jpg` | The README header picture. |
+| `ksp-parsek-stylized.jpg` | The earlier README header picture, kept so that links to it from outside keep working. |
 
 Colours: red `#E82121`, blue `#1877F2`, black `#020202`.
 
