@@ -43,6 +43,9 @@ namespace Parsek.Tests.Race
             RaceSession.Current?.Detach();
             ParsekRaceCheatHold.ResetForTesting();
             FactCapture.ArmForLoadedSave(false, "test");
+            Ledger.ResetForTesting();
+            RecordingStore.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
             DebugActions.ResetForTesting();
             CheatTeleportPlayerScope.ResetForTesting();
             foreach (FieldInfo field in Switches())
@@ -54,11 +57,11 @@ namespace Parsek.Tests.Race
             return typeof(CheatOptions).GetFields(BindingFlags.Public | BindingFlags.Static).Where(f => f.FieldType == typeof(bool)).ToList();
         }
 
-        private static void InARace(bool inert = false, bool allowTeleport = true)
+        private static void InARace(bool inert = false)
         {
-            ConfigNode mark = RaceLinkCodecTests.BuildLinkNode();
-            RaceLinkCodec.WriteTeleport(mark, allowTeleport);
-            RaceGate.Apply(RaceGate.Decide(mark, true, inert), out _);
+            RaceGate.Apply(RaceGate.Decide(RaceLinkCodecTests.BuildLinkNode(), true, inert), out _);
+            if (inert)
+                PreParsekBackup.ArmHold(Folder, "test", PreParsekBackup.HoldKind.LoadFault);
         }
 
         // ------------------------------------------------------------------ the list
@@ -69,7 +72,7 @@ namespace Parsek.Tests.Race
         /// </summary>
         private static readonly string[] Free = new[]
         {
-            // The teleports, the creator's choice, and what picks their target.
+            // The teleports, refused where they would act, and what picks their target.
             "ConsoleCommands OnRendezvousCommand",
             "SetOrbit OnSetOrbitClick OnRendezvousClick OnBodyBackClick OnBodyForwardClick OnVesselBackClick OnVesselForwardClick",
             "SetPosition OnSetPositionClick OnBodyBackClick OnBodyForwardClick",
@@ -274,13 +277,14 @@ namespace Parsek.Tests.Race
         [Fact]
         public void APress_IsRefused_WithOneMessage_AndMarksNothing()
         {
-            InARace();
+            // With Parsek off nothing would file what a funds cheat did, so there every one is refused.
+            InARace(inert: true);
             FactCapture.ArmForLoadedSave(true, "race");
             foreach (MethodBase button in RaceCheatButtonPatch.TargetMethods().ToList())
             {
                 messages.Clear();
                 ParsekRaceCheatHold.ResetForTesting();
-                Assert.False(RaceCheatButtonPatch.Prefix(button), button.Name);
+                Assert.False(RaceCheatButtonPatch.Prefix(button, null, out _), button.Name);
                 Assert.Equal(new[] { ParsekRaceCheatHold.RefusedMessage }, messages);
                 var args = new object[] { button, null, null };
                 typeof(DebugActionPressPatch).GetMethod("Prefix", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, args);
@@ -302,6 +306,83 @@ namespace Parsek.Tests.Race
             RaceCheatAgencyPatch.Prefix();
             Assert.False(CheatOptions.IgnoreAgencyMindsetOnContracts);
             Assert.Contains(logLines, l => l.Contains("Cheat refused: control=" + RaceCheats.AgencySwitch));
+        }
+
+        private static readonly string[] Allowed =
+        {
+            "CheatsCareer.OnFundsNegBigClick", "CheatsCareer.OnFundsNegClick", "CheatsCareer.OnFundsPosClick", "CheatsCareer.OnFundsPosBigClick",
+            "CheatsCareer.OnScienceNegBigClick", "CheatsCareer.OnScienceNegClick", "CheatsCareer.OnSciencePosClick", "CheatsCareer.OnSciencePosBigClick",
+            "ConsoleCommands.OnFundsCommand", "ConsoleCommands.OnScienceCommand",
+        };
+
+        /// <summary>Owner, 2026-12-29: cheats that add funds or science are allowed, and end that player's scoring.</summary>
+        [Fact]
+        public void FundsAndScience_AreAllowed_AndEveryOtherButtonIsRefused()
+        {
+            InARace();
+            string[] through = RaceCheatButtonPatch.TargetMethods().Where(b => RaceCheatButtonPatch.Prefix(b, null, out _))
+                .Select(b => b.DeclaringType.Name + "." + b.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            Assert.Equal(Allowed.OrderBy(n => n, StringComparer.Ordinal), through);
+        }
+
+        [Theory]
+        [InlineData("OnFundsPosClick", GameActionType.FundsEarning, "funds")]
+        [InlineData("OnScienceCommand", GameActionType.ScienceEarning, "science")]
+        public void AnAllowedCheat_SaysOnceThatItEndsTheScoring(string handler, GameActionType filed, string pool)
+        {
+            InARace();
+            MethodBase button = RaceCheatButtonPatch.TargetMethods().Single(b => b.Name == handler);
+            void Press(double ut)
+            {
+                double before;
+                Assert.True(RaceCheatButtonPatch.Prefix(button, null, out before));
+                if (!double.IsNaN(ut))
+                    Ledger.AddAction(new GameAction { UT = ut, Type = filed, IncomeReason = LiveOnlyIncome.CheatReason });
+                RaceCheatButtonPatch.Postfix(button, before);
+            }
+
+            // A press that changed nothing, such as a console command without a number.
+            Press(double.NaN);
+            Assert.Empty(messages);
+            Press(500);
+            Assert.Equal(new[] { "You changed your " + pool + " with a cheat. From now on you do not score in this game." }, messages);
+            Assert.Contains(logLines, l => l.Contains("[Race]") && l.Contains("Cheat ends the scoring: control=") && l.EndsWith(" fromUT=500"));
+            Press(600);
+            Assert.Single(messages);
+            // Back before the first one, his scoring still ran.
+            Press(400);
+            Assert.Equal(2, messages.Count);
+        }
+
+        /// <summary>Stock's console takes these for numbers, and no ledger row can tell a change to or from such a pool, so
+        /// the money that comes after it would leave no mark.</summary>
+        [Theory]
+        [InlineData("NaN", false)]
+        [InlineData("Infinity", false)]
+        [InlineData("-Infinity", false)]
+        [InlineData("1e300", false)]
+        [InlineData("1000000", true)]
+        [InlineData("-5.5", true)]
+        [InlineData("much", true)]
+        [InlineData("", true)]
+        public void AConsoleAmount_ThatCannotBeFiled_IsRefused(string argument, bool taken)
+        {
+            InARace();
+            foreach (MethodBase command in RaceCheatButtonPatch.TargetMethods().Where(b => b.Name == "OnFundsCommand" || b.Name == "OnScienceCommand").ToList())
+                Assert.Equal(taken, RaceCheatButtonPatch.Prefix(command, new object[] { argument }, out _));
+            Assert.Equal(taken, messages.Count == 0);
+        }
+
+        [Fact]
+        public void InASinglePlayerSave_ACheatSaysNothing()
+        {
+            MethodBase button = RaceCheatButtonPatch.TargetMethods().Single(b => b.Name == "OnFundsPosClick");
+            double before;
+            Assert.True(RaceCheatButtonPatch.Prefix(button, null, out before));
+            Assert.True(double.IsNaN(before));
+            Ledger.AddAction(new GameAction { UT = 5, Type = GameActionType.FundsEarning, IncomeReason = LiveOnlyIncome.CheatReason });
+            RaceCheatButtonPatch.Postfix(button, before);
+            Assert.Empty(messages);
         }
 
         /// <summary>A dragged slider asks every frame; it says so once.</summary>
@@ -336,7 +417,7 @@ namespace Parsek.Tests.Race
         {
             InARace();
             ParsekRaceCheatHold.TestGameForTesting = true;
-            Assert.True(RaceCheatButtonPatch.Prefix(RaceCheatButtonPatch.TargetMethods().First()));
+            Assert.True(RaceCheatButtonPatch.Prefix(RaceCheatButtonPatch.TargetMethods().First(), null, out _));
             Assert.True(RaceCheatSwitchPatch.Prefix(null, true));
             Assert.Empty(messages);
         }
@@ -350,23 +431,14 @@ namespace Parsek.Tests.Race
         // ------------------------------------------------------------------ the teleports
 
         [Theory]
-        [InlineData(true, false, "None")]
-        [InlineData(false, false, "OffInThisRace")]
-        [InlineData(true, true, "RaceWithoutParsek")]
-        [InlineData(false, true, "OffInThisRace")]
-        public void ATeleport_IsTheCreatorsChoice(bool allowed, bool parsekOff, string refusal)
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ATeleport_IsRefused(bool parsekOff)
         {
-            InARace(parsekOff, allowed);
-            if (parsekOff)
-                PreParsekBackup.ArmHold(Folder, "test", PreParsekBackup.HoldKind.LoadFault);
-            var facts = new TeleportEntryFacts
-            {
-                InFlightWithVessel = true, ClearToSave = true,
-                OffInThisRace = ParsekRaceCheatHold.TeleportIsOff, RaceWithoutParsek = ParsekRaceCheatHold.RaceWithoutParsek,
-            };
-            TeleportEntryRefusal decided = CheatTeleportTestMode.DecideEntryRefusal(facts);
-            Assert.Equal(refusal, decided.ToString());
-            Assert.Equal(refusal == "None", CheatTeleportTestMode.RefusalMessage(decided) == null);
+            InARace(parsekOff);
+            var facts = new TeleportEntryFacts { InFlightWithVessel = true, ClearToSave = true, OffInARace = RaceGate.HasRaceMark };
+            Assert.Equal("Teleporting is off in multiplayer games. Try it in a single-player sandbox game.",
+                CheatTeleportTestMode.RefusalMessage(CheatTeleportTestMode.DecideEntryRefusal(facts)));
 
             // It never reaches KSP, also where Parsek is off and would else stand aside.
             CheatTeleportPlayerScope.Open("test");
@@ -384,7 +456,6 @@ namespace Parsek.Tests.Race
             RaceGate.Clear(out _);
             PreParsekBackup.ArmHold(Folder, "test", PreParsekBackup.HoldKind.LoadFault);
             Assert.False(CheatTeleportPlayerScope.ShouldIntercept(true, "SetShipOrbit"));
-            Assert.False(ParsekRaceCheatHold.TeleportIsOff || ParsekRaceCheatHold.RaceWithoutParsek);
         }
 
         // ------------------------------------------------------------------ the wiring
@@ -401,8 +472,7 @@ namespace Parsek.Tests.Race
             Assert.True(host.IndexOf("yield break;", session, StringComparison.Ordinal) > sweep);
             string teleport = SourceTextCache.ReadAllText(System.IO.Path.Combine(
                 Race1LaneLogTests.Repo("Source", "Parsek"), "Controllers", "ParsekScenario.OffTimeline.cs"));
-            Assert.Contains("f.OffInThisRace = ParsekRaceCheatHold.TeleportIsOff;", teleport);
-            Assert.Contains("f.RaceWithoutParsek = ParsekRaceCheatHold.RaceWithoutParsek;", teleport);
+            Assert.Contains("f.OffInARace = RaceGate.HasRaceMark;", teleport);
         }
     }
 }

@@ -58,6 +58,7 @@ namespace Parsek.Tests.Race
             const string file = "RaceFactsTests.cs";
             Race9LaneLogTests.Line(file, "TestRunner", "RaceFactsInGame", "", ": armed=", "1", " uses=",
                 ToolKind.TestTooling + "/-@61," + ToolKind.CheatTeleport + "/-@61.5");
+            Race9LaneLogTests.Line("ParsekRaceCheatHold.cs", "Race", "Cheat ends the scoring: control=", ParsekRaceCheatHold.FundsControl, " fromUT=", "75.5");
             Race9LaneLogTests.Line(file, "TestRunner", "RaceFactsInGame", "", ": funds armed=", "1", " uses=",
                 ToolKind.TestTooling + "/-@75," + ToolKind.CheatCurrency + "/funds@75.5");
             Race9LaneLogTests.Line(file, "TestRunner", "RaceFactsInGame", "", ": switch armed=", "1", " uses=",
@@ -109,14 +110,14 @@ namespace Parsek.Tests.Race
             total = 0;
             lane.MainMenu();
             lane.Enter("fresh-career", null);
-            lane.Create(allowTeleport: false);
+            lane.Create();
             Race1LaneLogTests.Player bob = lane.Joined(new RaceJoinRequest { DisplayName = "Bob" }, "fresh-career-b");
             lane.Status(bob);
             lane.Label("race10-race");
             var teleport = new TeleportEntryFacts
             {
                 InFlightWithVessel = true, ClearToSave = true,
-                OffInThisRace = ParsekRaceCheatHold.TeleportIsOff, RaceWithoutParsek = ParsekRaceCheatHold.RaceWithoutParsek,
+                OffInARace = RaceGate.HasRaceMark,
             };
             CheatTeleportTestMode.OnPlayerTeleportIntercepted(
                 CapturedTeleport.ForSetOrbit("CheatTeleport seam", 1, 0, 900000, 0, 0, 0, 0, 0), teleport);
@@ -146,7 +147,7 @@ namespace Parsek.Tests.Race
         {
             string text = Fly();
             string[] required = Patterns("required");
-            Assert.Equal(21, required.Length);
+            Assert.Equal(22, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(Patterns("forbidden"), p => Assert.DoesNotMatch(p, text));
         }
@@ -166,12 +167,13 @@ namespace Parsek.Tests.Race
         [InlineData("no mark for the test tools", "TestTooling/-@61,", "")]
         [InlineData("no mark for the teleport", "CheatTeleport/-@61.5", "")]
         [InlineData("no mark for cheated funds", ",CheatCurrency/funds@75.5", "")]
+        [InlineData("the player not told that he scores no more", "Cheat ends the scoring: .*", "")]
         [InlineData("no mark for a cheat switch", ",CheatOption/UnbreakableJoints@81.5", "")]
         [InlineData("no mark for Max Progression", ",DebugAction/max-progression@90.5", "")]
         [InlineData("a milestone of Max Progression not kept", "open=4 kept=4", "open=4 kept=3")]
         [InlineData("a cheat switch that goes on", "pressed=off", "pressed=on")]
         [InlineData("a cheat left on", "left=off", "left=on")]
-        [InlineData("a teleport the game allows", "reason=OffInThisRace", "reason=NotInFlight")]
+        [InlineData("a teleport the game allows", "reason=OffInARace", "reason=NotInFlight")]
         [InlineData("a destroyed leftover filed twice", "destroyed=1 ended=0", "destroyed=2 ended=0")]
         [InlineData("a race row for a destroyed leftover", "destroyed=1 ended=0", "destroyed=1 ended=1")]
         [InlineData("an unloaded leftover ends", "(unloaded armed=1 destroyed=0) ended=0", "${1} ended=1")]

@@ -40,7 +40,7 @@ namespace Parsek
         internal const string NoteNewer = "Made by a newer Parsek. Update Parsek to play it.";
         internal const string NoteUnreadable = "Its multiplayer data cannot be read.";
         internal const string NoteFilesMissing = "Some of its multiplayer files are missing.";
-        internal const string NoteFolderMissing = "Shared folder not found. Sharing pauses until it is back.";
+        internal const string NoteFolderMissing = "Shared folder not found. Syncing pauses until it is back.";
 
         private const string ScenarioLine = "SCENARIO";
 

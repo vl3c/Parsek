@@ -87,7 +87,7 @@ namespace Parsek
                 PlayerNameRow(newName, text => newName = text),
                 new DialogGUILabel("Your color and suit:", true),
                 SuitRow(newLook, look => newLook = look, WhoHas),
-                WhiteLabel(RaceSetupText.PlayerNameLimit + " for your name. The others see a change once your game has been shared again."),
+                WhiteLabel(RaceSetupText.PlayerNameLimit + " for your name. The others see a change once your game has synced again."),
             };
             if (others.StillArriving)
                 parts.Add(WhiteLabel(Problem("The files of a player are still on their way, so a color here can be taken.")));

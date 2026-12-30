@@ -1003,7 +1003,7 @@ namespace Parsek.Tests
             Assert.Equal("Last played 21 Dec 2026, 20:14", RaceSetupDialog.DateLine(rows[0]));
             Assert.Equal("Last played 20 Dec 2026, 20:14. Save: copy-a", RaceSetupDialog.DateLine(rows[1]));
             rows[0].LastShared = rows[1].LastShared = day.AddMinutes(1);
-            Assert.Equal("Last played 21 Dec 2026, 20:14. Shared 21 Dec, 20:15", RaceSetupDialog.DateLine(rows[0]));
+            Assert.Equal("Last played 21 Dec 2026, 20:14. Synced 21 Dec, 20:15", RaceSetupDialog.DateLine(rows[0]));
             Assert.Equal("Last played 20 Dec 2026, 20:14. Save: copy-a", RaceSetupDialog.DateLine(rows[1]));
             Assert.Same(rows[0], RaceSaveListing.FirstToOffer(rows));
             rows.RemoveAt(0);

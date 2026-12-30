@@ -205,8 +205,7 @@ namespace Parsek
             f.RestoringActiveTree = ParsekFlight.restoringActiveTree;
             var runner = InGameTests.TestRunnerShortcut.ActiveRunnerForGating;
             f.TestBatchRunning = runner != null && runner.IsRunning;
-            f.OffInThisRace = ParsekRaceCheatHold.TeleportIsOff;
-            f.RaceWithoutParsek = ParsekRaceCheatHold.RaceWithoutParsek;
+            f.OffInARace = RaceGate.HasRaceMark;
             f.ClearToSave = !f.InFlightWithVessel || CheatTeleportTestMode.IsClearToSave();
             return f;
         }

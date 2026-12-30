@@ -65,7 +65,7 @@ namespace Parsek
         // ------------------------------------------------------------------ the line on the sharing
 
         /// <summary>Of a folder that was named in this scene.</summary>
-        internal const string NextScene = "Sharing begins in the next scene.";
+        internal const string NextScene = "Syncing begins in the next scene.";
         private const string WaitsForAFile = "A file cannot be read or written now. Parsek tries again every minute.";
 
         /// <summary>By what a reason of <see cref="RaceSync"/> begins with. The rest are files that do not open.</summary>
@@ -100,7 +100,7 @@ namespace Parsek
             if (sync.LookedAt == null)
                 return "The folder was not looked at yet.";
             if (sync.InFlight)
-                return sync.ToSend > 0 ? "What you flew goes out after this flight." : "Sharing goes on after this flight.";
+                return sync.ToSend > 0 ? "What you flew goes out after this flight." : "Syncing goes on after this flight.";
             if (sync.Outcome == SyncOutcome.Asking)
                 return "Looking at the folder.";
             if (sync.Share == ShareState.NoFolder)
