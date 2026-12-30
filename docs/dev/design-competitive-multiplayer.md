@@ -1620,7 +1620,8 @@ shared, so it says this and refuses nothing.
 - an optional end date: a real-world date and time; without one the race never ends (7.10). It
   is typed in the creator's local time, stored in UTC, and shown to each player in their own
   local time. Check repeats an end that was typed, as it was read, and says nothing of the end when the field is
-  empty or says "never" (owner, 2026-12-29);
+  empty or says "never" (owner, 2026-12-29). Four buttons under the field fill in the usual ends: `Never`, `1 week`, `1 month`
+  and `3 months`, each at the first 20:00 that is at least that long ahead (owner, 2026-12-30, decision card "Add quick buttons");
 - the house rule "no retakes" (7.11), off unless the creator turns it on;
 - their own display name, of at most 8 characters (owner, 2026-12-23), and their look, picked in two rows (owner, 2026-12-29:
   "separate the color selector from the suit selector, we should be able to pick separately"): "Your color", four color bars with their
@@ -3037,7 +3038,7 @@ landed and merged: a flight landed at 19:50 and merged at 20:05 counts after an 
    final once **everybody has synced** since the end, or when **the next stage starts**, whichever comes first. At a later end only the players who chose
    that stage or synced while it ran are waited for, so one who left long ago holds up nobody. Nor does one who pressed "Stop here". Nobody is declared the winner
    either while a share that counts there or counted at an end before it is still on its way: what was gained is not known then.
-2. *Two players start a stage.* Whoever chooses another stage proposes its end, from 7 days to half a year ahead. The others see that when they sync.
+2. *Two players start a stage.* Whoever chooses another stage proposes its end, from 7 days to half a year ahead; the buttons `1 week`, `1 month` and `3 months` fill one in. The others see that when they sync.
    The stage starts as soon as a second player chooses it too: with one click, for the date that was proposed. Both have synced after the end by
    then, since a choice travels in a share. A choice stays open without a limit, and its player can change the date or take it back until the stage
    starts. A stage that runs holds for everybody and never changes its end. A game without an end date has no stages.

@@ -315,6 +315,28 @@ namespace Parsek.Tests.Race
             Assert.EndsWith(": nobody gained points", SpaceRaceText.StageLine(stage));
         }
 
+        // catches: a button whose date the page then refuses, also where the clocks go forward on the way.
+        [Theory]
+        [InlineData("2027-01-11 12:00", "1 week", "2027-01-18 20:00")]
+        [InlineData("2027-01-11 19:00", "1 week", "2027-01-18 20:00")]
+        [InlineData("2027-01-11 19:01", "1 week", "2027-01-19 20:00")]
+        [InlineData("2027-03-22 19:30", "1 week", "2027-03-30 20:00")]
+        [InlineData("2026-12-30 12:00", "1 month", "2027-01-30 20:00")]
+        [InlineData("2027-01-11 23:59", "1 month", "2027-02-12 20:00")]
+        [InlineData("2027-01-31 12:00", "1 month", "2027-02-28 20:00")]
+        [InlineData("2026-11-30 12:00", "3 months", "2027-02-28 20:00")]
+        [InlineData("2027-01-11 12:00", "3 months", "2027-04-11 20:00")]
+        public void AButtonOfTheEnd_FillsInAnEveningThatCanBeSet(string clock, string button, string expected)
+        {
+            DateTime now = DateTime.ParseExact(clock, "yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+            string filled = RaceSetupText.EndIn(RaceSetupText.EndButtons.Single(b => b.Key == button).Value, now);
+            Assert.Equal(expected, filled);
+            Assert.True(RaceSetupText.TryReadEnd(filled, out DateTime? end));
+            Assert.True(RaceStages.IsStageLength(end.Value, DateTime.SpecifyKind(now, DateTimeKind.Local).ToUniversalTime()));
+            Assert.True(RaceSetupText.TryReadEnd(RaceSetupText.NeverEnds, out end));
+            Assert.Null(end);
+        }
+
         [Fact]
         public void TheEndThatIsOffered_CanBeSet()
         {

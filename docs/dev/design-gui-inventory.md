@@ -172,6 +172,10 @@ MP-CREATE-JOIN-PAGES): wording only. `New Multiplayer Game (1/3)` and `Join a Mu
 every player needs the same folder and how to share it, and, with the first landing on the Mun as the example, that the earliest game date wins. A pasted
 shared folder path is corrected in its field on Create, Join and the `Shared Folder` page of Settings.
 
+SURFACE CHANGE 2026-12-30, quick buttons for an end date (owner ruling of that day, todo MP-END-DATE-BUTTONS): under `Ends on (your
+time):` on `New Multiplayer Game (1/3)` stand `Never`, `1 week`, `1 month` and `3 months`, which fill in the field (34 higher), and the
+same without `Never` on the page of a new stage. No window or dialog joins.
+
 SURFACE CHANGE 2026-12-29, the same page (owner rulings of that day): `Parts that score:` with its three ticks moved here from `(3/3)`, to the top; the rows of mods are plain text without checkboxes, `Next` is
 never held there, `Only players with exactly these mods can play` stands first and is picked at first, and the texts say that everyone needs
 the same planets. A game with other planets is refused on Create, on Join and at the load. The Join pages no longer say to type
