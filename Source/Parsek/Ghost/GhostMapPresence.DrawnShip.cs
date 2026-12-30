@@ -36,11 +36,14 @@ namespace Parsek
             if (hidden || rec.OrbitSegments == null)
                 return false;
             // The flight scene slides a ship along to its station by the moment, the map in steps.
+            LoopStationApproachFrame approach = default(LoopStationApproachFrame);
             if (units.TryGetUnitForMember(index, out GhostPlaybackLogic.LoopUnit unit) && unit.StationApproachOf(index) != null
                 && !(unit.HasDescentTrigger && unit.IsDescentMember(index))
                 && GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT, out double loopUT, out _))
-                head = GhostPlaybackLogic.ResolveStationApproachMapUT(
-                    unit, index, liveUT, loopUT, GhostPlaybackLogic.SceneStationApproachLiveQuery, out _, out _, inSteps: false);
+                approach = GhostPlaybackEngine.ResolveStationApproachFrame(unit, index, liveUT, loopUT);
+            bool slides = approach.IsActive && approach.Stretch != StationApproachStretch.Docked;
+            if (slides)
+                head = approach.PositionUT;
             ship.HeadUT = head;
             ship.Orbits = ResolveEffectiveMapOrbitSegments(index, rec.RecordingId, rec.OrbitSegments, liveUT, units);
             ship.Circles = GhostPlaybackLogic.TryGetCirclingOrbit(index, rec, liveUT, head, units, out LoopCircling circling);
@@ -61,7 +64,7 @@ namespace Parsek
             OrbitSegment drawn = GhostPlaybackLogic.TurnMapTailSegment(
                 rec, on.Value, liveUT - head, body, "path-cross-over",
                 ResolveMapConicTurnBack(index, on.Value, liveUT - head, units, rows, liveUT));
-            double lead = ship.Circles ? circling.LeadSeconds
+            double lead = slides ? approach.CoastLeadSeconds : ship.Circles ? circling.LeadSeconds
                 : GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(index, liveUT, head, units, rec);
             if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(on.Value, rotation.Value.GravParameter, out TwoBodyOrbit own)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(drawn, rotation.Value.GravParameter, out TwoBodyOrbit turned))

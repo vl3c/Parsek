@@ -167,7 +167,7 @@ namespace Parsek
         /// </summary>
         internal static double ResolveStationApproachMapUT(
             LoopUnit unit, int memberIndex, double currentUT, double loopUT,
-            IStationApproachLiveQuery live, out bool docked, out double coastLeadSeconds, bool inSteps = true)
+            IStationApproachLiveQuery live, out bool docked, out double coastLeadSeconds)
         {
             docked = false;
             coastLeadSeconds = 0.0;
@@ -185,7 +185,7 @@ namespace Parsek
                 return frame.PositionUT;
             bool held = frame.IsLiveStretch && live != null && live.IsStationLive(plan, currentUT);
             double skew = held ? frame.AppliedLeftoverSeconds : frame.PositionUT - loopUT - frame.WrapSeconds;
-            double steppedSkew = inSteps ? Math.Round(skew / StationApproachMapStepSeconds) * StationApproachMapStepSeconds : skew;
+            double steppedSkew = Math.Round(skew / StationApproachMapStepSeconds) * StationApproachMapStepSeconds;
             double mapUT;
             if (TryResolveHeldApproachTimeline(unit, currentUT, loopUT, out LoopApproachTimeline timeline))
             {
