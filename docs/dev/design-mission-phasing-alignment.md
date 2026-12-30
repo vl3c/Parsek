@@ -598,7 +598,13 @@ line up as recorded, the way a moon mission waits for its moon. Decided:
   branch point source of 5.5); nothing is re-recorded.
 - **Q4, the docked ship.** The looped ship docks and disappears; staying docked or flying home is
   later work.
-- **Q5, how far the station may move.** The limit is orbit-scaled, not a flat distance: the miss
+- **Q5 and its amendment are replaced (owner ruling 2026-12-29):** a station is in place while it passes
+  the meeting point within what a push of 5 m/s, or 5% of its speed, can do there, in metres and in m/s
+  (`StationOrbitMatch.ReachOfAPush`, `MostPushMetersPerSecond`, `MostPushShare`): about 6 km and 15 m/s in low
+  Kerbin orbit. The rule and its reasons: `route-and-loop-rules.md`, "When a station counts as moved". The two
+  points below say what stood until then; how the velocities are read has not changed, and the 0.4 m/s
+  (`StationMoveToleranceDeltaV`) is left for the limits of a turned launch.
+- **Q5, how far the station may move (until 2026-12-29).** The limit is orbit-scaled, not a flat distance: the miss
   at the meeting point that a worst-direction impulse of about 0.4 m/s can make
   (`StationOrbitMatch.StationMoveToleranceDeltaV`, `ComputeMoveLimitMeters`), about 500 m in low
   Kerbin orbit and more around the Mun. A phase shift alone never counts as moved (it is the

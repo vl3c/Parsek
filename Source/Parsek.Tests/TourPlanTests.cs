@@ -366,7 +366,9 @@ namespace Parsek.Tests
             BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(flown[round], mu, out BallisticExtrapolator.TwoBodyOrbit orbit);
             BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(stay.Round.Value, mu, out BallisticExtrapolator.TwoBodyOrbit circle);
             Assert.InRange((orbit.GetPositionAtUT(stay.AtUT) - circle.GetPositionAtUT(stay.AtUT)).magnitude, 0.0, 0.1);
-            Assert.Equal(90.0 / 360.0 * circle.Period, plan.PartOfALapSeconds(1, 90.0), 3);
+            var aim = new TourAim(new double[plan.Pieces.Count]);
+            aim.FurtherRoundDeg[1] = 90.0;
+            Assert.Equal(90.0 / 360.0 * circle.Period, plan.PartOfALapSeconds(1, aim), 3);
             Assert.Equal(orbit.GetPositionAtUT(stay.AtUT).magnitude, circle.GetPositionAtUT(stay.AtUT + 0.3 * circle.Period).magnitude, 1);
         }
 

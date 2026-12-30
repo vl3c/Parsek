@@ -539,10 +539,9 @@ namespace Parsek.Tests
             double atLeast, double atMost)
         {
             output.WriteLine(label + ": speedDelta=" + speedDelta.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)
-                + " m/s speedFrom=" + from + " limit=" + StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+                + " m/s speedFrom=" + from);
             Assert.Equal(expectedFrom, from);
             Assert.InRange(speedDelta, atLeast, atMost);
-            Assert.True(atMost < StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond);
         }
 
         /// <summary>The speedDelta= / speedFrom= tokens of a StationMeeting or Station loop line.</summary>

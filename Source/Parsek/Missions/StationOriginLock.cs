@@ -73,6 +73,36 @@ namespace Parsek
             MissionTrip trip, RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
             Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> bodies)
+            => ReadUndock(trip?.StartFocus ?? StationLockFocus.None, tree, windows, bodies);
+
+        /// <summary>How many seconds of its lap the live station of <paramref name="met"/> is ahead of the recording where
+        /// the ship leaves it at <paramref name="undockUT"/>. A pushed station goes round in another time than the
+        /// recorded one, so over a long stay this is not what it was at the dock; that one where the undock is not told. Pure.</summary>
+        internal static double BiasWhenLeft(
+            in StationLockResult met, double undockUT, RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IStationGeometrySource source)
+        {
+            double bias = BiasWhenLeft(met.Candidate.StationPid, met.Candidate.StationGuid, undockUT, tree, windows, source);
+            return double.IsNaN(bias) ? met.Match.BiasSeconds : bias;
+        }
+
+        /// <summary>The same, not a number where the undock is not told. Pure.</summary>
+        internal static double BiasWhenLeft(
+            uint pid, string guid, double undockUT, RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IStationGeometrySource source)
+        {
+            StationLockResult left = ReadUndock(
+                new StationLockFocus { StationPid = pid, StationGuid = guid, DockUT = undockUT }, tree, windows, source.BodyRotationOf);
+            double bias = left.HaveMeeting
+                ? StationOrbitMatch.Classify(left.Meeting, guid, source.ReadStationOrbit(pid, guid)).BiasSeconds : double.NaN;
+            return double.IsInfinity(bias) ? double.NaN : bias;
+        }
+
+        // The recorded place of the station the ship leaves at `start`, its undock.
+        private static StationLockResult ReadUndock(
+            StationLockFocus start, RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> bodies)
         {
             var result = new StationLockResult
             {
@@ -81,7 +111,6 @@ namespace Parsek
                 ToleranceSeconds = double.NaN,
                 BiasSeconds = double.NaN,
             };
-            StationLockFocus start = trip?.StartFocus ?? StationLockFocus.None;
             if (bodies == null || tree == null || !start.IsSet)
                 return result;
 

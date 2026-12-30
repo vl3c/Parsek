@@ -313,6 +313,9 @@ namespace Parsek
         /// <summary>Changed laps per later place (<see cref="StationLadderInput.Later"/>); null when
         /// every one is as recorded.</summary>
         public long[] LaterSteps;
+        /// <summary>The docked laps a saved launch was counted in, per later place, where the station's lap is another one
+        /// by now; null while every place has the lap of <see cref="StationLadderInput.Later"/>.</summary>
+        public double[] LaterLaps;
         /// <summary>The circling of the leg after the docked wait, null for none.</summary>
         public LadderCircling CirclingBack;
         /// <summary>How much longer than recorded, or shorter, the ship stays docked at each station it leaves, on a path that is
@@ -622,7 +625,7 @@ namespace Parsek
             StationLadderBase ladderBase, string tag, StationLadderCoast coast = null,
             double buildUT = double.NaN, StationLadderStay stay = default, StationLadderCoast coastBack = null,
             CirclingDeparture circling = null, CirclingDeparture circlingBack = null, IReadOnlyList<StationLegOn> further = null,
-            TurnedAfterDock afterDock = null)
+            TurnedAfterDock afterDock = null, IReadOnlyList<StationUndock> undocks = null)
         {
             schedule = null;
             if (double.IsNaN(floorUT) || double.IsInfinity(floorUT))
@@ -630,6 +633,7 @@ namespace Parsek
             if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, coast, stay, coastBack, circling, circlingBack, further))
                 return false;
             input.AfterDock = afterDock;
+            ApplyUndocks(input, undocks);
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT);
             if (double.IsNaN(candidate.FirstLaunchUT) && !candidate.IsPendingNoLaunch)

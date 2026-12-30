@@ -157,7 +157,7 @@ namespace Parsek.Tests
                 besideItsStation = Approaches().Any(p => p.StationPid == station) || drawn.Trip()?.StartFocus.StationPid == station;
                 if (!besideItsStation) return;
                 int said = log.Count;
-                AuditResult seen = RuleAudit.Run(drawn, GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, now, out _, out long underWay) ? Math.Max(3, (int)underWay + 1) : 3);
+                AuditResult seen = RuleAudit.Run(drawn, GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, now, out _, out long underWay) ? Math.Max(m.FinishesARun ? 1 : 3, (int)underWay + 1) : 3);
                 // The coasts it draws are the ones the player sees, and the launches it searched are found for the lane too; the audit's
                 // other lines are not the lane's.
                 List<string> coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("launch worked out: ") || l.Contains("] way down after the wait: rec=")).ToList();
@@ -238,10 +238,17 @@ namespace Parsek.Tests
             private bool IsMeasured(SeamCrossingTracker.Crossing c) => c.Verdict != SeamCrossingTracker.VerdictClean
                 || now - (c.RecordedUT + c.Shift) <= SeamCrossingTracker.MaxReadPastLegSeconds;
 
+            private void DrawAnew()
+            {
+                drawn.SetUnit(m.Unit);
+                if (seat != 0) SitOn(seat);
+            }
+
             private void MoveTo(double ut, string why)
             {
                 Assert.True(ut > now, why + " goes back: " + ut.ToString("R", IC) + " from " + now.ToString("R", IC));
                 now = ut;
+                if (m.FollowBuild(now)) DrawAnew(); // the run a push let it finish is over
                 NoteWaits(now);
                 foreach (SeamCrossingTracker.Crossing c in m.ObserveAt(census, now).Where(IsMeasured))
                     log.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c));
@@ -354,6 +361,17 @@ namespace Parsek.Tests
                             // TimeJumpManager.ExecuteJump: a loaded ship in orbit keeps its place and its orbit is told anew.
                             Assert.False(besideItsStation, "a jump beside a station the loop meets moves it on its orbit: " + s.Args["ut"]);
                             MoveTo(At(s.Args["ut"]), "a jump");
+                            break;
+                        case "SetVesselOrbit": // a push while the loop runs: the game builds it again
+                            Assert.Equal("shift", s.Args["op"]);
+                            uint pushed = uint.Parse(s.Args["pid"], IC);
+                            Assert.True(looping && pushed != seat, "a push is written for a station the player is not on, with the loop on");
+                            double metres = double.Parse(s.Args["dSma"], IC);
+                            OrbitSegment was = m.World.StationOrbit(pushed);
+                            m.World.ShiftStation(pushed, now, metres);
+                            log.Add("[Parsek][INFO][TestCommands] " + RouteLaneDryFlight.PushLine(m.World, pushed, "Station", now, was, metres));
+                            m.BuildAgain(now);
+                            DrawAnew();
                             break;
                         case "WarpToUT":
                             double to = At(s.Args["ut"]);

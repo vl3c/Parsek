@@ -14,6 +14,8 @@ namespace Parsek.Reaim
         internal HashSet<string> Recordings;
         /// <summary>It was moved or is gone: the flight docks where the recording has it.</summary>
         internal bool AsRecorded;
+        /// <summary>The launches are timed so that each finds it in place.</summary>
+        internal bool InPlaceAtEveryLaunch;
         internal StationLap Lap;
         /// <summary>How long after the recorded dock it passes its place, within half a lap.</summary>
         internal double LateSeconds;

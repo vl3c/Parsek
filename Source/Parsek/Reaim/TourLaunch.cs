@@ -70,7 +70,7 @@ namespace Parsek.Reaim
                 if (i < plan.Arcs.Count && plan.Arcs[i].Stay != null)
                 {
                     double longer = aim.AnchorUT[i + 1] - aim.AnchorUT[i] - plan.RecordedGap(i);
-                    double part = plan.PartOfALapSeconds(i, aim.FurtherRoundDeg[i]);
+                    double part = plan.Arcs[i].Stay.Round.HasValue ? plan.PartOfALapSeconds(i, aim) : 0.0;
                     if (part > LeastStayChangeSeconds)
                         waits.Add(PartOfALap(plan.Arcs[i].Stay, part));
                     AddStay(plan.Arcs[i].Stay, longer - part, cuts, waits);

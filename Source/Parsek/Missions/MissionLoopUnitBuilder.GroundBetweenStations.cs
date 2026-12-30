@@ -91,7 +91,13 @@ namespace Parsek
                     source.ReadStationOrbit(request.StationLock.Candidate.StationPid, request.StationLock.Candidate.StationGuid),
                     source.BodyRotationOf(body).Value, request.StationLock.BiasSeconds, request.StationLock.ToleranceSeconds,
                     request.StationLock.LeadSeconds, out reason, MissionPeriodicity.LateLimitSecondsFor(station));
-                return back != null ? new SameStationLaunch(start, back, body) : null;
+                if (back == null || back.IsInTime(request.StationLock.BiasSeconds - request.OriginLock.Match.BiasSeconds))
+                    return back != null ? new SameStationLaunch(start, back, body) : null;
+                // Pushed, it goes round in another time and comes by sooner or later than the ship is ready for it: the ship
+                // stands on the ground until its next pass.
+                if (TryReadShipsBesideTheStay(request, standsUT, out LowOrbitCompanions beside, out reason))
+                    return new GroundWaitLaunch(start, back, body, standsUT, beside);
+                passes = null;
             }
             LowOrbitLaunch low = ReadLowOrbitTo(request, station, Math.Max(liftoffUT, leavesStartUT), start, out refusal, out reason);
             if (low?.Anywhere == true)

@@ -45,6 +45,7 @@ namespace Parsek
             public StationMeetingPoint JudgedBy;
             public StationOrbitMatchResult Match;
             public string From;
+            public bool IsShipThatLeft;
         }
 
         private readonly IBodyInfo bodies;
@@ -56,13 +57,15 @@ namespace Parsek
         private readonly Mission mission;
         private readonly MissionTrip read;
         private readonly bool betweenStations;
+        private readonly bool leavesDrifting;
         private double readUT;
 
         private StationsAsFlown(
             Mission mission, RecordingTree tree, MissionTrip trip, MissionTrip read,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
-            IReadOnlyList<Recording> committed, IBodyInfo bodies, IStationGeometrySource live)
+            IReadOnlyList<Recording> committed, IBodyInfo bodies, IStationGeometrySource live, bool leavesDrifting = false)
         {
+            this.leavesDrifting = leavesDrifting;
             this.mission = mission;
             this.tree = tree;
             this.windows = windows;
@@ -115,12 +118,12 @@ namespace Parsek
         internal static IBodyInfo For(
             Mission mission, in LaunchSettings settings, RecordingTree tree, MissionTrip trip, MissionTrip read,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
-            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo)
+            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, bool leavesDrifting = false)
         {
             if (!settings.ReadsStationsAsFlown || !(bodyInfo is IStationGeometrySource live)
                 || tree == null || windows == null || committed == null)
                 return bodyInfo;
-            return new StationsAsFlown(mission, tree, trip, read, windows, committed, bodyInfo, live);
+            return new StationsAsFlown(mission, tree, trip, read, windows, committed, bodyInfo, live, leavesDrifting);
         }
 
         /// <summary>The stations of <paramref name="read"/> as a loop has them, for a build that reads the live ones: the
@@ -288,7 +291,7 @@ namespace Parsek
 
         private void Judge(Station station)
         {
-            StationLiveOrbit now = live.ReadStationOrbit(station.Pid, station.Guid);
+            StationLiveOrbit now = ReadLive(station);
             NoteReadUT(now.ReadUT);
             bool inPlace = true;
             for (int m = 0; m < station.Meetings.Count && inPlace; m++)
@@ -297,8 +300,80 @@ namespace Parsek
                 station.Match = StationOrbitMatch.Classify(station.JudgedBy, station.Guid, now);
                 inPlace = station.Match.Class == StationOrbitClass.Match;
             }
+            inPlace &= !leavesDrifting || !IsAwayLater(station, now);
             station.From = null;
             station.Answer = inPlace ? now : AsRecorded(station, out station.From);
+        }
+
+        /// <summary>
+        /// True when a pushed station that is in place where the flight docks with it first is so far on or behind by the time the flight
+        /// leaves it, or docks with it again without having left its planet or moon, that no coast joins the flown path from there: it goes
+        /// round in another time than recorded, and a few minutes on each lap add up over a long stay.
+        /// </summary>
+        internal static bool DriftsAway(IBodyInfo bodyInfo)
+            => bodyInfo is StationsAsFlown known && known.stations.Exists(s => !s.Answer.AsRecorded && known.IsAwayLater(s, s.Answer));
+
+        private bool IsAwayLater(Station station, in StationLiveOrbit now)
+        {
+            if (read == null || !(now.Elements.semiMajorAxis > 0.0))
+                return false;
+            double firstUT = double.NaN, first = double.NaN, reach = station.Match.MoveLimitMeters;
+            foreach (MissionTripStop stop in read.Stops)
+            {
+                if (stop.OnGround || !stop.Station.Is(station.Pid, station.Guid))
+                    continue;
+                double met = BiasAtDock(station, stop.DockUT, now);
+                if (double.IsNaN(first) || !StaysAt(now.Elements.bodyName, firstUT, stop.DockUT))
+                {
+                    first = met;
+                    firstUT = stop.DockUT;
+                }
+                double left = StationOriginLock.BiasWhenLeft(station.Pid, station.Guid, stop.UndockUT, tree, windows, live);
+                if (IsAway(met - first, reach, now) || IsAway(left - first, reach, now))
+                    return true;
+            }
+            return false;
+        }
+
+        // How many seconds of its lap it is ahead of the recording at a dock; not a number where that is not told.
+        private double BiasAtDock(Station station, double dockUT, in StationLiveOrbit now)
+            => StationMeetingDiagnostic.TryFindFocusedStation(
+                    tree, windows, committed, read.FocusAt(dockUT), out StationMeetingCandidate candidate, out _, out _, out _)
+                && StationMeetingDiagnostic.TryReadMeetingPoint(candidate, tree, windows, live.BodyRotationOf, out StationMeetingPoint meeting)
+                ? StationOrbitMatch.Classify(meeting, station.Guid, now).BiasSeconds : double.NaN;
+
+        // The share of the reach of a push that a coast after the undock still joins the flown path from (measured on the flights of
+        // LoopRules/ForgedFlights.cs: 24 km round the Mun joins, 52 km round Duna does not).
+        private const double JoinsWithinReaches = 3.0;
+
+        private static bool IsAway(double gainedSeconds, double reachMeters, in StationLiveOrbit now)
+        {
+            double a = now.Elements.semiMajorAxis, lap = 2.0 * Math.PI * Math.Sqrt(a * a * a / now.BodyGravParameter);
+            return Math.Abs(Math.IEEERemainder(gainedSeconds, lap)) / lap * 2.0 * Math.PI * a > JoinsWithinReaches * reachMeters;
+        }
+
+        // Nothing the flight does between the two times is in the space of another body.
+        private bool StaysAt(string body, double fromUT, double untilUT)
+        {
+            foreach (int index in windows.Keys)
+                foreach (OrbitSegment orbit in (index >= 0 && index < committed.Count ? committed[index]?.OrbitSegments : null) ?? new List<OrbitSegment>())
+                    if (orbit.startUT > fromUT && orbit.startUT < untilUT && !string.IsNullOrEmpty(orbit.bodyName) && orbit.bodyName != body)
+                        return false;
+            return true;
+        }
+
+        // The real station. A flight that begins docked at one and only leaves it is told as the meeting of that stack with
+        // the ship that parted from it, by the ship's own identity, and that ship is no station: the one it left is.
+        private StationLiveOrbit ReadLive(Station station)
+        {
+            StationLockFocus start = read != null && !read.StartOnGround ? read.StartFocus : StationLockFocus.None;
+            station.IsShipThatLeft = start.IsSet && !MissionPeriodicity.IsSameAnchorIdentity(start.StationPid, start.StationGuid, station.Pid, station.Guid)
+                && station.Meetings.TrueForAll(m => Math.Abs(m.UT - start.DockUT) <= StationOriginLock.UndockMatchSeconds);
+            if (!station.IsShipThatLeft)
+                return live.ReadStationOrbit(station.Pid, station.Guid);
+            StationLiveOrbit now = live.ReadStationOrbit(start.StationPid, start.StationGuid);
+            now.LaunchGuid = station.Guid;
+            return now;
         }
 
         private void Log(Station station)
@@ -507,7 +582,7 @@ namespace Parsek
         public bool TryGetVesselOrbit(uint vesselPid, string recordedVesselGuid, out double periodSeconds, out string orbitBodyName)
         {
             Station station = Known(vesselPid, recordedVesselGuid);
-            return station != null && station.Answer.AsRecorded
+            return station != null && (station.Answer.AsRecorded || station.IsShipThatLeft)
                 ? FlightGlobalsBodyInfo.TryAsPhaseAnchor(station.Answer, out periodSeconds, out orbitBodyName)
                 : bodies.TryGetVesselOrbit(vesselPid, recordedVesselGuid, out periodSeconds, out orbitBodyName);
         }

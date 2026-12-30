@@ -910,7 +910,7 @@ namespace Parsek.Tests
                 }
 
                 // Today's rule (no focus), B moved: the reading names A and the route runs.
-                MoveStation(f, StationBPid, 5000.0);
+                MoveStation(f, StationBPid, 20000.0);
                 StationLockResult today = Read(StationLockFocus.None);
                 Assert.Equal(StationLockState.MultipleStations, today.State);
                 Assert.True(StationLoopCancel.TryGetRouteBackingReading(mid, out StationLoopReading r0));
@@ -930,14 +930,14 @@ namespace Parsek.Tests
                 Assert.StartsWith("stop-0-endpoint-station-off-orbit:Moved", detail);
 
                 // B back: matched, the route runs.
-                MoveStation(f, StationBPid, -5000.0);
+                MoveStation(f, StationBPid, -20000.0);
                 Assert.Equal(StationLockState.Locked, Read(focus).State);
                 Assert.True(StationLoopCancel.TryGetRouteBackingReading(mid, out StationLoopReading r2));
                 Assert.False(r2.NotMatched);
                 Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out _, out _, out _));
 
                 // A moved: the origin reading holds the route first, the destination unchanged.
-                MoveStation(f, StationAPid, 5000.0);
+                MoveStation(f, StationAPid, 20000.0);
                 StationLockResult origin = StationOriginLock.Read(mission.KnownTrip, f.Tree, null, f.Source);
                 StationLoopCancel.ObserveRouteBackingOrigin(mission, origin, f.Committed);
                 Assert.Equal(StationLockState.NotMatched, origin.State);
@@ -1003,17 +1003,17 @@ namespace Parsek.Tests
                 Assert.Equal(StationLockState.Locked, Read().State);
                 Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out _, out _, out _));
 
-                MoveStation(f, StationBPid, 5000.0);
+                MoveStation(f, StationBPid, 20000.0);
                 Assert.Equal(StationLockState.NotMatched, Read().State);
                 Assert.True(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out string detail, out int stop, out _));
                 Assert.Equal(0, stop);
                 Assert.StartsWith("stop-0-endpoint-station-off-orbit:Moved", detail);
 
-                MoveStation(f, StationBPid, -5000.0);
+                MoveStation(f, StationBPid, -20000.0);
                 Assert.Equal(StationLockState.Locked, Read().State);
                 Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out _, out _, out _));
 
-                MoveStation(f, StationAPid, 5000.0);
+                MoveStation(f, StationAPid, 20000.0);
                 StationLockResult origin = StationOriginLock.Read(mission.KnownTrip, f.Tree, null, f.Source);
                 StationLoopCancel.ObserveRouteBackingOrigin(mission, origin, f.Committed);
                 Assert.Equal(StationLockState.NotMatched, origin.State);

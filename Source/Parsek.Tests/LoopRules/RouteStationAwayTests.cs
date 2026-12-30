@@ -139,7 +139,7 @@ namespace Parsek.Tests.LoopRules
             Assert.NotNull(u.MoonLaunch?.Climb);
             uint pid = world.StationPids.Single(p => world.StationBody(p) == "Kerbin");
             OrbitSegment there = world.StationOrbit(pid), higher = there;
-            higher.semiMajorAxis += 5000.0;
+            higher.semiMajorAxis += 20000.0;
             double first = u.LaunchUTForCycle(0), away = first + share * (u.LaunchUTForCycle(1) - first), step = 0.02 * u.CadenceSeconds;
             Ticks(f.NowUT, away, step);
             if (moved)

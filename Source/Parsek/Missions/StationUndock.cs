@@ -15,6 +15,12 @@ namespace Parsek
         public double WaitUT;
         /// <summary>The most a launch may leave out.</summary>
         public double MostCutSeconds;
+        /// <summary>How far ahead of the recording the station is at the undock (<see cref="StationOriginLock.BiasWhenLeft"/>); not
+        /// a number where that is not told, and then as far as at the dock.</summary>
+        public double BiasSeconds;
+        /// <summary>A supply route's: the ship leaves out of step with its station by what it docked early or late, and only
+        /// waits for one that a push put out of step during the stay.</summary>
+        public bool ForAPushOnly;
         /// <summary>The recorded run's length.</summary>
         public double SpanSeconds;
         /// <summary>The ladder's own station of that dock, and its later place with the changed laps of this stay
@@ -22,6 +28,11 @@ namespace Parsek
         public StationLadderStrict Station;
         public int Place;
         public double PlaceLapSeconds;
+
+        /// <summary>A station less out of step than this was not pushed since the flight: over a long stay its recorded orbit is off by
+        /// as much itself (1.4 s in the 9,800 s of `station-stay-recorded`, from the docking), and the way from it to the ship's own path
+        /// takes that up.</summary>
+        internal const double LeastPushedSeconds = 2.0;
 
         // At the ends of a stay the ship comes and goes.
         private const double EdgeSeconds = 1.0;
@@ -32,7 +43,7 @@ namespace Parsek
         {
             var undock = new StationUndock
             {
-                DockUT = dockUT, UndockUT = undockUT, SpanSeconds = spanSeconds, WaitUT = double.NaN, Place = -1,
+                DockUT = dockUT, UndockUT = undockUT, SpanSeconds = spanSeconds, WaitUT = double.NaN, Place = -1, BiasSeconds = double.NaN,
             };
             double edge = Math.Min(EdgeSeconds, 0.25 * (undockUT - dockUT));
             if (!(edge > 0.0))
