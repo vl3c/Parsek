@@ -13,7 +13,7 @@ namespace Parsek.InGameTests
     /// <summary>
     /// The trails of the mod Contrails behind replayed jets (design-part-ghost-parity.md "Contrails
     /// behind replayed jets", lane PP-164), on an install that has the mod: every cell skips without it.
-    /// One cell looks at the replay the lane watches, one drives stand-in jets for the rules no single
+    /// One cell watches the replay the lane loops, one drives stand-in jets for the rules no single
     /// flight shows, one times the frames. Each restores the mod's settings.
     /// </summary>
     public class GhostContrailsInGameTests
@@ -90,15 +90,28 @@ namespace Parsek.InGameTests
         // =====================================================================================
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "The watched replay of a jet leaves the mod's trail behind each of its engines: none outside the mod's height band, and inside it from the place and with the width the mod gives the same engines of the real plane, growing as it flies and still growing at 10x; skips without Contrails or without a watched jet")]
+            Description = "The watched replay of a jet leaves the mod's trail behind each of its engines: none outside the mod's height band, and inside it from the place and with the width the mod gives the same engines of the real plane, growing as it flies and still growing at the third warp rate; skips without Contrails or without a jet flying on a replay")]
         public IEnumerator TheWatchedJetLeavesTrails()
         {
             var mod = new Mod();
-            WatchModeController watch = ParsekFlight.Instance?.WatchMode;
-            if (watch == null || !watch.IsWatchingGhost) InGameAssert.Skip("needs a watched replay");
+            ParsekFlight flight = ParsekFlight.Instance;
+            // The start of a batch ends any watch and clears the ghosts, so the cell enters its own.
+            int index = -1;
+            for (float until = Time.realtimeSinceStartup + 20f; index < 0 && Time.realtimeSinceStartup < until;)
+            {
+                index = FlyingJet(flight);
+                yield return null;
+            }
+            if (index < 0) InGameAssert.Skip("needs a replayed jet in the air with its engines on");
             Vessel real = FlightGlobals.ActiveVessel;
             try
             {
+                flight.EnterWatchMode(index);
+                for (int f = 0; f < 300 && !(flight.IsWatchingGhost && flight.WatchedRecordingIndex == index); f++) yield return null;
+                InGameAssert.IsTrue(flight.IsWatchingGhost && flight.WatchedRecordingIndex == index, "the watch did not start");
+                FlightCamera.fetch.SetDistance(120f);
+                FlightCamera.fetch.camPitch = 10f * Mathf.Deg2Rad;
+                yield return Frames(10);
                 float altitude = (float)FlightGlobals.currentMainBody.GetAltitude(FlightCamera.fetch.GetCameraTransform().position);
                 InGameAssert.IsTrue(altitude < 5000f, "the watched plane must fly below the mod's band, camera at " + altitude.ToString("F0", IC));
                 yield return Frames(30);
@@ -164,7 +177,23 @@ namespace Parsek.InGameTests
             {
                 TimeWarp.SetRate(0, true, false);
                 mod.Restore();
+                if (flight != null && flight.IsWatchingGhost) flight.ExitWatchMode();
             }
+        }
+
+        /// <summary>The row of a drawn ghost with two running nozzles or more, over 400 m up; -1 for none.</summary>
+        private static int FlyingJet(ParsekFlight flight)
+        {
+            if (flight?.Engine == null) return -1;
+            foreach (KeyValuePair<int, GhostPlaybackState> kv in flight.Engine.ghostStates)
+            {
+                GhostPlaybackState state = kv.Value;
+                if (state?.contrails == null || state.ghost == null || !state.ghost.activeInHierarchy
+                    || state.deferVisibilityUntilPlaybackSync) continue;
+                if (state.contrails.nozzles.Count(n => n.engine.currentPower > 0f && n.source != null
+                        && FlightGlobals.currentMainBody.GetAltitude(n.source.position) > 400.0) >= 2) return kv.Key;
+            }
+            return -1;
         }
 
         private static string Describe(GhostContrailNozzle n) => string.Format(IC, "pid={0} '{1}' width={2:F2} power={3:F2} points={4}",
@@ -250,8 +279,7 @@ namespace Parsek.InGameTests
         public IEnumerator PlacesJumpsAndHiddenJets()
         {
             var mod = new Mod();
-            if (ParsekFlight.Instance?.WatchMode != null && ParsekFlight.Instance.WatchMode.IsWatchingGhost)
-                InGameAssert.IsTrue(GhostContrails.LastFrameForTesting.wanting == 0, "a real replay is inside the band and takes a place");
+            InGameAssert.AreEqual(0, GhostContrails.LastFrameForTesting.wanting, "a real replay is inside the band and takes a place");
             List<StandIn> jets = Jets(6);
             yield return Fly(jets, 2f);
             GhostContrailFrame frame = GhostContrails.LastFrameForTesting;
