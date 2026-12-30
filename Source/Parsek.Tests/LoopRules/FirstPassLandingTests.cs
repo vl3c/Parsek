@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Parsek.Tests.LoopRules
 {
@@ -15,9 +16,11 @@ namespace Parsek.Tests.LoopRules
     {
         private readonly LoopWorld world;
         private readonly List<string> log = new List<string>();
+        private readonly ITestOutputHelper output;
 
-        public FirstPassLandingTests()
+        public FirstPassLandingTests(ITestOutputHelper output)
         {
+            this.output = output;
             ParsekLog.ResetTestOverrides();
             LoopFlight.ResetProduct();
             world = LoopWorld.Stock();
@@ -282,6 +285,34 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(nextUT + turn, GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, nextUT + 1.0), 1);
             // One launch for each turn of the ground, before and after.
             Assert.Equal(turn, GhostPlaybackLogic.UnitLaunchCadenceSeconds(today), 1);
+        }
+
+        // catches: a ship that is of both clocks, told to a rival twice; and a loop whose launches a rival is never told again
+        // once its earlier ships are down (multiplayer, MP-RIVALS-LOOPS).
+        [Theory]
+        [InlineData(9.0)]
+        [InlineData(11.0)]
+        [InlineData(12.0)]
+        [InlineData(14.0)]
+        [InlineData(30.0)]
+        public void ALoopWhoseShipsAreOfBothClocks_IsToldToARivalOnceTheEarlierOneIsOver(double laps)
+        {
+            LoopFlight l = Loop(Forge(Stop.Orbit("Kerbin", 100e3, laps), Stop.Ground("Kerbin", 0.0, 40.0)), m => OneShipAtATimeTests.Every(m, 30.0));
+            Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(l.Mission, l.Trees, l.Committed, 30.0,
+                world.Bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit old));
+            double lastLaunchUT = GhostPlaybackLogic.NextLoopLaunchUT(old, l.NowUT + 1e6), loadUT = lastLaunchUT + 0.3 * (old.SpanEndUT - old.SpanStartUT);
+            l.Mission.LoopRules107FromUT = loadUT;
+            l = l.Reload(loadUT);
+            GhostPlaybackLogic.EarlierLoopRun run = l.Unit.EarlierRun;
+            Assert.NotNull(run);
+            bool handsOver = log.Exists(x => x.Contains("timing hand-over") && x.Contains("finishes=runs-under-way"));
+            bool told = LaunchList.TryMake(l.Mission, l.Tree, l.Unit, l.Units, world.Bodies, loadUT, null, out _, out string why);
+            output.WriteLine(laps + " laps: hands over=" + handsOver + " told=" + told + " " + why);
+            Assert.Equal(!handsOver, told);
+            if (!told)
+                Assert.Equal(PlainLoops.FinishesEarlier, why);
+            bool later = LaunchList.TryMake(l.Mission, l.Tree, l.Unit, l.Units, world.Bodies, run.UntilUT + 1.0, null, out _, out why);
+            Assert.True(later || why != PlainLoops.FinishesEarlier, why);
         }
 
         // catches: a ship lost where so many are under way that only every second or third turn of the ground has a launch, and

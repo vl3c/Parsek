@@ -110,12 +110,19 @@ namespace Parsek
                 // A route tells which of its launches stay home by their numbers, and those of the two runs are not of one count.
                 GhostPlaybackLogic.EarlierLoopRun finishes = mission.IsRouteOwned || of.EarlierRun == null || !ReferenceEquals(of.EarlierRunAt(nowUT), of.EarlierRun)
                     ? null : of.EarlierRun;
-                why = LaunchStretchReader.WhyNoLaunchIsSaid(mission, of, PlaybackRows.WithoutTails, finishes?.UntilUT ?? nowUT)
-                    ?? (finishes != null ? LaunchStretchReader.WhyNoLaunchIsSaid(mission, finishes.Unit, PlaybackRows.WithoutTails, nowUT) : null);
+                why = LaunchStretchReader.WhyNoLaunchIsSaid(mission, of, PlaybackRows.WithoutTails, finishes?.UntilUT ?? nowUT);
+                // That ends by itself, and then the loop is asked for again.
+                if (why == null && finishes != null && !IsOverByItself(mission, finishes, nowUT))
+                    why = LaunchStretchReader.FinishesEarlier;
                 lists.Add(new LaunchList(mission, tree, s, of, units, drawnOn, bodies, finishes));
             }
             return why == null;
         }
+
+        // A loop on the clock of 1.0.6 may hand a ship over on its way, to a launch of the clock of today: that ship is of both.
+        private static bool IsOverByItself(Mission mission, GhostPlaybackLogic.EarlierLoopRun run, double nowUT)
+            => LaunchStretchReader.WhyNoLaunchIsSaid(mission, run.Unit, PlaybackRows.WithoutTails, nowUT) == null
+                && !(run.Unit.Launches.TryGetActive(run.UntilUT - 1e-3, out long last) && run.Unit.Launches.EndUT(last) > run.UntilUT + 1.0);
 
         internal bool IsBetweenPlanets => unit.FliesAimedOrbits;
         /// <summary>A supply route flies it, and a launch may stay home.</summary>

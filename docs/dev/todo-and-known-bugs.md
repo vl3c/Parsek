@@ -3513,6 +3513,7 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - A loop that finishes the run it was flying because its launches changed (since main's #4124 after any push of its station) was not told until that run was over (`finishes-an-earlier-run`): its ship was gone from the
   rivals' games on its way. Found 2026-12-30 by the review of the merge of main 86dc6f597, before any player had it. FIXED there: `LaunchList` reads the run under way by its own unit, then the launches of the loop as it
   is now. Test `WhenTheStationsOfALoopArePushed_ItsShipOnItsWayAndTheNextOnesAreTold`. A supply route never gets such a run from a push; one it finishes for another reason is still told only once that is over.
+  So is a loop of 1.0.6 whose ships fly on by the new launches halfway: they would be told twice. Test `ALoopWhoseShipsAreOfBothClocks_IsToldToARivalOnceTheEarlierOneIsOver`.
 
 ---
 
