@@ -367,6 +367,26 @@ namespace Parsek.Tests
             Assert.True(TimeJumpManager.IsNamedLoss(Loss("Pod Debris", "Kerbin", VesselType.Debris, crew: 1)));
         }
 
+        /// <summary>The hover of a button that jumps without a question: two names, a crew first.</summary>
+        [Fact]
+        public void LossHover_NamesTwoShips_ThoseWithACrewFirst()
+        {
+            var losses = new List<JumpShipLoss>
+            {
+                Loss("Relay 3", "Kerbin"),
+                Loss("Kerbal X Debris", "Kerbin", VesselType.Debris),
+                Loss("Relay 4", "Mun"),
+                Loss("Tug", "Mun", VesselType.Ship, crew: 2),
+                Loss("Relay 5", "Mun"),
+            };
+            Assert.Equal("Lost on the way: Tug with its crew (hits Mun), Relay 3 (hits Kerbin) and 2 more",
+                TimeJumpManager.BuildLossHover(losses));
+            Assert.Equal("Lost on the way: Relay 3 (hits Kerbin)",
+                TimeJumpManager.BuildLossHover(losses.GetRange(0, 2)));
+            Assert.Equal("", TimeJumpManager.BuildLossHover(losses.GetRange(1, 1)));
+            Assert.Equal("", TimeJumpManager.BuildLossHover(null));
+        }
+
         [Fact]
         public void LossTexts_CountTheShipsPastTheFifth()
         {
@@ -389,6 +409,60 @@ namespace Parsek.Tests
                 "..", "..", "..", "..", "Parsek", file));
             Assert.Contains("message = TimeJumpManager.LossWarningBeforeJump(" + call,
                 SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)));
+        }
+
+        /// <summary>
+        /// Real Spawn Control asks no question, so its two buttons name the losses in their hover,
+        /// over the way the jump will really go, and only while the pointer is on one.
+        /// </summary>
+        [Fact]
+        public void RealSpawnControlNamesTheLossesInItsHovers()
+        {
+            string code = ReadParsekCode("UI/SpawnControlUI.cs");
+            Assert.Contains("SpawnControlPresentation.WarpHoverWithLosses(row, lossHover.TextFor(cand.recordingId))", code);
+            Assert.Contains(".Contains(Event.current.mousePosition))\n                    flight.ReadSpawnWarpLosses(lossHover, cand, currentUT);", code);
+            Assert.Contains("ResolveWarpToNextTooltip(droneFlies, next, currentUT,\n                next != null ? lossHover.TextFor(next.Value.recordingId) : null)", code);
+            Assert.Contains("if (nextHovered && next != null && !droneFlies && Event.current.type == EventType.Repaint)\n                flight.ReadSpawnWarpLosses(lossHover, next.Value, currentUT);", code);
+            string host = ReadParsekCode("Controllers/ParsekFlightSpawnHost.cs");
+            Assert.Contains("return JumpAlarmStop.Preview(currentUT, targetUT).UT;", host);
+            Assert.Contains("hover.Read(cand.recordingId, SpawnWarpEndUT(cand, currentUT),\n                Time.realtimeSinceStartup, TimeJumpManager.LossHoverBeforeJump);", host);
+        }
+
+        /// <summary>The Tracking Station's popup names the losses above its Warp to Spawn button.</summary>
+        [Fact]
+        public void WarpToSpawnNamesTheLossesInItsPopup()
+        {
+            string code = ReadParsekCode("Controllers/ParsekTrackingStation.cs");
+            Assert.Contains("materialize.Enabled && context.MaterializeFastForwardEligible\n                ? TimeJumpManager.LossHoverBeforeJump(JumpAlarmStop.Preview(currentUT, selection.EndUT).UT)", code);
+            Assert.Contains("BuildGhostPopupText(selection, currentUT, loopReplay, losses)", code);
+        }
+
+        private static string ReadParsekCode(string file)
+        {
+            string path = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "Parsek", file));
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)).Replace("\r\n", "\n");
+        }
+
+        /// <summary>The probe of lanes H89 and H90 is on the ground in the half minute their clocks have.</summary>
+        [Theory]
+        [InlineData(0.0, 29.0, 31.0)]
+        [InlineData(7100.0, 24.0, 27.0)]
+        public void TheFallingProbeOfTheLossTextLanes_HitsInTime(double terrain, double after, double before)
+        {
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(
+                new Vector3d(200000.0 + InGameTests.JumpLossTextInGameTests.FallStartAltitude, 0.0, 0.0),
+                new Vector3d(-InGameTests.JumpLossTextInGameTests.FallSpeed, InGameTests.JumpLossTextInGameTests.FallSideSpeed, 0.0),
+                MunMu, T0, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            OrbitSegment fall = BallisticExtrapolator.CreateSegmentStoredFrame(orbit, "Mun", T0, T0);
+            Dictionary<string, ExtrapolationBody> bodies = StockKillSystem(airKills: false);
+            bodies["Mun"].TerrainAltitude = FlatGround(terrain);
+
+            JumpPathPlan plan = TimeJumpManager.PlanShipPathAcrossJump(fall, bodies, T0, T0 + 60.0, FullBudget);
+            Assert.Equal(JumpPathVerdict.EndsInAirOrGround, plan.Verdict);
+            Assert.InRange(plan.EndUT - T0, after, before);
+            Assert.Equal(JumpPathVerdict.NoSphereChange,
+                TimeJumpManager.PlanShipPathAcrossJump(fall, bodies, T0, T0 + 10.0, FullBudget).Verdict);
         }
 
         [Fact]

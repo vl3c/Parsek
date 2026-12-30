@@ -1,0 +1,79 @@
+schema = 1
+id = "H89-jump-loss-spawn-control"
+# =====================================================================================
+# H89: THE WARP OF REAL SPAWN CONTROL NAMES THE SHIP IT WILL LOSE, AND LOSES THAT SHIP.
+# First flight green 2026-12-30, run 2026-12-30_2146 (design review 2026-12-23; flight recorder design 14.6).
+#
+# THE HOST. RSC-1's and H82's: `gloops-airshow` plus `spawn-control-target`, a ship on the pad and one
+# landed replay 130 m away whose recording ends at UT 82.2; the save is at UT 21.5.
+#
+# THE CELL, category `JumpLossSpawnControl`: a real probe is put 45 km over the Mun, falling at 1500 m/s,
+# so it is on the ground 25 to 31 s later (the walk itself is unit-tested on these numbers). With an alarm
+# 10 s ahead the jump ends before the impact and the hover says nothing of it. Without the alarm it reads
+# `Warps to <date>. Lost on the way: ClockJump loss hover (hits Mun).`, and the Warp pressed right after
+# loses that ship.
+#
+# THE TRUTH is the jump itself, which decides by stock's rule (SOI-4 compares that with stock's warp).
+# The pointer is not moved: that the two buttons ask for the text while hovered is source-gated.
+#
+# UI_SCALE 1.5: the window and its text line scale together, so the text needs no more room there.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: the jump moves the clock of the
+# host's one replay, so it cannot ride in another batch. 2 no WarpToUT. 3 dwells: half a second. 4/5 no
+# burns, no coasts. 6 the cell fails at once when it starts too late for its clock. 7 exact count 1.
+# 8 tier operator until its first green flights. 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "On gloops-airshow plus the spawn-control-target preset: with a real probe about to hit the Mun, the hover of Real Spawn Control's Warp names it, says nothing of it while an alarm ends the jump before the impact, and the Warp then loses that probe."
+instanceProfile = "stock-minimal"
+tags = ["H89", "ingame-batch", "time-jump", "real-spawn-control", "ship-loss", "injected-recordings", "kerbin", "sandbox", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "spawn-control-target"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "JumpLossSpawnControl" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# The injected recording only: nothing records.
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=JumpLossSpawnControl scene=FLIGHT",
+  "\\[JumpLossTest\\] cell=spawn-control from=[0-9.]+ endAtAlarm=[0-9.]+ end=82\\.[0-9] landed=82\\.[0-9] gone=True hoverToAlarm='Warps to [^']*, when Spawn Control Target is due to spawn here\\.' hover='Warps to [^']*\\. Lost on the way: ClockJump loss hover \\(hits Mun\\)\\.'",
+  "Time jump \\(hover\\): target=82\\.2 followed=[0-9]+ willBeLost=1 text='Lost on the way: ClockJump loss hover \\(hits Mun\\)'",
+  "Time jump \\(epoch-shift\\): ship pid=[0-9]+ name=ClockJump loss hover type=Probe crew=0 lost at UT=[0-9.]+ body=Mun cause=ground gone=True",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Time jump \\(hover\\): the ships on the way could not be read",
+]
+
+[runtime]
+# LoadGame 660, RunTests 300 + 60, the other four steps at 60.
+budgetSeconds = 1260
+kspSettings = { UI_SCALE = 1.5 }
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -66,11 +66,13 @@ namespace Parsek.Tests
         public void ALandedDepot_StaysListed_UntilTheDocking()
         {
             Recording depot = Depot(TerminalState.Landed);
-            Assert.False(GhostMapPresence.WaitsWhereItLanded(depot, 500));
+            Assert.False(GhostMapPresence.WaitsWhereItLanded(depot, 500, out _));
             DockATug(555);
-            Assert.True(GhostMapPresence.WaitsWhereItLanded(depot, 500));
-            Assert.False(GhostMapPresence.WaitsWhereItLanded(depot, End));
-            Assert.False(GhostMapPresence.WaitsWhereItLanded(depot, Dock));
+            Assert.True(GhostMapPresence.WaitsWhereItLanded(depot, 500, out _));
+            Assert.False(GhostMapPresence.WaitsWhereItLanded(depot, End, out _));
+            // The log names the flight that takes it over as the reason it leaves the list.
+            Assert.False(GhostMapPresence.WaitsWhereItLanded(depot, Dock, out string over));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipChainContinued, over);
         }
 
         private static bool Gone(Recording rec, double ut, out string reason)
@@ -129,7 +131,7 @@ namespace Parsek.Tests
             RecordingStore.AddCommittedInternal(probe);
             Assert.True(GhostChainWalker.LiveChainHoldingTheEndOf(depot).IsTerminated);
             depot.TerminalStateValue = TerminalState.Landed;
-            Assert.False(GhostMapPresence.WaitsWhereItLanded(depot, 500));
+            Assert.False(GhostMapPresence.WaitsWhereItLanded(depot, 500, out _));
             depot.TerminalStateValue = TerminalState.Orbiting;
             Assert.True(ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn(depot, false));
             Assert.False(ParsekPlaybackPolicy.ShouldRetainMapPresenceForContinuationHold(

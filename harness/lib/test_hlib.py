@@ -4372,6 +4372,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H82-jump-alarm-landed":     ("JumpAlarmLanded", 1, "FLIGHT"),
         "H83-jump-alarm-tracking-station": ("JumpAlarmTrackingStation", 1, "TRACKSTATION"),
         "H84-jump-alarm-space-center": ("JumpAlarmSpaceCenter", 1, "SPACECENTER"),
+        # The ships a jump without a question will lose (design 14.6). Authored 2026-12-30, never
+        # flown; the only Skip is for a host without its recording, so pinned whole.
+        "H89-jump-loss-spawn-control": ("JumpLossSpawnControl", 1, "FLIGHT"),
+        "H90-jump-loss-tracking-station": ("JumpLossTrackingStation", 1, "TRACKSTATION"),
         # H34's driver over `gloops-airshow-career` (H34's host converted to CAREER by
         # harness/tools/build_route_career.py). Same (category, scene), so the same
         # attribute derivation; the split is MEASURED at 2/0/45, H34's, off
@@ -5366,8 +5370,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # cell below cannot catch either, because it compares two sets that shrink
         # together. Same shape as CommittedBatchTallySourceSyncTests's
         # test_the_source_tree_is_actually_readable.
-        self.assertEqual(55, len(self.GROUP),
-                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H88 group is 55 "
+        self.assertEqual(57, len(self.GROUP),
+                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H90 group is 57 "
                          "specs; if it genuinely changed size, update this floor AND the "
                          "counts in docs/dev/autotest-ingame-category-inventory.md and "
                          "docs/dev/autotest-status.md in the same commit")
@@ -5615,6 +5619,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
                          "H82-jump-alarm-landed": ("spawn-control-target", 1),
                          "H83-jump-alarm-tracking-station": ("leaves-departure", 1),
                          "H84-jump-alarm-space-center": ("leaves-departure", 1),
+                         "H89-jump-loss-spawn-control": ("spawn-control-target", 1),
+                         "H90-jump-loss-tracking-station": ("leaves-departure", 1),
                          "H86-base-modules-back-while-away": ("base-modules", 2)}
         self.assertEqual(set(), corpus_backed & recorded_fixture,
                          "a member cannot be both corpus-backed and "
@@ -7315,6 +7321,7 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # reads where the flown ship stands.
         "JumpAlarmOrbit": "orbiting",
         "JumpAlarmLanded": "loaded-vessel",
+        "JumpLossSpawnControl": "loaded-vessel",
     }
 
     # spec id -> the requirement THAT LANE's host is held to, consulted BEFORE

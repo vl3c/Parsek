@@ -1,0 +1,75 @@
+schema = 1
+id = "H90-jump-loss-tracking-station"
+# =====================================================================================
+# H90: THE POPUP OF WARP TO SPAWN NAMES THE SHIP THE JUMP WILL LOSE, AND THE JUMP LOSES THAT SHIP.
+# First flight green 2026-12-30, run 2026-12-30_2147 (design review 2026-12-23; flight recorder design 14.5).
+#
+# THE HOST. RSC-2's and H83's save and preset (`eva2-lko-crewed` plus `leaves-departure`, a replay ship in
+# orbit from the save's UT 421.19 to 1321.19), loaded in the Tracking Station.
+#
+# THE CELL, category `JumpLossTrackingStation`: a real probe is put 45 km over the Mun, falling at 1500 m/s
+# (on the ground 25 to 31 s later). The replay is selected by stock's own icon click; the popup's last line
+# reads `Lost on the way: ClockJump loss popup (hits Mun)`. Warp to Spawn, pressed right after, loses it.
+# Stock lets a ship die in the Tracking Station only under the ground (`Vessel.CheckKill`), as here.
+#
+# UI_SCALE 2, where the popup has the least room: the cell measures that the popup's text is not cut off and that the
+# popup fits the screen (1280 x 720, so 640 x 360 in the popup's own units).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: the jump ends the host's one
+# replay, so it cannot ride in H83's batch. 2 no WarpToUT. 3 dwells: half a second. 4/5 no burns, no
+# coasts. 6 the cell fails at once when the replay ends too soon. 7 exact count 1. 8 tier operator until
+# its first green flights. 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "In the Tracking Station on eva2-lko-crewed plus the leaves-departure preset, at UI Scale 2: with a real probe about to hit the Mun, the popup of the selected replay names it on a line that fits, and Warp to Spawn then loses that probe."
+instanceProfile = "stock-minimal"
+tags = ["H90", "ingame-batch", "time-jump", "tracking-station", "ship-loss", "ui-scale", "injected-recordings", "kerbin", "sandbox", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "leaves-departure"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "JumpLossTrackingStation" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+# The injected recording only: nothing records.
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=JumpLossTrackingStation scene=TRACKSTATION",
+  "Tracking Station ghost popup opened: key=ghost:[^ ]+ ghostPid=[0-9]+ recId=ldp-target-rec warpToSpawn=True loopReplay=False losses='Lost on the way: ClockJump loss popup \\(hits Mun\\)'",
+  "\\[JumpLossTest\\] cell=tracking-station uiScale=2\\.00 popup=[0-9]+x[0-9]+ text=[0-9]+x[0-9]+ neededHeight=[0-9]+ canvas=[0-9]+x[0-9]+ landed=1321\\.[0-9] end=1321\\.2 gone=True text='[^']* \\| Lost on the way: ClockJump loss popup \\(hits Mun\\)'",
+  "Time jump \\(forward\\): ship pid=[0-9]+ name=ClockJump loss popup type=Probe crew=0 lost at UT=[0-9.]+ body=Mun cause=ground gone=True",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Time jump \\(hover\\): the ships on the way could not be read",
+]
+
+[runtime]
+# LoadGame 660, RunTests 300 + 60, the other four steps at 60.
+budgetSeconds = 1260
+kspSettings = { UI_SCALE = 2.0 }
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
