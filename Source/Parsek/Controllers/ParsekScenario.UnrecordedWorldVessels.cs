@@ -570,7 +570,7 @@ namespace Parsek
                         context, d.Pid, ex.GetType().Name, ex.Message));
                 }
             }
-            int held = ApplyUnrecordedDepartureHolds(protoVessels, holdEntries, liveWorld, context);
+            int held = ApplyUnrecordedDepartureHolds(protoVessels, holdEntries, landingUT, liveWorld, context);
             if (plan.Count > 0 || UnrecordedDepartures.Count > 0)
                 ParsekLog.Info(UnrecordedWorldVessels.Tag, string.Format(CultureInfo.InvariantCulture,
                     "Restored-world unrecorded departures ({0}): departures={1} decided={2} removed={3} held={4} " +
@@ -581,7 +581,7 @@ namespace Parsek
         }
 
         private static int ApplyUnrecordedDepartureHolds(
-            List<ProtoVessel> protoVessels, List<ReFlyHoldEntry> entries, bool liveWorld, string context)
+            List<ProtoVessel> protoVessels, List<ReFlyHoldEntry> entries, double landingUT, bool liveWorld, string context)
         {
             if (entries.Count == 0)
                 return 0;
@@ -595,7 +595,8 @@ namespace Parsek
                         + entries.Count + " vessel(s) in; they stay");
                     return 0;
                 }
-                List<ReFlyHoldEntry> heldLive = flight.HoldReFlyInvokeVessels(entries, out int _, out int _);
+                List<ReFlyHoldEntry> heldLive = flight.HoldReFlyInvokeVessels(
+                    entries, out int _, out int _, landingUT);
                 ReFlySessionMarker marker = Instance?.ActiveReFlySessionMarker;
                 if (marker != null)
                 {
@@ -606,7 +607,7 @@ namespace Parsek
                 return heldLive.Count;
             }
             List<RewindVesselHold.Hold> held = HoldWorldVessels(
-                protoVessels, entries, "unrecorded-departure " + context, out int _, out int _);
+                protoVessels, entries, "unrecorded-departure " + context, out int _, out int _, heldAtUT: landingUT);
             RewindVesselHold.AddHolds(held, "unrecorded-departure " + context);
             return held.Count;
         }

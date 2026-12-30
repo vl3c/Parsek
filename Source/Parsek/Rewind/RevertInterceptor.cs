@@ -1137,7 +1137,10 @@ namespace Parsek
         /// pickup holds are added to the session's <see cref="RewindVesselHold.NodeName"/> (by
         /// pid, the session's own hold winning): a pod released in the session after that file
         /// was written is still owed in its world, and nothing else would tell the load
-        /// (<see cref="RewindVesselHold.AddLandedRescueHolds"/>). A plain rewind's
+        /// (<see cref="RewindVesselHold.AddLandedRescueHolds"/>). So are its holds of the other
+        /// ships a saved flight uses later, the landed file's copy winning
+        /// (<see cref="RewindVesselHold.AddLandedShipHolds"/>): its world was written while they were
+        /// held, so it lacks them. A plain rewind's
         /// <c>RewindLauncher.WriteRewindGameAsPersistent</c> splices through here too. The
         /// <see cref="SavedAtUTStamp.Key"/> stamp stays the landed file's own when it has one: it
         /// names the clock of that file's world, and the session's later stamp would hide a gap.
@@ -1162,6 +1165,7 @@ namespace Parsek
             int landedRescueDeferralCount = CountRescueDeferralValues(landedRescueDeferrals);
             int sessionRescueDeferralCount = CountRescueDeferralValues(live.GetNode(RescueAcceptDeferrals.NodeName));
             List<RewindVesselHold.Hold> landedRescueHolds = RewindVesselHold.ReadRescueHolds(target);
+            List<RewindVesselHold.Hold> landedShipHolds = RewindVesselHold.ReadShipHolds(target);
             string landedSavedAtUT = target.GetValue(SavedAtUTStamp.Key);
             ConfigNode landedAlarmShips = target.GetNode(AlarmShipLinks.NodeName)?.CreateCopy();
             ConfigNode landedDamagedShips = target.GetNode(DamagedShips.NodeName)?.CreateCopy();
@@ -1193,6 +1197,14 @@ namespace Parsek
                 ParsekLog.Info(RewindSaveTag, rescueLine);
             else
                 ParsekLog.Verbose(RewindSaveTag, rescueLine);
+            if (landedShipHolds.Count > 0)
+            {
+                int written = RewindVesselHold.AddLandedShipHolds(target, landedShipHolds);
+                ParsekLog.Info(RewindSaveTag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "persistent.sfs splice kept the landed save's own holds of ships a saved flight uses later: " +
+                    "landed={0} written={1} (its world lacks them; the load checks each against the saved flights)",
+                    landedShipHolds.Count, written));
+            }
             if (landedRescueHolds.Count > 0)
             {
                 int addedRescueHolds = RewindVesselHold.AddLandedRescueHolds(target, landedRescueHolds);

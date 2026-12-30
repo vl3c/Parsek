@@ -374,8 +374,9 @@ namespace Parsek
         /// (<see cref="AddLandedRescueHolds"/>) predates whatever the session did with the
         /// released derelict; if a committed flight docked to it, recovered it or flew it, that
         /// flight's ghost and spawn carry the pod, and releasing the stale hold too would bring
-        /// back a second copy or a pod the timeline recovered. Such a hold is dropped and the pod
-        /// stays out of the world until that flight brings it back. <paramref name="dropped"/>
+        /// back a second copy or a pod the timeline recovered. Such a hold is dropped, the pod
+        /// stays out of the world until that flight brings it back, and it is held for that flight
+        /// like any other ship when the flight is its first use (<see cref="SelectPodsHeldForTheirOwnUse"/>). <paramref name="dropped"/>
         /// counts them.
         /// </summary>
         internal static List<Hold> DropRescueHoldsTheFutureUses(

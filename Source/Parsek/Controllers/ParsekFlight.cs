@@ -1237,8 +1237,8 @@ namespace Parsek
         internal static string SceneChangeGhostCleanupReason(GameScenes destination)
             => "scene-change-" + destination.ToString();
         internal List<ReFlyHoldEntry> HoldReFlyInvokeVessels(
-            IList<ReFlyHoldEntry> entries, out int notLive, out int alreadyHeld) =>
-            PlaybackHost.HoldReFlyInvokeVessels(entries, out notLive, out alreadyHeld);
+            IList<ReFlyHoldEntry> entries, out int notLive, out int alreadyHeld, double nowUT) =>
+            PlaybackHost.HoldReFlyInvokeVessels(entries, out notLive, out alreadyHeld, nowUT);
         internal IEnumerable<RecordingAnchorCandidate> BuildGhostRecordingAnchorCandidatesForRecorder(
             RecordingTree focusTree, string focusedRecordingId, uint focusedVesselPid, double ut) =>
             PlaybackHost.BuildGhostRecordingAnchorCandidatesForRecorder(focusTree, focusedRecordingId, focusedVesselPid, ut);

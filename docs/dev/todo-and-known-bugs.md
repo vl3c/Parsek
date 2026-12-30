@@ -21,6 +21,32 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~SECOND-REWIND-LOSES-HELD-SHIPS: a ship that waits for its saved flight is gone after another rewind~~ [FOUND 2026-12-30 by reading, after the owner's rule of that day; rewinds, high; FIXED 2026-12-30, unit tests; lane WSH-7 not flown yet]
+
+- Owner's rule: "both should be visible when they existed as ghosts before the merge". A ship that exists at a time and is used later by a saved flight is there as a ghost until that flight takes it over.
+- Seen by a player: rewind, and a station waits as a ghost for its saved flight. Launch a new ship while it waits, then rewind to that launch: the station was in no scene, neither a ship nor a ghost, until its flight began. The same after a Re-Fly started from a rewind point made while it waited, and after the discard of that Re-Fly.
+- Cause: a save written while a ship waits does not contain the ship, only its hold with a copy of it. Those three loads work the holds out again from the ships of the world they land in, and took over only the holds of rescue pods.
+- Fix: every hold comes over whose ship the landed world lacks and whose first flight is still ahead of the landing (`RewindVesselHold.CarryHolds`). The landed save's copy wins over the session's: it is the ship as that world last had it. A hold only the session has comes over when it was taken at or before the landing (`heldAtUT`, an additive key), so a ship launched after the landing does not come back early. Rescue pods keep their own rules.
+- Each one is then checked against the saved flights as they are now, by the scan the ships of the landed world go through (`ParsekScenario.RescanCarriedHolds`): its first flight is read again, and a ship no saved flight uses any more (its flight was replaced or deleted) is put back as a real ship, with its kerbals. One that cannot be put back (a part is missing) stays a ghost, so its only copy is not lost.
+- Tests: `HeldShipsStayHeldTests`. `RescuePodClaimTests` pinned the fault in two places (a hold of another kind in the landed save was dropped); those two now ask for the hold.
+- Left: the saved flights are read again only at a rewind, a Re-Fly start or its discard. A ship whose flight goes away in another way stays a ghost until the next of those.
+- Left: two launches of one craft that both wait: one of them is drawn, because the ghosts of waiting ships are kept by the craft's own number. An older limit.
+- Left: a save that lost such a ship before this fix does not get it back.
+
+## ~~MERGED-REFLY-LOSES-HELD-SHIPS: a ship that waits for its saved flight is gone after a Re-Fly is merged~~ [FOUND 2026-12-30 by reading; Re-Fly, high; FIXED 2026-12-30, unit tests; lane WSH-8 not flown yet]
+
+- Seen by a player: start a Re-Fly while a station of another mission is used later by a saved flight. During the Re-Fly the station is a ghost. Merge, go to the Space Center: the station was in no scene until its flight began.
+- Cause: a Re-Fly kept its waiting ships only in the flight scene and in the session's marker, and both end with the merge. The ships had left the world at the start, so no save had them either.
+- Fix: the Re-Fly start itself leaves a hold with a copy of the ship (`RewindVesselHold.KeepShipTakenFromTheWorld`), the kind every scene reads and every save holds. At the start and not at the merge, because the ship leaves the world at the start: every save from then on lacks it, so a crash, a quit or a load in the middle of the Re-Fly needs the hold just as the merge does. A discard or a retry works the holds out again.
+- Nothing is drawn twice: the flight scene draws a waiting ship once by its number, the Tracking Station and the relays skip one that is listed or real already, and a hold never brings a ship back by itself (rescue pods aside).
+
+## ~~REVERT-LOSES-CHAIN-SHIPS-AFTER-THE-FLIGHT: a ship a saved flight docks to is gone in the scenes after a reverted flight~~ [FOUND 2026-12-30 by reading, proven by a test; stock revert and any flight, medium; FIXED 2026-12-30, unit tests; a lane is owed]
+
+- Seen by a player: revert a flight, and a station that a saved flight docks to later is a real ship again. The next flight scene makes it a ghost, as it should. Leave that flight: the station was missing in the Tracking Station and in every later flight until the dock.
+- Cause: the revert leaves such ships to the flight scene (`chainHeldSkipped`), which takes them out of the world and remembered them only until it ended.
+- Fix: the flight scene leaves a hold with a copy for each ship it makes a ghost this way (`ParsekFlightSpawnHost.KeepHoldOfChainShip`), after a revert or not. The revert itself is unchanged: after a revert to the editor the ship stays real until a flight begins.
+- Left: a Re-Fly start loads its scene before it knows which flight it replaces, so a ship only that flight docks to can be kept as a ghost until the next rewind. Not seen, read in the code only.
+
 ## ~~LAUNCH-BUY-MISSING-PARTS: after a rewind the launch window lists parts to buy but gives no way to buy them~~ [ASKED by the owner 2026-12-30; launch, career, stock screens; BUILT 2026-12-30, unit tests, lane LS-4 green `2026-12-30_2206`]
 
 - After a rewind a ship built with parts bought later on the timeline does not launch: stock's "Unavailable Experimental Parts" window lists them with one button, "Unable to Launch", and the player had to find each one in R&D or the part list.
