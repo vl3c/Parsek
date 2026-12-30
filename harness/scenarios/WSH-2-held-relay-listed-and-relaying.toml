@@ -1,0 +1,191 @@
+schema = 1
+id = "WSH-2-held-relay-listed-and-relaying"
+# =====================================================================================
+# WSH-2: A RELAY THAT WAITS FOR ITS NEXT FLIGHT IS LISTED IN THE TRACKING STATION AND RELAYS.
+#
+# THE STORY. The player puts a relay into orbit, flies another mission, then flies the relay on.
+# He rewinds to the mission in between. The relay waits for its second flight: the Tracking
+# Station must list it, and it must carry the signal there and in flight, as the real one did
+# (flight recorder design 15.6 rule 15; owner 2026-12-29).
+# BEFORE: nothing in the Tracking Station, and no ghost node for it in either scene (only the
+# ships of a ghost chain were offered to CommNet).
+#
+# HOST `b17-duna-pad`: `DD1 Duna Direct Probe` (pid 2200110044, three RA-2 relay antennas, no crew),
+# on the pad, clock UT 25.4, CommNet on. CheatTeleport puts it on a circle of 3000 km, 16 degrees
+# west of the Space Center, where it stays within 2 degrees over the whole lane.
+# THE TELEPORT WAITS to 45. The first flight (2026-12-29_2234) teleported 4 s after the load, onto the
+# stationary orbit: stock asks once, 5 s into the scene, whether the ship still stands on the ground
+# (Vessel.LateUpdate), and gets no answer from a ship on rails; one that then does not move over
+# the ground stays PRELAUNCH (Vessel.updateSituation), here up to 2863 km. Recorded as standing.
+#   53-70    A: the relay in orbit.   120-135  M: `Settings Probe` on the pad, then recovered.
+#   400-440  B: the relay from the Tracking Station.   The rewind to M lands at about 105.
+#
+# THE SIGNAL is measured, not read off a flag: the GhostCommNet category puts a test receiver out
+# of every ground station's reach beside each registered ghost relay, asks stock CommNet for a
+# path home, and asks again with the ghost taken out. `probed=1 ... keys=chain:2200110044` is the
+# held relay and nothing else: M's probe has no relay antenna and A is over before the rewind.
+# Each batch ends with a load of its own, so each act starts from the save made after the rewind.
+#
+# THE BATCH SPLITS, read on 2026-12-29_2234: passed=3 skipped=6 in both scenes (the other scene's
+# cells, the preset cell and, in flight, the control path cell). The release at 400 said `claimed`.
+#
+# FAST-LANE CHECKLIST: (1) CN-1 / CN-1T read injected recordings, no held ship; RW-30 flies this
+# road with a ship that has no antenna, and looks from flight. (2) explicit-UT waits. (3) 1x:
+# 20 s to the teleport, 8 s after it, about 7 s before each batch, 22 s over the hand-over.
+# (4)(5) none.
+# (6) retry none. (7) exact counts. (8) operator until measured. (9) owed. No mouse, no focus.
+# =====================================================================================
+# STATUS: LIVE-PROVEN 2026-12-29 (`2026-12-29_2250`).
+tier = "operator"
+description = "A relay that waits for its next flight is listed in the Tracking Station and relays there and in flight: a relay is put into orbit, another mission is flown, the relay is flown on; after a Rewind to Launch of the mission in between a test receiver reaches home through the held relay, and only through it, in both scenes, until its second flight takes it over."
+instanceProfile = "stock-minimal"
+tags = ["WSH-2", "waiting-ship", "tracking-station", "rewind-to-launch", "rewind-hold", "ghost-commnet", "commnet-relay", "ingame-batch", "switch-segment", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b17-duna-pad"
+injectedRecordings = "none"
+craft              = []
+# Stock's first Tracking Station visit would hold TIMEWARP (CI-16).
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- A: the relay goes into orbit ----
+  # Not sooner: a teleport within 5 s of the scene's load left it PRELAUNCH for good (header).
+  { cmd = "WarpToUT", args = { ut = "45", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "3000000" }, expect = "OK" },
+  # Stock holds a teleported ship on rails for some 3 s.
+  { cmd = "WarpToUT", args = { ut = "53", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "70", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- M: another mission, a one-part probe on the pad ----
+  { cmd = "WarpToUT", args = { ut = "120", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Settings Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "m", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "mr", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "135", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${m.pid}" }, expect = "OK", budget = 60 },
+  # ---- B: the relay is flown on from the Tracking Station ----
+  { cmd = "WarpToUT", args = { ut = "400", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "2200110044" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "410", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "440", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- back to M: the relay is held for B ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${mr.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "wsh2-rewound" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh2-rewound" }, expect = "OK" },
+  # ---- ACT 1: the Tracking Station ----
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "112", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh2-ts" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "GhostCommNet" }, expect = "OK", budget = 540 },
+  { cmd = "MissionMark", args = { label = "wsh2-ts-tested" }, expect = "OK" },
+  # ---- ACT 2: a flight, from the same clock ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh2-rewound", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Settings Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "112", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh2-flight" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "GhostCommNet" }, expect = "OK", budget = 540 },
+  { cmd = "MissionMark", args = { label = "wsh2-flight-tested" }, expect = "OK" },
+  # ---- B takes the relay over ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh2-rewound", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "112", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "390", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "wsh2-before-b" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "412", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh2-b" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["switch-segment"]
+D6  = ["commnet-relay"]   # asserted: the held relay registered, the route home through it and its cut control
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-ts", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 3 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 2, max = 2 }
+
+[expectations.logContracts]
+# One batch for each scene, on the same held relay (FXR-1 precedent).
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "the GhostCommNet batch runs twice, in the Tracking Station and in flight, over one flight of the relay; each batch has its own required pattern with total=9 passed=3 failed=0 skipped=6, and its own registered relay route line between its two marks"
+required = [
+  # ---- the rewind holds the relay for its second flight ----
+  "Rewind held vessel for its committed future: pid=2200110044 name='DD1 Duna Direct Probe' [^\\r\\n]* firstClaimUT=40[0-9]\\.[0-9] evidence=flies [\\s\\S]*?MISSIONMARK label=wsh2-rewound ",
+  # ---- act 1: listed in orbit, and a far probe reaches home through it, and only through it ----
+  "MISSIONMARK label=wsh2-rewound (?:(?!MISSIONMARK label=wsh2-ts )[\\s\\S])*?Held ship listed in the Tracking Station: pid=2200110044 name='DD1 Duna Direct Probe' ghostPid=[0-9]+ source=snapshot-orbit body=Kerbin firstClaimUT=40[0-9]\\.[0-9] UT=1[01][0-9]\\.[0-9]",
+  "MISSIONMARK label=wsh2-rewound (?:(?!MISSIONMARK label=wsh2-ts )[\\s\\S])*?Registered ghost node: key=chain:2200110044 node=\\S+ vessel=\"DD1 Duna Direct Probe\" scene=TRACKSTATION reason=chain-pre-claim ut=1[01][0-9]\\.[0-9] window=\\[[^\\]\\r\\n]*,40[0-9]\\.[0-9]\\][^\\r\\n]* relay=[1-9]",
+  "MISSIONMARK label=wsh2-ts (?:(?!MISSIONMARK label=wsh2-ts-tested )[\\s\\S])*?GhostCommNet registered relay route \\(TRACKSTATION\\): probed=1 viaGhost=1 negativeControlCut=1 [^\\r\\n]*keys=chain:2200110044\\s",
+  "BATCH_COMPLETE v1 total=9 passed=3 failed=0 skipped=6 category=GhostCommNet scene=TRACKSTATION",
+  # ---- act 2: the same in flight ----
+  "MISSIONMARK label=wsh2-ts-tested (?:(?!MISSIONMARK label=wsh2-flight )[\\s\\S])*?Registered ghost node: key=chain:2200110044 node=\\S+ vessel=\"DD1 Duna Direct Probe\" scene=FLIGHT reason=chain-pre-claim ut=1[01][0-9]\\.[0-9] window=\\[[^\\]\\r\\n]*,40[0-9]\\.[0-9]\\][^\\r\\n]* relay=[1-9]",
+  "MISSIONMARK label=wsh2-flight (?:(?!MISSIONMARK label=wsh2-flight-tested )[\\s\\S])*?GhostCommNet registered relay route \\(FLIGHT\\): probed=1 viaGhost=1 negativeControlCut=1 [^\\r\\n]*keys=chain:2200110044\\s",
+  # No scene= literal: the source-sync cell takes one scene per spec, and the first batch has it.
+  # The route line above names the scene inside the same marks.
+  "MISSIONMARK label=wsh2-flight (?:(?!MISSIONMARK label=wsh2-flight-tested )[\\s\\S])*?BATCH_COMPLETE v1 total=9 passed=3 failed=0 skipped=6 category=GhostCommNet",
+  # ---- the second flight takes it over: off the list, and its own ghost is there ----
+  "MISSIONMARK label=wsh2-flight-tested (?:(?!MISSIONMARK label=wsh2-before-b )[\\s\\S])*?Held ship listed in the Tracking Station: pid=2200110044 name='DD1 Duna Direct Probe' ghostPid=[0-9]+ source=snapshot-orbit body=Kerbin firstClaimUT=40[0-9]\\.[0-9] UT=1[01][0-9]\\.[0-9](?:(?!reason=held-ship )[\\s\\S])*?MISSIONMARK label=wsh2-before-b ",
+  "MISSIONMARK label=wsh2-before-b (?:(?!MISSIONMARK label=wsh2-b )[\\s\\S])*?destroy-chain: [^\\r\\n]* reason=held-ship (?:claimed|covered-by-recording) chainPid=2200110044 ",
+  "MISSIONMARK label=wsh2-before-b (?:(?!MISSIONMARK label=wsh2-b )[\\s\\S])*?Created ghost vessel 'Ghost: DD1 Duna Direct Probe' [^\\r\\n]*orbitSource=(?!held-)",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "switchclick (?:rejected|refused|failed)",
+  "invokerewindtolaunch (?:refused|failed)",
+  "cheatteleport (?:refused|rejected)",
+  "Ghost node pre-update threw",
+  "DriveGhostCommNet threw",
+  "Held ship not listed in the Tracking Station",
+  "Ghost node dark this rebuild: key=chain:2200110044 ",
+  "MISSIONMARK label=wsh2-rewound [\\s\\S]*essel spawn for #[0-9]+ \\(DD1 Duna Direct Probe\\)",
+]
+
+[runtime]
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -907,8 +907,8 @@ namespace Parsek
         /// vessel it ended as keeps existing, on rails at its end state, until that
         /// continuation takes it over (design 15.6 scenario 15)? Either the ghost-chain walker
         /// suppressed an otherwise ready spawn because a later claim continues the vessel, or
-        /// a later recording owns the end (<see cref="GhostPlaybackLogic.LaterFlightOwnsTheEnd"/>).
-        /// The superseded case
+        /// a later recording owns the end, or the vessel leaves the world on a later day
+        /// (<see cref="GhostPlaybackLogic.WaitsPastItsEnd"/>). That case
         /// is checked structurally: a spawnable terminal on a leaf that is not debris or an
         /// undock branch, and has not spawned, been adopted or been destroyed.
         /// </summary>
@@ -935,29 +935,13 @@ namespace Parsek
         /// <paramref name="endUT"/>: the earliest of the later ghost-chain claims on the vessel
         /// (<paramref name="claimUTs"/>, a dock or board merges it into another vessel whose own
         /// recording carries it) and the activation of a later recording of the same vessel
-        /// (<paramref name="carrierWindows"/>, activation start and end). Carriers that ended by
-        /// <paramref name="endUT"/> are history. A carrier already running at
-        /// <paramref name="endUT"/> carries the vessel itself, so there is no hold (NaN); so is
-        /// a vessel with no known takeover, which is never held open-ended.
-        /// </summary>
-        internal static double ResolveContinuationHoldUntilUT(
-            double endUT,
-            IList<double> claimUTs,
-            IList<KeyValuePair<double, double>> carrierWindows)
-        {
-            ContinuationTakeover takeover = ResolveContinuationTakeover(endUT, claimUTs, carrierWindows);
-            return takeover.Kind == ContinuationTakeoverKind.HoldUntil ? takeover.TakeoverUT : double.NaN;
-        }
-
-        /// <summary>
-        /// The pure core of <see cref="ResolveContinuationHoldUntilUT"/>, which keeps the two
-        /// cases that method folds into NaN apart: a carrier already running at
-        /// <paramref name="endUT"/> (<see cref="ContinuationTakeoverKind.CarriedAtEnd"/>, the
-        /// vessel is carried at once) and no known takeover
-        /// (<see cref="ContinuationTakeoverKind.None"/>). Same rules: claims before
-        /// <paramref name="endUT"/> and carriers that ended by it are history, and a carrier
-        /// running at the end wins over every claim. <see cref="ContinuationTakeover.CarrierIndex"/>
-        /// names the deciding carrier in <paramref name="carrierWindows"/> (-1 for a claim or None).
+        /// (<paramref name="carrierWindows"/>, activation start and end). Claims before
+        /// <paramref name="endUT"/> and carriers that ended by it are history. A carrier already
+        /// running at <paramref name="endUT"/> wins over every claim and carries the vessel at once
+        /// (<see cref="ContinuationTakeoverKind.CarriedAtEnd"/>); with no known takeover the answer is
+        /// <see cref="ContinuationTakeoverKind.None"/>, never an open-ended hold.
+        /// <see cref="ContinuationTakeover.CarrierIndex"/> names the deciding carrier in
+        /// <paramref name="carrierWindows"/> (-1 for a claim or None).
         /// </summary>
         internal static ContinuationTakeover ResolveContinuationTakeover(
             double endUT,
@@ -1010,6 +994,26 @@ namespace Parsek
                 Kind = ContinuationTakeoverKind.HoldUntil,
                 TakeoverUT = until,
                 CarrierIndex = untilCarrier,
+            };
+        }
+
+        /// <summary>
+        /// Pure: the same wait for a ship that leaves the world at <paramref name="removalUT"/>
+        /// (<see cref="GhostPlaybackLogic.RemovedLaterAtUT"/>, NaN for never): it ends there when no later flight
+        /// takes the ship on before (<see cref="ContinuationTakeover.ShipRemoved"/>). A carrier that already runs at
+        /// the end keeps the vessel; the day it leaves the world is then that recording's.
+        /// </summary>
+        internal static ContinuationTakeover EndedByRemoval(ContinuationTakeover takeover, double removalUT)
+        {
+            if (double.IsNaN(removalUT) || takeover.Kind == ContinuationTakeoverKind.CarriedAtEnd
+                || (takeover.Kind == ContinuationTakeoverKind.HoldUntil && takeover.TakeoverUT <= removalUT))
+                return takeover;
+            return new ContinuationTakeover
+            {
+                Kind = ContinuationTakeoverKind.HoldUntil,
+                TakeoverUT = removalUT,
+                CarrierIndex = -1,
+                ShipRemoved = true,
             };
         }
 
@@ -1218,13 +1222,14 @@ namespace Parsek
 
         /// <summary>
         /// Collects the takeover UTs of <paramref name="rec"/> and resolves its continuation
-        /// hold (<see cref="ResolveContinuationHoldUntilUT"/>). Claims: every link of
+        /// hold (<see cref="ResolveContinuationTakeover(double, IList{double}, IList{KeyValuePair{double, double}})"/>). Claims: every link of
         /// <paramref name="chain"/> (the ghost chain that suppressed its spawn; null when none)
         /// that claims its vessel.
         /// Carriers: every other committed recording of the same launch (baked pid AND a launch
         /// guid that does not conclusively differ), the recording its terminal spawn is
         /// superseded by, and the joined ship of such a claim, each only when a carrier candidate
-        /// (<see cref="IsContinuationCarrierCandidate"/> over <paramref name="timelineInactiveIds"/>). <paramref name="source"/> names what ends the hold.
+        /// (<see cref="IsContinuationCarrierCandidate"/> over <paramref name="timelineInactiveIds"/>). A ship that leaves
+        /// the world first is held until <paramref name="removalUT"/>. <paramref name="source"/> names what ends the hold.
         /// </summary>
         internal static bool TryResolveContinuationHold(
             Recording rec,
@@ -1234,7 +1239,8 @@ namespace Parsek
             List<KeyValuePair<double, double>> carrierScratch,
             out double holdUntilUT,
             out string source,
-            IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds = null)
+            IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds = null,
+            double removalUT = double.NaN)
         {
             holdUntilUT = double.NaN;
             source = "none";
@@ -1243,17 +1249,19 @@ namespace Parsek
             var claims = claimScratch ?? new List<double>();
             var carriers = carrierScratch ?? new List<KeyValuePair<double, double>>();
             CollectContinuationTakeovers(rec, committed, chain, claims, carriers, null, timelineInactiveIds);
-            holdUntilUT = ResolveContinuationHoldUntilUT(rec.EndUT, claims, carriers);
-            if (double.IsNaN(holdUntilUT))
+            ContinuationTakeover takeover = EndedByRemoval(
+                ResolveContinuationTakeover(rec.EndUT, claims, carriers), removalUT);
+            if (takeover.Kind != ContinuationTakeoverKind.HoldUntil)
                 return false;
-            source = DescribeContinuationTakeover(holdUntilUT, claims, carriers);
+            holdUntilUT = takeover.TakeoverUT;
+            source = takeover.ShipRemoved ? "ship-removed" : DescribeContinuationTakeover(holdUntilUT, claims, carriers);
             return true;
         }
 
         /// <summary>
         /// Fills the continuation-hold fields of a scene host's eligibility input for one
         /// committed recording, and logs the outcome once per change. Cheap early-out for the
-        /// common case (no chain suppression, no superseded terminal spawn). A vessel that is
+        /// common case (no chain suppression, no later flight or removal of the vessel). A vessel that is
         /// real in the scene carries its own stock node and is never held.
         /// </summary>
         internal static void ApplyContinuationHold(
@@ -1272,7 +1280,8 @@ namespace Parsek
             input.ContinuationHoldUntilUT = 0.0;
             if (rec == null)
                 return;
-            bool superseded = GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec);
+            double removalUT = GhostPlaybackLogic.RemovedLaterAtUT(rec);
+            bool superseded = !double.IsNaN(removalUT) || GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec);
             if (!chainIntermediateWouldSpawn && !superseded)
                 return;
 
@@ -1311,7 +1320,7 @@ namespace Parsek
             }
             GhostChain chain = chains != null ? GhostChainWalker.FindIntermediateLinkChain(chains, rec) : null;
             if (TryResolveContinuationHold(rec, committed, chain, claimScratch, carrierScratch,
-                    out double until, out string source, timelineInactiveIds))
+                    out double until, out string source, timelineInactiveIds, removalUT))
             {
                 input.HasContinuationHold = true;
                 input.ContinuationHoldUntilUT = until;
@@ -1825,5 +1834,7 @@ namespace Parsek
         internal double TakeoverUT;
         /// <summary>The deciding carrier's index in the carrier list; -1 for a chain claim or None.</summary>
         internal int CarrierIndex;
+        /// <summary>The vessel leaves the world at <see cref="TakeoverUT"/>; nothing takes it over.</summary>
+        internal bool ShipRemoved;
     }
 }

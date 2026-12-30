@@ -194,6 +194,8 @@ Not released yet.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way
   out, and Ike on the way past Duna or down to it. (LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT)
+- **Looped and supply flights with a long wait in them launch far more often:** months at a Mun base
+  or in orbit play as seconds or a lap or two. (LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED)
 - **A looped or supply ship that stops at the Mun or Minmus on its way to another planet waits**
   there for its window and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **Supply routes fly like loops here too: they meet Ike at Duna and make a big burn far from any
@@ -311,6 +313,10 @@ Not released yet.
   between two of its recordings. (SHIP-GONE-IN-A-CHAIN-PAUSE)
 - **A replayed ship left on the ground or in orbit stays there until its next flight starts,** also
   when you come back to it from elsewhere. (LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT)
+- **After a rewind the Tracking Station lists ships that wait for a later flight,** in orbit and
+  landed, and waiting relays carry signal. (STANDING-SHIP-NOT-IN-THE-TRACKING-STATION)
+- **After a rewind a ship you recovered or terminated later stays there until that day,** and keeps
+  relaying, instead of vanishing when its replay ends. (S2-G4)
 - **The windows of a replayed mod pod no longer shine white** while it burns through the air.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
@@ -367,6 +373,8 @@ Not released yet.
   unfolds there too. (IMPACT-GUN-SHOTS)
 - **What Strategia pays or takes for one thing, a crew's return included, counts once after a
   rewind,** and a strategy's upgrade is booked at its lower price.
+- **ScrapYard is supported:** after a rewind used parts and build counts return on their dates.
+  A part a later flight needs waits for that flight.
 - **What State Funding, Bureaucracy and Mission Controller 3 pay or charge for a period or event
   counts once after a rewind.** (CALENDAR-MODS-MONEY)
 - **Strategia's strategy levels, exclusions and slot numbers count in the timeline's blocks,** so a

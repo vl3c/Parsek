@@ -1,0 +1,148 @@
+schema = 1
+id = "WSH-4-relay-terminated-later-flies-on-until-then"
+# =====================================================================================
+# WSH-4: A RELAY TERMINATED LATER STAYS IN ORBIT, AND RELAYS, UNTIL THAT DAY.
+#
+# THE STORY. The player puts a relay into orbit and terminates it in the Tracking Station minutes
+# later. He rewinds to its launch and flies another ship. The replay ends; the relay must go on
+# along its orbit and carry the signal until the moment it was terminated ("a ship terminated in
+# the Tracking Station exists until the termination UT and then disappears, exactly like a ship
+# recovered later", owner ruling Q2 of 2026-12-11; todo S2-G4; owner 2026-12-29).
+# BEFORE: ghost and signal gone at the end of the replay, in every flight.
+#
+# HOST `b17-duna-pad`: `DD1 Duna Direct Probe` (pid 2200110044, three RA-2 relay antennas), clock
+# UT 25.4.   53-70 the flight, on the orbit of WSH-2; about 305 the termination.
+# After the rewind (about 38) `Settings Probe` is launched from the runway and not recorded; it
+# never comes near the relay, so the wait has to work for a ghost out of sight. A save made at 85
+# is loaded for the second half: there no replay ends in the scene.
+#
+# THE PATTERNS LEAVE OPEN: the termination UT (they take 300 to 339, the last 1x leg ends
+# at 330), and that the probe is on the runway before the replay starts at 53.
+#
+# FAST-LANE CHECKLIST: (1) TSD-1 looks from the Tracking Station (which kept a ship in orbit
+# before this) and its flights come after the termination; its counts are pinned. WSH-2 measures
+# the relay itself with test receivers. (2) explicit-UT waits. (3) 1x: about 50 s and 45 s in the
+# first flight, 10 s and 45 s in the second. (4)(5) none. (6) retry none. (7) exact counts.
+# (8) operator until measured. (9) owed. No mouse, no focus.
+# =====================================================================================
+# STATUS: LIVE-PROVEN 2026-12-29 (`2026-12-29_2244`).
+tier = "operator"
+description = "A relay terminated later stays in orbit and relays until that day: a relay is put into orbit, recorded, and terminated in the Tracking Station minutes later; after a Rewind to Launch its ghost flies on past the end of its replay and keeps its signal until the termination, and does the same in a flight that begins during the wait."
+instanceProfile = "stock-minimal"
+tags = ["WSH-4", "waiting-ship", "terminate", "tracking-station", "rewind-to-launch", "ghost-commnet", "commnet-relay", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b17-duna-pad"
+injectedRecordings = "none"
+craft              = []
+# Stock's first Tracking Station visit would hold TIMEWARP (CI-16).
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- the relay goes into orbit, and is terminated minutes later ----
+  # Not sooner: a teleport within 5 s of the scene's load left it PRELAUNCH for good (WSH-2).
+  { cmd = "WarpToUT", args = { ut = "45", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "3000000" }, expect = "OK" },
+  # Stock holds a teleported ship on rails for some 3 s.
+  { cmd = "WarpToUT", args = { ut = "53", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "a", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "70", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh4-a-${a.activeRec}-end" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "300", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "TrackingStationTerminate", args = { pid = "2200110044" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "wsh4-terminated" }, expect = "OK" },
+  { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
+  # ---- back to its launch, and a flight that sees the wait ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${a.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Settings Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "wsh4-start" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "85", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "wsh4-waits" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "285", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "wsh4-pause" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "330", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh4-done" }, expect = "OK" },
+  # ---- a scene that begins while it waits ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh4-waits" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "95", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh4-scene-pause" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "285", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "330", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh4-scene-done" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D6  = ["basic-playback", "commnet-relay"]   # asserted: the relay registered until the termination
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-ts", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # ---- terminated after its flight, on its recording ----
+  "MISSIONMARK label=wsh4-a-([0-9a-f]{32})-end [\\s\\S]*?Vessel terminated recorded: vessel='DD1 Duna Direct Probe' pid=2200110044 terminateUT=3[0-3][0-9](?:\\.[0-9]+)? recordingId=\\1 terminal=Orbiting [\\s\\S]*?MISSIONMARK label=wsh4-terminated ",
+  # ---- it flies on along its orbit and relays, until it was terminated ----
+  "MISSIONMARK label=wsh4-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh4-start (?:(?!MISSIONMARK label=wsh4-pause )[\\s\\S])*?Ghost coasts past its end until the ship is recovered or gone: #[0-9]+ \"DD1 Duna Direct Probe\" id=\\1 endUT=(?:6|7)[0-9]\\.[0-9] until=3[0-3][0-9]\\.[0-9] [^\\r\\n]*body=Kerbin watched=False",
+  "MISSIONMARK label=wsh4-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh4-start (?:(?!MISSIONMARK label=wsh4-pause )[\\s\\S])*?Continuation hold: key=\\1 vessel=\"DD1 Duna Direct Probe\" scene=FLIGHT endUT=(?:6|7)[0-9]\\.[0-9] until=3[0-3][0-9]\\.[0-9] takeover=ship-removed ",
+  "MISSIONMARK label=wsh4-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh4-start (?:(?!MISSIONMARK label=wsh4-pause )[\\s\\S])*?Registered ghost node: key=\\1 [^\\r\\n]* relay=[1-9](?:(?!Removed ghost node: key=\\1 )[\\s\\S])*?MISSIONMARK label=wsh4-pause ",
+  "MISSIONMARK label=wsh4-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh4-pause (?:(?!MISSIONMARK label=wsh4-done )[\\s\\S])*?Continuation coast ReleaseShipRemoved: #[0-9]+ \"DD1 Duna Direct Probe\" id=\\1 [^\\r\\n]*ut=3[0-3][0-9]\\.[0-9] ",
+  "MISSIONMARK label=wsh4-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh4-pause (?:(?!MISSIONMARK label=wsh4-done )[\\s\\S])*?Removed ghost node: key=\\1 [^\\r\\n]* ut=3[0-3][0-9]\\.[0-9]",
+  # ---- the same in a flight that begins during the wait ----
+  "MISSIONMARK label=wsh4-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh4-done (?:(?!MISSIONMARK label=wsh4-scene-pause )[\\s\\S])*?Ghost coasts past its end until the ship is recovered or gone: #[0-9]+ \"DD1 Duna Direct Probe\" id=\\1 endUT=(?:6|7)[0-9]\\.[0-9] until=3[0-3][0-9]\\.[0-9] [^\\r\\n]*body=Kerbin watched=False",
+  "MISSIONMARK label=wsh4-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh4-done (?:(?!MISSIONMARK label=wsh4-scene-pause )[\\s\\S])*?Registered ghost node: key=\\1 [^\\r\\n]* relay=[1-9]",
+  "MISSIONMARK label=wsh4-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh4-scene-pause (?:(?!MISSIONMARK label=wsh4-scene-done )[\\s\\S])*?Continuation coast ReleaseShipRemoved: #[0-9]+ \"DD1 Duna Direct Probe\" id=\\1 [^\\r\\n]*ut=3[0-3][0-9]\\.[0-9] ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "tsterminate (?:rejected|error) ",
+  "invokerewindtolaunch (?:refused|failed)",
+  "cheatteleport (?:refused|rejected)",
+  "No continuation coast for #[0-9]+ \"DD1 Duna Direct Probe\"",
+  "Ship not kept waiting where no ghost ended",
+  "Ghost node pre-update threw",
+  "DriveGhostCommNet threw",
+  # It was terminated: no real ship comes, at its end or later.
+  "essel spawn for #[0-9]+ \\(DD1 Duna Direct Probe\\)",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -177,6 +177,8 @@ namespace Parsek.Reaim
         /// axis, so the pieces may be turned apart by that and a part of a lap joins them. It is flown on this circle, through
         /// the place the stay begins at. Of any other orbit a launch flies whole laps, with one angle for both pieces.</summary>
         internal OrbitSegment? Round;
+        /// <summary>How the ship goes on round that orbit for the part of a lap, in the wait of a flight that never leaves its planet.</summary>
+        internal LowOrbitWait Leaves;
         /// <summary>The recorded time in which nothing else happens.</summary>
         internal double FromUT, UntilUT;
         /// <summary>One lap of the orbit; on the ground a stretch of standing there, which may be shown again.</summary>
@@ -321,7 +323,7 @@ namespace Parsek.Reaim
     /// section 1). Every launch keeps the pieces, each turned as a whole about its planet's pole, and aims the
     /// arcs anew.
     /// </summary>
-    internal sealed class TourPlan
+    internal sealed partial class TourPlan
     {
         internal const string ReasonNoOrbits = "no-orbits";
         internal const string ReasonNoCommonParent = "no-common-parent";
@@ -1348,8 +1350,8 @@ namespace Parsek.Reaim
             {
                 if (!(stations[i].RecordedUT >= from && stations[i].RecordedUT <= until))
                     continue;
-                // Two things that each want their own time: a wait in between is not built.
-                if (ground != null || station != 0 && station != stations[i].Station.Pid
+                // Two things that each want their own time: a wait in between is not built, but for the wait of a flight that stays at home.
+                if (ground != null && !plan.waitsBetweenGroundAndStation || station != 0 && station != stations[i].Station.Pid
                     || stations[i].Body != piece.Planet && bodies.Find(stations[i].Body)?.Parent != piece.Planet)
                     return ReasonStationAndMore;
                 station = stations[i].Station.Pid;

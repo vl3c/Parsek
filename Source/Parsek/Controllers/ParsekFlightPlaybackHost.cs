@@ -2522,7 +2522,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Feeds every committed recording's relay-window verdict (and every chain-ghosted real
+        /// Feeds every committed recording's relay-window verdict (and every held-back real
         /// vessel) to the ghost CommNet manager (design 15.6). Runs each frame after the spawn
         /// passes; the verdict inputs come from <see cref="ComputePlaybackFlags"/>.
         /// </summary>
@@ -2577,44 +2577,7 @@ namespace Parsek
                     });
                 }
 
-                // Chain-ghosted real vessels: before its first claim a despawned vessel sits
-                // on rails, so it relays from its despawn snapshot. From the claim on, the
-                // committed recordings that carry it relay instead, and between two of them
-                // (a recording ended, the next claim or recording of the vessel not started)
-                // the ended one's continuation hold keeps the vessel at its end state. A chain
-                // holds back every vessel its tip ends, each until its own first claim.
-                if (host.activeGhostChains != null && host.vesselGhoster != null)
-                {
-                    foreach (var kv in host.activeGhostChains)
-                    {
-                        GhostChain chain = kv.Value;
-                        if (chain == null) continue;
-                        List<ChainClaimedVessel> held = chain.HeldBackVessels();
-                        for (int h = 0; h < held.Count; h++)
-                        {
-                            ChainClaimedVessel claim = held[h];
-                            var info = host.vesselGhoster.GetGhostedInfo(claim.Pid);
-                            if (info == null || info.snapshot == null) continue;
-                            bool preClaim = currentUT < claim.FirstClaimUT;
-                            ghostCommNetCandidates.Add(new GhostCommNetCandidate
-                            {
-                                Key = GhostCommNetMath.ChainKey(claim.Pid),
-                                RecordingIndex = -1,
-                                ChainSnapshot = info.snapshot,
-                                VesselName = info.vesselName,
-                                VesselPid = claim.Pid,
-                                LaunchGuid = claim.LaunchGuid,
-                                Eligibility = new GhostCommNetEligibility
-                                {
-                                    Eligible = preClaim,
-                                    Reason = preClaim ? "chain-pre-claim" : "chain-claimed",
-                                },
-                                WindowStartUT = double.NegativeInfinity,
-                                EndUT = claim.FirstClaimUT,
-                            });
-                        }
-                    }
-                }
+                OfferHeldShipsToCommNet(ghostCommNetCandidates, currentUT);
 
                 host.ghostCommNet.Tick(ghostCommNetCandidates, currentUT);
             }
@@ -2623,6 +2586,38 @@ namespace Parsek
                 ParsekLog.WarnRateLimited(GhostCommNetMath.Tag, "flight-drive-exception",
                     "DriveGhostCommNet threw (suppressed): " + ex.GetType().Name + ": " + ex.Message, 10.0);
             }
+        }
+
+        /// <summary>
+        /// Held-back real vessels: before its first claim a despawned vessel sits on rails, so it
+        /// relays from its despawn snapshot. From the claim on, the committed recordings that carry
+        /// it relay instead, and between two of them (a recording ended, the next claim or recording
+        /// of the vessel not started) the ended one's continuation hold keeps the vessel at its end
+        /// state. A chain holds back every vessel its tip ends, each until its own first claim; a
+        /// rewind and a Re-Fly hold every other ship a saved flight still uses, recovers or destroys.
+        /// </summary>
+        internal void OfferHeldShipsToCommNet(List<GhostCommNetCandidate> candidates, double currentUT)
+        {
+            if (host.vesselGhoster == null)
+                return;
+            void Offer(ChainClaimedVessel claim)
+            {
+                var info = host.vesselGhoster.GetGhostedInfo(claim.Pid);
+                if (info != null)
+                    GhostCommNetDerivation.AddHeldShip(candidates, claim, info.snapshot, info.vesselName, currentUT);
+            }
+            if (host.activeGhostChains != null)
+            {
+                foreach (var kv in host.activeGhostChains)
+                {
+                    if (kv.Value == null) continue;
+                    List<ChainClaimedVessel> held = kv.Value.HeldBackVessels();
+                    for (int h = 0; h < held.Count; h++)
+                        Offer(held[h]);
+                }
+            }
+            foreach (var kv in host.reFlyInvokeHolds)
+                Offer(kv.Value);
         }
 
         /// <summary>
@@ -3407,12 +3402,7 @@ namespace Parsek
 
         private void AddReFlyInvokeHold(ReFlyHoldEntry entry, string logContext)
         {
-            host.reFlyInvokeHolds[entry.Pid] = new ChainClaimedVessel
-            {
-                Pid = entry.Pid,
-                LaunchGuid = entry.LaunchGuid,
-                FirstClaimUT = entry.FirstClaimUT,
-            };
+            host.reFlyInvokeHolds[entry.Pid] = entry.ToClaim();
             for (int r = 0; r < entry.FlyingRecordingIds.Count; r++)
             {
                 Recording rec = FindTipRecordingById(entry.FlyingRecordingIds[r]);

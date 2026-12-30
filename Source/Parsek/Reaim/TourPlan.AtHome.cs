@@ -1,0 +1,188 @@
+using System;
+using System.Collections.Generic;
+
+namespace Parsek.Reaim
+{
+    // A flight that stays near one planet and waits there for long (route-and-loop-rules.md, "long-wait").
+    internal sealed partial class TourPlan
+    {
+        internal const string ReasonNoLongStop = "no-long-wait";
+        internal const string ReasonTooMuchInPlace = "more-in-place-than-a-turn-and-a-time-can-do";
+        internal const string ReasonTiltsTheLaps = "a-tilted-station-tilts-the-laps";
+
+        /// <summary>What is flown after the long wait of a flight that never leaves its planet: turned and timed for itself, as the way
+        /// up to the wait (<see cref="WayThere"/>) is. The plan then has this one piece and no arc. Null on every other flight.</summary>
+        internal TourSide WayOn { get; private set; }
+
+        /// <summary>The live time at which a launch leaves the stop that <see cref="WayThere"/> leads to.</summary>
+        internal double LeavesTheStopUT(TourAim aim)
+            => WayOn != null ? WayOn.StopUT(aim) : aim.AnchorUT[0] + Pieces[0].PlayedSinceAnchor(WayThere.Stay.AtUT);
+
+        /// <summary>
+        /// Reads a flight that never leaves the planet it starts at, and stands on the ground, is docked or goes round one round, level orbit
+        /// for longer than a launch needs: the longest such wait that both sides of it can do without. The inputs are those of <see cref="Read"/>. Null with
+        /// the reason when it has none. Pure.
+        /// </summary>
+        internal static TourPlan ReadAtHome(
+            IReadOnlyList<OrbitSegment> recorded, IReadOnlyList<KeyValuePair<string, double>> groundTouches, ITourBodies bodies, double spanStartUT, double spanEndUT,
+            out string reason, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands,
+            Func<double, double, bool, bool> alone, IReadOnlyList<TourTie> stations, bool lapsAsFlown, SpeedLimits limits, Func<string, double, Vector3d?> placeAt)
+        {
+            List<OrbitSegment> segments = FlownIn(recorded, spanStartUT, spanEndUT, false);
+            if (segments.Count == 0)
+                return Refuse(ReasonNoOrbits, out reason);
+            string home = CommonParent(segments, bodies);
+            TourBody sun = home == null || bodies.Find(home)?.Parent == null ? null : bodies.Find(bodies.Find(home).Parent);
+            if (sun == null)
+                return Refuse(ReasonNoCommonParent, out reason);
+            var whole = new TourPiece { Planet = home };
+            TourPlan Side(TourPiece piece) => new TourPlan
+            {
+                LeftOut = new List<string>(), Limits = limits, Root = sun.Name, RootMu = sun.Mu,
+                StartUT = spanStartUT, EndUT = spanEndUT, Recorded = segments, lapsAsFlown = lapsAsFlown, Pieces = new[] { piece }, Arcs = new TourArc[0],
+                FreeStart = new List<OrbitSegment>(), FreeEnd = new List<OrbitSegment>(), moonAims = new TourMoonAim[1], PassesAMoonAtHome = true,
+            };
+            List<TourWayThere> waits = TourWayThere.StopsAtHome(whole, segments, spanStartUT, spanEndUT, groundTouches, stations, stands, alone, bodies, placeAt);
+            foreach (TourStay laps in LongLapsIn(Side(whole), segments, groundTouches, stations, alone, bodies))
+                waits.Add(TourWayThere.In(laps));
+            waits.Sort((a, b) => b.Stay.MostCutSeconds.CompareTo(a.Stay.MostCutSeconds));
+            reason = ReasonNoLongStop;
+            foreach (TourWayThere wait in waits)
+            {
+                TourStay stay = wait.Stay;
+                TourPlan before = Side(new TourPiece { Planet = home, UntilUT = stay.AtUT, CountedFromUT = stay.AtUT }),
+                    after = Side(new TourPiece { Planet = home, FromUT = stay.AtUT, CountedFromUT = stay.AtUT });
+                before.EndUT = stay.AtUT;
+                if (!before.TryReadSide(stay, groundTouches, moonsMetByOthers, stations, alone, bodies) || !after.TryReadSide(stay, groundTouches, moonsMetByOthers, stations, alone, bodies)
+                    || !wait.TryTakeSide(before, bodies) || !((after.WayOn = TourSide.Read(after, stay.AtUT, bodies)) is TourSide wayOn))
+                {
+                    reason = ReasonTooMuchInPlace;
+                    continue;
+                }
+                // An orbit turned about the axis of a tilted station does not go on where the other side has it.
+                if (stay.IsLaps && (before.TiltsWhatGoesRound(stay.Round.Value.bodyName) || after.TiltsWhatGoesRound(stay.Round.Value.bodyName)))
+                {
+                    reason = ReasonTiltsTheLaps;
+                    continue;
+                }
+                // Laps end where they end: one of the two then has to come at any time.
+                if (stay.IsLaps && !wait.AnyTimeWillDo && !wayOn.AnyTimeWillDo)
+                    continue;
+                double lapsSeconds = !stay.IsLaps ? 0.0 : (wayOn.AnyTimeWillDo ? wayOn : wait.Side).MeetsLapsWithinSeconds(stay.LapSeconds, bodies);
+                if (!(stay.MostCutSeconds > lapsSeconds + wait.WaitsForSeconds(bodies) + (wayOn.AnyTimeWillDo ? 0.0 : wayOn.StepSeconds(bodies)) + LeastLongWaitSeconds))
+                    continue;
+                after.WayThere = wait;
+                reason = null;
+                return after;
+            }
+            return null;
+        }
+
+        private bool TiltsWhatGoesRound(string body) => body == Pieces[0].Planet ? Pieces[0].Axis.HasValue : Pieces[0].MoonAxis.HasValue && Pieces[0].MoonOfTheAxis == body;
+
+        // What a launch may still have to wait at the stop counts too. A wait less than this longer than that is left to the methods that leave
+        // laps out to meet a station or a moon: they launch as often.
+        private const double LeastLongWaitSeconds = 21600.0;
+
+        // The laps in one round, level orbit while nothing else of the mission is flown: the ship may leave such an orbit anywhere.
+        private static IEnumerable<TourStay> LongLapsIn(TourPlan plan, List<OrbitSegment> segments, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
+            IReadOnlyList<TourTie> stations, Func<double, double, bool, bool> alone, ITourBodies bodies)
+        {
+            var partings = new TourPartings();
+            foreach (ReaimLoiterCompressor.LoiterRun laps in plan.LapsIn(segments, bodies))
+                foreach (KeyValuePair<double, double> part in BetweenDocks(laps, stations, partings))
+                {
+                    long whole = (long)Math.Floor((part.Value - part.Key) / laps.PeriodSeconds);
+                    double end = part.Key + whole * laps.PeriodSeconds;
+                    int on = segments.FindIndex(s => part.Key >= s.startUT && part.Key < s.endUT);
+                    if (whole < 2 || on < 0 || EndsRoundIt(segments, laps.BodyName, part.Value, groundTouches, stations) || DockedWith(stations, part.Key, part.Value) != null || !alone(part.Key, end, true)
+                        // A burn into another plane may come among laps that are as long before it as after it.
+                        || segments.Exists(s => s.endUT > part.Key && s.startUT < end && !LowOrbitWait.IsLevel(s))
+                        || !TryCircleAt(segments, part.Key, bodies.Find(laps.BodyName).Mu, out OrbitSegment circle))
+                        continue;
+                    OrbitSegment untilTheWait = segments[on];
+                    untilTheWait.endUT = part.Key;
+                    if (LowOrbitWait.AtTheEndOf(untilTheWait, 0u, bodies.Find(laps.BodyName).Mu) is LowOrbitWait leaves)
+                        yield return new TourStay
+                        {
+                            FromUT = part.Key, UntilUT = end, LapSeconds = laps.PeriodSeconds, MostCutSeconds = (whole - 1) * laps.PeriodSeconds, Round = circle,
+                            Leaves = leaves,
+                        };
+                }
+        }
+
+        // The orbit a flight ends in is its end, not a wait: nothing it lands on or docks with comes after, and no other orbit.
+        private static bool EndsRoundIt(List<OrbitSegment> segments, string round, double afterUT,
+            IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<TourTie> stations)
+        {
+            for (int i = 0; groundTouches != null && i < groundTouches.Count; i++)
+                if (groundTouches[i].Value >= afterUT)
+                    return false;
+            for (int i = 0; stations != null && i < stations.Count; i++)
+                if (stations[i].RecordedUT >= afterUT)
+                    return false;
+            double size = segments.FindLast(s => s.startUT < afterUT).semiMajorAxis;
+            return !segments.Exists(s => s.endUT > afterUT + ClearOfADockSeconds
+                && (s.bodyName != round || !(Math.Abs(s.semiMajorAxis - size) <= SameOrbitShare * size)));
+        }
+
+        private const double SameOrbitShare = 0.01;
+
+        // What has to be in place in the one piece of this plan, before or after the wait. False when no turn and time can do.
+        private bool TryReadSide(TourStay stay, IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers,
+            IReadOnlyList<TourTie> stations, Func<double, double, bool, bool> alone, ITourBodies bodies)
+        {
+            TourPiece piece = Pieces[0];
+            var partings = new TourPartings();
+            List<OrbitSegment> run = Between((List<OrbitSegment>)Recorded, piece);
+            var grounds = new List<KeyValuePair<string, double>>();
+            var withTheirMoon = new List<KeyValuePair<string, double>>();
+            for (int i = 0; groundTouches != null && i < groundTouches.Count; i++)
+                if (groundTouches[i].Value >= piece.FromUT && groundTouches[i].Value <= piece.UntilUT)
+                    (groundTouches[i].Key != piece.Planet && bodies.Find(groundTouches[i].Key) is TourBody on && TourWayThere.KeepsItsSide(on) ? withTheirMoon : grounds).Add(groundTouches[i]);
+            LowOrbit = LowOrbitBeforeTheMoon(piece, run, grounds.FindAll(touch => touch.Key == piece.Planet), moonsMetByOthers, alone, bodies, partings);
+            if (LowOrbit != null)
+            {
+                LaunchGround = GroundTie(FirstIn(grounds, piece));
+                grounds.RemoveAll(touch => touch.Key == piece.Planet);
+                if (LowOrbit.LeaveUT > stay.AtUT)
+                    piece.CountedFromUT = LowOrbit.LeaveUT;
+            }
+            waitsBetweenGroundAndStation = true;
+            if (ReadTiesAndCuts(this, piece, run, stay.UntilUT, grounds, moonsMetByOthers, stations, bodies, partings) != null)
+                return false;
+            foreach (KeyValuePair<string, double> touch in withTheirMoon)
+                if (!piece.Ties.Exists(tie => !tie.IsExact && tie.Body == touch.Key))
+                    piece.Ties.Add(new TourTie { Body = touch.Key, RecordedUT = touch.Value });
+            // One moon at a time comes to where a turn has it.
+            string moon = piece.Ties.Find(tie => !tie.IsExact).Body;
+            if (piece.Ties.Exists(tie => !tie.IsExact && tie.Body != moon))
+                return false;
+            // The ground of a moon comes round about its pole, a tilted station there about its own axis. And on a stretched orbit (Ike) the
+            // moon is ahead of its ground, or behind it, by what the turn that has the moon in place does not tell.
+            if (withTheirMoon.Count > 0 && (piece.MoonAxis.HasValue || withTheirMoon.Exists(touch => bodies.Find(touch.Key).Orbit.Eccentricity > EvenPaceEccentricity)))
+                return false;
+            // Laps before a landing are kept: the ground goes on under them. And the clock cannot stand at a time a launch leaves out.
+            piece.Cuts.RemoveAll(cut => withTheirMoon.Exists(touch => touch.Value > cut.StartUT)
+                || LowOrbit != null && LowOrbit.LeaveUT > cut.StartUT && LowOrbit.LeaveUT <= cut.StartUT + cut.LengthSeconds
+                // The wait is made shorter as a whole.
+                || cut.StartUT < stay.UntilUT && cut.StartUT + cut.LengthSeconds > stay.FromUT);
+            return true;
+        }
+
+        private const double EvenPaceEccentricity = 1e-3;
+
+        /// <summary>The moon that a side of a long wait comes to, passes or leaves and that a turn of the side does not lead to: one on a stretched or
+        /// tilted orbit (Minmus), or with a tilted station, which turns what is flown there about its own axis. Null for none.</summary>
+        internal string MoonOfTheSideToAimAt(ITourBodies bodies)
+        {
+            TourPiece piece = Pieces[0];
+            TourBody moon = piece.Ties.Find(tie => !tie.IsExact).Body is string name ? bodies.Find(name) : null;
+            // One that never leaves the moon is flown where that is.
+            return moon != null && Between((List<OrbitSegment>)Recorded, piece).Exists(s => s.bodyName != moon.Name) && (piece.MoonAxis.HasValue || moon.StraysBy > NoticedShare * moon.SoiRadius) ? moon.Name : null;
+        }
+
+        // A station and the ground of its planet may both have to be in place: a launch waits until they are.
+        private bool waitsBetweenGroundAndStation;
+    }
+}

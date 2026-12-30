@@ -1,0 +1,175 @@
+schema = 1
+id = "WSH-1-landed-ship-listed-while-it-waits"
+# =====================================================================================
+# WSH-1: A SHIP ON THE GROUND IS LISTED IN THE TRACKING STATION WHILE IT WAITS.
+#
+# THE STORY. The player records a rover, flies another one, and four minutes later takes the
+# first one again. He rewinds and opens the Tracking Station: the rover that waits for its
+# second flight must be in the list, on the ground, until that flight starts (todo
+# STANDING-SHIP-NOT-IN-THE-TRACKING-STATION; owner 2026-12-29).
+#
+# TWO WAITS, two pieces of code:
+#   ACT 1  back to the flight in between: the rover landed before that, so the rewind takes it
+#          out of the world and holds a copy. Listed from that copy.
+#   ACT 2  back to the rover's first flight: its replay lands it, then it waits. Its replay's
+#          own ghost stays listed. The other rover is held in this act and listed like in act 1.
+# BEFORE: act 1 shows nothing (no `Held ship listed` line exists), act 2 removes the ghost at
+# the end of the first flight.
+#
+# HOST `miner-rover-watched`, FW-43's flights: `Mining Rover RC` (pid 110406740), `Miner Watcher`
+# (pid 3179797026) 120 m from it, clock UT 30.
+#   31-55    A: the rover deploys its drills.        100-115  W: the second rover, standing.
+#   300-340  B: the rover from the Tracking Station; it retracts them (a flight that changes
+#            nothing is thrown away).
+#
+# THE PATTERNS LEAVE OPEN: the tick order at 300 (the release may say `claimed` or
+# `covered-by-recording`), and that both rewinds go through from the Space Center.
+#
+# FAST-LANE CHECKLIST: (1) FW-43 looks from flight and never opens the Tracking Station after its
+# rewind; its counts are pinned. (2) explicit-UT waits. (3) 1x: 80 s of recording, about 30 s in
+# act 1, 70 s in act 2. (4)(5) none. (6) retry none. (7) exact counts. (8) operator until
+# measured. (9) owed. Takes no mouse and no focus.
+# =====================================================================================
+# STATUS: LIVE-PROVEN 2026-12-29 (`2026-12-29_2229`).
+tier = "operator"
+description = "A ship on the ground that waits for its next flight is listed in the Tracking Station: a rover is flown, another rover is flown, the first one is flown on; after a Rewind to Launch of the flight in between, and after one of the first flight, the Tracking Station lists it where it stands until its second flight starts."
+instanceProfile = "stock-minimal"
+tags = ["WSH-1", "waiting-ship", "tracking-station", "rewind-to-launch", "rewind-hold", "switch-segment", "landed", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/miner-rover-watched"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- A: the rover's first flight ----
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "PartAction", args = { button = "deploy", part = "MiniDrill", all = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "55", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh1-a-${ca.rec0}-tree-${ca.rec0tree}-end" }, expect = "OK" },
+  # ---- W: another ship is flown, while the rover waits ----
+  { cmd = "SaveGame", args = { name = "wsh1-between" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh1-between", focusPid = "3179797026" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "100", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "w", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "115", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  # ---- B: the rover is flown on from the Tracking Station ----
+  { cmd = "WarpToUT", args = { ut = "300", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "SaveGame", args = { name = "wsh1-gap" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh1-gap", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "110406740" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "315", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "retract", part = "MiniDrill", all = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "340", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "cb", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh1-flown-count-${cb.count}-end" }, expect = "OK" },
+  # ---- ACT 1: back to W. The rover landed before that and is held for B ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${w.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "92", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh1-held" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "290", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "wsh1-held-pause" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "312", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh1-held-done" }, expect = "OK" },
+  { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
+  # ---- ACT 2: back to A. Its replay lands the rover, which then waits for B ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ca.rec0tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "45", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh1-replay" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "65", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh1-replay-landed" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "290", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "wsh1-replay-pause" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "312", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh1-replay-done" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["switch-segment"]
+D6  = ["basic-playback"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-ts", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 3 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  # ---- the two flights of the rover and the one between them ----
+  "MISSIONMARK label=wsh1-a-[0-9a-f]{32}-tree-[0-9a-f]{32}-end ",
+  "switchclick fly pressed site=ts targetPid=110406740 ",
+  "MISSIONMARK label=wsh1-flown-count-3-end ",
+  # ---- act 1: held by the rewind, listed on the ground, until B takes it ----
+  "MISSIONMARK label=wsh1-flown-[\\s\\S]*?Rewind held vessel for its committed future: pid=110406740 name='Mining Rover RC' [^\\r\\n]* firstClaimUT=30[0-9]\\.[0-9] evidence=flies ",
+  "MISSIONMARK label=wsh1-flown-[\\s\\S]*?Held ship listed in the Tracking Station: pid=110406740 name='Mining Rover RC' ghostPid=[0-9]+ source=snapshot-surface body=Kerbin firstClaimUT=30[0-9]\\.[0-9] UT=(?:8|9)[0-9]\\.[0-9](?:(?!reason=held-ship )[\\s\\S])*?MISSIONMARK label=wsh1-held (?:(?!reason=held-ship )[\\s\\S])*?MISSIONMARK label=wsh1-held-pause ",
+  "MISSIONMARK label=wsh1-held-pause (?:(?!MISSIONMARK label=wsh1-held-done )[\\s\\S])*?destroy-chain: [^\\r\\n]* reason=held-ship (?:claimed|covered-by-recording) chainPid=110406740 ",
+  "MISSIONMARK label=wsh1-held-pause (?:(?!MISSIONMARK label=wsh1-held-done )[\\s\\S])*?Created ghost vessel 'Ghost: Mining Rover RC' [^\\r\\n]*orbitSource=(?!held-)",
+  # ---- act 2: the watcher is held for W; the rover stays listed where A left it, until B ----
+  "MISSIONMARK label=wsh1-held-done [\\s\\S]*?Held ship listed in the Tracking Station: pid=3179797026 name='Miner Watcher' ghostPid=[0-9]+ source=snapshot-surface body=Kerbin firstClaimUT=1[01][0-9]\\.[0-9] ",
+  "MISSIONMARK label=wsh1-replay (?:(?!MISSIONMARK label=wsh1-replay-landed )[\\s\\S])*?Waiting ship kept in the Tracking Station where it landed: #[0-9]+ \"Mining Rover RC\" pid=[0-9]+ terminal=Landed ut=[56][0-9]\\.[0-9] endUT=5[0-9]\\.[0-9]",
+  "MISSIONMARK label=wsh1-a-([0-9a-f]{32})-tree-[\\s\\S]*MISSIONMARK label=wsh1-replay (?:(?!destroy: rec=\\1 )[\\s\\S])*?MISSIONMARK label=wsh1-replay-pause ",
+  "MISSIONMARK label=wsh1-replay-pause (?:(?!MISSIONMARK label=wsh1-replay-done )[\\s\\S])*?Created ghost vessel 'Ghost: Mining Rover RC' ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "switchclick (?:rejected|refused|failed)",
+  "invokerewindtolaunch (?:refused|failed)",
+  "Held ship not listed in the Tracking Station",
+  # The end spawn of the first flight is the second one's, whose end (340) no act reaches.
+  "MISSIONMARK label=wsh1-held [\\s\\S]*essel spawn for #[0-9]+ \\(Mining Rover RC\\)",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

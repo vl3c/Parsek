@@ -936,6 +936,24 @@ class ModdedFundingProfileTests(unittest.TestCase):
                 self.assertEqual(sm.get(key), mf.get(key), key)
 
 
+class ModdedScrapYardProfileTests(unittest.TestCase):
+    """modded-scrapyard (todo SCRAPYARD-PARTS-LOST-AFTER-A-REWIND) is stock-tree plus ScrapYard."""
+
+    def test_it_adds_exactly_scrapyard_to_stock_tree(self):
+        loaded = []
+        for name in ("stock-tree.toml", "modded-scrapyard.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        st, sy = loaded
+        self.assertEqual([("ScrapYard", "scrapyard", True)],
+                         [(o["name"], o.get("pin"), o["required"]) for o in sy["optionalMods"]])
+        self.assertEqual("modded-scrapyard", sy["name"])
+        self.assertEqual("automation/modded-scrapyard", sy["instanceDir"])
+        for key in set(st) | set(sy):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(st.get(key), sy.get(key), key)
+
+
 class ModdedLightsProfileTests(unittest.TestCase):
     """modded-lights (todo MOD-LIGHTS-ON-REPLAYS) is stock-minimal plus EXACTLY three light mods and Mk-33."""
 

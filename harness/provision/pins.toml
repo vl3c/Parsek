@@ -879,6 +879,19 @@ downloadUrl = "https://github.com/malkuth1974/MissionController2/releases/downlo
 sha256 = "c6b57e3f93d1d2c472e481d9f6201c4bf34fc14a0952b7f6a30f7a0470345a5f"
 gamedataFolders = ["Missioncontroller"]
 
+[scrapyard]
+# ScrapYard 2.2.1.0-prerelease (zer0Kerbal, 2021-09-25), MIT at that tag (todo
+# SCRAPYARD-PARTS-LOST-AFTER-A-REWIND). The newest build on GitHub; CKAN's 2.2.2.1 comes from SpaceDock
+# only and holds the same plugin source. Needs ModuleManager only. Source read at the tag before the pin.
+# Installed as shipped: ScrapYard_ContractConfigurator.dll needs Contract Configurator, which is not in
+# this profile, so stock logs one loader error for it and goes on, as in a player's game. 116003 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.2.1.0-prerelease"
+downloadUrl = "https://github.com/zer0Kerbal/ScrapYard/releases/download/2.2.1.0-prerelease/ScrapYard-2.2.1.0-prerelease.zip"
+sha256 = "6db018f0aa0d984122ddabe5a2df7e3941c37c64bfdbd2ebb9bebf12a9c7f009"
+gamedataFolders = ["ScrapYard"]
+
 [flighttracker]
 # FlightTracker 3.0.0.3 (severedsolo), MIT: Bureaucracy needs it for the bonus of a returning crew.
 # Source read before the pin; hash equal to CKAN's recorded digest. 8166 bytes.

@@ -32,7 +32,7 @@ namespace Parsek
         public string RecordingId;
         public int RecordingIndex;
         public Recording Recording;
-        /// <summary>Despawn snapshot of a chain-ghosted real vessel (null for recordings).</summary>
+        /// <summary>The copy of a held-back real vessel (null for recordings).</summary>
         public ConfigNode ChainSnapshot;
         public string VesselName;
         public uint VesselPid;
@@ -46,6 +46,62 @@ namespace Parsek
     {
         private const string Tag = GhostCommNetMath.Tag;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+
+        internal const string ReasonPreClaim = "chain-pre-claim";
+        internal const string ReasonClaimed = "chain-claimed";
+
+        /// <summary>
+        /// Offers a ship that a saved flight still ahead holds back as a relay: the one way in for a ship a ghost chain
+        /// holds, one a rewind or a Re-Fly holds, and one the Tracking Station lists, so no scene leaves a kind out.
+        /// Before its first claim it sits on rails in the form of <paramref name="snapshot"/> and relays from it; from
+        /// the claim on the saved flight that carries it relays instead. False when there is no
+        /// copy to read, or the ship is offered already (a chain and a rewind can hold the same one).
+        /// </summary>
+        internal static bool AddHeldShip(List<GhostCommNetCandidate> candidates, ChainClaimedVessel claim,
+            ConfigNode snapshot, string vesselName, double currentUT)
+        {
+            if (claim.Pid == 0 || snapshot == null)
+                return false;
+            string key = GhostCommNetMath.ChainKey(claim.Pid);
+            for (int i = candidates.Count - 1; i >= 0; i--)
+                if (candidates[i].ChainSnapshot != null && candidates[i].Key == key)
+                    return false;
+            bool preClaim = currentUT < claim.FirstClaimUT;
+            candidates.Add(new GhostCommNetCandidate
+            {
+                Key = key,
+                RecordingIndex = -1,
+                ChainSnapshot = snapshot,
+                VesselName = vesselName,
+                VesselPid = claim.Pid,
+                LaunchGuid = claim.LaunchGuid,
+                Eligibility = new GhostCommNetEligibility
+                {
+                    Eligible = preClaim,
+                    Reason = preClaim ? ReasonPreClaim : ReasonClaimed,
+                },
+                WindowStartUT = double.NegativeInfinity,
+                EndUT = claim.FirstClaimUT,
+            });
+            return true;
+        }
+
+        /// <summary>
+        /// Offers every ship the last rewind holds back, from the copy the rewind kept, for a scene that has no
+        /// flight to hold them in. One that is in the world after all carries its own stock node.
+        /// </summary>
+        internal static void AddRewindHolds(List<GhostCommNetCandidate> candidates,
+            IReadOnlyList<RewindVesselHold.Hold> holds, Func<uint, string, bool> isInTheWorld, double currentUT)
+        {
+            for (int i = 0; holds != null && i < holds.Count; i++)
+            {
+                ReFlyHoldEntry entry = holds[i]?.Entry;
+                if (entry == null || (isInTheWorld != null && isInTheWorld(entry.Pid, entry.LaunchGuid)))
+                    continue;
+                AddHeldShip(candidates, entry.ToClaim(), holds[i].Snapshot,
+                    holds[i].VesselName ?? holds[i].Snapshot?.GetValue("name"), currentUT);
+            }
+        }
 
         /// <summary>
         /// Derives the antenna / control-point / crew specs of a VESSEL snapshot the way stock

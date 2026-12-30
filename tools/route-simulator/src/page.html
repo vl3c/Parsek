@@ -210,6 +210,98 @@
         <div id="tlist"></div>
       </section>
     </div>
+    <div id="vP" hidden>
+      <section class="band sea">
+        <p>
+          <span
+            >Every docking pushes a station a little, and players move stations. This tab shows when a route or a loop still flies to the station,
+            and what its ship does then.</span
+          >
+        </p>
+        <div class="ctl">
+          <fieldset>
+            <legend>Since the flight was recorded, the station was</legend>
+            <div class="seg" id="pk"></div>
+          </fieldset>
+          <div>
+            <label class="l" for="pv">By <output id="pvo"></output></label><input type="range" id="pv" />
+          </div>
+          <div class="sf" style="margin: 0"><label>Round<select id="pb"></select></label><label>At<select id="ph1"></select></label></div>
+        </div>
+        <div class="ctl" style="margin-bottom: 0">
+          <fieldset>
+            <legend>Last coast of the ship before the dock</legend>
+            <div class="seg" id="pw"></div>
+          </fieldset>
+          <fieldset>
+            <legend>What decides</legend>
+            <div class="seg" id="pr"></div>
+          </fieldset>
+        </div>
+      </section>
+      <section class="band" id="pstage">
+        <h2 id="pttl" aria-live="polite"></h2>
+        <p><span id="pwhy"></span></p>
+        <p id="ptext"></p>
+        <div class="pics">
+          <figure>
+            <figcaption>The whole orbit</figcaption>
+            <svg id="pmap" viewBox="0 0 560 520" role="img" aria-label="Map of the station's orbit, before and now, and the path of the ship"></svg>
+          </figure>
+          <figure>
+            <figcaption id="pcap"></figcaption>
+            <svg id="pnear" viewBox="0 0 560 520" role="img" aria-label="The top of the map, larger: the station and the ship on the last part of the way to the dock"></svg>
+          </figure>
+        </div>
+        <div class="key sq">
+          <span><i style="background: var(--b); height: 3px; vertical-align: 4px"></i>Station now</span
+          ><span><i style="background: var(--ship); height: 3px; vertical-align: 4px"></i>Path that the ship flies</span
+          ><span><i style="border-top: 3px dotted var(--ship); height: 0; vertical-align: 4px"></i>Recorded path</span
+          ><span><i style="border-top: 2px dashed var(--soft); height: 0; vertical-align: 4px"></i>Recorded orbit and place of the station</span>
+        </div>
+        <p class="l" style="margin-top: 10px">
+          Both pictures show the same flight at the same moment. Everything flies counterclockwise and the dock is at the top. The second one is the last part of the first one, larger.
+        </p>
+        <div class="ctl" style="margin: 16px auto 0">
+          <button class="play" id="pplay" type="button">Play</button>
+          <div style="flex: 1 1 260px">
+            <label class="l" for="pt">Time: <output id="pto"></output></label
+            ><input type="range" id="pt" min="0" max="1000" step="any" value="0" style="width: 100%" />
+          </div>
+        </div>
+        <p class="say" id="psay" aria-live="off" style="min-height: 2.8em; margin-inline: auto"></p>
+        <h2 style="margin-top: 30px">Every case at once</h2>
+        <p class="l">How much the ship changes its speed to meet the station, at both ends of its coast together. Click a case to see it fly.</p>
+        <div class="scroll"><table id="ptab"></table></div>
+      </section>
+      <section class="band sea">
+        <div class="two short">
+          <div>
+            <h3>The rule</h3>
+            <p class="note" id="psoon">Decided on 2026-12-29, not built yet.</p>
+            <ul>
+              <li>Pushes of up to 5 m/s together never stop a route.</li>
+              <li>Beyond that it goes on while the ship can reach the station by changing its last coast by at most 100 m/s.</li>
+              <li>Farther off it waits, says so, and goes on by itself when the station is back in reach.</li>
+              <li>A loop never stops: in reach it docks with the real station, beyond it with a ghost of it.</li>
+              <li>Pushes count from the recorded flight on. Opposite pushes cancel, so small steps never add up to a free move.</li>
+              <li>Where the station is on its orbit does not matter: the launch waits for it, as now.</li>
+              <li>Following costs no extra fuel.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Good to know</h3>
+            <ul>
+              <li>In slow orbits the limits are 5% of the station's speed for the push and 10% for the reach.</li>
+              <li>A ship with no coast to change, or one too short, slides over in the last 5 minutes. It slides at 30 m/s at most, so high up it starts earlier.</li>
+              <li>The push shown is one forward on the other side of the orbit. That moves the station farthest from where the ship meets it.</li>
+              <li>All of it happens in one flat plane here, and the ship comes from a lower orbit.</li>
+              <li>The changes of speed were checked against the game's own code, in seven cases.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
     <div id="vS" hidden>
       <section class="band sea">
         <p>

@@ -1359,6 +1359,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// When the player recovers or terminates, or another flight destroys, the ship <paramref name="rec"/> left
+        /// in the world after its end; NaN when the timeline holds no such day or it is the end itself. Until then the
+        /// ship is there, so it waits as a ghost, relays and is on the map as one a later flight takes on does (owner
+        /// ruling Q2 of 2026-12-11). No end spawn comes for it at any time.
+        /// </summary>
+        internal static double RemovedLaterAtUT(Recording rec)
+        {
+            double ut = EffectiveState.EarliestVesselRemovalRowUTLive(rec);
+            return rec != null && ut > rec.EndUT + GhostCommNetMath.ContinuationTakeoverToleranceSeconds ? ut : double.NaN;
+        }
+
+        /// <summary>
+        /// Does the ship wait as a ghost where <paramref name="rec"/> left it: a later flight owns its end
+        /// (<see cref="LaterFlightOwnsTheEnd"/>) or it leaves the world on a later day (<see cref="RemovedLaterAtUT"/>)?
+        /// </summary>
+        internal static bool WaitsPastItsEnd(Recording rec)
+        {
+            return LaterFlightOwnsTheEnd(rec) || !double.IsNaN(RemovedLaterAtUT(rec));
+        }
+
+        /// <summary>
         /// True when <paramref name="rec"/> is the last recording of its vessel even though it
         /// carries <c>ChildBranchPointId</c>: the branch point is in <paramref name="tree"/>, no
         /// child of it shares the recording's vessel PID, and the recording kept recording past

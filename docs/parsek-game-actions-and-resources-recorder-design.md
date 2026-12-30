@@ -681,13 +681,13 @@ Each step ships its oracle and Timeline changes.
 
 ### 3.16 Progress a mod keeps in its own save data (built 2026-12-23, owner ruling 2026-12-23)
 
-**Game rule.** Some mods keep progress of their own: the maps SCANsat has scanned, the planets ResearchBodies has discovered. After a rewind that progress is back where it was at the rewind point, and every later piece returns when the clock reaches the date it was first made. It never arrives before its date, and nothing the player holds is taken away while the clock runs forward. Making a piece earlier with a new flight is allowed; the old date then adds nothing. This is the resource scan ruling of 2026-10-06 (section 15.1) applied to mods.
+**Game rule.** Some mods keep progress of their own: the maps SCANsat has scanned, the planets ResearchBodies has discovered. After a rewind that progress is back where it was at the rewind point, and every later piece returns when the clock reaches the date it was first made. It never arrives before its date, and nothing the player holds is taken away while the clock runs forward. (ScrapYard's used parts, below, can also leave again.) Making a piece earlier with a new flight is allowed; the old date then adds nothing. This is the resource scan ruling of 2026-10-06 (section 15.1) applied to mods.
 
 **Worked example.** A satellite maps half of the Mun by day 20 and all of it by day 40. The player rewinds to day 10: the Mun map is empty. On day 20 half of it is back, on day 40 all of it, whether or not the player watches the satellite's replay. A second satellite launched on day 12 fills cells of its own as it scans; those stay, and day 20 adds only what is still missing.
 
 **Rows.** `ModProgress` (46) holds the mod, a key (for SCANsat body and scanner type) and packed data. It carries no money, science or reputation, blocks nothing, and is no part of a recalculation: crossing its date asks for none, and a walk leaves it out, so a map row past an open contract's deadline does not end the contract. A row has a Timeline line only when the adapter gives it a text; a map has none. A mod that says which flight made a piece can file it under that flight, and then a Re-Fly that replaces the flight takes it along; a mod that does not, like SCANsat, files it under no flight (section 3.14) and it stays. A reset the player makes in the mod is a dated row as well: what was made before it does not come back after its date.
 
-**Mechanism.** `ModProgressKeeper` polls each `IModProgressAdapter` (one per mod, inert without the mod). It compares the mod's live state with the fold of all rows up to now: what the mod has and the rows lack becomes a new row at the clock, what the rows have and the mod lacks is written into the mod, add-only. Both start from the same fold, so a repeat adds nothing.
+**Mechanism.** `ModProgressKeeper` polls each `IModProgressAdapter` (one per mod, inert without the mod). It compares the mod's live state with the fold of all rows up to now: what the mod has and the rows lack becomes a new row at the clock, what the rows have and the mod lacks is written into the mod, add-only except for an `IModTimelineAdapter` (ScrapYard, below). Both start from the same fold, so a repeat adds nothing.
 
 - Before a save, a scene change and a rewind the pending remainder is filed at once.
 - An undone Re-Fly (Retry, Discard from the pause menu, or a rewind out of it) reloads the rewind point, so its rows are dropped and nothing is read or written until that load. A Discard that keeps the world keeps the rows.
@@ -695,6 +695,18 @@ Each step ships its oracle and Timeline changes.
 - Progress a save already holds when Parsek first sees it is filed at that moment, since its real date is unknown. The first look after a load covers every subject, and its rows get no Timeline line and no flight.
 
 **ResearchBodies** (todo RESEARCHBODIES-SUPPORT). One subject per planet or moon; a row holds its whole state, found and the research percentage. The Timeline shows the find ("Discovered: Duna") and the finished research, not the monthly steps. No flight owns a find: the science it paid stays when a Re-Fly replaces the flight (3.15 item 9), so the find stays with it. Stopping a research plan is a reset row: a load past it does not give the research back. Worked example: a telescope finds Duna on day 30 and a ship arrives on day 200 (30% known). The player rewinds to day 10: Duna is hidden. On day 30 it is found again, on day 200 it is 30% known; a new telescope that finds it on day 15 is paid for the find, and day 30 adds nothing and pays nothing.
+
+**ScrapYard** (todo SCRAPYARD-PARTS-LOST-AFTER-A-REWIND). The mod keeps the parts of recovered ships in a store for the editor and counts how often each part type was built. Unlike a map, a part can leave again. Game rule:
+
+- A recovered part returns to the store on the date it was recovered. It is never there earlier.
+- A part a later flight on the timeline is built from, or a later sale, is reserved: after a rewind it is out of the store until that date, and it comes back with the recovery of that flight. No part is ever in the store and in a ship, or in two ships. Until then the player builds from new parts.
+- A build counts again from the date of its launch, on top of what was built since the rewind. A count is never lowered.
+- Parts and builds of a ship the player launches after the rewind are the player's at once.
+- A ship Parsek removes as a duplicate stores nothing: nobody recovered it.
+
+Worked example. The player recovers a booster on day 10, flies it again on day 30 and recovers it on day 35. A rewind to day 20: the save has the booster in the store, but day 30 needs it, so it is held back, and a rocket built on day 22 gets a new booster. On day 35 the booster is back, with two recoveries on its record, and the type counts three builds.
+
+A take, a sale and a build belong to no flight, as a launch's price does; a recovery's row belongs to the recovered flight, so a Re-Fly that replaces the flight takes its parts along. An adapter that also has to know the rows after the clock is an `IModTimelineAdapter`: the keeper hands it their fold whenever the timeline changes. A part's states have one order (recoveries, returns, then in before out), so the later of two rows holds whatever order they are read in. A build carries an id and its date, so two builds add up and one read twice counts once.
 
 ---
 

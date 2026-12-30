@@ -110,6 +110,10 @@ svg text {
 .ctl.top {
   column-gap: 11px; /* the three stand in one row */
 }
+.ctl.top .seg span {
+  padding-inline: 9px;
+  font-size: 15px;
+}
 #sysn {
   padding-top: 10px;
   padding-bottom: 18px;
@@ -1018,4 +1022,50 @@ body > .band:first-child {
 }
 #res .name {
   margin-bottom: 12px;
+}
+/* the pushed station: two pictures of one moment */
+.pics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 16px 28px;
+}
+.pics figure {
+  margin: 0;
+}
+.pics figcaption {
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.pics svg {
+  background: color-mix(in srgb, var(--sea) 22%, transparent);
+}
+#ptab th,
+#ptab td {
+  text-align: center;
+}
+#ptab th:first-child,
+#ptab td:first-child {
+  text-align: left;
+}
+#ptab thead tr + tr th:first-child {
+  text-align: center;
+}
+#ptab small {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+}
+#ptab .no {
+  color: var(--b);
+  font-weight: 700;
+}
+#ptab tr.on td {
+  background: color-mix(in srgb, var(--ship) 18%, transparent);
+}
+#ptab .sum td {
+  font-weight: 700;
+}
+#ptab td:last-child,
+#ptab thead tr:first-child th:last-child {
+  border-left: 1px solid var(--line);
 }

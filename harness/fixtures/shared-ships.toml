@@ -32,7 +32,8 @@
 # into `fixtures/ships/`, delete the others, and list every consumer here.
 
 [ships]
-"b17-duna-pad" = ["DD1 Duna Direct Probe", "GS1 Auto-Chute Booster", "Kerbal X"]
+# WSH-2 and WSH-4 launch the one-part probe beside the relay in orbit.
+"b17-duna-pad" = ["DD1 Duna Direct Probe", "GS1 Auto-Chute Booster", "Kerbal X", "Settings Probe"]
 "b18-dres-pad" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X"]
 "bdock-forge-base" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X", "LABX Orbital Lab", "Logi Cargo Rig"]
 "bdock-recorded" = ["Kerbal X"]

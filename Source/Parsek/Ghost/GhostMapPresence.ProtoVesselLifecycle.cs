@@ -267,6 +267,9 @@ namespace Parsek
             placedCarrierGhostPids.Remove(ghostPid);
             placedFinalPoseHoldPids.Remove(ghostPid);
             vesselPidToRecordingId.Remove(ghostPid);
+            heldShipPids.Remove(chainPid);
+            heldShipPlaces.Remove(ghostPid);
+            heldShipPidByGhostPid.Remove(ghostPid);
             vesselsByChainPid.Remove(chainPid);
             lastKnownByChainPid.Remove(chainPid);
             lifecycleDestroyedThisTick++;
@@ -436,6 +439,8 @@ namespace Parsek
             int chainCount = vesselsByChainPid.Count;
             int indexCount = vesselsByRecordingIndex.Count;
             int overlapInstanceCount = overlapInstanceVessels.Count;
+            // Ahead of the return below: a held ship that was refused has no vessel, and is asked again in the next scene.
+            ForgetHeldShips();
             if (chainCount == 0 && indexCount == 0 && overlapInstanceCount == 0)
             {
                 ParsekLog.VerboseRateLimited(Tag,

@@ -27,6 +27,8 @@ namespace Parsek.Reaim
         private readonly TourSearch search;
         // Solves the way to the stop near home that the flight begins with; null on every other one.
         private readonly TourAimer thereAimer;
+        // Of a flight that never leaves its planet: it has nothing to search for, and `search` is null.
+        private readonly TourAimer onAimer;
         private readonly double waitSeconds, spacingSeconds, windowSeconds;
         private readonly List<Run> found = new List<Run>();
         private double notBeforeUT;
@@ -99,9 +101,14 @@ namespace Parsek.Reaim
             for (int i = 1; i < ships.Length; i++)
                 ships[i] = tour.Parted[i - 1];
             plan = tour.Plan;
-            search = new TourSearch(plan, tour.Bodies);
             thereAimer = plan.WayThere != null ? new TourAimer(plan.WayThere.Plan, tour.Bodies) : null;
-            waitSeconds = search.WaitSeconds(tour.Bodies.HomeYearSeconds());
+            if (plan.WayOn != null)
+                onAimer = new TourAimer(plan, tour.Bodies);
+            else
+            {
+                search = new TourSearch(plan, tour.Bodies);
+                waitSeconds = search.WaitSeconds(tour.Bodies.HomeYearSeconds());
+            }
             this.spacingSeconds = spacingSeconds;
             Ships = oneShip || spacingSeconds > 0.0 || ships.Length > 1 ? 1 : ShipsFor(plan, tour.Bodies, out windowSeconds);
             notBeforeUT = firstNotBeforeUT;
@@ -281,6 +288,9 @@ namespace Parsek.Reaim
                 earlier = null;
                 return found.Count > 0;
             }
+            if (onAimer != null)
+                return Take(plan.WayThere.Next(plan.WayOn, thereAimer, onAimer, notBeforeUT) is TourAim aim
+                    ? new Run(1) { Ships = { [0] = TourLaunch.Build(plan, aim, ships[0].Bodies) } } : null);
             if (making != null)
                 return StepTheOthers();
             if (!searching)
