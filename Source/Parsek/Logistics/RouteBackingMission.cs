@@ -3204,6 +3204,7 @@ namespace Parsek.Logistics
                     HoldUT = goesBack || wait.WholeLaps > 0 ? 0.0 : wait.OnRailsHoldUT,
                 };
             mission.RouteNextDockUT = goesBack ? double.NaN : plan.NextStation.DockUT;
+            mission.RouteLandsAfterNext = !goesBack && plan.NextStation.LandsAfter;
         }
 
         /// <summary>
