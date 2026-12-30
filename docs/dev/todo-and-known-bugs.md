@@ -21,6 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## MP-GHOST-STEP-GROWS: each ghost costs more when there are many of them [FOUND 2026-12-23 by multiplayer spike S11, in single player too; ghosts, frame time, low; OPEN, lane PP-174 to be flown]
+
+With copies of a 73-part ship beside the player, Parsek's step per ghost was 0.26 ms at 8 ghosts, 0.30 at 16, 0.40 at
+32 and 0.44 at 64. One or two other games ran meanwhile (the two empty steps read 2.4 and 4.5 ms), so part may be noise.
+A step that loops over all ghosts for each ghost would keep rising in a straight line; this curve flattens, which fits
+memory going cold. Lane PP-174 times the same 64 ghosts in one playback engine and in eight, which tells the two apart.
+
+---
+
 ## ~~ROUTE-WATCH-PASS-AND-DOCK-CAMERA: a watched supply run lost its camera over the Space Center and at the dock~~ [FOUND 2026-12-30 by the owner, watching a supply route to a station round Kerbin; watch, loops and supply routes, medium; FIXED 2026-12-30, unit tests, lanes FW-45 `2026-12-30_1919` and LSD-2 `2026-12-30_1903` green]
 
 - The log is on the PC, `logs\2026-12-30_1936_route-watch\`. The player's ship stood at the space center and the route's ship was in a low orbit, at up to 100x.

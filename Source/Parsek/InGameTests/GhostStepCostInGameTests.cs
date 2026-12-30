@@ -1,0 +1,297 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using UnityEngine;
+
+namespace Parsek.InGameTests
+{
+    /// <summary>
+    /// What Parsek's own step costs for each ghost as their number grows (todo MP-GHOST-STEP-GROWS, lane
+    /// PP-174). Copies of the flown ship stand in a grid around it. The same 64 ghosts are stepped by one
+    /// engine and by eight engines of 8: work that loops over an engine's ghosts for each ghost shows as a
+    /// difference between the two. Stepping 8 of them while the others stand beside shows what a scene with
+    /// many ghosts costs a ghost by itself (colder memory, longer frames).
+    /// </summary>
+    public sealed class GhostStepCostInGameTests
+    {
+        private const string Tag = "GhostStepCost";
+        private const string Category = "GhostStepCost";
+        private const double GridMeters = 80.0;
+        private const int GridSide = 9;
+        private const int MaxBuildFrames = 9000;
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "Parsek's step per ghost with 8, 16, 32 and 64 copies of the flown ship beside it, in one engine and in eight, uncapped (lane PP-174)")]
+        public IEnumerator StepPerGhostFrom8To64()
+        {
+            Rig rig = Rig.Require();
+            int vSync = QualitySettings.vSyncCount, cap = Application.targetFrameRate;
+            try
+            {
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = -1;
+                ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Ghost step rig: ship={0} parts={1} grid={2:F0}m screen={3}x{4} quality={5} timedFrames={6}",
+                    rig.Ship.vesselName, rig.Ship.parts.Count, GridMeters, Screen.width, Screen.height,
+                    QualitySettings.GetQualityLevel(), GhostStepCost.TimedFrames));
+                foreach (int count in GhostStepCost.Counts)
+                {
+                    yield return rig.Build(engines: 1, each: count);
+                    yield return rig.Time("one-engine", stepped: 1);
+                }
+                rig.Clear();
+                yield return null;
+                yield return rig.Build(engines: 8, each: 8);
+                yield return rig.Time("eight-engines", stepped: 8);
+                yield return rig.Time("eight-of-64", stepped: 1);
+                rig.Keep(1);
+                yield return null;
+                yield return rig.Time("eight-again", stepped: 1);
+            }
+            finally
+            {
+                rig.Clear();
+                QualitySettings.vSyncCount = vSync;
+                Application.targetFrameRate = cap;
+            }
+        }
+
+        /// <summary>Copies of the flown ship on engines of their own, placed by the scene's real positioner.</summary>
+        private sealed class Rig
+        {
+            internal Vessel Ship;
+            private ParsekFlight flight;
+            private ConfigNode snapshot;
+            private double startUT;
+            private readonly List<GhostPlaybackEngine> engines = new List<GhostPlaybackEngine>();
+            private readonly List<List<Recording>> flights = new List<List<Recording>>();
+            private readonly List<Renderer> scan = new List<Renderer>();
+
+            internal static Rig Require()
+            {
+                var rig = new Rig { flight = ParsekFlight.Instance, Ship = FlightGlobals.ActiveVessel };
+                if (rig.flight == null || rig.Ship == null || !rig.Ship.LandedOrSplashed)
+                    InGameAssert.Skip("needs a FLIGHT scene with a ParsekFlight instance and a landed active vessel");
+                rig.snapshot = FlightRecorder.TryBackupSnapshot(rig.Ship);
+                if (rig.snapshot == null)
+                    InGameAssert.Skip("the active vessel gave no snapshot");
+                rig.startUT = Planetarium.GetUniversalTime() - 5.0;
+                return rig;
+            }
+
+            /// <summary>Grows the rig to <paramref name="engines"/> engines of <paramref name="each"/> built ghosts.</summary>
+            internal IEnumerator Build(int engines, int each)
+            {
+                while (this.engines.Count < engines)
+                {
+                    this.engines.Add(new GhostPlaybackEngine(flight.Positioner)
+                    {
+                        ResolvePlaybackDistanceOverride = flight.Positioner.ResolvePlaybackDistanceForEngine,
+                        ResolvePlaybackActiveVesselDistanceOverride =
+                            flight.Positioner.ResolvePlaybackActiveVesselDistanceForEngine,
+                    });
+                    flights.Add(new List<Recording>());
+                }
+                for (int e = 0; e < engines; e++)
+                    while (flights[e].Count < each)
+                        flights[e].Add(Copy(e * each + flights[e].Count));
+                int frames = 0;
+                while (Drawn(engines) < engines * each && frames++ < MaxBuildFrames)
+                {
+                    Step(engines, out _, out _);
+                    yield return null;
+                }
+                InGameAssert.AreEqual(engines * each, Drawn(engines), "every ghost must be built and drawn");
+            }
+
+            /// <summary>Times the first <paramref name="stepped"/> engines; the ghosts of the others stand still.</summary>
+            internal IEnumerator Time(string arm, int stepped)
+            {
+                var r = new GhostStepCost.Arm { Name = arm };
+                for (int e = 0; e < engines.Count; e++)
+                {
+                    r.Standing += flights[e].Count;
+                    if (e < stepped) r.Stepped += flights[e].Count;
+                }
+                int collections = 0;
+                for (int f = -GhostStepCost.SettleFrames; f < GhostStepCost.TimedFrames; f++)
+                {
+                    if (f == 0) collections = GC.CollectionCount(0);
+                    Step(stepped, out double update, out double late);
+                    yield return null;
+                    if (f < 0) continue;
+                    r.Update.Add(update);
+                    r.Late.Add(late);
+                    r.Frame.Add(UnityEngine.Time.unscaledDeltaTime * 1000.0);
+                }
+                r.Collections = GC.CollectionCount(0) - collections;
+                // Probes on frames of their own: the walk over every renderer of a ghost, and one move of its root.
+                for (int f = 0; f < GhostStepCost.ProbeFrames; f++)
+                {
+                    r.Scan.Add(ScanRenderers(stepped, out r.Renderers));
+                    yield return null;
+                    r.Move.Add(MoveRoots(stepped, f % 2 == 0 ? 0.01f : -0.01f));
+                    yield return null;
+                }
+                r.Drawn = Drawn(engines.Count);
+                ParsekLog.Info(Tag, GhostStepCost.Format(r));
+                InGameAssert.AreEqual(r.Standing, r.Drawn, "every ghost must still be drawn after arm " + arm);
+            }
+
+            internal void Step(int stepped, out double updateMs, out double lateMs)
+            {
+                var context = new FrameContext
+                {
+                    currentUT = Planetarium.GetUniversalTime(), warpRate = 1f, warpRateIndex = 0,
+                    activeVesselPos = Ship.transform.position,
+                    protectedIndex = -1, protectedLoopCycleIndex = -1,
+                    autoLoopIntervalSeconds = LoopTiming.DefaultLoopIntervalSeconds,
+                };
+                updateMs = 0.0;
+                for (int e = 0; e < stepped; e++)
+                {
+                    var flags = new TrajectoryPlaybackFlags[flights[e].Count];
+                    for (int i = 0; i < flags.Length; i++)
+                        flags[i] = new TrajectoryPlaybackFlags
+                            { recordingId = flights[e][i].RecordingId, chainEndUT = flights[e][i].EndUT };
+                    long start = Stopwatch.GetTimestamp();
+                    engines[e].UpdatePlayback(flights[e], flags, context);
+                    updateMs += Milliseconds(start);
+                }
+                // The scene's own LateUpdate runs these two passes; done here so they can be timed, and
+                // taken off its list so the frame does not pay for them twice.
+                long lateStart = Stopwatch.GetTimestamp();
+                flight.PlaybackHost.ApplyGhostPosEntries(ParsekFlight.GhostPositionReapplyPhase.LateUpdate);
+                flight.PlaybackHost.ClampGhostsToTerrain(ParsekFlight.GhostPositionReapplyPhase.LateUpdate);
+                lateMs = Milliseconds(lateStart);
+                flight.ghostPosEntries.Clear();
+            }
+
+            private double ScanRenderers(int stepped, out int renderers)
+            {
+                renderers = 0;
+                var bounds = new Bounds();
+                long start = Stopwatch.GetTimestamp();
+                for (int e = 0; e < stepped; e++)
+                    foreach (GhostPlaybackState state in engines[e].ghostStates.Values)
+                    {
+                        state.ghost.GetComponentsInChildren(true, scan);
+                        for (int i = 0; i < scan.Count; i++)
+                        {
+                            Renderer renderer = scan[i];
+                            if (renderer is ParticleSystemRenderer || !renderer.enabled
+                                || !renderer.gameObject.activeInHierarchy) continue;
+                            bounds.Encapsulate(renderer.bounds);
+                            renderers++;
+                        }
+                    }
+                return Milliseconds(start);
+            }
+
+            private double MoveRoots(int stepped, float meters)
+            {
+                long start = Stopwatch.GetTimestamp();
+                for (int e = 0; e < stepped; e++)
+                    foreach (GhostPlaybackState state in engines[e].ghostStates.Values)
+                        state.ghost.transform.position += Vector3.up * meters;
+                return Milliseconds(start);
+            }
+
+            private static double Milliseconds(long start) =>
+                (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
+
+            private int Drawn(int count)
+            {
+                int drawn = 0;
+                for (int e = 0; e < count; e++)
+                    foreach (GhostPlaybackState state in engines[e].ghostStates.Values)
+                        if (state.ghost != null && state.pendingVisualBuild == null && state.ghost.activeInHierarchy)
+                            drawn++;
+                return drawn;
+            }
+
+            internal void Keep(int count)
+            {
+                for (int e = engines.Count - 1; e >= count; e--)
+                {
+                    engines[e].DestroyAllGhosts();
+                    engines[e].Dispose();
+                    engines.RemoveAt(e);
+                    flights.RemoveAt(e);
+                }
+            }
+
+            internal void Clear()
+            {
+                Keep(0);
+                flight.ghostPosEntries.Clear();
+            }
+
+            // A grid around the flown ship, whose own cell stays free.
+            private Recording Copy(int i)
+            {
+                int cell = i < GridSide * GridSide / 2 ? i : i + 1;
+                double metersPerDegree = Ship.mainBody.Radius * Math.PI / 180.0;
+                var first = new TrajectoryPoint
+                {
+                    ut = startUT,
+                    latitude = Ship.latitude + (cell / GridSide - GridSide / 2) * GridMeters / metersPerDegree,
+                    longitude = Ship.longitude + (cell % GridSide - GridSide / 2) * GridMeters / metersPerDegree,
+                    altitude = Ship.altitude, rotation = Ship.srfRelRotation, bodyName = Ship.mainBody.bodyName,
+                    recordedGroundClearance = double.NaN,
+                };
+                TrajectoryPoint last = first;
+                last.ut = startUT + 100000.0;
+                var rec = new Recording
+                {
+                    RecordingId = "ingame-step-cost-" + i.ToString(CultureInfo.InvariantCulture),
+                    VesselName = Ship.vesselName, VesselPersistentId = 999100u + (uint)i, TreeId = "ingame-step-cost",
+                    PlaybackEnabled = true, GhostVisualSnapshot = snapshot,
+                    ExplicitStartUT = first.ut, ExplicitEndUT = last.ut,
+                };
+                rec.Points.Add(first);
+                rec.Points.Add(last);
+                return rec;
+            }
+        }
+    }
+
+    /// <summary>The pure half of <see cref="GhostStepCostInGameTests"/>.</summary>
+    internal static class GhostStepCost
+    {
+        internal const int SettleFrames = 60;
+        internal const int TimedFrames = 240;
+        internal const int ProbeFrames = 30;
+        internal static readonly int[] Counts = { 8, 16, 32, 64 };
+
+        internal sealed class Arm
+        {
+            internal string Name;
+            internal int Stepped, Standing, Drawn, Renderers, Collections;
+            internal readonly List<double> Update = new List<double>(), Late = new List<double>(),
+                Frame = new List<double>(), Scan = new List<double>(), Move = new List<double>();
+        }
+
+        /// <summary>
+        /// One arm as one log line. The step is given for each stepped ghost: the median, the 10th percentile
+        /// (which other programs on the PC touch least) and the mean, for the update and the late pass apart.
+        /// </summary>
+        internal static string Format(Arm r)
+        {
+            double each = Math.Max(1, r.Stepped);
+            double Of(List<double> samples, double q) => GhostFireReachTiming.Quantile(samples, q) / each;
+            return string.Format(CultureInfo.InvariantCulture,
+                "Ghost step cost: arm={0} stepped={1} standing={2} drawn={3} perGhostUpdateMs=(p50={4:F4} p10={5:F4} mean={6:F4}) "
+                + "perGhostLateMs=(p50={7:F4} p10={8:F4} mean={9:F4}) perGhostScanMs={10:F4} perGhostMoveMs={11:F4} "
+                + "renderersPerGhost={12:F0} stepMs={13:F2} frameMs=(p50={14:F2} p95={15:F2}) collections={16}",
+                r.Name, r.Stepped, r.Standing, r.Drawn,
+                Of(r.Update, 0.5), Of(r.Update, 0.1), GhostFireReachTiming.Mean(r.Update) / each,
+                Of(r.Late, 0.5), Of(r.Late, 0.1), GhostFireReachTiming.Mean(r.Late) / each,
+                Of(r.Scan, 0.5), Of(r.Move, 0.5), r.Renderers / each,
+                GhostFireReachTiming.Quantile(r.Update, 0.5) + GhostFireReachTiming.Quantile(r.Late, 0.5),
+                GhostFireReachTiming.Quantile(r.Frame, 0.5), GhostFireReachTiming.Quantile(r.Frame, 0.95), r.Collections);
+        }
+    }
+}
