@@ -4,10 +4,10 @@ All drawings are SVG; the PNG files are renders of them (headless Chromium) on a
 
 | File | What it is |
 |---|---|
-| `parsek logo - square.svg` | The basic square logo. The toolbar icon in the game is made from this one. |
-| `parsek logo - 32.png`, `- 64.png` | The toolbar textures (`scripts/release.py` and the harness provisioner copy them). |
-| `parsek logo - 730.png` | The basic square logo, large. |
-| `parsek logo - square painted.svg`, `- 730.png` | The painted square logo. Not used in the game: the basic one reads better small. |
+| `parsek logo - square painted.svg` | The painted square logo. The toolbar icon in the game is made from this one. |
+| `parsek logo - 32.png`, `- 64.png` | The toolbar textures (`scripts/release.py` and the harness provisioner copy them): the painted square logo rendered at 2048 px and scaled down (Lanczos), which keeps more of it than a direct render that small. |
+| `parsek logo - 730.png` | The painted square logo, large. |
+| `parsek logo - square.svg` | The basic square logo, flat colours. The source the painted one was made from. |
 | `parsek logo - wide.svg`, `.png` | The basic wide logo. |
 | `parsek logo - wide painted.svg`, `.png` | The painted wide logo. |
 | `parsek banner.svg`, `.png`, `- 2x.png` | The banner: painted wide logo, name and feature words (1600 x 420, and twice that). The repo README shows the `- 2x.png`. |
