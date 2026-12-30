@@ -6305,8 +6305,9 @@ every stock reader of the same key), so the verb presses the key the way a keybo
 of calling the toggle. A key is a `KeyCode` member NAME, exact and case-sensitive (a number or a
 comma list is refused).
 
-**op=press** (TWO-PHASE, default 60 s budget, Windows only). `key=` must be A-Z, Alpha0-Alpha9 or
-F1-F12 (virtual keys 0x41-0x5A, 0x30-0x39, 0x70-0x7B; `TestCommandMenusKey.TryMapVirtualKey`).
+**op=press** (TWO-PHASE, default 60 s budget, Windows only). `key=` must be A-Z, Alpha0-Alpha9,
+F1-F12 or a stock warp key, Comma, Period, Slash (virtual keys 0x41-0x5A, 0x30-0x39, 0x70-0x7B, 0xBC,
+0xBE, 0xBF; `TestCommandMenusKey.TryMapVirtualKey`; the warp keys since 2026-12-30, lane KEY-3).
 The applier finds KSP's own top-level window by pid (`OwnProcessWindowFinder.FindOwnWindow`) and
 posts `WM_KEYDOWN` with `wParam` the virtual key and `lParam` repeat count 1 plus the scan code
 from `MapVirtualKey` (`MenusKeyNative`); posting takes no focus. Each Update it reads
@@ -7106,8 +7107,8 @@ Two more automation-only behaviours ride on the same arm (both inert unless
   `SpaceCenterMain`, `KSP.UI.Screens.UISpaceCenter` and `MainMenu` skips the stock body when
   `focus == false`, so an unfocused automation KSP never takes the `ControlTypes.All` locks
   `flightDriver_ApplicationFocus`, `EditorDriver_AppFocus`, `ksc_ApplicationFocus` and
-  `applicationFocus` (which made the seam refuse `WarpToUT` with `warp-locked`, stalled the
-  editor launch and paused the KSC Planetarium). `focus == true` runs stock, which removes
+  `applicationFocus` (which made the seam refuse `WarpToUT` with `warp-locked` and stalled the
+  editor launch). `focus == true` runs stock, which removes
   the lock as before. Its `Prepare()` reads the env itself (the two Instantly addons wake in
   no fixed order), so a player build applies zero targets. No lock can predate the patch:
   it is applied in the LOADING scene, before any of the five owners exists. Log: one

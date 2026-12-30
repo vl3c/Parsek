@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **The time warp keys (, . /) work with the mouse over a Parsek window;** while you type in a
+  text field they still type. (WARP-KEYS-OVER-PARSEK-WINDOWS)
 - **A click anywhere on a supply route's row opens or closes its details,** except on its buttons.
   The details now start with the next launch, above what each run delivers.
 - **The Create Route and Trim Route windows no longer list the cargo twice:** it stays in the Cargo

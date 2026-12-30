@@ -20918,12 +20918,14 @@ class MenusKeySourceSyncTests(unittest.TestCase):
 
     def test_the_press_keys_are_the_c_sharp_virtual_key_ranges(self):
         text = self._source("TestCommands", "TestCommandMenusKey.cs")
-        # The three ranges TryMapVirtualKey maps, and nothing else.
+        # The three ranges and three warp keys TryMapVirtualKey maps, and nothing else.
         self.assertIn("c >= (int)KeyCode.A && c <= (int)KeyCode.Z", text)
         self.assertIn("c >= (int)KeyCode.Alpha0 && c <= (int)KeyCode.Alpha9", text)
         self.assertIn("c >= (int)KeyCode.F1 && c <= (int)KeyCode.F12", text)
-        self.assertEqual(26 + 10 + 12, len(hlib.MENUSKEY_PRESS_KEYS))
-        for key in ("A", "Z", "Alpha0", "Alpha9", "F1", "F12", "Y", "P", "K"):
+        for key, vk in (("Comma", "0xBC"), ("Period", "0xBE"), ("Slash", "0xBF")):
+            self.assertIn("case KeyCode.%s: vk = %s; return true;" % (key, vk), text)
+        self.assertEqual(26 + 10 + 12 + 3, len(hlib.MENUSKEY_PRESS_KEYS))
+        for key in ("A", "Z", "Alpha0", "Alpha9", "F1", "F12", "Y", "P", "K", "Comma", "Period", "Slash"):
             self.assertIn(key, hlib.MENUSKEY_PRESS_KEYS)
         for key in ("F13", "Space", "y", "None", "Keypad1"):
             self.assertNotIn(key, hlib.MENUSKEY_PRESS_KEYS)
