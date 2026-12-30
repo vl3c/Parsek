@@ -62,6 +62,7 @@ namespace Parsek
                     spacing = Math.Max(spacing, ladder.Later[i].LapSeconds);
                     least = Math.Max(least, 2.0 * StationLadder.MaxExtraDockedLaps * ladder.Later[i].LapSeconds);
                 }
+                spacing = Math.Max(spacing, ladder.LongestLandingSeconds);
                 // Every further leg may wait as long as the first one.
                 int legs = 1 + ladder.FurtherLegs.Length;
                 double era = (ladder.Overhead == null ? LoopEraSpacings : LoopEraSpacingsFromTheGround) * legs * spacing;
