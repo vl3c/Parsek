@@ -15,13 +15,13 @@ namespace Parsek
         internal static bool IsSame(OrbitSegment a, OrbitSegment b, double ofOrbit, double degrees, double epochSeconds)
         {
             if (a.bodyName != b.bodyName || !(Math.Abs(a.epoch - b.epoch) <= epochSeconds)
-                || !(Math.Abs(a.semiMajorAxis - b.semiMajorAxis) <= ofOrbit * Math.Abs(a.semiMajorAxis)))
+                || !(Math.Abs(a.semiMajorAxis - b.semiMajorAxis) <= ofOrbit * Math.Min(Math.Abs(a.semiMajorAxis), Math.Abs(b.semiMajorAxis))))
                 return false;
             double off = degrees * Rad;
             double[] planeA, lowA, placeA, planeB, lowB, placeB;
             Read(a, out planeA, out lowA, out placeA);
             Read(b, out planeB, out lowB, out placeB);
-            return Apart(planeA, planeB) <= off && Apart(lowA, lowB) <= ofOrbit && Apart(placeA, placeB) <= off * Length(placeA);
+            return Apart(planeA, planeB) <= off && Apart(lowA, lowB) <= ofOrbit && Apart(placeA, placeB) <= off * Math.Min(Length(placeA), Length(placeB));
         }
 
         private const double Rad = Math.PI / 180.0;

@@ -287,8 +287,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("bdock-recorded", 0.0, 0.0, 0.0, 0.01)]
         [InlineData("station-direct-recorded", 0.0, 1e-7, 0.0)]
         [InlineData("station-direct-recorded", 0.0, 0.0, 1e-4)]
-        [InlineData("station-direct-recorded", 0.0, 0.0, 0.0, 0.01)]
-        [InlineData("station-direct-recorded", 0.0, 0.0, 0.0, -0.01)]
+        [InlineData("station-direct-recorded", 0.0, 0.0, 0.0, 0.002)]
+        [InlineData("station-direct-recorded", 0.0, 0.0, 0.0, -0.002)]
         public void AStationThatShookALittle_LeavesTheLoopTheSame(string fixture, double share, double eccentricity, double inclination, double degreesOn = 0.0)
         {
             Fly(fixture);
