@@ -602,6 +602,10 @@ namespace Parsek
             public StationOrbitClass CachedClass;
             public long CachedMiss100;
             public double CachedBias10;
+            // The orbit the last build read on rails, and how often a new one replaced it.
+            public bool HaveOnRails;
+            public OrbitSegment OnRails;
+            public int OrbitChanges;
             public double CachedClassifyEpoch;
             public int CallsSinceClassify;
         }
@@ -755,7 +759,9 @@ namespace Parsek
         /// no station; else the station pid and <c>nm</c> (no meeting point), <c>G</c> (no live
         /// vessel), or the class (<see cref="StationOrbitClass"/>), then <c>@</c> the bias in steps
         /// of 0.1 s for a matching station, as last read on rails (a loaded station's bias carries physics
-        /// noise, <see cref="TokenBias"/>), then, for any class but Match, <c>~</c> the miss distance in
+        /// noise, <see cref="TokenBias"/>) and <c>#n</c> when the station came back on rails on another orbit
+        /// (<see cref="SameOrbit"/>: a push changes the period and the plane, which the plan holds too, with hardly any
+        /// change of the bias), then, for any class but Match, <c>~</c> the miss distance in
         /// whole 100 m (<see cref="RoundMissTo100m"/>; <c>-</c> when it did not propagate). The
         /// class decides a route's hold and which station a loop flies to, and the miss the route's
         /// standing reason, so a change of class, or of the miss while not Match, rebuilds the unit; a Match token stays the same
@@ -796,7 +802,17 @@ namespace Parsek
                 ? TokenBias(match.BiasSeconds, live.Packed,
                     e.HaveCachedToken && e.CachedClass == StationOrbitClass.Match ? e.CachedBias10 : double.NaN)
                 : double.NaN;
-            bool sameToken = e.HaveCachedToken
+            bool pushed = false;
+            if (live.Packed && match.Class == StationOrbitClass.Match)
+            {
+                pushed = e.HaveOnRails && !SameOrbit(e.OnRails, live.Elements, live.BodyGravParameter);
+                if (pushed)
+                    e.OrbitChanges++;
+                if (pushed || !e.HaveOnRails)
+                    e.OnRails = live.Elements;
+                e.HaveOnRails = true;
+            }
+            bool sameToken = e.HaveCachedToken && !pushed
                 && e.CachedClass == match.Class
                 && e.CachedMiss100 == miss100
                 && (e.CachedBias10 == bias10 || (double.IsNaN(e.CachedBias10) && double.IsNaN(bias10)));
@@ -805,6 +821,8 @@ namespace Parsek
                 string token = e.PidText + "=" + match.Class.ToString();
                 if (!double.IsNaN(bias10))
                     token += "@" + bias10.ToString("F1", CultureInfo.InvariantCulture);
+                if (e.OrbitChanges > 0)
+                    token += "#" + e.OrbitChanges.ToString(CultureInfo.InvariantCulture);
                 if (match.Class != StationOrbitClass.Match)
                     token += miss100 >= 0 ? "~" + miss100.ToString(CultureInfo.InvariantCulture) : "~-";
                 e.CachedToken = token;
@@ -836,6 +854,39 @@ namespace Parsek
 
         /// <summary>The step of the bias in the token.</summary>
         internal const double BiasStepSeconds = 0.1;
+
+        /// <summary>What the period may change by (seconds), and the plane and shape of the orbit (metres at its distance), and
+        /// still be the same orbit. A station that only loads and goes back on rails keeps both far closer (under 0.01 s and
+        /// 0.1 m in the test flights of 2026-12-27 to 29); a push of 1 mm/s along a low orbit, or 3 cm/s across it, does not. A
+        /// launch 100 laps ahead is then planned within half a second.</summary>
+        internal const double SamePeriodSeconds = 0.002;
+        internal const double SameShapeMeters = 10.0;
+
+        /// <summary>Is the station still on the orbit its loops were planned with? Where on it the station is, is the bias's
+        /// to say (<see cref="TokenBias"/>). False for one that does not propagate. Pure.</summary>
+        internal static bool SameOrbit(in OrbitSegment a, in OrbitSegment b, double gravParameter)
+        {
+            if (SameElements(a, b))
+                return true;
+            if (!string.Equals(a.bodyName, b.bodyName, StringComparison.Ordinal)
+                || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(a, gravParameter, out var was)
+                || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(b, gravParameter, out var now))
+                return false;
+            Shape(was, a.epoch, gravParameter, out Vector3d planeWas, out Vector3d shapeWas);
+            Shape(now, b.epoch, gravParameter, out Vector3d planeNow, out Vector3d shapeNow);
+            return Math.Abs(was.Period - now.Period) < SamePeriodSeconds
+                && (planeWas - planeNow).magnitude * was.SemiMajorAxis < SameShapeMeters
+                && (shapeWas - shapeNow).magnitude * was.SemiMajorAxis < SameShapeMeters;
+        }
+
+        // The direction the orbit goes round about, and its eccentricity vector.
+        private static void Shape(in BallisticExtrapolator.TwoBodyOrbit orbit, double ut, double gravParameter, out Vector3d plane, out Vector3d shape)
+        {
+            orbit.GetStateAtUT(ut, out Vector3d p, out Vector3d v);
+            Vector3d h = Vector3d.Cross(p, v);
+            plane = h.normalized;
+            shape = Vector3d.Cross(v, h) / gravParameter - p.normalized;
+        }
 
         // The cached miss of a Match token: never a RoundMissTo100m result, so a class change
         // to or from Match always differs.
