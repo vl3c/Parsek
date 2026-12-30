@@ -2456,3 +2456,18 @@ version = "0.0.6"
 downloadUrl = "https://github.com/PorktoberRevolution/ReStockPBR/releases/download/0.0.6/ReStockPBR_0_0_6.zip"
 sha256 = "e6166a3f70bbecff873fa3a6760f7f675b612e20c54d88eaa1ea048d0084f1be"
 gamedataFolders = ["ReStockPBR", "ReStockPlusPBR"]
+
+[contrails]
+# Contrails 1.5 (AMAYORI-git, MIT): vapour trails behind jets (todo CONTRAILS-ON-REPLAYS). The repository was
+# not seen to offer a finished zip, and the owner wants none from SpaceDock, so this one is our own build of the
+# public source at the commit in downloadUrl, read first: src/Contrails.cs compiled unchanged against stock's DLLs, with the mod's part patch,
+# settings and licence, and without its toolbar window, which needs two more mods. seedOnly: the URL is the
+# source, never the pinned zip; seed the cache from the folder that holds
+# Contrails-1.5-fe279f1-from-source.zip. 18104 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.5"
+seedOnly = true
+downloadUrl = "https://github.com/AMAYORI-git/Contrails/archive/fe279f151f5dc65e497475cf378f7d3a04aa8196.zip"
+sha256 = "e23e2d8219e22fe595cd5489ec3280b3789be4fe8907dc20334249b45b786490"
+gamedataFolders = ["Contrails"]

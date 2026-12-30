@@ -1114,6 +1114,19 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smalle
 
 ---
 
+## ~~CONTRAILS-ON-REPLAYS: with the mod Contrails, a replayed jet leaves no vapour trail where the real one did~~ [FOUND 2026-12-29 by reading the mod's source after the owner's question; mod support, visual; owner go 2026-12-29; DONE, LIVE-PROVEN 2026-12-30 by lane PP-164 (`2026-12-30_1401`)]
+
+What was built and its limits: `mod-compatibility-notes.md`, "Contrails"; the rules: `design-part-ghost-parity.md` G.7 "Contrails behind replayed jets". Nothing new is recorded and no save changes.
+
+- Code: `ContrailsBinding` (the mod by name), `GhostVisualBuilder.ContrailNozzles.cs` (the nozzles of a ghost), `GhostContrails` (which ghosts have a trail, its points, its end).
+- Test install: `modded-planes`, with our own build of the mod's public source (pin `contrails`, `seedOnly`).
+- Tests: `GhostContrailsTests`; in game the category `GhostContrails`: the watched plane beside the real one, who gets a trail and when one ends, the cost of a frame.
+- First flight 2026-12-30_1343, green: beside the real Mallard the trail has the same width (1.25 m) and place (0.1 mm off), and runs on at 25x. Parsek's own step takes 0.024 ms a frame. The mod's redraw, once a frame: 1.06 / 2.00 / 3.89 / 8.06 ms for 1 / 2 / 4 / 8 full trails in `arcade` (490 points each), 3.44 / 6.33 / 12.38 / 25.86 ms in `realistic` (1191 points each).
+- So the 8 places it had could take half of a frame at 60 fps in `arcade` and more than a whole one in `realistic`. Now `PlacesFor` gives 2000 points, at most 4 nozzles: 4 in `arcade`, 1 in `realistic`, and the first ship always all of its own, which costs what the real plane costs.
+- Second flight 2026-12-30_1401, green with that number: the two nearest twin jets have trails in `arcade`, the watched one alone in `realistic`; the redraw at 4 trails took 3.81 ms in `arcade`, 11.26 ms in `realistic`.
+
+---
+
 ## ~~LOSKET-MARKS-ON-REPLAYS: with the mod Losket, a replayed ship stays clean where the real one was scorched, sooty or dusty~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question; mod support, visual; owner go 2026-12-28 "Yes, all three marks"; DONE, LIVE-PROVEN 2026-12-29 by lane PP-151 (`2026-12-29_1215`)]
 
 What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing new is recorded and no save changes.
