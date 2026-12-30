@@ -393,15 +393,19 @@ namespace Parsek
             }
         }
 
+        // Only on an orbit of the same lap is a ship round again when the clock is: a second one that circles further out goes back
+        // on its own path with every lap.
         private bool FliesOneOrbitAllLap(int index, ClockPart laps, List<double> changes)
         {
             ShownAt first = LookAt(index, laps.FromUT + EdgeSeconds);
+            if (first.IsDrawn && !(first.On.HasValue && Math.Abs(Math.IEEERemainder(laps.LapSeconds, LapSeconds(first.On.Value))) < SameSeconds))
+                return false;
             foreach (double change in changes)
             {
                 double ut = laps.FromUT + (change - laps.HeadUT);
                 if (ut <= laps.FromUT + 2.0 * EdgeSeconds || ut >= laps.FromUT + laps.LapSeconds - 2.0 * EdgeSeconds)
                     continue;
-                if (first.IsDrawn && !first.On.HasValue || !IsSame(first, LookAt(index, ut - EdgeSeconds), out Going before) || before != Going.On
+                if (!IsSame(first, LookAt(index, ut - EdgeSeconds), out Going before) || before != Going.On
                     || !IsSame(first, LookAt(index, ut + EdgeSeconds), out Going after) || after != Going.On)
                     return false;
             }
