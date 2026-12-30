@@ -4848,7 +4848,7 @@ Gates: `RaceMessagesTests`, `RaceEndNoticesTests`, `RaceBoardPresentationTests`,
 
 What: under `Ends on` stand `Never`, `1 week`, `1 month` and `3 months` on the first Create page, and the same without `Never` on the page of a new stage. A button writes the date into
 the field, where it can still be changed: the first 20:00 that is at least a week, a month or three months and one hour ahead (`RaceSetupText.EndIn`; the hour keeps a week long enough where the
-clocks go forward on the way). The first Create page is one row higher (560) and scrolls on a 1080p screen at UI Scale 2, where it just fitted before.
+clocks go forward on the way). The first Create page is one row higher (562) and scrolls on a 1080p screen at UI Scale 2, where it just fitted before.
 
 Owed: RACE-21 and RACE-57 photograph both pages, also at UI Scale 1.5 and 2.
 
