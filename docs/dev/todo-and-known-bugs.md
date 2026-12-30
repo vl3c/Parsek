@@ -21,6 +21,11 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~PROVISION-KEEPS-REMOVED-MODS: a test copy keeps the mods that were taken out of its profile~~ [FOUND 2026-12-29 by lane PP-170, INVALID twice; test tooling; FIXED 2026-12-30, unit tests]
+
+- `provision.py` added what the profile names and never looked at the rest of GameData, so KSP loaded ProbesBeforeCrew and CommunityTechTree in `modded-scrapyard`, whose profile had dropped both.
+- Fix: a provision refuses (`EC-17`) a copy that holds a mod the profile does not name, before it writes to the game, and names the folders. It moves and deletes nothing. `provision.py --check-leftovers` lists them for every copy (`docs/dev/design-autotest-stack-setup.md`, EC-17).
+
 ## LANDED-ROVER-HOST-BREAKS-WHEELS-AT-LOAD: the test save `miner-rover-landed` sometimes drops its rover hard when it loads [FOUND 2026-12-29 by lane RLH-9, red on run `2026-12-29_2124`; test tooling, low; OPEN]
 
 - One second after the load the parked Mining Rover hits the ground at 41 to 56 m/s by stock's own count ("damaged wheel", four lines), then hops between LANDED and FLYING about 50 times a second. The lane's commit falls into a hop, so the flight ends as SubOrbital and no ship is due back; every missing line follows from that.
