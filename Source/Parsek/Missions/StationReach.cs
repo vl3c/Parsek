@@ -202,7 +202,7 @@ namespace Parsek
             {
                 Ship = ship, Orbits = ship.OrbitSegments,
                 Body = new BodyRotation { BodyName = meeting.BodyName, Radius = live.BodyRadius, GravParameter = live.BodyGravParameter },
-                LowestRadius = lowest, StartUT = meeting.UT, EndUT = partsUT, UntilUT = untilUT, Now = now, Then = then, Limits = limits,
+                LowestRadius = lowest, StartUT = meeting.UT, EndUT = partsUT, UntilUT = untilUT, Now = now, Then = then, Limits = limits, PlainSearchOnly = true,
             }, out _);
             return coast != null && coast.CostMetersPerSecond <= most ? coast.CostMetersPerSecond : double.NaN;
         }

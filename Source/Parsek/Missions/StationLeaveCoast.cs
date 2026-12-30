@@ -52,6 +52,9 @@ namespace Parsek
             internal SpeedLimits Limits;
             /// <summary>Whether a ship that no coast brings back to its own path slides over to it.</summary>
             internal bool MaySlide;
+            /// <summary>Whether a burn right after the undock is enough to look at: what the reach of a ship is judged by, about once a
+            /// second beside a station that moves (<see cref="StationReach"/>).</summary>
+            internal bool PlainSearchOnly;
         }
 
         // One aimed coast, of the recorded path.
@@ -150,7 +153,7 @@ namespace Parsek
                 if (cost <= StationApproachCoast.CheapMetersPerSecond)
                     break;
             }
-            if (best == null)
+            if (best == null && !ask.PlainSearchOnly)
                 best = SearchBurnTimes(ask, coasts, back, leaves, out cost);
             if (best != null)
                 return new StationLeaveCoast(ask, best, free, cost);
