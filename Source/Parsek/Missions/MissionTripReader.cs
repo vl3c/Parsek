@@ -93,7 +93,7 @@ namespace Parsek
         /// The trip of the tree's recordings that <paramref name="memberWindows"/> (indices into
         /// <paramref name="committed"/>) draws; members of another tree are left out. Null when the
         /// tree has no drawn recording of the mission's own ships. With <paramref name="partsDocksBackBy"/> a dock back at
-        /// one station after a flight to another body is a stop of its own (<see cref="TripTiming.PartsDocksBackAt"/>).
+        /// one station after a flight to another body, or to the ground from between two stations, is a stop of its own (<see cref="TripTiming.PartsDocksBackAt"/>).
         /// </summary>
         internal static MissionTrip Read(
             RecordingTree tree,
@@ -287,7 +287,8 @@ namespace Parsek
             MissionTripStop last = trip.Stops.Count > 0 ? trip.Stops[trip.Stops.Count - 1] : null;
             string home = null, away = null;
             bool again = last != null && ReferenceEquals(last.Station, station);
-            bool comesBack = again && FlewToAnotherBody(bp, last.UndockUT, out home, out away) && TripTiming.PartsDocksBackAt(partsDocksBackBy, home);
+            bool comesBack = again && (FlewToAnotherBody(bp, last.UndockUT, out home, out away) || (LeftAnotherStation(trip, station) && CameDown(bp, last.UndockUT)))
+                && TripTiming.PartsDocksBackAt(partsDocksBackBy, home);
             if (again && !comesBack)
             {
                 last.Docks++;
@@ -317,12 +318,33 @@ namespace Parsek
             home = away = null;
             if (partsDocksBackBy == null || double.IsNaN(sinceUT))
                 return false;
+            foreach (Recording rec in FlownTo(dock, sinceUT))
+                for (int i = (rec.OrbitSegments?.Count ?? 0) - 1; i >= 0 && rec.OrbitSegments[i].endUT > sinceUT; i--)
+                    if (!string.Equals(home = home ?? rec.OrbitSegments[i].bodyName, away = rec.OrbitSegments[i].bodyName, StringComparison.Ordinal))
+                        return true;
+            return false;
+        }
+
+        // It was on the ground since `sinceUT`: it goes up again when the station passes over it as it did, and on the way down it
+        // came from where another station had brought it.
+        private bool CameDown(BranchPoint dock, double sinceUT)
+        {
+            foreach (Recording rec in FlownTo(dock, sinceUT))
+                foreach (TrackSection at in rec.TrackSections ?? new List<TrackSection>())
+                    if (at.startUT > sinceUT && (at.environment == SegmentEnvironment.SurfaceStationary || at.environment == SegmentEnvironment.SurfaceMobile))
+                        return true;
+            return false;
+        }
+
+        private static bool LeftAnotherStation(MissionTrip trip, MissionTripStation station)
+            => (trip.StartStation != null && !ReferenceEquals(trip.StartStation, station)) || trip.Stops.Exists(s => !ReferenceEquals(s.Station, station));
+
+        // The own ship's recordings that end at the dock, the last one first, back to `sinceUT`.
+        private IEnumerable<Recording> FlownTo(BranchPoint dock, double sinceUT)
+        {
             foreach (Recording parent in RecordingsOf(dock.ParentRecordingIds))
                 for (Recording rec = ContentsOf(parent).Own ? parent : null; rec != null && rec.EndUT > sinceUT; rec = BeforeIt(rec))
-                    for (int i = (rec.OrbitSegments?.Count ?? 0) - 1; i >= 0 && rec.OrbitSegments[i].endUT > sinceUT; i--)
-                        if (!string.Equals(home = home ?? rec.OrbitSegments[i].bodyName, away = rec.OrbitSegments[i].bodyName, StringComparison.Ordinal))
-                            return true;
-            return false;
+                    yield return rec;
 
             Recording BeforeIt(Recording rec)
                 => RecordingsOf(Find(rec.ParentBranchPointId)?.ParentRecordingIds).Find(p => p.StartUT < rec.StartUT && ContentsOf(p).Own)

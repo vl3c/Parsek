@@ -29,6 +29,8 @@ namespace Parsek
         // stretch alone (seconds): a handful of steps settles it.
         private const int PassSteps = 12;
         private const double PassSettledSeconds = 1e-6;
+        private const int ExactPassSteps = 40;
+        private const double MostTimesTheMeanMove = 20.0;
         private const double ExactPassSeconds = 1e-3;
 
         // A station farther round its orbit than this from the meeting point is first brought there by its
@@ -305,6 +307,14 @@ namespace Parsek
         /// off its even step by more than the station may be late.</summary>
         internal bool MetWheneverItPasses { get; set; }
 
+        /// <summary>The same station, <see cref="MetWheneverItPasses"/>. Pure.</summary>
+        internal StationOverhead MetAtAnyPass()
+        {
+            var other = (StationOverhead)MemberwiseClone();
+            other.MetWheneverItPasses = true;
+            return other;
+        }
+
         // Further off than this share of a lap it is the pass of another step.
         private const double MostOffAnEvenStep = 0.25;
 
@@ -324,14 +334,22 @@ namespace Parsek
         internal bool TryReadExactPass(long step, out double offsetSeconds)
         {
             offsetSeconds = step * PeriodSeconds - BiasSeconds;
-            for (int i = 0; i < PassSteps; i++)
+            double before = double.NaN, leftoverBefore = double.NaN;
+            for (int i = 0; i < (MetWheneverItPasses ? ExactPassSteps : PassSteps); i++)
             {
                 double leftover = LeftoverOrNaN(offsetSeconds);
                 if (!(MetWheneverItPasses ? Math.Abs(leftover) <= MostOffAnEvenStep * PeriodSeconds : IsInTime(leftover)))
                     return false;
                 if (Math.Abs(leftover) <= PassSettledSeconds)
                     return true;
-                offsetSeconds -= leftover * CatchUp;
+                double move = -leftover * CatchUp, read = -leftover * (offsetSeconds - before) / (leftover - leftoverBefore);
+                // Two orbits of nearly the same lap run ahead of each other and fall behind by as much as they drift apart: the
+                // mean rate then never settles, the rate read off the last two places does.
+                if (i >= PassSteps && read * move > 0.0 && Math.Abs(read) < MostTimesTheMeanMove * Math.Abs(move))
+                    move = read;
+                before = offsetSeconds;
+                leftoverBefore = leftover;
+                offsetSeconds += move;
             }
             return false;
         }

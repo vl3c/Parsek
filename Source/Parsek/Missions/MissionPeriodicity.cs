@@ -4340,7 +4340,7 @@ namespace Parsek
         internal bool LaunchRetimesCoast(long cycleIndex)
             => LaunchRetimesCoastToStation(cycleIndex)
                 || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
-                    && (l.Later != null || l.UndockWaits != null));
+                    && (l.Later != null || l.UndockWaits != null || l.Meeting?.Changes.Length > 0));
 
         /// <summary>The same for what lies before the dock the launches are timed to: later waits, a changed stay at that
         /// station, and the wait for a landing after its last station, leave the way to it as it was.</summary>
