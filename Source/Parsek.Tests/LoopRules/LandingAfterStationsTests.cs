@@ -124,6 +124,25 @@ namespace Parsek.Tests.LoopRules
             Assert.True(after.Unit.RelaunchSchedule.LandsAfterItsStations);
         }
 
+        // catches: the wait for the landing counted by the stations' recorded laps when a push of up to 5 m/s made them longer.
+        [Theory]
+        [InlineData("two stations")]
+        [InlineData("three stations")]
+        public void WithItsStationsPushed_TheLandingIsExactToo(string flight)
+        {
+            LoopFlight l = Play(flight);
+            foreach (uint pid in world.StationPids.Where(p => !world.StationOnSurface(p)).ToList())
+                world.BurnStation(pid, l.NowUT, 5.0, 0.0, 0.0);
+            LoopFlight.ForgetBuilds();
+            l.Rebuild();
+            Assert.True(l.Unit.RelaunchSchedule.LandsAfterItsStations);
+            AuditResult audit = RuleAudit.Run(l, 3);
+            Assert.Equal(3, audit.Launches.Count);
+            Assert.NotEmpty(audit.Of(LoopEventKind.Landing));
+            Assert.All(audit.Of(LoopEventKind.Dock).Concat(audit.Of(LoopEventKind.Landing)), r => Assert.InRange(r.MissMeters, 0.0, 5.0));
+            Assert.InRange(audit.WorstJump, 0.0, 20.0);
+        }
+
         // catches: the calculated check calling it a fault that the map shows only the station while the ship is docked at it, and
         // passing a map that hides the ship at any other time.
         [Theory]
