@@ -277,6 +277,16 @@ namespace Parsek.Tests
         public void WithoutFourSavedPairsOnBoard_NothingSinks(string saved)
             => Assert.False(Plan(Caught(saved)).Holds);
 
+        // A rival's file may name very many parts, and this runs in one frame: going through all of them for each took minutes.
+        [Fact]
+        public void AVeryLongList_IsReadOnce()
+        {
+            ConfigNode[] parts = Caught(Pairs).Concat(Enumerable.Range(0, 50000).Select(i => Part((uint)(1000 + i), 1))).ToArray();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Assert.Equal(50007, Plan(parts).CaughtParts.Count);
+            Assert.True(clock.Elapsed.TotalSeconds < 5.0, clock.Elapsed.ToString());
+        }
+
         // After a release the pairs stay saved, but the booster is a ship of its own.
         [Fact]
         public void AnEmptyNet_HasItsCablesAtHome()

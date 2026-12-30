@@ -103,6 +103,7 @@ namespace Parsek
         /// </summary>
         private static void BuildRecoveryNets(PendingGhostVisualBuild build)
         {
+            Dictionary<int, List<int>> children = null;
             for (int i = 0; i < build.partNodes.Length; i++)
             {
                 if (GhostConfigurableTank.FindModule(build.partNodes[i], ModPartModuleTable.RecoveryNetModuleName) == null)
@@ -110,7 +111,8 @@ namespace Parsek
                 string partName = TryExtractPartName(build.partNodes[i].GetValue("name") ?? build.partNodes[i].GetValue("part"));
                 Transform ship = GhostPartOf(build, i);
                 RecoveryNetPlan plan = ship == null ? null : GhostRecoveryNet.Resolve(
-                    build.partNodes, i, ResolveAvailablePart(partName)?.partConfig);
+                    build.partNodes, i, ResolveAvailablePart(partName)?.partConfig,
+                    children = children ?? GhostRecoveryNet.ChildrenOf(build.partNodes));
                 if (plan == null) continue;
                 RecoveryNetGhost net = BuildRecoveryNet(build, plan, ship, partName);
                 net.Pose(0.0);

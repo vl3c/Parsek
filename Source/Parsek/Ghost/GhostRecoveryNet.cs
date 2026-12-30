@@ -52,7 +52,9 @@ namespace Parsek
         /// <summary>The first two cables run along X and stand off in Z, the other two the other way round.</summary>
         internal static bool RunsAlongX(int cable) => cable < 2;
 
-        internal static RecoveryNetPlan Resolve(ConfigNode[] parts, int netIndex, ConfigNode netConfig)
+        /// <param name="children">What <see cref="ChildrenOf"/> says of the parts, for a caller that asks for more than one net.</param>
+        internal static RecoveryNetPlan Resolve(ConfigNode[] parts, int netIndex, ConfigNode netConfig,
+            Dictionary<int, List<int>> children = null)
         {
             ConfigNode module = GhostConfigurableTank.FindModule(netConfig, ModPartModuleTable.RecoveryNetModuleName);
             if (module == null || parts == null || netIndex < 0 || netIndex >= parts.Length) return null;
@@ -69,11 +71,13 @@ namespace Parsek
             plan.Sink = plan.CableDrop;
             Dictionary<uint, int> pairs = ParsePairs(saved?.GetValue("hookRopePairs"));
             if (pairs == null) return plan;
-            string[] extra = (saved.GetValue("animatedExtraHookIds") ?? "").Split(',');
-            for (int i = 0; i < parts.Length; i++)
+            var extra = new HashSet<string>((saved.GetValue("animatedExtraHookIds") ?? "").Split(','));
+            children = children ?? ChildrenOf(parts);
+            if (!children.TryGetValue(netIndex, out List<int> held)) return plan;
+            foreach (int i in held)
             {
-                if (i == netIndex || ParentOf(parts, i) != netIndex || !IsHook(parts[i])) continue;
-                List<int> caught = Subtree(parts, i);
+                if (i == netIndex || !IsHook(parts[i])) continue;
+                List<int> caught = Subtree(children, i);
                 List<KeyValuePair<int, int>> hooks = HooksOf(parts, caught, pairs, extra);
                 if (hooks == null) continue;
                 plan.CaughtParts = caught;
@@ -86,7 +90,7 @@ namespace Parsek
         /// <summary>The caught hooks, or null unless all four paired ones are there: the module then leaves
         /// the booster as it is.</summary>
         private static List<KeyValuePair<int, int>> HooksOf(
-            ConfigNode[] parts, List<int> caught, Dictionary<uint, int> pairs, string[] extra)
+            ConfigNode[] parts, List<int> caught, Dictionary<uint, int> pairs, HashSet<string> extra)
         {
             var hooks = new List<KeyValuePair<int, int>>();
             int paired = 0;
@@ -97,7 +101,7 @@ namespace Parsek
                 bool holds = uint.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint pid)
                     && pairs.ContainsKey(pid);
                 if (holds) paired++;
-                else if (Array.IndexOf(extra, id) < 0 && !StandsOut(parts[i])) continue;
+                else if (!extra.Contains(id) && !StandsOut(parts[i])) continue;
                 hooks.Add(new KeyValuePair<int, int>(i, holds ? pairs[pid] : -1));
             }
             return paired == CableCount ? hooks : null;
@@ -110,16 +114,29 @@ namespace Parsek
             => GhostConfigurableTank.Number(
                 GhostConfigurableTank.FindModule(part, "ModuleAnimateGeneric")?.GetValue("animTime"), 0f) > 0.99f;
 
-        private static int ParentOf(ConfigNode[] parts, int index)
-            => GhostConfigurableTank.Whole(parts[index].GetValue("parent"), -1);
+        /// <summary>The parts that hang on each part, read once: a rival's file may name very many.</summary>
+        internal static Dictionary<int, List<int>> ChildrenOf(ConfigNode[] parts)
+        {
+            var children = new Dictionary<int, List<int>>();
+            for (int i = 0; i < parts.Length; i++)
+            {
+                int parent = GhostConfigurableTank.Whole(parts[i].GetValue("parent"), -1);
+                if (!children.TryGetValue(parent, out List<int> of))
+                    children.Add(parent, of = new List<int>());
+                of.Add(i);
+            }
+            return children;
+        }
 
         /// <summary>A part and everything that hangs on it, itself first.</summary>
-        internal static List<int> Subtree(ConfigNode[] parts, int root)
+        private static List<int> Subtree(Dictionary<int, List<int>> children, int root)
         {
             var result = new List<int> { root };
+            var seen = new HashSet<int> { root };
             for (int at = 0; at < result.Count; at++)
-                for (int i = 0; i < parts.Length; i++)
-                    if (ParentOf(parts, i) == result[at] && !result.Contains(i)) result.Add(i);
+                if (children.TryGetValue(result[at], out List<int> of))
+                    foreach (int i in of)
+                        if (seen.Add(i)) result.Add(i);
             return result;
         }
 
