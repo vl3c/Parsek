@@ -1,0 +1,161 @@
+schema = 1
+id = "KAC-2-kerbal-alarm-clock-alarms"
+# =====================================================================================
+# KAC-2: A REWIND KEEPS EVERY ALARM OF KERBAL ALARM CLOCK, AND A TIME JUMP STOPS AT ONE.
+# AUTHORED 2026-12-30 (todo DESIGN-REVIEW-2026-12-23, X1-G3 and X1-G4; flight recorder design 14.1
+# and 14.6.1; docs/dev/mod-compatibility-notes.md "Kerbal Alarm Clock - its alarms").
+#
+# THE HOST. RF-34's `lab-lko-tender-rcs` (UT 355.83, the lab LABX Orbital Lab, pid 2200110055), on
+# `modded-parts`, which pins the mod.
+#
+# THE ACT, RF-34's with the mod's own list. One alarm before the recording and three during it: one
+# that rings in the flight, one for later, one on the ship. Rewind to Launch: all four at once, the
+# one that rang armed again, the ship's naming a ship that is not there. The replay runs out in the
+# Tracking Station: the armed one rings again, the ship is back under a new guid and its alarm
+# names it. A save and a load keep the list. Then one in-game cell at the Space Center
+# (KerbalAlarmClockJump), H84's: a Warp to Time runs past an alarm that does nothing, ends 1 s
+# before one that stops warp, which the mod rings, and goes on when asked again.
+#
+# WHAT IT WOULD SHOW WITHOUT THE CHANGE. The save the rewind lands in holds one alarm of the four,
+# and the jump goes past the alarm.
+#
+# NUMBERS. RF-34's, 16 s later: the load through the Space Center (so that the mod's scenario
+# module joins a save made without it) may cost some seconds. The alarms are 30, 3000, 4000 and
+# 5000 s after they are set: UT 406 is inside the flight, the rest far past the jump to about 700.
+#
+# NOT HERE. A contract's alarm (needs a career), repeating alarms and a replay ship's alarm: unit
+# tests (KerbalAlarmClockAlarmsTests). Re-Fly and Discard Re-fly run the same capture and merge
+# (RF-35, RF-36 for the stock list).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: RF-34 flies without the
+# mod, KAC-1 records nothing it rewinds; both halves share one flight here. 2 explicit-UT waits.
+# 3 no other dwell. 4/5 no burns, no coasts. 6 retry "none". 7 exact count 1. 8 tier operator
+# (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "On the orbiting lab with Kerbal Alarm Clock: one alarm of the mod before the recording and three during it; after Rewind to Launch all four stand in its list at once, the one that rang rings again and the ship's names the ship once it is back; then a Warp to Time at the Space Center stops one second before an alarm of the mod that stops warp and goes on when asked again."
+instanceProfile = "modded-parts"
+tags = ["KAC-2", "kerbal-alarm-clock", "modded-parts", "alarms", "rewind", "rewind-to-launch", "end-spawn",
+        "tracking-station", "time-jump", "ingame-batch", "kerbin", "science-mode", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them.
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # ---- one alarm before the recording, so the rewind save holds it ----
+  { cmd = "Alarms", args = { op = "add", title = "kac2-before", dt = "4000", clock = "kac" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "375.2", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  # ---- three set during the flight: one that rings in it, one for later, one on the ship ----
+  { cmd = "Alarms", args = { op = "add", title = "kac2-rings", dt = "30", clock = "kac" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "add", title = "kac2-later", dt = "5000", clock = "kac" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "add", title = "kac2-ship", dt = "3000", ship = "active", clock = "kac" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "436", maxRate = "50" }, expect = "OK", budget = 240 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "kac2-committed" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "list", clock = "kac" }, expect = "OK" },
+  # ---- the rewind: all four at once, the ship's without its ship ----
+  { cmd = "MissionMark", args = { label = "kac2-rewind" }, expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "kac2-rewound" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "list", clock = "kac" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "kac2-replay" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "456", maxRate = "50" }, expect = "OK", budget = 240 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "471", maxRate = "1" }, expect = "OK", budget = 120 },
+  # ---- the ship is back: its alarm names it again, and the one of UT 406 rang again ----
+  { cmd = "MissionMark", args = { label = "kac2-back" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "list", clock = "kac" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "kac2-after" }, expect = "OK", budget = 120 },
+  # ---- a plain load keeps the save's list; the jump at the Space Center stops at an alarm ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "kac2-after", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "kac2-loaded" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "list", clock = "kac" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "kac2-jump" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "KerbalAlarmClockJump" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "scene-ts", "warp-1x", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RF-34's: the docked pair is one ship, recorded once.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[KerbalAlarmClock\\] Kerbal Alarm Clock found: version=",
+  # --- before: all four, one rang, one on the ship ---
+  "(?s)MISSIONMARK label=kac2-committed (?:(?!MISSIONMARK label=kac2-rewind ).)*?alarms entry title='kac2-before' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=0 ship=none node=false triggered=false clock=kac",
+  "(?s)MISSIONMARK label=kac2-committed (?:(?!MISSIONMARK label=kac2-rewind ).)*?alarms entry title='kac2-rings' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=0 ship=none node=false triggered=true clock=kac",
+  "(?s)MISSIONMARK label=kac2-committed (?:(?!MISSIONMARK label=kac2-rewind ).)*?alarms entry title='kac2-later' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=0 ship=none node=false triggered=false clock=kac",
+  "(?s)MISSIONMARK label=kac2-committed (?:(?!MISSIONMARK label=kac2-rewind ).)*?alarms entry title='kac2-ship' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=2200110055 ship=here node=false triggered=false clock=kac",
+  # --- the rewind save holds one of them, the rest are the player's of now ---
+  "(?s)MISSIONMARK label=kac2-rewind (?:(?!MISSIONMARK label=kac2-rewound ).)*?\\[Alarms\\] Rewind: live Kerbal Alarm Clock alarms captured: alarms=4 fromReplayShips=0",
+  "(?s)MISSIONMARK label=kac2-rewind (?:(?!MISSIONMARK label=kac2-rewound ).)*?\\[Alarms\\] Rewind: Kerbal Alarm Clock alarms merged: total=4 saveOnly=0 both=1 nowOnly=3 armedAgain=1 shipChanged=0 onContract=0 repeatsLeftOut=0 landingUT=3[56][0-9]\\.",
+  "(?s)MISSIONMARK label=kac2-rewound (?:(?!MISSIONMARK label=kac2-replay ).)*?alarms entry title='kac2-before' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=0 ship=none node=false triggered=false clock=kac",
+  "(?s)MISSIONMARK label=kac2-rewound (?:(?!MISSIONMARK label=kac2-replay ).)*?alarms entry title='kac2-rings' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=0 ship=none node=false triggered=false clock=kac",
+  "(?s)MISSIONMARK label=kac2-rewound (?:(?!MISSIONMARK label=kac2-replay ).)*?alarms entry title='kac2-later' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=0 ship=none node=false triggered=false clock=kac",
+  "(?s)MISSIONMARK label=kac2-rewound (?:(?!MISSIONMARK label=kac2-replay ).)*?alarms entry title='kac2-ship' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=0 ship=missing node=false triggered=false clock=kac",
+  # --- THE SUBJECT: the ship comes back and its alarm finds it, the armed one rings again ---
+  "(?s)MISSIONMARK label=kac2-replay (?:(?!MISSIONMARK label=kac2-back ).)*?\\[Alarms\\] Kerbal Alarm Clock alarm points at its ship again: alarmId=[0-9a-f]{32} guid [0-9a-f-]{36} -> [0-9a-f-]{36}",
+  "(?s)MISSIONMARK label=kac2-back (?:(?!MISSIONMARK label=kac2-loaded ).)*?alarms entry title='kac2-rings' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=0 ship=none node=false triggered=true clock=kac",
+  "(?s)MISSIONMARK label=kac2-back (?:(?!MISSIONMARK label=kac2-loaded ).)*?alarms entry title='kac2-ship' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=[1-9][0-9]* ship=here node=false triggered=false clock=kac",
+  "(?s)MISSIONMARK label=kac2-loaded (?:(?!MISSIONMARK label=kac2-jump ).)*?alarms entry title='kac2-ship' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=[1-9][0-9]* ship=here node=false triggered=false clock=kac",
+  "(?s)MISSIONMARK label=kac2-loaded (?:(?!MISSIONMARK label=kac2-jump ).)*?alarms complete: op=list count=4 title='' clock=kac",
+  # --- the jump ---
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=KerbalAlarmClockJump scene=SPACECENTER",
+  "\\[Parsek\\]\\[INFO\\]\\[JumpAlarm\\] Jump end \\(Warp to Time\\): now=[0-9.]+ requested=[0-9.]+ alarms=6 stop=alarm end=[0-9.]+ alarmUT=[0-9.]+ alarmId=kac-[0-9a-f]{32} title='kac stop'",
+  "Kerbal Alarm Clock jump: from=[0-9.]+ alarm=[0-9.]+ stoppedAt=[0-9.]+ secondWarpTo=[0-9.]+ target=[0-9.]+",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Kerbal Alarm Clock has another shape than the version read",
+  "Kerbal Alarm Clock alarms failed",
+  "alarms of Kerbal Alarm Clock failed",
+  "the loaded game has no Kerbal Alarm Clock",
+  "Kerbal Alarm Clock alarms not checked",
+  "alarm list could not be read",
+  "alarms (?:rejected|error)",
+  "warptout refused",
+  "invokerewindtolaunch (?:refused|failed)",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[runtime]
+# Three loads and the rewind 300 each, the batch 300, two rails waits 240, the start 180, the other
+# waits, the commit, the scene change and the saves 120 each.
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

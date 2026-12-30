@@ -6259,16 +6259,19 @@ a load or a merge journal is in flight:
   `maneuver` adds a zero delta-v node to the active ship and sets stock's maneuver alarm a minute
   before it. One title names one alarm.
 - `op=delete title=<text>`; `op=list [title=<text>]`.
+- `clock=kac` on any of the three (default `stock`): the list of the mod Kerbal Alarm Clock (lane KAC-2),
+  `type=raw` only. Its `alarmId` is the mod's own, `pid` is read back from the launch guid the alarm names,
+  and its lines end in `clock=kac`. `-no-alarm-clock` when the mod is not installed.
 
 OK payload `op count` and, for the alarm `title=` names, `alarmId type ut pid ship node triggered`:
 `ship` is `none` (the alarm names no ship), `missing` (it names one that is not in the world) or
 `here`; `node=true` when stock's maneuver alarm holds its node, which stock looks for on the active
 ship only. Lines `alarms entry title='...'` (one for each alarm in the list) and `alarms complete:`.
 REJECTED `alarms-op-arg-missing`, `-op-arg-invalid`, `-title-arg-missing`, `-dt-arg-invalid`,
-`-type-arg-invalid`, `-ship-arg-invalid` (deterministic), `-no-alarm-clock`, `-title-taken`,
+`-type-arg-invalid`, `-ship-arg-invalid`, `-clock-arg-invalid` (deterministic), `-no-alarm-clock`, `-title-taken`,
 `-title-not-found`, `-no-active-ship`, `-no-node-solver`; ERROR `alarms-add-failed`. Pure half
-`TestCommandAlarms`, applier `ParsekTestCommandAddon.Alarms.cs`, xUnit `TestCommandAlarmsTests`,
-mirrored by `AlarmsSourceSyncTests`.
+`TestCommandAlarms`, applier `ParsekTestCommandAddon.Alarms.cs` (the mod's list: `KerbalAlarmClockTestList`), xUnit
+`TestCommandAlarmsTests`, mirrored by `AlarmsSourceSyncTests`.
 
 #### KrashPractice (additive; a KRASH practice flight started, restarted, ended)
 

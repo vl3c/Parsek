@@ -540,6 +540,11 @@ default = "save"
 reason = "Replace installs the save's alarm ships on every load kind (LoadAlarmShips) and resets the tick state with them"
 
 [[type]]
+name = "Parsek.KerbalAlarmClockAlarms"
+default = "process"
+reason = "the time of the last once-a-second look, by the PC clock: a load leaves it at most one second late"
+
+[[type]]
 name = "Parsek.DamagedShips"
 default = "save"
 reason = "Replace installs the save's damaged ships on every load kind (LoadDamagedShips)"

@@ -130,7 +130,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # KerBalloons, Feline Utility Rovers, Orbital Material Science, Haystack, Tracking Station Evolved, Crew Manifest, FreeIva, Ship Manifest and TRP-Hire, the host of the
 # mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105, PP-116,
 # PP-124 and PP-125,
-# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of KAC-1, of PP-120, of BLN-1,
+# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of KAC-1 and KAC-2, of PP-120, of BLN-1,
 # of PP-132, of PP-133 and of CRM-1 to CRM-3
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
@@ -1535,7 +1535,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #   Alarms op=add title= dt=<seconds> [type=raw|maneuver] [ship=active|none] | op=delete
     #     title= | op=list [title=], FLIGHT / Space Center / Tracking Station, SINGLE-PHASE,
     #     default 60 s: alarms of the stock Alarm Clock added, deleted and read. OK `op= count=`
-    #     and, for a named alarm, `alarmId= type= ut= pid= ship= node= triggered=`.
+    #     and, for a named alarm, `alarmId= type= ut= pid= ship= node= triggered=`. With
+    #     clock=kac the list of the mod Kerbal Alarm Clock in place of stock's (lane KAC-2).
     #     World-mutating.
     "Alarms",
 )
@@ -7041,15 +7042,17 @@ ALARMS_VERB = "Alarms"
 ALARMS_OPS: Tuple[str, ...] = ("add", "delete", "list")
 # The keys each op reads.
 ALARMS_OP_KEYS: Dict[str, Tuple[str, ...]] = {
-    "add": ("op", "title", "dt", "type", "ship"), "delete": ("op", "title"), "list": ("op", "title"),
+    "add": ("op", "title", "dt", "type", "ship", "clock"), "delete": ("op", "title", "clock"),
+    "list": ("op", "title", "clock"),
 }
 ALARMS_TYPES: Tuple[str, ...] = ("raw", "maneuver")
 ALARMS_SHIPS: Tuple[str, ...] = ("active", "none")
+ALARMS_CLOCKS: Tuple[str, ...] = ("stock", "kac")
 ALARMS_REASONS: Tuple[str, ...] = (
     "alarms-op-arg-missing", "alarms-op-arg-invalid", "alarms-title-arg-missing",
     "alarms-dt-arg-invalid", "alarms-type-arg-invalid", "alarms-ship-arg-invalid",
     "alarms-no-alarm-clock", "alarms-title-taken", "alarms-title-not-found",
-    "alarms-no-active-ship", "alarms-no-node-solver",
+    "alarms-no-active-ship", "alarms-no-node-solver", "alarms-clock-arg-invalid",
 )
 ALARMS_ERROR_REASONS: Tuple[str, ...] = ("alarms-add-failed",)
 
@@ -7390,6 +7393,10 @@ def validate_alarms_step(index: int, step_args: Dict) -> List[str]:
         return [error("op", "%r is not one of %s" % (op, ", ".join(ALARMS_OPS)),
                       "alarms-op-arg-invalid")]
     errors: List[str] = []
+    clock = str(step_args.get("clock") or "stock")
+    if clock not in ALARMS_CLOCKS:
+        errors.append(error("clock", "%r is not one of %s" % (clock, ", ".join(ALARMS_CLOCKS)),
+                            "alarms-clock-arg-invalid"))
     if op != "list" and str(step_args.get("title") or "") == "":
         errors.append(error("title", "op=%s REQUIRES it" % op, "alarms-title-arg-missing"))
     if op == "add":
@@ -7401,9 +7408,9 @@ def validate_alarms_step(index: int, step_args: Dict) -> List[str]:
             errors.append(error("dt", "%r is not a positive number of seconds"
                                 % (step_args.get("dt"),), "alarms-dt-arg-invalid"))
         kind = str(step_args.get("type") or "raw")
-        if kind not in ALARMS_TYPES:
-            errors.append(error("type", "%r is not one of %s" % (kind, ", ".join(ALARMS_TYPES)),
-                                "alarms-type-arg-invalid"))
+        if kind not in ALARMS_TYPES or (clock == "kac" and kind == "maneuver"):
+            errors.append(error("type", "%r is not one of %s, or is none of clock=%s"
+                                % (kind, ", ".join(ALARMS_TYPES), clock), "alarms-type-arg-invalid"))
         ship = str(step_args.get("ship") or "")
         if ship != "" and (ship not in ALARMS_SHIPS or (kind == "maneuver" and ship == "none")):
             errors.append(error("ship", "%r with type=%s" % (ship, kind), "alarms-ship-arg-invalid"))
@@ -16596,6 +16603,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "alarms-dt-arg-invalid": "driver-arg",
     "alarms-type-arg-invalid": "driver-arg",
     "alarms-ship-arg-invalid": "driver-arg",
+    "alarms-clock-arg-invalid": "driver-arg",
     "alarms-no-alarm-clock": "driver-gate",
     "alarms-title-taken": "driver-gate",
     "alarms-title-not-found": "driver-gate",
@@ -17596,6 +17604,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
     "alarms-op-arg-missing", "alarms-op-arg-invalid", "alarms-title-arg-missing",
     "alarms-dt-arg-invalid", "alarms-type-arg-invalid", "alarms-ship-arg-invalid",
+    "alarms-clock-arg-invalid",
     "krashpractice-op-arg-missing", "krashpractice-op-arg-invalid",
     "menuskey-op-arg-missing", "menuskey-op-arg-invalid",
     "menuskey-key-arg-missing", "menuskey-key-arg-invalid",
