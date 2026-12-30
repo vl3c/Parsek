@@ -53,6 +53,8 @@ namespace Parsek.Logistics
         /// <summary>The run docks again after it: the loop build reads those docks itself, each a leg of
         /// its own (MissionLoopUnitBuilder.FurtherLegs.cs).</summary>
         public bool MoreStopsAfter;
+        /// <summary>The run comes down after its last dock in orbit. It waits there for its place, or it is not timed to this station.</summary>
+        public bool LandsAfter;
 
         public bool IsTold => Reason == null;
     }
@@ -652,7 +654,8 @@ namespace Parsek.Logistics
             stay.ReturnsToStart = !stay.Landed && returnsToStart
                 && stay.Rest == RouteDockedStayRest.MeetsOrbitStop && !restLands;
             if (!stay.Landed && !stay.ReturnsToStart)
-                stay.NextStation = ReadNextStation(stay, entry.Window, windows, spanEndUT, isStartStation);
+                stay.NextStation = ReadNextStation(stay, entry.Window, windows, spanEndUT, isStartStation,
+                    stay.RestLands && StaysInSpaceTo(LastOrbitDockUT(stay, windows, spanEndUT), stay, entry.Window, windows, drawn, isStartStation));
             ApplyRow(stay, periodReason, bodyRotationPeriod);
         }
 
@@ -928,6 +931,27 @@ namespace Parsek.Logistics
             return RouteDockedStayRest.Ground;
         }
 
+        private static double LastOrbitDockUT(RouteDockedStay stay, List<WindowEntry> windows, double spanEndUT)
+        {
+            double last = double.NaN;
+            foreach (WindowEntry entry in windows)
+            {
+                RouteConnectionWindow w = entry.Window;
+                if (w.DockUT > stay.UndockUT && w.DockUT <= spanEndUT + BoundaryEpsilonSeconds
+                    && w.EndpointAtDock.HasValue && !w.EndpointAtDock.Value.IsSurface)
+                    last = double.IsNaN(last) ? w.DockUT : Math.Max(last, w.DockUT);
+            }
+            return last;
+        }
+
+        // Whether a run that comes down does so only after its last dock in orbit (`toUT`).
+        private static bool StaysInSpaceTo(
+            double toUT, RouteDockedStay stay, RouteConnectionWindow stayWindow, List<WindowEntry> windows,
+            List<RouteDrawnStretch> drawn, Func<RouteEndpoint, bool> isStartStation)
+            => !double.IsNaN(toUT)
+                && ClassifyRest(stay, stayWindow, windows, drawn, toUT, isStartStation, out bool lands, out _, out _) == RouteDockedStayRest.MeetsOrbitStop
+                && !lands;
+
         // The run from its start to this dock. On the ground only when recorded surface time says so
         // and nothing recorded there was in space, in orbit or at another body.
         private static RouteDockedStayBefore ClassifyBefore(
@@ -1011,7 +1035,7 @@ namespace Parsek.Logistics
         /// </summary>
         private static RouteDockedNext ReadNextStation(
             RouteDockedStay stay, RouteConnectionWindow stayWindow, List<WindowEntry> windows,
-            double spanEndUT, Func<RouteEndpoint, bool> isStartStation)
+            double spanEndUT, Func<RouteEndpoint, bool> isStartStation, bool landsAfterThem)
         {
             RouteDockedNext next = null;
             bool atStart = false;
@@ -1053,13 +1077,14 @@ namespace Parsek.Logistics
                 }
             }
             // A run that ends with its way back picks the launch for both docks (ReturnsToStart).
-            if (next == null || atStart)
+            if (next == null || (atStart && !landsAfterThem))
                 return null;
             if (!next.IsTold)
                 return next;
+            next.LandsAfter = landsAfterThem;
             if (stay.Rest == RouteDockedStayRest.LeavesBody)
                 next.Reason = ReasonTransferWindow;
-            else if (stay.RestLands)
+            else if (stay.RestLands && !landsAfterThem)
                 next.Reason = ReasonLandingAfterOrbit;
             else if (stay.Rest != RouteDockedStayRest.MeetsOrbitStop)
                 next.Reason = ReasonRestUnread;
@@ -1206,7 +1231,7 @@ namespace Parsek.Logistics
             return next == null ? ""
                 : " next=" + (next.IsTold
                     ? next.StationPid.ToString(ic) + "@" + FormatNumber(next.DockUT, ic)
-                        + (next.MoreStopsAfter ? " " + MoreStops : "")
+                        + (next.MoreStopsAfter ? " " + MoreStops : "") + (next.LandsAfter ? " lands-after" : "")
                     : "cannot-tell:" + next.Reason);
         }
 

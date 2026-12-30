@@ -89,6 +89,13 @@ reason = "the ids of the rows of further ships"
 recordedInPlay = "scene: the recorded ids of PlaybackRows.ships, set with it by PlaybackRows.Set"
 
 [[type]]
+name = "Parsek.Logistics.RouteCargoMoves"
+reason = "what a supply route moved into or out of a vessel, told at the write"
+[type.fields]
+ResourceMoved = "process: notification event; the flight scene's controller subscribes and unsubscribes"
+StoredPartsMoved = "process: notification event; the flight scene's controller subscribes and unsubscribes"
+
+[[type]]
 name = "Parsek.StationsLeft"
 default = "save"
 reason = "the orbits of the stations looped ships are on their way from, for a loop that is built anew meanwhile; StationsLeft.Forget in ResetSaveScopedSessionState"
