@@ -13,6 +13,9 @@ Second flight `2026-12-30_1925` on e201a91cb9: PARSEK-FAIL for one reason, 14 re
 0.028 m from its calculated place. The 14th was Station L, where the player sits: the watch had handed back to it, and Parsek took the route's 10 units of fuel for the player's
 first change to it (todo ROUTE-CARGO-STARTS-A-RECORDING, corrected in the same pull request). The lane now asks for the line that says so, and still for 13 recordings.
 
+Third flight `2026-12-30_2040` on 958ba03435: PASS on the first attempt, 586 s. Station L takes its 10 units on both runs and no recording starts from it. The way down
+with the landing is at most 0.025 m from the calculated flight.
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FFL-173-two-stations-then-a-base-route | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-two-stations-base`) | Dry; not flown to its end yet. Docks with the real second station, circles until the base is there, lands and docks at it, delivers once at each stop; two runs | D10 delivery, resource-cargo, dispatch-cadence |
+| FFL-173-two-stations-then-a-base-route | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-two-stations-base`) | LIVE-PROVEN `2026-12-30_2040`. Docks with the real second station, circles until the base is there, lands and docks at it, delivers once at each stop; two runs | D10 delivery, resource-cargo, dispatch-cadence |

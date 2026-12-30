@@ -4,7 +4,7 @@ id = "FFL-173-two-stations-then-a-base-route"
 # A SUPPLY ROUTE FROM ONE STATION OVER A SECOND TO A BASE ON THE GROUND MEETS THE STATION AND COMES DOWN AT THE BASE, BOTH ON EVERY RUN.
 # AUTHORED 2026-12-30. First flight `2026-12-30_1902` INVALID on ac1af87822: run 0 was right, but the lane stopped a watch that had
 # ended by itself, and the base then stood inside a hill. Second, `2026-12-30_1925` on e201a91cb9: both runs right, RED for one recording too many, the
-# fault ROUTE-CARGO-STARTS-A-RECORDING. Corrected since, not flown again. Flown dry by `RouteTimelineLaneTests` (todo ROUTE-ENDS-AT-A-BASE-AFTER-TWO-STATIONS).
+# fault ROUTE-CARGO-STARTS-A-RECORDING. Corrected; third, `2026-12-30_2040` on 958ba03435: PASS, 586 s. Flown dry by `RouteTimelineLaneTests` (todo ROUTE-ENDS-AT-A-BASE-AFTER-TWO-STATIONS).
 #
 # In gameplay terms: a ship leaves one station, brings fuel to a higher one and then to a base on Kerbin. Until 1.0.7 such a route
 # left once in 1.1 million s (50 days) and jumped 1,590 km on the way. Now it leaves about every 11,000 s: it circles after the
@@ -32,7 +32,7 @@ id = "FFL-173-two-stations-then-a-base-route"
 #   1 reuse: FFL-172 is the loop of nearly this flight; no route of ours lands after two stations.   2 explicit-UT waits only.
 #   3 dwells at 1x: 50 s to each dock, 25 s at each undock, 20 and 24 s round each wait, 20 s at each landing, 11 s at each dock below. 4 the rest at 1000x.
 #   5 no burn.   6 fail fast: retry "none", deterministic.   7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 600 s.   9 flight_efficiency.py owed after the first green flight.
+#   8 tier operator; expected wall about 600 s.   9 flight_efficiency.py to be run on the green flight.
 # =====================================================================================
 tier = "operator"
 description = "A made-up flight (preset forged-kerbin-two-stations-base) from one station round Kerbin over a second to a base on the ground, run as a supply route: on two runs it docks at the live second station, circles until the base is under it, lands there and docks. 10 LiquidFuel at each stop (todo ROUTE-ENDS-AT-A-BASE-AFTER-TWO-STATIONS)."
