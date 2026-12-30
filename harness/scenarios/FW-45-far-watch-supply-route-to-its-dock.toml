@@ -8,7 +8,7 @@ tier = "operator"
 # view left the watched ship on each orbit that brought it over the launch site and came back seconds later, and at the dock
 # the camera and the drone stayed in the empty sky while the station flew on, for 0.03 to 0.35 s of real time under warp.
 #
-# AUTHORED 2026-12-30, never flown.
+# AUTHORED 2026-12-30; flown green 2026-12-30_1919 (435 s) after two reds that each found a fault of the mod.
 #
 # THE FLIGHT IS MADE UP: `kerbin-ground-orbit-stretched-station` of `ForgedFlights` (pad, a 100 km orbit, a station on a
 # stretched orbit, docked, undocked). As a route it ends at its dock, as the owner's did. The player sits on the runway.
@@ -40,7 +40,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up supply route (preset forged-kerbin-ground-orbit-stretched-station) from the pad to a station, watched from its launch with the player's ship on the runway: the far watch keeps the ship over its passes of the launch site, and at both docks the camera stays with the live station for 3 real seconds, at 10x and at 50x."
 instanceProfile = "stock-minimal"
-tags = ["FW-45", "forged-flight", "far-watch", "logistics", "route", "ground-launch", "station", "docking", "kerbin", "pending-flight"]
+tags = ["FW-45", "forged-flight", "far-watch", "logistics", "route", "ground-launch", "station", "docking", "kerbin"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
@@ -157,7 +157,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

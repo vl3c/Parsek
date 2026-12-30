@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~ROUTE-WATCH-PASS-AND-DOCK-CAMERA: a watched supply run lost its camera over the Space Center and at the dock~~ [FOUND 2026-12-30 by the owner, watching a supply route to a station round Kerbin; watch, loops and supply routes, medium; FIXED 2026-12-30, unit tests, LSD-2 `2026-12-30_1903` green, FW-45 owed]
+## ~~ROUTE-WATCH-PASS-AND-DOCK-CAMERA: a watched supply run lost its camera over the Space Center and at the dock~~ [FOUND 2026-12-30 by the owner, watching a supply route to a station round Kerbin; watch, loops and supply routes, medium; FIXED 2026-12-30, unit tests, lanes FW-45 `2026-12-30_1919` and LSD-2 `2026-12-30_1903` green]
 
 - The log is on the PC, `logs\2026-12-30_1936_route-watch\`. The player's ship stood at the space center and the route's ship was in a low orbit, at up to 100x.
 - Seen 1: on each orbit over the launch site the ship came within 150 km of the player's, so the far watch handed the view back and took it again seconds later, through the pad. Fix: a ghost that only passes (on its coast 190 km away again within 1,200 s, above the air, never nearer than 30 km) stays with the far watch (`FarWatchPass`). The 150 km and its 50 km of slack stand for every other ghost.
