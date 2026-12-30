@@ -3913,14 +3913,15 @@ So both are drawn a little off from where the owner sees them, whose station is 
 
 ---
 
-## MP-RIVAL-ICON-AT-A-NEW-BODY: the map icon of a rival's looped ship can blink aside as it leaves for the Sun [OPEN, minor; found in RACE-53's log, 2026-12-29]
+## ~~MP-RIVAL-ICON-AT-A-NEW-BODY: the map icon of a rival's looped ship can blink aside as it leaves for the Sun~~ [CLOSED 2026-12-30, the log was misread; found in RACE-53's log, 2026-12-29]
 
-The last sample of the way out of a planet is already told round the Sun. The launch's own orbit there is aimed anew, but that one sample
-is written as recorded and turned with the planet's part, so in run `2026-12-29_0340` it was 2.5 million km (about 10 degrees round the Sun)
-from the orbit that begins at the same moment. While the clock runs fast the icon stood there for about 0.2 s, until the map had the new
-orbit; then it is right. The ship itself is drawn on the orbit. Not looked at: whether the player's own loop does the same.
+Run `2026-12-29_0340` read again: at UT 216546741.4, the first look after the change from Kerbin to the Sun, the icon was on the launch's own orbit
+round the Sun (`alt=13391979393`; the recorded sample there is 12,000 km lower). `source=Samples` only says that the icon was placed by itself while the
+map's vessel was still on the orbit round Kerbin: up to a quarter of a second, with the line off, as designed (`RivalMapPresence.PoseOf`). The 2.5
+million km are the distance of the recorded sample from that orbit, from the line `Orbit drawn as stored beside its recorded points`.
 
-Fix idea: where a part ends on a sample of another body and an orbit of the launch's own follows, leave that sample out (`RivalFlight.AddRecorded`).
+What is true of it: that sample, already told round the Sun, is the launch's place for 1.25 ms of game time, so for one frame at most and most often for
+none. Left as it is. Branch `mp/rival-icon-new-body` leaves the sample out, with tests, should it ever be seen.
 
 ---
 
