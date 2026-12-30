@@ -40,6 +40,8 @@ namespace Parsek
             to.lightInfos = from.lightInfos;
             to.waterfallAirLightFxCount = from.waterfallAirLightFxCount;
             to.waterfallPlumes = from.waterfallPlumes;
+            // The trail runs on: the next piece starts where and when this one ends.
+            to.contrails = from.contrails;
             to.colorChangerInfos = from.colorChangerInfos;
             to.fairingInfos = from.fairingInfos;
             to.snapshotBaselines = from.snapshotBaselines;

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 
 namespace Parsek.Patches
@@ -50,7 +52,8 @@ namespace Parsek.Patches
                     ? Recording.ResolveLocalizedName(__instance.vessel.vesselName)
                     : null;
                 ScienceLabCreditCapture.Report(__state, "ScienceTransmission", vesselName,
-                    __instance != null && __instance.vessel != null ? __instance.vessel.persistentId : 0u);
+                    __instance != null && __instance.vessel != null ? __instance.vessel.persistentId : 0u,
+                    labPartId: __instance != null && __instance.part != null ? __instance.part.flightID : 0u);
             }
             catch (Exception ex)
             {
@@ -66,10 +69,12 @@ namespace Parsek.Patches
 
         internal static void Prefix(ProtoVessel protoVessel, out ScienceLabCreditCapture.CallState __state)
         {
+            List<KeyValuePair<uint, float>> labs = ScienceLabCreditCapture.StoredScienceByLab(protoVessel);
             __state = new ScienceLabCreditCapture.CallState
             {
                 PoolBefore = ScienceLabCreditCapture.ReadPool(),
-                Gross = ScienceLabCreditCapture.SumStoredScience(protoVessel),
+                Gross = labs.Sum(l => l.Value),
+                Labs = labs,
             };
         }
 
@@ -161,28 +166,34 @@ namespace Parsek.Patches
         {
             internal float PoolBefore;
             internal float Gross;
+            /// <summary>Per lab part (flightID), what a recovery pays for it; null otherwise.</summary>
+            internal List<KeyValuePair<uint, float>> Labs;
         }
 
         /// <summary>
-        /// Runtime: the science stock's <c>RecoverScienceLabs</c> pays for this vessel - every
-        /// <c>ModuleScienceLab</c> snapshot's positive <c>storedScience</c> values, summed.
+        /// Runtime: the science stock's <c>RecoverScienceLabs</c> pays for this vessel, for each
+        /// lab part - every <c>ModuleScienceLab</c> snapshot's positive <c>storedScience</c>
+        /// values, summed. A lab with nothing stored is left out.
         /// </summary>
-        internal static float SumStoredScience(ProtoVessel protoVessel)
+        internal static List<KeyValuePair<uint, float>> StoredScienceByLab(ProtoVessel protoVessel)
         {
+            var labs = new List<KeyValuePair<uint, float>>();
             if (protoVessel == null || protoVessel.protoPartSnapshots == null)
-                return 0f;
-            float sum = 0f;
+                return labs;
             foreach (ProtoPartSnapshot pps in protoVessel.protoPartSnapshots)
             {
                 if (pps == null || pps.modules == null) continue;
+                float sum = 0f;
                 foreach (ProtoPartModuleSnapshot m in pps.modules)
                 {
                     if (m == null || m.moduleName != "ModuleScienceLab" || m.moduleValues == null)
                         continue;
                     sum += SumPositiveValues(m.moduleValues.GetValues("storedScience"));
                 }
+                if (sum > 0f)
+                    labs.Add(new KeyValuePair<uint, float>(pps.flightID, sum));
             }
-            return sum;
+            return labs;
         }
 
         /// <summary>
@@ -253,10 +264,12 @@ namespace Parsek.Patches
 
         /// <summary>
         /// Reports the lab's gross payout. The event carries the pool before the call and
-        /// that pool plus the gross, so its delta is the credit before any strategy take.
+        /// that pool plus the gross, so its delta is the credit before any strategy take. A
+        /// recovery of several labs is one event for each, because each lab's payouts are counted
+        /// once on their own (<see cref="GameAction.LabPartId"/>).
         /// </summary>
         internal static void Report(CallState state, string reasonKey, string vesselName, uint vesselPersistentId = 0u,
-            string surveyBodyName = null)
+            string surveyBodyName = null, uint labPartId = 0u)
         {
             float after = ReadPool();
             if (!IsCredit(state.PoolBefore, after, state.Gross))
@@ -265,9 +278,45 @@ namespace Parsek.Patches
                 ParsekLog.Verbose("ScienceLabCapture",
                     $"{(surveyBodyName != null ? "Survey bonus" : "Lab payout")} net of a strategy take: gross={state.Gross.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
                     $"poolDelta={(after - state.PoolBefore).ToString("R", System.Globalization.CultureInfo.InvariantCulture)} reason='{reasonKey}'");
-            GameStateRecorder.OnScienceLabCredited(
-                Planetarium.GetUniversalTime(), state.PoolBefore, state.PoolBefore + state.Gross,
-                reasonKey, vesselName, vesselPersistentId, surveyBodyName);
+            double ut = Planetarium.GetUniversalTime();
+            foreach (LabCredit credit in SplitByLab(state, labPartId))
+                GameStateRecorder.OnScienceLabCredited(ut, credit.Before, credit.After,
+                    reasonKey, vesselName, vesselPersistentId, surveyBodyName, credit.LabPartId);
+        }
+
+        /// <summary>One lab's payout as the pool before and after it.</summary>
+        internal struct LabCredit
+        {
+            internal float Before;
+            internal float After;
+            internal uint LabPartId;
+        }
+
+        /// <summary>Pure: the credits of one stock call, one for each lab it paid, one after the
+        /// other on the pool. Each lab goes by the id its part was launched with.</summary>
+        internal static List<LabCredit> SplitByLab(CallState state, uint labPartId)
+        {
+            var credits = new List<LabCredit>();
+            float pool = state.PoolBefore;
+            if (state.Labs == null || state.Labs.Count == 0)
+            {
+                credits.Add(new LabCredit
+                {
+                    Before = pool, After = pool + state.Gross,
+                    LabPartId = labPartId == 0u ? 0u : SpawnIdentityMap.OriginalPartUid(labPartId),
+                });
+                return credits;
+            }
+            foreach (KeyValuePair<uint, float> lab in state.Labs)
+            {
+                credits.Add(new LabCredit
+                {
+                    Before = pool, After = pool + lab.Value,
+                    LabPartId = lab.Key == 0u ? 0u : SpawnIdentityMap.OriginalPartUid(lab.Key),
+                });
+                pool += lab.Value;
+            }
+            return credits;
         }
     }
 }

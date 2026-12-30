@@ -696,6 +696,10 @@ namespace Parsek
                 savePhase = "alarm-ships";
                 AlarmShipLinks.SaveInto(node);
 
+                // Which parts of this world are pieces of a damaged recorded ship (DamagedShips).
+                savePhase = "damaged-ships";
+                DamagedShips.SaveInto(node);
+
                 // A fresh stamp per save: an in-session load that reads another one read a
                 // save no stock load announced (the canary, design 4.1).
                 savePhase = "save-stamp";
@@ -1197,6 +1201,7 @@ namespace Parsek
                 RescueAcceptDeferrals.Clear("inert-game-mode");
                 // The same for the ships of the previous save's alarms.
                 AlarmShipLinks.Replace(null, "inert-game-mode");
+                DamagedShips.Replace(null, "inert-game-mode");
                 return;
             }
             inertGameModePassthroughNode = null;
@@ -1603,6 +1608,10 @@ namespace Parsek
             // (LoadReconcilePolicy, AlarmShips).
             ctx.Phase = "alarm-ships-load";
             LoadAlarmShips(node, earlyLoadKind);
+
+            // The damaged ships are parts of the loaded world (LoadReconcilePolicy, DamagedShips).
+            ctx.Phase = "damaged-ships-load";
+            LoadDamagedShips(node, earlyLoadKind);
 
             // A rewind point always survives a plain rewind (operator ruling
             // 2026-09-23). The node above is persistent.sfs as last written, not the
@@ -2385,6 +2394,9 @@ namespace Parsek
                         ParsekLog.Info("Scenario", "Idle on pad at scene exit — auto-discarding tree");
                         DiscardPendingTreeAndRecalculate(
                             "scene-exit idle-on-pad auto-discard");
+                        // With auto-merge on the way out of the flight asks nothing, so the
+                        // discard, and its one line, come here (S12-G5).
+                        SettledSceneNotices.PostAfterLoad(ParsekFlight.IdleOnPadDiscardMessage);
                     }
 
                     // Silent auto-commit: full-fidelity MergeCommit when the tree
