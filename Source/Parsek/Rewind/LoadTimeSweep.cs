@@ -112,6 +112,8 @@ namespace Parsek
                     $"details={validation.Details ?? "<none>"}");
             }
 
+            ReFlyReturnSave.SweepKept(markerValid ? marker.SessionId : null);
+
             // ----------------------------------------------------------------
             // Step 2 (§6.9 step 4): gather the spare set — the session-
             // provisional recordings and RPs kept alive by the live marker.

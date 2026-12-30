@@ -184,7 +184,7 @@ two buttons its own row in the Recordings tab already had.
 SURFACE CHANGE 2026-12-27, a failed Re-Fly puts the game back (todo REFLY-FAILED-KEEPS-THE-OLD-WORLD):
 one screen message producer joins (3.14, **109** producers, was 108), no window, dialog, overlay or
 control. `Rewind failed: the game is back as it was before the Re-Fly` (`RewindInvoker.ReturnToGameBeforeReFly`), shown at the
-Space Center through `SettledSceneNotices`, once per Re-Fly that failed after its load. The message of the next
+Space Center through `SettledSceneNotices`, once per Re-Fly that failed after its load, and since 2026-12-31 after a failed Restart too (same text). The message of the next
 note is left for a game that could not be put back.
 
 SURFACE CHANGE 2026-12-27, a failed Re-Fly with no ship (todo REFLY-FAILED-LEAVES-A-SHIPLESS-FLIGHT):

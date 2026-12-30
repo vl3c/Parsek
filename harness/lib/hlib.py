@@ -4888,7 +4888,8 @@ TSROUTE_POST_ACT_REASONS: Tuple[str, ...] = (
 # ReFlyRevert: mirrored from TestCommands/TestCommandReFlyRevert.cs (ReFlyRevertSourceSyncTests
 # keeps them byte-equal). Two REQUIRED closed-value args, checked by
 # validate_refly_revert_step (not VERB_SCOPED_CLOSED_ARGS: `choice` is AnswerMergeDialog's
-# arg name too, and that table admits one owner verb per key). The menu / dialog refusals
+# arg name too, and that table admits one owner verb per key), and the OPTIONAL
+# INVOKEREWIND_FAULT_KEY with choice=retry (lane RF-48). The menu / dialog refusals
 # are decided by the completion poll and arrive as late REJECTEDs (no dialog button was
 # pressed; the seam closes the stock menus first).
 REFLYREVERT_VERB = "ReFlyRevert"
@@ -4925,6 +4926,15 @@ def validate_refly_revert_step(index: int, step_args: Dict) -> List[str]:
                 "driver.steps[%d].args.%s: %r must be one of %s (case-sensitive); the seam "
                 "answers REJECTED reflyrevert-%s-arg-invalid"
                 % (index, key, raw, " or ".join(repr(v) for v in values), key))
+    fault = step_args.get(INVOKEREWIND_FAULT_KEY)
+    if fault is not None and (fault not in INVOKEREWIND_FAULT_VALUES
+                              or step_args.get(REFLYREVERT_CHOICE_KEY) != "retry"):
+        errors.append(
+            "driver.steps[%d].args.%s: %r must be one of %s and goes with choice='retry' only; "
+            "the seam answers REJECTED %s"
+            % (index, INVOKEREWIND_FAULT_KEY, fault,
+               " or ".join(repr(v) for v in INVOKEREWIND_FAULT_VALUES),
+               INVOKEREWIND_FAULT_INVALID_REASON))
     return errors
 
 
@@ -11445,6 +11455,10 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # NewGame reads its own `mode=` (UiAction owns the table row); its value set
             # is checked by validate_new_game_step.
             if cmd == NEWGAME_VERB and arg_key in NEWGAME_ARG_KEYS:
+                continue
+            # ReFlyRevert takes InvokeRewind's `reflyFault=` with choice=retry;
+            # validate_refly_revert_step checks it.
+            if cmd == REFLYREVERT_VERB and arg_key == INVOKEREWIND_FAULT_KEY:
                 continue
             # MapCamera reads its own `focus=` (a body name) and `copy=` (oldest|newest; UiAction owns the table row
             # for op=pointer's true/false); validate_map_camera_step checks it.

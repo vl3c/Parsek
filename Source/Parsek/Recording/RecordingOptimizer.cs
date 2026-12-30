@@ -1931,7 +1931,15 @@ namespace Parsek
                     $"(requestedSplitUT={requestedSplitUT.ToString("F2", CultureInfo.InvariantCulture)})");
                 sectionIndex = relocatedIndex;
             }
-            double splitUT = original.TrackSections[sectionIndex].startUT;
+            return SplitBeforeSection(original, sectionIndex, original.TrackSections[sectionIndex].startUT);
+        }
+
+        // The cut itself. sectionIndex names the second half's first section and splitUT is its
+        // start, or sectionIndex is the section count: every section then stays in the first
+        // half, and what lies past splitUT is flat samples, a predicted orbit tail or both.
+        private static Recording SplitBeforeSection(Recording original, int sectionIndex, double splitUT)
+        {
+            bool pastSections = sectionIndex >= original.TrackSections.Count;
             List<PartEvent> transientStateSeeds = BuildTransientStateSeeds(original.PartEvents, splitUT);
 
             var second = new Recording();
@@ -1967,7 +1975,8 @@ namespace Parsek
                 {
                     double t = (splitUT - before.ut) / (after.ut - before.ut);
                     // A Relative section's flat point holds metres, not degrees: no wrap there.
-                    bool relative = original.TrackSections[sectionIndex].referenceFrame == ReferenceFrame.Relative
+                    bool relative = (!pastSections
+                            && original.TrackSections[sectionIndex].referenceFrame == ReferenceFrame.Relative)
                         || (sectionIndex > 0
                             && original.TrackSections[sectionIndex - 1].referenceFrame == ReferenceFrame.Relative);
                     boundaryPoint = BlendSamplesAtCut(before, after, splitUT, relative);
@@ -2098,6 +2107,10 @@ namespace Parsek
                 var env = second.TrackSections[0].environment;
                 second.SegmentPhase = SegmentPhaseClassifier.EnvironmentToPhase(env);
             }
+            else
+            {
+                second.SegmentPhase = original.SegmentPhase;
+            }
             if (original.TrackSections.Count > 0)
             {
                 int labelSection = ResolveHeadPhaseSection(original);
@@ -2179,8 +2192,11 @@ namespace Parsek
                     : null
             };
 
-            bool syncedOriginalFlatTrajectory = TrajectoryTextSidecarCodec.TrySyncFlatTrajectoryFromTrackSections(
-                original, allowRelativeSections: true);
+            // Past the sections the first half's flat lists hold more than its sections do, and a
+            // rebuild from the sections would drop it.
+            bool syncedOriginalFlatTrajectory = !pastSections
+                && TrajectoryTextSidecarCodec.TrySyncFlatTrajectoryFromTrackSections(
+                    original, allowRelativeSections: true);
             string originalFlatSyncMode = syncedOriginalFlatTrajectory
                 ? "track-sections"
                 : "unchanged";
@@ -2493,7 +2509,7 @@ namespace Parsek
             second.SurfacePos = original.SurfacePos;
             original.SurfacePos = null;
 
-            MoveEndOfFlightFieldsToSecondHalf(original, second);
+            MoveEndOfFlightFieldsToSecondHalf(original, second, splitUT);
         }
 
         /// <summary>
@@ -2506,12 +2522,9 @@ namespace Parsek
         /// not complete before the cut (its undock at or after the split, or not undocked).
         /// A window that closed inside the first half stays there.
         /// </summary>
-        internal static void MoveEndOfFlightFieldsToSecondHalf(Recording original, Recording second)
+        internal static void MoveEndOfFlightFieldsToSecondHalf(Recording original, Recording second, double splitUT)
         {
             if (original == null || second == null) return;
-            double splitUT = second.TrackSections != null && second.TrackSections.Count > 0
-                ? second.TrackSections[0].startUT
-                : double.NaN;
             int windowsMoved;
             int windowsKept;
             original.MoveEndOfFlightFieldsTo(second, splitUT, out windowsMoved, out windowsKept);
@@ -2536,16 +2549,13 @@ namespace Parsek
         /// fresh-but-blank state: callers must assign <c>RecordingId</c>, chain linkage,
         /// tree wiring, and sidecar files.
         ///
-        /// Returns null (without mutating <paramref name="original"/>) on any guard
-        /// failure: bad pre-conditions (null input, NaN splitUT, recording's UT bounds
-        /// don't strictly span splitUT) or a debris contract violation (post-split
-        /// half ends up with fewer than 2 bodyFixedFrames samples even with the one blended on the cut). Straddling
-        /// OrbitSegments are safe — <see cref="SplitAtSection"/>'s OrbitSegments
-        /// partition tail-clones them into TIP at startUT=splitUT (the Kepler
-        /// elements describe the whole conic, so a value-copy plus startUT update
-        /// is sufficient). The boundary-seam case logs an override Warn but does
-        /// not return null. Caller treats null as "skip the split for this
-        /// recording" and falls back to its today-behavior path.
+        /// Returns null (without mutating <paramref name="original"/>) only for bad input
+        /// (null, NaN, bounds that do not strictly span splitUT) and when nothing recorded
+        /// lies before splitUT. Every other shape is cut: a half with too few body-fixed
+        /// samples keeps the ones it has, a cut past the last TrackSection divides the flat
+        /// samples and the predicted orbit tail, and a straddling OrbitSegment is cloned into
+        /// both halves (its elements describe the whole conic). The seam case logs a Warn and
+        /// cuts too.
         /// </summary>
         internal static Recording SplitAtUT(Recording original, double splitUT)
         {
@@ -2642,6 +2652,10 @@ namespace Parsek
                         original.TrackSections.AddRange(trackSectionsPreEnsure);
                     }
                 }
+                else
+                {
+                    original.TrackSections = null;
+                }
                 if (orbitSegmentsPreEnsure != null)
                 {
                     if (original.OrbitSegments == null)
@@ -2692,17 +2706,9 @@ namespace Parsek
                 }
                 else
                 {
-                    if (!TrySplitStraddlingSectionAtUT(
-                            original,
-                            splitUT,
-                            straddle,
-                            straddleIndex,
-                            out sectionIndex,
-                            out syntheticBoundaryInserted))
-                    {
-                        RestorePreEnsureSnapshot();
-                        return null;
-                    }
+                    sectionIndex = SplitStraddlingSectionAtUT(
+                        original, splitUT, straddle, straddleIndex);
+                    syntheticBoundaryInserted = true;
                 }
             }
             else
@@ -2719,52 +2725,43 @@ namespace Parsek
                             break;
                         }
                     }
-                    if (sectionIndex < 0)
-                    {
-                        // Pass 2 review Opus-H1: splitUT past every section's
-                        // startUT means there is no TrackSection covering
-                        // [lastSection.endUT, splitUT) — the recording's flat
-                        // Points may extend that far but no section does.
-                        // Falling through with sectionIndex = TrackSections.Count
-                        // would crash in SplitAtSection's first line
-                        // (`original.TrackSections[sectionIndex].startUT` — index
-                        // out of range). Return null with a Warn so the
-                        // splitter's caller falls back to whole-recording
-                        // supersede instead of the merge crashing on an
-                        // ArgumentOutOfRangeException.
-                        ParsekLog.Warn("Optimizer",
-                            $"SplitAtUT: defensive guard — splitUT=" +
-                            $"{splitUT.ToString("F2", CultureInfo.InvariantCulture)} is past every " +
-                            $"TrackSection's startUT for recording {original.RecordingId} " +
-                            $"(sectionCount={original.TrackSections.Count.ToString(CultureInfo.InvariantCulture)}, " +
-                            $"recBounds=[{recStart.ToString("F2", CultureInfo.InvariantCulture)}," +
-                            $"{recEnd.ToString("F2", CultureInfo.InvariantCulture)}]) — " +
-                            "skipping split (no section to anchor the cut)");
-                        RestorePreEnsureSnapshot();
-                        return null;
-                    }
                 }
                 else
                 {
-                    // Pass 2 review Opus-H1: TrackSections null on a recording
-                    // that passed the strict-span pre-condition is structurally
-                    // unexpected (sampler emits at least one section before the
-                    // recorder ever records points outside one). Defensive
-                    // null-return matches the splitter's contract.
-                    ParsekLog.Warn("Optimizer",
-                        $"SplitAtUT: defensive guard — recording {original.RecordingId} " +
-                        "has null TrackSections list; skipping split");
-                    RestorePreEnsureSnapshot();
-                    return null;
+                    original.TrackSections = new List<TrackSection>();
                 }
+                if (sectionIndex < 0)
+                    sectionIndex = original.TrackSections.Count;
             }
 
-            if (!syntheticBoundaryInserted)
-                CloseHeadAtSectionEdge(original, sectionIndex, original.TrackSections[sectionIndex].startUT);
+            // A cut with nothing recorded before it would leave an empty first half.
+            if (!HoldsAnythingBefore(original, sectionIndex, splitUT))
+            {
+                ParsekLog.Warn("Optimizer",
+                    $"SplitAtUT: nothing recorded in {original.RecordingId} before splitUT=" +
+                    $"{splitUT.ToString("F2", CultureInfo.InvariantCulture)}; skipping split");
+                RestorePreEnsureSnapshot();
+                return null;
+            }
 
-            // 5. Delegate to SplitAtSection. The interpolated-boundary-point branch
-            //    (lines 797-848) handles flat point-list partitioning across the cut.
-            Recording tip = SplitAtSection(original, sectionIndex);
+            // 5. The cut. SplitAtSection re-anchors on a section start, so a cut past the last
+            //    section goes to the shared body with its own UT.
+            Recording tip;
+            if (sectionIndex >= original.TrackSections.Count)
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"SplitAtUT: no section of {original.RecordingId} reaches splitUT=" +
+                    $"{splitUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"(sectionCount={original.TrackSections.Count.ToString(CultureInfo.InvariantCulture)}); " +
+                    "cutting its flat samples and orbit segments there");
+                tip = SplitBeforeSection(original, sectionIndex, splitUT);
+            }
+            else
+            {
+                if (!syntheticBoundaryInserted)
+                    CloseHeadAtSectionEdge(original, sectionIndex, original.TrackSections[sectionIndex].startUT);
+                tip = SplitAtSection(original, sectionIndex);
+            }
 
             // 5b. Committed path: the cut itself renumbers (and truncates) the head's
             //     sections, so the head's ordinal-keyed derived annotations are stale
@@ -2790,23 +2787,39 @@ namespace Parsek
             return tip;
         }
 
-        // Interior-straddle arm of SplitAtUT: splitUT falls in the interior of an
-        // existing TrackSection. Builds head + tail clones in LOCAL variables before
-        // mutating original.TrackSections, then commits on success. Tri-state: returns
-        // false on a debris-contract guarded return (caller restores the pre-Ensure
-        // snapshot and returns null), true on a committed split. The two out-params
-        // mirror the method-locals SplitAtUT consumes afterwards.
-        private static bool TrySplitStraddlingSectionAtUT(
+        // Whether the first half of a cut at cutUT would hold anything: a section before
+        // sectionIndex with a sample or an orbit in it, a flat sample or an orbit segment.
+        private static bool HoldsAnythingBefore(Recording rec, int sectionIndex, double cutUT)
+        {
+            for (int i = 0; i < sectionIndex && i < rec.TrackSections.Count; i++)
+                if (HasAnyPayload(rec.TrackSections[i]))
+                    return true;
+            if (rec.Points != null)
+                for (int i = 0; i < rec.Points.Count; i++)
+                    if (rec.Points[i].ut < cutUT)
+                        return true;
+            if (rec.OrbitSegments != null)
+                for (int i = 0; i < rec.OrbitSegments.Count; i++)
+                    if (rec.OrbitSegments[i].startUT < cutUT)
+                        return true;
+            return false;
+        }
+
+        private static bool HasAnyPayload(TrackSection section)
+        {
+            return (section.frames != null && section.frames.Count > 0)
+                || (section.bodyFixedFrames != null && section.bodyFixedFrames.Count > 0)
+                || (section.checkpoints != null && section.checkpoints.Count > 0);
+        }
+
+        // Interior-straddle arm of SplitAtUT: splitUT falls in the interior of an existing
+        // TrackSection, which becomes a head and a tail half. Returns the tail's index.
+        private static int SplitStraddlingSectionAtUT(
             Recording original,
             double splitUT,
             TrackSection straddle,
-            int straddleIndex,
-            out int sectionIndex,
-            out bool syntheticBoundaryInserted)
+            int straddleIndex)
         {
-            sectionIndex = -1;
-            syntheticBoundaryInserted = false;
-
             // splitUT falls in the interior of a section. Build head + tail
             // clones in LOCAL variables before mutating original.TrackSections.
             if (straddle.isBoundarySeam)
@@ -2934,9 +2947,9 @@ namespace Parsek
                 }
             }
 
-            // Debris frame contract: each half needs at least 2 bodyFixedFrames samples when the
-            // straddling section had them. A half that is one short gets the sample on the cut;
-            // one with no sample of its own has no neighbour to blend from and refuses the cut.
+            // A parent-anchored half is drawn from two body-fixed samples, so a half that is one
+            // short gets the sample on the cut. A half with none keeps what it has: its stretch
+            // was not drawn from the body-fixed samples before the cut either.
             if (hadBodyFixedFrames)
             {
                 bool headShort = headSection.bodyFixedFrames.Count == 1;
@@ -2950,41 +2963,33 @@ namespace Parsek
                     TryAddSampleAtCut(headSection.frames, tailSection.frames, splitUT, offsets, toHead: true);
                 if (tailOpened)
                     TryAddSampleAtCut(headSection.frames, tailSection.frames, splitUT, offsets, toHead: false);
-                if (headClosed || tailOpened)
+                if (headClosed || tailOpened || headSection.bodyFixedFrames.Count < 2
+                    || tailSection.bodyFixedFrames.Count < 2)
                 {
                     ParsekLog.Verbose("Optimizer",
-                        $"SplitAtUT: added the sample on the cut at UT=" +
+                        $"SplitAtUT: {(headClosed || tailOpened ? "added the" : "added no")} sample on the cut at UT=" +
                         $"{splitUT.ToString("F2", CultureInfo.InvariantCulture)} to section {straddleIndex} of " +
                         $"{original.RecordingId} (head={(headClosed ? "true" : "false")}, " +
-                        $"tail={(tailOpened ? "true" : "false")})");
-                }
-                if (headSection.bodyFixedFrames.Count < 2)
-                {
-                    ParsekLog.Warn("Optimizer",
-                        $"SplitAtUT: v13 debris contract — head-half bodyFixedFrames " +
-                        $"sample count {headSection.bodyFixedFrames.Count} below minimum " +
-                        $"after rewindUT split on section {straddleIndex} of recording " +
-                        $"{original.RecordingId}; skipping split");
-                    return false;
-                }
-                if (tailSection.bodyFixedFrames.Count < 2)
-                {
-                    ParsekLog.Warn("Optimizer",
-                        $"SplitAtUT: v13 debris contract — tail-half bodyFixedFrames " +
-                        $"sample count {tailSection.bodyFixedFrames.Count} below minimum " +
-                        $"after rewindUT split on section {straddleIndex} of recording " +
-                        $"{original.RecordingId}; skipping split");
-                    return false;
+                        $"tail={(tailOpened ? "true" : "false")}); body-fixed samples " +
+                        $"head={headSection.bodyFixedFrames.Count.ToString(CultureInfo.InvariantCulture)} " +
+                        $"tail={tailSection.bodyFixedFrames.Count.ToString(CultureInfo.InvariantCulture)}");
                 }
             }
 
-            // All guards passed — commit the mutation by writing the head/tail
-            // pair back to original.TrackSections.
+            // A first half that starts before its first sample holds nothing: the section then
+            // belongs to the second half alone.
+            if (!HasAnyPayload(headSection) && HasAnyPayload(tailSection))
+            {
+                original.TrackSections[straddleIndex] = tailSection;
+                ParsekLog.Verbose("Optimizer",
+                    $"SplitAtUT: section {straddleIndex} of {original.RecordingId} has no sample before UT=" +
+                    $"{splitUT.ToString("F2", CultureInfo.InvariantCulture)}; it starts at the cut");
+                return straddleIndex;
+            }
+
             original.TrackSections[straddleIndex] = headSection;
             original.TrackSections.Insert(straddleIndex + 1, tailSection);
-            sectionIndex = straddleIndex + 1;
-            syntheticBoundaryInserted = true;
-            return true;
+            return straddleIndex + 1;
         }
 
         private static void TrimFirstHalfTrackSectionsAtSplit(

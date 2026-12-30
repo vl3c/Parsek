@@ -224,18 +224,12 @@ namespace Parsek.Tests
             ReFlySessionMarker marker = InstallFlight(
                 SeparatedTender(beforeRewind: 0), out ParsekScenario scenario, laterPid: laterPid);
 
-            var split = RecordingTreeSplitter.SplitOriginAtRewindUT(marker, scenario);
-
-            Assert.True(split.Skipped);
-            Assert.Equal("SplitAtUT_Guarded", split.SkipReason);
+            Assert.True(RecordingTreeSplitter.RerootWholeSupersedeAtSeparationPiece(
+                marker, Committed("tender"), scenario, "SplitAtUT_Guarded", RewindUT));
             Assert.Equal("tender", marker.SupersedeTargetId);
             Assert.Contains(logLines, l => l.Contains("[Splitter]")
                 && l.Contains("closure root moved from 'tender-last' to the vessel's first piece 'tender'")
                 && l.Contains("cause=SplitAtUT_Guarded") && l.Contains("bp=" + SplitBp));
-
-            // A journal resume runs the split again from the moved root.
-            Assert.True(RecordingTreeSplitter.SplitOriginAtRewindUT(marker, scenario).Skipped);
-            Assert.Equal("tender", marker.SupersedeTargetId);
 
             SupersedeCommit.AppendRelations(marker, Committed("attempt"), scenario);
 
@@ -243,6 +237,7 @@ namespace Parsek.Tests
         }
 
         [Theory]
+        [InlineData(0)] // red before 2026-12-31: no body-fixed sample before the rewind point refused the cut
         [InlineData(1)] // red before 2026-12-29: one sample before the rewind point refused the cut
         [InlineData(2)]
         public void FirstPieceCanBeCut_ItsStartStays_TheRestIsReplaced(int beforeRewind)
@@ -262,21 +257,48 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void SplitRefusedOnAPieceOlderThanTheSeparation_ThatPieceIsKept()
+        public void APieceOlderThanTheSeparation_IsCut_ItsHistoryStays_TheShipShowsOnce()
         {
-            // The mirror: the rewind point belongs to a LATER separation, which the ship flew
-            // through. Its recording holds the flight before that separation and must stay.
+            // The rewind point belongs to a LATER separation, which the ship flew through. The
+            // flight before it must stay, the part after it is what the new flight replaces.
+            // catches (red before 2026-12-31): the cut refused, the whole piece kept, and the ship
+            // drawn twice from the rewind point on.
             ReFlySessionMarker marker = InstallFlight(
                 SeparatedTender(beforeRewind: 0), out ParsekScenario scenario,
                 rewindPointBp: "bp_later_separation");
 
-            Assert.True(RecordingTreeSplitter.SplitOriginAtRewindUT(marker, scenario).Skipped);
+            var split = RecordingTreeSplitter.SplitOriginAtRewindUT(marker, scenario);
 
-            Assert.Equal("tender-last", marker.SupersedeTargetId);
-            Assert.Contains(logLines, l => l.Contains("[WARN][Splitter]")
-                && l.Contains("stretch ancestor 'tender' keeps its place") && l.Contains("found=True"));
+            Assert.False(split.Skipped, split.SkipReason);
+            Assert.Equal("tender", split.HeadRecordingId);
+            Recording head = Committed("tender");
+            Assert.Equal(SeparationUT, head.StartUT);
+            Assert.True(head.EndUT <= RewindUT + 1e-6, "the kept piece ends at " + head.EndUT);
             SupersedeCommit.AppendRelations(marker, Committed("attempt"), scenario);
-            Assert.Equal(new[] { "tender-last", "tender-on" }, Replaced(scenario));
+            Assert.Equal(
+                new[] { split.TipRecordingId, "tender-last", "tender-on" }
+                    .OrderBy(id => id, StringComparer.Ordinal).ToArray(),
+                Replaced(scenario));
+        }
+
+        [Theory]
+        [InlineData(100.0, true)]        // all of the piece lies after the cut
+        [InlineData(100.4, false)]       // 0.4 s of it lies before
+        [InlineData(double.NaN, false)]  // the finisher's stage without a split
+        public void APieceOfALaterSeparation_IsReplacedWholeOnlyWhenNothingOfItIsOlder(double cutUT, bool moved)
+        {
+            ReFlySessionMarker marker = InstallFlight(
+                SeparatedTender(beforeRewind: 0), out ParsekScenario scenario,
+                rewindPointBp: "bp_later_separation");
+
+            Assert.Equal(moved, RecordingTreeSplitter.RerootWholeSupersedeAtSeparationPiece(
+                marker, Committed("tender"), scenario, "test", cutUT));
+
+            Assert.Equal(moved ? "tender" : "tender-last", marker.SupersedeTargetId);
+            Assert.Contains(logLines, l => moved
+                ? l.Contains("nothing in it lies before the cut")
+                : l.Contains("[WARN][Splitter]") && l.Contains("stretch ancestor 'tender' keeps its place")
+                    && l.Contains("found=True"));
         }
 
         [Fact]

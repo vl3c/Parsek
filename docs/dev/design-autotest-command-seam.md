@@ -725,6 +725,9 @@ the updates below record how each verb arrived.
 > phase), so lane RF-31 can fly a Re-Fly that fails after its load; the step then ends
 > `ERROR rewind-failed`. Absent, nothing changes. Any other value is
 > `REJECTED msg=refly-fault-arg-invalid`. Mirrored by `InvokeRewindFaultSourceSyncTests`.
+> Since 2026-12-31 `ReFlyRevert choice=retry` takes the same argument (lane RF-48): the restarted Re-Fly fails
+> after its load, and the step ends `ERROR reflyrevert-wrong-destination` at the Space Center. With another
+> `choice` it is `REJECTED msg=refly-fault-arg-invalid`.
 
 > Update (CycleVessel, 2026-10-22): one ADDITIVE verb, taking the table to **54 implemented / 4
 > reserved**, to live-prove GC-4 (PR #2156: inside physics range a ghost map marker is a LOADED
