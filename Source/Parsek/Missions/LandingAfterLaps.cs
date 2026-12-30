@@ -473,6 +473,9 @@ namespace Parsek
                 || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
                 return false;
             bool lands = !double.IsNaN(stage.ContactUT);
+            // The path up to the wait stands in space, and the ground goes on under it.
+            if (LandsFromSpace && lands && !Landing.TryFindStretch(stage.Parent, stage.ContactUT, out _))
+                return true;
             bool acrossTheWait = Landing.Wait != null
                 && stage.StartUT < Landing.Wait.HoldUT
                 && (lands ? stage.ContactUT : stage.EndUT) > Landing.Wait.HoldUT
