@@ -2,7 +2,10 @@ schema = 1
 id = "PP-166-jnsq-kerbin-edna-landing"
 # =====================================================================================
 # JNSQ: A LOOPED LANDING ON EDNA, A PLANET STOCK DOES NOT HAVE, MEETS IT ON THREE LAUNCHES (TODO RESCALED-SYSTEMS-SUPPORT).
-# AUTHORED 2026-12-29, not flown yet. READ IT BEFORE PP-167 AND PP-168: it reads the numbers of the bodies they fly to.
+# AUTHORED 2026-12-29. READ IT BEFORE PP-167 AND PP-168: it reads the numbers of the bodies they fly to.
+# FIRST FLIGHT `2026-12-30_1133` (610aeb0ae5, 228 s): every edge of the first ship clean (worst 0.0021 of 0.0050), red by the
+# lane's fault. It forbade an edge that is not measured for the second ship too, which came to Edna inside the jump to the
+# first ship's launch 1 arrival (`#ship1 cycle=u0 verdict=unmeasured why=not-drawn-after-seam`).
 #
 # RULES (docs/dev/route-and-loop-rules.md): planet to planet, one launch per true window, aimed at the planet, down at
 # the recorded place. Nothing in them is a stock size but the limits in m/s of rule G9.
@@ -19,7 +22,8 @@ id = "PP-166-jnsq-kerbin-edna-landing"
 # log pattern below over the lines the code writes, and prints the new stops when they move.
 #
 # THE NUMBERS come from that dry flight: launches 57115273.2, 99232156.2 and 142216057.5. The flight is longer than a
-# window, so two ships fly it by turns, and the player's stops follow the first of them.
+# window, so two ships fly it by turns, and the player's stops follow the first of them. The second leaves at 79057450.5 and
+# is at the edge of Edna at 100646577.0, between the stops at 99302640 and 117811011: nobody sees that edge.
 #
 # WHAT IT PROVES:
 #   1. The bodies of the install have the radius, air, gravity, sphere, orbit and spin the made-up flights were computed
@@ -140,8 +144,11 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "timejump refused reason=",
   "FORCED FAITHFUL",
-  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
-  "from=Sun to=Edna verdict=(jump|unmeasured)",
+  # The second ship flies between the stops, as in FFL-11: only the edges of the recorded one are all measured.
+  "from=Kerbin to=Sun verdict=jump",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Kerbin to=Sun verdict=unmeasured",
+  "from=Sun to=Edna verdict=jump",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Sun to=Edna verdict=unmeasured",
   "reaim window fell back faithful",
 ]
 

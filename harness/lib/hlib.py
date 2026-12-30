@@ -15903,12 +15903,11 @@ BOOT_MAINMENU_DEADLINE_SECONDS = 240.0
 # this is a bound and not a measurement (lower it after the first flights). stock-nofixes
 # loads through stock's own loader instead of KSPCommunityFixes', a boot nobody measured either.
 # modded-rescale works out the far-away look of every resized body on its first boot; its first lane, boot
-# included, took 223 s (2026-12-28), so this is a bound for a busy PC. modded-jnsq brings that work done
-# (its Cache folder) but 32 bodies with their maps; its boot is not measured yet.
+# included, took 223 s (2026-12-28), so this is a bound for a busy PC. modded-jnsq is not here:
+# it brings that work done (its Cache folder) and was at the main menu after 35 s (2026-12-30).
 BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0,
                                                        "stock-nofixes": 600.0,
-                                                       "modded-rescale": 600.0,
-                                                       "modded-jnsq": 600.0}
+                                                       "modded-rescale": 600.0}
 
 BOOT_STALL_RULE_NO_GROWTH = "no-growth"
 BOOT_STALL_RULE_NO_MAINMENU = "no-mainmenu"
