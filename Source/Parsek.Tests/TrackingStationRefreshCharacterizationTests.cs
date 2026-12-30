@@ -613,6 +613,14 @@ namespace Parsek.Tests
             };
             yield return new Case
             {
+                // The station open since before the end: the tail stands with its own bounds already.
+                Name = "endpoint-tail-applied-before-the-end",
+                AcceptedTailSeed = true,
+                Setup = () => { Add(EndpointRecording()); Ghost(0, 9805, (100, 600)); },
+                Ticks = Ticks(590, 700, 710),
+            };
+            yield return new Case
+            {
                 Name = "endpoint-tail-no-bounds-terminal",
                 AcceptedTailSeed = true,
                 Setup = () => { Add(EndpointRecording()); Ghost(0, 9802); },
@@ -831,6 +839,7 @@ namespace Parsek.Tests
                 "source=EndpointTail branch=(n/a) body=Kerbin worldPos=(0.0,0.0,0.0) ghostPid=9800",
                 "source=EndpointTail branch=(n/a) body=Kerbin worldPos=(0.0,0.0,0.0) ghostPid=9801",
                 "source=EndpointTail branch=(n/a) body=Kerbin worldPos=(0.0,0.0,0.0) ghostPid=9803",
+                "past its recording's end draws its whole end orbit: pid=9805",
                 "source=Segment branch=(n/a) body=Kerbin worldPos=(0.0,0.0,0.0) ghostPid=9804",
                 "IsTerminalOrbitSynthesisSafeForLoopMember: rec=l2 result=False",
             };
