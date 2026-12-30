@@ -373,6 +373,8 @@ Not released yet.
   unfolds there too. (IMPACT-GUN-SHOTS)
 - **What Strategia pays or takes for one thing, a crew's return included, counts once after a
   rewind,** and a strategy's upgrade is booked at its lower price.
+- **ScrapYard is supported:** after a rewind used parts and build counts return on their dates.
+  A part a later flight needs waits for that flight.
 - **What State Funding, Bureaucracy and Mission Controller 3 pay or charge for a period or event
   counts once after a rewind.** (CALENDAR-MODS-MONEY)
 - **Strategia's strategy levels, exclusions and slot numbers count in the timeline's blocks,** so a
