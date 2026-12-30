@@ -1550,7 +1550,7 @@ Todo DESIGN-REVIEW-2026-12-23 (X1-G3, X1-G4), Kerbal Alarm Clock 3.14.2.7, read 
 
 **Log** (tag `Alarms`): `live Kerbal Alarm Clock alarms captured:`, `Kerbal Alarm Clock alarms merged: total= saveOnly= both= nowOnly= armedAgain= shipChanged= onContract= repeatsLeftOut= repeatsHandedOn=`, `Kerbal Alarm Clock alarm points at its ship again:`, `... is on its contract again:`. In `[JumpAlarm]` lines its alarms have the id `kac-<id>`.
 
-**Status:** xUnit-proven (`KerbalAlarmClockAlarmsTests`), in-game cell `KerbalAlarmClockJump` (1, SPACECENTER, skips without the mod); lane KAC-2 on `modded-parts`, not flown yet.
+**Status:** xUnit-proven (`KerbalAlarmClockAlarmsTests`), in-game cell `KerbalAlarmClockJump` (1, SPACECENTER, skips without the mod); lane KAC-2 on `modded-parts`, PASS on its first flight (`2026-12-30_2151`). Unit tests only: contract, repeating and replay-ship alarms, Re-Fly and Discard Re-fly.
 
 ## Flight and cockpit mods read on 2026-12-28
 Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.
