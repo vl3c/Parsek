@@ -252,11 +252,11 @@ namespace Parsek.Tests
             StationLoopCancel.TryGetRouteBackingOriginReading(mission.Id, out StationLoopReading origin);
             StationLoopCancel.TryGetRouteBackingReading(mission.Id, out StationLoopReading destination);
             StationLoopCancel.TryGetRouteBackingNextReading(mission.Id, out StationLoopReading next);
-            // A route's own trip does not know when its ship leaves a later stop. So it cannot turn its path there, nor tell
-            // when a ship is on its way; the launches of these flights are the same without a turn.
+            // A route's own trip does not know when its ship leaves a later stop. So it cannot turn its path there, tell
+            // when a ship is on its way, or wait for a pushed station; the launches of these flights are the same without that.
             return MissionTripTestSupport.Describe(
                 new object[] { set.UnitsByOwner.Values.ToList(), origin, destination, next, set.UnitsByOwner.Values.Select(u => LaunchesOf(u)).ToList() },
-                nameof(MissionRelaunchSchedule.StopUTs), "AfterDock");
+                nameof(MissionRelaunchSchedule.StopUTs), "AfterDock", "Undocks");
         }
 
         [Theory]

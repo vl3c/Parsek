@@ -277,7 +277,7 @@ namespace Parsek.Tests
                 StationOriginLock.ReadReturn(Trip(double.NaN), f.Tree, windows, f.Committed, f.Source).State);
             Assert.Equal(StationLockState.NoStation,
                 StationOriginLock.ReadReturn(Trip(5000.0), f.Tree, windows, f.Committed, f.Source).State);
-            F.MoveStation(f, F.StationBPid, 5000.0);
+            F.MoveStation(f, F.StationBPid, 20000.0);
             Assert.Equal(StationLockState.NotMatched,
                 StationOriginLock.ReadReturn(Trip(958.55), f.Tree, windows, f.Committed, f.Source).State);
         }
@@ -336,7 +336,7 @@ namespace Parsek.Tests
         [InlineData(0.05, true)]
         [InlineData(-3.0, true)]
         [InlineData(200.0, true)]
-        [InlineData(5000.0, false)] // really moved: the station no longer passes the meeting point
+        [InlineData(20000.0, false)] // really moved: the station no longer passes the meeting point
         public void RebuildBeforeTheDock_WithTheLiveStationsOrbitJittered_IsTheSameApproach(double higherMeters, bool same)
         {
             StationLadder.CirclingEnabledForTesting = null;

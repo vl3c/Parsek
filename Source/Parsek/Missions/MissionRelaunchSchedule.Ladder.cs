@@ -415,6 +415,27 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>Whether both schedules aim the ships of the launch in the air at <paramref name="ut"/> alike at the planet's moon, or
+        /// not at all: how long the way there and back takes goes with the station it is flown to, so with another reading of that one it is
+        /// another path. Pure.</summary>
+        internal static bool AimsAlike(MissionRelaunchSchedule a, MissionRelaunchSchedule b, double ut, double seconds, double radians)
+        {
+            bool aims = TryGetAimAt(a, ut, out MoonLaunch was), aimsNow = TryGetAimAt(b, ut, out MoonLaunch now);
+            return aims == aimsNow && (!aims || (Alike(was.Out, now.Out) && Alike(was.Home, now.Home)
+                && Math.Abs(was.OffsetSeconds - now.OffsetSeconds) <= seconds && Math.Abs(was.LaterSeconds - now.LaterSeconds) <= seconds));
+
+            bool Alike(in MoonLaunch.Way x, in MoonLaunch.Way y)
+                => Math.Abs(x.ExtraSeconds - y.ExtraSeconds) <= seconds
+                    && Math.Abs(Math.IEEERemainder(x.PlanetSideTurn - y.PlanetSideTurn, 2.0 * Math.PI)) <= radians;
+        }
+
+        private static bool TryGetAimAt(MissionRelaunchSchedule schedule, double ut, out MoonLaunch aim)
+        {
+            aim = default;
+            return schedule?.AimsItsCoasts == true && schedule.TryResolveActiveLaunch(ut, out _, out long cycle)
+                && schedule.TryGetAimedLaunch(cycle, out _, out aim);
+        }
+
         // Searches on for a parked chain once the clock is where its last search ended: one
         // stretch per call, so no frame pays for more than one search.
         private void LadderSearchOn(double ut)

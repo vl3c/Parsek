@@ -399,13 +399,14 @@ namespace Parsek.Tests.LoopRules
         }
 
         // A few seconds of burn of the station: its orbit is as much wider from ut on, and it is where it was then.
-        private void PushStation(uint pid, double metres, double ut)
+        private void PushStation(uint pid, double metres, double ut, double tiltDegrees = 0.0)
         {
             OrbitSegment orbit = world.StationOrbit(pid);
             orbit.meanAnomalyAtEpoch = (orbit.meanAnomalyAtEpoch
                 + Math.Sqrt(world[orbit.bodyName].gravParameter / Math.Pow(orbit.semiMajorAxis, 3)) * (ut - orbit.epoch)) % (2.0 * Math.PI);
             orbit.epoch = ut;
             orbit.semiMajorAxis += metres;
+            orbit.inclination += tiltDegrees;
             world.RemoveStation(pid);
             world.AddStation(pid, null, "pushed", orbit);
         }
@@ -542,13 +543,13 @@ namespace Parsek.Tests.LoopRules
             Tour t = Fly("abca");
             double at = t.At("way0");
             Ticks(t.Flight.NowUT, at);
-            // 8 km wider for one lap, and back.
+            // 4.5 km wider for one lap, and back, and out of its plane meanwhile, as no push within the limit leaves it.
             OrbitSegment orbit = world.StationOrbit(t.Pids[2]);
-            double back = at + 2.0 * Math.PI * Math.Sqrt(Math.Pow(orbit.semiMajorAxis + 8000.0, 3) / world["Kerbin"].gravParameter);
-            PushStation(t.Pids[2], 8000.0, at + 0.1);
+            double back = at + 2.0 * Math.PI * Math.Sqrt(Math.Pow(orbit.semiMajorAxis + 4500.0, 3) / world["Kerbin"].gravParameter);
+            PushStation(t.Pids[2], 4500.0, at + 0.1, 2.0);
             Ticks(at + 0.2, back);
             Assert.True(RouteStationOrbitGate.TryGetHold(t.Flight.Route, out _, out _, out _));
-            PushStation(t.Pids[2], -8000.0, back);
+            PushStation(t.Pids[2], -4500.0, back, -2.0);
             Ticks(back + 0.1, t.Docks[1] - 1.0);
             Vector3d At(double s) => ShipAt(t.Flight, t.Docks[1] + s) - (world.StationPos(t.Pids[2], t.Docks[1] + s) - world.BodyPos("Kerbin", t.Docks[1] + s));
             Vector3d earlier = At(-0.2), before = At(-0.1), after = At(0.1);

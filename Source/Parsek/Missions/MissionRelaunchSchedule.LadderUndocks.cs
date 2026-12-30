@@ -69,9 +69,11 @@ namespace Parsek
             // A pushed station has gone on by another part of its lap in the recorded stay.
             double drift = double.IsNaN(undock.BiasSeconds) ? 0.0
                 : MissionPeriodicity.SignedPhaseWrap(undock.BiasSeconds - s.BiasSeconds, s.PeriodSeconds);
+            if (Math.Abs(drift) < StationUndock.LeastPushedSeconds)
+                drift = 0.0;
             if (undock.ForAPushOnly)
             {
-                if (!(Math.Abs(drift) >= StationUndock.LeastPushedSeconds))
+                if (drift == 0.0)
                     return 0.0;
                 error = 0.0;
             }

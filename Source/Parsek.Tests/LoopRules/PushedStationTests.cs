@@ -36,13 +36,49 @@ namespace Parsek.Tests.LoopRules
             {
                 if (world.StationOnSurface(pid))
                     continue;
-                OrbitSegment o = world.StationOrbit(pid);
-                double most = Math.Min(metersPerSecond, metersPerSecond / 5.0 * 0.05 * Math.Sqrt(world[o.bodyName].gravParameter / o.semiMajorAxis));
+                double most = Most(pid, metersPerSecond);
                 world.BurnStation(pid, f.NowUT, across ? 0.0 : most, 0.0, across ? most : 0.0);
             }
             LoopFlight.ForgetBuilds();
             f.Rebuild();
             return f;
+        }
+
+        private double Most(uint pid, double metersPerSecond)
+        {
+            OrbitSegment o = world.StationOrbit(pid);
+            return Math.Min(metersPerSecond, metersPerSecond / 5.0 * 0.05 * Math.Sqrt(world[o.bodyName].gravParameter / o.semiMajorAxis));
+        }
+
+        // catches: the ship of a loop that is somewhere else, or gone, the moment the player docks with its station and pushes it: its
+        // launches, or how it is aimed at a moon, are others by the new orbit.
+        [Theory]
+        [InlineData("kerbin-ground-mun-station", 0.85)]
+        [InlineData("kerbin-ground-station-mun-station", 0.5)]
+        [InlineData("kerbin-ground-station-mun-station", 0.85)]
+        [InlineData("kerbin-ground-synchronous-station", 0.5)]
+        [InlineData("kerbin-two-stations", 0.5)]
+        public void AShipOnItsWay_FliesOnWhenItsStationsArePushed(string name, double part)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            LaunchTable.Launch second = LaunchTable.First(f.Unit, 2)[1];
+            double takes = f.Unit.RelaunchSchedule.TryGetLaunchTiming(second.Cycle, out LaunchTimingEntry timing)
+                ? timing.EffectiveSpanSeconds : f.Unit.SpanEndUT - f.Unit.SpanStartUT;
+            double now = world.ClockUT = second.UT + part * takes;
+            Vector3d ShipNow()
+            {
+                f.BuildAgain(now);
+                GhostPlaybackLogic.LoopUnit built = f.Unit;
+                f.SetUnit(built.At(now));
+                ProbeGhost ship = new ReplayProbe(f).Flight(now).First(g => g.Placed);
+                f.SetUnit(built);
+                return ship.Pos;
+            }
+            Vector3d was = ShipNow();
+            foreach (uint pid in world.StationPids.Where(p => !world.StationOnSurface(p)).ToList())
+                world.BurnStation(pid, now, Most(pid, 5.0), 0.0, 0.0);
+            Assert.InRange((ShipNow() - was).magnitude, 0.0, 5.0);
         }
 
         // The whole rule for the player: it goes on, docks with the real station and leaves from it, and nothing jumps.
