@@ -79,6 +79,7 @@ namespace Parsek
             (new[] { "PhysicsRangeExtender" }, "Physics Range Extender while recording and watching"),
             (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
             (new[] { "StockInputSettingsPatches." }, "the Parsek menus key setting"),
+            (new[] { "WindowWarpKeys" }, "warp keys over Parsek windows"),
         };
 
         /// <summary>

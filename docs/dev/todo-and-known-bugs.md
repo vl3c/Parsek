@@ -21,6 +21,28 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~ROUTE-WATCH-PASS-AND-DOCK-CAMERA: a watched supply run lost its camera over the Space Center and at the dock~~ [FOUND 2026-12-30 by the owner, watching a supply route to a station round Kerbin; watch, loops and supply routes, medium; FIXED 2026-12-30, unit tests, lanes FW-45 `2026-12-30_1919` and LSD-2 `2026-12-30_1903` green]
+
+- The log is on the PC, `logs\2026-12-30_1936_route-watch\`. The player's ship stood at the space center and the route's ship was in a low orbit, at up to 100x.
+- Seen 1: on each orbit over the launch site the ship came within 150 km of the player's, so the far watch handed the view back and took it again seconds later, through the pad. Fix: a ghost that only passes (on its coast 190 km away again within 1,200 s, above the air, never nearer than 30 km) stays with the far watch (`FarWatchPass`). The 150 km and its 50 km of slack stand for every other ghost.
+- Seen 2: at the dock with the live station the camera and the drone held a place over the ground while the station flew on, then jumped; and the 3 s of the hold were game seconds, 0.03 to 0.35 s for the player. Fix: at such an end the hold keeps the ship's place beside the live station, and an end hold lasts 3 real seconds unless the next launch flies already.
+- Seen 3: between two recordings the ship turned by about 160 degrees and back. The stretch between them is a tail Parsek works out itself, with no attitude in it, and was drawn engines behind. Fix: it takes the end the last recorded frame had leading (rule 2c of `design-ghost-attitude-seams.md`). What is left is the turn the ship really made, 53 and 10 degrees on that flight.
+- Found by the first flight of lane FW-45 (`2026-12-30_1830`, red for it): as a route's ship ends its wait in a low orbit, the far watch's drone looked 310 km (187 km on the next run) beside it for a few frames. A physics tick between two frames read the ship with the planet's turn of the wait, stamped by the frame before. Fix: a tick that finds the wait over brings the stamps up to its own time (`GhostPlaybackLogic.LeaveWaitBetweenFrames`). An older fault, not one of the owner's log.
+- Found by the second flight (`2026-12-30_1855`, red for it; the first one had it too): warp raised in the second or so in which the hand-back puts the player's ship back is physics warp over the unpack. At 3x the parked rover was thrown into the air at up to 5.7 m/s and a recording began by itself; at 1x it stood still both times. A player reaches it with a warp key right after the watch ends. Fix: a raise waits until the ship stands (`FarWatchReturnWarpPatch`). An older fault too.
+- Left: a parked ship that is in the air for a moment when the switch to it is read (a hop) gets no 5 s to settle, so the hop alone can start a recording (`CapturePostSwitchAutoRecordBaseline` reads the situation of that one frame). No cause of such a hop is known now.
+- Not a fault: the booster that flew ahead of the ship. It was let go at an apoapsis of 153 km and is replayed as recorded: it falls behind for 76 s, then the ship brakes and it overtakes. And only that one ship and its booster were drawn, one run at a time.
+- Left: the 3 real seconds do not hold while the mission's first recording still plays in the same launch (a booster's line that ends early): the hold is then 3 game seconds, as before.
+- Left: at a loop's end the line `Watch ending: back to <ship> in N` does not count, as it does at the end of a flight that is not looped.
+
+## ~~WARP-KEYS-OVER-PARSEK-WINDOWS: the time warp keys do nothing while the mouse is over a Parsek window~~ [ASKED by the owner 2026-12-30; windows, all scenes; FIXED 2026-12-30, unit tests; lanes KEY-4 and KEY-5 green, KEY-3 (real mouse) not flown yet]
+
+- Cause: a Parsek window under the pointer locks every control but the cameras, so that a click does not press what is behind it. Stock's `TimeWarp.Update` returns at once while TIMEWARP is locked. With ClickThroughBlocker's "focus follows click" (the stock test saves have it on) a click in a window sets the lock and it stays until a click elsewhere, so the keys were dead for as long as the player worked in a window.
+- Fix: `ParsekWindowWarpKeys` opens TIMEWARP for the one `TimeWarp.Update` call of a frame in which a warp key went down, and only when nothing but Parsek windows locks it. The lock stays whole otherwise, as the stock warp gauge's buttons read the same bit: a click on a window over the gauge still changes nothing. A key typed into a text field stays with the field, and a dialog, the end of a rewatch or another mod's window still blocks the keys.
+- Rebound keys work the same (`GameSettings.TIME_WARP_INCREASE`, `_DECREASE`, `_STOP`). The other game keys stay blocked over a window, as before.
+- Seen once (KEY-5, `2026-12-30_1814`): a `.` about 1 s after a flight loaded reached stock and the warp stayed at 1x. Stock refuses rails warp above 0.1 g, which a ship may pass as it comes off rails; not measured. Without a window stock runs the same code, so nothing is to be done here.
+
+---
+
 ## ~~PROVISION-KEEPS-REMOVED-MODS: a test copy keeps the mods that were taken out of its profile~~ [FOUND 2026-12-29 by lane PP-170, INVALID twice; test tooling; FIXED 2026-12-30, unit tests]
 
 - `provision.py` added what the profile names and never looked at the rest of GameData, so KSP loaded ProbesBeforeCrew and CommunityTechTree in `modded-scrapyard`, whose profile had dropped both.

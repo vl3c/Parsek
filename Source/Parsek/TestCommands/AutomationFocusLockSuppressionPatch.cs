@@ -24,9 +24,9 @@ namespace Parsek.TestCommands
     /// <item><c>KSP.UI.Screens.UISpaceCenter</c>: <c>ksc_ApplicationFocus</c></item>
     /// <item><c>MainMenu</c>: <c>applicationFocus</c></item>
     /// </list>
-    /// <para>The lock makes the seam refuse <c>WarpToUT</c> (<c>warp-locked</c>), stalls the
-    /// editor launch, and at KSC pauses the Planetarium through
-    /// <c>SpaceCenterMain.onInputLockModified</c>. The prefix skips the original only for
+    /// <para>The lock makes the seam refuse <c>WarpToUT</c> (<c>warp-locked</c>) and stalls the
+    /// editor launch. It does not stop the clock at KSC: <c>SpaceCenterMain.onInputLockModified</c>,
+    /// which would, is never subscribed. The prefix skips the original only for
     /// <c>focus == false</c>; <c>focus == true</c> runs it, so a lock is still removed as
     /// stock removes it.</para>
     ///

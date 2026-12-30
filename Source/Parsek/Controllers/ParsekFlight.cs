@@ -2400,6 +2400,18 @@ namespace Parsek
             return state;
         }
 
+        /// <summary>The follow reads the ghost between two frames: one that has left its wait since is no longer stamped
+        /// with it.</summary>
+        internal void LeaveWaitForFarWatch(int index, Recording rec, double playbackUT)
+        {
+            GhostPlaybackState state = WatchedGhostStateForFarWatch(index);
+            if (GhostPlaybackLogic.LeaveWaitBetweenFrames(state, index, PlaybackTrajectoryForFarWatch(index, rec),
+                    Planetarium.GetUniversalTime(), playbackUT, cachedLoopUnits))
+                ParsekLog.Verbose("FarWatch", string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "follow leaves the wait before the frame does rec=#{0} replayUT={1:F2} shiftS={2:F1}",
+                    index, playbackUT, state.bodyFixedShiftSeconds));
+        }
+
         private GhostPlaybackState FindWatchedOverlapCopyForFarWatch(int index)
         {
             if (engine == null || engine.overlapGhosts == null || watchMode == null || !watchMode.IsWatchingGhost
@@ -2415,8 +2427,16 @@ namespace Parsek
             return null;
         }
 
-        /// <summary>The engine keeps the ended watched ghost drawn at its end spot (a mission line's end).</summary>
-        internal bool IsWatchedLineEndHeldForFarWatch(int index) => engine != null && engine.IsUnitLineEndHeld(index);
+        /// <summary>The engine keeps the ended watched ghost drawn at its end spot (a mission line's end; at a
+        /// dock with the live station it draws none).</summary>
+        internal bool IsWatchedLineEndHeldForFarWatch(int index) =>
+            engine != null && engine.IsUnitLineEndHeld(index) && !engine.TryGetStationDockLineEnd(index, out _, out _);
+        internal bool TryResolveStationHoldForFarWatch(int index, out Vector3d position)
+        {
+            position = Vector3d.zero;
+            return watchMode != null && watchMode.WatchedRecordingIndex == index
+                && watchMode.TryResolveStationHoldPosition(out position);
+        }
         internal bool IsWatchedLineEndCoastingForFarWatch(int index) => engine != null && engine.IsUnitLineEndCoasting(index);
 
         internal bool IsLoopUnitMemberForFarWatch(int index) => engine != null && engine.IsLoopUnitMember(index);

@@ -261,6 +261,44 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The place of a ship that just docked with a live station, in the station's axes: where the last frame drew it
+        /// (<see cref="LoopStationSpot"/>), or else its place on the port. Its drawn transform is not read: at a high warp
+        /// the station has moved kilometres since that frame.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal bool TryReadStationHoldOffset(
+            LoopStationApproachPlan plan, IPlaybackTrajectory carrier, GhostPlaybackState state, out Vector3d offset,
+            out bool asDrawn)
+        {
+            offset = Vector3d.zero;
+            asDrawn = false;
+            if (plan == null)
+                return false;
+            LoopStationSpot spot = state?.stationSpot;
+            if (spot != null && spot.StationPid == plan.StationPid
+                && spot.TryRead(Planetarium.GetUniversalTime(), Time.frameCount, out offset))
+            {
+                asDrawn = true;
+                return true;
+            }
+            if (!TryResolveDockedHoldPosition(plan, carrier, plan.DockUT, out Vector3d docked)
+                || !TryResolveStationApproachPose(plan.StationPid, plan.StationGuid, out Vector3d stationPos, out Quaternion stationRot))
+                return false;
+            offset = TrajectoryMath.ComputeRelativeLocalOffset(docked, stationPos, stationRot);
+            return true;
+        }
+
+        /// <summary>The world place now of a point fixed to the live station.</summary>
+        internal bool TryResolveBesideStation(uint stationPid, string stationGuid, Vector3d offset, out Vector3d position)
+        {
+            position = Vector3d.zero;
+            if (!TryResolveStationApproachPose(stationPid, stationGuid, out Vector3d stationPos, out Quaternion stationRot))
+                return false;
+            LoopStationAnchor.ResolveLiveAnchoredPose(stationPos, stationRot, offset, Quaternion.identity, out position, out _);
+            return true;
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private bool MeasureStationCore(
             uint stationPid, string stationGuid, GhostPlaybackState state, ref StationApproachMeasure measure)

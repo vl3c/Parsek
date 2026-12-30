@@ -367,6 +367,13 @@ window, dialog, overlay, message or control.
   cached storage sizes first.
 - Tracking Station: a click on a plain Parsek marker moves the camera to the place it is drawn at.
 
+SURFACE CHANGE 2026-12-30, the time warp keys over a Parsek window (owner request 2026-12-30, todo
+WARP-KEYS-OVER-PARSEK-WINDOWS): no window, column or control joins or goes. A window under the
+pointer still locks every control but the cameras; stock's warp keys now go through it. The rules
+are on `ParsekWindowWarpKeys`: the lock opens for one `TimeWarp.Update` call only, so the stock warp
+gauge stays blocked behind a window; a focused text field keeps the key; any other holder of the warp
+lock keeps the keys blocked.
+
 SURFACE CHANGE 2026-12-21, the mission elapsed time (owner report 2026-12-21, todo
 MISSION-CLOCK-YEARS-DAYS; owner ruling 2026-12-22 (card)): no window, column or
 control joins or goes. The Time cells of the Mission Log and the Mission Profile count years and

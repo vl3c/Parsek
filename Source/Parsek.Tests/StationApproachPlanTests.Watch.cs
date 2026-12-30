@@ -265,6 +265,10 @@ namespace Parsek.Tests
             w.HideWatched(1201.0, protectedCycle);
             Assert.True(w.HoldAsked);
             Assert.True(w.Engine.IsUnitLineEndHeld(0));
+            // catches: the camera and the drone left at a spot in the air while the station flies on.
+            Assert.True(w.Engine.TryGetStationDockLineEnd(0, out LoopStationApproachPlan dockedAt, out _));
+            Assert.Same(w.Unit.StationApproachOf(0), dockedAt);
+            Assert.False(w.Engine.TryGetStationDockLineEnd(1, out _, out _));
             Assert.Contains(logLines, l => l.Contains("[CameraFollow]")
                 && l.Contains("the watched line ended, holding at its end owner=0 member #0 id=carrier")
                 && l.Contains("wait=past-window") && l.Contains("end=station-dock"));

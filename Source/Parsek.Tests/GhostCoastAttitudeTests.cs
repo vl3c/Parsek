@@ -192,10 +192,52 @@ namespace Parsek.Tests
             Assert.InRange(run.Cos, ofrCos - 0.01, ofrCos + 0.01);
         }
 
-        [Fact]
-        public void NoOfr_NoEndFrame_IsDefaultEnginesBehind()
+        // catches: a looped ship that flew engines first turned round for the seconds between its recording's end and
+        // its next recording (the orbit it is drawn on there carries no attitude), then turned back.
+        [Theory]
+        [InlineData(0.9, 1, "last-recorded")]
+        [InlineData(-0.6, -1, "last-recorded")]
+        [InlineData(0.29, 1, "default")]
+        [InlineData(-0.29, 1, "default")]
+        public void NoOfr_NoEndFrame_TakesTheLastRecordedAttitude(double cos, int expectedLead, string expectedSource)
         {
-            var traj = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(Segment(10.0, 100.0, double.NaN)));
+            TrackSection beside = Relative(EastboundFrames(0.0, 1.0));   // anchor-local, says nothing here
+            beside.bodyFixedFrames = EastboundFrames(0.0, cos);
+            foreach (TrackSection before in new[] { Absolute(EastboundFrames(0.0, cos)), beside })
+            {
+                GhostCoastAttitudePlan plan = GhostCoastAttitudePlan.Build(Traj("rec", before), NoseUp, KerbinRadius, Periods);
+                // Past the recording's end the plan holds no segment: the placement's own is read.
+                GhostCoastRun run = plan.Resolve(10.0, Segment(2.0, 20.0, double.NaN));
+                Assert.Equal(expectedSource, GhostCoastAttitudePlan.SourceToken(run.Source));
+                Assert.Equal(expectedLead, run.Lead);
+                Assert.InRange(run.Cos, cos - 0.01, cos + 0.01);
+                if (expectedSource == "default")
+                    continue;
+                // The same frames after a run give the same roll (rule 2a), so a ship that holds still does not roll.
+                GhostCoastRun after = GhostCoastAttitudePlan.Build(OneCoast(double.NaN, Absolute(EastboundFrames(100.0, cos))),
+                    NoseUp, KerbinRadius, Periods).Resolve(50.0, Segment(10.0, 100.0, double.NaN));
+                Assert.Equal(GhostCoastLeadSource.NextRecorded, after.Source);
+                Assert.Equal(after.RollDeg, run.RollDeg, 1);
+            }
+        }
+
+        // catches: a lead read from a frame at another body, from anchor-local frames, or from one frame alone.
+        [Fact]
+        public void LastRecordedAttitude_NeedsTwoBodyFixedFramesOnTheRunsBody()
+        {
+            string Source(TrackSection before)
+                => GhostCoastAttitudePlan.SourceToken(GhostCoastAttitudePlan.Build(Traj("rec", before), NoseUp, KerbinRadius, Periods)
+                    .Resolve(10.0, Segment(2.0, 20.0, double.NaN)).Source);
+            Assert.Equal("last-recorded", Source(Absolute(EastboundFrames(0.0, -1.0))));
+            Assert.Equal("default", Source(Absolute(EastboundFrames(0.0, -1.0, "Mun"))));
+            Assert.Equal("default", Source(Relative(EastboundFrames(0.0, -1.0))));
+            Assert.Equal("default", Source(Absolute(EastboundFrames(0.0, -1.0).Take(1).ToList())));
+        }
+
+        [Fact]
+        public void NoOfr_NoEndFrame_NothingBefore_IsDefaultEnginesBehind()
+        {
+            var traj = Traj("rec", Relative(EastboundFrames(0.0, 1.0)), Checkpoint(Segment(10.0, 100.0, double.NaN)));
             GhostCoastRun run = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, Periods).Resolve(50.0, Segment(10.0, 100.0, double.NaN));
             Assert.Equal(1, run.Lead);
             Assert.Equal(GhostCoastLeadSource.Default, run.Source);
@@ -262,7 +304,8 @@ namespace Parsek.Tests
                 OneCoast(double.NaN, Absolute(EastboundFrames(100.0, -0.9), TrackSectionSource.Predicted)), NoseUp, KerbinRadius, Periods);
             GhostCoastRun run = plan.Resolve(50.0, Segment(10.0, 100.0, double.NaN));
             Assert.False(run.HasPreTurn);
-            Assert.Equal(GhostCoastLeadSource.Default, run.Source);
+            Assert.Equal(GhostCoastLeadSource.LastRecorded, run.Source);   // the frames before it, nose first
+            Assert.Equal(1, run.Lead);
         }
 
         [Fact]
@@ -810,7 +853,7 @@ namespace Parsek.Tests
         public void RunEndOnAnotherBody_OrRelative_RollFallsBackWithTheLead()
         {
             // The end frame cannot be read (another body, a Relative stretch): the lead and the
-            // roll come from the warp-in ofr; with none, roll 0 (today's top-to-radial-out).
+            // roll come from the warp-in ofr; with none, from the last frame before the run.
             var seg = new OrbitSegment
             {
                 startUT = 10.0, endUT = 100.0, semiMajorAxis = 700000.0, bodyName = "Kerbin",
@@ -830,8 +873,8 @@ namespace Parsek.Tests
                 bare.orbitalFrameRotation = default(Quaternion);
                 var traj0 = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(bare), end);
                 GhostCoastRun run0 = GhostCoastAttitudePlan.Build(traj0, NoseUp, KerbinRadius, Periods).Resolve(50.0, bare);
-                Assert.Equal(GhostCoastLeadSource.Default, run0.Source);
-                Assert.Equal(0.0, run0.RollDeg);
+                Assert.Equal(GhostCoastLeadSource.LastRecorded, run0.Source);
+                Assert.Equal(1, run0.Lead);
             }
         }
 
