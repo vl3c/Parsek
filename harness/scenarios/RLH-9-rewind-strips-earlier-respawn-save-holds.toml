@@ -116,8 +116,8 @@ id = "RLH-9-rewind-strips-earlier-respawn-save-holds"
 # the warp ran on rails at 100x. `WarpToUT` now waits for the rover to stand, and the settle step
 # before the recording makes a rover that never does an invalid run.
 #
-# STATUS: LIVE-PROVEN on the old host 2026-12-12 and on this one `2026-12-23_0147`; the re-flight
-# with the settle step is owed.
+# STATUS: LIVE-PROVEN on the old host 2026-12-12 and on this one `2026-12-23_0147`; green with
+# the wait and the settle step on `2026-12-30_2106`, `_2109` and `_2112`.
 # =====================================================================================
 tier = "nightly"
 description = "Save-stamped earlier respawn stripped on a plain rewind (todo RESPAWN-DUP-SAVE-STAMP): on miner-rover-landed the landed rover recorded where it stands as R at ~300, a Timeline warp back onto it (R end-spawns S1), a recorded Kerbal X pad launch B at ~600 whose launch save holds S1, a second warp back onto R (R end-spawns S2, memory now stamps S2), and a Timeline warp onto B's save: the rewind must strip the save's S1 by the save's own stamp, so R's end spawn leaves exactly one rover. RE-HOSTED 2026-12-22 off fresh-sandbox's Runway by the runway start spot ruling, NOT RE-FLOWN."
