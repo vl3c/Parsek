@@ -16,10 +16,15 @@ Second flights, both red: KEY-4 (`2026-12-30_1812`) passed every key at the Spac
 the text field because Unity hides a key from Input while a field has the keyboard. KEY-5
 (`2026-12-30_1814`): the first `.` reached stock and stock kept 1x, about 1 s after the ship came off
 rails; it refuses warp above 0.1 g. The test now waits for a calm ship and first steps the warp once
-without the block. Owed: the flights of the corrected lanes.
+without the block.
+
+Third flights, both green on the PC at `db016f68a5`: KEY-4 (`2026-12-30_1827`) and KEY-5
+(`2026-12-30_1829`). In flight the ship read 0.0003 to 0.0012 g. Open: why stock kept 1x at that first key
+of `2026-12-30_1814`, which logged no g force. The key had reached stock's own `TimeWarp.Update`, and all
+that decides from there is stock's, with or without a window. Owed: KEY-3's first flight.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| KEY-4-warp-keys-window-block-ksc | operator by the calibration discipline (stock-minimal; tag `pending-flight`) | Not green yet. In-game `WarpKeys` category at the Space Center: under a window's click block `.` `,` `/` step and stop the warp, the stock warp gauge stays blocked, a text field and another lock keep the keys | D14 sandbox / scene-ksc / warp-rails |
-| KEY-5-warp-keys-window-block-flight | operator by the calibration discipline (stock-minimal; tag `pending-flight`) | Not green yet. The same category in flight, on a ship in orbit | D14 sandbox / scene-flight / warp-rails |
+| KEY-4-warp-keys-window-block-ksc | operator by the calibration discipline (stock-minimal; tag `flown`) | **LIVE-PROVEN 2026-12-30: `2026-12-30_1827` PASS attempt 1** (61 s). In-game `WarpKeys` category at the Space Center: under a window's click block `.` `,` `/` step and stop the warp, the stock warp gauge stays blocked, a text field and another lock keep the keys | D14 sandbox / scene-ksc / warp-rails |
+| KEY-5-warp-keys-window-block-flight | operator by the calibration discipline (stock-minimal; tag `flown`) | **LIVE-PROVEN 2026-12-30: `2026-12-30_1829` PASS attempt 1** (59 s). The same category in flight, on a ship in orbit | D14 sandbox / scene-flight / warp-rails |
 | KEY-3-warp-keys-over-parsek-windows | operator by the calibration discipline (stock-minimal; tag `pending-flight`; moves the mouse, flies alone) | Not flown. The same keys with the real pointer on the main window at the Space Center and in flight | D14 sandbox / scene-flight / scene-ksc / warp-rails |

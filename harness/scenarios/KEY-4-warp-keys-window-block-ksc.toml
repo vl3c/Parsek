@@ -18,7 +18,7 @@ tier = "operator"
 # HOST: `interbody-route-recorded` (KEY-3's): VESSEL 0 orbits, so rails warp is free.
 description = "The in-game WarpKeys category at the Space Center: with a Parsek window's click block on, real presses of the stock warp keys step and stop the warp, the warp gauge stays blocked, and a text field and another lock keep the keys."
 instanceProfile = "stock-minimal"
-tags = ["ingame-batch", "ui", "warp-keys", "KEY-4", "pending-flight"]
+tags = ["ingame-batch", "ui", "warp-keys", "KEY-4", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/interbody-route-recorded"
