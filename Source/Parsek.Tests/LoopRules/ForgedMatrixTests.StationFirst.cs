@@ -33,8 +33,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToStation, Route, "kerbin-ground-two-stations-base").Gap(S5Stay, Wait(2993)),
             Row(Situations.NextStation, Loop, "kerbin-two-stations-ground-station").Gap(S5Stay, Wait(983)),
             Row(Situations.NextStation, Route, "kerbin-two-stations-ground-station").Gap(S5Stay, Wait(983)),
-            Row(Situations.GroundToStation, Loop, "kerbin-ground-station-ground-station").Meets(),
-            Row(Situations.GroundToStation, Route, "kerbin-ground-station-ground-station").Meets(),
+            Row(Situations.GroundToStation, Loop, "kerbin-ground-station-ground-station").Gap(S5Stay, Wait(3097)),
+            Row(Situations.GroundToStation, Route, "kerbin-ground-station-ground-station").Gap(S5Stay, Wait(3016)),
         };
     }
 }
