@@ -16,42 +16,28 @@ namespace Parsek.Display
         /// <summary>The line decision's reason in the log while the lines are held off.</summary>
         internal const string Reason = "another-mod-flies-the-map-camera";
 
-        internal struct MapHoldAnswer
-        {
-            /// <summary>No line and no stock icon of a replay is drawn on the map.</summary>
-            public bool Lines;
-
-            /// <summary>No mark Parsek paints over the screen (IMGUI, which lies above every canvas,
-            /// also above the picture the mod holds up while the next scene loads).</summary>
-            public bool Marks;
-
-            /// <summary>What holds them, for the log.</summary>
-            public string By;
-        }
-
-        /// <summary>The mod's state, set when its patch is applied; null without such a mod.</summary>
-        private static Func<MapHoldAnswer> source;
+        /// <summary>Names the mod that hides the lines now, null when none does. Set when its patch is
+        /// applied; null without such a mod.</summary>
+        private static Func<string> source;
 
         /// <summary>Test seam for the current frame (Unity's <c>Time.frameCount</c> otherwise).</summary>
         internal static Func<int> FrameForTesting;
 
-        private static MapHoldAnswer current;
+        private static string current;
         private static int readFrame = -1;
 
-        internal static void SetSource(Func<MapHoldAnswer> read)
+        internal static void SetSource(Func<string> read)
         {
             source = read;
             readFrame = -1;
         }
 
-        internal static bool LinesHidden => source != null && Current().Lines;
+        internal static bool LinesHidden => HiddenBy() != null;
 
-        internal static bool MarksHidden => source != null && Current().Marks;
-
-        internal static MapHoldAnswer Current()
+        internal static string HiddenBy()
         {
             if (source == null)
-                return default(MapHoldAnswer);
+                return null;
             int frame = FrameForTesting != null ? FrameForTesting() : UnityFrameCount();
             if (frame != readFrame)
             {
@@ -69,7 +55,7 @@ namespace Parsek.Display
         {
             source = null;
             FrameForTesting = null;
-            current = default(MapHoldAnswer);
+            current = null;
             readFrame = -1;
         }
     }

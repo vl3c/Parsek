@@ -1483,15 +1483,16 @@ Todos REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS, Seamless 1.4.0.0 (S
 
 All other camera moves stay.
 
-**The map while its camera flies** (todo SEAMLESS-REPLAY-LINES-STAY-ON). On the way out of the Tracking Station the mod switches every `OrbitRendererBase` to draw nothing and hides the canvases, flies the camera, then holds a still picture up while the scene loads and lets it dissolve. Rule for the player: what the game's own lines do, the lines of the replays do. `Display/MapPictureHold.cs` reads the mod's `phase` once per frame (`Seamless.ReadMapHold`):
+**The map while its camera flies** (todo SEAMLESS-REPLAY-LINES-STAY-ON). On the way out of the Tracking Station the mod switches every `OrbitRendererBase` to draw nothing and hides the canvases, flies the camera, then holds a still picture up while the scene loads and lets it dissolve. Rule for the player: what the game's own lines do, the lines of the replays do. `Display/MapPictureHold.cs` reads the mod's `phase` once per frame (`Seamless.HidesMapLines`):
 
-| The mod's phase | Parsek's flight paths, the replays' orbit lines and icons | Markers Parsek paints over the screen |
-| --- | --- | --- |
-| Idle | as ever | as ever |
-| Depart, Capture, PendingLoad, Arrive, ArriveKsc | off | off |
-| Loading, Reveal (the still picture, dissolving) | as ever: they come in with the new scene, as the game's own do | off, they would lie above the picture |
+| The mod's phase | Parsek's flight paths, the replays' orbit lines and icons |
+| --- | --- |
+| Idle | as ever |
+| Depart, Capture, PendingLoad, Arrive, ArriveKsc | off |
+| Loading (the still picture is up) | as ever, behind the picture |
+| Reveal (it dissolves over the new scene) | in the Tracking Station they come in with it; in any other scene off until the mod is done |
 
-Asked at the four places that draw: the pass in `GhostTrajectoryPolylineRenderer` before the camera renders, `GhostOrbitLinePatch`, `GhostIconPlacementPass` and `ParsekTrackingStation.OnGUI`. The walk that decides the lines runs on, so nothing has to be put back. `PlanetariumRig.Leave` in the mod restores the draw modes it changed; Parsek never writes them while the lines are off.
+Asked at the three places that draw: the pass in `GhostTrajectoryPolylineRenderer` before the camera renders, `GhostOrbitLinePatch` and `GhostIconPlacementPass`. The plain markers Parsek paints over the screen need nothing: the mod blanks every OnGUI repaint while it hides the interface (`HarmonyHook.BeginGuiPostfix`). The walk that decides the lines runs on, so nothing has to be put back. `PlanetariumRig.Leave` in the mod restores the draw modes it changed; Parsek never writes them while the lines are off.
 
 **When the mod changes.** The two methods and three fields are found by name at load. If one is gone: one warning per method, and the mod works as it does alone. If reading them throws: a warning, and the mod decides, and the replays' lines stay on.
 

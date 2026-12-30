@@ -33,7 +33,7 @@ namespace Parsek.Display
                 if (mapHoldFrames++ == 0)
                     ParsekLog.Info(DriverTag, string.Format(CultureInfo.InvariantCulture,
                         "Map lines off while another mod flies the camera: by={0} scene={1} legs={2} arcs={3} bridges={4}",
-                        MapPictureHold.Current().By, HighLogic.LoadedScene, legs, arcs, bridges));
+                        MapPictureHold.HiddenBy(), HighLogic.LoadedScene, legs, arcs, bridges));
             }
 
             private void NoteMapLinesBack()

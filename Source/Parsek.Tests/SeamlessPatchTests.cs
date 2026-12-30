@@ -221,74 +221,69 @@ namespace Parsek.Tests
             Assert.False(GoesThrough(GameScenes.FLIGHT));
         }
 
-        // Lines: off while the mod's camera flies, back for the picture it dissolves over the Tracking
-        // Station. Marks painted over the screen would lie on top of that picture: off until it is done.
+        // Off while the mod's camera flies. The Tracking Station's lines come in with the picture that
+        // dissolves over it; in a flight the mod keeps the game's off until it is done.
         [Theory]
-        [InlineData("Idle", false, false)]
-        [InlineData("Depart", true, true)]
-        [InlineData("Capture", true, true)]
-        [InlineData("PendingLoad", true, true)]
-        [InlineData("Loading", false, true)]
-        [InlineData("Arrive", true, true)]
-        [InlineData("ArriveKsc", true, true)]
-        [InlineData("Reveal", false, true)]
-        public void WhileTheModFliesTheCamera_TheMapLinesAreOff(string phase, bool lines, bool marks)
+        [InlineData("Idle", GameScenes.TRACKSTATION, false)]
+        [InlineData("Depart", GameScenes.TRACKSTATION, true)]
+        [InlineData("Capture", GameScenes.TRACKSTATION, true)]
+        [InlineData("PendingLoad", GameScenes.TRACKSTATION, true)]
+        [InlineData("Loading", GameScenes.TRACKSTATION, false)]
+        [InlineData("Arrive", GameScenes.FLIGHT, true)]
+        [InlineData("ArriveKsc", GameScenes.SPACECENTER, true)]
+        [InlineData("Reveal", GameScenes.TRACKSTATION, false)]
+        [InlineData("Reveal", GameScenes.FLIGHT, true)]
+        public void WhileTheModFliesTheCamera_TheMapLinesAreOff(string phase, GameScenes scene, bool off)
         {
+            HighLogic.LoadedScene = scene;
             SeamlessShape.Transitions.instance.phase = (SeamlessShape.Transitions.Phase)Enum.Parse(
                 typeof(SeamlessShape.Transitions.Phase), phase);
-            MapPictureHold.MapHoldAnswer state = Seamless.ReadMapHold(Mod);
-            Assert.Equal(lines, state.Lines);
-            Assert.Equal(marks, state.Marks);
-            Assert.Equal(marks ? "Seamless" : null, state.By);
+            Assert.Equal(off ? "Seamless" : null, Seamless.HidesMapLines(Mod));
         }
 
         [Fact]
         public void TheMapHold_FollowsTheMod_FrameByFrame()
         {
             Assert.False(MapPictureHold.LinesHidden);
-            Assert.False(MapPictureHold.MarksHidden);
             MapPictureHold.FrameForTesting = () => frame;
             int reads = 0;
-            MapPictureHold.SetSource(() => { reads++; return Seamless.ReadMapHold(Mod); });
+            MapPictureHold.SetSource(() => { reads++; return Seamless.HidesMapLines(Mod); });
             Assert.False(MapPictureHold.LinesHidden);
             SeamlessShape.Transitions.instance.phase = SeamlessShape.Transitions.Phase.Depart;
             frame++;
             Assert.True(MapPictureHold.LinesHidden);
-            Assert.True(MapPictureHold.MarksHidden);
+            Assert.Equal("Seamless", MapPictureHold.HiddenBy());
             Assert.Equal(2, reads);
             SeamlessShape.Transitions.instance.phase = SeamlessShape.Transitions.Phase.Idle;
             frame++;
             Assert.False(MapPictureHold.LinesHidden);
             SeamlessShape.Transitions.instance = null;
             frame++;
-            Assert.False(MapPictureHold.MarksHidden);
+            Assert.False(MapPictureHold.LinesHidden);
         }
 
         [Fact]
         public void AModWithoutThoseFields_LeavesTheLinesOn_WithAWarning()
         {
-            MapPictureHold.MapHoldAnswer state = Seamless.ReadMapHold(typeof(SeamlessShape.OtherTransitions));
-            Assert.False(state.Lines);
-            Assert.False(state.Marks);
+            Assert.Null(Seamless.HidesMapLines(typeof(SeamlessShape.OtherTransitions)));
             Assert.Contains(logLines, l => l.Contains("[WARN][Seamless]") && l.Contains("they stay on"));
         }
 
-        // catches: one of the places that put a replay's line, icon or mark on the map every frame no
+        // catches: one of the places that put a replay's line or icon on the map every frame no
         // longer asking first. None of them can run outside the game.
         [Theory]
-        [InlineData("Display/GhostTrajectoryPolylineRenderer.cs", "private void OnMapCameraPreCull(", "MapPictureHold.LinesHidden", "TryDrawOwnedLeg(")]
-        [InlineData("Patches/GhostOrbitLinePatch.cs", "private static void PostfixCore(", "MapPictureHold.LinesHidden", "line.active = lineActive;")]
-        [InlineData("Controllers/GhostIconPlacementPass.cs", "private void ApplyToRenderer(", "MapPictureHold.LinesHidden", "renderer.drawMode = ")]
-        [InlineData("Controllers/ParsekTrackingStation.cs", "void OnGUI()", "MapPictureHold.MarksHidden", "DrawAtmosphericMarkers();")]
-        public void EveryPlaceThatDraws_AsksFirst(string file, string method, string question, string draw)
+        [InlineData("Display/GhostTrajectoryPolylineRenderer.cs", "private void OnMapCameraPreCull(", "TryDrawOwnedLeg(")]
+        [InlineData("Patches/GhostOrbitLinePatch.cs", "private static void PostfixCore(", "line.active = lineActive;")]
+        [InlineData("Controllers/GhostIconPlacementPass.cs", "private void ApplyToRenderer(", "renderer.drawMode = ")]
+        public void EveryPlaceThatDraws_AsksFirst(string file, string method, string draw)
         {
             string code = SourceScanText.ReadCode(System.IO.Path.Combine(OptimizerRepeatPassSweepTests.RepoRoot(),
                 "Source", "Parsek", file));
             int start = code.IndexOf(method, StringComparison.Ordinal);
             Assert.True(start >= 0, method);
-            int asked = code.IndexOf(question, start, StringComparison.Ordinal);
+            int asked = code.IndexOf("MapPictureHold.LinesHidden", start, StringComparison.Ordinal);
             int drawn = code.IndexOf(draw, start, StringComparison.Ordinal);
-            Assert.True(asked > 0 && drawn > asked, question + " before " + draw);
+            Assert.True(asked > 0 && drawn > asked, "asks before " + draw);
         }
 
         // Harmony binds the prefixes to the mod's own methods and takes their answers.

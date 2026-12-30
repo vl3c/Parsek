@@ -1346,16 +1346,17 @@ namespace Parsek.Patches
             ResolveRendererState(hasPlacement, GhostMapPresence.IsPlacedCarrierGhostPid(pid),
                 placement.Mode, d.LineActive, d.Icons,
                 out bool lineActive, out OrbitRendererBase.DrawIcons icons, placement.LineRule);
-            if (lineActive)
-                lineActive = !HoldLineAtDraw(__instance, pid, frame, d.Reason, hasPlacement);
             // Another mod flies the map camera and has every orbit line off: this runs after its
-            // own switch-off of the frame and would put the replay's line back.
+            // own switch-off of the frame and would put the replay's line back. Stock drew nothing
+            // then, so there is no clip for HoldLineAtDraw to look for.
             bool held = MapPictureHold.LinesHidden;
             if (held)
             {
                 lineActive = false;
                 icons = OrbitRendererBase.DrawIcons.NONE;
             }
+            if (lineActive)
+                lineActive = !HoldLineAtDraw(__instance, pid, frame, d.Reason, hasPlacement);
             line.active = lineActive;
             __instance.drawIcons = icons;
             LogOrbitLineDecision(

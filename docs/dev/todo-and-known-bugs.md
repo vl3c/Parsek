@@ -292,8 +292,8 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 ## ~~SEAMLESS-REPLAY-LINES-STAY-ON: with Seamless, Parsek's lines stay on the map while its camera flies to a ship~~ [REPORTED by the owner 2026-12-30; mod compatibility, medium; FIXED 2026-12-30, lane SML-6]
 
 - What the player saw: a click on Fly in the Tracking Station starts Seamless's camera flight. The mod switches every orbit line off for it, and the lines of the replays stayed.
-- Cause, read in both sources: the mod sets every `OrbitRendererBase` to draw nothing. (1) Parsek draws its flight paths, forward arcs and seam bridges itself, which the mod cannot know. (2) `GhostOrbitLinePatch` and `GhostIconPlacementPass` set the replays' own orbit lines and icons again every frame, after the mod. (3) The plain markers of the Tracking Station are painted over the screen, above the mod's still picture too.
-- Fix: `MapPictureHold` reads the mod's phase once per frame. While its camera flies, none of the three draws; once its still picture is up only the painted markers wait on, so the lines come in with the Tracking Station as the mod wants. Nothing is remembered between frames: a camera flight that is broken off gives the lines back at once.
+- Cause, read in both sources: the mod sets every `OrbitRendererBase` to draw nothing. (1) Parsek draws its flight paths, forward arcs and seam bridges itself, which the mod cannot know. (2) `GhostOrbitLinePatch` and `GhostIconPlacementPass` set the replays' own orbit lines and icons again every frame, after the mod.
+- Fix: `MapPictureHold` reads the mod's phase once per frame. While its camera flies neither draws; the lines of the Tracking Station come in with the scene when the mod's still picture dissolves over it, as the game's own do. Nothing is remembered between frames: a camera flight that is broken off gives the lines back at once.
 - Tests: `SeamlessPatchTests` (which phases hide what, frame by frame, every drawing place asks); lane SML-6. Rule: `docs/dev/mod-compatibility-notes.md`, "Seamless".
 
 ---

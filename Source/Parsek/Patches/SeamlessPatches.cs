@@ -109,32 +109,30 @@ namespace Parsek.Patches
         }
 
         /// <summary>
-        /// What the mod hides now. Its camera flight ends with a still picture over the screen
-        /// (Loading), which dissolves over the new scene (Reveal): the Tracking Station's lines are
-        /// meant to come in with that, so they are off only before. Marks painted over the screen lie
-        /// above the still picture too and wait, as the interface does, until the mod is done.
+        /// The mod's name while it has the map's lines off, else null. Its camera flight ends with a
+        /// still picture over the screen (Loading), which dissolves over the new scene (Reveal). The
+        /// lines of the Tracking Station come in with that; in every other scene the mod keeps them
+        /// off until it is done. Marks painted over the screen need no answer: the mod blanks every
+        /// OnGUI repaint while it hides the interface.
         /// </summary>
-        internal static MapPictureHold.MapHoldAnswer ReadMapHold(Type transitions)
+        internal static string HidesMapLines(Type transitions)
         {
-            var state = new MapPictureHold.MapHoldAnswer();
             try
             {
                 object instance = AccessTools.DeclaredField(transitions, InstanceField).GetValue(null);
                 if (ReferenceEquals(instance, null))
-                    return state;
+                    return null;
                 string phase = AccessTools.DeclaredField(transitions, PhaseField).GetValue(instance).ToString();
-                if (phase == IdlePhase)
-                    return state;
-                state.Marks = true;
-                state.Lines = phase != LoadingPhase && phase != RevealPhase;
-                state.By = Tag;
+                bool shown = phase == IdlePhase || phase == LoadingPhase
+                    || (phase == RevealPhase && HighLogic.LoadedScene == GameScenes.TRACKSTATION);
+                return shown ? null : Tag;
             }
             catch (Exception ex)
             {
                 ParsekLog.WarnRateLimited(Tag, "map-hold-threw", "reading whether Seamless hides the map lines threw "
                     + ex.GetType().Name + ": " + ex.Message + "; they stay on", 30.0);
+                return null;
             }
-            return state;
         }
 
         /// <summary>The prefix's answer: true lets the mod decide, false has the load run now.</summary>
@@ -208,7 +206,7 @@ namespace Parsek.Patches
                     "the Merge / Discard question can stand behind its picture for up to two minutes"))
                 return false;
             Type transitions = AccessTools.TypeByName(Seamless.TransitionsTypeName);
-            MapPictureHold.SetSource(() => Seamless.ReadMapHold(transitions));
+            MapPictureHold.SetSource(() => Seamless.HidesMapLines(transitions));
             ParsekLog.Info(Seamless.Tag, "Seamless found: version=" + transitions.Assembly.GetName().Version);
             return true;
         }
