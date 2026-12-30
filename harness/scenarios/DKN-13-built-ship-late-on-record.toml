@@ -3,6 +3,7 @@ id = "DKN-13-built-ship-late-on-record"
 # =====================================================================================
 # DKN-13: A SHIP A BASE BUILT GETS ON RECORD THROUGH ANOTHER FLIGHT, WITH ITS BASE.
 # AUTHORED 2026-12-30 (todo USI-KONSTRUCTION-AND-MKS; docs/parsek-flight-recorder-design.md 4.12).
+# GREEN on the first flight, 2026-12-30 on 4a2cf924f5 (run 2026-12-30_2156, 84 s).
 #
 # WHAT IT GUARDS: a built ship whose own recording was thrown away can get on record in two rare
 # ways that did not ask for its base: a ship of the flight nobody flies docks with it, and a kerbal
@@ -25,7 +26,7 @@ id = "DKN-13-built-ship-late-on-record"
 # measured. 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-30, not flown yet (todo USI-KONSTRUCTION-AND-MKS). On eva2-lko-crewed Valentina floats beside her ship and is recorded; a ship that a base built, unknown to her flight, docks with a ship of the flight nobody flies (both ways round), and is pocketed whole: each time the base joins the flight as the ship's builder."
+description = "AUTHORED 2026-12-30, green on the first flight 2026-12-30 on 4a2cf924f5 (run 2026-12-30_2156, 84 s) (todo USI-KONSTRUCTION-AND-MKS). On eva2-lko-crewed Valentina floats beside her ship and is recorded; a ship that a base built, unknown to her flight, docks with a ship of the flight nobody flies (both ways round), and is pocketed whole: each time the base joins the flight as the ship's builder."
 instanceProfile = "stock-minimal"
 tags = ["DKN-13", "dock", "background-dock", "shipyard", "eva", "construction", "ingame-batch", "kerbin", "sandbox"]
 
