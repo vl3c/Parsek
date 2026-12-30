@@ -48,11 +48,7 @@ namespace Parsek
                 input.OriginPeriodSeconds, destination.PeriodSeconds, destination.HalfWidthSeconds);
             var ic = CultureInfo.InvariantCulture;
             input.LoopChain = true;
-            input.Landing = landing;
-            input.LongestLandingSeconds = landing?.Wait?.LongestNeeded() ?? 0.0;
-            if (landing?.Wait != null)
-                input.LandsFromSpace = TurnedStationsLaunch.PathTurnWith(null, landing.Wait.BodyName, double.NaN)
-                    .Between(double.NaN, null, landing.TurnsFromUT, LoopPathTurn.WithGround);
+            LandFromSpace(input, landing);
             input.LoopTakesClosest = !(longest <= LoopLongestWaitSeconds);
             input.LoopSearchSeconds = LoopLongestWaitSeconds;
             // No launch is refused for a later station (MeetsNext is a route's rule), and two of

@@ -139,10 +139,11 @@ namespace Parsek
                     request.Bodies as IStationGeometrySource, out PhaseConstraint station, out refusal, out reason);
                 if (overhead != null)
                 {
+                    LandingAfterLaps landing = ReadLandingAfterTheStations(request);
                     StationLegOn legOn = ReadGroundLegOn(
-                        request, out StationLockResult nextLock, out FurtherStations further, out string legWords);
+                        request, landing, out StationLockResult nextLock, out FurtherStations further, out string legWords);
                     if (TimeByTurnedGrid(request, launch, station, overhead, legOn, nextLock, further, legWords, true, stayCuts, undockUT,
-                            legOn != null ? ReadLandingAfterTheStations(request) : null))
+                            legOn != null ? landing : null))
                         return null;
                     refusal = LaunchRefusals.NoSchedule;
                     reason = "the schedule did not build";
