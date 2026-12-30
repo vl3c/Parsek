@@ -403,6 +403,7 @@ Not released yet.
   ship that was there before it. (DESIGN-REVIEW-2026-12-23)
 - **Time jumps stop at alarms, as time warp does:** Fast-Forward, every Warp to and Real Spawn
   Control end just before one; press again to go on. (DESIGN-REVIEW-2026-12-23)
+- **The Parsek toolbar icon is redrawn:** clearer lines and a larger planet.
 
 ## 1.0.6
 
