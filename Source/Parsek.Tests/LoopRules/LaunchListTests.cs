@@ -65,6 +65,11 @@ namespace Parsek.Tests.LoopRules
                 FlyRoute(fixture);
                 return;
             }
+            if (IsMadeUp(fixture))
+            {
+                FlyMadeUpLoop(fixture);
+                return;
+            }
             flight = LoopFlight.Fixture(world, fixture);
             Loop(new string[0]);
         }

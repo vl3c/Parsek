@@ -35,6 +35,12 @@ namespace Parsek
         // Each part of the clock is on one of the two paths.
         private void PartWhereItDocks(List<ClockPart> clock)
         {
+            List<ClockPart> oneByOne = LapByLap(clock, p => p.FromUT < leftUntilUT && leftUntilUT < p.UntilUT);
+            if (oneByOne != clock)
+            {
+                clock.Clear();
+                clock.AddRange(oneByOne);
+            }
             int i = clock.FindIndex(p => p.FromUT + EdgeSeconds < leftUntilUT && leftUntilUT < p.UntilUT - EdgeSeconds);
             if (i < 0)
                 return;
