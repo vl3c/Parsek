@@ -110,6 +110,7 @@ FailClosedClassifier                    core
 FarWatchController                      cut 2
 FiledRecordingCommit                    core
 FinalizationLiveVesselAccess            cut 2
+FirstLegLaunches                        cut 1
 FlightGlobalsBodyInfo                   core
 FlightGlobalsProvider                   core
 FlightGlobalsVesselSet                  core
