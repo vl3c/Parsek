@@ -314,11 +314,19 @@ namespace Parsek
         // station that is at another height there, or climbs where it sank, is not met by any.
         private bool TryTurnIntoOrbit(double offsetSeconds, double angle, out TrajectoryMath.AxisTurn tilt)
         {
-            orbit.GetStateAtUT(meetingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
-            tilt = TrajectoryMath.AxisTurn.Onto(meeting, meetingVelocity, position, velocity);
-            double miss = Length(position - tilt.Rotate(meeting)), slant = Length(velocity - tilt.Rotate(meetingVelocity)) / Length(meetingVelocity);
+            bool near = TryTurnOnto(offsetSeconds, out tilt);
             tilt = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), -angle * 180.0 / Math.PI).After(tilt);
-            return IsNear(miss, slant);
+            return near;
+        }
+
+        /// <summary>The whole turn that lays the recorded meeting on the station as it stands <paramref name="offsetSeconds"/>
+        /// later. False when the station is too far from it all the same. Pure.</summary>
+        internal bool TryTurnOnto(double offsetSeconds, out TrajectoryMath.AxisTurn turn)
+        {
+            orbit.GetStateAtUT(meetingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
+            turn = TrajectoryMath.AxisTurn.Onto(meeting, meetingVelocity, position, velocity);
+            return IsNear(Length(position - turn.Rotate(meeting)),
+                Length(velocity - turn.Rotate(meetingVelocity)) / Length(meetingVelocity));
         }
 
         /// <summary>True for a station that is met wherever the path crosses its orbit, by a ship whose coast is made to
@@ -408,6 +416,22 @@ namespace Parsek
         }
 
         private double PassOffset(int i) => i * PeriodSeconds - BiasSeconds;
+
+        /// <summary>The offset at which the station is nearest to the turned meeting point on step <paramref name="k"/>, however far
+        /// off it passes. Pure.</summary>
+        internal double NearestStep(long k)
+        {
+            double offset = k * PeriodSeconds - BiasSeconds;
+            for (int i = 0; i < PassSteps; i++)
+            {
+                if (!TryReadPass(offset, out double late, out _))
+                    return k * PeriodSeconds - BiasSeconds;
+                if (Math.Abs(late) <= ExactPassSeconds)
+                    break;
+                offset -= late * passStepsPerSecondLate;
+            }
+            return offset;
+        }
 
         /// <summary>The launch offset of pass <paramref name="k"/> at which the station is exactly where the turned flight
         /// meets it, and whether a launch can be taken on it. The even step is off by what the orbit's stretch does.

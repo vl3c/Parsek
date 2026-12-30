@@ -2598,11 +2598,15 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-TILTED-MOON-AND-PLANET-STATIONS: a station of Minmus or Gilly and one of its planet, then another planet: the loop is not timed [FILED 2026-12-26 out of LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET; mission loops and supply routes, low]
+## ~~LOOP-TILTED-MOON-AND-PLANET-STATIONS~~: a station of Minmus or Gilly and one of its planet, then another planet: the loop is not timed [FILED 2026-12-26 out of LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET; mission loops and supply routes, low; FIXED 2026-12-30, not flown yet]
 
-- What the player sees: a loop or route from a station round Minmus to one round Kerbin and on to Duna (or first Kerbin's, then Minmus'; the same with Gilly and Eve) misses its docks near home by hundreds of km and jumps at the edges.
+- What the player saw: a loop or route from a station round Minmus to one round Kerbin and on to Duna (or first Kerbin's, then Minmus'; the same with Gilly and Eve) missed its docks near home by hundreds of km and jumped at the edges.
 - Cause: the way between the two stations is turned about the planet's pole as far as the moon has gone round. A moon on a tilted orbit is on that way only when it is as high over the equator as it was, and with both stations in place too that comes once in 5 Kerbin years at Minmus, up to 13, and never in the time looked through at Gilly.
-- Fix: one burn on the way between the moon and its planet, as a flight between the two alone has (`StationHop`, `MoonLaunchAim`), instead of a turn alone. Then only the two stations have to fit.
+- Fix: one burn on the way between the moon and its planet, as a flight between the two alone has (`Reaim/AimedLeg.cs`; `docs/parsek-missions-design.md` 7.5, "Two places near home"). The part round the planet is turned onto the planet's real station, the part round the moon onto the moon's, so only the two stations have to fit: at Minmus the ship waits docked for the window at most 5 hours, at Gilly 33, at Bop 63, at Pol 88.
+- Measured on made-up flights, both ways round, loops and routes, stations level, tilted by 2 to 3 and 5 degrees and 1% stretched, 6 to 14 launches of every ship: every dock and undock within 5 m, no jump, no step at an edge. A station that is moved or gone, one pushed in mid-run, one more station or a landing after the two, and a loop that ran at the update: the same.
+- Where the second station is gone, the docked ghost stood at the recorded place and not at that of its launch: the station's orbit was put into the piece after its turn. Found and fixed here, before the way was in any release.
+- Left as it is, all rare: a stage dropped on the coast to such a moon that flies on into its space by itself gets a burn of its own and drifts off its ship (37 km in 10 minutes at Minmus). Where both stations are tilted by 5 degrees and stretched by 2% or more, at any moon, line-ups can be rarer than the 6000 passes looked through say, and one launch in ten needs more burn than the limit.
+- Tests: `StationsOfOtherPlanetsTests.TwoPlacesNearHome.cs` (Minmus, Gilly, Pol and Bop rows, `WithATiltedMoon_TheWayBetweenItAndItsPlanetIsAimed`, `ALoopUnderWayAtTheUpdate_FinishesItsRun_ThenTheNextOnesMeetBoth`).
 
 ---
 

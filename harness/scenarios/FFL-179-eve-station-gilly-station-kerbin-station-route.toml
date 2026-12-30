@@ -1,0 +1,233 @@
+schema = 1
+id = "FFL-179-eve-station-gilly-station-kerbin-station-route"
+tier = "operator"
+# =====================================================================================
+# A SUPPLY ROUTE FROM A STATION ROUND EVE TO ONE ROUND GILLY AND ON TO ONE ROUND KERBIN: THE SHIP DOCKS WITH THE REAL STATIONS,
+# WAITS AT GILLY FOR ITS WINDOW AND CROSSES EVERY EDGE WITHOUT A STEP.
+# AUTHORED 2026-12-30, NEVER FLOWN.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 9; todo LOOP-TILTED-MOON-AND-PLANET-STATIONS): Gilly goes round tilted by 12
+# degrees on an orbit stretched by 55%, so it stands to both stations as recorded once in years. The part round Eve is turned onto
+# its station, the part round Gilly onto the other, and the coast between them is aimed anew with one burn. The ship leaves
+# Eve's station at the last pass before its window at which that burn is small, and waits docked at Gilly up to 118,273 s.
+# Before, it missed the dock at Gilly by hundreds of km and jumped at Gilly's edge.
+#
+# THE FLIGHT IS MADE UP. `eve-station-gilly-station-kerbin-station` of `ForgedFlights`: from a station 150 km over Eve to one
+# 10 km over Gilly, a long stay there, dock 150 km over Kerbin, 10 LiquidFuel left at each. The preset (`LoopRules/ForgedSave.cs`)
+# writes it into `pad-runway-pair` and stands the three in the save, pids 2710512000 (Eve), 2710513000 (Gilly) and 2710514000
+# (Kerbin), each a tank of 660 of 720 LiquidFuel, a port and a probe core.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`), two ships that take turns, one for each window:
+#   run      launch        dock at Gilly  undock there   dock round Kerbin
+#   cycle-0  26653462.2    26735109.9     26780986.8      31351311.4
+#   cycle-1  41375192.5    41456840.3     41462122.8      46032774.8
+#
+# WHAT IT PROVES: 1. The drawn ship crosses the edge of Gilly clean on its aimed way and reaches the live station there. 2. It
+# leaves that station within 100 m of it 45,877 s later, crosses the edges of Gilly, Eve and Kerbin clean and reaches the live
+# station round Kerbin. 3. The second ship leaves at the next window, and the two bring 10 LiquidFuel to each station once
+# each, under their own cycle ids.
+# A RED MEANS: no `aimed with Gilly`, the first part is carried with the moon or not timed; at Gilly's edge, the aimed coast does
+# not end where the ship arrives; at the dock, it does not lead to the station; at the undock, the docked ship does not go round
+# with the station; at a cycle id or a tank, a run brings another one's cargo.
+#
+# THE DRIVE: jumps from the pad, for a `TimeJump` keeps a loaded ship where it stands; the docks and the undock loaded on the
+# station.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-132 is Ike, whose first part is carried with it. 2 explicit-UT waits only.
+#   3 dwells: 28 s at 1x a dock, 30 s the undock, 12 s a stop at an edge. 4/5 not applicable: 29 million s are jumped.
+#   6 fail fast: retry "none", deterministic.  7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; expected wall about 550 s (seven loads). 9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "A made-up flight (preset forged-eve-station-gilly-station-kerbin-station) from a station round Eve to one round Gilly and on to one round Kerbin, run as a supply route: the drawn ship docks at the real station round Gilly, waits there for its window, leaves beside it, crosses the edges of Gilly, Eve and Kerbin cleanly and docks with the real station round Kerbin, and two ships bring 10 LiquidFuel to each station once each (todo LOOP-TILTED-MOON-AND-PLANET-STATIONS)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-179", "forged-flight", "logistics", "route", "route-delivery", "multi-stop", "inter-body", "re-aim", "seam-census", "station", "docking", "time-jump", "eve", "gilly", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-eve-station-gilly-station-kerbin-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0e", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0g", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710514000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0k", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "71b90d99a22bcab7464838fea3802690", name = "FFL179 Gilly and Home" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL179 Gilly and Home" }, expect = "OK", budget = 120 },
+  # A few minutes with the route on, so that it checks every launch from the first.
+  { cmd = "WarpToUT", args = { ut = "16801900", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl179-active" }, expect = "OK" },
+  # The first ship leaves Eve's station at 26653462.2 and crosses the edge of Gilly on its aimed way.
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # The edge Eve to Gilly: 60 s before it, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "26734540" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "26734552", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "26734780" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "26734792", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  # It docks at Gilly's station, 26735109.9, seen from there.
+  { cmd = "TimeJump", args = { ut = "26734803" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "26734810", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "ffl179-g" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl179-g", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl179-gilly" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "26735090", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "26735118", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl179-docked-g" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:650", tolerance = "0.01" }, label = "r1e", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1g", expect = "OK" },
+  # It goes on 45,877 s later, 26780986.8, beside the same station.
+  { cmd = "SaveGame", args = { name = "ffl179-pad" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl179-pad", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "26780672" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "26780680", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "ffl179-g2" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl179-g2", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "26780967", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl179-leaves-g" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "26780997", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl179-left-g" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl179-pad2" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl179-pad2", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # The edge Gilly to Eve: 60 s before it, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "26785670" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "26785682", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "26785910" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "26785922", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The edge Eve to Sun: 60 s before it, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "26847870" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "26847882", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "26848110" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "26848122", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The edge Sun to Kerbin: 60 s before it, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "31274230" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "31274242", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "31274470" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "31274482", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  # It docks at Kerbin's station, 31351311.3, seen from there.
+  { cmd = "TimeJump", args = { ut = "31350999" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "31351007", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "ffl179-k" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl179-k", focusPid = "2710514000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl179-kerbin" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "31351291", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "31351319", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl179-docked-k" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r2g", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710514000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r2k", expect = "OK" },
+  # The second ship, a window later, seen from the pad in two jumps: Gilly at 41456840.3, Kerbin at 46032774.8.
+  { cmd = "SaveGame", args = { name = "ffl179-pad3" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl179-pad3", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "41456877" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "41456889", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl179-docked-g1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:630", tolerance = "0.01" }, label = "r3e", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r3g", expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "46032812" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "46032824", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl179-docked-k1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710514000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r3k", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D11 = ["reaim-lambert", "station-phase-lock"]
+D14 = ["eve", "gilly", "kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: a route records nothing.
+count = { min = 12, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=71b90d99a22bcab7464838fea3802690 route=[^ \\r\\n]+ name='FFL179 Gilly and Home' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL179 Gilly and Home' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # What times it: the first leg is aimed, not carried with the moon.
+  "MissionLoopUnit: mission='[^']*' moon launch Gilly->Eve->Kerbin TIMED to the moon \\(moonExit=[0-9.]+\\): moon launch: moon=Gilly [^\\r\\n]* first leg from [^\\r\\n]* aimed with Gilly: passes every [0-9.]+s, waits docked up to [0-9.]+s, ",
+  "MissionLoopUnit: mission='[^']*' tree=[0-9a-f]{32} start station: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=182897\\.[45][0-9] ",
+  "MissionLoopUnit: mission='[^']*' docks with station=2710514000 at Kerbin: the arrival is timed to it",
+  "MissionLoopUnit: mission='FFL179 Gilly and Home' longer than its windows: every 2 windows \\(14687035s each\\) flies ships=2 one each 1 window\\(s\\) ",
+  # The first run, edge by edge.
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Eve to=Gilly verdict=clean ",
+  "(?s)MISSIONMARK label=ffl179-gilly (?:(?!MISSIONMARK label=ffl179-docked-g ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=267351(?:09|10|11|12)(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl179-gilly (?:(?!MISSIONMARK label=ffl179-docked-g ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station G pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
+  "(?s)MISSIONMARK label=ffl179-gilly (?:(?!MISSIONMARK label=ffl179-docked-g ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=182897\\.[45][0-9] [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl179-docked-g (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL179 Gilly and Home' status=Active completed=0 skipped=0 [^\\r\\n]* stops=2 [^\\r\\n]* stopFired=0,-1 dispatched=1 debited=1 pickedUp=0 delivered=1 paused=0 resumed=1 held=0 ",
+  "(?s)MISSIONMARK label=ffl179-leaves-g (?:(?!MISSIONMARK label=ffl179-left-g ).)*?\\[GhostNearVessel\\] sample ghostRec=[0-9a-f]{32} vesselPid=2710513000 [^\\r\\n]* radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Gilly to=Eve verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Eve to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Kerbin verdict=clean ",
+  "(?s)MISSIONMARK label=ffl179-kerbin (?:(?!MISSIONMARK label=ffl179-docked-k ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 last dock reached [^\\r\\n]* window stop=1 emitted=1 [^\\r\\n]* completedCycles=1 skippedCycles=0 lostUndelivered=0 [^\\r\\n]* runUT=3135131(?:1|2|3|4)(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl179-kerbin (?:(?!MISSIONMARK label=ffl179-docked-k ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station K pid=2710514000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
+  "(?s)MISSIONMARK label=ffl179-kerbin (?:(?!MISSIONMARK label=ffl179-docked-k ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=1680009[45]\\.[0-9]{2} [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl179-docked-k (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL179 Gilly and Home' status=Active completed=1 skipped=0 [^\\r\\n]* stops=2 [^\\r\\n]* stopFired=0,0 dispatched=1 debited=2 pickedUp=0 delivered=2 paused=0 resumed=1 held=0 ",
+  # The second ship, a window later.
+  "(?s)MISSIONMARK label=ffl179-docked-k (?:(?!MISSIONMARK label=ffl179-docked-g1 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=4145684(?:0|1|2|3)(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl179-docked-k (?:(?!MISSIONMARK label=ffl179-docked-g1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station G pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
+  "(?s)MISSIONMARK label=ffl179-docked-g1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL179 Gilly and Home' status=Active completed=1 skipped=0 [^\\r\\n]* stops=2 [^\\r\\n]* stopFired=1,0 dispatched=2 debited=3 pickedUp=0 delivered=3 paused=0 resumed=1 held=0 ",
+  "(?s)MISSIONMARK label=ffl179-docked-g1 (?:(?!MISSIONMARK label=ffl179-docked-k1 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 last dock reached [^\\r\\n]* window stop=1 emitted=1 [^\\r\\n]* completedCycles=2 skippedCycles=0 lostUndelivered=0 [^\\r\\n]* runUT=4603277(?:4|5|6|7)(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl179-docked-g1 (?:(?!MISSIONMARK label=ffl179-docked-k1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station K pid=2710514000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
+  "(?s)MISSIONMARK label=ffl179-docked-k1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL179 Gilly and Home' status=Active completed=2 skipped=0 [^\\r\\n]* stops=2 [^\\r\\n]* stopFired=1,1 dispatched=2 debited=4 pickedUp=0 delivered=4 paused=0 resumed=1 held=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "timejump refused reason=",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "keeps ONE ship",
+  "keeps today's look: reason=",
+  "does not time the launch: reason=",
+  "from=(?:Eve|Gilly|Sun) to=(?:Gilly|Eve|Sun|Kerbin) verdict=(?:jump|unmeasured)",
+  "FORCED FAITHFUL",
+  "reaim window fell back faithful",
+  "(?s)cycle=cycle-0 cMin=0 last dock reached.*cycle=cycle-0 cMin=[0-9]+ last dock reached",
+  "(?s)cycle=cycle-1 cMin=1 last dock reached.*cycle=cycle-1 cMin=[0-9]+ last dock reached",
+  "cycle=cycle-(?:[2-9]|[0-9]{2,}) ",
+  "LaunchCheck: route [^ \\r\\n]+ loopCycle=[0-9]+ HELD",
+  "LoopRoute(?:\\(multi\\))?: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "Route runs: route [^ \\r\\n]+ starts over",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

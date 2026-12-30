@@ -135,15 +135,21 @@ namespace Parsek
                     - GhostPlaybackLogic.CompressSpanUT(moonPlan.RecordedDepartureUT, cuts);
                 double cutBeforeMoonExit = shape.MoonExitUT
                     - GhostPlaybackLogic.CompressSpanUT(shape.MoonExitUT, cuts);
-                sched = MoonLaunchPlanner.Plan(
-                    shape.LaunchMoon, orbits,
-                    bodyInfo.OrbitPeriod(moonPlan.LaunchBody), bodyInfo.OrbitPeriod(moonPlan.TargetBody),
-                    moonPlan.RecordedDepartureUT, moonPlan.RecordedTransferTofSeconds,
-                    cutBeforeDeparture, Math.Max(0.0, cutBeforeDeparture - cutBeforeMoonExit),
-                    spanStartUT, spanEndUT, referenceUT, pad, shape.MoonExitUT,
-                    launchNotBeforeUT: referenceUT,
-                    waitAtTargetSeconds: LongestWaitAtTarget(request, moonPlan.TargetBody, roomToWaitAtTarget),
-                    station: station, climb: climb);
+                while (true)
+                {
+                    sched = MoonLaunchPlanner.Plan(
+                        shape.LaunchMoon, orbits,
+                        bodyInfo.OrbitPeriod(moonPlan.LaunchBody), bodyInfo.OrbitPeriod(moonPlan.TargetBody),
+                        moonPlan.RecordedDepartureUT, moonPlan.RecordedTransferTofSeconds,
+                        cutBeforeDeparture, Math.Max(0.0, cutBeforeDeparture - cutBeforeMoonExit),
+                        spanStartUT, spanEndUT, referenceUT, pad, shape.MoonExitUT,
+                        launchNotBeforeUT: referenceUT,
+                        waitAtTargetSeconds: LongestWaitAtTarget(request, moonPlan.TargetBody, roomToWaitAtTarget),
+                        station: station, climb: climb);
+                    if (sched.Valid || !(climb?.AimedInstead is ClimbToStation aimed))
+                        break;
+                    climb = aimed;
+                }
                 if (!sched.Valid)
                     decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
             }
@@ -458,7 +464,9 @@ namespace Parsek
             IBodyInfo bodies = request.Bodies;
             // A second ship may leave a moon after the first has left the space of what that moon goes round.
             double lastUT = plan.RecordedSoiExitUT;
-            List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnPieces(request.MemberWindowByIndex, request.Committed, inputs.LoopRiders);
+            // The way to this moon from a station of the planet is over by the wait, with a turn and a time of its own.
+            double fromUT = timing.Climb?.Moon != null && request.Settings.AimsBetweenItsStations ? timing.Climb.HoldUT : double.NegativeInfinity;
+            List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnPieces(request.MemberWindowByIndex, request.Committed, inputs.LoopRiders, fromUT);
             // Everything is worked out against the moon's ground as it stands when the ship leaves, or the station there.
             double groundDay = onTheGround ? bodies.RotationPeriod(timing.LaunchMoon) : double.NaN;
             string outer = inputs.LaunchOuterMoon;

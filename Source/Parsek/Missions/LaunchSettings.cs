@@ -23,7 +23,7 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
-            TurnsPastMoons = MeetsMoonsBesideTheGround = WaitsAtAMoonOfHome = ShortensLongWaits = LandsWithItsProbes = RidesPastMoons = KeepsFarBurns = LandsAfterItsStations = WaitsDockedAtItsMoons = !timing.IsOf106
+            TurnsPastMoons = MeetsMoonsBesideTheGround = WaitsAtAMoonOfHome = ShortensLongWaits = LandsWithItsProbes = RidesPastMoons = KeepsFarBurns = LandsAfterItsStations = AimsBetweenItsStations = WaitsDockedAtItsMoons = !timing.IsOf106
                 && !(mission.IsRouteOwned && double.IsNaN(mission.LoopRules107FromUT));
             MeetsAStationAgain = TurnsPastMoons && !timing.DocksBackAreOneStop;
             LimitsOfHome = !timing.EarlierRules && !timing.StockLimits && TurnsPastMoons;
@@ -125,6 +125,11 @@ namespace Parsek
         /// station are in place (<see cref="MoonsArrivalAim.TryWaitDocked"/>). Off for the launches of 1.0.6: they wait at the
         /// planet's edge for all of them together.</summary>
         internal readonly bool WaitsDockedAtItsMoons;
+
+        /// <summary>A flight between a station of a moon and one of its planet, on the way to another planet, changes its course once
+        /// on the way where the two and the moon line up too seldom (<see cref="Reaim.AimedLeg"/>). Off for the launches of
+        /// 1.0.6: they fly as recorded.</summary>
+        internal readonly bool AimsBetweenItsStations;
 
         /// <summary>A landing on another planet turns too when a probe recorded against an earlier recording of the ship, or a
         /// stage whose predicted path leaves the planet after the flight, comes down with it
