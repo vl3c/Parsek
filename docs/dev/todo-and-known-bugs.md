@@ -4447,6 +4447,7 @@ the old rule; a build from before refuses a new game with `part-set-unknown`.
   changed. It is no line of the content check, so nobody is refused for it.
 - **An expansion the creator lacks:** in a game with gameplay mods the table names its parts without values, because a mod of the game may
   change them on a rival's KSP. They count as they are; before, such a rival would have been refused in a strict game.
+  A mod's part that loads only with an expansion the creator lacks is in no table: it stays without points, as before this rule.
 - **Automation:** `RaceSetup parts=` is gone (no lane used it). RACE-15 stays the lane of the old rule: its game file has no set ticked.
 
 Owed on the PC: RACE-1 (the new token in the files), RACE-15, RACE-19 and RACE-21 (the page without ticks, pictures).

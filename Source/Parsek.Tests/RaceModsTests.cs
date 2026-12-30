@@ -339,6 +339,19 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "rtg" }, Compare(table, rival).Changed);
         }
 
+        // catches: a part of the base game that a mod took off the creator's install, held to nothing for the others
+        [Fact]
+        public void ABasePartTheCreatorDoesNotHave_IsHeldToKspsOwnValues()
+        {
+            seen.Parts.RemoveAll(p => p.Name == "rtg");
+            RaceContentTable table = Read(Bytes(seen, "MechJeb2"));
+            Assert.Equal(RaceContentTable.BaseSet, table.Parts["rtg"].Set);
+            RaceContentSeen rival = SyntheticRaceContent.Seen();
+            Assert.Empty(Compare(table, rival).Changed);
+            rival.Parts.Single(p => p.Name == "rtg").EntryCost = 1;
+            Assert.Equal(new[] { "rtg" }, Compare(table, rival).Changed);
+        }
+
         [Fact]
         public void AChangedCopyOfAMod_IsADifferenceFromTheGame()
         {

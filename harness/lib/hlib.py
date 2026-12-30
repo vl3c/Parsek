@@ -1525,7 +1525,7 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     "RaceCommand",
     # ADDITIVE (77 -> 78 implemented, reserved unchanged at 4), multiplayer plan R1-10:
     #   RaceSetup action=create race= name= folder= mode= preset= [look= sites= noRetakes=
-    #     parts= endDate= as=], Space Center only, TWO-PHASE like NewGame: a multiplayer race
+    #     unscored= mods= endDate= as=], Space Center only, TWO-PHASE like NewGame: a multiplayer race
     #     made in the shared folder and the save it is played in, entered.
     #   RaceSetup action=join folder= name=|startOverPlayerId= [look= anyway= as=] (R1-11), the
     #     same way: a seat in the race of that folder, or a new save for a seat the player has.

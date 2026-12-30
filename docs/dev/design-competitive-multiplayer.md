@@ -888,7 +888,7 @@ in a game with gameplay mods, content.cfg in the folder)
   with three things a shipped table may not have:
     mod = <folder>|<title>|<version>, one line per gameplay mod of the game
     the part set "game", which always counts: the parts of those mods
-    a part without a "values" line: the creator does not have it, so what the
+    a part of an expansion without a "values" line: the creator lacks it, so what the
     mods make of it is not known, and whoever has it is held to nothing
     the planets those mods add
   Its id is "game-" and the first 16 hex digits of the SHA-256 of everything but the id line,
@@ -1719,6 +1719,7 @@ gameplay mod is.
 - **An expansion the creator does not have.** A mod of the game can change its parts as well, and the creator's KSP cannot tell
   how. The game's table names such a part without values, and it counts for a rival who has it, as it is there: the owner's
   rule is that who has the game's mods scores with every part (2026-12-30). An edit of such a part is therefore not caught (7.15).
+  A mod's own part that loads only with that expansion is in no table, so it stays without points in that game.
 - **Known limits.** ReStock moves nodes and modules of a few stock parts, so where a mod of the game patches
   one of those, players with and without ReStock have other values and one of them does not score with
   that part. A library a mod of the game needs is not asked for by name. Nothing checks the creator's own

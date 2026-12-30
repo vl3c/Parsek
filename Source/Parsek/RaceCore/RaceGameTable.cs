@@ -114,7 +114,8 @@ namespace Parsek
             foreach (RaceContentPart part in shipped.Parts.Values.Where(p => !here.ContainsKey(p.Name)))
             {
                 Add(body, "part", part.Name, part.Set);
-                if (!installed.Contains(part.Name))
+                // A part of the base game is held to KSP's own values also where the creator's install lacks it.
+                if (part.Set != RaceContentTable.BaseSet && !installed.Contains(part.Name))
                     continue;
                 foreach (RacePartVersion version in part.Versions)
                     AddVersion(body, string.Join(",", version.Sources), version.Node, version.EntryCost, version.ValuesHash, version.Modules, version.Variants);
