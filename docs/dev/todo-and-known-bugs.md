@@ -450,13 +450,14 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 
 ---
 
-## PARTPARITY-FLAME-START-OF-SIX-PARTICLES: PP-7 is red by chance on where a very small flame starts [FOUND 2026-12-29 by PP-7 (run 2026-12-29_1451 on 96da45dd, PARSEK-FAIL part-parity), OPEN; test tooling]
+## ~~PARTPARITY-FLAME-START-OF-SIX-PARTICLES: PP-7 is red by chance on where a very small flame starts~~ [FOUND 2026-12-29 by PP-7 (run 2026-12-29_1451 on 96da45dd, PARSEK-FAIL part-parity); test tooling; FIXED 2026-12-29 in PR 4075, entry closed 2026-12-30]
 
 - The one new red: `liquidenginerv-1` burn-low, `start:fx-side-a:flame` origin -16 px, 1.36 fail lines. The game is right: real ship, ghost and start ghost hold the same effect on the same nozzle, with the same place, direction, size and speed (49.0), and 5.8 / 6.6 / 6.3 particles alive on average.
 - With about six particles, the flame's first lit pixel is wherever the last particle happens to be. The real plume disagrees with itself as much: its two halves of the samples start at -3 and 13 px in side-b of the same case, and up to 59 px apart on other engines (`liquidenginemini.v2`). Over all low throttle cases of the run the ghost's offset has median 0. At start the other side view of this case reads 0 px.
 - The same case in the 13 earlier runs that hold six particles a side (2026-11-23_1732 to 2026-12-28_1951): the four side readings lie between -15 and +10 px, both signs in most runs. Run 2026-11-23_1732 averages -10 px, this one -9.5; its -16 is the largest by 1 px. The green run of 2026-12-28 on 084874bc, before PR 4020, already read 0, -9, -10 and -7.
 - The sparse emitter rule (`fx_hold_sparse_emitter_phase`) does not cover it: `fx.emission` counted no stock emitter on this effect, and the rule stops at 1.25 fail lines.
-- Fix to weigh: an origin fail reads `warn` where the real side's own two sample halves differ as much and few particles are alive. The controls (`ctl-fx-plume-shift`) must stay red.
+- Fix (`fx_hold_few_particle_start`, `design-part-ghost-parity.md` "Few particle start"): an origin fail reads `warn` when it is the flame's only fail, no larger than the real flame's own scatter in a side view of that route, and no larger than the mean gap between two live particles. The archived sweep of the red flight has no fail there with it, and none of 3,645 effects cases moves.
+- A fault still reds: `FxFewParticleStartTests` fails a ghost beside a real flame that starts in one place, a dense or uncounted flame, and any flame that is also shifted, short, wide, turned or off in colour.
 
 ## ~~PARTPARITY-MOD-LANES-GREEN-ON-REAL-FAULTS: a part parity lane of a mod install passes with real faults among its fails~~ [FOUND 2026-12-28 by PP-81 (run 2026-12-28_2056); test tooling; DONE 2026-12-29, 65 lanes armed, tried on 253 archived sweeps]
 
