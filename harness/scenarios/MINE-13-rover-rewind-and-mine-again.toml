@@ -220,6 +220,10 @@ forbidden = [
   "Spawn FAILED",
   "uidCollisions=[1-9]",
   "Within-segment breakage",
+  # The second commit put a second rover inside the player's own and both blew up, and the lane
+  # passed (`2026-12-13_0430`): no commit here may spawn a ship, and nothing may break.
+  "SpawnTreeLeaves: spawned leaf",
+  " Exploded!! - blast",
   # Before session 2, only the recorded rover itself being live would hold the spawn. (After the re-commit the HELD line is the RIGHT answer: the live rover
   # is that recording's vessel, so its end must not spawn a second one.)
   "(?s)invokerewindtolaunch complete .*?same-recording spawn suppression HELD.*?MISSIONMARK label=mine13-switch-to-spawn ",

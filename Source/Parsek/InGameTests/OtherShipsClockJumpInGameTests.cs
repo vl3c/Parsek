@@ -448,13 +448,13 @@ namespace Parsek.InGameTests
             yield return RunProbeCell("air", AddProbe("air", orbit), "forward", 6000.0, "Kerbin");
         }
 
-        private static bool ProbePartExists()
+        internal static bool ProbePartExists()
         {
             AvailablePart info = PartLoader.getPartInfoByName(ProbePart);
             return info != null && info.partPrefab != null;
         }
 
-        private static bool IsGone(ProtoVessel probe)
+        internal static bool IsGone(ProtoVessel probe)
         {
             return probe == null || probe.vesselRef == null || probe.vesselRef.state == Vessel.State.DEAD;
         }
@@ -593,7 +593,7 @@ namespace Parsek.InGameTests
             return orbit;
         }
 
-        private static ProtoVessel AddProbe(string cell, Orbit orbit)
+        internal static ProtoVessel AddProbe(string cell, Orbit orbit)
         {
             return AddProbe(cell, orbit, ProbePart, VesselType.Probe);
         }
@@ -627,7 +627,7 @@ namespace Parsek.InGameTests
             return HighLogic.CurrentGame.AddVessel(node);
         }
 
-        private static void RemoveProbe(ProtoVessel probe)
+        internal static void RemoveProbe(ProtoVessel probe)
         {
             if (probe == null) return;
             try

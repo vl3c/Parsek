@@ -315,7 +315,7 @@ like "warp to real"". Two questions since 17:33 ("split these in two separate qu
 - Before, 14: after a Rewind, Warp back or Re-Fly the alarm list was the one of the old save. Alarms set later were gone
   for good, although the ship they were set for returned on its day with its planned manoeuvre.
 - Before 2026-12-29, 13: FF, a mission's "Warp to..." and Warp to time jumped over an alarm; it rang after the jump. 13 is
-  built: `Controllers/JumpAlarmStop.cs`, lanes H81 to H84. Left for later: the alarms of the mod Kerbal Alarm Clock.
+  built: `Controllers/JumpAlarmStop.cs`, lanes H81 to H84. The alarms of the mod Kerbal Alarm Clock followed on 2026-12-30, for 13 and 14 (lane KAC-2).
 - Proposed rule, 14: a rewind loses no alarm. The list holds the alarms of the old save and the ones the player has now,
   at once. An alarm tied to a ship that is not back yet waits for it and is pointed at it when it returns. F9 and Load
   stay as the game has them.
@@ -656,7 +656,8 @@ Filed in todo DESIGN-REVIEW-2026-12-23. None needs a decision.
 - ~~The wait between two saved flights of one looped ship is not cut to 10 seconds or one lap (`long-wait`).~~ Built
   2026-12-29 (todo LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED).
 - Warp to Spawn and the Real Spawn Control jumps ask nothing, so a ship that is lost in such a jump is named only
-  afterwards; the other three jumps name it in their question (flight recorder design 15.7). Low.
+  afterwards; the other three jumps name it in their question (flight recorder design 14.5). Low. BUILT
+  2026-12-30: the hover of Real Spawn Control's Warp (14.6) and the popup of Warp to Spawn name it, wording only.
 - Parked by himself on 2026-10-21 ("we will see how to deal with this later", logistics 10.6.1): free cargo of a Space
   Center route can be recovered by hand for its funds value, again and again. Since 2026-12-27 routes are offered at
   once, so it is easier to reach. Worth his thought before a release that advertises routes; not asked now.

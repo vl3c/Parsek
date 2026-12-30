@@ -29,6 +29,16 @@ namespace Parsek.TestCommands
         Proceed,
     }
 
+    /// <summary>Which launch window a <c>LaunchSiteProbe</c> presses Launch for.</summary>
+    internal enum LaunchSiteProbeTarget
+    {
+        /// <summary>The launch-site-clear window of an obstructed site.</summary>
+        Site = 0,
+        /// <summary>Stock's "Unavailable Experimental Parts" window, a <c>PreFlightCheck</c>
+        /// one in both scenes.</summary>
+        Parts,
+    }
+
     /// <summary>One parsed <c>LaunchSiteProbe</c> call.</summary>
     internal struct LaunchSiteProbeRequest
     {
@@ -38,6 +48,9 @@ namespace Parsek.TestCommands
         /// <summary>The craft the picker launches (SpaceCenter only).</summary>
         internal string Craft;
         internal LaunchSiteProbePress Press;
+        internal LaunchSiteProbeTarget Target;
+        /// <summary>The label of the screenshot taken of the window before the press, or null.</summary>
+        internal string Shot;
     }
 
     /// <summary>What one look while the probe waits for the launch-site dialog concludes.</summary>
@@ -59,6 +72,9 @@ namespace Parsek.TestCommands
         NotYet,
         /// <summary>The dialog closed and the scene stayed for the settle floor.</summary>
         Stayed,
+        /// <summary>A pre-flight window was up again after the settle floor (parts only: some
+        /// parts are still locked, or a later check failed).</summary>
+        Reopened,
         /// <summary>The scene left: the press launched.</summary>
         Launched,
         TimedOut,
@@ -102,6 +118,14 @@ namespace Parsek.TestCommands
     /// abort. A clear site is refused before Launch is pressed, so the verb never launches
     /// a craft onto a clear site.</para>
     ///
+    /// <para><b><c>probe=parts</c></b> (lane LS-4): the window probed is stock's "Unavailable
+    /// Experimental Parts" one instead, whose proceed button is Parsek's purchase
+    /// (<c>Patches/MissingPartsPurchasePatches.cs</c>). The site need not be obstructed, and at
+    /// the Space Center it must be clear, or stock's own site window comes first. After the
+    /// purchase the checks go on: <c>outcome=launched</c>, or <c>outcome=reopened</c> when a
+    /// window is up again (logged, then closed with its last button). <c>shot=&lt;label&gt;</c>
+    /// takes a screenshot of the window before the press.</para>
+    ///
     /// <para><b>Verdict.</b> OK once a press was made and the result settled, carrying the
     /// FACTS (buttons, interactable states, what was pressed, whether the scene left, the
     /// obstruction count before and after); the lane judges them in its log contract. ERROR
@@ -116,6 +140,21 @@ namespace Parsek.TestCommands
         internal const string FacilityArg = "facility";
         internal const string CraftArg = "craft";
         internal const string AnswerArg = "answer";
+        internal const string ProbeArg = "probe";
+        internal const string ShotArg = "shot";
+
+        /// <summary>Window tokens, in <see cref="LaunchSiteProbeTarget"/> order.</summary>
+        internal static readonly string[] ProbeTokens = { "site", "parts" };
+
+        /// <summary>Stock's title and abort label of the missing-parts window
+        /// (<c>ExperimentalPartsAvailable</c>, decompiled KSP 1.12.5).</summary>
+        internal const string PartsTitleLocKey = "#autoLOC_253217";
+        internal const string PartsAbortLocKey = "#autoLOC_253243";
+
+        /// <summary>Frames the window is given to lay itself out before the screenshot, and
+        /// the seconds the screenshot is given before the press closes the window.</summary>
+        internal const int ShotLayoutFrames = 10;
+        internal const double ShotSeconds = 1.0;
 
         /// <summary>Press tokens, in <see cref="LaunchSiteProbePress"/> order.</summary>
         internal static readonly string[] AnswerTokens = { "abort", "proceed" };
@@ -163,6 +202,8 @@ namespace Parsek.TestCommands
         internal const string AnswerArgInvalidReason = "launchsiteprobe-answer-arg-invalid";
         internal const string FacilityArgInvalidReason = "launchsiteprobe-facility-arg-invalid";
         internal const string CraftArgInvalidReason = "launchsiteprobe-craft-arg-invalid";
+        internal const string ProbeArgInvalidReason = "launchsiteprobe-probe-arg-invalid";
+        internal const string ShotArgInvalidReason = "launchsiteprobe-shot-arg-invalid";
         internal const string WrongSceneReason = "launchsiteprobe-wrong-scene";
         internal const string ArgNotForSceneReason = "launchsiteprobe-arg-not-for-scene";
         internal const string CraftArgMissingReason = "launchsiteprobe-craft-arg-missing";
@@ -184,6 +225,8 @@ namespace Parsek.TestCommands
         internal static readonly string[] Reasons =
         {
             "launchsiteprobe-answer-arg-invalid",
+            "launchsiteprobe-probe-arg-invalid",
+            "launchsiteprobe-shot-arg-invalid",
             "launchsiteprobe-facility-arg-invalid",
             "launchsiteprobe-craft-arg-invalid",
             "launchsiteprobe-wrong-scene",
@@ -231,6 +274,7 @@ namespace Parsek.TestCommands
         /// </summary>
         internal static bool TryParse(
             TestCommandScene scene, string rawFacility, string rawCraft, string rawPress,
+            string rawProbe, string rawShot,
             out LaunchSiteProbeRequest request, out string rejectReason, out string detail)
         {
             request = new LaunchSiteProbeRequest
@@ -253,6 +297,29 @@ namespace Parsek.TestCommands
                     return false;
                 }
                 request.Press = (LaunchSiteProbePress)p;
+            }
+
+            if (rawProbe != null)
+            {
+                int t = Array.IndexOf(ProbeTokens, rawProbe);
+                if (t < 0)
+                {
+                    rejectReason = ProbeArgInvalidReason;
+                    detail = "probe=" + rawProbe + " valid=" + string.Join(",", ProbeTokens);
+                    return false;
+                }
+                request.Target = (LaunchSiteProbeTarget)t;
+            }
+
+            if (rawShot != null)
+            {
+                if (!TestCommandCaptureScreenshot.IsValidLabel(rawShot))
+                {
+                    rejectReason = ShotArgInvalidReason;
+                    detail = "shot=" + rawShot;
+                    return false;
+                }
+                request.Shot = rawShot;
             }
 
             if (scene == TestCommandScene.Editor)
@@ -316,17 +383,17 @@ namespace Parsek.TestCommands
         /// <see cref="DecideSiteGate"/>.
         /// </summary>
         internal static string DecideEditorGate(bool hasEditor, int shipParts, bool launchUnlocked,
-            int obstructing)
+            int obstructing, LaunchSiteProbeTarget target = LaunchSiteProbeTarget.Site)
         {
             if (!hasEditor || shipParts <= 0) return NoShipReason;
             if (!launchUnlocked) return LaunchLockedReason;
-            return DecideSiteGate(obstructing);
+            return DecideSiteGate(obstructing, target);
         }
 
         /// <summary>True when the editor gate is shut ONLY by the Launch lock.</summary>
         internal static bool EditorLockIsOnlyBlocker(bool hasEditor, int shipParts, bool launchUnlocked,
-            int obstructing)
-            => !launchUnlocked && DecideEditorGate(hasEditor, shipParts, true, obstructing) == null;
+            int obstructing, LaunchSiteProbeTarget target = LaunchSiteProbeTarget.Site)
+            => !launchUnlocked && DecideEditorGate(hasEditor, shipParts, true, obstructing, target) == null;
 
         internal static string DecideSpaceCenterGate(bool facilityFound, bool pickerOpen)
         {
@@ -335,9 +402,22 @@ namespace Parsek.TestCommands
             return null;
         }
 
-        /// <summary>A clear site is refused: pressing Launch there launches.</summary>
-        internal static string DecideSiteGate(int obstructing)
-            => obstructing > 0 ? null : SiteClearReason;
+        /// <summary>A clear site is refused for the site window: pressing Launch there
+        /// launches. The parts window does not depend on the site.</summary>
+        internal static string DecideSiteGate(int obstructing,
+            LaunchSiteProbeTarget target = LaunchSiteProbeTarget.Site)
+            => target == LaunchSiteProbeTarget.Parts || obstructing > 0 ? null : SiteClearReason;
+
+        /// <summary>The stock dialog name the probe waits for.</summary>
+        internal static string TargetDialogName(LaunchSiteProbePath path, LaunchSiteProbeTarget target)
+            => path == LaunchSiteProbePath.SpaceCenter && target == LaunchSiteProbeTarget.Site
+                ? SpaceCenterDialogName
+                : EditorDialogName;
+
+        /// <summary>The button layout of the target window: stock's <c>PreFlightCheck</c> one
+        /// (the editor's) for the parts window in both scenes.</summary>
+        internal static LaunchSiteProbePath ButtonShape(LaunchSiteProbePath path, LaunchSiteProbeTarget target)
+            => target == LaunchSiteProbeTarget.Parts ? LaunchSiteProbePath.Editor : path;
 
         /// <summary>
         /// One look while waiting for the dialog. The scene leaving wins (the launch went
@@ -362,11 +442,15 @@ namespace Parsek.TestCommands
         /// can hold the picker's lock behind its own summary dialog).
         /// </summary>
         internal static LaunchSiteProbeSettleOutcome DecideSettle(
-            bool sceneLeft, bool dialogOpen, int frames, double seconds, bool budgetExpired)
+            bool sceneLeft, bool dialogOpen, int frames, double seconds, bool budgetExpired,
+            LaunchSiteProbeTarget target = LaunchSiteProbeTarget.Site)
         {
             if (sceneLeft) return LaunchSiteProbeSettleOutcome.Launched;
-            if (!dialogOpen && frames >= MinSettleFrames && seconds >= MinSettleSeconds)
-                return LaunchSiteProbeSettleOutcome.Stayed;
+            if (frames >= MinSettleFrames && seconds >= MinSettleSeconds)
+            {
+                if (!dialogOpen) return LaunchSiteProbeSettleOutcome.Stayed;
+                if (target == LaunchSiteProbeTarget.Parts) return LaunchSiteProbeSettleOutcome.Reopened;
+            }
             return budgetExpired ? LaunchSiteProbeSettleOutcome.TimedOut : LaunchSiteProbeSettleOutcome.NotYet;
         }
 
@@ -476,6 +560,7 @@ namespace Parsek.TestCommands
                    ? " facility=" + TestCommandEditorRoute.FacilityToken(r.Facility) + " craft=" + Token(r.Craft)
                    : string.Empty)
                + " answer=" + PressToken(r.Press)
+               + (r.Target == LaunchSiteProbeTarget.Parts ? " probe=parts" : string.Empty)
                + " site=" + Token(site)
                + " obstructing=" + obstructing.ToString(CultureInfo.InvariantCulture)
                + " first=" + Token(firstObstructor);
@@ -491,6 +576,14 @@ namespace Parsek.TestCommands
                + " proceedInteractable=" + ProceedInteractableToken(buttons, interactable)
                + " title=" + OneLine(title)
                + " description=" + OneLine(description);
+
+        internal static string FormatReopenedLine(LaunchSiteProbePath path, string title,
+            IList<string> labels, string description)
+            => "launchsiteprobe reopened path=" + PathToken(path)
+               + " labels=" + FormatLabels(labels)
+               + " title=" + OneLine(title)
+               + " description=" + OneLine(description)
+               + " - closed with its last button";
 
         internal static string FormatPressLine(LaunchSiteProbePath path, string pressedToken, string label,
             bool interactable, LaunchSiteProbePress requested)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -7,7 +8,8 @@ namespace Parsek.TestCommands
     /// <summary>
     /// The thin applier for the automation-only <c>Alarms</c> verb; the contract is on
     /// <see cref="TestCommandAlarms"/>. The alarms go through stock's own
-    /// <c>AlarmClockScenario.AddAlarm</c> / <c>DeleteAlarm</c>.
+    /// <c>AlarmClockScenario.AddAlarm</c> / <c>DeleteAlarm</c>, those of Kerbal Alarm Clock into
+    /// the mod's own list (<see cref="KerbalAlarmClockTestList"/>).
     /// </summary>
     public partial class ParsekTestCommandAddon
     {
@@ -16,10 +18,16 @@ namespace Parsek.TestCommands
             string rawOp = ArgOrNull(cmd, TestCommandAlarms.OpKey);
             string reason = TestCommandAlarms.Parse(rawOp, ArgOrNull(cmd, TestCommandAlarms.TitleKey),
                 ArgOrNull(cmd, TestCommandAlarms.DtKey), ArgOrNull(cmd, TestCommandAlarms.TypeKey),
-                ArgOrNull(cmd, TestCommandAlarms.ShipKey), out TestCommandAlarms.Request request);
+                ArgOrNull(cmd, TestCommandAlarms.ShipKey),
+                ArgOrNull(cmd, TestCommandAlarms.ClockKey), out TestCommandAlarms.Request request);
             if (reason != null)
             {
                 RejectAlarms(reason, "op=" + (rawOp ?? string.Empty));
+                return;
+            }
+            if (request.Kac)
+            {
+                KacAlarmsImpl(rawOp, request);
                 return;
             }
             if (AlarmClockScenario.Instance == null || AlarmClockScenario.Instance.alarms == null)
@@ -63,6 +71,53 @@ namespace Parsek.TestCommands
             if (entry != null)
                 payload.AddRange(entry);
             ParsekLog.Info(Tag, $"alarms complete: {TestCommandAlarms.Format(payload)} title='{request.Title ?? string.Empty}'");
+            SetExecResult("OK", payload, null);
+        }
+
+        private void KacAlarmsImpl(string rawOp, TestCommandAlarms.Request request)
+        {
+            IList alarms = KerbalAlarmClockTestList.Alarms;
+            if (alarms == null)
+            {
+                RejectAlarms(TestCommandAlarms.NoAlarmClockReason, "clock=kac scene=" + HighLogic.LoadedScene);
+                return;
+            }
+            object named = request.Title != null ? KerbalAlarmClockTestList.Find(request.Title) : null;
+            if (request.Op == AlarmsOp.Add)
+            {
+                Vessel ship = request.OnActiveShip && HighLogic.LoadedSceneIsFlight ? FlightGlobals.ActiveVessel : null;
+                if (named != null || (request.OnActiveShip && ship == null))
+                {
+                    RejectAlarms(named != null ? TestCommandAlarms.TitleTakenReason : TestCommandAlarms.NoActiveShipReason,
+                        "clock=kac title=" + request.Title + " scene=" + HighLogic.LoadedScene);
+                    return;
+                }
+                named = KerbalAlarmClockTestList.Add(request.Title,
+                    Math.Ceiling(Planetarium.GetUniversalTime() + request.Dt), ship != null ? ship.id : (Guid?)null,
+                    KerbalAlarmClockTestList.DoNothing);
+            }
+            else if (request.Title != null && named == null)
+            {
+                RejectAlarms(TestCommandAlarms.TitleNotFoundReason, "clock=kac title=" + request.Title);
+                return;
+            }
+
+            List<KeyValuePair<string, string>> entry = named != null ? KerbalAlarmClockTestList.Describe(named) : null;
+            if (request.Op == AlarmsOp.Delete)
+                alarms.Remove(named);
+
+            foreach (object alarm in alarms)
+                if (alarm != null)
+                    ParsekLog.Info(Tag, $"alarms entry title='{KerbalAlarmClockTestList.NameOf(alarm)}' " +
+                        $"{TestCommandAlarms.Format(KerbalAlarmClockTestList.Describe(alarm))} clock=kac");
+            var payload = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("op", rawOp),
+                new KeyValuePair<string, string>("count", alarms.Count.ToString(CultureInfo.InvariantCulture)),
+            };
+            if (entry != null)
+                payload.AddRange(entry);
+            ParsekLog.Info(Tag, $"alarms complete: {TestCommandAlarms.Format(payload)} title='{request.Title ?? string.Empty}' clock=kac");
             SetExecResult("OK", payload, null);
         }
 
@@ -141,7 +196,8 @@ namespace Parsek.TestCommands
         {
             bool inTheWorld = alarm.vesselId != 0u
                 && AlarmShipLinks.ReadWorld(GhostMapPresence.IsGhostOrDroneVessel).GuidByPid.ContainsKey(alarm.vesselId);
-            return TestCommandAlarms.Entry(alarm.Id, alarm.GetType().Name, alarm.ut, alarm.vesselId, inTheWorld,
+            return TestCommandAlarms.Entry(alarm.Id.ToString(CultureInfo.InvariantCulture), alarm.GetType().Name, alarm.ut,
+                alarm.vesselId, TestCommandAlarms.ShipToken(alarm.vesselId != 0u, inTheWorld),
                 alarm is AlarmTypeManeuver maneuver && maneuver.Maneuver != null, alarm.Triggered);
         }
 

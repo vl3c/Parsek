@@ -795,7 +795,7 @@ Done:
 - **Physics Range Extender** - your recording stays on the ship you fly while the mod loads far ships,
   and its long range is off while the camera is away in a far watch or a Mission Rewatch (1.0.7).
 - **Easy Vessel Switch** - its click on another ship follows them too (1.0.7).
-- **Kerbal Alarm Clock** - so does its "Jump to Ship" button (1.0.7).
+- **Kerbal Alarm Clock** - so does its "Jump to Ship" button, a rewind keeps its alarms and a time jump stops at them (1.0.7).
 - **Seamless** - its camera moves stay, but for the loads that cannot wait (1.0.7).
 - **Loading Screen Manager** - works beside Parsek as it is (1.0.7).
 - **Haystack and Tracking Station Evolved** - both ship lists show replays as the Tracking Station does,

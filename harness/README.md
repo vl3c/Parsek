@@ -2293,7 +2293,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   larger, operator lanes PP-135 / PP-136 only), then `modded-cryo` (stock-minimal plus
   DeepFreeze and USI Life Support, operator lane FRZ-1 only), then `modded-avalanche` (stock-minimal plus Avalanche and
   Pasiphae Launch Systems, operator lane PP-141 only), then `modded-seamless` (stock-minimal plus
-  Seamless and Loading Screen Manager, operator lanes SML-1 to SML-5 and LSM-1 only), then `modded-krash` (stock-minimal plus KRASH, operator lane
+  Seamless and Loading Screen Manager, operator lanes SML-1 to SML-6 and LSM-1 only), then `modded-krash` (stock-minimal plus KRASH, operator lane
   KRASH-1 only), then `modded-kiu` (modded-restock plus the KIU Pack, operator lanes PP-144 to PP-146 and
   PP-156 only), then `modded-funding` (stock-minimal plus State Funding,
   Bureaucracy and Mission Controller 3, operator lane FMP-1 only), then `modded-paint`

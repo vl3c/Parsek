@@ -639,6 +639,38 @@ namespace Parsek.TestCommands
         internal static bool YieldsToRewatchCountdown(bool rewatchBlocksWarpRaise, int currentIndex)
             => rewatchBlocksWarpRaise && currentIndex <= 0;
 
+        /// <summary>How long (wall seconds, per warp) an auto-ladder warp waits at 1x for a ship
+        /// on the ground to come to rest. A rover settles on its suspension within seconds of
+        /// the unpack; one still moving after this is driving, and gets the physics ladder it
+        /// always got.</summary>
+        internal const double GroundRestMaxWaitSeconds = 15.0;
+
+        /// <summary>How long (wall seconds) after its last ground contact a ship still counts as
+        /// on the ground: a settling rover hops, a launched ship leaves for good.</summary>
+        internal const double GroundContactGraceSeconds = 1.0;
+
+        /// <summary>
+        /// Whether the applier asks for no rung this frame because the ship is still moving on
+        /// the ground. Stock (decompiled <c>TimeWarp.Update</c>, KSP 1.12.5) keeps a landed ship
+        /// in physics warp while its surface speed squared is over <c>GThreshold</c> (0.1) and
+        /// puts it back on rails below that, so physics mode at 1x on the ground means "not at
+        /// rest yet". A rung asked for then is 4x physics, not rails: on a rover still swaying
+        /// after its load it broke the wheels within a second (todo
+        /// LANDED-ROVER-HOST-BREAKS-WHEELS-AT-LOAD), and it holds the whole span at 4x.
+        /// <paramref name="ladder"/> <c>phys</c> asked for physics warp and never waits; a
+        /// kerbal on foot has no suspension to settle.
+        /// </summary>
+        internal static bool ShouldWaitForGroundRest(
+            WarpLadderMode ladder, bool stockInPhysicsWarp, int currentIndex, int desiredIndex,
+            bool isEva, double secondsSinceGroundContact, double waitedSeconds)
+            => ladder == WarpLadderMode.Auto
+               && stockInPhysicsWarp
+               && currentIndex <= 0
+               && desiredIndex > 0
+               && !isEva
+               && secondsSinceGroundContact <= GroundContactGraceSeconds
+               && waitedSeconds < GroundRestMaxWaitSeconds;
+
         /// <summary>
         /// Select the rails rate INDEX to request this frame.
         ///
