@@ -1046,7 +1046,8 @@ namespace Parsek
         /// and the recording its terminal spawn is superseded by, that is a carrier candidate,
         /// <see cref="IsContinuationCarrierCandidate"/>) and resolves them with
         /// <see cref="ResolveContinuationTakeover(double, IList{double}, IList{KeyValuePair{double, double}})"/>.
-        /// <paramref name="carrier"/> is the deciding recording, null for a chain claim or None.
+        /// <paramref name="carrier"/> is the deciding recording, for a docking the chain claims the joined ship's
+        /// (<see cref="TryFindJoinedShipOfTheDecidingClaim"/>); null for any other claim or None.
         /// Pure over <paramref name="committed"/> and <paramref name="timelineInactiveIds"/>;
         /// CommNet's continuation hold, map presence and the watch's continuation coast all
         /// read it.
@@ -1069,7 +1070,47 @@ namespace Parsek
             ContinuationTakeover takeover = ResolveContinuationTakeover(rec.EndUT, claims, carriers);
             if (takeover.CarrierIndex >= 0 && takeover.CarrierIndex < carrierRecordings.Count)
                 carrier = carrierRecordings[takeover.CarrierIndex];
+            else if (takeover.Kind == ContinuationTakeoverKind.HoldUntil
+                && TryFindJoinedShipOfTheDecidingClaim(chain, rec, takeover.TakeoverUT, carrierRecordings, out Recording joined))
+            {
+                carrier = joined;
+                takeover.TakeoverUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(joined);
+            }
             return takeover;
+        }
+
+        /// <summary>
+        /// The joined ship of the docking at <paramref name="claimUT"/>, when that claim decides a takeover and no
+        /// recording starts with it. The joined ship's first drawn sample comes a few physics frames after the docking
+        /// (0.06 s in run 2026-12-30_2325, more than the tolerance), so by its start alone it is no tie with the claim, and the ship that
+        /// waits for the docking would wait for nobody. It is held until that sample. One that draws a single
+        /// sample is nobody to wait for. Pure.
+        /// </summary>
+        internal static bool TryFindJoinedShipOfTheDecidingClaim(GhostChain chain, Recording rec, double claimUT,
+            IReadOnlyList<Recording> candidates, out Recording joined)
+        {
+            joined = null;
+            if (chain == null || chain.Links == null || rec == null || candidates == null)
+                return false;
+            for (int i = 0; i < chain.Links.Count; i++)
+            {
+                ChainLink link = chain.Links[i];
+                if (link.interactionType != "MERGE" || string.IsNullOrEmpty(link.branchPointId)
+                    || !(Math.Abs(link.ut - claimUT) <= ContinuationTakeoverToleranceSeconds) || !ClaimsTheVesselOf(link, rec))
+                    continue;
+                for (int c = 0; c < candidates.Count; c++)
+                {
+                    Recording other = candidates[c];
+                    if (other != null && string.Equals(other.ParentBranchPointId, link.branchPointId, StringComparison.Ordinal)
+                        && other.EndUT > PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(other)
+                            + ContinuationTakeoverToleranceSeconds)
+                    {
+                        joined = other;
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         /// <summary>

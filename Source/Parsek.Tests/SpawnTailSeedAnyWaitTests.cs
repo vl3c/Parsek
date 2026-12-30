@@ -103,6 +103,24 @@ namespace Parsek.Tests
             Assert.InRange(MissMeters(truth, seed, sunMu, TailUT + 25.0), 0.0, 1000.0);
         }
 
+        // The host of lane WSH-7. catches: a save in which the map would read the stored end orbit, so the lane
+        // is green without drawing an orbit made from the last samples. The map's seed passes the same gates and
+        // resolves the same pair; it builds a stock Orbit, which needs the game, so the spawn's is asked here.
+        [Fact]
+        public void TailSeedOfTheWaitingStation_IsAccepted_AndIsTheOrbitItFlew()
+        {
+            Recording rec = null;
+            foreach (RecordingTree tree in StructureListBdockFixtureTests.LoadFixtureTrees("dkn-dock-rewound", -1))
+                if (tree.Recordings.TryGetValue("b8f3ad341e6b4215883cdc4fdaa356ae", out Recording found))
+                    rec = found;
+            CelestialBody kerbin = Kerbin();
+
+            Assert.True(OrbitSeedResolver.TryDeriveTailOrbitSeed(
+                rec, kerbin, rec.EndUT + 0.5, TailSeedUse.Spawn, out TailDerivedOrbitSeed seed), seed.DeclineReason);
+            Assert.InRange(seed.TailUT - rec.TerminalOrbitEpoch, 0.019, 0.021);
+            Assert.InRange(Math.Abs(seed.Segment.semiMajorAxis - rec.TerminalOrbitSemiMajorAxis), 0.0, 500.0);
+        }
+
         // ---------- the stored orbit the last frame still flies ----------
 
         [Fact]

@@ -24,7 +24,7 @@ id = "WSH-6-probe-flown-on-survives-a-rewind"
 # explicit-UT waits. (3) 1x: 20 s to the teleport, 8 s after it, 15 s of M. (4)(5) none. (6) retry none.
 # (7) exact counts. (8) operator until measured. (9) owed. No mouse, no focus.
 # =====================================================================================
-# STATUS: not flown yet.
+# STATUS: live-proven 2026-12-30_2330 (PASS).
 tier = "operator"
 description = "A probe whose flights are all over stays in the world after a rewind to a later mission, also when its first recording is a second long: the probe is recorded for a second in orbit, flown on from the Tracking Station, another mission is flown; after a Rewind to Launch of that mission the real probe is there and the player flies to it."
 instanceProfile = "stock-minimal"
