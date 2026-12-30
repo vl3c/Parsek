@@ -8,10 +8,15 @@ namespace Parsek
     /// <summary>What the player's alarm list was when a rewind was clicked.</summary>
     internal sealed class AlarmCapture
     {
+        /// <summary>Stock's alarm clock was there to read. False: only the mod's was.</summary>
+        internal bool HasStock = true;
         /// <summary>Stock's own ALARM nodes, in the list's order.</summary>
         internal readonly List<ConfigNode> Alarms = new List<ConfigNode>();
         /// <summary>The ship of each alarm that has one, by alarm id.</summary>
         internal readonly Dictionary<uint, AlarmShip> Ships = new Dictionary<uint, AlarmShip>();
+        /// <summary>The list of the mod Kerbal Alarm Clock (<see cref="KerbalAlarmClockAlarms"/>),
+        /// null without it.</summary>
+        internal ConfigNode KerbalAlarmClock;
     }
 
     /// <summary>
@@ -31,6 +36,9 @@ namespace Parsek
     /// still to come. An alarm for a ship the landed world lacks waits for it
     /// (<see cref="AlarmShipLinks"/>).
     /// </para>
+    ///
+    /// <para>The list of the mod Kerbal Alarm Clock is captured and merged beside stock's, each on
+    /// its own: what fails in one costs the other nothing (<see cref="KerbalAlarmClockAlarms"/>).</para>
     /// </summary>
     internal static class AlarmCarry
     {
@@ -59,11 +67,27 @@ namespace Parsek
 
         // ------------------------------------------------------------------ capture
 
-        /// <summary>The live alarm list, or null when there is none to read. Never fails the
+        /// <summary>The live alarm lists, or null when there is none to read. Never fails the
         /// load. Called before <c>LoadGame</c>, which empties the vessel tables.
         /// <paramref name="isReplay"/> and <paramref name="recordingOfGhost"/> read the map ghosts
         /// (<c>GhostMapPresence</c>), <paramref name="recordings"/> the effective recordings.</summary>
         internal static AlarmCapture CaptureLive(string label, Func<uint, bool> isReplay,
+            Func<uint, string> recordingOfGhost, Func<IEnumerable<Recording>> recordings)
+        {
+            AlarmCapture capture = CaptureStock(label, isReplay, recordingOfGhost, recordings);
+            ConfigNode mod = KerbalAlarmClockAlarms.CaptureLive(label, isReplay, pid =>
+            {
+                string recordingId = recordingOfGhost(pid);
+                return recordingId != null ? RecordedShipGuid(pid, recordingId, recordings()) : null;
+            });
+            if (mod == null)
+                return capture;
+            capture = capture ?? new AlarmCapture { HasStock = false };
+            capture.KerbalAlarmClock = mod;
+            return capture;
+        }
+
+        private static AlarmCapture CaptureStock(string label, Func<uint, bool> isReplay,
             Func<uint, string> recordingOfGhost, Func<IEnumerable<Recording>> recordings)
         {
             try
@@ -166,8 +190,8 @@ namespace Parsek
         // ------------------------------------------------------------------ merge
 
         /// <summary>
-        /// Merges the captured list into the loaded game's alarm clock and writes the ships of
-        /// its alarms into the game's PARSEK node. Called after the load and before the game is
+        /// Merges the captured lists into the loaded game's and writes the ships of the stock
+        /// alarms into the game's PARSEK node. Called after the load and before the game is
         /// written, started or made the current one. Never fails the load.
         /// <paramref name="strippedShips"/>: the ships (persistentId, launch guid) the save itself
         /// held, for a plain rewind, which takes its own ship and the ones that come back later
@@ -185,7 +209,8 @@ namespace Parsek
                     ParsekLog.Info(Tag, label + ": a Mission Rewatch holds the alarms, none merged");
                     return;
                 }
-                ApplyToCore(game, live, label, strippedShips);
+                if (live.HasStock)
+                    ApplyToCore(game, live, label, strippedShips);
             }
             catch (Exception ex)
             {
@@ -193,6 +218,42 @@ namespace Parsek
                     $"{label}: keeping the live alarms failed ({ex.GetType().Name}: {ex.Message}); " +
                     "the load keeps the save's own");
             }
+            if (live.KerbalAlarmClock == null)
+                return;
+            try
+            {
+                KerbalAlarmClockAlarms.ApplyTo(FindModule(game, KerbalAlarmClockAlarms.ModuleName),
+                    live.KerbalAlarmClock, label, ReadLanded(game, null), LandingUT(game));
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag,
+                    $"{label}: keeping the live alarms of {KerbalAlarmClockAlarms.ModName} failed " +
+                    $"({ex.GetType().Name}: {ex.Message}); the load keeps the save's own");
+            }
+        }
+
+        /// <summary>The ships of the loaded game; each is also put into
+        /// <paramref name="guidByPid"/> when one is given.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static AlarmWorld ReadLanded(Game game, IDictionary<uint, string> guidByPid)
+        {
+            var landed = new AlarmWorld();
+            if (game.flightState?.protoVessels != null)
+                foreach (ProtoVessel pv in game.flightState.protoVessels)
+                    if (pv != null)
+                    {
+                        string guid = VesselLaunchIdentity.ReadLaunchGuid(pv);
+                        landed.Add(pv.persistentId, guid);
+                        if (guidByPid != null)
+                            guidByPid[pv.persistentId] = guid;
+                    }
+            return landed;
+        }
+
+        private static double LandingUT(Game game)
+        {
+            return game.flightState != null ? game.flightState.universalTime : double.NaN;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -206,22 +267,14 @@ namespace Parsek
                 return;
             }
 
-            var landed = new AlarmWorld();
             var saved = new Dictionary<uint, string>();
             if (strippedShips != null)
                 foreach ((uint pid, string guid) in strippedShips)
                     saved[pid] = guid;
-            if (game.flightState?.protoVessels != null)
-                foreach (ProtoVessel pv in game.flightState.protoVessels)
-                    if (pv != null)
-                    {
-                        string guid = VesselLaunchIdentity.ReadLaunchGuid(pv);
-                        landed.Add(pv.persistentId, guid);
-                        saved[pv.persistentId] = guid;
-                    }
+            AlarmWorld landed = ReadLanded(game, saved);
 
             ConfigNode parsek = FindModule(game, ParsekModuleName);
-            double landingUT = game.flightState != null ? game.flightState.universalTime : double.NaN;
+            double landingUT = LandingUT(game);
             MergeResult r = Merge(clock, live, AlarmShipLinks.LoadFrom(parsek), saved, landed, landingUT);
             if (parsek != null)
                 AlarmShipLinks.Write(parsek, r.Ships);

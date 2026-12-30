@@ -274,6 +274,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: the hover of a live Warp button whose jump loses other ships
+        /// (<paramref name="losses"/>, <see cref="TimeJumpManager.BuildLossHover"/>). The window
+        /// asks no question before a jump, so the losses take the place of the craft's name, which
+        /// the row shows; with none it is the row's own hover.
+        /// </summary>
+        internal static string WarpHoverWithLosses(SpawnCandidateRowPresentation row, string losses)
+        {
+            if (string.IsNullOrEmpty(losses) || !row.WarpButtonEnabled)
+                return row.WarpButtonHover;
+            return string.Format(IC,
+                row.UsesDepartureWarp ? "Warps to just before {0}. {1}." : "Warps to {0}. {1}.",
+                row.DateText, losses);
+        }
+
+        /// <summary>
         /// Pure: why a Leaves or Ready Warp cannot move the player's group beside the ghost
         /// (design 4.3), or null when it can. The design table's wording, in the strip's voice
         /// (no trailing period).

@@ -1225,6 +1225,8 @@ namespace Parsek
         internal void FastForwardToRecording(Recording rec) => SpawnHost.FastForwardToRecording(rec);
         internal void FastForwardToEventUT(double eventUT, string label) => SpawnHost.FastForwardToEventUT(eventUT, label);
         internal void WarpToNextCraftSpawn() => SpawnHost.WarpToNextCraftSpawn();
+        internal void ReadSpawnWarpLosses(JumpLossHover hover, NearbySpawnCandidate cand, double currentUT) =>
+            ParsekFlightSpawnHost.ReadSpawnWarpLosses(hover, cand, currentUT);
         internal bool TimeJumpTo(double targetUT) => SpawnHost.TimeJumpTo(targetUT);
 
         // Entry points other types call on the flight instance; the bodies live on PlaybackHost.
@@ -1575,6 +1577,7 @@ namespace Parsek
             VesselNameStore.SelfHealTick(inFlight: true, realtime: Time.realtimeSinceStartup);
             // Alarms kept across a rewind follow their ships (flight recorder design 14.1).
             AlarmShipLinks.Tick(Time.realtimeSinceStartup, GhostMapPresence.IsGhostOrDroneVessel);
+            KerbalAlarmClockAlarms.Tick(Time.realtimeSinceStartup, GhostMapPresence.IsGhostOrDroneVessel);
             // The post-load live write pass (design 7.6 step 2), once the flight is ready and
             // no Re-Fly strip is still pending (RewindInvoker runs it itself after its strip).
             VesselNameLiveSync.FlightHostTick(Time.realtimeSinceStartup);
