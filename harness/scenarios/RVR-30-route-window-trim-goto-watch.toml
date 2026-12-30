@@ -26,6 +26,10 @@ tier = "operator"
 # route's own ghost and the second press leaves it; run 1 then moves the trimmed cargo
 # (B 200 -> 45.6, A 200 -> 354.4 LiquidFuel).
 #
+# ADDED 2026-12-30: the in-game test `LogisticsRowClick` on the same open window (a click anywhere
+# on the row toggles it, one among its buttons does not), pictures of the open row and of the Trim
+# window, whose lines no longer list the cargo.
+#
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 RVR-24's host, a second
 # trim there would need its route untrimmed; 2 explicit-UT waits; 3 75 s at 1x to 10x; 4/5 no
 # burn or coast; 6 retry once; 7 recordings 10..10, amounts exact; 8 tier operator (about 2 min);
@@ -57,6 +61,10 @@ steps = [
   { cmd = "RouteCommand", args = { action = "goto", route = "relay-c" }, expect = "REJECTED", budget = 120 },
   { cmd = "UiAction", args = { op = "open", window = "logistics" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
+  # A click anywhere on the route's row outside its buttons opens and closes it; the test leaves
+  # the row open, so the picture shows the details with the next run's line above the cargo rows.
+  { cmd = "RunTests", args = { category = "LogisticsRowClick" }, expect = "OK", budget = 540 },
+  { cmd = "CaptureScreenshot", args = { label = "rvr30-details" }, expect = "OK" },
   # The Trim window: the launch leg unticked, Apply.
   { cmd = "UiAction", args = { op = "target", window = "routetrim", route = "relay-c" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "trim", window = "routetrim" }, expect = "OK" },
@@ -100,6 +108,14 @@ required  = [
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
   "routecommand complete action=create tree=88c012a6eed94bf09ff73397a4a31410 route=[0-9a-f]{32} name='relay-c' status=Paused [^\\r\\n]*stops=2 ",
   "routecommand rejected reason=logistics-window-closed action=goto route=[0-9a-f]{32}",
+  # The row's click area: number cell, Status, name, from/to line, among the buttons, the Every cell.
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LogisticsRowClick scene=FLIGHT",
+  "LogisticsRowClick: row=\\([^\\r\\n]*\\) every=\\([^\\r\\n]*\\) advanced=true",
+  "LogisticsRowClick: click where=number at=\\([^\\r\\n]*\\) expanded=false->true",
+  "LogisticsRowClick: click where=status at=\\([^\\r\\n]*\\) expanded=true->false",
+  "LogisticsRowClick: click where=every-cell at=\\([^\\r\\n]*\\) expanded=false->false",
+  "LogisticsRowClick: click where=end-open at=\\([^\\r\\n]*\\) expanded=false->true",
+  "capturescreenshot ok label=rvr30-details",
   # The Trim window, pressed.
   "Route Trim window opened: mode=trim route=[0-9a-f]{32} name='relay-c' rows=4 ticks=1010 current=\\[start=Default\\]",
   "Route Trim window tick: row=0 now=unticked ticks=0010 choice=\\[start=Stop:dock-155\\.8200000000059-target-90564594\\]",

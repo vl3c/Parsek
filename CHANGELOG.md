@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A click anywhere on a supply route's row opens or closes its details,** except on its buttons.
+  The next launch now stands above the cargo list there.
 - **The Create Route and Trim Route windows no longer list the cargo twice:** it stays in the Cargo
   column, and the line below gives the route and its times.
 - **KIU Pack on replays:** longer tanks, all engine flames, the moving launch tower and a booster in

@@ -3,6 +3,13 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-30, the route rows of the Logistics window (owner, 3.6): a click anywhere on a
+route's or a candidate's row opens or closes its details, not only one on the name
+(`UI/RowClickArea.cs`). The Interact cell, and in Advanced the Every cell with its controls, are left
+out; a press that moves over 5 px drags the window as before. In the details the next run's line
+stands under `Delivers each run: ...`, above the cargo rows, and the block's buttons keep their lines.
+No new control, text or window.
+
 SURFACE CHANGE 2026-12-30, no cargo under the rows of the Route Trim window (owner, 3.7c): wording
 only. The summary line, create and trim form, no longer lists what the route picks up and delivers,
 which the Cargo column shows: `Route: KSC -> Depot A. One run takes 50m 1s. Runs about every 2h 5m.`
@@ -1724,14 +1731,14 @@ width. Each cell is exactly one button in every state.
 `Delivers each run: <manifest> to <destination>.` (a route that picks cargo up names every
 stop's cargo in visit order instead, a stop's pickup before its delivery: `Picks up each run:
 154.4 LiquidFuel at B.`, `Picks up each run: 154.4 LiquidFuel at B, then delivers 200.0
-LiquidFuel to A.`; `FormatRouteCargoLine`), the cargo rows (since 2026-12-27, `DrawCargoRows` over
+LiquidFuel to A.`; `FormatRouteCargoLine`), the next run (`Next launch window on
+<date>; arrives <duration> later.`, above the cargo rows since 2026-12-30), the cargo rows (since 2026-12-27, `DrawCargoRows` over
 `UI/RouteCargoPresentation.cs`, cached with the legibility: per delivering stop the resources by name,
 then the part types, `[x] LiquidFuel 200.0` and `[x] 2x EVA Science Kit   Slots: - 1 +`; with more than
 one delivering stop a line `At <stop>:` leads each stop's rows. Tick hover `Ticked: each run delivers
 this. Untick to leave it out.`; Slots hover, on the label and on the number, `Inventory slots this part may fill at the
 destination. Runs stop adding it when it fills this many.`; `-` greys at one slot, `+` at 99, both while the
-item is left out, each with its reason; everything greys in a Mission Rewatch), the next run (`Next launch window on
-<date>; arrives <duration> later.`), the dated hold (`Last run held on <date>: <clause>.`,
+item is left out, each with its reason; everything greys in a Mission Rewatch), the dated hold (`Last run held on <date>: <clause>.`,
 yellow; the date is `Route.LastHoldUT`, the LAST check, so it names the last held run, never
 when the hold began; a short of a resource, or of room for it, that sits in a closed tank names the tank
 while it is closed, `origin's LiquidFuel is in a closed tank ('FL-T400 Fuel Tank') - delivers when you open
