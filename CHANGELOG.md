@@ -220,6 +220,8 @@ Not released yet.
   brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
 - **A looped flight that docks with a Kerbin station before the Mun or another planet** meets it on
   every launch, on the way back too, and no longer jumps on the way. (MOON-TURN)
+- **A looped flight that docks at two or more Kerbin stations and then lands** comes down on its
+  recorded place, not up to 1,200 km beside it. (LOOP-HOME-TO-A-DEPOT-NOT-AIMED)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way

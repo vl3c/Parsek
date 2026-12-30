@@ -24,6 +24,11 @@ namespace Parsek
         /// beside it, and another number of changed laps then fits better than ever more turns.</summary>
         internal const int TurnsLookedThrough = 4;
 
+        /// <summary>The same for a launch whose laps are settled by the stations it meets: no other number of them can fit
+        /// better, so it goes round for as long as it takes. From an orbit tilted by 20 degrees about one turn in seven
+        /// brings a pass that fits.</summary>
+        internal const int TurnsOfASettledLaunch = 40;
+
         /// <summary>How far the ship may stand from the place its recorded way down begins, as a share of
         /// that place's distance from the body's centre: 14 km over Kerbin at 100 km, which its first coast takes up
         /// (<see cref="WayDownCoast"/>) and a way down without one shows as a step.
@@ -401,7 +406,7 @@ namespace Parsek
     {
         /// <summary>What the flight after this schedule's changed laps, or its longer low orbit, does with the ground, null when it
         /// does nothing there.</summary>
-        internal LandingAfterLaps Landing => knob?.Landing ?? LadderMeeting?.Landing;
+        internal LandingAfterLaps Landing => knob?.Landing ?? LadderMeeting?.Landing ?? ladder?.Landing;
 
         /// <summary>The flight could change its laps, but no wait would bring its landing back, so every
         /// launch flies the recorded ones.</summary>

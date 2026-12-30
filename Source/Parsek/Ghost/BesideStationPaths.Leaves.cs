@@ -293,7 +293,9 @@ namespace Parsek
         private static double LastOnTheClock(
             in GhostPlaybackLogic.LoopUnit unit, long cycle, double fromUT, double offset, double untilUT)
         {
-            if (!(untilUT > fromUT) || KeepsTheClock(unit, cycle, untilUT, offset))
+            // A recording may end at the very instant of a wait: what is flown there goes round its own orbit meanwhile.
+            bool waitsAtTheEnd = untilUT < unit.SpanEndUT - 1.0 && !KeepsTheClock(unit, cycle, untilUT + 2.0 * SameClockSeconds, offset);
+            if (!(untilUT > fromUT) || (!waitsAtTheEnd && KeepsTheClock(unit, cycle, untilUT, offset)))
                 return untilUT;
             double lo = fromUT, hi = untilUT;
             for (int i = 0; i < 60 && hi - lo > SameClockSeconds; i++)

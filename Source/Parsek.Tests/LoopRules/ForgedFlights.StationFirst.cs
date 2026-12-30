@@ -1,6 +1,6 @@
 namespace Parsek.Tests.LoopRules
 {
-    /// <summary>Flights that dock with a station of the planet they start from, go to a moon or another planet, and come home.</summary>
+    /// <summary>Flights that dock with a station of the planet they start from, go on to another one, a moon or another planet, and come home.</summary>
     internal static partial class ForgedFlights
     {
         private static void AddStationFirst()
@@ -22,6 +22,9 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-station-duna-ground-and-back", Home, () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Down("Duna"), Down("Kerbin")));
             Add("kerbin-station-duna-ground-kerbin-second-station", Home,
                 () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Down("Duna"), Stop.Station("L", "Kerbin", 300e3)));
+            // Two stations of the planet and down again: after the waits at them the landing waits for its place.
+            Add("kerbin-ground-two-stations-ground", "orbit-to-landing next-station ground-to-station",
+                () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("L", "Kerbin", 350e3), Down("Kerbin")));
         }
     }
 }

@@ -124,6 +124,7 @@ def _ship_number(row_id):
     return int(m.group(1)) if m else 0
 
 
+COMES_OVER = "comes over to the live station, and which way that is turned is not known"
 FAR_POINTS = "beside the line between two recorded points too far apart to say how it bends"
 WIDE_BEND = "on a wide bend of the game's own rule that the recorded speeds do not bear out"
 
@@ -487,12 +488,24 @@ class _Comparison(object):
             rep.say(FAULT, "shows another recorded time", "", abs(g["rut"] - x["rut"]), max(TIME_SECONDS, 2.0 * tick), "s", ut, x["rut"])
             return False
         read = x.get("beside") and g.get("nearPid") == x["beside"] and g.get("nearM") is not None
+        # Outside the game only the distance to the station is known, not which way the station is turned. A ship that still comes
+        # over is drawn at ``over`` metres from the station by its own path plus ``side`` metres the way the station is turned: with
+        # that not known it is anywhere from the one less the other to both together.
+        side = x.get("side", x.get("gap") or 0.0) if x.get("beside") else 0.0
+        over = x.get("over") or 0.0 if side else 0.0
+        coming = over > 0.0
         if read:
-            if abs(g["nearM"] - x["gap"]) > DOCK_GAP_METERS:
-                rep.say(FAULT, "stands off the live station", "", abs(g["nearM"] - x["gap"]), DOCK_GAP_METERS, "m", ut, x["rut"])
+            wrong = abs(g["nearM"] - x["gap"])
+            if wrong > DOCK_GAP_METERS and not (coming and abs(over - side) - DOCK_GAP_METERS <= g["nearM"] <= over + side + DOCK_GAP_METERS):
+                rep.say(FAULT, "stands off the live station", "", wrong, DOCK_GAP_METERS, "m", ut, x["rut"])
                 return False
-            # Outside the game only the distance to the station is known, not which way the station is turned.
-            limit += 2.0 * x["gap"]
+            if wrong > DOCK_GAP_METERS:
+                rep.say(NOT_MEASURED, COMES_OVER, "", wrong, DOCK_GAP_METERS, "m", ut, x["rut"])
+                return False
+            limit += 2.0 * side
+        elif coming and limit < off <= limit + 2.0 * side:
+            rep.say(NOT_MEASURED, COMES_OVER, "", off, limit, "m", ut, x["rut"])
+            return False
         if off > limit:
             # A ghost is first put onto the joint itself, up to a tick of its way from where the frame has it.
             if joint and (off <= limit + speed[0] * tick or self._on_a_piece(key, x, at, speed[0], limit)):

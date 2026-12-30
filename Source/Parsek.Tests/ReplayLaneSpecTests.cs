@@ -160,7 +160,7 @@ namespace Parsek.Tests
                 AuditResult seen = RuleAudit.Run(drawn, GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, now, out _, out long underWay) ? Math.Max(m.FinishesARun ? 1 : 3, (int)underWay + 1) : 3);
                 // The coasts it draws are the ones the player sees, and the launches it searched are found for the lane too; the audit's
                 // other lines are not the lane's.
-                List<string> coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("launch worked out: ")).ToList();
+                List<string> coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("launch worked out: ") || l.Contains("] way down after the wait: rec=")).ToList();
                 log.RemoveRange(said, log.Count - said);
                 log.AddRange(coasts);
                 ReaimPlaybackResolver.Shared.ResetForTesting(); // the windows it solved are solved again on the lane's steps
@@ -171,8 +171,18 @@ namespace Parsek.Tests
                 leaves.AddRange(seen.Of(LoopEventKind.Undock).Where(u => u.Event.StationPid == station));
             }
 
-            // The game says a dock as the launch's clock gets there: a ship that is early stands at the port by then.
+            // The game says a dock as the launch's clock gets there: a ship that is early stands at the port by then, and one that is
+            // late is some seconds of its recorded approach away.
             private double SaidAt(AuditRow dock) => m.LiveAt(dock.Launch, dock.Event.UT);
+
+            private string DockLine(AuditRow dock)
+            {
+                LoopStationApproachPlan plan = m.Unit.StationApproachOf(dock.Event.Member);
+                double at = GhostPlaybackLogic.DockedHoldUT(m.Unit, dock.Event.Member, plan, SaidAt(dock), plan.DockUT);
+                double away = at < plan.DockUT && GhostPlaybackLogic.TryGetDockOffset(plan, m.Committed[dock.Event.Member], out Vector3d offset, out _, at)
+                    ? offset.magnitude : dock.Event.StationDistance;
+                return RouteLaneDryFlight.DockLine(dock, m.Unit, away);
+            }
 
             // What the game writes at 1x as the ship leaves the station the player sits on: the end of its docked hold, and
             // the code's own line of where it puts the ship beside the station.
@@ -375,11 +385,11 @@ namespace Parsek.Tests
                                 if (i % 10 == 0) CheckWatchRange();
                                 now = from;
                             }
-                            log.AddRange(docks.Where(d => SaidAt(d) > now && SaidAt(d) <= to).Select(d => RouteLaneDryFlight.DockLine(d, m.Unit)));
+                            log.AddRange(docks.Where(d => SaidAt(d) > now && SaidAt(d) <= to).Select(d => DockLine(d)));
                             bool atOne = s.Args.TryGetValue("maxRate", out string most) && most == "1";
                             if (watching && atOne)
                                 log.AddRange(docksElsewhere.Where(d => SaidAt(d) > now && SaidAt(d) <= to)
-                                    .Select(d => RouteLaneDryFlight.DockLine(d, m.Unit)));
+                                    .Select(d => DockLine(d)));
                             if (atOne)
                                 foreach (AuditRow leave in leaves.Where(u => u.LiveUT > now && u.LiveUT <= to))
                                     log.AddRange(LeaveLines(leave).ToList());
