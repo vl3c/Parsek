@@ -16,12 +16,15 @@ namespace Parsek
             foreach (GameAction row in effective)
             {
                 // A kerbal the debug menu made scores nothing by itself: the flight it was made in has a tool use.
-                if (!LiveOnlyIncome.IsCheatRow(row) || row.Type == GameActionType.KerbalHire || double.IsNaN(row.UT) || double.IsInfinity(row.UT))
+                if (!LiveOnlyIncome.IsCheatRow(row) || row.Type == GameActionType.KerbalHire)
+                    continue;
+                // When it was done: right after a Rewind to Launch the row itself is dated up to 15 s later (LedgerHeldWindow).
+                double done = LedgerHeldWindow.CaptureMomentUT(row), first;
+                if (double.IsNaN(done) || double.IsInfinity(done))
                     continue;
                 string what = CheatDetail(row.Type);
-                double first;
-                if (!firsts.TryGetValue(what, out first) || row.UT < first)
-                    firsts[what] = row.UT;
+                if (!firsts.TryGetValue(what, out first) || done < first)
+                    firsts[what] = done;
             }
             List<StandingMark> marks = KeptSaveMarks();
             foreach (KeyValuePair<string, double> first in firsts)

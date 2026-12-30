@@ -1530,8 +1530,8 @@ every multiplayer code path runs behind one of them:
 - *Is the race active?* The mark, and Parsek switched on. Everything else follows this one:
   sharing, receiving, the board, rival ghosts and the race screens.
 
-The two differ because Parsek can be off inside a race save: in teleport test mode, after a load
-fault, and when its safety backup failed. **For the player: while Parsek is off, your space
+The two differ because Parsek can be off inside a race save: after a load fault, and when its
+safety backup failed. **For the player: while Parsek is off, your space
 center, the launch rules and the locked settings stay exactly as they are; only the race itself
 pauses.** Nothing is shared or received, no rival is drawn and there is no Space Race window
 until Parsek is back. Were there one question only, switching Parsek off would put stock Kerbin
@@ -2398,7 +2398,7 @@ to it during the visit. For the player: from pressing Rewatch until you are back
 rivals as they were known when you pressed it, and nothing goes out or comes in. Sharing continues
 at the first check after your return, and messages wait for it. "Sync now", the Multiplayer settings
 and the show toggles are greyed with the text Parsek already uses there, "Not available while
-rewatching". The same pause holds while Parsek is off (7.1), teleport test mode included. Every
+rewatching". The same pause holds while Parsek is off (7.1). Every
 writer of race data and every import asks one predicate first (15.7), and none keeps a queue: the
 first tick afterwards works from the state it finds.
 
@@ -3267,7 +3267,7 @@ when they differ from the race's:
     Parsek refuses its switch in every game it runs in (owner, 2026-12-07), so a refused click
     marks nothing; a gravity another mod changed still marks;
   - the stock debug actions that move a vessel (set orbit, set position, rendezvous), when they
-    reach a flight on the timeline: the stock buttons now lead into teleport test mode (below), so
+    reach a flight on the timeline: the stock buttons are refused (below), so
     what is left is another mod calling the action directly; in Science and Career, the ones that
     add science, funds or reputation or unlock technology or progress (max tech, max facilities,
     max experience, repair, the console's funds, science and reputation sets); and the debug menu's
@@ -3798,9 +3798,8 @@ not of this multiplayer game."
 **Why Rewind is still free.** A rewind takes back nothing: the merged flights stay in the timeline and stay
 shared, and what is flown after it is added (7.5). It is the way to an earlier date.
 
-**While Parsek is off in the save** (teleport test mode, a load fault) the second condition is not asked: the
-way out of teleport test mode is to load a save, and the player may have none that was made in a
-flight. The first and the third hold, read from what Parsek loaded and writes back untouched.
+**While Parsek is off in the save** (after a load fault) the second condition is not asked: the
+way out is to load a save, and the player may have none that was made in a flight. The first and the third hold, read from what Parsek loaded and writes back untouched.
 
 **Where it sits.** On `QuickSaveLoad.onQuickloadPipelineFinished` (F9, Alt+F9 and the flight's Load window) and
 `KSCPauseMenu.onPipelineFinished` (the Space Center's Load window), as Harmony prefixes
@@ -4585,7 +4584,7 @@ so none was asked; the owner can overrule any of them.
 | A save made at the Space Center does not load in a running game, even one that has every merged flight | only the current unmerged flight is loaded (2026-12-24) | 7.16 |
 | After KSP itself crashed in a flight, that flight's quicksaves are refused once the restart merged it | a merged flight stays (2026-12-24); the ship is flown on from the last autosave | 7.16 |
 | A flight's save that has more merged flights than the running game loads | after a KSP crash it brings back what was lost, and takes nothing away | 7.16 |
-| While Parsek is off, a Space Center save with every merged flight loads too | the way out of teleport test mode is a load (7.12) | 7.16 |
+| While Parsek is off, a Space Center save with every merged flight loads too | the way out of a load fault is a load (7.1) | 7.16 |
 | A share is dated by the newest change in it, never earlier | the last standing stamped before the end counts (D2) | 6.5, 7.5 |
 | A refused file counts again once it is repaired | the same files give every player the same board (principle 4) | 7.15 |
 | A player who has shared keeps the seat, whatever join time a late file states | nobody can remove a player (2026-11-15) | 7.3 |
