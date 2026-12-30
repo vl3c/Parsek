@@ -47,6 +47,29 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: the flight scene leaves a hold with a copy for each ship it makes a ghost this way (`ParsekFlightSpawnHost.KeepHoldOfChainShip`), after a revert or not. The revert itself is unchanged: after a revert to the editor the ship stays real until a flight begins.
 - Left: a Re-Fly start loads its scene before it knows which flight it replaces, so a ship only that flight docks to can be kept as a ghost until the next rewind. Not seen, read in the code only.
 
+## ~~WAITING-SHIP-DARK-ON-THE-MAP: after a rewind a station has no icon and no orbit line until a depot docks with it~~ [FOUND 2026-12-30 by the owner; map, Tracking Station and ghosts, medium; FIXED 2026-12-30, unit tests, lane WSH-5 not flown yet]
+
+- The owner: "first i launched the science lab, then the depot which docked to it and became a new larger vessel; the ghost of the depot I saw as it launched, but the lab was not in orbit.. both should be visible when they existed as ghosts before the merge". The log is on the PC, `logs\2026-12-30_2330_missing-ships-after-rewind\`.
+- Rule: a ship is where its last flight left it until the next one takes it (flight recorder design 14.1), and a visible ghost has an icon and an orbit line.
+- Cause 1, from the end of a flight to the docking: the map vessel of a recording that is over is made from the orbit of its last recorded frames (`EndpointTail`) when those are newer than the stored end orbit, which is so for a flight left by a scene change. It kept the recorded stretch as its window, the clock was past that window from the first frame on, and the line patch hid line and icon. In flight that source was also in no update list (`TryGetMapOrbitKey`), so nothing put it right. With a stored end orbit (`TerminalOrbit`) all was well, which is why RLH-10, CI-16 and WSH-4 were green.
+- Fix 1: past its end such an orbit has no window (`GhostMapPresence.CoastsPastEndOnEndpointTail`), as a parked one, and it is kept up to date in flight. A looped replay keeps its window. A Tracking Station that is open while the flight ends gets the same: the tail is applied once more when the clock passes the end (`RefreshTrackingStationSegmentGhost`, found in review).
+- Cause 2, from the landing to the ship's first later flight: the ship the rewind holds had a map vessel only in the Tracking Station (STANDING-SHIP-NOT-IN-THE-TRACKING-STATION). In flight it was a model without an icon, and when a docking claims it, the ghost chain's stand-in was drawn instead, on the orbit of the joined ship.
+- Fix 2: every ship the flight scene draws a stand-in ghost for has its map vessel too, from the same copy (`UpdateFlightMapHeldShips`), a Re-Fly's held ships included. The chain's stand-in waits while that one is there (`ShowsHeldShipOfChainOnMap`).
+- Cause 3, the model: a chain names only its own claim, the docking. When the held ship flies before it, the copy the rewind kept came back after that flight, where the ship had been before it, and hid the ghost that waits at the right place. Fix: the hold ends at the first use either of them knows (`WithFirstUseOfTheHold`).
+- Found on the way: a member of a looped mission counted as the ship itself, so a held ship of the same craft and launch was not listed while its mission looped (`IsShipDrawnByARecordingGhost`, `CollectRecordingIdsWithMapVessel`).
+- Not changed: the Space Center, which draws no ghosts of waiting ships.
+- Tests: `HeldShipsOnTheFlightMapTests`, `PlaybackHostHeldVesselTests`, `WaitingShipsInTheTrackingStationTests`, `TrackingStationRefreshCharacterizationTests` (its golden file changed: past the end no window). Lane WSH-5.
+
+## ~~REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT: a rewind takes a ship out of the world for good~~ [FOUND 2026-12-30 by the owner; rewind, data loss, high; FIXED 2026-12-30, unit tests, lane WSH-6 not flown yet]
+
+- What he saw: after a rewind the probe `Bop 1`, whose flights were years old, was gone: no ship, no ghost, no message. His two saves got it back by hand; the log is on the PC, same folder as above.
+- Rule: a rewind takes a ship out of the world only when a replay brings it back (`RewindSpawnScope`).
+- Cause: a recording committed within 2 s of its start counts as one that replays (`PlaybackScopeTracker.ActivationToleranceSeconds`, for the landing of a rewind). The probe's first recording lasts one second. The strip asked only whether some recording of the same ship replays, and took that one. It could not bring the ship back: its ship had flown on in the next recording, and that one was history.
+- Fix: every candidate passes the test the ship's own recording already had to pass (`HolderReplayReproducesItsSpawn`): it counts when the rewind lands before its flight, or when nothing took its ship over. A recording whose ship flew on in a later piece of its chain or past its branch point (`HandsItsShipToHistory`) counts only when one of those replays.
+- A rewind in between still works as before: the later flight replays, so the ship is stripped and comes back at that flight's end.
+- Not changed: the 2 s themselves. Such a short recording still counts as replaying, but nothing asks it to bring a ship back any more.
+- Tests: `RewindSpawnScopeUnitTests`, `RewindHistorySpawnScopeTests`. Lane WSH-6.
+
 ## ~~LAUNCH-BUY-MISSING-PARTS: after a rewind the launch window lists parts to buy but gives no way to buy them~~ [ASKED by the owner 2026-12-30; launch, career, stock screens; BUILT 2026-12-30, unit tests, lane LS-4 green `2026-12-30_2206`]
 
 - After a rewind a ship built with parts bought later on the timeline does not launch: stock's "Unavailable Experimental Parts" window lists them with one button, "Unable to Launch", and the player had to find each one in R&D or the part list.
