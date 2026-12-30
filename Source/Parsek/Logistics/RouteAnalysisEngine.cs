@@ -433,6 +433,7 @@ namespace Parsek.Logistics
             RouteTrimChoice trim = null,
             bool storedWhole = false)
         {
+            tree = tree?.WithoutUndockedHalves();
             RouteAnalysisResult reject = TryCollectOrderedWindows(tree, logMode,
                 out List<WindowOnRecording> ordered, out Recording originRec, out HashSet<string> sourcePathIds);
             if (reject != null)

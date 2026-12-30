@@ -330,7 +330,7 @@ members = [
 "Parsek.ParsekFlight::DeferredEvaBranch(string,GameEvents/FromToAction`2<Part,Part>)" = { count = 2, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.SplitBranching.cs:1629,1656,1657" }
 "Parsek.ParsekFlight::DeferredEvaBranchFromBackgroundParent(string,uint32,string,GameEvents/FromToAction`2<Part,Part>)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.SplitBranching.cs:1740" }
 "Parsek.ParsekFlight::DeferredJointBreakCheck()" = { count = 6, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.SplitBranching.cs:1789,1954,2008,2009,2013,2014" }
-"Parsek.ParsekFlight::DeferredUndockBranch(uint32,uint32,System.Nullable`1<Parsek.TrajectoryPoint>,uint32)" = { count = 2, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.SplitBranching.cs:1532,1546" }
+"Parsek.ParsekFlight::DeferredUndockBranch(uint32,uint32,System.Nullable`1<Parsek.TrajectoryPoint>,uint32,Parsek.ParsekFlightSplitBrancher/UndockedHalf)" = { count = 2, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.SplitBranching.cs:1532,1546" }
 "Parsek.ParsekFlight::HandleAltitudeBoundarySplit()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1103,1130,1155" }
 "Parsek.ParsekFlight::HandleAtmosphereBoundarySplit()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1103,1130,1155" }
 "Parsek.ParsekFlight::HandleSoiChangeSplit()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1103,1130,1155" }

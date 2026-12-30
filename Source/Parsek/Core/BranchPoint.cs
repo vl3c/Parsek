@@ -59,7 +59,7 @@ namespace Parsek
         // SPLIT metadata (for Undock, EVA, JointBreak)
         // "DECOUPLE" (background split, crash coalescer), "UNDOCK" (every docking-port
         // undock: background, focused, or a clicked pre-attached port's Undock in either
-        // recorder) or "BROKE_OFF" (a joint that broke under force, either recorder); null
+        // recorder; a JointBreak when the half let go has no command part and no kerbal) or "BROKE_OFF" (a joint that broke under force, either recorder); null
         // elsewhere (an EVA reads by its type). An Undock branch point also names the undocked
         // port in DecouplerPartId. A background undock of a docked pair recorded before 1.0.6
         // reads JointBreak + "UNDOCK" with DecouplerPartId 0.

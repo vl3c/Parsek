@@ -473,6 +473,8 @@ namespace Parsek
         {
             if (rec.IsDebris)
                 recNode.AddValue("isDebris", rec.IsDebris.ToString());
+            if (rec.UndockedHalf)
+                recNode.AddValue("undockedHalf", rec.UndockedHalf.ToString());
             // Sparse on disk: only written when non-null so recordings without a parent
             // anchor stay byte-identical. Recordings with no parent anchor omit this key
             // and load back with ParentAnchorRecordingId = null, which the legacy-debris
@@ -1087,6 +1089,7 @@ namespace Parsek
             }
 
             rec.IsDebris = ParseBoolOr(recNode, "isDebris", rec.IsDebris);
+            rec.UndockedHalf = ParseBoolOr(recNode, "undockedHalf", false);
 
             // Parent-anchor recording id (sparse on disk). Missing key on recordings
             // with no parent anchor, which default to null. The legacy-debris playback
