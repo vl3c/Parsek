@@ -312,6 +312,46 @@ namespace Parsek.Tests.LoopRules
             Assert.True(told.WorstMetres < 1.0, told.WorstMetres + " m: " + told.Worst);
         }
 
+        // catches: a relay left on a high orbit told as standing still while the ship waits lap after lap on a low one: the clock is at the
+        // same date of the recording at the start, the middle and the end of these laps.
+        [Theory]
+        [InlineData(3)]
+        [InlineData(5)]
+        [InlineData(9)]
+        public void WhileTheShipFliesMoreLaps_AProbeLeftOnAHighOrbit_IsSaidWhereItIs(int laps)
+        {
+            ForgedFlight forged = FlightForge.Forge(world, ForgedFlights.FromUT, false, Stop.Ground("Kerbin", -0.0972, -74.5577),
+                Stop.Orbit("Kerbin", 90e3, 4).LeavesAProbe(), Stop.Orbit("Mun", 30e3, 2));
+            Recording probe = forged.Committed.First(ForgeWriter.IsProbe);
+            OrbitSegment high = forged.Committed.Where(r => r != probe).SelectMany(r => r.OrbitSegments).First(o => o.bodyName == "Kerbin");
+            high.semiMajorAxis = 6e6;
+            high.startUT = probe.EndUT;
+            high.endUT = probe.ExplicitEndUT = forged.EndUT;
+            probe.OrbitSegments.Add(high);
+            probe.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint, environment = SegmentEnvironment.ExoBallistic, startUT = high.startUT, endUT = high.endUT,
+                checkpoints = new List<OrbitSegment> { high }, frames = new List<TrajectoryPoint>(),
+            });
+            LoopFlight f = ForgedFlights.Play(world, forged, false);
+            probe = f.Committed.First(ForgeWriter.IsProbe);
+            Assert.Contains(f.Committed.IndexOf(probe), f.Unit.MemberIndices);
+            OrbitSegment low = f.Unit.MemberIndices.Select(i => f.Committed[i]).Where(r => r != probe).SelectMany(r => r.OrbitSegments)
+                .Where(o => o.bodyName == "Kerbin" && o.eccentricity < 0.2 && !o.isPredicted && o.startUT > probe.StartUT)
+                .OrderByDescending(o => (o.endUT - o.startUT) / Lap(o)).First();
+            double lap = Lap(low), span = f.Unit.SpanEndUT - f.Unit.SpanStartUT;
+            var timings = (IDictionary<long, LaunchTimingEntry>)typeof(MissionRelaunchSchedule)
+                .GetField("ladderTimings", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(f.Unit.RelaunchSchedule);
+            timings[LaunchTable.First(f.Unit, 1).Single().Cycle] = new LaunchTimingEntry
+            {
+                Inserts = new[] { new LoopInsert { AtUT = low.startUT + 0.25 * lap, Seconds = laps * lap, LapSeconds = lap } }, EffectiveSpanSeconds = span + laps * lap,
+            };
+            Told told = Compare(f);
+            Assert.Empty(told.Refused);
+            Assert.True(told.Jumps > 0, "no wait was changed");
+            Assert.True(told.WorstMetres < 1.0, told.WorstMetres + " m: " + told.Worst);
+        }
+
         // The last digits an orbit has after a turn hang on the angle: told by them, the same launch was one with an orbit of its own
         // at one share and one on the recorded orbit at the next.
         [Theory]
