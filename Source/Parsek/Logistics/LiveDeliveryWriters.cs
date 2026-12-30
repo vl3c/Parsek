@@ -102,6 +102,7 @@ namespace Parsek.Logistics
                     actualPerResource[resourceName] = existing + actual;
                 else
                     actualPerResource[resourceName] = actual;
+                RouteCargoMoves.NoteResource(vessel, resourceName, actual);
             }
 
             // Re-read the same deliverable-tank pool AFTER the write so the log
@@ -231,6 +232,9 @@ namespace Parsek.Logistics
                     $"threw {ex.GetType().Name}: {ex.Message}");
                 storedUnits = 0;
             }
+
+            if (storedUnits > 0)
+                RouteCargoMoves.NoteStoredParts(vessel, item.PartName, storedUnits, topUp ? 0 : 1);
 
             inventoryUnitsStored += storedUnits;
             string hash = item.IdentityHash ?? string.Empty;
