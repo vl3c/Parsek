@@ -30,6 +30,10 @@ namespace Parsek
         internal Action<string> RowBeginForTesting;
         internal Action<string, Rect> RowEndForTesting;
 
+        /// <summary>In-game test hook, null in every player build: the pointer on the screen, so
+        /// the real mouse moving under the test is no drag.</summary>
+        internal Vector2? PointerForTesting;
+
         internal int ExcludedCountForTesting => excludedCount;
         internal Rect ExcludedForTesting(int index) => excluded[index];
 
@@ -54,7 +58,8 @@ namespace Parsek
             Event e = Event.current;
             Rect row = HasRects(e.type) ? GUILayoutUtility.GetLastRect() : default;
             bool clicked = (e.type == EventType.MouseDown || e.type == EventType.MouseUp)
-                && Observe(e.type, e.button, key, Contains(row, e.mousePosition), Input.mousePosition);
+                && Observe(e.type, e.button, key, Contains(row, e.mousePosition),
+                    PointerForTesting ?? (Vector2)Input.mousePosition);
             RowEndForTesting?.Invoke(key, row);
             return clicked;
         }

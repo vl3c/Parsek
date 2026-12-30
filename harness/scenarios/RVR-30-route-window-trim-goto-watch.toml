@@ -26,9 +26,11 @@ tier = "operator"
 # route's own ghost and the second press leaves it; run 1 then moves the trimmed cargo
 # (B 200 -> 45.6, A 200 -> 354.4 LiquidFuel).
 #
-# ADDED 2026-12-30: the in-game test `LogisticsRowClick` on the same open window (a click anywhere
-# on the row toggles it, one among its buttons does not), pictures of the open row and of the Trim
-# window, whose lines no longer list the cargo.
+# ADDED 2026-12-30: pictures of the open row and of the Trim window, whose lines no longer list the
+# cargo, and at the very end the in-game test `LogisticsRowClick` (a click anywhere on the row
+# toggles it, one among its buttons does not). `2026-12-30_1706` and `_1708_a2` were INVALID: the
+# test ran before the pictures and its scene reload closed the window, and Unity hid the test's
+# press because the pointer was outside the list.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 RVR-24's host, a second
 # trim there would need its route untrimmed; 2 explicit-UT waits; 3 75 s at 1x to 10x; 4/5 no
@@ -61,9 +63,8 @@ steps = [
   { cmd = "RouteCommand", args = { action = "goto", route = "relay-c" }, expect = "REJECTED", budget = 120 },
   { cmd = "UiAction", args = { op = "open", window = "logistics" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
-  # A click anywhere on the route's row outside its buttons opens and closes it; the test leaves
-  # the row open, so the picture shows the details with the next run's line above the cargo rows.
-  { cmd = "RunTests", args = { category = "LogisticsRowClick" }, expect = "OK", budget = 540 },
+  # The open row: the next run's line stands above the cargo rows.
+  { cmd = "UiAction", args = { op = "expand", window = "logistics", key = "all" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "rvr30-details" }, expect = "OK" },
   # The Trim window: the launch leg unticked, Apply.
   { cmd = "UiAction", args = { op = "target", window = "routetrim", route = "relay-c" }, expect = "OK" },
@@ -90,6 +91,12 @@ steps = [
   { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:45.6", tolerance = "0.01" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:354.4", tolerance = "0.01" }, expect = "OK" },
   { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  # A click anywhere on the route's row outside its buttons opens and closes it. Last, because a
+  # batch in FLIGHT ends by reloading the scene, which closes every window; its teardown puts the
+  # save above back.
+  { cmd = "UiAction", args = { op = "open", window = "logistics" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "LogisticsRowClick" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit",                                                     expect = "OK" },
 ]
 

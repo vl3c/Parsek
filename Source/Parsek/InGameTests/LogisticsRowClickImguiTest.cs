@@ -12,6 +12,9 @@ namespace Parsek.InGameTests
     /// needs the cursor and the game window's focus, so while the row draws its Repaint pass the
     /// test turns that event into a press, and a later one into the release, at a chosen point
     /// of the row. The row's own controls and layout see them as they see real ones.
+    /// <para>Unity hides a press from every control while the pointer is outside the visible part
+    /// of the list, so for that one pass the row's <c>GUI.matrix</c> is shifted until the real
+    /// pointer, wherever it is, falls on the chosen point. No focus is needed.</para>
     /// </summary>
     public sealed class LogisticsRowClickImguiTest
     {
@@ -35,6 +38,7 @@ namespace Parsek.InGameTests
             var hand = new Hand(rows, route.Id);
             rows.RowBeginForTesting = hand.RowBegin;
             rows.RowEndForTesting = hand.RowEnd;
+            rows.PointerForTesting = Vector2.zero;
             try
             {
                 window.SetRowExpandedForTesting(route.Id, false);
@@ -63,6 +67,7 @@ namespace Parsek.InGameTests
             {
                 rows.RowBeginForTesting = null;
                 rows.RowEndForTesting = null;
+                rows.PointerForTesting = null;
             }
         }
 
@@ -103,6 +108,7 @@ namespace Parsek.InGameTests
             private readonly string key;
             private Vector2 at;
             private Vector2 realPosition;
+            private Matrix4x4 realMatrix;
             private int next = 2; // 0 press, 1 release, 2 idle
             private bool delivering;
 
@@ -142,12 +148,19 @@ namespace Parsek.InGameTests
                     return;
                 delivering = true;
                 realPosition = e.mousePosition;
+                realMatrix = GUI.matrix;
+                GUI.matrix = realMatrix * Matrix4x4.Translate(realPosition - at);
+                // An empty clip pushed and popped has Unity ask again whether the pointer is inside.
+                GUI.BeginClip(new Rect(0f, 0f, 1f, 1f));
+                GUI.EndClip();
+                Vector2 shifted = e.mousePosition;
                 e.mousePosition = at;
                 e.button = 0;
                 EventType wanted = next == 0 ? EventType.MouseDown : EventType.MouseUp;
                 e.type = wanted;
                 if (e.type != wanted)
-                    Refused = wanted + " (read back as " + e.type + ")";
+                    Refused = Refused ?? wanted + " (read back as " + e.type + ", pointer (" + F(realPosition.x)
+                        + "," + F(realPosition.y) + ") shifted to (" + F(shifted.x) + "," + F(shifted.y) + "))";
             }
 
             internal void RowEnd(string rowKey, Rect row)
@@ -160,6 +173,7 @@ namespace Parsek.InGameTests
                     delivering = false;
                     next++;
                     e.type = EventType.Repaint;
+                    GUI.matrix = realMatrix;
                     e.mousePosition = realPosition;
                     return;
                 }
