@@ -1,0 +1,28 @@
+using static Parsek.Tests.LoopRules.Owner;
+using static Parsek.Tests.LoopRules.Off;
+using static Parsek.Tests.LoopRules.MatrixRow;
+
+namespace Parsek.Tests.LoopRules
+{
+    public partial class ForgedMatrixTests
+    {
+        // The flights of ForgedFlights.StationFirst.cs. A route that delivers to the first station alone ends there.
+        private static readonly MatrixRow[] StationFirstRows =
+        {
+            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-station-mun-ground-same-station").Meets(),
+            Row(Situations.GroundToStation, Route, "kerbin-station-mun-ground-same-station").Meets(),
+            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-station-mun-ground-same-station-and-another").Meets(),
+            Row(Situations.PlanetToOwnMoon, Route, "kerbin-station-mun-ground-same-station-and-another").Gap(S5Stay, Wait(2030)),
+            Row(Situations.PlanetToOwnMoon, Loop, "mun-station-low-orbit-same-station-kerbin-station").Gap(S5Stay, Wait(3632)),
+            Row(Situations.PlanetToOwnMoon, Route, "mun-station-low-orbit-same-station-kerbin-station").Gap(S5Stay, Wait(3632)),
+            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-station-mun-station-low-orbit-same-station").Gap(S5Stay, Wait(3617)),
+            Row(Situations.PlanetToOwnMoon, Route, "kerbin-station-mun-station-low-orbit-same-station").Gap(S5Stay, Wait(1898)),
+            Row(Situations.PlanetToOwnMoon, Loop, "low-orbit-kerbin-station-mun-ground-same-station-and-another").Meets(),
+            Row(Situations.StationToStation, Route, "low-orbit-kerbin-station-mun-ground-same-station-and-another").Meets(),
+            Row(Situations.FitsNoRule, Loop, "kerbin-station-duna-ground-and-back").Meets(),
+            Row(Situations.GroundToStation, Route, "kerbin-station-duna-ground-and-back").Meets(),
+            Row(Situations.FitsNoRule, Loop, "kerbin-station-duna-ground-kerbin-second-station").Meets(),
+            Row(Situations.FitsNoRule, Route, "kerbin-station-duna-ground-kerbin-second-station").Meets(),
+        };
+    }
+}
