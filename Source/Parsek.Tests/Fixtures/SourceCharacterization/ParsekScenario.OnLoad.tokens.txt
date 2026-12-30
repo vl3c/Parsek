@@ -52,6 +52,7 @@ C:DiagnosticsState.ResetSessionCounters
 C:IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 C:StationLoopCancel.ResetForLoad
 C:StationLaunchCommitment.ResetForLoad
+C:MissionLoopUnitBuilder.ForgetDrawnUnits
 A:sw
 C:Stopwatch.StartNew
 A:ctx

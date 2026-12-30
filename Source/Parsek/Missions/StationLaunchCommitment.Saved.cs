@@ -7,11 +7,10 @@ namespace Parsek
     // The kept launches in a save: a load would else find others where a station was moved since they were announced.
     internal static partial class StationLaunchCommitment
     {
-        private const string EntryNode = "LAUNCHES", LaunchNode = "LAUNCH", WaitNode = "WAIT";
-        // Of a chain asked by its cycles: the launch before the one in the air, and the next ones.
-        private const int SavedBefore = 1, SavedAfter = 3;
-        // A schedule that keeps its launches in their order from the first (rung 0) needs them all; past this many it finds them again.
-        private const int MostInOrder = 64;
+        private const string EntryNode = "LAUNCHES", LaunchNode = "LAUNCH", WaitNode = "WAIT", BaseNode = "BASE";
+        // A chain is found again from its first launch on, so all of it is saved. A longer one: a schedule that keeps its launches in
+        // their order (rung 0) finds them again, any other has the launch before the one in the air and the next ones.
+        private const int MostSaved = 64, SavedBefore = 1, SavedAfter = 3;
 
         /// <summary>The kept launches of <paramref name="missionId"/> by chain.</summary>
         internal static Dictionary<string, Entry> EntriesOf(string missionId)
@@ -82,10 +81,10 @@ namespace Parsek
                 if (launches.Count == 0)
                     continue;
                 bool inOrder = launches[0].Rung == 0;
-                if (inOrder && launches.Count > MostInOrder)
+                if (inOrder && launches.Count > MostSaved)
                     continue;
                 int from = 0, to = launches.Count;
-                if (!inOrder)
+                if (launches.Count > MostSaved)
                 {
                     int next = launches.FindIndex(l => l.LaunchUT > nowUT);
                     from = Math.Max(0, (next < 0 ? launches.Count : next) - 1 - SavedBefore);
@@ -103,13 +102,39 @@ namespace Parsek
             }
         }
 
-        private static void Write(ConfigNode node, in StationCommittedLaunch launch)
+        /// <summary>The launch a route's chain was counted from (<see cref="Mission.RouteLadderBase"/>); none unless it is set.</summary>
+        internal static void SaveBase(ConfigNode parent, in StationLadderBase from)
+        {
+            if (!from.Set)
+                return;
+            ConfigNode node = parent.AddNode(BaseNode);
+            Write(node, new StationCommittedLaunch
+            {
+                LaunchUT = from.LaunchUT, ShiftRevs = from.Laps, Cycle = from.Cycle, Rung = from.Rung, CoastLapSeconds = from.CoastLapSeconds,
+                Later = from.Later, Circling = from.Circling,
+            }, counted: true);
+            if (from.Derived)
+                node.AddValue("derived", "True");
+        }
+
+        internal static StationLadderBase LoadBase(ConfigNode parent)
+        {
+            ConfigNode node = parent.GetNode(BaseNode);
+            return node == null || !TryRead(node, out StationCommittedLaunch from) ? default : new StationLadderBase
+            {
+                Set = true, LaunchUT = from.LaunchUT, Laps = from.ShiftRevs, Cycle = from.Cycle, Rung = from.Rung, CoastLapSeconds = from.CoastLapSeconds,
+                Later = from.Later, Circling = from.Circling, Derived = node.GetValue("derived") == "True",
+            };
+        }
+
+        // Every launch of a schedule that is not asked by its cycles has rung 0 and no cycle.
+        private static void Write(ConfigNode node, in StationCommittedLaunch launch, bool counted = false)
         {
             var ic = CultureInfo.InvariantCulture;
             node.AddValue("ut", launch.LaunchUT.ToString("R", ic));
             if (launch.ShiftRevs != 0)
                 node.AddValue("laps", launch.ShiftRevs.ToString(ic));
-            if (launch.Rung == 0)
+            if (launch.Rung == 0 && !counted)
                 return;
             node.AddValue("cycle", launch.Cycle.ToString(ic));
             node.AddValue("rung", launch.Rung.ToString(ic));

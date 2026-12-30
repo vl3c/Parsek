@@ -77,9 +77,12 @@ namespace Parsek
             {
                 IBodyInfo now = bodyInfo;
                 double nowUT = mission.RouteLadderBuildUT;
+                (StationLadderBase from, bool deferred, bool nextSet) = (mission.RouteLadderBase, mission.RouteLadderBaseDeferred, mission.RouteLadderNextSet);
                 try
                 {
                     bodyInfo = by;
+                    // Its next launch is among the kept ones.
+                    (mission.RouteLadderBase, mission.RouteLadderBaseDeferred, mission.RouteLadderNextSet) = (by.CountedFrom, by.CountedFromIsDeferred, false);
                     if (!double.IsNaN(nowUT))
                         mission.RouteLadderBuildUT = buildUT;
                     using (ParsekLog.SuppressScope())
@@ -89,10 +92,13 @@ namespace Parsek
                 {
                     bodyInfo = now;
                     mission.RouteLadderBuildUT = nowUT;
+                    (mission.RouteLadderBase, mission.RouteLadderBaseDeferred, mission.RouteLadderNextSet) = (from, deferred, nextSet);
                 }
             }
 
             bodyInfo = StationReadings.Noting(bodyInfo);
+            if (bodyInfo is StationReadings asked)
+                (asked.CountedFrom, asked.CountedFromIsDeferred) = (mission.RouteLadderBase, mission.RouteLadderBaseDeferred);
             bool isLoop = !TripTiming.KnowsItsStations(mission);
             // First, so that the launches it announces are those the next build keeps to.
             List<SavedRun> saved = TakeUpSavedRuns(mission, bodyInfo as StationReadings, BuildAsSaved);

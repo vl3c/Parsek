@@ -20,6 +20,7 @@ call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
+call MissionLoopUnitBuilder.ForgetDrawnUnits
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 call SidecarLockRetry.BeginScope
@@ -233,6 +234,7 @@ call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
+call MissionLoopUnitBuilder.ForgetDrawnUnits
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 call SidecarLockRetry.BeginScope
@@ -356,6 +358,7 @@ call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
+call MissionLoopUnitBuilder.ForgetDrawnUnits
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 call SidecarLockRetry.BeginScope
@@ -549,6 +552,7 @@ call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
+call MissionLoopUnitBuilder.ForgetDrawnUnits
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 call SidecarLockRetry.BeginScope
@@ -747,6 +751,7 @@ call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
+call MissionLoopUnitBuilder.ForgetDrawnUnits
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 call SidecarLockRetry.BeginScope
@@ -957,6 +962,7 @@ call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
+call MissionLoopUnitBuilder.ForgetDrawnUnits
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 call SidecarLockRetry.BeginScope
@@ -1151,6 +1157,7 @@ call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
+call MissionLoopUnitBuilder.ForgetDrawnUnits
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 call SidecarLockRetry.BeginScope

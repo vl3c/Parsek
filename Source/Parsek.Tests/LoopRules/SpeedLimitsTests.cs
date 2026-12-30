@@ -316,7 +316,7 @@ namespace Parsek.Tests.LoopRules
                 l = l.Reload(secondUT);
                 List<double> due = LaunchesFrom(l.Unit, secondUT, 5);
                 l.Mission.LoopRules107FromUT = secondUT;
-                l = l.Reload(secondUT);
+                l = l.Reload(secondUT, savedByThisBuild: false);
                 Assert.All(LaunchesFrom(l.Unit, secondUT, 5).Zip(due, (a, b) => Math.Abs(a - b)), late => Assert.InRange(late, 0.0, 1.0));
                 Assert.True(l.Unit.At(secondUT).Limits.AreStock);
             }

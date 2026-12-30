@@ -273,10 +273,11 @@ namespace Parsek.Tests.LoopRules
                 world.ClockUT = at[i];
                 l.BuildAgain(at[i]);
                 Assert.True(l.Refusal == null, l.Refusal);
-                // Docked it goes with the station, wherever that is read to be.
+                // Docked it goes with the station, wherever that is read to be, and then goes over to its path by this reading
+                // from where the last one had it.
                 double pushed = (world.OrbitPos(now, at[i]) - world.OrbitPos(orbit, at[i])).magnitude;
                 double moved = (PlaceAt(l, at[i]) - was[i]).magnitude;
-                Assert.True(moved < pushed + 5.0, "moved by " + F(moved) + " m, the station by " + F(pushed) + " at " + F(at[i] - docked));
+                Assert.True(moved < pushed + 10.0, "moved by " + F(moved) + " m, the station by " + F(pushed) + " at " + F(at[i] - docked));
                 Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit.At(at[i]), at[i], out double launchUT, out double overUT));
                 Assert.Equal(third.UT, launchUT, 2);
                 Assert.Equal(endUT, overUT, 2);
@@ -469,7 +470,7 @@ namespace Parsek.Tests.LoopRules
             l.Mission.LoopRules107FromUT = double.NaN;
             RestampAt(l.Mission, now);
             Assert.Equal(now, l.Mission.LoopRules107FromUT);
-            return l.Reload(now);
+            return l.Reload(now, savedByThisBuild: false);
         }
 
         // catches: a loop whose ship is in the air when the player updates and jumps, or is back before its time: it finishes the

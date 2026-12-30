@@ -34,6 +34,11 @@ namespace Parsek
             => source is IStationGeometrySource && source is IMoonOrbitSource && source is IBodyOrbitLimitsSource && source is Reaim.ITourBodies
                 && source is ILaunchClock ? new StationReadings(source, false, double.NaN) : source;
 
+        /// <summary>The launch a route's chain was counted from in these builds, which goes on to the next one with every run the
+        /// route has sent (<see cref="Mission.RouteLadderBase"/>, <see cref="Mission.RouteLadderBaseDeferred"/>).</summary>
+        internal StationLadderBase CountedFrom;
+        internal bool CountedFromIsDeferred;
+
         /// <summary>When the build asked, by the game's clock.</summary>
         public double NowUT => answersAsSaved ? askedUT : ((ILaunchClock)bodies).NowUT;
 
@@ -84,6 +89,9 @@ namespace Parsek
         {
             var ic = CultureInfo.InvariantCulture;
             node.AddValue("readUT", askedUT.ToString("R", ic));
+            if (CountedFromIsDeferred)
+                node.AddValue("deferred", "True");
+            StationLaunchCommitment.SaveBase(node, CountedFrom);
             foreach (KeyValuePair<(uint pid, string guid), StationLiveOrbit> station in read)
             {
                 StationLiveOrbit at = station.Value;
@@ -121,7 +129,10 @@ namespace Parsek
             const NumberStyles ns = NumberStyles.Float;
             if (!double.TryParse(node?.GetValue("readUT"), ns, ic, out double savedUT))
                 return null;
-            var readings = new StationReadings(source, true, savedUT);
+            var readings = new StationReadings(source, true, savedUT)
+            {
+                CountedFrom = StationLaunchCommitment.LoadBase(node), CountedFromIsDeferred = node.GetValue("deferred") == "True",
+            };
             foreach (ConfigNode n in node.GetNodes(StationNode))
             {
                 if (!uint.TryParse(n.GetValue("pid"), NumberStyles.Integer, ic, out uint pid))

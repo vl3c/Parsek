@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Parsek.Logistics;
 using Xunit;
@@ -50,37 +51,163 @@ namespace Parsek.Tests.LoopRules
             return Math.Min(metersPerSecond, metersPerSecond / 5.0 * 0.05 * Math.Sqrt(world[o.bodyName].gravParameter / o.semiMajorAxis));
         }
 
-        // catches: the ship of a loop that is somewhere else, or gone, the moment the player docks with its station and pushes it: its
-        // launches, or how it is aimed at a moon, are others by the new orbit.
-        [Theory]
-        [InlineData("kerbin-ground-mun-station", 0.85)]
-        [InlineData("kerbin-ground-station-mun-station", 0.5)]
-        [InlineData("kerbin-ground-station-mun-station", 0.85)]
-        [InlineData("kerbin-ground-synchronous-station", 0.5)]
-        [InlineData("kerbin-two-stations", 0.5)]
-        [InlineData("kerbin-two-stations-base", 0.5)]
-        [InlineData("kerbin-ground-two-stations-base", 0.85)]
-        public void AShipOnItsWay_FliesOnWhenItsStationsArePushed(string name, double part)
+        // The second ship is on its way, `part` of its flight done.
+        private double OnItsWay(LoopFlight f, double part) => OnItsWay(f, part, out _);
+
+        private double OnItsWay(LoopFlight f, double part, out double takes)
         {
-            LoopFlight f = ForgedFlights.Play(world, name, false);
             Assert.True(f.Refusal == null, f.Refusal);
             LaunchTable.Launch second = LaunchTable.First(f.Unit, 2)[1];
-            double takes = f.Unit.RelaunchSchedule.TryGetLaunchTiming(second.Cycle, out LaunchTimingEntry timing)
+            takes = f.Unit.RelaunchSchedule != null && f.Unit.RelaunchSchedule.TryGetLaunchTiming(second.Cycle, out LaunchTimingEntry timing)
                 ? timing.EffectiveSpanSeconds : f.Unit.SpanEndUT - f.Unit.SpanStartUT;
             double now = world.ClockUT = second.UT + part * takes;
-            Vector3d ShipNow()
+            if (f.Route != null && f.Unit.RelaunchSchedule is MissionRelaunchSchedule ladder && ladder.IsStationLadder
+                && ladder.TryGetLadderLaunchAtOrBefore(now, out LadderLaunch last))
             {
-                f.BuildAgain(now);
-                GhostPlaybackLogic.LoopUnit built = f.Unit;
-                f.SetUnit(built.At(now));
-                ProbeGhost ship = new ReplayProbe(f).Flight(now).First(g => g.Placed);
-                f.SetUnit(built);
-                return ship.Pos;
+                f.Route.LastObservedLoopCycleIndex = last.Cycle - 1;
+                RouteOrchestrator.RecordLadderBase(f.Route, ladder, now);
             }
-            Vector3d was = ShipNow();
+            Build(f, now);
+            return now;
+        }
+
+        private static void Build(LoopFlight f, double now)
+        {
+            if (f.Route != null)
+                f.Mission = RouteBackingMission.BuildMission(f.Route, now);
+            f.BuildAgain(now);
+        }
+
+        private static Dictionary<int, Vector3d> ShipsDrawn(LoopFlight f, double now)
+        {
+            GhostPlaybackLogic.LoopUnit built = f.Unit;
+            f.SetUnit(built.At(now));
+            var drawn = new Dictionary<int, Vector3d>();
+            foreach (ProbeGhost g in new ReplayProbe(f).Flight(now).Where(g => g.Placed && !drawn.ContainsKey(g.Member)))
+                drawn[g.Member] = g.Pos;
+            f.SetUnit(built);
+            return drawn;
+        }
+
+        private static void AssertSamePlace(Dictionary<int, Vector3d> was, Dictionary<int, Vector3d> now, double within)
+        {
+            Assert.NotEmpty(was);
+            Assert.Equal(was.Keys.OrderBy(k => k), now.Keys.OrderBy(k => k));
+            foreach (KeyValuePair<int, Vector3d> ship in was)
+                Assert.InRange((now[ship.Key] - ship.Value).magnitude, 0.0, within);
+        }
+
+        private void PushAll(double at, double metersPerSecond)
+        {
             foreach (uint pid in world.StationPids.Where(p => !world.StationOnSurface(p)).ToList())
-                world.BurnStation(pid, now, Most(pid, 5.0), 0.0, 0.0);
-            Assert.InRange((ShipNow() - was).magnitude, 0.0, 5.0);
+                world.BurnStation(pid, at, Most(pid, metersPerSecond), 0.0, 0.0);
+        }
+
+        // catches: a ship that is somewhere else, or gone, the moment the player docks with its station and pushes it: its launches,
+        // how it is aimed at a moon or the coast to its dock are others by the new orbit.
+        [Theory]
+        [InlineData("kerbin-ground-mun-station", false, 0.85)]
+        [InlineData("kerbin-ground-mun-station", true, 0.5)]
+        [InlineData("kerbin-ground-station", false, 0.5)]
+        [InlineData("kerbin-ground-station", true, 0.15)]
+        [InlineData("kerbin-ground-synchronous-station", true, 0.5)]
+        [InlineData("mun-minmus-stations-and-home", false, 0.5)]
+        [InlineData("mun-minmus-stations-and-home", true, 0.85)]
+        [InlineData("kerbin-ground-duna-station", true, 0.5)]
+        [InlineData("kerbin-ground-duna-station", false, 0.15)]
+        [InlineData("kerbin-ground-mun-station-base-station-kerbin-station", true, 0.5)]
+        [InlineData("kerbin-ground-minmus-station-base", true, 0.5)]
+        public void AShipOnItsWay_FliesOnWhenItsStationsArePushed(string name, bool route, double part)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, route);
+            double now = OnItsWay(f, part);
+            Dictionary<int, Vector3d> was = ShipsDrawn(f, now);
+            PushAll(now, 5.0);
+            Build(f, now);
+            AssertSamePlace(was, ShipsDrawn(f, now), 5.0);
+        }
+
+        // catches: a load that has forgotten by which orbits of its stations the ship on its way was timed, so it is drawn somewhere
+        // else, or not at all, and the next launches come at other times.
+        [Theory]
+        [InlineData("kerbin-ground-mun-station", false)]
+        [InlineData("kerbin-ground-mun-station", true)]
+        [InlineData("kerbin-ground-station", true)]
+        [InlineData("kerbin-tilted-orbit-mun-station", false)]
+        [InlineData("mun-minmus-stations-and-home", false)]
+        [InlineData("mun-minmus-stations-and-home", true)]
+        [InlineData("kerbin-ground-minmus-station-base", true)]
+        [InlineData("kerbin-ground-synchronous-station", true)]
+        [InlineData("kerbin-two-stations-base", false)]
+        [InlineData("kerbin-ground-duna-station", true)]
+        public void ASaveOnTheWay_KeepsTheShipAndTheNextLaunches(string name, bool route)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, route);
+            double pushed = OnItsWay(f, 0.35, out double takes);
+            PushAll(pushed, 5.0);
+            Build(f, pushed + 1.0);
+            double saved = world.ClockUT = pushed + 0.15 * takes;
+            Build(f, saved);
+            Dictionary<int, Vector3d> was = ShipsDrawn(f, saved);
+            List<LaunchTable.Launch> due = LaunchTable.First(f.Unit, 3, saved);
+
+            LoopFlight after = f.Reload(saved, routeTicked: true);
+            Assert.True(after.Refusal == null, after.Refusal);
+            // The first look of a scene, then the one after it.
+            AssertSamePlace(was, ShipsDrawn(after, saved), 1.0);
+            Build(after, saved + 1.0);
+            AssertSamePlace(was, ShipsDrawn(after, saved), 1.0);
+            foreach ((LaunchTable.Launch kept, LaunchTable.Launch found) in due.Zip(LaunchTable.First(after.Unit, 3, saved), (a, b) => (a, b)))
+                Assert.InRange(Math.Abs(found.UT - kept.UT), 0.0, 1.0);
+        }
+
+        // catches: a ship of a later time put into the game when the clock is further back, as after a rewind.
+        [Theory]
+        [InlineData("kerbin-ground-mun-station")]
+        [InlineData("kerbin-ground-synchronous-station")]
+        public void ASaveOfALaterTime_PutsNoShipOnItsWay(string name)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, false);
+            double now = OnItsWay(f, 0.5);
+            PushAll(now, 5.0);
+            Build(f, now + 1.0);
+            Dictionary<int, Vector3d> kept = ShipsDrawn(f, now + 1.0);
+            var node = new ConfigNode("PARSEK");
+            MissionLoopUnitBuilder.SaveRuns(node, now + 5000.0);
+            Assert.NotEmpty(node.GetNodes("LOOP_RUNS"));
+
+            Dictionary<int, Vector3d> Loaded(ConfigNode from)
+            {
+                LoopFlight.ForgetBuilds();
+                MissionLoopUnitBuilder.LoadRuns(from);
+                Build(f, now + 1.0);
+                return ShipsDrawn(f, now + 1.0);
+            }
+            Dictionary<int, Vector3d> without = Loaded(new ConfigNode("PARSEK"));
+            Assert.Contains(kept, ship => !without.TryGetValue(ship.Key, out Vector3d at) || (at - ship.Value).magnitude > 1000.0);
+            AssertSamePlace(without, Loaded(node), 0.001);
+        }
+
+        // catches: a save made before a scene has built its loops that loses what the save loaded last had of them.
+        [Fact]
+        public void ASaveBeforeTheFirstLook_HandsOnTheShipsOnTheirWay()
+        {
+            LoopFlight f = ForgedFlights.Play(world, "kerbin-ground-mun-station", false);
+            double now = OnItsWay(f, 0.5);
+            PushAll(now, 5.0);
+            Build(f, now + 1.0);
+            ConfigNode first = new ConfigNode("PARSEK"), second = new ConfigNode("PARSEK");
+            MissionLoopUnitBuilder.SaveRuns(first, now + 1.0);
+            LoopFlight.ForgetBuilds();
+            MissionLoopUnitBuilder.LoadRuns(first);
+            MissionLoopUnitBuilder.SaveRuns(second, now + 2.0);
+            Assert.Equal(first.ToString(), second.ToString());
+
+            // A save of a build before this one has none, and nothing breaks.
+            MissionLoopUnitBuilder.LoadRuns(new ConfigNode("PARSEK"));
+            var third = new ConfigNode("PARSEK");
+            MissionLoopUnitBuilder.SaveRuns(third, now + 2.0);
+            Assert.Empty(third.GetNodes("LOOP_RUNS"));
         }
 
         // The whole rule for the player: it goes on, docks with the real station and leaves from it, and nothing jumps.
