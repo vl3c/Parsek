@@ -185,7 +185,7 @@ namespace Parsek.Tests
         public void ASinglePlayerSaveAndAMissionWithAMark_StartUnasked()
         {
             Save missionMark = AllSaves.Single(s => s.Name == "mission with a mark");
-            kerbin.Kerbin.PlanetMod = "Kopernicus";
+            kerbin.Kerbin.PlanetMod = "KSCSwitcher";
             Assert.Null(RefuseStart(SinglePlayer));
             Assert.Null(RefuseStart(Mission));
             Assert.Null(RefuseStart(missionMark));
@@ -196,12 +196,12 @@ namespace Parsek.Tests
         [Fact]
         public void OnAChangedKerbin_NoRaceSaveStarts_AndNothingIsBuilt()
         {
-            kerbin.Kerbin.PlanetMod = "Kopernicus";
-            Assert.Equal("kerbin-changed mod:Kopernicus", RefuseStart(RaceSlot0));
-            Assert.Equal("kerbin-changed mod:Kopernicus", RefuseStart(RaceSlot2));
+            kerbin.Kerbin.PlanetMod = "KSCSwitcher";
+            Assert.Equal("kerbin-changed mod:KSCSwitcher", RefuseStart(RaceSlot0));
+            Assert.Equal("kerbin-changed mod:KSCSwitcher", RefuseStart(RaceSlot2));
             Assert.Empty(kerbin.Steps);
             Assert.Contains(SitesLines(), l => l.Contains("[WARN]") && l.Contains("Reconcile: scene=start-SPACECENTER applied=stock wanted="
-                + Table + "/2 action=Refuse reason=kerbin-changed mod:Kopernicus"));
+                + Table + "/2 action=Refuse reason=kerbin-changed mod:KSCSwitcher"));
         }
 
         [Fact]
@@ -257,7 +257,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("link-newer", "It was made with a newer version of Parsek.")]
         [InlineData("unknown-site-table", "It was made with a newer version of Parsek.")]
-        [InlineData("kerbin-changed mod:Kopernicus", "A mod changes Kerbin in this KSP. A multiplayer game needs KSP's own Kerbin.")]
+        [InlineData("kerbin-changed mod:KSCSwitcher", "A mod changes Kerbin in this KSP. A multiplayer game needs KSP's own Kerbin.")]
         [InlineData("site-setup-failed move-home: no-space-center", "Its space centers could not be set up.")]
         [InlineData("link-invalid:raceId", "Its multiplayer data cannot be read.")]
         [InlineData("content-table-unknown", "It was made with a newer version of Parsek.")]

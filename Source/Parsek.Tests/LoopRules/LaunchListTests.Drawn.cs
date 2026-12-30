@@ -15,6 +15,8 @@ namespace Parsek.Tests.LoopRules
     public partial class LaunchListTests
     {
         private const int DrawnLaunches = 3, DrawnDates = 50;
+        // Compares the places in the middle of each hang too.
+        private bool whereItHangs;
 
         private sealed class Drawn
         {
@@ -146,6 +148,10 @@ namespace Parsek.Tests.LoopRules
                 }
                 if (loop.IsListed)
                     dates.AddRange(loop.Launches[n].Hurries.Values.SelectMany(h => h).SelectMany(h => Enumerable.Range(0, 10).Select(k => h.FromUT + (k + 0.37) * (h.UntilUT - h.FromUT) / 10)));
+                // A ship may hang in space for less than the dates above are apart.
+                if (whereItHangs)
+                    dates.AddRange(loop.LoopWays[loop.Launches[n].Way].Ships.SelectMany(s => s.Parts.Where(p => p.InSpace)
+                        .Select(p => loop.Launches[n].WhenAt(s, p.AfterSeconds + p.Seconds / 2.0))));
                 // The second a stage is beside the ship that let it go, before it is on an orbit.
                 if (letsGo != null)
                 {
@@ -379,6 +385,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("hangs")]
         public void AWrongArcOrTurnBetweenPlanets_IsSeen(string wrong)
         {
+            whereItHangs = wrong == "hangs";
             Drawn drawn = FlyBeside("duna-one-recorded", loop =>
             {
                 StandingLoopLaunch first = loop.Launches[0];

@@ -146,7 +146,7 @@ namespace Parsek
         internal static RaceBoard Compute(RaceManifest race, IReadOnlyList<RacePlayerRecord> players, ICollection<string> knownBodies)
         {
             RaceLadder ladder;
-            if (!RaceLadder.TryGet(race.LadderId, out ladder))
+            if (!RaceLadder.TryGet(race, out ladder))
                 return null;
             var board = new RaceBoard(race.LadderId, players, ladder.Rows.Count);
             for (int row = 0; row < board.Rows.Length; row++)

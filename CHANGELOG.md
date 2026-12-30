@@ -11,7 +11,9 @@ Not released yet.
 - **Start New now asks Singleplayer or Multiplayer.** Share one folder in Dropbox, OneDrive,
   Google Drive or Syncthing; everyone types where it is on their own PC. (MP-CREATE-JOIN-PAGES)
 - **A multiplayer game uses the gameplay mods its creator has installed.** The creator chooses if
-  players with others can play without scoring. All need the same planets. (MP-GAMEPLAY-MODS)
+  players with others can play without scoring. (MP-GAMEPLAY-MODS)
+- **A multiplayer game can be played with a planet mod,** as long as all have the same planets.
+  Added planets give points; one that changes Kerbin does not work. (MP-PLANET-MODS)
 - **In a multiplayer game, Settings has a Multiplayer section** for the shared folder, how
   syncing stands, your name, and your color and suit, picked separately. (MP-SETTINGS-SECTION)
 - **Settings scrolls when it is taller than your screen,** so Defaults and Close stay in reach.
@@ -169,8 +171,8 @@ Not released yet.
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **New flights in larger systems and planet packs are cut into recordings at the right places,** as
   in stock. (RESCALED-SYSTEMS-SUPPORT)
-- **Loops and supply routes jump less in a rescaled system such as JNSQ:** the speed they may spend
-  on aiming grows with the planets. Stock stays the same. (RESCALED-SYSTEMS-SUPPORT)
+- **JNSQ and larger stock systems are supported:** the speed loops and supply routes may spend on
+  aiming grows with the planets. Stock stays the same. (RESCALED-SYSTEMS-SUPPORT)
 - **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, each lamp
   on its own switch, and the hitch that bends with a trailer. (FELINE-ROVER-PARTS)
 - **Physics Range Extender is supported:** your recording stays on your ship, and its long range is

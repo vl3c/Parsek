@@ -28,7 +28,7 @@ namespace Parsek.Tests.SaveRoundTrip
             + "attempt (only the durable refusal flag + reason code persist)";
 
         /// <summary>16 lower-case hex characters: the only shape the sidecar-hash reader accepts.</summary>
-        private static int hashCounter;
+        internal static int hashCounter;
         private static string NextHash() =>
             (0x1000000000000000UL + (ulong)System.Threading.Interlocked.Increment(ref hashCounter))
                 .ToString("x16", System.Globalization.CultureInfo.InvariantCulture);

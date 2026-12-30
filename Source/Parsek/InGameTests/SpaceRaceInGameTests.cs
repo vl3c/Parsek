@@ -23,7 +23,7 @@ namespace Parsek.InGameTests
         /// each (design 7.9), with its own configs and bodies. Needs no race save.
         /// </summary>
         [InGameTest(Category = "SpaceRace", Scene = GameScenes.SPACECENTER,
-            Description = "R4-02, R7-04: every milestone id of the ladder standard-1 is one stock's progress tree gives a body of this game, under the id the ledger records it by, and its points are what stock pays for it")]
+            Description = "R4-02, R7-04: every milestone id of the ladder standard-1 is one stock's progress tree gives a body of this game, under the id the ledger records it by, and its points are what stock pays for it; the steps of planets a mod adds too")]
         public void LadderMembersExistInStock()
         {
             InGameAssert.IsTrue(RaceLadder.IsKnown(RaceFormat.LadderStandard1), "the ladder new races get is not known");
@@ -46,31 +46,54 @@ namespace Parsek.InGameTests
                     stock.Add(GameStateRecorder.QualifyMilestoneId(step));
             }
 
+            // What a game created here would have: the ladder, and the steps of the planets a mod adds.
+            var here = new RaceContentTable();
+            RaceWorldReading world = WorldValuesProbe.Read();
+            foreach (KeyValuePair<string, string> body in ContentProbe.ReadBodies())
+            {
+                here.Bodies.Add(body.Key, body.Value);
+                here.World.Planets.Add(body.Key, world.Planets[body.Key]);
+                here.World.Places.Add(body.Key, world.Places[body.Key]);
+            }
+            List<LadderMilestone> added = LadderWorlds.Rows(here);
+            var rows = new List<LadderMilestone>(LadderStandard1.Rows);
+            rows.AddRange(added);
+            // The ladder's points for one of KSP's own planets stay when a mod gives it another recovery value.
+            RaceContentTable shipped;
+            RaceContentTables.TryGet(RaceContentTables.CurrentId, out shipped);
+            var changed = new SortedSet<string>(System.StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> body in shipped.Bodies)
+            {
+                string value;
+                if (here.Bodies.TryGetValue(body.Key, out value) && value != body.Value)
+                    changed.Add(body.Key);
+            }
+
             var wrong = new List<string>();
             var absent = new SortedSet<string>(System.StringComparer.Ordinal);
             int found = 0;
-            foreach (LadderMilestone row in LadderStandard1.Rows)
+            foreach (LadderMilestone row in rows)
             {
                 foreach (string id in row.StockIds)
                 {
-                    string world = RaceLadder.BodyOf(row.Id);
+                    string body = RaceLadder.BodyOf(row.Id);
                     if (stock.Contains(id))
                         found++;
-                    else if (world != null && !bodies.Contains(world))
-                        absent.Add(world);
+                    else if (body != null && !bodies.Contains(body))
+                        absent.Add(body);
                     else
                         wrong.Add(id);
                 }
             }
             var otherPay = new List<string>();
             int paid = 0;
-            foreach (LadderMilestone row in LadderStandard1.Rows)
+            foreach (LadderMilestone row in rows)
             {
                 foreach (string id in row.StockIds)
                 {
                     // Of the row: a point of interest's own id has no body in front.
                     CelestialBody body = BodyOf(row.Id);
-                    if (!stock.Contains(id) || (row.Id.IndexOf('/') > 0 && body == null))
+                    if (!stock.Contains(id) || (row.Id.IndexOf('/') > 0 && (body == null || changed.Contains(body.name))))
                         continue;
                     paid++;
                     int points = PointsStockPays(id, body);
@@ -79,9 +102,12 @@ namespace Parsek.InGameTests
                 }
             }
             bool stockPay = StockPaysAsShipped();
-            ParsekLog.Info(Tag, "LadderMembersExistInStock: rows=" + LadderStandard1.Rows.Count
+            ParsekLog.Info(Tag, "LadderMembersExistInStock: rows=" + rows.Count
                 + " found=" + found + " wrong=" + wrong.Count + " absentBodies=" + absent.Count
-                + " paid=" + paid + " otherPay=" + otherPay.Count + " stockPay=" + (stockPay ? "true" : "false"));
+                + " paid=" + paid + " otherPay=" + otherPay.Count + " stockPay=" + (stockPay ? "true" : "false")
+                + " added=" + added.Count + " changedBodies=" + changed.Count);
+            foreach (LadderMilestone row in added)
+                ParsekLog.Verbose(Tag, "LadderMembersExistInStock: added " + row.Id + "=" + row.Points);
             InGameAssert.AreEqual(0, wrong.Count, "ids stock does not have: " + string.Join(", ", wrong));
             // The ladder does not follow a mod that changes the payments, so there is nothing to compare with.
             if (!stockPay)

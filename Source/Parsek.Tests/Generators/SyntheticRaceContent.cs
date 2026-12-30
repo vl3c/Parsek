@@ -112,6 +112,8 @@ namespace Parsek.Tests.Generators
             world.Physics["KerbalCrewMass"][0] = 0.045;
             world.Planets.Add("Kerbin", new[] { 600000, 1.0012, 21549.42518309, 70000, 1.2, 1, 13500000000, 0, 0 });
             world.Planets.Add("Mun", new[] { 200000, 0.166, 138984.4, 0, 0, 0, 12000000, 0.01, 0.2 });
+            foreach (string planet in world.Planets.Keys)
+                world.Places.Add(planet, RacePlanetPlace.Stock[planet]);
             return world;
         }
 

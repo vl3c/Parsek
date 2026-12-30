@@ -338,8 +338,8 @@ namespace Parsek
         private static RaceContentDifference DifferenceOf(RaceContentDifferenceKind kind, string id, string title,
             List<RaceValueDifference> values)
         {
-            return new RaceContentDifference(kind, id, title, RaceSetupText.Value(values[0].Here), RaceSetupText.Value(values[0].There),
-                values.Count - 1);
+            return new RaceContentDifference(kind, id, title, values[0].HereText ?? RaceSetupText.Value(values[0].Here),
+                values[0].ThereText ?? RaceSetupText.Value(values[0].There), values.Count - 1);
         }
 
         /// <summary>

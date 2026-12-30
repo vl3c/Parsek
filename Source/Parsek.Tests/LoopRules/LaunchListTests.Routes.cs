@@ -16,10 +16,10 @@ namespace Parsek.Tests.LoopRules
         // The save folder of a forged flight, which has none of its own; null for a committed one.
         private string forgedSave;
 
-        /// <summary>The routes that are told, of the 168 that the committed and the forged flights offer.</summary>
+        /// <summary>The routes that are told, of the 166 that the committed and the forged flights offer.</summary>
         public static readonly string[] ToldRoutes =
         {
-            "bdock-recorded", "bdock-relative-recorded", "bdock-second-dock-recorded", "depot-route-recorded", "minmus-station-recorded", "miner-launch-recorded", "rover-route-recorded",
+            "bdock-relative-recorded", "depot-route-recorded", "minmus-station-recorded", "miner-launch-recorded", "rover-route-recorded",
             "kerbin-ground-station", "kerbin-ground-orbit-station", "kerbin-ground-station-tilted", "kerbin-ground-station-polar",
             "kerbin-ground-station-stretched", "kerbin-ground-synchronous-station", "kerbin-ground-station-100-500", "kerbin-ground-orbit-station-landing",
             "kerbin-station-ground-station", "kerbin-ground-mun-station", "kerbin-tilted-orbit-mun-station", "kerbin-mun-station-landing",
@@ -228,7 +228,7 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void ARouteThatWaits_TellsNoShipToCome_AndAPausedOrDeletedOneNoneAtAll()
         {
-            FlyRoute("bdock-recorded");
+            FlyRoute("bdock-relative-recorded");
             Route route = flight.Route;
             Share(flight.NowUT);
             List<double> at = rows.Single().Launches.Select(l => l.UT).ToList();
@@ -377,7 +377,7 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void AFlightThatIsLoopedAndARoute_IsToldOnce()
         {
-            FlyRoute("bdock-recorded");
+            FlyRoute("bdock-relative-recorded");
             MissionStore.EnsureDefaultsForTrees(RecordingStore.CommittedTrees);
             Mission loop = MissionStore.Missions.First(m => m.TreeId == flight.Tree.Id && !m.IsRouteOwned);
             loop.LoopPlayback = true;
@@ -401,7 +401,7 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>The own game draws its routes' ships, and saves its routes, as if nobody asked.</summary>
         [Theory]
-        [InlineData("bdock-recorded")]
+        [InlineData("bdock-relative-recorded")]
         [InlineData("kerbin-ground-duna-base")]
         public void TellingARoute_LeavesTheOwnGameAsItWas(string name)
         {

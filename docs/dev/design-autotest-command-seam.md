@@ -2201,7 +2201,9 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   With `expectSite=<slot> tolerance=<m>` (multiplayer T-46; pure `TestCommandSitesCheck`) the read is
   also compared with that slot's row of `SiteTable`, and the payload gains `expectSite=<slot>
   tolerance=<m> mismatches=<n>` and, per compared fact, `check<i>=<name> check<i>off=<m or none>
-  check<i>result=<ok|mismatch>`: `spaceCenter` (place and height), `recovery` (place), `pad` and
+  check<i>result=<ok|mismatch>`: `spaceCenter` (place and height), `recovery` (place), both held to
+  stock's place of the `SpaceCenter` object or both to the one Kopernicus gives it (the middle of the
+  KSC, 312 m further east), whichever the object is nearer to, `pad` and
   `runway` (the place of the launch points; their height goes with the building's level, and the
   runway counts from the nearest of the three levels' start spots) and `ground` (the terrain height at
   the site's pad). `off` is the distance in metres; on the tolerance is `ok`, and a fact that could not
