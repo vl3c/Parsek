@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
+  popup now opens from its icon on the map. (TS-LIST-CLICK-OPENS-GHOST-POPUP)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   dock it stays with the station for 3 seconds. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**
@@ -108,6 +110,8 @@ Not released yet.
   did. (KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP)
 - **Konstruction's arms and shipyard frames move on replays,** and so do MKS's habitat ring and
   inflatable tank. (USI-KONSTRUCTION-AND-MKS)
+- **MKS colony rewards and WOLF payments count once after a rewind,** and a Wild Blue laboratory's
+  new science after a saved flight counts in full. (USI-KONSTRUCTION-AND-MKS)
 - **Ships built at a base are recorded from the build, with the base:** Konstruction's shipyards,
   Extraplanetary Launchpads. A rewind no longer lets you spend the parts twice.
 - **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
