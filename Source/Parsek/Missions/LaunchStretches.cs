@@ -301,6 +301,9 @@ namespace Parsek
         {
             internal double FromUT, UntilUT, HeadUT;
             internal bool Stands;
+            /// <summary>Above 0 it runs the same lap again and again, each this long: a ship may circle a planet some ten
+            /// thousand times before its window.</summary>
+            internal double LapSeconds;
         }
 
         private bool TryHead(double ut, out double head)
@@ -329,7 +332,7 @@ namespace Parsek
                     if (Goes(middle)) good = middle; else bad = middle;
                 }
                 parts.Add(new ClockPart { FromUT = at, UntilUT = Math.Min(good, untilUT), HeadUT = stands ? head : head - (start - at), Stands = stands });
-                at = bad;
+                at = MoreLaps(parts, bad, untilUT);
                 if (parts.Count > MostParts)
                 {
                     refusal = TooManyParts;
@@ -343,6 +346,86 @@ namespace Parsek
                 }
             }
             return parts;
+        }
+
+        // Two laps alike, and the last part goes on for as many more as there are. Returns when it ends.
+        private double MoreLaps(List<ClockPart> parts, double endUT, double untilUT)
+        {
+            int last = parts.Count - 1;
+            if (last < 1 || parts[last].Stands || parts[last - 1].Stands || Math.Abs(parts[last].HeadUT - parts[last - 1].HeadUT) > 2.0 * SameSeconds)
+                return endUT;
+            ClockPart laps = parts[last];
+            double fromUT = laps.FromUT, lap = endUT - fromUT;
+            if (Math.Abs(fromUT - parts[last - 1].FromUT - lap) > 2.0 * SameSeconds || !(lap > 4.0 * EdgeSeconds))
+                return endUT;
+            long good = 1, step = 1;
+            while (IsLap(good + step))
+            {
+                good += step;
+                step *= 2;
+            }
+            for (long bad = good + step; bad - good > 1;)
+            {
+                long middle = good + (bad - good) / 2;
+                if (IsLap(middle)) good = middle; else bad = middle;
+            }
+            if (good == 1)
+                return endUT;
+            laps.LapSeconds = lap;
+            laps.UntilUT = fromUT + good * lap;
+            parts[last] = laps;
+            return laps.UntilUT;
+
+            // Whether lap number k is there from its start to its end. The further off it is, the closer it tells how long one takes.
+            bool IsLap(long k)
+            {
+                double start = fromUT + (k - 1) * lap, edge = 2.0 * EdgeSeconds, first, between, end;
+                if (start + lap > untilUT || !TryHead(start + edge, out first) || !TryHead(start + 0.381966 * lap, out between)
+                    || !TryHead(start + lap - edge, out end))
+                    return false;
+                double late = edge - (first - laps.HeadUT);
+                if (Math.Abs(late) > 10.0 * SameSeconds || Math.Abs(between - first - (0.381966 * lap - edge)) > SameSeconds
+                    || Math.Abs(end - first - (lap - 2.0 * edge)) > SameSeconds)
+                    return false;
+                if (k > good)
+                    lap += late / (k - 1);
+                return true;
+            }
+        }
+
+        private bool FliesOneOrbitAllLap(int index, ClockPart laps, List<double> changes)
+        {
+            ShownAt first = LookAt(index, laps.FromUT + EdgeSeconds);
+            foreach (double change in changes)
+            {
+                double ut = laps.FromUT + (change - laps.HeadUT);
+                if (ut <= laps.FromUT + 2.0 * EdgeSeconds || ut >= laps.FromUT + laps.LapSeconds - 2.0 * EdgeSeconds)
+                    continue;
+                if (first.IsDrawn && !first.On.HasValue || !IsSame(first, LookAt(index, ut - EdgeSeconds), out Going before) || before != Going.On
+                    || !IsSame(first, LookAt(index, ut + EdgeSeconds), out Going after) || after != Going.On)
+                    return false;
+            }
+            return true;
+        }
+
+        // The laps one by one, for a ship that does more in a lap than fly round one orbit.
+        private static List<ClockPart> LapByLap(List<ClockPart> clock, Predicate<ClockPart> which)
+        {
+            if (!clock.Exists(p => p.LapSeconds > 0.0 && which(p)))
+                return clock;
+            var all = new List<ClockPart>();
+            foreach (ClockPart part in clock)
+            {
+                if (!(part.LapSeconds > 0.0) || !which(part))
+                {
+                    all.Add(part);
+                    continue;
+                }
+                long laps = (long)Math.Round((part.UntilUT - part.FromUT) / part.LapSeconds);
+                for (long k = 0; k < laps && all.Count <= MostParts; k++)
+                    all.Add(new ClockPart { FromUT = part.FromUT + k * part.LapSeconds, UntilUT = part.FromUT + (k + 1) * part.LapSeconds, HeadUT = part.HeadUT });
+            }
+            return all;
         }
 
         // ------------------------------------------------------------------ one recording
@@ -383,6 +466,9 @@ namespace Parsek
         {
             var parts = new List<ShownPart>();
             List<double> changes = Changes(index);
+            clock = LapByLap(clock, p => !FliesOneOrbitAllLap(index, p, changes));
+            if (clock.Count > MostParts)
+                refusal = TooManyParts;
             for (int c = 0; c < clock.Count && refusal == null; c++)
             {
                 ClockPart now = clock[c];
@@ -445,16 +531,37 @@ namespace Parsek
                 return;
             }
             ShownAt middle = LookAt(index, 0.5 * (fromUT + untilUT));
-            if (IsSame(first, middle, out Going how) && IsSame(middle, last, out Going still) && how == still)
+            if (IsSame(first, middle, out Going how) && IsSame(middle, last, out Going still) && how == still
+                && GoesTheSameWayBetween(index, fromUT, first, untilUT, how))
             {
                 if (first.IsDrawn)
-                    parts.Add(new ShownPart { From = first, FromUT = fromUT, UntilUT = untilUT, How = how });
+                {
+                    ShownAt from = first;
+                    from.OnItsOwn |= how == Going.On && IsLapsLater(first, last);
+                    parts.Add(new ShownPart { From = from, FromUT = fromUT, UntilUT = untilUT, How = how });
+                }
                 return;
             }
             if (untilUT - fromUT < EdgeSeconds)
                 return;
             Split(index, fromUT, first, middle.UT, middle, parts);
             Split(index, middle.UT, middle, untilUT, last, parts);
+        }
+
+        // On a closed orbit whole laps between the dates looked at read as a ship that waits, or the other way round. A date at
+        // no even part of the time between them tells.
+        private bool GoesTheSameWayBetween(int index, double fromUT, in ShownAt first, double untilUT, Going how)
+            => !first.IsDrawn || !first.On.HasValue || !(LapSeconds(first.On.Value) < untilUT - fromUT)
+                || (IsSame(first, LookAt(index, fromUT + 0.381966 * (untilUT - fromUT)), out Going between) && between == how);
+
+        // The recorded lap again on the clock, and the ship further round the same orbit.
+        private bool IsLapsLater(in ShownAt a, in ShownAt b)
+        {
+            if (!a.On.HasValue || !b.On.HasValue || Math.Abs(a.RecordedUT - b.RecordedUT) < SameSeconds)
+                return false;
+            double apart = (ClockUT(b.UT) - b.RecordedUT) - (ClockUT(a.UT) - a.RecordedUT);
+            double lap = LapSeconds(a.On.Value);
+            return lap > 0.0 && Math.Abs(apart) >= SameSeconds && Math.Abs(Math.IEEERemainder(apart, lap)) < SameSeconds;
         }
 
         private bool IsSame(in ShownAt a, in ShownAt b, out Going how)
@@ -473,7 +580,7 @@ namespace Parsek
             }
             if (a.Body != b.Body || !LaunchStretch.IsSameTilt(a.Tilt, b.Tilt) || a.On.HasValue != b.On.HasValue || a.OnItsOwn != b.OnItsOwn || (a.On.HasValue && !IsSameOrbit(a.On.Value, b.On.Value)))
                 return false;
-            if (Math.Abs((ClockUT(b.UT) - b.RecordedUT) - (ClockUT(a.UT) - a.RecordedUT)) < SameSeconds)
+            if (Math.Abs((ClockUT(b.UT) - b.RecordedUT) - (ClockUT(a.UT) - a.RecordedUT)) < SameSeconds || IsLapsLater(a, b))
                 return IsSameTurn(a.TurnDegrees, b.TurnDegrees);
             if (Math.Abs(a.RecordedUT - b.RecordedUT) >= SameSeconds)
                 return false;
