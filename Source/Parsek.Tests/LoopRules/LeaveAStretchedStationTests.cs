@@ -202,7 +202,7 @@ namespace Parsek.Tests.LoopRules
 
         // catches: a ship 300 m away from a station that stands turned otherwise than when it was recorded, which swings round
         // it on the way to its wait and steps back as that begins (300 to 420 m), or steps by the turn of the planet (50 to 80 m)
-        // when the route is built anew during the wait.
+        // when the route is built anew during the wait, or swings round a station that is turned during it.
         [Theory]
         [InlineData(0f, 0f, 0f, 1f)]
         [InlineData(0f, 0.7071068f, 0f, 0.7071068f)]
@@ -233,6 +233,7 @@ namespace Parsek.Tests.LoopRules
                 world.ClockUT = now;
                 f.BuildAgain(now);
                 Assert.InRange((Place(f, now) - was).magnitude, 0.0, 1.0);
+                world.StationAttitude = new UnityEngine.Quaternion(w, z, -y, -x); // turned half round while the ship is on its way
             }
         }
 

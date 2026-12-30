@@ -347,10 +347,12 @@ namespace Parsek
             // False: it is drawn on its own path there.
             if (!TryStand(piece, s, samples, ut, ut + s.OffsetSeconds, own, s.Turn.At(ut), out Vector3d ship))
                 ship = path;
-            if (!leftAlready && s.Visits == false && StationLeaveBlend.IsOutOfDockingRange((ship - path).magnitude))
-                return "the ship is not at the station on this launch";
             if (PlaceAt(s, s.Beside, ut, ut + s.OffsetSeconds, out Vector3d station))
+            {
+                if (!leftAlready && s.Visits == false && StationLeaveBlend.IsOutOfDockingRange((station - path).magnitude))
+                    return "the ship is not at the station on this launch";
                 leave.BesideMeters = (ship - station).magnitude;
+            }
             orbit.GetStateAtUT(ut, out Vector3d at, out Vector3d velocity);
             leave.WaitUT = ut;
             leave.OffsetSeconds = s.OffsetSeconds;
