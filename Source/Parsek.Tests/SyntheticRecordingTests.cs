@@ -13692,9 +13692,11 @@ namespace Parsek.Tests
         /// RCS spent pressed against the hull 2.2 m from the port). Body-local axes: +Y the
         /// spin axis, surface normal (cos lat cos lon, sin lat, cos lat sin lon).
         /// </summary>
-        internal static Quaternion ChainTipDockTargetSurfaceRotation()
+        internal static Quaternion ChainTipDockTargetSurfaceRotation() => WestwardPortAttitude(ChainTipDockKerbalXLon);
+
+        private static Quaternion WestwardPortAttitude(double longitude)
         {
-            double lonRad = ChainTipDockKerbalXLon * Math.PI / 180.0;
+            double lonRad = longitude * Math.PI / 180.0;
             double eastX = -Math.Sin(lonRad);
             double eastZ = Math.Cos(lonRad);
             // +90 deg about (up x east) = (eastZ, 0, -eastX) takes +Y onto east.
@@ -13702,23 +13704,53 @@ namespace Parsek.Tests
             return new Quaternion((float)(eastZ * s), 0f, (float)(-eastX * s), (float)s);
         }
 
+        private const double KerbinRotationPeriod = 21549.4251830898;
+
+        /// <summary>The same attitude at the end of a coast near the equator: the longitude there follows from the
+        /// Kerbal X's at the save, the angle flown since and Kerbin's turn.</summary>
+        internal static Quaternion WestwardPortAttitude(OrbitSegment coast)
+            => WestwardPortAttitude(EquatorialLongitudeAt(coast, coast.endUT));
+
+        internal static double EquatorialLongitudeAt(OrbitSegment coast, double ut)
+        {
+            OrbitSegment kerbalX = LeavesDepartureCoast(SinglePointHoldSaveUT);
+            kerbalX.meanAnomalyAtEpoch = ChainTipDockKerbalXMna;
+            return ChainTipDockKerbalXLon + TrueLongitudeAt(coast, ut) - TrueLongitudeAt(kerbalX, SinglePointHoldSaveUT)
+                - 360.0 * (ut - SinglePointHoldSaveUT) / KerbinRotationPeriod;
+        }
+
+        private static double TrueLongitudeAt(OrbitSegment o, double ut)
+        {
+            double m = o.meanAnomalyAtEpoch
+                + Math.Sqrt(KerbinGravParameter / (o.semiMajorAxis * o.semiMajorAxis * o.semiMajorAxis)) * (ut - o.epoch);
+            double e = m;
+            for (int i = 0; i < 50; i++)
+                e = m + o.eccentricity * Math.Sin(e);
+            double nu = 2.0 * Math.Atan2(Math.Sqrt(1.0 + o.eccentricity) * Math.Sin(e / 2.0),
+                Math.Sqrt(1.0 - o.eccentricity) * Math.Cos(e / 2.0));
+            return o.longitudeOfAscendingNode + o.argumentOfPeriapsis + nu * 180.0 / Math.PI;
+        }
+
+        /// <summary>A Ready Clamp-O-Tron at the lower end of the three-part probe, facing vessel -Y.</summary>
+        private static VesselSnapshotBuilder AddReadyPortBelow(VesselSnapshotBuilder ship) => ship
+            .AddPart("dockingPort2", position: "0,-0.3,0", rotation: "1,0,0,0")
+            .AddModuleToPart(2, "ModuleDockingNode",
+                ("acquireForceTweak", "100"),
+                ("crossfeed", "True"),
+                ("nodeIsLocked", "True"),
+                ("targetAngle", "0"),
+                ("inverted", "False"),
+                ("stagingEnabled", "False"),
+                ("state", "Ready"),
+                ("dockUId", "0"),
+                ("dockNodeIdx", "0"));
+
         private static VesselSnapshotBuilder ChainTipDockTargetSnapshot(double mna)
         {
-            return VesselSnapshotBuilder.FlatProbeLander(ChainTipDockTargetName, ChainTipDockTargetPid)
+            return AddReadyPortBelow(VesselSnapshotBuilder.FlatProbeLander(ChainTipDockTargetName, ChainTipDockTargetPid)
                 .WithType("Probe")
                 .WithLaunchGuid(ChainTipDockTargetGuid)
-                .WithSurfaceRelativeRotation(ChainTipDockTargetSurfaceRotation())
-                .AddPart("dockingPort2", position: "0,-0.3,0", rotation: "1,0,0,0")
-                .AddModuleToPart(2, "ModuleDockingNode",
-                    ("acquireForceTweak", "100"),
-                    ("crossfeed", "True"),
-                    ("nodeIsLocked", "True"),
-                    ("targetAngle", "0"),
-                    ("inverted", "False"),
-                    ("stagingEnabled", "False"),
-                    ("state", "Ready"),
-                    ("dockUId", "0"),
-                    ("dockNodeIdx", "0"))
+                .WithSurfaceRelativeRotation(ChainTipDockTargetSurfaceRotation()))
                 .AsOrbiting(ChainTipDockKerbalXSma, ChainTipDockKerbalXEcc,
                     ChainTipDockKerbalXInc, lan: ChainTipDockKerbalXLan,
                     argPe: ChainTipDockKerbalXLpe, mna: mna,
@@ -13918,8 +13950,11 @@ namespace Parsek.Tests
             string name, string recordingId, uint pid, string guid, params OrbitSegment[] coasts)
             => ChainStationFlight(name, recordingId, pid, guid, 1, coasts);
 
+        /// <param name="portAttitude">Gives the ship a Clamp-O-Tron and this surface-relative attitude at its
+        /// end (<see cref="WestwardPortAttitude"/>); null leaves it without one.</param>
         internal static RecordingBuilder ChainStationFlight(
-            string name, string recordingId, uint pid, string guid, int bodyIndex, OrbitSegment[] coasts)
+            string name, string recordingId, uint pid, string guid, int bodyIndex, OrbitSegment[] coasts,
+            Quaternion? portAttitude = null)
         {
             double startUT = coasts[0].startUT;
             OrbitSegment last = coasts[coasts.Length - 1];
@@ -13948,14 +13983,19 @@ namespace Parsek.Tests
             b.WithTerminalOrbit(last.bodyName, last.semiMajorAxis, last.eccentricity,
                 last.inclination, last.longitudeOfAscendingNode, last.argumentOfPeriapsis,
                 last.meanAnomalyAtEpoch, last.epoch);
-            ConfigNode Snapshot() => VesselSnapshotBuilder.FlatProbeLander(name, pid)
-                .WithType("Station")
-                .WithLaunchGuid(guid)
-                .WithSurfaceRelativeRotation(ChainTipDockTargetSurfaceRotation())
-                .AsOrbiting(last.semiMajorAxis, last.eccentricity,
+            ConfigNode Snapshot()
+            {
+                VesselSnapshotBuilder ship = VesselSnapshotBuilder.FlatProbeLander(name, pid)
+                    .WithType("Station")
+                    .WithLaunchGuid(guid)
+                    .WithSurfaceRelativeRotation(portAttitude ?? ChainTipDockTargetSurfaceRotation());
+                if (portAttitude.HasValue)
+                    ship = AddReadyPortBelow(ship);
+                return ship.AsOrbiting(last.semiMajorAxis, last.eccentricity,
                     last.inclination, lan: last.longitudeOfAscendingNode,
                     argPe: last.argumentOfPeriapsis, mna: last.meanAnomalyAtEpoch, epoch: last.epoch, refBody: bodyIndex)
-                .Build();
+                    .Build();
+            }
             b.WithGhostVisualSnapshot(Snapshot());
             b.WithVesselSnapshot(Snapshot());
             return b;
@@ -14083,6 +14123,31 @@ namespace Parsek.Tests
                     before = places[i].RealSeconds;
                 }
             }
+        }
+
+        // The dock of RSC-15 needs the station's port to face the Kerbal X behind it, 40 days of Kerbin's turn after
+        // the save. A shift of the longitude is checked against the state vectors, which know nothing of it.
+        [Fact]
+        public void WarpToRealStress_TheStationsPortFacesWestWhereItBecomesReal()
+        {
+            double baseUT = SinglePointHoldSaveUT;
+            WarpToRealStressFixture.Ship station = WarpToRealStressFixture.LongLife(baseUT)[0];
+            Assert.True(station.Port);
+            OrbitSegment last = station.Last.Coasts[station.Last.Coasts.Length - 1];
+            Assert.True(BallisticExtrapolator.TryPropagate(last, KerbinGravParameter, last.endUT, out Vector3d r, out Vector3d v));
+            OrbitSegment kerbalX = LeavesDepartureCoast(baseUT);
+            kerbalX.meanAnomalyAtEpoch = ChainTipDockKerbalXMna;
+            Assert.True(BallisticExtrapolator.TryPropagate(kerbalX, KerbinGravParameter, baseUT, out Vector3d r0, out _));
+            // The angle between the two places in space, less the planet's turn, is the change of the longitude.
+            double flown = Math.Acos(Vector3d.Dot(r.normalized, r0.normalized)) * 180.0 / Math.PI;
+            if (Vector3d.Dot(Vector3d.Cross(r0, r), Vector3d.Cross(r, v)) < 0.0)
+                flown = -flown;
+            double expected = ChainTipDockKerbalXLon + flown - 360.0 * (last.endUT - baseUT) / KerbinRotationPeriod;
+            double off = (EquatorialLongitudeAt(last, last.endUT) - expected) % 360.0;
+            if (off > 180.0) off -= 360.0;
+            if (off < -180.0) off += 360.0;
+            Assert.InRange(off, -0.01, 0.01);
+            Assert.Equal(ChainTipDockKerbalXLon, EquatorialLongitudeAt(kerbalX, baseUT), 9);
         }
 
         private static double Apart(OrbitSegment a, OrbitSegment b, double mu, double ut, out double speed)

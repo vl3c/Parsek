@@ -4,7 +4,7 @@
 # to stress and verify the Warp to Real feature"). RSC-5 has one later flight and 90 s.
 #
 # Host: `eva2-lko-crewed` (Kerbal X in a 100 km orbit, UT 421.19) and the preset `station-long-life`: "Old
-# Station", 88 m ahead, drawn for 30 s, then used by six flights, three of which push it by 1.5, 1.5 and 1.0
+# Station", 78 m ahead, drawn for 30 s, then used by six flights, three of which push it by 1.5, 1.5 and 1.0
 # m/s: together under the limit of 5 m/s, so it stays `Ready`. It is real at UT 864421.19. "Old Tug", 95 m
 # behind, is pushed by 6 m/s in one flight after a day: `Leaves`. The Warp goes to the station, the nearer one,
 # and keeps the distance to 5 m. After a save and a load the station is still there, once.
@@ -70,7 +70,7 @@ required = [
   "WarpToRecordingEnd: jumping to UT=864421\\.2 for 'Old Station' \\(delta=[0-9]+\\.[0-9]s, mode=placement\\)",
   "\\[TimeJump\\] Placement jump: ref=rsc9-station-6 kind=Ready T0=[0-9]+\\.[0-9] T1=864421\\.2 placeUT=[0-9.]+ group=[0-9]+ moved=3620499050[0-9,]* refGapToDrawn=[0-9]{1,2}\\.[0-9]m slide=0\\.0m ",
   "\\[Ghoster\\] Chain tip spawn: pid=3246441666 vessel=Old Station preserveIdentity=true",
-  "\\[TimeJump\\] Placement spawn check: ref=rsc9-station-6 pid=3246441666 ut=[0-9.]+ toActive=[89][0-9]\\.[0-9]m expected=[89][0-9]\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+  "\\[TimeJump\\] Placement spawn check: ref=rsc9-station-6 pid=3246441666 ut=[0-9.]+ toActive=[78][0-9]\\.[0-9]m expected=[78][0-9]\\.[0-9]m drift=[0-4]\\.[0-9]m ",
   "placebeside applied: vessel=Kerbal X pid=3620499050 target=Old Station targetPid=3246441666 targetSit=ORBITING distance=60\\.0",
   "(?m)listhandles kind=committed count=18 truncated=false$",
 ]

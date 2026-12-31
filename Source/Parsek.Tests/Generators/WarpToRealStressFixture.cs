@@ -27,6 +27,8 @@ namespace Parsek.Tests
             internal string Name;
             internal double Mu;
             internal int BodyIndex;
+            /// <summary>Carries a docking port that faces back along the orbit where the ship becomes real.</summary>
+            internal bool Port;
             internal List<Flight> Flights = new List<Flight>();
             internal uint Pid => ScenarioWriter.DeriveVesselPersistentId(Flights[0].Id);
             internal string Guid => ScenarioWriter.DeriveVesselLaunchGuid(Flights[0].Id);
@@ -58,13 +60,13 @@ namespace Parsek.Tests
         internal const double LongLifeTugPush = 6.0;
 
         /// <summary>
-        /// A station about 90 m ahead, used by six later flights up to day 40, three of which push it; and a tug
-        /// about as far behind that one later flight pushes over the limit after a day.
+        /// A station about 80 m ahead, used by six later flights up to day 40, three of which push it; and a tug
+        /// 95 m behind that one later flight pushes over the limit after a day.
         /// </summary>
         internal static List<Ship> LongLife(double baseUT)
         {
-            var station = new Ship { Name = "Old Station", Mu = SyntheticRecordingTests.KerbinGravParameter, BodyIndex = 1 };
-            OrbitSegment orbit = BesideKerbalX(baseUT, 88.0);
+            var station = new Ship { Name = "Old Station", Mu = SyntheticRecordingTests.KerbinGravParameter, BodyIndex = 1, Port = true };
+            OrbitSegment orbit = BesideKerbalX(baseUT, 78.0);
             station.Flights.Add(new Flight { Id = "rsc9-station-0", Coasts = new[] { From(orbit, baseUT, baseUT + 30.0) } });
             double[] startDays = { 45.0 / DaySeconds, 1.0, 5.0, 12.0, 25.0, LongLifeDays - 600.0 / DaySeconds };
             for (int i = 0; i < startDays.Length; i++)
@@ -249,7 +251,8 @@ namespace Parsek.Tests
                     trees.Add(new[]
                     {
                         SyntheticRecordingTests.ChainStationCarrier(flight.Id + "-root", baseUT),
-                        SyntheticRecordingTests.ChainStationFlight(ship.Name, flight.Id, ship.Pid, ship.Guid, ship.BodyIndex, flight.Coasts),
+                        SyntheticRecordingTests.ChainStationFlight(ship.Name, flight.Id, ship.Pid, ship.Guid, ship.BodyIndex, flight.Coasts,
+                            ship.Port ? SyntheticRecordingTests.WestwardPortAttitude(flight.Coasts[flight.Coasts.Length - 1]) : (UnityEngine.Quaternion?)null),
                     });
             return trees;
         }
