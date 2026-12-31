@@ -3,7 +3,8 @@ id = "FFL-196-kerbin-ground-two-tilted-stations-mun-station-loop"
 tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD TO A TILTED KERBIN STATION, ON TO A SECOND ONE AND TO ONE ROUND THE MUN.
-# AUTHORED 2026-12-31, NOT FLOWN YET. Flown dry by `ReplayLaneSpecTests` (todo LOOP-BACK-AT-ITS-START-AND-ON).
+# AUTHORED 2026-12-31, FLOWN `2026-12-31_2133` (877 s). Its four patterns of the map's wait at L named the recording that ends there; the map draws the
+# later one, which starts at the same moment. Corrected on that log. Flown dry by `ReplayLaneSpecTests` (todo LOOP-BACK-AT-ITS-START-AND-ON).
 #
 # In gameplay terms: launch, dock with Station K at 150 km on an orbit tilted by 5 degrees, go up to Station L at 300 km, then dock with
 # Station M round the Mun. Until 1.0.7 such a flight was timed by K alone, as L hardly ever stands to K as it did when the path is turned:
@@ -33,7 +34,7 @@ tier = "operator"
 #   2 waits: explicit-UT.                      3 dwells: 20 to 26 s at 1x round each dock and each end of a wait.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 800 s (the last wait is 151 s at 1000x).
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 877 s for the first flight.
 # =====================================================================================
 description = "A made-up flight (preset forged-kerbin-ground-two-tilted-stations-mun-station) from the pad to a tilted Kerbin station, on to a second one and to one round the Mun, looped for two launches running: it docks with the real first station, goes round beside it for whole laps, docks with the real second one, waits there for the Mun and docks with the real station there."
 instanceProfile = "stock-minimal"
@@ -184,17 +185,17 @@ required = [
   "(?s)MISSIONMARK label=ffl196-ends-k0 (?:(?!MISSIONMARK label=ffl196-out-k0 ).)*?circling ends: scene=map rec=b7dbc83c200b0615e5af77f2b698955c",
   "(?s)MISSIONMARK label=ffl196-out-k0 (?:(?!MISSIONMARK label=ffl196-docked-l0 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=103369\\.[45][0-9] [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
   "(?s)MISSIONMARK label=ffl196-before-l0 (?:(?!MISSIONMARK label=ffl196-round-l0 ).)*?circling starts: scene=flight rec=a0d60761e57f99c3f06e28ebdda5e7e6",
-  "(?s)MISSIONMARK label=ffl196-before-l0 (?:(?!MISSIONMARK label=ffl196-round-l0 ).)*?circling starts: scene=map rec=8796f12a37d79e1e3413a2040d1a2971",
+  "(?s)MISSIONMARK label=ffl196-before-l0 (?:(?!MISSIONMARK label=ffl196-round-l0 ).)*?circling starts: scene=map rec=a0d60761e57f99c3f06e28ebdda5e7e6",
   "(?s)MISSIONMARK label=ffl196-ends-l0 (?:(?!MISSIONMARK label=ffl196-out-l0 ).)*?circling ends: scene=flight rec=a0d60761e57f99c3f06e28ebdda5e7e6",
-  "(?s)MISSIONMARK label=ffl196-ends-l0 (?:(?!MISSIONMARK label=ffl196-out-l0 ).)*?circling ends: scene=map rec=8796f12a37d79e1e3413a2040d1a2971",
+  "(?s)MISSIONMARK label=ffl196-ends-l0 (?:(?!MISSIONMARK label=ffl196-out-l0 ).)*?circling ends: scene=map rec=a0d60761e57f99c3f06e28ebdda5e7e6",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Mun verdict=clean ",
   "(?s)MISSIONMARK label=ffl196-mun0 (?:(?!MISSIONMARK label=ffl196-docked-m0 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=129028\\.[01][0-9] [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
   # LAUNCH 1.
   "(?s)MISSIONMARK label=ffl196-near-l1 (?:(?!MISSIONMARK label=ffl196-docked-l1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=103369\\.[45][0-9] [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
   "(?s)MISSIONMARK label=ffl196-before-l1 (?:(?!MISSIONMARK label=ffl196-round-l1 ).)*?circling starts: scene=flight rec=a0d60761e57f99c3f06e28ebdda5e7e6",
-  "(?s)MISSIONMARK label=ffl196-before-l1 (?:(?!MISSIONMARK label=ffl196-round-l1 ).)*?circling starts: scene=map rec=8796f12a37d79e1e3413a2040d1a2971",
+  "(?s)MISSIONMARK label=ffl196-before-l1 (?:(?!MISSIONMARK label=ffl196-round-l1 ).)*?circling starts: scene=map rec=a0d60761e57f99c3f06e28ebdda5e7e6",
   "(?s)MISSIONMARK label=ffl196-ends-l1 (?:(?!MISSIONMARK label=ffl196-out-l1 ).)*?circling ends: scene=flight rec=a0d60761e57f99c3f06e28ebdda5e7e6",
-  "(?s)MISSIONMARK label=ffl196-ends-l1 (?:(?!MISSIONMARK label=ffl196-out-l1 ).)*?circling ends: scene=map rec=8796f12a37d79e1e3413a2040d1a2971",
+  "(?s)MISSIONMARK label=ffl196-ends-l1 (?:(?!MISSIONMARK label=ffl196-out-l1 ).)*?circling ends: scene=map rec=a0d60761e57f99c3f06e28ebdda5e7e6",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Mun verdict=clean ",
   "(?s)MISSIONMARK label=ffl196-mun1 (?:(?!MISSIONMARK label=ffl196-docked-m1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=129028\\.[01][0-9] [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
 ]
