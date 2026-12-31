@@ -20,8 +20,8 @@ Not released yet.
   seconds; that time could be lost. (JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING)
 - **Warp in Real Spawn Control keeps your distance to the ship exactly:** it could put you up to
   43 m farther along the orbit. (WARP-TO-REAL-ONE-STEP-OFF)
-- **Real Spawn Control sees when a later flight moves a station to another orbit:** Warp goes to
-  its departure; follow it there to warp to the real one.
+- **Real Spawn Control sees when a later flight takes a ship to another orbit or place:** Warp
+  goes to its departure; follow it there to warp to the real one.
 - **A long replayed station is drawn on its orbit whichever way it is turned:** it could lie up to
   20 m beside its true place. (HULL-ASIDE-IN-MID-COAST)
 - **The target marker of a replayed ship sits in the middle of its hull,** where it floated up to a

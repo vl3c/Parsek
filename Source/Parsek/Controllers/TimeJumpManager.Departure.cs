@@ -19,17 +19,23 @@ namespace Parsek
             new Dictionary<string, RecordedCoasts>(StringComparer.Ordinal);
 
         /// <summary>
-        /// The next departure of the ship that becomes real at the end of <paramref name="target"/>, for a
-        /// player in orbit; false when it stays on its orbit until then, or when neither orbit is known (the
-        /// move gates speak then). Quiet.
+        /// The next departure of the ship that becomes real at the end of <paramref name="target"/>; false
+        /// when it stays until then, on its orbit or, for a player on the ground, within their reach, or when
+        /// the recordings do not show it go (the move gates speak then). Quiet.
         /// </summary>
         internal static bool TryFindDeparture(
             Recording target, PlacementReferencePath path, double nowUT, Vessel active, out ShipDeparture departure)
         {
             departure = default(ShipDeparture);
-            if (target == null || path == null || active == null
-                || !TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation)
-                || !TryResolveReferenceAt(target, path, nowUT, nowUT, quiet: true, active: active,
+            if (target == null || path == null || active == null)
+                return false;
+            if (!TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation))
+                return active.mainBody != null
+                    && !EvaluateSurfaceReadyGate(target, active.mainBody.name, active.mainBody.Radius,
+                        active.latitude, active.longitude).Passed
+                    && GroundDepartureFinder.TryFind(path.Flights != null ? path.Flights() : null,
+                        nowUT, active.mainBody.name, active.mainBody.Radius, out departure);
+            if (!TryResolveReferenceAt(target, path, nowUT, nowUT, quiet: true, active: active,
                     out OrbitSegment now, out CelestialBody body, out _, out _))
                 return false;
 

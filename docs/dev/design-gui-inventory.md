@@ -6,15 +6,15 @@ Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are r
 SURFACE CHANGE 2026-12-31, a ship that a later flight moves to another orbit (3.9, todo
 WARP-TO-REAL-CARRIES-THE-PLAYER-TO-A-NEW-ORBIT): wording and state only. Its row reads `Leaves` (it read `Ready` for
 some hours that day), and a grey line under a live `Leaves` row says that `Warp` goes to the departure and that the
-player has to follow. `Leaving` starts 15 s before the departure. No new control or window.
+player has to follow. `Leaving` starts 15 s before the departure. A player on the ground has the same row
+beside a parked ship that goes away before it becomes real, so the words no longer say "orbit". No new control or window.
 
 SURFACE CHANGE 2026-12-31, Real Spawn Control beside any ghost (owner, 3.1, 3.9, todo
 WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION). The main window draws the `Real Spawn Control (N)` button only while a
 ghost is within 200 m at up to 20 m/s, in Basic mode too, and never greyed; with no ghost near there
 is no button. The window lists every such ghost, a ship that later flights still use included, and one
 that never becomes real with the new word `Never`; a new word `Too far` covers 100 to 200 m, and `Later` a ship that comes back only
-after another ship's flight reaches it. A player on the ground beside a ship that leaves has a greyed `Warp`
-with its reason. A line
+after another ship's flight reaches it. A line
 above the table says what a Warp needs (100 m, 1 m/s; before 250 m and 2 m/s), and every row with a
 greyed `Warp` has its reason in a grey line under it. `Settings > Advanced` no longer names the window. No new
 window.
@@ -2200,8 +2200,8 @@ Status words (`SpawnCandidateStatus`), in priority order, with the hover each ca
 | `Never` | plain | greyed | why it never becomes real (`NeverRealReasonText`), e.g. `It is recovered later, so it never becomes real` or `A replay of a looped mission or supply route never becomes real` |
 | `Too far` | plain | greyed | `Warp needs you within 100 m; it is 140 m away` |
 | `Too fast` | plain | greyed | `Warp needs less than 1 m/s relative speed; it is passing at 8.1 m/s` |
-| `Leaves` | countdown amber | live | `Leaves this orbit on <date> for Mun; it does not spawn here`; the Warp hover is `Warps to just before <craft> leaves orbit on <date>; it does not spawn here.` The line under the row, which other live rows do not have: `Warp goes to its departure for a new orbit; follow it there to warp to its spawn` |
-| `Leaving` | orange | greyed | `Leaving this orbit now for Mun; it does not spawn here` |
+| `Leaves` | countdown amber | live | `Leaves on <date> for Mun; it does not spawn here`; the Warp hover is `Warps to just before <craft> leaves on <date>; it does not spawn here.` The line under the row, which other live rows do not have: `Warp goes to its departure for a new orbit; follow it there to warp to its spawn` |
+| `Leaving` | orange | greyed | `Leaving now for Mun; it does not spawn here` |
 | `Ready` | green | live | `Close and slow enough to warp; it becomes real on <date>`; the Warp hover is `Warps to <date>, when <craft> becomes real.` |
 | `Passed` | plain | greyed | `Its spawn time, <date>, has passed` |
 
@@ -2214,9 +2214,9 @@ Warp, by `SpawnWarpOutcomeWatch` (`<craft> did not spawn: <reason>.` or `<craft>
 spawned yet: <reason>.`; a spawn that works keeps the spawner's `has appeared!` and adds
 nothing). The departure
 destination is words, never a raw value (`SelectiveSpawnUI.FormatDepartureDestination` over
-`DepartureKind`): `for Mun` (another body), `for a new orbit` (same body), `to land on Kerbin`
+`DepartureKind`): `for Mun` (another body), `for a new orbit` (same body), `for orbit` and `for another place` (from the ground), `to land on Kerbin`
 (Landed or Splashed terminal), whose body is the one the flight ended on
-(`SelectiveSpawnUI.TerminalSurfaceBody`: terminal position, endpoint body, last point).
+(`ShipDepartureFinder.TerminalSurfaceBody`: terminal position, endpoint body, last point).
 
 Which craft are listed: every ship's ghost drawn within `ParsekFlight.NearbySpawnRadius` (200 m) and at
 most `MaxListRelativeSpeed` (20 m/s) from the player (`SelectiveSpawnUI.IsListedCandidate`), stand-ins of
@@ -2229,7 +2229,7 @@ changes (`Nearby ghost: ...`: the drawn recording, the one that spawns, or the r
 Footer: the single-line tooltip echo strip, then `Warp to Next Spawn` (expands; greyed when no
 listed craft can be warped to, with the hover `No craft here can be warped to right now; its row says
 why.`, or the camera drone's reason; else its hover, `Warps to when <craft> becomes real, in 56s.` or
-`Warps to just before <craft> leaves orbit in 2m 0s; it does not spawn here.`, is handed to
+`Warps to just before <craft> leaves in 2m 0s; it does not spawn here.`, is handed to
 the strip explicitly, because the button draws below it; a jump that loses other ships names them in
 this hover and in a row's Warp hover, SURFACE CHANGE 2026-12-30) and `Close` (132 px), the resize
 handle and drag.

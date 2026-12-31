@@ -255,7 +255,7 @@ namespace Parsek
                     break;
                 case SpawnCandidateStatus.Leaves:
                     statusHover = string.Format(IC,
-                        "Leaves this orbit on {0}{1}; it does not spawn here",
+                        "Leaves on {0}{1}; it does not spawn here",
                         date, destinationClause);
                     warpHover = FormatLeavesWarpHover(name, date);
                     moveRefusalReason = MoveRefusalReason(candidate.moveRefusal, name);
@@ -263,7 +263,7 @@ namespace Parsek
                     break;
                 case SpawnCandidateStatus.Leaving:
                     statusHover = string.Format(IC,
-                        "Leaving this orbit now{0}; it does not spawn here", destinationClause);
+                        "Leaving now{0}; it does not spawn here", destinationClause);
                     enabled = false;
                     break;
                 case SpawnCandidateStatus.Passed:
@@ -324,7 +324,7 @@ namespace Parsek
         internal static string FormatLeavesWarpHover(string vesselName, string date)
         {
             return string.Format(IC,
-                "Warps to just before {0} leaves orbit on {1}; it does not spawn here.",
+                "Warps to just before {0} leaves on {1}; it does not spawn here.",
                 vesselName, date);
         }
 

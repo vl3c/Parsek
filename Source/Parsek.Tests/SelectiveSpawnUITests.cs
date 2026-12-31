@@ -275,7 +275,7 @@ namespace Parsek.Tests
 
             // S1: the warp lands just before it leaves, and it does not spawn here.
             Assert.Equal(
-                "Warps to just before Station leaves orbit in 2m 0s; it does not spawn here.",
+                "Warps to just before Station leaves in 2m 0s; it does not spawn here.",
                 result);
         }
 
@@ -361,7 +361,7 @@ namespace Parsek.Tests
                 destination = body
             };
 
-            Assert.Equal("Nearby craft: Kerbal X (leaves orbit " + words + " in 2m 0s). Open Real Spawn Control.",
+            Assert.Equal("Nearby craft: Kerbal X (leaves " + words + " in 2m 0s). Open Real Spawn Control.",
                 SelectiveSpawnUI.FormatProximityNotification(cand, 100));
         }
 
@@ -373,6 +373,8 @@ namespace Parsek.Tests
         [InlineData((int)DepartureKind.NewOrbit, "Kerbin", "for a new orbit")]
         [InlineData((int)DepartureKind.Landing, "Kerbin", "to land on Kerbin")]
         [InlineData((int)DepartureKind.Landing, null, "to land")]
+        [InlineData((int)DepartureKind.Orbit, "Kerbin", "for orbit")]
+        [InlineData((int)DepartureKind.OtherPlace, "Kerbin", "for another place")]
         [InlineData((int)DepartureKind.None, "Mun", "")]
         public void FormatDepartureDestination_IsPlayerWords(
             int kind, string body, string expected)

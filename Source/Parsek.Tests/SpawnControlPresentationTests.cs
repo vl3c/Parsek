@@ -180,9 +180,9 @@ namespace Parsek.Tests
             Assert.True(row.WarpButtonEnabled);
             Assert.True(row.UsesDepartureWarp);
             Assert.Equal(
-                "Warps to just before Mun Lander leaves orbit on D220; it does not spawn here.",
+                "Warps to just before Mun Lander leaves on D220; it does not spawn here.",
                 row.WarpButtonHover);
-            Assert.Equal("Leaves this orbit on D220 for Mun; it does not spawn here",
+            Assert.Equal("Leaves on D220 for Mun; it does not spawn here",
                 row.StatusHover);
             // The two time cells show the departure, not the far-away spawn.
             Assert.Equal(220, row.EffectiveUT);
@@ -234,7 +234,7 @@ namespace Parsek.Tests
             Assert.Equal("Leaving", row.StatusText);
             Assert.False(row.WarpButtonEnabled);
             Assert.True(row.ConditionsMet);
-            Assert.Equal("Leaving this orbit now for a new orbit; it does not spawn here",
+            Assert.Equal("Leaving now for a new orbit; it does not spawn here",
                 row.WarpButtonDisabledReason);
             Assert.DoesNotContain("maneuver", row.StatusHover);
         }
@@ -280,7 +280,7 @@ namespace Parsek.Tests
                 distance = 100, relativeSpeed = 0.5
             });
 
-            Assert.Equal("Leaving this orbit now; it does not spawn here", row.StatusHover);
+            Assert.Equal("Leaving now; it does not spawn here", row.StatusHover);
         }
 
         [Fact]

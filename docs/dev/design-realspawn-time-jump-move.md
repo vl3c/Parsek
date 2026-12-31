@@ -167,7 +167,7 @@ Evaluated on the window's 1.5 s scan for each row, and again at the click.
 | Orbit | the reference has no orbit to follow at T0 or T1, by any source of 4.1a | `Can't warp: {name} is not on an orbit you can follow` |
 | Same orbit | the reference's orbit at T1 is another one than at T0 (4.3a). The row is `Leaves` then, so this only stops a press made just as a row changes | `Can't warp: {name} moves to another orbit first` |
 
-`Same body`, `Lands` and `Same orbit` are what makes a row `Leaves`: they show as a refusal only where
+`Same body`, `Lands`, `Ground` and `Same orbit` are what makes a row `Leaves`: they show as a refusal only where
 no departure can be offered.
 
 `Warp to Next Spawn` skips refused rows. Wording goes through
@@ -209,8 +209,14 @@ list on 2026-12-31, and with them this rule, which reads all their flights:
 5. **An alarm** on the way stops the jump as before, and never gives a ride: the question is asked for the
    moment the ship becomes real, and for the alarm's moment as well. A ship that is away on another orbit
    when the alarm rings reads `Leaves`, though it comes back later.
-6. **On the ground** nothing of this is asked: a player on the ground beside a ship that flies away later
-   has the greyed row of the Ground gate (todo WARP-TO-REAL-LEFTOVERS).
+6. **On the ground** the jump moves nobody, so the question is the one of the Ground gate: does the ship
+   become real within 2 km of the player (`EvaluateSurfaceReadyGate`)? Yes: `Ready`, also when it drives off
+   and comes back. No: `Leaves`, and the jump ends 15 s before the ship goes. `GroundDepartureFinder` reads
+   that moment from the recorded places of all its flights ahead: the ship has gone when it is more than
+   50 m from where it stands now, or in flight with no place recorded, and it left when it was last within
+   5 m of where it stood still (`LeftBeyondMeters`, `StandsWithinMeters`). A wait between two flights is
+   standing. A ship already on its way leaves now: `Leaving`, greyed. Where no recording shows it go, the
+   greyed row of the Ground gate stays.
 
 ### 4.4 Making room for the reference's spawn (ruling Q7b)
 

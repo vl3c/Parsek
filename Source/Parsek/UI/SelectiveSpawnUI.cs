@@ -31,7 +31,7 @@ namespace Parsek
     }
 
     /// <summary>
-    /// Where a departing ghost goes when it leaves its current orbit. Player wording comes
+    /// Where a departing ghost goes when it leaves its place. Player wording comes
     /// from <see cref="SelectiveSpawnUI.FormatDepartureDestination"/>, never from the enum
     /// name.
     /// </summary>
@@ -44,7 +44,11 @@ namespace Parsek
         /// <summary>A different orbit around the same body; destination names that body.</summary>
         NewOrbit,
         /// <summary>Down to land or splash down on the body it orbits now.</summary>
-        Landing
+        Landing,
+        /// <summary>From the ground into an orbit round the same body.</summary>
+        Orbit,
+        /// <summary>From the ground to another place on the same body.</summary>
+        OtherPlace
     }
 
     /// <summary>
@@ -157,7 +161,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: where a departing ghost goes, as the words that follow "leaves orbit"
+        /// Pure: where a departing ghost goes, as the words that follow "leaves"
         /// ("for Mun", "for a new orbit", "to land on Kerbin").
         /// Empty for <see cref="DepartureKind.None"/>.
         /// </summary>
@@ -172,6 +176,10 @@ namespace Parsek
                     return "for a new orbit";
                 case DepartureKind.Landing:
                     return hasBody ? "to land on " + body : "to land";
+                case DepartureKind.Orbit:
+                    return "for orbit";
+                case DepartureKind.OtherPlace:
+                    return "for another place";
                 default:
                     return string.Empty;
             }
@@ -185,7 +193,7 @@ namespace Parsek
         {
             if (candidate.willDepart)
                 return string.Format(IC,
-                    "Nearby craft: {0} (leaves orbit {1} in {2}). Open Real Spawn Control.",
+                    "Nearby craft: {0} (leaves {1} in {2}). Open Real Spawn Control.",
                     candidate.vesselName,
                     FormatDepartureDestination(candidate.departureKind, candidate.destination),
                     ParsekTimeFormat.FormatDuration(candidate.departureUT - currentUT));
@@ -219,7 +227,7 @@ namespace Parsek
             {
                 double depDelta = c.departureUT - currentUT;
                 return string.Format(IC,
-                    "Warps to just before {0} leaves orbit in {1}; it does not spawn here.",
+                    "Warps to just before {0} leaves in {1}; it does not spawn here.",
                     c.vesselName, ParsekTimeFormat.FormatDuration(depDelta));
             }
 
