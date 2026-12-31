@@ -137,6 +137,9 @@ namespace Parsek
             StationEnd start = stations.Find(e => e.IsStart);
             meeting.StartStation = several ? null : start?.Timing;
             meeting.StartStationAsItStands = start != null && (start == met || start == firstOut);
+            // Back at it after the moon, the path was turned to where it stands then.
+            meeting.StartStationAsItStandsFromUT = after.Find(e => start != null && MissionPeriodicity.IsSameAnchorIdentity(e.Lock.Candidate.StationPid,
+                e.Lock.Candidate.StationGuid, start.Lock.Candidate.StationPid, start.Lock.Candidate.StationGuid))?.Lock.Meeting.UT ?? double.NaN;
             return meeting;
 
             MoonDock DockAt(double ut)
