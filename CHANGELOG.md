@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Critter Crawler's six legs walk on replays,** as fast as the ship drives over the ground.
+  (KSPWHEEL-PACKS)
 - **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**
   with icon and orbit line, in flight and in the Tracking Station. (WAITING-SHIP-DARK-ON-THE-MAP)
 - **The Space Center view shows ships and bases near the KSC that wait for their next flight,**

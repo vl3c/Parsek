@@ -1802,7 +1802,7 @@ namespace Parsek
                     partName, ref synthesizedMotionInfos);
             if (hasModPartModules)
                 BuildKspWheels(prefab, partNode, modelRoot, modelNode.transform, partRoot.transform, cloneMap,
-                    partSize.Factor, persistentId, partName, ref synthesizedMotionInfos);
+                    partSize.Factor, persistentId, partName, deployableInfo, ref synthesizedMotionInfos);
 
             if (hasRestockConverter)
                 BuildRestockConverterClips(prefab, modelRoot, modelNode.transform, cloneMap, persistentId, partName,

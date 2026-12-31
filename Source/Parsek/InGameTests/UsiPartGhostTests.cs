@@ -63,7 +63,7 @@ namespace Parsek.InGameTests
             });
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "Every KSPWheel wheel and belt runs with the ground, is pressed in on it, and stands still off it")]
+            Description = "Every KSPWheel wheel, belt and walking leg runs with the ground, is pressed in on it, and stands still off it")]
         public void EveryWheelRunsWithTheGround()
             => OnEveryPart("wheels", WheelModules, prefab =>
             {
@@ -83,9 +83,9 @@ namespace Parsek.InGameTests
                     KspWheelSpec spec = KspWheelSpec.Parse(prefab.partInfo.partConfig, null);
                     int belts = GhostVisualBuilder.KspWheelBeltMeshes(prefab.transform).Length > 0 ? spec.belts.Count : 0;
                     if (part.rollers.Count < spec.rollers.Count || part.belts.Count < belts
-                        || part.struts.Count < spec.struts.Count || (spec.gear != null && part.gear == null))
+                        || part.struts.Count < spec.struts.Count || part.driveClips.Count < spec.driveClips.Count || (spec.gear != null && part.gear == null))
                         Wrong($"found {part.rollers.Count} of {spec.rollers.Count} wheels, {part.belts.Count} of " +
-                            $"{belts} belts, {part.struts.Count} of {spec.struts.Count} suspensions" +
+                            $"{belts} belts, {part.struts.Count} of {spec.struts.Count} suspensions, {part.driveClips.Count} of {spec.driveClips.Count} drive clips" +
                             (spec.gear != null && part.gear == null ? ", no gear" : ""));
                     Play(rec, state, t0);
                     StandOnTheGround(state, 7f);
@@ -103,6 +103,16 @@ namespace Parsek.InGameTests
                     foreach (KspWheelBelt belt in part.belts)
                         if (belt.renderer.sharedMaterial.GetTextureOffset("_MainTex").x == 0f)
                             Wrong(belt.renderer.name + " does not run");
+                    foreach (KspWheelDriveClip clip in part.driveClips)
+                    {
+                        int moved = clip.clip.transforms.FindAll(m => before.TryGetValue(m.t, out var was)
+                            && (was.pos != m.t.localPosition || was.rot != m.t.localRotation)).Count;
+                        if (moved == 0) Wrong("its drive clip moves nothing");
+                        ParsekLog.Info("TestRunner", string.Format(CultureInfo.InvariantCulture,
+                            "UsiParts drive clip '{0}': moving={1} of {2} besideFold={3} clipsPerMeter={4:F3} phase={5:F3}",
+                            prefab.partInfo.name, moved, clip.clip.transforms.Count,
+                            clip.besideFold?.transforms.Count ?? 0, clip.clipsPerMeter, clip.phase));
+                    }
                     float pressed = state.synthesizedMotionInfos.kspWheels.compression;
                     if (part.springSum > 0f && !(pressed > 0f && pressed <= 1f))
                         Wrong("pressed in " + pressed.ToString("F2", CultureInfo.InvariantCulture));
@@ -310,6 +320,7 @@ namespace Parsek.InGameTests
                 if (ksp && set != null)
                     foreach (KspWheelPartGhostInfo part in set.parts)
                         pieces += part.rollers.Count + part.steers.Count + part.struts.Count + part.belts.Count
+                            + part.driveClips.Count
                             + (part.gear != null ? 1 : 0);
                 else if (!ksp && state.roboticInfos != null)
                     pieces = state.roboticInfos.Count;

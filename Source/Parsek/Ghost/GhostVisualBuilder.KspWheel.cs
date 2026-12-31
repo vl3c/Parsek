@@ -38,7 +38,8 @@ namespace Parsek
         /// </summary>
         private static void BuildKspWheels(Part prefab, ConfigNode partNode, Transform modelRoot,
             Transform modelNode, Transform partRoot, Dictionary<Transform, Transform> cloneMap, float partScale,
-            uint persistentId, string partName, ref SynthesizedMotionGhostInfos synthesizedMotionInfos)
+            uint persistentId, string partName, DeployableGhostInfo fold,
+            ref SynthesizedMotionGhostInfos synthesizedMotionInfos)
         {
             KspWheelSpec spec = KspWheelSpec.Parse(prefab.partInfo?.partConfig, partNode);
             if (spec == null) return;
@@ -105,6 +106,14 @@ namespace Parsek
                 if (belt != null) info.belts.Add(belt);
                 else missing++;
             }
+            for (int i = 0; i < spec.driveClips.Count; i++)
+            {
+                KspWheelDriveClip clip = BuildKspDriveClip(spec, spec.driveClips[i], Ghost,
+                    GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab), spec.driveClips[i].clipName),
+                    modelRoot, modelNode, partRoot, cloneMap, fold);
+                if (clip != null) info.driveClips.Add(clip);
+                else missing++;
+            }
             for (int i = 0; i < spec.struts.Count; i++)
             {
                 KspWheelStrutSpec strut = spec.struts[i];
@@ -145,7 +154,7 @@ namespace Parsek
             if (synthesizedMotionInfos.kspWheels == null) synthesizedMotionInfos.kspWheels = new KspWheelGhostSet();
             synthesizedMotionInfos.kspWheels.parts.Add(info);
             string line = $"KSPWheel part '{partName}' pid={persistentId}: rolling={info.rollers.Count} " +
-                $"steering={info.steers.Count} suspension={info.struts.Count} gear={info.gear != null} belts={info.belts.Count} sliders={info.sliders.Count} " +
+                $"steering={info.steers.Count} suspension={info.struts.Count} gear={info.gear != null} belts={info.belts.Count} drive clips={info.driveClips.Count} sliders={info.sliders.Count} " +
                 $"folds={info.folds} springs={info.springSum.ToString("0.##", CultureInfo.InvariantCulture)} missing={missing}";
             if (missing > 0) ParsekLog.WarnRateLimited("GhostVisual", $"ksp-wheel-{partName}", line, 60.0);
             else ParsekLog.VerboseRateLimited("GhostVisual", $"ksp-wheel-{partName}", line, 60.0);
@@ -179,6 +188,37 @@ namespace Parsek
                 position = partRoot.InverseTransformPoint(collider.position),
                 forward = partRoot.InverseTransformDirection(collider.forward),
             };
+        }
+
+        /// <summary>A clip the wheels of one base play, beside the part's fold. Null for a clip or a wheel
+        /// the model lacks.</summary>
+        private static KspWheelDriveClip BuildKspDriveClip(KspWheelSpec spec, KspWheelDriveClipSpec drive,
+            System.Func<string, int, Transform> find, ModClipSamples samples, Transform modelRoot,
+            Transform modelNode, Transform partRoot, Dictionary<Transform, Transform> cloneMap, DeployableGhostInfo fold)
+        {
+            ModClipGhostInfo clip = samples == null || spec.WheelOf(drive.piece) == null ? null
+                : BindModClip(samples, modelRoot, modelNode, cloneMap, new HashSet<Material>());
+            if (clip == null) return null;
+            // Held: the clip's own start is a pose too, and not the model's rest.
+            clip.kind = ModClipKind.Held;
+            var built = new KspWheelDriveClip
+            {
+                clip = clip, wraps = drive.wraps, clipsPerMeter = drive.clipSecondsPerMeter / samples.seconds,
+                leader = drive.piece.wheelIndex,
+            };
+            foreach (KspWheelColliderSpec wheel in spec.bases[drive.piece.baseIndex])
+            {
+                Transform collider = find(wheel.colliderName, wheel.duplicateIndex);
+                if (collider == null) return null;
+                built.positions.Add(partRoot.InverseTransformPoint(collider.position));
+                built.forwards.Add(partRoot.InverseTransformDirection(collider.forward));
+            }
+            var folded = new HashSet<Transform>();
+            for (int i = 0; fold?.transforms != null && i < fold.transforms.Count; i++) folded.Add(fold.transforms[i].t);
+            List<ModClipTransform> beside = clip.transforms.FindAll(m => !folded.Contains(m.t));
+            if (beside.Count + clip.colors.Count > 0)
+                built.besideFold = new ModClipGhostInfo { kind = clip.kind, transforms = beside, colors = clip.colors };
+            return built;
         }
 
         /// <summary>The landing gear's transforms, posed out. Null, with a count of what is missing in the

@@ -177,6 +177,7 @@ namespace Parsek
                     "steeringLimit", "steeringLocked"),
                 Module(KspWheelSpec.SuspensionModuleName, "suspensionName", "suspensionAxis", "suspensionOffset"),
                 Module(KspWheelSpec.SliderModuleName, "ControlValue"),
+                Module(KspWheelSpec.DriveClipModuleName, "animationName", "animationSpeed", "invertAnimation", "wrap"),
                 Module(KspWheelSpec.TracksModuleName, "smrIndex", "trackLength", "trackDir", "invertTrackTexture")),
             Mod("Planetside Exploration Technologies", "PlanetsideExplorationTechnologies",
                 Module(ModPartModuleTable.WindTurbineModuleName, "rotationPivotName", "savedRotation")),

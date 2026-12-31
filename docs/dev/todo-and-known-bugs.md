@@ -21,6 +21,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## KSPWHEEL-PACKS: the part packs whose wheels run on KSPWheel, beside Kerbal Foundries [ASKED by the owner 2026-12-30, go 2026-12-31; recording and ghosts, low; BUILT 2026-12-31, unit tests, lanes PP-181 to PP-184 not flown yet]
+
+- KSPWheel's last release is of 2019, but it runs on KSP 1.12 and living packs need it. Parsek has replayed its wheels since 1.0.6 for a part of any mod (USI-FOUNDRIES-PARTS), but only Kerbal Foundries was flown.
+- Five more packs, read 2026-12-31 from their part configs and sources: REKT 0.4.9.1, Recycled Parts 0.2.5.2, Retro Future 0.3.1, PLANA 1.2.5, Critter Crawler and Retracting Vectoring Engines 1.3.6.2. Of KSPWheel they use what is replayed already, but for one module.
+- That module is `KSPWheelAnimation`: a clip the wheels play while the part stands on them. Critter Crawler's six legs walk with it. Before, they slid over the ground without moving.
+- Fix: `KspWheelSpec.driveClips` reads it, `KspWheelDriveClip` plays it from the recorded path, with the library's own speed rule (the mean speed of all wheels over the base's top speed). Nothing is recorded for it. Folded, folding or broken, the legs stand at the clip's start.
+- Install `modded-wheels`: the five packs and their plugins on modded-restock. Lanes PP-181 (stowed), PP-182 (deployed, then the `UsiParts` cells), PP-183 (motion), PP-184 (effects).
+- Left out: ROCapsules (needs Realism Overhaul, which the owner left out 2026-12-16), the HL-20 kit (only on SpaceDock), B9 Aerospace Legacy's gear (the pack is not listed for KSP 1.12).
+
+---
+
 ## ~~CUT-HELD-FLIGHT-SPAWNS-SECOND-SHIP: a flight from before a rewind, cut in two at its commit, puts a second ship beside the flight that continued it~~ [FOUND 2026-12-30 by reading, proven by a test; rewinds and commit, medium; FIXED 2026-12-30, unit tests]
 
 - Seen by a player: rewind with a flight not saved yet, fly its ship on, merge. When the older flight crosses from air to space (or any other phase change) its end could spawn a second copy of the ship beside the newer flight's.
