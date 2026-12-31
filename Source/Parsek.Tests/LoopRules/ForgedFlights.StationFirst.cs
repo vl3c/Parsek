@@ -22,6 +22,9 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-station-duna-ground-and-back", Home, () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Down("Duna"), Down("Kerbin")));
             Add("kerbin-station-duna-ground-kerbin-second-station", Home,
                 () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Down("Duna"), Stop.Station("L", "Kerbin", 300e3)));
+            // Back at the first of two stations: it is met by turning with the planet at each station, seldom by the launch alone.
+            Add("kerbin-ground-two-stations-back", "next-station ground-to-station",
+                () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("L", "Kerbin", 350e3), Stop.Again("K")));
             // Two stations of the planet and down again: after the waits at them the landing waits for its place.
             Add("kerbin-ground-two-stations-ground", "orbit-to-landing next-station ground-to-station",
                 () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("L", "Kerbin", 350e3), Down("Kerbin")));

@@ -120,6 +120,8 @@ namespace Parsek
 
         internal override string Name => "station to station";
 
+        internal override bool MeetsAlways(int laterDock) => laterDock < docks.Length;
+
         /// <summary>True when a launch may stay docked at some station for less than recorded.</summary>
         internal bool LetsDockedStaysOut => Array.Exists(legs, l => l.MostCutSeconds > 0.0);
 
