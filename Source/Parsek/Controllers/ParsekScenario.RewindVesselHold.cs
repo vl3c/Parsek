@@ -350,7 +350,9 @@ namespace Parsek
             changeClaims = ReFlyInvokeHold.CollectChangeClaims(
                 trees, cutoffUT,
                 id => supersededClaimants.ContainsKey(id) || !recordingReplays(id),
-                out claimsSkipped);
+                out claimsSkipped,
+                (claimant, joined) => byId.ContainsKey(claimant) && !supersededClaimants.ContainsKey(claimant)
+                    && !supersededClaimants.ContainsKey(joined) && recordingReplays(joined));
             scan.ClaimsSkipped = claimsSkipped;
             scan.SpaceObjectClaims = ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(
                 changeClaims, spaceObjectGuidByPid);
