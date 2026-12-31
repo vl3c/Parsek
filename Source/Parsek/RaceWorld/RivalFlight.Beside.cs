@@ -375,8 +375,8 @@ namespace Parsek
                     StationAside aside = station.AsideAt(part, ut);
                     double slid = ShareSlid(station, recordedUT);
                     // Up to where it leaves the station it is moved along with it. The way back begins where its own path is by then.
-                    place = station.SlidesBack ? aside.Move(place + (there - was), slid)
-                        : recordedUT > station.SlidesFromUT.Value ? aside.MoveFromStation(place, was, 1.0 - slid) : place + (there - was);
+                    place = station.SlidesBack ? aside.Moved(place + (there - was), slid)
+                        : recordedUT > station.SlidesFromUT.Value ? aside.MovedFromStation(place, was, 1.0 - slid) : place + (there - was);
                 }
                 else if (!station.SlidesFromUT.HasValue)
                     place += there - was;

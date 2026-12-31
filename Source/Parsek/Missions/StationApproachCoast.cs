@@ -232,9 +232,6 @@ namespace Parsek
             => round == null ? StationSlide.SlidOver(place, then, now, share)
                 : StationSlide.SlidOver(place, then, now, share, round.Axis, round.DegreesAt(ut, then, now));
 
-        /// <inheritdoc cref="StationSlide.NearShare"/>
-        internal static double NearShare(Vector3d beside, Vector3d place) => StationSlide.NearShare(beside, place);
-
         /// <summary>What <paramref name="orbits"/>, sorted by time, are between the two times on a path that
         /// <paramref name="moved"/> makes of each place and its time: <paramref name="count"/> arcs or a few more between places of that path. Empty where
         /// it has no orbits, null when one cannot be drawn. Pure.</summary>

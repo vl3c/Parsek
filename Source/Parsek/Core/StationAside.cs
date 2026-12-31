@@ -21,15 +21,15 @@ namespace Parsek
             stretch = to.magnitude / from.magnitude - 1.0;
         }
 
-        internal Vector3d Move(Vector3d place, double share)
+        internal Vector3d Moved(Vector3d place, double share)
             => TrajectoryMath.AxisTurn.About(axis, degrees * share).Rotate(place) * (1.0 + stretch * share);
 
         /// <summary>The whole of it, and beside the station, which was recorded at <paramref name="then"/>, moved along with it and not
         /// turned, by <paramref name="along"/>: 1 at the undock, 0 where it circles.</summary>
-        internal Vector3d MoveFromStation(Vector3d place, Vector3d then, double along)
+        internal Vector3d MovedFromStation(Vector3d place, Vector3d then, double along)
         {
             Vector3d beside = then - place;
-            return Move(place, 1.0) + (Move(beside, 1.0) - beside) * (along * StationSlide.NearShare(beside, place));
+            return Moved(place, 1.0) + (Moved(beside, 1.0) - beside) * (along * StationSlide.NearShare(beside, place));
         }
     }
 }

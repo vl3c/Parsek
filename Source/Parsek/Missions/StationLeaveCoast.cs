@@ -203,8 +203,8 @@ namespace Parsek
             if (ut <= ask.EndUT)
                 return place + Shift(ask, ut);
             if (ut >= ask.StandsAtUT - AtTheStandSeconds)
-                return after.Move(place, 1.0 - StationApproachCoast.Eased((ut - ask.StandsAtUT) / (slidesUntilUT - ask.StandsAtUT)));
-            return before.MoveFromStation(place, ask.Then.GetPositionAtUT(ut), 1.0 - StationApproachCoast.Eased((ut - ask.EndUT) / (ask.StandsAtUT - ask.EndUT)));
+                return after.Moved(place, 1.0 - StationApproachCoast.Eased((ut - ask.StandsAtUT) / (slidesUntilUT - ask.StandsAtUT)));
+            return before.MovedFromStation(place, ask.Then.GetPositionAtUT(ut), 1.0 - StationApproachCoast.Eased((ut - ask.EndUT) / (ask.StandsAtUT - ask.EndUT)));
         }
 
         /// <summary>The leave of <paramref name="ask"/>, or null with <paramref name="reason"/>.</summary>
@@ -500,7 +500,7 @@ namespace Parsek
             beside = default(TwoBodyOrbit);
             return TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, ask.Body.GravParameter, out TwoBodyOrbit planned)
                 && PathCrossOver.TryOrbitAside(
-                    orbit, planned, ask.StandsAtUT, aside.Move(planned.GetPositionAtUT(ask.StandsAtUT), 1.0), ask.Body, MostLowerShare, out beside);
+                    orbit, planned, ask.StandsAtUT, aside.Moved(planned.GetPositionAtUT(ask.StandsAtUT), 1.0), ask.Body, MostLowerShare, out beside);
         }
 
         // The clock stands a rounding step before the instant of a wait.
