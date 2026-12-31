@@ -62,6 +62,25 @@ namespace Parsek.Tests
                     true, 100u, false, false, originalPid: 100u, newPid: 0u));
         }
 
+        // Todo SHIPS-LOST-UNPROVEN-SHAPES: a dock of the watched ship starts its recording too.
+        [Theory]
+        [InlineData(true, 100u, false, false, 100u, 200u, false, "Start")]                 // absorbed
+        [InlineData(true, 200u, false, false, 100u, 200u, false, "Start")]                 // absorbs
+        [InlineData(false, 0u, false, false, 100u, 200u, false, "NoWatch")]
+        [InlineData(true, 100u, true, false, 100u, 200u, false, "RecorderBound")]
+        [InlineData(true, 100u, false, true, 100u, 200u, false, "RecorderBound")]
+        [InlineData(true, 300u, false, false, 100u, 200u, false, "NotWatchedVessel")]
+        [InlineData(true, 100u, false, false, 100u, 100u, false, "NotWatchedVessel")]
+        [InlineData(true, 100u, false, false, 100u, 0u, false, "NotWatchedVessel")]
+        [InlineData(true, 100u, false, false, 0u, 100u, false, "NotWatchedVessel")]
+        [InlineData(true, 100u, false, false, 100u, 200u, true, "BackgroundRecorderOwns")]
+        public void DockOfTheWatchedVessel_StartsItsRecording(
+            bool armed, uint watched, bool recorder, bool split, uint from, uint to, bool tracked, string expected)
+        {
+            Assert.Equal(expected, ParsekFlightPostSwitchAutoRecord.EvaluatePostSwitchDock(
+                armed, watched, recorder, split, from, to, tracked).ToString());
+        }
+
         [Fact]
         public void NotRecordingUndock_RoutesToTheWatchBeforeIgnoring()
         {
@@ -77,10 +96,46 @@ namespace Parsek.Tests
         {
             string body = MethodBody("ParsekFlightPostSwitchAutoRecord.cs", "void OnPostSwitchAutoRecordPhysicsFrame(Vessel v)");
             int start = body.IndexOf("PostSwitchAutoRecordTrigger.StructuralSplit, currentUT)", StringComparison.Ordinal);
-            int feed = body.IndexOf("FeedPostSwitchStructuralSplits(splits,", StringComparison.Ordinal);
             int baseline = body.IndexOf("if (!state.BaselineCaptured)", StringComparison.Ordinal);
-            Assert.True(start >= 0 && feed > start && baseline > feed,
-                "a captured separation must start the recording (before the baseline / settle gates) and then be fed");
+            Assert.True(start >= 0 && baseline > start,
+                "a captured separation must start the recording before the baseline / settle gates");
+            Assert.Contains("StartWithCapturedSplits(v, state, ParsekFlight.PostSwitchAutoRecordTrigger.StructuralSplit", body);
+
+            string shared = MethodBody("ParsekFlightPostSwitchAutoRecord.cs", "bool StartWithCapturedSplits(");
+            int copied = shared.IndexOf("(state.PendingStructuralSplits)", StringComparison.Ordinal);
+            int started = shared.IndexOf("if (TryStartPostSwitchAutoRecord(", StringComparison.Ordinal);
+            int fed = shared.IndexOf("FeedPostSwitchStructuralSplits(splits,", StringComparison.Ordinal);
+            Assert.True(copied >= 0 && started > copied && fed > started,
+                "the separations are taken off the watch, the recording starts, then they are fed");
+        }
+
+        // A ship that left the watched one in the frame of the dock, or earlier under physics warp.
+        // catches: the dock's recorder start disarms the watch, and what it held is lost.
+        [Fact]
+        public void DockStart_FeedsTheCapturedSeparationsToo()
+        {
+            string body = MethodBody("ParsekFlightPostSwitchAutoRecord.cs", "bool TryStartAtDockOfWatchedVessel(Vessel from, Vessel to)");
+            int drop = body.IndexOf("DropSplitOfDockPartner(state.PendingStructuralSplits, partnerPid)", StringComparison.Ordinal);
+            int start = body.IndexOf("return StartWithCapturedSplits(", StringComparison.Ordinal);
+            Assert.True(drop >= 0 && start > drop, "the dock partner is taken out before the separations are fed");
+            Assert.DoesNotContain("TryStartPostSwitchAutoRecord(", body);
+        }
+
+        // Undock, then dock back to the same ship under physics warp.
+        // catches: the joined ship, which keeps the partner's pid, gets a second recording.
+        [Fact]
+        public void DockPartner_IsTakenOutOfTheCapturedSeparations()
+        {
+            var splits = new List<ParsekFlight.PostSwitchStructuralSplit>
+            {
+                new ParsekFlight.PostSwitchStructuralSplit { ChildPid = 20u },
+                new ParsekFlight.PostSwitchStructuralSplit { ChildPid = 30u },
+            };
+            Assert.Equal(0, ParsekFlightPostSwitchAutoRecord.DropSplitOfDockPartner(null, 20u));
+            Assert.Equal(0, ParsekFlightPostSwitchAutoRecord.DropSplitOfDockPartner(splits, 0u));
+            Assert.Equal(0, ParsekFlightPostSwitchAutoRecord.DropSplitOfDockPartner(splits, 40u));
+            Assert.Equal(1, ParsekFlightPostSwitchAutoRecord.DropSplitOfDockPartner(splits, 20u));
+            Assert.Equal(30u, Assert.Single(splits).ChildPid);
         }
 
         [Fact]

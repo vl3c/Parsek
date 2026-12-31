@@ -1612,6 +1612,146 @@ namespace Parsek
             return PostSwitchStructuralSplitDecision.Capture;
         }
 
+        /// <summary>What a dock means for the post-switch watch (<see cref="EvaluatePostSwitchDock"/>).</summary>
+        internal enum PostSwitchDockDecision
+        {
+            NoWatch = 0,
+            RecorderBound = 1,
+            NotWatchedVessel = 2,
+            // A side is a background member of the active tree: the background recorder writes the
+            // dock (BackgroundRecorder.NoteMemberDock).
+            BackgroundRecorderOwns = 3,
+            Start = 4,
+        }
+
+        /// <summary>
+        /// Pure: whether the dock of <paramref name="fromPid"/> into <paramref name="toPid"/> starts
+        /// the watched vessel's recording. A dock is a change of the watched ship as an undock is
+        /// (owner ruling 2026-11-18 for the undock), also when two ships only drifted together: a
+        /// recording that starts later names one of the two, and after a rewind the other stands
+        /// there as a real ship beside the replay it is part of.
+        /// </summary>
+        internal static PostSwitchDockDecision EvaluatePostSwitchDock(
+            bool watchArmed, uint watchedPid, bool recorderBound, bool splitInProgress,
+            uint fromPid, uint toPid, bool sideTrackedInActiveTree)
+        {
+            if (!watchArmed)
+                return PostSwitchDockDecision.NoWatch;
+            if (recorderBound || splitInProgress)
+                return PostSwitchDockDecision.RecorderBound;
+            if (watchedPid == 0u || fromPid == 0u || toPid == 0u || fromPid == toPid
+                || (watchedPid != fromPid && watchedPid != toPid))
+                return PostSwitchDockDecision.NotWatchedVessel;
+            return sideTrackedInActiveTree
+                ? PostSwitchDockDecision.BackgroundRecorderOwns
+                : PostSwitchDockDecision.Start;
+        }
+
+        /// <summary>
+        /// Starts the watched vessel's recording inside stock's onPartCouple, which
+        /// <c>Part.Couple</c> fires before it merges the two ships. The caller then handles the dock
+        /// as any dock of a recorded ship. False when the dock is not the watch's.
+        /// </summary>
+        internal bool TryStartAtDockOfWatchedVessel(Vessel from, Vessel to)
+        {
+            ParsekFlight.PostSwitchAutoRecordState state = host.postSwitchAutoRecord;
+            uint fromPid = from != null ? from.persistentId : 0u;
+            uint toPid = to != null ? to.persistentId : 0u;
+            Dictionary<uint, string> background = host.activeTree != null ? host.activeTree.BackgroundMap : null;
+            var decision = EvaluatePostSwitchDock(
+                watchArmed: state != null,
+                watchedPid: state != null ? state.VesselPid : 0u,
+                recorderBound: host.recorder != null,
+                splitInProgress: host.pendingSplitInProgress,
+                fromPid: fromPid,
+                toPid: toPid,
+                sideTrackedInActiveTree: background != null
+                    && (background.ContainsKey(fromPid) || background.ContainsKey(toPid)));
+            if (decision != PostSwitchDockDecision.Start)
+            {
+                if (decision != PostSwitchDockDecision.NoWatch)
+                    ParsekLog.Verbose("Flight",
+                        $"Post-switch watch: dock does not start a recording: decision={decision} " +
+                        $"fromPid={fromPid} toPid={toPid} watchedPid={state?.VesselPid ?? 0u}");
+                return false;
+            }
+
+            Vessel watched = state.VesselPid == fromPid ? from : to;
+            // Ships dock only unpacked, so the one warp possible here is physics warp, in which
+            // the dock happens all the same.
+            var suppression = EvaluatePostSwitchAutoRecordSuppression(
+                ParsekSettings.Current?.autoRecordOnFirstModificationAfterSwitch != false,
+                host.IsRecording,
+                hasActiveVessel: true,
+                activeVesselPid: ReadActiveVesselPid(),
+                armedVesselPid: state.VesselPid,
+                activeVesselIsGhost: GhostMapPresence.IsGhostOrDroneVessel(state.VesselPid),
+                isRestoringActiveTree: ParsekFlight.restoringActiveTree,
+                hasPendingTransition: HasPendingPostSwitchAutoRecordTransition(),
+                isWarpActive: false,
+                activeVesselPacked: watched.packed);
+            if (suppression != ParsekFlight.PostSwitchAutoRecordSuppressionReason.None)
+            {
+                ParsekLog.Info("Flight",
+                    $"Post-switch watch: dock of the watched vessel starts no recording: " +
+                    $"suppression={suppression} fromPid={fromPid} toPid={toPid} watchedPid={state.VesselPid}");
+                return false;
+            }
+            uint partnerPid = watched == from ? toPid : fromPid;
+            if (DropSplitOfDockPartner(state.PendingStructuralSplits, partnerPid) > 0)
+                ParsekLog.Info("Flight",
+                    $"Post-switch watch: the ship that left docks again, its separation is not recorded: " +
+                    $"partnerPid={partnerPid} watchedPid={state.VesselPid}");
+            return StartWithCapturedSplits(
+                watched, state, ParsekFlight.PostSwitchAutoRecordTrigger.Dock, Planetarium.GetUniversalTime());
+        }
+
+        /// <summary>
+        /// Pure: takes the dock partner out of the separations the watch holds. The separations are
+        /// written after stock joined the two ships, so a partner that keeps its pid would be found
+        /// alive as the joined ship and recorded a second time; the Dock branch names it already.
+        /// </summary>
+        internal static int DropSplitOfDockPartner(
+            List<ParsekFlight.PostSwitchStructuralSplit> splits, uint partnerPid)
+        {
+            if (splits == null || partnerPid == 0u)
+                return 0;
+            return splits.RemoveAll(s => s != null && s.ChildPid == partnerPid);
+        }
+
+        /// <summary>
+        /// Starts the watched vessel's recording and branches the separations the watch still holds
+        /// off it. A dock can find some: a ship that left in the same frame, or earlier under physics
+        /// warp, in which the watch itself waits.
+        /// </summary>
+        private bool StartWithCapturedSplits(
+            Vessel watched, ParsekFlight.PostSwitchAutoRecordState state,
+            ParsekFlight.PostSwitchAutoRecordTrigger trigger, double currentUT)
+        {
+            var splits = new List<ParsekFlight.PostSwitchStructuralSplit>(state.PendingStructuralSplits);
+            // Taken off the state first: the recorder start disarms the watch.
+            state.PendingStructuralSplits.Clear();
+            if (TryStartPostSwitchAutoRecord(watched, state, trigger, currentUT))
+            {
+                FeedPostSwitchStructuralSplits(splits, $"post-switch start, trigger={trigger}");
+                return true;
+            }
+            // A refused start (the restore-and-promote seam) refuses every frame, so
+            // retrying would only repeat it: nothing records the watched vessel.
+            if (splits.Count > 0)
+                ParsekLog.Warn("Flight",
+                    $"Post-switch watch: recording did not start; " +
+                    $"{splits.Count} captured separation(s) not recorded (pid={state.VesselPid})");
+            return false;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static uint ReadActiveVesselPid()
+        {
+            Vessel active = BorrowedFocus.FlownVessel();
+            return active != null ? active.persistentId : 0u;
+        }
+
         /// <summary>
         /// A separation of the vessel the post-switch watch is armed for, while nothing records
         /// it (owner ruling 2026-11-18, todo POST-SWITCH-WATCH-SPLIT-NOT-RECORDED): captures the
@@ -2014,7 +2154,6 @@ namespace Parsek
             // the baseline and settle gates, and branch the separated vessels off the recording.
             if (state.PendingStructuralSplits.Count > 0)
             {
-                var splits = new List<ParsekFlight.PostSwitchStructuralSplit>(state.PendingStructuralSplits);
                 LogPostSwitchAutoRecordDecision(
                     state,
                     activePid,
@@ -2022,21 +2161,7 @@ namespace Parsek
                     waitingForSettle: false,
                     currentUt: currentUT,
                     trigger: ParsekFlight.PostSwitchAutoRecordTrigger.StructuralSplit);
-                // Taken off the state first: the recorder start disarms the watch.
-                state.PendingStructuralSplits.Clear();
-                if (TryStartPostSwitchAutoRecord(
-                        v, state, ParsekFlight.PostSwitchAutoRecordTrigger.StructuralSplit, currentUT))
-                {
-                    FeedPostSwitchStructuralSplits(splits, "post-switch structural split start");
-                }
-                else
-                {
-                    // A refused start (the restore-and-promote seam) refuses every frame, so
-                    // retrying would only repeat it: nothing records the watched vessel.
-                    ParsekLog.Warn("Flight",
-                        $"Post-switch watch: recording did not start; " +
-                        $"{splits.Count} captured separation(s) not recorded (pid={state.VesselPid})");
-                }
+                StartWithCapturedSplits(v, state, ParsekFlight.PostSwitchAutoRecordTrigger.StructuralSplit, currentUT);
                 return;
             }
 
