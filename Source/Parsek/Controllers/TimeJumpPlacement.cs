@@ -729,6 +729,33 @@ namespace Parsek
                 + " bgRecaptured=" + backgroundRecaptured.ToString(IC);
         }
 
+        /// <summary>How far (m) a captured distance may be from the drawn one beyond the gap between the
+        /// recorded reference and its drawn ghost.</summary>
+        internal const double CaptureToleranceMeters = 5.0;
+
+        /// <summary>The distance the jump keeps is not the one the player saw at the click.</summary>
+        internal static bool IsCaptureOff(double captured, double drawn, double refGapToDrawn)
+            => IsFinite(captured) && IsFinite(drawn) && IsFinite(refGapToDrawn)
+                && Math.Abs(captured - drawn) > refGapToDrawn + CaptureToleranceMeters;
+
+        /// <summary>
+        /// One line per moved ship at the click: its distance to the recorded reference as captured, the
+        /// distance to the drawn ghost, and what the ship's last measured orbit state alone would have given.
+        /// </summary>
+        internal static string FormatCaptureLine(
+            uint pid, string name, double captured, double drawn, double refGapToDrawn,
+            double orbitBehindSeconds, double capturedFromOldState)
+        {
+            return "Placement capture: pid=" + pid.ToString(IC)
+                + " name=" + (name ?? "(null)")
+                + " captured=" + FormatMeters(captured) + "m"
+                + " drawn=" + FormatMeters(drawn) + "m"
+                + " off=" + FormatMeters(Math.Abs(captured - drawn)) + "m"
+                + " refGapToDrawn=" + FormatMeters(refGapToDrawn) + "m"
+                + " orbitBehind=" + orbitBehindSeconds.ToString("F3", IC) + "s"
+                + " fromOldState=" + FormatMeters(capturedFromOldState) + "m";
+        }
+
         /// <summary>
         /// The per-member check at the first unpacked frame: the distance to the DRAWN
         /// reference ghost and to the player's vessel, at the click and now.

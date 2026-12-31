@@ -542,6 +542,27 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[TimeJump]") && l.Contains("ApplyJumpLead:"));
         }
 
+        // The owner's jump of 2026-12-31: 13.8 m beside the drawn station, 11 m between that and its recorded
+        // place, and the jump kept 39.1 m, his ship's place of the physics step before.
+        [Theory]
+        [InlineData(39.1, 13.8, 11.0, true)]
+        [InlineData(13.4, 13.8, 11.0, false)]
+        [InlineData(13.4, double.NaN, 11.0, false)]
+        [InlineData(39.1, 13.8, double.NaN, false)]
+        public void ACaptureFarFromWhatThePlayerSaw_IsOff(double captured, double drawn, double gap, bool off)
+        {
+            Assert.Equal(off, TimeJumpPlacement.IsCaptureOff(captured, drawn, gap));
+        }
+
+        [Fact]
+        public void FormatCaptureLine_NamesBothDistancesAndTheStepBetween()
+        {
+            Assert.Equal(
+                "Placement capture: pid=7 name=P captured=13.4m drawn=13.8m off=0.4m refGapToDrawn=11.0m "
+                    + "orbitBehind=0.020s fromOldState=39.1m",
+                TimeJumpPlacement.FormatCaptureLine(7u, "P", 13.4, 13.8, 11.0, 0.02, 39.1));
+        }
+
         [Theory]
         [InlineData(10, 1.0f, 10, 1.0f, false)]
         [InlineData(10, 1.0f, 11, 1.0f, false)] // no fixed update yet

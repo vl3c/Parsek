@@ -23,6 +23,8 @@ namespace Parsek
         internal double RefDistanceT0 = double.NaN;
         /// <summary>Distance to the player's vessel at the click.</summary>
         internal double ToActiveT0 = double.NaN;
+        /// <summary>How far (s) the clock was ahead of the ship's last measured orbit at the click.</summary>
+        internal double OrbitBehindT0;
         internal bool UnpackChecked;
     }
 
@@ -288,8 +290,9 @@ namespace Parsek
             source = PlacementReferencePath.SourceDrawn;
             if (!path.HasMeasuredState || active.orbit == null || body == null)
                 return false;
+            TimeJumpManager.ReadStateAt(active, nowUT, out Vector3d activePos, out Vector3d activeVel);
             MeasuredBodyState(
-                active.orbit.pos, active.orbit.vel, active.GetWorldPos3D(),
+                activePos, activeVel, active.GetWorldPos3D(),
                 path.MeasuredPosition, path.MeasuredRelativeVelocity, out Vector3d r, out Vector3d v);
             var orbit = new Orbit();
             orbit.UpdateFromStateVectors(r, v, body, nowUT);
@@ -564,7 +567,7 @@ namespace Parsek
             var members = new List<PlacementMember>();
             bool memberInAtmo = false;
             string memberInAtmoName = null;
-            CollectGroup(active, rec, members, ref memberInAtmo, ref memberInAtmoName);
+            CollectGroup(active, rec, t0, members, ref memberInAtmo, ref memberInAtmoName);
 
             var inputs = new MoveGateInputs
             {
@@ -589,7 +592,8 @@ namespace Parsek
                 for (int i = 0; i < members.Count; i++)
                 {
                     PlacementMember m = members[i];
-                    m.Relative = TimeJumpPlacement.Capture(f0, rRef0, vRef0, m.Vessel.orbit.pos, m.Vessel.orbit.vel);
+                    ReadStateAt(m.Vessel, t0, out Vector3d rShip, out Vector3d vShip);
+                    m.Relative = TimeJumpPlacement.Capture(f0, rRef0, vRef0, rShip, vShip);
                     m.CapturedRelative = m.Relative;
                     TimeJumpPlacement.Place(f1, rRef1, vRef1, m.Relative, out Vector3d rPlaced, out _);
                     placed.Add(new PlacedBody
@@ -671,6 +675,25 @@ namespace Parsek
         private static MoveGateVerdict Elsewhere(string detail)
             => new MoveGateVerdict { Refusal = MoveRefusal.ElsewhereThen, Detail = detail };
 
+        /// <summary>
+        /// A ship's Zup body-relative state at <paramref name="ut"/>, the clock now, on its own orbit.
+        /// <c>Orbit.pos</c> and <c>Orbit.vel</c> are of the moment stock last measured the ship. Stock does
+        /// that in <c>VesselPrecalculate.Update</c>, and a window gets its clicks before it: the clock is a
+        /// physics step ahead then, 43 m in low orbit, while the reference is read at the clock.
+        /// </summary>
+        internal static void ReadStateAt(Vessel v, double ut, out Vector3d pos, out Vector3d vel)
+        {
+            pos = v.orbit.getRelativePositionAtUT(ut);
+            vel = v.orbit.getOrbitalVelocityAtUT(ut);
+            if (IsFiniteVector(pos) && IsFiniteVector(vel))
+                return;
+            pos = v.orbit.pos;
+            vel = v.orbit.vel;
+        }
+
+        private static bool IsFiniteVector(Vector3d v)
+            => TimeJumpPlacement.IsFinite(v.x) && TimeJumpPlacement.IsFinite(v.y) && TimeJumpPlacement.IsFinite(v.z);
+
         private static void CompletePlanAtClick(
             PlacementPlan plan, Vessel active, CelestialBody body, Vector3d rRef0, Vector3d vRef0,
             bool captureAttitude, Vector3d? drawnRefWorldT0)
@@ -688,10 +711,25 @@ namespace Parsek
                 m.ToActiveT0 = (world - activeWorld).magnitude;
                 if (drawnRefWorldT0.HasValue)
                     m.RefDistanceT0 = (world - drawnRefWorldT0.Value).magnitude;
+                m.OrbitBehindT0 = m.Vessel.packed ? 0.0 : plan.T0 - m.Vessel.orbit.epoch;
                 if (captureAttitude)
                     m.OrbitalFrameAttitude = TimeJumpPlacement.EncodeAttitude(
                         m.Vessel.transform.rotation, rRef0, vRef0);
+                if (captureAttitude)
+                    LogCapture(plan, m, rRef0);
             }
+        }
+
+        /// <summary>The place the jump will give the ship against what the player saw at the click.</summary>
+        private static void LogCapture(PlacementPlan plan, PlacementMember m, Vector3d rRef0)
+        {
+            double captured = m.CapturedRelative.Offset.magnitude;
+            string line = TimeJumpPlacement.FormatCaptureLine(m.Pid, m.Name, captured, m.RefDistanceT0,
+                plan.RefGapToDrawn, m.OrbitBehindT0, (m.Vessel.orbit.pos - rRef0).magnitude);
+            if (TimeJumpPlacement.IsCaptureOff(captured, m.RefDistanceT0, plan.RefGapToDrawn))
+                ParsekLog.Warn(PlacementTag, line + " - the jump changes this distance");
+            else
+                ParsekLog.Info(PlacementTag, line);
         }
 
         /// <summary>
@@ -775,7 +813,7 @@ namespace Parsek
             var members = new List<PlacementMember>();
             bool memberInAtmo = false;
             string memberInAtmoName = null;
-            CollectGroup(active, rec, members, ref memberInAtmo, ref memberInAtmoName);
+            CollectGroup(active, rec, t0, members, ref memberInAtmo, ref memberInAtmoName);
 
             var inputs = new MoveGateInputs
             {
@@ -802,7 +840,8 @@ namespace Parsek
                 for (int i = 0; i < members.Count; i++)
                 {
                     PlacementMember m = members[i];
-                    m.CapturedRelative = TimeJumpPlacement.Capture(f0, rRef0, vRef0, m.Vessel.orbit.pos, m.Vessel.orbit.vel);
+                    ReadStateAt(m.Vessel, t0, out Vector3d rShip, out Vector3d vShip);
+                    m.CapturedRelative = TimeJumpPlacement.Capture(f0, rRef0, vRef0, rShip, vShip);
                     m.Relative = m.CapturedRelative;
                     room.Add(new SpawnRoomMember
                     {
@@ -885,15 +924,14 @@ namespace Parsek
         }
 
         private static void CollectGroup(
-            Vessel active, Recording rec, List<PlacementMember> members,
+            Vessel active, Recording rec, double t0, List<PlacementMember> members,
             ref bool memberInAtmo, ref string memberInAtmoName)
         {
             members.Add(NewMember(active, isActive: true));
             List<Vessel> loaded = FlightGlobals.VesselsLoaded;
             if (loaded == null)
                 return;
-            Vector3d aPos = active.orbit.pos;
-            Vector3d aVel = active.orbit.vel;
+            ReadStateAt(active, t0, out Vector3d aPos, out Vector3d aVel);
             for (int i = 0; i < loaded.Count; i++)
             {
                 Vessel v = loaded[i];
@@ -902,8 +940,9 @@ namespace Parsek
                 bool ghostMap = GhostMapPresence.IsGhostMapVessel(v.persistentId);
                 bool surface = !TimeJumpPlacement.IsOrbitalPlayerVessel(v.situation);
                 bool sameBody = ReferenceEquals(v.mainBody, active.mainBody);
-                double distance = sameBody ? (v.orbit.pos - aPos).magnitude : double.PositiveInfinity;
-                double relSpeed = sameBody ? (v.orbit.vel - aVel).magnitude : double.PositiveInfinity;
+                ReadStateAt(v, t0, out Vector3d vPos, out Vector3d vVel);
+                double distance = sameBody ? (vPos - aPos).magnitude : double.PositiveInfinity;
+                double relSpeed = sameBody ? (vVel - aVel).magnitude : double.PositiveInfinity;
                 if (!TimeJumpPlacement.IsGroupMember(distance, relSpeed, surface, ghostMap, sameBody))
                     continue;
                 members.Add(NewMember(v, isActive: false));

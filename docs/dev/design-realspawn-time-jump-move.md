@@ -110,7 +110,11 @@ These replace rule 13 of the flight recorder design (Section 2.3) and Section 14
    drawn ghost; the gap to the drawn ghost is logged). `Ready` at T1 uses the exact resolver the
    spawner uses for that recording's end, so "spawns beside you" holds by construction.
 3. For every group vessel, record its offset, relative velocity and attitude in the reference's
-   local frame at T0.
+   local frame at T0. The vessel's state is carried along its own orbit to the clock first
+   (`ReadStateAt`): stock measures it in `Update` and a click comes before that, a physics step
+   after the last measurement, 43 m of flight in low orbit (todo WARP-TO-REAL-ONE-STEP-OFF).
+   One `Placement capture:` line per vessel puts the distance taken beside the distance the
+   player saw, and warns when they differ by more than the drawn ghost's own gap and 5 m.
 4. Check the gates (Section 4.3). They were already evaluated for the greyed state; they are
    re-checked here and a failure aborts the jump with nothing changed (logged).
 5. Clear the reference's spawn spot (Section 4.4).

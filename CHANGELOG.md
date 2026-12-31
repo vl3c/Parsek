@@ -18,6 +18,8 @@ Not released yet.
   ship with RCS after the jump. (WARP-STARTS-A-RECORDING-WITH-RCS-ON)
 - **A miner that has just become real keeps drilling through a time jump** made in its first
   seconds; that time could be lost. (JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING)
+- **Warp in Real Spawn Control keeps your distance to the ship exactly:** it could put you up to
+  43 m farther along the orbit. (WARP-TO-REAL-ONE-STEP-OFF)
 - **Real Spawn Control sees when a later flight moves a station to another orbit:** Warp goes to
   its departure; follow it there to warp to the real one.
 - **A long replayed station is drawn on its orbit whichever way it is turned:** it could lie up to

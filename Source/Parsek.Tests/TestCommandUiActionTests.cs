@@ -156,8 +156,8 @@ namespace Parsek.Tests
             Assert.Null(reject);
             Assert.Equal(UiActionOp.Warp, op);
             Assert.Equal("warp", TestCommandUiAction.OpToken(UiActionOp.Warp));
-            // The warp is synchronous inside the button body, so there is no read-back
-            // frame to hold the FIFO head for.
+            // The warp is synchronous inside the button body, so there is no drawn frame to
+            // read back. The Real Spawn Control form waits for the next physics step by itself.
             Assert.False(TestCommandUiAction.OpIsTwoPhase(UiActionOp.Warp));
         }
 

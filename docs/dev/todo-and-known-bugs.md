@@ -66,6 +66,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Open to the owner's change: a ship that comes back to the same orbit at another place on it stays `Ready` (rule of 2026-04-01), so along the orbit the player is still carried.
 - Tests: `ShipDepartureFinderTests`, `TimeJumpPlacementTests`, `StationRaised_LeavesAtTheLaterFlightsBurn_AndStaysOnTheNewOrbit`, lane RSC-7.
 
+## ~~WARP-TO-REAL-ONE-STEP-OFF: Warp to Real puts your ship up to 43 m from where it was beside the station~~ [FOUND 2026-12-31 in the log of the owner's game, his save 57; Real Spawn Control, high; FIXED 2026-12-31, lanes RSC-2, RSC-3, RSC-5, RSC-6 and RSC-7]
+
+- Seen in the log: he stood 13.8 m from the station's ghost, and after the jump his ship was 39.0 m from the real station. With another direction it could have been put into the station. Evidence on the PC: `logs\investigations\warp-to-real-save57-2026-12-31_2123`.
+- Cause: the jump read the station's place at the clock and the ship's from `Orbit.pos`, which is of the moment stock last measured the ship. Stock measures it in `VesselPrecalculate.Update`, and Unity gives a window its clicks before any `Update`, after the frame's physics steps, so the clock is a step of 0.02 s ahead: 43.4 m at 2169 m/s, nearly all along the orbit. The log's own check compared the jump with its own number and read `drift=0.0m`.
+- Why no lane saw it: the seam pressed the button in its own `Update`, where the two agree.
+- Fix: `TimeJumpManager.ReadStateAt` carries the ship along its own orbit to the clock, for the player's ship, the ships that go with it, and a ghost that is measured from it.
+- Check in the code: one `Placement capture:` line per moved ship at the click, with the distance the jump keeps beside the one the player saw; a warning when they differ by more than the drawn ghost's own gap and 5 m.
+- Tests: `UiAction op=warp window=spawncontrol` now presses when a mouse press comes, after a physics step, so every RSC lane flies this case. They require `off=` under 5 m with `orbitBehind=` above zero; `fromOldState=` is the distance the old code would have kept.
+
 ## ~~WARP-STARTS-A-RECORDING-WITH-RCS-ON: after Real Spawn Control's Warp a recording of your own ship starts by itself when RCS and SAS are on~~ [FOUND 2026-12-31 by lane SPW-11, run `2026-12-31_1505`; recording start, medium; FIXED 2026-12-31, lane SPW-11]
 
 - Seen: nothing was being recorded and nobody touched the controls. 0.35 s after the jump the ship was back in physics and swayed by about 1.3 degrees. SAS stopped that with RCS in about 2 s, and the watch that starts a recording at the player's first change took the firing for the player ("trigger=SustainedRcsActivity"). In the game since the watch is armed on a load (PR 3513). JUMP-STARTS-A-RECORDING covered attitude, orbit and place after a jump, not the thrusters.
