@@ -681,7 +681,7 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
   before the moon is not turned so: a ship that undocks from the station again then docks only on passes where the station is within 45 km of the turned path as it leaves, from where it is
   handed back to its own path without a jump (12-26: a station at 500 km). One that goes on to a second station
   of the planet after that (12-26) keeps the older way: once per lap of the Mun, docking with both. So does one that began docked at the station it comes back to
-  (a loop since 12-31, lane FFL-193 owed; before, it missed the second station).
+  (a loop since 12-31, lane FFL-193; before, it missed the second station).
 - A flight that comes up to its station round the planet from the ground, or goes down from it (12-25: the launch site, a Kerbin station, a Mun station):
   the station has to stand over the recorded ground, which it does once per pass (every 40 minutes at 200 km over Kerbin). The arrival at the moon
   is fixed first, as always. Then the launch takes the last pass that leaves time for it, or up to 8 passes before that. The ship circles after the dock in the low orbit it flew

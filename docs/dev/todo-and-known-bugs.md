@@ -3034,7 +3034,7 @@ Not timed, or not good:
 
 ---
 
-## LOOP-BACK-AT-ITS-START-AND-ON: a loop that starts docked at a station, visits a moon, comes back to that station and goes on to a second one misses the second by up to 1,900 km [FOUND 2026-12-31 with made-up flights, no game; FIXED 2026-12-31 (1.0.7), lane FFL-193 owed; mission loops, medium]
+## LOOP-BACK-AT-ITS-START-AND-ON: a loop that starts docked at a station, visits a moon, comes back to that station and goes on to a second one misses the second by up to 1,900 km [FOUND 2026-12-31 with made-up flights, no game; FIXED 2026-12-31 (1.0.7), lane FFL-193 `2026-12-31_1440`; mission loops, medium]
 
 - What the player sees: undock from a Kerbin station, dock with one round the Mun or Minmus, come back to the first and go up to a second one round Kerbin, looped. At every launch the ship comes up to an empty place: the second station is 1,232 to 1,900 km away. The same flight as a supply route met it.
 - Cause: a loop goes on from its first station to the next stop, which here is the dock back at the start (a route is told the station it delivers to). That dock had been read with the start already and was added once more (`MissionLoopUnitBuilder.AddNextStation`), so the stops read were as many as the flight has and the last one was never looked for.
