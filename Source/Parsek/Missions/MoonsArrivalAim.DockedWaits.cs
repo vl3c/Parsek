@@ -38,6 +38,8 @@ namespace Parsek
             internal Stay From;
             internal double ClosingRate;
             internal double[] Round;
+            /// <summary>Its moons were near enough to one turn then, and are for so long before and after.</summary>
+            internal double NearAt, NearForSeconds;
             // What one question found out about it so far, for every way in and every window it is asked for: many ways in
             // reach a station at the same instants of its laps, some laps apart. A lap here is counted from the recorded
             // flight on, and Phase is where in it the ship would leave.
@@ -113,6 +115,7 @@ namespace Parsek
             foreach (DockedLeg leg in dockedLegs)
             {
                 leg.InPlace.Clear();
+                leg.NearForSeconds = 0.0;
                 leg.Onwards.Clear();
             }
         }
@@ -398,19 +401,29 @@ namespace Parsek
         private void Look(DockedLeg leg, long phase, ref long lap, List<long> found)
         {
             lapsLeft--;
-            double offset = OffsetAt(leg, phase, lap), apart = SecondsApart(leg, offset, leg.Way.Reach(bends, MoonTour.Prices - 1));
+            double offset = OffsetAt(leg, phase, lap), apart = 0.0;
+            if (!(Math.Abs(offset - leg.NearAt) < leg.NearForSeconds))
+            {
+                apart = SecondsApart(leg, offset, leg.Way.Reach(bends, MoonTour.Prices - 1));
+                if (apart < 0.0)
+                {
+                    leg.NearAt = offset;
+                    leg.NearForSeconds = -apart;
+                }
+            }
             if (!(apart > 0.0) && leg.Way.Tour.StationsAreInPlace(offset, leg.Way.LeftFrom))
                 found.Add(lap);
             lap += Math.Max(1, (long)(apart / leg.From.LapSeconds));
         }
 
         // For at least so long no one turn of the path suits every moon of `leg`: two of them have still so far to come round.
+        // Negative while one does: it does for at least so long before and after.
         private double SecondsApart(DockedLeg leg, double offsetSeconds, double[] reach)
         {
-            double apart = 0.0;
+            double apart = double.NegativeInfinity;
             List<int> only = leg.Way.Only;
             for (int i = 0; i < only.Count; i++)
-                leg.Round[i] = tour.Find(bends.All[only[i]].Moon).RoundSince(bends.All[only[i]].CrossingUT, recordedAt[only[i]], offsetSeconds, out _, out _);
+                leg.Round[i] = RoundSinceRecorded(only[i], offsetSeconds);
             for (int i = 1; i < only.Count; i++)
                 for (int j = 0; j < i; j++)
                     apart = Math.Max(apart, Math.Abs(MoonTour.Near(leg.Round[i] - leg.Round[j])) - reach[only[i]] - reach[only[j]]);

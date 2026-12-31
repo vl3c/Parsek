@@ -3,7 +3,7 @@ id = "FFL-192-two-mun-stations-low-orbit-kerbin-station-loop"
 tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT TO TWO STATIONS ROUND THE MUN, HOME INTO A LOW ORBIT AND ON TO A STATION ROUND KERBIN.
-# AUTHORED 2026-12-31, not flown yet. Flown dry by `ReplayLaneSpecTests` (todo TWO-STATIONS-OF-ONE-MOON).
+# AUTHORED 2026-12-31, GREEN on its first flight 2026-12-31_1323 (426 s). Flown dry by `ReplayLaneSpecTests` (todo TWO-STATIONS-OF-ONE-MOON).
 #
 # In gameplay terms: visit two Mun stations, brake into a low orbit round Kerbin and go up to a station there. Until 1.0.7 the
 # ship had to leave when all three stations stood as recorded at once, every 76 to 207 days. Now it waits docked at each Mun station
