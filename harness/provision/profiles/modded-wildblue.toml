@@ -3,9 +3,9 @@ name = "modded-wildblue"
 baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
 instanceDir = "automation/modded-wildblue"   # created by CLONE
 
-# modded-wildblue = stock-minimal PLUS the Mark One Laboratory Extensions (MOLE), Pathfinder and Mk-33
-# of Wild Blue Industries, the install of the Wild Blue lanes (todos WILD-BLUE-LAB-SCIENCE-TWICE and
-# WILD-BLUE-LOOKS-ON-REPLAYS, owner go 2026-12-28). The first two zips carry the same shared 0WBI* folders, byte for byte, so the [mole] pin
+# modded-wildblue = stock-minimal PLUS the Mark One Laboratory Extensions (MOLE), Pathfinder, Mk-33 and
+# Decals of Wild Blue Industries, the install of the Wild Blue lanes (todos WILD-BLUE-LAB-SCIENCE-TWICE and
+# WILD-BLUE-LOOKS-ON-REPLAYS, owner go 2026-12-28, Decals 2026-12-31). The first two zips carry the same shared 0WBI* folders, byte for byte, so the [mole] pin
 # owns those. Pathfinder's WBIPlayMode.cfg is left out: only the older WildBlueTools reads it.
 # EVERY other key is stock-minimal's: test_provlib.ModdedWildBlueProfileTests asserts it.
 devSourcedMods = [
@@ -27,13 +27,19 @@ reason = "Owner go 2026-12-28: MOLE 1.31.2 with the Wild Blue plugins, pinned in
 name = "Pathfinder"
 required = true
 pin = "pathfinder"
-reason = "Owner go 2026-12-28: Pathfinder 1.45.1, pinned in pins.toml; lanes WBI-1, PP-152 and PP-153."
+reason = "Owner go 2026-12-28: Pathfinder 1.45.1, pinned in pins.toml; lanes WBI-1, PP-152, PP-153 and PP-186."
 
 [[optionalMods]]
 name = "Mk-33"
 required = true
 pin = "mk33"
-reason = "Owner go 2026-12-28: Mk-33 1.3.2, pinned in pins.toml; lanes PP-152 and PP-153."
+reason = "Owner go 2026-12-28: Mk-33 1.3.2, pinned in pins.toml; lanes PP-152, PP-153 and PP-185."
+
+[[optionalMods]]
+name = "Decals"
+required = true
+pin = "decals"
+reason = "Owner go 2026-12-31: Wild Blue Decals 0.5.3, pinned in pins.toml, for Mk-33's tile sets and decals; lane PP-185."
 
 # Same settings as stock-minimal; see that profile for the reasons.
 [settings]

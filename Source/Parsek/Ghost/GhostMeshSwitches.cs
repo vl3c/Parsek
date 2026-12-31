@@ -102,6 +102,8 @@ namespace Parsek
         internal const string KerbetrotterEditorMesh = "ModuleKerbetrotterEditorMesh";
         internal const string WildBlueSubvariants = "WBIModulePartSubvariants";
         internal const string WildBlueDecal = "WBIModuleDecal";
+        /// <summary>Of the mod Decals, whose modules Mk-33 adds to its parts.</summary>
+        internal const string DecalsMeshSwitch = "WBIMeshSwitcher";
         internal const string WildBlueHexTruss = "WBIHexTruss";
         internal const string WildBlueHexPort = "ModuleHexPort";
 
@@ -112,7 +114,7 @@ namespace Parsek
             StarshipEngineSet,
             KerbetrotterMeshHide, KerbetrotterEditorMesh,
             BdFsMeshSwitch, BdFsTextureSwitch2, WildBlueTextureSwitch,
-            WildBlueSubvariants, WildBlueDecal, ModPartModuleTable.WildBlueNameTag, WildBlueHexTruss, WildBlueHexPort, ModPartModuleTable.ElevatorModuleName,
+            WildBlueSubvariants, WildBlueDecal, DecalsMeshSwitch, ModPartModuleTable.DecalsDecal, ModPartModuleTable.WildBlueNameTag, WildBlueHexTruss, WildBlueHexPort, ModPartModuleTable.ElevatorModuleName,
         };
 
         private static readonly char[] SemicolonOnly = { ';' };
@@ -126,7 +128,7 @@ namespace Parsek
             if (partConfig == null) return null;
             GhostSwitchPlan plan = null;
             Dictionary<string, int> seen = null;
-            ConfigNode firstSubvariants = null;
+            ConfigNode firstSubvariants = null, firstSwitcher = null;
             foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
             {
                 string name = module.GetValue("name");
@@ -143,6 +145,8 @@ namespace Parsek
                 else if (name == HabTechUpgrades) AddUpgradeMounts(plan, module, saved, partConfigOf);
                 else if (name == WildBlueSubvariants)
                     AddSubvariant(plan, module, firstSubvariants = firstSubvariants ?? module, saved);
+                else if (name == DecalsMeshSwitch)
+                    AddSwitcher(plan, firstSwitcher = firstSwitcher ?? module, saved);
                 else Add(plan, name, module, saved);
             }
             return plan;
@@ -210,7 +214,10 @@ namespace Parsek
                     AddDecal(plan, config, saved);
                     return true;
                 case ModPartModuleTable.WildBlueNameTag:
-                    AddNameTag(plan, config, saved);
+                    AddSign(plan, name, "nameTagTransforms", "nameTagURL", config, saved);
+                    return true;
+                case ModPartModuleTable.DecalsDecal:
+                    AddSign(plan, name, "decalTransforms", "decalURL", config, saved);
                     return true;
                 case WildBlueHexTruss:
                     AddTruss(plan, config, saved);
@@ -287,14 +294,7 @@ namespace Parsek
             int chosen = IsTrue(saved?.GetValue("variantApplied")) ? ReadIndex("variantIndex", config, saved)
                 : Array.FindIndex(variants, v => v.GetValue("name") == config.GetValue("baseVariant"));
             ConfigNode objects = chosen >= 0 && chosen < variants.Length ? variants[chosen].GetNode("GAMEOBJECTS") : null;
-            if (objects == null) return;
-            var rule = new MeshSwitchRule { ModuleName = WildBlueSubvariants };
-            var hidden = new List<string>();
-            rule.Groups.Add(new List<string>());
-            rule.Groups.Add(hidden);
-            foreach (ConfigNode.Value entry in objects.values)
-                (IsTrue(entry.value) ? rule.Groups[0] : hidden).Add(entry.name.Trim());
-            plan.Meshes.Add(rule);
+            AddListed(plan, WildBlueSubvariants, objects);
         }
 
         /// <summary><c>WBIModuleDecal.OnStart</c> (WildBlueCore in Buffalo 2 1.12.1): the flags or logos of one
@@ -316,17 +316,40 @@ namespace Parsek
             AddShown(plan, WildBlueDecal, reversed, isReversed, true);
         }
 
-        /// <summary><c>WBINameTag.ChangeNameTag</c> (WildBlueTools and WBIWidgets): every object of each listed
-        /// name shown or hidden, with the chosen picture. The mod reads <c>alwaysVisible</c> for its button
-        /// alone.</summary>
-        private static void AddNameTag(GhostSwitchPlan plan, ConfigNode config, ConfigNode saved)
+        /// <summary><c>WBIMeshSwitcher.updateMeshes</c> (Decals 0.5.3): each object the chosen set lists is shown
+        /// or hidden, the first of its name; the others stay. Every module of a part takes the sets of its first
+        /// one, <paramref name="listed"/>, and the config's base set counts for nothing.</summary>
+        private static void AddSwitcher(GhostSwitchPlan plan, ConfigNode listed, ConfigNode saved)
+        {
+            ConfigNode[] sets = listed.GetNodes("VARIANT");
+            int chosen = Math.Max(0, ReadIndex("selectedIndex", listed, saved));
+            AddListed(plan, DecalsMeshSwitch, chosen < sets.Length ? sets[chosen].GetNode("GAMEOBJECTS") : null);
+        }
+
+        private static void AddListed(GhostSwitchPlan plan, string name, ConfigNode objects)
+        {
+            if (objects == null) return;
+            var rule = new MeshSwitchRule { ModuleName = name };
+            var hidden = new List<string>();
+            rule.Groups.Add(new List<string>());
+            rule.Groups.Add(hidden);
+            foreach (ConfigNode.Value entry in objects.values)
+                (IsTrue(entry.value) ? rule.Groups[0] : hidden).Add(entry.name.Trim());
+            plan.Meshes.Add(rule);
+        }
+
+        /// <summary><c>WBINameTag.ChangeNameTag</c> (WildBlueTools and WBIWidgets) and
+        /// <c>WBIDecal.ChangeDecal</c> (Decals 0.5.3), one code under two names: every object of each listed name
+        /// shown or hidden, with the chosen picture. The mod reads <c>alwaysVisible</c> for its button alone.</summary>
+        private static void AddSign(GhostSwitchPlan plan, string name, string listField, string pictureField,
+            ConfigNode config, ConfigNode saved)
         {
             bool shown = IsTrue(saved?.GetValue("isVisible") ?? config.GetValue("isVisible"));
-            string picture = saved?.GetValue("nameTagURL") ?? config.GetValue("nameTagURL");
-            foreach (string target in Names(config.GetValue("nameTagTransforms"), SemicolonOnly, null))
+            string picture = saved?.GetValue(pictureField) ?? config.GetValue(pictureField);
+            foreach (string target in Names(config.GetValue(listField), SemicolonOnly, null))
             {
-                AddShown(plan, ModPartModuleTable.WildBlueNameTag, target, shown, true);
-                if (!string.IsNullOrEmpty(picture)) AddTexture(plan, ModPartModuleTable.WildBlueNameTag, target, true, "_MainTex", picture, false);
+                AddShown(plan, name, target, shown, true);
+                if (!string.IsNullOrEmpty(picture)) AddTexture(plan, name, target, true, "_MainTex", picture, false);
             }
         }
 

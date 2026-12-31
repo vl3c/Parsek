@@ -430,7 +430,7 @@ Phase 0 is implemented (branch `vessel-naming-sync`); the Change column states w
 | `GhostPlaybackEngine.LogUnitTransitionIfChanged` watch handoff | prefers members with the watched name | done: `GhostPlaybackLogic.IsSameWatchedVessel` over the new `IPlaybackTrajectory.RecordedVesselGuid` (chain members share the guid); name only when a guid is unknown | low (camera) |
 | `PostLoadStripper.FindTreeNameCollisions` | name collision warning | kept as a diagnostic | none (log) |
 | `ParsekScenario.MatchesVessel`: `UpdateRecordingsForTerminalEvent`, `HasPendingLedgerRecordingForVessel`, `RecoveryDispatchScope.ResolveOwner` | name REQUIRED, then pid / guid | done (`ClassifyVesselMatch`): a known pid that differs never matches; two known guids decide alone (equal = match under any name); the name only when a guid is unknown | high: a renamed vessel's recovery misses the Recovered stamp and its recovery-cost actions |
-| `LedgerOrchestrator.PickRecoveryRecordingId` | name fallback after guid | no change needed: already identity first (launch guid, then genuine spawn pid); the name walk runs only when neither reaches a recording and is guid-filtered, so with a known live guid it admits only guid-less recordings | medium |
+| `LedgerOrchestrator.PickRecoveryRecordingId` | name fallback after guid | no change needed: already identity first (launch guid, then genuine spawn pid, since 2026-12-31 then the ship's own Spawn or Resume link row); the name walk runs only when neither reaches a recording and is guid-filtered, so with a known live guid it admits only guid-less recordings | medium |
 | `LedgerRolloutAdoption.cs:229`, `:688` | name + site when pid is 0 | keep (history, legacy only) | low |
 
 ### 7.10 Mission names and TreeName

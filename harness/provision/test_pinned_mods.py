@@ -1022,6 +1022,8 @@ class PinnedModArtifactTests(unittest.TestCase):
                            ["WildBlueIndustries/001KerbalActuators", "WildBlueIndustries/Pathfinder"]),
             "mk33": ("1.3.2", "b4f4e72b291a41c3d51856f5755d1744df92b45859429bbcc89be8a28871eb30",
                      ["WildBlueIndustries/Mk-33"]),
+            "decals": ("0.5.3", "a5c991c81e08f1118b8263b4b61996e519862d68bead4af22370a7519f97e773",
+                       ["WildBlueIndustries/Decals"]),
         }
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         for key, (version, sha, folders) in want.items():

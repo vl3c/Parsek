@@ -252,17 +252,25 @@ namespace Parsek
 
                 ReFlyHoldEntry entry = null;
                 bool matched = false;
+                string putBackFrom = VesselLaunchIdentity.PutBackFromGuid(guid);
                 for (int r = 0; hasRecordings && r < committedRecordings.Count; r++)
                 {
                     Recording rec = committedRecordings[r];
                     if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) continue;
-                    if (!VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(rec, pid, guid)) continue;
-                    matched = true;
-
                     double claimUT;
                     string evidence;
-                    if (!TryFirstFutureUse(rec, ledgerActions, rewindUT, out claimUT, out evidence))
+                    if (!VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(rec, pid, guid))
+                    {
+                        if (!IsPutBackShipGoneLater(rec, pid, putBackFrom, ledgerActions, rewindUT,
+                                out claimUT, out evidence))
+                            continue;
+                    }
+                    else if (!TryFirstFutureUse(rec, ledgerActions, rewindUT, out claimUT, out evidence))
+                    {
+                        matched = true;
                         continue;
+                    }
+                    matched = true;
                     if (evidence == EvidenceFlies && fliesReplays != null && !fliesReplays(rec))
                     {
                         fliesNotReplayed++;
@@ -383,16 +391,20 @@ namespace Parsek
         {
             var result = new List<string>();
             if (pid == 0u || double.IsNaN(rewindUT) || double.IsInfinity(rewindUT)) return result;
+            string putBackFrom = VesselLaunchIdentity.PutBackFromGuid(guid);
             if (committedRecordings != null)
             {
                 for (int r = 0; r < committedRecordings.Count; r++)
                 {
                     Recording rec = committedRecordings[r];
                     if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) continue;
-                    if (!VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(rec, pid, guid)) continue;
                     double claimUT;
                     string evidence;
-                    if (!TryFirstFutureUse(rec, ledgerActions, rewindUT, out claimUT, out evidence)) continue;
+                    bool used = VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(rec, pid, guid)
+                        ? TryFirstFutureUse(rec, ledgerActions, rewindUT, out claimUT, out evidence)
+                        : IsPutBackShipGoneLater(rec, pid, putBackFrom, ledgerActions, rewindUT,
+                            out claimUT, out evidence);
+                    if (!used) continue;
                     if (evidence == EvidenceFlies && fliesReplays != null && !fliesReplays(rec)) continue;
                     if (!result.Contains(rec.RecordingId)) result.Add(rec.RecordingId);
                 }
@@ -912,6 +924,24 @@ namespace Parsek
                 return "hold-live";
             }
             return hasRewindSaveCopy ? "restore" : "no-snapshot";
+        }
+
+        /// <summary>
+        /// Pure: is the survivor the ship Parsek put back after <paramref name="rec"/>'s flight
+        /// (<see cref="VesselLaunchIdentity.LiveVesselIsPutBackShipOf"/>), recovered or terminated
+        /// after <paramref name="rewindUT"/>? The row names that flight, so without this the ship
+        /// would stand real before its own recovery and could be recovered, and paid, again. A
+        /// flight still ahead is not its use: the strip and the replay see to that copy.
+        /// </summary>
+        private static bool IsPutBackShipGoneLater(
+            Recording rec, uint pid, string putBackFrom, IReadOnlyList<GameAction> ledgerActions,
+            double rewindUT, out double claimUT, out string evidence)
+        {
+            claimUT = double.NaN;
+            evidence = null;
+            return VesselLaunchIdentity.LiveVesselIsPutBackShipOf(rec, pid, putBackFrom)
+                && !(rec.EndUT > rewindUT)
+                && TryFirstFutureUse(rec, ledgerActions, rewindUT, out claimUT, out evidence);
         }
 
         /// <summary>

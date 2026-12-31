@@ -416,6 +416,72 @@ namespace Parsek.Tests
             Assert.All(plan.Textures, t => Assert.Equal(("_MainTex", "Squad/Flags/default"), (t.ShaderProperty, t.TexturePath)));
         }
 
+        // ------------------------------------------------------------- the mod Decals
+
+        private static ConfigNode Mk33WingConfig() => Node("MODULE", "name=WBIMeshSwitcher|baseVariant=tilesWhite",
+            Node("VARIANT", "name=darkWing", Node("GAMEOBJECTS", "wingMesh=true|tilesLeft=false|tilesRight=false")),
+            Node("VARIANT", "name=tilesLeft", Node("GAMEOBJECTS", "wingMesh=false|tilesLeft=true|tilesRight=false")),
+            Node("VARIANT", "name=tilesWhite", Node("GAMEOBJECTS", "wingMesh=false|tilesLeft=false|tilesRight=true")));
+
+        // catches: an Mk-33 wing with every tile set at once. The mod starts at the first set, whatever the config's base is.
+        [Theory]
+        [InlineData("", "wingMesh,other")]
+        [InlineData("selectedIndex=-1", "wingMesh,other")]
+        [InlineData("selectedIndex=1", "tilesLeft,other")]
+        [InlineData("selectedIndex=2", "tilesRight,other")]
+        [InlineData("selectedIndex=3", "wingMesh,tilesLeft,tilesRight,other")]
+        public void AWingWithTileSets_ShowsTheChosenOne(string saved, string expected)
+        {
+            GhostSwitchPlan plan = GhostMeshSwitches.Resolve(
+                Part(Mk33WingConfig()), Part(Node("MODULE", "name=WBIMeshSwitcher|" + saved)));
+            Assert.Equal(expected, Shows(plan, "wingMesh", "tilesLeft", "tilesRight", "other"));
+            Assert.All(plan.Meshes, m => Assert.False(m.EveryMatch));
+        }
+
+        [Fact]
+        public void ASecondTileSwitch_TakesTheFirstOnesSets()
+            => Assert.Equal("tilesRight", Shows(GhostMeshSwitches.Resolve(
+                Part(Mk33WingConfig(), Node("MODULE", "name=WBIMeshSwitcher",
+                    Node("VARIANT", "name=a", Node("GAMEOBJECTS", "tilesRight=false")))),
+                Part(Node("MODULE", "name=WBIMeshSwitcher|selectedIndex=0"),
+                    Node("MODULE", "name=WBIMeshSwitcher|selectedIndex=2"))), "wingMesh", "tilesLeft", "tilesRight"));
+
+        // catches: the decals of a wing drawn although they are switched off, or in the model's own picture.
+        [Theory]
+        [InlineData("isVisible=True", "leftFlag,rightFlag,hull")]
+        [InlineData("isVisible=False", "hull")]
+        [InlineData("", "leftFlag,rightFlag,hull")]
+        public void ADecal_ShowsWhenSwitchedOnWithItsPicture(string saved, string expected)
+        {
+            GhostSwitchPlan plan = GhostMeshSwitches.Resolve(
+                Part(Node("MODULE", "name=WBIDecal|decalTransforms=leftFlag;rightFlag|isVisible=true")),
+                Part(Node("MODULE", "name=WBIDecal|decalURL=Squad/Flags/default|" + saved)));
+            Assert.Equal(expected, Shows(plan, "leftFlag", "rightFlag", "hull"));
+            Assert.Equal(new[] { "leftFlag", "rightFlag" }, plan.Textures.Select(t => t.ObjectName));
+            Assert.All(plan.Textures, t => Assert.Equal(("_MainTex", "Squad/Flags/default"), (t.ShaderProperty, t.TexturePath)));
+            Assert.All(plan.Meshes, m => Assert.True(m.EveryMatch));
+        }
+
+        private sealed class DecalStub : PartModule
+        {
+            public bool isVisible = true;
+            public string decalTransforms = "leftFlag;rightFlag";
+        }
+
+        [Fact]
+        public void ADecalSwitchedInFlight_IsOnePoseOverAllItsObjects()
+        {
+            var decal = Module<DecalStub>(ModPartModuleTable.DecalsDecal);
+            decal.isVisible = true;
+            decal.decalTransforms = "leftFlag;rightFlag";
+            ModPoseRow row = ModPartModuleTable.RowsOf(ModPartModuleTable.DecalsDecal).Single().poses.Single();
+            Assert.False(row.firstMatch);
+            Assert.False(row.automatic);
+            Assert.Equal(new[] { "", "leftFlag+rightFlag" }, ModPartPoses.ModuleGroups(row, decal).Select(g => string.Join("+", g)));
+            Assert.Equal(1f, ModPartPoses.ParseTarget(ModPartMember.ReadText(decal, row.targetField)));
+            Assert.Equal(0f, ModPartPoses.ReadSaved(row, Node("MODULE", "name=WBIDecal|isVisible=False")));
+        }
+
         private sealed class NameTagStub : PartModule
         {
             public bool isVisible;

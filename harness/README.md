@@ -2298,8 +2298,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   PP-156 only), then `modded-funding` (stock-minimal plus State Funding,
   Bureaucracy and Mission Controller 3, operator lane FMP-1 only), then `modded-paint`
   (modded-restock plus Textures Unlimited and ReStock Recolour, operator lanes PP-142 / PP-143 / PP-157 /
-  PP-158 only), then `modded-wildblue` (stock-minimal plus MOLE, Pathfinder and Mk-33,
-  operator lanes WBI-1, PP-152, PP-153 and PP-155 only), then `modded-buffalo` (stock-minimal plus Buffalo 2, DSEV and Airships,
+  PP-158 only), then `modded-wildblue` (stock-minimal plus MOLE, Pathfinder, Mk-33 and Decals,
+  operator lanes WBI-1, PP-152, PP-153, PP-155, PP-185 and PP-186 only), then `modded-buffalo` (stock-minimal plus Buffalo 2, DSEV and Airships,
   operator lanes PP-159 to PP-161 only), then `modded-pbr` (modded-restock plus ReStockPBR with Technicolor,
   operator lanes PP-113 / PP-114 only), then `modded-scrapyard`
   (stock-tree plus ScrapYard, operator lane PP-170 only), then `modded-jnsq` (stock-minimal with JNSQ's planets,

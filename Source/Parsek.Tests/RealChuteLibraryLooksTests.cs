@@ -559,7 +559,7 @@ namespace Parsek.Tests
             Assert.Equal(2, RealChuteEditorDefaults.AuthorModuleNode(pcm, state, new Vector3(1f, 0.5f, 1f)));
 
             Assert.Equal("True", pcm.GetValue("initiated"));
-            Assert.Equal("1,0.5,1", pcm.GetValue("originalSize"));
+            Assert.Equal("(1, 0.5, 1)", pcm.GetValue("originalSize"));
             Assert.Equal("0", pcm.GetValue("size"));
             Assert.Equal("0", pcm.GetValue("lastSize"));
             Assert.Equal("3", pcm.GetValue("caseId"));
