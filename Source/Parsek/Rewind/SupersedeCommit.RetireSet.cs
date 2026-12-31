@@ -269,7 +269,7 @@ namespace Parsek
         /// re-recorded by the replacement flight from its own events. The complete list:
         /// <c>KerbalAssignment</c> ending <c>Dead</c> / <c>Aboard</c> / <c>Unknown</c>,
         /// <c>ReputationPenalty</c> from <c>KerbalDeath</c> / <c>Other</c>,
-        /// <c>FacilityDestruction</c> and <c>VesselDestroyed</c> (a ship the flight destroyed).
+        /// <c>FacilityDestruction</c> <c>VesselDestroyed</c> and <c>VesselDamaged</c> (a ship the flight destroyed or hit).
         /// Every other row in a retire set is a SEALING row when
         /// the replay counts it (<see cref="SelectSealingRows"/>, 3.15 item 10), including
         /// any type or source added later until it is reviewed into this list (the default
@@ -301,6 +301,7 @@ namespace Parsek
                     }
                 case GameActionType.FacilityDestruction:
                 case GameActionType.VesselDestroyed:
+                case GameActionType.VesselDamaged:
                     return true;
                 default:
                     return false;

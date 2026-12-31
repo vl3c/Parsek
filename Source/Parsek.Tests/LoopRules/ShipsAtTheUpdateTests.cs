@@ -57,6 +57,14 @@ namespace Parsek.Tests.LoopRules
                 Stop.Orbit("Kerbin", 100e3, 30), Stop.Orbit("Jool", 2000e3, 3) },
         };
 
+        // Its first wait is counted by the laps it flew since 1.0.7 (RetouchedFlights.LeaveTheFirstOrbitAtOnce): the timing of a tour changed for another reason too.
+        private const string LapsAnew = "Duna and home, laps counted anew";
+        private static Stop[] WaitsThenDunaAndHome(double stay) => new[]
+        {
+            Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit("Kerbin", 100e3, 400), Stop.Orbit("Duna", 80e3, 3), Stop.Ground("Duna", waitSeconds: stay), Stop.Orbit("Duna", 80e3, 3),
+            Stop.Ground("Kerbin"),
+        };
+
         // The intervals: Auto, the one a mission is made with, and four set by hand, three of them as parts of the flight.
         private static readonly double[] Intervals = { 0.0, 10.0, 9000.0, 0.6, 0.15, 1.7 };
 
@@ -65,6 +73,7 @@ namespace Parsek.Tests.LoopRules
         {
             (Func<double, Stop[]> stops, int lander) = trip == "long round the Mun" ? (LongRoundTheMun, 2)
                 : trip == "round Kerbin" ? (RoundKerbin, 2)
+                : trip == LapsAnew ? (WaitsThenDunaAndHome, 3)
                 : trip.StartsWith("home dock, ", StringComparison.Ordinal) ? (DocksAtHome[trip.Substring(11)], trip == "home dock, Jool" ? 1 : 2) : MotherShipTests.Trips[trip.Split(',')[0]];
             double stay = trip.StartsWith("Duna", StringComparison.Ordinal) || trip == "round Kerbin" ? 3600.0
                 : MotherShip.StayToMeet(stops, lander, 3600.0, s => FlightForge.Forge(world, ForgedFlights.FromUT, s));
@@ -74,6 +83,8 @@ namespace Parsek.Tests.LoopRules
             LandingCompanionTests.CloseIn(world,
                 f.Committed.Single(r => r.VesselPersistentId == MotherShip.LanderPid && r.TerminalStateValue == TerminalState.Docked),
                 f.Committed.Single(r => r.RecordingId == f.WaitingRowId), m.DockUT - 300.0, m.DockUT);
+            if (trip == LapsAnew)
+                RetouchedFlights.LeaveTheFirstOrbitAtOnce(f);
             // A decoupler lets it go: an undock in a flight that begins in orbit may leave a station, and here does so
             // only where the flight goes from station to station.
             foreach (BranchPoint b in f.Tree.BranchPoints.Where(b => b.Type == BranchPointType.Undock && !trip.StartsWith("A ", StringComparison.Ordinal)))
@@ -193,13 +204,16 @@ namespace Parsek.Tests.LoopRules
         // catches: the recorded flight's ship or the second one gone at the update (todo LOOP-TOUR-HAND-OVER-DROPS-COPIES), or
         // the run of a tour that never flew drawn instead; and a loop that goes on with one ship.
         [Theory]
-        [InlineData(0.05, 2)]
-        [InlineData(0.4, 1)]
-        [InlineData(0.85, 2)]
-        [InlineData(0.99, 2)]
-        public void AFlightThereAndBack_ThatWaitedForItsOwnLander_FliesItsRunToTheEnd_AndThenAShipInEveryWindow(double share, int underWay)
+        [InlineData("Duna and home", 0.05, 2)]
+        [InlineData("Duna and home", 0.4, 1)]
+        [InlineData("Duna and home", 0.85, 2)]
+        [InlineData("Duna and home", 0.99, 2)]
+        [InlineData(LapsAnew, 0.05, 2)]
+        [InlineData(LapsAnew, 0.4, 1)]
+        [InlineData(LapsAnew, 0.85, 2)]
+        [InlineData(LapsAnew, 0.99, 2)]
+        public void AFlightThereAndBack_ThatWaitedForItsOwnLander_FliesItsRunToTheEnd_AndThenAShipInEveryWindow(string trip, double share, int underWay)
         {
-            const string trip = "Duna and home";
             double lasts = Fly(trip);
             Recording own = RecordingStore.CommittedRecordings.Single(r => r.VesselPersistentId == MotherShip.LanderPid && r.TerminalStateValue == TerminalState.Docked);
             world.AddStation(own.VesselPersistentId, own.RecordedVesselGuid, own.VesselName, RecordingStore.CommittedRecordings.Where(r => r.VesselPersistentId != MotherShip.LanderPid)
@@ -208,8 +222,10 @@ namespace Parsek.Tests.LoopRules
             Assert.True(l.Refusal == null, l.Refusal);
             Assert.Equal(2, l.Ships);
             double onUT = l.Mission.LoopAnchorUT;
-            LoopFlight old = AsItWas(l, false, onUT, onUT + 12.0 * lasts);
-            Assert.NotNull(old.Unit.EarlierRun?.Unit.ReaimPlan);
+            // The loop before the update knows its second ship by the run that one has when the update comes.
+            LoopFlight old = Enumerable.Range(0, 8).Select(i => AsItWas(l, false, onUT, onUT + (12.0 + 0.125 * i) * lasts))
+                .First(before106 => Enumerable.Range(0, before106.Ships).All(ship => before106.EveryShip[ship].EarlierRun != null));
+            Assert.NotNull(old.Unit.EarlierRun.Unit.ReaimPlan);
             double loadUT = GhostPlaybackLogic.NextLoopLaunchUT(old.Unit, onUT + 3.0 * lasts) + share * lasts;
 
             LoopFlight now = At(l, onUT, loadUT, loadUT);

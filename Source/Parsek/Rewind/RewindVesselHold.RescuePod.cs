@@ -12,7 +12,9 @@ namespace Parsek
     /// flight scene draws its hold ghost until the pickup. No committed recording flies it, so
     /// nothing would bring it back; once the clock reaches the pickup it returns as the real,
     /// empty derelict the committed timeline left behind: the rewind save's copy of it, with the
-    /// same identity, minus every kerbal a committed rescue took out of it.
+    /// same identity, minus every kerbal a committed rescue took out of it. A ship another flight
+    /// damages later (<see cref="ReFlyInvokeHold.CollectDamageClaims"/>) is held and put back the same
+    /// way at its last hit, minus the parts it lost (flight recorder design 12.9.6).
     /// </summary>
     internal static partial class RewindVesselHold
     {
@@ -44,6 +46,106 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Is <paramref name="hold"/> held for later damage to the ship of <paramref name="rec"/>? Its
+        /// entry names the ship's own recording; a pure rescue hold names the rescuer's flight. A
+        /// recording with no launch guid (an old one) is told by its pid.
+        /// </summary>
+        internal static bool IsDamageHoldOf(Hold hold, Recording rec)
+        {
+            return IsRescueHold(hold) && rec != null && !string.IsNullOrEmpty(rec.RecordingId)
+                && string.Equals(hold.Entry.RecordingId, rec.RecordingId, StringComparison.Ordinal)
+                && (VesselLaunchIdentity.LiveVesselIsShipOfRecording(rec, hold.Entry.Pid, hold.Entry.LaunchGuid)
+                    || (VesselLaunchIdentity.NormalizeGuid(rec.RecordedVesselGuid) == null
+                        && rec.VesselPersistentId != 0u && rec.VesselPersistentId == hold.Entry.Pid));
+        }
+
+        /// <summary>
+        /// Does a hold of <see cref="Holds"/> put back the damaged ship of <paramref name="rec"/>? The
+        /// recording's own end spawn is refused as long as it does.
+        /// </summary>
+        internal static bool HoldsDamagedShipOf(Recording rec)
+        {
+            for (int i = 0; i < holds.Count; i++)
+                if (IsDamageHoldOf(holds[i], rec)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Moves the end of every hold for later damage to the ship's last hit as the ledger has it now
+        /// (<paramref name="lastHitUT"/>, NaN for none): a hold a save carried can be older than a hit a
+        /// later flight did. Never moves one earlier. Returns how many moved.
+        /// </summary>
+        internal static int ExtendDamageHolds(Func<string, Recording> recordingOf, Func<Recording, double> lastHitUT)
+        {
+            int moved = 0;
+            for (int i = 0; recordingOf != null && lastHitUT != null && i < holds.Count; i++)
+            {
+                if (!IsRescueHold(holds[i])) continue;
+                Recording ship = recordingOf(holds[i].Entry.RecordingId);
+                if (!IsDamageHoldOf(holds[i], ship)) continue;
+                double ut = lastHitUT(ship);
+                if (!(ut > holds[i].Entry.FirstClaimUT)) continue;
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "Damaged ship held on to a later hit: '{0}' pid={1} rec={2} fromUT={3:F1} hitUT={4:F1}",
+                    holds[i].VesselName ?? "(unnamed)", holds[i].Entry.Pid, ship.RecordingId,
+                    holds[i].Entry.FirstClaimUT, ut));
+                holds[i].Entry.FirstClaimUT = ut;
+                moved++;
+            }
+            return moved;
+        }
+
+        /// <summary>
+        /// The rescue-evidence holds of <paramref name="carried"/> with the date and recording the
+        /// classifier gives their ship now (<paramref name="uses"/>, by pid): the ship can have been hit
+        /// since the hold was made. A later date only.
+        /// </summary>
+        internal static void RefreshCarriedDates(IReadOnlyList<Hold> carried, IReadOnlyList<ReFlyHoldEntry> uses)
+        {
+            for (int i = 0; carried != null && uses != null && i < carried.Count; i++)
+            {
+                if (!IsRescueHold(carried[i])) continue;
+                for (int u = 0; u < uses.Count; u++)
+                {
+                    if (uses[u] == null || !uses[u].LaterDamage || uses[u].Pid != carried[i].Entry.Pid) continue;
+                    carried[i].Entry.RecordingId = uses[u].RecordingId;
+                    carried[i].Entry.FirstClaimUT = Math.Max(carried[i].Entry.FirstClaimUT, uses[u].FirstClaimUT);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The copy a due hold puts back: <paramref name="held"/> without the parts
+        /// <paramref name="lostUids"/> names (the flightID a part has or the one it was launched with,
+        /// <paramref name="originalUid"/>: a ship Parsek once put back has new ones). The held snapshot
+        /// stays whole. When the parts cannot be taken out the whole ship is put back, with a Warn.
+        /// </summary>
+        internal static ConfigNode BuildDamagedCopy(
+            Hold hold, ICollection<uint> lostUids, Func<uint, uint> originalUid, out int removed)
+        {
+            removed = 0;
+            ConfigNode held = hold?.Snapshot;
+            if (held == null || lostUids == null || lostUids.Count == 0)
+                return held;
+            ConfigNode copy = held.CreateCopy();
+            string about = string.Format(ic, "'{0}' pid={1} rec={2} hitUT={3:F1} lostIds={4}",
+                hold.VesselName ?? "(unnamed)", hold.Entry?.Pid ?? 0u, hold.Entry?.RecordingId ?? "(none)",
+                hold.Entry?.FirstClaimUT ?? double.NaN, lostUids.Count);
+            if (!SnapshotPartRemoval.TryRemoveParts(copy,
+                    uid => lostUids.Contains(uid) || (originalUid != null && lostUids.Contains(originalUid(uid))),
+                    out removed, out string reason))
+            {
+                removed = 0;
+                ParsekLog.Warn(Tag, "Held ship is put back whole, its lost parts could not be taken out: "
+                    + about + " reason=" + (reason ?? "(none)"));
+                return held;
+            }
+            ParsekLog.Info(Tag, string.Format(ic, "Held ship stripped of its lost parts: {0} removed={1} of={2}",
+                about, removed, held.GetNodes("PART").Length));
+            return copy;
+        }
+
+        /// <summary>
         /// Pure: the kerbals seated in <paramref name="snapshot"/> (its PART <c>crew</c> values)
         /// that <paramref name="isRescued"/> names, the crew the released derelict leaves out.
         /// </summary>
@@ -70,7 +172,10 @@ namespace Parsek
         /// failed spawn is logged once and never retried every frame. A pod
         /// <paramref name="alreadyInWorld"/> names is not spawned; its hold only goes. A pod
         /// <paramref name="waitsForParts"/> names keeps its hold and is not asked again in this
-        /// session (S14-G1). Returns how many spawned.
+        /// session (S14-G1). <paramref name="isDamagedShip"/> tells a hold for later damage, whose lines
+        /// name it so; <paramref name="onStands"/> gets every hold whose ship stands in the world now,
+        /// with its pid, BEFORE the hold goes: from then on only the recording's own spawn claim keeps
+        /// its end spawn from a second ship. Returns how many spawned.
         /// </summary>
         internal static int ReleaseDueRescuePods(
             double nowUT,
@@ -78,7 +183,9 @@ namespace Parsek
             Action<uint> prepare,
             Func<Hold, HashSet<string>, uint> spawn,
             Func<Hold, bool> alreadyInWorld = null,
-            Func<Hold, bool> waitsForParts = null)
+            Func<Hold, bool> waitsForParts = null,
+            Func<Hold, bool> isDamagedShip = null,
+            Action<Hold, uint> onStands = null)
         {
             IReadOnlyList<Hold> holds = Holds;
             if (spawn == null || !HasDueRescuePod(holds, nowUT)) return 0;
@@ -91,6 +198,8 @@ namespace Parsek
             {
                 Hold hold = due[i];
                 uint pid = hold.Entry.Pid;
+                bool damaged = isDamagedShip != null && isDamagedShip(hold);
+                string dateName = damaged ? "hitUT" : "pickupUT";
                 if (alreadyInWorld != null && alreadyInWorld(hold))
                 {
                     // The loaded world already holds the vessel (a save written after an
@@ -99,10 +208,11 @@ namespace Parsek
                     present++;
                     prepare?.Invoke(pid);
                     ParsekLog.Info(RewindVesselHold.Tag, string.Format(ic,
-                        "Rescue pod release skipped: '{0}' pid={1} guid={2} is already in the loaded world; " +
-                        "the hold is dropped and nothing spawns (pickupUT={3:F1} nowUT={4:F1})",
+                        "{5} release skipped: '{0}' pid={1} guid={2} is already in the loaded world; " +
+                        "the hold is dropped and nothing spawns ({6}={3:F1} nowUT={4:F1})",
                         hold.VesselName ?? "(unnamed)", pid, hold.Entry.LaunchGuid ?? "(none)",
-                        hold.Entry.FirstClaimUT, nowUT));
+                        hold.Entry.FirstClaimUT, nowUT, damaged ? "Damaged ship" : "Rescue pod", dateName));
+                    if (damaged) onStands?.Invoke(hold, pid);
                     Remove(pid, "rescue-pod-already-in-world");
                     continue;
                 }
@@ -122,7 +232,8 @@ namespace Parsek
                 catch (Exception ex)
                 {
                     ParsekLog.Warn(RewindVesselHold.Tag, string.Format(ic,
-                        "Rescue pod release: spawn of pid={0} threw {1}: {2}", pid, ex.GetType().Name, ex.Message));
+                        "{3} release: spawn of pid={0} threw {1}: {2}", pid, ex.GetType().Name, ex.Message,
+                        damaged ? "Damaged ship" : "Rescue pod"));
                     spawnedPid = 0u;
                 }
                 string crewText = leftOut.Count > 0 ? string.Join(",", new List<string>(leftOut).ToArray()) : "(none)";
@@ -130,20 +241,25 @@ namespace Parsek
                 {
                     released++;
                     ParsekLog.Info(RewindVesselHold.Tag, string.Format(ic,
-                        "Rescue pod released as its empty derelict: '{0}' pid={1} spawnedPid={2} pickupUT={3:F1} " +
+                        "{7}: '{0}' pid={1} spawnedPid={2} {8}={3:F1} " +
                         "nowUT={4:F1} crewLeftOut={5} recording={6}",
                         hold.VesselName ?? "(unnamed)", pid, spawnedPid, hold.Entry.FirstClaimUT, nowUT,
-                        crewText, hold.Entry.RecordingId ?? "(none)"));
+                        crewText, hold.Entry.RecordingId ?? "(none)",
+                        damaged ? "Damaged ship put back after the hit" : "Rescue pod released as its empty derelict",
+                        dateName));
+                    if (damaged) onStands?.Invoke(hold, spawnedPid);
                 }
                 else
                 {
                     failed++;
                     ParsekLog.Warn(RewindVesselHold.Tag, string.Format(ic,
-                        "Rescue pod release failed: '{0}' pid={1} pickupUT={2:F1} crewLeftOut={3}; the hold is " +
-                        "dropped and the derelict is not brought back",
-                        hold.VesselName ?? "(unnamed)", pid, hold.Entry.FirstClaimUT, crewText));
+                        "{4} release failed: '{0}' pid={1} {5}={2:F1} crewLeftOut={3}; the hold is " +
+                        "dropped and the {6} is not brought back",
+                        hold.VesselName ?? "(unnamed)", pid, hold.Entry.FirstClaimUT, crewText,
+                        damaged ? "Damaged ship" : "Rescue pod", dateName, damaged ? "ship" : "derelict"));
                 }
-                Remove(pid, spawnedPid != 0u ? "rescue-pod-released" : "rescue-pod-release-failed");
+                Remove(pid, (damaged ? "damaged-ship-" : "rescue-pod-")
+                    + (spawnedPid != 0u ? "released" : "release-failed"));
             }
             ParsekLog.Info(RewindVesselHold.Tag, string.Format(ic,
                 "Rescue pod release pass: due={0} released={1} alreadyInWorld={2} failed={3} waitForParts={4} nowUT={5:F1}",
@@ -166,12 +282,14 @@ namespace Parsek
             IReadOnlyList<(uint pid, string guid)> world,
             Action<uint> prepare,
             Func<Hold, HashSet<string>, uint> spawn,
-            Func<Hold, bool> waitsForParts = null)
+            Func<Hold, bool> waitsForParts = null,
+            Func<Hold, bool> isDamagedShip = null,
+            Action<Hold, uint> onStands = null)
         {
             if (rewindPending || !HasDueRescuePod(Holds, nowUT)) return 0;
             HashSet<string> rescued = CollectRescuedByUT(ledgerActions, nowUT);
             return ReleaseDueRescuePods(nowUT, rescued.Contains, prepare, spawn,
-                hold => IsHeldVesselInWorld(hold?.Entry, world), waitsForParts);
+                hold => IsHeldVesselInWorld(hold?.Entry, world), waitsForParts, isDamagedShip, onStands);
         }
 
         /// <summary>
@@ -408,6 +526,36 @@ namespace Parsek
                     continue;
                 }
                 result.Add(h);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: <paramref name="carried"/> without every hold for later damage whose ship
+        /// (<paramref name="damagedShipOf"/>, null for any other hold) flies its own recording again after
+        /// the landing (<paramref name="replays"/>): that recording shows the ship, its end spawn waits for
+        /// the hit and leaves the lost parts out, and a hold kept beside it would show the ship before it
+        /// was launched. The pid cannot tell (<see cref="DropRescueHoldsTheFutureUses"/>): a ship Parsek
+        /// once put back has another one than its recording.
+        /// </summary>
+        internal static List<Hold> DropDamageHoldsTheirFlightBringsBack(
+            IReadOnlyList<Hold> carried, double landingUT, Func<Hold, Recording> damagedShipOf,
+            Func<Recording, bool> replays)
+        {
+            var result = new List<Hold>();
+            for (int i = 0; carried != null && i < carried.Count; i++)
+            {
+                Recording ship = damagedShipOf(carried[i]);
+                if (ship != null && landingUT < ship.EndUT && replays(ship))
+                {
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "Carried hold of a damaged ship dropped: '{0}' pid={1} rec={2} hitUT={3:F1}: its own flight " +
+                        "replays after the landing at {4:F1} and brings it back",
+                        carried[i].VesselName ?? "(unnamed)", carried[i].Entry.Pid, ship.RecordingId,
+                        carried[i].Entry.FirstClaimUT, landingUT));
+                    continue;
+                }
+                result.Add(carried[i]);
             }
             return result;
         }

@@ -3247,7 +3247,8 @@ namespace Parsek
                         && !RecordingStore.RewindUTAdjustmentPending,
                     currentUT: currentUT,
                     recordingEndUT: rec.EndUT,
-                    alreadyAttempted: attempted))
+                    alreadyAttempted: attempted)
+                || (!attempted && WaitsForDamageAtKsc(recIdx, rec, currentUT)))
                 return;
 
             ParsekLog.Info("KSCSpawn",
@@ -3257,6 +3258,22 @@ namespace Parsek
                 + " endUT=" + rec.EndUT.ToString("F2", CultureInfo.InvariantCulture)
                 + " (the first run of a looping recording is real; later cycles stay ghost-only)");
             TrySpawnAtRecordingEnd(recIdx, rec, loopFirstRun: true);
+        }
+
+        /// <summary>
+        /// Does the end spawn wait for another flight's hit on the ship
+        /// (<see cref="GhostPlaybackLogic.TryRejectSpawnBeforeDamage"/>)? Asked before the per-scene
+        /// attempt latch, which stays unused until the wait is over.
+        /// </summary>
+        internal static bool WaitsForDamageAtKsc(int recIdx, Recording rec, double currentUT)
+        {
+            if (!GhostPlaybackLogic.TryRejectSpawnBeforeDamage(rec, currentUT, out string why))
+                return false;
+            ParsekLog.VerboseRateLimited("KSCSpawn", "waits-for-damage|" + rec.RecordingId,
+                string.Format(CultureInfo.InvariantCulture,
+                    "Spawn held for #{0} \"{1}\" id={2} UT={3:F1}: {4}",
+                    recIdx, rec.VesselName, rec.RecordingId, currentUT, why));
+            return true;
         }
 
         /// <summary>
@@ -3301,6 +3318,13 @@ namespace Parsek
                     $"Spawn held for #{recIdx} \"{rec.VesselName}\": debris in the active Re-Fly session's suppressed subtree");
                 return;
             }
+
+            // A ship another flight damages later waits for that hit (before the attempt latch,
+            // or the scene would never try again once the hit has come).
+            if (rec.SpawnedVesselPersistentId == 0 && !rec.VesselSpawned
+                && (rec.RecordingId == null || !kscSpawnAttempted.Contains(rec.RecordingId))
+                && WaitsForDamageAtKsc(recIdx, rec, Planetarium.GetUniversalTime()))
+                return;
 
             // Dedup: only attempt once per recording per scene session.
             // No logging — this fires every frame for every past-end recording (O(N*fps)).
@@ -3423,6 +3447,8 @@ namespace Parsek
             ConfigNode spawnSnapshot = rec.VesselSnapshot.CreateCopy();
             ChainTipRouteCargo.ApplyToSpawnCopy(
                 spawnSnapshot, rec, $"KSC spawn #{recIdx} ({rec.VesselName})");
+            ShipDamage.ApplyToSpawnCopy(
+                spawnSnapshot, rec, Planetarium.GetUniversalTime(), $"KSC spawn #{recIdx} ({rec.VesselName})");
 
             SeatRecordedCrew(spawnSnapshot, rec, recIdx);
 

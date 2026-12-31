@@ -328,16 +328,19 @@ namespace Parsek.Tests.LoopRules
                 m.IsDebris = left == "stage in orbit";
         }
 
-        // catches: a third station left out.
+        // catches: a third station left out: the timing here knows two, so such a flight goes to the one for any number of them.
         [Theory]
-        [InlineData("three", false, "third one")]
-        [InlineData("three", true, "does not come down between its two stations")]
-        public void AThirdStation_KeepsTheTimingItHad(string shape, bool route, string reason)
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AThirdStation_IsMetByTheTimingForSeveral(bool route)
         {
-            LoopFlight f = Fly(shape, route);
-            Assert.True(log.Any(l => l.Contains("is not timed from station to station by the ground: ") && l.Contains(reason)),
-                string.Join("\n", log.Where(l => l.Contains("Launch plan:") || l.Contains("MissionLoopUnit"))));
-            Assert.False(f.Unit.RelaunchSchedule?.LadderGrid is LowOrbitMeeting);
+            LoopFlight f = Fly("three", route);
+            Assert.Contains(log, l => l.Contains("Launch plan:") && l.Contains("method=ground-on-the-way"));
+            AuditResult audit = RuleAudit.Run(f, 4);
+            Assert.True(audit.Of(LoopEventKind.Dock).Select(d => d.Event.UT).Distinct().Count() >= 2 && audit.Of(LoopEventKind.Landing).Any());
+            Assert.All(audit.Of(LoopEventKind.Dock).Concat(audit.Of(LoopEventKind.Landing)), r => Assert.InRange(r.MissMeters, 0.0, 5.0));
+            // Out of its 60 km orbit no coast takes up the way down (todo LOOP-WAY-DOWN-STEPS-BEHIND-SEVERAL-STATIONS).
+            Assert.True(audit.WorstJump <= 5000.0, audit.Table());
         }
 
         // catches: a save made while the ship waits that forgets how long, or announces another next launch.

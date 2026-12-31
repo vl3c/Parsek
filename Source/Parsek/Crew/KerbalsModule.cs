@@ -198,7 +198,8 @@ namespace Parsek
             public bool IsTermination;
             public bool IsTakenOut;
             /// <summary>The <see cref="GameActionType.VesselTerminated"/> or stamped
-            /// <see cref="GameActionType.VesselDestroyed"/> row behind a termination, with who was
+            /// <see cref="GameActionType.VesselDestroyed"/> or <see cref="GameActionType.VesselDamaged"/>
+            /// row behind a termination, with who was
             /// aboard and the respawn policy; null on every other closure.</summary>
             public GameAction TerminatedRow;
             /// <summary>Ends the hold of <see cref="OwnerRecordingId"/> alone, never another recording's.</summary>

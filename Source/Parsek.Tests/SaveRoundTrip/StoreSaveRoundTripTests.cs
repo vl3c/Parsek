@@ -128,6 +128,9 @@ namespace Parsek.Tests.SaveRoundTrip
                         .NotPersisted("the launches of all ships of a tour, set only on the copy one ship's loop unit is built from",
                             "FurtherShipOf")
                         .Fill("FurtherShipOf", () => ((Parsek.Reaim.TourLaunches)null, 1))
+                        .NotPersisted("the search a loop-unit build waits for, asked for again by the first build after a load",
+                            "AwaitsRunOf106")
+                        .Fill("AwaitsRunOf106", () => ((Parsek.MissionRelaunchSchedule)null, 1.0))
                         .NotPersisted("cache of the docked time a looped mission leaves out, planned again by the next loop-unit build",
                             "StayCutPlan")
                         .NotPersisted("supply route docked wait and way back, set only on a route-owned Mission that is never stored",
@@ -215,6 +218,8 @@ namespace Parsek.Tests.SaveRoundTrip
                     new FieldSpec(typeof(RewindVesselHold.Hold)).Fill("Snapshot", () => VesselNode())
                         .NotPersisted("whether the hold misses parts of this install, asked again by every scan", "WaitsForParts")
                         .NotPersisted("a mark for the one load that brings the hold over: written by the splice alone, never by a game save", "InLandedSave", "Carried"),
+                    new FieldSpec(typeof(ReFlyHoldEntry))
+                        .NotPersisted("read only while new entries are merged with the chain holds", "LaterDamage"),
                 },
             },
             new StoreCase

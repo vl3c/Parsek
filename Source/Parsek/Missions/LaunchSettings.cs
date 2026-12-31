@@ -23,7 +23,7 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
-            TurnsPastMoons = MeetsMoonsBesideTheGround = WaitsAtAMoonOfHome = ShortensLongWaits = LandsWithItsProbes = RidesPastMoons = KeepsFarBurns = LandsAfterItsStations = AimsBetweenItsStations = !timing.IsOf106
+            TurnsPastMoons = MeetsMoonsBesideTheGround = WaitsAtAMoonOfHome = ShortensLongWaits = LandsWithItsProbes = RidesPastMoons = KeepsFarBurns = LandsAfterItsStations = FliesWithTheShipThatGoesOn = AimsBetweenItsStations = !timing.IsOf106
                 && !(mission.IsRouteOwned && double.IsNaN(mission.LoopRules107FromUT));
             MeetsAStationAgain = TurnsPastMoons && !timing.DocksBackAreOneStop;
             LimitsOfHome = !timing.EarlierRules && !timing.StockLimits && TurnsPastMoons;
@@ -93,6 +93,10 @@ namespace Parsek
         /// <summary>A flight past other planets makes a big burn it made far from all of them (<see cref="Reaim.TourKeptBurn"/>).
         /// Off for the launches of 1.0.6.</summary>
         internal readonly bool KeepsFarBurns;
+
+        /// <summary>A flight past other planets is timed for the ship that goes on from a base it docked with, also when it lets a probe
+        /// go on the way (<see cref="MissionTour.Read"/>). Off for the launches of 1.0.6, which were then timed for the base.</summary>
+        internal readonly bool FliesWithTheShipThatGoesOn;
 
         /// <summary>A landing on another planet past a moon of it turns, with the orbits round the moon. Off for the launches of
         /// 1.0.6, and, as every rule of 1.0.7 a route shares with a loop, for a supply route without a date of its own
