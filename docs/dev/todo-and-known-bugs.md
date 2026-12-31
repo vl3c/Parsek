@@ -21,6 +21,37 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~WARP-FLICKER-FLOODS-RECORDING: a part state that swings at every physics step in warp writes an event at every step~~ [FOUND 2026-12-31 in the log of the owner's playtest (a Minmus miner with SystemHeat); recorder, high; FIXED 2026-12-31, unit tests; lane MINE-19 (his own save) is to be flown]
+
+- Should: a landed ship with flickering part states records sensibly at every warp, and the replay looks right.
+- Today: six radiators wrote 47,752 heat events in one evening, 85,671 part events by its end, with a log line or two each (about 8,000 lines a minute). The readable text copy was 19 MB, rewritten at every save. Log: `logs/investigations/playtest-2026-12-31_2321/` on the owner's PC.
+- Cause: SystemHeat's coolant loop overshoots when a step is 20 s or more long, so its radiators' glow goes hot, cold, hot. The recorder writes each threshold crossing, and its hysteresis is in the value, not in time. Lights, deploying parts, bays, gear, converters, clips of a mod and spinning rings are polled the same way.
+- Fix: `PartStateFlickerGate`, in front of every polled write of both recorders. A state that comes back to one it just had 8 times within a window of polls (1,500 on rails, 1,000 for a glow and 100 for the rest in physics) is held: a glow stands at Medium, anything else at its on state. After 500 quiet polls, at a save, or when the recording ends or changes hands, the state it settled in is written at the time it began. A held part writes one event, not thousands. Counted in polls, not seconds, so it is the same at every warp. Never held: engines, RCS, parachutes, jettisons, wheel damage and everything that comes from a game event. The second log line per heat change is gone.
+- Recordings made before this stay as they are (a committed recording does not change). They need no thinning: with 65,000 points and 86,000 events the recording file is 0.25 MB, written in 0.14 s and read in 0.11 s, and its text copy takes 0.9 s the first time and 0.2 s after (measured in the cloud). What did cost was the cut at the commit (WARP-FLICKER-SPLIT-FREEZE, next entry) and a replay that starts in the middle: `GhostPlaybackLogic.ApplyPartEvents` set every glow it passed. It now sets each part's last one (`FindLastHeatEvents`).
+- Tests: `PartStateFlickerGateTests`, `GlowEventCatchUpTests`, `PartStatePollerCharacterizationTests.HeatSwingingAtEveryStep_BothRecordersHoldIt_AndWriteWhereItEnds`.
+
+---
+
+## ~~WARP-FLICKER-SPLIT-FREEZE: cutting a recording with very many part events stops the game for up to a minute~~ [FOUND 2026-12-31 in the same playtest; optimizer, high; FIXED 2026-12-31, unit tests; lane MINE-19 commits such a recording, to be flown]
+
+- Should: a commit never stalls, however long the recording.
+- Today: the game stood still for 60 s at 00:02:13, when the miner's recording had 137,427 part events. Log reading: `logs/playtest-2026-12-31-deep-dive/FINDINGS.md`, number 3, on the owner's PC.
+- Cause: a split moved every event past its cut to the second half one by one, each time taking it out of one list and putting it at the front of another, which shifts the whole list. Four times the events took about twenty times as long. In the cloud, 137,000 events: 15 s for the whole optimizer pass.
+- Fix: one walk over the list (`RecordingOptimizer.MoveEventsFromCut`), the same halves in the same order; the same pass now takes 0.1 s. Part, segment and flag events all go through it. No split rule changed, so no flight is cut differently, and recordings that are already flooded are helped too.
+- Tests: `OptimizerEventCutTests`; the split pins (`SplitRuleFrozenProofTests`) are unchanged.
+
+---
+
+## ~~WARP-STANDING-SHIP-POINT-PER-STEP: a ship standing in time warp records a point and a whole-ship snapshot at every physics step~~ [FOUND 2026-12-31 in the same log; recorder, high, the stutter in high warp; FIXED 2026-12-31, proven by MINE-2 `2026-12-31_2312` (an hour at 1000x: 22 points, 4 periodic snapshots); lane MINE-19 is to be flown]
+
+- Should: a landed ship in warp that does nothing costs next to nothing.
+- Today: 64,998 points for one miner, in warp nearly all of them equal digit for digit but for the time, and a snapshot of the whole ship (108 ms on average, 246 ms at worst) every 10 s of game time, which at 1000x is every step. 89 of the gaps were counted as outside rails warp.
+- Cause: a landed ship never becomes an orbit segment, so it stays on the physics sampler, whose largest gap (3 s) and the two refresh intervals (snapshot 10 s, ending 5 s) are game time. This is another cause than RECORDER-SNAPSHOT-BACKUP-SPIKES (`done/todo-and-known-bugs-v12.md`), which was garbage collection at 1x.
+- Fix: stock puts a packed ship on the surface back at the same latitude, longitude, altitude and rotation at each step (`VesselPrecalculate`, decompiled), so its stay is two points, the second moved on (`StandingShip`, `FlightRecorder.TryMoveStandingPointOn`). A new place (1 cm), attitude, flag or change of funds, science or reputation starts a new one, and the stay keeps a sample at the last thing that happened in it and one 10 s later, because the cut of an idle tail at the commit (a frozen rule) goes back to the last sample. No periodic snapshot while the ship is on rails, as in orbit already; the first unpacked sample takes one, and a snapshot that an event forces is taken as before. The ending is worked out again only where it can change. Drills and fuel are not in the points: the end snapshot has them. A gap that ends on a packed step counts as rails warp.
+- Tests: `StandingShipRecordingTests`; lane MINE-2 (an hour at 1000x) pins the points and snapshots.
+
+---
+
 ## ~~GHOST-MENU-DEAD-UNDER-ADD-MANEUVER: Set As Target in a replayed ship's map menu does nothing when stock's Add Maneuver menu is open too~~ [REPORTED 2026-12-31 by the owner in his game; flight map, medium; FIXED 2026-12-31, unit tests; proven in game, lane CN-2, run 2026-12-31_2030]
 
 - Should: the ghost menu's entries answer a press. Owner: "sometimes both appear because of how the icon and the orbit line are", "it should just register the button presses".

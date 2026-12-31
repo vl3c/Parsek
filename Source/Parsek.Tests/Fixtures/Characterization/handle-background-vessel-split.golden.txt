@@ -121,6 +121,12 @@
       tracks=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
+    partStateFlicker=
+      channels=count=0
+      due=count=0
+      holding=0
+      packed=False
+      poll=0
     physicsSoiSamplePending=False
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
@@ -297,6 +303,12 @@
       tracks=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
+    partStateFlicker=
+      channels=count=0
+      due=count=0
+      holding=0
+      packed=False
+      poll=0
     physicsSoiSamplePending=False
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
@@ -449,6 +461,12 @@
       tracks=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
+    partStateFlicker=
+      channels=count=0
+      due=count=0
+      holding=0
+      packed=False
+      poll=0
     physicsSoiSamplePending=False
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
@@ -600,6 +618,12 @@
       tracks=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
+    partStateFlicker=
+      channels=count=0
+      due=count=0
+      holding=0
+      packed=False
+      poll=0
     physicsSoiSamplePending=False
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
@@ -752,6 +776,12 @@
       tracks=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
+    partStateFlicker=
+      channels=count=0
+      due=count=0
+      holding=0
+      packed=False
+      poll=0
     physicsSoiSamplePending=False
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
@@ -928,6 +958,12 @@
       tracks=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
+    partStateFlicker=
+      channels=count=0
+      due=count=0
+      holding=0
+      packed=False
+      poll=0
     physicsSoiSamplePending=False
     proximitySilenceStartUT=NaN
     ragdollParts=count=0

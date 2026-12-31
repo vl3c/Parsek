@@ -59,6 +59,36 @@ namespace Parsek
             return state.partsChangeUT <= ut;
         }
 
+        /// <summary>How many events a walk consumes before it looks for glow events it can pass over.</summary>
+        internal const int HeatCatchUpEvents = 64;
+
+        /// <summary>
+        /// Pure: the index of each part's last glow event among those due from
+        /// <paramref name="from"/> to <paramref name="ut"/>, or null for a walk of few events. A
+        /// glow event says how the part looks now, so only the last one of a walk shows. A recording
+        /// made before radiators that swing in time warp were held back
+        /// (<see cref="PartStateFlickerGate"/>) has tens of thousands, and a start in its middle or a
+        /// new loop run would set every one on the part's materials in one frame.
+        /// </summary>
+        internal static Dictionary<uint, int> FindLastHeatEvents(List<PartEvent> events, int from, double ut)
+        {
+            if (events == null || from + HeatCatchUpEvents >= events.Count
+                || events[from + HeatCatchUpEvents].ut > ut) return null;
+            Dictionary<uint, int> last = null;
+            for (int i = from; i < events.Count && events[i].ut <= ut; i++)
+            {
+                if (!IsHeatEvent(events[i].eventType)) continue;
+                if (last == null) last = new Dictionary<uint, int>();
+                last[events[i].partPersistentId] = i;
+            }
+            return last;
+        }
+
+        internal static bool IsHeatEvent(PartEventType type)
+            => type == PartEventType.ThermalAnimationHot
+                || type == PartEventType.ThermalAnimationMedium
+                || type == PartEventType.ThermalAnimationCold;
+
         internal static void ApplyPartEvents(
             int recIdx, IPlaybackTrajectory rec, double currentUT, GhostPlaybackState state,
             bool allowTransientEffects = true)
@@ -127,6 +157,8 @@ namespace Parsek
             // The trajectory's start UT, read once per walk that consumes an event (the jetpack
             // puff burst skips a thrust start at a piece's start: a continuation, not a start).
             double trajectoryStartUT = double.NaN;
+            Dictionary<uint, int> lastHeatEvents = FindLastHeatEvents(rec.PartEvents, evtIdx, currentUT);
+            int passedHeatEvents = 0;
             while (evtIdx < rec.PartEvents.Count && rec.PartEvents[evtIdx].ut <= currentUT)
             {
                 var evt = rec.PartEvents[evtIdx];
@@ -134,6 +166,13 @@ namespace Parsek
                 {
                     tally = new GhostPartEventApplyTally();
                     trajectoryStartUT = rec.StartUT;
+                }
+                if (lastHeatEvents != null && IsHeatEvent(evt.eventType)
+                    && lastHeatEvents[evt.partPersistentId] != evtIdx)
+                {
+                    passedHeatEvents++;
+                    evtIdx++;
+                    continue;
                 }
                 // Joint events in a row are posed on the lifted arm; a burst or a part that comes off
                 // is drawn where the part stands.
@@ -167,6 +206,10 @@ namespace Parsek
 
             PlaceDockedArms(state);
             FinishPartEventWalk(recIdx, state, evtIdx, audioPowerTouched, tally);
+            if (passedHeatEvents > 0)
+                ParsekLog.VerboseRateLimited("Flight", $"part-events-heat-passed-{recIdx}",
+                    $"Part event walk of ghost #{recIdx} passed over {passedHeatEvents} glow events " +
+                    $"a later one of the same walk replaces ({lastHeatEvents.Count} parts)", 5.0);
             // A deploy whose event is still ahead may already be moving: stock's motion ended at
             // the event. Armed here, posed by UpdateActiveDeployables below.
             ArmUpcomingEndMarkedDeployMotions(recIdx, state, rec, currentUT);
