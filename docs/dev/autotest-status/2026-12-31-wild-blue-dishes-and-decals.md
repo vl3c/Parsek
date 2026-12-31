@@ -9,7 +9,8 @@ Both repeats are green on `34e49766cc`. PP-17 (`2026-12-31_1642`): 9 of 9 cases 
 four cells pass, the decal's button included; of 114 cases 99 pass, 4 warn, 5 fail and 6 are set-up errors. None is new
 against `2026-12-29_1815`: the four window lamps pressed on a folded base, the two-axis panels, the booster's cover, the
 crew tower's long clip and the three wheels are the sweep's own or known, SPF-3's panels pass now, and the Corvette's
-cover is still wrong although a fix for it is in (todo).
+cover was still wrong although a fix for it was in (todo). With the second fix PP-153 `2026-12-31_1713` (`5b03b8021d`)
+has both Corvette cases pass: 101 pass, 3 warn, 4 fail, 6 set-up errors, the other 13 the same cases as before.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
