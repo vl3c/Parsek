@@ -59,6 +59,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -234,6 +237,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -409,6 +415,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -584,6 +593,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -759,6 +771,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -934,6 +949,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -1109,6 +1127,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -1285,6 +1306,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -1463,6 +1487,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -1643,6 +1670,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -1823,6 +1853,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -2003,6 +2036,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -2180,6 +2216,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -2359,6 +2398,9 @@
     debrisProximityReason=distance-missing
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -2536,6 +2578,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -2715,6 +2760,9 @@
     debrisProximityReason=distance-missing
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -2895,6 +2943,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -3074,6 +3125,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -3250,6 +3304,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0

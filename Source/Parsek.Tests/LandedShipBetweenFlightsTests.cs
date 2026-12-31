@@ -236,6 +236,42 @@ namespace Parsek.Tests
             Assert.Equal(stands ? 5000.0 : (double?)null, until);
         }
 
+        // The joined ship's first sample comes a few physics frames after the docking (WSH-5: claim 401.37, sample 401.43).
+        // catches: the claim deciding alone, with nobody to wait for, and the station gone until the docking.
+        [Theory]
+        [InlineData(true, 5000.02, 5500.0, true)]
+        [InlineData(false, 5000.02, 5500.0, true)]   // it flies on as the other ship
+        [InlineData(true, 5000.02, 5000.02, false)]  // a single sample draws nothing
+        public void UnmarkedShip_WaitsForAJoinedShipWhoseFirstSampleComesJustAfterTheDocking(
+            bool sameShip, double firstSampleUT, double lastSampleUT, bool stands)
+        {
+            TwoFlights(false, TerminalState.Landed, out Recording first, out Recording later, marked: false);
+            later.ParentBranchPointId = "bp-dock";
+            later.ExplicitStartUT = 5000;
+            later.ExplicitEndUT = lastSampleUT;
+            if (!sameShip)
+            {
+                later.VesselPersistentId = 777;
+                later.RecordedVesselGuid = "dddddddd-0000-0000-0000-00000000000d";
+            }
+            later.Points.Clear();
+            later.Points.Add(new TrajectoryPoint { ut = firstSampleUT, bodyName = "Kerbin" });
+            if (lastSampleUT > firstSampleUT)
+                later.Points.Add(new TrajectoryPoint { ut = lastSampleUT, bodyName = "Kerbin" });
+            var chain = new GhostChain
+            {
+                OriginalVesselPid = first.VesselPersistentId, LaunchGuid = Guid, SpawnUT = 5500, TipRecordingId = "later",
+            };
+            chain.Links.Add(new ChainLink
+            {
+                recordingId = "approach", branchPointId = "bp-dock", ut = 5000, interactionType = "MERGE",
+                claimedVesselPid = first.VesselPersistentId,
+            });
+            double? until = StandsUntil(first, later, true,
+                new Dictionary<uint, GhostChain> { { first.VesselPersistentId, chain } });
+            Assert.Equal(stands ? 5000.02 : (double?)null, until);
+        }
+
         // The ship that docks here docked with a third ship before: the chain then holds that docking too, and it says
         // nothing about this ship. catches: waiting for, or being handed to, a ship that never came here.
         [Theory]

@@ -231,7 +231,8 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # modded-cryo (stock-minimal plus DeepFreeze and USI Life Support, operator lane FRZ-1 only),
 # modded-avalanche (stock-minimal plus Avalanche and Pasiphae Launch Systems, operator lane PP-141
 # only), modded-realplume (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only)
-# modded-seamless (stock-minimal plus Seamless, operator lanes SML-1 to SML-3 only),
+# modded-seamless (stock-minimal plus Seamless and Loading Screen Manager, operator lanes SML-1 to
+# SML-6 and LSM-1 only),
 # modded-krash (stock-minimal plus KRASH, operator lane KRASH-1 only),
 # modded-kiu (modded-restock plus the KIU Pack, operator lanes PP-144 to PP-146 and PP-156 only),
 # modded-funding (stock-minimal plus the budget mods, operator lane FMP-1 only),

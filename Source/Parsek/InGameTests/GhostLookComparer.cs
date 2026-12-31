@@ -50,6 +50,8 @@ namespace Parsek.InGameTests
             "writtenValue", "writtenEnabled",
             // An engine light's own numbers, worked out again in the first frame.
             "shown", "shownPower", "shownGlow",
+            // The whole clip behind a Deploy Limit, resolved once a move asks for it and kept.
+            "resolveWhole", "wholeClip",
         };
 
         // Numbers playback reads only while another field is on: what an ended motion or a stopped
@@ -64,6 +66,8 @@ namespace Parsek.InGameTests
             { "builtSurfaceClipAngleDeg", "builtSurfaceDeployedRots" },
             { "canopyAimWorldRot", "canopyAimSeeded" }, { "canopyAimUT", "canopyAimSeeded" },
             { "canopyAimLastSource", "canopyAimSeeded" },
+            { "builtTransforms", "moved" }, { "builtColors", "moved" }, { "builtLamps", "moved" },
+            { "builtExtendMotionSeconds", "moved" }, { "builtRetractMotionSeconds", "moved" },
             { "thrustFraction", "currentPower" }, { "thrustThrottle", "currentPower" },
         };
 

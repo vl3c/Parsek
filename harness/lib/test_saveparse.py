@@ -2506,6 +2506,22 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "routes": NO_ROUTES_FACET,
             "schemaGeneration": 4,
         },
+        # --- A STATION THAT WAITS FOR ITS DOCKING AFTER A REWIND -----------
+        # PROVENANCE: dkn-dock-rewound <- WSH-5-station-drawn-until-the-depot-docks, run
+        # 2026-12-30_2325, its save after the rewind, the station's recording edited (test_dkn_dock_rewound).
+        "dkn-dock-rewound": {
+            "trees": 2, "committedTrees": 2, "recordings": 3,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 2, "Docked": 1},
+            "branchPoints": {"Dock": 1},
+            "minAuthoritativeSidecars": 8,
+            "recordingIds": ["b8f3ad341e6b4215883cdc4fdaa356ae",
+                             "bf47eb6bccaf4b4487c39a0c5c330c3b",
+                             "e3fd53782ce249c7ae2239ffd3425780"],
+            "routes": NO_ROUTES_FACET,
+            "schemaGeneration": 4,
+        },
         # --- THE EVE (INWARD-TRANSFER) LOOP-VALIDATION FIXTURE ------------
         # PROVENANCE: eve-orbit-recorded <- B16-eve-orbit, run
         # 2026-08-11_0718, PASS attempt 1, wall 1843 s / mission 1769 s

@@ -411,6 +411,8 @@ namespace Parsek
         public string property;
         public Color stowed;
         public Color deployed;
+        /// <summary>The colour at the clip's own end; <see cref="deployed"/> unless a deploy limit stops it.</summary>
+        public Color clipEnd;
         public DeployClipSpan span;
     }
 
@@ -474,6 +476,9 @@ namespace Parsek
         /// <summary>The clip time of the deployed end when a saved deploy limit stops the clip there;
         /// null for the clip's end. Read with <see cref="poseClip"/>.</summary>
         public float? poseClipStop;
+        /// <summary>For a clip with a Deploy Limit slider: what a move of it in flight needs. Null for every
+        /// other clip.</summary>
+        public DeployLimitClip limit;
 
         /// <summary>
         /// S6: the ghost-side clone of the part's <c>panelBreakTransform</c> subtree — what stock

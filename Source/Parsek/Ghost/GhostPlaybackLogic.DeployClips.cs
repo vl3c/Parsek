@@ -56,7 +56,7 @@ namespace Parsek
 
         /// <summary>Stands for a cargo bay's clip where a module index is asked for: a bay's events
         /// carry no module. The last index an event key holds, which no part's module reaches.</summary>
-        internal const int CargoBayClip = 255;
+        internal const int CargoBayClip = DeployLimitEvents.BayClipIndex;
 
         /// <summary>Pure: the clip index an event names on a part with several clips.</summary>
         internal static int DeployClipIndexOf(PartEvent evt)
