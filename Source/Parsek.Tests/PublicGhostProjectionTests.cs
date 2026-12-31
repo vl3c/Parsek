@@ -491,7 +491,7 @@ namespace Parsek.Tests
             + "lightMatPropertyName lightMeshRendererName lightMultiplier lightRange lightRed lightTransforms localScale "
             + "lowColor lowThreshold lowValueColor machCurve machCurvePrimary machCurveSecondary mainAxis mainBodyHeight "
             + "mainStrutRetractedAngle maskTransform matchPosition matchRotation materialsNames maxExtension maxHeightSegments "
-            + "maxPulseTime maxRotationSpeed maxSegments maxSteeringAngle maximumRatio mediumColor minPulseTime "
+            + "maxPulseTime maxRotationSpeed maxSegments maxSpeed maxSteeringAngle maximumRatio mediumColor minPulseTime "
             + "minRotationSpeed minThrustRotorBlur minimumAperture mirrorBladesName modelHeightSegments moduleActive "
             + "moduleIndex mover moversName movingMesh normalColor numSlices offColor onColor originFraction otherColor "
             + "particleLife pilotColor pilotOnlyColor positionOffset problemColor propellerName redColor redCurve renderType "
@@ -505,7 +505,7 @@ namespace Parsek.Tests
             + "toggleInFlight toggleName top topTransform touristColor trackDir trackLength transform transformIndex "
             + "transformName transformNames types useCustomFlag useDeployModule useMaterialsList useRate useRotorDiscSwap "
             + "wasteModuleID waterfallControllerName waterfallModuleID wheelBogeyRetractedAngle wheelColliderName wheelIndex "
-            + "wheelMeshName wheelRadius").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            + "wheelMeshName wheelRadius wrap").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 
         /// <summary>
         /// The fixtures hold no part pack, so <see cref="EveryModuleKeyOfTheFixtures_IsKeptOrCutOnPurpose"/>
