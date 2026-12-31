@@ -538,11 +538,8 @@ namespace Parsek
             if (committed.Count == 0) PlaybackRows.Publish(null);
             ReapOrphanedKscGhosts(PlaybackRows.All.Count);
 
-            if (committed.Count == 0)
-            {
-                ClearHeldShipsKsc("no-recordings");
-                return;
-            }
+            if (committed.Count == 0) ClearHeldShipsKsc("no-recordings");
+            if (committed.Count == 0) return;
 
             // One live-vessel set per frame for the predicted-tail hide below (the cache is
             // otherwise only invalidated by the FLIGHT and Tracking Station passes).
