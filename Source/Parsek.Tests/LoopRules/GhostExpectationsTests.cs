@@ -353,6 +353,19 @@ namespace Parsek.Tests.LoopRules
             Assert.Empty(GhostExpectations.LeavingOf(new[] { ShipRemovedLaterWaitsTests.RemovedLater(TerminalState.SubOrbital, GameActionType.VesselTerminated, 5000.0) }));
         }
 
+        // catches: a ship that burned just before its recording ended (career mission 35), expected on its way from before the burn.
+        [Fact]
+        public void AShipThatBurnedAtItsEnd_WaitsOnTheOrbitAfterTheBurn()
+        {
+            Recording rec = RecordedEndOrbitTests.FlybyPiece(segmentEnd: 3402000.0);
+            (rec.TerminalOrbitBody, rec.EndpointBodyName, rec.TerminalOrbitSemiMajorAxis, rec.TerminalOrbitEccentricity, rec.TerminalOrbitEpoch) = ("Mun", "Mun", -400000.0, 1.8, 3401000.0);
+            Assert.Equal(-400000.0, GhostExpectations.EndOrbitOf(rec, RecordedEndOrbitTests.MunOnly).Value.semiMajorAxis);
+            RecordedEndOrbitTests.AddEndFrames(rec, SegmentEnvironment.ExoPropulsive);
+            OrbitSegment after = GhostExpectations.EndOrbitOf(rec, RecordedEndOrbitTests.MunOnly).Value;
+            Assert.NotEqual(-400000.0, after.semiMajorAxis);
+            Assert.Equal("Mun", after.bodyName);
+        }
+
         // catches: a rover that another mission's rover docks with later, called wrongly drawn while it waits, and not missed when it is gone.
         [Fact]
         public void AShipWaits_ForARecordingOfAnotherMission()
