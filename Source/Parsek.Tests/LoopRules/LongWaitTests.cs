@@ -233,7 +233,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("Mun laps to a tilted station", false)]
         [InlineData("Mun ground and a tilted station", false)]
         [InlineData("a tilted station, then laps at home", true)]
-        [InlineData("into another plane among the laps", false)]
+        // The laps on one side of the burn are left out, never those over it.
+        [InlineData("into another plane among the laps", true)]
         [InlineData("down and back to the station", true)]
         [InlineData("laps and back to the station", true)]
         public void AWaitIsCut_OnlyWhereAllStaysInPlace(string shape, bool isCut)
