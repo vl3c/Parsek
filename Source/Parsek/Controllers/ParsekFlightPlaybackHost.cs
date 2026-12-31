@@ -3409,7 +3409,8 @@ namespace Parsek
             // This map ends with the scene and the session marker's list with the merge; the ship is
             // out of the world until its later flight (todo MERGED-REFLY-LOSES-HELD-SHIPS).
             VesselGhoster.GhostedVesselInfo info = host.vesselGhoster.GetGhostedInfo(entry.Pid);
-            RewindVesselHold.KeepShipTakenFromTheWorld(entry, info?.vesselName, info?.snapshot, nowUT, logContext);
+            RewindVesselHold.KeepShipTakenFromTheWorld(
+                entry, info?.vesselName, info?.snapshot, nowUT, logContext, VesselSpawner.SeatWhoFlewInAHold);
             for (int r = 0; r < entry.FlyingRecordingIds.Count; r++)
                 ReleaseClaim(FindTipRecordingById(entry.FlyingRecordingIds[r]), entry.FlyingRecordingIds[r]);
             // Held for later damage: the hold puts the ship back and stamps this claim again

@@ -656,7 +656,7 @@ namespace Parsek
             ConfigNode vesselSnapshot = FlightRecorder.TryBackupSnapshot(v);
             state.BaselineCaptured = true;
             state.NextManifestEvaluationUt = currentUT;
-            TakePostSwitchPose(state, v, currentUT);
+            TakePostSwitchPose(state, v, currentUT, keepPlaceOnTheGround: false);
             state.BaselineSasEnabled = ReadSasEnabled(v);
             state.BaselineSasMode = ReadSasMode(v);
             state.RotationCommandSeen = false;
@@ -679,14 +679,15 @@ namespace Parsek
         /// ship on the ground to settle.
         /// </summary>
         private static void TakePostSwitchPose(
-            ParsekFlight.PostSwitchAutoRecordState state, Vessel v, double currentUT)
+            ParsekFlight.PostSwitchAutoRecordState state, Vessel v, double currentUT, bool keepPlaceOnTheGround)
         {
             state.BaselineCapturedUt = currentUT;
             state.ComparisonsReadyUt =
                 MovesOverGround(v.situation, v.isEVA)
                     ? currentUT + ParsekFlight.LandedSettleThreshold
                     : currentUT;
-            state.BaselineWorldPosition = v.GetWorldPos3D();
+            if (!keepPlaceOnTheGround || !MovesOverGround(v.situation, v.isEVA))
+                state.BaselineWorldPosition = v.GetWorldPos3D();
             state.BaselineWorldRotation = TrajectoryMath.SanitizeQuaternion(v.transform.rotation);
             state.BaselineSeedPoint = FlightRecorder.BuildTrajectoryPoint(
                 v,
@@ -704,7 +705,8 @@ namespace Parsek
         /// the clock over the wait for a ship on the ground to settle, puts ships in orbit elsewhere,
         /// and the frames after it mix values of both clocks; none of that is the player moving the
         /// ship. While those frames last nothing is compared, then the pose is taken again, once
-        /// for each jump. What the player changed before the jump was compared before it.
+        /// for each jump. A jump leaves a ship on the ground where it stands, so its place is kept:
+        /// a drive under warp or in the settle wait, not compared yet, still counts after the jump.
         /// </summary>
         internal static ClockJumpStep StepClockJump(
             bool baselineCaptured, int baselineClockSetFrame, int lastClockSetFrame, bool jumpStillSettling)
@@ -1916,7 +1918,7 @@ namespace Parsek
                         $"Post-switch watch waits: pid={state.VesselPid} - a time jump just moved the clock", 1.0);
                     return;
                 case ClockJumpStep.TakeAgain:
-                    TakePostSwitchPose(state, v, currentUT);
+                    TakePostSwitchPose(state, v, currentUT, keepPlaceOnTheGround: true);
                     ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
                         "Post-switch pose taken again: pid={0} settleUntil={1:F1} - a time jump moved the clock, not the player the ship",
                         state.VesselPid, state.ComparisonsReadyUt));

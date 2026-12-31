@@ -16,7 +16,7 @@ id = "CI-21-refly-holds-a-ship-hit-later"
 # HOST `cs-career-mun4` and THE SPLIT: WSH-8's (career, UT 185734; the CS Flea Probe's stand is slot 1 of its
 # rewind point). S is WSH-8's Jumping Flea in orbit, 8 parts (RF-41 logs them). W is the CS Flea Probe Antenna,
 # put 30 m from S with RSQ-5's PlaceBeside; never recorded before its flight, so the Re-Fly holds it too.
-#   185775-185790  S's flight.     ~185795 W beside S.     185850-185862  the split on the pad.
+#   185775-185790  S's flight.     185812 W beside S.     185850-185862  the split on the pad.
 #   186010-186025  W's flight from the Tracking Station, the hit at 186020.
 #   Re-Fly of slot 1 (~185850): read at 186000 and 186030, merge.
 # PlaceBeside's offset lets W drift some 30 m in the 200 s, well inside the 300 m a hit is told by.
@@ -67,6 +67,8 @@ steps = [
   # ---- W is parked beside it, unrecorded ----
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "CS Flea Probe Antenna" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor", label = "w", expect = "OK", budget = 180 },
+  # Unpacked first: placed while still packed on the pad, W's position turned NaN and stock deleted it (`2026-12-31_0320`).
+  { cmd = "WarpToUT", args = { ut = "185812", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "PlaceBeside", args = { targetPid = "${s.pid}", distance = "30" }, label = "pb", expect = "OK", budget = 60 },
   { cmd = "WarpToUT", args = { ut = "${pb.settleUT}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },

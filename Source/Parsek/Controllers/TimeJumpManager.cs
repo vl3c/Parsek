@@ -84,8 +84,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Forgets the last jump's frame and clocks (back to "no jump yet"). Only the map render
-        /// tracer reads them, and it drops its per-pid samples on a scene switch, so the scenario's
+        /// Forgets the last jump's frame and clocks (back to "no jump yet"). The map render tracer and
+        /// the post-switch watch read them, and both start anew on a scene switch, so the scenario's
         /// scene-switch handler calls this on the same event: a jump from an earlier scene must
         /// not shape a check in the next one.
         /// </summary>

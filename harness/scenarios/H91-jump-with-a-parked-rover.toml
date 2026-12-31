@@ -2,18 +2,19 @@ schema = 1
 id = "H91-jump-with-a-parked-rover"
 # =====================================================================================
 # H91: A TIME JUMP LEAVES THE PARKED ROVER YOU FLY ALONE: NO RECORDING STARTS, ITS WHEELS STAY WHOLE, AND
-# RAILS WARP WORKS AFTERWARDS. Authored 2026-12-31, never flown (todos JUMP-BREAKS-ROVER-WHEELS and
+# RAILS WARP WORKS AFTERWARDS. Authored 2026-12-31; the wheels half green on its first flight
+# (`2026-12-31_0328`), the jump with the watch on not flown yet (todos JUMP-BREAKS-ROVER-WHEELS and
 # JUMP-STARTS-A-RECORDING; flight recorder design 5.4 and 14.5).
 #
 # THE FAULT. A forward jump packs and unpacks the ships on the ground in one frame. Stock's pack only
 # marks a wheel's collider for the end of the frame, so the unpack took the marked one: no collider from
 # the next frame on, an exception on every physics step, no grip, and only physics warp left.
 #
-# THE JUMP WITH THE WATCH ON (the second load to the first warp). Right after a load the watch that starts a recording at the
+# THE JUMP WITH THE WATCH ON (the first three steps). Right after a load the watch that starts a recording at the
 # player's first change is armed on the rover, and a jump of 10 minutes (the kind Real Spawn Control makes)
 # comes while it still settles on its wheels. Before the fix the jump was over the 5 s the watch waits for that, and the
-# rover's settling started a recording (seen in FFL-45, `2026-12-31_0307`). Now the watch takes the rover's
-# place again and nothing records in the 12 s after it.
+# rover's settling started a recording (seen in FFL-45, `2026-12-31_0307`). Now the watch
+# waits anew and nothing records in the 12 s after it.
 #
 # THE HOST. `pad-runway-pair` with the rover on the runway in focus (pid 95298807, UT 25), parked and unrecorded.
 #
@@ -37,23 +38,22 @@ tags = ["H91", "ingame-batch", "time-jump", "wheels", "kerbin", "sandbox"]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
 injectedRecordings = "none"
 craft              = []
+# Off PRELAUNCH, as the rover would be after its first roll: on the pad the watch waits for the launch and is not armed.
+[[fixture.liveState]]
+pid       = 95298807
+situation = "LANDED"
 
 [driver]
 kind = "seam"
 steps = [
   { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump",      args = { ut = "640" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",      args = { ut = "652", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree",   expect = "OK" },
   { cmd = "SetSetting",    args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
-  { cmd = "SetSetting",    args = { name = "verboseLogging", value = "true" }, expect = "OK" },
-  # The rover drops onto its wheels as it unpacks, which ends PRELAUNCH; the watch is armed on the load after it.
-  { cmd = "SaveGame",      args = { name = "h91-landed" }, expect = "OK", budget = 120 },
-  { cmd = "LoadGame",      args = { save = "${runSave}", name = "h91-landed", focusPid = "95298807" }, expect = "OK", budget = 300 },
-  { cmd = "StopRecording", expect = "OK" },
-  { cmd = "DiscardTree",   expect = "OK" },
-  { cmd = "TimeJump",      args = { ut = "640" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT",      args = { ut = "652", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "SetSetting",    args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",    args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "RunTests",      args = { category = "JumpWheels" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit",  expect = "OK" },
 ]
@@ -79,8 +79,8 @@ required = [
 forbidden = ["\\[Parsek\\]\\[ERROR\\]", "Auto-record started \\(post-switch"]
 
 [runtime]
-# LoadGame 2 x 360, SaveGame 180, RunTests 360, TimeJump 180, WarpToUT 120, the other eight steps at 60.
-budgetSeconds = 2040
+# LoadGame 660, RunTests 300 + 60, TimeJump 120 + 60, WarpToUT 60 + 60, the other six steps at 60.
+budgetSeconds = 1680
 
 [retry]
 policy = "once"

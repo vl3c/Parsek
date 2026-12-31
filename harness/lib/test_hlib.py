@@ -4370,7 +4370,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # for a save without the lane's recording, so the tally is pinned whole.
         "H81-jump-alarm-orbit":      ("JumpAlarmOrbit", 1, "FLIGHT"),
         "H82-jump-alarm-landed":     ("JumpAlarmLanded", 1, "FLIGHT"),
-        # A time jump with a rover in focus leaves its wheels whole. Authored 2026-12-31, unflown.
+        # A time jump with a rover in focus leaves its wheels whole. Green 2026-12-31.
         "H91-jump-with-a-parked-rover": ("JumpWheels", 1, "FLIGHT"),
         "H83-jump-alarm-tracking-station": ("JumpAlarmTrackingStation", 1, "TRACKSTATION"),
         "H84-jump-alarm-space-center": ("JumpAlarmSpaceCenter", 1, "SPACECENTER"),

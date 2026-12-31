@@ -481,7 +481,7 @@ namespace Parsek.Tests
             {
                 Pid = ShipPid, LaunchGuid = ShipGuid, FirstClaimUT = HitUT, RecordingId = ShipRec,
                 Evidence = ReFlyInvokeHold.EvidenceRescue, LaterDamage = true,
-            }, "Mining Rover RC", live, RewindUT, "test"));
+            }, "Mining Rover RC", live, RewindUT, "test", VesselSpawner.SeatWhoFlewInAHold));
             var putBack = new List<ConfigNode>();
             Assert.Equal(1, Release(HitUT, ShipPid, putBack));
 

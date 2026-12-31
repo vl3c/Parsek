@@ -6162,7 +6162,10 @@ the one vessel carrying that kerbal, ordinal (a contract's pod, whose pid no spe
 `distance=` REQUIRED, metres in [2, 200] (`-distance-arg-missing` / `-distance-arg-invalid`). The
 five arg reasons are deterministic.
 
-**Behavior.** Refuses with no active vessel (`placebeside-no-active-vessel`). Collects every live
+**Behavior.** Refuses with no active vessel (`placebeside-no-active-vessel`), and an active vessel still
+packed on the ground (`placebeside-still-packed-on-the-ground`, added 2026-12-31: stock unpacks a ship just
+rolled out with the orbit it was given, its position turns NaN and stock deletes it; wait a few seconds of
+game time after `LaunchFromEditor`). Collects every live
 vessel that is not a Parsek ghost map vessel and picks the target: none matches
 (`-target-not-found`), two carry the kerbal (`-target-ambiguous`), the match is the active vessel
 (`-target-is-active`), or it is not ORBITING / SUB_ORBITAL / ESCAPING (`-target-not-in-flight`);
