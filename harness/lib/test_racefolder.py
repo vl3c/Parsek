@@ -276,7 +276,7 @@ class PlantedLeakTests(_FolderCase):
     def test_what_a_flight_left_standing_is_shared(self):
         """The rows as Ana's second share has them in RACE-6, with a flag beside the ship."""
         rows = ("\tLEFTOVERS\n\t{\n\t\tL\n\t\t{\n\t\t\trecordingId = %s\n\t\t\tfromUT = 15.039999999999768\n"
-                "\t\t\tuntilUT = \n\t\t\tvtype = Ship\n\t\t}\n\t}\n"
+                "\t\t\tuntilUT = \n\t\t\tvtype = Ship\n\t\t\tlost = 300 7 8\n\t\t\tlost = 400 9\n\t\t}\n\t}\n"
                 "\tFLAGS\n\t{\n\t\tF\n\t\t{\n\t\t\trecordingId = %s\n\t\t\tsite = Jebediah Kerman was here\n"
                 "\t\t\tplacedBy = Jebediah Kerman\n\t\t\tplaque = First\n\t\t\tflagUrl = Squad/Flags/default\n"
                 "\t\t\tbody = Kerbin\n\t\t\tlat = 1\n\t\t\tlon = 2\n\t\t\talt = 3\n\t\t\trot = 0,0,0,1\n"

@@ -466,7 +466,7 @@ Lands in R3E-01's pull request.
     `GROUND_SCIENCE_CLUSTER` are nodes, and neither is on the list). The list keeps what
     `RecordingTree.Load` needs plus the terminal and endpoint keys R3W-03 reads (terminal state,
     terminal orbit, end position, endpoint body, isDebris; r3w section 9.2; `terminalPredicted` and
-    `quietEnd`, which decide how an ending is drawn), and id, vesselName, startUT, endUT,
+    `quietEnd`, and `mergedAwayUT` of a crash called off, which decide how an ending is drawn), and id, vesselName, startUT, endUT,
     parentAnchorRecordingId, chainId, chainIndex, chainBranch, `recordingFormatVersion` and
     `recordingSchemaGeneration`. `recordingFormatVersion` is the layout of the SHARED file (R3E-26),
     not of the save's own. `sidecarEpoch` is left out: an absent key reads as 0, which is what the

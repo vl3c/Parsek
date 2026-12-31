@@ -102,6 +102,41 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void WhatOtherShipsBrokeOffIt_IsSharedWithItsDate_ByTheNumbersOfTheSharedCraft()
+        {
+            string Lost() => string.Join(", ", (Snapshot().Leftovers.Single().Lost ?? new List<StandingLoss>()).Select(l => l.UT + ": " + string.Join(" ", l.Parts)));
+            void Hit(double ut, params uint[] uids) => Ledger.AddAction(new GameAction
+            {
+                ActionId = "hit" + ut + uids[0], Type = GameActionType.VesselDamaged, RecordingId = "other", LostRecordingId = "a", UT = ut, LostPartUids = uids.ToList(),
+            });
+            Recording station = Flight("a", 10, 20, TerminalState.Orbiting, "Station");
+            station.VesselSnapshot.AddValue("root", "0");
+            for (int i = 1; i <= 5; i++)
+            {
+                ConfigNode part = station.VesselSnapshot.AddNode("PART");
+                part.AddValue("uid", (100 + i).ToString(CultureInfo.InvariantCulture));
+                part.AddValue("persistentId", (7000 + i).ToString(CultureInfo.InvariantCulture));
+                part.AddValue("parent", i == 5 ? "3" : "0");        // the last hangs on the fourth
+            }
+            AddTree("t1", station);
+            Assert.Equal("", Lost());
+            Hit(60, 104);
+            Hit(40, 102);
+            Hit(40, 103);
+            Hit(50, 999);       // not in the craft as it was saved
+            Hit(15, 101);       // before its flight was over: its own recording shows that
+            Assert.Equal("40: 7002 7003, 60: 7004 7005", Lost());
+            Assert.Contains(logLines, l => l.Contains("[RaceExport]") && l.Contains("loss of a standing ship not shared: rec=a ut=50"));
+            // Its root went: the owner's game puts it back whole.
+            Hit(70, 101);
+            Assert.Equal("40: 7002 7003, 60: 7004 7005", Lost());
+            Assert.Contains(logLines, l => l.Contains("ut=70") && l.Contains("reason=root-part-lost"));
+            // Gone before the last hits.
+            Ledger.AddAction(new GameAction { ActionId = "x", Type = GameActionType.VesselEnded, RecordingId = "a", UT = 55 });
+            Assert.Equal("40: 7002 7003", Lost());
+        }
+
+        [Fact]
         public void TheTypeIsWhatThePlayerSees_OrUnknown()
         {
             AddTree("t1", Flight("a", 10, 20, type: null), Flight("b", 10, 20, type: "Rover", pid: 8), Flight("c", 10, 20, type: "NoSuchType", pid: 9));

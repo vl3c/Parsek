@@ -86,11 +86,20 @@ namespace Parsek
         internal double? UntilUT;
         /// <summary>Stock's name of the vessel's type, for its map icon; null when it is not known.</summary>
         internal string TypeName;
+        /// <summary>What other ships broke off it since, in the order of the dates; null for nothing.</summary>
+        internal List<StandingLoss> Lost;
 
         internal static int Compare(StandingLeftover a, StandingLeftover b)
         {
             return string.CompareOrdinal(a.RecordingId, b.RecordingId);
         }
+    }
+
+    /// <summary>Parts that a standing vessel lost at one date, by their numbers in the shared craft (<c>lost</c>).</summary>
+    internal struct StandingLoss
+    {
+        internal double UT;
+        internal List<uint> Parts;
     }
 
     /// <summary>A flag planted during a flight (<c>F</c>). Its texts are as the player typed them, line ends too.</summary>

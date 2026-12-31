@@ -13,9 +13,10 @@ namespace Parsek.InGameTests
         private const double LeftoverNorthMeters = 2000.0;
         private const double LeftoverPlaceToleranceMeters = 50.0;
         private const float LeftoverWatchSeconds = 3f;
+        private const double LeftoverHitAfterSeconds = 120.0;
 
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
-            Description = "The ship a rival's flight left in orbit, 10 km ahead of the active vessel on the active vessel's own orbit: the flight ended ten seconds ago; its ghost and its map vessel, with the icon of the type its owner gave it, move along that orbit as stock's own orbit math has it, and both are still there one and two rounds later")]
+            Description = "The ship a rival's flight left in orbit, 10 km ahead of the active vessel on the active vessel's own orbit: the flight ended ten seconds ago; its ghost and its map vessel, with the icon of the type its owner gave it, move along that orbit as stock's own orbit math has it, and both are still there one and two rounds later, when all but its root part was broken off it")]
         public IEnumerator LeftoverStaysInOrbit()
         {
             Vessel active = FlightGlobals.ActiveVessel;
@@ -42,7 +43,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
-            Description = "The lander a rival's flight left on the ground 2 km north of the active vessel: the flight ended ten seconds ago; its ghost and its map vessel, with the icon of the type its owner gave it, stand at the place where it landed, and both are gone at the date the rival's own game gives")]
+            Description = "The lander a rival's flight left on the ground 2 km north of the active vessel: the flight ended ten seconds ago; its ghost and its map vessel, with the icon of the type its owner gave it, stand at the place where it landed; a ship of several parts has only its root left once another ship broke off the rest, and both are gone at the date the rival's own game gives")]
         public IEnumerator LeftoverStandsOnSurface()
         {
             Vessel active = FlightGlobals.ActiveVessel;
@@ -90,6 +91,21 @@ namespace Parsek.InGameTests
             };
         }
 
+        private static List<uint> AllButTheRoot(ConfigNode craft)
+        {
+            var ids = new List<uint>();
+            ConfigNode[] parts = craft.GetNodes("PART");
+            for (int i = 0; i < parts.Length; i++)
+                if (i.ToString(CultureInfo.InvariantCulture) != craft.GetValue("root") && uint.TryParse(parts[i].GetValue("persistentId"), out uint id))
+                    ids.Add(id);
+            return ids;
+        }
+
+        private static int DrawnOf(GameObject ghost, List<uint> parts)
+        {
+            return parts.FindAll(id => GhostVisualBuilder.FindGhostPartTransform(ghost, id)?.gameObject.activeSelf == true).Count;
+        }
+
         private static IEnumerator CheckLeftover(RivalFlightHeader header, TrajectoryPoint last, VesselType type, double? until,
             double[] laterBy, Func<double, Vector3d> place, CelestialBody body)
         {
@@ -98,9 +114,12 @@ namespace Parsek.InGameTests
             ParsekFlightRivalLane lane = null;
             try
             {
+                ConfigNode craft = FlightRecorder.TryBackupSnapshot(FlightGlobals.ActiveVessel);
+                List<uint> broken = AllButTheRoot(craft);
                 var row = new StandingLeftover
                 {
                     RecordingId = header.RecordingId, FromUT = header.EndUT, UntilUT = until, TypeName = type.ToString(),
+                    Lost = new List<StandingLoss> { new StandingLoss { UT = Planetarium.GetUniversalTime() + LeftoverHitAfterSeconds, Parts = broken } },
                 };
                 InGameAssert.IsTrue(RivalLeftover.TryAdd(ref header, row, CoastBridgePlayback.LiveBodies, out string dropped),
                     "The flight leaves something, got " + dropped);
@@ -112,7 +131,7 @@ namespace Parsek.InGameTests
                 {
                     Points = new List<TrajectoryPoint> { first, last }, OrbitSegments = new List<OrbitSegment>(),
                     TrackSections = new List<TrackSection>(), PartEvents = new List<PartEvent>(),
-                    GhostVisualSnapshot = FlightRecorder.TryBackupSnapshot(FlightGlobals.ActiveVessel),
+                    GhostVisualSnapshot = craft,
                 };
 
                 // The map and the range know the place before a file is open.
@@ -141,6 +160,11 @@ namespace Parsek.InGameTests
                 }
                 InGameAssert.IsTrue(state?.ghost != null, "It has a ghost, verdict " + lane.VerdictOf(0));
                 InGameAssert.IsTrue(state.ghost.activeInHierarchy, "Its ghost is shown");
+                int whole = DrawnOf(state.ghost, broken);
+                if (broken.Count == 0)
+                    ParsekLog.Info(LandedTag, "RaceRivalLane leftover: the active vessel has one part, so none can break off");
+                else
+                    InGameAssert.IsTrue(whole > 0, "Before the hit its parts are drawn");
                 uint pid = lane.Map.PidOf(flight);
                 InGameAssert.IsTrue(FlightGlobals.FindVessel(pid, out Vessel icon), "It is on the map");
                 InGameAssert.AreEqual(type, icon.vesselType, "Its icon");
@@ -177,12 +201,16 @@ namespace Parsek.InGameTests
                         yield return null;
                     }
                     InGameAssert.AreEqual(stands, lane.Map.PidOf(flight) != 0u, "On the map at +" + after);
-                    InGameAssert.AreEqual(stands, lane.Engine.TryGetGhostState(0, out _), "As a ghost at +" + after);
+                    InGameAssert.AreEqual(stands, lane.Engine.TryGetGhostState(0, out state), "As a ghost at +" + after);
+                    if (!stands)
+                        continue;
+                    InGameAssert.IsTrue(state.ghost != null && state.ghost.activeInHierarchy, "Its ghost is shown at +" + after);
+                    InGameAssert.AreEqual(0, DrawnOf(state.ghost, broken), "Parts still drawn after they broke off, at +" + after);
                 }
 
                 ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture,
-                    "RaceRivalLane leftover OK: rec={0} type={1} worst={2:F1} offMap={3:F1} went={4:F0} away={5:F0}",
-                    header.RecordingId, icon != null ? icon.vesselType : type, worst, offMap, went, away));
+                    "RaceRivalLane leftover OK: rec={0} type={1} worst={2:F1} offMap={3:F1} went={4:F0} away={5:F0} brokenOff={6}",
+                    header.RecordingId, icon != null ? icon.vesselType : type, worst, offMap, went, away, whole));
             }
             finally
             {

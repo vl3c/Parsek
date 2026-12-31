@@ -242,7 +242,7 @@ namespace Parsek
             List<StandingLoopPart> parts = move.Flies.Parts;
             points = Emptied(over?.points, flown.points.Count);
             orbitSegments = Emptied(over?.orbitSegments, flown.flownOrbits.Count);
-            partEvents = Emptied(over?.partEvents, flown.partEvents.Count);
+            partEvents = Emptied(over?.partEvents, flown.flownEvents.Count);
             notDrawnWindows = Emptied(over?.notDrawnWindows, flown.flownNotDrawn);
             List<TrackSection> old = over?.trackSections;
             trackSections = new List<TrackSection>(flown.trackSections.Count);
@@ -581,7 +581,7 @@ namespace Parsek
             for (int i = parts.Count - 2; i >= 0; i--)
                 soonest[i] = Math.Min(parts[i].RecordedUT, soonest[i + 1]);
             int at = 0;
-            foreach (PartEvent happened in flown.partEvents)
+            foreach (PartEvent happened in flown.flownEvents)
             {
                 while (at + 1 < parts.Count && soonest[at + 1] <= happened.ut)
                     at++;

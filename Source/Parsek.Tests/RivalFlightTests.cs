@@ -157,6 +157,8 @@ namespace Parsek.Tests
             // They move the end (RivalLeftoverTests, RivalPausesTests).
             header.LeftoverUntilUT = null;
             header.GoesOnUT = null;
+            // It takes the ending away (RivalFlightLoaderHeaderTests).
+            header.CaughtUT = null;
             IPlaybackTrajectory f = new RivalFlight(header);
 
             foreach (PropertyInfo member in typeof(IPlaybackTrajectory).GetProperties())

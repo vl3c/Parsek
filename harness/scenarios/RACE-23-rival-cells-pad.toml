@@ -89,7 +89,7 @@ required = [
   "RaceRivalLane flag records OK: flags=2",
   "RaceRivalLane flag OK: ",
   "RaceRivalLane plaque OK: ",
-  "RaceRivalLane ends OK: ",
+  "RaceRivalLane ends OK: .* caught=gone",
 
   # ---- the player's own game, a career's, is as it was ----
   "RaceRivalIsolation soi OK: went=Kerbin>Mun Orbit compared=[1-9][0-9]* lines, records=True contracts=True",

@@ -94,7 +94,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
-            Description = "Two stages of a rival's flight end 500 m north of the active vessel in the same second: the one that came down under its parachutes is gone without an explosion, the other one explodes")]
+            Description = "Three stages of a rival's flight come down 500 m north of the active vessel: one that another ship takes along two seconds before its crash is gone from then on without an explosion, one under its parachutes ends without one, the last one explodes")]
         public IEnumerator RivalStageEndsQuietly()
         {
             Vessel active = FlightGlobals.ActiveVessel;
@@ -107,11 +107,14 @@ namespace Parsek.InGameTests
             double end = Planetarium.GetUniversalTime() + 6.0;
             double lat = active.latitude + StageNorthMeters / body.Radius * (180.0 / Math.PI);
             double alt = Math.Max(0.0, body.TerrainAltitude(lat, active.longitude)) + active.heightFromTerrain;
-            var flights = new RivalFlight[2];
+            double caught = end - 2.0;
+            var flights = new RivalFlight[3];
             for (int i = 0; i < flights.Length; i++)
             {
-                RivalFlightHeader header = LeftoverHeader(i == 0 ? "quiet" : "loud", TerminalState.Destroyed, end + 10.0);
+                RivalFlightHeader header = LeftoverHeader(new[] { "quiet", "loud", "caught" }[i], TerminalState.Destroyed, end + 10.0);
                 header.QuietDestroyedEnd = i == 0;
+                if (i == 2)
+                    header.CaughtUT = caught;
                 TrajectoryPoint first = PointOver(active, lat, active.longitude + i * 0.005, alt + 50.0), last = first;
                 first.ut = header.StartUT;
                 last.ut = header.EndUT;
@@ -137,7 +140,7 @@ namespace Parsek.InGameTests
                 ParsekLog.TestObserverForTesting = line =>
                 {
                     observer?.Invoke(line);
-                    if ((line.Contains("\"Left quiet\"") || line.Contains("\"Left loud\""))
+                    if ((line.Contains("\"Left quiet\"") || line.Contains("\"Left loud\"") || line.Contains("\"Left caught\""))
                         && (line.Contains("Quiet end for") || line.Contains("End explosion for") || line.Contains("Stock FXMonger.Explode for")
                             || line.Contains("Explosion skipped for")))
                         ends.Add(line);
@@ -145,23 +148,28 @@ namespace Parsek.InGameTests
                 ParsekFlight host = ParsekFlight.Instance;
                 RaceRuntime race = FlagRace(scratch);
                 lane = LaneWith(host, race, flights);
-                var shown = new bool[2];
+                var shown = new bool[3];
+                bool isCaughtShown = false;
                 for (float giveUp = Time.realtimeSinceStartup + EndWaitSeconds; Time.realtimeSinceStartup < giveUp
                     && Planetarium.GetUniversalTime() < end + 2.0;)
                 {
-                    ParsekFlightRivalLane.Drive(ref lane, host, race, Planetarium.GetUniversalTime(), null);
+                    double ut = Planetarium.GetUniversalTime();
+                    ParsekFlightRivalLane.Drive(ref lane, host, race, ut, null);
                     InGameAssert.IsFalse(lane.IsStopped, "The lane must not stop");
-                    for (int i = 0; i < 2; i++)
+                    isCaughtShown |= ut >= caught && lane.Engine.TryGetGhostState(2, out GhostPlaybackState late) && late.ghost != null && late.ghost.activeInHierarchy;
+                    for (int i = 0; i < shown.Length; i++)
                         shown[i] |= lane.Engine.TryGetGhostState(i, out GhostPlaybackState state) && state.ghost != null && state.ghost.activeInHierarchy;
                     yield return null;
                 }
-                InGameAssert.IsTrue(shown[0] && shown[1], "Both were shown before their end, got " + shown[0] + " " + shown[1]);
+                InGameAssert.IsTrue(shown[0] && shown[1] && shown[2], "All were shown before their end, got " + shown[0] + " " + shown[1] + " " + shown[2]);
+                InGameAssert.IsFalse(isCaughtShown, "The one that was taken along is gone from that date on");
                 string said = string.Join(" | ", ends.ToArray());
                 InGameAssert.IsTrue(ends.Any(l => l.Contains("Left quiet") && l.Contains("Quiet end for"))
                     && !ends.Any(l => l.Contains("Left quiet") && !l.Contains("Quiet end for")), "The one under parachutes ends quietly, got " + said);
                 InGameAssert.IsTrue(ends.Any(l => l.Contains("Left loud") && (l.Contains("End explosion for") || l.Contains("Stock FXMonger.Explode for"))),
                     "The other one explodes, got " + said);
-                ParsekLog.Info(LandedTag, "RaceRivalLane ends OK: lines=" + ends.Count);
+                InGameAssert.IsFalse(ends.Any(l => l.Contains("Left caught")), "The one that was taken along has no ending, got " + said);
+                ParsekLog.Info(LandedTag, "RaceRivalLane ends OK: lines=" + ends.Count + " caught=gone");
             }
             finally
             {

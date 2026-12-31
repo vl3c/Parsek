@@ -115,6 +115,10 @@ namespace Parsek.Tests
             with(() => s.Leftovers[0] = station);
             station.TypeName = null;
             with(() => s.Leftovers[0] = station);
+            station.Lost = new List<StandingLoss> { new StandingLoss { UT = 12, Parts = new List<uint> { 7 } } };
+            with(() => s.Leftovers[0] = station);
+            station.Lost = new List<StandingLoss> { new StandingLoss { UT = 12, Parts = new List<uint> { 7, 8 } } };
+            with(() => s.Leftovers[0] = station);
             var flag = new StandingFlag { RecordingId = "a", SiteName = "Site", PlacedBy = "", Plaque = "", FlagUrl = "", BodyName = "Mun", Rotation = new double[4], UT = 5 };
             with(() => s.Flags.Add(flag));
             flag.PickupUT = 6;
@@ -149,7 +153,9 @@ namespace Parsek.Tests
             Assert.Equal("Id Name Bytes Name64 Proof", fields(typeof(PublicTree)));
             Assert.Equal("TreeId Reason CanPass Recordings FlightIds", fields(typeof(PublicTreeNotReady)));
             Assert.Equal("DisplayName Look Suit SiteSlot", fields(typeof(StandingLook)));
-            Assert.Equal("RecordingId FromUT UntilUT TypeName", fields(typeof(StandingLeftover)));
+            Assert.Equal("RecordingId FromUT UntilUT TypeName Lost", fields(typeof(StandingLeftover)));
+            // What broke off a standing ship, by the numbers its shared craft has.
+            Assert.Equal("UT Parts", fields(typeof(StandingLoss)));
             // The one place where a kerbal's name is shared (design 4.3): the player put it on the flag.
             Assert.Equal("RecordingId SiteName PlacedBy Plaque FlagUrl BodyName Latitude Longitude Altitude Rotation UT PickupUT", fields(typeof(StandingFlag)));
             // When a loop flies and what it shows: never what it carries, or the vessel it docks with (design 4.3).

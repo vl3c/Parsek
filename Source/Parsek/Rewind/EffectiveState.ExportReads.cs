@@ -83,7 +83,11 @@ namespace Parsek
             {
                 ulong token = 0;
                 foreach (Recording rec in flights)
+                {
                     token += Mixed(rec.RecordingId, (ulong)System.BitConverter.DoubleToInt64Bits(rec.EndUT));
+                    if (PredictedTouchdownStockFate.IsMergedAwayCrash(rec))
+                        token += Mixed(rec.RecordingId, (ulong)System.BitConverter.DoubleToInt64Bits(rec.MergedAwayUT));
+                }
                 foreach (GameAction action in actions)
                 {
                     if (!IsBookedByLoad(action.Type))

@@ -174,6 +174,24 @@ namespace Parsek
             return parts;
         }
 
+        /// <summary>
+        /// Live: the hits <see cref="LostPartUidsLive"/> reads, each with its date and in the order of the dates; hits of one date
+        /// are one. Empty, never null, when none.
+        /// </summary>
+        internal static SortedDictionary<double, HashSet<uint>> LossesLive(Recording rec, double afterUT, double untilUT)
+        {
+            var losses = new SortedDictionary<double, HashSet<uint>>();
+            foreach (GameAction row in DamageRowsLive(rec) ?? new List<GameAction>())
+            {
+                if (row.LostPartUids == null || !(row.UT > afterUT && row.UT <= untilUT))
+                    continue;
+                if (!losses.TryGetValue(row.UT, out HashSet<uint> parts))
+                    losses.Add(row.UT, parts = new HashSet<uint>());
+                parts.UnionWith(row.LostPartUids);
+            }
+            return losses;
+        }
+
         // Null for a ship nobody damaged, which is every one the scenes ask about each frame but a few.
         private static List<GameAction> DamageRowsLive(Recording rec)
         {

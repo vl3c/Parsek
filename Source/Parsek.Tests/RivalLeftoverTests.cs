@@ -329,6 +329,27 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void WhatOthersBrokeOffIt_GoesAtThatDate_AndACopyOfTheFlightBeginsWhole()
+        {
+            RivalFlightHeader header = OnGround();
+            Assert.True(RivalLeftover.TryAdd(ref header, new StandingLeftover
+            {
+                RecordingId = header.RecordingId, FromUT = header.EndUT, UntilUT = Until,
+                Lost = new List<StandingLoss> { new StandingLoss { UT = 500, Parts = new List<uint> { 4, 5 } }, new StandingLoss { UT = 900, Parts = new List<uint> { 6 } } },
+            }, Bodies, out string dropped), dropped);
+            var flight = new RivalFlight(header);
+            var staged = new List<PartEvent> { new PartEvent { ut = 150, partPersistentId = 9, eventType = PartEventType.Decoupled } };
+            Assert.True(flight.AttachPayload(new RivalFlightPayload { Points = new List<TrajectoryPoint> { At(100, 10, 20), At(200, 10, 20) }, PartEvents = staged },
+                Bodies, out string reason), reason);
+            string Events(RivalFlight of) => string.Join(" ", of.PartEvents.Select(e => e.ut + ":" + e.partPersistentId + e.eventType));
+            Assert.Equal("150:9Decoupled 500:4InventoryPartRemoved 500:5InventoryPartRemoved 900:6InventoryPartRemoved", Events(flight));
+            Assert.Equal(200, flight.FlightEndUT);
+            Assert.Single(staged);
+            RivalFlight again = flight.MovedCopy(new RivalMove { Seconds = 10000, ShownFromUT = double.NegativeInfinity, ShownUntilUT = double.PositiveInfinity, DrawnUntilUT = 11000 }, Bodies);
+            Assert.Equal("10150:9Decoupled", Events(again));
+        }
+
+        [Fact]
         public void APayloadThatGoesOnLonger_MovesTheFlightsOwnEnd()
         {
             RivalFlight flight = Left(OnGround());

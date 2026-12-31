@@ -86,6 +86,34 @@ namespace Parsek.Tests
             return mark.MarkKind + " " + mark.Detail + " " + mark.UT.ToString("R", CultureInfo.InvariantCulture);
         }
 
+        [Theory]
+        [InlineData("1300 7 8", "1300.5 9", "1300:7,8 1300.5:9")]
+        [InlineData("1300 7", "1299 9", null)]       // not in the order of the dates
+        [InlineData("1200 7", null, null)]           // before it was left
+        [InlineData("1300", null, null)]
+        [InlineData("1300 x", null, null)]
+        [InlineData("1300 -7", null, null)]
+        [InlineData("NaN 7", null, null)]
+        [InlineData("Infinity 7", null, null)]
+        public void WhatAStandingShipLost(string first, string second, string told)
+        {
+            ConfigNode file = Node();
+            ConfigNode row = file.GetNode("STANDING").GetNode("LEFTOVERS").GetNode("L");
+            row.AddValue("lost", first);
+            if (second != null)
+                row.AddValue("lost", second);
+            if (told == null)
+            {
+                Assert.Contains("lost", Refusal(Bytes(file)));
+                return;
+            }
+            Standing s = Read(Bytes(file));
+            Assert.Equal(told, string.Join(" ", s.Leftovers[0].Lost.Select(l => FormattableString.Invariant($"{l.UT}:") + string.Join(",", l.Parts))));
+            string text = StandingCodec.StandsText(s.Leftovers, s.Flags);
+            Assert.Contains("lost = " + first, text);
+            Assert.Contains("lost = " + second, text);
+        }
+
         [Fact]
         public void TheFirstStanding_AndOneWithNoFlights()
         {

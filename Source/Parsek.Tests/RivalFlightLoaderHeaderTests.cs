@@ -173,6 +173,32 @@ namespace Parsek.Tests
             Assert.Empty(RecordingStore.CommittedTrees);
         }
 
+        /// <summary>Another ship took the craft along before the crash that was foretold: the owner sees none, so no rival does.</summary>
+        [Theory]
+        [InlineData(true, 15.0, true)]
+        [InlineData(false, 15.0, false)]          // a crash that was flown stays one
+        [InlineData(true, double.NaN, false)]
+        public void ACrashThatWasCalledOff_EndsAtTheDateItWasCaught(bool foretold, double caught, bool isCalledOff)
+        {
+            Recording stage = Rec("stage");
+            stage.TerminalPredicted = foretold;
+            stage.MergedAwayUT = caught;
+            ConfigNode file = FileOf(stage);
+            Assert.Equal(isCalledOff ? "15" : null, NodeOf(file, "stage").GetValue("mergedAwayUT"));
+            Assert.True(Read(Bytes(file), StandingOf("stage"), out List<RivalFlightHeader> headers, out string reason), reason);
+            RivalFlightHeader header = Assert.Single(headers);
+            Assert.Equal(isCalledOff ? caught : (double?)null, header.CaughtUT);
+
+            var flight = new RivalFlight(header);
+            Assert.Equal(isCalledOff ? (TerminalState?)null : TerminalState.Destroyed, flight.TerminalStateValue);
+            Assert.True(flight.IsShownAt(14.9));
+            Assert.Equal(!isCalledOff, flight.IsShownAt(15.1));
+            // A loop flies the mission again, and nobody catches it there.
+            RivalFlight again = flight.MovedCopy(new RivalMove { Seconds = 100, ShownFromUT = double.NegativeInfinity, ShownUntilUT = double.PositiveInfinity }, RivalFlightFlattenTests.Body);
+            Assert.Equal(TerminalState.Destroyed, again.TerminalStateValue);
+            Assert.True(again.IsShownAt(115.1));
+        }
+
         private static void AssertSame(Recording own, RivalFlightHeader h, bool linkedOldTip, RecordingTree sharedFrom = null)
         {
             Assert.Equal(own.RecordingId, h.RecordingId);
