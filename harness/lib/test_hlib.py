@@ -684,6 +684,21 @@ class ResponseStreamTests(unittest.TestCase):
                     dict(told, args={"op": "start", "rec": "a"})):
             self.assertEqual(1, len(hlib.validate_ok_when_watched(3, bad)), bad)
 
+    def test_a_stop_press_for_a_converter_off_already_is_met_where_the_step_says_so(self):
+        step = {"id": "0001", "cmd": "PartAction", "args": {"button": "stopconverter", "part": "MiniDrill"}, "expect": "OK"}
+        line = "id=0001 cmd=PartAction verdict=REJECTED ut=1.0 msg=" + hlib.ALREADY_OFF_REASON
+        self.assertFalse(hlib.evaluate_response_stream([line], [step]).all_expected_met)
+        told = dict(step, okWhenOff=True)
+        self.assertTrue(hlib.evaluate_response_stream([line], [told]).all_expected_met)
+        self.assertFalse(hlib.step_answer_met(told, "REJECTED", "partaction-converter-not-found"))
+        self.assertFalse(hlib.step_answer_met(told, "ERROR", hlib.ALREADY_OFF_REASON))
+        self.assertTrue(hlib.step_answer_met(told, "OK", ""))
+        self.assertEqual([], hlib.validate_ok_when_off(0, told))
+        self.assertEqual([], hlib.validate_ok_when_off(0, step))
+        for bad in (dict(told, okWhenOff="true"), dict(told, cmd="Rewatch"), dict(told, expect="REJECTED"),
+                    dict(told, args={"button": "startconverter", "part": "MiniDrill"})):
+            self.assertEqual(1, len(hlib.validate_ok_when_off(3, bad)), bad)
+
     def test_all_met(self):
         lines = [
             "id=0001 cmd=LoadGame verdict=OK seq=1 ut=10.0 scene=FLIGHT save=fresh-career",

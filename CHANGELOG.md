@@ -14,6 +14,8 @@ Not released yet.
   real is listed with the reason.
 - **Warping with Real Spawn Control no longer starts a recording by itself** when SAS steadies your
   ship with RCS after the jump. (WARP-STARTS-A-RECORDING-WITH-RCS-ON)
+- **A miner that has just become real keeps drilling through a time jump** made in its first
+  seconds; that time could be lost. (JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING)
 - **Real Spawn Control also warps to a ship that changes its orbit before it becomes real:** you
   arrive beside it on the new orbit.
 - **A long replayed station is drawn on its orbit whichever way it is turned:** it could lie up to
