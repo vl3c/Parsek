@@ -45,6 +45,9 @@ namespace Parsek.Reaim
             internal readonly TourPath[] Paths;
             // Worked out as 1.0.6 did (MissionTour.AsOf106), and drawn so.
             internal bool IsOf106;
+            // Of a loaded save, and over: when it was is all that is known, and nothing of it is drawn.
+            internal bool IsOnlyCounted;
+            internal StationReadings By;
 
             internal Run(int ships)
             {
@@ -55,7 +58,7 @@ namespace Parsek.Reaim
             // For another search that goes on from this launch: a path made for it there is not this one's.
             internal Run Copy()
             {
-                var copy = new Run(Ships.Length) { IsOf106 = IsOf106 };
+                var copy = new Run(Ships.Length) { IsOf106 = IsOf106, IsOnlyCounted = IsOnlyCounted, By = By };
                 Ships.CopyTo(copy.Ships, 0);
                 Paths.CopyTo(copy.Paths, 0);
                 return copy;
@@ -161,7 +164,104 @@ namespace Parsek.Reaim
             changedUT = before.changedUT;
             notBeforeUT = Math.Max(notBeforeUT, changedUT);
             TakeOver(before, leftByUT, false);
+            leftSince.AddRange(before.leftSince);
+            HasMoved = true;
         }
+
+        // ------------------------------------------------------------------ over a save and a load
+
+        /// <summary>What the stations answered as this tour was read: what its launches are found by.</summary>
+        internal StationReadings By { get; set; }
+
+        /// <summary>True once a station has moved since the first launch: the launches that have left are not those the present orbits give.</summary>
+        internal bool HasMoved { get; private set; }
+
+        /// <summary>A launch that a save keeps: when it was, how long its run is, and of one whose ship may still be drawn what it was found by.</summary>
+        internal struct Left
+        {
+            internal double LaunchUT, RunSeconds;
+            internal StationReadings By;
+        }
+
+        // The ships in the air of a loaded save, still to be found again: each with the flight as it was read then.
+        private readonly List<(MissionTour tour, StationReadings by)> leftSince = new List<(MissionTour tour, StationReadings by)>();
+
+        /// <summary>The launches that had left by <paramref name="nowUT"/>, for a save. Null while they are not all known again since the last load, for a flight
+        /// that ships part from, and while a run of 1.0.6 is in the air.</summary>
+        internal List<Left> LeftBy(double nowUT)
+        {
+            int last = IndexAt(nowUT);
+            if (earlier != null || leftSince.Count > 0 || ships.Length > 1)
+                return null;
+            var left = new List<Left>();
+            for (int i = 0; i <= last; i++)
+            {
+                TourLaunch ship = found[i].Ships[0];
+                bool mayBeDrawn = i > last - Ships;
+                if (mayBeDrawn && (found[i].By == null || found[i].IsOf106))
+                    return null;
+                left.Add(new Left { LaunchUT = ship.LaunchUT, RunSeconds = ship.Timing.EffectiveSpanSeconds, By = mayBeDrawn ? found[i].By : null });
+            }
+            return left;
+        }
+
+        internal double ChangedUT => changedUT;
+
+        /// <summary>The launches of a loaded save: those that are over by their times, and after them those in the air, found again (<see cref="Step"/>) by
+        /// what the stations answered then (<paramref name="readBy"/>). Null when the flight cannot be read so.</summary>
+        internal static TourLaunches Resumed(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, bool oneShip, bool handsOver, double changedUT, List<Left> left,
+            Func<StationReadings, MissionTour> readBy)
+        {
+            var all = new TourLaunches(tour, firstNotBeforeUT, spacingSeconds, oneShip) { HasMoved = true, HandsOver = handsOver, changedUT = changedUT };
+            all.notBeforeUT = Math.Max(all.notBeforeUT, changedUT);
+            foreach (Left one in left)
+            {
+                if (one.By == null)
+                {
+                    var over = new Run(1) { IsOnlyCounted = true, Ships = { [0] = TourLaunch.Over(one.LaunchUT, one.RunSeconds) } };
+                    all.found.Add(over);
+                    all.notBeforeUT = all.NextNotBefore();
+                }
+                else if (readBy(one.By) is MissionTour then)
+                    all.leftSince.Add((then, one.By));
+                else
+                    return null;
+            }
+            return all;
+        }
+
+        /// <summary>Finds the ships in the air again now, for a flight whose launches take no search.</summary>
+        internal void FindThoseInTheAir()
+        {
+            while (leftSince.Count > 0 && !Ended)
+                Step();
+        }
+
+        // The next of them, as the flight was read when it left.
+        private bool StepOneInTheAir()
+        {
+            if (inTheAir == null)
+            {
+                (MissionTour then, StationReadings by) = leftSince[0];
+                inTheAir = new TourLaunches(then, notBeforeUT, spacingSeconds, Ships == 1) { By = by, changedUT = changedUT };
+                inTheAir.found.AddRange(found);
+                inTheAir.notBeforeUT = notBeforeUT;
+            }
+            if (!inTheAir.Step())
+                return false;
+            if (!inTheAir.Ended)
+            {
+                if ((inTheAir.Count - 1) % Ships == 0)
+                    inTheAir.PathOf(inTheAir.Count - 1);
+                found.Add(inTheAir.found[inTheAir.Count - 1].Copy());
+                notBeforeUT = NextNotBefore();
+            }
+            inTheAir = null;
+            leftSince.RemoveAt(0);
+            return true;
+        }
+
+        private TourLaunches inTheAir;
 
         // Its launches up to a time, as they are.
         private void TakeOver(TourLaunches before, double leftByUT, bool asOf106)
@@ -169,7 +269,7 @@ namespace Parsek.Reaim
             for (int i = 0; i <= before.IndexAt(leftByUT); i++)
             {
                 // One of a further ship that was not drawn yet is made on that ship's rows when it is.
-                for (int parted = 0; i % Ships == 0 && parted < ships.Length; parted++)
+                for (int parted = 0; i % Ships == 0 && parted < ships.Length && !before.found[i].IsOnlyCounted; parted++)
                     before.PathOf(i, parted);
                 Run run = before.found[i].Copy();
                 run.IsOf106 |= asOf106;
@@ -183,10 +283,10 @@ namespace Parsek.Reaim
         /// those of <paramref name="before"/>, the same flight as 1.0.6 worked it out, that had left by <paramref name="changedUT"/>,
         /// then those of <paramref name="tour"/>. What had left by then takes a search as well, done first by <see cref="Step"/>.
         /// </summary>
-        internal static TourLaunches HandedOver(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, bool oneShip, TourLaunches before, double changedUT)
+        internal static TourLaunches HandedOver(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, bool oneShip, TourLaunches before, double changedUT, StationReadings by)
             => new TourLaunches(tour, firstNotBeforeUT, spacingSeconds, oneShip)
             {
-                earlier = before, HandsOver = true, changedUT = changedUT, notBeforeUT = Math.Max(firstNotBeforeUT, changedUT),
+                earlier = before, HandsOver = true, changedUT = changedUT, notBeforeUT = Math.Max(firstNotBeforeUT, changedUT), By = by,
             };
 
         /// <summary>A run under way when the rules of 1.0.7 began is finished by these launches themselves; stays true once
@@ -194,7 +294,7 @@ namespace Parsek.Reaim
         internal bool HandsOver { get; private set; }
 
         // Nothing more will leave up to that time.
-        private bool KnowsAllUntil(double liveUT) => IsKnownAfter(liveUT) || notBeforeUT > liveUT;
+        private bool KnowsAllUntil(double liveUT) => leftSince.Count == 0 && (IsKnownAfter(liveUT) || notBeforeUT > liveUT);
 
         // After the run of the ship that flies the next one, and not from the window of the last launch again.
         private double NextNotBefore()
@@ -218,6 +318,9 @@ namespace Parsek.Reaim
 
         internal TourLaunch this[int index] => found[index].Ships[0];
 
+        /// <summary>True when its first launch is known and one no moon is in reach of.</summary>
+        internal bool StartsOutOfReach => found.Count > 0 && !found[0].IsOnlyCounted && found[0].Ships[0].Aim.CornerDeg == TourSearch.OutOfReachDeg;
+
         /// <summary>The launches of the ship that is number <paramref name="ship"/> of those that part, from 0.</summary>
         internal ISearchedLaunches OfParted(int ship) => new PartedLaunches(this, ship);
 
@@ -228,7 +331,7 @@ namespace Parsek.Reaim
         internal TourPath PathOf(int index, int parted = 0)
         {
             Run run = found[index];
-            return run.Paths[parted] ?? (run.Paths[parted] = new TourPath(ships[parted], run.Ships[parted]));
+            return run.IsOnlyCounted ? null : run.Paths[parted] ?? (run.Paths[parted] = new TourPath(ships[parted], run.Ships[parted]));
         }
 
         /// <summary>The same on the recordings of the ship that takes this launch in its turn, <paramref name="rows"/>. A launch
@@ -236,7 +339,7 @@ namespace Parsek.Reaim
         internal TourPath PathOf(int index, MissionTour rows)
         {
             Run run = found[index];
-            if (run.Paths[0]?.IsOnRowsOf(rows) != true)
+            if (!run.IsOnlyCounted && run.Paths[0]?.IsOnRowsOf(rows) != true)
                 run.Paths[0] = new TourPath(run.IsOf106 ? rows.AsOf106 ?? rows : rows, run.Ships[0]);
             return run.Paths[0];
         }
@@ -291,6 +394,8 @@ namespace Parsek.Reaim
                 earlier = null;
                 return found.Count > 0;
             }
+            if (leftSince.Count > 0)
+                return StepOneInTheAir();
             if (onAimer != null)
                 return Take(plan.WayThere.Next(plan.WayOn, thereAimer, onAimer, notBeforeUT) is TourAim aim
                     ? new Run(1) { Ships = { [0] = TourLaunch.Build(plan, aim, ships[0].Bodies) } } : null);
@@ -389,6 +494,7 @@ namespace Parsek.Reaim
                 Ended = true;
                 return true;
             }
+            run.By = By;
             found.Add(run);
             notBeforeUT = NextNotBefore();
             return true;

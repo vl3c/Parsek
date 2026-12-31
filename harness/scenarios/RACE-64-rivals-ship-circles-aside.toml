@@ -5,7 +5,7 @@ tier = "operator"
 # A RIVAL'S LOOPED SHIP LEAVES A PUSHED STATION FAR FROM ITS OWN PATH, CIRCLES BESIDE ITS PLANNED ORBIT AND GOES BACK AFTERWARDS
 # (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md, "a ship that leaves a pushed station after a long stay"; rule
 # docs/dev/route-and-loop-rules.md section 6, "The limit"; design docs/dev/design-competitive-multiplayer.md 6.1, `circlesAside`).
-# AUTHORED 2026-12-31, never flown.
+# LIVE-PROVEN 2026-12-31 on 4a1fc6cdc5 (run 2026-12-31_1104), at the first attempt.
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/rival-pushed-station-loop`), the made-up flight of FFL-184 as a loop: from the pad to
 # a station 150 km up, on to a second one and to one round the Mun. The first station was raised by 3,000 m, and gains on every lap.

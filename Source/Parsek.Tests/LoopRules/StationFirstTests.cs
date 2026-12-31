@@ -128,9 +128,6 @@ namespace Parsek.Tests.LoopRules
 
         private static readonly Dictionary<string, Func<Stop[]>> NeverTimedToEveryDock = new Dictionary<string, Func<Stop[]>>
         {
-            ["to a second station and back"] = () => new[] { Pad, K, Stop.Ground("Mun"), Stop.Again("K"), L, Stop.Again("K") },
-            ["to a second station and home"] = () => new[] { Pad, K, Stop.Ground("Mun"), Stop.Again("K"), L, Pad },
-            ["to the Mun twice"] = () => new[] { Pad, K, Stop.Ground("Mun"), Stop.Again("K"), Stop.Ground("Mun"), Stop.Again("K"), L },
             ["from an orbit round the Mun"] = () => new[] { Stop.Orbit("Mun", 60e3, 2), K, Stop.Ground("Mun"), Stop.Again("K"), L },
             ["by way of Duna, begun in an orbit"] = () => new[] { Stop.Orbit("Kerbin", 100e3, 2), K, Stop.Ground("Duna"), Stop.Again("K"), L },
         };
@@ -153,17 +150,6 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(before.Length, launches.Length);
             for (int i = 0; i < before.Length; i++)
                 Assert.Equal(before[i], launches[i], 3);
-        }
-
-        // catches: a route that waits 430 days until the Mun, both stations and the launch site stand as recorded, where it launched
-        // about every 5 days and missed one dock.
-        [Fact]
-        public void ARouteNothingTimesToEveryDock_KeepsLaunchingOften()
-        {
-            LoopFlight l = Play(NeverTimedToEveryDock["to a second station and back"]()).AsRoute();
-            Assert.True(l.Refusal == null, l.Refusal);
-            List<double> launches = RuleAudit.Run(l, 3).Launches.Select(x => x.LaunchUT).ToList();
-            Assert.InRange(launches[2] - launches[0], 1.0, 20.0 * 21600.0);
         }
     }
 }

@@ -9,4 +9,4 @@ Not seen by the lane: the way in between (`LaunchListTests` compares it with the
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RACE-64-rivals-ship-circles-aside | operator by the calibration discipline (stock-tree) | **NEVER FLOWN**, authored 2026-12-31 (multiplayer R7-12). A rival's looped ship leaves a pushed station with no jump, circles beside its planned orbit, starts back from there and is on its own path afterwards | D19 rival-loops, beside-a-rival |
+| RACE-64-rivals-ship-circles-aside | operator by the calibration discipline (stock-tree) | **LIVE-PROVEN** 2026-12-31, run 2026-12-31_1104 on 4a1fc6cdc5, 289 s, at the first attempt (multiplayer R7-12). A rival's looped ship leaves a pushed station with no jump, circles beside its planned orbit, starts back from there and is on its own path afterwards | D19 rival-loops, beside-a-rival |

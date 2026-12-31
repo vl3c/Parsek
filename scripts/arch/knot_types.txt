@@ -125,6 +125,7 @@ FlightGlobalsVesselSet                  core
 FlightRecorder                          core
 FlightShips                             core
 Flown                                   core
+FlownTour                               core
 ForeignInventoryTransfer                core
 ForeignLaneGhostRefusal                 core
 FourWays                                core
@@ -205,6 +206,7 @@ KerbalsViewModel                        core
 KerbalsWindowUI                         core
 KscActionExpectationClassifier          core
 KscActionReconciler                     core
+KscHeldShip                             core
 KspStatePatcher                         core
 LadderLaunch                            core
 LadderWorlds                            with LadderWorlds
@@ -493,6 +495,7 @@ RewindPointReaper                       core
 RewindSlotClaims                        core
 RewindSpawnScope                        core
 RewindVesselHold                        core
+Rhythm                                  core
 RivalBreakups                           cut 1
 RivalFlightLoader                       core
 RivalGroundLift                         cut 1

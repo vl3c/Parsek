@@ -172,6 +172,12 @@ namespace Parsek.Tests.LoopRules
         [InlineData("mun-minmus-stations-and-home", true, 0.85, null)]
         [InlineData("kerbin-ground-station-mun-station", false, 0.85, null)]
         [InlineData("minmus-base-duna-station", true, 220.0, null)]
+        // Past several stops, each with a time of its own.
+        [InlineData("kerbin-two-mun-stations", false, 0.5, null)]
+        [InlineData("kerbin-two-mun-stations", true, 0.5, null)]
+        [InlineData("kerbin-two-minmus-stations", true, 0.3, null)]
+        [InlineData("kerbin-two-mun-stations-tilted", true, 0.8, null)]
+        [InlineData("kerbin-mun-station-ground-station", false, 0.6, null)]
         public void WhenItsStationsArePushed_ARivalSeesTheShipGoOver_AsItsOwnerDoes(string name, bool route, double part, string says)
             => InASave(name, () =>
             {

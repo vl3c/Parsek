@@ -11,7 +11,8 @@ namespace Parsek
         /// in full. The rows that turn a
         /// flight or time it by two stations stand before the whole periods, which would take the same
         /// flights and wait for each place on its own; the tour does too, because the last two rows would time a
-        /// flight past several planets by its first or its last part alone;
+        /// flight past several planets by its first or its last part alone; a flight near one planet with more in place than one of those
+        /// can do waits at each stop, and stands there too;
         /// between planets is last because only a flight nothing round one planet can time is aimed anew.
         /// A longer low orbit stands before the turned ground launch, which would take the same flights, and
         /// is refused where the launch as it was flown is there as soon.
@@ -41,6 +42,8 @@ namespace Parsek
                 "planet-to-own-moon", "planet-to-tilted-moon", "moon-to-moon"),
             new LaunchMethod("tour", TimeByTour,
                 "fits-no-rule"),
+            new LaunchMethod("each-stop", TimeByWaitsAtEachStop,
+                "planet-to-own-moon", "planet-to-tilted-moon", "moon-to-moon"),
             new LaunchMethod(WholePeriods, TimeByWholePeriods,
                 "ground-to-orbit", "ground-to-station", "station-to-station", "next-station", "orbit-to-landing",
                 "planet-to-own-moon", "moon-to-moon", "planet-to-tilted-moon"),

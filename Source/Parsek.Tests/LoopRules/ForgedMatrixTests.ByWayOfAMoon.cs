@@ -31,7 +31,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.FitsNoRule, Route, "kerbin-mun-ground-duna-ground-and-back").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "duna-ground-ike-ground-kerbin-orbit").Gap(EdgeWaits, EdgeJump(1.01)),
             Row(Situations.PlanetToPlanet, Route, "duna-ground-ike-ground-kerbin-orbit").Refused("MissingRouteProof"),
-            Row(Situations.StationToPlanet, Loop, "kerbin-station-minmus-ground-duna-orbit").Gap(EdgeWaits, Dock(2439), Jump(2439)),
+            Row(Situations.StationToPlanet, Loop, "kerbin-station-minmus-ground-duna-orbit").Meets(),
             Row(Situations.GroundToStation, Route, "kerbin-station-minmus-ground-duna-orbit").Meets(),
             Row(Situations.StationToPlanet, Loop, "kerbin-two-stations-duna-orbit").Meets(),
             Row(Situations.GroundToStation, Route, "kerbin-two-stations-duna-orbit").Meets(),
