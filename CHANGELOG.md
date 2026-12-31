@@ -40,6 +40,8 @@ Not released yet.
   and after you merge a Re-Fly: a ghost until that flight takes it. (SECOND-REWIND-LOSES-HELD-SHIPS)
 - **No second copy of a ship appears where its older flight ends** when you rewound, flew the ship
   on and then merged both flights. (CUT-HELD-FLIGHT-SPAWNS-SECOND-SHIP)
+- **A ship Parsek put back is recovered on the record of its flight, and only once:** after a rewind
+  to before the recovery it waits as a ghost until then. (DESIGN-REVIEW-2026-12-23)
 - **Hiding a flight no longer hides the ship that waits for it:** it stays in view, on the map too,
   until the next flight that is shown begins. (HIDDEN-FLIGHT-HIDES-THE-WAITING-SHIP)
 - **A ship that waits for its next flight stays in view when you launch the same craft again,** and
@@ -82,6 +84,9 @@ Not released yet.
 - **A ship that a later flight docks to no longer stops for a moment on replays** where its orbit
   begins. (GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT)
 - **A modded engine with a cover for each size keeps the right one on replays,** not none.
+- **RealChute parachutes keep their size on replays** when the saved size is not the usual one.
+- **Pathfinder's ground station and observatory turn their dishes on replays.**
+- **Mk-33 with the mod Decals shows only the tiles and decals you picked on replays,** not all.
 - **Real Spawn Control's Warp and the Tracking Station's Warp to Spawn name the ships you would lose
   on the way,** like "Probe 3 (hits Mun)", before you press. (DESIGN-REVIEW-2026-12-23)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**

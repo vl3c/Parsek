@@ -157,7 +157,8 @@ namespace Parsek
 
         /// <summary>
         /// Pass 1 of <see cref="LedgerOrchestrator.PickRecoveryRecording"/>: one walk over the store sorts every
-        /// eligible recording into the name, launch-guid and spawn-pid match lists (store order),
+        /// eligible recording into the name, launch-guid and spawn match lists (store order; the spawn
+        /// list holds the spawn-pid matches, or with none the matches of the spawn's link row),
         /// counts the zombie provisionals per key, and logs how many matches the effective-timeline
         /// filter skipped. The active session's provisional is admitted by id.
         /// </summary>
@@ -182,6 +183,9 @@ namespace Parsek
             // the vessel NAME only when neither identity reaches any recording.
             string liveGuid = VesselLaunchIdentity.NormalizeGuid(identity.LaunchGuid);
             uint livePid = identity.PersistentId;
+            string putBackFrom = VesselLaunchIdentity.PutBackFromGuid(liveGuid);
+            var linkMatches = new List<Recording>();
+            int zombieByLink = 0;
             nameMatches = new List<Recording>();
             guidMatches = new List<Recording>();
             spawnMatches = new List<Recording>();
@@ -195,6 +199,7 @@ namespace Parsek
                 bool nameMatch = identity.MatchesName(rec.VesselName);
                 bool guidMatch = IsPositiveLaunchGuidMatch(rec, liveGuid);
                 bool spawnMatch = IsGenuineSpawnPidMatch(rec, livePid);
+                bool linkMatch = IsPositiveLaunchGuidMatch(rec, putBackFrom);
                 bool isSessionProvisional =
                     !string.IsNullOrEmpty(sessionProvisionalId)
                     && string.Equals(rec.RecordingId, sessionProvisionalId, StringComparison.Ordinal);
@@ -204,6 +209,7 @@ namespace Parsek
                     if (nameMatch) zombieByName++;
                     if (guidMatch) zombieByGuid++;
                     if (spawnMatch) zombieBySpawn++;
+                    if (linkMatch) zombieByLink++;
                     continue;
                 }
                 // Superseded and rewind-retired recordings are off the effective timeline.
@@ -212,17 +218,25 @@ namespace Parsek
                 if (!isSessionProvisional
                     && (string.IsNullOrEmpty(rec.RecordingId) || !admissible.Contains(rec.RecordingId)))
                 {
-                    if (nameMatch || guidMatch || spawnMatch) skippedNotEffective++;
+                    if (nameMatch || guidMatch || spawnMatch || linkMatch) skippedNotEffective++;
                     continue;
                 }
                 if (nameMatch) nameMatches.Add(rec);
                 if (guidMatch) guidMatches.Add(rec);
                 if (spawnMatch) spawnMatches.Add(rec);
+                if (linkMatch) linkMatches.Add(rec);
                 if (isSessionProvisional && nameMatch
                     && VesselLaunchIdentity.NormalizeGuid(rec.RecordedVesselGuid) == null)
                 {
                     unknownGuidSessionProvisional = rec;
                 }
+            }
+
+            // A rewind clears the spawn pid of a put-back ship that stands on; its link row stays.
+            if (spawnMatches.Count == 0 && linkMatches.Count > 0)
+            {
+                spawnMatches = linkMatches;
+                zombieBySpawn = zombieByLink;
             }
 
             if (skippedNotEffective > 0)
@@ -237,7 +251,7 @@ namespace Parsek
 
         /// <summary>
         /// Chooses the candidate set the UT tiers of <see cref="LedgerOrchestrator.PickRecoveryRecording"/> walk:
-        /// the launch-guid matches first, else the spawn-pid matches, else the name matches after
+        /// the launch-guid matches first, else the spawn matches, else the name matches after
         /// the stage-1 guid filter. Logs the path line and returns the path.
         /// </summary>
         internal static RecoveryPickPath SelectRecoveryCandidatePath(
@@ -289,10 +303,13 @@ namespace Parsek
             }
             else if (spawnMatches.Count > 0)
             {
-                // THE SPAWN-PID PATH. A genuine Parsek spawn regenerates the vessel guid, so
-                // the guid reaches nothing, but the KSP-unique spawn pid names the recording
-                // that spawned it - the same arm CrewRecoveryReservationClose uses.
-                path = RecoveryPickPath.SpawnPid;
+                // THE SPAWN PATHS. A genuine Parsek spawn regenerates the vessel guid, so
+                // the guid reaches nothing, but the KSP-unique spawn pid, or with that cleared
+                // the spawn's link row, names the recording that spawned it - the same arm
+                // CrewRecoveryReservationClose uses.
+                path = IsGenuineSpawnPidMatch(spawnMatches[0], livePid)
+                    ? RecoveryPickPath.SpawnPid
+                    : RecoveryPickPath.SpawnLink;
                 candidates = spawnMatches;
                 skippedZombieNotCommitted = zombieBySpawn;
                 ParsekLog.Info(Tag,

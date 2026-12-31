@@ -5349,6 +5349,11 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # the ParsekScenario node and every recording sidecar stay byte-identical (gated by
     # lib/test_tourist_splashdown_career.py), so it pins its source's payload.
     RECORDED_FIXTURES["tourist-splashdown-career"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
+    # RLH-11's host, built by harness/tools/build_put_back_pod_career.py: the same career
+    # conversion, the capsule re-keyed as a put-back ship, the recording's spawnedPid line
+    # dropped and one LINK row added; the trees and every recording sidecar stay the source's
+    # (gated by lib/test_put_back_pod_career.py), so it pins its source's payload.
+    RECORDED_FIXTURES["put-back-pod-career"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
     # FW-3's / FW-4's hosts, built by harness/tools/build_far_watch_pod_fixtures.py: the B4
     # capsule lifted into the air or onto a falling arc and the clock moved next to the loop
     # anchor; the ParsekScenario node and every recording sidecar stay byte-identical (gated by
