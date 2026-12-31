@@ -2218,7 +2218,7 @@ kind = "gamedata-mod"
 version = "0.6.7.1"
 downloadUrl = "https://github.com/raidernick/BDAnimationModules/releases/download/v0.6.7.1/BDanim_v0.6.7.1.zip"
 sha256 = "4373608bea817a26e9695cf04f2290e3aa4b2030cb615082ce40f5e79328b9ef"
-gamedataFolders = ["BahaSP/Plugins/BDAnimationModules.dll", "BahaSP/Plugins/RNModules.dll", "BahaSP/Credits.txt", "BahaSP/License.txt"]
+gamedataFolders = ["BahaSP/Plugins/BDAnimationModules.dll", "BahaSP/Plugins/RNModules.dll"]
 
 [rnsovietrockets]
 # Raidernick Soviet Rockets 3.11. CC-BY-NC-ND-3.0.

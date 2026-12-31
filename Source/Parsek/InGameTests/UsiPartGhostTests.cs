@@ -88,7 +88,7 @@ namespace Parsek.InGameTests
                             $"{belts} belts, {part.struts.Count} of {spec.struts.Count} suspensions, {part.driveClips.Count} of {spec.driveClips.Count} drive clips" +
                             (spec.gear != null && part.gear == null ? ", no gear" : ""));
                     Play(rec, state, t0);
-                    StandOnTheGround(state, 7f);
+                    StandOnTheGround(state, 7f, RollsAlongTheNose(part));
                     Dictionary<Transform, (Vector3 pos, Quaternion rot, Vector3 scale)> before = null;
                     List<TrackSection> ground = OnTheGround(t0, t0 + 0.79);
                     for (int frame = 0; frame < 40; frame++)
@@ -326,11 +326,12 @@ namespace Parsek.InGameTests
                     pieces = state.roboticInfos.Count;
                 pieces /= CostParts;
                 if (pieces == 0) return;
+                bool nose = ksp && set.parts.Exists(RollsAlongTheNose);
                 List<TrackSection> ground = OnTheGround(t0, t0 + 500.0);
                 var watch = new Stopwatch();
                 for (int frame = 0; frame < CostFrames + 50; frame++)
                 {
-                    StandOnTheGround(state, frame * 0.4f);
+                    StandOnTheGround(state, frame * 0.4f, nose);
                     // The first frames compile and settle.
                     if (frame == 50) watch.Start();
                     if (ksp) GhostPlaybackLogic.UpdateKspWheels(state, t0 + frame * 0.02, ground);
@@ -375,17 +376,24 @@ namespace Parsek.InGameTests
             },
         };
 
-        /// <summary>Upright at the scene's origin, heading as given, driving forward and a little
-        /// sideways, so a wheel mounted either way round has some way to roll.</summary>
-        private static void StandOnTheGround(GhostPlaybackState state, float heading)
+        /// <summary>An aircraft's wheel, which rolls the way the nose points and not the way a rover drives.</summary>
+        private static bool RollsAlongTheNose(KspWheelPartGhostInfo part)
+            => part.rollers.Exists(r => Mathf.Abs(r.forward.y) > 0.7f)
+                || part.driveClips.Exists(c => Mathf.Abs(c.forwards[0].y) > 0.7f);
+
+        /// <summary>At the scene's origin, heading as given, upright or, for an aircraft's wheel, flat with the
+        /// nose ahead. It drives forward and a little sideways, so a wheel mounted either way round has some
+        /// way to roll.</summary>
+        private static void StandOnTheGround(GhostPlaybackState state, float heading, bool noseAhead)
         {
             CelestialBody body = FlightGlobals.ActiveVessel.mainBody;
             Transform ghost = state.ghost.transform;
             Vector3 up = ((Vector3)(ghost.position - body.position)).normalized;
             Vector3 forward = Vector3.Cross(up, Mathf.Abs(up.x) < 0.9f ? Vector3.right : Vector3.forward).normalized;
-            ghost.rotation = Quaternion.AngleAxis(heading, up) * Quaternion.LookRotation(forward, up);
+            forward = Quaternion.AngleAxis(heading, up) * forward;
+            ghost.rotation = noseAhead ? Quaternion.LookRotation(-up, forward) : Quaternion.LookRotation(forward, up);
             state.lastInterpolatedBodyName = body.name;
-            state.lastInterpolatedSurfaceVelocity = ghost.forward * 6f + ghost.right * 2f;
+            state.lastInterpolatedSurfaceVelocity = forward * 6f + ghost.right * 2f;
             state.lastInterpolatedSurfaceVelocitySource = GhostSurfaceVelocitySource.Positions;
         }
     }

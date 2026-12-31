@@ -1247,7 +1247,7 @@ Todo USI-FOUNDRIES-PARTS, install `modded-usi`: the three USI packs 112.0.1 with
 The KSPWheel rules serve every part that carries a `KSPWheelBase`, of any mod. The module names the recorder reads are in `Recording/KspWheelModule.cs`, the config reader and the arithmetic in `Ghost/KspWheelSpec.cs` (pure), the ghost side in `Ghost/GhostKspWheel.cs` and `Ghost/GhostVisualBuilder.KspWheel.cs`.
 
 - Driving records nothing: only a fold, an unfold, a break and a repair are events. A rover's recording is as long with these wheels as with stock ones.
-- Rolling. The ground speed at a wheel is the ghost's own plus what its turning adds there, so tracks turning on the spot run against each other. A wheel stands still when broken, folded or off the ground.
+- Rolling. The ground speed at a wheel is the ghost's own plus what its turning adds there, so tracks turning on the spot run against each other. Where a wheel is, is read with the part folded out (Critter Crawler's feet are drawn in under the folded model). A wheel stands still when broken, folded or off the ground.
 - Steering turns a wheel the way it travels, up to the part's own angle and the player's limit; a wheel with locked steering stays straight. It is worked out from the path, not from the keys, so a wheel turned while the rover stands still is not seen.
 - Pressed in at rest. The library sizes each spring to its craft (`KSPWheelBase.updateSuspension`), so mass and gravity drop out, and all wheels on one floor take the same share of their travel: 1 over the sum of `loadShare * springRating`.
 - A landing gear has no clip. `KspWheelSpec.GearPoseAt` follows `KSPWheelAdjustableGear.updateAnimation` and every pose starts from the model's own, so nothing adds up over a loop.

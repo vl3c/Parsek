@@ -62,6 +62,8 @@ namespace Parsek
 
             // Out first: the wheel of a gear is read where it stands on the ground.
             if (spec.gear != null) info.gear = BuildKspWheelGear(spec, Ghost, meters, partScale);
+            Dictionary<Transform, KspWheelStand> stands = ReadKspWheelStands(
+                spec, modelRoot, modelNode, partRoot, cloneMap, spec.folds ? fold : null);
             for (int i = 0; i < spec.steers.Count; i++)
             {
                 KspWheelPieceSpec piece = spec.steers[i].piece;
@@ -75,9 +77,7 @@ namespace Parsek
                 info.steers.Add(new KspWheelSteer
                 {
                     t = t, byGear = byGear, rest = t.localRotation, axisLocal = piece.axis, maxDegrees = spec.steers[i].maxDegrees,
-                    position = partRoot.InverseTransformPoint(collider.position),
-                    forward = partRoot.InverseTransformDirection(collider.forward),
-                    right = partRoot.InverseTransformDirection(collider.right),
+                    position = stands[collider].position, forward = stands[collider].forward, right = stands[collider].right,
                 });
             }
             for (int i = 0; i < spec.rollers.Count; i++)
@@ -88,12 +88,11 @@ namespace Parsek
                 Transform t = Ghost(piece.transformName, wheel.duplicateIndex);
                 Transform collider = Ghost(wheel.colliderName, wheel.duplicateIndex);
                 if (t == null || collider == null) continue;
-                Vector3 position = partRoot.InverseTransformPoint(collider.position);
+                Vector3 position = stands[collider].position;
                 info.rollers.Add(new KspWheelRoller
                 {
                     t = t, axisLocal = piece.axis, radius = wheel.radius * meters, position = position,
-                    forward = partRoot.InverseTransformDirection(collider.forward),
-                    right = partRoot.InverseTransformDirection(collider.right),
+                    forward = stands[collider].forward, right = stands[collider].right,
                     steer = info.steers.Find(s => s.position == position),
                 });
             }
@@ -102,7 +101,7 @@ namespace Parsek
             for (int i = 0; skinned.Length > 0 && i < spec.belts.Count; i++)
             {
                 KspWheelBelt belt = BuildKspWheelBelt(spec, spec.belts[i], Ghost, skinned, modelRoot, modelNode,
-                    partRoot, cloneMap, meters);
+                    stands, cloneMap, meters);
                 if (belt != null) info.belts.Add(belt);
                 else missing++;
             }
@@ -110,7 +109,7 @@ namespace Parsek
             {
                 KspWheelDriveClip clip = BuildKspDriveClip(spec, spec.driveClips[i], Ghost,
                     GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab), spec.driveClips[i].clipName),
-                    modelRoot, modelNode, partRoot, cloneMap, fold);
+                    modelRoot, modelNode, stands, cloneMap, fold);
                 if (clip != null) info.driveClips.Add(clip);
                 else missing++;
             }
@@ -160,6 +159,54 @@ namespace Parsek
             else ParsekLog.VerboseRateLimited("GhostVisual", $"ksp-wheel-{partName}", line, 60.0);
         }
 
+        /// <summary>Where a wheel's collider stands and faces, in the ghost part's own frame.</summary>
+        private struct KspWheelStand
+        {
+            public Vector3 position, forward, right;
+        }
+
+        /// <summary>
+        /// Reads the part's wheel colliders as they stand on the ground: with the fold's clip at its end, which
+        /// is not how a model of a folding part comes (Critter Crawler's feet are drawn in under it). Leaves
+        /// the model as it was.
+        /// </summary>
+        private static Dictionary<Transform, KspWheelStand> ReadKspWheelStands(KspWheelSpec spec, Transform modelRoot,
+            Transform modelNode, Transform partRoot, Dictionary<Transform, Transform> cloneMap, DeployableGhostInfo fold)
+        {
+            var before = new List<(Transform t, Vector3 pos, Quaternion rot, Vector3 scale)>();
+            for (int i = 0; fold?.transforms != null && i < fold.transforms.Count; i++)
+            {
+                DeployableTransformState moved = fold.transforms[i];
+                if (moved.t == null) continue;
+                before.Add((moved.t, moved.t.localPosition, moved.t.localRotation, moved.t.localScale));
+                moved.t.localPosition = moved.deployedPos;
+                moved.t.localRotation = moved.deployedRot;
+                moved.t.localScale = moved.deployedScale;
+            }
+            var stands = new Dictionary<Transform, KspWheelStand>();
+            foreach (List<KspWheelColliderSpec> wheels in spec.bases)
+                foreach (KspWheelColliderSpec wheel in wheels)
+                {
+                    List<Transform> found = FindTransformsRecursive(modelRoot, wheel.colliderName);
+                    if (wheel.duplicateIndex < 0 || wheel.duplicateIndex >= found.Count) continue;
+                    Transform collider = MapToGhost(found[wheel.duplicateIndex], modelRoot, modelNode, cloneMap);
+                    if (collider == null) continue;
+                    stands[collider] = new KspWheelStand
+                    {
+                        position = partRoot.InverseTransformPoint(collider.position),
+                        forward = partRoot.InverseTransformDirection(collider.forward),
+                        right = partRoot.InverseTransformDirection(collider.right),
+                    };
+                }
+            foreach (var (t, pos, rot, scale) in before)
+            {
+                t.localPosition = pos;
+                t.localRotation = rot;
+                t.localScale = scale;
+            }
+            return stands;
+        }
+
         /// <summary>The skinned meshes a tracks module counts through. A loaded part's prefab and a mirrored
         /// model's copy are both switched off, so the search must not leave out what is off.</summary>
         internal static SkinnedMeshRenderer[] KspWheelBeltMeshes(Transform modelRoot)
@@ -168,7 +215,8 @@ namespace Parsek
         /// <summary>A track's belt with a material of its own, its tread turned to its side of the craft.</summary>
         private static KspWheelBelt BuildKspWheelBelt(KspWheelSpec spec, KspWheelBeltSpec belt,
             System.Func<string, int, Transform> find, SkinnedMeshRenderer[] skinned, Transform modelRoot,
-            Transform modelNode, Transform partRoot, Dictionary<Transform, Transform> cloneMap, float meters)
+            Transform modelNode, Dictionary<Transform, KspWheelStand> stands,
+            Dictionary<Transform, Transform> cloneMap, float meters)
         {
             KspWheelColliderSpec wheel = spec.WheelOf(belt.piece);
             Transform collider = wheel != null ? find(wheel.colliderName, wheel.duplicateIndex) : null;
@@ -185,8 +233,7 @@ namespace Parsek
             return new KspWheelBelt
             {
                 renderer = renderer, length = belt.length * meters, direction = belt.direction,
-                position = partRoot.InverseTransformPoint(collider.position),
-                forward = partRoot.InverseTransformDirection(collider.forward),
+                position = stands[collider].position, forward = stands[collider].forward,
             };
         }
 
@@ -194,7 +241,8 @@ namespace Parsek
         /// the model lacks.</summary>
         private static KspWheelDriveClip BuildKspDriveClip(KspWheelSpec spec, KspWheelDriveClipSpec drive,
             System.Func<string, int, Transform> find, ModClipSamples samples, Transform modelRoot,
-            Transform modelNode, Transform partRoot, Dictionary<Transform, Transform> cloneMap, DeployableGhostInfo fold)
+            Transform modelNode, Dictionary<Transform, KspWheelStand> stands,
+            Dictionary<Transform, Transform> cloneMap, DeployableGhostInfo fold)
         {
             ModClipGhostInfo clip = samples == null || spec.WheelOf(drive.piece) == null ? null
                 : BindModClip(samples, modelRoot, modelNode, cloneMap, new HashSet<Material>());
@@ -210,8 +258,8 @@ namespace Parsek
             {
                 Transform collider = find(wheel.colliderName, wheel.duplicateIndex);
                 if (collider == null) return null;
-                built.positions.Add(partRoot.InverseTransformPoint(collider.position));
-                built.forwards.Add(partRoot.InverseTransformDirection(collider.forward));
+                built.positions.Add(stands[collider].position);
+                built.forwards.Add(stands[collider].forward);
             }
             var folded = new HashSet<Transform>();
             for (int i = 0; fold?.transforms != null && i < fold.transforms.Count; i++) folded.Add(fold.transforms[i].t);

@@ -8,6 +8,7 @@ cells over provision's INSTALL helper in a throwaway umbrella. Stdlib only, no n
 
 import io
 import os
+import re
 import tempfile
 import tomllib
 import unittest
@@ -713,8 +714,7 @@ class PinnedModArtifactTests(unittest.TestCase):
             "lithobrake": ("0.6.2", "f348e6773bdc56ba9f19201c49301a436f248d7890459819049b7c62a2d830d8",
                 ["LithobrakeExplorationTechnologies"]),
             "bdanimationmodules": ("0.6.7.1", "4373608bea817a26e9695cf04f2290e3aa4b2030cb615082ce40f5e79328b9ef",
-                ["BahaSP/Plugins/BDAnimationModules.dll", "BahaSP/Plugins/RNModules.dll",
-                 "BahaSP/Credits.txt", "BahaSP/License.txt"]),
+                ["BahaSP/Plugins/BDAnimationModules.dll", "BahaSP/Plugins/RNModules.dll"]),
             "rnsovietrockets": ("3.11", "0bb5dea156339883d95d6f811a12abc9ea4971d92ba4afb2d83a28a19ccb3ddc",
                 ["RN_Soviet_Rockets"]),
             "rnusrockets": ("1.5.0", "e66ba74b6348bfd03b4c2a1d6f28a632021ec4c278faf2da086125dbc3135ef0",
@@ -754,6 +754,13 @@ class PinnedModArtifactTests(unittest.TestCase):
         # modded-wheels BDAnimationModules.
         self.assertEqual({"modded-sterling.toml", "modded-raidernick.toml", "modded-usi.toml",
                           "modded-starship.toml", "modded-avalanche.toml", "modded-wheels.toml"}, holders)
+
+    def test_every_entry_that_names_a_file_is_one_the_installer_takes(self):
+        # Another suffix is read as a folder, finds nothing in the zip and aborts the provision.
+        for key, pin in self.pins.items():
+            for entry in pin.get("gamedataFolders", []) if isinstance(pin, dict) else []:
+                if re.search(r"\.(txt|md|png|dds|mu|version|cfg|dll|zip)$", entry, re.I):
+                    self.assertTrue(provlib.is_bare_gamedata_file(entry), "%s: %s" % (key, entry))
 
     def test_the_kspwheel_pack_pins_are_the_ckan_builds(self):
         # Downloaded and hashed 2026-12-31 against CKAN's own checksums (todo KSPWHEEL-PACKS).
