@@ -298,7 +298,7 @@ class ModdedFerramProfileTests(unittest.TestCase):
 
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
-    PP-100, PP-101, PP-105, PP-116, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, KAC-1, BLN-1, PP-117, PP-118,
+    PP-100, PP-101, PP-105, PP-116, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, KAC-1, KAC-2, BLN-1, PP-117, PP-118,
     PP-132, PP-133, CRM-1 to CRM-3) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
@@ -1020,15 +1020,17 @@ class ModdedKrashProfileTests(unittest.TestCase):
 
 
 class ModdedSeamlessProfileTests(unittest.TestCase):
-    """modded-seamless (todo SEAMLESS-HELD-SCENE-LOADS) is stock-minimal plus EXACTLY Seamless."""
+    """modded-seamless (todo SEAMLESS-HELD-SCENE-LOADS) is stock-minimal plus EXACTLY Seamless and
+    Loading Screen Manager."""
 
-    def test_it_adds_exactly_the_mod_to_stock_minimal(self):
+    def test_it_adds_exactly_the_two_mods_to_stock_minimal(self):
         loaded = []
         for name in ("stock-minimal.toml", "modded-seamless.toml"):
             with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
                 loaded.append(tomllib.load(fh))
         sm, ms = loaded
-        self.assertEqual([("Seamless", "seamless", True)],
+        self.assertEqual([("Seamless", "seamless", True),
+                          ("LoadingScreenManager", "loadingscreenmanager", True)],
                          [(o["name"], o.get("pin"), o["required"]) for o in ms["optionalMods"]])
         self.assertEqual("modded-seamless", ms["name"])
         self.assertEqual("automation/modded-seamless", ms["instanceDir"])

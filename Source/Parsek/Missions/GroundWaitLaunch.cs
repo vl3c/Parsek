@@ -15,14 +15,7 @@ namespace Parsek
         private readonly StationOverhead passes;
         private readonly double holdUT;
         private readonly string bodyName;
-        // The last pass found, for every leave from `soughtFrom` up to it.
-        private double soughtFrom = double.NaN;
-        private double foundAt = double.NaN;
-        // Passes looked at in a row without a good one, so that the next launch does not ask them again.
-        private long emptyFrom, emptyTo;
-
-        // Passes of the station looked at for one launch; without a good one among them the launch is left out.
-        private const int PassesPerLaunch = 4096;
+        private readonly StationNextPass next;
 
         /// <summary>Waits at <paramref name="holdUT"/>, a recorded instant of the stay on the ground.</summary>
         internal GroundWaitLaunch(
@@ -31,6 +24,7 @@ namespace Parsek
         {
             this.start = start;
             this.passes = passes;
+            next = new StationNextPass(passes);
             this.holdUT = holdUT;
             this.bodyName = bodyName;
             PeriodSeconds = start.PeriodSeconds;
@@ -44,7 +38,7 @@ namespace Parsek
         internal override bool TryReadLaunch(long step, out Launch launch)
         {
             launch = null;
-            if (!start.TryReadExactPass(step, out double leaves) || !TryFindPass(leaves, out double arrives))
+            if (!start.TryReadExactPass(step, out double leaves) || !next.TryFind(leaves, out double arrives))
                 return false;
             // Leaving on a later pass it is there as soon, so it waits docked.
             for (long k = step + 1; k * PeriodSeconds - BiasSeconds <= arrives + PeriodSeconds; k++)
@@ -72,38 +66,6 @@ namespace Parsek
         }
 
         internal override double TurnedSecondsAtStation(Launch launch) => launch.ArrivesAfterSeconds;
-
-        // The first pass of the station it goes to, at or after `from`.
-        private bool TryFindPass(double from, out double arrives)
-        {
-            if (from >= soughtFrom && from <= foundAt)
-            {
-                arrives = foundAt;
-                return true;
-            }
-            long first = (long)Math.Floor((from + passes.BiasSeconds) / passes.PeriodSeconds);
-            if (first < emptyFrom || first > emptyTo)
-                emptyFrom = emptyTo = first;
-            for (long k = emptyTo; k < first + PassesPerLaunch; k++)
-            {
-                if (!passes.TryReadExactPass(k, out arrives))
-                {
-                    if (k == emptyTo)
-                        emptyTo++;
-                    continue;
-                }
-                if (arrives < from)
-                {
-                    emptyFrom = emptyTo = k + 1;
-                    continue;
-                }
-                soughtFrom = from;
-                foundAt = arrives;
-                return true;
-            }
-            arrives = double.NaN;
-            return false;
-        }
 
         internal override string Name => "wait on the ground";
 

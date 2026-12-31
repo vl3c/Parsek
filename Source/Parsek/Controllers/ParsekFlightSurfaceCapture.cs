@@ -720,9 +720,24 @@ namespace Parsek
         /// <summary>
         /// A ship a base built (<see cref="ShipyardBuilds"/>) is on record in the active tree from now on,
         /// flown or as another vessel's partner: the base joins the tree as its member. A base the tree
-        /// already records needs no link, nor does a build another flight settled.
+        /// already records needs no link, nor does a build another flight settled. The link hangs on
+        /// <paramref name="shipRec"/>, the active recording when null.
         /// </summary>
-        internal void LinkShipyardOfStartedShip(Vessel ship) => LinkShipyard(ShipyardBuilds.Of(ship));
+        internal void LinkShipyardOfStartedShip(Vessel ship, Recording shipRec = null)
+            => LinkShipyard(ShipyardBuilds.Of(ship), shipRec);
+
+        /// <summary>
+        /// Two ships nobody flies docked, and one can be a built ship from outside the flight
+        /// (<see cref="BackgroundRecorder.MemberDockBranched"/>). Only one guid survives a dock, so the
+        /// merged ship and the partner are both asked; the link hangs on the merged ship's recording.
+        /// </summary>
+        internal void LinkShipyardsOfMemberDock(Recording mergedChild, Vessel merged, string partnerGuid)
+        {
+            // The partner is the merged ship itself when it is the outside one that stayed.
+            ShipyardBuild partner = ShipyardBuilds.Find(partnerGuid);
+            if (partner != ShipyardBuilds.Of(merged)) LinkShipyard(partner, mergedChild);
+            LinkShipyardOfStartedShip(merged, mergedChild);
+        }
 
         /// <summary>
         /// Does a flight hold both the ship and the base that paid for it? Then the base is held by that
@@ -743,14 +758,16 @@ namespace Parsek
             return false;
         }
 
-        internal void LinkShipyard(ShipyardBuild build)
+        internal void LinkShipyard(ShipyardBuild build, Recording shipRec = null)
         {
             if (build == null) return;
             build.StartTried = true;
             Vessel yard = FlightRecorder.FindVesselByPid(build.YardPid);
             string yardGuid = AnchorDetector.TryReadLiveVesselGuid(yard);
-            Recording shipRec = TryGetActiveTreeRecording(host.activeTree);
+            if (shipRec == null) shipRec = TryGetActiveTreeRecording(host.activeTree);
             string skip = shipRec == null ? "no recording of the ship"
+                : host.activeTree == null || !host.activeTree.Recordings.ContainsKey(shipRec.RecordingId)
+                    ? "the ship's recording is not in the live flight"
                 : yard == null || GhostMapPresence.IsGhostOrDroneVessel(yard.persistentId)
                     || VesselLaunchIdentity.GuidsConclusivelyDiffer(yardGuid, build.YardGuid) ? "the base is gone"
                 : ForeignInventoryTransfer.ResolveMembership(host.activeTree, build.YardPid)
@@ -759,7 +776,8 @@ namespace Parsek
                     ? "another flight holds the ship and the base" : null;
             if (skip != null)
             {
-                ParsekLog.Info(ShipyardBuilds.Tag, "Base not linked: " + skip + " " + ShipyardBuilds.Describe(build));
+                ParsekLog.Info(ShipyardBuilds.Tag, "Base not linked: " + skip + " " + ShipyardBuilds.Describe(build)
+                    + " rec=" + (shipRec?.RecordingId ?? "none"));
                 return;
             }
             AdoptForeignCargoPartner(shipRec, yard,
@@ -790,7 +808,7 @@ namespace Parsek
                     member.RecordingId, v.persistentId));
             }
             // The member can be a built ship itself: its base comes along.
-            LinkShipyardOfStartedShip(v);
+            LinkShipyardOfStartedShip(v, kerbalRec);
         }
 
         /// <summary>
@@ -892,6 +910,8 @@ namespace Parsek
             ParsekLog.Info("Flight", ParsekFlight.FormatDisassembledTerminalLog(
                 v.vesselName, changedPid, evidence.PartCount, member.RecordingId, ut,
                 ForeignInventoryTransfer.ConstructionPickupLogReason));
+            // A ship a base built can be pocketed whole, once retyped as debris: its base comes along.
+            LinkShipyardOfStartedShip(v, activeRec);
             return true;
         }
 

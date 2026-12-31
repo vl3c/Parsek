@@ -31,6 +31,8 @@ namespace Parsek.TestCommands
             internal PartModule WildBlueLab;
             // The repaint button calls the paint mod's own methods.
             internal PartModule Paint;
+            // The deploylimit button sets the slider's own field.
+            internal ModuleAnimateGeneric Slider;
         }
 
         private static void AddMenuCandidate(List<PartActionCandidate> found, Part part, BaseEventList events, string name)
@@ -221,6 +223,12 @@ namespace Parsek.TestCommands
                     {
                         if (RepaintPress.IsPaintModule(module))
                             found.Add(new PartActionCandidate { Part = p, Paint = module, EventName = RepaintPress.EventName });
+                        continue;
+                    }
+                    if (kind == PartActionKind.DeployLimit)
+                    {
+                        if (module is ModuleAnimateGeneric slider && slider.allowDeployLimit)
+                            found.Add(new PartActionCandidate { Part = p, Slider = slider, EventName = DeployLimitPress.EventName });
                         continue;
                     }
                     if (kind == PartActionKind.LabProcess)
@@ -574,6 +582,8 @@ namespace Parsek.TestCommands
                         c.Part.explode();
                     else if (c.Paint != null)
                         RepaintPress.Press(c.Paint);
+                    else if (c.Slider != null)
+                        DeployLimitPress.Press(c.Part, c.Slider);
                     else if (c.Deployable != null)
                         // The over-speed / impact break: stock flings the subtree off itself.
                         c.Deployable.breakPanels();

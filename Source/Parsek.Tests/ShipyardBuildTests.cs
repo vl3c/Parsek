@@ -303,13 +303,16 @@ namespace Parsek.Tests
 
         /// <summary>
         /// Every way a built ship gets on record: flown, by Fly or Switch To (the click's own segment),
-        /// boarded or docked with by a flight, and as the vessel a kerbal takes parts from.
+        /// boarded or docked with by a flight, also by a ship of it nobody flies, and as the vessel a
+        /// kerbal takes parts from or pockets whole.
         /// </summary>
         [Theory]
         [InlineData("ParsekFlight.RecorderSession.cs", "public void StartRecording(")]
         [InlineData("ParsekFlightSwitchContinuation.cs", "internal bool BindLiveRecorderToSwitchSegment(")]
         [InlineData("ParsekFlightSplitBrancher.cs", "internal void CreateMergeBranch(")]
         [InlineData("ParsekFlightSurfaceCapture.cs", "void AdoptForeignCargoPartner(Recording")]
+        [InlineData("ParsekFlightSurfaceCapture.cs", "internal void LinkShipyardsOfMemberDock(")]
+        [InlineData("ParsekFlightSurfaceCapture.cs", "internal bool TryAdoptForeignConstructionPickup(")]
         public void EveryWayOnRecordAsksForTheShipsBase(string file, string method)
         {
             string code = SourceScanText.StripCommentsAndMaskLiterals(SourceScanText.ReadSourceText(Path.Combine(
@@ -318,6 +321,22 @@ namespace Parsek.Tests
             Assert.True(at >= 0, method);
             Assert.Contains("LinkShipyardOfStartedShip(",
                 SourceScanText.BraceMatchedBlock(code, code.IndexOf('{', at)));
+        }
+
+        // catches: a background recorder made without the dock callback, whose docks then ask for no base.
+        [Fact]
+        public void EveryBackgroundRecorderOfAFlightReportsItsDocks()
+        {
+            var makers = new List<string>();
+            foreach (string path in Directory.GetFiles(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers"), "*.cs"))
+            {
+                string code = SourceScanText.ReadCode(path);
+                for (int at = code.IndexOf("new BackgroundRecorder(", StringComparison.Ordinal); at >= 0;
+                     at = code.IndexOf("new BackgroundRecorder(", at + 1, StringComparison.Ordinal))
+                    makers.Add(code.Substring(at, code.IndexOf(';', at) - at));
+            }
+            Assert.Contains("MemberDockBranched = SurfaceCapture.LinkShipyardsOfMemberDock", Assert.Single(makers));
         }
 
         [Theory]

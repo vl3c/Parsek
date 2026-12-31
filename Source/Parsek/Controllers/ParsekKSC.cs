@@ -513,6 +513,7 @@ namespace Parsek
             VesselNameStore.SelfHealTick(inFlight: false, realtime: Time.realtimeSinceStartup);
             // Alarms kept across a rewind follow their ships (flight recorder design 14.1).
             AlarmShipLinks.Tick(Time.realtimeSinceStartup, GhostMapPresence.IsGhostOrDroneVessel);
+            KerbalAlarmClockAlarms.Tick(Time.realtimeSinceStartup, GhostMapPresence.IsGhostOrDroneVessel);
 
             // [ERS-exempt] reason: same as constructor — ParsekKSC keys ghost
             // state by committed recording index. See TODO(phase 6+) above.

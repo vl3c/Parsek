@@ -2,6 +2,8 @@ ActivePartPollSink                      core
 AfterAMoon                              cut 4
 AimedApproach                           cut 4
 AimedLeave                              cut 4
+AimedLeg                                cut 1
+AimedMoonExit                           with AimedMoonExit
 AnchorCandidateBuilder                  cut 4
 AnchorCorrectionInterval                core
 AnchorFrameResolver                     core
@@ -45,7 +47,7 @@ ClaimedVesselRemoval                    core
 ClickReservation                        core
 ClickReservationGate                    core
 ClickReservationSnapshot                core
-ClimbToStation                          with ClimbToStation
+ClimbToStation                          with AimedMoonExit
 CoexistingTreeSiblingSpawn              core
 CommittedFutureIndex                    core
 CommittedFutureIndexCache               core
@@ -75,6 +77,7 @@ DebrisParentStateGate                   cut 4
 DebugActions                            core
 DeferredContractPatch                   core
 DepartureTurnSolution                   cut 1
+DeployLimitPoll                         core
 DescentMemberEngineRender               cut 1
 DescentRenderTrace                      cut 1
 DescentTrigger                          cut 1
@@ -94,7 +97,7 @@ Driver                                  core
 EarlierLoopRun                          cut 1
 EarningsWindowCheck                     core
 EffectiveState                          core
-EligibilityInputs                       with ClimbToStation
+EligibilityInputs                       with AimedMoonExit
 EmptyCatalog                            cut 4
 EndpointOwner                           core
 EndpointPartScope                       core
@@ -112,6 +115,7 @@ FailClosedClassifier                    core
 FarWatchController                      cut 2
 FiledRecordingCommit                    core
 FinalizationLiveVesselAccess            cut 2
+FirstLegLaunches                        cut 1
 FlightGlobalsBodyInfo                   core
 FlightGlobalsProvider                   core
 FlightGlobalsVesselSet                  core
@@ -164,6 +168,7 @@ GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
 GreyLedger                              with ButtonEntry
 GroundPartPlacement                     core
+GroundTurn                              cut 1
 GroundVisit                             cut 1
 GroundVisitOrbits                       cut 1
 GroundWaitArrivalAim                    core
@@ -318,7 +323,7 @@ MoonWay                                 cut 1
 MoonsArrivalAim                         cut 1
 NoSaveSceneExit                         cut 3
 OneLaunch                               cut 1
-OrbitArrivalTurn                        with ClimbToStation
+OrbitArrivalTurn                        with AimedMoonExit
 OrbitDepartureTurn                      cut 1
 OrbitReseed                             with OrbitReseed
 OrbitSegmentCheckpointBridge            core
@@ -638,6 +643,7 @@ StationLoopCancel                       core
 StationMeetingDiagnostic                core
 StationMeetingPoint                     with IStationReach
 StationNextLock                         core
+StationNextPass                         cut 1
 StationOrbitMatch                       cut 1
 StationOriginLock                       core
 StationOverhead                         cut 1
@@ -754,5 +760,6 @@ WatchModeController                     cut 2
 WatchWarpCapController                  cut 2
 WayDown                                 with WayDown
 WayDownCoast                            with WayDown
+WayWithTheGround                        cut 1
 WindowPathLaunches                      cut 1
 Work                                    cut 3

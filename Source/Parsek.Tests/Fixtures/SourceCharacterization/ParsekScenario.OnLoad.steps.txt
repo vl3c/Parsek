@@ -3,6 +3,8 @@ classified early=Cold refined=Cold
 call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
+call ParsekScenario.ReadLoadedFlightStateUTRaw
+call KrashPractice.RestoreEditorClock
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
@@ -213,6 +215,8 @@ classified early=PlainRewind refined=PlainRewind
 call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
+call ParsekScenario.ReadLoadedFlightStateUTRaw
+call KrashPractice.RestoreEditorClock
 call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
@@ -334,6 +338,8 @@ classified early=ReFlyStart refined=ReFlyStart
 call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
+call ParsekScenario.ReadLoadedFlightStateUTRaw
+call KrashPractice.RestoreEditorClock
 call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
@@ -526,6 +532,8 @@ classified early=DiscardReFly refined=DiscardReFly
 call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
+call ParsekScenario.ReadLoadedFlightStateUTRaw
+call KrashPractice.RestoreEditorClock
 call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
@@ -723,6 +731,8 @@ classified early=InSession refined=StockRevert
 call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
+call ParsekScenario.ReadLoadedFlightStateUTRaw
+call KrashPractice.RestoreEditorClock
 call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
@@ -932,6 +942,8 @@ classified early=InSession refined=QuickloadFlight
 call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
+call ParsekScenario.ReadLoadedFlightStateUTRaw
+call KrashPractice.RestoreEditorClock
 call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
@@ -1125,6 +1137,8 @@ classified early=InSession refined=InSessionOther
 call ParsekScenario.ShouldKeepBackupHold
 call ParsekScenario.ApplyOffTimelineStateOnLoad
 call ParsekGameModeGate.CheckInert
+call ParsekScenario.ReadLoadedFlightStateUTRaw
+call KrashPractice.RestoreEditorClock
 call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad

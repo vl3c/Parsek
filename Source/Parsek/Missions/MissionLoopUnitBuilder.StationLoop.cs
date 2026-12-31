@@ -87,6 +87,7 @@ namespace Parsek
                 read.OriginLock = StationOriginLock.Read(read.Trip, read.Tree, timingWindows, read.Bodies as IStationGeometrySource);
             read.OriginRead = startsAtStation;
             return LandsFromItsStations(read)
+                || (read.Extraction.RendezvousFocusApplied && CallsAtTheGroundOnTheWay(read) && ReadGroundOnTheWay(read, out _, out _) != null)
                 || (read.Extraction.RendezvousFocusApplied && ReadMoonMeeting(read, out _, out _, out _, out _, out _, out _) != null)
                 || (startsAtStation && (read.Settings.CountsFromItsAnchor || ComesBackFromTheGround(read.Trip))
                     && ReadGroundBetweenStations(read, out _, out _) != null);

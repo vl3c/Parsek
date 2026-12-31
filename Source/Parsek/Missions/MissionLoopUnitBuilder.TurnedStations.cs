@@ -79,17 +79,20 @@ namespace Parsek
                 spacing));
             TurnedStationsLaunch grid = TurnedStationsLaunch.TryBuild(
                 legs.ToArray(), round.Turning.RotationPeriod, spacing, unturned, companions, out reason,
-                request.Span, RequestedCadence(request.Mission, 0.0), landing);
+                request.Span, RequestedCadence(request.Mission, 0.0), landing, fartherOff: landing != null);
             // The turned path goes with this station, so the ship is drawn beside it as it stands: it is named, with no phase
             // to look it up at in the recording.
             if (grid != null)
-                grid.StartStation = new PhaseConstraint
-                {
-                    Kind = ConstraintKind.VesselOrbital, BodyName = round.Body, AnchorVesselPid = start.Candidate.StationPid,
-                    PeriodSeconds = double.NaN, LivePhaseBiasSeconds = double.NaN,
-                };
+                grid.StartStation = StartStationOf(start, round.Body);
             return grid;
         }
+
+        private static PhaseConstraint StartStationOf(in StationLockResult start, string body)
+            => new PhaseConstraint
+            {
+                Kind = ConstraintKind.VesselOrbital, BodyName = body, AnchorVesselPid = start.Candidate.StationPid,
+                PeriodSeconds = double.NaN, LivePhaseBiasSeconds = double.NaN,
+            };
 
         /// <summary>The ways on from the first station a supply route of <paramref name="laterDocks"/> later docks comes to, each turned
         /// with the station it leaves (<see cref="TurnedAfterDock"/>). Null, with <paramref name="reason"/>, for a route no turn fits: it
@@ -295,16 +298,25 @@ namespace Parsek
         private static bool TryReadShipsBesideTheDock(
             in LaunchPlanRequest request, in StationLockResult at, double waitUT, double longestWait, LowOrbitCompanions companions, out string reason)
         {
+            string docked = at.HaveDock && at.Dock.DockedStack != null ? MissionStayCuts.KeyOf(at.Dock.DockedStack) : null;
+            IReadOnlyList<Recording> committed = request.Committed;
+            return TryReadShipsBeside(
+                request, m => docked != null && MissionStayCuts.KeyOf(committed[m]) == docked,
+                at.Meeting.BodyName, waitUT, longestWait, companions, out reason);
+        }
+
+        // The same beside the ship that `isOwn` tells the rows of, where it waits at `waitUT` round `body` or on its ground.
+        private static bool TryReadShipsBeside(
+            in LaunchPlanRequest request, Predicate<int> isOwn, string body, double waitUT, double longestWait, LowOrbitCompanions companions,
+            out string reason)
+        {
             reason = null;
             IReadOnlyList<Recording> committed = request.Committed;
-            string docked = null;
-            if (at.HaveDock && at.Dock.DockedStack != null)
-                docked = MissionStayCuts.KeyOf(at.Dock.DockedStack);
             var others = new Dictionary<string, List<int>>(StringComparer.Ordinal);
             foreach (int m in request.MemberWindowByIndex.Keys)
-                if (docked == null || MissionStayCuts.KeyOf(committed[m]) != docked)
+                if (!isOwn(m) && !companions.Stands(m, waitUT))
                     AddRow(others, committed[m], m);
-            double maxGap = LandingWait.MaxGapShare * request.Bodies.Radius(at.Meeting.BodyName);
+            double maxGap = LandingWait.MaxGapShare * request.Bodies.Radius(body);
             var goOn = new List<int>();
             foreach (List<int> rows in others.Values)
             {

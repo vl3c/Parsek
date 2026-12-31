@@ -1118,6 +1118,9 @@ the row click as he ruled it on 2026-12-30:
   a drawn conic (`GhostTargetApproachMarksPatch`).
 - A ghost's orbit shows its icon and its line, and no Ap, Pe, AN or DN markers (owner ruling
   2026-12-17, todo GHOST-ORBIT-NODE-MARKERS).
+- While another mod flies the map camera with the game's orbit lines off (Seamless), every line and
+  icon of a replay is off too, and comes back when the game's own do (`MapPictureHold`, todo
+  SEAMLESS-REPLAY-LINES-STAY-ON; phases in `mod-compatibility-notes.md`, "Seamless").
 
 ### One placement record per ghost per frame (map icons step 6, 2026-12-07)
 

@@ -3,6 +3,21 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-30, ships a Warp to Spawn will lose (3.12, the Tracking Station's `Ghost` popup, todo
+DESIGN-REVIEW-2026-12-23): wording only. When the press will jump and lose another ship, the text
+above the button gets one more line, `Lost on the way: Probe 3 (hits Mun)`: two ships by name, a crew
+first, then `and 2 more`. The popup keeps its 180 px and wraps the line; stock sizes it to its
+text at every UI Scale (lane H90 measures it at 2). With no loss the text is as before.
+
+SURFACE CHANGE 2026-12-30, ships a Real Spawn Control jump will lose (3.9, todo
+DESIGN-REVIEW-2026-12-23): wording only. When the jump of a live `Warp`, or of `Warp to Next Spawn`,
+loses another ship, its hover is `Warps to <date>. Lost on the way: Probe 3 (hits Mun).` (for a craft
+that leaves first `Warps to just before <date>. ...`; for `Warp to Next Spawn` `Warps to <craft>'s spawn,
+in 56s. ...` or `Warps to just before <craft> leaves, in 2m 0s. ...`). Two ships by name, a crew first, then
+`and 2 more`. One ship with a 20-character name fits the 102 characters of the strip at the window's
+first-open width; more scroll in it. The strip and its text scale together, so UI Scale 1.5 and 2
+change nothing. With no loss every hover is as before. No new control, window or question.
+
 SURFACE CHANGE 2026-12-30, the Tracking Station's `Ghost` popup (owner, 3.12, todo
 TS-LIST-CLICK-OPENS-GHOST-POPUP): a click on a ghost's row in the vessel list no longer opens it; the row
 selects and focuses the ghost. A left click on the ghost's map icon or Parsek marker opens it as before,
@@ -2442,7 +2457,8 @@ Footer: the single-line tooltip echo strip, then `Warp to Next Spawn` (expands; 
 listed craft can be warped to, with the hover `No craft here can be warped to right now; hover its
 Warp button for why.`, or the camera drone's reason; else its hover, `Warps to when <craft> is due to spawn here, in 56s.` or
 `Warps to just before <craft> leaves orbit in 2m 0s; it does not spawn here.`, is handed to
-the strip explicitly, because the button draws below it) and `Close` (132 px), the resize
+the strip explicitly, because the button draws below it; a jump that loses other ships names them in
+this hover and in a row's Warp hover, SURFACE CHANGE 2026-12-30) and `Close` (132 px), the resize
 handle and drag.
 
 Self-close: `ResolveAutoCloseReason(inFlight, hasFlight, candidateCount)` shuts the window on
@@ -2541,7 +2557,7 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Confirm: Re-Fly` | `ParsekRewindInvoke` | `RewindInvoker` | the Recordings-table, Missions-tab and Timeline `Fly` buttons | 2: `Fly`, `Cancel` |
 | `Save failed` | `ParsekSceneExitSaveFailed` | `SceneExitInterceptor` | a throwing `SaveGame` on a flight -> main-menu exit | 1: `OK` |
 | ghost icon context menu (title = vessel name) | `ParsekGhostIconMenu` | `Patches/GhostVesselLoadPatch.cs` | left-click on a ghost orbit node in map view | 3: `Focus`, `Set As Target`, one dynamic third (2 while the camera drone is the active vessel, in a far watch or a Mission Rewatch flight: no `Set As Target`; 2 on a rival's ghost: no `Watch`) |
-| `Ghost` (Tracking Station popup) | `ParsekTrackingStationGhostMenu` | `ParsekTrackingStation` (spawned through `GhostMarkerPopup.Show`) | left-click on a ghost's map icon or Parsek marker (`UpdateSelectedGhostPopup`); a list row click only selects and focuses | 1: `Warp to Spawn` or a duration-suffixed label, greyed when nothing can spawn (a looped replay always) |
+| `Ghost` (Tracking Station popup) | `ParsekTrackingStationGhostMenu` | `ParsekTrackingStation` (spawned through `GhostMarkerPopup.Show`) | left-click on a ghost's map icon or Parsek marker (`UpdateSelectedGhostPopup`); a list row click only selects and focuses | 1: `Warp to Spawn` or a duration-suffixed label, greyed when nothing can spawn (a looped replay always). The text above it ends with `Lost on the way: ...` when the jump loses other ships |
 | flight map ghost marker menu (title = ghost name; owner ruling 2026-11-29) | `ParsekFlightGhostMarkerMenu` | `ParsekFlightMapMarkers.GhostMenu.cs` (spawned through `GhostMarkerPopup.Show`) | left-click on a Parsek-drawn ghost marker (no map ProtoVessel) in map view; closes on an outside press, Escape, the pause menu, the map closing, a scene change, the marker going away or its committed slot shifting | 1: the map Watch entry (`Watch`, `Stop Watching`, `Watch (Inactive)`, `Refresh Watch`), greyed with the far-watch reason as its hover |
 | `Confirm: Seal Unfinished Flight` | - | `UnfinishedFlightSealHandler` | any `Seal` button | 2: `Seal Permanently`, `Cancel` |
 | `Confirm: Warp to Time` | `ParsekWarpToTimeConfirm` | `WarpToTimeController` | the Timeline `Warp to time` button | 2: `Warp`, `Cancel` |
@@ -2594,6 +2610,17 @@ grey icon and line and the yellow label.
 | Rivals' names in flight (owner answer 2026-11-15, plan R3W-16) | `ParsekFlightRivalLane.DrawLabels`, called from `ParsekFlight.OnGUI` | FLIGHT, a race with a rival's ghost in view | none | whose ghost it is: `Ana: Kerbal X` over each ghost, in the color of the rival's look (`RivalStyleSource`); not for debris. Stock's rules for a ship's own label hold: hidden on the map, by F2, by the vessel label key (F4) and past stock's ship label distance |
 | Logistics launcher tint | `ParsekUI.DrawWindow` | wherever the main window draws | none | the ONLY at-a-glance broken-route signal (red), and the cyan pending-candidate hint |
 | Mission Rewatch entry curtain (owner approval 2026-12-01 17:14Z) | `FarWatchController.DrawRewatchCurtain`, called first in `ParsekFlight.OnGUI` (`GUI.DrawTexture`, so in no `.gui.json`) | FLIGHT, the rewatch visit's flight only | none | nothing: a black screen over the view from the visit's first frame until the pad framing is on screen (at most 20 s), so the drone's parking orbit is never seen (design-mission-rewatch.md 11 item 16) |
+
+**The purchase button on stock's missing-parts launch window** (owner ruling 2026-12-30) is not
+counted above: it draws no Parsek surface. Stock's "Unavailable Experimental Parts" window (the
+`TestWarning` dialog of `PreFlightCheck`, from the VAB, the SPH and the Space Center's launch pad
+and runway lists) has one button, "Unable to Launch". `Patches/MissingPartsPurchasePatches.cs` gives
+that check stock's own proceed option, which stock lays above it: `Buy all parts for <x> funds`, or
+`Buy <n> unlocked parts for <x> funds` while some listed parts are still locked in the tech tree
+(the owner's words, 2026-12-30); no part to buy, no button. A price the player cannot pay greys the
+button through stock's `OptionInteractableCondition`, and the reason, or the note about later
+purchases, is one line under stock's list (`UI/StockUiMissingParts.cs`, `ReservationExplanation`).
+The rule is `docs/parsek-game-actions-and-resources-recorder-design.md` 3.13. Lane LS-4.
 
 **The main menu version line** (owner request 2026-12-14) is not counted above: it draws no
 Parsek surface. `UI/MainMenuVersionAddon.cs` appends `<version> Parsek ` (the DLC entry's shape,

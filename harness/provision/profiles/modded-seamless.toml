@@ -6,6 +6,8 @@ instanceDir = "automation/modded-seamless" # created by CLONE
 # modded-seamless = stock-minimal PLUS Seamless 1.4.0.0 (camera flights in place of the loading
 # screens), PINNED in pins.toml (todo SEAMLESS-HELD-SCENE-LOADS; owner go 2026-12-29). It is a
 # profile of its own because the mod holds back and repeats nearly every scene load.
+# Loading Screen Manager 1.2.8.3 (2026-12-30) is here too: the player's own pictures while the game
+# starts, and a settings entry in the main menu. The two mods share no code of the game.
 #
 # EVERY other key is stock-minimal's: test_provlib.ModdedSeamlessProfileTests asserts it.
 devSourcedMods = [
@@ -21,7 +23,13 @@ stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
 name = "Seamless"
 required = true
 pin = "seamless"
-reason = "Owner go 2026-12-29: Seamless 1.4.0.0, pinned in pins.toml; lanes SML-1 to SML-3."
+reason = "Owner go 2026-12-29: Seamless 1.4.0.0, pinned in pins.toml; lanes SML-1 to SML-6."
+
+[[optionalMods]]
+name = "LoadingScreenManager"
+required = true
+pin = "loadingscreenmanager"
+reason = "Owner go 2026-12-30: Loading Screen Manager 1.2.8.3, pinned in pins.toml; lane LSM-1."
 
 # Same settings as stock-minimal; see that profile for the reasons.
 [settings]

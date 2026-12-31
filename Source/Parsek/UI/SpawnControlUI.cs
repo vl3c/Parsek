@@ -112,6 +112,9 @@ namespace Parsek
         // The strip draws above that row, so this is how its tooltip reaches the strip.
         private Rect warpButtonRect;
 
+        /// <summary>The ships the hovered Warp would lose, read only while one is hovered.</summary>
+        private readonly JumpLossHover lossHover = new JumpLossHover();
+
         private const float SpacingSmall = 3f;
         internal const float MinWindowWidth = 350f;
         internal const float DefaultWindowWidth = 750f;
@@ -428,8 +431,12 @@ namespace Parsek
                 bool rowWarpEnabled = row.WarpButtonEnabled && !farWatchBlock;
                 GUI.enabled = rowWarpEnabled;
                 bool warpClicked = GUILayout.Button(
-                    new GUIContent(row.WarpButtonLabel, row.WarpButtonHover),
+                    new GUIContent(row.WarpButtonLabel,
+                        SpawnControlPresentation.WarpHoverWithLosses(row, lossHover.TextFor(cand.recordingId))),
                     GUILayout.Width(SpawnColW_Actions));
+                if (rowWarpEnabled && Event.current.type == EventType.Repaint
+                    && GUILayoutUtility.GetLastRect().Contains(Event.current.mousePosition))
+                    flight.ReadSpawnWarpLosses(lossHover, cand, currentUT);
                 DisabledHoverEcho.CarryLastControl(rowWarpEnabled,
                     farWatchBlock ? CameraDroneIdentity.BlockedHoverText : row.WarpButtonDisabledReason);
                 if (warpClicked)
@@ -594,10 +601,10 @@ namespace Parsek
         /// why it is greyed when no listed craft can be warped to.
         /// </summary>
         internal static string ResolveWarpToNextTooltip(
-            bool droneFlies, NearbySpawnCandidate? next, double currentUT)
+            bool droneFlies, NearbySpawnCandidate? next, double currentUT, string losses = null)
             => droneFlies
                 ? CameraDroneIdentity.BlockedHoverText
-                : SelectiveSpawnUI.FormatNextSpawnTooltip(next, currentUT);
+                : SelectiveSpawnUI.FormatNextSpawnTooltip(next, currentUT, losses);
 
         private void DrawSpawnControlBottomBar(List<NearbySpawnCandidate> candidates,
             double currentUT, ParsekFlight flight)
@@ -607,7 +614,11 @@ namespace Parsek
 
             var next = SelectiveSpawnUI.FindNextSpawnCandidate(candidates, currentUT, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxRelativeSpeed);
             bool droneFlies = CameraDroneIdentity.Exists;
-            string tooltip = ResolveWarpToNextTooltip(droneFlies, next, currentUT);
+            bool nextHovered = warpButtonRect.width > 0f && warpButtonRect.Contains(Event.current.mousePosition);
+            if (nextHovered && next != null && !droneFlies && Event.current.type == EventType.Repaint)
+                flight.ReadSpawnWarpLosses(lossHover, next.Value, currentUT);
+            string tooltip = ResolveWarpToNextTooltip(droneFlies, next, currentUT,
+                next != null ? lossHover.TextFor(next.Value.recordingId) : null);
 
             // Bottom "hovered control help text" strip (shared house helper). Fixed
             // single-line height, always present, drawn directly above the button row so
@@ -619,11 +630,7 @@ namespace Parsek
             // explicitly instead, using the button's rect from the previous pass against
             // the live pointer - the same hover test IMGUI itself does. The rect is captured on
             // Repaint below and only moves when the window is resized.
-            string bottomBarEcho =
-                warpButtonRect.width > 0f && warpButtonRect.Contains(Event.current.mousePosition)
-                    ? tooltip
-                    : null;
-            tooltipEcho.Draw(bottomBarEcho);
+            tooltipEcho.Draw(nextHovered ? tooltip : null);
 
             GUILayout.BeginHorizontal();
             GUI.enabled = next != null && !droneFlies;

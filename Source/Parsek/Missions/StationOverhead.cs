@@ -29,6 +29,8 @@ namespace Parsek
         // stretch alone (seconds): a handful of steps settles it.
         private const int PassSteps = 12;
         private const double PassSettledSeconds = 1e-6;
+        private const int ExactPassSteps = 40;
+        private const double MostTimesTheMeanMove = 20.0;
         private const double ExactPassSeconds = 1e-3;
 
         // A station farther round its orbit than this from the meeting point is first brought there by its
@@ -293,17 +295,33 @@ namespace Parsek
         // station that is at another height there, or climbs where it sank, is not met by any.
         private bool TryTurnIntoOrbit(double offsetSeconds, double angle, out TrajectoryMath.AxisTurn tilt)
         {
-            orbit.GetStateAtUT(meetingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
-            tilt = TrajectoryMath.AxisTurn.Onto(meeting, meetingVelocity, position, velocity);
-            double miss = Length(position - tilt.Rotate(meeting)), slant = Length(velocity - tilt.Rotate(meetingVelocity)) / Length(meetingVelocity);
+            bool near = TryTurnOnto(offsetSeconds, out tilt);
             tilt = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), -angle * 180.0 / Math.PI).After(tilt);
-            return IsNear(miss, slant);
+            return near;
+        }
+
+        /// <summary>The whole turn that lays the recorded meeting on the station as it stands <paramref name="offsetSeconds"/>
+        /// later. False when the station is too far from it all the same. Pure.</summary>
+        internal bool TryTurnOnto(double offsetSeconds, out TrajectoryMath.AxisTurn turn)
+        {
+            orbit.GetStateAtUT(meetingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
+            turn = TrajectoryMath.AxisTurn.Onto(meeting, meetingVelocity, position, velocity);
+            return IsNear(Length(position - turn.Rotate(meeting)),
+                Length(velocity - turn.Rotate(meetingVelocity)) / Length(meetingVelocity));
         }
 
         /// <summary>True for a station that is met wherever the path crosses its orbit, by a ship whose coast is made to
         /// last until then: a moon on a stretched orbit runs ahead of its mean turn and falls behind it, and the pass is
         /// off its even step by more than the station may be late.</summary>
         internal bool MetWheneverItPasses { get; set; }
+
+        /// <summary>The same station, <see cref="MetWheneverItPasses"/>. Pure.</summary>
+        internal StationOverhead MetAtAnyPass()
+        {
+            var other = (StationOverhead)MemberwiseClone();
+            other.MetWheneverItPasses = true;
+            return other;
+        }
 
         // Further off than this share of a lap it is the pass of another step.
         private const double MostOffAnEvenStep = 0.25;
@@ -324,14 +342,22 @@ namespace Parsek
         internal bool TryReadExactPass(long step, out double offsetSeconds)
         {
             offsetSeconds = step * PeriodSeconds - BiasSeconds;
-            for (int i = 0; i < PassSteps; i++)
+            double before = double.NaN, leftoverBefore = double.NaN;
+            for (int i = 0; i < (MetWheneverItPasses ? ExactPassSteps : PassSteps); i++)
             {
                 double leftover = LeftoverOrNaN(offsetSeconds);
                 if (!(MetWheneverItPasses ? Math.Abs(leftover) <= MostOffAnEvenStep * PeriodSeconds : IsInTime(leftover)))
                     return false;
                 if (Math.Abs(leftover) <= PassSettledSeconds)
                     return true;
-                offsetSeconds -= leftover * CatchUp;
+                double move = -leftover * CatchUp, read = -leftover * (offsetSeconds - before) / (leftover - leftoverBefore);
+                // Two orbits of nearly the same lap run ahead of each other and fall behind by as much as they drift apart: the
+                // mean rate then never settles, the rate read off the last two places does.
+                if (i >= PassSteps && read * move > 0.0 && Math.Abs(read) < MostTimesTheMeanMove * Math.Abs(move))
+                    move = read;
+                before = offsetSeconds;
+                leftoverBefore = leftover;
+                offsetSeconds += move;
             }
             return false;
         }
@@ -387,6 +413,22 @@ namespace Parsek
         }
 
         private double PassOffset(int i) => i * PeriodSeconds - BiasSeconds;
+
+        /// <summary>The offset at which the station is nearest to the turned meeting point on step <paramref name="k"/>, however far
+        /// off it passes. Pure.</summary>
+        internal double NearestStep(long k)
+        {
+            double offset = k * PeriodSeconds - BiasSeconds;
+            for (int i = 0; i < PassSteps; i++)
+            {
+                if (!TryReadPass(offset, out double late, out _))
+                    return k * PeriodSeconds - BiasSeconds;
+                if (Math.Abs(late) <= ExactPassSeconds)
+                    break;
+                offset -= late * passStepsPerSecondLate;
+            }
+            return offset;
+        }
 
         /// <summary>The launch offset of pass <paramref name="k"/> at which the station is exactly where the turned flight
         /// meets it, and whether a launch can be taken on it. The even step is off by what the orbit's stretch does.

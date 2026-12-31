@@ -14,6 +14,8 @@ namespace Parsek.Reaim
         private readonly double moonSideDegrees;
         // What was flown round the moon turns by this and then with the path; the pole's turn by moonSideDegrees for null.
         private readonly TrajectoryMath.AxisTurn? moonSide;
+        // Set on a flight that is aimed between two stations (AimedLeg): everything round the planet, the coasts with it.
+        private readonly TrajectoryMath.AxisTurn? planetSide;
         private readonly MoonBends bends;
         // By the number of the bend, each with the burn and the step at the moon's edge it costs.
         private readonly OrbitSegment[] coasts;
@@ -26,8 +28,9 @@ namespace Parsek.Reaim
         internal AimedMoonExit(
             in TrajectoryMath.BoundaryFrame.BodyRotation planet, string moonName, double moonSideDegrees,
             MoonBends bends, OrbitSegment[] coasts, MoonBend.Aim[] aims, AimedMoonExit inner = null,
-            TrajectoryMath.AxisTurn? atTheMoon = null, double pathDegrees = 0.0)
+            TrajectoryMath.AxisTurn? atTheMoon = null, double pathDegrees = 0.0, TrajectoryMath.AxisTurn? atThePlanet = null)
         {
+            planetSide = atThePlanet;
             Inner = inner;
             AtTheMoon = atTheMoon;
             if (atTheMoon.HasValue)
@@ -50,8 +53,10 @@ namespace Parsek.Reaim
         /// orbit; null on every other flight.</summary>
         internal TrajectoryMath.AxisTurn? AtTheMoon { get; }
 
-        /// <summary>The same on <paramref name="bodyName"/>; null on another body. Pure.</summary>
-        internal TrajectoryMath.AxisTurn? WholeTurnOn(string bodyName) => IsAtMoon(bodyName) ? AtTheMoon : null;
+        /// <summary>The same on <paramref name="bodyName"/>, for one aimed between two stations also at the planet; null on
+        /// another body. Pure.</summary>
+        internal TrajectoryMath.AxisTurn? WholeTurnOn(string bodyName)
+            => IsAtMoon(bodyName) ? AtTheMoon : planetSide.HasValue && string.Equals(bodyName, planet.BodyName, StringComparison.Ordinal) ? planetSide : null;
 
         internal MoonBend.Aim AimOf(int bend) => aims[bend];
 
@@ -64,7 +69,7 @@ namespace Parsek.Reaim
         {
             if (Inner != null)
                 recorded = Inner.Segments(recordingId, recorded, groundTailBody);
-            return TurnAtMoon(bends.TryGetBendsOf(recordingId, out MoonBends.Drawn drawn)
+            return TurnSides(bends.TryGetBendsOf(recordingId, out MoonBends.Drawn drawn)
                 ? AimedCoast.Replace(recorded, CoastsOf(drawn), drawn.StartUT, drawn.EndUT) : recorded, groundTailBody);
         }
 
@@ -77,16 +82,16 @@ namespace Parsek.Reaim
             List<TrackSection> result = recorded;
             if (bends.TryGetBendsOf(recordingId, out MoonBends.Drawn drawn))
                 result = AimedCoast.Replace(recorded, CoastsOf(drawn), planet) ?? recorded;
-            if (!TurnsAtMoon || result == null)
+            if (!TurnsSides || result == null)
                 return result;
             for (int i = 0; i < result.Count; i++)
             {
                 TrackSection section = result[i];
-                if (section.checkpoints == null || !section.checkpoints.Exists(IsAtMoon))
+                if (section.checkpoints == null || !section.checkpoints.Exists(Turns))
                     continue;
                 if (ReferenceEquals(result, recorded))
                     result = new List<TrackSection>(recorded);
-                section = section.WithLaunchOrbits(new List<OrbitSegment>(TurnAtMoon(section.checkpoints, null)));
+                section = section.WithLaunchOrbits(new List<OrbitSegment>(TurnSides(section.checkpoints, null)));
                 result[i] = section;
             }
             return result;
@@ -109,23 +114,23 @@ namespace Parsek.Reaim
             return own;
         }
 
-        private bool TurnsAtMoon => moonSideDegrees != 0.0 || moonSide.HasValue;
+        private bool TurnsSides => moonSideDegrees != 0.0 || moonSide.HasValue;
 
-        private bool IsAtMoon(OrbitSegment s) => IsAtMoon(s.bodyName);
+        private bool Turns(OrbitSegment s) => IsAtMoon(s.bodyName) || WholeTurnOn(s.bodyName).HasValue;
 
         // Round the moon, or round the moon of it the flight starts at.
         private bool IsAtMoon(string bodyName)
             => string.Equals(bodyName, moonName, StringComparison.Ordinal) || (Inner != null && Inner.IsAtMoon(bodyName));
 
-        private IReadOnlyList<OrbitSegment> TurnAtMoon(IReadOnlyList<OrbitSegment> segments, string groundTailBody)
+        private IReadOnlyList<OrbitSegment> TurnSides(IReadOnlyList<OrbitSegment> segments, string groundTailBody)
         {
-            if (!TurnsAtMoon || segments == null)
+            if (!TurnsSides || segments == null)
                 return segments;
             var turned = new List<OrbitSegment>(segments.Count);
             for (int i = 0; i < segments.Count; i++)
-                turned.Add(IsAtMoon(segments[i])
+                turned.Add(Turns(segments[i])
                         && (groundTailBody == null || !OrbitArrivalTurn.IsGroundTailSegment(segments[i], groundTailBody))
-                    ? moonSide?.Turn(segments[i]) ?? ReaimSegmentAssembler.TurnLaunchConic(segments[i], moonSideDegrees, null)
+                    ? (IsAtMoon(segments[i].bodyName) ? moonSide : planetSide)?.Turn(segments[i]) ?? ReaimSegmentAssembler.TurnLaunchConic(segments[i], moonSideDegrees, null)
                     : segments[i]);
             return turned;
         }

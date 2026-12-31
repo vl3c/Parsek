@@ -5799,7 +5799,7 @@ way a player clicks them, and read the part's module state back.
 **Grammar.** `cmd=PartAction button=<undock|decouple|controlfrom|deploy|retract|startconverter|
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
 transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall|
-jettison|wildbluetransmit|menu|repaint>
+jettison|wildbluetransmit|menu|repaint|deploylimit>
 [part=<part name>] [event=<event name>]
 [converter=<ConverterName>] [experiment=<experimentID>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
@@ -5907,6 +5907,11 @@ receiver holds no more than before answers ERROR `partaction-science-not-moved` 
 `enableTextureSet` and `setSectionColors` on its `KSPTextureSwitch`, the calls Lazy Painter makes: the module's last
 texture set, magenta at the first press and yellow on a part that is magenta. A part without that module is
 `partaction-event-unavailable`. A test batch cannot do this for a lane: it puts the ship back when it ends.
+`button=deploylimit part=<name>` (2026-12-30, lane BAY-1) drags the Deploy Limit slider of an animated part or cargo bay
+in one step, by writing `ModuleAnimateGeneric.deployPercent`, the only thing the slider does (stock's `FixedUpdate`
+moves the clip): from any limit to 100 percent, from there to 20, then to 0, then to 100 again. Line
+`partaction deploy limit: part= pid= percent=<before>-><after>`. A part without the slider (`allowDeployLimit` false)
+is `partaction-event-unavailable`.
 `button=takeall part=<name>` (2026-12-27, lane SDM-2) is the EVA kerbal's "Take Data (n)" on a pod or a science
 container of the vessel `pid=` names: the `ModuleScienceContainer`'s own `CollectDataExternalEvent`, the same event name
 as the experiment's. One press takes the data of EVERY `IScienceDataContainer` module on that part (KSP 1.12.5
@@ -6503,16 +6508,19 @@ a load or a merge journal is in flight:
   `maneuver` adds a zero delta-v node to the active ship and sets stock's maneuver alarm a minute
   before it. One title names one alarm.
 - `op=delete title=<text>`; `op=list [title=<text>]`.
+- `clock=kac` on any of the three (default `stock`): the list of the mod Kerbal Alarm Clock (lane KAC-2),
+  `type=raw` only. Its `alarmId` is the mod's own, `pid` is read back from the launch guid the alarm names,
+  and its lines end in `clock=kac`. `-no-alarm-clock` when the mod is not installed.
 
 OK payload `op count` and, for the alarm `title=` names, `alarmId type ut pid ship node triggered`:
 `ship` is `none` (the alarm names no ship), `missing` (it names one that is not in the world) or
 `here`; `node=true` when stock's maneuver alarm holds its node, which stock looks for on the active
 ship only. Lines `alarms entry title='...'` (one for each alarm in the list) and `alarms complete:`.
 REJECTED `alarms-op-arg-missing`, `-op-arg-invalid`, `-title-arg-missing`, `-dt-arg-invalid`,
-`-type-arg-invalid`, `-ship-arg-invalid` (deterministic), `-no-alarm-clock`, `-title-taken`,
+`-type-arg-invalid`, `-ship-arg-invalid`, `-clock-arg-invalid` (deterministic), `-no-alarm-clock`, `-title-taken`,
 `-title-not-found`, `-no-active-ship`, `-no-node-solver`; ERROR `alarms-add-failed`. Pure half
-`TestCommandAlarms`, applier `ParsekTestCommandAddon.Alarms.cs`, xUnit `TestCommandAlarmsTests`,
-mirrored by `AlarmsSourceSyncTests`.
+`TestCommandAlarms`, applier `ParsekTestCommandAddon.Alarms.cs` (the mod's list: `KerbalAlarmClockTestList`), xUnit
+`TestCommandAlarmsTests`, mirrored by `AlarmsSourceSyncTests`.
 
 #### KrashPractice (additive; a KRASH practice flight started, restarted, ended)
 

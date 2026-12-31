@@ -140,6 +140,9 @@ namespace Parsek.TestCommands
         WildBlueTransmit,
         /// <summary>Paints a part with Textures Unlimited's own methods (<see cref="RepaintPress"/>).</summary>
         Repaint,
+        /// <summary>Drags the Deploy Limit slider of an animated part or cargo bay to its next stop
+        /// (<see cref="DeployLimitPress"/>).</summary>
+        DeployLimit,
     }
 
     /// <summary>One module reading of the target part for the <c>state=</c> answer field: plain
@@ -298,7 +301,7 @@ namespace Parsek.TestCommands
     /// <para><b>Grammar.</b> <c>cmd=PartAction button=undock|decouple|controlfrom|deploy|retract|
     /// startconverter|stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|
     /// activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|
-    /// takedata|collectall|takeall|jettison|wildbluetransmit|menu|repaint [part=&lt;part name&gt;] [event=&lt;event name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
+    /// takedata|collectall|takeall|jettison|wildbluetransmit|menu|repaint|deploylimit [part=&lt;part name&gt;] [event=&lt;event name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
     /// [partPid=&lt;part persistentId&gt;] [resource=&lt;resource name&gt;] [amount=&lt;units&gt;]
     /// [expectSnapshot=true|false rec=&lt;recordingId&gt; tolerance=&lt;abs&gt;]</c>. The three snapshot
     /// args are for <c>inspect</c> only (<c>snapshot-arg-unexpected</c> elsewhere, and for
@@ -488,6 +491,7 @@ namespace Parsek.TestCommands
         internal const string MenuToken = "menu";
         internal const string WildBlueTransmitToken = "wildbluetransmit";
         internal const string RepaintToken = "repaint";
+        internal const string DeployLimitToken = "deploylimit";
 
         /// <summary>The <c>event=</c> of every takedata (the experiment's EVA "Take Data") and of
         /// every takeall (the container's, the same event name).</summary>
@@ -546,6 +550,7 @@ namespace Parsek.TestCommands
             ExplodeToken, ChuteToken, RunTestToken, TransferToken, ServoMaxToken, ServoMinToken,
             RotorOnToken, RotorOffToken, RotorBrakeToken, BreakPanelToken, BreakWheelToken,
             TakeDataToken, CollectAllToken, TakeAllToken, JettisonToken, WildBlueTransmitToken, MenuToken, RepaintToken,
+            DeployLimitToken,
         };
 
         /// <summary>The <c>event=</c> of every labprocess: the results dialog page's own lab
@@ -731,6 +736,7 @@ namespace Parsek.TestCommands
                 case MenuToken: kind = PartActionKind.Menu; return null;
                 case WildBlueTransmitToken: kind = PartActionKind.WildBlueTransmit; return null;
                 case RepaintToken: kind = PartActionKind.Repaint; return null;
+                case DeployLimitToken: kind = PartActionKind.DeployLimit; return null;
                 default: return ButtonArgInvalidReason;
             }
         }
@@ -772,6 +778,7 @@ namespace Parsek.TestCommands
                 case PartActionKind.Menu: return MenuToken;
                 case PartActionKind.WildBlueTransmit: return WildBlueTransmitToken;
                 case PartActionKind.Repaint: return RepaintToken;
+                case PartActionKind.DeployLimit: return DeployLimitToken;
                 default: return "unknown";
             }
         }

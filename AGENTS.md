@@ -27,6 +27,7 @@ This file (`.claude/CLAUDE.md`) is canonical. The repo-root `AGENTS.md` (read na
     - The watch warp cap message (2026-12-13).
     - The main menu version line (2026-12-14).
     - The Parsek menus key row in stock's Settings Input page (2026-12-14).
+    - The purchase button on stock's "Unavailable Experimental Parts" launch window (2026-12-30).
     - The Start New window, Singleplayer or Multiplayer, in front of stock's own new game window (2026-12-22).
     - The race setup dialog behind its Multiplayer choice (2026-11-14, 2026-12-22): one stock popup per page.
     - The dialog at the end of a multiplayer stage (2026-12-28): a page of the same popup, at the Space Center, once for each end date and from `What next...` in the Space Race window.

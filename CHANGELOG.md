@@ -61,10 +61,16 @@ Not released yet.
 
 Not released yet.
 
+- **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
+  dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
+- **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
+  part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
   popup now opens from its icon on the map. (TS-LIST-CLICK-OPENS-GHOST-POPUP)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   dock it stays with the station for 3 seconds. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+- **Real Spawn Control's Warp and the Tracking Station's Warp to Spawn name the ships you would lose
+  on the way,** like "Probe 3 (hits Mun)", before you press. (DESIGN-REVIEW-2026-12-23)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**
 - **The time warp keys (, . /) work with the mouse over a Parsek window;** while you type in a
   text field they still type. (WARP-KEYS-OVER-PARSEK-WINDOWS)
@@ -111,8 +117,8 @@ Not released yet.
   the save. (TOURIST-LEFT-AFTER-REWOUND-TOUR)
 - **After a rewind the crew of a ship you terminated stays away as long as the first time,** or for
   good with crew respawn off. (TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND)
-- **A rewind, a warp back or a Re-Fly keeps all your alarms,** and an alarm for a ship that is not
-  back yet points at it again when it returns. (DESIGN-REVIEW-2026-12-23)
+- **A rewind, a warp back or a Re-Fly keeps all your alarms,** Kerbal Alarm Clock's too; one for a
+  ship that is not back yet finds it when it returns. (DESIGN-REVIEW-2026-12-23)
 - **KRASH is supported:** a practice flight stays off your timeline, and only what KRASH charges
   for it stays in your career. (KRASH-PRACTICE-JOINS-THE-TIMELINE)
 - **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real
@@ -293,6 +299,8 @@ Not released yet.
   misses the second one by up to 1,700 km. (LOOP-TWO-STATIONS-NOT-TIMED)
 - **A supply route that docks at two or more stations and ends at a base** leaves far more often,
   meets every stop and no longer jumps. (ROUTE-ENDS-AT-A-BASE-AFTER-TWO-STATIONS)
+- **A looped flight or supply route that lands between two of its stations** meets each station and
+  lands on its place, not up to 2,370 km off. (LOOP-STATIONS-GROUND-STATION)
 - **A supply route that delivers to the ship you sit in, or picks up from it,** no longer starts a
   recording of that ship. (ROUTE-CARGO-STARTS-A-RECORDING)
 - **A looped ship no longer jumps 50 to 145 km after it undocks from a second station** on a
@@ -500,15 +508,30 @@ Not released yet.
   transition mods do. (REWATCH-HELD-SCENE-LOAD)
 - **Seamless is supported:** its camera moves stay, except where Parsek asks or reloads at once:
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
+- **Loading Screen Manager is supported:** your own pictures show while the game starts.
+- **With Seamless, the lines and icons of replays go off with the game's own** while its camera
+  flies out of the Tracking Station. (SEAMLESS-REPLAY-LINES-STAY-ON)
 - **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
   replays, jams and repairs too. (NEOS-PLATFORM-NOT-ON-REPLAYS)
 - **In the Mission Profile, "Docked" ends where the joined ships fly on together:** transfer,
   landing and new orbit are sections of their own, on the map too. (DESIGN-REVIEW-2026-12-23)
 - **Drills, refineries and labs work through a Parsek time jump,** as they do in time warp, on every
   ship that was there before it. (DESIGN-REVIEW-2026-12-23)
-- **Time jumps stop at alarms, as time warp does:** Fast-Forward, every Warp to and Real Spawn
-  Control end just before one; press again to go on. (DESIGN-REVIEW-2026-12-23)
+- **Time jumps stop at alarms, as time warp does,** those of Kerbal Alarm Clock too: they end just
+  before one; press the button again to go on. (DESIGN-REVIEW-2026-12-23)
 - **The Parsek toolbar icon is redrawn** in a painted look, with a brighter blue planet.
+- **Replays follow a cargo bay's Deploy Limit slider** when you move it during the flight.
+  (DEPLOY-SLIDER-MOVED-IN-FLIGHT)
+- **Looped flights and routes no longer freeze the game for half a second** each time their station
+  loads or unloads. (LOOPED-FLIGHTS-LONG-FRAMES)
+- **A looped ship that waits in orbit right after its climb has its orbit line on the flight map.**
+  (LOOP-WAIT-ON-A-ROW-WITHOUT-ORBIT-NO-LINE)
+- **A replayed ship's mission time counts from its launch,** in the Tracking Station and on the map,
+  no longer from when its icon appeared. (GHOST-ROW-MET-FROM-BUILD)
+- **A part bought in the VAB or SPH after a revert** is dated at the time you went back to, not at
+  the end of the reverted flight. (EDITOR-CLOCK-LATE-AFTER-REVERT)
+- **A kerbal still flying in a cabin stays reserved when you terminate the ship it came off.**
+  (TERMINATED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN)
 
 ## 1.0.6
 

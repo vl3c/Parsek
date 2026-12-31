@@ -66,6 +66,7 @@ namespace Parsek
             (new[] { "Krash" }, "the price of KRASH practice flights"),
             (new[] { "DMagic" }, "DMagic asteroid science corrections"),
             (new[] { "KerbinInstitute" }, "Kerbin Environmental Institute science"),
+            (new[] { "MissingParts" }, "buying a ship's missing parts at launch"),
             (new[] { "CanAffordLaunchTest", "EditorLaunchButton", "VesselSpawnDialogLaunch", "LaunchSiteFlyout" }, "launch cost reservations"),
             (new[] { "AllowNegativeCurrencyLock" }, "career settings lock"),
             (new[] { "AutomationFocusLock", "AutomationHeldLoad", "EvaMoveInput", "CycleKeyInput" }, "automated testing"),
