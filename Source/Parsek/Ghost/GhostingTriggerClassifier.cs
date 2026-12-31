@@ -33,6 +33,7 @@ namespace Parsek
                 // HIDES a mesh subtree, which is a geometry change.
                 case PartEventType.ConverterActivated:
                 case PartEventType.ConverterDeactivated:
+                case PartEventType.ConvertersChanged:
                 case PartEventType.EvaJetpackDeployed:
                 case PartEventType.EvaJetpackStowed:
                 case PartEventType.EvaJetpackThrustStarted:
@@ -47,6 +48,8 @@ namespace Parsek
                 case PartEventType.DeployLimitSet:
                 // A clip on the kerbal's own bones.
                 case PartEventType.EvaMotionChanged:
+                // His helmet and neck ring, meshes the ghost already has.
+                case PartEventType.KerbalHelmetSet:
                 // Other materials on the meshes the ghost already has.
                 case PartEventType.PartRepainted:
                 // A science run is a Log entry; nothing on the ghost changes.

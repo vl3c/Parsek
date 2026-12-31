@@ -431,7 +431,24 @@ namespace Parsek.Tests
                 PartEventType.ModuleClipPlayed, PartEventType.ModulePoseSet,
                 PartEventType.RoboticSpinRate, PartEventType.DockedEndSwitched,
                 PartEventType.EvaMotionChanged, PartEventType.PartRepainted, PartEventType.DeployLimitSet,
+                PartEventType.KerbalHelmetSet, PartEventType.ConvertersChanged,
             };
+
+        /// <summary>ConvertersChanged (59) is read by the no-change check of a visit and drawn by nothing.</summary>
+        [UnityEntryFact]
+        public void ConvertersChanged_IsNotDrawn()
+        {
+            var tally = new GhostPartEventApplyTally();
+            bool visibilityChanged = false, needsReentryMeshRebuild = false, audioPowerTouched = false;
+            GhostPlaybackLogic.ApplyOnePartEvent(
+                tally, new GhostPlaybackState(), null, null, null,
+                Evt(10.0, PartEventType.ConvertersChanged, 100000u, 3f), 10.0, true,
+                ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched);
+            string line = Assert.Single(Rendered(tally, 9));
+            Assert.Contains("surface=converter-loop", line);
+            Assert.Contains("reason=ignored-recorded-signal", line);
+            Assert.False(visibilityChanged);
+        }
 
         /// <summary>The rotor speed (54) and the arm that changes ends (55) go to the robotic surface.</summary>
         [UnityEntryFact]
@@ -493,10 +510,10 @@ namespace Parsek.Tests
             {
                 PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped, PartEventType.ModuleClipPlayed,
                 PartEventType.ModulePoseSet, PartEventType.EvaMotionChanged, PartEventType.PartRepainted,
-                PartEventType.DeployLimitSet,
+                PartEventType.DeployLimitSet, PartEventType.KerbalHelmetSet,
             })
             {
-                string surface = type == PartEventType.EvaMotionChanged ? "eva"
+                string surface = type == PartEventType.EvaMotionChanged || type == PartEventType.KerbalHelmetSet ? "eva"
                     : type == PartEventType.PartRepainted ? "paint"
                     : type == PartEventType.DeployLimitSet ? "deployable"
                     : type == PartEventType.ModulePoseSet ? "module-pose"

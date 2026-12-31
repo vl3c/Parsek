@@ -89,10 +89,10 @@ count = { min = 0, max = 0 }
 [expectations.race]
 gating = true
 
-# Report-only until its reading runs (T-21). Each half reads the whole folder; the save it can compare with is its
-# own alone.
+# Strict since both reading runs (2026-12-24_0555, 2026-12-31_0150) read every count as declared, the same in both
+# halves. Each half reads the whole folder; the save it can compare with is its own alone.
 [expectations.race.structure]
-gating = false
+gating = true
 players = 2
 [[expectations.race.structure.player]]
 slot = 0

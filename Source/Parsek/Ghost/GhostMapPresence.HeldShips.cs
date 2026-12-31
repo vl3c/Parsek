@@ -6,9 +6,11 @@ using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
-    // The ships a plain rewind holds back for a later saved flight (RewindVesselHold), as Tracking
-    // Station ghosts (flight recorder design 14.1). They have no recording of their own to play until
-    // that flight takes them, so their map vessel is built from the rewind save's copy: in orbit it
+    // The ships held back for a later saved flight, as ghosts in the Tracking Station and on the flight
+    // map (flight recorder design 14.1): those a plain rewind holds (RewindVesselHold), and in flight every
+    // ship a stand-in ghost is drawn for (a ghost chain's and a Re-Fly's too, UpdateFlightMapHeldShips).
+    // They have no recording of their own to play until that flight takes them, so their map vessel is
+    // built from the copy the hold keeps: in orbit it
     // follows the copy's orbit as any ghost on a terminal orbit does, on the ground it is a Placed
     // vessel (a carrier orbit, never drawn) whose icon the placement pass puts where the copy stands.
     internal static partial class GhostMapPresence
@@ -24,8 +26,8 @@ namespace Parsek
         // the place of those on the ground. Lifetime: the map vessels' own (cleared beside them).
         private static readonly HashSet<uint> heldShipPids = new HashSet<uint>();
         private static readonly Dictionary<uint, HeldShipPlace> heldShipPlaces = new Dictionary<uint, HeldShipPlace>();
-        // Ghost pid -> the listed ship's own pid. Lifetime: beside heldShipPlaces.
-        private static readonly Dictionary<uint, uint> heldShipPidByGhostPid = new Dictionary<uint, uint>();
+        // Ghost pid -> the hold of the listed ship (its own pid and launch). Lifetime: beside heldShipPlaces.
+        private static readonly Dictionary<uint, ReFlyHoldEntry> heldShipByGhostPid = new Dictionary<uint, ReFlyHoldEntry>();
         private static readonly List<uint> heldShipScratch = new List<uint>();
 
         /// <summary>The surface place of the held ship drawn by ghost <paramref name="ghostPid"/>, when it stands on one.</summary>
@@ -38,11 +40,28 @@ namespace Parsek
         {
             heldShipPids.Clear();
             heldShipPlaces.Clear();
-            heldShipPidByGhostPid.Clear();
+            heldShipByGhostPid.Clear();
         }
 
         /// <summary>
-        /// Why the Tracking Station does not list the held ship of <paramref name="hold"/> now, or null when it
+        /// Is the map vessel under chain key <paramref name="pid"/> a held ship's, not a ghost chain's stand-in?
+        /// Both use the ship's own pid as their key, and only one of them is there at a time.
+        /// </summary>
+        internal static bool IsHeldShipListed(uint pid)
+        {
+            return heldShipPids.Contains(pid)
+                && vesselsByChainPid.TryGetValue(pid, out Vessel vessel) && !ReferenceEquals(vessel, null)
+                && heldShipByGhostPid.ContainsKey(vessel.persistentId);
+        }
+
+        /// <summary>Was the held ship <paramref name="pid"/> refused a map vessel, so nothing of the hold shows it on the map?</summary>
+        internal static bool IsHeldShipRefused(uint pid)
+        {
+            return heldShipPids.Contains(pid) && !IsHeldShipListed(pid);
+        }
+
+        /// <summary>
+        /// Why the map does not show the held ship of <paramref name="hold"/> now, or null when it
         /// does: the flight scene's own hold rule (<see cref="ClaimedVesselHoldGhost.DecideHideReason"/>), and
         /// never beside the real ship. Pure over its two questions, each asked with the ship's pid and launch guid.
         /// </summary>
@@ -81,16 +100,9 @@ namespace Parsek
         /// <summary>The recording that names the held ship ghost <paramref name="ghostPid"/> stands for, or null.</summary>
         internal static Recording RecordingOfHeldShipGhost(uint ghostPid)
         {
-            if (!heldShipPidByGhostPid.TryGetValue(ghostPid, out uint shipPid))
-                return null;
-            IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
-            for (int i = 0; i < holds.Count; i++)
-            {
-                ReFlyHoldEntry entry = holds[i]?.Entry;
-                if (entry != null && entry.Pid == shipPid)
-                    return FindRecordingOfHeldShip(entry.Pid, entry.LaunchGuid, RecordingStore.CommittedRecordings);
-            }
-            return null;
+            return heldShipByGhostPid.TryGetValue(ghostPid, out ReFlyHoldEntry entry)
+                ? FindRecordingOfHeldShip(entry.Pid, entry.LaunchGuid, RecordingStore.CommittedRecordings)
+                : null;
         }
 
         /// <summary>
@@ -125,22 +137,53 @@ namespace Parsek
             {
                 if (ers == null) ers = EffectiveState.ComputeERS();
                 return ClaimedVesselHoldGhost.CoveredByRecording(pid, guid, ers, currentUT)
-                    || IsShipDrawnByARecordingGhost(pid, guid, vesselsByRecordingIndex.Keys, PlaybackRows.All);
+                    || HasRecordingMapVesselOfShip(pid, guid);
             }
 
+            UpdateHeldShips(holds, currentUT, Drawn, HeldInTrackingStation);
+        }
+
+        internal const string HeldInTrackingStation = "in the Tracking Station";
+        internal const string HeldOnFlightMap = "on the flight map";
+
+        /// <summary>
+        /// Flight: gives every ship the scene draws a stand-in ghost for (<paramref name="shown"/>, the ones
+        /// before their first claim that no recording draws) its map vessel too, and takes it away with the
+        /// ghost, or once a recording's map ghost is the ship (<paramref name="drawnOnMap"/>). Without it such
+        /// a ship was in the world in 3D and nowhere on the map (todo WAITING-SHIP-DARK-ON-THE-MAP).
+        /// </summary>
+        internal static void UpdateFlightMapHeldShips(
+            IReadOnlyList<RewindVesselHold.Hold> shown, double currentUT, Func<uint, string, bool> drawnOnMap)
+        {
+            if (shown.Count == 0 && heldShipPids.Count == 0)
+                return;
+            UpdateHeldShips(shown, currentUT, drawnOnMap, HeldOnFlightMap);
+        }
+
+        /// <summary>Does the map vessel of a recording stand for this ship now (<see cref="IsShipDrawnByARecordingGhost"/>)?</summary>
+        internal static bool HasRecordingMapVesselOfShip(uint pid, string launchGuid)
+        {
+            return IsShipDrawnByARecordingGhost(pid, launchGuid, vesselsByRecordingIndex.Keys, PlaybackRows.All, IsMapLoopMember);
+        }
+
+        private static readonly Func<int, bool> IsMapLoopMember = row => mapLoopUnits != null && mapLoopUnits.IsMember(row);
+
+        private static void UpdateHeldShips(IReadOnlyList<RewindVesselHold.Hold> holds, double currentUT,
+            Func<uint, string, bool> drawn, string where)
+        {
             heldShipScratch.Clear();
             heldShipScratch.AddRange(heldShipPids);
             for (int i = 0; i < holds.Count; i++)
             {
                 RewindVesselHold.Hold hold = holds[i];
                 string hide = DecideHeldShipHideReason(
-                    hold, currentUT, GhostPlaybackLogic.RealVesselOfLaunchExists, Drawn);
+                    hold, currentUT, GhostPlaybackLogic.RealVesselOfLaunchExists, drawn);
                 if (hide == null)
                 {
                     uint pid = hold.Entry.Pid;
                     heldShipScratch.Remove(pid);
                     if (!vesselsByChainPid.ContainsKey(pid))
-                        CreateHeldShipVessel(hold, currentUT);
+                        CreateHeldShipVessel(hold, currentUT, where);
                 }
                 else if (hold?.Entry != null && heldShipPids.Contains(hold.Entry.Pid))
                 {
@@ -155,15 +198,18 @@ namespace Parsek
 
         /// <summary>
         /// Does the map ghost of a recording stand for the ship (<paramref name="pid"/>, <paramref name="launchGuid"/>)
-        /// already, inside its window or waiting past its end? Pure.
+        /// already, inside its window or waiting past its end? A looped ghost shows an old flight, not the ship, and
+        /// so does a member of a looped mission (<paramref name="isLoopMember"/>), whose map vessel stays while
+        /// it is hidden between two runs. Pure.
         /// </summary>
         internal static bool IsShipDrawnByARecordingGhost(
-            uint pid, string launchGuid, IEnumerable<int> shownRows, IReadOnlyList<Recording> rows)
+            uint pid, string launchGuid, IEnumerable<int> shownRows, IReadOnlyList<Recording> rows,
+            Func<int, bool> isLoopMember)
         {
             foreach (int row in shownRows)
             {
                 Recording rec = row >= 0 && row < rows.Count ? rows[row] : null;
-                if (rec != null && rec.VesselPersistentId == pid && !rec.LoopPlayback
+                if (rec != null && rec.VesselPersistentId == pid && !rec.LoopPlayback && !isLoopMember(row)
                     && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(rec.RecordedVesselGuid, launchGuid))
                     return true;
             }
@@ -172,13 +218,15 @@ namespace Parsek
 
         private static void RemoveHeldShipVessel(uint pid, string reason)
         {
+            // A refused ship has none of its own: the map vessel under its key is then a ghost chain's.
+            bool listed = IsHeldShipListed(pid);
             heldShipPids.Remove(pid);
-            if (vesselsByChainPid.ContainsKey(pid))
+            if (listed)
                 RemoveGhostVessel(pid, "held-ship " + reason);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void CreateHeldShipVessel(RewindVesselHold.Hold hold, double currentUT)
+        private static void CreateHeldShipVessel(RewindVesselHold.Hold hold, double currentUT, string where)
         {
             uint pid = hold.Entry.Pid;
             // A copy that cannot be drawn is refused once, not on every tick: a listed ship leaves this set with
@@ -219,13 +267,13 @@ namespace Parsek
             if (vessel == null)
             {
                 ParsekLog.Warn(Tag, string.Format(ic,
-                    "Held ship not listed in the Tracking Station: pid={0} name='{1}' reason={2}",
-                    pid, hold.VesselName ?? "(unnamed)", refusal ?? "ghost-build-failed"));
+                    "Held ship not listed {3}: pid={0} name='{1}' reason={2}",
+                    pid, hold.VesselName ?? "(unnamed)", refusal ?? "ghost-build-failed", where));
                 return;
             }
 
             vesselsByChainPid[pid] = vessel;
-            heldShipPidByGhostPid[vessel.persistentId] = pid;
+            heldShipByGhostPid[vessel.persistentId] = hold.Entry;
             lifecycleCreatedThisTick++;
             if (pose.Landed)
             {
@@ -235,9 +283,9 @@ namespace Parsek
             }
             EnsureGhostOrbitRenderers();
             ParsekLog.Info(Tag, string.Format(ic,
-                "Held ship listed in the Tracking Station: pid={0} name='{1}' ghostPid={2} source={3} body={4} firstClaimUT={5:F1} UT={6:F1}",
+                "Held ship listed {7}: pid={0} name='{1}' ghostPid={2} source={3} body={4} firstClaimUT={5:F1} UT={6:F1}",
                 pid, hold.VesselName ?? "(unnamed)", vessel.persistentId,
-                pose.Landed ? "snapshot-surface" : "snapshot-orbit", body.name, hold.Entry.FirstClaimUT, currentUT));
+                pose.Landed ? "snapshot-surface" : "snapshot-orbit", body.name, hold.Entry.FirstClaimUT, currentUT, where));
         }
 
         // A ship on the ground has no orbit: its map vessel gets the finite carrier every Placed ghost gets.

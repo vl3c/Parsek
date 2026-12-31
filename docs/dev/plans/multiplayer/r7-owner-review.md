@@ -915,7 +915,7 @@ one after the other), about 50 minutes in all. RACE-32 goes first: it is short a
 - `INVALID(partner-lost)` in one half: the other half stopped first; read that one.
 - The pictures `race30-live` and `race30-space-race` of both halves show what each player saw.
 - `python tools/flight_efficiency.py` once each has flown.
-- `[expectations.race.structure]` reports only; RACE-31 and RACE-32 can arm it after two readings that fit, and RACE-13 with them.
+- `[expectations.race.structure]` reports only; RACE-31 and RACE-32 can arm it after two readings that fit. RACE-13 armed it so on 2026-12-31.
 
 ### As built (2026-12-26)
 

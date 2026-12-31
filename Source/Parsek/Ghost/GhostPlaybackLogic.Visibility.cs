@@ -427,6 +427,7 @@ namespace Parsek
 
             RestoreBuiltPaint(state);
             RestoreBuiltDeployLimits(state);
+            RestoreKerbalHelmets(state);
 
             // 1. Heat: reset every part to cold.
             if (state.heatInfos != null)

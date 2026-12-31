@@ -33,6 +33,8 @@ namespace Parsek.Tests
         public void Dispose()
         {
             LiveVesselSnapshot.BodyResolverForTesting = null;
+            OrbitSeedResolver.ResetForTesting();
+            GhostMapPresence.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -102,6 +104,147 @@ namespace Parsek.Tests
             // The live rotation put it 580 km further round for every second waited.
             Assert.InRange(MissMeters(truth, seed, sunMu, TailUT + 25.0), 0.0, 1000.0);
         }
+
+        // The host of lane WSH-7. catches: a save in which the map would read the stored end orbit, so the lane
+        // is green without drawing an orbit made from the last samples. The map's seed passes the same gates and
+        // resolves the same pair; it builds a stock Orbit, which needs the game, so the spawn's is asked here.
+        [Fact]
+        public void TailSeedOfTheWaitingStation_IsAccepted_AndIsTheOrbitItFlew()
+        {
+            Recording rec = WaitingStation();
+            CelestialBody kerbin = Kerbin();
+
+            Assert.True(OrbitSeedResolver.TryDeriveTailOrbitSeed(
+                rec, kerbin, rec.EndUT + 0.5, TailSeedUse.Spawn, out TailDerivedOrbitSeed seed), seed.DeclineReason);
+            Assert.InRange(seed.TailUT - rec.TerminalOrbitEpoch, 0.019, 0.021);
+            Assert.InRange(Math.Abs(seed.Segment.semiMajorAxis - rec.TerminalOrbitSemiMajorAxis), 0.0, 500.0);
+        }
+
+        // Two parts make the map draw a waiting ship on the orbit made from its last samples: an orbit stored inside
+        // the flight (a flight begun by switching to the ship stores its first moment that way) and a last sample
+        // newer than the stored end orbit. The first row has the owner's lab as recorded; the second is the
+        // committed save WSH-7 flies. catches: a save or a resolver that no longer meets that map source, and a
+        // recorded stretch kept as the window of an orbit that has no end, which hides line and icon at once.
+        [Theory]
+        [InlineData("lab", true, true, "EndpointTail")]
+        [InlineData("lab", false, true, "TerminalOrbit")]
+        [InlineData("lab", true, false, "TerminalOrbit")]
+        [InlineData("dkn-dock-rewound", true, true, "EndpointTail")]
+        [InlineData("dkn-dock-rewound", false, true, "TerminalOrbit")]
+        [InlineData("dkn-dock-rewound", true, false, "TerminalOrbit")]
+        public void MapOrbitOfAWaitingShip_ComesFromTheLastSamples_AndHasNoWindow(
+            string ship, bool orbitInsideTheFlight, bool sampleNewerThanEndOrbit, string expected)
+        {
+            Recording rec = ship == "lab" ? OwnersLab() : WaitingStation();
+            if (!orbitInsideTheFlight)
+            {
+                rec.OrbitSegments.Clear();
+                rec.TrackSections.RemoveAt(0);
+            }
+            if (!sampleNewerThanEndOrbit)
+                rec.TerminalOrbitEpoch = rec.EndUT;
+            CelestialBody kerbin = Kerbin();
+            GhostMapVessels.FindBodyByNameForTesting = name => name == "Kerbin" ? kerbin : null;
+            OrbitSeedResolver.TailSeedResolverForTesting = MapSeedWithoutAStockOrbit;
+
+            double ut = rec.EndUT + 14.45;
+            string skip = null;
+            GhostMapPresence.TrackingStationGhostSource source = GhostMapPresence.ResolveTerminalOrbitMapPresenceSource(
+                rec, ut, rec.StartUT, terminalMapPresenceRegion: true, acceptTerminalOrbitForLoopSynthesis: false,
+                null, ref skip, out OrbitSegment segment, out string detail);
+
+            Assert.True(expected == source.ToString(), source + " " + skip + " " + detail);
+            Assert.InRange(Math.Abs(segment.semiMajorAxis - rec.TerminalOrbitSemiMajorAxis), 0.0, 500.0);
+            // Without its window the orbit is drawn whole; with it the clock is already past the end.
+            Assert.Equal(expected == "EndpointTail",
+                GhostMapPresence.CoastsPastEndOnEndpointTail(source, 0.0, segment.endUT, ut));
+        }
+
+        // The map's seed passes the same gates and resolves the same pair as the spawn's, then builds a stock Orbit,
+        // which needs the game; the spawn's elements stand in for it, over the map's stretch.
+        private static bool MapSeedWithoutAStockOrbit(IPlaybackTrajectory traj, CelestialBody body, double ut,
+            TailSeedUse use, out TailDerivedOrbitSeed seed)
+        {
+            OrbitSeedResolver.TailSeedResolverForTesting = null;
+            bool accepted = OrbitSeedResolver.TryDeriveTailOrbitSeed(traj, body, ut, TailSeedUse.Spawn, out seed);
+            OrbitSeedResolver.TailSeedResolverForTesting = MapSeedWithoutAStockOrbit;
+            seed.Segment.startUT = traj.StartUT;
+            seed.Segment.endUT = traj.EndUT;
+            return accepted;
+        }
+
+        private static Recording WaitingStation()
+        {
+            foreach (RecordingTree tree in StructureListBdockFixtureTests.LoadFixtureTrees("dkn-dock-rewound", -1))
+                if (tree.Recordings.TryGetValue("b8f3ad341e6b4215883cdc4fdaa356ae", out Recording found))
+                    return found;
+            return null;
+        }
+
+        /// <summary>The numbers of the lab the owner could not find in orbit after a rewind (2026-12-30).</summary>
+        private static Recording OwnersLab()
+        {
+            const double start = 286933799.23275042, coastEnd = 286933799.27275038, end = 286933811.15273905;
+            OrbitSegment first = Orbit("Kerbin", 750140.75342052954, 0.00014218892397509011,
+                0.29767745438238657, 217.60763149633104, 264.2851742384255, 0.20565643015935847);
+            first.epoch = 286933786.51276255;
+            first.startUT = start;
+            first.endUT = coastEnd;
+            var frames = new List<TrajectoryPoint>
+            {
+                LabFrame(coastEnd, -0.29441136713535709, -7.7131968107767523, 150037.21589673532,
+                    new Vector3(2139.87524f, 1.84366345f, -360.748566f)),
+                LabFrame(286933809.69274044, -0.29299966563001045, -6.1598962830289405, 150038.03527474997,
+                    new Vector3(2142.94434f, 1.94076467f, -342.040131f)),
+                LabFrame(end, -0.29278054632068867, -5.9422556650862273, 150038.15753967175,
+                    new Vector3(2144.36963f, 1.98765481f, -332.9862f)),
+            };
+            var rec = new Recording
+            {
+                RecordingId = "lab",
+                VesselName = "Lab",
+                ExplicitStartUT = start,
+                ExplicitEndUT = end,
+                TerminalStateValue = TerminalState.Orbiting,
+                EndpointPhase = RecordingEndpointPhase.TrajectoryPoint,
+                EndpointBodyName = "Kerbin",
+                TerminalOrbitInclination = 0.29767745437763021,
+                TerminalOrbitEccentricity = 0.00014218900003013996,
+                TerminalOrbitSemiMajorAxis = 750140.75350425311,
+                TerminalOrbitLAN = 217.60763149461411,
+                TerminalOrbitArgumentOfPeriapsis = 264.28516770349893,
+                TerminalOrbitMeanAnomalyAtEpoch = 0.27686953860153046,
+                TerminalOrbitEpoch = 286933811.13273907,
+                TerminalOrbitBody = "Kerbin",
+            };
+            rec.Points.AddRange(frames);
+            rec.OrbitSegments.Add(first);
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic,
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                source = TrackSectionSource.Checkpoint,
+                startUT = start,
+                endUT = coastEnd,
+                checkpoints = new List<OrbitSegment> { first },
+            });
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic,
+                referenceFrame = ReferenceFrame.Absolute,
+                startUT = coastEnd,
+                endUT = end,
+                frames = frames,
+            });
+            return rec;
+        }
+
+        private static TrajectoryPoint LabFrame(double ut, double lat, double lon, double alt, Vector3 velocity)
+            => new TrajectoryPoint
+            {
+                ut = ut, latitude = lat, longitude = lon, altitude = alt, velocity = velocity,
+                rotation = Quaternion.identity, bodyName = "Kerbin",
+            };
 
         // ---------- the stored orbit the last frame still flies ----------
 

@@ -42,6 +42,23 @@ namespace Parsek
             && (!ghostStates.TryGetValue(memberIndex, out GhostPlaybackState inSlot) || inSlot == null
                 || inSlot.loopCycleIndex == hold.Cycle);
 
+        /// <summary>Whether a unit member flies at <paramref name="ut"/>, in its trimmed window, and the unit's launch
+        /// at that instant. False for a member of no unit, or before the unit's clock runs.</summary>
+        internal bool TryReadUnitMemberFlight(
+            int memberIndex, double ut, double startUT, double endUT, out long cycle, out bool flies)
+        {
+            cycle = -1;
+            flies = false;
+            if (!currentLoopUnits.TryGetUnitForMember(memberIndex, out GhostPlaybackLogic.LoopUnit unit)
+                || !GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out _, out cycle))
+                return false;
+            // No playback time: a fall drawn as one copy per launch is over until the next launch. It does not fly.
+            flies = TryResolveUnitMemberPlaybackUT(memberIndex, ut, startUT, endUT, out double loopUT, out bool betweenLaunches)
+                && !betweenLaunches && GhostPlaybackLogic.IsLoopUTInMemberWindow(
+                loopUT, unit.MemberStartUT(memberIndex, startUT), unit.MemberEndUT(memberIndex, endUT));
+            return true;
+        }
+
         /// <summary>True while that hold draws its ghost coasting on the orbit it ended on, false while it
         /// keeps the ghost at its end spot.</summary>
         internal bool IsUnitLineEndCoasting(int memberIndex) =>

@@ -85,6 +85,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -128,6 +129,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-split-parent
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -155,6 +157,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -257,6 +261,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -300,6 +305,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-split-parent
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -407,6 +413,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -450,6 +457,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-split-parent
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -556,6 +564,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -599,6 +608,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-split-parent
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -706,6 +716,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -749,6 +760,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-split-parent
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -776,6 +788,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -878,6 +892,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -921,6 +936,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-split-parent
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -948,6 +964,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1

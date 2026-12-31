@@ -164,7 +164,8 @@ namespace Parsek.Patches
             uint spawnedVesselPersistentId,
             bool hasRecording,
             bool showPopup = true,
-            long loopCopyCycle = -1)
+            long loopCopyCycle = -1,
+            bool endingWasFlownPast = false)
         {
             GhostPid = ghostPid;
             VesselName = vesselName ?? "Ghost";
@@ -178,6 +179,7 @@ namespace Parsek.Patches
             HasRecording = hasRecording;
             ShowPopup = showPopup;
             LoopCopyCycle = loopCopyCycle;
+            EndingWasFlownPast = endingWasFlownPast;
         }
 
         internal uint GhostPid { get; }
@@ -197,6 +199,10 @@ namespace Parsek.Patches
         /// (0 = the recording's own flight), negative when the ghost is the recording's only one.
         /// </summary>
         internal long LoopCopyCycle { get; }
+
+        /// <summary>The row's crash never happened: a later flight went on from it
+        /// (<see cref="RecordingChainQueries.EndingWasFlownPast"/>).</summary>
+        internal bool EndingWasFlownPast { get; }
     }
 
     /// <summary>
@@ -1248,7 +1254,8 @@ namespace Parsek.Patches
                 showPopup,
                 GhostMapPresence.TryGetOverlapCycleForPid(vessel.persistentId, out _, out long copyCycle)
                     ? copyCycle
-                    : -1);
+                    : -1,
+                RecordingChainQueries.EndingWasFlownPast(rec));
             hasSelectedGhost = true;
 
             ParsekLog.Info("GhostMap",
@@ -1283,7 +1290,8 @@ namespace Parsek.Patches
                 rec.SpawnedVesselPersistentId,
                 hasRecording: true,
                 showPopup: true,
-                loopCopyCycle: loopCopyCycle);
+                loopCopyCycle: loopCopyCycle,
+                endingWasFlownPast: RecordingChainQueries.EndingWasFlownPast(rec));
             hasSelectedGhost = true;
 
             ParsekLog.Info("GhostMap",

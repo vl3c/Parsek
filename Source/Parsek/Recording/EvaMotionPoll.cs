@@ -148,7 +148,17 @@ namespace Parsek
         private static AccessTools.FieldRef<KerbalEVA, Vector3> chuteInputRef;
         private static AccessTools.FieldRef<KerbalEVA, float> headingRef;
         private static AccessTools.FieldRef<KerbalEVA, int> idleIndexRef;
+        private static AccessTools.FieldRef<KerbalEVA, bool> helmetRef;
+        private static AccessTools.FieldRef<KerbalEVA, bool> neckRingRef;
         private static readonly HashSet<string> missingFields = new HashSet<string>();
+
+        /// <summary>What a kerbal wears on his head now: stock's own saved switches, not whether the meshes are
+        /// drawn, which a view from his own eyes may change. The helmet is on when they cannot be read.</summary>
+        internal static void ReadHelmet(KerbalEVA eva, out bool helmet, out bool ring)
+        {
+            helmet = Field(ref helmetRef, "isHelmetEnabled", eva) || helmetRef == null;
+            ring = Field(ref neckRingRef, "isNeckRingEnabled", eva);
+        }
 
         private static T Field<T>(ref AccessTools.FieldRef<KerbalEVA, T> access, string name, KerbalEVA eva)
         {

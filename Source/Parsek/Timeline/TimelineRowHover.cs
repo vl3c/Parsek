@@ -214,11 +214,13 @@ namespace Parsek
         /// <summary>
         /// How the launched vessel's line ends, as one sentence from the end recording's
         /// terminal state, body and biome (<c>Ends landed at Midlands on Mun.</c>), or null
-        /// while it has no terminal state (still flying, or not recorded).
+        /// while it has no terminal state (still flying, or not recorded) or ends in a predicted
+        /// crash another ship called off.
         /// </summary>
         internal static string LaunchEnd(Recording end)
         {
-            if (end == null || !end.TerminalStateValue.HasValue) return null;
+            if (end == null || !end.TerminalStateValue.HasValue
+                || PredictedTouchdownStockFate.IsMergedAwayCrash(end)) return null;
             string body = end.TerminalPosition.HasValue && !string.IsNullOrEmpty(end.TerminalPosition.Value.body)
                 ? end.TerminalPosition.Value.body
                 : FirstNonEmpty(end.TerminalOrbitBody, end.EndpointBodyName, end.SegmentBodyName);

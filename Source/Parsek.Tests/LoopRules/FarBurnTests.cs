@@ -127,30 +127,33 @@ namespace Parsek.Tests.LoopRules
 
         // catches: a launch after the update that still leaves the burn out; the check itself, which has to say of a launch
         // without the burn that it lacks it.
-        [Theory]
-        [InlineData(1, 2)]
-        [InlineData(2, 0)]
-        public void ALoopThatRan_MakesTheBurnFromItsNextLaunchOn(int launchesBefore, int launchesAfter)
+        [Fact]
+        public void ALoopThatRan_MakesTheBurnFromItsNextLaunchOn()
         {
-            LoopFlight l = LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT, launchesBefore);
-            LoopCheckReport report = LoopCheck.Run(l, launchesBefore + launchesAfter);
-            for (int launch = 0; launch < launchesBefore; launch++)
-                Assert.Equal(old[launch].UT, report.Launches.Single(x => x.Launch == launch + 1).LaunchUT, 3);
-            for (int launch = 1; launch <= launchesBefore; launch++)
-                Assert.Contains("is not made", ToldOf(report, launch));
-            for (int launch = launchesBefore + 1; launch <= launchesBefore + launchesAfter; launch++)
-                Assert.Equal("", ToldOf(report, launch));
-            if (launchesBefore == 2)
-                Assert.InRange(InTheSecondOldRunUT, old[1].UT, loadUT);
+            LoopFlight l = LoopThatRan(out List<LaunchTable.Launch> old, out _);
+            LoopCheckReport report = LoopCheck.Run(l, 3);
+            Assert.Equal(old[0].UT, report.Launches.Single(x => x.Launch == 1).LaunchUT, 3);
+            Assert.Contains("is not made", ToldOf(report, 1));
+            Assert.Equal("", ToldOf(report, 2));
+            Assert.Equal("", ToldOf(report, 3));
         }
 
-        // The case above that goes on after two old launches, without the search for the old ones: the two together take over 10 s.
+        // Two old launches, in two tests: the search for them and the ten checks of them together take over 10 s.
+        [Fact]
+        public void ALoopWithTwoRunsBehindIt_KeepsBothLaunches()
+        {
+            LoopFlight l = LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT, 2);
+            Assert.Equal(old.Select(x => x.UT), LaunchTable.First(l.Unit, 2).Select(x => x.UT));
+            Assert.InRange(InTheSecondOldRunUT, old[1].UT, loadUT);
+        }
+
         [Fact]
         public void ALoopWithTwoRunsBehindIt_MakesTheBurnInTheThird()
         {
             LoopFlight l = Loop(PastEveToMoho, m => m.LoopRules107FromUT = InTheSecondOldRunUT).Reload(InTheSecondOldRunUT);
             LoopCheckReport report = LoopCheck.Run(l, 3);
             Assert.True(report.Launches.Single(x => x.Launch == 2).LaunchUT < InTheSecondOldRunUT);
+            Assert.Contains("is not made", ToldOf(report, 1));
             Assert.Contains("is not made", ToldOf(report, 2));
             Assert.Equal("", ToldOf(report, 3));
         }

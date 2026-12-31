@@ -116,6 +116,41 @@ namespace Parsek
             }
         }
 
+        /// <summary>For testing: puts an on-rails ship on the ground, as going on rails there does.</summary>
+        internal void InjectGroundPlaceForTesting(uint vesselPid, SurfacePosition place)
+        {
+            BackgroundOnRailsState state = onRailsStates[vesselPid];
+            state.groundPlace = place;
+            state.isLanded = true;
+            tree.Recordings[state.recordingId].SurfacePos = place;
+        }
+
+        /// <summary>For testing: the look after a move to the ground.</summary>
+        internal void WriteGroundStaySoFarForTesting(uint vesselPid, double ut)
+        {
+            WriteGroundStaySoFar(onRailsStates[vesselPid], ut);
+        }
+
+        internal bool GetOnRailsHasGroundPlaceForTesting(uint pid)
+        {
+            BackgroundOnRailsState state;
+            return onRailsStates.TryGetValue(pid, out state) && state.groundPlace.HasValue;
+        }
+
+        /// <summary>For testing: the vessel-free half of a mod putting a standing ship into orbit.</summary>
+        internal void GoFromGroundToOrbitForTesting(
+            uint vesselPid, OrbitSegment live, bool insideAtmosphere, double heightMeters)
+        {
+            GoFromGroundToOrbit(onRailsStates[vesselPid], live, insideAtmosphere, heightMeters);
+        }
+
+        /// <summary>For testing: the vessel-free half of a mod putting a coasting ship on the ground.</summary>
+        internal void GoFromOrbitToGroundForTesting(
+            uint vesselPid, SurfacePosition place, double ut, double coastHeightMeters)
+        {
+            GoFromOrbitToGround(onRailsStates[vesselPid], place, ut, coastHeightMeters);
+        }
+
         internal bool GetOnRailsPackedInsideAtmosphereForTesting(uint pid)
         {
             BackgroundOnRailsState state;

@@ -735,6 +735,9 @@ the updates below record how each verb arrived.
 > phase), so lane RF-31 can fly a Re-Fly that fails after its load; the step then ends
 > `ERROR rewind-failed`. Absent, nothing changes. Any other value is
 > `REJECTED msg=refly-fault-arg-invalid`. Mirrored by `InvokeRewindFaultSourceSyncTests`.
+> Since 2026-12-31 `ReFlyRevert choice=retry` takes the same argument (lane RF-48): the restarted Re-Fly fails
+> after its load, and the step ends `ERROR reflyrevert-wrong-destination` at the Space Center. With another
+> `choice` it is `REJECTED msg=refly-fault-arg-invalid`.
 
 > Update (CycleVessel, 2026-10-22): one ADDITIVE verb, taking the table to **54 implemented / 4
 > reserved**, to live-prove GC-4 (PR #2156: inside physics range a ghost map marker is a LOADED
@@ -857,6 +860,11 @@ the updates below record how each verb arrived.
 > Update (SetVesselOrbit op=phase, 2026-12-20): one ADDITIVE op on the same verb, `op=phase
 > dDeg=<deg>` (the table stays **76 implemented / 4 reserved**): a station moved along its own
 > orbit without changing it, so two stations fall out of step (lock plan step 3, lane LSD-7).
+> Contract below (`#### SetVesselOrbit`).
+
+> Update (SetVesselOrbit op=lift, 2026-12-31): one ADDITIVE op on the same verb, `op=lift alt=<m>`
+> (the table is unchanged): a non-active vessel that STANDS on the ground put onto a circular orbit,
+> what a teleport mod does to it (todo UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT, lane PRB-2).
 > Contract below (`#### SetVesselOrbit`).
 
 > Update (KrashPractice, 2026-12-28): one ADDITIVE verb, `KrashPractice op=start|restart|end|over`,
@@ -1191,6 +1199,11 @@ the no-vessel SPACECENTER resume). PRESENT, the route is caller-chosen:
 forces the KSC resume even on a save that would otherwise fly. Game VALIDITY still outranks
 the request - a null / incompatible / flight-state-less game is `ERROR msg=load-failed` on
 every route, because a requested scene cannot rescue a save that did not parse.
+
+Do not go BACK in time with `scene=trackstation` in one session: Parsek's Tracking Station map
+vessels are made before stock sets the loaded save's clock, so they are made at the old one, and no
+player can load that way (todo TRACKING-STATION-LOAD-FROM-A-LATER-CLOCK). Load with
+`scene=spacecenter`, then `GoToTrackingStation`.
 
 **Why an argument and not a verb.** Cause C is that scene ENTRY is two-valued; the fix is
 making the ENTRY three-valued. No consumer needs a live transition INTO the tracking
@@ -6683,15 +6696,16 @@ station without flying it: a part on the station (LSD-5's Sepratron) gave no pus
 (todo LSD5-SEPRATRON-NO-PUSH), `CheatTeleport` and `PlaceBeside` move only the ACTIVE vessel, and
 no other verb puts a vessel back on its recorded orbit for the resume half.
 
-**Grammar.** `cmd=SetVesselOrbit pid=<persistentId> op=shift|restore|phase [dSma=<m>] [dInc=<deg>]
-[dDeg=<deg>]`, issued in FLIGHT. `pid=` required, a positive uint (`setvesselorbit-pid-arg-missing` /
-`-pid-arg-invalid`); `op=` required, ordinal `shift`, `restore` or `phase` (`-op-arg-missing` /
-`-op-arg-invalid`). `op=shift` reads `dSma=` (metres, finite, |dSma| <= 1,000,000) and `dInc=`
+**Grammar.** `cmd=SetVesselOrbit pid=<persistentId> op=shift|restore|phase|lift [dSma=<m>]
+[dInc=<deg>] [dDeg=<deg>] [alt=<m>]`, issued in FLIGHT. `pid=` required, a positive uint (`setvesselorbit-pid-arg-missing` /
+`-pid-arg-invalid`); `op=` required, ordinal `shift`, `restore`, `phase` or `lift`
+(`-op-arg-missing` / `-op-arg-invalid`). `op=shift` reads `dSma=` (metres, finite, |dSma| <= 1,000,000) and `dInc=`
 (degrees, finite, |dInc| <= 90), both optional, InvariantCulture (`-dsma-arg-invalid` /
 `-dinc-arg-invalid`), and needs at least one non-zero (`-shift-arg-missing`); `op=phase` reads only `dDeg=` (degrees
 of mean anomaly, finite, |dDeg| <= 180, InvariantCulture, `-ddeg-arg-invalid`), required and
-non-zero (`-phase-arg-missing`); `op=restore` ignores them all. The nine arg reasons are
-deterministic.
+non-zero (`-phase-arg-missing`); `op=lift` reads only `alt=` (metres above the surface, above 0,
+at most 10,000,000, `-alt-arg-invalid`), required (`-alt-arg-missing`); `op=restore` ignores them
+all. The eleven arg reasons are deterministic.
 
 **Behavior.** Collects every live vessel that is not a Parsek ghost map vessel and picks the
 target: none with that pid (`-vessel-not-found`), the active vessel (`-vessel-is-active`), landed,
@@ -6708,7 +6722,13 @@ current one plus `dDeg`, wrapped to [0, 360)): the vessel passes every point of 
 burn; it remembers the first orbit like a shift. `op=restore` puts back the orbit the FIRST shift
 of that vessel remembered, at its own epoch, so the vessel sits where it would have been had
 nobody moved it; it refuses with nothing remembered (`-no-saved-orbit`) or a vessel now orbiting
-another body (`-restore-body-changed`), and forgets the memory once applied. The memory is per
+another body (`-restore-body-changed`), and forgets the memory once applied. `op=lift` takes only
+a landed, splashed or prelaunch vessel (`-vessel-not-landed` for any other) and puts it on a circular
+equatorial orbit `alt` metres up (`-periapsis-too-low` / `-apoapsis-past-soi` as for a shift): the
+vessel is packed first, still standing, then let go of the ground as `PrepForOrbitSet` does for the
+active one (`Landed` / `Splashed` / `SetLandedAt`, the ground contacts of a loaded one) and its orbit
+driver set going again (`Vessel.GoOnRails` idles it on the ground). It is not remembered
+(`memory=none`), so a restore does not put it back on the ground. The memory is per
 pid on the addon (runtime only; it survives scene changes and loads, not a restart); a second
 shift or phase keeps the first orbit (`memory=kept`). The orbit is set the stock cheat's way
 (`FlightGlobals.SetShipOrbit` decompiled: `PrepForOrbitSet` / `Orbit.SetOrbit` /
@@ -6718,7 +6738,7 @@ and `OrbitPhysicsManager.HoldVesselUnpack` for 10 fixed updates; an unloaded tar
 writes the new orbit (`Vessel.BackupVessel`). No recording, ledger or Parsek store is touched: a
 route or loop sees the station where it now is, as after a player's burn. It logs
 `setvesselorbit applied: op= pid= vessel= body= ut= loaded= packedBefore= dSma= dInc= smaBefore=
-smaAfter= incBefore= incAfter= ecc= peAfter= apAfter= posDelta= memory=new|kept|restored dDeg= ahead=<s>s`
+smaAfter= incBefore= incAfter= ecc= peAfter= apAfter= posDelta= memory=new|kept|restored|none dDeg= ahead=<s>s`
 (`posDelta=` the metres the vessel moved at this instant; `dDeg=` the phase move, 0 for a shift or
 restore, and `ahead=` its share of the period in seconds); a refusal logs Warn `setvesselorbit
 rejected reason=`. All values are InvariantCulture.
@@ -7255,10 +7275,11 @@ is the one the FSM reads that frame. `ToggleJetpack()` is a silent no-op outside
 `JetpackIsThrusting` is recomputed every frame.
 
 **Grammar.** `cmd=EvaMove mode=jetpack|walk dir=forward|back|left|right|up|down
-seconds=<0.1..30> [stow=true|false] [lamp=on|off]`, issued in FLIGHT. `walk` takes no `up` / `down`.
+seconds=<0.1..30> [stow=true|false] [lamp=on|off] [helmet=on|off]`, issued in FLIGHT. `walk` takes no `up` / `down`.
 `lamp` switches the helmet lamp as he sets off, by the lights key's own call (`KerbalEVA.ToggleLamp()`),
-unless it already is as asked.
-Arg-class refusals: `evamove-mode-invalid`, `evamove-dir-invalid`, `evamove-seconds-invalid`,
+unless it already is as asked. `helmet` takes the helmet off or puts it on before he sets off, by the part menu's own call
+(`KerbalEVA.ToggleHelmet(bool)`); where stock refuses (no air to breathe) the step is REJECTED `evamove-helmet-refused`.
+Arg-class refusals: `evamove-helmet-invalid`, `evamove-mode-invalid`, `evamove-dir-invalid`, `evamove-seconds-invalid`,
 `evamove-stow-invalid`, `evamove-lamp-invalid`.
 
 **Behavior.** Dispatch defers `not-eva` until the active vessel is an EVA kerbal. REJECTED

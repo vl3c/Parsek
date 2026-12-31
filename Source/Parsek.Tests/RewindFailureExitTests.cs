@@ -391,13 +391,148 @@ namespace Parsek.Tests
             Assert.True(ParsekScenario.IsStaleParsekTempSaveFileName(ReFlyReturnSave.FileNameFor("sess_x") + ".loadmeta"));
         }
 
-        // Restart cancels the running attempt first: its world is no game to go back to.
+        // ---------- a Restart goes back to the game its Re-Fly was clicked in
+
+        private string KeptFile(string session) => Path.Combine(saveDir, "Parsek", "ReFlyReturn", session + ".sfs");
+
+        // As a started Re-Fly leaves it: the click's game kept for the session, none in the root.
+        private void KeepTheGameBeforeFor(string session)
+        {
+            string inRoot = SaveTheGameBefore();
+            ReFlyReturnSave.KeepForRestart(session);
+            Assert.False(File.Exists(inRoot));
+            Assert.Null(ReFlyReturnSave.FilePath);
+            Assert.Equal(GameBefore, File.ReadAllText(KeptFile(session)));
+        }
+
+        private static void RetryTheReFly(string session, Action<RewindPoint, ChildSlot> start)
+        {
+            var slot = new ChildSlot { SlotIndex = 0, OriginChildRecordingId = "probe" };
+            var rp = new RewindPoint { RewindPointId = "rp", UT = 42.0, ChildSlots = new List<ChildSlot> { slot } };
+            var marker = new ReFlySessionMarker
+            {
+                SessionId = session, RewindPointId = "rp", OriginChildRecordingId = "probe", TreeId = "t",
+            };
+            ParsekScenario.SetInstanceForTesting(new ParsekScenario
+            {
+                RewindPoints = new List<RewindPoint> { rp }, ActiveReFlySessionMarker = marker,
+            });
+            RevertInterceptor.RewindInvokeStartForTesting = start;
+            Func<double> before = RewindInvoker.NowUtProviderForTesting;
+            RewindInvoker.NowUtProviderForTesting = () => 100.0;
+            try { RevertInterceptor.RetryHandler(marker); }
+            finally { RewindInvoker.NowUtProviderForTesting = before; }
+        }
+
+        [Theory]
+        [InlineData("never ready", true)]
+        [InlineData("never ready", false)]
+        [InlineData("throws", false)]
+        public void ARestartThatFailsAfterItsLoad_PutsTheGameBeforeTheReFlyBack(string end, bool noShip)
+        {
+            // catches: the player left at the separation, without what they did since.
+            KeepTheGameBeforeFor("sess_x");
+            RetryTheReFly("sess_x", (rp, slot) => { });
+            Assert.NotNull(ReFlyReturnSave.FilePath);
+            Assert.True(ParsekScenario.IsStaleParsekTempSaveFileName(Path.GetFileName(ReFlyReturnSave.FilePath)));
+
+            RunToTheEnd(end, noShip);
+
+            Assert.Equal(GameBefore, File.ReadAllText(PersistentPath));
+            Assert.Equal("before", File.ReadAllText(Path.ChangeExtension(PersistentPath, ".loadmeta")));
+            Assert.Equal(1, sceneLoads);
+            Assert.Equal(0, recalculations);
+            Assert.Equal(0, saveAttempts);
+            Assert.Equal(RewindInvoker.GamePutBackMessage, Assert.Single(SettledSceneNotices.TakePending()).Text);
+            Assert.False(File.Exists(KeptFile("sess_x")));
+            Assert.Empty(Directory.GetFiles(saveDir, "Parsek_Rewind_*"));
+        }
+
         [Fact]
-        public void ARestart_KeepsNoReturnSave()
+        public void EveryRestartOfOneReFly_KeepsTheSameGame()
+        {
+            KeepTheGameBeforeFor("sess_1");
+            for (int i = 1; i <= 3; i++)
+            {
+                RetryTheReFly("sess_" + i, (rp, slot) => { });
+                ReFlyReturnSave.KeepForRestart("sess_" + (i + 1)); // the restarted Re-Fly has started
+                Assert.False(File.Exists(KeptFile("sess_" + i)));
+                Assert.Equal(GameBefore, File.ReadAllText(KeptFile("sess_" + (i + 1))));
+            }
+            Assert.Equal("GAME { separation }", File.ReadAllText(PersistentPath));
+        }
+
+        // StartInvoke's own gates refuse it: the session is over, so staying would leave the
+        // player in the rewind point's world.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)] // nothing kept: the flight goes on, as before
+        public void ARestartThatDoesNotStart_AlsoGoesBack(bool kept)
+        {
+            if (kept)
+                KeepTheGameBeforeFor("sess_x");
+            else
+                SaveTheGameBefore();
+            WatchTheFailureExit();
+            Prefix(typeof(HighLogic).GetMethod("LoadScene", new[] { typeof(GameScenes) }), nameof(NoteSceneLoad));
+            HighLogic.LoadedScene = GameScenes.FLIGHT;
+            int closed = 0;
+            RevertInterceptor.PauseMenuOpenForTesting = () => true;
+            RevertInterceptor.PauseKeyReleasedForTesting = () => false;
+            RevertInterceptor.ClosePauseMenuForTesting = () => closed++;
+
+            RetryTheReFly("sess_x", null); // no hook: the real StartInvoke, which finds no quicksave
+
+            Assert.False(RewindInvokeContext.Pending);
+            Assert.StartsWith("Rewind failed: ", Assert.Single(Messages));
+            Assert.Equal(kept ? 1 : 0, sceneLoads);
+            Assert.Equal(kept ? 0 : 1, closed);
+            Assert.Equal(kept ? GameBefore : "GAME { separation }", File.ReadAllText(PersistentPath));
+            Assert.Null(ReFlyReturnSave.FilePath);
+            Assert.False(ReFlyReturnSave.ReturnAsked);
+        }
+
+        [Fact]
+        public void ARestartWithNothingKept_StaysAtTheSeparation()
+        {
+            RecordingPaths.SaveRootOverrideForTesting = saveDir;
+            Assert.False(ReFlyReturnSave.TakeBackForRestart("sess_none"));
+            Assert.False(ReFlyReturnSave.TakeBackForRestart("../persistent"));
+            Assert.False(ReFlyReturnSave.TakeBackForRestart(null));
+            Assert.False(ReFlyReturnSave.AskForReturn());
+            Assert.Contains(logLines, l => l.Contains("[INFO][Rewind]") && l.Contains("No game from before the Re-Fly kept"));
+        }
+
+        // The kept file lives as long as its session does.
+        [Theory]
+        [InlineData("sess_x", true)]
+        [InlineData("sess_other", false)]
+        [InlineData(null, false)]
+        public void TheKeptGame_IsSweptWithItsSession(string live, bool kept)
+        {
+            KeepTheGameBeforeFor("sess_x");
+            Assert.Equal(kept ? 0 : 1, ReFlyReturnSave.SweepKept(live));
+            Assert.Equal(kept, File.Exists(KeptFile("sess_x")));
+            Assert.Equal(kept, File.Exists(Path.ChangeExtension(KeptFile("sess_x"), ".loadmeta")));
+        }
+
+        [Fact]
+        public void ALoadWithoutASession_SweepsTheKeptGame()
+        {
+            KeepTheGameBeforeFor("sess_x");
+            ParsekScenario.SetInstanceForTesting(new ParsekScenario());
+            LoadTimeSweep.Run();
+            Assert.False(File.Exists(KeptFile("sess_x")));
+        }
+
+        [Fact]
+        public void ARestart_SavesNoGameOfTheCancelledAttempt()
         {
             string body = RewindPointSurvivesRewindTests.ReadSource("Rewind/RevertInterceptor.cs");
-            Assert.Contains("RewindInvoker.StartInvoke(rp, slot, keepReturnSave: false);", body);
+            Assert.Contains("RewindInvoker.StartInvoke(rp, slot, saveRunningGame: false);", body);
             Assert.DoesNotContain("RewindInvoker.StartInvoke(rp, slot);", body);
+            string start = RewindPointSurvivesRewindTests.ReadSource("Rewind/RewindInvoker.StripActivate.cs");
+            Assert.Contains("ReFlyReturnSave.KeepForRestart(started.SessionId);", start);
         }
 
         [Fact]

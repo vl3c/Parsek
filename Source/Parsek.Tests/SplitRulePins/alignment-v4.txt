@@ -50,6 +50,10 @@ line b2e446d00feb4ee299b7ceee65421a1a/50e561db57224634803214ad3c91d7bd rows=1 sp
 line b2e446d00feb4ee299b7ceee65421a1a/575fabef647347498e9a2972807fd3ec rows=3 span=[357.2,484.1]
   edge 467.9 Orbit > Docked row
   edge 474.1 Docked > Orbit row
+# harness/fixtures/saves/dkn-dock-rewound edges=1 on-row=1
+line 7f68561bd05242be886301a61c58bb48/bf47eb6bccaf4b4487c39a0c5c330c3b rows=2 span=[373.0,418.0]
+  edge 401.4 Orbit > Docked row
+line 8facfe25ce864718a5e14ce6bb0e796c/b8f3ad341e6b4215883cdc4fdaa356ae rows=1 span=[365.8,372.0]
 # harness/fixtures/saves/duna-aerocapture-recorded edges=6 on-row=3
 line 70723b19fd68431cba04d119167988c9/95dbb062f9864525b2f8ac5d41cb84dc rows=4 span=[4653504.3,9175849.1]
   edge 4653505.3 Prelaunch > Ascent miss

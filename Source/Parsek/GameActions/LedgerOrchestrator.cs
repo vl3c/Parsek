@@ -474,17 +474,27 @@ namespace Parsek
                 return;
 
             int missionControlLevel = GetUpgradeableFacilityLevel("MissionControl");
-            int contractSlots = GetContractSlots(missionControlLevel);
+            // A building with its own number of levels (CustomBarnKit) is asked at its exact level.
+            FacilitiesModule.FacilityState own;
+            int contractSlots = TryGetOwnFacilityLevel("MissionControl", out own)
+                ? ContractSlotReservation.LiveSlotsForOwnLevel(own.LevelIndex, own.LevelCount)
+                : GetContractSlots(missionControlLevel);
             contractsModule.SetMaxSlots(contractSlots);
 
             int adminLevel = GetUpgradeableFacilityLevel("Administration");
-            int strategySlots = GetStrategySlots(adminLevel);
+            int strategySlots = TryGetOwnFacilityLevel("Administration", out own)
+                ? StrategySlotLimits.ForOwnLevel(own.LevelIndex, own.LevelCount)
+                : GetStrategySlots(adminLevel);
             strategiesModule.SetMaxSlots(strategySlots);
 
             ParsekLog.Verbose(Tag,
                 $"UpdateSlotLimits: MissionControl level={missionControlLevel} -> {contractSlots} contract slots, " +
                 $"Administration level={adminLevel} -> {strategySlots} strategy slots");
         }
+
+        private static bool TryGetOwnFacilityLevel(string displayFacilityId, out FacilitiesModule.FacilityState state)
+            => facilitiesModule.TryGetFacilityState(KspFacilityIds.ToUpgradeableFacilityId(displayFacilityId), out state)
+                && state.LevelCount > 1;
 
         private static int GetUpgradeableFacilityLevel(string displayFacilityId)
         {

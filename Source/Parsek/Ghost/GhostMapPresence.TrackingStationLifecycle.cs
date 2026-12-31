@@ -1117,12 +1117,16 @@ namespace Parsek
             // skips an unchanged orbit.
             // A coast a direct hop holds in is stored with the whole hold in its bounds, so it
             // re-applies each tick too.
+            // An endpoint tail stands with the same bounds before and after the recording's end, and
+            // past the end those bounds hide line and icon: it is applied once more there, which drops
+            // them (the next tick finds none and leaves the ghost alone).
             double currentUT = effUT + tsLoopEpochShift;
             double segmentShift = ResolveMapLoopEpochShift(
                 idx, rec, orbitUpdateSource, currentUT, effUT, loopUnits);
             if (segmentShift != 0.0
                 || bounds.startUT != seg.Value.startUT + segmentShift
-                || bounds.endUT != seg.Value.endUT + segmentShift)
+                || bounds.endUT != seg.Value.endUT + segmentShift
+                || CoastsPastEndOnEndpointTail(orbitUpdateSource, segmentShift, seg.Value.endUT, currentUT))
                 DriveGhostOrbitForLoopSample(
                     idx, rec, seg.Value, orbitUpdateSource, currentUT, effUT, loopUnits,
                     effectiveOrbitSegments: effectiveSegments);

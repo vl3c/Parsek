@@ -687,7 +687,7 @@ namespace Parsek
                     "will be hidden in the timeline; for the stale-Explicit " +
                     "no-content subset, whole-recording supersede is the correct outcome.");
                 RerootWholeSupersedeAtSeparationPiece(
-                    marker, stretchSpanning, scenario, "OriginDoesNotSpanRewindUT");
+                    marker, stretchSpanning, scenario, "OriginDoesNotSpanRewindUT", cutUT);
                 return new SplitOriginResult
                 {
                     Skipped = true,
@@ -762,22 +762,17 @@ namespace Parsek
                     SplitFaultForTesting(origin);
                 if (tip == null)
                 {
-                    // SplitAtUT's remaining guards (a parent-anchored
-                    // half with no body-fixed sample at all, precondition
-                    // violations such as origin not strictly spanning
-                    // splitUT or NaN splitUT) all return null without
-                    // mutating origin. The caller's AppendRelations then
-                    // writes a whole-recording supersede row for the closure
-                    // root; a stretch ancestor that starts at the separation
-                    // becomes that root first.
-                    // Note: straddling OrbitSegments no longer return null;
-                    // SplitAtSection tail-clones them into TIP.
+                    // SplitAtUT refuses only bad input and a recording with
+                    // nothing before the cut, and changes nothing then. The
+                    // caller's AppendRelations writes a whole-recording
+                    // supersede row for the closure root; a stretch ancestor
+                    // becomes that root first when no older history goes with it.
                     ParsekLog.Warn(Tag,
                         $"SplitOriginAtRewindUT: SplitAtUT returned null for origin " +
                         $"'{origin.RecordingId}' at rewindUT={rewindUT.ToString("F2", ic)} — " +
                         "falling back to whole-recording supersede");
                     RerootWholeSupersedeAtSeparationPiece(
-                        marker, stretchSpanning, scenario, "SplitAtUT_Guarded");
+                        marker, stretchSpanning, scenario, "SplitAtUT_Guarded", cutUT);
                     return new SplitOriginResult
                     {
                         HeadRecordingId = origin.RecordingId,
@@ -1521,16 +1516,20 @@ namespace Parsek
         /// The whole-recording fallback for an own-vessel stretch ancestor the split could not
         /// cut. The closure root is still the vessel's later tip, and the closure walk stops
         /// before a recording that starts before the rewind UT, so without this the first
-        /// piece of the replaced flight stays in the timeline beside the new one. When the
-        /// ancestor starts at the rewind point's own separation
-        /// (<see cref="StartsAtRewindPointSeparation"/>) the marker's supersede target moves
-        /// to it, which is the closure root a slot that was never flown on has: the forward
+        /// piece of the replaced flight stays in the timeline beside the new one. The marker's
+        /// supersede target moves to the ancestor when replacing all of it takes no older
+        /// history: it starts at the rewind point's own separation
+        /// (<see cref="StartsAtRewindPointSeparation"/>), or nothing in it lies before
+        /// <paramref name="cutUT"/> (a cut moved to the start of a time jump can fall on its
+        /// first sample; earlier members of its chain are carved out by the write). The forward
         /// walk from there reaches every later piece of the vessel. An ancestor with older
-        /// history keeps the root where it is, so that history is never replaced. Safe to
-        /// repeat on a journal resume. Returns true when the root moved.
+        /// history keeps the root where it is, so that history is never replaced; only the
+        /// finisher's stage that skips the split (<paramref name="cutUT"/> NaN) still meets one.
+        /// Safe to repeat on a journal resume. Returns true when the root moved.
         /// </summary>
         internal static bool RerootWholeSupersedeAtSeparationPiece(
-            ReFlySessionMarker marker, Recording stretchAncestor, ParsekScenario scenario, string cause)
+            ReFlySessionMarker marker, Recording stretchAncestor, ParsekScenario scenario, string cause,
+            double cutUT = double.NaN)
         {
             if (marker == null || stretchAncestor == null
                 || string.IsNullOrEmpty(stretchAncestor.RecordingId))
@@ -1548,8 +1547,9 @@ namespace Parsek
                 }
             }
 
-            if (!StartsAtRewindPointSeparation(
-                    stretchAncestor, EffectiveState.ResolveOwningTree(stretchAncestor, null), rewindPoint))
+            bool startsAtSeparation = StartsAtRewindPointSeparation(
+                stretchAncestor, EffectiveState.ResolveOwningTree(stretchAncestor, null), rewindPoint);
+            if (!startsAtSeparation && !HoldsNothingBefore(stretchAncestor, cutUT))
             {
                 ParsekLog.Warn(Tag,
                     $"Whole-recording supersede: stretch ancestor '{stretchAncestor.RecordingId}' keeps its " +
@@ -1564,8 +1564,16 @@ namespace Parsek
             ParsekLog.Info(Tag,
                 $"Whole-recording supersede: closure root moved from '{priorTarget ?? "<none>"}' to the " +
                 $"vessel's first piece '{stretchAncestor.RecordingId}' (cause={cause}, " +
-                $"bp={rewindPoint.BranchPointId}): it starts at the separation the rewind point was made for");
+                $"bp={rewindPoint?.BranchPointId ?? "<none>"}): " + (startsAtSeparation
+                    ? "it starts at the separation the rewind point was made for"
+                    : "nothing in it lies before the cut"));
             return true;
+        }
+
+        private static bool HoldsNothingBefore(Recording rec, double cutUT)
+        {
+            return !double.IsNaN(cutUT)
+                && !RecordingOptimizer.HoldsAnythingBefore(rec, cutUT - EffectiveState.PidPeerStartUtEpsilonSeconds);
         }
 
         /// <summary>

@@ -578,8 +578,9 @@ namespace Parsek.Tests
                     }),
                     Step("drill-departs", v => v.parts.RemoveAt(1)),
                     Step("A-off", v => Mod<ModuleResourceConverter>(v, 0).IsActivated = false),
+                    Step("a-second-one-on-beside-a-running-one", v => Mod<ModuleResourceConverter>(v, 2).IsActivated = true),
                 },
-                "activeConverterParts");
+                "activeConverterParts", "runningConverters");
         }
 
         [Fact]
