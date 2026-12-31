@@ -720,6 +720,42 @@ namespace Parsek.Tests.LoopRules
             Assert.True(jumps.Meters < 100.0, jumps.Where);
         }
 
+        // catches: a watch that ends by itself where a ship leaves the replay of a station it docked with before, when that was still
+        // in its place: its rows after the second dock were placed by the real one, now far away, and hidden as its double.
+        [Theory]
+        [InlineData("kerbin-ground-two-stations-back")]
+        [InlineData("kerbin-station-mun-ground-same-station")]
+        public void AStationPushedBetweenTwoDocks_IsTheRealOneAtTheFirstAlone(string name)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            LoopStationApproachPlan first = f.Unit.StationApproach, again = first.Next;
+            while (again.StationPid != first.StationPid)
+                again = again.Next;
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(f.Unit, LaunchTable.First(f.Unit, 2)[1].UT + 1.0, out double leftUT, out double endUT));
+            double UT(double recordedUT)
+            {
+                GhostPlaybackLogic.LoopUnit flying = f.Unit.At(leftUT + 1.0);
+                Assert.True(flying.Launches.TryGetActive(leftUT + 1.0, out long launch) & flying.Launches.TryGetEventUT(launch, recordedUT, out double at));
+                return at;
+            }
+            double now = LookAt(f, 0.5 * (UT(first.DockedHoldEndUT) + UT(first.Next.DockUT)));
+            PushAll(now, 5.0);
+            Build(f, now);
+
+            bool AsRecorded(double ut)
+            {
+                GhostPlaybackLogic.LoopUnit unit = f.Unit;
+                var set = new GhostPlaybackLogic.LoopUnitSet(
+                    new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit }, unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
+                uint[] pids = set.StationsAsRecordedFor(f.Committed[again.CarrierIndex].RecordingId, f.Committed, ut);
+                return pids != null && pids.Contains(first.StationPid);
+            }
+            Assert.False(AsRecorded(now), "leaving the real one");
+            Assert.True(AsRecorded(UT(again.DockUT) + 1.0), "docked with its replay");
+            Assert.True(AsRecorded(UT(again.DockedHoldEndUT) + 5.0), "leaving its replay");
+        }
+
         // catches: a watched ship that is lost at its second undock from the replay of one station: the rows after that dock are
         // hidden for the first one too.
         [Theory]

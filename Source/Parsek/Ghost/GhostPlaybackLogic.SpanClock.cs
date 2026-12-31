@@ -316,11 +316,13 @@ namespace Parsek
                 (Launches as SteppedLaunches)?.Bind(this);
             }
 
-            private LoopUnit(in LoopUnit from, LoopStationApproachPlan stationApproach, uint[] stationsAsRecorded, OwnShips ownShips)
+            private LoopUnit(
+                in LoopUnit from, LoopStationApproachPlan stationApproach, uint[] stationsAsRecorded, uint[] stationsOnceAsRecorded, OwnShips ownShips)
             {
                 this = from;
                 StationApproach = stationApproach;
                 StationsAsRecorded = stationsAsRecorded;
+                StationsOnceAsRecorded = stationsOnceAsRecorded;
                 OwnShips = ownShips;
             }
 
@@ -444,18 +446,27 @@ namespace Parsek
 
             /// <summary>This unit, on the same clock, with other station approaches. Pure.</summary>
             internal LoopUnit WithStationApproach(LoopStationApproachPlan stationApproach)
-                => new LoopUnit(this, stationApproach, StationsAsRecorded, OwnShips);
+                => new LoopUnit(this, stationApproach, StationsAsRecorded, StationsOnceAsRecorded, OwnShips);
 
             /// <summary>The vessels no ghost of this loop is drawn beside where the real one is: the stations it flies to as
             /// its recordings left them, the real ones being elsewhere (<see cref="StationsAsFlown"/>), and the ships that came
             /// with the flight (<see cref="OwnShips"/>). Null for none and for a route. Runtime-only.</summary>
             internal uint[] StationsAsRecorded { get; }
 
+            /// <summary>Those this run docks with as recorded at one dock and as the real one at another; null for none
+            /// (<see cref="LoopUnitSet.StationsAsRecordedAt"/> says when). Runtime-only.</summary>
+            internal uint[] StationsOnceAsRecorded { get; }
+
             /// <summary>The ships that came with the flight of a loop; null for a route and for a run that ends as it left on
             /// an earlier timing. Runtime-only.</summary>
             internal OwnShips OwnShips { get; }
 
-            internal LoopUnit WithVesselsAsRecorded(uint[] pids, OwnShips ownShips) => new LoopUnit(this, StationApproach, pids, ownShips);
+            internal LoopUnit WithVesselsAsRecorded(uint[] pids, OwnShips ownShips, uint[] atOneDock = null)
+                => new LoopUnit(this, StationApproach, pids, atOneDock, ownShips);
+
+            /// <summary>This unit with those of another ship of its flight. Pure.</summary>
+            internal LoopUnit WithVesselsAsRecordedOf(in LoopUnit first)
+                => new LoopUnit(this, StationApproach, first.StationsAsRecorded, first.StationsOnceAsRecorded, first.OwnShips);
 
             /// <summary>When this unit launches, whichever schedule times it. A new reader asks this,
             /// not <see cref="RelaunchSchedule"/>, <see cref="ReaimSchedule"/> or <see cref="MoonLaunch"/>.
@@ -1418,10 +1429,10 @@ namespace Parsek
                 if (string.IsNullOrEmpty(recordingId) || committed == null)
                     return null;
                 foreach (LoopUnit unit in TimedAt(currentUT).unitsByOwner.Values)
-                    if (unit.StationsAsRecorded != null)
+                    if (unit.StationsAsRecorded != null || unit.StationsOnceAsRecorded != null)
                         foreach (int i in unit.MemberIndices)
                             if (i >= 0 && i < committed.Count && committed[i]?.RecordingId == recordingId)
-                                return unit.StationsAsRecorded;
+                                return StationsAsRecordedAt(unit, TryComputeUnitLoopUT(unit, currentUT, out double at, out _) ? at : double.PositiveInfinity);
                 return null;
             }
 
@@ -1453,6 +1464,17 @@ namespace Parsek
                         return true;
                 }
                 return visits;
+            }
+
+            /// <summary>The <see cref="LoopUnit.StationsAsRecorded"/> of a unit while its run is at <paramref name="recordedUT"/>: a
+            /// station it docks with twice, once as recorded, counts by the dock it is at then (<see cref="DockOfStretch"/>). Pure.</summary>
+            internal static uint[] StationsAsRecordedAt(in LoopUnit unit, double recordedUT)
+            {
+                uint[] all = unit.StationsAsRecorded;
+                foreach (uint pid in unit.StationsOnceAsRecorded ?? Array.Empty<uint>())
+                    if (DockOfStretch(unit.StationApproach, pid, null, recordedUT)?.AsRecorded == true)
+                        all = new List<uint>(all ?? Array.Empty<uint>()) { pid }.ToArray();
+                return all;
             }
 
             /// <summary>The dock with a station that a stretch beside it belongs to: the one its approach run ends at, else
@@ -1562,7 +1584,7 @@ namespace Parsek
                     with[of.Key] = today.Contains(of.Value) ? first.OwnerIndex : of.Value;
                 foreach (LoopUnit ship in first.Parted)
                 {
-                    units[ship.OwnerIndex] = ship.WithVesselsAsRecorded(first.StationsAsRecorded, first.OwnShips);
+                    units[ship.OwnerIndex] = ship.WithVesselsAsRecordedOf(first);
                     foreach (int index in ship.MemberIndices)
                         with[index] = ship.OwnerIndex;
                 }

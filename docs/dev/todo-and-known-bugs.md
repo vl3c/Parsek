@@ -331,11 +331,12 @@ Whole step at 64 ghosts 25.2, 13.3, then 3.9 ms; the frame 37.6, 24.6, then 13.6
 - Cost, low: while a route's run is finished as it left (`FinishesItsLostRun`), every new build of that route works out its launches twice, as a loop's does: 0.15 s more on the cloud box for a route over three stations, only when it is built anew.
 - A loop whose stations are pushed beyond the limit twice in one run may jump once: the run being finished is forgotten when neither its new nor its kept launches are timed by a station (`FinishesItsRun`). Seen on `mun-orbit-duna-station-landing`, 46,715 km.
 
-## FAR-WATCH-ENDS-AT-A-SECOND-UNDOCK: the watch of a looped ship ends by itself where it leaves a station the second time [FOUND 2026-12-31 on a computed flight, `kerbin-ground-two-stations-back`; loops, watch, low, rare; OPEN]
+## ~~FAR-WATCH-ENDS-AT-A-SECOND-UNDOCK: the watch of a looped ship ends by itself where it leaves a station the second time~~ [FOUND 2026-12-31 on a computed flight, `kerbin-ground-two-stations-back`; loops, watch, low, rare; FIXED 2026-12-31, 1.0.7, lane FFL-194 (dry flight green, not flown yet)]
 
 - When: the ship docks twice at one station on one run. The first dock is with the real station, which is then pushed out of reach on the way, so the second dock is with its ghost.
-- Why: the list of stations a run meets only as recorded (`MissionLoopUnitBuilder.StationsMetAsRecorded`) is one for the whole run and says nothing of docks. A station met once as the real one is not on it.
-- Fix: tell the list by dock. Size: S to M.
+- Why: the list of stations a run meets only as recorded (`MissionLoopUnitBuilder.StationsMetAsRecorded`) was one for the whole run and said nothing of docks. A station met once as the real one was not on it.
+- Fix: a station met both ways is kept on a list of its own (`LoopUnit.WithVesselsAsRecorded`, `atOneDock`), and whoever asks says when: `LoopUnitSet.StationsAsRecordedAt(recordedUT)` reads the dock whose stretch of the flight that is. `LoopUnitSet.StationsAsRecordedFor` asks at the clock of the run. Launches do not change; a route never has such a station.
+- Tests: `PushedStationTests.AStationPushedBetweenTwoDocks_IsTheRealOneAtTheFirstAlone` (fails on both flights with the list read for the whole run).
 
 ## ~~FAR-WATCH-ENDS-AT-A-GHOST-STATIONS-UNDOCK: the watch of a looped ship that docked with a ghost of its station ends by itself at the undock~~ [FOUND 2026-12-31 by lane FFL-182 (`2026-12-31_0252`); loops, watch, low; FIXED 2026-12-31, 1.0.7, PR #4186, lane FFL-182 watches past the undock, green `2026-12-31_0551`]
 
@@ -343,7 +344,7 @@ Whole step at 64 ghosts 25.2, 13.3, then 3.9 ms; the frame 37.6, 24.6, then 13.6
 - Why: only the docks of the run being finished are marked as recorded. The ship's row that starts at the undock asks which stations its run has as recorded (`LoopUnitSet.StationsAsRecordedFor`), is told none, takes the real station as its anchor and hides the ghost. And the camera goes on with the ship only where the dock was with the real station (`ResolveWatchedBranchMember`).
 - Fix: a run that is being finished says itself which stations it meets only as recorded (`MissionLoopUnitBuilder.StationsMetAsRecorded`; a route never does). At the undock the camera goes on with the ship that leaves, unless the player began the watch on the station (`GhostPlaybackEngine.WatchesVessel`).
 - Tests: `StationApproachPlanTests.DockedWithARecordedStation_WatchGoesOnWithTheShipThatLeaves`, `PushedStationTests.AStationPushedAndPutBack_IsTheRealOneAgain`, `PushedStationTests.AWatchedShipThatDocksTwiceAtAReplayedStation_IsFollowedAtEveryUndock`.
-- Left: FAR-WATCH-ENDS-AT-A-SECOND-UNDOCK.
+- A station docked with twice on one run: FAR-WATCH-ENDS-AT-A-SECOND-UNDOCK.
 
 ## ~~TYPED-PERIOD-NOT-FINITE: a loop period box takes "NaN" and "Infinity" and stores them~~ [FOUND 2026-12-29 by reading; windows, loops and supply routes, low; FIXED 2026-12-29, unit tests]
 
