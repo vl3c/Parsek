@@ -276,7 +276,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-ground-station-duna-station-ike-base")]
         [InlineData("kerbin-duna-station-ike-base-duna-station")]
         [InlineData("kerbin-duna-station-ike-station")]
-        [InlineData("kerbin-ground-laythe-vall-tylo-stations")]
+        [InlineData("laythe-base-vall-station")]
+        [InlineData("kerbin-past-tylo-jool-station")]
+        [InlineData("bop-station-duna-station")]
         public void ARouteWithCoastsFlownAtNormalSpeed_IsWhereItsOwnerSeesIt(string name)
             => AtNormalSpeed(() => AFriendSeesTheShipsOfEachRoute_WhereItsOwnerDoes(name));
 
