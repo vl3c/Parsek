@@ -3006,7 +3006,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## TWO-STATIONS-OF-ONE-MOON: a loop or route to two stations round the same moon misses them by up to 520 km and launches once a year [FOUND 2026-12-24 (todo MOON-TURN); FIXED 2026-12-31 (1.0.7), lanes FFL-188 and FFL-189 green, FFL-192 owed; OPEN: the shapes below; mission loops and supply routes, low]
+## TWO-STATIONS-OF-ONE-MOON: a loop or route to two stations round the same moon misses them by up to 520 km and launches once a year [FOUND 2026-12-24 (todo MOON-TURN); FIXED 2026-12-31 (1.0.7), lanes FFL-188, FFL-189 and FFL-192 green; OPEN: the shapes below; mission loops and supply routes, low]
 
 - What the player saw: a ship that docks with one station round the Mun and then with another there, or lands in between, passed up to 520 km beside them; a route left for the first time after 383 days. Two round Minmus alike.
 - Cause: no launch method can have more in place than one turn and one time bring there, so nothing timed such a flight.
