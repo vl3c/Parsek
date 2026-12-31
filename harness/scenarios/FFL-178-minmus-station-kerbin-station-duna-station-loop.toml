@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM A STATION ROUND MINMUS TO ONE ROUND KERBIN AND ON TO ONE ROUND DUNA: IT DOCKS WITH ALL THE REAL
 # STATIONS, WAITS AT THE SECOND FOR ITS WINDOW AND CROSSES EVERY EDGE WITHOUT A STEP, AT TWO WINDOWS.
-# AUTHORED 2026-12-30, NEVER FLOWN.
+# AUTHORED 2026-12-30, FLOWN GREEN the same day (`2026-12-30_2334`, attempt 1, 590 s, at 2e11a27003).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 9; todo LOOP-TILTED-MOON-AND-PLANET-STATIONS): Minmus goes round tilted by 6
 # degrees, so turning the first part with it (FFL-131, the Mun) carries it hundreds of km past the Kerbin station. The part round
@@ -33,8 +33,8 @@ tier = "operator"
 #   2 waits: explicit-UT.                      3 dwells: 25 s at 1x a dock and an
 #     undock, 12 s a stop at an edge.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; expected wall about 600 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   7 windows: exact recording count.          8 tier: operator; measured wall 590 s.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 description = "A made-up flight (preset forged-minmus-station-kerbin-station-duna-station) from a station round Minmus to one round Kerbin and on to one round Duna, looped: it docks with the real Kerbin station, waits there for the window, leaves beside it, crosses the edges of Minmus, Kerbin and Duna cleanly and docks with the real Duna station, and does so again at the next window (todo LOOP-TILTED-MOON-AND-PLANET-STATIONS)."
 instanceProfile = "stock-minimal"
@@ -218,7 +218,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

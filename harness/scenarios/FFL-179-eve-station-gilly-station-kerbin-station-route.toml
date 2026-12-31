@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM A STATION ROUND EVE TO ONE ROUND GILLY AND ON TO ONE ROUND KERBIN: THE SHIP DOCKS WITH THE REAL STATIONS,
 # WAITS AT GILLY FOR ITS WINDOW AND CROSSES EVERY EDGE WITHOUT A STEP.
-# AUTHORED 2026-12-30, NEVER FLOWN.
+# AUTHORED 2026-12-30, FLOWN GREEN the same day (`2026-12-30_2345`, attempt 1, 434 s, at 2e11a27003).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 9; todo LOOP-TILTED-MOON-AND-PLANET-STATIONS): Gilly goes round tilted by 12
 # degrees on an orbit stretched by 55%, so it stands to both stations as recorded once in years. The part round Eve is turned onto
@@ -37,7 +37,7 @@ tier = "operator"
 #   1 reuse: FFL-132 is Ike, whose first part is carried with it. 2 explicit-UT waits only.
 #   3 dwells: 28 s at 1x a dock, 30 s the undock, 12 s a stop at an edge. 4/5 not applicable: 29 million s are jumped.
 #   6 fail fast: retry "none", deterministic.  7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 550 s (seven loads). 9 flight_efficiency.py owed after the first green flight.
+#   8 tier operator; measured wall 434 s (seven loads). 9 flight_efficiency.py owed.
 # =====================================================================================
 description = "A made-up flight (preset forged-eve-station-gilly-station-kerbin-station) from a station round Eve to one round Gilly and on to one round Kerbin, run as a supply route: the drawn ship docks at the real station round Gilly, waits there for its window, leaves beside it, crosses the edges of Gilly, Eve and Kerbin cleanly and docks with the real station round Kerbin, and two ships bring 10 LiquidFuel to each station once each (todo LOOP-TILTED-MOON-AND-PLANET-STATIONS)."
 instanceProfile = "stock-minimal"
