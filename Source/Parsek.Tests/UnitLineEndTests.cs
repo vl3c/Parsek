@@ -181,7 +181,7 @@ namespace Parsek.Tests
             Assert.Contains("PlaceOverlapCameraAnchor(", arm);
             Assert.Contains("keepCameraPlace: evt.AnchorUnresolved", arm);
             int placed = arm.IndexOf("PlaceOverlapCameraAnchor(", StringComparison.Ordinal);
-            Assert.True(arm.IndexOf("StartLineEndHold(evt.Index, evt.Trajectory);", StringComparison.Ordinal) > placed);
+            Assert.True(arm.IndexOf("StartLineEndHold(evt.Index, evt.Trajectory, evt.NewCycleIndex);", StringComparison.Ordinal) > placed);
         }
 
         // catches: the end of a watched loop shown for 0.03 s at 100x, or the next liftoff missed for it.
@@ -195,6 +195,17 @@ namespace Parsek.Tests
             bool lineEnd, float shown, bool nextFlies, bool keeps)
         {
             Assert.Equal(keeps, WatchModeController.KeepsLineEndHold(lineEnd, shown, nextFlies));
+        }
+
+        // catches: a dropped stage's end shown for 3 game seconds because its own launch's ship still flies.
+        [Theory]
+        [InlineData(true, 4, 4, false)]
+        [InlineData(true, 5, 4, true)]
+        [InlineData(false, 5, 4, false)]
+        [InlineData(true, 3, 4, false)]
+        public void OnlyALaterLaunch_CutsTheHoldShort(bool rootFlies, long rootCycle, long endedCycle, bool next)
+        {
+            Assert.Equal(next, WatchModeController.IsNextLaunch(rootFlies, rootCycle, endedCycle));
         }
 
         // catches: the camera's hold or the drone's not moving with the station the watched ship docked with, and the
