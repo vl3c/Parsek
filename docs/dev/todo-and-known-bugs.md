@@ -419,6 +419,11 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - Tried 2026-12-29 on every made-up flight that makes a route (151) and on the 29 recorded saves whose longest flight does: none has such a row.
 - What is left by reading: a stage dropped on the way, on an orbit predicted past the last dock, would go while the next launch is held. The flight it belongs to is over by then.
 
+## ~~GHOST-COMPARE-STAGE-IN-ORBIT: the comparison of a flown mission called a dropped stage in orbit a fault~~ [FOUND and FIXED 2026-12-31; test tooling, no fault of the game]
+
+- Seen in a rewatch of a career mission: a stage left in orbit was drawn there after its recording ended, "drawn when nothing of it may be". The game does that since 2026-12-30: a ship waits in sight until it is recovered, terminated or destroyed.
+- Fix: the expectations read the ledger of the save and give such a ship its place until that day (`GhostExpectations.LeavingOf`, a `rest` line with `until`). Drawn there it is a note, drawn elsewhere or after that day a fault. That one is missing is not called a fault: the game keeps none whose orbit runs into the ground or the air.
+
 ## ~~GHOST-COMPARE-FAR-SHIPS-AND-NEW-GHOSTS: the comparison of a flown loop called two right things a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
 
 - `harness/lib/ghostcompare.py` held the step of a ship 80 million km from the scene to 50 m, where the game's numbers are 10 km apart, and called a ghost not drawn in the frame it is built in, before its mesh comes on.

@@ -91,6 +91,10 @@ namespace Parsek.Tests.LoopRules
             using (LoopWorld world = LoopWorld.From(Bodies(rows)))
             {
                 CareerLoopSweepTests.Load(save, world, out _, treePrefix);
+                // It says on which day a ship left the world. A save of an older build may have none.
+                string ledger = Path.Combine(save, "Parsek", "GameState", "ledger.pgld");
+                if (File.Exists(ledger) && !Ledger.LoadFromFile(ledger))
+                    throw new InvalidDataException("the ledger of the save could not be read: " + ledger);
                 RecordingTree tree = RecordingStore.CommittedTrees.Single(t => t.Id.StartsWith(treePrefix, StringComparison.Ordinal));
                 WriteFromStore(world, rows, tree.Id, to);
             }
@@ -328,17 +332,41 @@ namespace Parsek.Tests.LoopRules
                 to.WriteLine(line.End());
             }
             foreach ((Recording rec, Recording next) in Waits)
-                if (m.UT > rec.EndUT + 1e-5 && m.UT < next.StartUT - 1e-5 && Rest(rec, m.UT, out string on, out Vector3d stands))
+                if (m.UT < next.StartUT - 1e-5 && Resting(m, rec, out GhostSampleLog.Line line, out string on, out Vector3d stands))
                 {
-                    GhostSampleLog.Line line = new GhostSampleLog.Line("rest").Put("n", m.Frame).Put("ut", m.UT, "F6").Put("id", rec.RecordingId).Put("next", next.RecordingId)
-                        .Put("ends", rec.TerminalStateValue.ToString());
+                    line.Put("next", next.RecordingId);
                     // Without the mark the game may put the real ship there instead of a ghost, unless the two are one mission.
                     if (rec.TreeId != next.TreeId && rec.TerminalSpawnSupersededByRecordingId == null)
                         line.Put("real", 1);
                     Put(line, "", on, stands);
                     to.WriteLine(line.End());
                 }
+            // Not asked for either: the game keeps no ghost whose orbit runs into the ground or the air.
+            foreach ((Recording rec, double until) in Leaving)
+                if (m.UT < until - 1e-5 && Resting(m, rec, out GhostSampleLog.Line line, out string on, out Vector3d stands))
+                {
+                    line.Put("until", until, "F3").Put("real", 1);
+                    Put(line, "", on, stands);
+                    to.WriteLine(line.End());
+                }
         }
+
+        private bool Resting(Moment m, Recording rec, out GhostSampleLog.Line line, out string on, out Vector3d stands)
+        {
+            (line, on, stands) = (null, null, Vector3d.zero);
+            if (m.UT <= rec.EndUT + 1e-5 || !Rest(rec, m.UT, out on, out stands))
+                return false;
+            line = new GhostSampleLog.Line("rest").Put("n", m.Frame).Put("ut", m.UT, "F6").Put("id", rec.RecordingId).Put("ends", rec.TerminalStateValue.ToString());
+            return true;
+        }
+
+        // A ship nothing takes on, a dropped stage too, is drawn where it was left until the day it is recovered, terminated or destroyed.
+        private List<(Recording Rec, double Until)> Leaving
+            => leaving ?? (leaving = LeavingOf(recordings.Values.Except(Waits.Select(w => w.Rec))));
+        private List<(Recording Rec, double Until)> leaving;
+
+        internal static List<(Recording Rec, double Until)> LeavingOf(IEnumerable<Recording> all)
+            => all.Select(r => (r, GhostPlaybackLogic.LeavesTheWorldLaterAtUT(r))).Where(l => !double.IsNaN(l.Item2)).ToList();
 
         // Between two flights a ship is drawn where it was left (route-and-loop-rules.md, "The ship is always drawn"): the recordings that
         // end with the ship standing or in orbit, each with the one that takes the same ship on, which may be of another mission.
