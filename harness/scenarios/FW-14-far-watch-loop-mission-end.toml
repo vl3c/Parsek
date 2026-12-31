@@ -69,7 +69,7 @@ id = "FW-14-far-watch-loop-mission-end"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FW-9's prefix verbatim.
 #   2 no idle waits: explicit-UT WarpToUT legs.
-#   3 minimal dwells: the last 1x leg is 5 s past the leg that crosses the end (the 3 s
+#   3 minimal dwells: the last 1x leg is 10 s past the leg that crosses the end (the 5 s
 #     hold, three frames, the hand-back on the pad and its terrain wait).
 #   4/5 not applicable.
 #   6 fail fast: retry "none".
@@ -113,7 +113,7 @@ steps = [
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   # The descent under the ghost's own limit, across the impact at relaunchUt+2315.6.
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+2340}" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+2345}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+2350}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -142,6 +142,8 @@ required = [
   # The far watch's decision after the hold (design 13 #31, branch far-watch-gaps): no copy
   # of the mission flies yet on this host (one Kerbin day between launches), so it hands back.
   "(?s)camera holding at explosion for #[0-9]+.*?Overlap: hold ended, mission through-line root #[0-9]+ not spawned yet .*?\\[FarWatch\\] mission copy after the hold root=#[0-9]+ id=[0-9a-f]+ flying=False .*?step=NoCopyFlying.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
+  # "Watch ending" counts at a looped crash too (todo ROUTE-WATCH-PASS-AND-DOCK-CAMERA, 2026-12-31, not flown yet).
+  "(?s)camera holding at explosion for #([0-9]+) .*?\\[WatchEnd\\] watch end countdown: start reason=loop-ended rec=#\\1 .*?watch end countdown: tick 1 reason=loop-ended rec=#\\1.*?watch end countdown: end reason=loop-ended rec=#\\1 elapsed=[4-6]\\.[0-9]s.*?Overlap: hold ended, ",
   # The hold anchor is destroyed only after the camera left it for the drone (flight
   # 2026-11-28_1736 lost the camera here: the anchor went with the camera under it; fixed on
   # branch far-watch-fix2; live-proven by 2026-11-28_1902).

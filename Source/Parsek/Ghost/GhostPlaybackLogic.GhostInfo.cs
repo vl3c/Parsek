@@ -280,6 +280,9 @@ namespace Parsek
                     ApplyLightBlinkRateEvent(state, pid, actions.blinkRateHz.Value);
                 }
 
+                if (baseline.kerbalHelmet.HasValue && baseline.kerbalHelmet.Value != KerbalHelmet.On)
+                    ShowKerbalHelmet(state, pid, baseline.kerbalHelmet.Value, atStart: true);
+
                 if (actions.lightPower.HasValue)
                 {
                     ApplyLightPowerEvent(state, pid, actions.lightPower.Value);

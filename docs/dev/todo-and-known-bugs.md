@@ -43,8 +43,8 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Found by the second flight (`2026-12-30_1855`, red for it; the first one had it too): warp raised in the second or so in which the hand-back puts the player's ship back is physics warp over the unpack. At 3x the parked rover was thrown into the air at up to 5.7 m/s and a recording began by itself; at 1x it stood still both times. A player reaches it with a warp key right after the watch ends. Fix: a raise waits until the ship stands (`FarWatchReturnWarpPatch`). An older fault too.
 - Left: a parked ship that is in the air for a moment when the switch to it is read (a hop) gets no 5 s to settle, so the hop alone can start a recording (`CapturePostSwitchAutoRecordBaseline` reads the situation of that one frame). No cause of such a hop is known now.
 - Not a fault: the booster that flew ahead of the ship. It was let go at an apoapsis of 153 km and is replayed as recorded: it falls behind for 76 s, then the ship brakes and it overtakes. And only that one ship and its booster were drawn, one run at a time.
-- Left: the 3 real seconds do not hold while the mission's first recording still plays in the same launch (a booster's line that ends early): the hold is then 3 game seconds, as before.
-- Left: at a loop's end the line `Watch ending: back to <ship> in N` does not count, as it does at the end of a flight that is not looped.
+- Fixed 2026-12-31: the 3 real seconds did not hold while the mission's first recording still played in the same launch (a booster's line that ends early). Only a later launch cuts the hold short now (`WatchModeController.IsNextLaunch`).
+- Fixed 2026-12-31: at a loop's end the line `Watch ending: back to <ship> in N` did not count, as it does at the end of a flight that is not looped. It counts when the watch ends with the hold: the mission's first ship flies neither now nor when a hold of 3 real seconds at this warp would be over (`WatchEndCountdown.CountsAtLoopEnd`). The hold is then 5 real seconds at 1x, and a launch during the count takes the camera. A loop that ends in a crash counts too. A mission whose copies overlap never counts: its watch goes on to another copy. Tests: `WatchLoopEndCountdownTests`. Lanes FW-45 (`2026-12-31_0015`), FW-14 (`_0032`) and act 1 of FW-37 (`_0023`) showed it. Act 2 of FW-37 was red for an older check, that a hold with no copy to follow ends after 45 s: a looped ship is always drawn since 2026-12-26, so there is a copy, and the lane now asks that the camera goes on to it. Only a loop with a middle recording taken out still reaches the 45 s (unit tests).
 
 ## ~~WARP-KEYS-OVER-PARSEK-WINDOWS: the time warp keys do nothing while the mouse is over a Parsek window~~ [ASKED by the owner 2026-12-30; windows, all scenes; FIXED 2026-12-30, unit tests; lanes KEY-4 and KEY-5 green, KEY-3 (real mouse) not flown yet]
 
@@ -732,9 +732,9 @@ Read from the source of all four mods and their library DockingFunctions, checke
 - Found by the flights of 2026-12-29 and fixed:
   - The wall of the MOBL in its white skin was white on replays and is grey on the real ship. Its model has two unlike materials called `MOLEWhite`. Stock's variants keep one material of each name, the first in the model, and write it to all others (`PartVariant.TryCopyMaterial`, `ModulePartVariants.ApplyVariant`, decompiled). The ghost of every part with variants now does the same (`GhostVisualBuilder.ApplyVariantNamesakeMaterials`).
   - The Spyglass's cabin windows lit up with its spotlight. They are a stock colour changer with a switch of its own, and are now a lamp of their own (`ModPartModuleRow.lampPartName`). In a recording made before, they stay dark. A stock or modded part with both and no row still lights both by the spotlight.
+- Fixed 2026-12-31, unit tests: an engine with a cover for each of two sizes, each with a `ModuleJettison`, of which its mesh switch hides one (MOLE's retired Corvette), showed no cover on the replay. `PartStatePoller.PollJettisons` read the hidden one as thrown, and an event covers the whole part. A hidden cover counts as thrown only when the part draws no other (`HiddenCoverIsThrown`), and the ghost no longer switches on a cover the part's mesh switch hides. A flight recorded before keeps its event.
 - OPEN, each small and cosmetic:
   - Tracking dishes do not turn.
-  - MOLE's retired Corvette engine (hidden in the parts list) has two covers for two sizes, each with a `ModuleJettison`; its mesh switch hides one. `PartStatePoller.PollJettisons` reads the hidden one as thrown, and an event covers the whole part, so the replay shows neither. An engine of another mod with two covers would do the same.
   - Mk-33 with Decals (`WBIDecal`, `WBIMeshSwitcher`): every tile set and decal is drawn, with the default picture. Logo panels show the default picture too.
   - MOLE's retired Bigby Fairing (hidden in the parts list) has its texture on replays and none on the real ship. Stock's `ModuleProceduralFairing.onVariantApplied` writes an empty texture into the variant's first material when the config names no `BaseMaterialName` and the model has no mesh called `Base`. Its successor is right.
 
@@ -1257,7 +1257,14 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 - Was: no recorder read `KerbalEVA.lampOn`, and nothing gave the ghost the lamp's light; the small flares on the helmet were drawn whether it was on or off.
 - Fixed: each change is a `LightOn` / `LightOff` of the kerbal's part, from both recorders (`PartStatePoller.PollKerbalLamp`), and the ghost's lamp object, a copy of the suit's own light with its flares, is switched by them (`GhostVisualBuilder.BuildKerbalLampInfo`). Older recordings show the lamp as their snapshot saved it (`lampOn`). Beyond 1000 m the light is off and the flares stay, so many kerbals cost little. Design: `docs/parsek-flight-recorder-design.md` 4.16.
-- Left: a helmet taken off is not shown (stock saves `isHelmetEnabled`), so a replayed kerbal always wears it, with his lamp. Proven by EVA-28 (night, on and off) and EVA-27's new cell, both green 2026-12-28.
+- What it left, a helmet taken off, is KERBAL-HELMET-OFF-ON-REPLAYS below. Proven by EVA-28 (night, on and off) and EVA-27's new cell, both green 2026-12-28.
+
+## ~~KERBAL-HELMET-OFF-ON-REPLAYS: a replayed kerbal always wears the helmet~~ [FOUND 2026-12-28 with the helmet lamp; ghosts, visual, low; FIXED 2026-12-31, unit tests; lanes EVA-27 and EVA-28 not flown with it yet]
+
+- Was: no recorder read whether the helmet is on, so a kerbal who took it off (and the neck ring with it, or not) wore both on the replay.
+- Fix: each change is one `KerbalHelmetSet` event of the kerbal's part, from both recorders (`KerbalHelmet.Poll`, value 0 none, 1 neck ring only, 3 helmet on). It reads stock's saved fields `isHelmetEnabled` and `isNeckRingEnabled`, not the meshes, which first person mods hide. The start look comes from the snapshot, so an older recording shows the helmet as it was when the recording began. The ghost hides what stock hides: the helmet, its visor, lamp and flares, and the ring only when both are off. A restart of a loop or a walk goes back to the start look.
+- Like the lamp, the event never keeps an idle visit and never makes a ship a ghost. Additive, no format bump.
+- Tests: `KerbalHelmetTests`; in game `TheHelmetComesOffWhenItDid` (EVA-27); EVA-28 takes it off and puts it on during its walk.
 
 ## ~~KOE-STRIPS-GHOST-PART-TEXTURES: with Kerbal OverEngineering, replayed ships show some stock parts without their paint~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, low; owner's go 2026-12-29 "do it please"; FIXED 2026-12-29, unit tests, lane PP-169 green `2026-12-29_1527`]
 
@@ -1554,7 +1561,7 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 - Cause: the row keeps the ending of its commit on purpose, and these readers took it at face value.
 - Fix: the row's Status word, its hover and its sort order ask `RecordingChainQueries.EndingWasFlownPast` (a predicted ending or Destroyed, on a linked old tip) and show the row like any earlier piece. An ending that was flown, such as Orbiting, still shows.
 - Same reading, wrong too, fixed: the camera at the end of a loop copy held for an explosion that is not played instead of going on with the ship (`GhostPlaybackEngine.LoopPlayback` / `.LoopFalls`); `SeamCarry.BuildLinks` said such a ship does not go on, so the far watch camera held at the seam; `GhostPlaybackLogic.ComesDownBy` refused the arrival shift of a cut parking orbit as if the ship had come down.
-- Left: the Tracking Station ghost popup's `End state` still prints the row's own ending.
+- Fixed 2026-12-31: the Tracking Station ghost popup's `End state` still printed the row's own ending. A row whose ending was flown past has no `End state` line now, as its Recordings row names none.
 - Tests: `OldTipReader_TableRow_ShowsNoEndingTheShipFlewPast`, `Watch_CrashThatWasFlownPast_GoesOnToTheNextRow`, `GoesOn_AfterAPredictedCrashThatWasFlownPast`, `TheDecisionAtTheTarget_NamesWhyItDeclines`, each with the unchanged version-3 row or a real crash beside it.
 
 ---
@@ -1966,7 +1973,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT: a looped ship jumps by some hundred metres where thousands of laps are left out [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; ~~OPEN~~ FIXED 2026-12-28, computed, not seen in the game]
+## ~~LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT: a looped ship jumps by some hundred metres where thousands of laps are left out~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; FIXED 2026-12-28, computed, not seen in the game]
 
 - Mission 20, a flight that waited 75 days round Kerbin and ends round the Sun: 328 m at recorded 12406088.9, on every launch (the sweep's limit is 100 m).
 - Cause, recomputed from the recording: 3,393 laps are left out, counted with the lap of the first orbit of the wait (`ReaimLoiterCompressor.DetectRuns`, `firstA`). That orbit was recorded for 0.76 s and is 1 cm larger than the one the ship then stayed on. The lap differs by 0.000044 s, over all laps by 0.148 s, which is 334 m at that speed.
@@ -2011,7 +2018,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK: a loop stops drawing a depot a few seconds after the undock, and draws it again when the flight goes back to it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; ~~OPEN~~ FIXED 2026-12-28, tested and swept, not seen in the game]
+## ~~LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK: a loop stops drawing a depot a few seconds after the undock, and draws it again when the flight goes back to it~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; FIXED 2026-12-28, tested and swept, not seen in the game]
 
 - Mission 40, fuel moved between vehicles on the ground: a landed depot of another mission is drawn for the 11 s recorded after the undock, then not for 273.8 s, then again from where the flight switches to it and recovers it.
 - The rules decide it (`route-and-loop-rules.md`, The ship is always drawn): between two recordings of one ship it is drawn up to the start of the next one, on the ground where it was left; and a station recorded in the flight itself is left out only while the real one is there. This one is recorded in the flight twice and is gone from the world. "Nothing after them" is about a second copy beside the real station, of which the flight holds only the seconds at the undock.

@@ -22,12 +22,7 @@ namespace Parsek
         internal static void Apply(GhostPlaybackState state, IPlaybackTrajectory traj, double ut, Func<FlagEvent, bool> wouldPlant)
         {
             if (state?.ghost == null || traj == null) return;
-            if (state.ghostKerbals == null)
-            {
-                state.ghostKerbals = GhostKerbal.AllOf(state.ghost);
-                state.kerbalAlone = state.ghostKerbals.Length == 1
-                    && OwnParts(state.ghost) == 1;
-            }
+            FindKerbals(state);
             if (state.ghostKerbals.Length == 0 || state.lastRenderDistance > MaxDistanceMeters) return;
 
             for (int i = 0; i < state.ghostKerbals.Length; i++)
@@ -43,6 +38,15 @@ namespace Parsek
                 kerbal.flag.Apply(timeline, traj.FlagEvents, ut, wouldPlant);
                 LogMotion(kerbal, traj, timeline, ut);
             }
+        }
+
+        /// <summary>The ghost's kerbals, looked for once.</summary>
+        internal static void FindKerbals(GhostPlaybackState state)
+        {
+            if (state.ghostKerbals != null) return;
+            state.ghostKerbals = GhostKerbal.AllOf(state.ghost);
+            state.kerbalAlone = state.ghostKerbals.Length == 1
+                && OwnParts(state.ghost) == 1;
         }
 
         /// <summary>The parts of the ghost itself: what a kerbal holds in front of him is none of them.</summary>

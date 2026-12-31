@@ -642,6 +642,10 @@ there, `x` stop, a greyed `>>>` with `Already passed. Time only moves forward in
 SURFACE CHANGE 2026-12-01 (owner request 18:06Z, todo WATCH-END-COUNTDOWN): the watch-end
 countdown `Watch ending: back to <ship> in N` joins (3.14, **94** producers, was 93). It never runs
 in a Mission Rewatch, whose own end countdown takes the end. No new window, dialog or control.
+Since 2026-12-31 it also counts at the end of a watched loop or supply run, when no launch of the mission takes the camera next.
+
+SURFACE CHANGE 2026-12-31 (todo FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING): the Tracking Station popup of a replay has no `End state`
+line for a recording whose crash was flown past; its Recordings row names none either. No new window, dialog or control.
 
 SURFACE CHANGE 2026-12-01 (owner's Steam playtest, `docs/dev/design-mission-rewatch.md` 11.19):
 one Mission Rewatch screen message joins (3.14, **93** producers, was 92): `Preparing the
