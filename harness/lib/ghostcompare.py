@@ -70,6 +70,7 @@ CHORD_SECONDS = 5.0                        # the speeds of a burn are read over 
 REPEATED = ("BurnStart", "BurnEnd", "Start", "End")
 WATCH_STARTS = 5.0                         # a watch can start only when the ghost of the launch exists, some seconds after it
 HOLDS_END = -2                             # the launch a watch is on ("wc") while it holds the ship at its end, 3 s (WatchModeController)
+HOLD_SECONDS = 3.5                         # those 3 s in a rewatch, whose watch is on no launch, and one sample more
 LEAD_SECONDS = 15.0                        # a rewatch begins up to this long before the recording
 
 # The checks of the calculated flight that have to have passed for a kind of difference to be a planned one.
@@ -728,6 +729,13 @@ class _Comparison(object):
         for (n, ut, rid, c), x in self.x.items():
             if self.flight_of.get((n, ut)) == fl and (n, ut) in self.frames:
                 wanted[(n, ut)][self._key(fl, rid, c)].append((rid, c, x))
+        ended = {}                                 # ship -> its last expected places, the newest last, when nothing of it follows
+        for key in frames:
+            for ship, xs in wanted[key].items():
+                ended[ship] = (ended.get(ship) or [])[-1:] + [(key, self.frames[key]["rt"], xs[0][2])]
+            for rid in self.rests.get(key, {}):
+                ended.pop(self._key(fl, rid, None), None)
+        after = {}                                 # ship -> the first time it was seen past those
         for key in frames:
             for (rid, c) in self.g.get(key, {}):
                 self._report(fl, rid, c)
@@ -749,7 +757,9 @@ class _Comparison(object):
                     state = ("placeless" if best[0] == OK else "gone", "")
                 else:
                     waits = best[0] == OK and self._waits_at_its_start(fl, drawn[ship])
-                    held = best[0] == OK and frame.get("wc") == HOLDS_END and all(g["id"] == frame.get("watch") for g in drawn[ship] if g.get("on"))
+                    # A rewatch that ends with the ship on the screen holds it too, and says so in the log only.
+                    ends = frame.get("wc") == HOLDS_END or bool(frame.get("rewatch")) and self._stopped_at_its_end(key, frame, drawn[ship], ended.get(ship), after.setdefault(ship, key[1]))
+                    held = best[0] == OK and ends and all(g["id"] == frame.get("watch") for g in drawn[ship] if g.get("on"))
                     rests_there = best[0] == OK and self._rests_between_recordings(key, drawn[ship])
                     absent = best[0] != OK and ship in rests and self._absent(drawn[ship], frame, rests[ship], key)
                     state = ("waits", "") if waits else ("held", "") if held else ("rests", "") if rests_there else absent if absent else ("extra", "") if best[0] == OK else ("gone", "")
@@ -823,6 +833,21 @@ class _Comparison(object):
                 return False
             if _apart(self.bodies.place(g), self.bodies.place(x)) > PLACE_METERS + (g.get("org") or 0.0) * 2.0 ** -22:
                 return False
+        return True
+
+    def _stopped_at_its_end(self, key, frame, drawn, ended, since):
+        """At the end of a rewatch the ship stands still for some seconds where its recording ended: no further on than it flew from
+        its last expected place to the first moment it is seen past that."""
+        if self.mode[self.flight_of[key]] != "replay" or not ended or key <= ended[-1][0] or frame["rt"] - ended[-1][1] > HOLD_SECONDS:
+            return False
+        (at, _, x), there = ended[-1], self.bodies.place(ended[-1][2])
+        before = self.bodies.place(ended[0][2]) if ended[0][2]["body"] == x["body"] else None
+        speed = _apart(there, before) / (at[1] - ended[0][0][1]) if there and before and at[1] > ended[0][0][1] else 0.0
+        for g in drawn:
+            if g.get("on"):
+                place = self.bodies.place(g) if g.get("body") == x["body"] else None
+                if there is None or place is None or _apart(place, there) > PLACE_METERS + 1.1 * speed * max(0.0, since - at[1]) + (g.get("org") or 0.0) * 2.0 ** -22:
+                    return False
         return True
 
     def _absent(self, drawn, frame, rest, key):
