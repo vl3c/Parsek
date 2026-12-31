@@ -335,6 +335,9 @@ namespace Parsek
                 case GameStateEventType.VesselDestroyed:
                     return ConvertVesselDestroyed(evt, recordingId);
 
+                case GameStateEventType.VesselDamaged:
+                    return ConvertVesselDamaged(evt, recordingId);
+
                 case GameStateEventType.ScienceLabCredited:
                     return ConvertScienceLabCredited(evt, recordingId);
 
@@ -1508,6 +1511,47 @@ namespace Parsek
                 RecoveredVesselPid = pid,
                 RecoveredVesselName = ExtractDetail(evt.detail, "vessel"),
             };
+        }
+
+        /// <summary>
+        /// Pure: <see cref="BuildVesselDestroyedEvent"/> for a ship that lost
+        /// <paramref name="lostPartUids"/> and stands on; <paramref name="lostCrew"/> died in them.
+        /// </summary>
+        internal static GameStateEvent BuildVesselDamagedEvent(
+            double ut, string lostRecordingId, uint pid, string guid, string vesselName,
+            IReadOnlyList<uint> lostPartUids,
+            bool? crewRespawns = null, double crewRespawnSeconds = double.NaN, string lostCrew = null)
+        {
+            GameStateEvent evt = BuildVesselDestroyedEvent(
+                ut, lostRecordingId, pid, guid, vesselName, crewRespawns, crewRespawnSeconds, lostCrew);
+            evt.eventType = GameStateEventType.VesselDamaged;
+            var parts = new string[lostPartUids?.Count ?? 0];
+            for (int i = 0; i < parts.Length; i++)
+                parts[i] = lostPartUids[i].ToString(IC);
+            evt.detail += ";parts=" + string.Join(",", parts);
+            return evt;
+        }
+
+        /// <summary>
+        /// VesselDamaged -> VesselDamaged, as <see cref="ConvertVesselDestroyed"/>. Null also for an
+        /// event that names no lost part. Internal static for testability.
+        /// </summary>
+        internal static GameAction ConvertVesselDamaged(GameStateEvent evt, string recordingId)
+        {
+            var parts = new List<uint>();
+            foreach (string raw in (ExtractDetail(evt.detail, "parts") ?? "").Split(','))
+                if (uint.TryParse(raw, NumberStyles.None, IC, out uint uid) && uid != 0u)
+                    parts.Add(uid);
+            if (string.IsNullOrEmpty(evt.key) || parts.Count == 0)
+            {
+                ParsekLog.Warn(Tag,
+                    $"VesselDamaged event key='{evt.key ?? ""}' names no ship's recording or no lost part - skipping");
+                return null;
+            }
+            GameAction row = ConvertVesselDestroyed(evt, recordingId);
+            row.Type = GameActionType.VesselDamaged;
+            row.LostPartUids = parts;
+            return row;
         }
 
         /// <summary>
