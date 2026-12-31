@@ -243,7 +243,8 @@ namespace Parsek.Tests
             { typeof(ConverterClipGhostInfo), "active:InGame unfoldUT:InGame unfoldFrom:InGame foldUT:InGame foldFrom:InGame standsFolded:InGame writtenPosition:Written partPersistentId:Built unfold:Built run:Built fold:Built unfoldSeconds:Built foldSeconds:Built finishesFirstTurn:Built" },
             { typeof(SynthesizedMotionGhostInfos), "gimbals:Built controlSurfaces:Built sunTrackers:Built converterLoops:Built converterClips:Built modSpins:Built modClips:Built modPoses:Built modLamps:Built engineLights:Built attachedMeshes:Built kspWheels:Built" },
             { typeof(KspWheelGhostSet), "lastUT:Reset lastRotation:Reset yawRate:Reset compression:Reset parts:Built" },
-            { typeof(KspWheelPartGhostInfo), "active:Redriven deployed:Redriven broken:Redriven deployFraction:Redriven partPersistentId:Built partRoot:Built rollers:Built steers:Built struts:Built sliders:Built belts:Built gear:Built constraints:Built springSum:Built folds:Built" },
+            { typeof(KspWheelPartGhostInfo), "active:Redriven deployed:Redriven broken:Redriven deployFraction:Redriven partPersistentId:Built partRoot:Built rollers:Built steers:Built struts:Built sliders:Built belts:Built gear:Built constraints:Built springSum:Built folds:Built driveClips:Built" },
+            { typeof(KspWheelDriveClip), "phase:Reset written:Reset writtenPosition:Written clip:Built besideFold:Built positions:Built forwards:Built leader:Built clipsPerMeter:Built wraps:Built" },
             { typeof(KspWheelRoller), "t:Built axisLocal:Built radius:Built position:Built forward:Built right:Built steer:Built" },
             { typeof(KspWheelSteer), "writtenDegrees:Written byGear:Built t:Built rest:Built axisLocal:Built maxDegrees:Built position:Built forward:Built right:Built" },
             { typeof(KspWheelBelt), "writtenOffset:Written renderer:Built length:Built direction:Built position:Built forward:Built" },
@@ -591,12 +592,17 @@ namespace Parsek.Tests
             state.synthesizedMotionInfos.modSpins[0].bodies.Add(Filled<ModSpinBody>());
             state.synthesizedMotionInfos.modSpins[0].propeller = new PropellerGhostInfo { motion = Filled<PropellerMotion>() };
 
+            var wheels = new KspWheelPartGhostInfo();
+            wheels.driveClips.Add(Filled<KspWheelDriveClip>());
+            state.synthesizedMotionInfos.kspWheels.parts.Add(wheels);
+
             GhostPlaybackLogic.ResetHandedOverNumbers(state);
 
             AssertResetFields(state.synthesizedMotionInfos.modSpins[0], new ModSpinGhostInfo());
             AssertResetFields(state.synthesizedMotionInfos.modSpins[0].bodies[0], new ModSpinBody());
             AssertResetFields(state.synthesizedMotionInfos.modSpins[0].propeller.motion, new PropellerMotion());
             AssertResetFields(state.synthesizedMotionInfos.kspWheels, new KspWheelGhostSet());
+            AssertResetFields(wheels.driveClips[0], new KspWheelDriveClip());
             AssertResetFields(state.engineInfos[1], new EngineGhostInfo());
             AssertResetFields(state.engineInfos[1].smokeTrailFades[0], new GhostSmokeTrailFade());
             AssertResetFields(state.rcsInfos[1], new RcsGhostInfo());

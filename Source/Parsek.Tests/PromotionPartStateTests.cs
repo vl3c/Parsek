@@ -958,6 +958,23 @@ namespace Parsek.Tests
             Assert.False(fairing);
         }
 
+        // Stock's OnStart writes shroudHideOverride into isJettisoned, so an engine with a cover for each of two
+        // sizes, one left off (MOLE's Corvette), carries both flags on a cover nobody threw.
+        [Theory]
+        [InlineData("False", "True", "True", false)]
+        [InlineData("True", "True", "True", true)]
+        [InlineData("False", "True", "False", true)]
+        [InlineData("False", "False", "True", false)]
+        public void ReadSnapshotShroud_ACoverLeftOffBesideAnother(string first, string second, string secondLeftOff, bool expected)
+        {
+            ConfigNode part = PartNode(Pid,
+                ModuleNode("ModuleJettison", "isJettisoned", first, "shroudHideOverride", "False"),
+                ModuleNode("ModuleJettison", "isJettisoned", second, "shroudHideOverride", secondLeftOff));
+            PartStateSeeder.ReadSnapshotShroudAndFairing(part, out bool shroud, out _);
+            Assert.Equal(expected, shroud);
+            Assert.Equal(expected, GhostVisualBuilder.IsJettisonedInSnapshot(part));
+        }
+
         [Theory]
         [InlineData("st_flight_deployed", true)]
         [InlineData("st_idle", false)]

@@ -684,6 +684,21 @@ class ResponseStreamTests(unittest.TestCase):
                     dict(told, args={"op": "start", "rec": "a"})):
             self.assertEqual(1, len(hlib.validate_ok_when_watched(3, bad)), bad)
 
+    def test_a_stop_press_for_a_converter_off_already_is_met_where_the_step_says_so(self):
+        step = {"id": "0001", "cmd": "PartAction", "args": {"button": "stopconverter", "part": "MiniDrill"}, "expect": "OK"}
+        line = "id=0001 cmd=PartAction verdict=REJECTED ut=1.0 msg=" + hlib.ALREADY_OFF_REASON
+        self.assertFalse(hlib.evaluate_response_stream([line], [step]).all_expected_met)
+        told = dict(step, okWhenOff=True)
+        self.assertTrue(hlib.evaluate_response_stream([line], [told]).all_expected_met)
+        self.assertFalse(hlib.step_answer_met(told, "REJECTED", "partaction-converter-not-found"))
+        self.assertFalse(hlib.step_answer_met(told, "ERROR", hlib.ALREADY_OFF_REASON))
+        self.assertTrue(hlib.step_answer_met(told, "OK", ""))
+        self.assertEqual([], hlib.validate_ok_when_off(0, told))
+        self.assertEqual([], hlib.validate_ok_when_off(0, step))
+        for bad in (dict(told, okWhenOff="true"), dict(told, cmd="Rewatch"), dict(told, expect="REJECTED"),
+                    dict(told, args={"button": "startconverter", "part": "MiniDrill"})):
+            self.assertEqual(1, len(hlib.validate_ok_when_off(3, bad)), bad)
+
     def test_all_met(self):
         lines = [
             "id=0001 cmd=LoadGame verdict=OK seq=1 ut=10.0 scene=FLIGHT save=fresh-career",
@@ -24182,6 +24197,66 @@ class PartParityStationMovingLanesShapeTests(unittest.TestCase):
                 line = "[Parsek][INFO][PartParity] %s: %s=all contexts=none install=41 (" % (
                     counts, axis)
                 self.assertEqual(1, sum(bool(re.search(p, line)) for p in required))
+
+
+class PartParityWheelPacksLanesShapeTests(unittest.TestCase):
+    """PP-181 to PP-184 (todo KSPWHEEL-PACKS): one lane per kind of sweep over the parts of five packs
+    whose wheels run on KSPWheel, on modded-wheels, report-only."""
+
+    MODS = "SHED,SpaceTuxIndustries,RetroFuture,PROXI_Launchers,BahaSP"
+    # Lane -> (label, selection, reset arguments beside label and op, run steps, further lines of a good run).
+    LANES = {
+        "PP-181-part-parity-wheel-packs-stowed.toml": ("pp181", {"skins": "all"}, {}, 4, []),
+        "PP-182-part-parity-wheel-packs-states.toml": ("pp182", {"states": "all"}, {}, 3, [
+            "[Parsek][INFO][PartParity] state cases: states=all contexts=none install=61 (a=1)",
+            "BATCH_COMPLETE v1 total=5 passed=3 failed=0 skipped=2 category=UsiParts scene=FLIGHT",
+            "[Parsek][INFO][TestRunner] UsiParts drive clip 'critterCrawler': moving=30 of 32 besideFold=0 "
+            "clipsPerMeter=-0.500 phase=0.250",
+            "[Parsek][INFO][TestRunner] PASSED: UsiPartGhostTests.EveryFoldingWheelFoldsOut (12.0ms)",
+            "[Parsek][INFO][TestRunner] PASSED: UsiPartGhostTests.EveryWheelRunsWithTheGround (12.0ms)"]),
+        "PP-183-part-parity-wheel-packs-motion.toml": ("pp183", {"motion": "all"}, {"motion": "all"}, 3, [
+            "[Parsek][INFO][PartParity] motion cases: motion=all contexts=none install=61 (a=1)"]),
+        "PP-184-part-parity-wheel-packs-fx.toml": ("pp184", {"fx": "all"}, {}, 4, [
+            "[Parsek][INFO][PartParity] fx cases: fx=all contexts=none install=61 (a=1)"]),
+    }
+
+    def test_each_lane_sweeps_the_five_packs_in_resumable_steps(self):
+        for name, (label, selection, reset, runs, _lines) in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-wheels", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual([label], partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                steps = spec["driver"]["steps"]
+                sweeps = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB]
+                self.assertEqual(dict(reset, label=label, op="reset"), sweeps[0]["args"])
+                self.assertEqual(runs, len(sweeps[1:]))
+                for step in sweeps[1:]:
+                    args = dict(step["args"])
+                    self.assertEqual(int(args.pop("maxSeconds")) + 60, step["budget"])
+                    self.assertEqual(dict(selection, source=self.MODS, label=label, op="run",
+                                          controls="true"), args)
+                batch = [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"]
+                self.assertEqual(["UsiParts"] if label == "pp182" else [], batch)
+                total = sum(int(s.get("budget", 0) or 0) for s in steps)
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+                self.assertEqual("none", spec["retry"]["policy"])
+
+    def test_every_pin_matches_one_line_of_a_good_run(self):
+        for name, (label, _sel, _reset, _runs, more) in self.LANES.items():
+            with self.subTest(lane=name):
+                contracts = load_spec(name)["expectations"]["logContracts"]
+                lines = list(more) + [
+                    "[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true label=%s done=true "
+                    "next=78 cases=78 complete=78 crashed=0 setupFaults=0 controls=ok wall=301.4" % (label, label),
+                    "[Parsek][INFO][TestCommands] partparitysweep complete label=%s elapsed=301.6s label=%s "
+                    "done=true next=78" % (label, label)]
+                self.assertEqual(len(lines), len(contracts["required"]))
+                for line in lines:
+                    self.assertEqual(1, sum(bool(re.search(p, line)) for p in contracts["required"]), line)
+                    self.assertFalse(any(re.search(p, line) for p in contracts["forbidden"]))
 
 
 class PartParityKiuLanesShapeTests(unittest.TestCase):

@@ -273,7 +273,8 @@ namespace Parsek
         /// <summary>
         /// Whether a part whose jettison flags are all clear has lost its cover, from the covers it hides and
         /// draws, one per ModuleJettison. An engine with a cover for each size hides the ones its mesh switch did
-        /// not choose, so a hidden cover beside a drawn one was never thrown.
+        /// not choose, or has them left off (shroudHideOverride, which stock's OnStart writes into isJettisoned),
+        /// so a hidden cover beside a drawn one was never thrown.
         /// </summary>
         internal static bool HiddenCoverIsThrown(int hiddenCovers, int drawnCovers)
         {
@@ -309,6 +310,13 @@ namespace Parsek
                     ulong moduleKey = FlightRecorder.EncodeEngineKey(p.persistentId, jettisonModuleIndex);
                     jettisonModuleIndex++;
 
+                    // Left off in the editor: hidden from the start, whatever its flag says.
+                    if (jettison.shroudHideOverride)
+                    {
+                        hiddenCovers++;
+                        continue;
+                    }
+
                     // Primary state flag.
                     if (jettison.isJettisoned)
                     {
@@ -336,25 +344,23 @@ namespace Parsek
                     // Fallback: a configured jettison object that is already hidden reads as
                     // jettisoned, unless another cover of the part is drawn
                     // (HiddenCoverIsThrown). Skip for variant parts (see above).
-                    if (skipTransformFallback)
-                        continue;
-
+                    // A cover no object is found for counts as drawn: stock hangs a stacked cover
+                    // under the part below, where FindModelTransform does not look.
+                    bool hidden = false;
                     string jettisonNames = jettison.jettisonName;
-                    if (string.IsNullOrWhiteSpace(jettisonNames))
-                        continue;
-
-                    string[] names = GetCachedJettisonNames(
-                        jettisonNameRawCache, parsedJettisonNamesCache, moduleKey, jettisonNames);
-                    bool found = false, hidden = false;
-                    for (int n = 0; n < names.Length && !hidden; n++)
+                    if (!skipTransformFallback && !string.IsNullOrWhiteSpace(jettisonNames))
                     {
-                        Transform jt = FindModelTransformNotInlined(p, names[n]);
-                        if (jt == null) continue;
-                        found = true;
-                        hidden = !IsTransformActiveInHierarchy(jt) && !HasShroudCopyOnBottomPart(p, jettison);
+                        string[] names = GetCachedJettisonNames(
+                            jettisonNameRawCache, parsedJettisonNamesCache, moduleKey, jettisonNames);
+                        for (int n = 0; n < names.Length && !hidden; n++)
+                        {
+                            Transform jt = FindModelTransformNotInlined(p, names[n]);
+                            hidden = jt != null && !IsTransformActiveInHierarchy(jt)
+                                && !HasShroudCopyOnBottomPart(p, jettison);
+                        }
                     }
                     if (hidden) hiddenCovers++;
-                    else if (found) drawnCovers++;
+                    else drawnCovers++;
                 }
 
                 if (!hasJettisonModule) continue;

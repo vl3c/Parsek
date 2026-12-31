@@ -8,6 +8,7 @@ cells over provision's INSTALL helper in a throwaway umbrella. Stdlib only, no n
 
 import io
 import os
+import re
 import tempfile
 import tomllib
 import unittest
@@ -187,7 +188,7 @@ class PinnedModArtifactTests(unittest.TestCase):
         self.assertEqual("e3f44c6c39229a16ef6a5d0a064cc45134b036dad3c1cd68502735e5939233d9",
                          self.pins["picoport"]["sha256"])
         self.assertEqual(["UtilityWeight"], self.pins["utilityweight"]["gamedataFolders"])
-        self.assertEqual(["SHED"], self.pins["picoport"]["gamedataFolders"])
+        self.assertEqual(["SHED/PicoPort"], self.pins["picoport"]["gamedataFolders"])
 
     def test_the_realchute_pin_carries_the_ckan_meta_digest(self):
         # Pinned on 2026-12-20 from the one download of the zip, which hashed to the
@@ -410,9 +411,11 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         # modded-b9aero holds one of them, Firespitter, which SXT Continued needs.
-        # modded-usi takes it too, for the USI packs. modded-starship takes KSPCommunityPartModules.
+        # modded-usi takes it too, for the USI packs. modded-starship takes KSPCommunityPartModules,
+        # and modded-wheels both.
         self.assertEqual({"modded-planes.toml", "modded-rockets.toml", "modded-bluedog.toml",
-                          "modded-b9aero.toml", "modded-usi.toml", "modded-starship.toml"}, holders)
+                          "modded-b9aero.toml", "modded-usi.toml", "modded-starship.toml",
+                          "modded-wheels.toml"}, holders)
 
     def test_the_kerbal_aircraft_expansion_pin_goes_where_firespitter_is(self):
         # Downloaded 2026-12-28 from the GitHub release and compared with the tagged source.
@@ -462,7 +465,7 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        self.assertEqual({"modded-procedural.toml", "modded-paint.toml"}, holders)
+        self.assertEqual({"modded-procedural.toml", "modded-paint.toml", "modded-wheels.toml"}, holders)
 
     def test_the_nertea_engine_and_tank_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.
@@ -516,9 +519,10 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        # RealPlume's plumes and Avalanche's smoke are SmokeScreen's too.
+        # RealPlume's plumes and Avalanche's smoke are SmokeScreen's too, and modded-wheels takes
+        # Retractable Lifting Surface.
         self.assertEqual({"modded-b9aero.toml", "modded-realplume.toml", "modded-sterling.toml",
-                          "modded-avalanche.toml"},
+                          "modded-avalanche.toml", "modded-wheels.toml"},
                          holders)
 
     def test_the_realplume_pins_carry_their_digests(self):
@@ -636,8 +640,9 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        # modded-raidernick and modded-paint hold one of them, Textures Unlimited.
-        self.assertEqual({"modded-usi.toml", "modded-raidernick.toml", "modded-paint.toml"}, holders)
+        # modded-raidernick and modded-paint hold one of them, Textures Unlimited, and modded-wheels KSPWheel.
+        self.assertEqual({"modded-usi.toml", "modded-raidernick.toml", "modded-paint.toml",
+                          "modded-wheels.toml"}, holders)
 
     def test_the_jadeofmaar_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-28, each hashing to CKAN's recorded digest.
@@ -709,7 +714,7 @@ class PinnedModArtifactTests(unittest.TestCase):
             "lithobrake": ("0.6.2", "f348e6773bdc56ba9f19201c49301a436f248d7890459819049b7c62a2d830d8",
                 ["LithobrakeExplorationTechnologies"]),
             "bdanimationmodules": ("0.6.7.1", "4373608bea817a26e9695cf04f2290e3aa4b2030cb615082ce40f5e79328b9ef",
-                ["BahaSP"]),
+                ["BahaSP/Plugins/BDAnimationModules.dll", "BahaSP/Plugins/RNModules.dll"]),
             "rnsovietrockets": ("3.11", "0bb5dea156339883d95d6f811a12abc9ea4971d92ba4afb2d83a28a19ccb3ddc",
                 ["RN_Soviet_Rockets"]),
             "rnusrockets": ("1.5.0", "e66ba74b6348bfd03b4c2a1d6f28a632021ec4c278faf2da086125dbc3135ef0",
@@ -745,9 +750,43 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        # modded-avalanche takes the community resource pack, for Pasiphae's liquid hydrogen.
+        # modded-avalanche takes the community resource pack, for Pasiphae's liquid hydrogen, and
+        # modded-wheels BDAnimationModules.
         self.assertEqual({"modded-sterling.toml", "modded-raidernick.toml", "modded-usi.toml",
-                          "modded-starship.toml", "modded-avalanche.toml"}, holders)
+                          "modded-starship.toml", "modded-avalanche.toml", "modded-wheels.toml"}, holders)
+
+    def test_every_entry_that_names_a_file_is_one_the_installer_takes(self):
+        # Another suffix is read as a folder, finds nothing in the zip and aborts the provision.
+        for key, pin in self.pins.items():
+            for entry in pin.get("gamedataFolders", []) if isinstance(pin, dict) else []:
+                if re.search(r"\.(txt|md|png|dds|mu|version|cfg|dll|zip)$", entry, re.I):
+                    self.assertTrue(provlib.is_bare_gamedata_file(entry), "%s: %s" % (key, entry))
+
+    def test_the_kspwheel_pack_pins_are_the_ckan_builds(self):
+        # Downloaded and hashed 2026-12-31 against CKAN's own checksums (todo KSPWHEEL-PACKS).
+        want = {
+            "rekt": ("0.4.9.1", "6ae9fa6ac53ec5e467c87fd2c6d20ea1d058b8316158c9b2eac4488d01bb56b1",
+                ["SHED/REKT"]),
+            "recycledparts": ("0.2.5.2", "f18899aba24d295e3a4693c22fe31fac9d282a42d6e0563b287aceaacc00de76",
+                ["SpaceTuxIndustries"]),
+            "retrofuture": ("0.3.1", "ae0611bbdaae3c5d027af7cfa70ad4bb52a3cfbae2ee0e9b24996136cd4c1e3d",
+                ["RetroFuture"]),
+            "plana": ("1.2.5", "d94044d3f65a868bac4b84df25b42e81aa769e809083427f30633afecf94307e",
+                ["PROXI_Launchers"]),
+            "crittercrawler": ("1.3.6.2", "ef1876654f504c567ef5420b692b5ead42d4775ef55affda3b869bb9f0712569",
+                ["BahaSP/Parts", "BahaSP/Plugins/CritterCrawler.dll"]),
+            "deployableengines": ("1.3.1", "3e47c135062a8f5f4d95f8514b83b4b3cc985c4baf48177eec378ea83280f375",
+                ["DeployableEngines"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertTrue(pin["downloadUrl"].startswith("https://github.com/"), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-wheels.toml"}, holders)
 
     def test_the_starship_tower_pin_is_the_archive_of_one_commit(self):
         # Downloaded 2026-12-28; GitHub has no release zip of it.

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
@@ -23,6 +24,9 @@ namespace Parsek
     /// A save taken before the restore (leaving the scene right after the spawn, a quicksave)
     /// would otherwise write the drills off, and the KSC reloads persistent.sfs from disk, so
     /// <see cref="CarryIntoSavedFlightState"/> marks them running in the saved snapshot too.
+    /// A time jump before the restore is working time all the same: stock works a jump off on the
+    /// next fixed update, and only for a drill that is on then, so
+    /// <see cref="CarryThroughJump"/> starts them again right after the clock moves.
     /// </summary>
     internal static class SpawnedHarvesterRestore
     {
@@ -191,7 +195,43 @@ namespace Parsek
                             p.VesselName, p.VesselPid, v != null, p.Harvesters.Count));
                     continue;
                 }
-                RestoreOnVessel(v, p);
+                RestoreOnVessel(v, p, "settled");
+            }
+        }
+
+        /// <summary>Pure: does a jump start this armed vessel's drills again. An unloaded one keeps its
+        /// saved drills on and works the jump off when it loads. Whether it is landed at this instant is
+        /// not asked: a spawn may bounce, and stock refuses a drill off the ground itself.</summary>
+        internal static bool RestartsForJump(bool vesselFound, bool loaded)
+        {
+            return vesselFound && loaded;
+        }
+
+        /// <summary>
+        /// Runtime, from <see cref="ConverterJumpPolicy.Apply"/> right after the clock moved: starts the
+        /// drills that stock switched off while the spawn waits for ground contact. Stock then works the
+        /// jump off from its next <c>BaseConverter.FixedUpdate</c> on, in steps of up to
+        /// <c>MaxDeltaTime</c>, and the ground-contact raycast only counts on a step of normal length
+        /// (decompiled <c>PrepareRecipe</c>, class summary). A full tank makes the steps normal again
+        /// (<c>GetBestDeltaTime</c>), and then a missed raycast still stops the drill. A drill that is off moves its clock on without
+        /// working (<c>GetDeltaTime</c> runs before the <c>IsActivated</c> test), so a later start
+        /// cannot make the jump up. The vessel stays armed: the check may switch the drills off again
+        /// on the step after.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void CarryThroughJump()
+        {
+            for (int i = 0; i < pending.Count; i++)
+            {
+                Pending p = pending[i];
+                Vessel v = FindVessel(p.VesselPid);
+                if (RestartsForJump(v != null, v != null && v.loaded))
+                    RestoreOnVessel(v, p, "time jump");
+                else
+                    ParsekLog.Verbose(Tag,
+                        string.Format(ic,
+                            "Spawned harvester restore skipped: when=time jump vessel={0} pid={1} found={2}",
+                            p.VesselName, p.VesselPid, v != null));
             }
         }
 
@@ -318,6 +358,7 @@ namespace Parsek
             pending.Clear();
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static Vessel FindVessel(uint pid)
         {
             if (FlightGlobals.Vessels == null) return null;
@@ -329,7 +370,7 @@ namespace Parsek
             return null;
         }
 
-        private static void RestoreOnVessel(Vessel v, Pending p)
+        private static void RestoreOnVessel(Vessel v, Pending p, string when)
         {
             int restored = 0, alreadyOn = 0, missing = 0;
             for (int h = 0; h < p.Harvesters.Count; h++)
@@ -351,8 +392,8 @@ namespace Parsek
             }
             ParsekLog.Info(Tag,
                 string.Format(ic,
-                    "Spawned harvester restore: vessel={0} pid={1} restored={2} alreadyOn={3} missing={4}",
-                    p.VesselName, p.VesselPid, restored, alreadyOn, missing));
+                    "Spawned harvester restore: vessel={0} pid={1} restored={2} alreadyOn={3} missing={4} when={5}",
+                    p.VesselName, p.VesselPid, restored, alreadyOn, missing, when));
         }
 
         private static ModuleResourceHarvester FindHarvester(Vessel v, HarvesterKey key)

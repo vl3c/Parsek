@@ -103,12 +103,18 @@ namespace Parsek
             catch { }
         }
 
-        private static void SeedJettisons(Part p, Vessel v, PartTrackingSets sets, string logTag)
+        internal static void SeedJettisons(Part p, Vessel v, PartTrackingSets sets, string logTag)
         {
+            int leftOff = 0, intact = 0;
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 var jettison = p.Modules[m] as ModuleJettison;
                 if (jettison == null) continue;
+                if (jettison.shroudHideOverride)
+                {
+                    leftOff++;
+                    continue;
+                }
 
                 // The poll's rule (PartStatePoller.IsShroudGone): a shroud stock carried off
                 // with its bottom-node part keeps isJettisoned false, so a recording that
@@ -123,9 +129,14 @@ namespace Parsek
                     ParsekLog.Verbose(logTag,
                         $"Seeded already-jettisoned shroud: '{p.partInfo?.name}' pid={p.persistentId}" +
                         (jettison.isJettisoned ? "" : $" (carried off: carrier={carrier})"));
-                    break; // One jettison per part is enough for the set
+                    return; // One jettison per part is enough for the set
                 }
+                intact++;
             }
+            if (!PartStatePoller.HiddenCoverIsThrown(leftOff, intact)) return;
+            sets.jettisonedShrouds.Add(p.persistentId);
+            ParsekLog.Verbose(logTag,
+                $"Seeded shroud left off in the editor: '{p.partInfo?.name}' pid={p.persistentId}");
         }
 
         private static void SeedParachutes(Part p, PartTrackingSets sets, string logTag)
