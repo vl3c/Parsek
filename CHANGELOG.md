@@ -30,6 +30,8 @@ Not released yet.
   part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
 - **A parked rover keeps working wheels and time warp after a time jump:** before, its wheels broke
   and only physics warp was left. (JUMP-BREAKS-ROVER-WHEELS)
+- **A time jump right after a load no longer starts a recording** of the parked ship you sit in.
+  (JUMP-STARTS-A-RECORDING)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
   popup now opens from its icon on the map. (TS-LIST-CLICK-OPENS-GHOST-POPUP)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its

@@ -46,6 +46,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 - A looped flight whose map vessel is kept over the end of a run asks the same (`TryKeepLoopMemberMapVesselOnGhostDestroyed`).
 - Two launches of one craft that both wait still share one map vessel (see SECOND-REWIND-LOSES-HELD-SHIPS).
 
+## ~~JUMP-STARTS-A-RECORDING: a time jump soon after a load starts a recording of the ship you sit in, though you did nothing~~ [FOUND 2026-12-31 by lane FFL-45, run `2026-12-31_0307`; recording start, low; FIXED 2026-12-31, unit tests; lane H91 not flown with it yet]
+
+- Seen: a rover no saved flight owns, just loaded, on the runway. The watch that starts a recording at the player's first change took its picture at the unpack and would compare 5 s later, so that settling on the wheels does not count. 0.25 s later the clock jumped by 9 million seconds. The next check read the 5 s as over while the rover still bounced (trigger LandedMotion, an attitude drift of 3.8 degrees), and "Auto-record started".
+- Rule (owner, 2026-11-01): only real player movement counts as a change.
+- Fix: after any time jump the watch compares nothing for the 8 frames the launch trigger already waits, then takes the ship's place, attitude and orbit again and waits its 5 s from there (`ParsekFlightPostSwitchAutoRecord.StepClockJump`, `TakePostSwitchPose`). The recording's first point is no longer one from before the jump either. Crew, resources, parts and engines keep their picture: what the player changes still starts it. A separation starts it at once, as before.
+
 ## ~~JUMP-BREAKS-ROVER-WHEELS: after a jump of the clock with a rover active, its wheels throw errors on every step and only physics warp is left~~ [FOUND 2026-12-31 by lane FFL-182, run `2026-12-31_0223`; time jumps, medium; FIXED 2026-12-31, lane H91 not flown yet]
 
 - Seen: the active ship was a rover on the runway. A clock jump of 523 s logged "Took vessel off rails" for it, and from then on `VPWheelCollider` threw a NullReferenceException on every step, over 230,000 in 9 minutes. After that the game offered no rails warp: a warp for 1000x ran at 4x until it timed out. FFL-97 throws the same after its first jump.

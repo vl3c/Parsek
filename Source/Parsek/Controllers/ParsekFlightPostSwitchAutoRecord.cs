@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -654,20 +655,8 @@ namespace Parsek
 
             ConfigNode vesselSnapshot = FlightRecorder.TryBackupSnapshot(v);
             state.BaselineCaptured = true;
-            state.BaselineCapturedUt = currentUT;
-            state.ComparisonsReadyUt =
-                MovesOverGround(v.situation, v.isEVA)
-                    ? currentUT + ParsekFlight.LandedSettleThreshold
-                    : currentUT;
             state.NextManifestEvaluationUt = currentUT;
-            state.BaselineWorldPosition = v.GetWorldPos3D();
-            state.BaselineWorldRotation = TrajectoryMath.SanitizeQuaternion(v.transform.rotation);
-            state.BaselineSeedPoint = FlightRecorder.BuildTrajectoryPoint(
-                v,
-                FlightRecorder.SampleCurrentVelocity(v),
-                currentUT);
-            state.AttitudeThresholdExceededAtUt = double.NaN;
-            state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
+            TakePostSwitchPose(state, v, currentUT);
             state.BaselineSasEnabled = ReadSasEnabled(v);
             state.BaselineSasMode = ReadSasMode(v);
             state.RotationCommandSeen = false;
@@ -683,6 +672,59 @@ namespace Parsek
                 $"Post-switch baseline captured: vessel='{state.VesselName}' pid={state.VesselPid} " +
                 $"tracked={state.TrackedInActiveTree} settleUntil={state.ComparisonsReadyUt:F1}");
             return true;
+        }
+
+        /// <summary>
+        /// Where the watched vessel stands, how it is turned and its orbit, with the wait for a
+        /// ship on the ground to settle.
+        /// </summary>
+        private static void TakePostSwitchPose(
+            ParsekFlight.PostSwitchAutoRecordState state, Vessel v, double currentUT)
+        {
+            state.BaselineCapturedUt = currentUT;
+            state.ComparisonsReadyUt =
+                MovesOverGround(v.situation, v.isEVA)
+                    ? currentUT + ParsekFlight.LandedSettleThreshold
+                    : currentUT;
+            state.BaselineWorldPosition = v.GetWorldPos3D();
+            state.BaselineWorldRotation = TrajectoryMath.SanitizeQuaternion(v.transform.rotation);
+            state.BaselineSeedPoint = FlightRecorder.BuildTrajectoryPoint(
+                v,
+                FlightRecorder.SampleCurrentVelocity(v),
+                currentUT);
+            state.AttitudeThresholdExceededAtUt = double.NaN;
+            state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
+            state.BaselineClockSetFrame = TimeJumpManager.LastClockSetFrame;
+        }
+
+        internal enum ClockJumpStep { None, Wait, TakeAgain }
+
+        /// <summary>
+        /// Pure: what a time jump means for the watch (todo JUMP-STARTS-A-RECORDING). The jump moves
+        /// the clock over the wait for a ship on the ground to settle, puts ships in orbit elsewhere,
+        /// and the frames after it mix values of both clocks; none of that is the player moving the
+        /// ship. While those frames last nothing is compared, then the pose is taken again, once
+        /// for each jump. What the player changed before the jump was compared before it.
+        /// </summary>
+        internal static ClockJumpStep StepClockJump(
+            bool baselineCaptured, int baselineClockSetFrame, int lastClockSetFrame, bool jumpStillSettling)
+        {
+            if (jumpStillSettling)
+                return ClockJumpStep.Wait;
+            return baselineCaptured
+                && lastClockSetFrame != int.MinValue
+                && lastClockSetFrame != baselineClockSetFrame
+                ? ClockJumpStep.TakeAgain
+                : ClockJumpStep.None;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsTimeJumpStillSettling()
+        {
+            return TimeJumpManager.IsTimeJumpLaunchAutoRecordSuppressed(
+                TimeJumpManager.IsTimeJumpLaunchAutoRecordInProgress,
+                Time.frameCount,
+                TimeJumpManager.TimeJumpLaunchAutoRecordSuppressUntilFrame);
         }
 
         /// <summary>
@@ -1863,6 +1905,22 @@ namespace Parsek
                 TryStartPostSwitchAutoRecord(
                     v, state, ParsekFlight.PostSwitchAutoRecordTrigger.ShipyardBuild, currentUT);
                 return;
+            }
+
+            switch (StepClockJump(
+                state.BaselineCaptured, state.BaselineClockSetFrame,
+                TimeJumpManager.LastClockSetFrame, IsTimeJumpStillSettling()))
+            {
+                case ClockJumpStep.Wait:
+                    ParsekLog.VerboseRateLimited("Flight", "post-switch-clock-jump-wait",
+                        $"Post-switch watch waits: pid={state.VesselPid} - a time jump just moved the clock", 1.0);
+                    return;
+                case ClockJumpStep.TakeAgain:
+                    TakePostSwitchPose(state, v, currentUT);
+                    ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                        "Post-switch pose taken again: pid={0} settleUntil={1:F1} - a time jump moved the clock, not the player the ship",
+                        state.VesselPid, state.ComparisonsReadyUt));
+                    return;
             }
 
             if (!state.BaselineCaptured)
