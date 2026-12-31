@@ -3,7 +3,7 @@ id = "H91-jump-with-a-parked-rover"
 # =====================================================================================
 # H91: A TIME JUMP LEAVES THE PARKED ROVER YOU FLY ALONE: NO RECORDING STARTS, ITS WHEELS STAY WHOLE, AND
 # RAILS WARP WORKS AFTERWARDS. Authored 2026-12-31; the wheels half green on its first flight
-# (`2026-12-31_0328`), the jump with the watch on not flown yet (todos JUMP-BREAKS-ROVER-WHEELS and
+# (`2026-12-31_0328`), the whole lane green `2026-12-31_0351` (todos JUMP-BREAKS-ROVER-WHEELS and
 # JUMP-STARTS-A-RECORDING; flight recorder design 5.4 and 14.5).
 #
 # THE FAULT. A forward jump packs and unpacks the ships on the ground in one frame. Stock's pack only

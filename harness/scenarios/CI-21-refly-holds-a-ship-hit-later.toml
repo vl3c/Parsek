@@ -28,11 +28,11 @@ id = "CI-21-refly-holds-a-ship-hit-later"
 # (7) the count is WSH-8's (host 34, S, the split's two, W, the attempt and one more), a window until flown;
 # (8) operator until measured; (9) owed. No mouse, no focus.
 # =====================================================================================
-# STATUS: NOT FLOWN YET.
+# STATUS: green 2026-12-31_0346 (262 s).
 tier = "operator"
 description = "On cs-career-mun4 a ship in orbit loses its parachute to another ship's recorded flight; one half of an earlier pad split is then re-flown from before that: the ship is held until the hit, put back once without the parachute during the Re-Fly, and still stands so after the merge."
 instanceProfile = "stock-tree"
-tags = ["CI-21", "vessel-damaged", "refly", "refly-merge", "rewind-to-separation", "rewind-hold", "career", "kerbin", "pending-flight"]
+tags = ["CI-21", "vessel-damaged", "refly", "refly-merge", "rewind-to-separation", "rewind-hold", "career", "kerbin"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/cs-career-mun4"
