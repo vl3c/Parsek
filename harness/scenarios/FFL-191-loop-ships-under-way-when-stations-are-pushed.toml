@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT TO STATIONS ROUND LAYTHE, VALL AND TYLO HAS THREE SHIPS UNDER WAY WHEN THE STATION ROUND VALL IS PUSHED A LITTLE:
 # ALSO AFTER A SAVE AND A LOAD EACH OF THEM GOES ON AS IT LEFT.
-# AUTHORED 2026-12-31, not flown yet.
+# AUTHORED 2026-12-31. FLOWN GREEN 2026-12-31_0909 at a3e82303 (294 s, first flight).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 11): the ship waits docked until the next moon and its station are in place. What
 # a ship under way has flown stays, and it keeps its waits while they lead to its stations.

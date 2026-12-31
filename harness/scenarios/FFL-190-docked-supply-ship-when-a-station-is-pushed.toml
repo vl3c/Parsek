@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A SUPPLY SHIP WAITS DOCKED AT LAYTHE FOR THE STATION ROUND TYLO WHEN BOTH ARE PUSHED A LITTLE: ALSO AFTER A SAVE AND A LOAD IT
 # LEAVES WHEN IT WAS TO LEAVE AND BRINGS ITS CARGO TO TYLO ONCE.
-# AUTHORED 2026-12-31, not flown yet.
+# AUTHORED 2026-12-31. FLOWN GREEN 2026-12-31_0903 at a3e82303 (337 s, first flight).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 11): the ship waits docked until the next moon and its station are in place. A
 # push stops no route, and what a ship under way has flown stays: it keeps its waits while they lead to its stations.
