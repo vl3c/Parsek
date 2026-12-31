@@ -3909,6 +3909,10 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
   saw no wrong ship, only its row was written anew. FIXED 2026-12-30 (`SamePlaceOnOrbit`), tests `AStationThatShookALittle_LeavesTheLoopTheSame`, `SamePlaceOnOrbitTests`.
 - MP-RIVAL-GOES-OVER-IN-A-CLIMB, OPEN (low): a ship that is on its way when its station is pushed goes over to its new path bit by bit, and a rival sees that (2026-12-31, `LaunchStretches.CrossOver.cs`). While the ship climbs or burns its samples are
   moved, which the files cannot say: a rival's ship is on the new path at once there, up to some ten km from where its owner sees it, for a minute or two. Two of 34 pushes tried (130 s after a launch, 190 s after one).
+  The same on a short hop that was recorded without any orbit (`bdock-redock-transfer-recorded`: 1 km off for two minutes).
+- MP-RIVAL-COAST-WITHOUT-WARP, FIXED 2026-12-31: where a coast to or from a moon was flown without time warp, a rival's ship jumped 30 to 5,000 km aside for that stretch, and back. It was told where it was recorded, not on
+  the coast that launch is aimed on (`LaunchStretchReader.TryLookOnItsCoast`; `r7-owner-review.md`, "A coast flown without time warp").
+- MP-RIVAL-HURRIES-AFTER-A-PUSH, OPEN (low): of the made-up route `kerbin-two-stations-tilted` one launch is left out (`hurries-too-much`) after a push halfway: rivals do not see that ship. Found 2026-12-31.
 - OPEN (low): a loop turned off and on again between two syncs, whose next launches fall on the same dates, stays the same loop: rivals see its ship under way to the end, its owner no longer does. Syncs look about
   once a second, so it takes two very fast clicks.
 

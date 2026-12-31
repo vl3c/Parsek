@@ -225,6 +225,69 @@ namespace Parsek.Tests.LoopRules
                 }
             });
 
+        // catches: the same ship where it was recorded in samples, at normal speed: on its new path at once there and back on the way over.
+        [Theory]
+        [InlineData("kerbin-ground-station", false, 0.5)]
+        [InlineData("kerbin-ground-station", false, 0.3)]
+        [InlineData("kerbin-ground-duna-station", true, 0.5)]
+        [InlineData("kerbin-ground-duna-station-base", true, 3890232.0)]
+        [InlineData("kerbin-ground-station-tilted", true, 0.5)]
+        [InlineData("kerbin-ground-orbit-tilted-station", true, 0.5)]
+        [InlineData("kerbin-ground-minmus-station", true, 0.5)]
+        [InlineData("minmus-station-mun-station", true, 0.5)]
+        [InlineData("mun-station-minmus-station", true, 0.5)]
+        [InlineData("mun-station-kerbin-station", true, 0.5)]
+        [InlineData("minmus-station-kerbin-station-and-back", true, 0.3)]
+        [InlineData("mun-tilted-station-duna-station", true, 0.5)]
+        [InlineData("ike-tilted-station-kerbin-station", true, 0.5)]
+        [InlineData("kerbin-ike-tilted-station-and-back", true, 0.5)]
+        [InlineData("kerbin-duna-tilted-station-base", true, 0.5)]
+        [InlineData("kerbin-ground-mun-station", false, 0.5)]
+        [InlineData("kerbin-ground-mun-station", false, 0.8)]
+        [InlineData("kerbin-ground-station-mun-station", false, 0.85)]
+        [InlineData("kerbin-ground-duna-station", true, 0.8)]
+        [InlineData("kerbin-duna-tilted-station-landing", true, 0.5)]
+        [InlineData("kerbin-ground-minmus-station", false, 0.8)]
+        [InlineData("kerbin-station-minmus-station", true, 0.5)]
+        public void WhenItsStationsArePushed_WithCoastsFlownAtNormalSpeed_ARivalSeesTheSame(string name, bool route, double part)
+        {
+            AtNormalSpeed(() => WhenItsStationsArePushed_ARivalSeesTheShipGoOver_AsItsOwnerDoes(name, route, part, null));
+        }
+
+        private static void AtNormalSpeed(System.Action fly)
+        {
+            ForgeWriter.SamplesInCoasts = true;
+            try { fly(); }
+            finally { ForgeWriter.SamplesInCoasts = false; }
+        }
+
+        // catches: a coast that is aimed anew on each launch, told where it was recorded wherever it was flown without time warp: a rival's
+        // ship jumped aside there, up to 5,000 km on the way to a moon.
+        [Theory]
+        [InlineData("kerbin-ground-station")]
+        [InlineData("kerbin-ground-mun-station")]
+        [InlineData("kerbin-ground-minmus-station")]
+        [InlineData("mun-station-minmus-station")]
+        [InlineData("minmus-station-kerbin-base")]
+        [InlineData("minmus-refinery-run-and-back")]
+        [InlineData("kerbin-ground-duna-station")]
+        [InlineData("mun-tilted-station-duna-station")]
+        [InlineData("kerbin-duna-orbit-ike-station")]
+        [InlineData("kerbin-ground-station-duna-station-ike-base")]
+        [InlineData("kerbin-duna-station-ike-base-duna-station")]
+        [InlineData("kerbin-duna-station-ike-station")]
+        [InlineData("kerbin-ground-laythe-vall-tylo-stations")]
+        public void ARouteWithCoastsFlownAtNormalSpeed_IsWhereItsOwnerSeesIt(string name)
+            => AtNormalSpeed(() => AFriendSeesTheShipsOfEachRoute_WhereItsOwnerDoes(name));
+
+        [Theory]
+        [InlineData("kerbin-eve-orbit-duna-orbit-and-back", 3)]
+        [InlineData("kerbin-past-eve-burn-duna", 3)]
+        [InlineData("kerbin-past-ike-duna-ground-and-back", 6)]
+        [InlineData("kerbin-station-minmus-station-duna-orbit", 3)]
+        public void ALoopWithCoastsFlownAtNormalSpeed_IsWhereItsOwnerSeesIt(string name, int launches)
+            => AtNormalSpeed(() => AFriendSeesTheShipsOfAMadeUpLoop_WhereItsOwnerDoes(name, launches));
+
         // Its orbit is as much wider from ut on, and it is where it was then.
         private void PushStation(uint pid, double metres, double ut)
         {

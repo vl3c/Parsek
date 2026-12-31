@@ -197,14 +197,31 @@ namespace Parsek
                 why = LeftOut;
             if (why != null)
                 return false;
-            var reader = new LaunchStretchReader(unit, units, rows, bodies) { launch = launch, tree = tree, nowUT = nowUT, fliesOn = finishes, path = unit.PathOf(launch)?.Beside() };
+            drawn = ReadOnce(unit, units, rows, bodies, launch, nowUT, tree, finishes, from, true, out bool goesOver, out why);
+            // Its way over to a new path can take more arcs than are read: better it is on that path at once than not there at all.
+            if (why != null && goesOver)
+            {
+                ParsekLog.VerboseOnChange("RaceExport", "way-over-untold." + mission.Id, from.ToString("R", CultureInfo.InvariantCulture), string.Format(CultureInfo.InvariantCulture,
+                    "told without its way over to its new path: mission={0} at={1:F0} reason={2}", mission.Id, from, why));
+                drawn = ReadOnce(unit, units, rows, bodies, launch, nowUT, tree, finishes, from, false, out _, out why);
+            }
+            return why == null;
+        }
+
+        private static DrawnLaunch ReadOnce(in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units, IReadOnlyList<Recording> rows,
+            IBodyInfo bodies, long launch, double nowUT, RecordingTree tree, bool finishes, double from, bool tellsWaysOver, out bool goesOver, out string why)
+        {
+            var reader = new LaunchStretchReader(unit, units, rows, bodies)
+            {
+                launch = launch, tree = tree, nowUT = nowUT, fliesOn = finishes, path = unit.PathOf(launch)?.Beside(), tellsWaysOver = tellsWaysOver,
+            };
             reader.ReadTheWayItLeftOn();
+            DrawnLaunch drawn;
             using (units.BesideStations?.ReadAhead(nowUT))
                 drawn = reader.Read(from);
+            goesOver = reader.GoesOver || reader.left?.GoesOver == true;
             why = reader.refusal ?? (drawn.Ships.Count == 0 ? NothingShown : null);
-            if (why != null)
-                drawn = null;
-            return why == null;
+            return why == null ? drawn : null;
         }
 
         /// <summary>What holds for every launch of the loop that leaves by <paramref name="unit"/>. The run it finishes first at
@@ -714,11 +731,14 @@ namespace Parsek
                 return Refuse(look, BesideAnother, rec, at);
             if (turn.Circling == null)
             {
+                // Its samples are moved with it, as for a coast it is aimed on, and the way over is what comes last.
+                bool isOnASample = !look.On.HasValue && look.AtStation == null;
                 LookWhereItLeaves(index, ut, at, ref look);
                 LookWhereItIsAimed(index, ut, at, ref look);
                 LookOnItsWayDown(index, ut, at, ref look);
                 LookPastAMoon(index, ut, at, ref look);
-                LookWhereItGoesOver(index, leaving, at, ref look);
+                if (isOnASample && !TryLookOnItsCoast(index, leaving, turn, isBeside ? anchoredShift : shift, ut, at, ref look))
+                    return Refuse(look, Tilted, rec, at);
             }
             // Round an orbit while the clock stands, the ship comes past the end of it or of the recording.
             look.OnItsOwn = look.On.HasValue && !(turn.Circling == null && ReferenceEquals(drawn, rec) && turn.CoastLeadSeconds == 0.0 && at <= rec.Flown.EndUT + SameSeconds)

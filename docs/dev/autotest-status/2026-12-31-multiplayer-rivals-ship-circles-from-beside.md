@@ -9,4 +9,4 @@ Not seen by the lane: the way over in between (`LaunchListTests` compares it wit
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RACE-63-rivals-ship-circles-from-beside | operator by the calibration discipline (stock-tree) | **NEVER FLOWN**, authored 2026-12-31 (multiplayer R7-12). A rival's route ship undocks and begins its laps beside its station, flies off, is on its own orbit when they end and is gone after its last dock; the station stays | D19 rival-loops, beside-a-rival |
+| RACE-63-rivals-ship-circles-from-beside | operator by the calibration discipline (stock-tree) | **LIVE-PROVEN** 2026-12-31 on 116e1dc806 (run 2026-12-31_0601, first attempt; multiplayer R7-12). A rival's route ship undocks and begins its laps beside its station, flies off, is on its own orbit when they end and is gone after its last dock; the station stays | D19 rival-loops, beside-a-rival |

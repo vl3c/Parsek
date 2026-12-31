@@ -20,7 +20,7 @@ namespace Parsek
             GhostPlaybackLogic.EarlierLoopRun run = unit.EarlierRunAt(nowUT);
             if (run == null || !ReferenceEquals(run, unit.ShipOnItsWay))
                 return;
-            left = new LaunchStretchReader(run.Unit, units.TimedAt(nowUT), rows, bodies) { launch = launch, tree = tree, nowUT = nowUT, fliesOn = true, path = run.Unit.PathOf(launch)?.Beside() };
+            left = new LaunchStretchReader(run.Unit, units.TimedAt(nowUT), rows, bodies) { launch = launch, tree = tree, nowUT = nowUT, fliesOn = true, path = run.Unit.PathOf(launch)?.Beside(), tellsWaysOver = tellsWaysOver };
             leftUntilUT = run.UntilUT;
         }
 
