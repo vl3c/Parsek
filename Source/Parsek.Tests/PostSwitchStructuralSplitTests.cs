@@ -96,10 +96,27 @@ namespace Parsek.Tests
         {
             string body = MethodBody("ParsekFlightPostSwitchAutoRecord.cs", "void OnPostSwitchAutoRecordPhysicsFrame(Vessel v)");
             int start = body.IndexOf("PostSwitchAutoRecordTrigger.StructuralSplit, currentUT)", StringComparison.Ordinal);
-            int feed = body.IndexOf("FeedPostSwitchStructuralSplits(splits,", StringComparison.Ordinal);
             int baseline = body.IndexOf("if (!state.BaselineCaptured)", StringComparison.Ordinal);
-            Assert.True(start >= 0 && feed > start && baseline > feed,
-                "a captured separation must start the recording (before the baseline / settle gates) and then be fed");
+            Assert.True(start >= 0 && baseline > start,
+                "a captured separation must start the recording before the baseline / settle gates");
+            Assert.Contains("StartWithCapturedSplits(v, state, ParsekFlight.PostSwitchAutoRecordTrigger.StructuralSplit", body);
+
+            string shared = MethodBody("ParsekFlightPostSwitchAutoRecord.cs", "bool StartWithCapturedSplits(");
+            int copied = shared.IndexOf("(state.PendingStructuralSplits)", StringComparison.Ordinal);
+            int started = shared.IndexOf("if (TryStartPostSwitchAutoRecord(", StringComparison.Ordinal);
+            int fed = shared.IndexOf("FeedPostSwitchStructuralSplits(splits,", StringComparison.Ordinal);
+            Assert.True(copied >= 0 && started > copied && fed > started,
+                "the separations are taken off the watch, the recording starts, then they are fed");
+        }
+
+        // A ship that left the watched one in the frame of the dock, or earlier under physics warp.
+        // catches: the dock's recorder start disarms the watch, and what it held is lost.
+        [Fact]
+        public void DockStart_FeedsTheCapturedSeparationsToo()
+        {
+            string body = MethodBody("ParsekFlightPostSwitchAutoRecord.cs", "bool TryStartAtDockOfWatchedVessel(Vessel from, Vessel to)");
+            Assert.Contains("return StartWithCapturedSplits(", body);
+            Assert.DoesNotContain("TryStartPostSwitchAutoRecord(", body);
         }
 
         [Fact]

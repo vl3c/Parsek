@@ -5904,9 +5904,9 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # `gloops-airshow` (the bare capsule) for the two that only need a real vessel
         # to exist, and `gs2-orbital-stack` for the one that needs an ORBITING host.
         "H61-autorecord-isolated": ("AutoRecord", 10),
-        # Events of one frame (todo SHIPS-LOST-UNPROVEN-SHAPES): all five `SplitMoments` cells are
+        # Events of one frame (todo SHIPS-LOST-UNPROVEN-SHAPES): all six `SplitMoments` cells are
         # batch-disabled with a restore, because each couples spawned parts into the active vessel.
-        "DKN-15-events-of-one-frame": ("SplitMoments", 5),
+        "DKN-15-events-of-one-frame": ("SplitMoments", 6),
         # THREE MORE `AutoRecord` HOSTS, authored 2026-09-07 and LIVE-PROVEN the same
         # day (H68 `2026-09-07_1618` 10/3/0/7, H69 `_1619` 10/4/0/6, H70 `_1621`
         # 10/5/0/5, each PASS on attempt 1; all three pinned whole with their run-time
@@ -6542,7 +6542,7 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
     # check cell (ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL) moved its total 5 -> 6.
     # EMPTY AGAIN 2026-12-24: the reading run (`2026-12-24_1508`) measured 6/6/0/0; the spec
     # pins it whole and the id left this set.
-    # NON-EMPTY AGAIN 2026-12-31 for `DKN-15-events-of-one-frame`, never flown: `total=5` is
+    # NON-EMPTY AGAIN 2026-12-31 for `DKN-15-events-of-one-frame`, never flown: `total=6` is
     # attribute-exact, the split waits for its first flight.
     INTERIM_PIN_IDS: set = {"DKN-15-events-of-one-frame"}
 

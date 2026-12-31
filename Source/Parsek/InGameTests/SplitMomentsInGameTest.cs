@@ -294,6 +294,53 @@ namespace Parsek.InGameTests
             }
         }
 
+        [InGameTest(Category = "SplitMoments", Scene = GameScenes.FLIGHT,
+            AllowBatchExecution = false,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            BatchSkipReason = IsolatedOnlyBatchSkipReason,
+            Description = "Nothing records and the first-change watch follows the active ship when one ship " +
+                "undocks from it and another docks with it in the same frame: the ship that left is recorded too")]
+        public IEnumerator UndockAndDockOfAWatchedUnrecordedShip_RecordsAllThree()
+        {
+            var cell = new Cell("watched-undock-dock");
+            try
+            {
+                IEnumerator step = cell.Begin();
+                while (step.MoveNext()) yield return step.Current;
+
+                step = cell.Spawn(ProbePartName, VesselType.Probe, 30.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part leaving = cell.LastPart;
+                step = cell.Spawn(ProbePartName, VesselType.Probe, 45.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part coming = cell.LastPart;
+                uint comingPid = coming.vessel.persistentId;
+                leaving.Couple(cell.Active.rootPart);
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+
+                cell.SetFirstChangeWatch(true);
+                cell.Flight.PostSwitchAutoRecorder.ArmPostSwitchAutoRecord(
+                    cell.Active, "SplitMoments", trackedInActiveTree: false, freshStartParentRecordingId: null);
+                Undock(leaving, VesselType.Probe);
+                coming.Couple(cell.Active.rootPart);
+                uint leftPid = leaving.vessel.persistentId;
+
+                yield return cell.WaitFor(
+                    () => cell.CountBranches(BranchPointType.Dock) > 0 && cell.Flight.IsRecording);
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+
+                cell.AssertRecorded(leftPid, "the ship that undocked");
+                InGameAssert.AreEqual(comingPid, cell.OnlyBranch(BranchPointType.Dock).TargetVesselPersistentId,
+                    "the dock must name the ship that came");
+                InGameAssert.IsTrue(cell.Flight.IsRecording, "the joined ship must be recorded");
+                cell.Pass($"leftPid={leftPid.ToString(IC)} dockedPid={comingPid.ToString(IC)}");
+            }
+            finally
+            {
+                cell.Teardown();
+            }
+        }
+
         private static void Undock(Part part, VesselType type)
         {
             part.Undock(new DockedVesselInfo

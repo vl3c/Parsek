@@ -1555,8 +1555,34 @@ namespace Parsek
                     $"suppression={suppression} fromPid={fromPid} toPid={toPid} watchedPid={state.VesselPid}");
                 return false;
             }
-            return TryStartPostSwitchAutoRecord(
+            return StartWithCapturedSplits(
                 watched, state, ParsekFlight.PostSwitchAutoRecordTrigger.Dock, Planetarium.GetUniversalTime());
+        }
+
+        /// <summary>
+        /// Starts the watched vessel's recording and branches the separations the watch still holds
+        /// off it. A dock can find some: a ship that left in the same frame, or earlier under physics
+        /// warp, in which the watch itself waits.
+        /// </summary>
+        private bool StartWithCapturedSplits(
+            Vessel watched, ParsekFlight.PostSwitchAutoRecordState state,
+            ParsekFlight.PostSwitchAutoRecordTrigger trigger, double currentUT)
+        {
+            var splits = new List<ParsekFlight.PostSwitchStructuralSplit>(state.PendingStructuralSplits);
+            // Taken off the state first: the recorder start disarms the watch.
+            state.PendingStructuralSplits.Clear();
+            if (TryStartPostSwitchAutoRecord(watched, state, trigger, currentUT))
+            {
+                FeedPostSwitchStructuralSplits(splits, $"post-switch start, trigger={trigger}");
+                return true;
+            }
+            // A refused start (the restore-and-promote seam) refuses every frame, so
+            // retrying would only repeat it: nothing records the watched vessel.
+            if (splits.Count > 0)
+                ParsekLog.Warn("Flight",
+                    $"Post-switch watch: recording did not start; " +
+                    $"{splits.Count} captured separation(s) not recorded (pid={state.VesselPid})");
+            return false;
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -1968,7 +1994,6 @@ namespace Parsek
             // the baseline and settle gates, and branch the separated vessels off the recording.
             if (state.PendingStructuralSplits.Count > 0)
             {
-                var splits = new List<ParsekFlight.PostSwitchStructuralSplit>(state.PendingStructuralSplits);
                 LogPostSwitchAutoRecordDecision(
                     state,
                     activePid,
@@ -1976,21 +2001,7 @@ namespace Parsek
                     waitingForSettle: false,
                     currentUt: currentUT,
                     trigger: ParsekFlight.PostSwitchAutoRecordTrigger.StructuralSplit);
-                // Taken off the state first: the recorder start disarms the watch.
-                state.PendingStructuralSplits.Clear();
-                if (TryStartPostSwitchAutoRecord(
-                        v, state, ParsekFlight.PostSwitchAutoRecordTrigger.StructuralSplit, currentUT))
-                {
-                    FeedPostSwitchStructuralSplits(splits, "post-switch structural split start");
-                }
-                else
-                {
-                    // A refused start (the restore-and-promote seam) refuses every frame, so
-                    // retrying would only repeat it: nothing records the watched vessel.
-                    ParsekLog.Warn("Flight",
-                        $"Post-switch watch: recording did not start; " +
-                        $"{splits.Count} captured separation(s) not recorded (pid={state.VesselPid})");
-                }
+                StartWithCapturedSplits(v, state, ParsekFlight.PostSwitchAutoRecordTrigger.StructuralSplit, currentUT);
                 return;
             }
 

@@ -17,13 +17,14 @@
 # meet at about UT 406 (DKN-2, RLH-10) and the station absorbs the tug.
 #
 # THE FLIGHT. The save is loaded a second time with the first-change setting on, as a player's game
-# opens. 1x to UT 425 with no input, commit, Rewind to Launch, save, load on the watcher, 1x to UT
-# 440.
+# opens. 1x to UT 395 and 2x physics warp to UT 425 with no input, commit, Rewind to Launch, save,
+# load on the watcher, 1x to UT 440.
 #
-# WHICH CHANGE STARTS IT. The magnets pull for a moment before the ports close, and an orbit change
-# of 1 mm/s is a change too. So the trigger may read OrbitChange just before the dock instead of
-# Dock; both keep the two ships apart in the recording. DKN-15's cell `watched-dock` proves the
-# Dock trigger. Pin the one that is read on the first flight.
+# WHY PHYSICS WARP. At 1x the magnets pull for a few physics steps before the ports close
+# (`ModuleDockingNode` acquireForce 2 from 0.5 m), an orbit change of 1 mm/s is a change too, and
+# the recording then starts just before the dock by itself: the old build passes. Under any warp the
+# watch waits, so the dock is the first thing that can start the recording, and that is what a
+# player who speeds up a slow approach gets. The lane therefore pins `trigger=Dock`.
 #
 # READING A RED. No `Tree merge created` before `dkn16-docked`: the drift, or no recording at all.
 #
@@ -37,7 +38,7 @@
 schema = 1
 id = "DKN-16-two-unrecorded-ships-dock"
 tier = "operator"
-description = "DKN-16 (todo SHIPS-LOST-UNPROVEN-SHAPES): the flight opens on a station nobody recorded and a tug nobody recorded drifts in and docks by its magnets. The recording must know both ships, so after a Rewind to Launch the tug is held for the replay instead of standing there as a real ship, and the joined ship comes back once at the end."
+description = "DKN-16 (todo SHIPS-LOST-UNPROVEN-SHAPES): the flight opens on a station nobody recorded and a tug nobody recorded drifts in and docks by its magnets under 2x physics warp. The recording must know both ships, so after a Rewind to Launch the tug is held for the replay instead of standing there as a real ship, and the joined ship comes back once at the end."
 instanceProfile = "stock-minimal"
 tags = ["DKN-16", "dock", "auto-record", "rewind", "end-spawn", "kerbin", "sandbox"]
 
@@ -59,7 +60,8 @@ steps = [
   { cmd = "SaveGame",       args = { name = "dkn16-start" },                               expect = "OK", budget = 120 },
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "dkn16-start", focusPid = "2710523000" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "dkn16-open" },                               expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "425", maxRate = "1" },                          expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",       args = { ut = "395", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "425", maxRate = "2", ladder = "phys" },         expect = "OK", budget = 240 },
   { cmd = "ListHandles",    args = { kind = "active" }, label = "a",                       expect = "OK" },
   { cmd = "MissionMark",    args = { label = "dkn16-docked" },                             expect = "OK" },
   { cmd = "StopRecording",                                                                 expect = "OK" },
@@ -115,7 +117,7 @@ vesselNames    = { "DKN Station" = { min = 1, max = 1 }, "DKN Tug" = { min = 0, 
 required = [
   "Post-switch auto-record armed: vessel='DKN Station' pid=2710523000 tracked=False ",
   # 1: the recording starts with the two apart, and the dock joins the station's own leg.
-  "MISSIONMARK label=dkn16-open [\\s\\S]*?Post-switch trigger accepted: vessel='DKN Station' pid=2710523000 trigger=(?:Dock|OrbitChange) [\\s\\S]*?Tree merge created: type=Dock, bp=[^,\\r\\n]+, parents=\\[[0-9a-f]+\\], child=[0-9a-f]+ \\(pid=2710523000\\)[\\s\\S]*?MISSIONMARK label=dkn16-docked ",
+  "MISSIONMARK label=dkn16-open [\\s\\S]*?Post-switch trigger accepted: vessel='DKN Station' pid=2710523000 trigger=Dock [\\s\\S]*?Tree merge created: type=Dock, bp=[^,\\r\\n]+, parents=\\[[0-9a-f]+\\], child=[0-9a-f]+ \\(pid=2710523000\\)[\\s\\S]*?MISSIONMARK label=dkn16-docked ",
   "MISSIONMARK label=dkn16-open [\\s\\S]*?partnerPidStamped=2710524000 [\\s\\S]*?MISSIONMARK label=dkn16-docked ",
   "MISSIONMARK label=dkn16-docked [\\s\\S]*?committree committed=true",
   # 2: the rewind keeps the tug for the replay instead of leaving it as a real ship.
@@ -140,7 +142,7 @@ supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [runtime]
-# Three loads and the rewind 300 each, the two waits 240, the commit and the three saves 120 each;
+# Three loads and the rewind 300 each, the three waits 120 and 240, the commit and the three saves 120 each;
 # about 120 s of 1x game time.
 budgetSeconds = 2700
 
