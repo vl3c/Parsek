@@ -336,6 +336,23 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal("first>later", Of(taken, later));
         }
 
+        // catches: a dropped stage that is drawn on its orbit until it is destroyed on a later day, called drawn when nothing of it may be.
+        [Fact]
+        public void AShipNothingTakesOn_WaitsUntilItLeavesTheWorld()
+        {
+            foreach (GameActionType row in new[] { GameActionType.VesselRecovered, GameActionType.VesselTerminated, GameActionType.VesselDestroyed })
+                foreach (bool stage in new[] { false, true })
+                {
+                    LoopFlight.ResetProduct();
+                    Recording rec = ShipRemovedLaterWaitsTests.RemovedLater(TerminalState.Orbiting, row, 5000.0);
+                    rec.IsDebris = stage;
+                    Recording stays = Flight("stays", 100, 200, TerminalState.Orbiting, ship: 8);
+                    Assert.Equal((rec, 5000.0), Assert.Single(GhostExpectations.LeavingOf(new[] { stays, rec })));
+                }
+            LoopFlight.ResetProduct();
+            Assert.Empty(GhostExpectations.LeavingOf(new[] { ShipRemovedLaterWaitsTests.RemovedLater(TerminalState.SubOrbital, GameActionType.VesselTerminated, 5000.0) }));
+        }
+
         // catches: a rover that another mission's rover docks with later, called wrongly drawn while it waits, and not missed when it is gone.
         [Fact]
         public void AShipWaits_ForARecordingOfAnotherMission()

@@ -91,6 +91,10 @@ namespace Parsek.Tests.LoopRules
             using (LoopWorld world = LoopWorld.From(Bodies(rows)))
             {
                 CareerLoopSweepTests.Load(save, world, out _, treePrefix);
+                // It says on which day a ship left the world. A save of an older build may have none.
+                string ledger = Path.Combine(save, "Parsek", "GameState", "ledger.pgld");
+                if (File.Exists(ledger) && !Ledger.LoadFromFile(ledger))
+                    throw new InvalidDataException("the ledger of the save could not be read: " + ledger);
                 RecordingTree tree = RecordingStore.CommittedTrees.Single(t => t.Id.StartsWith(treePrefix, StringComparison.Ordinal));
                 WriteFromStore(world, rows, tree.Id, to);
             }
@@ -328,17 +332,45 @@ namespace Parsek.Tests.LoopRules
                 to.WriteLine(line.End());
             }
             foreach ((Recording rec, Recording next) in Waits)
-                if (m.UT > rec.EndUT + 1e-5 && m.UT < next.StartUT - 1e-5 && Rest(rec, m.UT, out string on, out Vector3d stands))
+                if (m.UT < next.StartUT - 1e-5 && Resting(m, rec, next, out GhostSampleLog.Line line, out string on, out Vector3d stands))
                 {
-                    GhostSampleLog.Line line = new GhostSampleLog.Line("rest").Put("n", m.Frame).Put("ut", m.UT, "F6").Put("id", rec.RecordingId).Put("next", next.RecordingId)
-                        .Put("ends", rec.TerminalStateValue.ToString());
+                    line.Put("next", next.RecordingId);
                     // Without the mark the game may put the real ship there instead of a ghost, unless the two are one mission.
                     if (rec.TreeId != next.TreeId && rec.TerminalSpawnSupersededByRecordingId == null)
                         line.Put("real", 1);
                     Put(line, "", on, stands);
                     to.WriteLine(line.End());
                 }
+            // Not asked for either: the game keeps no ghost whose orbit runs into the ground or the air.
+            foreach ((Recording rec, double until) in Leaving)
+                if (m.UT < until - 1e-5 && Resting(m, rec, null, out GhostSampleLog.Line line, out string on, out Vector3d stands))
+                {
+                    line.Put("until", until, "F3").Put("real", 1);
+                    Put(line, "", on, stands);
+                    to.WriteLine(line.End());
+                }
         }
+
+        private bool Resting(Moment m, Recording rec, Recording next, out GhostSampleLog.Line line, out string on, out Vector3d stands)
+        {
+            (line, on, stands) = (null, null, Vector3d.zero);
+            if (m.UT <= rec.EndUT + 1e-5 || !Rest(rec, next, m.UT, out on, out stands))
+                return false;
+            line = new GhostSampleLog.Line("rest").Put("n", m.Frame).Put("ut", m.UT, "F6").Put("id", rec.RecordingId).Put("ends", rec.TerminalStateValue.ToString());
+            return true;
+        }
+
+        // A ship nothing takes on, a dropped stage too, is drawn where it was left until the day it is recovered, terminated or destroyed.
+        private List<(Recording Rec, double Until)> Leaving
+            => leaving ?? (leaving = LeavingOf(recordings.Values.Except(Waits.Select(w => w.Rec))));
+        private List<(Recording Rec, double Until)> leaving;
+
+        internal static List<(Recording Rec, double Until)> LeavingOf(IEnumerable<Recording> all)
+            => all.Where(EndsStandingOrInOrbit).Select(r => (r, GhostPlaybackLogic.LeavesTheWorldLaterAtUT(r))).Where(l => !double.IsNaN(l.Item2)).ToList();
+
+        // The game keeps no other ending in sight: a stage that fell on is gone, not held in the air where its recording ended.
+        private static bool EndsStandingOrInOrbit(Recording r)
+            => r.TerminalStateValue == TerminalState.Landed || r.TerminalStateValue == TerminalState.Splashed || r.TerminalStateValue == TerminalState.Orbiting;
 
         // Between two flights a ship is drawn where it was left (route-and-loop-rules.md, "The ship is always drawn"): the recordings that
         // end with the ship standing or in orbit, each with the one that takes the same ship on, which may be of another mission.
@@ -354,7 +386,7 @@ namespace Parsek.Tests.LoopRules
                 && !VesselLaunchIdentity.GuidsConclusivelyDiffer(b.TargetVesselGuid, ship.RecordedVesselGuid));
             List<Recording> flown = all.Where(r => !r.IsDebris).ToList();
             var found = new List<(Recording, Recording)>();
-            foreach (Recording rec in flown.Where(r => r.TerminalStateValue == TerminalState.Landed || r.TerminalStateValue == TerminalState.Splashed || r.TerminalStateValue == TerminalState.Orbiting))
+            foreach (Recording rec in flown.Where(EndsStandingOrInOrbit))
             {
                 List<Recording> same = flown.Where(r => r != rec && (VesselLaunchIdentity.RecordingsShareLaunch(rec, r) || r.RecordingId == rec.TerminalSpawnSupersededByRecordingId || Joins(rec, r))).ToList();
                 // Two recordings of one ship at one time: one of them was flown again, and nothing here says which one counts.
@@ -370,7 +402,7 @@ namespace Parsek.Tests.LoopRules
         // Where a ship is after the end of its recording: on the ground where that ended, or on the orbit stored at its end, which the end
         // spawn would use. That is not always the last segment, and over weeks the two drift metres apart. Which one it is comes from the
         // product; where the ship is on it does not.
-        private bool Rest(Recording rec, double ut, out string body, out Vector3d at)
+        private bool Rest(Recording rec, Recording next, double ut, out string body, out Vector3d at)
         {
             if (rec.TerminalStateValue != TerminalState.Orbiting)
                 return Raw(rec, rec.EndUT, out body, out at, out _, out _);
@@ -380,7 +412,11 @@ namespace Parsek.Tests.LoopRules
                     && world.Has(chosen.bodyName) ? chosen : (OrbitSegment?)null;
             if (on == null)
                 return false;
-            (body, at) = (on.Value.bodyName, Ground(world, on.Value.bodyName, world.OrbitPos(on.Value, ut), ut));
+            Vector3d there = world.OrbitPos(on.Value, ut);
+            // As on an orbit inside a recording (Raw): the orbit is the way of the centre of mass, and the game draws the root part.
+            if (OrbitPointJoin.TryBuild(on.Value, new OrbitJoinRequest { Rec = rec, PastEnd = true, Next = next }, world.BridgeBodyOf, out OrbitPointJoin join) && join.Active)
+                there += OrbitPointJoin.ToFrame(join.OffsetAt(ut), there, world.OrbitVel(on.Value, ut));
+            (body, at) = (on.Value.bodyName, Ground(world, on.Value.bodyName, there, ut));
             return true;
         }
 
