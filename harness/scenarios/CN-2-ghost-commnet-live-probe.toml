@@ -96,8 +96,9 @@
 # cell cannot read green: its two cell tokens below print only after its assertions pass.
 #
 # 2026-12-31: THE TARGET MARKER CONSTITUENT (todo TARGET-MARKER-BESIDE-THE-HULL). One cell, category
-# `TargetMarker`: it sets one of the preset's drawn ghosts as the target and requires that the map vessel's
-# transform, which stock's marker, distance and navball read, stands on the hull's middle for 60 frames.
+# `TargetMarker`: it commits a made-up 23 m station 300 m ahead of DD1 (the preset's ghosts are too far off to be
+# drawn: the first flight, 2026-12-31_1318, skipped the cell), sets it as the target and requires that the map
+# vessel's transform, which stock's marker, distance and navball read, stays inside the drawn hull for 60 frames.
 
 schema = 1
 id = "CN-2-ghost-commnet-live-probe"
@@ -180,9 +181,9 @@ required  = [
   # Docking mode picked on the map clears stock's whole control lock stack; the watch goes
   # on, so its lock is back within a few frames (project review STA-2).
   "\\[WatchTest\\] WatchMapFocusRestore: docking mode on the map: mode=DOCKING watchLockRightAfter=False watchLockAfterFrames=True",
-  # The target marker of a replayed ship (todo TARGET-MARKER-BESIDE-THE-HULL): on the middle of its hull,
-  # set 12 m from its root for the cell, where stock reads it too, with the map icon still on the orbit.
-  "\\[TestRunner\\] TargetMarkerOnHull: ghost='Ghost: CN [A-Za-z ]+' frames=60 worstOffHullM=0\\.[0-4][0-9] worstStockOffHullM=[0-3]\\.[0-9]+ iconOffOrbitM=0\\.[0-4][0-9] markerOffOrbitM=1[0-9]\\.[0-9]",
+  # The target marker of a replayed ship (todo TARGET-MARKER-BESIDE-THE-HULL): inside the hull of the cell's own
+  # 23 m station, away from its root part, where stock reads it too, with the map icon still on the orbit.
+  "\\[TestRunner\\] TargetMarkerOnHull: ghost='Ghost: ParsekTestStation-marker' frames=60 insideHull=60 worstOffHullM=0\\.[0-4][0-9] worstStockOffHullM=[0-3]\\.[0-9]+ iconOffOrbitM=0\\.[0-4][0-9] markerFromRootM=([7-9]|1[0-9])\\.[0-9] markerOffOrbitM=[0-9]+\\.[0-9]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
