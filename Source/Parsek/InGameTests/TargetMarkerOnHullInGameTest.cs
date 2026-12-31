@@ -17,6 +17,8 @@ namespace Parsek.InGameTests
         private const float WaitSeconds = 30f;
         private const int Frames = 60;
         private const double OnHullMeters = 0.5, OnOrbitMeters = 0.5, FromRootMeters = 7.0;
+        // The station's centre of mass is the middle of its length, the marker the middle of its parts, 2 m lower.
+        private const double HullOffOrbitMeters = 4.0;
         // Stock may read the place of the frame before.
         private const double StockMeters = 4.0;
 
@@ -80,6 +82,7 @@ namespace Parsek.InGameTests
                 InGameAssert.IsLessThan(worstOrbit, OnOrbitMeters, "the map icon left the orbit");
                 InGameAssert.IsTrue(leastFromRoot > FromRootMeters,
                     "the marker sits at the root part, not in the middle: " + leastFromRoot.ToString("F1", ic) + " m");
+                InGameAssert.IsLessThan(markerOffOrbit, HullOffOrbitMeters, "the hull is drawn beside its orbit in mid-coast");
             }
             finally
             {

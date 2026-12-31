@@ -463,6 +463,59 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("Attitude seam: watch handoff from=recA to=recB"));
         }
 
+        // ---------------- the centre of mass a turn is about ----------------
+
+        [Fact]
+        public void MassCentre_OfACoast_IsKeptForTheTurnThatGoesOnAfterIt()
+        {
+            var seams = new GhostAttitudeSeams();
+            var centre = new Vector3(0f, -11f, 0f);
+            GhostAttitudeFrame At(int i, bool coast)
+            {
+                GhostAttitudeFrame f = Frame(7, coast, coast ? AlignedRot : RecordedRot, i * 0.1, i * 0.1f, i, Pos(i * 0.1));
+                f.MassCentre = coast ? centre : (Vector3?)null;
+                return f;
+            }
+            foreach (int i in new[] { 0, 1, 2, 3 })
+            {
+                seams.BeginFrame(0, i * 0.1f);
+                GhostAttitudeFrame f = At(i, coast: i == 1 || i == 2);
+                Quaternion shown = seams.Resolve(f);
+                AssertVector(i == 0 ? Vector3.zero : centre, seams.MassCentreOf(f));
+                if (i == 3)
+                    Assert.True(TrajectoryMath.ComputeQuaternionAngleDegrees(shown, RecordedRot) > 1f, "still turning");
+            }
+            // Hidden for a while: it starts over.
+            GhostAttitudeFrame later = At(400, coast: false);
+            seams.Resolve(later);
+            AssertVector(Vector3.zero, seams.MassCentreOf(later));
+        }
+
+        [Theory]
+        [InlineData(5u, true)]
+        [InlineData(6u, false)]
+        [InlineData(0u, false)]
+        public void MassCentre_GoesOverWithTheWatch_OnlyToAGhostWithTheSameRootPart(uint nextRoot, bool goesOver)
+        {
+            var seams = new GhostAttitudeSeams();
+            var centre = new Vector3(0f, -11f, 0f);
+            for (int i = 0; i < 5; i++)
+            {
+                seams.BeginFrame(1, i * 0.1f);
+                GhostAttitudeFrame a = Frame(1, true, AlignedRot, i * 0.1, i * 0.1f, i, Pos(i * 0.1), watched: true);
+                a.MassCentre = centre;
+                a.RootPart = 5u;
+                seams.Resolve(a);
+                seams.MassCentreOf(a);
+            }
+            seams.BeginFrame(2, 0.5f);
+            GhostAttitudeFrame b = Frame(2, false, RecordedRot, 0.5, 0.5f, 5, Pos(0.5), watched: true, rec: "recB");
+            b.RootPart = nextRoot;
+            Quaternion shown = seams.Resolve(b);
+            Assert.True(TrajectoryMath.ComputeQuaternionAngleDegrees(shown, AlignedRot) < 1f, "turns on from the ghost before it");
+            AssertVector(goesOver ? centre : Vector3.zero, seams.MassCentreOf(b));
+        }
+
         private static void AssertVector(Vector3 expected, Vector3 actual, float tolerance = 1e-3f)
         {
             Assert.True((expected - actual).magnitude < tolerance,
