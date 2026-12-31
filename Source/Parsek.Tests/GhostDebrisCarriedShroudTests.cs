@@ -150,7 +150,7 @@ namespace Parsek.Tests
             hidden[0] = WithJettisonModule(Part("liquidEngine2-2.v2", EnginePid, "0,0,0", "0,0,0,1",
                 "top, -1", "bottom, 1"), hideOverride: true);
             Assert.Equal(0u, Resolve(hidden, Pids(DecouplerPid), out string r3));
-            Assert.Equal("hidden-at-start-HideOverride", r3);
+            Assert.Equal("owner-jettisoned", r3);
         }
 
         [Fact]
