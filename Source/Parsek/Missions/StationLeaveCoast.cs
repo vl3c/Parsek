@@ -18,7 +18,7 @@ namespace Parsek
     /// Frame: the stored element frame about the UNTURNED planet, as the recording has it. A list of orbits that a
     /// launch already hands out turned is told by its first coast, and gets the aimed ones turned alike. Pure.
     /// </summary>
-    internal sealed class StationLeaveCoast
+    internal sealed class StationLeaveCoast : LaunchPathChange
     {
         // An orbit that is the recorded one turned, up to rounding.
         private const double SameShapeMeters = 5.0;
@@ -168,7 +168,7 @@ namespace Parsek
         {
             slide = null;
             why = "something leaves it, or it waits, too soon";
-            double until = Math.Min(ask.UntilUT, ask.EndUT + StationApproachCoast.SlideSecondsFor(gap));
+            double until = Math.Min(LastRoundTheBody(ask), ask.EndUT + StationApproachCoast.SlideSecondsFor(gap));
             if (!(until - ask.EndUT >= StationApproachCoast.ShortestCoastSeconds))
                 return false;
             LeaveAsk of = ask;
@@ -188,6 +188,16 @@ namespace Parsek
             }
             slide = new StationLeaveCoast(ask, legs, false, StationApproachCoast.SlideSpeed(gap, until - ask.EndUT), until);
             return true;
+        }
+
+        // The path is slid round the body the station goes round, so the ship is back on it before it leaves that body.
+        private static double LastRoundTheBody(in LeaveAsk ask)
+        {
+            double leaves = ask.UntilUT;
+            foreach (OrbitSegment s in ask.Orbits)
+                if (s.startUT > ask.EndUT && !string.Equals(s.bodyName, ask.Body.BodyName, StringComparison.Ordinal))
+                    leaves = Math.Min(leaves, s.startUT);
+            return leaves;
         }
 
         // A station on a stretched orbit that the launch meets at another place of it leaves the ship an orbit stretched another
@@ -317,7 +327,7 @@ namespace Parsek
 
         // How far q, w is from being p, v turned, as a part of what is allowed; 1 where it is not. A piece a metre higher
         // is within the limits too, but turned onto it the ship would start as far ahead or behind as its laps left it.
-        private static double Mismatch(Vector3d p, Vector3d v, Vector3d q, Vector3d w)
+        internal static double Mismatch(Vector3d p, Vector3d v, Vector3d q, Vector3d w)
         {
             double miss = Math.Max(Math.Abs(p.magnitude - q.magnitude) / SameShapeMeters, Math.Abs(v.magnitude - w.magnitude) / SameShapeMetersPerSecond);
             if (!IsSamePlace(p, v, q, w))
@@ -325,40 +335,14 @@ namespace Parsek
             return miss < 1.0 ? miss : 1.0;
         }
 
-        private static bool IsSamePlace(Vector3d p, Vector3d v, Vector3d q, Vector3d w)
+        internal static bool IsSamePlace(Vector3d p, Vector3d v, Vector3d q, Vector3d w)
             => (p - q).magnitude < SameShapeMeters && (v - w).magnitude < SameShapeMetersPerSecond;
-
-        private static readonly TrajectoryMath.AxisTurn NoTurn = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), 0.0);
 
         // ------------------------------------------------------------------ what the launch draws
 
-        // One answer per list, so that every reader of a frame gets the same object.
-        private readonly List<KeyValuePair<List<OrbitSegment>, List<OrbitSegment>>> orbitsMade =
-            new List<KeyValuePair<List<OrbitSegment>, List<OrbitSegment>>>();
-        private const int ListsKept = 6;
-
-        /// <summary><paramref name="drawn"/>, the orbits a launch flies (turned or not), with the aimed coasts in them; the
-        /// list itself when it does not fly the coast they start with, or has them already.</summary>
-        internal List<OrbitSegment> OrbitsOf(List<OrbitSegment> drawn)
-        {
-            if (drawn == null || drawn.Count == 0)
-                return drawn;
-            foreach (KeyValuePair<List<OrbitSegment>, List<OrbitSegment>> made in orbitsMade)
-                if (ReferenceEquals(made.Key, drawn) || ReferenceEquals(made.Value, drawn))
-                    return made.Value;
-            List<OrbitSegment> now = drawn;
-            if (TryTurnOf(drawn, out TrajectoryMath.AxisTurn turn))
-            {
-                now = AimedCoast.Replace(drawn, AimedOrbits(turn, drawn), ask.EndUT, double.PositiveInfinity);
-                DrawnTail tail = DrawnTail.In(drawn);
-                if (tail != null)
-                    DrawnTail.Name(now, tail);
-            }
-            if (orbitsMade.Count >= ListsKept)
-                orbitsMade.RemoveAt(0);
-            orbitsMade.Add(new KeyValuePair<List<OrbitSegment>, List<OrbitSegment>>(drawn, now));
-            return now;
-        }
+        protected override List<OrbitSegment> Changed(List<OrbitSegment> drawn)
+            => TryTurnOf(drawn, out TrajectoryMath.AxisTurn turn)
+                ? AimedCoast.Replace(drawn, AimedOrbits(turn, drawn), ask.EndUT, double.PositiveInfinity) : null;
 
         private bool TryTurnOf(List<OrbitSegment> drawn, out TrajectoryMath.AxisTurn turn)
         {
@@ -393,87 +377,17 @@ namespace Parsek
             return orbits;
         }
 
-        private List<OrbitSegment> with, withCoasts;
-
-        /// <summary>The aimed coasts of the list <see cref="OrbitsOf"/> gives for <paramref name="drawn"/>, behind
-        /// <paramref name="others"/>, those aimed for another reason (null for none).</summary>
-        internal List<OrbitSegment> CoastsWith(List<OrbitSegment> others, List<OrbitSegment> drawn)
+        protected override List<OrbitSegment> OwnCoasts(List<OrbitSegment> drawn)
         {
-            if (withCoasts == null || !ReferenceEquals(with, others))
-            {
-                TryTurnOf(drawn, out TrajectoryMath.AxisTurn turn);
-                withCoasts = new List<OrbitSegment>(others ?? new List<OrbitSegment>());
-                withCoasts.AddRange(AimedOrbits(turn, drawn));
-                with = others;
-            }
-            return withCoasts;
+            TryTurnOf(drawn, out TrajectoryMath.AxisTurn turn);
+            return AimedOrbits(turn, drawn);
         }
 
-        /// <summary>Names the aimed coasts for a cache of what is made from them.</summary>
-        internal ulong Digest => unchecked((ulong)pathKey) | 1UL;
-
-        private IPlaybackTrajectory trajectoryOf, trajectory;
-
-        /// <summary><paramref name="flown"/>, the ship's recording as a launch flies it without this, or itself.</summary>
-        internal IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory flown)
-        {
-            if (flown == null)
-                return null;
-            if (!ReferenceEquals(flown, trajectoryOf) && !ReferenceEquals(flown, trajectory))
-            {
-                trajectory = Make(flown);
-                trajectoryOf = flown;
-            }
-            return trajectory;
-        }
-
-        private IPlaybackTrajectory Make(IPlaybackTrajectory flown)
-        {
-            List<OrbitSegment> orbits = OrbitsOf(flown.OrbitSegments);
-            if (ReferenceEquals(orbits, flown.OrbitSegments))
-                return flown;
-            // The launch side is drawn from the recording inside it.
-            if (flown is Reaim.ReaimedTrajectory window)
-                return window.WithLeave(Make(window.Inner), orbits);
-            Place(flown.TrackSections, flown.Points, flown.OrbitSegments, out List<TrackSection> sections, out List<TrajectoryPoint> points);
-            return new Reaim.ReaimedPieceTrajectory(flown, new Reaim.OrbitArrivalTurn.TurnedPieceSurface
-            {
-                Segments = orbits, Sections = sections, Points = points, TerminalTurn = NoTurn,
-            }, 0.0, Reaim.ReaimedPieceTrajectory.TurnedConicBodiesOf(flown))
-            {
-                CoastBridges = CoastBridgePlayback.Bridges(flown), WithoutLeave = flown, LeftOn = OrbitAcrossShortHole.LeftOnOf(flown),
-            };
-        }
-
-        /// <summary>What <see cref="TrajectoryOf"/> was made from; any other trajectory as it is.</summary>
-        internal static IPlaybackTrajectory Without(IPlaybackTrajectory drawn)
-            => drawn is Reaim.ReaimedTrajectory window ? window.WithoutLeave ?? drawn
-                : drawn is Reaim.ReaimedPieceTrajectory piece ? piece.WithoutLeave ?? drawn : drawn;
-
-        private readonly UnrecordedCoastBridgeCache bridges = new UnrecordedCoastBridgeCache();
-        private object viewSectionsOf, viewPointsOf;
-        private List<TrackSection> viewSections;
-        private List<TrajectoryPoint> viewPoints;
-
-        /// <summary><paramref name="flown"/>, the map's view of <paramref name="recorded"/> on a launch, with this.</summary>
-        internal Recording ViewOf(Recording recorded, Recording flown)
-        {
-            List<OrbitSegment> orbits = OrbitsOf(flown.OrbitSegments);
-            if (ReferenceEquals(orbits, flown.OrbitSegments))
-                return flown;
-            if (!ReferenceEquals(viewSectionsOf, flown.TrackSections) || !ReferenceEquals(viewPointsOf, flown.Points))
-            {
-                Place(flown.TrackSections, flown.Points, flown.OrbitSegments, out viewSections, out viewPoints);
-                viewSectionsOf = flown.TrackSections;
-                viewPointsOf = flown.Points;
-            }
-            return recorded.CreateReadViewWithPath(viewPoints ?? flown.Points, orbits, viewSections ?? flown.TrackSections, bridges,
-                unchecked(flown.ViewPathKey * 1000003L ^ pathKey) | 1L, flown.ViewLeftOn);
-        }
+        protected override long PathKey => pathKey;
 
         // ------------------------------------------------------------------ the samples
 
-        private void Place(
+        protected override void Place(
             List<TrackSection> flown, List<TrajectoryPoint> flat, List<OrbitSegment> orbits,
             out List<TrackSection> sections, out List<TrajectoryPoint> points)
         {
@@ -528,7 +442,7 @@ namespace Parsek
             => s.referenceFrame == ReferenceFrame.Relative ? s.bodyFixedFrames
                 : s.referenceFrame == ReferenceFrame.Absolute ? s.frames : null;
 
-        private static Vector3d Lift(TrajectoryPoint p, in BodyRotation body) => TrajectoryMath.BoundaryFrame.BodyFixedCartesian(
+        internal static Vector3d Lift(TrajectoryPoint p, in BodyRotation body) => TrajectoryMath.BoundaryFrame.BodyFixedCartesian(
             p.latitude, p.longitude + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body, p.ut), p.altitude, body.Radius);
 
         private List<TrajectoryPoint> Place(

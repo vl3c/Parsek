@@ -22,6 +22,7 @@ call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
+call MissionLoopUnitBuilder.ForgetDrawnUnits
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 call SidecarLockRetry.BeginScope
@@ -76,6 +77,8 @@ phase alarm-ships-load
 call ParsekScenario.LoadAlarmShips
 phase damaged-ships-load
 call ParsekScenario.LoadDamagedShips
+phase loop-runs-load
+call ParsekScenario.LoadLoopRuns
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -235,6 +238,7 @@ call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
+call MissionLoopUnitBuilder.ForgetDrawnUnits
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 call SidecarLockRetry.BeginScope
@@ -286,6 +290,8 @@ phase alarm-ships-load
 call ParsekScenario.LoadAlarmShips
 phase damaged-ships-load
 call ParsekScenario.LoadDamagedShips
+phase loop-runs-load
+call ParsekScenario.LoadLoopRuns
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -358,6 +364,7 @@ call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
+call MissionLoopUnitBuilder.ForgetDrawnUnits
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 call SidecarLockRetry.BeginScope
@@ -410,6 +417,8 @@ phase alarm-ships-load
 call ParsekScenario.LoadAlarmShips
 phase damaged-ships-load
 call ParsekScenario.LoadDamagedShips
+phase loop-runs-load
+call ParsekScenario.LoadLoopRuns
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -551,6 +560,7 @@ call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
+call MissionLoopUnitBuilder.ForgetDrawnUnits
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 call SidecarLockRetry.BeginScope
@@ -603,6 +613,8 @@ phase alarm-ships-load
 call ParsekScenario.LoadAlarmShips
 phase damaged-ships-load
 call ParsekScenario.LoadDamagedShips
+phase loop-runs-load
+call ParsekScenario.LoadLoopRuns
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -749,6 +761,7 @@ call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
+call MissionLoopUnitBuilder.ForgetDrawnUnits
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 call SidecarLockRetry.BeginScope
@@ -799,6 +812,8 @@ phase alarm-ships-load
 call ParsekScenario.LoadAlarmShips
 phase damaged-ships-load
 call ParsekScenario.LoadDamagedShips
+phase loop-runs-load
+call ParsekScenario.LoadLoopRuns
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -959,6 +974,7 @@ call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
+call MissionLoopUnitBuilder.ForgetDrawnUnits
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 call SidecarLockRetry.BeginScope
@@ -1009,6 +1025,8 @@ phase alarm-ships-load
 call ParsekScenario.LoadAlarmShips
 phase damaged-ships-load
 call ParsekScenario.LoadDamagedShips
+phase loop-runs-load
+call ParsekScenario.LoadLoopRuns
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -1153,6 +1171,7 @@ call DiagnosticsState.ResetSessionCounters
 call IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
+call MissionLoopUnitBuilder.ForgetDrawnUnits
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
 call SidecarLockRetry.BeginScope
@@ -1203,6 +1222,8 @@ phase alarm-ships-load
 call ParsekScenario.LoadAlarmShips
 phase damaged-ships-load
 call ParsekScenario.LoadDamagedShips
+phase loop-runs-load
+call ParsekScenario.LoadLoopRuns
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over

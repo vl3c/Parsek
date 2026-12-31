@@ -94,7 +94,7 @@ namespace Parsek
                 return rec;
             Recording aimed = TryGetAimedLaunch(unit, liveUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out _)
                 ? aim.DrawnRecording(rec, offsetSeconds) : rec;
-            aimed = LeaveOf(units, memberIndex, liveUT, copyCycle)?.ViewOf(rec, aimed) ?? aimed;
+            aimed = PathChangeOf(units, memberIndex, liveUT, copyCycle)?.ViewOf(rec, aimed) ?? aimed;
             return units.BesideStations?.Drawn(units, memberIndex, unit, rec, aimed, liveUT, copyCycle, headUT) ?? aimed;
         }
 
@@ -110,7 +110,7 @@ namespace Parsek
         internal static IPlaybackTrajectory RecordedOfAimedLaunch(
             LoopUnitSet units, int memberIndex, IPlaybackTrajectory slotTrajectory)
             => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit) && AimsEachLaunch(unit)
-                ? Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(slotTrajectory) : StationLeaveCoast.Without(slotTrajectory);
+                ? Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(slotTrajectory) : LaunchPathChange.Without(slotTrajectory);
 
         /// <summary>True when the unit's launches have orbits of their own: what is drawn is not measured
         /// against the recorded ones.</summary>
@@ -123,7 +123,7 @@ namespace Parsek
 
         internal static bool DrawsOwnOrbits(LoopUnitSet units, int memberIndex)
             => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit)
-                && (DrawsOwnOrbits(unit) || units.BesideStations?.LeavesAStation(memberIndex) == true);
+                && (DrawsOwnOrbits(unit) || units.BesideStations?.LeavesAStation(memberIndex) == true || units.BesideStations?.GoesOver(memberIndex) == true);
 
         /// <summary>
         /// Puts the aimed coasts of the launch in the air into <paramref name="trajectories"/>, for the

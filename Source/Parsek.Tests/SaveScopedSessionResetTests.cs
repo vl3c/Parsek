@@ -568,6 +568,12 @@ namespace Parsek.Tests
             // The alarm ships' Save cell: Replace(LoadFrom(node)).
             [typeof(DamagedShips)] = () => DamagedShips.Replace(
                 DamagedShips.LoadFrom(EmptyScenarioNode()), "load Cold"),
+            // The loop runs' Save cell, and what OnLoad forgets before it.
+            [typeof(MissionLoopUnitBuilder)] = () =>
+            {
+                MissionLoopUnitBuilder.ForgetDrawnUnits();
+                MissionLoopUnitBuilder.LoadRuns(EmptyScenarioNode());
+            },
             [typeof(AlarmShipLinks)] = () => AlarmShipLinks.Replace(
                 AlarmShipLinks.LoadFrom(EmptyScenarioNode()), "load Cold"),
             // The unrecorded departures' Save cell, in the Cold flow: Replace(LoadFrom(node)).

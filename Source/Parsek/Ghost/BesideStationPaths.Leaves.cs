@@ -82,7 +82,7 @@ namespace Parsek
         /// How launch <paramref name="copyCycle"/> (or the primary's at <paramref name="liveUT"/>) of row
         /// <paramref name="index"/> leaves the station its recording starts beside, or null when it goes over to its own
         /// path beside it (<see cref="StationLeaveBlend"/>). The same object for the same launch. A copy with a clock of
-        /// its own, and a flight whose every launch has a path of its own, have none.
+        /// its own has none.
         /// </summary>
         internal StationLeaveCoast LeaveOf(
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, double liveUT, long copyCycle)
@@ -107,7 +107,7 @@ namespace Parsek
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, double liveUT, long copyCycle)
         {
             // What is asked for while one is aimed is the path without it.
-            if (aiming || !LeavesAStation(index) || unit.DrawsEachLaunch || GhostPlaybackLogic.UnitMemberOverlaps(unit))
+            if (aiming || !LeavesAStation(index) || GhostPlaybackLogic.UnitMemberOverlaps(unit))
                 return null;
             long cycle = copyCycle;
             if (cycle == GhostPlaybackLogic.PrimaryCopyCycle
@@ -254,6 +254,9 @@ namespace Parsek
                 last = stretch.Pieces.Find(p => wait.AtUT >= p.StartUT && wait.AtUT <= p.EndUT) ?? last;
             else
                 return "it waits beside the station";
+            // Aimed at the station itself, which it does not have at its recorded place.
+            if (unit.PathOf(cycle)?.IsAimedAtStation(last.Sections[last.Index].bodyFixedFrames[0].bodyName, stretch.EndUT) == true)
+                return "the launch's own path is beside the station";
             Setting s = Read(units, index, unit, rec, last, liveUT: stretch.EndUT + offset, atUT: times?[1] ?? wait.AtUT - BeforeCirclingSeconds, offset: offset,
                 copy: false, before: null);
             leave.Rotation = s.Rotation;
@@ -380,7 +383,9 @@ namespace Parsek
             offset = double.NaN;
             using (ParsekLog.SuppressScope())
             {
-                double lo = launchUT, step = Math.Max(1.0, ut - unit.SpanStartUT), hi = launchUT;
+                double lo = launchUT, step = Math.Max(1.0, ut - unit.SpanStartUT), hi = EndOfRun(unit, cycle) - SameClockSeconds;
+                if (!(hi > launchUT) || double.IsInfinity(hi))
+                    hi = launchUT;
                 for (int i = 0; !IsReached(unit, cycle, hi, ut); i++)
                 {
                     if (i >= 60)
@@ -408,8 +413,17 @@ namespace Parsek
         private static bool IsReached(in GhostPlaybackLogic.LoopUnit unit, long cycle, double liveUT, double ut)
             => GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT, out double at, out long of) && (of > cycle || (of == cycle && at >= ut));
 
+        // No clock is asked past it for what is in the run: where the launches are searched for, the one after them takes seconds to find.
+        private static double EndOfRun(in GhostPlaybackLogic.LoopUnit unit, long cycle)
+        {
+            double end = unit.Launches.EndUT(cycle), last = unit.Launches.FlightEndUT(cycle);
+            return !double.IsInfinity(last) && last > end ? last : end;
+        }
+
         private static bool KeepsTheClock(in GhostPlaybackLogic.LoopUnit unit, long cycle, double ut, double offset)
         {
+            if (ut + offset > EndOfRun(unit, cycle) + SameClockSeconds)
+                return false;
             using (ParsekLog.SuppressScope())
                 return GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut + offset, out double at, out long of) && of == cycle
                     && Math.Abs(at - ut) <= SameClockSeconds;

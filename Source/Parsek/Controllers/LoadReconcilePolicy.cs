@@ -118,6 +118,9 @@ namespace Parsek
         /// crew or a command part stands, and which parts of the world those pieces are (flight
         /// recorder design 12.9.6), saved in the PARSEK node.</summary>
         DamagedShips,
+        /// <summary><c>MissionLoopUnitBuilder.SaveRuns</c>: by what the looped and supply ships on their way
+        /// are timed where a station has moved since, saved in the PARSEK node.</summary>
+        LoopRuns,
         /// <summary><c>UnrecordedDepartures</c>: when vessels no recording covers left the world
         /// (recovered, terminated, destroyed), so a restored world that still holds one never
         /// pays it twice (todo REWIND-RESTORED-WORLD-PHASE-3 part B), saved in the PARSEK
@@ -601,6 +604,7 @@ namespace Parsek
                 case LoadStateCategory.RescueAcceptDeferrals:
                 case LoadStateCategory.AlarmShips:
                 case LoadStateCategory.DamagedShips:
+                case LoadStateCategory.LoopRuns:
                     return true;
                 case LoadStateCategory.UntaggedLedgerRowsAfterCutoff:
                 case LoadStateCategory.PendingScience:
@@ -678,6 +682,7 @@ namespace Parsek
                 case LoadStateCategory.RescueAcceptDeferrals: return DecideRescueAcceptDeferrals(kind);
                 case LoadStateCategory.AlarmShips: return DecideAlarmShips(kind);
                 case LoadStateCategory.DamagedShips: return DecideDamagedShips(kind);
+                case LoadStateCategory.LoopRuns: return DecideLoopRuns(kind);
                 case LoadStateCategory.UnrecordedDepartures: return DecideUnrecordedDepartures(kind);
                 case LoadStateCategory.RestoredWorldCarry: return DecideRestoredWorldCarry(kind);
                 case LoadStateCategory.LiveOnlyLedgerRows: return DecideLiveOnlyLedgerRows(kind);
@@ -1724,6 +1729,30 @@ namespace Parsek
                 case LoadKind.DiscardReFly:
                     return Today(LoadReconcileAction.Save, DamagedShipsFromSave
                         + "; RevertInterceptor.SpliceLiveParsekScenarioNode keeps the landed file's rows");
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string LoopRunsFromSave =
+            "ParsekScenario.LoadLoopRuns -> MissionLoopUnitBuilder.LoadRuns hands on the loaded node's LOOP_RUNS: "
+            + "the ships on their way at the save's own UT, taken up by the first build of each mission, and by none "
+            + "while the clock is further back than that";
+
+        // They are ships of the time of the save, so they come from the file the clock comes from, on every kind.
+        private static LoadReconcileDecision DecideLoopRuns(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                case LoadKind.ReFlyStart:
+                case LoadKind.StockRevert:
+                case LoadKind.QuickloadFlight:
+                case LoadKind.InSessionOther:
+                    return Today(LoadReconcileAction.Save, LoopRunsFromSave);
+                case LoadKind.PlainRewind:
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.Save, LoopRunsFromSave
+                        + "; the landed file's are of a later UT, so none is taken up");
             }
             throw UnknownKind(kind);
         }

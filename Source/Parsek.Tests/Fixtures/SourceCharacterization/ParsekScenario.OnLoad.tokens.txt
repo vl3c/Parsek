@@ -54,6 +54,7 @@ C:DiagnosticsState.ResetSessionCounters
 C:IncompleteBallisticSceneExitFinalizer.ResetLifecycleDiagnostics
 C:StationLoopCancel.ResetForLoad
 C:StationLaunchCommitment.ResetForLoad
+C:MissionLoopUnitBuilder.ForgetDrawnUnits
 A:sw
 C:Stopwatch.StartNew
 A:ctx
@@ -194,6 +195,9 @@ C:LoadAlarmShips
 A:ctx.Phase
 S:"damaged-ships-load"
 C:LoadDamagedShips
+A:ctx.Phase
+S:"loop-runs-load"
+C:LoadLoopRuns
 A:ctx.Phase
 S:"rewind-point-carry-over"
 C:RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad

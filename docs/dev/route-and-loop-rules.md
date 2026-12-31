@@ -283,6 +283,13 @@ As built, farther than a push (`StationReach`, read once when the launches are w
 - Every dock of a flight gets its aimed coast, a later one too, and so does a dock back at a station the ship was at before.
 - **The slide.** Where no coast reaches the station the ship goes over to it in the last 5 minutes, at 30 m/s at most, so for more than some 5 km it starts earlier. Where less time is left since the ship's last burn or dock it
   is faster. The slide follows the planet round and never cuts through it. After an undock the ship goes back to its own path the same way, unless its first coast leads there.
+- **A ship on its way when its station is pushed** (built 2026-12-30, loops and routes). It keeps its launch and its docks. Where its path is another one by the station's new orbit, it goes over from where it is, bit by bit
+  round the body it circles, in 5 minutes or longer at 30 m/s at most, and is on the new path before its next burn or dock; with less than 10 s left it is there at once (`PathCrossOver`). A ship that waits on its way (for days at the edge of another planet's reach, or for its landing place) goes over along its orbit while it waits (where it waits for whole laps in the middle of a coast it keeps beside its new path until then, and goes over after); in its
+  last minutes before a dock it is drawn from the station itself, and nothing has to change. When the launches themselves change
+  (the station's lap is longer or shorter now, or a launch between planets moves by more than a minute while the ship is still at the planet it leaves) the ship finishes the run as it left, and the next ship leaves by the new orbit. A docked ship stays at the real station and leaves
+  from there. Between planets and on a tour, where no coast is aimed again on the way, a looped ship docks with a ghost of a station that is more than 50 km from its place when the ship leaves it.
+- **A save keeps the ships on their way** (built 2026-12-30): the orbits of the stations by which each one was timed, the launches that were announced, and how far it has gone over to a new path. So a load
+  or a trip to the main menu finds them where they were. After a load of an earlier save the clock is behind theirs, and none is taken up.
 - A pushed orbit is a little stretched and tilted. The rules for a round, level orbit (2% and 2 degrees, `LowOrbitWait`) allow for that much more, or a route to two stations round Duna would miss the second.
 - The paused message says how far off the station is and how far the ship can follow it: "(57 km off, the ship can follow it up to 13 km)".
 - Lanes LSD-3, LSD-5 and LSD-6 move their station by 60 km: a ship with a long coast reaches the 20 km they used before.
@@ -309,7 +316,7 @@ Worked out from that, case by case:
 | The player flew the station on, from the tip of its recording | Goes on with a ghost of the station, and shows the flight to its end, the way home too | Holds: the cargo would arrive where no station is |
 | The station was refuelled, extended or docked to a bigger ship, on the same orbit | Docks with the real one | Docks at the same part, on the bigger ship, and fills what it has now |
 | The station was destroyed or recovered | Goes on with the ghost | Stops there: no new target in orbit; on the ground a base within 100 m takes over |
-| The station is moved while a ship is on its way | Flies on, to the ghost | This run holds |
+| The station is moved while a ship is on its way | Within the limit it goes over to its new path and docks with the real one; beyond it flies on, to the ghost | The same within the limit; beyond it this run holds |
 | After a rewind to before the station's recording ends | The station is a ghost in the world as well. The loop starts again after its own flight has ended (09-24) | Holds until the station is real again, because until then nothing can take cargo |
 | Two stations, one moved and one not | The real one is timed, the other is a ghost | Holds |
 | Two real stations that never line up | The closest launch of 20 years, with the first one in place (12-24 11:15) | Turn, wait docked or circle, else the same (section 3) |
@@ -648,7 +655,7 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
   it docks. A supply route does the same when it brings its cargo to a base on the moon and comes back to that station.
 - When the station a ship is on its way to is moved, that ship flies on to the place it left for; the next launches go where the station is now.
   Built for loops (since 12-29 also when a push within the limit leaves the station in place but changes its lap, and with it the launches), and since 12-27 for routes between moons and between stations round one body (section 4), and since 12-29 for a route's ship between planets when the station it LEFT is moved. A station it is still to dock with at another planet it follows:
-  the way there is aimed at that station until the dock, so the drawn ship moves when the station does and still docks with it when the cargo is delivered.
+  the way there is aimed at that station until the dock, so the drawn ship goes over to the new way (since 12-30 without a step) and still docks with it when the cargo is delivered.
   A route's ship keeps the way it left on only until its next dock: docked it is at the real station, and leaves with it. It comes in at that real station, without a step, while that is up to
   50 km from the place it left for, which covers a nudge too small to hold the route; farther off it flies on to that place and is at the station from the dock on.
   A looped ship does the same since 2026-12-30 while the push is within the limit (point 5 of "The limit": it docks with the real station), except that farther off it docks with the ghost.

@@ -4283,8 +4283,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         # in knot_types.txt, type by type.
         cuts = self.model["knots"][0]["cuts"][:knot_types.PINNED_CUTS]
         self.assertEqual(
-            [cut["sink"] for cut in cuts], ["GhostPlaybackLogic", "ParsekFlight", "ParsekScenario", "RecordingTree"])
-        first, second, third, fourth = cuts
+            [cut["sink"] for cut in cuts], ["ParsekFlight", "GhostPlaybackLogic", "ParsekScenario", "MissionPeriodicity"])
+        second, first, third, fourth = cuts
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, first["droppedReferences"])
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
@@ -4296,8 +4296,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         self.assertEqual(
             fourth["droppedReferences"],
-            ["GroupHierarchyStore", "RecordingChainQueries", "RecordingStore", "RecordingTreeRecordCodec",
-             "SaveFormat", "TrajectoryTextSidecarCodec"])
+            ["CirclingDeparture", "LoopUnit", "MissionRelaunchSchedule", "OwnShips", "StationLadder", "StationLadderCoast",
+             "StationLegOn", "StationUndock", "TurnedAfterDock"])
 
     def test_cut_sequence_halves_the_largest_knot(self):
         # It did halve it until 2026-09-25. On 2026-11-01 the greedy cuts leave

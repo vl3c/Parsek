@@ -150,7 +150,7 @@ namespace Parsek
         private static bool DrawsOwnOrbits(in GhostPlaybackLogic.LoopUnit unit, string recId, double currentUT)
             => GhostPlaybackLogic.DrawsOwnOrbits(unit)
                 || (GhostMapPresence.TryGetCommittedRecordingById(recId, out int member, out _)
-                    && GhostMapPresence.LeaveOnTheMap(member, currentUT) != null);
+                    && GhostMapPresence.PathChangeOnTheMap(member, currentUT) != null);
 
         private void ObserveSeamCrossing(Vessel v, uint pid, int frame, double currentUT)
         {
@@ -202,7 +202,7 @@ namespace Parsek
                 OnConic = IsOnConic(placed, standIn, GhostMapPresence.IsIconSuppressed(pid),
                     ReadLineActive(v.orbitRenderer) == "True", fadedOut),
                 Reaimed = inUnit && unit.IsReaim,
-                Segments = GhostMapPresence.LeaveOnTheMap(member, currentUT)?.OrbitsOf(flown) ?? flown,
+                Segments = GhostMapPresence.PathChangeOnTheMap(member, currentUT)?.OrbitsOf(flown) ?? flown,
                 LaunchLegs = path != null,
             };
             SeamCrossings.Observe(inUnit && !GhostMapPresence.TryGetOverlapCycleForPid(pid, out int _, out long _)

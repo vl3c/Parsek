@@ -765,10 +765,11 @@ namespace Parsek
             mapLoopUnits = loopUnits;
         }
 
-        /// <summary>How the launch in the air of member <paramref name="index"/> leaves a real station, read from the units
+        /// <summary>What the launch in the air of member <paramref name="index"/> flies differently
+        /// (<see cref="BesideStationPaths.ChangeOf"/>), read from the units
         /// the scene seeds its conics with; null for none.</summary>
-        internal static StationLeaveCoast LeaveOnTheMap(int index, double liveUT)
-            => GhostPlaybackLogic.LeaveOf(mapLoopUnits, index, liveUT);
+        internal static LaunchPathChange PathChangeOnTheMap(int index, double liveUT)
+            => GhostPlaybackLogic.PathChangeOf(mapLoopUnits, index, liveUT);
 
         /// <summary>
         /// True where the map draws member <paramref name="index"/> on orbits made for its launch and not on the recorded
@@ -1506,19 +1507,25 @@ namespace Parsek
         /// </summary>
         internal static LoopTurnBack ResolveMapConicTurnBack(
             int index, OrbitSegment segment, double loopEpochShiftSeconds)
+            => mapLoopUnits == null || !LoopTurnBack.IsUsableOffset(loopEpochShiftSeconds) ? default(LoopTurnBack)
+                : ResolveMapConicTurnBack(index, segment, loopEpochShiftSeconds, mapLoopUnits, PlaybackRows.All, CurrentUTNow());
+
+        /// <summary>The same by other units and their rows (<paramref name="rows"/>), at <paramref name="liveUT"/>. Pure.</summary>
+        internal static LoopTurnBack ResolveMapConicTurnBack(
+            int index, OrbitSegment segment, double loopEpochShiftSeconds, GhostPlaybackLogic.LoopUnitSet units,
+            IReadOnlyList<Recording> rows, double liveUT)
         {
-            if (mapLoopUnits == null || !LoopTurnBack.IsUsableOffset(loopEpochShiftSeconds))
+            if (units == null || !LoopTurnBack.IsUsableOffset(loopEpochShiftSeconds))
                 return default(LoopTurnBack);
-            double liveUT = CurrentUTNow();
             LoopPathTurn pathTurn = GhostPlaybackLogic.UnitPathTurn(
-                index, PlaybackRows.All, mapLoopUnits,
-                GhostPlaybackLogic.LiveUTOfTheLaunchDrawn(index, mapLoopUnits, liveUT, liveUT - loopEpochShiftSeconds));
+                index, rows, units,
+                GhostPlaybackLogic.LiveUTOfTheLaunchDrawn(index, units, liveUT, liveUT - loopEpochShiftSeconds));
             double? conicsTurnFromUT = GhostPlaybackLogic.UnitConicsTurnFromUT(
-                index, PlaybackRows.All, mapLoopUnits);
+                index, rows, units);
             if (pathTurn == null && !(segment.startUT >= conicsTurnFromUT)
-                && (!segment.isPredicted || !mapLoopUnits.IsMember(index)))
+                && (!segment.isPredicted || !units.IsMember(index)))
                 return default(LoopTurnBack);
-            if (GhostPlaybackLogic.UnitDrawsEachLaunch(index, PlaybackRows.All, mapLoopUnits))
+            if (GhostPlaybackLogic.UnitDrawsEachLaunch(index, rows, units))
                 return new LoopTurnBack { ConicsTurned = true };
             return new LoopTurnBack
             {
@@ -1526,8 +1533,8 @@ namespace Parsek
                 PathTurn = pathTurn,
                 ConicsTurnFromUT = conicsTurnFromUT,
                 KnobShiftSeconds = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
-                    index, liveUT, liveUT - loopEpochShiftSeconds, mapLoopUnits),
-                PathWait = GhostPlaybackLogic.UnitPathWait(index, liveUT, liveUT - loopEpochShiftSeconds, mapLoopUnits),
+                    index, liveUT, liveUT - loopEpochShiftSeconds, units),
+                PathWait = GhostPlaybackLogic.UnitPathWait(index, liveUT, liveUT - loopEpochShiftSeconds, units),
             };
         }
 

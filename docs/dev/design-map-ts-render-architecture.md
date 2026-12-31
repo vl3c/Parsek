@@ -1032,7 +1032,7 @@ or `TracedPathTreatment`.
 - The marker rides the line via `GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline`
   when a leg drew, else the trajectory head. Line, icon and marker of a loop's or route's member all
   read `GhostPlaybackLogic.DrawnRecording`, never the committed recording: it holds the launch's aimed
-  path, its coast from a real station (`StationLeaveCoast`) and its stretches beside one (`BesideStationPaths`), so a surface that skips it
+  path, its coast from a real station (`StationLeaveCoast`), its way over to a new path after a push (`PathCrossOver`) and its stretches beside one (`BesideStationPaths`), so a surface that skips it
   leaves the others. The `IsIconSuppressed` / `ghostsWithSuppressedIcon`
   disjunct is the KEPT PERMANENT no-conic / suppressed-icon fallback (see the polyline entry).
 - A flight map vessel the no-segment arm keeps past its recorded segments is parked on its

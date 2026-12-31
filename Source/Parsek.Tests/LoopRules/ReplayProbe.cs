@@ -504,7 +504,7 @@ namespace Parsek.Tests.LoopRules
             }
             positioner.LiveAnchorPoseForTesting = null;
             if (s < 0 || sections[s].referenceFrame != ReferenceFrame.Relative
-                || GhostPlaybackLogic.DrawsFromOwnSamples(unit, rec, live, g.ReplayUT)
+                || GhostPlaybackLogic.DrawsFromOwnSamples(unit, rec, live, g.ReplayUT, units)
                 || (ReferenceEquals(sections, rec.TrackSections)
                     && ReadsItOverTheGround(ReaimedTrajectory.DrawnSourceAt(drawn, g.ReplayUT), s)))
                 return false; // laps on, it is drawn from its own body-fixed samples

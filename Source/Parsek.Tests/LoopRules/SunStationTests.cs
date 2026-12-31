@@ -257,10 +257,10 @@ namespace Parsek.Tests.LoopRules
         // The player pushed the station along its orbit while a ship is on its way to it.
         // catches: that ship put on another path in mid flight; and launches that miss the station from then on.
         [Theory]
-        [InlineData("to it", false)]
-        [InlineData("to it", true)]
-        [InlineData("to it and home", false)]
-        public void AStationPushedAlong_LeavesTheRunUnderWay_AndTheNextOneMeetsIt(string way, bool route)
+        [InlineData("to it", false, true)]
+        [InlineData("to it", true, false)]
+        [InlineData("to it and home", false, false)]
+        public void AStationPushedAlong_LeavesTheRunUnderWay_AndTheNextOneMeetsIt(string way, bool route, bool finishes)
         {
             LoopFlight f = Fly(way, route);
             double launch = LaunchTable.First(f.Unit, 2)[1].UT, now = launch + 0.3 * (f.Unit.SpanEndUT - f.Unit.SpanStartUT);
@@ -269,8 +269,11 @@ namespace Parsek.Tests.LoopRules
 
             LoopFlight after = Again(f, now);
 
-            Assert.Equal(launch, LaunchTable.First(after.Unit, 2)[1].UT, 3);
-            Assert.Same(path, after.Unit.PathOf(1));
+            // Its path was aimed at where the station was then, so a looped ship finishes that run with a ghost of it.
+            GhostPlaybackLogic.LoopUnit flying = after.Unit.EarlierRun?.Unit ?? after.Unit;
+            Assert.Equal(launch, LaunchTable.First(flying, 2)[1].UT, 3);
+            Assert.Same(path, flying.PathOf(1));
+            Assert.Equal(finishes, after.Unit.EarlierRun != null);
             AuditResult audit = Audit(after, 3);
             audit.Rows.RemoveAll(r => r.Launch < 2);
             Assert.NotEmpty(audit.Of(LoopEventKind.Dock));
