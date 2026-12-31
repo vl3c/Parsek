@@ -24,6 +24,8 @@ Not released yet.
   and after you merge a Re-Fly: a ghost until that flight takes it. (SECOND-REWIND-LOSES-HELD-SHIPS)
 - **No second copy of a ship appears where its older flight ends** when you rewound, flew the ship
   on and then merged both flights. (CUT-HELD-FLIGHT-SPAWNS-SECOND-SHIP)
+- **A ship Parsek put back is recovered on the record of its flight, and only once:** after a rewind
+  to before the recovery it waits as a ghost until then. (DESIGN-REVIEW-2026-12-23)
 - **Hiding a flight no longer hides the ship that waits for it:** the ship stays as a ghost until
   that flight begins. (HIDDEN-FLIGHT-HIDES-THE-WAITING-SHIP)
 - **A waiting ship keeps its map icon and orbit when another launch of the same craft ends** its

@@ -3844,13 +3844,15 @@ namespace Parsek
             return "chain-inactive";
         }
 
-        /// <summary>Does a hold's stand-in ghost draw the ship of this pid and launch now?</summary>
-        internal bool HoldGhostDraws(uint pid, string recordedGuid)
+        /// <summary>Does a hold's stand-in ghost draw the ship of this recording now, itself or as Parsek put it back?</summary>
+        internal bool HoldGhostDraws(Recording rec)
         {
-            return pid != 0 && claimedVesselHoldGhosts.TryGetValue(pid, out ParsekFlight.ClaimedVesselHoldGhostState s)
-                && !s.buildFailed
-                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(recordedGuid,
-                    host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
+            foreach (KeyValuePair<uint, ParsekFlight.ClaimedVesselHoldGhostState> kv in claimedVesselHoldGhosts)
+                if (!kv.Value.buildFailed && VesselLaunchIdentity.HeldShipIsRecordedShip(
+                        rec.VesselPersistentId, rec.RecordedVesselGuid, kv.Key,
+                        host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(kv.Key) : null))
+                    return true;
+            return false;
         }
 
         /// <summary>Does a ghost of the held ship's own recording draw it, inside its window or kept past its end?</summary>

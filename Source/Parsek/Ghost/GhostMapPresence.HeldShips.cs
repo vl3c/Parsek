@@ -209,8 +209,9 @@ namespace Parsek
             foreach (int row in shownRows)
             {
                 Recording rec = row >= 0 && row < rows.Count ? rows[row] : null;
-                if (rec != null && rec.VesselPersistentId == pid && !rec.LoopPlayback && !isLoopMember(row)
-                    && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(rec.RecordedVesselGuid, launchGuid))
+                if (rec != null && !rec.LoopPlayback && !isLoopMember(row)
+                    && VesselLaunchIdentity.HeldShipIsRecordedShip(
+                        rec.VesselPersistentId, rec.RecordedVesselGuid, pid, launchGuid))
                     return true;
             }
             return false;

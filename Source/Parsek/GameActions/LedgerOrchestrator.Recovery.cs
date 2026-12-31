@@ -1053,7 +1053,8 @@ namespace Parsek
         /// the recovering vessel's launch guid (<see cref="RecoveryPickPath.LaunchGuid"/>;
         /// names ignored, so a renamed vessel still reaches its own recordings and a
         /// same-name launch never enters); else (2) the recording a genuine Parsek spawn came
-        /// from, by its KSP-unique spawn pid (<see cref="RecoveryPickPath.SpawnPid"/>); else
+        /// from, by its KSP-unique spawn pid (<see cref="RecoveryPickPath.SpawnPid"/>) or, once a
+        /// rewind cleared that, by the spawn's link row (<see cref="RecoveryPickPath.SpawnLink"/>); else
         /// (3) the stage-1 name walk plus guid filter (<see cref="RecoveryPickPath.NameFallback"/>),
         /// for legacy id-less data and vessels no recording knows. The UT tiers below then
         /// choose the segment exactly as before, so chained segments of one launch still

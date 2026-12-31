@@ -1312,7 +1312,7 @@ namespace Parsek
                 return false;
             string why = evt.Flags.skipGhost || !rec.GhostVisible ? "its replay is not shown"
                 : GhostPlaybackLogic.RealVesselExistsForRecording(rec) ? "a real vessel of it is already there"
-                : host.PlaybackHost.HoldGhostDraws(rec.VesselPersistentId, rec.RecordedVesselGuid) ? "the stand-in ghost of the held ship draws it"
+                : host.PlaybackHost.HoldGhostDraws(rec) ? "the stand-in ghost of the held ship draws it"
                 : null;
             if (why == null)
                 return true;
@@ -1380,10 +1380,11 @@ namespace Parsek
             for (int i = 0; pid != 0 && i < committed.Count; i++)
             {
                 Recording rec = committed[i];
-                if (rec != null && rec.VesselPersistentId == pid && currentUT > rec.EndUT
-                    && !rec.LoopPlayback && !engine.IsLoopUnitMember(i)
+                if (rec != null && currentUT > rec.EndUT && !rec.LoopPlayback
                     && (onMap ? engine.HasGhost(i) : engine.HasActiveGhost(i))
-                    && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(rec.RecordedVesselGuid, launchGuid))
+                    && !engine.IsLoopUnitMember(i)
+                    && VesselLaunchIdentity.HeldShipIsRecordedShip(
+                        rec.VesselPersistentId, rec.RecordedVesselGuid, pid, launchGuid))
                     return true;
             }
             return false;
@@ -1713,7 +1714,7 @@ namespace Parsek
         /// </summary>
         private bool IsLeftToAHoldGhost(ContinuationCoast coast, Recording rec)
             => !GhostPlaybackEngine.HasLoadedGhostVisuals(coast.State) && rec != null
-                && host.PlaybackHost.HoldGhostDraws(rec.VesselPersistentId, rec.RecordedVesselGuid);
+                && host.PlaybackHost.HoldGhostDraws(rec);
 
         /// <summary>
         /// Is the coasting ghost's model there, built now when the ship has come within render range on its orbit?

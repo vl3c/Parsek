@@ -38,6 +38,14 @@ namespace Parsek
         /// craft-baked recorded pid, excluded).
         /// </summary>
         SpawnPid,
+
+        /// <summary>
+        /// Neither of the above, but the recovering vessel is a ship Parsek put back whose spawn
+        /// pid a rewind cleared: the link row of that spawn names the launch guid it was put back
+        /// for (<c>VesselLaunchIdentity.PutBackFromGuid</c>). The set is the recordings of that one
+        /// known guid, so the stage-2 refusal cannot fire here either.
+        /// </summary>
+        SpawnLink,
     }
 
     internal enum RecoveryPickTier
@@ -293,6 +301,7 @@ namespace Parsek
             {
                 case RecoveryPickPath.LaunchGuid: return "launch-guid";
                 case RecoveryPickPath.SpawnPid: return "spawn-pid";
+                case RecoveryPickPath.SpawnLink: return "spawn-link";
                 default: return "name-fallback";
             }
         }

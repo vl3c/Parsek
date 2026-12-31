@@ -1493,7 +1493,7 @@ namespace Parsek
         /// A chain-ghosted real vessel keeps its own node only while no committed recording
         /// of the same launch (baked pid AND a launch guid that does not conclusively differ,
         /// identity link rows read: a resumed spawn's recording keeps the guid from before the
-        /// spawn, its live vessel carries a fresh one) is already relaying, so one physical
+        /// spawn, its live vessel carries a fresh one; or the ship Parsek put back for it) is already relaying, so one physical
         /// vessel never counts twice.
         /// </summary>
         internal static bool ChainVesselCoveredByRecording(
@@ -1505,9 +1505,8 @@ namespace Parsek
             for (int i = 0; i < relayingRecordingIdentities.Count; i++)
             {
                 var id = relayingRecordingIdentities[i];
-                if (id.Key != chainPid) continue;
-                if (VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(id.Value, chainLaunchGuid)) continue;
-                return true;
+                if (VesselLaunchIdentity.HeldShipIsRecordedShip(id.Key, id.Value, chainPid, chainLaunchGuid))
+                    return true;
             }
             return false;
         }

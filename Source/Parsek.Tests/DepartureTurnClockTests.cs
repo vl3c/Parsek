@@ -742,7 +742,8 @@ namespace Parsek.Tests
             // 164 since rover-relay-c-parts-only (three drives and hops at home: neither).
             // 165 since rover-two-flights-unmarked (a rover that stands at home: neither).
             // 167 since dkn-dock-rewound (two ships that start in orbit: neither).
-            Assert.Equal("167 units, 19 pad-snapped (uniform 2), 10 held",
+            // 168 since put-back-pod-career (the Kerbal X splashdown flight at home: neither).
+            Assert.Equal("168 units, 19 pad-snapped (uniform 2), 10 held",
                 string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
             Assert.Equal(InPlaceFixture, string.Join(", ", inPlace));
             // The units that launch early and may not turn: DepartureHoldSeamTests flies each.
