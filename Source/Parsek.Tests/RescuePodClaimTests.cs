@@ -362,6 +362,33 @@ namespace Parsek.Tests
             Assert.Empty(RewindVesselHold.Holds);
         }
 
+        // A launch made while the pod waited for its first pickup, rewound after the hold moved on to the second:
+        // that world owes the first pickup, with both kerbals aboard.
+        [Fact]
+        public void CarryRescueHolds_TheLandedSaveOwesTheEarlierPickup_ItsHoldComesBack()
+        {
+            var movedOn = Hold(ReFlyInvokeHold.EvidenceRescue, 800, PodSnapshot());
+            var landed = Hold(ReFlyInvokeHold.EvidenceRescue, 500, PodSnapshot());
+            ConfigNode node = ParsekNodeWithHolds(movedOn);
+            Assert.Equal(1, RewindVesselHold.AddLandedRescueHolds(node, new List<RewindVesselHold.Hold> { landed, landed }));
+            Assert.Equal(0, RewindVesselHold.AddLandedRescueHolds(node, new List<RewindVesselHold.Hold> { landed }));
+            var memory = new List<RewindVesselHold.Hold> { movedOn };
+            List<RewindVesselHold.Hold> saved = RewindVesselHold.LoadFrom(node);
+
+            // The Discard of a Re-Fly knows its clock at the load.
+            Assert.Equal(500, Assert.Single(RewindVesselHold.CarryRescueHolds(memory, saved, 200)).Entry.FirstClaimUT);
+            Assert.Equal(800, Assert.Single(RewindVesselHold.CarryRescueHolds(memory, saved, 650)).Entry.FirstClaimUT);
+
+            // A plain rewind knows it only when it adds the carried holds to its own.
+            List<RewindVesselHold.Hold> carried = RewindVesselHold.CarryRescueHolds(memory, saved, double.NaN);
+            Assert.Equal(new double[] { 800, 500 }, carried.Select(h => h.Entry.FirstClaimUT).ToArray());
+            int added;
+            Assert.Equal(500, Assert.Single(RewindVesselHold.MergeCarriedRescueHolds(null, carried, 200, null, out added)).Entry.FirstClaimUT);
+            Assert.Equal(1, added);
+            Assert.Equal(800, Assert.Single(RewindVesselHold.MergeCarriedRescueHolds(null, carried, 650, null, out added)).Entry.FirstClaimUT);
+            Assert.Equal(1, added);
+        }
+
         [Theory]
         [InlineData(4242u, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true)]   // same launch
         [InlineData(1u, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true)]      // same launch, re-pidded

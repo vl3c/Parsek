@@ -430,7 +430,9 @@ namespace Parsek
         /// <summary>
         /// Pure: the rescue pickup holds a load that drops or recomputes the holds (a plain
         /// rewind, a Re-Fly start, a Discard Re-fly) carries over: memory's and the loaded
-        /// node's (memory first, one per pid) whose pickup comes after <paramref name="landingUT"/>
+        /// node's (one per pid, the earliest pickup: memory's hold moves on to a later pickup when the
+        /// first one is due, <see cref="HoldForLaterPickups"/>, and the landed world still owes that one;
+        /// both while <paramref name="landingUT"/> is not known) whose pickup comes after <paramref name="landingUT"/>
         /// (every one when it is unusable) and whose pod <paramref name="world"/> (when given)
         /// lacks. The landed world may lack the pod because an earlier
         /// rewind held it (a rewind point or launch written while it was held), so a recompute
@@ -442,19 +444,33 @@ namespace Parsek
             IReadOnlyList<(uint pid, string guid)> world = null)
         {
             var result = new List<Hold>();
-            var pids = new HashSet<uint>();
-            if (memory != null)
-                for (int i = 0; i < memory.Count; i++)
-                    if (IsCarriedRescueHold(memory[i], landingUT, world) && pids.Add(memory[i].Entry.Pid))
+            bool landingKnown = !double.IsNaN(landingUT) && !double.IsInfinity(landingUT);
+            foreach (IEnumerable<Hold> holds in new[] { memory, (IEnumerable<Hold>)saved })
+            {
+                if (holds == null) continue;
+                foreach (Hold h in holds)
+                    if (IsCarriedRescueHold(h, landingUT, world)
+                        && (landingKnown || !result.Exists(r => r.Entry.Pid == h.Entry.Pid && r.Entry.FirstClaimUT == h.Entry.FirstClaimUT)))
                     {
-                        KeepTheEarlierHeldAt(memory[i], saved);
-                        result.Add(memory[i]);
+                        KeepTheEarlierHeldAt(h, saved);
+                        AddEarliest(result, h, replace: landingKnown);
                     }
-            if (saved != null)
-                for (int i = 0; i < saved.Count; i++)
-                    if (IsCarriedRescueHold(saved[i], landingUT, world) && pids.Add(saved[i].Entry.Pid))
-                        result.Add(saved[i]);
+            }
             return result;
+        }
+
+        // One hold per pid, the earliest pickup; both are kept without <paramref name="replace"/>.
+        private static bool AddEarliest(List<Hold> result, Hold hold, bool replace)
+        {
+            int at = replace ? result.FindIndex(r => r.Entry.Pid == hold.Entry.Pid) : -1;
+            if (at < 0)
+            {
+                result.Add(hold);
+                return true;
+            }
+            if (hold.Entry.FirstClaimUT < result[at].Entry.FirstClaimUT)
+                result[at] = hold;
+            return false;
         }
 
         /// <summary>
@@ -478,7 +494,7 @@ namespace Parsek
         /// Pure: <paramref name="computed"/> (the holds a recompute found in the landed world)
         /// plus every <paramref name="carried"/> rescue hold whose pickup comes after
         /// <paramref name="landingUT"/>, whose pod <paramref name="world"/> lacks and whose pid
-        /// the recompute did not hold.
+        /// the recompute did not hold; of two for one pid the earlier pickup.
         /// </summary>
         internal static List<Hold> MergeCarriedRescueHolds(
             IReadOnlyList<Hold> computed, IReadOnlyList<Hold> carried, double landingUT,
@@ -494,13 +510,13 @@ namespace Parsek
                         result.Add(computed[i]);
                         pids.Add(computed[i].Entry.Pid);
                     }
+            var kept = new List<Hold>();
             if (carried != null)
                 for (int i = 0; i < carried.Count; i++)
-                    if (IsCarriedRescueHold(carried[i], landingUT, world) && pids.Add(carried[i].Entry.Pid))
-                    {
-                        result.Add(carried[i]);
+                    if (IsCarriedRescueHold(carried[i], landingUT, world) && !pids.Contains(carried[i].Entry.Pid)
+                        && AddEarliest(kept, carried[i], replace: true))
                         added++;
-                    }
+            result.AddRange(kept);
             return result;
         }
 
@@ -521,7 +537,8 @@ namespace Parsek
 
         /// <summary>
         /// Pure: adds to <paramref name="parsekNode"/>'s <see cref="NodeName"/> every
-        /// <paramref name="landedRescueHolds"/> hold whose pid the node does not hold yet, and
+        /// <paramref name="landedRescueHolds"/> hold whose pid the node does not hold yet, or holds
+        /// only for a later pickup (<see cref="HoldForLaterPickups"/>), and
         /// returns how many it added. A plain rewind's and a Discard Re-fly's OnLoad node is the
         /// session's node spliced around the landed world
         /// (<c>RevertInterceptor.SpliceLiveParsekScenarioNode</c>); a rescue pod released in the
@@ -535,14 +552,10 @@ namespace Parsek
         {
             if (parsekNode == null || landedRescueHolds == null || landedRescueHolds.Count == 0)
                 return 0;
-            var pids = new HashSet<uint>();
             List<Hold> present = LoadFrom(parsekNode);
             bool earlier = false;
             for (int i = 0; i < present.Count; i++)
-            {
-                pids.Add(present[i].Entry.Pid);
                 earlier |= KeepTheEarlierHeldAt(present[i], landedRescueHolds);
-            }
             ConfigNode root = parsekNode.GetNode(NodeName);
             if (earlier)
             {
@@ -557,8 +570,10 @@ namespace Parsek
             for (int i = 0; i < landedRescueHolds.Count; i++)
             {
                 Hold h = landedRescueHolds[i];
-                if (!IsRescueHold(h) || h.Entry.Pid == 0u || !pids.Add(h.Entry.Pid))
+                if (!IsRescueHold(h) || h.Entry.Pid == 0u || present.Exists(p => p.Entry.Pid == h.Entry.Pid
+                        && (!IsRescueHold(p) || p.Entry.FirstClaimUT <= h.Entry.FirstClaimUT)))
                     continue;
+                present.Add(h);
                 if (root == null)
                     root = parsekNode.AddNode(NodeName);
                 WriteHoldNode(root, h);
