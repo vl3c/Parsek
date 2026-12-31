@@ -25,7 +25,7 @@ tier = "operator"
 #              carry the teleport's mark, so nobody holds the row.
 #   quiet      One more poll of both, with nothing new, shares nothing.
 #   structure  The folder at the end, read by both halves: no gap, no broken link, every named file there and
-#              as it was written (report-only until its second reading run).
+#              as it was written (gating since its second reading run).
 #
 # THE BARRIERS: `created` (the race is there to be joined), `joined`, `flown` (both sit in the flight scene
 # with a committed flight), `out` (both shares are in the folder), `met` (both have read the other's), `quiet`
