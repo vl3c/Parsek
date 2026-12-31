@@ -502,7 +502,9 @@ def log_contracts(lane):
     """(required, forbidden) patterns of KSP.log: that every pass was flown and sampled, never what was drawn."""
     every = (lane,) + tuple(lane.others)
     required = [r"\[GhostSamples\] sampling follow=%s file=parsek-ghost-samples\.jsonl" % ",".join(one.tree for one in every)]
-    forbidden = [r"\[Parsek\]\[ERROR\]", r"\[GhostSamples\] stopped: ", "timejump refused reason=", "farwatch rejected reason=", "Auto-record started",
+    forbidden = [r"\[Parsek\]\[ERROR\]", r"\[GhostSamples\] stopped: ", "timejump refused reason=",
+                 # A rewatch lane may press the button of the ship that is watched already (okWhenWatched).
+                 "farwatch rejected reason=" + (r"(?!button-entry-refused:already-watching )" if lane.rewatch else ""), "Auto-record started",
                  # The watch ended by itself: a ghost came within 150 km of the ship in focus.
                  r"\[FarWatch\] FarWatch transition [^\n]*reason=GhostNearShip"]
     if lane.rewatch:

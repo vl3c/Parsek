@@ -596,6 +596,10 @@ class LoopLaneTests(unittest.TestCase):
         self.assertEqual([True] * len(required), [bool(re.search(p, log)) for p in required])
         self.assertEqual([], [p for p in forbidden if re.search(p, log)])
         self.assertTrue(any(re.search(p, "[Parsek][WARN][TestCommands] farwatch rejected reason=unsafe:DockingCapture index=138") for p in forbidden))
+        pressed = "[Parsek][WARN][TestCommands] farwatch rejected reason=button-entry-refused:%s via=recordings index=251"
+        self.assertFalse(any(re.search(p, pressed % "already-watching") for p in forbidden))
+        self.assertTrue(any(re.search(p, pressed % "disabled") for p in forbidden))
+        self.assertTrue(any(re.search(p, pressed % "already-watching") for p in ll.log_contracts(lane(rewatch=False))[1]))
         self.assertIn(TREE, tomllib.loads(ll.build(ln))["runtime"]["ghostSamples"])
 
     def test_a_route_is_followed_at_its_calculated_launches(self):
