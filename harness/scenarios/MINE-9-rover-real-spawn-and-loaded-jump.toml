@@ -84,7 +84,8 @@ steps = [
   { cmd = "PartAction",          args = { button = "inspect", part = "MiniISRU", pid = "${c2.rec0spawnedPid}" }, expect = "OK" },
   # THE LOADED JUMP: about an hour past the spawn, the miner loaded with its converters on. A second
   # at 1x first: stock has the drills off by then (no ground contact yet), and Parsek's own restart
-  # comes only 2 s after the miner stands, so the jump falls between the two.
+  # comes only after 2 s off rails and landed. `restored=` in the `when=time jump` line says how many
+  # were off.
   { cmd = "WarpToUT",            args = { ut = "1831", maxRate = "1" },                   expect = "OK", budget = 120 },
   { cmd = "TimeJump",            args = { ut = "5500" },                                  expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "mine9-after-loaded-jump" },            expect = "OK" },

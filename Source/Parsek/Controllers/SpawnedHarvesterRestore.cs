@@ -200,18 +200,20 @@ namespace Parsek
         }
 
         /// <summary>Pure: does a jump start this armed vessel's drills again. An unloaded one keeps its
-        /// saved drills on and works the jump off when it loads.</summary>
-        internal static bool RestartsForJump(bool vesselFound, bool loaded, bool landed)
+        /// saved drills on and works the jump off when it loads. Whether it is landed at this instant is
+        /// not asked: a spawn may bounce, and stock refuses a drill off the ground itself.</summary>
+        internal static bool RestartsForJump(bool vesselFound, bool loaded)
         {
-            return vesselFound && loaded && landed;
+            return vesselFound && loaded;
         }
 
         /// <summary>
         /// Runtime, from <see cref="ConverterJumpPolicy.Apply"/> right after the clock moved: starts the
-        /// drills that stock switched off while the spawn waits for ground contact. Stock's next
-        /// <c>BaseConverter.FixedUpdate</c> then works the whole jump off, whatever the ground-contact
-        /// raycast says, because that check only counts on a step of normal length (decompiled
-        /// <c>PrepareRecipe</c>, class summary). A drill that is off moves its clock on without
+        /// drills that stock switched off while the spawn waits for ground contact. Stock then works the
+        /// jump off from its next <c>BaseConverter.FixedUpdate</c> on, in steps of up to
+        /// <c>MaxDeltaTime</c>, and the ground-contact raycast only counts on a step of normal length
+        /// (decompiled <c>PrepareRecipe</c>, class summary). A full tank makes the steps normal again
+        /// (<c>GetBestDeltaTime</c>), and then a missed raycast still stops the drill. A drill that is off moves its clock on without
         /// working (<c>GetDeltaTime</c> runs before the <c>IsActivated</c> test), so a later start
         /// cannot make the jump up. The vessel stays armed: the check may switch the drills off again
         /// on the step after.
@@ -223,7 +225,7 @@ namespace Parsek
             {
                 Pending p = pending[i];
                 Vessel v = FindVessel(p.VesselPid);
-                if (RestartsForJump(v != null, v != null && v.loaded, v != null && v.Landed))
+                if (RestartsForJump(v != null, v != null && v.loaded))
                     RestoreOnVessel(v, p, "time jump");
                 else
                     ParsekLog.Verbose(Tag,
