@@ -8,6 +8,10 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A long replayed station is drawn on its orbit whichever way it is turned:** it could lie up to
+  20 m beside its true place. (HULL-ASIDE-IN-MID-COAST)
+- **The target marker of a replayed ship sits in the middle of its hull,** where it floated up to a
+  ship's length beside it; its distance and the navball follow. (TARGET-MARKER-BESIDE-THE-HULL)
 - **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**
   with icon and orbit line, in flight and in the Tracking Station. (WAITING-SHIP-DARK-ON-THE-MAP)
 - **The Space Center view shows ships and bases near the KSC that wait for their next flight,**
@@ -40,6 +44,8 @@ Not released yet.
   the ship waits docked at each until the next is in place. (SEVERAL-MOON-STATIONS-DOCKED-WAIT)
 - **Loops and supply routes to two stations round one moon, or to one, the ground and another,**
   meet them all and leave every few days, not once a year. (TWO-STATIONS-OF-ONE-MOON)
+- **Loops and routes from a station to the Mun or Minmus, back and on to a second one** dock with it
+  without a jump; loops missed it by up to 1,900 km before. (LOOP-BACK-AT-ITS-START-AND-ON)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **A watched looped ship stays in view when it leaves a station that was moved meanwhile:** the

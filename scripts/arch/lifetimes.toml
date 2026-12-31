@@ -1958,3 +1958,10 @@ name = "Parsek.ConverterOwnSwitch"
 reason = "the converters that switched themselves"
 [type.fields]
 notes = "scene: weak table over live converter modules, an entry goes away with its module"
+
+[[type]]
+name = "Parsek.GhostHullMarker"
+reason = "the target marker of a drawn ghost on its hull (todo TARGET-MARKER-BESIDE-THE-HULL)"
+[type.fields]
+marks = "scene: how far each drawn ghost's map vessel stands from its orbit place; an entry not written in a frame goes at that frame's end, all of it cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
+dropped = "scoped: the pids EndFrame takes out of marks; filled and read within one call"

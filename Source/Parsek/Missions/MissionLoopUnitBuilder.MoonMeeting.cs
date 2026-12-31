@@ -137,6 +137,9 @@ namespace Parsek
             StationEnd start = stations.Find(e => e.IsStart);
             meeting.StartStation = several ? null : start?.Timing;
             meeting.StartStationAsItStands = start != null && (start == met || start == firstOut);
+            // Back at it after the moon, the path was turned to where it stands then.
+            meeting.StartStationAsItStandsFromUT = after.Find(e => start != null && MissionPeriodicity.IsSameAnchorIdentity(e.Lock.Candidate.StationPid,
+                e.Lock.Candidate.StationGuid, start.Lock.Candidate.StationPid, start.Lock.Candidate.StationGuid))?.Lock.Meeting.UT ?? double.NaN;
             return meeting;
 
             MoonDock DockAt(double ut)
@@ -326,7 +329,10 @@ namespace Parsek
                 || !reading.HaveMeeting || !StationLadder.TryBuildOriginConstraint(reading, request.Extraction.UT0, out PhaseConstraint timing))
                 return;
             next = reading;
-            stations.Add(new StationEnd { Lock = reading, Timing = timing });
+            // A loop goes on from its first station also back to the one it left, which was read with the start. 1.0.6 took that
+            // one twice and had no count left for the station after it.
+            if (request.Settings.FollowsTimingOf106 || !stations.Exists(e => e.Lock.Meeting.UT == reading.Meeting.UT))
+                stations.Add(new StationEnd { Lock = reading, Timing = timing });
         }
 
         // The one station of the planet a flight from its moon and back docks with, and the ones round the moon it starts at

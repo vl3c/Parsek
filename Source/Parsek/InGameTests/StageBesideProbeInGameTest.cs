@@ -206,11 +206,12 @@ namespace Parsek.InGameTests
         /// <summary>
         /// Todo REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT: a ship 11 m long below its root part flies in recorded points, on
         /// a recorded orbit near the body and in points again. The points are its root part's places and the orbit is its
-        /// centre of mass's, as KSP hands them out; the ghost must be at the root part all the way.
+        /// centre of mass's, as KSP hands them out. The ghost must be at the root part in the points before the coast, and
+        /// its centre of mass where the ship's was all the way, however the ghost is turned (todo HULL-ASIDE-IN-MID-COAST).
         /// </summary>
         [InGameTest(Category = "StageBesideProbe", Scene = GameScenes.FLIGHT,
-            Description = "A ghost does not step by the ship's centre of mass where recorded points and a recorded orbit meet")]
-        public IEnumerator ShipOnACoastNearABody_StaysAtItsRootPart()
+            Description = "A ghost turns about its ship's centre of mass, which does not leave the path where recorded points and a recorded orbit meet")]
+        public IEnumerator ShipOnACoastNearABody_TurnsAboutItsCentreOfMass()
         {
             var ic = CultureInfo.InvariantCulture;
             ParsekFlight flight = ParsekFlight.Instance;
@@ -242,7 +243,8 @@ namespace Parsek.InGameTests
             GameObject ghost = null;
             try
             {
-                double worstPoints = 0.0, worstCoast = 0.0, stored = 0.0;
+                double worstRoot = 0.0, worstPoints = 0.0, worstCoast = 0.0, stored = 0.0;
+                float turned = 0f;
                 int points = 0, coasting = 0;
                 for (double ut = Planetarium.GetUniversalTime(); ut < endUT - 0.2; ut = Planetarium.GetUniversalTime())
                 {
@@ -251,8 +253,16 @@ namespace Parsek.InGameTests
                     if (IsShown(engine, 0))
                     {
                         ghost = engine.ghostStates[0].ghost;
-                        double off = ((Vector3d)ghost.transform.position - World(f, f.Before, ut, root)).magnitude;
+                        // The samples are turned as the ground is, so this is the way from the root part in its own axes.
+                        Quaternion ground = f.Body.bodyTransform.rotation;
+                        Vector3 centre = Quaternion.Inverse(ground)
+                            * (Vector3)(World(f, f.Before, coastUT) - World(f, f.Before, coastUT, root));
+                        double off = ((Vector3d)ghost.transform.TransformPoint(centre) - World(f, f.Before, ut)).magnitude;
                         bool coast = ut > coastUT && ut < backUT;
+                        if (ut < coastUT)
+                            worstRoot = Math.Max(worstRoot, ((Vector3d)ghost.transform.position - World(f, f.Before, ut, root)).magnitude);
+                        if (coast)
+                            turned = Math.Max(turned, Quaternion.Angle(ground, ghost.transform.rotation));
                         points += coast ? 0 : 1;
                         coasting += coast ? 1 : 0;
                         worstPoints = Math.Max(worstPoints, coast ? 0.0 : off);
@@ -262,11 +272,13 @@ namespace Parsek.InGameTests
                     yield return null;
                 }
                 ParsekLog.Info("TestRunner", string.Format(ic,
-                    "CoastAtTheRootPart: body={0} pointFrames={1} coastFrames={2} worstInPointsM={3:F2} worstCoastM={4:F2} centreOfMassOffM={5:F1}",
-                    f.Body.bodyName, points, coasting, worstPoints, worstCoast, stored));
+                    "CoastAboutItsCentre: body={0} pointFrames={1} coastFrames={2} rootInPointsM={3:F2} centreInPointsM={4:F2} centreInCoastM={5:F2} turnedDeg={6:F0} centreOfMassOffM={7:F1}",
+                    f.Body.bodyName, points, coasting, worstRoot, worstPoints, worstCoast, turned, stored));
                 InGameAssert.IsTrue(points >= 20 && coasting >= 20, "too few frames: " + points + " and " + coasting);
-                InGameAssert.IsLessThan(worstPoints, RootLimitMeters, "the ghost left its recorded points");
-                InGameAssert.IsLessThan(worstCoast, RootLimitMeters, "the ghost stepped off its root part on the recorded orbit");
+                InGameAssert.IsLessThan(worstRoot, RootLimitMeters, "the ghost left its recorded points");
+                InGameAssert.IsLessThan(worstPoints, RootLimitMeters, "the ghost turned back beside its path after the coast");
+                InGameAssert.IsLessThan(worstCoast, RootLimitMeters, "the ghost's centre of mass left the recorded orbit");
+                InGameAssert.IsTrue(turned > 10f, "the ghost was never turned, so the cell proves nothing: " + turned.ToString("F1", ic));
             }
             finally
             {

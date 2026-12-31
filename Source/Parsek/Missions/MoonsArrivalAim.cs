@@ -55,8 +55,9 @@ namespace Parsek
         private readonly Func<double, double> waitUnaimed;
         private readonly Dictionary<double, Window> windows = new Dictionary<double, Window>();
 
-        // Where the moon of each coast stood when the recorded ship passed its edge.
-        private readonly Vector3d[] recordedAt;
+        // The moon each coast crosses the edge of, and how far round the planet it stood then: asked some 10,000 times a window.
+        private readonly MoonTour.VisitedMoon[] moonOf;
+        private readonly double[] recordedRound;
         // The moments asked so far, by everything their answers are worked out from: a window has thousands of them, a
         // tenth of a second in all, and each try of its launch hour and every new build of the loop asks for the same.
         private static readonly Dictionary<(ulong Digest, int Price, long Step), Moment> asked =
@@ -130,9 +131,13 @@ namespace Parsek
             }
             stepSeconds = quickest / MomentsPerLap;
             stretchSeconds = quickest * StretchLaps;
-            recordedAt = new Vector3d[bends.All.Count];
-            for (int b = 0; b < recordedAt.Length; b++)
-                tour.Find(bends.All[b].Moon).Orbit.GetStateAtUT(bends.All[b].CrossingUT, out recordedAt[b], out _);
+            moonOf = new MoonTour.VisitedMoon[bends.All.Count];
+            recordedRound = new double[moonOf.Length];
+            for (int b = 0; b < moonOf.Length; b++)
+            {
+                moonOf[b] = tour.Find(bends.All[b].Moon);
+                recordedRound[b] = moonOf[b].RoundAt(bends.All[b].CrossingUT);
+            }
             digestOfAll = ReaimWindowDigest.Mix(ReaimWindowDigest.OffsetBasis, withinSeconds);
             foreach (Way way in ways)
             {
@@ -525,6 +530,10 @@ namespace Parsek
             return meetings;
         }
 
+        // How far round the planet the moon of coast `b` has come since the recorded flight (radians).
+        private double RoundSinceRecorded(int b, double offsetSeconds)
+            => moonOf[b].RoundAt(bends.All[b].CrossingUT + offsetSeconds) - recordedRound[b];
+
         // The turns of the path (radians) that every moon stands near to, this long after the recorded flight.
         // only: which of the coasts count, null for all.
         private bool TryTurnsNearAll(double offsetSeconds, double[] near, List<int> only, out double from, out double to)
@@ -533,8 +542,7 @@ namespace Parsek
             for (int i = 0; i < (only?.Count ?? bends.All.Count); i++)
             {
                 int b = only?[i] ?? i;
-                MoonTour.VisitedMoon moon = tour.Find(bends.All[b].Moon);
-                double round = moon.RoundSince(bends.All[b].CrossingUT, recordedAt[b], offsetSeconds, out _, out _);
+                double round = RoundSinceRecorded(b, offsetSeconds);
                 if (i == 0)
                     first = round;
                 double at = first + MoonTour.Near(round - first);
