@@ -331,7 +331,7 @@ namespace Parsek
             now.Rotation = rotation.Value;
             // The flight scene binds a stretch of the ship's own tree by the vessel id alone.
             if (piece.Station != null && !GhostPlaybackLogic.HasCircledAwayFromStation(unit, then, atUT)
-                && (unit.StationsAsRecorded == null || Array.IndexOf(unit.StationsAsRecorded, piece.Station.VesselPersistentId) < 0))
+                && Array.IndexOf(GhostPlaybackLogic.LoopUnitSet.StationsAsRecordedAt(unit, atUT) ?? Array.Empty<uint>(), piece.Station.VesselPersistentId) < 0)
                 now.Beside = ReadStation(piece.Station.VesselPersistentId, piece.Station.RecordedVesselGuid, now.Rotation, liveUT, byId: true);
             if (piece.Approach != null)
                 now.Met = ReadStation(piece.Approach.StationPid, piece.Approach.StationGuid, now.Rotation, liveUT, byId: false);

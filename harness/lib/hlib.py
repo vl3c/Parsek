@@ -215,6 +215,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # host of the lanes PP-113 and PP-114 (todo TECHNICOLOR-PAINT-ON-REPLAYS).
 # modded-kiu is modded-restock plus the KIU Pack, RealChute and the dev install's Waterfall, the
 # host of the part parity lanes PP-144 to PP-146 and of PP-156 (todo KIU-PACK-SUPPORT).
+# modded-wheels is modded-restock plus REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler, the host
+# of the part parity lanes PP-181 to PP-184 (todo KSPWHEEL-PACKS).
 # modded-jnsq is stock-minimal plus JNSQ, whose planets replace stock's, with Kopernicus and
 # Kronometer, the host of the lanes PP-165 to PP-168 (todo RESCALED-SYSTEMS-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
@@ -230,7 +232,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
                                       "modded-avalanche", "modded-seamless", "modded-krash", "modded-kiu",
                                       "modded-funding", "modded-paint", "modded-buffalo", "modded-pbr",
-                                      "modded-scrapyard", "modded-jnsq")
+                                      "modded-scrapyard", "modded-jnsq", "modded-wheels")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -10742,10 +10744,18 @@ OK_WHEN_WATCHED_KEY = "okWhenWatched"
 ALREADY_WATCHED_REASON = "button-entry-refused:already-watching"
 
 
+# Step key of a `PartAction button=stopconverter` step: a converter that is off already has no live Stop button, and the
+# step takes that refusal as its answer. For a lane that needs the converter off whoever switched it off: stock stops the
+# drills of a ship put back a moment ago by itself, or not, within a few tenths of a second.
+OK_WHEN_OFF_KEY = "okWhenOff"
+ALREADY_OFF_REASON = "partaction-event-unavailable"
+
+
 def step_answer_met(step: Dict, verdict: Optional[str], msg: str) -> bool:
     """Whether a seam step's answer is the one the step expects. Pure."""
     return verdict == str(step.get("expect", "OK")) or (
-        step.get(OK_WHEN_WATCHED_KEY) is True and verdict == "REJECTED" and ALREADY_WATCHED_REASON in (msg or ""))
+        step.get(OK_WHEN_WATCHED_KEY) is True and verdict == "REJECTED" and ALREADY_WATCHED_REASON in (msg or "")) or (
+        step.get(OK_WHEN_OFF_KEY) is True and verdict == "REJECTED" and ALREADY_OFF_REASON in (msg or ""))
 
 
 def validate_ok_when_watched(index: int, step: Dict) -> List[str]:
@@ -10757,6 +10767,17 @@ def validate_ok_when_watched(index: int, step: Dict) -> List[str]:
             and args.get("via") and step.get("expect", "OK") == "OK"):
         return []
     return ["driver.steps[%d].%s: only `true`, on a FarWatch op=start with via= that expects OK" % (index, OK_WHEN_WATCHED_KEY)]
+
+
+def validate_ok_when_off(index: int, step: Dict) -> List[str]:
+    """``okWhenOff`` is exactly true, on a stopconverter press that expects OK. Pure."""
+    if OK_WHEN_OFF_KEY not in step:
+        return []
+    args = step.get("args") if isinstance(step.get("args"), dict) else {}
+    if (step[OK_WHEN_OFF_KEY] is True and step.get("cmd") == "PartAction" and args.get("button") == "stopconverter"
+            and step.get("expect", "OK") == "OK"):
+        return []
+    return ["driver.steps[%d].%s: only `true`, on a PartAction button=stopconverter that expects OK" % (index, OK_WHEN_OFF_KEY)]
 
 
 def evaluate_response_stream(
@@ -11678,6 +11699,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
         if cmd == "LoadGame":
             errors.extend(validate_loadgame_live_recorder_step(i, step_args))
         errors.extend(validate_ok_when_watched(i, step))
+        errors.extend(validate_ok_when_off(i, step))
         # R10 STATIC tier, pass 2 of 2: every ${ref.field} in this step's args must
         # be well-formed AND name an EARLIER seam step that expects OK. A fault here
         # would otherwise put a literal ${...} on the wire, where the seam resolves an

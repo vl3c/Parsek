@@ -76,6 +76,26 @@ namespace Parsek
         public float writtenOffset;
     }
 
+    /// <summary>A clip the wheels play (Critter Crawler's walk). Vectors are in the ghost part's own frame.</summary>
+    internal sealed class KspWheelDriveClip
+    {
+        public ModClipGhostInfo clip;
+        /// <summary>What of it the part's fold does not move, which goes back to the clip's start when the
+        /// part folds; the rest is the fold's then. Null for nothing.</summary>
+        public ModClipGhostInfo besideFold;
+        public readonly List<Vector3> positions = new List<Vector3>();
+        public readonly List<Vector3> forwards = new List<Vector3>();
+        /// <summary>The wheel whose way of turning is the clip's.</summary>
+        public int leader;
+        public float clipsPerMeter;
+        public bool wraps;
+        /// <summary>The library starts a clip at its end, which is a wrapped one's start.</summary>
+        public float phase = 1f;
+        /// <summary>What was posed last, and where; null when something else may have moved it since.</summary>
+        public ModClipGhostInfo written;
+        public float writtenPosition;
+    }
+
     /// <summary>An adjustable landing gear's transforms and how they stand on the model.</summary>
     internal sealed class KspWheelGearRig
     {
@@ -104,6 +124,7 @@ namespace Parsek
         public readonly List<KspWheelStrut> struts = new List<KspWheelStrut>();
         public readonly List<KspWheelSlider> sliders = new List<KspWheelSlider>();
         public readonly List<KspWheelBelt> belts = new List<KspWheelBelt>();
+        public readonly List<KspWheelDriveClip> driveClips = new List<KspWheelDriveClip>();
         public KspWheelGearRig gear;
         /// <summary>The part's transform constraints: its linkages, run again after a write.</summary>
         public List<LookAtConstraintGhostInfo> constraints;
@@ -188,6 +209,7 @@ namespace Parsek
             part.broken = false;
             part.deployFraction = 1f;
             PoseKspWheelPart(part, 0f);
+            PoseKspDriveClips(part);
             if (part.gear != null) PoseKspWheelGear(part.gear, 1f, 1f, 0f);
             ApplyLookAtConstraints(part.constraints);
         }
@@ -257,9 +279,10 @@ namespace Parsek
                 KspWheelPartGhostInfo part = set.parts[i];
                 if (!part.active) continue;
                 bool moved = PoseKspWheelPart(part, set.compression);
-                if (part.rollers.Count > 0 || part.steers.Count > 0 || part.belts.Count > 0)
+                if (part.rollers.Count > 0 || part.steers.Count > 0 || part.belts.Count > 0 || part.driveClips.Count > 0)
                     moved |= RollKspWheelPart(part, rolls && part.deployed && !part.broken,
                         origin, velocity, up * set.yawRate, dt);
+                moved |= PoseKspDriveClips(part);
                 if (part.gear != null)
                     moved |= PoseKspWheelGear(part.gear, part.deployFraction, 1f - set.compression,
                         GearSteeringOf(part));
@@ -362,6 +385,42 @@ namespace Parsek
                 material.SetTextureOffset("_MainTex", offset);
                 material.SetTextureOffset("_BumpMap", offset);
             }
+            for (int i = 0; rolls && i < part.driveClips.Count; i++)
+            {
+                KspWheelDriveClip c = part.driveClips[i];
+                float speed = 0f, lead = 0f;
+                for (int w = 0; w < c.positions.Count; w++)
+                {
+                    float at = Vector3.Dot(velocity + Vector3.Cross(turn, arm + c.positions[w]), c.forwards[w]);
+                    speed += Mathf.Abs(at);
+                    if (w == c.leader) lead = at;
+                }
+                float meters = speed / c.positions.Count * dt * (lead < 0f ? -1f : 1f);
+                c.phase = KspWheelSpec.NextDrivePhase(c.phase, meters, c.clipsPerMeter, c.wraps);
+            }
+            return moved;
+        }
+
+        /// <summary>
+        /// Stands the part's drive clips where their wheels took them. A part that is not out, or is
+        /// broken, has them at their start, and a folding one leaves what the fold moves to the fold.
+        /// </summary>
+        private static bool PoseKspDriveClips(KspWheelPartGhostInfo part)
+        {
+            bool moved = false;
+            for (int i = 0; i < part.driveClips.Count; i++)
+            {
+                KspWheelDriveClip c = part.driveClips[i];
+                if (!part.deployed || part.broken) c.phase = 1f;
+                float position = !part.deployed || part.broken ? 0f : KspWheelSpec.DriveClipPosition(c.phase, c.wraps);
+                ModClipGhostInfo clip = part.deployed ? c.clip : c.besideFold;
+                if (c.written == clip && c.writtenPosition == position) continue;
+                c.written = clip;
+                c.writtenPosition = position;
+                if (clip == null) continue;
+                WriteModClip(clip, position);
+                moved = true;
+            }
             return moved;
         }
 
@@ -385,7 +444,9 @@ namespace Parsek
         /// <summary>The part as built, hanging free.</summary>
         internal static void PoseKspWheelPartOnce(KspWheelPartGhostInfo part)
         {
-            bool moved = PoseKspWheelPart(part, 0f);
+            bool moved = PoseKspWheelPart(part, 0f) | PoseKspDriveClips(part);
+            // The start state's fold is posed after this and may take the clips' transforms.
+            foreach (KspWheelDriveClip clip in part.driveClips) clip.written = null;
             if (part.gear != null) moved |= PoseKspWheelGear(part.gear, part.deployFraction, 1f, 0f);
             if (moved) ApplyLookAtConstraints(part.constraints);
         }
@@ -459,6 +520,12 @@ namespace Parsek
             set.lastRotation = default(Quaternion);
             set.yawRate = 0f;
             set.compression = float.NaN;
+            foreach (KspWheelPartGhostInfo part in set.parts)
+                foreach (KspWheelDriveClip clip in part.driveClips)
+                {
+                    clip.phase = 1f;
+                    clip.written = null;
+                }
         }
     }
 }

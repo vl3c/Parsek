@@ -308,7 +308,10 @@ namespace Parsek.Tests
                 int at = watchedShip.WatchedRowAt(now, out string body, out double head, watchedId);
                 string via = "same-vessel";
                 bool Live(int i) => watchedShip.Unit.MemberIndices.Contains(i) && watchedShip.Committed[i].StartUT <= head
-                    && head < watchedShip.Unit.MemberEndUT(i, watchedShip.Committed[i].EndUT);
+                    && head < watchedShip.Unit.MemberEndUT(i, watchedShip.Committed[i].EndUT) && Shown(i);
+                // A row the real station hides is no row to go on with: the game ends the watch there.
+                bool Shown(int i) => !GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
+                    watchedShip.Unit, i, now, head, GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting);
                 // Past the last recorded orbit the clock of the launch stands at its end, and the ship is on the predicted ones.
                 if ((at < 0 || head >= watchedShip.Unit.SpanEndUT) && watchedId != null && looping)
                 {
@@ -330,6 +333,7 @@ namespace Parsek.Tests
                     else if (at < 0 && watchedShip.NextOf(watchedShip.Committed[watched]) is Recording next)
                         at = watchedShip.Committed.IndexOf(next);
                 }
+                if (at >= 0 && at != watched && !Shown(at)) return;
                 if (at >= 0 && body == null)
                     body = watchedShip.BodyAt(watchedShip.Committed[at], Math.Max(head, watchedShip.Committed[at].StartUT));
                 if (at < 0) return;
