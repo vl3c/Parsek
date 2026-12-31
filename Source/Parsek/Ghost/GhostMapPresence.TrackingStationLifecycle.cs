@@ -211,6 +211,7 @@ namespace Parsek
             {
                 ApplyTrackingStationGhostRemovals(deferredChainRemovals, currentUT);
                 UpdateTrackingStationHeldShips(currentUT);
+                RefreshGhostLaunchTimes(currentUT, loopUnits);
                 RefreshTrackingStationVesselListAfterLifecycleMutation(
                     createdBefore,
                     destroyedBefore,
@@ -420,6 +421,7 @@ namespace Parsek
                     2.0);
             }
 
+            RefreshGhostLaunchTimes(currentUT, loopUnits);
             RefreshTrackingStationVesselListAfterLifecycleMutation(
                 createdBefore,
                 destroyedBefore,

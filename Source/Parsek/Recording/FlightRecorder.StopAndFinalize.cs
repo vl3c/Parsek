@@ -249,6 +249,7 @@ namespace Parsek
                     $"robotics={activeRoboticKeys?.Count ?? 0}) pid={RecordingVesselId}");
             }
 
+            FinishDeployLimits(stopUT);
             FinishPaint(stopUT);
 
             // Sort part/flag events chronologically with STABLE semantics so same-UT

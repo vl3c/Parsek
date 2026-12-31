@@ -144,6 +144,7 @@ namespace Parsek.Reaim
         private readonly Dictionary<long, WindowPath> settled = new Dictionary<long, WindowPath>();
         private readonly Vector3d normal;
         private readonly double timeStep, halfEllipseSeconds;
+        private readonly ITransferSolver solver;
         private double recordedExtra = double.NaN;
         // By the even step. One map for every unit of a flight: its ships, and the unit of before a change, ask for the same
         // windows, and all of them for the recorded one.
@@ -179,9 +180,12 @@ namespace Parsek.Reaim
             keptInOrder.Clear();
         }
 
-        internal WindowPaths(in WindowPathTerms terms)
+        /// <param name="solver">What solves the arcs; null for the fast one: a window looks at thousands of them, for
+        /// each ship of a flight (todo LOOPED-FLIGHTS-LONG-FRAMES).</param>
+        internal WindowPaths(in WindowPathTerms terms, ITransferSolver solver = null)
         {
             Terms = terms;
+            this.solver = solver ?? FastTransferSolver.Default;
             timeStep = terms.RecordedFlightSeconds / TimeStepsPerFlight;
             terms.Launch.StateAt(terms.RecordedDepartureUT, out Vector3d r, out Vector3d v);
             normal = Vector3d.Cross(r, v).normalized;
@@ -348,7 +352,7 @@ namespace Parsek.Reaim
         {
             Terms.Target.StateAt(arrivalUT, out Vector3d r2, out Vector3d to);
             Looks++;
-            return TripCost.MetersPerSecond(UvLambertTransferSolver.Default, Terms.RootMu, r1, from, r2, to, seconds, normal,
+            return TripCost.MetersPerSecond(solver, Terms.RootMu, r1, from, r2, to, seconds, normal,
                 new TripCost.End { Mu = Terms.Launch.Mu, Radius = Terms.LaunchRadius },
                 new TripCost.End { Mu = Terms.Target.Mu, Radius = Terms.TargetRadius },
                 mustClose: mustClose && (seconds > Terms.RecordedFlightSeconds || !Terms.MayLeave), mayBend: mayBend,
