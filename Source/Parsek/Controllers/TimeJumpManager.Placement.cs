@@ -462,13 +462,6 @@ namespace Parsek
                     rec, ut, nowUT, quiet, out segment, out body, out source, out reason);
         }
 
-        /// <summary>Pure: the ship is on the ground or in the water when it becomes real.</summary>
-        internal static bool EndsOnTheSurface(Recording rec)
-        {
-            return rec != null && (rec.TerminalStateValue == TerminalState.Landed
-                || rec.TerminalStateValue == TerminalState.Splashed);
-        }
-
         /// <summary>
         /// Builds the group and the gate verdict for a Warp that ends at an alarm (flight
         /// recorder design 14.6.1): the Leaves operation and gates with T1 = just before the
@@ -649,7 +642,7 @@ namespace Parsek
         {
             if (rec == null)
                 return MoveGateVerdict.Pass;
-            if (rec.TerminalStateValue.HasValue && !EndsOnTheSurface(rec))
+            if (rec.TerminalStateValue.HasValue && !ShipDepartureFinder.EndsOnTheSurface(rec))
                 return Elsewhere("terminal=" + rec.TerminalStateValue.Value);
             string body;
             double lat, lon;
@@ -789,7 +782,7 @@ namespace Parsek
             {
                 verdict = new MoveGateVerdict
                 {
-                    Refusal = !end.Ok && EndsOnTheSurface(rec) ? MoveRefusal.Lands : MoveRefusal.Degenerate,
+                    Refusal = !end.Ok && ShipDepartureFinder.EndsOnTheSurface(rec) ? MoveRefusal.Lands : MoveRefusal.Degenerate,
                     Detail = "frame=" + (end.Ok ? "no-spawn-body" : end.Reason),
                 };
                 return false;

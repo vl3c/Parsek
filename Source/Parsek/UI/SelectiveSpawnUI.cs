@@ -131,7 +131,7 @@ namespace Parsek
                 // (design 4.3).
                 if (c.moveRefusal != MoveRefusal.None || c.neverReal != NeverRealReason.None)
                     continue;
-                if (c.willDepart && SpawnControlPresentation.IsLeavingNow(c.departureUT, currentUT))
+                if (c.willDepart && JumpLead.IsWithin(c.departureUT, currentUT))
                     continue;
                 double effectiveUT = EffectiveWarpUT(c);
                 if (effectiveUT > currentUT && effectiveUT < bestUT)
@@ -227,24 +227,6 @@ namespace Parsek
             return string.Format(IC,
                 "Warps to when {0} becomes real, in {1}.",
                 c.vesselName, ParsekTimeFormat.FormatDuration(delta));
-        }
-
-        /// <summary>
-        /// The body a recording's flight ended on: its terminal surface position, else its
-        /// endpoint body, else its last trajectory point's body; null when none is known.
-        /// </summary>
-        internal static string TerminalSurfaceBody(Recording rec)
-        {
-            if (rec == null)
-                return null;
-            if (rec.TerminalPosition.HasValue && !string.IsNullOrEmpty(rec.TerminalPosition.Value.body))
-                return rec.TerminalPosition.Value.body;
-            if (!string.IsNullOrEmpty(rec.EndpointBodyName))
-                return rec.EndpointBodyName;
-            if (rec.Points != null && rec.Points.Count > 0
-                && !string.IsNullOrEmpty(rec.Points[rec.Points.Count - 1].bodyName))
-                return rec.Points[rec.Points.Count - 1].bodyName;
-            return null;
         }
     }
 }

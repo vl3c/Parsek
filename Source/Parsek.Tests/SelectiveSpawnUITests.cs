@@ -140,8 +140,8 @@ namespace Parsek.Tests
         public void TerminalSurfaceBody_ReadsTheEndPosition()
         {
             var rec = new Recording { TerminalPosition = new SurfacePosition { body = "Mun" }, EndpointBodyName = "Kerbin" };
-            Assert.Equal("Mun", SelectiveSpawnUI.TerminalSurfaceBody(rec));
-            Assert.Null(SelectiveSpawnUI.TerminalSurfaceBody(new Recording()));
+            Assert.Equal("Mun", ShipDepartureFinder.TerminalSurfaceBody(rec));
+            Assert.Null(ShipDepartureFinder.TerminalSurfaceBody(new Recording()));
         }
 
         // catches: Warp to Next Spawn jumping to a Leaves row whose own Warp is greyed.

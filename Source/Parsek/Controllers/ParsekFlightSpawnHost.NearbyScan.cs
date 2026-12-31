@@ -348,7 +348,7 @@ namespace Parsek
                 cand.departureCoastStartUT = departure.CoastStartUT;
                 cand.departureKind = departure.Kind;
                 cand.destination = departure.Destination;
-                if (!SpawnControlPresentation.IsLeavingNow(departure.DepartureUT, currentUT))
+                if (!JumpLead.IsWithin(departure.DepartureUT, currentUT))
                     gate = EvaluateLeavesMoveGateForScan(rec, path, currentUT, departure);
             }
             else if (rec.EndUT > currentUT)

@@ -37,7 +37,7 @@ namespace Parsek
             var burnStarts = new List<double>();
             CollectCoastsAhead(target, path, nowUT, coasts, burnStarts);
             ReadyEndEstimate end = GetReadyEndEstimateForScan(target);
-            if (end.Ok || EndsOnTheSurface(target))
+            if (end.Ok || ShipDepartureFinder.EndsOnTheSurface(target))
                 coasts.Add(new ShipStretch
                 {
                     StartUT = target.EndUT,

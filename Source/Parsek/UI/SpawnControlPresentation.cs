@@ -185,17 +185,13 @@ namespace Parsek
             if (!(candidate.relativeSpeed <= maxRelativeSpeed))
                 return SpawnCandidateStatus.TooFast;
             if (candidate.willDepart)
-                return IsLeavingNow(candidate.departureUT, currentUT)
+                return JumpLead.IsWithin(candidate.departureUT, currentUT)
                     ? SpawnCandidateStatus.Leaving
                     : SpawnCandidateStatus.Leaves;
             return candidate.endUT > currentUT
                 ? SpawnCandidateStatus.Ready
                 : SpawnCandidateStatus.Passed;
         }
-
-        /// <summary>Pure: the departure is no farther off than where its Warp would end.</summary>
-        internal static bool IsLeavingNow(double departureUT, double currentUT)
-            => !(departureUT - RecordingStore.RewindToLaunchLeadTimeSeconds > currentUT);
 
         /// <summary>Pure: a row with no moment to warp to, so its two time cells read
         /// <see cref="NoTimeText"/>.</summary>

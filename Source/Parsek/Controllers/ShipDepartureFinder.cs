@@ -123,14 +123,39 @@ namespace Parsek
             ShipStretch to = coasts[first];
             for (int i = first + 1; i < coasts.Count && ReferenceEquals(coasts[i].Recording, coasts[first].Recording); i++)
                 to = coasts[i];
-            bool landed = to.OnSurface || TimeJumpManager.EndsOnTheSurface(to.Recording);
-            string body = landed ? SelectiveSpawnUI.TerminalSurfaceBody(to.Recording) ?? to.Orbit.bodyName : to.Orbit.bodyName;
+            bool landed = to.OnSurface || EndsOnTheSurface(to.Recording);
+            string body = landed ? TerminalSurfaceBody(to.Recording) ?? to.Orbit.bodyName : to.Orbit.bodyName;
             if (!landed && string.Equals(body, now.bodyName, StringComparison.Ordinal))
                 body = coasts[first].Orbit.bodyName;
             departure.Destination = body;
             departure.Kind = landed ? DepartureKind.Landing
                 : string.Equals(body, now.bodyName, StringComparison.Ordinal) ? DepartureKind.NewOrbit
                 : DepartureKind.OtherBody;
+        }
+
+        /// <summary>Pure: the ship is on the ground or in the water when it becomes real.</summary>
+        internal static bool EndsOnTheSurface(Recording rec)
+        {
+            return rec != null && (rec.TerminalStateValue == TerminalState.Landed
+                || rec.TerminalStateValue == TerminalState.Splashed);
+        }
+
+        /// <summary>
+        /// The body a recording's flight ended on: its terminal surface position, else its
+        /// endpoint body, else its last trajectory point's body; null when none is known.
+        /// </summary>
+        internal static string TerminalSurfaceBody(Recording rec)
+        {
+            if (rec == null)
+                return null;
+            if (rec.TerminalPosition.HasValue && !string.IsNullOrEmpty(rec.TerminalPosition.Value.body))
+                return rec.TerminalPosition.Value.body;
+            if (!string.IsNullOrEmpty(rec.EndpointBodyName))
+                return rec.EndpointBodyName;
+            if (rec.Points != null && rec.Points.Count > 0
+                && !string.IsNullOrEmpty(rec.Points[rec.Points.Count - 1].bodyName))
+                return rec.Points[rec.Points.Count - 1].bodyName;
+            return null;
         }
 
         /// <summary>
