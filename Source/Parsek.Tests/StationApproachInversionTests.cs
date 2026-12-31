@@ -82,6 +82,7 @@ namespace Parsek.Tests
             "depot-route-ground-stop-derived: Kerbal X to Depot 17470.41..17478.25 from 11 m",
             "depot-route-recorded-career: Kerbal X to Depot 17470.41..17478.25 from 11 m",
             "depot-route-recorded: Kerbal X to Depot 17470.41..17478.25 from 11 m",
+            "depot-route-two-missions: Kerbal X to Depot 17470.41..17478.25 from 11 m",
             "duna-depot-undocked: Duna Supply 1 to Depot Station Duna I 72353190.38..72353218.82 from 49 m",
             "duna-second-station: Duna Supply 1 to Depot Station Duna I 72353190.38..72353218.82 from 49 m",
             "duna-station-ike-recorded: Duna Supply 1 to Depot Station Duna I 72353190.38..72353218.82 from 49 m",
