@@ -131,7 +131,7 @@ namespace Parsek.Reaim
         {
             var partings = new TourPartings();
             foreach (ReaimLoiterCompressor.LoiterRun laps in plan.LapsIn(segments, bodies))
-                foreach (KeyValuePair<double, double> part in BetweenDocks(laps, stations, partings))
+                foreach (KeyValuePair<double, double> part in BetweenDocks(laps, stations, partings).SelectMany(stay => InOnePlane(stay, segments)))
                 {
                     long whole = (long)Math.Floor((part.Value - part.Key) / laps.PeriodSeconds);
                     double end = part.Key + whole * laps.PeriodSeconds;
@@ -154,6 +154,31 @@ namespace Parsek.Reaim
                 }
         }
 
+        // A stay in an orbit cut where a burn moves its plane: laps left out over that burn would end in another plane than they began in.
+        private static IEnumerable<KeyValuePair<double, double>> InOnePlane(KeyValuePair<double, double> stay, List<OrbitSegment> segments)
+        {
+            double from = stay.Key, until = stay.Value;
+            OrbitSegment? first = null;
+            foreach (OrbitSegment s in segments)
+            {
+                if (s.endUT <= stay.Key || s.startUT >= stay.Value)
+                    continue;
+                if (first.HasValue && !IsInThePlaneOf(first.Value, s))
+                {
+                    yield return new KeyValuePair<double, double>(from, until);
+                    from = s.startUT;
+                    first = s;
+                }
+                first = first ?? s;
+                until = Math.Min(s.endUT, stay.Value);
+            }
+            yield return new KeyValuePair<double, double>(from, stay.Value);
+        }
+
+        private static bool IsInThePlaneOf(OrbitSegment one, OrbitSegment other)
+            => (TrajectoryMath.AxisTurn.OrbitNormal(one.inclination, one.longitudeOfAscendingNode) - TrajectoryMath.AxisTurn.OrbitNormal(other.inclination, other.longitudeOfAscendingNode)).magnitude
+                * one.semiMajorAxis <= ReaimLoiterCompressor.KeptLapMissMeters;
+
         // The same of an orbit the ship was in for less than a lap: it waits where it comes into it, on a circle, and flies all of what was recorded.
         private static IEnumerable<TourStay> PartsOfALapIn(List<OrbitSegment> segments, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
             IReadOnlyList<TourTie> stations, Func<double, double, bool, bool> alone, ITourBodies bodies)
@@ -163,7 +188,7 @@ namespace Parsek.Reaim
                 OrbitSegment first = segments[i];
                 double endUT = first.endUT;
                 for (next = i + 1; next < segments.Count && segments[next].bodyName == first.bodyName && !segments[next].isPredicted
-                    && Math.Abs(segments[next].semiMajorAxis - first.semiMajorAxis) <= SameOrbitShare * first.semiMajorAxis; next++)
+                    && IsInThePlaneOf(first, segments[next]) && Math.Abs(segments[next].semiMajorAxis - first.semiMajorAxis) <= SameOrbitShare * first.semiMajorAxis; next++)
                     endUT = segments[next].endUT;
                 double mu = bodies.Find(first.bodyName)?.Mu ?? double.NaN;
                 if (first.isPredicted || !LowOrbitWait.IsRound(first) || !LowOrbitWait.IsLevel(first) || !TryCircleAt(segments, first.startUT, mu, out OrbitSegment circle)
