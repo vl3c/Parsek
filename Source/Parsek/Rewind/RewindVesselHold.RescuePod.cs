@@ -453,15 +453,25 @@ namespace Parsek
         /// place, so whether its pod is still owed describes the world of the save, not memory:
         /// memory's rescue holds are replaced by the loaded node's (<paramref name="saved"/>).
         /// A revert to a launch made before the release gets its hold back (the launch save
-        /// lacks the pod), and a save written after the release keeps none.
+        /// lacks the pod), and a save written after the release keeps none. The same for a pod memory has
+        /// since left to the flight that uses it next (<see cref="HoldForLaterUses"/>): a save that still
+        /// waits for an earlier pickup out of it has everybody aboard, so its hold wins.
         /// </summary>
         internal static List<Hold> MergeRescueHoldsFromSave(IReadOnlyList<Hold> memory, IList<Hold> saved)
         {
             var result = new List<Hold>();
             var pids = new HashSet<uint>();
+            bool SaveWaitsForAnEarlierPickup(Hold m)
+            {
+                for (int i = 0; saved != null && i < saved.Count; i++)
+                    if (IsRescueHold(saved[i]) && saved[i].Entry.Pid == m.Entry.Pid
+                        && saved[i].Entry.FirstClaimUT < m.Entry.FirstClaimUT) return true;
+                return false;
+            }
             if (memory != null)
                 for (int i = 0; i < memory.Count; i++)
-                    if (memory[i]?.Entry != null && !IsRescueHold(memory[i]) && pids.Add(memory[i].Entry.Pid))
+                    if (memory[i]?.Entry != null && !IsRescueHold(memory[i])
+                        && !SaveWaitsForAnEarlierPickup(memory[i]) && pids.Add(memory[i].Entry.Pid))
                         result.Add(memory[i]);
             if (saved != null)
                 for (int i = 0; i < saved.Count; i++)

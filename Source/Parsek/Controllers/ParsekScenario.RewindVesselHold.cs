@@ -767,7 +767,7 @@ namespace Parsek
                     hold => DamagedShipOf(hold) != null,
                     NoteDamagedShipStands,
                     (hold, takenOut) => ParsekFlight.Instance?.KeepRescuePodHold(hold.Entry.ToClaim(), takenOut),
-                    hold => NextUseOfHeldShip(hold, currentUT));
+                    hold => NextUseOfHeldShip(hold, hold.Entry.FirstClaimUT));
             }
             catch (Exception ex)
             {
@@ -777,12 +777,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The next committed use of the ship <paramref name="hold"/> keeps out of the world, as a rewind to
-        /// <paramref name="nowUT"/> would find it (<see cref="ScanLiveCommittedFutureUses"/>, chains first):
+        /// The next committed use after <paramref name="afterUT"/> of the ship <paramref name="hold"/> keeps out
+        /// of the world, as a rewind to there would find it (<see cref="ScanLiveCommittedFutureUses"/>, chains first):
         /// its launch identity and root part are read from the hold's copy. Named with no crew, so the
-        /// pickups out of it do not count here. Null when nothing uses it.
+        /// pickups out of it do not count here. Null when nothing uses it. Asked from the pickup the hold
+        /// waited for, not from the clock: a time jump can pass that pickup and the next use in one step.
         /// </summary>
-        internal static ReFlyHoldEntry NextUseOfHeldShip(RewindVesselHold.Hold hold, double nowUT)
+        internal static ReFlyHoldEntry NextUseOfHeldShip(RewindVesselHold.Hold hold, double afterUT)
         {
             uint pid = hold.Entry.Pid;
             string guid = hold.Entry.LaunchGuid;
@@ -793,7 +794,7 @@ namespace Parsek
                 {
                     [pid] = new ReFlyInvokeHold.RootPartWitness(guid, rootUid),
                 },
-                nowUT, includeChains: true, changeClaims: out _);
+                afterUT, includeChains: true, changeClaims: out _);
             // A chain is keyed on the pid, which every launch of one craft shares.
             scan.ChainEntries.RemoveAll(e => VesselLaunchIdentity.GuidsConclusivelyDiffer(e.LaunchGuid, guid));
             return RewindVesselHold.Merge(scan.ChainEntries, scan.FutureEntries).Find(e => e.Pid == pid);

@@ -380,12 +380,20 @@ namespace Parsek.Tests
         // becomes that flight's. Red before the fix: a derelict stood beside the ship that took it. The pickup's own
         // row can come with the dock or later (a crew transfer). With one kerbal the pod is as much the dock's.
         [Theory]
-        [InlineData(1500, TerminalState.Orbiting, "chain")]
-        [InlineData(1540, TerminalState.Orbiting, "chain")]
-        [InlineData(1500, TerminalState.Recovered, null)]
-        [InlineData(1500, TerminalState.Destroyed, "changes")]
-        [InlineData(0, TerminalState.Orbiting, "chain")]
-        public void ReleasePass_AFlightDocksToThePodLater_ThePodIsLeftToIt(double rowUT, TerminalState end, string evidence)
+        [InlineData(1500, TerminalState.Orbiting, "chain", 1200)]
+        [InlineData(1540, TerminalState.Orbiting, "chain", 1200)]
+        [InlineData(1500, TerminalState.Recovered, null, 1200)]
+        [InlineData(1500, TerminalState.Destroyed, "changes", 1200)]
+        [InlineData(0, TerminalState.Orbiting, "chain", 1200)]
+        // A time jump over the pickup and the dock, to before and after the end of that flight.
+        [InlineData(1500, TerminalState.Orbiting, "chain", 1550)]
+        [InlineData(1500, TerminalState.Recovered, null, 1550)]
+        [InlineData(1500, TerminalState.Destroyed, "changes", 1550)]
+        [InlineData(1540, TerminalState.Orbiting, "chain", 3000)]
+        [InlineData(1500, TerminalState.Recovered, null, 3000)]
+        [InlineData(1500, TerminalState.Destroyed, "changes", 3000)]
+        public void ReleasePass_AFlightDocksToThePodLater_ThePodIsLeftToIt(
+            double rowUT, TerminalState end, string evidence, double firstPassUT)
         {
             var tree = new RecordingTree { Id = "tree-T", TreeName = "Tug", RootRecordingId = "T" };
             Recording Leg(string id, double from, double to) => tree.Recordings[id] = new Recording
@@ -421,16 +429,19 @@ namespace Parsek.Tests
                 int Pass(double ut) => RewindVesselHold.RunRescuePodReleasePass(ut, false, rows, null, null,
                     (h, l) => { spawns++; return PodPid; }, null,
                     heldForNextUse: (h, gone) => kept.Add(h.Entry.FirstClaimUT + ":" + string.Join(",", gone)),
-                    nextUseOf: h => ParsekScenario.NextUseOfHeldShip(h, ut));
+                    nextUseOf: h => ParsekScenario.NextUseOfHeldShip(h, h.Entry.FirstClaimUT));
 
-                foreach (double ut in new[] { 1200.0, 1300, 1500, 1541, 1700 }) Pass(ut);
+                foreach (double ut in new[] { 1150, firstPassUT, 1300, 1500, 1541, 1700, 3001 })
+                    if (ut <= 1150 || ut >= firstPassUT) Pass(ut);
                 Assert.Equal(0, spawns);
                 Assert.Same(hold, Assert.Single(RewindVesselHold.Holds));
                 Assert.Equal(1500, hold.Entry.FirstClaimUT);
                 Assert.NotEqual(ReFlyInvokeHold.EvidenceRescue, hold.Entry.Evidence);
                 if (evidence != null) Assert.Equal(evidence, hold.Entry.Evidence);
-                Assert.Equal(new[] { "1500:Bill Kerman" }, kept.ToArray());
-                Assert.Equal(new[] { "Ride Kerman" }, hold.Snapshot.GetNode("PART").GetValues("crew"));
+                bool rideOutToo = rowUT > 0 && firstPassUT >= rowUT;
+                Assert.Equal("1500:Bill Kerman" + (rideOutToo ? ",Ride Kerman" : ""), Assert.Single(kept));
+                Assert.Equal(rideOutToo ? new string[0] : new[] { "Ride Kerman" },
+                    hold.Snapshot.GetNode("PART").GetValues("crew"));
                 Assert.Contains(logLines, l => l.Contains("Rescue pod left to the flight that uses it next: 'Bill's Shipwreck' pid=4242")
                     && l.Contains("nextUseUT=1500.0 evidence=" + hold.Entry.Evidence));
 
@@ -527,6 +538,17 @@ namespace Parsek.Tests
             Assert.Equal(2, RewindVesselHold.CollectRescuedByUT(rows, 800).Count);
             Assert.Empty(RewindVesselHold.CollectRescuedByUT(rows, 499));
             Assert.Empty(RewindVesselHold.CollectRescuedByUT(null, 900));
+        }
+
+        // A revert to a launch made before the pickup, after memory left the pod to the flight that docks to it.
+        [Fact]
+        public void InSessionLoad_ASaveThatWaitsForAnEarlierPickup_BeatsTheHoldMemoryLeftToTheDock()
+        {
+            var memory = new List<RewindVesselHold.Hold> { Hold(ReFlyInvokeHold.EvidenceChanges, 1500, PodSnapshot()) };
+            var early = new List<RewindVesselHold.Hold> { Hold(ReFlyInvokeHold.EvidenceRescue, 1200, PodSnapshot()) };
+            Assert.Same(early[0], Assert.Single(RewindVesselHold.MergeRescueHoldsFromSave(memory, early)));
+            var late = new List<RewindVesselHold.Hold> { Hold(ReFlyInvokeHold.EvidenceRescue, 1600, PodSnapshot()) };
+            Assert.Same(memory[0], Assert.Single(RewindVesselHold.MergeRescueHoldsFromSave(memory, late)));
         }
 
         [Fact]
@@ -777,7 +799,7 @@ namespace Parsek.Tests
             Assert.Contains("CollectSurvivingVesselIdentities(protoVessels)", release);
             Assert.Contains("preserveIdentity: true", release);
             Assert.Contains("VesselSpawner.HoldsRescuePodForMissingParts", release);
-            Assert.Contains("hold => NextUseOfHeldShip(hold, currentUT)", release);
+            Assert.Contains("hold => NextUseOfHeldShip(hold, hold.Entry.FirstClaimUT)", release);
 
             string load = Between(text, "private static void LoadRewindVesselHolds(", "private static int CountRescueHolds(");
             Assert.Contains("RewindVesselHold.MergeRescueHoldsFromSave(", load);
