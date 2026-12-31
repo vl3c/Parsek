@@ -54,7 +54,6 @@ namespace Parsek.Tests.SaveRoundTrip
                         longitudeOfAscendingNode = 33.25, argumentOfPeriapsis = 44.75, meanAnomalyAtEpoch = 0.375, epoch = 10.25, bodyName = "Kerbin",
                     })
                     .NotPersisted("the name is only for messages about the live station", "VesselName")
-                    .NotPersisted("a source never answers as recorded; StationsAsFlown marks that after it", "AsRecorded")
                     .Derived("the size of a body is the game's", "BodyGravParameter", "BodyRadius", "BodyHasAtmosphere", "BodyAtmosphereDepth"),
             });
         }

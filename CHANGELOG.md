@@ -10,6 +10,8 @@ Not released yet.
 
 - **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**
   with icon and orbit line, in flight and in the Tracking Station. (WAITING-SHIP-DARK-ON-THE-MAP)
+- **The Space Center view shows ships and bases near the KSC that wait for their next flight,**
+  except on the launchpad or at the start of the runway.
 - **A ship that a bigger one docks with later stays in sight after a rewind to before that:**
   a ghost until the docking, when before it was gone. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
 - **A rewind no longer removes a ship for good** when its flights are all over and one of them was
@@ -36,8 +38,8 @@ Not released yet.
   popup now opens from its icon on the map. (TS-LIST-CLICK-OPENS-GHOST-POPUP)
 - **Loops and supply routes to stations round several moons, like Laythe, Vall and Tylo, meet all:**
   the ship waits docked at each until the next is in place. (SEVERAL-MOON-STATIONS-DOCKED-WAIT)
-- **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
-  dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
+- **Loops and supply routes to two stations round one moon, or to one, the ground and another,**
+  meet them all and leave every few days, not once a year. (TWO-STATIONS-OF-ONE-MOON)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **A watched looped ship stays in view when it leaves a station that was moved meanwhile:** the

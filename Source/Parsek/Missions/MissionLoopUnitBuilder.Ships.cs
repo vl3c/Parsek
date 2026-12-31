@@ -624,7 +624,8 @@ namespace Parsek
             if (finishesRuns)
             {
                 bodyInfo = StationReadings.Noting(bodyInfo);
-                saved = TakeUpSavedRuns(mission, bodyInfo as StationReadings, BuildAsSaved);
+                // Its launches take no search, so it never waits for them.
+                saved = TakeUpSavedRuns(mission, bodyInfo as StationReadings, BuildAsSaved, out _);
             }
 
             // Its window before that may still be open: the window's own path may leave after the even step. Where that launch is over

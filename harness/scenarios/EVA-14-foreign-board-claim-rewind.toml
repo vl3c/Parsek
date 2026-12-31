@@ -215,6 +215,8 @@ required = [
   "Rewind-to-Launch initiated to UT [\\s\\S]*Captured [1-9][0-9]* rewind-save copy\\(ies\\) of [1-9][0-9]* vessel\\(s\\) a committed future claims",
   "Rewind-to-Launch initiated to UT [\\s\\S]*\\[RewindHold\\] Rewind held vessel for its committed future: pid=3620499050 name='Kerbal X' [^\\r\\n]*evidence=(?:chain|changes|flies) [^\\r\\n]*snapshot=yes",
   "Rewind-to-Launch initiated to UT [\\s\\S]*\\[RewindHold\\] Rewind vessel hold: survivors=[0-9]+ held=1 ",
+  # At the Space Center the held ship is not drawn: it stands on the launchpad (owner ruling 2026-12-31).
+  "Rewind held vessel for its committed future: pid=3620499050 (?:(?!loadgame focus pid=)[\\s\\S])*?\\[KSCWaiting\\] Held ship not drawn at the Space Center \\(KSC pad\\): pid=3620499050 name='Kerbal X' ",
   "invokerewindtolaunch complete [\\s\\S]*loadgame focus pid=1871615455 ",
   "invokerewindtolaunch complete [\\s\\S]*\\[ClaimedHoldGhost\\] Rewind vessel holds restored on flight load: saved=1 restored=1 ",
   "invokerewindtolaunch complete [\\s\\S]*\\[Ghoster\\] Held vessel tracked without a live vessel: pid=3620499050 [\\s\\S]*\\[ClaimedHoldGhost\\] Claimed vessel hold ghost shown: pid=3620499050 name='Kerbal X' chain=3620499050 source=snapshot-surface body=Kerbin parts=86 firstClaimUT=[0-9.]+ UT=[0-9.]+ from=rewind-save",
@@ -226,6 +228,7 @@ required = [
   "MISSIONMARK label=eva14-ended-",
 ]
 forbidden = [
+  "Held ship stands at the Space Center: pid=3620499050 ",
   "\\[Parsek\\]\\[ERROR\\]",
   "evaboard refused",
   "evaboard timeout",

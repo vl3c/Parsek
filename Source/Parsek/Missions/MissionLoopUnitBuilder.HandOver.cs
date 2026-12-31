@@ -73,6 +73,7 @@ namespace Parsek
             }
 
             // As a saved run was built (MissionLoopUnitBuilder.SavedRuns), by what its stations answered then.
+            int[] membersAsSaved = null;
             bool BuildAsSaved(StationReadings by, double buildUT, double fromUT, double roomSeconds, out GhostPlaybackLogic.LoopUnit built)
             {
                 IBodyInfo now = bodyInfo;
@@ -86,7 +87,7 @@ namespace Parsek
                     if (!double.IsNaN(nowUT))
                         mission.RouteLadderBuildUT = buildUT;
                     using (ParsekLog.SuppressScope())
-                        return fromUT > 0.0 ? Build(UnitTiming.From(fromUT), out built, out _) : TryBuildWithShorterStays(mission, Build, out built, out _);
+                        return fromUT > 0.0 ? Build(UnitTiming.From(fromUT), out built, out membersAsSaved) : TryBuildWithShorterStays(mission, Build, out built, out membersAsSaved);
                 }
                 finally
                 {
@@ -101,7 +102,12 @@ namespace Parsek
                 (asked.CountedFrom, asked.CountedFromIsDeferred) = (mission.RouteLadderBase, mission.RouteLadderBaseDeferred);
             bool isLoop = !TripTiming.KnowsItsStations(mission);
             // First, so that the launches it announces are those the next build keeps to.
-            List<SavedRun> saved = TakeUpSavedRuns(mission, bodyInfo as StationReadings, BuildAsSaved);
+            List<SavedRun> saved = TakeUpSavedRuns(mission, bodyInfo as StationReadings, BuildAsSaved, out GhostPlaybackLogic.LoopUnit? waitsAs);
+            if (waitsAs.HasValue)
+            {
+                (unit, memberArray) = (waitsAs.Value, membersAsSaved);
+                return true;
+            }
             // A wait of the build before is over when this one does not wait again; one whose launches are known stays in the signature.
             if (mission.AwaitsRunOf106.Launches?.IsWorkingOutAfter(mission.AwaitsRunOf106.UntilUT) == true)
                 mission.AwaitsRunOf106 = default;
@@ -847,13 +853,15 @@ namespace Parsek
                     || (recordedUT >= plan.DockUT ? plan.AsRecorded
                         : source != null && timedBy != null && timedBy.TryGetValue(plan.StationPid, out StationLiveOrbit was)
                         && HasLeftItsPlace(was, source.ReadStationOrbit(plan.StationPid, plan.StationGuid), LeavesStationUT(run, plan))));
-            if (ReferenceEquals(marked, run.Unit.StationApproach))
-                return run;
-            GhostPlaybackLogic.LoopUnit unit = run.Unit.WithStationApproach(marked);
+            return ReferenceEquals(marked, run.Unit.StationApproach) ? run
+                : new GhostPlaybackLogic.EarlierLoopRun(WithDocksMarked(run.Unit, marked, mission), run.UntilUT, run.LaunchesFromUT);
+        }
+
+        private static GhostPlaybackLogic.LoopUnit WithDocksMarked(in GhostPlaybackLogic.LoopUnit unit, LoopStationApproachPlan marked, Mission mission)
+        {
+            GhostPlaybackLogic.LoopUnit with = unit.WithStationApproach(marked);
             // The ship of a route is at the real station from the dock on, wherever that is.
-            if (!mission.IsRouteOwned)
-                unit = unit.WithVesselsAsRecorded(StationsMetAsRecorded(marked, run.Unit.StationsAsRecorded), run.Unit.OwnShips);
-            return new GhostPlaybackLogic.EarlierLoopRun(unit, run.UntilUT, run.LaunchesFromUT);
+            return mission.IsRouteOwned ? with : with.WithVesselsAsRecorded(StationsMetAsRecorded(marked, unit.StationsAsRecorded), unit.OwnShips);
         }
 
         // The stations a run meets only as recorded: no ghost of it is drawn beside the real one. One it had so before, that it can
@@ -1092,6 +1100,8 @@ namespace Parsek
                 sb.Append("R7:none|");
             if (m.AwaitsRunOf106.Launches?.IsWorkingOutAfter(m.AwaitsRunOf106.UntilUT) == false)
                 sb.Append("R7:known|");
+            if (m.AwaitsSavedRun.Launches?.IsWorkingOutAfter(m.AwaitsSavedRun.UntilUT) == false)
+                sb.Append("SR:known|");
             if (m.LoopRules107FromUT > m.LoopAnchorUT)
                 sb.Append("R7:").Append(m.LoopRules107FromUT.ToString("R", ic)).Append('|');
             if (double.IsNaN(m.LoopTrueWindowsFromUT) || m.LoopTrueWindowsFromUT <= m.LoopAnchorUT)
