@@ -388,6 +388,56 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Did the ship of <paramref name="recordingId"/> come off the ship of
+        /// <paramref name="shipRecordingId"/>? Walks the tree back from the recording: over its
+        /// earlier chain segments and over the branch points that carry crew on (a split, a dock, a
+        /// board, a flight resumed after a switch), and answers true when the way reaches that ship's
+        /// recording, or an earlier segment of its chain, with at least one split on it. So a cabin,
+        /// a piece of that cabin, a kerbal who left on EVA and the ship he boarded since all did; the
+        /// ship's own later recordings, a ship that only joined the tree and the other half of an
+        /// earlier split did not. Pure given the tree.
+        /// </summary>
+        internal static bool CameOffShip(RecordingTree tree, string recordingId, string shipRecordingId)
+        {
+            if (tree?.Recordings == null || string.IsNullOrEmpty(recordingId)
+                || string.IsNullOrEmpty(shipRecordingId))
+                return false;
+            Recording ship;
+            tree.Recordings.TryGetValue(shipRecordingId, out ship);
+
+            // Key: a recording on the way back. Value: a split lies between it and the start.
+            var open = new Stack<KeyValuePair<string, bool>>();
+            var seen = new HashSet<KeyValuePair<string, bool>>();
+            open.Push(new KeyValuePair<string, bool>(recordingId, false));
+            while (open.Count > 0)
+            {
+                KeyValuePair<string, bool> at = open.Pop();
+                Recording rec;
+                if (string.IsNullOrEmpty(at.Key) || !seen.Add(at)
+                    || !tree.Recordings.TryGetValue(at.Key, out rec) || rec == null)
+                    continue;
+                if (at.Value && (string.Equals(at.Key, shipRecordingId, StringComparison.Ordinal)
+                        || Recording.IsEarlierChainSegment(rec, ship)))
+                    return true;
+
+                if (!string.IsNullOrEmpty(rec.ChainId))
+                    foreach (Recording earlier in tree.Recordings.Values)
+                        if (Recording.IsEarlierChainSegment(earlier, rec))
+                            open.Push(new KeyValuePair<string, bool>(earlier.RecordingId, at.Value));
+
+                BranchPoint bp = FindBranchPoint(tree, rec.ParentBranchPointId);
+                if (bp?.ParentRecordingIds == null || bp.UnknownTypeNumber.HasValue) continue;
+                bool split = BranchPoint.IsSplit(bp.Type);
+                if (!split && bp.Type != BranchPointType.Dock && bp.Type != BranchPointType.Board
+                    && bp.Type != BranchPointType.VesselSwitchContinuation)
+                    continue;
+                for (int i = 0; i < bp.ParentRecordingIds.Count; i++)
+                    open.Push(new KeyValuePair<string, bool>(bp.ParentRecordingIds[i], at.Value || split));
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Fills <see cref="splitBranchPointsByParent"/> from the committed trees' split branch
         /// points, and <see cref="mergeBranchPointKeys"/> with their Dock / Board branch
         /// points. Returns the number of parent recordings collected.

@@ -1069,6 +1069,7 @@ instance = "scene: the flight scene's driver object; the first jet offered with 
 name = "Parsek.GhostMapPresence"
 reason = "ghost map presence"
 [type.fields]
+nextLaunchTimeRefresh = "process: the real time at which the launch times of the map ghosts are looked at next; 0 at every build of one, and a value from before the clock is ignored"
 CurrentUTNow = "test-hook: clock provider; only the type initialiser and ResetForTesting write it in production"
 "<AutomaticMapFocusMoves>k__BackingField" = "process: a running count of Parsek's own map focus moves, only ever compared with the value a watch read a frame earlier; carries no save data"
 gapGlideBodyFixedFallbackCount = "process: diagnostic counter, carries no save data"
@@ -1852,6 +1853,12 @@ reason = "the screen messages that wait for the next settled scene"
 pending = "process: the queue the poster coroutine empties once a scene has settled; a message that belongs to one save checks that itself when it is about to post (SettledSceneNotice.StillWanted)"
 sceneChangesAhead = "scoped: SceneChangeFollows raises it and its Dispose lowers it"
 startPoster = "process: installed once by ParsekHarmony, the process-lifetime addon that runs the poster coroutine"
+
+[[type]]
+name = "Parsek.Reaim.AimedLeg"
+reason = "when a flight between a station of a tilted moon and one of its planet can be aimed at both: the last such launch before a moment, and the longest and mean time between two"
+[type.fields]
+known = "process: at most 16, found again only by equal terms (the two stations' orbits and meetings, the moon's orbit, the recorded coasts), so a load can never read another save's"
 
 [[type]]
 name = "Parsek.Reaim.MoonCarriedLeg"

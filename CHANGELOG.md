@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
+  dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
   part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
@@ -244,6 +246,8 @@ Not released yet.
   misses the second one by up to 1,700 km. (LOOP-TWO-STATIONS-NOT-TIMED)
 - **A supply route that docks at two or more stations and ends at a base** leaves far more often,
   meets every stop and no longer jumps. (ROUTE-ENDS-AT-A-BASE-AFTER-TWO-STATIONS)
+- **A looped flight or supply route that lands between two of its stations** meets each station and
+  lands on its place, not up to 2,370 km off. (LOOP-STATIONS-GROUND-STATION)
 - **A supply route that delivers to the ship you sit in, or picks up from it,** no longer starts a
   recording of that ship. (ROUTE-CARGO-STARTS-A-RECORDING)
 - **A looped ship no longer jumps 50 to 145 km after it undocks from a second station** on a
@@ -451,6 +455,7 @@ Not released yet.
   transition mods do. (REWATCH-HELD-SCENE-LOAD)
 - **Seamless is supported:** its camera moves stay, except where Parsek asks or reloads at once:
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
+- **Loading Screen Manager is supported:** your own pictures show while the game starts.
 - **With Seamless, the lines and icons of replays go off with the game's own** while its camera
   flies out of the Tracking Station. (SEAMLESS-REPLAY-LINES-STAY-ON)
 - **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
@@ -462,6 +467,18 @@ Not released yet.
 - **Time jumps stop at alarms, as time warp does,** those of Kerbal Alarm Clock too: they end just
   before one; press the button again to go on. (DESIGN-REVIEW-2026-12-23)
 - **The Parsek toolbar icon is redrawn** in a painted look, with a brighter blue planet.
+- **Replays follow a cargo bay's Deploy Limit slider** when you move it during the flight.
+  (DEPLOY-SLIDER-MOVED-IN-FLIGHT)
+- **Looped flights and routes no longer freeze the game for half a second** each time their station
+  loads or unloads. (LOOPED-FLIGHTS-LONG-FRAMES)
+- **A looped ship that waits in orbit right after its climb has its orbit line on the flight map.**
+  (LOOP-WAIT-ON-A-ROW-WITHOUT-ORBIT-NO-LINE)
+- **A replayed ship's mission time counts from its launch,** in the Tracking Station and on the map,
+  no longer from when its icon appeared. (GHOST-ROW-MET-FROM-BUILD)
+- **A part bought in the VAB or SPH after a revert** is dated at the time you went back to, not at
+  the end of the reverted flight. (EDITOR-CLOCK-LATE-AFTER-REVERT)
+- **A kerbal still flying in a cabin stays reserved when you terminate the ship it came off.**
+  (TERMINATED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN)
 
 ## 1.0.6
 

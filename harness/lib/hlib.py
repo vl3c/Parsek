@@ -199,8 +199,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # times larger, the host of the lanes PP-135 to PP-138 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
-# modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-6 (todos
-# SEAMLESS-HELD-SCENE-LOADS, SEAMLESS-NEVER-TRIED, SEAMLESS-REPLAY-LINES-STAY-ON).
+# modded-seamless is stock-minimal plus Seamless and Loading Screen Manager, the host of the lanes
+# SML-1 to SML-6 (todos SEAMLESS-HELD-SCENE-LOADS, SEAMLESS-NEVER-TRIED,
+# SEAMLESS-REPLAY-LINES-STAY-ON) and LSM-1.
 # modded-wildblue is stock-minimal plus MOLE, Pathfinder and Mk-33, the host of the lanes WBI-1 (todo
 # WILD-BLUE-LAB-SCIENCE-TWICE), PP-152, PP-153 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155 (todo
 # RENAMED-DRILL-STOPS-AFTER-A-REPLAY).
@@ -1225,7 +1226,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     breakpanel|breakwheel (stock's breakPanels() / DamageWheel(), the physics path's break;
     #     refusals deployable-not-found / wheel-not-found)|jettison (a shroud's own "Jettison",
     #     ModuleJettison's or ModuleDecouplerShroud's)|repaint (Textures Unlimited's own
-    #     enableTextureSet / setSectionColors: magenta, then yellow)|takedata|collectall|takeall (the EVA
+    #     enableTextureSet / setSectionColors: magenta, then yellow)|deploylimit (the Deploy
+    #     Limit slider of a ModuleAnimateGeneric: 100, 20, 0, 100 percent ...)|takedata|collectall|takeall (the EVA
     #     kerbal's "Take Data" on another vessel's experiment, ModuleScienceExperiment.
     #     CollectDataExternalEvent with the kerbal active; a container's "Collect All",
     #     ModuleScienceContainer.CollectAllAction on the active vessel; takeall is the EVA
@@ -5093,6 +5095,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
     "collectall", "takeall", "jettison", "wildbluetransmit", "menu", "repaint",
+    "deploylimit",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")

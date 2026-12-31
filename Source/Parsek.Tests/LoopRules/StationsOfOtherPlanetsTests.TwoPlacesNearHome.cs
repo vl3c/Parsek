@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Parsek.Logistics;
 using Parsek.Reaim;
 using Xunit;
@@ -81,11 +82,12 @@ namespace Parsek.Tests.LoopRules
         {
             foreach (string shape in new[] { "moon, planet", "planet, moon" })
             {
-                foreach (string moon in new[] { "Mun", "Ike" })
+                foreach (string moon in new[] { "Mun", "Ike", "Minmus", "Gilly" })
                     foreach (bool route in new[] { false, true })
                         yield return new object[] { shape, moon, 0.0, 0.0, 0.0, 0.0, route };
-                yield return new object[] { shape, "Laythe", 0.0, 0.0, 0.0, 0.0, false };
-                foreach (string moon in new[] { "Mun", "Ike" })
+                foreach (string moon in new[] { "Laythe", "Pol", "Bop" })
+                    yield return new object[] { shape, moon, 0.0, 0.0, 0.0, 0.0, false };
+                foreach (string moon in new[] { "Mun", "Ike", "Minmus", "Gilly" })
                 {
                     yield return new object[] { shape, moon, 2.0, 0.0, 0.0, 0.0, false };
                     yield return new object[] { shape, moon, 0.0, 0.0, 2.0, 0.0, false };
@@ -115,6 +117,10 @@ namespace Parsek.Tests.LoopRules
         [InlineData("moon, planet", "Ike")]
         [InlineData("planet, moon", "Mun")]
         [InlineData("planet, moon", "Ike")]
+        [InlineData("moon, planet", "Minmus")]
+        [InlineData("planet, moon", "Minmus")]
+        [InlineData("moon, planet", "Gilly")]
+        [InlineData("planet, moon", "Gilly")]
         public void OnManyLaunches_OfEveryShip_NothingJumps(string shape, string moon)
         {
             LoopFlight f = Fly(false, TwoStops(shape, moon, 0.0, 0.0));
@@ -146,16 +152,33 @@ namespace Parsek.Tests.LoopRules
                 Assert.InRange((leaves[i] - leaves[i - 1]) / window, 0.9, 1.1);
         }
 
-        // Minmus and Gilly go round tilted, so a path turned with them finds them in place once in dozens of years.
-        // catches: such a flight left without a word, or put off for that long.
+        // Minmus, Gilly, Pol and Bop go round tilted, so a path turned with them finds them in place once in dozens of years: there each
+        // side is turned onto its own station, with one burn on the way between the two (AimedLeg).
+        // catches: such a flight put off for that long, burns and corners past what is allowed, and the Mun's launches changed.
         [Theory]
-        [InlineData("moon, planet", "Minmus")]
-        [InlineData("planet, moon", "Gilly")]
-        public void WithATiltedMoon_AStationOfItAndOneOfItsPlanet_SaysWhyItIsNotTimed(string shape, string moon)
+        [InlineData("moon, planet", "Minmus", true)]
+        [InlineData("planet, moon", "Minmus", true)]
+        [InlineData("moon, planet", "Gilly", true)]
+        [InlineData("planet, moon", "Gilly", true)]
+        [InlineData("moon, planet", "Pol", true)]
+        [InlineData("planet, moon", "Bop", true)]
+        [InlineData("moon, planet", "Mun", false)]
+        [InlineData("planet, moon", "Ike", false)]
+        public void WithATiltedMoon_TheWayBetweenItAndItsPlanetIsAimed(string shape, string moon, bool aims)
         {
             LoopFlight f = Fly(false, TwoStops(shape, moon, 0.0, 0.0));
-            Assert.Null(f.Unit.MoonLaunch?.Climb);
-            Assert.True(log.Exists(l => l.Contains("does not pass over the launch site as recorded") || l.Contains("passes too rarely")), "says nothing");
+            ClimbToStation climb = f.Unit.MoonLaunch?.Climb;
+            Assert.NotNull(climb);
+            Assert.Equal(aims, climb.IsAimed);
+            if (!aims)
+                return;
+            for (int k = 0; k < 6; k++)
+            {
+                string says = climb.DescribeWithLineUp(f.Unit.MoonLaunch.UndockShiftSeconds(k));
+                Match asks = Regex.Match(says, @"burn=([0-9.]+) of ([0-9.]+)m/s, edge step=([0-9.]+) of ([0-9.]+)\]$");
+                double Asked(int group) => double.Parse(asks.Groups[group].Value, IC);
+                Assert.True(asks.Success && Asked(1) <= Asked(2) && Asked(3) <= Asked(4), "launch " + k + ": " + says);
+            }
         }
 
         private const string First = "first", Second = "second";
@@ -168,20 +191,21 @@ namespace Parsek.Tests.LoopRules
             return world.StationPids.Single(p => world.StationBody(p) == (atTheMoon ? moon : world.ParentOf(moon)));
         }
 
+        // At the Mun the way between a station of it and one of the planet turns as a whole, at Minmus and Gilly it is aimed.
         public static IEnumerable<object[]> StationsNearHome() => new[]
         {
-            new object[] { "station, ground", First }, new object[] { "ground, station", Second }, new object[] { "moon, planet", First },
-            new object[] { "moon, planet", Second }, new object[] { "planet, moon", First }, new object[] { "planet, moon", Second },
-        };
+            new object[] { "station, ground", First, "Mun" }, new object[] { "ground, station", Second, "Mun" },
+        }.Concat(from moon in new[] { "Mun", "Minmus", "Gilly" } from shape in new[] { "moon, planet", "planet, moon" } from which in new[] { First, Second }
+            select new object[] { shape, which, moon });
 
         // catches: a loop that waits for a station that is gone, launches at other times because of it, or jumps.
         [Theory]
         [MemberData(nameof(StationsNearHome))]
-        public void AStationNearHomeThatWasMovedOrLost_ALoopFliesOnTheSame(string shape, string which)
+        public void AStationNearHomeThatWasMovedOrLost_ALoopFliesOnTheSame(string shape, string which, string moon)
         {
             foreach (bool moved in new[] { true, false })
             {
-                LoopFlight f = Fresh(false, TwoStops(shape, "Mun", 0.0, 0.0));
+                LoopFlight f = Fresh(false, TwoStops(shape, moon, 0.0, 0.0));
                 string there = Launches(f);
                 uint pid = PidOf(shape, which);
                 Change(pid, moved);
@@ -206,6 +230,10 @@ namespace Parsek.Tests.LoopRules
         [InlineData("moon, planet", "Mun", 0.0, 0.01, 0.0, 0.01, 0)]
         [InlineData("planet, moon", "Mun", 2.0, 0.01, 2.0, 0.01, 0)]
         [InlineData("moon, planet", "Laythe", 0.0, 0.0, 0.0, 0.0, 1)]
+        [InlineData("moon, planet", "Minmus", 0.0, 0.0, 0.0, 0.0, 0)]
+        [InlineData("planet, moon", "Minmus", 2.0, 0.01, 2.0, 0.01, 0)]
+        [InlineData("moon, planet", "Gilly", 0.0, 0.01, 2.0, 0.01, 0)]
+        [InlineData("planet, moon", "Gilly", 0.0, 0.0, 0.0, 0.0, 0)]
         public void ASecondStationThatWasLost_LeavesTheDockedShipInItsPlace(
             string shape, string moon, double tilt, double stretch, double tiltOfPlanet, double stretchOfPlanet, int inLine)
         {
@@ -245,9 +273,9 @@ namespace Parsek.Tests.LoopRules
         // catches: launches timed to where a station was recorded and not to where it is.
         [Theory]
         [MemberData(nameof(StationsNearHome))]
-        public void AStationNearHomeThatIsLaterOnItsOrbit_IsMetWhereItIs(string shape, string which)
+        public void AStationNearHomeThatIsLaterOnItsOrbit_IsMetWhereItIs(string shape, string which, string moon)
         {
-            Fly(false, TwoStops(shape, "Mun", 0.0, 0.0));
+            Fly(false, TwoStops(shape, moon, 0.0, 0.0));
             world.DriftStation(PidOf(shape, which), -400.0);
             LoopFlight later = LoopFlight.FromStore(world, "later").Loop();
             Assert.NotNull(later.Unit.MoonLaunch?.Climb);
@@ -258,9 +286,9 @@ namespace Parsek.Tests.LoopRules
         // it, and launches of a route that change because it was away for a while.
         [Theory]
         [MemberData(nameof(StationsNearHome))]
-        public void ARoute_HoldsWhileAStationNearHomeIsAway_AndKeepsItsLaunches(string shape, string which)
+        public void ARoute_HoldsWhileAStationNearHomeIsAway_AndKeepsItsLaunches(string shape, string which, string moon)
         {
-            LoopFlight f = Fly(true, TwoStops(shape, "Mun", 0.0, 0.0));
+            LoopFlight f = Fly(true, TwoStops(shape, moon, 0.0, 0.0));
             uint pid = PidOf(shape, which);
             string before = Signature(f), there = Launches(f);
             OrbitSegment orbit = world.StationOrbit(pid);
@@ -285,9 +313,13 @@ namespace Parsek.Tests.LoopRules
         [InlineData("moon, planet", Second, 0.6)]
         [InlineData("planet, moon", First, 0.6)]
         [InlineData("planet, moon", Second, 0.002)]
-        public void AStationNearHomePushedInMidRun_TheRunUnderWayIsFinished_ThenTheNextOnesMeetIt(string shape, string which, double share)
+        [InlineData("moon, planet", First, 0.002, "Minmus")]
+        [InlineData("moon, planet", Second, 0.6, "Minmus")]
+        [InlineData("planet, moon", First, 0.6, "Gilly")]
+        [InlineData("planet, moon", Second, 0.002, "Gilly")]
+        public void AStationNearHomePushedInMidRun_TheRunUnderWayIsFinished_ThenTheNextOnesMeetIt(string shape, string which, double share, string moon = "Mun")
         {
-            LoopFlight f = Fly(false, TwoStops(shape, "Mun", 0.0, 0.0));
+            LoopFlight f = Fly(false, TwoStops(shape, moon, 0.0, 0.0));
             (double now, int member) = InTheSecondRun(f, share);
             var before = Drawn(f, member, now);
             OrbitSegment orbit = world.StationOrbit(PidOf(shape, which));
@@ -298,14 +330,67 @@ namespace Parsek.Tests.LoopRules
             NothingJumps(after, Audit(after, 3));
         }
 
+        // Such a loop ran on 1.0.6 without a timing to the two stations (owner ruling 2026-12-23: "A run already under way is finished as it
+        // was started").
+        // catches: the ship on its way at the update put elsewhere, and the next one sent while it still flies.
+        [Theory]
+        [InlineData("moon, planet", "Minmus", 0.002)]
+        [InlineData("moon, planet", "Minmus", 0.4)]
+        [InlineData("moon, planet", "Minmus", 0.7)]
+        [InlineData("planet, moon", "Minmus", 0.4)]
+        [InlineData("planet, moon", "Gilly", 0.4)]
+        [InlineData("moon, planet", "Gilly", 0.7)]
+        public void ALoopUnderWayAtTheUpdate_FinishesItsRun_ThenTheNextOnesMeetBoth(string shape, string moon, double updatedAt)
+        {
+            LoopFlight f = Fly(false, TwoStops(shape, moon, 0.0, 0.0));
+            double onUT = f.Mission.LoopAnchorUT, span = f.Unit.SpanEndUT - f.Unit.SpanStartUT;
+            LoopFlight At(double updateUT, double loadUT)
+            {
+                f.Mission.LoopRules107FromUT = updateUT;
+                LoopFlight again = f.Reload(loadUT);
+                Assert.True(again.Refusal == null, again.Refusal);
+                return again;
+            }
+            LoopFlight before = At(onUT + 1000.0 * span, onUT);
+            Assert.NotEqual(true, before.Unit.EarlierRun.Unit.MoonLaunch?.Climb?.IsAimed);
+            double leftUT = GhostPlaybackLogic.NextLoopLaunchUT(before.Unit, onUT), endUT = leftUT + 0.5 * span;
+            while (FirstPassLandingTests.ShipsAt(before, endUT + span / 1000.0).ContainsKey(FirstPassLandingTests.ShipsAt(before, leftUT + 1.0).Keys.Min()))
+                endUT += span / 1000.0;
+            double updatedUT = leftUT + updatedAt * (endUT - leftUT);
+            LoopFlight after = At(updatedUT, updatedUT);
+            for (double ut = updatedUT + 1.0; ut < endUT; ut += span / 23.0)
+                Assert.Equal(FirstPassLandingTests.ShipsAt(before, ut).Values.First(), FirstPassLandingTests.ShipsAt(after, ut).Values.First(), 0);
+            Assert.True(GhostPlaybackLogic.NextLoopLaunchUT(after.Unit, updatedUT) >= endUT, "two ships at once");
+            Assert.True(after.Unit.MoonLaunch?.Climb?.IsAimed);
+            NothingJumps(after, Audit(after, 4));
+        }
+
+        // catches: a third station, or a landing, after the two near home that puts such a flight back to no timing at all.
+        [Theory]
+        [InlineData("moon, planet", "Minmus", "station")]
+        [InlineData("planet, moon", "Minmus", "station")]
+        [InlineData("moon, planet", "Minmus", "ground")]
+        [InlineData("planet, moon", "Gilly", "ground")]
+        [InlineData("moon, planet", "Gilly", "station")]
+        public void WithOneMorePlaceAfterwards_TheTwoNearHomeAreStillMet(string shape, string moon, string after)
+        {
+            Stop[] two = TwoStops(shape, moon, 0.0, 0.0);
+            string to = two[2].Body;
+            LoopFlight f = Fly(false, two.Append(after == "ground" ? Stop.Ground(to) : Station("E", to, 3.0 * HighAt(to), 0.0, 0.0)).ToArray());
+            Assert.True(f.Unit.MoonLaunch?.Climb?.IsAimed);
+            NothingJumps(f, Audit(f, 4));
+        }
+
         // As the player loops it, with nothing unticked: the docked stay at the first station is in the loop.
         [Theory]
         [InlineData("station, ground")]
         [InlineData("moon, planet")]
         [InlineData("planet, moon")]
-        public void WithTheDockedStayBeforeTheFirstUndockLeftIn_NothingJumps(string shape)
+        [InlineData("moon, planet", "Minmus")]
+        [InlineData("planet, moon", "Gilly")]
+        public void WithTheDockedStayBeforeTheFirstUndockLeftIn_NothingJumps(string shape, string moon = "Mun")
         {
-            LoopFlight without = Fly(false, TwoStops(shape, "Mun", 0.0, 0.0));
+            LoopFlight without = Fly(false, TwoStops(shape, moon, 0.0, 0.0));
             LoopFlight whole = LoopFlight.FromStore(world, "whole").Loop();
             Assert.True(whole.Unit.SpanStartUT < without.Unit.SpanStartUT, "the docked stay is not in the loop");
             Assert.NotNull(whole.Unit.MoonLaunch?.Climb);
@@ -320,9 +405,13 @@ namespace Parsek.Tests.LoopRules
         [InlineData("moon, planet", 180.0, 0.0)]
         [InlineData("planet, moon", 180.0, 180.0)]
         [InlineData("planet, moon", 0.0, 0.0)]
-        public void InTheGamesLandingMode_AndAgainstTheTurnOfTheMoon_NothingJumps(string shape, double tilt, double tiltOfPlanet)
+        [InlineData("moon, planet", 0.0, 0.0, "Minmus")]
+        [InlineData("moon, planet", 180.0, 180.0, "Minmus")]
+        [InlineData("planet, moon", 0.0, 180.0, "Gilly")]
+        [InlineData("planet, moon", 0.0, 0.0, "Gilly")]
+        public void InTheGamesLandingMode_AndAgainstTheTurnOfTheMoon_NothingJumps(string shape, double tilt, double tiltOfPlanet, string moon = "Mun")
         {
-            Fly(false, TwoStops(shape, "Mun", tilt, 0.0, tiltOfPlanet));
+            Fly(false, TwoStops(shape, moon, tilt, 0.0, tiltOfPlanet));
             LoopFlight game = LoopFlight.FromStore(world, "game");
             game.Mode = ParsekSettings.LandingBodyAlignmentMode;
             game.Loop();

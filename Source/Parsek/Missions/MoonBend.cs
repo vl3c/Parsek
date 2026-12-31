@@ -176,6 +176,10 @@ namespace Parsek
             return IsFinite(aim.BurnMetersPerSecond) && IsFinite(aim.EdgeStep);
         }
 
+        /// <summary>How far two turns of the part at the moon take the ship's velocity at the edge apart, as a share of it. Pure.</summary>
+        internal double EdgeStepBetween(in TrajectoryMath.AxisTurn a, in TrajectoryMath.AxisTurn b)
+            => (a.Rotate(edgeVelocity) - b.Rotate(edgeVelocity)).magnitude / edgeVelocity.magnitude;
+
         private bool TryGoFree(Vector3d position, Vector3d velocity, ref Aim aim)
         {
             aim.Position = position;
