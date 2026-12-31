@@ -4,7 +4,8 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD TO STATIONS ROUND LAYTHE, VALL AND TYLO DOCKS WITH ALL THREE: IT WAITS DOCKED AT EACH UNTIL THE
 # NEXT MOON AND ITS STATION ARE IN PLACE.
-# AUTHORED 2026-12-31, NEVER FLOWN.
+# AUTHORED 2026-12-31. First flight 2026-12-31_0307: every dock and edge clean, but the second launch came to Laythe 36,640 s
+# after the computed time, between two stops of the lane, so that edge was not measured (see STOPS).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 11; todo SEVERAL-MOON-STATIONS-DOCKED-WAIT; owner, 2026-12-20: a ship from A
 # to B to C waits docked at B until C is in place). Before, the waits were as long as recorded, so stations tilted by 3 to 5
@@ -26,6 +27,9 @@ tier = "operator"
 # same flight, flies these steps dry over the unit the real builder makes of it, runs every log pattern below over the lines
 # the code writes, and prints the new stops when they move. A jump is made from the pad: a `TimeJump` keeps a loaded ship
 # where it stands, so a station sat on would fall out of step.
+# The second launch has two ways in to Laythe that end within 40 s of each other: 23 laps docked there, or 36,640 s later and 4
+# laps docked. The second is on the edge of what its burns may cost: with the numbers of the table here it is left out, with
+# Jool's pull smaller by 1e-7, and in the game, it is taken. Both are right, so the lane looks for that edge at both times.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no committed flight docks round three moons.
@@ -169,12 +173,17 @@ steps = [
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
-  # The same ship's next launch, four windows later: it waits 123,874 s docked at Laythe.
+  # The same ship's next launch, four windows later: it waits 123,874 s docked at Laythe, or in the game 87,197 s.
   # The edge Jool to Laythe: 60 s before it, then 180 s after it.
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+69901713}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+69901725}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+69901953}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+69901965}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The same edge at the time the game comes to it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+69938361}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+69938373}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+69938601}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+69938613}", maxRate = "1" }, expect = "OK", budget = 120 },
   # The edge Laythe to Jool: 60 s before it, then 180 s after it.
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+70033792}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+70033804}", maxRate = "1" }, expect = "OK", budget = 120 },
