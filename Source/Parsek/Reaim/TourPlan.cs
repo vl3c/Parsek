@@ -900,6 +900,9 @@ namespace Parsek.Reaim
             if (before != null && piece.Ties.TrueForAll(tie => tie.Station != null && tie.Body == piece.Ties[0].Body))
             {
                 Vector3d? axis = piece.Ties[0].Station.NormalOf(bodies.Find(piece.Ties[0].Body).Mu);
+                // One the pole carries is timed about the pole, also where it goes round against the turn.
+                if (axis.HasValue && !piece.Ties[0].Station.Axis.HasValue && axis.Value.z < 0.0)
+                    axis = -axis.Value;
                 if (!staysThere)
                     piece.Axis = axis ?? piece.Axis;
                 else if (axis.HasValue)

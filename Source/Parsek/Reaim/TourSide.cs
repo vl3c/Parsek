@@ -233,7 +233,9 @@ namespace Parsek.Reaim
 
         internal ulong Mix(ulong digest)
         {
-            digest = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(digest, Plan.LowOrbit?.LeaveUT ?? 0.0), Plan.MoonAims[0] != null ? 1 : 0);
+            // The present orbit of a station at the moon says whether that one is aimed at, and a push of it moves no launch that has left.
+            bool aims = Plan.MoonAims[0] != null && !Piece.Ties.Exists(tie => tie.Station != null && tie.Body != Piece.Planet);
+            digest = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(digest, Plan.LowOrbit?.LeaveUT ?? 0.0), aims ? 1 : 0);
             foreach (GhostPlaybackLogic.LoopCut cut in Piece.Cuts)
                 digest = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(digest, cut.StartUT), cut.LengthSeconds);
             return digest;

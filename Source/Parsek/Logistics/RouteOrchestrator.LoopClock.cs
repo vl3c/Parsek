@@ -581,7 +581,7 @@ namespace Parsek.Logistics
         /// keeps the clock it had, whatever else shaped it being the same, until the station is back. Pure.
         /// </summary>
         internal static bool KeepsClockInPlace(GhostPlaybackLogic.LoopUnit? cached, string inputsInPlace, string inputs)
-            => cached.HasValue && cached.Value.IsReaim && inputsInPlace != null
+            => cached.HasValue && cached.Value.FliesAimedOrbits && inputsInPlace != null
                 && string.Equals(inputsInPlace, inputs, StringComparison.Ordinal);
 
         /// <summary>
