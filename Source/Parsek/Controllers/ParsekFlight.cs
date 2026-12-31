@@ -4305,7 +4305,10 @@ namespace Parsek
             // recording starts and the separated vessel gets its own child recording.
             StructuralSplit,
             // The watched ship was just built by a base: its flight starts at the build.
-            ShipyardBuild
+            ShipyardBuild,
+            // The watched ship docks: the recording starts with both ships still apart, so the
+            // dock names them both.
+            Dock
         }
 
         internal enum PostSwitchAutoRecordSuppressionReason

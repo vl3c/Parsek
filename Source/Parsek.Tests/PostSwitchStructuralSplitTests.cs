@@ -62,6 +62,25 @@ namespace Parsek.Tests
                     true, 100u, false, false, originalPid: 100u, newPid: 0u));
         }
 
+        // Todo SHIPS-LOST-UNPROVEN-SHAPES: a dock of the watched ship starts its recording too.
+        [Theory]
+        [InlineData(true, 100u, false, false, 100u, 200u, false, "Start")]                 // absorbed
+        [InlineData(true, 200u, false, false, 100u, 200u, false, "Start")]                 // absorbs
+        [InlineData(false, 0u, false, false, 100u, 200u, false, "NoWatch")]
+        [InlineData(true, 100u, true, false, 100u, 200u, false, "RecorderBound")]
+        [InlineData(true, 100u, false, true, 100u, 200u, false, "RecorderBound")]
+        [InlineData(true, 300u, false, false, 100u, 200u, false, "NotWatchedVessel")]
+        [InlineData(true, 100u, false, false, 100u, 100u, false, "NotWatchedVessel")]
+        [InlineData(true, 100u, false, false, 100u, 0u, false, "NotWatchedVessel")]
+        [InlineData(true, 100u, false, false, 0u, 100u, false, "NotWatchedVessel")]
+        [InlineData(true, 100u, false, false, 100u, 200u, true, "BackgroundRecorderOwns")]
+        public void DockOfTheWatchedVessel_StartsItsRecording(
+            bool armed, uint watched, bool recorder, bool split, uint from, uint to, bool tracked, string expected)
+        {
+            Assert.Equal(expected, ParsekFlightPostSwitchAutoRecord.EvaluatePostSwitchDock(
+                armed, watched, recorder, split, from, to, tracked).ToString());
+        }
+
         [Fact]
         public void NotRecordingUndock_RoutesToTheWatchBeforeIgnoring()
         {

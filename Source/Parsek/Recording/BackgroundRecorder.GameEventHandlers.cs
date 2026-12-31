@@ -23,11 +23,12 @@ namespace Parsek
             GameEvents.onPartDie.Add(OnBackgroundPartDie);
             GameEvents.onPartJointBreak.Add(OnBackgroundPartJointBreak);
             GameEvents.onPartUndock.Add(OnBackgroundPartUndock);
+            GameEvents.onVesselsUndocking.Add(OnBackgroundVesselsUndocking);
             GameEvents.onPartDeCouple.Add(OnBackgroundPartDeCouple);
             GameEvents.onStageSeparation.Add(OnBackgroundStageSeparation);
             GameEvents.OnExperimentDeployed.Add(OnBackgroundExperimentDeployed);
             partEventsSubscribed = true;
-            ParsekLog.Verbose("BgRecorder", "Subscribed to onPartWillDie, onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple, onStageSeparation and OnExperimentDeployed for background vessels");
+            ParsekLog.Verbose("BgRecorder", "Subscribed to onPartWillDie, onPartDie, onPartJointBreak, onPartUndock, onVesselsUndocking, onPartDeCouple, onStageSeparation and OnExperimentDeployed for background vessels");
         }
 
         internal void UnsubscribePartEvents()
@@ -39,6 +40,8 @@ namespace Parsek
             dyingPartVesselsUT = double.NaN;
             GameEvents.onPartJointBreak.Remove(OnBackgroundPartJointBreak);
             GameEvents.onPartUndock.Remove(OnBackgroundPartUndock);
+            GameEvents.onVesselsUndocking.Remove(OnBackgroundVesselsUndocking);
+            undockOriginByNewPid.Clear();
             GameEvents.onPartDeCouple.Remove(OnBackgroundPartDeCouple);
             GameEvents.onStageSeparation.Remove(OnBackgroundStageSeparation);
             GameEvents.OnExperimentDeployed.Remove(OnBackgroundExperimentDeployed);
@@ -46,7 +49,7 @@ namespace Parsek
             partEventsSubscribed = false;
             pendingBackgroundUndockPartPid = 0;
             pendingBackgroundUndockUT = double.NaN;
-            ParsekLog.Verbose("BgRecorder", "Unsubscribed from onPartWillDie, onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple, onStageSeparation and OnExperimentDeployed");
+            ParsekLog.Verbose("BgRecorder", "Unsubscribed from onPartWillDie, onPartDie, onPartJointBreak, onPartUndock, onVesselsUndocking, onPartDeCouple, onStageSeparation and OnExperimentDeployed");
         }
 
         /// <summary>
@@ -199,6 +202,23 @@ namespace Parsek
             ParsekLog.Verbose("BgRecorder",
                 $"OnBackgroundPartUndock: docking-port undock on background vessel " +
                 $"part='{undockedPart.partInfo?.name}' pid={undockedPart.persistentId} vesselPid={vesselPid}");
+        }
+
+        /// <summary>
+        /// Notes which vessel left a background vessel in this undock. Stock fires
+        /// onVesselsUndocking last in <c>Part.Undock</c> (KSP 1.12.5), with both final pids; a claw's
+        /// release (<c>ModuleGrappleNode.Release</c>) comes this way too.
+        /// </summary>
+        internal void OnBackgroundVesselsUndocking(Vessel oldVessel, Vessel newVessel)
+        {
+            if (tree == null || oldVessel == null || newVessel == null) return;
+            uint oldPid = oldVessel.persistentId;
+            uint newPid = newVessel.persistentId;
+            if (oldPid == newPid || newPid == 0u || !tree.BackgroundMap.ContainsKey(oldPid)) return;
+            undockOriginByNewPid[newPid] = oldPid;
+            ParsekLog.Verbose("BgRecorder",
+                $"Undock on a background vessel: newPid={newPid} name='{newVessel.vesselName ?? "<unnamed>"}' " +
+                $"type={newVessel.vesselType} left vesselPid={oldPid}");
         }
 
         /// <summary>
