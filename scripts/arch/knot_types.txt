@@ -494,7 +494,6 @@ RivalGroundLift                         cut 2
 RivalMapPresence                        core
 RivalPlaces                             core
 RivalPlaybackPolicy                     cut 2
-RivalSeams                              cut 2
 RivalStore                              core
 RivalStyleSource                        core
 RosterRow                               core
