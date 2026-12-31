@@ -288,6 +288,9 @@ namespace Parsek
         public bool reentryFxPendingBuild;
         public MaterialPropertyBlock reentryMpb; // per-ghost to avoid shared-state bugs with overlapping ghosts
         public bool explosionFired;
+        /// <summary>The ghost of a ship that broke up, on its way to the ships it broke into; null on any other.
+        /// Never persisted.</summary>
+        internal BreakupSeam breakupSeam;
         public bool pauseHidden;
         public bool rcsSuppressed;
         public bool visualFxSuppressed;  // true when ApplyFrameVisuals stopped engine FX via suppressVisualFx; drives the symmetric engine-FX restart on un-suppress

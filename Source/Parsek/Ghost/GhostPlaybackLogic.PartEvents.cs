@@ -1763,6 +1763,31 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Takes every part but those of <paramref name="keep"/> off the ghost for good, as its own part events do.
+        /// Returns how many were still on it.
+        /// </summary>
+        internal static int TakeOffPartsExcept(GhostPlaybackState state, HashSet<uint> keep)
+        {
+            List<uint> off = TakePartsExcept(state, keep);
+            for (int i = 0; i < off.Count; i++)
+                SetGhostPartActive(state, off[i], false);
+            return off.Count;
+        }
+
+        /// <summary>The part of <see cref="TakeOffPartsExcept"/> with no Unity call.</summary>
+        internal static List<uint> TakePartsExcept(GhostPlaybackState state, HashSet<uint> keep)
+        {
+            var off = new List<uint>();
+            if (state?.logicalPartIds == null)
+                return off;
+            foreach (uint pid in state.logicalPartIds)
+                if (keep == null || !keep.Contains(pid))
+                    off.Add(pid);
+            state.logicalPartIds.ExceptWith(off);
+            return off;
+        }
+
+        /// <summary>
         /// Shows the parts an earlier loop part mask hid that <paramref name="mask"/> (null: none)
         /// does not name. Returns how many were shown.
         /// </summary>
