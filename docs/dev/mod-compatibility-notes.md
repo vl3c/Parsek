@@ -217,6 +217,8 @@ Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their publ
   beside it when the config gives limits. 0 means the rest. The observatory's telescope rests half a turn off its
   circle: the real one jumps off its rest within a tick, and so does the replay (`TrackingDish`,
   `ModPoseGhostInfo.jumpsAtRest`). An older recording has no angles, and its dishes stand still.
+  The part's unfolding clip has keys for these transforms, and stock holds that clip after a load, so the real dish of
+  a station that was set up before the load is drawn at rest; the recorder reads it as at rest while the clip plays.
 - A lamp's colour or brightness that changes in flight is not recorded; the replay keeps the one at the start of the recording. An older recording has no events of these modules and shows the part as it was at its start.
 - Known gaps: the pictures on logo panels are the default ones; the lamps of Pathfinder's sample arm (`WBILightController`) are not followed; a decal's picture changed in flight is not recorded. DockRotate would be a job of its own.
 

@@ -972,6 +972,7 @@ Read from the source of all four mods and their library DockingFunctions, checke
   - Mk-33 with Decals (owner's yes to the download to the test copy 2026-12-31): the chosen tile set (`WBIMeshSwitcher`) and the decal with its own picture, shown or hidden (`WBIDecal`). Before, every set and decal was drawn, with the default picture.
 - OPEN, each small and cosmetic:
   - Logo panels show the default picture.
+  - A parked base whose dish follows something is not cut short at its last action (`RecordingOptimizer.IsInertPartEventForTailTrim` lets no automatic pose pass), so its recording is longer than it needs to be.
   - MOLE's retired Bigby Fairing (hidden in the parts list) has its texture on replays and none on the real ship. Stock's `ModuleProceduralFairing.onVariantApplied` writes an empty texture into the variant's first material when the config names no `BaseMaterialName` and the model has no mesh called `Base`. Its successor is right.
 
 ---

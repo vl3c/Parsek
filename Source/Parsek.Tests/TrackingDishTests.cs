@@ -180,6 +180,15 @@ namespace Parsek.Tests
         public void AStandingDish_WritesNothing()
             => Assert.Empty(Record(_ => 0.0, 20.0, out _));
 
+        // catches: a set-up observatory after a load, whose telescope the module turns by 90 degrees in every
+        // tick and the held clip puts back before every frame: an event for each.
+        [Fact]
+        public void AHeldDishReadsAsItsRest()
+        {
+            Assert.Equal(0f, TrackingDish.Shown(true, Turned(Reference, 90.0), Reference, Telescope));
+            Assert.Equal(90f, TrackingDish.Shown(false, Turned(Reference, 90.0), Reference, Telescope));
+        }
+
         private static GhostPlaybackState StateOf(ModPoseGhostInfo p) => new GhostPlaybackState
         {
             synthesizedMotionInfos = new SynthesizedMotionGhostInfos { modPoses = new List<ModPoseGhostInfo> { p } },

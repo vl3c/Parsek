@@ -5,14 +5,16 @@ tier = "operator"
 # The in-game category WildBlueDishes on modded-wildblue, in LKO. The ground station and the observatory turn
 # by KerbalActuators' WBITrackingController, which saves no angle:
 #   EveryNamedMemberOfTheTrackerExists  every member the row names is on the loaded module
-#   EveryDishFollowsLikeTheRealOne      each part's module is switched on and given a target in the sky: two
+#   EveryDishFollowsLikeTheRealOne      first the part as a load leaves a set-up one, with stock holding its
+#                                       unfolding clip: while it holds, the dish is drawn at rest and must be read
+#                                       so (the log says how often, `held=` / `free=`). Then each part's module is switched on and given a target in the sky: two
 #                                       sudden turns, a slow pass, a rest. The recorded events are played on a
 #                                       ghost and compared on the way (12 degrees) and at the end (1.5), and so
 #                                       is a recording that starts with the dish turned
 # The cell spawns its own parts and takes them away. It has no tracked ship: the module takes any transform as
 # its target. `debugEnabled` lifts the module's need for power, which the lone part does not have.
 #
-# SIZING. Two parts, 95 seconds of game time each.
+# SIZING. Two parts, about 100 seconds of game time each.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-161's steps on PP-153's install; a lane of its
 # own, because a spec drives one RunTests. (2) The one game-time wait is an explicit-UT WarpToUT on rails.

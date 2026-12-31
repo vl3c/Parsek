@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
@@ -11,6 +12,10 @@ namespace Parsek
     /// with limits is measured, and set, from the reference transform beside it. That can stand another way
     /// than the model's rest: the observatory's telescope then leaves its rest at once, so the value 0 is
     /// the rest and never an angle.
+    ///
+    /// The clip that unfolds the part has keys at the rest for these transforms. After a load stock holds that clip
+    /// (<c>ModuleAnimateGeneric.OnStart</c>: enabled, speed 0), and Unity then puts the rest back before every
+    /// drawn frame, whatever the module turned in between. While the clip plays, the dish is therefore at rest.
     /// </summary>
     internal static class TrackingDish
     {
@@ -51,6 +56,10 @@ namespace Parsek
             return !IsOffCircle(turn) && Math.Abs(turn.y) < OffCircle;
         }
 
+        /// <summary>Pure: what the player sees: the rest while a clip holds the transform.</summary>
+        internal static float Shown(bool held, Quaternion local, Quaternion from, Quaternion rest)
+            => held ? 0f : Angle(local, from, rest);
+
         private static bool IsOffCircle(Quaternion turn)
             => Math.Sqrt((double)turn.x * turn.x + (double)turn.z * turn.z) > OffCircle;
 
@@ -87,11 +96,32 @@ namespace Parsek
             Transform reference = prefab != null ? prefab.FindModelTransform(referenceName) : null;
             if (live == null || still == null || reference == null) return null;
             Quaternion rest = still.localRotation, from = Base(rest, reference.localRotation, limited);
-            return () => ReadAngle(live, from, rest);
+            List<KeyValuePair<Animation, string>> clips = UnfoldClips(module.part);
+            return () => ReadAngle(live, clips, from, rest);
+        }
+
+        /// <summary>The clips of the part's animation modules. Both parts with this controller have one, which
+        /// holds the dish, so no clip is asked which transforms it has: Unity does not tell at run time.</summary>
+        internal static List<KeyValuePair<Animation, string>> UnfoldClips(Part part)
+        {
+            var clips = new List<KeyValuePair<Animation, string>>();
+            foreach (PartModule m in part.Modules)
+                if (m is ModuleAnimateGeneric unfold && !string.IsNullOrEmpty(unfold.animationName))
+                    foreach (Animation model in part.FindModelAnimators(unfold.animationName))
+                        clips.Add(new KeyValuePair<Animation, string>(model, unfold.animationName));
+            return clips;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static float? ReadAngle(Transform live, Quaternion from, Quaternion rest)
-            => live != null ? Angle(live.localRotation, from, rest) : (float?)null;
+        internal static bool IsHeld(List<KeyValuePair<Animation, string>> clips)
+        {
+            for (int i = 0; i < clips.Count; i++)
+                if (clips[i].Key != null && clips[i].Key.IsPlaying(clips[i].Value)) return true;
+            return false;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float? ReadAngle(Transform live, List<KeyValuePair<Animation, string>> clips, Quaternion from, Quaternion rest)
+            => live != null ? Shown(IsHeld(clips), live.localRotation, from, rest) : (float?)null;
     }
 }

@@ -510,17 +510,60 @@ namespace Parsek.InGameTests
             try
             {
                 sky.transform.SetParent(real.transform, false);
-                double t0 = Planetarium.GetUniversalTime();
-                Recording whole = RecordingOf(prefab, real, t0);
-                var targets = new Dictionary<ulong, float>();
-                var stands = new List<Stand>();
+                Vector3 first = new Vector3(300f, 600f, 200f), second = new Vector3(-400f, 500f, -150f), third = new Vector3(250f, 700f, -300f);
+                sky.transform.localPosition = first;
                 // The part is spawned in its box, which keeps the module off, and alone, without power.
                 SetField(module, "debugEnabled", true);
                 SetField(module, "targetTransform", sky.transform);
                 SetField(module, "enableTracking", true);
-                module.isEnabled = true;
-                module.enabled = true;
-                Vector3 first = new Vector3(300f, 600f, 200f), second = new Vector3(-400f, 500f, -150f), third = new Vector3(250f, 700f, -300f);
+                void TrackerOn()
+                {
+                    module.isEnabled = true;
+                    module.enabled = true;
+                }
+
+                // First a set-up part as a load leaves it: stock's OnStart holds the unfolding clip at its end.
+                List<KeyValuePair<Animation, string>> clips = TrackingDish.UnfoldClips(real);
+                if (clips.Count == 0) wrong.Add($"{what}: no unfolding clip");
+                foreach (KeyValuePair<Animation, string> c in clips)
+                {
+                    AnimationState clip = c.Key[c.Value];
+                    clip.normalizedTime = 1f;
+                    clip.speed = 0f;
+                    clip.weight = 1f;
+                    clip.enabled = true;
+                }
+                yield return new WaitForEndOfFrame();
+                Stand atRest = Now();
+                int held = 0, free = 0;
+                for (float end = Time.time + 3f; Time.time < end;)
+                {
+                    TrackerOn();
+                    yield return new WaitForFixedUpdate();
+                    bool holds = TrackingDish.IsHeld(clips);
+                    if (holds) held++; else free++;
+                    float?[] read = poses.Select(p => Target(p)).ToArray();
+                    yield return new WaitForEndOfFrame();
+                    if (!holds || !TrackingDish.IsHeld(clips)) continue;
+                    Stand drawn = Now();
+                    for (int i = 0; i < poses.Count; i++)
+                    {
+                        int pose = poses[i].Value.ordinal;
+                        float off = Quaternion.Angle(atRest.At[pose].rot, drawn.At[pose].rot);
+                        if (read[i] == 0f && off <= 1f) continue;
+                        wrong.Add($"{what}: with the clip held, pose {pose} reads {read[i]} and is drawn {off:F1} degrees off its rest");
+                        end = 0f;
+                    }
+                }
+                ParsekLog.Info("TestRunner", string.Format(IC, "{0} clip of '{1}': held={2} free={3}", DishCategory, what, held, free));
+
+                // Then as the end of the unfolding leaves it: the clip is over and the dish is free.
+                foreach (KeyValuePair<Animation, string> c in clips) c.Key.Stop(c.Value);
+                foreach (KeyValuePair<int, Transform> t in moved) t.Value.localRotation = atRest.At[t.Key].rot;
+                double t0 = Planetarium.GetUniversalTime();
+                Recording whole = RecordingOf(prefab, real, t0);
+                var targets = new Dictionary<ulong, float>();
+                var stands = new List<Stand>();
                 double sampled = t0;
                 for (double ut = t0; ut - t0 < 95.0; ut = Planetarium.GetUniversalTime())
                 {
@@ -528,6 +571,8 @@ namespace Parsek.InGameTests
                     // Two sudden turns, a slow pass and time to settle.
                     sky.transform.localPosition = at < 25.0 ? first : at < 45.0 ? second
                         : Vector3.Lerp(second, third, (float)((at - 45.0) / 25.0));
+                    // The end of the clip lets the mod switch its modules by whether the part is set up.
+                    TrackerOn();
                     yield return new WaitForFixedUpdate();
                     foreach (KeyValuePair<PartModule, ModPartPoseEntry> p in poses)
                     {
