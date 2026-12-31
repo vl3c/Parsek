@@ -239,10 +239,10 @@ namespace Parsek
         /// alpha <c>Lerp(0, 0.5, fxScale)</c> and its emission rate untouched, which is what makes
         /// stock's dust a faint haze that thins as the engine climbs; the dust's and cloud's live
         /// particles are pushed along the surface by <c>Vsrf * (remaining / lifetime)^0.5</c> each
-        /// frame. The built fallback disc is lifted a little so its billboards are not half buried.
+        /// frame, by Unity's own particle force where the system takes it. The built fallback disc is lifted a little so its billboards are not half buried.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void DriveLaunchDustEmitter(
+        internal static void DriveLaunchDustEmitter(
             LaunchDustEmitter e, float fxScale, Vector3 position, Vector3 normal, Vector3 push, bool atmosphere)
         {
             if (e?.root == null || e.dust == null) return;
@@ -254,16 +254,21 @@ namespace Parsek
 
             float alpha = GhostPlaybackLogic.ComputeSurfaceFxAlpha(fxScale);
             bool cloud = atmosphere && e.cloud != null;
-            if (cloud) DriveSurfaceFxSystem(e.cloud, e.cloudColor, alpha, push, e.buffer);
-            else if (e.cloud != null && e.cloud.isEmitting) e.cloud.Stop(false, ParticleSystemStopBehavior.StopEmitting);
-            DriveSurfaceFxSystem(e.dust, e.dustColor, alpha, push, e.buffer);
-            if (e.wake != null) DriveSurfaceFxSystem(e.wake, e.wakeColor, alpha, Vector3.zero, null);
+            if (cloud) DriveSurfaceFxSystem(e.cloud, e.cloudColor, alpha, push, e.cloudForceFactor, e.buffer);
+            else if (e.cloud != null && e.cloud.isEmitting)
+            {
+                e.cloud.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+                EndPushForce(e.cloud, e.cloudForceFactor);
+            }
+            DriveSurfaceFxSystem(e.dust, e.dustColor, alpha, push, e.dustForceFactor, e.buffer);
+            if (e.wake != null) DriveSurfaceFxSystem(e.wake, e.wakeColor, alpha, Vector3.zero, 0f, null);
             e.fxScale = fxScale;
             e.emitting = true;
         }
 
         private static void DriveSurfaceFxSystem(
-            ParticleSystem ps, Color rgb, float alpha, Vector3 push, ParticleSystem.Particle[] buffer)
+            ParticleSystem ps, Color rgb, float alpha, Vector3 push, float forceFactor,
+            ParticleSystem.Particle[] buffer)
         {
             if (!ps.isPlaying) ps.Play(false);
             // Stock enables each system's emission while it draws; a prefab may ship it disabled.
@@ -271,12 +276,32 @@ namespace Parsek
             if (!emission.enabled) emission.enabled = true;
             var main = ps.main;
             main.startColor = new Color(rgb.r, rgb.g, rgb.b, alpha);
+            if (forceFactor > 0f)
+            {
+                SetPushForce(ps, push * GhostPlaybackLogic.SurfaceFxForcePerPush(Time.deltaTime, main.simulationSpeed, forceFactor));
+                return;
+            }
             if (buffer == null || push.sqrMagnitude <= 0f) return;
             float lifetime = main.startLifetime.constant;
             int n = ps.GetParticles(buffer);
             for (int i = 0; i < n; i++)
                 buffer[i].velocity += push * GhostPlaybackLogic.ComputeSurfaceFxPushWeight(buffer[i].remainingLifetime, lifetime);
             ps.SetParticles(buffer, n);
+        }
+
+        // The curves stay the ones the builder gave; only their scale follows the push.
+        private static void SetPushForce(ParticleSystem ps, Vector3 force)
+        {
+            var module = ps.forceOverLifetime;
+            module.xMultiplier = force.x;
+            module.yMultiplier = force.y;
+            module.zMultiplier = force.z;
+        }
+
+        // Stock pushes only while it draws: what was emitted drifts on by itself.
+        private static void EndPushForce(ParticleSystem ps, float forceFactor)
+        {
+            if (ps != null && forceFactor > 0f) SetPushForce(ps, Vector3.zero);
         }
 
         /// <summary>
@@ -339,6 +364,8 @@ namespace Parsek
             if (e.cloud != null) e.cloud.Stop(false, ParticleSystemStopBehavior.StopEmitting);
             if (e.dust != null) e.dust.Stop(false, ParticleSystemStopBehavior.StopEmitting);
             if (e.wake != null) e.wake.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+            EndPushForce(e.cloud, e.cloudForceFactor);
+            EndPushForce(e.dust, e.dustForceFactor);
         }
 
         #endregion

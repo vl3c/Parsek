@@ -744,6 +744,56 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void DustPushCurve_FollowsTheSquareRootOfTheLifeLeft()
+        {
+            float[,] k = GhostPlaybackLogic.SurfaceFxPushCurveKeys;
+            Assert.Equal(3, k.GetLength(0));
+            for (int i = 0; i <= 200; i++)
+            {
+                float t = i / 200f;
+                int s = t <= k[1, 0] ? 0 : 1;
+                // Unity's curve between two keys: the cubic through both values and slopes.
+                float h = k[s + 1, 0] - k[s, 0], u = (t - k[s, 0]) / h, u2 = u * u, u3 = u2 * u;
+                float curve = (2f * u3 - 3f * u2 + 1f) * k[s, 1] + (u3 - 2f * u2 + u) * h * k[s, 3]
+                    + (3f * u2 - 2f * u3) * k[s + 1, 1] + (u3 - u2) * h * k[s + 1, 2];
+                Assert.InRange(curve - GhostPlaybackLogic.ComputeSurfaceFxPushWeight(1f - t, 1f), -0.033f, 0.033f);
+            }
+        }
+
+        [Fact]
+        public void DustForce_AddsStocksPushOncePerFrameAtAnyFrameRate()
+        {
+            foreach (float frame in new[] { 0.1f, 0.02f, 0.007f })
+                AssertClose(1f, GhostPlaybackLogic.SurfaceFxForcePerPush(frame, 1f, 1f) * frame, 5);
+            // A prefab that runs at half speed takes half the step.
+            AssertClose(1f, GhostPlaybackLogic.SurfaceFxForcePerPush(0.02f, 0.5f, 1f) * 0.01f, 5);
+            Assert.Equal(0f, GhostPlaybackLogic.SurfaceFxForcePerPush(0f, 1f, 1f));
+            Assert.Equal(0f, GhostPlaybackLogic.SurfaceFxForcePerPush(float.NaN, 1f, 1f));
+        }
+
+        [Fact]
+        public void DustForceLifetimeFactor_IsTheMeanOverTheLifetimesOfThePrefab()
+        {
+            Assert.Equal(1f, GhostPlaybackLogic.SurfaceFxPushLifetimeFactor(15f, 15f));
+            AssertClose(2f / 3f, GhostPlaybackLogic.SurfaceFxPushLifetimeFactor(0f, 15f), 5);
+            double sum = 0.0;
+            for (int i = 0; i < 1000; i++) sum += Math.Sqrt((10.0 + 5.0 * (i + 0.5) / 1000.0) / 15.0);
+            AssertClose((float)(sum / 1000.0), GhostPlaybackLogic.SurfaceFxPushLifetimeFactor(10f, 15f), 4);
+        }
+
+        [Fact]
+        public void DustForce_OnlyForASystemItCanPushAsStockDoes()
+        {
+            const ParticleSystemSimulationSpace world = ParticleSystemSimulationSpace.World;
+            Assert.True(GhostPlaybackLogic.CanPushSurfaceFxByForce(false, ParticleSystemCurveMode.Constant, 15f, world));
+            Assert.True(GhostPlaybackLogic.CanPushSurfaceFxByForce(false, ParticleSystemCurveMode.TwoConstants, 15f, ParticleSystemSimulationSpace.Local));
+            Assert.False(GhostPlaybackLogic.CanPushSurfaceFxByForce(true, ParticleSystemCurveMode.Constant, 15f, world));
+            Assert.False(GhostPlaybackLogic.CanPushSurfaceFxByForce(false, ParticleSystemCurveMode.Curve, 15f, world));
+            Assert.False(GhostPlaybackLogic.CanPushSurfaceFxByForce(false, ParticleSystemCurveMode.Constant, 0f, world));
+            Assert.False(GhostPlaybackLogic.CanPushSurfaceFxByForce(false, ParticleSystemCurveMode.Constant, 15f, ParticleSystemSimulationSpace.Custom));
+        }
+
+        [Fact]
         public void DustForward_LooksAlongThePushOnTheSurfaceAndElseAnySurfaceAxis()
         {
             var up = new Vector3(0f, 0.6f, 0.8f);

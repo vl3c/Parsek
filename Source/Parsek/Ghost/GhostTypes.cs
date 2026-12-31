@@ -814,8 +814,12 @@ namespace Parsek
         public Color cloudColor = Color.white;
         public Color dustColor = Color.white;
         public Color wakeColor = Color.white;
-        /// <summary>Scratch for the per-particle push, grown on demand.</summary>
+        /// <summary>Scratch for pushing the particles one by one; null when Unity's own force pushes both systems.</summary>
         public ParticleSystem.Particle[] buffer;
+        /// <summary>The share of the push Unity's force gives the cloud and the dust
+        /// (<c>GhostPlaybackLogic.SurfaceFxPushLifetimeFactor</c>); 0: pushed one by one through <see cref="buffer"/>.</summary>
+        public float cloudForceFactor;
+        public float dustForceFactor;
         /// <summary>True for a copy of stock's prefab, false for the Parsek-built fallback.</summary>
         public bool stockPrefab;
         /// <summary>Where it came from, for the logs ("SurfaceFX", "WaterFX", "built").</summary>

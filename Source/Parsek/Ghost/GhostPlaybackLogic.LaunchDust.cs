@@ -209,6 +209,53 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The keys (age 0 to 1, weight, in tangent, out tangent) of the curve that gives Unity's own
+        /// particle force <see cref="ComputeSurfaceFxPushWeight"/>: the square root of the life left,
+        /// at most 0.033 off. Three keys, because Unity walks a longer curve key by key for each particle.
+        /// </summary>
+        internal static readonly float[,] SurfaceFxPushCurveKeys =
+        {
+            { 0f, 1f, -0.5f, -0.5f },
+            { 0.88f, 0.34641f, -1.443376f, -1.443376f },
+            { 1f, 0f, -8.0829f, -8.0829f },
+        };
+
+        /// <summary>
+        /// Whether Unity's force over lifetime can push a system's particles as stock's loop does: the
+        /// prefab must not use that force itself, must give each particle a lifetime between two
+        /// constants, and must live in world or local space.
+        /// </summary>
+        internal static bool CanPushSurfaceFxByForce(
+            bool forceInUse, ParticleSystemCurveMode lifetimeMode, float maxLifetime, ParticleSystemSimulationSpace space)
+        {
+            return !forceInUse && maxLifetime > 0f
+                && (lifetimeMode == ParticleSystemCurveMode.Constant || lifetimeMode == ParticleSystemCurveMode.TwoConstants)
+                && (space == ParticleSystemSimulationSpace.World || space == ParticleSystemSimulationSpace.Local);
+        }
+
+        /// <summary>
+        /// Stock divides the life left by the longest lifetime, the force's curve by the particle's own:
+        /// the mean of <c>sqrt(own / longest)</c> over lifetimes spread evenly between the two makes the
+        /// cloud's push equal. 1 for one fixed lifetime.
+        /// </summary>
+        internal static float SurfaceFxPushLifetimeFactor(float minLifetime, float maxLifetime)
+        {
+            if (!(maxLifetime > 0f) || !(minLifetime < maxLifetime)) return 1f;
+            double a = Math.Max(0f, minLifetime) / (double)maxLifetime;
+            return (float)(2.0 / 3.0 * (1.0 - Math.Pow(a, 1.5)) / (1.0 - a));
+        }
+
+        /// <summary>
+        /// What turns stock's push, a speed added every frame, into the force that adds the same speed
+        /// in this frame's particle step. Zero while the game's time stands still.
+        /// </summary>
+        internal static float SurfaceFxForcePerPush(float frameSeconds, float simulationSpeed, float lifetimeFactor)
+        {
+            float step = frameSeconds * simulationSpeed;
+            return step > 0f && !float.IsInfinity(step) ? lifetimeFactor / step : 0f;
+        }
+
+        /// <summary>
         /// The effect's forward axis: stock's <c>LookRotation(Vsrf, upAxis)</c> looks along the push.
         /// A push along the normal or of zero length (a nozzle straight over flat ground) gives Unity
         /// no forward, so any axis on the surface serves; the effect is round about its up axis.

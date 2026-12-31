@@ -24,7 +24,11 @@ tier = "operator"
 # THE SECOND CELL holds what the fix keeps per ghost in place of a walk over all its parts each frame: a
 # ghost counts as shown once, whichever of its parts goes dark, and again only after all of it was gone.
 #
-# GATES. Every ghost built and still drawn, one line per arm, and the second cell. No millisecond gates: they are the
+# THE THIRD CELL holds the look of the launch dust: the push stock gives each particle in a loop comes from
+# Unity's particle force. Copies of stock's dust and spray with one random seed run for 10 s, pushed by the
+# force, by the loop and by nothing; the mean speed and place of the first two may differ by a tenth of the push.
+#
+# GATES. Every ghost built and still drawn, one line per arm, and the other two cells. No millisecond gates: they are the
 # machine's. Read it only from a flight with no other game or build running.
 #
 # FAST-LANE CHECKLIST (harness/README.md): 1 its own lane because the cell lifts the frame cap and wants
@@ -35,7 +39,8 @@ tier = "operator"
 # LIVE-PROVEN 2026-12-31: `2026-12-31_0141` at a45449fd69 (before the fixes, 1 of 1, 101 s) and
 # `2026-12-31_0143` at ff0fd966fd (after, 2 of 2, 88 s). Per ghost 0.206 to 0.385 ms before and 0.076 to
 # 0.200 after; eight-again did NOT come back to one-engine at 8 in either (0.321, 0.200): the cost grows with
-# the time in the flight, not with the number of ghosts (the todo).
+# the time in the flight, not with the number of ghosts: it was the launch dust, whose particles live 15 s
+# (`2026-12-31_0302`, a build with timers). The third cell and the build with that fixed are not flown yet.
 # =====================================================================================
 description = "LIVE-PROVEN 2026-12-31 (todo MP-GHOST-STEP-GROWS): Parsek's own time per frame for each replayed ship with 8, 16, 32 and 64 copies of a stock Kerbal X beside the player, stepped by one playback engine and by eight."
 instanceProfile = "stock-minimal"
@@ -68,7 +73,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=GhostStepCost scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=GhostStepCost scene=FLIGHT",
   "\\[GhostStepCost\\] Ghost step cost: arm=one-engine stepped=8 standing=8 drawn=8 ",
   "\\[GhostStepCost\\] Ghost step cost: arm=one-engine stepped=16 standing=16 drawn=16 ",
   "\\[GhostStepCost\\] Ghost step cost: arm=one-engine stepped=32 standing=32 drawn=32 ",
@@ -76,6 +81,8 @@ required = [
   "\\[GhostStepCost\\] Ghost step cost: arm=eight-engines stepped=64 standing=64 drawn=64 ",
   "\\[GhostStepCost\\] Ghost step cost: arm=eight-of-64 stepped=8 standing=64 drawn=64 ",
   "\\[GhostStepCost\\] Ghost step cost: arm=eight-again stepped=8 standing=8 drawn=8 ",
+  "\\[GhostStepCost\\] Dust push: SurfaceFX dust ",
+  "\\[GhostStepCost\\] Dust push: WaterFX cloud ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
