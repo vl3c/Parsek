@@ -66,7 +66,7 @@ namespace Parsek
             }
             else
             {
-                plan = FindAfterDockApproach(unit, memberIndex, currentUT);
+                plan = FindAfterDockApproach(unit, memberIndex, currentUT, spanLoopUT);
                 hidden = IsAfterDockMemberHiddenByStation(plan, memberIndex, currentUT, live);
             }
             hiding = hidden ? plan : null;
@@ -120,15 +120,29 @@ namespace Parsek
         /// <paramref name="unit"/> while its station lives: the first one it comes after, of those
         /// the active launch meets (<see cref="LaunchMeetsStation"/>); null for none. The member
         /// decides, not the clock: the station's own piece an undock leaves behind stays hidden
-        /// while the ship flies on to its next dock. Pure.
+        /// while the ship flies on to its next dock. One exception (<see cref="IsAtItsReplayNow"/>). Pure.
         /// </summary>
         internal static LoopStationApproachPlan FindAfterDockApproach(
-            in LoopUnit unit, int memberIndex, double currentUT)
+            in LoopUnit unit, int memberIndex, double currentUT, double spanLoopUT)
         {
             for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
-                if (plan.IsHiddenAfterDock(memberIndex) && LaunchMeetsStation(unit, plan, currentUT))
+                if (plan.IsHiddenAfterDock(memberIndex) && LaunchMeetsStation(unit, plan, currentUT)
+                    && !IsAtItsReplayNow(unit, plan, memberIndex, currentUT, spanLoopUT))
                     return plan;
             return null;
+        }
+
+        // A station docked with twice has every later row of it hidden for the first dock. Where the ship meets it as recorded the
+        // next time (the real one was moved since), those rows are drawn: from the way to that dock on, and all that come after it.
+        private static bool IsAtItsReplayNow(
+            in LoopUnit unit, LoopStationApproachPlan left, int memberIndex, double currentUT, double spanLoopUT)
+        {
+            for (LoopStationApproachPlan plan = left.Next; plan != null; plan = plan.Next)
+                if ((spanLoopUT >= plan.RampStartUT || Array.IndexOf(plan.HiddenAfterDockMembers ?? Array.Empty<int>(), memberIndex) >= 0)
+                    && (plan.AsRecorded || !LaunchMeetsStation(unit, plan, currentUT))
+                    && MissionPeriodicity.IsSameAnchorIdentity(plan.StationPid, plan.StationGuid, left.StationPid, left.StationGuid))
+                    return true;
+            return false;
         }
 
         /// <summary>

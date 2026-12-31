@@ -145,6 +145,27 @@ namespace Parsek.Tests
             Assert.False(Hidden(0, 1150.0));
         }
 
+        // catches: a ship docked with nothing. The rows of a station it docks with twice are all rows after its first dock, and were
+        // hidden for the real one there also where the second dock is with its replay, the real one having been moved between them.
+        [Theory]
+        [InlineData(1, 1230.0, false, true)]
+        [InlineData(1, 1230.0, true, true)]
+        [InlineData(1, 1250.0, false, true)]
+        [InlineData(1, 1250.0, true, false)]
+        [InlineData(3, 1290.0, false, true)]
+        [InlineData(3, 1290.0, true, false)]
+        public void AStationDockedWithTwice_IsHiddenByTheDockItsRowIsAt(int member, double loopUT, bool asRecorded, bool hides)
+        {
+            LoopStationApproachPlan plan = EnginePlan(), again = EnginePlan();
+            plan.HiddenAfterDockMembers = new[] { 1, 3 };
+            (again.CarrierIndex, again.RampStartUT, again.DockUT, again.HiddenAfterDockMembers) = (2, 1240.0, 1280.0, new[] { 3 });
+            again.AsRecorded = asRecorded;
+            plan.Next = again;
+            GhostPlaybackLogic.LoopUnit unit = UnitOf(UnitSet(BiasedSchedule(), plan));
+            Assert.Equal(hides, GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
+                unit, member, LiveUTAt(loopUT), loopUT, new FakeLiveQuery { Live = true }));
+        }
+
         [Fact]
         public void MapSeam_AStationPastItsRecording_RenderHiddenWhileTheRealOneIsThere()
         {

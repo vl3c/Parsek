@@ -756,6 +756,22 @@ namespace Parsek.Tests.LoopRules
             Assert.False(AsRecorded(now), "leaving the real one");
             Assert.True(AsRecorded(UT(again.DockUT) + 1.0), "docked with its replay");
             Assert.True(AsRecorded(UT(again.DockedHoldEndUT) + 5.0), "leaving its replay");
+
+            // The rows of the station: those of the first dock hide for the real one, those of the second are drawn.
+            bool Drawn(double recordedUT)
+            {
+                double ut = UT(recordedUT);
+                world.ClockUT = ut;
+                return Enumerable.Range(0, f.Committed.Count).Any(i => again.CarrierIndex != i
+                    && f.Committed[i].VesselPersistentId == first.StationPid
+                    && f.Committed[i].StartUT <= recordedUT && recordedUT < f.Unit.MemberEndUT(i, f.Committed[i].EndUT)
+                    && !GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
+                        f.Unit.At(ut), i, ut, recordedUT, GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting));
+            }
+            Assert.False(Drawn(first.DockedHoldEndUT - 5.0), "docked with the real one");
+            Assert.False(Drawn(first.DockedHoldEndUT + 5.0), "the real one it has left");
+            Assert.True(Drawn(again.DockUT + 1.0), "the replay it is docked with");
+            Assert.True(Drawn(again.DockedHoldEndUT + 5.0), "the replay it leaves");
         }
 
         // catches: a ship at the real station that is drawn beside the recorded one, because the ship that left before it docked with

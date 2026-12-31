@@ -337,7 +337,7 @@ namespace Parsek.Tests.LoopRules
             }
             if (unit.StationApproach != null
                 && GhostPlaybackLogic.IsAfterDockMemberHiddenByStation(
-                    GhostPlaybackLogic.FindAfterDockApproach(unit, i, live), i, live, stations))
+                    GhostPlaybackLogic.FindAfterDockApproach(unit, i, live, loopUT), i, live, stations))
                 decision = Hidden;
             if (GhostPlaybackLogic.IsStationTailHidden(unit, i, live, loopUT, stations, out _))
                 decision = Hidden;
