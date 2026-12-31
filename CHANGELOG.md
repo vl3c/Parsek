@@ -28,6 +28,8 @@ Not released yet.
   replay in the same flight. (MAP-STAND-IN-TAKEN-BY-ANOTHER-LAUNCH)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
   part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
+- **A parked rover keeps working wheels and time warp after a time jump:** before, its wheels broke
+  and only physics warp was left. (JUMP-BREAKS-ROVER-WHEELS)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
   popup now opens from its icon on the map. (TS-LIST-CLICK-OPENS-GHOST-POPUP)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its

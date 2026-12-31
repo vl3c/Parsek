@@ -2512,7 +2512,7 @@ The time jump is a specialized mechanism for a specific scenario: **the player h
 
 **What does NOT change:** The group's geometry relative to the chosen ghost: distances, directions, relative velocities, attitudes, approach geometry. The only thing the jump gives away is the small drift between the two orbits over the skipped time, which is what the feature exists to remove.
 
-**Surface case:** Both vessels surface-fixed. The body rotates with UT, carrying both. Nothing is moved. The only visual change is the sun angle.
+**Surface case:** Both vessels surface-fixed. The body rotates with UT, carrying both. Nothing is moved. The only visual change is the sun angle. The clock is set between a pack and an unpack in one frame, so the wheel colliders stock's pack only marks for the end of the frame are destroyed before the unpack (`TimeJumpManager.DestroyWheelCollidersOfThePack`); a parked rover keeps its grip and rails warp after the jump (lane H91).
 
 **Atmospheric case:** Refused. Atmospheric motion is not a coast, so no placement is consistent with the timeline.
 

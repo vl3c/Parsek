@@ -46,6 +46,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 - A looped flight whose map vessel is kept over the end of a run asks the same (`TryKeepLoopMemberMapVesselOnGhostDestroyed`).
 - Two launches of one craft that both wait still share one map vessel (see SECOND-REWIND-LOSES-HELD-SHIPS).
 
+## ~~JUMP-BREAKS-ROVER-WHEELS: after a jump of the clock with a rover active, its wheels throw errors on every step and only physics warp is left~~ [FOUND 2026-12-31 by lane FFL-182, run `2026-12-31_0223`; time jumps, medium; FIXED 2026-12-31, lane H91 not flown yet]
+
+- Seen: the active ship was a rover on the pad. A clock jump of 523 s logged "Took vessel off rails" for it, and from then on `VPWheelCollider` threw a NullReferenceException on every step, over 230,000 in 9 minutes. After that the game offered no rails warp: a warp for 1000x ran at 4x until it timed out. FFL-97 throws the same after its first jump.
+- Cause (decompiled KSP 1.12.5): a forward jump packs and unpacks the ships on the ground in one frame. Stock's pack asks for `Object.Destroy` of each wheel's collider (`ModuleWheelBase.DisableWheelCollider`), which Unity carries out at the end of the frame; its unpack takes the collider it finds on the wheel (`VPWheelCollider.SetupWheelCollider`). So the wheel took the one about to go and had none from the next frame on. Stock's own warp leaves frames between the two. V23M-FORWARD-JUMP-PACKS-LANDED-WHEELS (`done/todo-and-known-bugs-v11.md`) saw this fault and closed it as noise of stock wheels.
+- Fix: before the unpack `TimeJumpManager.DestroyWheelCollidersOfThePack` destroys at once the colliders of the wheels the pack switched off, and stock makes new ones, as after a warp. The jumps that place ships in orbit and Real Spawn Control's hold the unpack over frames and never had the fault. Every ship on wheels in range was hit, not only the one in focus.
+- Until the fix a save and a load should have cured it (not tried).
+
 ## ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS: a ship last seen leaving the Sun's reach is not shown until its next flight [FOUND 2026-12-30 by reading; flight, map and relays, very rare, low]
 
 - The owner's rule of 2026-12-30 asks for a ghost from the end of one flight to the start of the next. A ship whose recording ends on an open escape from the Sun has none. Its end is written as SubOrbital, because an open orbit is no closed one.

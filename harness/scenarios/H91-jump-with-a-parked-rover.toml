@@ -1,0 +1,73 @@
+schema = 1
+id = "H91-jump-with-a-parked-rover"
+# =====================================================================================
+# H91: A TIME JUMP LEAVES THE WHEELS OF THE PARKED ROVER YOU FLY WHOLE, AND RAILS WARP WORKS AFTERWARDS.
+# Authored 2026-12-31, never flown (todo JUMP-BREAKS-ROVER-WHEELS; flight recorder design 14.5).
+#
+# THE FAULT. A forward jump packs and unpacks the ships on the ground in one frame. Stock's pack only
+# marks a wheel's collider for the end of the frame, so the unpack took the marked one: no collider from
+# the next frame on, an exception on every physics step, no grip, and only physics warp left.
+#
+# THE HOST. `pad-runway-pair` with the rover on the pad in focus (pid 95298807, UT 25), parked and unrecorded.
+#
+# THE CELL, category `JumpWheels`: a forward jump of 120 s, 100 physics steps, then a rails warp and
+# 100 steps more. Every wheel has its collider after both, no wheel threw, and the warp went past 4x.
+# On the code before the fix `withCollider=0` and the errors are in the hundreds.
+#
+# THE TRUTH IS STOCK'S: the wheels' own colliders, Unity's own exceptions and stock's own warp.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: no host jumps with a rover in
+# focus and warps on. 2 no WarpToUT. 3 dwells: 200 physics steps. 4/5 no burns, no coasts. 6 the cell
+# fails on its first missing collider. 7 exact count 1. 8 tier operator until its first green flights.
+# 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "On pad-runway-pair with the rover on the pad in focus: a time jump of 120 s leaves every wheel its collider and throws nothing, and rails warp is offered afterwards."
+instanceProfile = "stock-minimal"
+tags = ["H91", "ingame-batch", "time-jump", "wheels", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree",   expect = "OK" },
+  { cmd = "SetSetting",    args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",    args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",    args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",      args = { category = "JumpWheels" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",  expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# Nothing records and nothing is injected.
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=JumpWheels scene=FLIGHT",
+  "Took vessel off rails: pid=95298807 name=[^\\r\\n]* wheelColliders=[1-9]",
+  "\\[JumpWheelsTest\\] cell=parked wheels=[1-9][0-9]* jump=120\\.[0-9]s withCollider=[1-9][0-9]* errors=0 railsRate=[1-9][0-9]+ withColliderAfterWarp=[1-9][0-9]* errorsAfterWarp=0 ",
+]
+forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
+
+[runtime]
+# LoadGame 660, RunTests 300 + 60, the other six steps at 60.
+budgetSeconds = 1380
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
