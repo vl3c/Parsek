@@ -195,6 +195,7 @@ namespace Parsek
                     CaptureStoppedStartPose(clip, prefab, module.animationName, partName, persistentId);
                     clip.poseClip = module.animationName;
                     clip.poseClipStop = stop;
+                    StampAnimateGenericLimit(clip, prefab, module.animationName, stop, modelNode, persistentId, partName);
                 }
                 if (!clip.startSeedSnaps && !module.cargoBay)
                     StampEndMarkedDeployMotion(clip, partName, persistentId, label, 1f, 1f, stop ?? 1f);

@@ -100,6 +100,7 @@ namespace Parsek
             public Dictionary<ulong, float> modPoseTargets = new Dictionary<ulong, float>();
             public Dictionary<ulong, float> modLamps = new Dictionary<ulong, float>();
             public readonly PartPaintPoll paintPoll = new PartPaintPoll();
+            public readonly DeployLimitPoll deployLimitPoll = new DeployLimitPoll();
             public Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
 
             // Engine/RCS/robotic caches

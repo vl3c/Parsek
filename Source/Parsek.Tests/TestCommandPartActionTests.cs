@@ -85,12 +85,21 @@ namespace Parsek.Tests
         [InlineData("jettison", "Jettison")]
         [InlineData("wildbluetransmit", "WildBlueTransmit")]
         [InlineData("repaint", "Repaint")]
+        [InlineData("deploylimit", "DeployLimit")]
         public void ParseButton_AcceptsTheClosedVocabulary(string raw, string expected)
         {
             Assert.Null(TestCommandPartAction.ParseButton(raw, out PartActionKind kind));
             Assert.Equal(expected, kind.ToString());
             Assert.Equal(raw, TestCommandPartAction.Token(kind));
         }
+
+        [Theory]
+        [InlineData(44f, 100f)]
+        [InlineData(100f, 20f)]
+        [InlineData(20f, 0f)]
+        [InlineData(0f, 100f)]
+        public void DeployLimit_NextStopOfTheSlider(float percent, float next)
+            => Assert.Equal(next, DeployLimitPress.NextPercent(percent));
 
         [Theory]
         [InlineData(null, "partaction-button-arg-missing")]
@@ -120,7 +129,8 @@ namespace Parsek.Tests
                 "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
                 "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
                 "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-                "collectall", "takeall", "jettison", "wildbluetransmit", "menu", "repaint" },
+                "collectall", "takeall", "jettison", "wildbluetransmit", "menu", "repaint",
+                "deploylimit" },
                 TestCommandPartAction.ButtonValues);
             foreach (string v in TestCommandPartAction.ButtonValues)
                 Assert.Null(TestCommandPartAction.ParseButton(v, out _));

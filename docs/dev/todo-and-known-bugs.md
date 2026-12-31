@@ -852,12 +852,12 @@ Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
 
 ---
 
-## DEPLOY-SLIDER-MOVED-IN-FLIGHT: a deploy limit changed during a recording is not on the replay [FOUND 2026-12-29 by reading, after MKS's cradle legs in PP-67; stock and mods, ghosts, low]
+## ~~DEPLOY-SLIDER-MOVED-IN-FLIGHT: a deploy limit changed during a recording is not on the replay~~ [FOUND 2026-12-29 by reading, after MKS's cradle legs in PP-67; stock and mods, ghosts, low; BUILT 2026-12-30 (1.0.7), lane BAY-1 extended, not flown with it yet]
 
-- What should happen: a player who moves the Deploy Limit slider of a cargo bay or of a mod's leg in flight sees the replay follow it. Stock sets the clip to the new limit at once (`ModuleAnimateGeneric.FixedUpdate`, the `CLAMPED` state, decompiled 1.12.5).
-- Today: the replay takes the limit from the ship as saved when the recording began (`FlightRecorder.ResolveCargoBayDeployLimitStop` on the live side, the snapshot's `deployPercent` on the ghost's). Moved from shut to a new limit, the ghost opens as far as the old one says, for a cradle leg (`PAL_Cradle250`, `PAL_Cradle375`; built at 100%, which is up) all the way down. From one limit to another nothing is recorded.
-- Right today: a limit set before the recording begins, and every leg and bay moved by its button.
-- Direction: a level event for a limited clip, as the MKS tank's fill has (`ModClipKind.Held`), written when the slider's clip has come to rest. Needs no new save shape. Check a bay's opened and closed events beside it.
+- What was wrong: the replay took the limit of a cargo bay or a mod's leg from the ship as saved when the recording began. Moved from shut to a new limit in flight, the ghost opened as far as the old one said; from one limit to another nothing was recorded.
+- Rule: a Deploy Limit slider moved in flight moves the doors of the replay at the same moment. One part event `DeployLimitSet` for each finished move (the slider stood still for 0.5 s and the clip is at its stop), dated at its last change; its value is the clip time it rests at. An opened or closed the move caused stands right after it at the same UT, so the replay plays no motion for it. Both recorders share `DeployLimitPoll`; the ghost side is `GhostPlaybackLogic.DeployLimit.cs`.
+- Limits, all small: a clip outside a cargo bay with `revClampSpeed` is not recorded; a limit of about 2% or less reads neither open nor shut; right after a switch to a ship, a move from one open limit to another does not start a recording by itself; a move still inside its 0.5 s when a background recording ends may be lost.
+- Tests: `DeployLimitMovedTests`, the in-game category `DeployLimitGhost` (a ghost moved by the event against one built at the limit), lane BAY-1 (new seam button `PartAction button=deploylimit`).
 
 ---
 
@@ -1498,12 +1498,11 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 - Settled: with `KRASHRevert.sfs` missing or KRASH removed the save stays off, the notice then names any save from before the practice, and an unmarked save brings Parsek back.
 - Tests: `KrashPracticeTests`, `ParsekScenarioOnLoadStepOrderTests.KrashPractice.cs`, `TestCommandKrashPracticeTests`; lane KRASH-1 on the new install `modded-krash`.
 
-## EDITOR-CLOCK-LATE-AFTER-REVERT: after stock's Revert to VAB or SPH the clock stays at the end of the reverted flight until the editor is left [FOUND 2026-12-29 in the review of the KRASH clock repair, read from the code, not seen in the game; career, only without KSPCommunityFixes, low; OPEN]
+## ~~EDITOR-CLOCK-LATE-AFTER-REVERT: after stock's Revert to VAB or SPH the clock stays at the end of the reverted flight until the editor is left~~ [FOUND 2026-12-29 in the review of the KRASH clock repair, read from the code, not seen in the game; career, only without KSPCommunityFixes, low; FIXED 2026-12-30 (1.0.7), RVT-2 reads the new line, green `2026-12-30_2336`]
 
-- What should happen: what the player does in the editor after a revert is dated at the time the revert went back to.
-- What happens: `FlightDriver.RevertToPrelaunch` starts the editor from the pre-launch save, and stock sets no clock in the editor (`Game.Load` loads the flight state only in scenes with a planetarium). `Planetarium.GetUniversalTime` reads the end of the reverted flight there. A part bought in the editor (`GameStateRecorder.OnPartPurchased`) gets that date, and back at the Space Center, where the clock drops to the save's, the purchase lies in the future.
-- KSPCommunityFixes makes `GetUniversalTime` answer from the save in the editor, so with it the dates are right. Discard Re-Fly to the editor (`RevertInterceptor.DispatchScene`) has the same shape.
-- Fix idea: call `KrashPractice.RestoreEditorClock` on every load into the editor, with a lane on `stock-nofixes` that reverts to the VAB and buys a part.
+- What was wrong: `FlightDriver.RevertToPrelaunch` starts the editor from the pre-launch save, and stock sets no clock in the editor (`Game.Load` loads the flight state only in scenes with a planetarium). A part bought there was dated at the end of the reverted flight, and lay in the future once back at the Space Center. KSPCommunityFixes hides it: `GetUniversalTime` then answers from the save.
+- Fix: `KrashPractice.RestoreEditorClock` runs at the start of every `OnLoad` into the editor, before anything is dated, not only after a KRASH practice. A step under 1 s is a Verbose line. Discard Re-Fly to the editor goes the same way.
+- Tests: `ParsekScenarioOnLoadStepOrderTests.ALoadIntoTheEditor_PutsItsClockBackToTheSave`, `KrashPracticeTests.RestoreEditorClock_IsQuietAboutAMoment`; RVT-2 requires `Editor clock put back to the loaded save's:`. No lane buys a part in the editor: no seam verb can.
 
 ---
 
@@ -2176,11 +2175,20 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## TERMINATED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN: terminating a ship ends the hold of a kerbal still flying in a cabin that came off it [FILED 2026-12-29 from the review of TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND; crew, low, rare; older than that fix; shown by a unit test's setup, not seen in a flight; OPEN]
+## ~~TERMINATED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN: terminating a ship ends the hold of a kerbal still flying in a cabin that came off it~~ [FILED 2026-12-29 from the review of TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND; crew, low, rare; older than that fix; FIXED 2026-12-30 (1.0.7), unit tests only]
 
-- What should happen: a kerbal who left a ship in a crewed cabin is held until that cabin is recovered or terminated.
-- Today: both recordings carry a crew row for him, and terminating the parent closes his hold on the parent and on the earlier legs of its tree (`KerbalsModule.CollectTerminationClosures`, `RecoveryClosesHold`), whether he was aboard or not. With the cabin still flying he is free from the parent's terminate on. Once the cabin itself is recovered or terminated the hold ends there instead, when the parent's row says he was not aboard (`KerbalsModule.ResolveRecoveryClosureUT`, 2026-12-29).
-- A fix for the cabin still flying can not just drop the closure of a kerbal the row's `lostCrew` does not name: the owner of a seat a stand-in flew in (a flight saved by an old build) would then be held for good.
+- What was wrong: both recordings carry a crew row for a kerbal who left in a crewed cabin, and terminating the parent closed his hold on the parent and on the earlier legs of its tree whether he was aboard or not. With the cabin still flying he was free from the parent's terminate on.
+- Fix: the terminate leaves his hold open when a ship that came off the terminated one has him aboard at its end (`KerbalsModule.IsShipHeLeft`, `CameOffShip`); that cabin's own recovery, termination or loss ends it. A cabin a Re-Fly replaced or a rewind retired keeps nobody (`EffectiveState.IsOnLiveTimeline`).
+- As before: the owner of a seat a stand-in flew in is free at the terminate, and a kerbal the row names as aboard is lost.
+- Left: a row from before 2026-12-29 does not say who was aboard. If he went back into the ship without a recording, he is held until the cabin ends.
+- Tests: `TerminatedParentCabinHoldTests`, one in `CrewedCommandlessSplitTests`.
+
+---
+
+## RETIRED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN: a ship retired at the Space Center still ends the hold of a kerbal flying in a cabin that came off it [FILED 2026-12-30 while fixing TERMINATED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN; crew, low, rare; read from the code, not seen; OPEN]
+
+- `KerbalsModule.CollectKscRetirementClosures` closes the holds of a retired ship's crew as a recovery does, and the new check (`IsShipHeLeft`) is asked for a termination only.
+- Direction: ask it there too, after checking who a retirement counts as aboard.
 
 ---
 
@@ -2681,11 +2689,21 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-WAIT-ON-A-ROW-WITHOUT-ORBIT-NO-LINE: a looped ship that waits right where its climb ends has no orbit line on the map [FILED 2026-12-29 from FFL-158's first flight; map only, low]
+## ~~LOOP-WAIT-ON-A-ROW-WITHOUT-ORBIT-NO-LINE: a looped ship that waits right where its climb ends has no orbit line on the map~~ [FILED 2026-12-29 from FFL-158's first flight; map only, low; FIXED 2026-12-30 (1.0.7), FFL-158 reads it, green `2026-12-30_2330`]
 
-- What the player sees: the ship's icon goes round, but no orbit line is drawn, for the up to one lap it waits. After the wait the line is there.
-- Why: the clock stands at the last instant of the climb. When the climb is a recording of its own, with no orbit in it, that recording has no map vessel, and `GhostMapPresence.RunCirclingMapPass` puts only a map vessel that is there on the circling orbit. When the climb and the first laps are one recording the line is drawn.
-- Fix: make the map vessel of a member that circles (`TryResolveCirclingSegments`) when it has none.
+- What the player saw: in flight the ship's icon went round with no orbit line for the up to one lap it waits. After the wait the line was there. The Tracking Station was right.
+- Why (corrected): a launch of a loop with several launches is drawn by `ReaimedTrajectory`, which carries orbits and no samples. A climb that is a recording of its own has no orbit, so the flight map found nothing to make a map vessel from, for the whole climb and not only the wait, and `RunCirclingMapPass` had no vessel to put on the waiting orbit.
+- Fix: the flight map makes that vessel from the recording's own samples, as the Tracking Station does (`GhostMapPresence.TrajectoryWithAMapSource`, log `reads the recorded samples`).
+- Tests: `GhostMapMissionTimeTests` (the source choice), `CirclingOrbitDrawingTests`; FFL-158 requires `circling starts: scene=map` on both launches.
+
+---
+
+## ~~GHOST-ROW-MET-FROM-BUILD: a ghost's Tracking Station row counts its mission time from the moment its icon was built~~ [SEEN 2026-12-23 on the `multiplayer` branch and filed there; the same on main; low; FIXED 2026-12-30 (1.0.7), unit tests only]
+
+- What was wrong: the row of a flight minutes old said `MET: 3s`. The node of a ghost map vessel has no launch time, so stock's `Vessel` starts the count when the vessel is built.
+- Rule: a replayed ship's mission time counts from its launch, on a loop from the launch of the run it is on; a stage that came off counts from its separation, as in stock.
+- Fix: `GhostMapPresence.RefreshGhostLaunchTimes` sets the launch time after a build and twice a second (a loop's next run has another one), from the launch time its recorded ship was saved with, else the recording's start. Log: `Ghost mission times: scanned= set= unresolved= ut=`.
+- Tests: `GhostMapMissionTimeTests`.
 
 ---
 
@@ -2895,13 +2913,13 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Looked at by eye 2026-12-29 (21 of the 22 pictures; the 22nd is the twin of another): part and replay are alike but for the view into the opening, where the replay shows the inside and the test's part a hole or the white mask itself.
 - Fix, if wanted: read the module's source for its member names and let the repair know them.
 
-## LOOPED-FLIGHTS-LONG-FRAMES: the plan of a loop's launches is worked out in one frame, 0.1 to 0.6 s in some flights, once 5.6 s at the start of a loop [FOUND 2026-12-29 by reading the `Frame gap:` lines of 392 test flights; performance, low; cause found for FFL-132, OPEN]
+## LOOPED-FLIGHTS-LONG-FRAMES: the plan of a loop's launches is worked out in one frame, once about 5 s at the start of a very long loop [FOUND 2026-12-29 by reading the `Frame gap:` lines of 392 test flights; performance, low; the repeated 0.6 s FIXED 2026-12-30 (1.0.7), the first plan of a nineteen-ship loop OPEN]
 
-- FFL-132 (a route Duna, Ike, Kerbin; `2026-12-26_1723`) stands still for 0.6 s about every 79 s: 17:19:55, 17:21:13 and 17:22:33. The log inside the second one: `Mission loop units rebuilt (signature changed)`, and of its 0.63 s 0.10 lies before the arrival constraints and 0.43 between `BuildMissionStructure` and `longer than its windows ... flies ships=2`.
-- FFL-30 (nineteen ships from Moho to Eeloo, `2026-12-25_0538`) stands still for 5.6 s once, in the frame that starts the loop and jumps to its launch. The jump itself takes 34 ms of it, so the rest is before it, most likely the first plan.
+- ~~FFL-132 (a route Duna, Ike, Kerbin; `2026-12-26_1518`, 17:18 to 17:23 on the PC's clock) stood still for 0.6 s each time its station was loaded or unloaded~~ (corrected: the 79 s between them are the lane's own round of loads and jumps, not a clock of Parsek's). A loop's plan is made again when its signature changes, and the part of it that says how the station's orbit was read (`StationLockMemo.TokenBias`) changed at every load and unload of the station. It now keeps the last value read on rails while the station is loaded, and changes when the station comes back on rails on another orbit (`StationLockMemo.SameOrbit`: period by 2 ms, plane or shape by 10 m), so a real push still makes a new plan. Tests: `StationLoopCancelTests.SignatureToken_StaysTheSame_WhileTheStationLoadsAndGoesBackOnRails`, `SignatureToken_Changes_WhenTheStationWasPushedWhileLoaded`. Flown in FFL-132 (`2026-12-30_2212`): every new plan but one falls into the first three seconds after a game load; the jumps, which load and unload the ships around, make none. One is left, in the tick of the route's first departure: a stop of 0.47 s, 0.31 s of it Parsek's (which part of the signature changed there is not looked into; probably the run the route has just sent off).
+- The plan itself is cheaper too: the paths of launch windows are searched with the quick transfer solver (`WindowPaths`), which chose the same as the exact one in 336 windows, in 942 ms against 2511 ms. Test: `WindowPathsTests.TheQuickSolverChoosesWhatTheExactOneDoes`.
+- Left: FFL-30 (nineteen ships from Moho to Eeloo, `2026-12-25_0333` and `2026-12-26_1013`) stands still once, when the loop starts: about 5.6 s in a unit test's copy after the change, 6.3 to 6.7 before. Nearly all of it is `GroundLaunch.Settle`: 31 launch hours tried for each of nineteen ships at about 8 ms. Spread over frames, the ships would be missing for 10 s or more; fewer hours could change the launch. A cheaper `BuildWindowSegments` is the way.
 - Not Parsek's plan: LSD-18's 1.33 s (`2026-12-27_2328`) and V10's 1.77 s (`2026-12-26_1052`). Both have a `Log write stalled` line of the same length: the PC's disk kept the game waiting. The `playback=` number of a `Frame gap:` line includes such a wait, so look for that line first.
-- Not looked into: LP-17 0.24 s, CLG-2 0.20 s, FFL-97 0.15 s. S1.9's 0.6 to 1.2 s is another matter: 243 made-up ghosts built at once.
-- To do: measure the two stretches of FFL-132 with the route simulator's or a unit test's copy of that route, then make the search cheaper, or do it in steps as the disk check of the Rewatch buttons is. Ask first why its signature changes every 79 s; a plan that is still good need not be made again.
+- Not looked into: FFL-146 3.79 s and FFL-92 2.61 s (beside `MissionPeriodicity` lines, possibly loading), LP-17 0.24 s, CLG-2 0.20 s, FFL-97 0.15 s. S1.9's 0.6 to 1.2 s is another matter: 243 made-up ghosts built at once.
 
 ---
 

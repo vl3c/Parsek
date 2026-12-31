@@ -870,6 +870,7 @@ namespace Parsek
             CheckRobotArmScannerState(v);
             CheckAnimateHeatState(v);
             CheckModPartModuleState(v);
+            CheckDeployLimits(v);
             CheckAnimateGenericState(v);
             CheckLightState(v);
             CheckGearState(v);
