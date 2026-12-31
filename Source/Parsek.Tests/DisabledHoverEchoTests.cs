@@ -111,7 +111,7 @@ namespace Parsek.Tests
             yield return Row(SpawnRowReason(distance: 100, speed: 0.5, endUT: 50),
                 SpawnControlBudget, "Spawn row warp - spawn passed");
             yield return Row(SpawnRowReason(distance: 100, speed: 0.5, departureUT: 50,
-                    kind: DepartureKind.Crash, body: "Kerbin"),
+                    kind: DepartureKind.Landing, body: "Kerbin"),
                 SpawnControlBudget, "Spawn row warp - leaving now");
             foreach (NeverRealReason never in Enum.GetValues(typeof(NeverRealReason)))
                 if (never != NeverRealReason.None)
@@ -133,6 +133,8 @@ namespace Parsek.Tests
                 SpawnControlBudget, "Spawn row warp - Ready move no orbit to follow");
             yield return Row(ReadyMoveReason(MoveRefusal.DestinationTaken),
                 SpawnControlBudget, "Spawn row warp - Ready move destination taken");
+            yield return Row(ReadyMoveReason(MoveRefusal.OtherOrbit),
+                SpawnControlBudget, "Spawn row warp - Ready move to another orbit");
             yield return Row(ReadyMoveReason(MoveRefusal.ElsewhereThen),
                 SpawnControlBudget, "Spawn row warp - Ready move somewhere else then");
 

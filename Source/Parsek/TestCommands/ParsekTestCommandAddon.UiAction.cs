@@ -717,6 +717,13 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            // `warp` in Real Spawn Control likewise: it is pressed at the next physics step.
+            if (uiActionPending.Op == UiActionOp.Warp)
+            {
+                TryCompleteUiActionWarp(now);
+                return;
+            }
+
             int framesElapsed = Time.frameCount - uiActionPending.StartFrame;
             double budget = DeferralBudget.BudgetSeconds("UiAction");
             bool expired = DeferralBudget.ShouldTimeout(completionStartedAt, now, budget);

@@ -61,9 +61,35 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Rules (owner, 2026-12-31; design 14.6): the button is there in both modes within 200 m of any ghost at up to 20 m/s and can then be pressed; the window says in plain text what Warp needs; Warp needs under 100 m and under 1 m/s, at a station later flights use too; a ghost that never becomes real is listed with its reason.
 - Fix: `ParsekFlightSpawnHost.NearbyScan.cs` collects every drawn ship (flights, further copies of loops, stand-ins of waiting ships), and `NearbySpawnTargetResolver` goes from the drawn flight to the one whose end puts the ship into the world. The jump goes to that end; where the ship is at an alarm stop in between comes from the flight that covers the moment (`PlacementReferencePath`). One log line per ghost says what it turns into.
 - Tests: `NearbySpawnTargetTests`, `ChainStation_TheDrawnFlightSpawnsNothingAndTheRowOffersTheTip`, `SpawnControlPresentationTests`, lane RSC-5; RSC-4 now requires a loop's replay to be listed with its reason.
-- On the ground a jump moves nobody, so a parked ship that a later flight takes to orbit or farther than 2 km away has a greyed Warp with that reason (`EvaluateSurfaceReadyGate`); before the review it read Ready and left the player alone. A ship held back after a rewind says why from its hold, and an alarm stop beside it reads the kept orbit only until the hold's first use.
-- Dropped with it: the refusal when the other ship burned more than 2 m/s of its own before it becomes real (ruling Q6 of 2026-10-25). The player is carried along to the ship's new orbit, free of fuel.
+- On the ground a jump moves nobody, so a parked ship that a later flight takes to orbit or farther than 2 km away is not `Ready` (`EvaluateSurfaceReadyGate`); before the review it was, and left the player alone. It offers its departure since the entry below. A ship held back after a rewind says why from its hold, and an alarm stop beside it reads the kept orbit only until the hold's first use.
+- Wrong in it, and put right the same day: WARP-TO-REAL-CARRIES-THE-PLAYER-TO-A-NEW-ORBIT.
 - A station that docks to another ship later becomes real as part of the joined ship, and the row warps to that. Debris stays out of the list (owner, 2026-12-05).
+
+## ~~WARP-TO-REAL-CARRIES-THE-PLAYER-TO-A-NEW-ORBIT: a Warp beside a station that a later flight raises takes the player to the new orbit without fuel~~ [FOUND 2026-12-31 by the owner; Real Spawn Control, high; FIXED 2026-12-31, lane RSC-7]
+
+- Owner, 2026-12-31: "the rule was that we only allow "Warp to departure" in this type of case, and we see the ghost leave to its higher orbit; and we have to follow it as a target to 120km if we want to warp to real". PR 4205 of the same day had read "Warp is always there" as a ride along (main da39236227 to 4ce5a1f829).
+- Rule (design 14.6, "A ship that still has a move ahead"; `design-realspawn-time-jump-move.md` 4.3a): the ship's orbit now against its orbit when it becomes real, over all its flights ahead. Up to 5 m/s, or 5% of its speed where that is less, is the same orbit (the limit of a pushed station in routes and loops); else the row says `Leaves` and Warp ends 15 s before it goes.
+- Fix: `ShipDepartureFinder` (pure) and `TimeJumpManager.TryFindDeparture` (its live side) replace `SelectiveSpawnUI.ComputeDepartureInfo`, which read the drawn recording alone. `TimeJumpPlacement.EstimateBurnDeltaV` reads one push at its own size on every orbit; before, it read up to several times too much on eccentric ones. The refusal of a jump that would change the orbit is back as a backstop (`MoveRefusal.OtherOrbit`).
+- Also: a waiting ship offers its next flight's departure, and a ship under thrust reads `Leaving`, where it read `Ready`.
+- On the ground too: beside a parked ship that becomes real out of reach (2 km) Warp ends 15 s before it leaves its place (`GroundDepartureFinder`; design 14.5, "Surface case"), where it was greyed. Decided by the coordinator from the same rule, not by the owner. Lane RSC-8.
+- Open to the owner's change: a ship that comes back to the same orbit at another place on it stays `Ready` (rule of 2026-04-01), so along the orbit the player is still carried.
+- Tests: `ShipDepartureFinderTests`, `GroundDepartureFinderTests`, `TimeJumpPlacementTests`, `StationRaised_LeavesAtTheLaterFlightsBurn_AndStaysOnTheNewOrbit`, lane RSC-7.
+
+## ~~WARP-TO-REAL-ONE-STEP-OFF: Warp to Real puts your ship up to 43 m from where it was beside the station~~ [FOUND 2026-12-31 in the log of the owner's game, his save 57; Real Spawn Control, high; FIXED 2026-12-31, lanes RSC-2, RSC-3, RSC-5, RSC-6 and RSC-7]
+
+- Seen in the log: he stood 13.8 m from the station's ghost, and after the jump his ship was 39.0 m from the real station. With another direction it could have been put into the station. Evidence on the PC: `logs\investigations\warp-to-real-save57-2026-12-31_2123`.
+- Cause: the jump read the station's place at the clock and the ship's from `Orbit.pos`, which is of the moment stock last measured the ship. Stock measures it in `VesselPrecalculate.Update`, and Unity gives a window its clicks before any `Update`, after the frame's physics steps, so the clock is a step of 0.02 s ahead: 43.4 m at 2169 m/s, nearly all along the orbit. The log's own check compared the jump with its own number and read `drift=0.0m`.
+- Why no lane saw it: the seam pressed the button in its own `Update`, where the two agree.
+- Fix: `TimeJumpManager.ReadStateAt` carries the ship along its own orbit to the clock, for the player's ship, the ships that go with it, and a ghost that is measured from it.
+- Check in the code: one `Placement capture:` line per moved ship at the click, with the distance the jump keeps beside the one the player saw; a warning when they differ by more than the drawn ghost's own gap and 5 m.
+- Tests: `UiAction op=warp window=spawncontrol` now presses when a mouse press comes, after a physics step, so every RSC lane flies this case. They require `off=` under 5 m with `orbitBehind=` above zero; `fromOldState=` is the distance the old code would have kept.
+
+## ~~SPAWN-CONTROL-CLOSES-AFTER-A-WARP: the Real Spawn Control window closes by itself a second after a Warp~~ [FOUND 2026-12-31 by lane RSC-7, runs `2026-12-31_2026` and `2026-12-31_2028`; Real Spawn Control, medium; FIXED 2026-12-31, lane RSC-7]
+
+- Seen in the log: the Warp to the departure kept the ship 88.6 m from the station, then the next scan read the station as `faster than 20 m/s`, its row fell out and the window closed on an empty list. 1.5 s later the station was listed again.
+- Cause: the scan compared a position of before the jump with one of after it. The jump turns the line between the two ships with the orbit, or with the ground for two ships on a pad, so 88.6 m of standing still read as tens of metres per second. Older than the departure rule: every Warp and Fast-Forward beside a ghost did it.
+- Fix: a time jump drops the samples and keeps the rows until each has a speed again, about a second, with `-` as speed and status and a greyed Warp; two samples of which one was on rails and the other in physics are not compared in that time; the window stays open meanwhile (`JumpedRows`, `TimeJumpManager.LastClockSetFrame`).
+- Tests: `JumpedRowsTests`; RSC-7 reads the row after the jump without opening the window again.
 
 ## ~~WARP-STARTS-A-RECORDING-WITH-RCS-ON: after Real Spawn Control's Warp a recording of your own ship starts by itself when RCS and SAS are on~~ [FOUND 2026-12-31 by lane SPW-11, run `2026-12-31_1505`; recording start, medium; FIXED 2026-12-31, lane SPW-11]
 
@@ -98,11 +124,10 @@ An entry that is only partly done stays here with what is left, and its full tex
 ## WARP-TO-REAL-LEFTOVERS: rare ghosts beside the player that Real Spawn Control lists but cannot warp to [FOUND 2026-12-31 by the two reviews of PR 4205, by reading; Real Spawn Control, low]
 
 - A ship that another ship's flight still damages, or takes a kerbal out of, becomes real at that date and not at a recording's end. Its row says `Later` and its Warp is greyed. Fix idea: let the row warp to the date (`GhostPlaybackLogic.DamagedLaterAtUT`, the hold's `FirstClaimUT`).
-- A waiting ship whose next flight takes it to another body or the ground reads "changes orbit body first" or "lands before it becomes real". A flight that is drawn offers the moment before it leaves (`Leaves`); a waiting ship does not yet, since its next flight's departure is not read.
 - An alarm that stops the jump at a moment the ship's flights recorded only relative to another ship refuses the move (`Degenerate`).
 - A chain's last flight whose end was never drawn and whose spawn is blocked keeps no ghost to stand beside (`RetryGhostlessSpawns`), so it has no row.
 - A ship that waits beside another launch of the same craft (`siblingHoldGhosts`, PR 4211) is listed like any other. Its target marker still sits on its orbit, not on the hull: `GhostHullMarkerPass` finds a stand-in by its vessel number, which the two launches share.
-- The TIME_JUMP event now can span a change of orbit of the player's ship larger than the old drift; replay draws the step at the jump. Not looked at in a watch yet.
+- A flight recorded only relative to another ship says nothing about its orbit on the way, so a burn inside it is a departure at the end of the last coast that is known.
 
 ## ~~TARGET-MARKER-BESIDE-THE-HULL: the target marker of a replayed ship floats beside its hull~~ [REPORTED 2026-12-31 by the owner with a picture: a station 20.6 m off, its marker well below the hull; flight scene, visual, medium; FIXED 2026-12-31, unit tests; proven in game, lane CN-2, run 2026-12-31_1349]
 

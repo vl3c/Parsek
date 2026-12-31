@@ -4147,7 +4147,7 @@ window=spawncontrol` presses the candidate table's FIRST row warp button (first 
 window's current sort order, which `op=sort` sets) through the button's own click body,
 `SpawnControlUI.ExecuteRowWarp`; the drawn button and the op share that one method, so the
 `Real Spawn Control: warp to ...` line and the `WarpToRecordingEnd` / `WarpToDeparture` jump
-are the player's. It needs the window OPEN (`OpRequiresWindowOpen`), is one-phase (the jump
+are the player's. It needs the window OPEN (`OpRequiresWindowOpen`), has no read-back frame (the jump
 is synchronous; the spawn that follows is the playback loop's and is asserted by log
 contracts), and refuses without pressing on `warp-no-candidate-row`, on
 `warp-button-disabled` (the row is drawn greyed - outside the 100 m / 1 m/s gates, past
@@ -4155,6 +4155,14 @@ its UT, or never real - and a greyed button cannot be clicked; the refusal carri
 disabled-hover text), and on `warp-unsupported-window` for any other window
 (`TestCommandUiAction.WindowHasWarpButton`, mirrored by `hlib.UIACTION_WARP_WINDOWS`).
 The spawncontrol form adds no arg key (a Timeline-only arg on it is REJECTED `warp-arg-unsupported`). First consumer: `RSC-1-real-spawn-control-warp`.
+
+**When it is pressed (2026-12-31).** The `spawncontrol` form presses right after the next physics step
+and answers in the `Update` after it, because a player's click comes there too: Unity hands a window its
+events after the frame's physics steps and before any `Update`, so the clock is a step ahead of the orbits
+stock measured. Pressed in the seam's own `Update`, the two agree, and a jump that mixed them read right in
+every lane while it was 43 m off in the owner's game (todo WARP-TO-REAL-ONE-STEP-OFF). With no physics step
+within the verb's budget (a paused game) the answer is `ERROR ui-action-not-settled`. The `timeline` form and
+`RealSpawn` still press in `Update`.
 
 **`op=warp window=timeline` - the Timeline "Warp to time" button (2026-11-20).** `UiAction op=warp
 window=timeline year=<n> day=<n> hour=<n> minute=<n> confirm=warp|cancel` commits the four warp

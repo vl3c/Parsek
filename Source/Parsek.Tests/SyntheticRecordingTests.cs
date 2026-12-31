@@ -8595,6 +8595,121 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- parked-hopper: the same spot, and a ship that flies away from it (RSC-8) -----
+
+        internal const string ParkedHopperVesselName = "Parked Hopper";
+        internal const string ParkedHopperRecordingId = "rsc8-hopper";
+        internal const double ParkedHopperLiftOffSeconds = 101.0;
+        internal const double ParkedHopperTouchDownSeconds = 151.0;
+        internal const double ParkedHopperEndSeconds = 211.0;
+        // 4 km west of the spot, beyond the 2 km a player on the ground reaches.
+        internal const double ParkedHopperEndLon = SpawnControlTargetLon - 0.382;
+
+        /// <summary>
+        /// One flight that stands on spawn-control-target's spot until +101 s, hops 4 km west and stands there
+        /// from +151 s to its end.
+        /// </summary>
+        internal static RecordingBuilder ParkedHopperRecording(double baseUT)
+        {
+            string id = ParkedHopperRecordingId;
+            var b = new RecordingBuilder(ParkedHopperVesselName)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithDefaultRotation(KscRotX, KscRotY, KscRotZ, KscRotW)
+                .WithSplitRuleVersion(SplitRuleV4.Version)
+                .WithRecordingGroup("Synthetic");
+            void Stretch(SegmentEnvironment environment, double from, double to, double step)
+            {
+                var frames = new List<TrajectoryPoint>();
+                int steps = (int)Math.Round((to - from) / step);
+                for (int i = 0; i <= steps; i++)
+                {
+                    double at = from + i * step;
+                    double way = Math.Min(1.0, Math.Max(0.0, (at - ParkedHopperLiftOffSeconds)
+                        / (ParkedHopperTouchDownSeconds - ParkedHopperLiftOffSeconds)));
+                    var p = new TrajectoryPoint
+                    {
+                        ut = baseUT + at,
+                        latitude = SpawnControlTargetLat,
+                        longitude = SpawnControlTargetLon
+                            + (ParkedHopperEndLon - SpawnControlTargetLon) * way * way * (3.0 - 2.0 * way),
+                        altitude = SpawnControlTargetAlt + 900.0 * Math.Pow(Math.Sin(Math.PI * way), 2.0),
+                        rotation = new UnityEngine.Quaternion(KscRotX, KscRotY, KscRotZ, KscRotW),
+                        bodyName = "Kerbin",
+                    };
+                    frames.Add(p);
+                    if (i > 0 || environment == SegmentEnvironment.SurfaceStationary && way <= 0.0)
+                        b.AddPoint(p.ut, p.latitude, p.longitude, p.altitude);
+                }
+                b.AddTrackSection(environment, ReferenceFrame.Absolute, TrackSectionSource.Active,
+                    baseUT + from, baseUT + to, frames, sampleRateHz: (float)(1.0 / step));
+            }
+            Stretch(SegmentEnvironment.SurfaceStationary, SpawnControlTargetStartOffsetSeconds, ParkedHopperLiftOffSeconds, 10.0);
+            Stretch(SegmentEnvironment.Atmospheric, ParkedHopperLiftOffSeconds, ParkedHopperTouchDownSeconds, 1.0);
+            Stretch(SegmentEnvironment.SurfaceStationary, ParkedHopperTouchDownSeconds, ParkedHopperEndSeconds, 10.0);
+            b.WithTerminalState((int)TerminalState.Landed);
+            b.WithTerrainHeightAtEnd(SpawnControlTargetAlt - 2.0);
+            VesselSnapshotBuilder Ship(double lon) => VesselSnapshotBuilder.ProbeShip(ParkedHopperVesselName,
+                    pid: ScenarioWriter.DeriveVesselPersistentId(id))
+                .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .AsLanded(SpawnControlTargetLat, lon, SpawnControlTargetAlt);
+            b.WithGhostVisualSnapshot(Ship(SpawnControlTargetLon));
+            b.WithVesselSnapshot(Ship(ParkedHopperEndLon));
+            return b;
+        }
+
+        // The player on the pad: it becomes real out of their reach, so its lift-off is what Warp goes to. The
+        // load keeps the flight in one piece and its end where it is.
+        [Fact]
+        public void ParkedHopper_LeavesAtItsLiftOff_BeforeAndAfterTheLoadsPass()
+        {
+            const double baseUT = 21.16;
+            Recording rec = MaterializeSpawnSafetyRecording(ParkedHopperRecording(baseUT), ParkedHopperRecordingId);
+            rec.SplitRuleVersion = SplitRuleV4.Version;
+            Assert.Equal(3, rec.TrackSections.Count);
+            Assert.All(rec.TrackSections, s => Assert.True(s.frames.Count > 2));
+
+            void LeavesAtLiftOff(IReadOnlyList<Recording> flights)
+            {
+                Assert.Equal(MoveRefusal.ElsewhereThen, TimeJumpManager.EvaluateSurfaceReadyGate(
+                    flights[flights.Count - 1], "Kerbin", 600000.0, LaunchPadLat, LaunchPadLon).Refusal);
+                Assert.True(GroundDepartureFinder.TryFind(flights, 26.0, "Kerbin", 600000.0, out ShipDeparture d));
+                Assert.Equal(baseUT + ParkedHopperLiftOffSeconds, d.DepartureUT, 6);
+                Assert.Equal(DepartureKind.OtherPlace, d.Kind);
+            }
+            LeavesAtLiftOff(new[] { rec });
+
+            RecordingStore.SuppressLogging = true;
+            RecordingStore.ResetForTesting();
+            try
+            {
+                OptimizerSplitShapes.CommitAlone(rec);
+                CommittedListOptimizer.RunOptimizationPass();
+                Recording loaded = Assert.Single(RecordingStore.CommittedRecordings);
+                Assert.Equal(baseUT + ParkedHopperEndSeconds, loaded.EndUT, 6);
+                LeavesAtLiftOff(new[] { loaded });
+            }
+            finally
+            {
+                RecordingStore.ResetForTesting();
+            }
+        }
+
+        /// <summary>Injects ONLY <see cref="ParkedHopperRecording"/> (the <c>parked-hopper</c> preset behind
+        /// <c>RSC-8-parked-ship-that-leaves</c>), as <see cref="InjectSpawnControlTarget"/> does.</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("parked-hopper-fixture")]
+        public void InjectParkedHopper()
+        {
+            InjectSingleSubjectPreset("parked-hopper-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(ParkedHopperRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + ParkedHopperVesselName, content);
+                    Assert.Contains(ParkedHopperRecordingId, content);
+                });
+        }
+
         [Fact]
         public void SpawnControlLoop_OnlyTheTrimmedLoopIsWithoutAFirstRunAtItsSecondCopy()
         {
@@ -13662,11 +13777,10 @@ namespace Parsek.Tests
                 Assert.Equal(SinglePointHoldSaveUT + ChainTipDockWindowSeconds, chain.SpawnUT, 6);
                 Assert.False(chain.IsTerminated);
                 Assert.True(GhostChainWalker.ShouldGhostChainAtUT(chain, SinglePointHoldSaveUT));
-                // An end-of-recording spawn candidate on the recorded terminal orbit, with no
-                // departure before the end: the row Real Spawn Control draws as "Ready".
+                // An end-of-recording spawn candidate on the recorded terminal orbit: the row Real Spawn Control draws as "Ready".
                 Assert.True(GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(tip, false).needsSpawn);
                 Assert.True(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(tip));
-                Assert.False(SelectiveSpawnUI.ComputeDepartureInfo(tip, SinglePointHoldSaveUT + 6.0).willDepart);
+                Assert.False(TryFindDepartureOf(tip.OrbitSegments, tip, SinglePointHoldSaveUT + 6.0, out _));
                 Assert.Contains(logLines, l => l.Contains("[ChainWalker]")
                     && l.Contains("Chain built: vessel="
                         + ChainTipDockTargetPid.ToString(CultureInfo.InvariantCulture)
@@ -13793,31 +13907,50 @@ namespace Parsek.Tests
 
         private static RecordingBuilder ChainStationFlight(string recordingId, double startUT, double endUT)
         {
-            double mna = ChainTipDockKerbalXMna + ChainTipDockMnaLead;
-            var b = new RecordingBuilder(ChainStationName)
+            OrbitSegment coast = LeavesDepartureCoast(startUT);
+            coast.startUT = startUT;
+            coast.endUT = endUT;
+            return ChainStationFlight(ChainStationName, recordingId, ChainStationPid, ChainStationGuid, coast);
+        }
+
+        /// <summary>A flight of a chain ship over these coasts, a two-second engine burn between each two.</summary>
+        private static RecordingBuilder ChainStationFlight(
+            string name, string recordingId, uint pid, string guid, params OrbitSegment[] coasts)
+        {
+            double startUT = coasts[0].startUT;
+            OrbitSegment last = coasts[coasts.Length - 1];
+            var b = new RecordingBuilder(name)
                 .WithRecordingId(recordingId)
-                .WithVesselPersistentId(ChainStationPid)
-                .WithRecordedVesselGuid(ChainStationGuid);
+                .WithVesselPersistentId(pid)
+                .WithRecordedVesselGuid(guid);
             b.AddPoint(startUT, ChainTipDockKerbalXLat, ChainTipDockKerbalXLon, ChainTipDockKerbalXAlt);
             b.AddPartEvent(startUT + 2.0, ChainTipDockEnginePartPid, (int)PartEventType.EngineIgnited,
                 "liquidEngineMini.v2", value: 1f);
             b.AddPartEvent(startUT + 4.0, ChainTipDockEnginePartPid, (int)PartEventType.EngineShutdown,
                 "liquidEngineMini.v2");
-            b.AddOrbitSegment(startUT, endUT,
-                inc: ChainTipDockKerbalXInc, ecc: ChainTipDockKerbalXEcc,
-                sma: ChainTipDockKerbalXSma, lan: ChainTipDockKerbalXLan,
-                argPe: ChainTipDockKerbalXLpe, mna: mna, epoch: SinglePointHoldSaveUT);
+            for (int i = 0; i < coasts.Length; i++)
+            {
+                OrbitSegment c = coasts[i];
+                b.AddOrbitSegment(c.startUT, c.endUT, inc: c.inclination, ecc: c.eccentricity,
+                    sma: c.semiMajorAxis, lan: c.longitudeOfAscendingNode, argPe: c.argumentOfPeriapsis,
+                    mna: c.meanAnomalyAtEpoch, epoch: c.epoch);
+                if (i == 0) continue;
+                b.AddPartEvent(c.startUT, ChainTipDockEnginePartPid, (int)PartEventType.EngineIgnited,
+                    "liquidEngineMini.v2", value: 1f);
+                b.AddPartEvent(c.startUT + 2.0, ChainTipDockEnginePartPid, (int)PartEventType.EngineShutdown,
+                    "liquidEngineMini.v2");
+            }
             b.WithTerminalState((int)TerminalState.Orbiting);
-            b.WithTerminalOrbit("Kerbin", ChainTipDockKerbalXSma, ChainTipDockKerbalXEcc,
-                ChainTipDockKerbalXInc, ChainTipDockKerbalXLan, ChainTipDockKerbalXLpe,
-                mna, SinglePointHoldSaveUT);
-            ConfigNode Snapshot() => VesselSnapshotBuilder.FlatProbeLander(ChainStationName, ChainStationPid)
+            b.WithTerminalOrbit("Kerbin", last.semiMajorAxis, last.eccentricity,
+                last.inclination, last.longitudeOfAscendingNode, last.argumentOfPeriapsis,
+                last.meanAnomalyAtEpoch, last.epoch);
+            ConfigNode Snapshot() => VesselSnapshotBuilder.FlatProbeLander(name, pid)
                 .WithType("Station")
-                .WithLaunchGuid(ChainStationGuid)
+                .WithLaunchGuid(guid)
                 .WithSurfaceRelativeRotation(ChainTipDockTargetSurfaceRotation())
-                .AsOrbiting(ChainTipDockKerbalXSma, ChainTipDockKerbalXEcc,
-                    ChainTipDockKerbalXInc, lan: ChainTipDockKerbalXLan,
-                    argPe: ChainTipDockKerbalXLpe, mna: mna, epoch: SinglePointHoldSaveUT)
+                .AsOrbiting(last.semiMajorAxis, last.eccentricity,
+                    last.inclination, lan: last.longitudeOfAscendingNode,
+                    argPe: last.argumentOfPeriapsis, mna: last.meanAnomalyAtEpoch, epoch: last.epoch)
                 .Build();
             b.WithGhostVisualSnapshot(Snapshot());
             b.WithVesselSnapshot(Snapshot());
@@ -13892,6 +14025,135 @@ namespace Parsek.Tests
                         + ChainTipDockKerbalXPid.ToString(CultureInfo.InvariantCulture), content);
                     Assert.Contains(ChainStationFirstRecordingId, content);
                     Assert.Contains(ChainStationTipRecordingId, content);
+                });
+        }
+
+        // ---------------------------------------------------------------------------------
+        // station-raised preset (RSC-7-follow-a-station-to-its-new-orbit): chain-station's station,
+        // whose SECOND flight, not the one that is drawn, raises it to another orbit (owner, 2026-12-31:
+        // "we only allow Warp to departure in this type of case, and we see the ghost leave to its higher
+        // orbit; and we have to follow it"). Its burns are 300 s and 600 s after the save, and it becomes
+        // real on the new orbit 900 s after it. A buoy, a ship of its own that becomes real 5 s after the
+        // save, coasts on that new orbit about 140 m behind where the station will be, so the lane can put
+        // the player there (PlaceBeside takes a real ship) in place of flying the rendezvous.
+        // ---------------------------------------------------------------------------------
+
+        internal const string StationRaisedTipRecordingId = "rsc7-station-tip";
+        internal const string StationRaisedBuoyRecordingId = "rsc7-buoy";
+        internal const double StationRaisedFirstBurnSeconds = 300.0;
+        internal const double StationRaisedSecondBurnSeconds = 600.0;
+        internal const double StationRaisedEndSeconds = 900.0;
+        internal const double StationRaisedFirstBurnDeltaV = 40.0;
+        internal const double StationRaisedSecondBurnDeltaV = 30.0;
+        internal const double StationRaisedBuoyEndSeconds = 5.0;
+        internal const double StationRaisedBuoyBehindMeters = 140.0;
+
+        internal static uint StationRaisedBuoyPid =>
+            ScenarioWriter.DeriveVesselPersistentId(StationRaisedBuoyRecordingId);
+
+        /// <summary>The second flight's three coasts: the old orbit, the climb, the new orbit.</summary>
+        internal static OrbitSegment[] StationRaisedCoasts(double baseUT)
+        {
+            OrbitSegment old = LeavesDepartureCoast(baseUT);
+            old.startUT = baseUT + ChainStationTipStartSeconds;
+            old.endUT = baseUT + StationRaisedFirstBurnSeconds;
+            OrbitSegment climb = AfterBurn(old, StationRaisedFirstBurnDeltaV, baseUT + StationRaisedSecondBurnSeconds);
+            return new[] { old, climb, AfterBurn(climb, StationRaisedSecondBurnDeltaV, baseUT + StationRaisedEndSeconds) };
+        }
+
+        internal static OrbitSegment StationRaisedBuoyCoast(double baseUT)
+        {
+            OrbitSegment orbit = StationRaisedCoasts(baseUT)[2];
+            Assert.True(BallisticExtrapolator.TryPropagate(orbit, KerbinGravParameter,
+                baseUT + StationRaisedSecondBurnSeconds, out _, out Vector3d v));
+            double meanMotion = Math.Sqrt(KerbinGravParameter / Math.Pow(orbit.semiMajorAxis, 3));
+            orbit.meanAnomalyAtEpoch -= meanMotion * StationRaisedBuoyBehindMeters / v.magnitude;
+            orbit.startUT = baseUT;
+            orbit.endUT = baseUT + StationRaisedBuoyEndSeconds;
+            return orbit;
+        }
+
+        internal static RecordingBuilder[] StationRaisedSecondTree(double baseUT) => new[]
+        {
+            ChainStationCarrier(ChainStationSecondRootRecordingId, baseUT),
+            ChainStationFlight(ChainStationName, StationRaisedTipRecordingId, ChainStationPid, ChainStationGuid,
+                StationRaisedCoasts(baseUT)),
+        };
+
+        internal static RecordingBuilder[] StationRaisedBuoyTree(double baseUT) => new[]
+        {
+            ChainStationCarrier("rsc7-carrier-buoy", baseUT),
+            ChainStationFlight("RSC Buoy", StationRaisedBuoyRecordingId, StationRaisedBuoyPid,
+                ScenarioWriter.DeriveVesselLaunchGuid(StationRaisedBuoyRecordingId), StationRaisedBuoyCoast(baseUT)),
+        };
+
+        // catches: a row that goes to the spawn, or to the end of the drawn flight, where a later flight
+        // raises the station; and a preset whose buoy comes near the player before the lane moves them.
+        [Fact]
+        public void StationRaised_LeavesAtTheLaterFlightsBurn_AndStaysOnTheNewOrbit()
+        {
+            double baseUT = SinglePointHoldSaveUT;
+            RecordingTree first = MaterializeBackgroundClaimTree(ChainStationFirstTree(baseUT));
+            RecordingTree second = MaterializeBackgroundClaimTree(StationRaisedSecondTree(baseUT));
+            var chains = GhostChainWalker.ComputeAllGhostChains(new List<RecordingTree> { first, second }, baseUT);
+            Assert.Equal(StationRaisedTipRecordingId, Assert.Single(chains).Value.TipRecordingId);
+
+            Recording tip = second.Recordings[StationRaisedTipRecordingId];
+            var all = new List<OrbitSegment>(first.Recordings[ChainStationFirstRecordingId].OrbitSegments);
+            all.AddRange(tip.OrbitSegments);
+            Assert.Equal(4, all.Count);
+            Assert.True(TryFindDepartureOf(all, tip, baseUT + 7.0, out ShipDeparture d));
+            Assert.Equal(baseUT + StationRaisedFirstBurnSeconds, d.DepartureUT, 6);
+            Assert.Equal(DepartureKind.NewOrbit, d.Kind);
+            Assert.True(TryFindDepartureOf(all, tip, baseUT + 400.0, out d));
+            Assert.Equal(baseUT + StationRaisedSecondBurnSeconds, d.DepartureUT, 6);
+            Assert.False(TryFindDepartureOf(all, tip, baseUT + 610.0, out _));
+
+            OrbitSegment buoy = StationRaisedBuoyCoast(baseUT);
+            OrbitSegment raised = StationRaisedCoasts(baseUT)[2];
+            OrbitSegment kerbalX = LeavesDepartureCoast(baseUT);
+            kerbalX.meanAnomalyAtEpoch = ChainTipDockKerbalXMna;
+            for (double t = 0.0; t <= 610.0; t += 1.0)
+            {
+                Assert.True(BallisticExtrapolator.TryPropagate(buoy, KerbinGravParameter, baseUT + t, out Vector3d rb, out _));
+                Assert.True(BallisticExtrapolator.TryPropagate(kerbalX, KerbinGravParameter, baseUT + t, out Vector3d rk, out _));
+                Assert.True((rb - rk).magnitude > 3000.0, "the buoy is " + (rb - rk).magnitude + " m away at +" + t);
+            }
+            foreach (double t in new[] { 610.0, 900.0 })
+            {
+                Assert.True(BallisticExtrapolator.TryPropagate(buoy, KerbinGravParameter, baseUT + t, out Vector3d rb, out _));
+                Assert.True(BallisticExtrapolator.TryPropagate(raised, KerbinGravParameter, baseUT + t, out Vector3d rs, out Vector3d vs));
+                Assert.InRange((rs - rb).magnitude, 130.0, 150.0);
+                Assert.True(Vector3d.Dot(rs - rb, vs) > 0.0, "the buoy is behind the station");
+                Assert.True(rs.magnitude > 600000.0 + 80000.0);
+            }
+        }
+
+        /// <summary>Injects ONLY the <c>station-raised</c> preset's three trees (lane RSC-7), authored against
+        /// <c>eva2-lko-crewed</c>'s focused Kerbal X.</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("station-raised-fixture")]
+        public void InjectStationRaised()
+        {
+            InjectSingleSubjectPreset("station-raised-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - SinglePointHoldSaveUT) < 1e-3,
+                        "station-raised is authored against eva2-lko-crewed (UT="
+                        + SinglePointHoldSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                        + "); target save UT is "
+                        + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    writer.AddRecordingsAsTree(ChainStationFirstTree(baseUT));
+                    writer.AddRecordingsAsTree(StationRaisedSecondTree(baseUT));
+                    writer.AddRecordingsAsTree(StationRaisedBuoyTree(baseUT));
+                },
+                content =>
+                {
+                    Assert.Contains("persistentId = "
+                        + ChainTipDockKerbalXPid.ToString(CultureInfo.InvariantCulture), content);
+                    Assert.Contains(ChainStationFirstRecordingId, content);
+                    Assert.Contains(StationRaisedTipRecordingId, content);
+                    Assert.Contains(StationRaisedBuoyRecordingId, content);
                 });
         }
 
@@ -14003,8 +14265,8 @@ namespace Parsek.Tests
         // eva2-lko-crewed (CI-9's host) whose ghost is a Real Spawn Control `Leaves` row IN
         // ORBIT. The recording rides the focused Kerbal X's own orbit about 90 m ahead
         // (CI-9's lead) for five minutes, then burns 118 m/s retrograde and lands ten minutes
-        // after that, so its row reads Leaves (a burn to another orbit round Kerbin would read
-        // Ready since 2026-12-31) and its Warp jumps to just before the burn (design-realspawn-time-jump-move.md). Its vessel is absent from the
+        // after that, so its row reads Leaves and its Warp jumps to just before the burn
+        // (design-realspawn-time-jump-move.md). Its vessel is absent from the
         // save (its own derived pid and launch guid), so nothing claims it and nothing
         // spawns before its end. One point only, so the load-time tail trim leaves it whole.
         // ---------------------------------------------------------------------------------
@@ -14045,20 +14307,38 @@ namespace Parsek.Tests
             };
         }
 
+        /// <summary>The next departure of a ship over these orbit segments, as the live scan reads it.</summary>
+        private static bool TryFindDepartureOf(
+            IReadOnlyList<OrbitSegment> segments, Recording rec, double nowUT, out ShipDeparture departure)
+        {
+            var coasts = new List<ShipStretch>();
+            for (int i = 0; i < segments.Count; i++)
+                coasts.Add(new ShipStretch
+                {
+                    StartUT = segments[i].startUT, EndUT = segments[i].endUT, Orbit = segments[i], Recording = rec,
+                });
+            OrbitSegment now = TrajectoryMath.FindOrbitSegment(new List<OrbitSegment>(segments), nowUT).Value;
+            return ShipDepartureFinder.TryFind(
+                coasts, null, now, nowUT, double.NaN, KerbinGravParameter, out departure);
+        }
+
+        private static OrbitSegment LeavesDepartureDescent(double baseUT)
+            => AfterBurn(LeavesDepartureCoast(baseUT), -LeavesDepartureBurnDeltaV,
+                baseUT + LeavesDepartureEndOffsetSeconds);
+
         /// <summary>
-        /// The orbit after an impulsive <see cref="LeavesDepartureBurnDeltaV"/> retrograde burn
+        /// The orbit after an impulsive burn of <paramref name="prograde"/> m/s (negative: retrograde)
         /// at the end of the coast. Both conversions run through the extrapolator's element
         /// I/O with the same (headless) element-frame angle, so the result is in the coast's
         /// own element frame.
         /// </summary>
-        internal static OrbitSegment LeavesDepartureDescent(double baseUT)
+        internal static OrbitSegment AfterBurn(OrbitSegment coast, double prograde, double endUT)
         {
-            OrbitSegment coast = LeavesDepartureCoast(baseUT);
             double burnUT = coast.endUT;
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegment(
                 coast, KerbinGravParameter, out BallisticExtrapolator.TwoBodyOrbit before));
             before.GetStateAtUT(burnUT, out Vector3d r, out Vector3d v);
-            Vector3d v1 = v - v.normalized * LeavesDepartureBurnDeltaV;
+            Vector3d v1 = v + v.normalized * prograde;
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(
                 r, v1, KerbinGravParameter, burnUT, out BallisticExtrapolator.TwoBodyOrbit after));
             double zup = BallisticExtrapolator.GetStockElementFrameZupAngleRadians();
@@ -14068,7 +14348,7 @@ namespace Parsek.Tests
             return new OrbitSegment
             {
                 startUT = burnUT,
-                endUT = baseUT + LeavesDepartureEndOffsetSeconds,
+                endUT = endUT,
                 inclination = after.Inclination * 180.0 / Math.PI,
                 eccentricity = after.Eccentricity,
                 semiMajorAxis = after.SemiMajorAxis,
@@ -14154,14 +14434,13 @@ namespace Parsek.Tests
             Assert.Equal(SinglePointHoldSaveUT + LeavesDepartureEndOffsetSeconds, rec.EndUT, 6);
 
             double pressUT = SinglePointHoldSaveUT + 7.0;
-            var dep = SelectiveSpawnUI.ComputeDepartureInfo(rec, pressUT);
-            Assert.True(dep.willDepart);
-            Assert.Equal(DepartureKind.Landing, dep.kind);
-            Assert.True(SelectiveSpawnUI.LeavesBeforeItIsReal(dep));
-            Assert.Equal(SinglePointHoldSaveUT + LeavesDepartureBurnOffsetSeconds, dep.departureUT, 6);
+            Assert.True(TryFindDepartureOf(rec.OrbitSegments, rec, pressUT, out ShipDeparture dep));
+            Assert.Equal(DepartureKind.Landing, dep.Kind);
+            Assert.Equal("Kerbin", dep.Destination);
+            Assert.Equal(SinglePointHoldSaveUT + LeavesDepartureBurnOffsetSeconds, dep.DepartureUT, 6);
             // The Warp lands RewindToLaunchLeadTimeSeconds before the burn, on the coast.
-            double t1 = TimeJumpManager.ResolveJumpLeadTarget(dep.departureUT, pressUT);
-            Assert.Equal(dep.departureUT - RecordingStore.RewindToLaunchLeadTimeSeconds, t1, 6);
+            double t1 = TimeJumpManager.ResolveDepartureTarget(dep.DepartureUT, dep.CoastStartUT, pressUT);
+            Assert.Equal(dep.DepartureUT - RecordingStore.RewindToLaunchLeadTimeSeconds, t1, 6);
             Assert.True(TrajectoryMath.FindOrbitSegment(rec.OrbitSegments, t1).HasValue);
 
             // Same along-track lead as CI-9's target: inside the Warp limit, clear of the
@@ -14291,7 +14570,7 @@ namespace Parsek.Tests
             Assert.Equal(TerminalState.Orbiting, rec.TerminalStateValue);
 
             double pressUT = SinglePointHoldSaveUT + 7.0;
-            Assert.False(SelectiveSpawnUI.ComputeDepartureInfo(rec, pressUT).willDepart);
+            Assert.False(TryFindDepartureOf(rec.OrbitSegments, rec, pressUT, out _));
 
             // About 6 m ahead along the orbit, at the press and at the end alike (same orbit).
             OrbitSegment coast = SpawnRoomCoast(SinglePointHoldSaveUT);
