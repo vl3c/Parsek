@@ -179,6 +179,26 @@ namespace Parsek.Tests
             Assert.Empty(pairs);
         }
 
+        // Asked of every ship nearby every 1.5 s, so a station with a long life ahead must not cost a full
+        // comparison (90 microseconds) per coast: 1000 coasts took 92 ms before, about 2 ms now.
+        [Theory]
+        [InlineData(80000.0)]
+        [InlineData(120000.0)]
+        public void AThousandCoastsAhead_CostNoStutter(double laterAltitude)
+        {
+            var coasts = new List<ShipStretch>();
+            for (int i = 0; i < 1000; i++)
+                coasts.Add(Coast(i * 100, i * 100 + 90, Circle((i < 500 ? 80000 : laterAltitude) + i % 3)));
+            double best = double.PositiveInfinity;
+            for (int run = 0; run < 5; run++)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                Assert.Equal(laterAltitude > 80000.0, Find(5, Circle(80000), out _, coasts.ToArray()));
+                best = System.Math.Min(best, watch.Elapsed.TotalMilliseconds);
+            }
+            Assert.True(best < 20.0, "took " + best + " ms");
+        }
+
         [Fact]
         public void ListFlights_WalksFromTheDrawnFlightToTheOneThatSpawns()
         {

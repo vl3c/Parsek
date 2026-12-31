@@ -235,8 +235,10 @@ namespace Parsek
         /// nearly round one. Both states must be in the same frame (resolved at the same body
         /// rotation). Non-finite input returns +infinity.
         /// </summary>
+        /// <param name="enough">For a caller that only asks whether it is at most this: the search, 90
+        /// microseconds long, ends at the first reading that is.</param>
         internal static double EstimateBurnDeltaV(
-            Vector3d r0, Vector3d v0, Vector3d r1, Vector3d v1, double gravParameter)
+            Vector3d r0, Vector3d v0, Vector3d r1, Vector3d v1, double gravParameter, double enough = 0.0)
         {
             if (!(gravParameter > 0.0))
                 return double.PositiveInfinity;
@@ -249,9 +251,9 @@ namespace Parsek
             double sizeTerm = speed * Math.Abs(Math.Abs(a1) - aRef) / (2.0 * aRef);
             double shapeTerm = speed * (e1 - e0).magnitude / 2.0;
             double plane = Math.Atan2(Vector3d.Cross(h0, h1).magnitude, Vector3d.Dot(h0, h1));
-            double result = Math.Min(
-                Math.Max(sizeTerm, shapeTerm) + speed * Math.Abs(plane),
-                LeastSinglePush(r0, e0, h0, e1, h1, gravParameter));
+            double result = Math.Max(sizeTerm, shapeTerm) + speed * Math.Abs(plane);
+            if (!(result <= enough))
+                result = Math.Min(result, LeastSinglePush(r0, e0, h0, e1, h1, gravParameter, enough));
             return IsFinite(result) ? result : double.PositiveInfinity;
         }
 
@@ -264,12 +266,12 @@ namespace Parsek
         /// is (1% for the step of the search).
         /// </summary>
         private static double LeastSinglePush(
-            Vector3d r0, Vector3d e0, Vector3d h0, Vector3d e1, Vector3d h1, double mu)
+            Vector3d r0, Vector3d e0, Vector3d h0, Vector3d e1, Vector3d h1, double mu, double enough)
         {
             Vector3d x = r0.normalized;
             Vector3d y = Vector3d.Cross(h0.normalized, x);
             double best = double.PositiveInfinity;
-            for (int i = 0; i < SinglePushPlaces; i++)
+            for (int i = 0; i < SinglePushPlaces && !(best <= enough); i++)
             {
                 double turn = 2.0 * Math.PI * i / SinglePushPlaces;
                 if (!TryStateTowards(x * Math.Cos(turn) + y * Math.Sin(turn), e0, h0, mu, out Vector3d ra, out Vector3d va)

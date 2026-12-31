@@ -46,7 +46,8 @@ namespace Parsek
         /// <summary>The least burn (m/s) from one orbit to the other
         /// (<see cref="TimeJumpPlacement.EstimateBurnDeltaV"/>); +infinity round another body or when one
         /// does not propagate.</summary>
-        internal static double BurnBetween(in OrbitSegment a, in OrbitSegment b, double gravParameter)
+        internal static double BurnBetween(
+            in OrbitSegment a, in OrbitSegment b, double gravParameter, double enough = 0.0)
         {
             if (!string.Equals(a.bodyName, b.bodyName, StringComparison.Ordinal)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(a, gravParameter, out TwoBodyOrbit from)
@@ -54,11 +55,17 @@ namespace Parsek
                 return double.PositiveInfinity;
             from.GetStateAtUT(a.epoch, out Vector3d r0, out Vector3d v0);
             to.GetStateAtUT(b.epoch, out Vector3d r1, out Vector3d v1);
-            return TimeJumpPlacement.EstimateBurnDeltaV(r0, v0, r1, v1, gravParameter);
+            return TimeJumpPlacement.EstimateBurnDeltaV(r0, v0, r1, v1, gravParameter, enough);
         }
 
         internal static bool IsSameOrbit(in OrbitSegment now, in OrbitSegment then, double gravParameter)
-            => BurnBetween(now, then, gravParameter) <= MostPush(now, gravParameter);
+        {
+            double most = MostPush(now, gravParameter);
+            return BurnBetween(now, then, gravParameter, most) <= most;
+        }
+
+        private static bool IsAway(in ShipStretch coast, in OrbitSegment now, double gravParameter)
+            => coast.OnSurface || !IsSameOrbit(now, coast.Orbit, gravParameter);
 
         /// <summary>
         /// The next departure of a ship that is on <paramref name="now"/> at <paramref name="nowUT"/>; false
@@ -77,20 +84,19 @@ namespace Parsek
             if (coasts == null || coasts.Count == 0)
                 return false;
             double leaveUT = nowUT, coastStart = nowUT;
-            int first = -1;
-            bool awayAtStop = false, away = false;
-            for (int i = 0; i < coasts.Count; i++)
+            int first = -1, atStop = -1, last = coasts.Count - 1;
+            // Asked of every ship nearby at every scan, so after the first coast that is another orbit only
+            // the two that decide are compared.
+            for (int i = 0; i <= last; i++)
             {
                 ShipStretch c = coasts[i];
-                bool last = i == coasts.Count - 1;
-                if (!last && !(c.EndUT > nowUT))
+                if (i != last && !(c.EndUT > nowUT))
                     continue;
-                away = c.OnSurface || !IsSameOrbit(now, c.Orbit, gravParameter);
                 if (c.StartUT <= stopUT)
-                    awayAtStop = away;
+                    atStop = i;
                 if (first >= 0)
                     continue;
-                if (away)
+                if (IsAway(c, now, gravParameter))
                     first = i;
                 else if (c.EndUT > leaveUT)
                 {
@@ -99,8 +105,9 @@ namespace Parsek
                     leaveUT = c.EndUT;
                 }
             }
-            // `away` is now the last coast's: the ship as it becomes real.
-            if (first < 0 || !(away || awayAtStop))
+            // The last coast is the ship as it becomes real.
+            if (first < 0 || !(IsAway(coasts[last], now, gravParameter)
+                    || (atStop >= first && IsAway(coasts[atStop], now, gravParameter))))
                 return false;
 
             ShipStretch to = coasts[first];
