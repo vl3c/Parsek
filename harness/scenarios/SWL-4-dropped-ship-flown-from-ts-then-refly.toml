@@ -5,7 +5,7 @@ tier = "operator"
 # SWL-4: SWL-3 plus the Re-Fly that its open slot offers. A ship dropped in a committed
 # flight is flown on from the Tracking Station and committed again, and then the player
 # re-flies it from the separation and merges.
-# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0435`, 194 s). 2026-12-31_0032 PARSEK-FAIL(expectation) on the count and
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0435`, 194 s), again 2026-12-31_0043 (193 s, on d2911bf0). 2026-12-31_0032 PARSEK-FAIL(expectation) on the count and
 # the id of the first replaced piece: since 2026-12-31 the tender's own recording is cut at the rewind point (its
 # only sample before the cut is 0.5 s older, and the section ends 0.04 s after it), where the merge replaced it whole.
 #
