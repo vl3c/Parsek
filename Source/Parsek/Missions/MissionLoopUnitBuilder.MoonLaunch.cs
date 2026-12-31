@@ -323,6 +323,8 @@ namespace Parsek
         private static double LongestWaitAtTarget(
             in LaunchPlanRequest request, string target, bool roomToWaitAtTarget)
         {
+            if (request.StationsAtMoons?.RoomToWaitDocked > 0.0)
+                return request.StationsAtMoons.RoomToWaitDocked;
             DestinationConstraintExtractor.DestinationConstraintSet dest =
                 DestinationConstraintExtractor.ExtractDestinationConstraints(
                     request.Extraction.Constraints, target, request.Bodies);

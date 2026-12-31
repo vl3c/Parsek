@@ -1,0 +1,157 @@
+schema = 1
+id = "RACE-63-rivals-ship-circles-from-beside"
+tier = "operator"
+# =====================================================================================
+# A RIVAL'S ROUTE SHIP THAT CIRCLES RIGHT AFTER ITS UNDOCK BEGINS BESIDE ITS STATION (multiplayer R7-12;
+# docs/dev/plans/multiplayer/r7-owner-review.md, "a ship that circles from beside its station"; rule
+# docs/dev/plans/plan-route-catch-up-hop.md section 4, "No jump"; design docs/dev/design-competitive-multiplayer.md 7.7, `aside`).
+# NEVER FLOWN.
+#
+# WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/rival-circling-route`), the made-up flight of FFL-187: from the pad to station K at 200 km
+# and on to station L at 240 km. Dan flies 150 m behind station K, on its orbit.
+#   107487 s  the first ship is docked with station K
+#   107495 s  it undocks, and from 107497.3 s on it goes round nine times before it flies on
+#   107500 s  3 s into that wait it is still beside the station. On its bare orbit it would be 327 m to the side
+#   107540 s  it flies off at 18 m/s, as in its owner's game, and the station stays
+#   128488 s  10 s before the wait is over it is on its own orbit: Dan was put 150 m behind its place there
+#   129885 s  it has docked at station L and its run is over: the ship is gone, station K is not
+#
+# WHAT IT DOES NOT PROVE. The way over, from hour to hour: LaunchListTests compares every place of it with the owner's view. The map: its
+# icon stays on the orbit.
+#
+# THE FOLDER. FlownLoopFolders (xUnit) makes the route the game offers of `kerbin-ground-two-near-stations` and shares it by the
+# game's own export. The ship's orbit is a little stretched and Dan's is round, so near the end of the wait he is put behind it where it
+# is highest (Race63LaneLogTests has the distances).
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race63LaneLogTests (xUnit), as RACE-59 has it, with the metres between the ships
+# measured from the folder's own orbits. One of its defects is another folder: one whose launches do not say where the ship begins.
+#
+# PRE-REGISTERED READINGS:
+#   - `fromShip` of the ship near 350 at `race63-circles`: it begins on its bare orbit. A product defect.
+#   - the same at `race63-own-orbit`: it never moves over. A product defect.
+#   - `fromShip` of the station far from 150: the teleport's date and the station's orbit do not agree (the lane's own).
+#   - the ship still listed at `race63-over`: its run does not end at the dock. A product defect.
+#
+# TIME. One boot, one new game, one launch, jumps for the long ways (at 200 km stock warps at 100x at most), about 140 s at normal speed
+# around the readings.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other shared folder has a ship that circles right after its undock;
+# (2) explicit UTs; (3)-(5) no burns, normal speed only around the readings; (6) retry none, nothing in it is random;
+# (7) recordings {0,0}: nothing is recorded; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first
+# green flight.
+# =====================================================================================
+description = "A rival's supply route to two stations 40 km apart (multiplayer R7-12): Dan joins Ada's race and flies behind her first station. Her ship undocks, begins its nine laps beside the station and not 327 m to the side, is on its own orbit when they end, docks with the second station and is gone; the first station stays."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-63", "career", "new-game", "editor", "teleport", "rivals", "loop", "circling"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/rival-circling-route"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup", args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "race63-joined" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+
+  # ---- behind the station, with the ship docked to it ----
+  { cmd = "TimeJump", args = { ut = "107450" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "107455", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "800000", inc = "0.0972", lan = "338.404878", axisUT = "105469.6503" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "107487", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race63-docked" }, expect = "OK" },
+
+  # ---- it has undocked and begins to circle ----
+  { cmd = "WarpToUT", args = { ut = "107500", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race63-circles" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race63-circles" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "107540", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race63-flies-off" }, expect = "OK" },
+
+  # ---- the last seconds of its nine laps, on its own orbit ----
+  { cmd = "TimeJump", args = { ut = "128450" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "128455", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "800000", inc = "0.0972", lan = "68.320042", axisUT = "127067.9869" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "128488", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race63-own-orbit" }, expect = "OK" },
+
+  # ---- docked with the second station: its run is over ----
+  { cmd = "TimeJump", args = { ut = "129880" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "129885", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race63-over" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "race63-with-route" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["join", "rival-loops", "beside-a-rival"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- he has the flight with all its files, and the ships of it ----
+  "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},1,\\d+,(\\d+)/\\1\\s[\\s\\S]*?MISSIONMARK label=race63-joined ut=",
+  "MISSIONMARK label=race63-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=\\d+ unplayable=0 [^\\n]* loopShips=[1-9]\\d*\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=\\d+ [^\\n]*loopShips=[1-9]\\d*\\s[\\s\\S]*?MISSIONMARK label=race63-docked ut=",
+
+  # ---- docked ----
+  "MISSIONMARK label=race63-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=af92ad362d07713629eb30182a80b1e5 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:199|200)\\d{3} fromShip=1[2-7]\\d\\s[\\s\\S]*?MISSIONMARK label=race63-docked ut=",
+  "MISSIONMARK label=race63-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=83e87f261a394b570cd318bd7d40f802/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:199|200)\\d{3} fromShip=1[2-7]\\d\\s[\\s\\S]*?MISSIONMARK label=race63-docked ut=",
+
+  # ---- it begins its laps beside the station ----
+  "MISSIONMARK label=race63-docked ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=af92ad362d07713629eb30182a80b1e5 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:199|200)\\d{3} fromShip=1[2-7]\\d\\s[\\s\\S]*?MISSIONMARK label=race63-circles ut=",
+  "MISSIONMARK label=race63-docked ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=d5228800f7f8e9db196a8d53efa4a036/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:199|200)\\d{3} fromShip=(?:\\d{1,2}|1\\d\\d|2[0-3]\\d)\\s[\\s\\S]*?MISSIONMARK label=race63-circles ut=",
+
+  # ---- it flies off, and the station does not ----
+  "MISSIONMARK label=race63-circles ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=af92ad362d07713629eb30182a80b1e5 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:199|200)\\d{3} fromShip=1[2-7]\\d\\s[\\s\\S]*?MISSIONMARK label=race63-flies-off ut=",
+  "MISSIONMARK label=race63-circles ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=d5228800f7f8e9db196a8d53efa4a036/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:199|200)\\d{3} fromShip=[5-9]\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race63-flies-off ut=",
+
+  # ---- at the end of its laps it is on its own orbit ----
+  "MISSIONMARK label=race63-flies-off ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=d5228800f7f8e9db196a8d53efa4a036/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=(?:199|200)\\d{3} fromShip=(?:\\d{1,2}|1\\d\\d|2[0-3]\\d)\\s[\\s\\S]*?MISSIONMARK label=race63-own-orbit ut=",
+
+  # ---- docked with the second its run is over ----
+  "MISSIONMARK label=race63-own-orbit ut=(?:(?!listhandles rivalGhost [^\\n]*/again )[\\s\\S])*?listhandles rivalGhost index=\\d rec=af92ad362d07713629eb30182a80b1e5 player=p_111111 (?:(?!listhandles rivalGhost [^\\n]*/again )[\\s\\S])*?MISSIONMARK label=race63-over ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A ghost is no vessel, touches nothing and relays nothing; the lane never gives up.
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built)",
+  "launch is shown in part only: ",
+  "\\[RivalStore\\] built [^\\n]*notLooped\\[",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

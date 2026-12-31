@@ -25,6 +25,13 @@ namespace Parsek
         /// the station on its way to it: the owner's 2% rule for extra fuel, read as a speed.</summary>
         internal const double MaxCorrectionShare = 0.02;
 
+        /// <summary>How far a pushed station stands off its orbit (<see cref="StationOrbitMatch.DriftOf"/>), once it is known.</summary>
+        internal sealed class Drift
+        {
+            internal bool Known;
+            internal double Meters, MetersPerSecond;
+        }
+
         // Finding the pass is a search from the grid's own guess, which is off by the orbit's
         // stretch alone (seconds): a handful of steps settles it.
         private const int PassSteps = 12;
@@ -82,8 +89,19 @@ namespace Parsek
         /// <summary>How far from the turned meeting point the station may pass.</summary>
         public double MissLimitMeters { get; private set; }
 
-        /// <summary>The share of all passes a launch can be taken on (0 to 1).</summary>
-        public double UsableShare { get; private set; }
+        /// <summary>The share of all passes a launch can be taken on (0 to 1). Read when first asked for: a flight to several
+        /// moons reads its stations many times and never asks.</summary>
+        public double UsableShare
+        {
+            get
+            {
+                if (double.IsNaN(usableShare))
+                    usableShare = ReadUsableShare();
+                return usableShare;
+            }
+        }
+
+        private double usableShare = double.NaN;
 
         private StationOverhead(
             in TwoBodyOrbit orbit, in StationMeetingPoint meeting, in Vector3d velocity, double turnRate, double biasSeconds, double toleranceSeconds,
@@ -108,13 +126,14 @@ namespace Parsek
         /// (<paramref name="lateLimitSeconds"/>: how late, when that is less), and
         /// <paramref name="leadSeconds"/> the stretch before the meeting the ship has to move
         /// across to it. <paramref name="turnRadians"/>: how far the path has turned after an offset, where
-        /// it does not turn evenly with <paramref name="body"/>. Pure.
+        /// it does not turn evenly with <paramref name="body"/>. <paramref name="drift"/>: read once for
+        /// all passes of one station over one meeting point. Pure.
         /// </summary>
         internal static StationOverhead TryBuild(
             in StationMeetingPoint meeting, in StationLiveOrbit live,
             in TrajectoryMath.BoundaryFrame.BodyRotation body,
             double biasSeconds, double toleranceSeconds, double leadSeconds, out string reason,
-            double lateLimitSeconds = double.NaN, Func<double, double> turnRadians = null)
+            double lateLimitSeconds = double.NaN, Func<double, double> turnRadians = null, Drift drift = null)
         {
             reason = null;
             if (!live.Found || live.OnSurface || !string.Equals(live.Elements.bodyName, meeting.BodyName, StringComparison.Ordinal))
@@ -153,10 +172,15 @@ namespace Parsek
             double correction = MaxCorrectionShare * Length(velocity) * leadSeconds / LoopStationAnchor.SmoothstepPeakSlope;
             if (correction > overhead.MissLimitMeters)
                 overhead.MissLimitMeters = correction;
-            StationOrbitMatch.DriftOf(meeting, live, orbit, out double pushed, out double pushedSpeed);
+            double pushed, pushedSpeed;
+            if (drift?.Known == true)
+                (pushed, pushedSpeed) = (drift.Meters, drift.MetersPerSecond);
+            else
+                StationOrbitMatch.DriftOf(meeting, live, orbit, out pushed, out pushedSpeed);
+            if (drift != null)
+                (drift.Known, drift.Meters, drift.MetersPerSecond) = (true, pushed, pushedSpeed);
             overhead.MissLimitMeters += pushed;
             overhead.slantLimit += pushedSpeed / Length(velocity);
-            overhead.UsableShare = overhead.ReadUsableShare();
             return overhead;
         }
 
@@ -252,7 +276,18 @@ namespace Parsek
         /// <summary>For a ship that leaves the station again: the recorded instant it does. On the path turned about the pole
         /// alone the station has to stand near its turned place then too, or the ship cannot be handed back to its own path
         /// there (<see cref="StationLeaveBlend"/>). Not a number for none, and where nothing is asked of that.</summary>
-        internal double LeavesAtUT { get; set; } = double.NaN;
+        internal double LeavesAtUT
+        {
+            get => leavesAtUT;
+            set
+            {
+                // The share is that of the passes themselves.
+                usableShare = UsableShare;
+                leavesAtUT = value;
+            }
+        }
+
+        private double leavesAtUT = double.NaN;
 
         // Whether a flight turned by `angle` about the pole alone meets the station then, and is let go beside its own path.
         private bool MeetsAsTurned(double offsetSeconds, double angle, double missMeters, double slant)
@@ -276,7 +311,7 @@ namespace Parsek
             for (int i = 0; i < ShareSamples && !any; i++)
                 any = TiltAt(PassOffset(i), TurnRadians(PassOffset(i))).HasValue;
             TurnsIntoOrbit = any;
-            UsableShare = ReadUsableShare();
+            usableShare = double.NaN;
             return any;
         }
 

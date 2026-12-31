@@ -1042,7 +1042,7 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                     slidesBack ahead at at ...
                     along along ... } ... } ...
             HIDES recordingId ... parts
-            LAUNCH ut turn way orbit orbit ... tilt ... hurry ... } ... }
+            LAUNCH ut turn way orbit orbit ... tilt ... hurry ... aside ... } ... }
                             - the missions the player flies again and again (7.7,
                               R7-12): launch n leaves at firstUT + n x everyS and is
                               the flight from startUT on, moved in time and nothing
@@ -1106,7 +1106,15 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               ship that flies faster or slower for a time to meet its
                               station: it gains those seconds on its clock, slowly at
                               first and at the end, and its parts go by that clock; 40
-                              in a launch at most. HIDES names the
+                              in a launch at most. "aside" (the number of a ship in
+                              its WAY from 1, from when until when after the launch,
+                              metres away from the planet, forward and out of the
+                              plane of the orbit) is a ship that begins to go round an
+                              orbit of its own while it is still beside the station it
+                              left: so far off that orbit at first, and on it at the
+                              end, slowly at both ends; one a ship, 100 km at most. A
+                              build that does not know it has the ship on the orbit.
+                              HIDES names the
                               parts of a recording that no launch shows, by their
                               numbers in the shared craft: those of a station the ship
                               is docked at on its way. A build that

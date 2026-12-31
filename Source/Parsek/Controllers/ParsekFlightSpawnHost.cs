@@ -398,7 +398,7 @@ namespace Parsek
                     FirstClaimUT = claim.FirstClaimUT,
                     Evidence = RewindVesselHold.EvidenceChain,
                 },
-                info.vesselName, info.snapshot, currentUT, "flight-chain-feed");
+                info.vesselName, info.snapshot, currentUT, "flight-chain-feed", VesselSpawner.SeatWhoFlewInAHold);
         }
 
         internal const string ChainResolvedLiveTipVessel = "live-tip-vessel-past-recorded-end";

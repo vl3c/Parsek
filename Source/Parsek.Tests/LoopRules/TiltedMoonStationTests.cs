@@ -118,6 +118,44 @@ namespace Parsek.Tests.LoopRules
             Assert.True(seen.Count >= 2 && seen.Values.Min() > 10, string.Join(" ", seen));
         }
 
+        // catches: a map vessel made from the recorded point, 10.9 km beside the ship of a launch whose way from the moon is turned
+        // after the tilted station, and put right at its first update.
+        [Fact]
+        public void AMapVesselOnStateVectors_IsMadeOnThePathTheLaunchFlies()
+        {
+            LoopFlight l = Play("kerbin-ground-mun-station", 10.0, false);
+            RuleAudit.Film film = RuleAudit.Play(l, 3);
+            double worst = 0.0, beside = 0.0;
+            int seen = 0;
+            foreach (LaunchTable.Launch launch in LaunchTable.First(l.Unit, 3))
+                foreach (int member in l.Members)
+                {
+                    Recording rec = l.Committed[member];
+                    foreach (TrajectoryPoint recorded in rec.Points.Where(p => p.bodyName == "Mun" && !TrajectoryMath.FindOrbitSegment(rec.OrbitSegments, p.ut).HasValue))
+                    {
+                        if (!film.When(launch.Cycle, recorded.ut, out double live, out _) || !film.Where(launch.Cycle, live, out ProbeGhost ship)
+                            || ship.Member != member || ship.Beside != 0u || Math.Abs(ship.ReplayUT - recorded.ut) > 1e-3)
+                            continue;
+                        TrajectoryPoint point = recorded;
+                        IPlaybackTrajectory path = GhostMapPresence.DrawnStateVectorPath(
+                            l.Units, member, rec, GhostMapPresence.TrackingStationGhostSource.StateVector, live, recorded.ut + 1e-6, ref point);
+                        Assert.Equal(rec.RecordingId, path.RecordingId);
+                        double Off(TrajectoryPoint p) => (world.SurfacePos("Mun", p.latitude, p.longitude, p.altitude, live) - ship.Pos).magnitude;
+                        worst = Math.Max(worst, Off(point));
+                        beside = Math.Max(beside, Off(recorded));
+                        seen++;
+                        // From an orbit nothing is read here.
+                        point = recorded;
+                        Assert.Same(rec, GhostMapPresence.DrawnStateVectorPath(
+                            l.Units, member, rec, GhostMapPresence.TrackingStationGhostSource.Segment, live, recorded.ut, ref point));
+                        Assert.Equal(recorded.longitude, point.longitude);
+                    }
+                }
+            string said = string.Format(IC, "{0} points, {1:F1} m off at most, as recorded {2:F0} m", seen, worst, beside);
+            output.WriteLine(said);
+            Assert.True(seen > 5 && worst < 50.0 && beside > 5000.0, said);
+        }
+
         /// <summary>Only the launches that need it turn their part of the flight there: of a level station none does.</summary>
         [Theory]
         [InlineData(0.0, false)]

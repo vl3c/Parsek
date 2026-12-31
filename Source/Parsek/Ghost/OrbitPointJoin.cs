@@ -75,6 +75,9 @@ namespace Parsek
         /// <summary>What each side measured, or why it was left alone. For the log.</summary>
         internal string StartNote, EndNote;
 
+        /// <summary>It goes over to the end slowly at first and at the end, not evenly.</summary>
+        internal bool Eases;
+
         internal bool Active => HasStart || HasEnd;
 
         /// <summary>The larger of the two offsets, in metres; 0 when nothing is joined.</summary>
@@ -89,7 +92,7 @@ namespace Parsek
                 return StartOffset;
             double span = EndUT - StartUT;
             double t = span > 0.0 ? (ut - StartUT) / span : 1.0;
-            t = t < 0.0 ? 0.0 : t > 1.0 ? 1.0 : t;
+            t = Eases ? LoopStationAnchor.Smoothstep(t) : t < 0.0 ? 0.0 : t > 1.0 ? 1.0 : t;
             return StartOffset * (1.0 - t) + EndOffset * t;
         }
 
@@ -98,6 +101,13 @@ namespace Parsek
         internal static Vector3d ToFrame(Vector3d offset, Vector3d position, Vector3d velocity)
             => TryAxes(position, velocity, out Vector3d radial, out Vector3d forward, out Vector3d normal)
                 ? radial * offset.x + forward * offset.y + normal * offset.z
+                : Vector3d.zero;
+
+        /// <summary>The other way round: <paramref name="offset"/> of that frame along the orbit's axes. Zero where the two span
+        /// no plane.</summary>
+        internal static Vector3d ToAxes(Vector3d offset, Vector3d position, Vector3d velocity)
+            => TryAxes(position, velocity, out Vector3d radial, out Vector3d forward, out Vector3d normal)
+                ? new Vector3d(Vector3d.Dot(offset, radial), Vector3d.Dot(offset, forward), Vector3d.Dot(offset, normal))
                 : Vector3d.zero;
 
         private static bool TryAxes(Vector3d position, Vector3d velocity,
@@ -125,6 +135,8 @@ namespace Parsek
             Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, out OrbitPointJoin join)
         {
             join = default(OrbitPointJoin);
+            if (TryBuildAside(segment, request.Rec?.BeginsAside, out join))
+                return true;
             List<TrackSection> sections = request.Rec?.TrackSections;
             if (sections == null || sections.Count == 0)
             {
@@ -168,6 +180,21 @@ namespace Parsek
                     out OrbitSegment toOrbit, out join.EndNote)
                 && TryMeasure(to, toOrbit, body, reach, false, out join.EndOffset, out join.EndNote);
             join.EndUT = to.ut;
+            return true;
+        }
+
+        // From beside a station onto the orbit, to its very place on it.
+        private static bool TryBuildAside(in OrbitSegment segment, ShipAside? aside, out OrbitPointJoin join)
+        {
+            join = default(OrbitPointJoin);
+            if (!aside.HasValue || !(segment.startUT >= aside.Value.FromUT - TouchSeconds && segment.startUT < aside.Value.UntilUT - TouchSeconds))
+                return false;
+            join.HasStart = join.HasEnd = join.Eases = true;
+            join.StartUT = aside.Value.FromUT;
+            join.EndUT = aside.Value.UntilUT;
+            join.StartOffset = aside.Value.Offset;
+            join.StartNote = string.Format(CultureInfo.InvariantCulture, "aside:{0:F2}m@{1:F3}", join.StartOffset.magnitude, join.StartUT);
+            join.EndNote = string.Format(CultureInfo.InvariantCulture, "on-it@{0:F3}", join.EndUT);
             return true;
         }
 
@@ -276,7 +303,7 @@ namespace Parsek
                     (lat, lon, alt) => UnrecordedCoastBridge.SurfaceYup(lat, lon, alt, body.Radius), out Vector3d place))
                 return false;
             conic.GetStateAtUT(point.ut, out Vector3d position, out Vector3d velocity);
-            if (!TryAxes(position, velocity, out Vector3d radial, out Vector3d forward, out Vector3d normal))
+            if (!TryAxes(position, velocity, out _, out _, out _))
                 return false;
             Vector3d off = place - position;
             double meters = off.magnitude;
@@ -289,7 +316,7 @@ namespace Parsek
             note = string.Format(CultureInfo.InvariantCulture, "{0}{1:F2}m@{2:F3}", within ? "" : "refused:", meters, point.ut);
             if (!within)
                 return false;
-            offset = new Vector3d(Vector3d.Dot(off, radial), Vector3d.Dot(off, forward), Vector3d.Dot(off, normal));
+            offset = ToAxes(off, position, velocity);
             return true;
         }
     }

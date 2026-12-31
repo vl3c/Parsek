@@ -43,6 +43,7 @@ namespace Parsek.Tests.Race
 
         [Theory]
         [InlineData("rival-base-route")]
+        [InlineData("rival-circling-route")]
         [InlineData("friend-duna-loop")]
         [InlineData("friend-mun-station-loop")]
         [InlineData("friend-station-loop")]

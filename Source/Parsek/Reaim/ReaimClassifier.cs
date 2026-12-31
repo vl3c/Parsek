@@ -245,6 +245,11 @@ namespace Parsek.Reaim
             return MoonAimIn(window)?.WayOnExtraDegrees(psiDeg, out fromUT) ?? 0.0;
         }
 
+        /// <summary>The same for a flight that waits docked at several stations round its moons (<see cref="IMoonWaysOn"/>); null
+        /// for every other.</summary>
+        internal System.Collections.Generic.IReadOnlyList<WayOn> WaysOnAt(long window, double psiDeg)
+            => MoonAim == null ? null : (MoonAimIn(window) as IMoonWaysOn)?.WaysOn(psiDeg);
+
         /// <summary>The bodies whose orbits a turned launch turns: the planet, on a flight that starts at
         /// <paramref name="launchMoon"/> that moon, and the one it goes round itself.</summary>
         internal TurnedBodies LaunchBodies(string launchMoon)

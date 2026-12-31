@@ -91,6 +91,10 @@ namespace Parsek
             return 0.0;
         }
 
+        /// <summary>How many degrees further than <paramref name="pathDeg"/> the path is turned at a recorded instant, where the
+        /// ship waits docked on the way (<see cref="IMoonWaysOn"/>).</summary>
+        protected virtual double FurtherAt(double pathDeg, double recordedUT) => 0.0;
+
         public bool MissesTheStation(double pathDeg) => false;
 
         public abstract string Describe(double pathDeg);
@@ -108,11 +112,11 @@ namespace Parsek
         /// The orbits <paramref name="turned"/> of recording <paramref name="recordingId"/>, already turned by
         /// <paramref name="pathDeg"/>, with its coasts to and from the moon aimed again; or the list itself.
         /// </summary>
-        public List<OrbitSegment> PutInto(List<OrbitSegment> turned, string recordingId, double pathDeg)
+        public virtual List<OrbitSegment> PutInto(List<OrbitSegment> turned, string recordingId, double pathDeg)
         {
             List<OrbitSegment> coasts = CoastsOf(recordingId, pathDeg)?.Coasts;
             return turned == null || coasts == null ? turned
-                : AimedCoast.Replace(turned, coasts.ConvertAll(c => ReaimSegmentAssembler.RotateLanForParkRephase(c, pathDeg)),
+                : AimedCoast.Replace(turned, coasts.ConvertAll(c => ReaimSegmentAssembler.RotateLanForParkRephase(c, pathDeg + FurtherAt(pathDeg, c.startUT))),
                     double.NegativeInfinity, double.PositiveInfinity);
         }
 
@@ -126,7 +130,7 @@ namespace Parsek
 
         /// <summary>The recording as it is before that turn, its samples on those coasts moved onto them; or
         /// itself.</summary>
-        public IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double pathDeg)
+        public virtual IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double pathDeg)
         {
             Surface surface = recorded == null ? null : CoastsOf(recorded.RecordingId, pathDeg);
             if (surface?.Coasts == null)

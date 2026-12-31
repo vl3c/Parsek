@@ -336,6 +336,8 @@ namespace Parsek
 
         bool IOrbitsJoinPoints.IsPastItsEnd(in OrbitSegment segment) => segment.startUT >= leftoverFromUT;
 
+        ShipAside? IOrbitsJoinPoints.BeginsAside => beginsAside;
+
         /// <summary>Whether the flight is over and what it left still stands.</summary>
         internal bool IsLeftoverAt(double ut) => header.LeftoverUntilUT.HasValue && ut > flightEndUT && ut <= endUT;
 

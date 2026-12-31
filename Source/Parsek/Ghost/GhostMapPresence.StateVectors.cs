@@ -1233,6 +1233,30 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The path a map vessel is put on state vectors from, with its point there: that of the launch in the air
+        /// (<see cref="GhostPlaybackLogic.DrawnRecording"/>), which every later update reads. A path turned after a tilted
+        /// station lies kilometres from the recorded one, so a vessel made from the recorded point would jump at its first
+        /// update. <paramref name="traj"/> and <paramref name="point"/> themselves for any other source, and where the launch
+        /// flies as recorded. The path returned holds for this frame and is never kept.
+        /// </summary>
+        internal static IPlaybackTrajectory DrawnStateVectorPath(
+            GhostPlaybackLogic.LoopUnitSet loopUnits, int recordingIndex, IPlaybackTrajectory traj,
+            TrackingStationGhostSource source, double currentUT, double effUT, ref TrajectoryPoint point)
+        {
+            if (source != TrackingStationGhostSource.StateVector || !(traj is Recording recorded))
+                return traj;
+            Recording drawn = GhostPlaybackLogic.DrawnRecording(loopUnits, recordingIndex, recorded, currentUT);
+            if (ReferenceEquals(drawn, recorded))
+                return traj;
+            int cached = -1;
+            TrajectoryPoint? at = TrajectoryMath.BracketPointAtUT(drawn.Points, effUT, ref cached);
+            if (!at.HasValue)
+                return traj;
+            point = at.Value;
+            return drawn;
+        }
+
+        /// <summary>
         /// Create a ghost map ProtoVessel from interpolated trajectory state vectors.
         /// Used for physics-only suborbital recordings that have no orbit segments.
         /// Constructs a Keplerian orbit from position + velocity at the given UT.
@@ -1245,6 +1269,8 @@ namespace Parsek
         /// <c>ParsekPlaybackPolicy.CheckPendingMapVessels</c>) keep the pending
         /// entry alive on (<c>null</c>, <c>retryLater = true</c>) so the recording
         /// is retried next tick rather than silently dropped forever.
+        /// <paramref name="loopEpochShiftSeconds"/> is that of <see cref="UpdateGhostOrbitFromStateVectors"/>: the icon
+        /// is read at the live time, so an orbit seeded at the recorded one puts it elsewhere until the first update.
         /// </summary>
         internal static Vessel CreateGhostVesselFromStateVectors(
             int recordingIndex, IPlaybackTrajectory traj,
@@ -1252,7 +1278,8 @@ namespace Parsek
             double ut,
             out bool retryLater,
             bool allowOrbitalCheckpointStateVector = false,
-            string stateVectorCreateReason = null)
+            string stateVectorCreateReason = null,
+            double loopEpochShiftSeconds = 0.0)
         {
             retryLater = false;
             if (traj == null) return null;
@@ -1464,7 +1491,7 @@ namespace Parsek
             }
 
             Orbit orbit = new Orbit();
-            OrbitReseed.FromWorldPosAndRecordedVelocity(orbit, body, worldPos, vel, ut);
+            OrbitReseed.FromWorldPosAndRecordedVelocity(orbit, body, worldPos, vel, ut + loopEpochShiftSeconds);
 
             string logContext = string.Format(ic,
                 "recording #{0} (state vectors alt={1:F0} spd={2:F1} frame={3})",

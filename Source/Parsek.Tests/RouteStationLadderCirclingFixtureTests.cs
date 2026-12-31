@@ -203,7 +203,7 @@ namespace Parsek.Tests
                     foreach (int i in unit.MemberIndices)
                     {
                         Recording member = x.Save.Committed[i];
-                        bool circles = GhostPlaybackLogic.TryGetCirclingOrbit(unit, member, now, LoopUT(now), out LoopCircling circling);
+                        bool circles = GhostPlaybackLogic.TryGetCirclingOrbit(unit, member, now, LoopUT(now), null, 0, out LoopCircling circling);
                         Assert.True(circles == (member == x.Ship) || member.LoopSyncParentIdx >= 0
                             || GhostPlaybackLogic.IsStartStationPieceHiddenByCircling(unit, i, now, LoopUT(now)),
                             member.VesselName + " " + member.RecordingId + " circles=" + circles + " at lead " + lead);
@@ -218,8 +218,8 @@ namespace Parsek.Tests
                             Assert.True(gone > 2.0 * 670000.0);
                     }
                 }
-                Assert.False(GhostPlaybackLogic.TryGetCirclingOrbit(unit, x.Ship, begin - 0.01, LoopUT(begin - 0.01), out _));
-                Assert.False(GhostPlaybackLogic.TryGetCirclingOrbit(unit, x.Ship, begin + c.Seconds + 0.01, LoopUT(begin + c.Seconds + 0.01), out _));
+                Assert.False(GhostPlaybackLogic.TryGetCirclingOrbit(unit, x.Ship, begin - 0.01, LoopUT(begin - 0.01), null, 0, out _));
+                Assert.False(GhostPlaybackLogic.TryGetCirclingOrbit(unit, x.Ship, begin + c.Seconds + 0.01, LoopUT(begin + c.Seconds + 0.01), null, 0, out _));
                 foreach (int i in unit.MemberIndices)
                     if (x.Save.Committed[i].VesselPersistentId == stationA && unit.StationApproachOf(i) == null)
                     {

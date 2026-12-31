@@ -129,12 +129,16 @@ namespace Parsek
         /// <summary>This arrival with everything flown from <paramref name="fromUT"/> on round the target turned
         /// <paramref name="extraDegrees"/> further: the ship waits there in the orbit it flies, for its moon or for the
         /// next station. Round the
-        /// moons it is turned as before. The turn itself for no degrees.</summary>
+        /// moons it is turned as before. Asked again, the ship waits once more on the way after that one. The turn itself for no
+        /// degrees.</summary>
         internal LaunchSideTurn WithWayOn(double fromUT, double extraDegrees)
         {
-            if (extraDegrees == 0.0)
+            if (extraDegrees == 0.0 && wayOn == null)
                 return this;
-            wayOn = new LaunchSideTurn(Degrees + extraDegrees, EndUT, planet, planetDaySeconds, moon, moonDaySeconds)
+            LaunchSideTurn last = this;
+            while (last.wayOn != null)
+                last = last.wayOn;
+            last.wayOn = new LaunchSideTurn(Degrees + extraDegrees, EndUT, planet, planetDaySeconds, moon, moonDaySeconds)
             {
                 StartUT = fromUT, atArrival = atArrival.MoonsTurnedLess(extraDegrees), dayOf = dayOf, wayIn = this,
                 isTimedToAStation = isTimedToAStation,
@@ -154,12 +158,22 @@ namespace Parsek
             return this;
         }
 
-        /// <summary>Which of the two turns of an arrival that waits in an orbit (<see cref="WithWayOn"/>) holds for what
+        /// <summary>The same for each of <paramref name="ways"/>, in their order.</summary>
+        internal LaunchSideTurn WithWaysOn(IReadOnlyList<Parsek.Reaim.WayOn> ways)
+        {
+            for (int i = 0; i < (ways?.Count ?? 0); i++)
+                WithWayOn(ways[i].FromUT, ways[i].ExtraDegrees);
+            return this;
+        }
+
+        /// <summary>Which of the turns of an arrival that waits in an orbit (<see cref="WithWayOn"/>) holds for what
         /// was flown at <paramref name="recordedUT"/>; the turn itself on every other. Pure.</summary>
         internal LaunchSideTurn At(double recordedUT)
         {
-            LaunchSideTurn first = wayIn ?? this;
-            return first.wayOn != null && recordedUT >= first.wayOn.StartUT ? first.wayOn : first;
+            LaunchSideTurn turn = wayIn ?? this;
+            while (turn.wayOn != null && recordedUT >= turn.wayOn.StartUT)
+                turn = turn.wayOn;
+            return turn;
         }
 
         /// <summary>The turn of everything flown near <paramref name="planet"/> between two recorded instants of a tour

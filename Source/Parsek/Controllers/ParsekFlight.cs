@@ -4175,6 +4175,8 @@ namespace Parsek
             public Vector3d BaselineWorldPosition;
             // Physics frames until KSP has a supply route's cargo in the vessel's centre of mass.
             public int RouteCargoMassFrames;
+            // The time jump the baseline already knows of (TimeJumpManager.LastClockSetFrame).
+            public int BaselineClockSetFrame = int.MinValue;
             public Quaternion BaselineWorldRotation;
             public TrajectoryPoint? BaselineSeedPoint;
             public PostSwitchOrbitSnapshot BaselineOrbit;

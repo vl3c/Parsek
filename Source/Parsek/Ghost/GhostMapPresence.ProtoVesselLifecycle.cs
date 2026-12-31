@@ -1216,7 +1216,8 @@ namespace Parsek
                         allowOrbitalCheckpointStateVector: source == TrackingStationGhostSource.StateVectorSoiGap,
                         stateVectorCreateReason: source == TrackingStationGhostSource.StateVectorSoiGap
                             ? SoiGapStateVectorFallbackReason
-                            : null);
+                            : null,
+                        loopEpochShiftSeconds: loopEpochShiftSeconds);
 
                 case TrackingStationGhostSource.Placed:
                     return CreateGhostVesselFromPlacedPoint(

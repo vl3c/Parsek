@@ -206,7 +206,8 @@ namespace Parsek
                     double endUT = Math.Min(spanEndUT, MissionMemberWindows.ComputeTimingSpanEndUT(ship.Drawn, committed, out _));
                     MissionTour from = i > 0 ? tours[ship.From] : null;
                     MissionTour tour = ReadShip(ship.Way, from, ship.PartsUT, committed, ship.Drawn, ship.Own, known, i > 0 ? ship.PartsUT : spanStartUT, endUT, out why, null, PlacesFor,
-                        PartingsOf(i, ships, committed, known), (planet, since) => GoesThere(planet, since, at, ships, committed, known), keepsFarBurns, meetsMoonsBesideTheGround, lapsAsFlown, limits);
+                        PartingsOf(i, ships, committed, known), (planet, since) => GoesThere(planet, since, at, ships, committed, known), keepsFarBurns, meetsMoonsBesideTheGround, lapsAsFlown, limits,
+                        partsWith: rotations);
                     if (tour == null)
                         return null;
                     tours.Add(tour);
@@ -266,16 +267,24 @@ namespace Parsek
                 stations, of => null, null, null, false, false, lapsAsFlown, limits, rotations: rotations, staysAtHome: true);
         }
 
-        // One ship's tour, over its own part of the mission: from where it parts from another one on, or from the start.
+        // One ship's tour, over its own part of the mission: from where it parts from another one on, or from the start. The places the
+        // two part at, read with "partsWith", are for the drawing alone; those read with "rotations" say when it launches.
         private static MissionTour ReadShip(List<Leg> line, MissionTour from, double partsUT, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, List<int> members, TourBodyMemo known,
             double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations, Func<List<Leg>, TourShipPlaces> places,
             TourPartings partings, Func<string, double, bool> aShipThatPartsGoes, bool keepsFarBurns, bool meetsMoonsBesideTheGround, bool lapsAsFlown, in SpeedLimits limits,
-            bool waitsAtAMoonOfHome = false, Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations = null, bool staysAtHome = false)
+            bool waitsAtAMoonOfHome = false, Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations = null, bool staysAtHome = false,
+            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> partsWith = null)
         {
             List<OrbitSegment> orbits = OrbitsOf(line, committed, windows);
+            TourParting.Drift? leavesWith = null;
             if (from != null && orbits.Count > 0)
-                orbits.InsertRange(0, TourParting.AlongWith(from.Plan.Recorded, from.Plan.Root, partsUT, orbits[0]));
+            {
+                List<OrbitSegment> along = TourParting.AlongWith(from.Plan.Recorded, from.Plan.Root, partsUT, orbits[0]);
+                leavesWith = TourParting.DriftOf(along, orbits, from.Plan.Root, from.Plan.RootMu, partsUT,
+                    ut => partsWith == null ? null : PlaceAt(line, committed, from.Plan.Root, ut, partsWith) - PlaceAt(from.legs, committed, from.Plan.Root, ut, partsWith));
+                orbits.InsertRange(0, along);
+            }
             // The other ships of the mission are turned and timed with this one, so where they stood counts as well.
             List<Leg> others = OthersOf(line, committed, windows);
             List<KeyValuePair<string, double>> ground = GroundOf(line, committed, windows);
@@ -291,6 +300,7 @@ namespace Parsek
                 stations, places(line), from != null, partings, keepsFarBurns, lapsAsFlown, limits, waitsAtAMoonOfHome, At);
             if (plan == null)
                 return null;
+            plan.LeavesWith = leavesWith;
             if (from != null && !plan.StartsAtThePoint
                 && (from.Plan.PieceAt(partsUT) < 0 || from.Plan.Pieces[from.Plan.PieceAt(partsUT)].Planet != plan.Pieces[0].Planet))
             {
@@ -311,6 +321,9 @@ namespace Parsek
                 DigestWithoutStations = DigestOf(plan, orbits, ground, moons, line, spanStartUT, spanEndUT),
                 drawn = drawn, placesOf = index => places(new List<Leg> { new Leg { Index = index, FromUT = double.NegativeInfinity, UntilUT = double.PositiveInfinity } }),
             };
+            foreach (Leg left in line)
+                if (!double.IsPositiveInfinity(left.UntilUT) && plan.PieceAt(left.UntilUT) < 0)
+                    tour.ReadLeft(left, committed, partsWith ?? rotations);
             foreach (TourArc arc in plan.Arcs)
                 tour.StandsBetweenFlights |= arc.Stay != null && unrecorded.Exists(gap => arc.Stay.FromUT <= gap.StartUT && arc.Stay.UntilUT >= gap.EndUT);
             for (int i = 0; stations != null && i < stations.Count; i++)
@@ -379,6 +392,30 @@ namespace Parsek
             }
             return true;
         }
+
+        // How a ship that goes nowhere moved away from the one of the tour, which left it between two planets. The one of the tour burns, if
+        // any does, so it is read against the orbit of the other one.
+        private void ReadLeft(Leg left, IReadOnlyList<Recording> committed, Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations)
+        {
+            string root = Plan.Root;
+            double partsUT = left.UntilUT;
+            var own = new List<OrbitSegment>();
+            foreach (OrbitSegment s in Plan.Recorded)
+                if (s.endUT > partsUT + TrajectoryMath.EdgeHoleSeconds)
+                    own.Add(s);
+            Vector3d? Left(double ut) => ut <= committed[left.Index].EndUT && StationMeetingPointMath.TryShipAt(committed[left.Index], ut, rotations, out StationMeetingPoint at)
+                && at.BodyName == root ? at.Inertial : (Vector3d?)null;
+            if (own.Count > 0 && TourParting.DriftOf(TourParting.AlongWith(Plan.Recorded, root, partsUT, own[0]), own, root, Plan.RootMu, partsUT,
+                    ut => rotations == null ? null : PlaceAt(legs, committed, root, ut, rotations) - Left(ut)) is TourParting.Drift drift)
+                staysBehind[left.Id] = TourParting.OfTheOther(drift, partsUT);
+        }
+
+        private readonly Dictionary<string, TourParting.Drift> staysBehind = new Dictionary<string, TourParting.Drift>(StringComparer.Ordinal);
+
+        /// <summary>How recording <paramref name="recordingId"/> moves away from the ship of the tour, which leaves it between two planets. Null
+        /// for every other one.</summary>
+        internal TourParting.Drift? StaysBehind(string recordingId)
+            => recordingId != null && staysBehind.TryGetValue(recordingId, out TourParting.Drift drift) ? drift : (TourParting.Drift?)null;
 
         // Where the ship was by its samples, from the centre of the body.
         private static Vector3d? PlaceAt(List<Leg> line, IReadOnlyList<Recording> committed, string body, double ut, Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations)

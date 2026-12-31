@@ -162,6 +162,15 @@ Coverage case 3, line 9; rules file section 14, point 9. Loops only: a route fli
 - **Where it begins in a launch is given** (`TourParting.From`). Round the Sun its first piece is a point on the other ship's way in that launch, a
   piece without gravity like a station round the Sun (`TourPlan.StartsAtThePoint`); near a planet it is the rest of the other ship's piece, turned as that
   one. From there its search has only the lengths of its arcs and the turns of its pieces to choose.
+- **It leaves as it was flown** (`TourParting.DriftOf`, `LeaveAsFlown`). The search aims the arc from the point, and that arc leaves the other ship with
+  what does not fit there, up to some 250 m/s on the owner's four probes. Only the drawing changes: the ship first goes with its recorded place and
+  speed against the other one's orbit, with the small burns its own orbits show, up to 20 km away and for at most a twentieth of the way back to the arc.
+  There it bends, and is back on the arc within 60 degrees round the Sun, and before its next cut, wait or bend: in a wait the ship flies on along
+  the last orbit, so that has to be the arc itself. No launch, cut or wait moves. A stage dropped meanwhile falls to where the arc ends, as before. Not after a big burn at
+  the split (next), and not on a first stretch of less than 20 minutes.
+- **A ship that is left on the way and goes nowhere** (`MissionTour.ReadLeft`, `TourParting.StayBehind`), as an empty carrier after its last probe: the
+  launch is timed for the ship that goes on, whose arc begins long before the split, so the other one moves away from that arc with the same drift, seen
+  from the other side. Once out of sight it keeps its orbit. The waits and cuts of the launch up to the next planet count for it too, or it would jump there.
 - **A burn soon after the split** belongs to the point (`TakeTheBurn`), as a burn soon after the edge of a planet belongs to that planet's piece (next).
 - **One launch for all** (`TourLaunches`): the first ship's launches are gone through in order and the first is taken in which every ship fits. After
   24 of them, or the years of the search, the cheapest is taken.

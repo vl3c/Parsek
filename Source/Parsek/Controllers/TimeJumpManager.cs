@@ -84,8 +84,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Forgets the last jump's frame and clocks (back to "no jump yet"). Only the map render
-        /// tracer reads them, and it drops its per-pid samples on a scene switch, so the scenario's
+        /// Forgets the last jump's frame and clocks (back to "no jump yet"). The map render tracer and
+        /// the post-switch watch read them, and both start anew on a scene switch, so the scenario's
         /// scene-switch handler calls this on the same event: a jump from an earlier scene must
         /// not shape a check in the next one.
         /// </summary>
@@ -781,7 +781,38 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Takes a list of vessels off rails after a UT jump.
+        /// Destroys at once the wheel colliders the pack of this frame only marked. Stock's pack asks for
+        /// <c>Object.Destroy</c>, which Unity carries out at the end of the frame
+        /// (<c>ModuleWheelBase.DisableWheelCollider</c>), and its unpack takes the collider it finds on the
+        /// wheel (<c>VPWheelCollider.SetupWheelCollider</c>). Packed and unpacked in one frame, a wheel
+        /// takes the marked one and has none from the next frame on: it throws on every physics step and
+        /// has no grip. With the old one gone the unpack makes a new one, as it does after a warp
+        /// (all decompiled KSP 1.12.5). Only wheels that are off are touched. Returns how many it destroyed.
+        /// </summary>
+        private static int DestroyWheelCollidersOfThePack(Vessel v)
+        {
+            if (!v.packed || v.parts == null) return 0;
+            int destroyed = 0;
+            foreach (Part part in v.parts)
+            {
+                if (part == null) continue;
+                foreach (ModuleWheelBase wheel in part.FindModulesImplementing<ModuleWheelBase>())
+                {
+                    if (wheel.Wheel == null || wheel.Wheel.enabled || wheel.Wheel.wheelCollider == null) continue;
+                    // By name: WheelCollider's own assembly is not referenced.
+                    foreach (Collider collider in wheel.Wheel.wheelCollider.GetComponents<Collider>())
+                    {
+                        if (collider == null || collider.GetType().Name != "WheelCollider") continue;
+                        UnityEngine.Object.DestroyImmediate(collider);
+                        destroyed++;
+                    }
+                }
+            }
+            return destroyed;
+        }
+
+        /// <summary>
+        /// Takes a list of vessels off rails after a UT jump, in the frame that put them on.
         /// </summary>
         private static void TakeVesselsOffRails(List<Vessel> onRailsVessels)
         {
@@ -790,11 +821,12 @@ namespace Parsek
                 if (v == null) continue;
                 try
                 {
+                    int wheelColliders = DestroyWheelCollidersOfThePack(v);
                     v.GoOffRails();
                     ParsekLog.Verbose(Tag,
                         string.Format(ic,
-                            "Took vessel off rails: pid={0} name={1}",
-                            v.persistentId, Recording.ResolveLocalizedName(v.vesselName)));
+                            "Took vessel off rails: pid={0} name={1} wheelColliders={2}",
+                            v.persistentId, Recording.ResolveLocalizedName(v.vesselName), wheelColliders));
                 }
                 catch (Exception ex)
                 {

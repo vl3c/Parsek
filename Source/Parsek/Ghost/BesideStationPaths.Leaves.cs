@@ -36,11 +36,26 @@ namespace Parsek
             internal BodyRotation Rotation;
             // Live times: the undock, the end of the stretch beside the station, and when it was aimed.
             internal double UndockUT = double.NaN, LeaveUT = double.NaN, MadeUT = double.NaN;
+            // For a launch that begins to circle while it is beside the station: the recorded time of that wait, and how far
+            // from its own orbit the ship is then, along the orbit's axes (LoopCircling). OffsetSeconds: live time less recorded
+            // time up to there.
+            internal double WaitUT = double.NaN, OffsetSeconds = double.NaN;
+            internal Vector3d Aside;
+            internal CelestialBody Body;
+            internal double BesideMeters;
+
+            internal bool Circles => !double.IsNaN(WaitUT);
+            // When the ship is on a way of its own, whatever the station does then.
+            internal double OnItsWayUT => Circles ? WaitUT + OffsetSeconds : UndockUT;
         }
 
         private readonly Dictionary<string, LeaveStretch> leaveStretches = new Dictionary<string, LeaveStretch>(StringComparer.Ordinal);
         private readonly Dictionary<(string id, double launchUT), AimedLeave> leaves = new Dictionary<(string id, double launchUT), AimedLeave>();
         private bool aiming;
+        // While a list of launches to come is read (ReadAhead): how each leaves its station as that is now, apart from what the
+        // scenes draw, and when that is.
+        private Dictionary<(string id, double launchUT, object launches), AimedLeave> ahead;
+        private double aheadNowUT;
 
         /// <summary>Whether row <paramref name="index"/> starts with a stretch beside a station, so that a launch may have
         /// its first coast after it aimed (<see cref="LeaveOf"/>).</summary>
@@ -76,6 +91,25 @@ namespace Parsek
         internal StationLeaveCoast LeaveOf(
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, double liveUT, long copyCycle)
         {
+            return AimedLeaveOf(units, index, unit, liveUT, copyCycle)?.Coast;
+        }
+
+        /// <summary>
+        /// How far beside the orbit it circles on the ship of row <paramref name="index"/> is when the wait at recorded time
+        /// <paramref name="waitUT"/> begins, along that orbit's axes (<see cref="OrbitPointJoin.ToFrame"/>): a wait can begin while
+        /// the ship is still drawn beside the real station it left, which is up to a few kilometres from where the launch has
+        /// its own path. Zero for any other wait.
+        /// </summary>
+        internal Vector3d AsideAtWait(
+            GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, double liveUT, double waitUT)
+        {
+            AimedLeave leave = AimedLeaveOf(units, index, unit, liveUT, GhostPlaybackLogic.PrimaryCopyCycle);
+            return leave != null && leave.WaitUT == waitUT ? leave.Aside : Vector3d.zero;
+        }
+
+        private AimedLeave AimedLeaveOf(
+            GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, double liveUT, long copyCycle)
+        {
             // What is asked for while one is aimed is the path without it.
             if (aiming || !LeavesAStation(index) || unit.DrawsEachLaunch || GhostPlaybackLogic.UnitMemberOverlaps(unit))
                 return null;
@@ -87,14 +121,16 @@ namespace Parsek
             Recording rec = rows[index];
             if (double.IsNaN(launchUT))
                 return null;
+            if (ahead != null)
+                return AheadOf(units, index, unit, rec, cycle, launchUT);
             (string, double) key = (rec.RecordingId, launchUT);
             if (leaves.TryGetValue(key, out AimedLeave leave) && !IsDue(leave, liveUT))
-                return leave.Coast;
+                return leave;
             if (leave != null && Stands(leave, liveUT))
             {
                 leave.MadeUT = liveUT;
                 NoteUnderWay(leave);
-                return leave.Coast;
+                return leave;
             }
             aiming = true;
             try
@@ -109,7 +145,55 @@ namespace Parsek
                 leaves.Clear();
             leaves[key] = leave;
             NoteUnderWay(leave);
-            return leave.Coast;
+            return leave;
+        }
+
+        /// <summary>Up to its end every launch is asked for with the stations as they are at <paramref name="nowUT"/>, whatever the
+        /// date, and nothing the scenes ask for is changed by it.</summary>
+        internal ReadingAhead ReadAhead(double nowUT)
+        {
+            var before = new ReadingAhead(this, ahead, aheadNowUT);
+            ahead = new Dictionary<(string id, double launchUT, object launches), AimedLeave>();
+            aheadNowUT = nowUT;
+            return before;
+        }
+
+        internal struct ReadingAhead : IDisposable
+        {
+            private readonly BesideStationPaths of;
+            private readonly object before;
+            private readonly double beforeUT;
+
+            internal ReadingAhead(BesideStationPaths of, object before, double beforeUT)
+            {
+                this.of = of;
+                this.before = before;
+                this.beforeUT = beforeUT;
+            }
+
+            public void Dispose()
+            {
+                of.ahead = (Dictionary<(string id, double launchUT, object launches), AimedLeave>)before;
+                of.aheadNowUT = beforeUT;
+            }
+        }
+
+        private AimedLeave AheadOf(
+            GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, Recording rec, long cycle, double launchUT)
+        {
+            // The run a loop finishes has launches of its own at the same dates.
+            (string, double, object) key = (rec.RecordingId, launchUT, unit.Launches);
+            if (ahead.TryGetValue(key, out AimedLeave leave))
+                return leave;
+            aiming = true;
+            try
+            {
+                return ahead[key] = Aim(units, index, unit, rec, cycle, launchUT, aheadNowUT, isAhead: true);
+            }
+            finally
+            {
+                aiming = false;
+            }
         }
 
         /// <summary>How a launch leaves its station (<see cref="LeaveOf"/>), said before it does.</summary>
@@ -121,47 +205,41 @@ namespace Parsek
             /// <summary>The station's orbit it was aimed with, and how far ahead on it the launch has the station.</summary>
             internal OrbitSegment StationOrbit;
             internal double AheadSeconds;
+            /// <summary>For a launch that begins to circle beside the station, up to which it stays there: the recorded time of that,
+            /// and the live time less the recorded one up to there. Not a number for any other.</summary>
+            internal double WaitUT, OffsetSeconds;
+
+            internal bool StaysAt(double recordedUT, double liveUT)
+                => recordedUT <= WaitUT + 1e-6 && Math.Abs(liveUT - recordedUT - OffsetSeconds) <= SameClockSeconds;
         }
 
         /// <summary>
-        /// What <see cref="LeaveOf"/> will answer for launch <paramref name="cycle"/> with the station where it is at
-        /// <paramref name="nowUT"/>, for a list of launches to come. Nothing the scenes ask for is changed by it. False for none.
+        /// What <see cref="LeaveOf"/> will answer for launch <paramref name="cycle"/>, within <see cref="ReadAhead"/>. False for none.
         /// </summary>
         internal bool TryTellLeave(
-            GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, long cycle, double nowUT, out ToldLeave told)
+            GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, long cycle, out ToldLeave told)
         {
-            told = default(ToldLeave);
-            double launchUT = unit.Launches.LaunchUT(cycle);
-            if (aiming || double.IsNaN(launchUT) || !LeavesAStation(index) || unit.DrawsEachLaunch || GhostPlaybackLogic.UnitMemberOverlaps(unit))
-                return false;
-            AimedLeave leave;
-            aiming = true;
-            try
-            {
-                leave = Aim(units, index, unit, rows[index], cycle, launchUT, nowUT, isAhead: true);
-            }
-            finally
-            {
-                aiming = false;
-            }
-            if (leave.Coast == null)
+            told = new ToldLeave { WaitUT = double.NaN, OffsetSeconds = double.NaN };
+            AimedLeave leave = ahead == null ? null : AimedLeaveOf(units, index, unit, aheadNowUT, cycle);
+            if (leave == null || (leave.Coast == null && !leave.Circles))
                 return false;
             told = new ToldLeave
             {
                 Coast = leave.Coast, StationPid = leave.StationPid, StationGuid = leave.StationGuid, StationOrbit = leave.Station.Elements,
-                AheadSeconds = leave.Station.Start.IsSet ? leave.Station.Start.LeadSeconds(leave.Coast.EndUT, leave.LeaveUT) : 0.0,
+                WaitUT = leave.WaitUT, OffsetSeconds = leave.OffsetSeconds,
+                AheadSeconds = leave.Coast != null && leave.Station.Start.IsSet ? leave.Station.Start.LeadSeconds(leave.Coast.EndUT, leave.LeaveUT) : 0.0,
             };
             return true;
         }
 
-        // A loaded station's orbit trembles and a player may move one, so a leave ahead is looked at again now and then, and
-        // at the undock. From there on the ship is on its way.
+        // A loaded station's orbit trembles and a player may move or turn one, so a leave ahead is looked at again now and then,
+        // and at the undock, or when the ship begins to circle. From there on it is on its way.
         private static bool IsDue(AimedLeave leave, double liveUT)
         {
             if (double.IsNaN(liveUT) || double.IsNaN(leave.UndockUT))
                 return false;
-            return double.IsNaN(leave.MadeUT) || liveUT < leave.MadeUT
-                || (liveUT < leave.UndockUT ? liveUT - leave.MadeUT >= RenewSeconds : leave.MadeUT < leave.UndockUT);
+            return double.IsNaN(leave.MadeUT) || liveUT < leave.MadeUT || (leave.MadeUT < leave.UndockUT && liveUT >= leave.UndockUT)
+                || (liveUT < leave.OnItsWayUT ? liveUT - leave.MadeUT >= RenewSeconds : leave.MadeUT < leave.OnItsWayUT);
         }
 
         // The station is where it was when the leave was aimed. The line on the map is made anew with every coast.
@@ -171,9 +249,44 @@ namespace Parsek
             if (leave.Rotation.BodyName == null)
                 return true;
             LiveStation now = ReadStation(leave.StationPid, leave.StationGuid, leave.Rotation, liveUT, byId: true);
+            double kept = liveUT < leave.UndockUT ? KeptMeters : StepMeters;
             return now.Found == leave.Seen.Found && (!now.Found
-                || (now.Orbit.GetPositionAtUT(leave.LeaveUT) - leave.Seen.Orbit.GetPositionAtUT(leave.LeaveUT)).magnitude
-                    <= (liveUT < leave.UndockUT ? KeptMeters : StepMeters));
+                || ((now.Orbit.GetPositionAtUT(leave.LeaveUT) - leave.Seen.Orbit.GetPositionAtUT(leave.LeaveUT)).magnitude <= kept
+                    && (!leave.Circles || TurnedMeters(leave, now) <= kept)));
+        }
+
+        // How far the station's turning since the leave was aimed moves a ship that stands beside it when it begins to circle.
+        private static double TurnedMeters(AimedLeave leave, in LiveStation now)
+        {
+            if (!IsRotation(now.Attitude) || !IsRotation(leave.Seen.Attitude))
+                return IsRotation(now.Attitude) == IsRotation(leave.Seen.Attitude) ? 0.0 : double.PositiveInfinity;
+            var s = new Setting { Body = leave.Body };
+            return RadiansBetween(AttitudeAt(s, leave.Seen, leave.OnItsWayUT), AttitudeAt(s, now, leave.OnItsWayUT)) * leave.BesideMeters;
+        }
+
+        // The launch circles before the stretch beside the station ends, so up to there it does not go over to its own path yet.
+        private bool StaysBeside(
+            GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, double liveUT, double offset)
+        {
+            AimedLeave leave = AimedLeaveOf(units, index, unit, liveUT, GhostPlaybackLogic.PrimaryCopyCycle);
+            return leave != null && leave.Circles && Math.Abs(offset - leave.OffsetSeconds) <= SameClockSeconds;
+        }
+
+        /// <summary>Whether the ship drawn at recorded time <paramref name="ut"/> begins to circle beside the station it left
+        /// (<see cref="StartToCircle"/>), at recorded time <paramref name="waitUT"/>: it stays beside it up to then.</summary>
+        internal bool TryGetWaitBeside(
+            string recordingId, uint stationPid, double ut, double liveUT, out double undockUT, out double waitUT)
+        {
+            foreach (AimedLeave leave in leaves.Values)
+                if (leave.Circles && leave.StationPid == stationPid && string.Equals(leave.RecordingId, recordingId, StringComparison.Ordinal)
+                    && ut <= leave.WaitUT + 1e-6 && Math.Abs(liveUT - ut - leave.OffsetSeconds) <= SameClockSeconds)
+                {
+                    waitUT = leave.WaitUT;
+                    undockUT = leave.UndockUT - leave.OffsetSeconds;
+                    return true;
+                }
+            undockUT = waitUT = double.NaN;
+            return false;
         }
 
         /// <summary>The place, over the turning ground, of the station that the ship drawn at recorded time
@@ -221,21 +334,31 @@ namespace Parsek
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, Recording rec, long cycle,
             LeaveStretch stretch, Piece last, double offset, AimedLeave leave, bool isAhead)
         {
-            if (!KeepsTheClock(unit, cycle, stretch.EndUT, offset))
+            LoopInsert wait = default(LoopInsert);
+            List<double> times = null;
+            if (KeepsTheClock(unit, cycle, stretch.EndUT, offset))
+            {
+                if (!TryReadOwnAnchors(stretch, rec, out times))
+                    return "too few samples beside the station";
+            }
+            else if (TryFindWaitToCircle(unit, cycle, stretch, offset, out wait))
+                last = stretch.Pieces.Find(p => wait.AtUT >= p.StartUT && wait.AtUT <= p.EndUT) ?? last;
+            else
                 return "it waits beside the station";
-            if (!TryReadOwnAnchors(stretch, rec, out List<double> times))
-                return "too few samples beside the station";
-            Setting s = Read(units, index, unit, rec, last, liveUT: stretch.EndUT + offset, atUT: times[1], offset: offset, copy: false, before: null);
+            Setting s = Read(units, index, unit, rec, last, liveUT: stretch.EndUT + offset, atUT: times?[1] ?? wait.AtUT - BeforeCirclingSeconds, offset: offset,
+                copy: false, before: null);
             leave.Rotation = s.Rotation;
+            leave.Body = s.Body;
             leave.Seen = ReadStation(leave.StationPid, leave.StationGuid, s.Rotation, stretch.EndUT + offset, byId: true);
             // A ship under way keeps the coast it left on, or its own path, also when its loop is built anew.
             bool leftAlready = false;
-            if (!(leave.MadeUT > leave.UndockUT))
+            Vector3d? aside = null;
+            if (!(leave.MadeUT > (times == null ? wait.AtUT + offset : leave.UndockUT)))
             {
                 if (!isAhead)
                     StationsLeft.Drop(leave.RecordingId, leave.UndockUT);
             }
-            else if (StationsLeft.TryGet(leave.RecordingId, leave.UndockUT, out OrbitSegment? known))
+            else if (StationsLeft.TryGet(leave.RecordingId, leave.UndockUT, out OrbitSegment? known, out aside))
             {
                 if (!known.HasValue || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                         known.Value, s.Rotation.GravParameter, out TwoBodyOrbit atUndock))
@@ -247,6 +370,8 @@ namespace Parsek
             if (!s.Beside.Found || s.Circling != null)
                 return "no real station to leave";
             leave.Station = s.Beside;
+            if (times == null)
+                return StartToCircle(rec, last, s, wait, leave, leftAlready, aside);
 
             // A part of the flight that the launch hands out turned into the station's orbit (MoonTurn).
             Recording flown = GhostPlaybackLogic.TryGetAimedLaunch(unit, stretch.StartUT + offset, cycle, out IAimedLaunch aim, out double aimedOffset, out _)
@@ -282,13 +407,62 @@ namespace Parsek
             return coast?.Describe() ?? reason;
         }
 
+        // The clock of the launch still runs then.
+        private const double BeforeCirclingSeconds = 0.1;
+
+        // The first time the launch circles, when the clock runs up to there from the undock on.
+        private static bool TryFindWaitToCircle(
+            in GhostPlaybackLogic.LoopUnit unit, long cycle, LeaveStretch stretch, double offset, out LoopInsert wait)
+        {
+            wait = default(LoopInsert);
+            if (!GhostPlaybackLogic.TryGetActiveCoastHolds(unit, stretch.StartUT + offset + SameClockSeconds, out IReadOnlyList<LoopInsert> inserts))
+                return false;
+            for (int i = 0; i < inserts.Count; i++)
+                if (inserts[i].Circling && inserts[i].Holds && inserts[i].Applies && inserts[i].AtUT > stretch.StartUT && inserts[i].AtUT <= stretch.EndUT)
+                {
+                    wait = inserts[i];
+                    return KeepsTheClock(unit, cycle, wait.AtUT - SameClockSeconds, offset);
+                }
+            return false;
+        }
+
+        // The real station is laps away when the ship has gone round, so what it is drawn from beside it is no longer there: the
+        // way over to its own orbit is spread over the wait.
+        private static string StartToCircle(
+            Recording rec, Piece piece, Setting s, in LoopInsert wait, AimedLeave leave, bool leftAlready, Vector3d? asBefore)
+        {
+            s.StaysBeside = true;
+            double ut = wait.AtUT;
+            BodyFixedTurn own = s.OwnTurn.At(ut);
+            List<TrajectoryPoint> samples = SamplesOf(rec, piece);
+            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(wait.Orbit, s.Rotation.GravParameter, out TwoBodyOrbit orbit)
+                || !TryOwnPlace(samples, ut, s, own, out Vector3d path, out _))
+                return "no place beside the station to circle from";
+            // False: it is drawn on its own path there.
+            if (!TryStand(piece, s, samples, ut, ut + s.OffsetSeconds, own, s.Turn.At(ut), out Vector3d ship))
+                ship = path;
+            if (PlaceAt(s, s.Beside, ut, ut + s.OffsetSeconds, out Vector3d station))
+            {
+                if (!leftAlready && s.Visits == false && StationLeaveBlend.IsOutOfDockingRange((station - path).magnitude))
+                    return "the ship is not at the station on this launch";
+                leave.BesideMeters = (ship - station).magnitude;
+            }
+            orbit.GetStateAtUT(ut, out Vector3d at, out Vector3d velocity);
+            leave.WaitUT = ut;
+            leave.OffsetSeconds = s.OffsetSeconds;
+            leave.Aside = asBefore ?? OrbitPointJoin.ToAxes(Lift(ship, ut, s, own) - Lift(path, ut, s, own), at, velocity);
+            return string.Format(CultureInfo.InvariantCulture, "it starts to circle beside the station at ut={0:F1}, {1:F0}m from its own path, and moves over in {2:F0}s",
+                ut, leave.Aside.magnitude, wait.Seconds);
+        }
+
         // A step no camera sees.
         private const double StepMeters = 1.0;
 
         private static void NoteUnderWay(AimedLeave leave)
         {
-            if (leave.MadeUT >= leave.UndockUT)
-                StationsLeft.Note(leave.RecordingId, leave.UndockUT, leave.Coast == null ? (OrbitSegment?)null : leave.Station.Elements);
+            if (leave.MadeUT >= leave.OnItsWayUT)
+                StationsLeft.Note(leave.RecordingId, leave.UndockUT, leave.Coast != null || leave.Circles ? leave.Station.Elements : (OrbitSegment?)null,
+                    leave.Circles ? leave.Aside : (Vector3d?)null);
         }
 
         // ------------------------------------------------------------------ the launch's clock

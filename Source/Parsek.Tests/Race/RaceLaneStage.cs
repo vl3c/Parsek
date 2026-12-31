@@ -801,8 +801,11 @@ namespace Parsek.Tests.Race
             else if (place.PlaceKind == RivalMapKind.Orbit)
             {
                 RecordingOptimizer.BodyFacts facts = RecordingOptimizer.StockBodyFacts(place.BodyName);
-                Assert.True(BallisticExtrapolator.TryPropagate(place.Segment, GravParameterInGame(place.BodyName), ut, out at, out _));
+                Assert.True(BallisticExtrapolator.TryPropagate(place.Segment, GravParameterInGame(place.BodyName), ut, out at, out Vector3d speed));
                 altitude = at.magnitude - facts.Radius;
+                // The icon is on the orbit; the ghost of a ship that begins beside a station is drawn as far off it.
+                if (OrbitPointJoin.TryBuild(place.Segment, new OrbitJoinRequest { Rec = flight }, Body, out OrbitPointJoin join) && join.Eases)
+                    at += OrbitPointJoin.ToFrame(join.OffsetAt(ut), at, speed);
             }
             else
                 return false;

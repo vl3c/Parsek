@@ -577,6 +577,30 @@ namespace Parsek.Tests
             Assert.InRange(copy.Points.Count, 100, 9000);
         }
 
+        /// <summary>A ship that begins to go round its orbit beside its station is as far off it then, on it at the end of the wait, and
+        /// half way over in the middle. What it flies after that is joined to nothing.</summary>
+        [Fact]
+        public void AShipThatBeginsToCircleBesideItsStation_MovesOverToItsOrbit()
+        {
+            StandingLoop loop = Loop(new[] { 5000.0 }, Part(0, 100, 1000, orbit: 0), Part(1000, 1100, 500, orbit: 0));
+            loop.Launches[0].Orbits.Add(Orbit(100, 1600));
+            RivalFlight plain = Launch(Flown(), loop);
+            loop.Launches[0].Asides.Add("a", new ShipAside { FromUT = 5000, UntilUT = 6000, Offset = new Vector3d(30, -400, 5) });
+            RivalFlight copy = Launch(Flown(), loop);
+            OrbitPointJoin Of(RivalFlight flight, int orbit)
+            {
+                Assert.True(OrbitPointJoin.TryBuild(flight.OrbitSegments[orbit], new OrbitJoinRequest { Rec = flight }, RivalFlightFlattenTests.Body, out OrbitPointJoin made));
+                return made;
+            }
+            Assert.Equal(5000.0, copy.OrbitSegments[0].startUT);
+            Assert.Equal(6000.0, copy.OrbitSegments[1].startUT);
+            OrbitPointJoin join = Of(copy, 0);
+            foreach ((double ut, double share) in new[] { (5000.0, 1.0), (5250.0, 1.0 - StationHurry.Eased(0.25)), (5500.0, 0.5), (6000.0, 0.0) })
+                Assert.InRange((join.OffsetAt(ut) - new Vector3d(30, -400, 5) * share).magnitude, 0.0, 1e-9);
+            Assert.False(Of(copy, 1).Eases);
+            Assert.False(Of(plain, 0).Eases);
+        }
+
         /// <summary>A file can name many parts and orbits that all hurry for long: what is written of them has an end.</summary>
         [Theory]
         [InlineData(0, 200)]

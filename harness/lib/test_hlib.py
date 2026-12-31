@@ -4382,6 +4382,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # for a save without the lane's recording, so the tally is pinned whole.
         "H81-jump-alarm-orbit":      ("JumpAlarmOrbit", 1, "FLIGHT"),
         "H82-jump-alarm-landed":     ("JumpAlarmLanded", 1, "FLIGHT"),
+        # A time jump with a rover in focus leaves its wheels whole. Green 2026-12-31.
+        "H91-jump-with-a-parked-rover": ("JumpWheels", 1, "FLIGHT"),
         "H83-jump-alarm-tracking-station": ("JumpAlarmTrackingStation", 1, "TRACKSTATION"),
         "H84-jump-alarm-space-center": ("JumpAlarmSpaceCenter", 1, "SPACECENTER"),
         # The ships a jump without a question will lose (design 14.6). Authored 2026-12-30, never
@@ -5408,8 +5410,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # cell below cannot catch either, because it compares two sets that shrink
         # together. Same shape as CommittedBatchTallySourceSyncTests's
         # test_the_source_tree_is_actually_readable.
-        self.assertEqual(57, len(self.GROUP),
-                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H90 group is 57 "
+        self.assertEqual(58, len(self.GROUP),
+                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H91 group is 58 "
                          "specs; if it genuinely changed size, update this floor AND the "
                          "counts in docs/dev/autotest-ingame-category-inventory.md and "
                          "docs/dev/autotest-status.md in the same commit")
@@ -7359,6 +7361,7 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # reads where the flown ship stands.
         "JumpAlarmOrbit": "orbiting",
         "JumpAlarmLanded": "loaded-vessel",
+        "JumpWheels": "loaded-vessel",
         "JumpLossSpawnControl": "loaded-vessel",
     }
 
@@ -11686,6 +11689,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-56-far-loop-twelve-ahead.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `jool-tour-recorded` (stock-tree) with the seat of `plain-sandbox`: the player's own loop of Jool's moons tells its next twelve launches for each of its three ships, worked out at the Space Center (multiplayer R7-12). AUTHORED 2026-12-28, green 2026-12-28_2331",
         "RACE-58-rivals-hurrying-ship.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `rival-hurrying-loop`: a rival's looped ship makes up 7.8 s on its way to its station, near the player's own ship before and after it is handed over to the station, and docks, watched by the in-game cell RaceRivalDock (multiplayer R7-12). LIVE-PROVEN on its first flight, 2026-12-29_0346",
         "RACE-59-rivals-ship-led-in.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `rival-led-in-route`: the ship of a rival's supply route is led in along its station's orbit round Duna, read 500, 200 and 10 s before the dock beside the player's own ship, and is gone after it (multiplayer R7-12). LIVE-PROVEN on its first flight, 2026-12-29_0352",
+        "RACE-63-rivals-ship-circles-from-beside.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `rival-circling-route`: the ship of a rival's supply route circles right after its undock, begins beside its station, near the player's own ship, and is on its own orbit when its laps end (multiplayer R7-12). NEVER FLOWN, authored 2026-12-31",
         "RACE-60-rival-through-a-pause.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (stock-tree) with the committed race folder `rival-pauses`: a rival's camp beside the pad and a rival's ship 300 m in front of the player's own in orbit are drawn through a pause of a second or two in their flights that nobody recorded, and the in-game cell RaceRivalBeside watches the next piece take over (todo MP-RIVAL-CONTINUATION-COAST). LIVE-PROVEN on its third flight, 2026-12-29_1428",
         "RACE-28-older-saves-refused.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: with a flight on the pad its own quicksave may be loaded and a Space Center save is turned back, and after the merge a save without that flight is (multiplayer R1-29). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
         "RACE-14-scoring-marks.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `scoring-marks`: Dan joins an ended normal race with No retakes, and the final board and the window name what kept each date from scoring (multiplayer T-40). LIVE-PROVEN on its first flight, 2026-12-24_0323",
@@ -36439,6 +36443,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-58-rivals-hurrying-ship.toml", "RACE-59-rivals-ship-led-in.toml",
                          "RACE-60-rival-through-a-pause.toml",
                          "RACE-61-clock-set-back.toml",
+                         "RACE-63-rivals-ship-circles-from-beside.toml",
                          "RACE-62-planet-mod-game.toml",
                          "RACE-6-two-saves-in-turn.toml", "RACE-8-export-self-heal-offline.toml",
                          "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
@@ -36740,6 +36745,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-51-rivals-base-route.toml": 1,
                             "RACE-53-rivals-tour-route.toml": 1,
                             "RACE-58-rivals-hurrying-ship.toml": 1, "RACE-59-rivals-ship-led-in.toml": 1,
+                            "RACE-63-rivals-ship-circles-from-beside.toml": 1,
                             "RACE-54-extra-entries.toml": 2,
                             "RACE-4-isolation-whole-save.toml": 1, "RACE-10-flight-batch.toml": 2,
                             "RACE-7-holder-change-folder-update.toml": 1,
@@ -37111,6 +37117,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                              "RACE-58-rivals-hurrying-ship.toml", "RACE-59-rivals-ship-led-in.toml",
                              "RACE-60-rival-through-a-pause.toml",
                              "RACE-61-clock-set-back.toml",
+                             "RACE-63-rivals-ship-circles-from-beside.toml",
                              "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                              "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
                              "RACE-7-holder-change-folder-update.toml",

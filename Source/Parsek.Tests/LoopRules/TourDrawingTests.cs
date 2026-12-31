@@ -238,6 +238,31 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // catches: a stage a probe drops as it leaves its ship, gone 30 s later, for there the first of the few orbits ends that the probe leaves on.
+        [Theory]
+        [InlineData(20.0)]
+        [InlineData(300.0)]
+        public void AStageDroppedAsAProbeLeaves_FallsUntilTheArcEnds(double burnsAfter)
+        {
+            const double PartsUT = 213e6;
+            ProbesToJool.LetGoLate(world, PartsUT, burnsAfter).PutInStore();
+            LoopFlight f = LoopFlight.FromStore(world, "parts").Loop();
+            Recording ship = f.Committed.First(r => r.VesselName == "Probe");
+            Recording stage = StageOff(ship, ship.OrbitSegments[0], PartsUT + 1.0);
+            OrbitSegment tail = ship.OrbitSegments[0];
+            tail.isPredicted = true;
+            tail.startUT = PartsUT + 11.0;
+            stage.ExplicitEndUT = tail.endUT = PartsUT + 200000.0;
+            stage.OrbitSegments.Add(tail);
+            stage.LoopSyncParentIdx = f.Committed.IndexOf(ship);
+            MissionTour tour = ShipsThatPartTests.ReadTour(world, out _);
+            var all = new Reaim.TourLaunches(tour, tour.Plan.EndUT, 0.0);
+            while (all.Count < 3)
+                all.Step();
+            for (int i = 0; i < 3; i++)
+                Assert.Equal(tail.endUT, all.PathOf(i, 1).Of(999, stage).OrbitSegments.Last().endUT, 1);
+        }
+
         // Ten seconds of a stage that falls behind the ship on "way", as recorded from "from" on.
         private Recording StageOff(Recording ship, OrbitSegment way, double from)
         {

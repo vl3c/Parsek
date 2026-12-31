@@ -634,7 +634,7 @@ namespace Parsek.Tests
             Assert.True(reconcile >= 0 && reconcile < revert && revert < pass);
 
             string hold = ReadSource("Controllers/ParsekScenario.RewindVesselHold.cs");
-            string body = Between(hold, "private void ApplyStockRevertVesselHolds(", "private static List<(uint pid, string guid, IList<string> crew)> ReadVesselCrews(");
+            string body = Between(hold, "private void ApplyStockRevertVesselHolds(", "internal static List<(uint pid, string guid, IList<string> crew)> ReadVesselCrews(");
             int scan = body.IndexOf("ScanLiveCommittedFutureUses(", StringComparison.Ordinal);
             int select = body.IndexOf("RewindVesselHold.SelectStockRevertHoldEntries(", StringComparison.Ordinal);
             int collect = body.IndexOf("CollectRevertLaunchClaimants(\n                    launchPid, launchGuid, RecordingStore.CommittedTrees, scan.Ers, scan.Els,\n                    changeClaims,", StringComparison.Ordinal);

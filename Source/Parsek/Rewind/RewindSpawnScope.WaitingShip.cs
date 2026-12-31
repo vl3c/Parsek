@@ -34,8 +34,9 @@ namespace Parsek
         /// <summary>
         /// The docks, grabs and boardings after the landing onto the ships of the rewind save, read
         /// and identified as the load's hold scan reads them (<c>ParsekScenario.ScanCommittedFutureUses</c>):
-        /// a claiming flight that is not in <paramref name="effective"/> (a Re-Fly replaced it) or does
-        /// not replay claims nothing, and a claim recorded without the partner's launch id takes it from
+        /// a claiming flight that is not in <paramref name="effective"/> (a Re-Fly replaced it) claims
+        /// nothing, one that does not replay (under way at the landing) leaves the claim to the joined
+        /// flight when that replays, and a claim recorded without the partner's launch id takes it from
         /// the save's ship whose root part the joined ship holds.
         /// </summary>
         internal static List<ReFlyInvokeHold.ChangeClaim> CollectWaitingShipClaims(
@@ -44,7 +45,9 @@ namespace Parsek
         {
             List<ReFlyInvokeHold.ChangeClaim> claims = ReFlyInvokeHold.CollectChangeClaims(
                 trees, adjustedUT,
-                id => !WillReplayAfterRewind(FindRecordingById(effective, id), adjustedUT), out int skipped);
+                id => !WillReplayAfterRewind(FindRecordingById(effective, id), adjustedUT), out int skipped,
+                (claimant, joined) => FindRecordingById(effective, claimant) != null
+                    && WillReplayAfterRewind(FindRecordingById(effective, joined), adjustedUT));
             var rootParts = new Dictionary<uint, ReFlyInvokeHold.RootPartWitness>();
             for (int i = 0; saveInventory != null && i < saveInventory.Vessels.Count; i++)
             {

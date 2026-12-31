@@ -529,7 +529,7 @@ namespace Parsek
                 state.dockedHold = dockedHoldScope;
             // Between the two parts of a departure burn the ship is carried round the circling orbit.
             if (!descentMember && dockedHoldScope == null)
-                SetCirclingScope(state, traj, unit, drawnLiveUT,
+                SetCirclingScope(i, state, traj, unit, drawnLiveUT,
                     approachFrame.IsActive ? approachFrame.PositionUT : spanLoopUT,
                     approachFrame.IsActive ? approachFrame.CoastLeadSeconds : double.NaN);
 

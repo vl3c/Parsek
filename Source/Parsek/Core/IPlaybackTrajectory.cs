@@ -113,6 +113,10 @@ namespace Parsek
 
         /// <summary>Whether <paramref name="segment"/> is what the ship is drawn on after that.</summary>
         bool IsPastItsEnd(in OrbitSegment segment);
+
+        /// <summary>An orbit it begins to go round beside it, where that is told with the flight: a rival's launch. The own loops
+        /// carry the ship (<see cref="LoopCircling"/>).</summary>
+        ShipAside? BeginsAside { get; }
     }
 
     /// <summary>

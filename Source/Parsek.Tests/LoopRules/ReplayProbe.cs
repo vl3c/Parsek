@@ -87,7 +87,7 @@ namespace Parsek.Tests.LoopRules
         private readonly ParsekFlightPlaybackLane lane;
         private readonly GhostMapPlacementResolver marker;
 
-        internal Quaternion StationAttitude = Quaternion.identity;
+        internal Quaternion StationAttitude;
 
         internal ReplayProbe(LoopFlight flight) : this(flight.World, flight.Units, flight.Committed) => planted = flight.Planted;
 
@@ -97,6 +97,7 @@ namespace Parsek.Tests.LoopRules
         internal ReplayProbe(LoopWorld world, GhostPlaybackLogic.LoopUnitSet units, List<Recording> committed, GhostPlaybackLogic.LoopUnit? ship = null)
         {
             this.world = world;
+            StationAttitude = world.StationAttitude;
             this.units = units;
             this.committed = committed = DrawnRows(units, committed);
             oneShip = ship != null;
@@ -113,6 +114,7 @@ namespace Parsek.Tests.LoopRules
         private ReplayProbe(LoopWorld world, List<Recording> committed)
         {
             this.world = world;
+            StationAttitude = world.StationAttitude;
             this.committed = committed;
             units = GhostPlaybackLogic.LoopUnitSet.Empty;
             recorded = committed.Cast<IPlaybackTrajectory>().ToList();
@@ -408,7 +410,7 @@ namespace Parsek.Tests.LoopRules
                 unit.ArrivalTurnSource, committed[i].RecordingId, cycle), live);
             LoopCircling circling = null;
             bool rides = copyCycle == GhostPlaybackLogic.PrimaryCopyCycle && !unit.IsDescentMember(i)
-                && GhostPlaybackLogic.TryGetCirclingOrbit(unit, recorded[i], live, ut, out circling, approachLead)
+                && GhostPlaybackLogic.TryGetCirclingOrbit(unit, recorded[i], live, ut, units, i, out circling, approachLead)
                 && !GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, ut);
             if (BesideLiveStation(ref g, drawn, live, startStation, state))
             {

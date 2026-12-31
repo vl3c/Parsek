@@ -420,6 +420,7 @@ ReFlySessionMarker                      core
 ReFlySettleStabilityTracker             core
 ReFlySuppressionSearchTreeCache         cut 4
 ReFlySwitchGate                         core
+ReadingAhead                            core
 ReaimClassifier                         cut 1
 ReaimLoiterCompressor                   cut 1
 ReaimMemberKey                          cut 1

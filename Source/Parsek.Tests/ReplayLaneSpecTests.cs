@@ -116,6 +116,9 @@ namespace Parsek.Tests
             private readonly List<AuditRow> leaves = new List<AuditRow>();
             private bool looping;
             private bool besideItsStation;
+            private AuditResult seen;
+            private int audited; // the launches it holds
+            private List<string> coasts;
             private double nearLines; // [GhostNearVessel] lines of this flight scene so far: one a frame at 60 frames a second
 
             private void CountNearLines(double seconds, int ghosts)
@@ -156,12 +159,9 @@ namespace Parsek.Tests
                 // A loop that leaves a station and meets none after it has no approach plan: its launches still leave from there.
                 besideItsStation = Approaches().Any(p => p.StationPid == station) || drawn.Trip()?.StartFocus.StationPid == station;
                 if (!besideItsStation) return;
-                int said = log.Count;
-                AuditResult seen = RuleAudit.Run(drawn, GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, now, out _, out long underWay) ? Math.Max(m.FinishesARun ? 1 : 3, (int)underWay + 1) : 3);
-                // The coasts it draws are the ones the player sees, and the launches it searched are found for the lane too; the audit's
-                // other lines are not the lane's.
-                List<string> coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("launch worked out: ") || l.Contains("] way down after the wait: rec=")).ToList();
-                log.RemoveRange(said, log.Count - said);
+                int launches = GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, now, out _, out long underWay) ? Math.Max(m.FinishesARun ? 1 : 3, (int)underWay + 1) : 3;
+                if (audited != launches)
+                    Audit(launches);
                 log.AddRange(coasts);
                 ReaimPlaybackResolver.Shared.ResetForTesting(); // the windows it solved are solved again on the lane's steps
                 ParsekLog.ResetRateLimitsForTesting(); // and what it said of a launch is said again as the lane flies it
@@ -169,6 +169,19 @@ namespace Parsek.Tests
                 foreach (AuditRow d in seen.Of(LoopEventKind.Dock).Where(d => m.Unit.StationApproachOf(d.Event.Member)?.StationPid == d.Event.StationPid))
                     (d.Event.StationPid == station ? docks : docksElsewhere).Add(d);
                 leaves.AddRange(seen.Of(LoopEventKind.Undock).Where(u => u.Event.StationPid == station));
+            }
+
+            // What is drawn of the first launches does not change until the loop is built again: a lane that sits on several stations
+            // in turn plays them once.
+            private void Audit(int launches)
+            {
+                int said = log.Count;
+                seen = RuleAudit.Run(drawn, launches);
+                audited = launches;
+                // The coasts it draws are the ones the player sees, and the launches it searched are found for the lane too; the audit's
+                // other lines are not the lane's.
+                coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("launch worked out: ") || l.Contains("] way down after the wait: rec=")).ToList();
+                log.RemoveRange(said, log.Count - said);
             }
 
             // The game says a dock as the launch's clock gets there: a ship that is early stands at the port by then, and one that is
@@ -241,6 +254,7 @@ namespace Parsek.Tests
             private void DrawAnew()
             {
                 drawn.SetUnit(m.Unit);
+                audited = 0;
                 if (seat != 0) SitOn(seat);
             }
 

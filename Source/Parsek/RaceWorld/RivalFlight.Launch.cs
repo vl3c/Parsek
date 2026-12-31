@@ -233,8 +233,12 @@ namespace Parsek
         private const int MostTimesFlown = 3;
         private const int AlwaysAllowed = 2000;
 
+        // Where this launch begins to go round an orbit beside it (StandingLoopLaunch.Asides).
+        private ShipAside? beginsAside;
+
         private void WriteLaunch(RivalFlight flown, RivalMove move, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalFlight over, FlightOf flights)
         {
+            beginsAside = move.Told.AsideOf(move.Flies.RecordingId);
             List<StandingLoopPart> parts = move.Flies.Parts;
             points = Emptied(over?.points, flown.points.Count);
             orbitSegments = Emptied(over?.orbitSegments, flown.flownOrbits.Count);

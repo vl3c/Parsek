@@ -294,9 +294,9 @@ namespace Parsek
         {
             if (leaves.TryGetValue(index, out BesideStationPaths.ToldLeave known))
                 return known;
-            BesideStationPaths.ToldLeave leave = default(BesideStationPaths.ToldLeave);
+            var leave = new BesideStationPaths.ToldLeave { WaitUT = double.NaN };
             if (Stations != null && units.IsMember(index))
-                units.BesideStations?.TryTellLeave(units, index, unit, launch, nowUT, out leave);
+                units.BesideStations?.TryTellLeave(units, index, unit, launch, out leave);
             return leaves[index] = leave;
         }
 
@@ -413,7 +413,9 @@ namespace Parsek
             bool hasPhase = phase.IsSet && phase.Pid == station.VesselPersistentId;
             double lead = hasPhase ? phase.LeadSeconds(at, ut) : 0.0;
             double since = StationLeaveBlend.StretchStartUT(sections, s, tree.Recordings);
-            (int, string) key = (index, "leave " + since.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            // It stays beside the station up to where it begins to circle; what it does after that goes by another clock.
+            bool stays = LeaveOf(index).StaysAt(at, ut);
+            (int, string) key = (index, (stays ? "stays " : "leave ") + since.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
             if (!sides.TryGetValue(key, out ReadSide read))
             {
                 side = MakeSide(station.VesselPersistentId, station.RecordedVesselGuid, rec, at);
@@ -424,7 +426,7 @@ namespace Parsek
                 if (hasPhase)
                     SetAhead(side, lead - (ClockUT(ut) - ut));
                 bool fliesOn = rec.Tail != null && rec.Tail.FliesOn;
-                if (StationLeaveBlend.TryFindHandOver(sections, s, tree.Recordings, out double startUT, out double endUT, fliesOn))
+                if (!stays && StationLeaveBlend.TryFindHandOver(sections, s, tree.Recordings, out double startUT, out double endUT, fliesOn))
                 {
                     side.LeavesFromUT = startUT;
                     side.LeavesUntilUT = endUT;

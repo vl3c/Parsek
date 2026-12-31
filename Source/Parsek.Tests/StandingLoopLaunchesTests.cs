@@ -233,6 +233,44 @@ namespace Parsek.Tests
             Assert.Equal(3000, Assert.Single(s.Loops).FromUT);
         }
 
+        /// <summary>The first ship of the second launch begins to go round its orbit 60 m beside it.</summary>
+        [Fact]
+        public void AShipThatBeginsToCircleBesideItsStation_IsReadAndWritten()
+        {
+            Standing s = Read(With(Listed(change: r => r.GetNodes("LAUNCH")[1].AddValue("aside", "1 76.98 4061.85 40.5 -10.4 -40.50798141355"))));
+            Assert.Empty(s.LoopsPassedOver);
+            byte[] bytes = StandingCodec.Write(s, 1);
+            StandingLoop loop = Read(bytes).Loops.Single();
+            Assert.Equal(bytes, StandingCodec.Write(Read(bytes), 1));
+            Assert.Empty(loop.Launches[0].Asides);
+            ShipAside aside = loop.Launches[1].AsideOf(RecId(1)).Value;
+            Assert.Null(loop.Launches[1].AsideOf(RecId(2)));
+            Assert.Equal((76.98, 4061.85), (Math.Round(aside.FromUT - loop.Launches[1].UT, 6), Math.Round(aside.UntilUT - loop.Launches[1].UT, 6)));
+            Assert.Equal((40.5, -10.4, -40.50798141355), (aside.Offset.x, aside.Offset.y, aside.Offset.z));
+        }
+
+        [Theory]
+        [InlineData("1 100 200 1 2", "bad-value:aside")]
+        [InlineData("1 100 200 1 2 3 4", "bad-value:aside")]
+        [InlineData("0 100 200 1 2 3", "bad-value:aside")]
+        [InlineData("3 100 200 1 2 3", "bad-value:aside")] // a ship the way does not have
+        [InlineData("1 200 100 1 2 3", "bad-value:aside")]
+        [InlineData("1 -100 200 1 2 3", "bad-value:aside")]
+        [InlineData("1 100 1E+19 1 2 3", "bad-value:aside")]
+        [InlineData("1 100 200 1 NaN 3", "bad-number:aside")]
+        [InlineData("1 100 200 100001 0 0", "bad-value:aside")]
+        [InlineData("1 100 200 1 2 3|1 300 400 1 2 3", "bad-value:aside")] // one a ship
+        public void AWrongAside_CostsThatLoopAlone(string values, string why)
+        {
+            Standing s = Read(With(Listed("2000", "3000", r =>
+            {
+                foreach (string value in values.Split('|'))
+                    r.GetNode("LAUNCH").AddValue("aside", value);
+            }), Listed("3000")));
+            Assert.Equal(new[] { why }, s.LoopsPassedOver);
+            Assert.Equal(3000, Assert.Single(s.Loops).FromUT);
+        }
+
         /// <summary>A ship that leaves a station by its own clock, and comes over from that one to the next.</summary>
         [Fact]
         public void AStationByTheClockOfTheShip_AndTheOneItComesFrom_AreReadAndWritten()

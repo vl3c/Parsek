@@ -252,7 +252,7 @@ namespace Parsek
                         // Orbiting debris goes round with its parent through a direct hop's extra laps.
                         SetCoastLeadScope(state, GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
                             parentUnit, ctx.currentUT, parentLoopUT, traj));
-                        SetCirclingScope(state, traj, parentUnit, ctx.currentUT, parentLoopUT);
+                        SetCirclingScope(i, state, traj, parentUnit, ctx.currentUT, parentLoopUT);
                         ParsekLog.VerboseOnChange(
                             "Engine",
                             "loop-sync-debris-unit-" + i.ToString(CultureInfo.InvariantCulture),
