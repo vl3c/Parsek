@@ -96,6 +96,8 @@ Not released yet.
   starts. (GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN)
 - **A supply ship that circles right after it undocks** no longer hops up to 1.9 km away from the
   station it left. (ROUTE-CIRCLING-DEPARTURE-STEPS)
+- **A looped probe let go far from any planet leaves its ship as slowly as you flew it,** not at up
+  to 250 m/s. (LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN)
 - **The map icon of a looped or supply ship leaving a station** no longer starts 11 km to the side
   for a moment. (TILTED-MOON-STATION-FEW-LAUNCHES)
 - **A looped flight home past Minmus into a tilted orbit** no longer jumps as it brakes there.

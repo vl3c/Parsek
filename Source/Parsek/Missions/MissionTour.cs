@@ -259,8 +259,14 @@ namespace Parsek
             bool waitsAtAMoonOfHome = false, Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations = null, bool staysAtHome = false)
         {
             List<OrbitSegment> orbits = OrbitsOf(line, committed, windows);
+            TourParting.Drift? leavesWith = null;
             if (from != null && orbits.Count > 0)
-                orbits.InsertRange(0, TourParting.AlongWith(from.Plan.Recorded, from.Plan.Root, partsUT, orbits[0]));
+            {
+                List<OrbitSegment> along = TourParting.AlongWith(from.Plan.Recorded, from.Plan.Root, partsUT, orbits[0]);
+                leavesWith = TourParting.DriftOf(along, orbits, from.Plan.Root, from.Plan.RootMu, partsUT,
+                    ut => rotations == null ? null : PlaceAt(line, committed, from.Plan.Root, ut, rotations) - PlaceAt(from.legs, committed, from.Plan.Root, ut, rotations));
+                orbits.InsertRange(0, along);
+            }
             // The other ships of the mission are turned and timed with this one, so where they stood counts as well.
             List<Leg> others = OthersOf(line, committed, windows);
             List<KeyValuePair<string, double>> ground = GroundOf(line, committed, windows);
@@ -276,6 +282,7 @@ namespace Parsek
                 stations, places(line), from != null, partings, keepsFarBurns, lapsAsFlown, limits, waitsAtAMoonOfHome, At);
             if (plan == null)
                 return null;
+            plan.LeavesWith = leavesWith;
             if (from != null && !plan.StartsAtThePoint
                 && (from.Plan.PieceAt(partsUT) < 0 || from.Plan.Pieces[from.Plan.PieceAt(partsUT)].Planet != plan.Pieces[0].Planet))
             {

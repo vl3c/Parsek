@@ -2037,17 +2037,15 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN: a looped probe leaves its ship from up to 246 m beside it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; OPEN: closed 2026-12-30 as a fault of the sweep and opened again the same day, the sweep still reports it]
+## ~~LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN: a looped probe shoots away from the ship it leaves~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; FIXED 2026-12-31]
 
-- Mission 51, three separations far out round the Sun: 236 to 246 m (recorded 150135113.87), 101 to 129 m (150422017.66) and 108 to 133 m (150422130.76; 1,294 to 1,297 m before PR 3926), a little different on each launch.
-- Looked into 2026-12-30 on made-up flights of the same shape (a probe let go round the Sun, with and without the hole of the ship's orbit, samples 2e-8 rad beside the orbit as in the owner's flight): the ship and the probe are drawn 0.0 m apart at every separation of every launch. `TourParting.From` starts the probe at the point of the ship's own drawn orbit. The made-up flights lack what mission 51 has.
-- One fault of the sweep was real: it read the two ships at two recorded times, 0.01 s apart where a launch waits or leaves laps out from that moment on (96 m at the 9.6 km/s they fly), and one on its bare stored orbit against the other on its samples, which the game joins (`OrbitPointJoin`).
-- Fixed in the sweep: `LoopCheck.Parting` reads both at one time and with the orbits joined as in the game. Test: `LoopCheckTests.AProbeLetGoFarRoundTheSun_IsHeldToWhereItWasRecorded`, which also finds a probe put 50 m aside; `ShipsThatPartTests` now asks for 1 m where it asked for 1,000.
-- With that, the sweep over the owner's save still reports all three (2026-12-30, c6c3acd6): off by 233 to 246 m, 101 to 129 m and 108 to 133 m. At the last two the ships are drawn 101 to 133 m apart and were recorded 1.5 m apart, read at one time, so that is the calculated flight and not the reading. At the first they are drawn 107 to 134 m apart and the recording is read as 207.5 m.
-- Next: `PARSEK_LOOP_SWEEP_PARTINGS=1` writes every parting with the orbits both ships are drawn and recorded on, without names.
-- The reading of 2026-12-28, not checked on the owner's numbers yet: at the last two the ship has a hole in its recorded orbits. Its orbit ends 26 s before the first of them, its next one is a slightly different one, and the probe's own begins 340 s after it. In the hole the ship is placed from its next orbit read backwards (`TourParting.From`) and the probe from its own, and those two are not the same there.
-- The recording does not have it: there the two are 1.5 m apart at the probe's first sample. Between planets a launch draws its aimed arcs and not the samples, and nothing joins the two ships' arcs at the separation (PROBE-JUMPS-300M-FROM-ITS-STAGE named this as left over, under LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26). Which of the two arcs is off is not looked at yet.
-- One more separation there is 1.2 m off (150423689.79), as recorded.
+- Mission 51, three separations far out round the Sun, reported as 236 to 246 m, 101 to 129 m and 108 to 133 m beside the ship, a little different on each launch.
+- Cause, a fault of the game: both are drawn at one place as they part, but the probe's arc to its own planet is aimed from that very place on, and what does not fit there is a bend of 0.9 to 1.2 degrees. So the probe left its ship at 187 to 246 m/s, where it was recorded at about 1 m/s. The sweep looks half a second later, where the probe has its first sample.
+- Fix, drawing alone: `TourParting.LeaveAsFlown`. The probe leaves with its recorded place and speed (`DriftOf`), makes its small burns, and bends 20 km away to meet the aimed arc (`docs/dev/plans/plan-slingshot-missions.md`, "Ships that split up"). No launch, cut or wait moves.
+- The sweep had a fault of its own: it read the recording of the two at two times, and on the bare orbit. `LoopCheck.Parting` reads both at one time and with the orbits joined as in the game.
+- Tests: `ShipsThatPartTests.AProbeWithItsOwnPlanetToGoTo_LeavesItsShipAsFlown` (the made-up copy of that flight, three launches), `LoopCheckTests.AProbeLetGoFarRoundTheSun_IsHeldToWhereItWasRecorded`. `PARSEK_LOOP_SWEEP_PARTINGS=1` writes every parting with the orbits both ships are drawn and recorded on, without names.
+- Left: at the first separation the sweep reads the recording itself as 207 m apart. One of the two is then on samples that lie to the side of the other's. At the fourth one the ship the launch is timed for is drawn 1.2 m nearer to the carrier than recorded: both are on one arc there.
+- Left: a burn in a hole of the record is known by the next orbit only, so it comes some seconds late.
 
 ---
 

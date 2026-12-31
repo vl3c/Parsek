@@ -360,6 +360,9 @@ namespace Parsek.Tests.LoopRules
             string Orbit(OrbitSegment o) => string.Format(IC, "{0} {1:R}..{2:R} a={3:R} e={4:R} i={5:R} lan={6:R} w={7:R} m={8:R} epoch={9:R} clock={10:R}{11}", o.bodyName, o.startUT, o.endUT,
                 o.semiMajorAxis, o.eccentricity, o.inclination, o.longitudeOfAscendingNode, o.argumentOfPeriapsis, o.meanAnomalyAtEpoch, o.epoch, o.aimedClockSeconds, o.isPredicted ? " predicted" : "");
             PartingsText.WriteLine(string.Format(IC, "PARTING launch={0} {1} at={2:R} read={3:R} live={4:R} apart={5:F2} {6} recorded={7:F2} {8}", launch, at.Type, at.UT, ut, live, now.magnitude, V(now), then.magnitude, V(then)));
+            foreach (double after in new[] { 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 60.0, 600.0 })
+                if (probe.Recorded(p.Member, ut + after, out ProbeGhost a) && probe.Recorded(q.Member, ut + after, out ProbeGhost b))
+                    PartingsText.WriteLine(string.Format(IC, "  recorded {0} s later {1:F2} {2}", after, (b.Pos - a.Pos).magnitude, V(AlongTheWay(a, b, ut + after, FlownSpeed(p.Member, ut + after)))));
             foreach ((ProbeGhost drawn, ProbeGhost flown) in new[] { (p, r), (q, s) })
             {
                 Recording rec = f.Committed[drawn.Member];

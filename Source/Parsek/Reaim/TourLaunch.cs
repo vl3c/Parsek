@@ -81,6 +81,8 @@ namespace Parsek.Reaim
             if (plan.StartsAtThePoint && plan.Pieces[0].ExitUT > plan.StartUT)
                 drawn.Add(InRecordedTime(bodies.Find(TourParting.PointName).Orbit, plan.Root,
                     aim.AnchorUT[0] - plan.Pieces[0].AnchorUT, plan.StartUT, plan.Pieces[0].ExitUT));
+            if (plan.StartsAtThePoint)
+                TourParting.LeaveAsFlown(plan, bodies.Find(TourParting.PointName).Orbit, drawn);
             foreach (StationStretch stretch in beside)
                 AddBeside(plan, stretch, stretch.Visit.Coasts, stretch.Visit.Own, true, plan.StartUT, plan.EndUT, drawn);
             if (plan.FreeStart.Count > 0)

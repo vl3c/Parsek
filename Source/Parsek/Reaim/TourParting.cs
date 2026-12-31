@@ -110,6 +110,172 @@ namespace Parsek.Reaim
             run.RemoveAll(s => s.startUT < ut);
         }
 
+        /// <summary>How a ship moved away from the one it left: metres and m/s along that one's orbit (<see cref="OrbitAxes"/>).</summary>
+        internal struct Drift
+        {
+            internal Vector3d Place, Speed;
+            /// <summary>Its speed from each time on at which an orbit of its own begins with another one: the small burns it made.</summary>
+            internal List<KeyValuePair<double, Vector3d>> Later;
+        }
+
+        // Faster than this no decoupler pushes: one of two places was then read at another time than the other.
+        private const double FastestPush = 10.0;
+        // Less than this is no burn.
+        private const double LeastBurn = 0.05;
+
+        /// <summary>
+        /// The drift of a ship that parts round <paramref name="root"/> at <paramref name="partsUT"/>: at first by the places both have on
+        /// record in the first two seconds, <paramref name="between"/>, later by its own orbits <paramref name="own"/> against the last of
+        /// <paramref name="along"/>, the orbit of the other one. A place farther than a ship is long is not taken: one of them is
+        /// then on its orbit and the other on its samples, which lie to the side of it far out; its speed is right to a
+        /// thousandth. Pure.
+        /// </summary>
+        internal static Drift? DriftOf(List<OrbitSegment> along, IReadOnlyList<OrbitSegment> own, string root, double mu, double partsUT, Func<double, Vector3d?> between)
+        {
+            if (along.Count == 0 || own.Count == 0 || own[0].bodyName != root || along[along.Count - 1].bodyName != root
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(along[along.Count - 1], mu, out TwoBodyOrbit other))
+                return null;
+            Vector3d position, velocity;
+            var later = new List<KeyValuePair<double, Vector3d>>();
+            for (int i = 0; i < own.Count && own[i].bodyName == root; i++)
+            {
+                double ut = Math.Max(partsUT, own[i].startUT);
+                other.GetStateAtUT(ut, out position, out velocity);
+                if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(own[i], mu, out TwoBodyOrbit orbit))
+                    continue;
+                orbit.GetStateAtUT(ut, out _, out Vector3d goes);
+                if (OrbitAxes.TryInto(position, velocity, goes - velocity, out Vector3d speed)
+                    && (later.Count == 0 || (speed - later[later.Count - 1].Value).magnitude > LeastBurn))
+                    later.Add(new KeyValuePair<double, Vector3d>(ut, speed));
+            }
+            if (later.Count == 0)
+                return null;
+            var drift = new Drift { Speed = later[0].Value, Later = later };
+            double firstUT = double.NaN, lastUT = double.NaN;
+            Vector3d first = Vector3d.zero, last = Vector3d.zero;
+            for (double ut = partsUT; ut <= partsUT + 2.0; ut += 0.25)
+            {
+                other.GetStateAtUT(ut, out position, out velocity);
+                if (!(between(ut) is Vector3d apart) || !(apart.magnitude <= OrbitPointJoin.ShipReachMeters)
+                    || !OrbitAxes.TryInto(position, velocity, apart, out Vector3d place))
+                    continue;
+                if (double.IsNaN(firstUT))
+                {
+                    firstUT = ut;
+                    first = place;
+                }
+                lastUT = ut;
+                last = place;
+            }
+            if (double.IsNaN(firstUT))
+                return drift;
+            if (lastUT - firstUT >= 0.5 && ((last - first) / (lastUT - firstUT)).magnitude <= FastestPush)
+                drift.Speed = (last - first) / (lastUT - firstUT);
+            drift.Place = first - drift.Speed * (firstUT - partsUT);
+            return drift;
+        }
+
+        // The arc a ship is aimed on leaves the other ship with up to a few hundred m/s the ship never had. By this distance
+        // neither is seen from the other any more, and the bend goes there.
+        private const double OutOfSightMetres = 20000.0;
+        // The bend is made up for on so much of the arc: less than half a lap, where an arc between two places is well said.
+        private const double BackOnTheArcDeg = 60.0;
+        // The bend takes at most this share of that way, so that the arc bends by hardly more than at the parting itself.
+        private const double MostOfTheWay = 0.05;
+        private const double LeastSeconds = 60.0;
+
+        /// <summary>
+        /// Has the ship of <paramref name="plan"/> leave the other one, which is on <paramref name="other"/> (live), as it was flown: with its
+        /// drift until the two are out of sight of each other. Then it bends to meet the arc it is aimed on. Only what is
+        /// <paramref name="drawn"/> of the first part of that arc changes, no time. Not where the ship made a big burn as it left. Pure.
+        /// </summary>
+        internal static void LeaveAsFlown(TourPlan plan, TwoBodyOrbit other, List<OrbitSegment> drawn)
+        {
+            double from = plan.Pieces[0].ExitUT;
+            int at = drawn.FindIndex(s => s.bodyName == plan.Root && s.startUT == from);
+            if (!plan.LeavesWith.HasValue || from > plan.StartUT || at < 0
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(drawn[at], plan.RootMu, out TwoBodyOrbit arc))
+                return;
+            OrbitSegment aimed = drawn[at];
+            double later = aimed.aimedClockSeconds;
+            arc.Epoch += later;
+            Vector3d PlaceOn(TwoBodyOrbit orbit, double ut)
+            {
+                orbit.GetStateAtUT(ut + later, out Vector3d place, out _);
+                return place;
+            }
+            const int Steps = 1000;
+            double step = (aimed.endUT - from) / Steps, back = from, gone = 0.0;
+            Vector3d was = PlaceOn(arc, from);
+            for (int i = 1; i <= Steps; i++)
+            {
+                Vector3d next = PlaceOn(arc, from + i * step);
+                gone += KeptFirstLeg.BendDegrees(was, next);
+                if (gone > BackOnTheArcDeg)
+                    break;
+                was = next;
+                back = i == Steps ? aimed.endUT : from + i * step;
+            }
+            Drift drift = plan.LeavesWith.Value;
+            double bends = Math.Min(from + MostOfTheWay * (back - from), OutOfSightUT(drift, from));
+            if (!(bends - from >= LeastSeconds) || !TryDrift(other, from + later, drift.Place, drift.Speed, plan.RootMu, null, out TwoBodyOrbit goesOn))
+                return;
+            var way = new List<OrbitSegment>();
+            double since = from;
+            foreach (KeyValuePair<double, Vector3d> burn in drift.Later)
+            {
+                double ut = Math.Max(burn.Key, from);
+                if (!(ut < bends))
+                    break;
+                Vector3d place = PlaceOn(goesOn, ut);
+                if (ut > since)
+                    way.Add(TourLaunch.InRecordedTime(goesOn, plan.Root, later, since, ut));
+                if (ut > from && !TryDrift(other, ut + later, Vector3d.zero, burn.Value, plan.RootMu, place, out goesOn))
+                    return;
+                since = ut;
+            }
+            way.Add(TourLaunch.InRecordedTime(goesOn, plan.Root, later, since, bends));
+            Vector3d starts = PlaceOn(goesOn, bends);
+            other.GetStateAtUT(bends + later, out Vector3d position, out Vector3d velocity);
+            if (!UvLambert.SolveFast(plan.RootMu, starts, PlaceOn(arc, back), back - bends, Vector3d.Cross(position, velocity).z > 0.0, Vector3d.zero,
+                    out Vector3d goes, out _)
+                || !TwoBodyOrbit.TryCreate(starts, goes, plan.RootMu, bends + later, out TwoBodyOrbit over))
+                return;
+            way.Add(TourLaunch.InRecordedTime(over, plan.Root, later, bends, back));
+            if (back < aimed.endUT)
+            {
+                aimed.startUT = back;
+                way.Add(aimed);
+            }
+            drawn.RemoveAt(at);
+            drawn.InsertRange(at, way);
+        }
+
+        // When a ship with this drift is out of sight of the other one, infinite when it never is.
+        private static double OutOfSightUT(in Drift drift, double from)
+        {
+            double ut = from, gone = 0.0, speed = drift.Speed.magnitude;
+            foreach (KeyValuePair<double, Vector3d> burn in drift.Later)
+            {
+                if (gone + speed * (burn.Key - ut) >= OutOfSightMetres)
+                    break;
+                gone += speed * Math.Max(burn.Key - ut, 0.0);
+                ut = Math.Max(burn.Key, from);
+                if (ut > from)
+                    speed = burn.Value.magnitude;
+            }
+            return ut + (OutOfSightMetres - gone) / speed;
+        }
+
+        // The orbit of a ship that moves with this drift against the other one: from beside it, or from a place it has come to.
+        private static bool TryDrift(TwoBodyOrbit other, double liveUT, Vector3d place, Vector3d speed, double mu, Vector3d? from, out TwoBodyOrbit orbit)
+        {
+            orbit = default;
+            other.GetStateAtUT(liveUT, out Vector3d position, out Vector3d velocity);
+            return OrbitAxes.TryOutOf(position, velocity, place, out Vector3d aside) && OrbitAxes.TryOutOf(position, velocity, speed, out Vector3d faster)
+                && TwoBodyOrbit.TryCreate(from ?? position + aside, velocity + faster, mu, liveUT, out orbit);
+        }
+
         /// <summary>The first piece of a ship that parts on <paramref name="recorded"/>, at its start.</summary>
         internal static TourStationVisit AtThePoint(in OrbitSegment recorded, double mu, string root)
         {
