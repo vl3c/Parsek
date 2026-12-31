@@ -561,6 +561,7 @@ SessionSuppressionState                 core
 SettingsWindowPresentation              cut 2
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
+ShipDamage                              core
 ShipInTheAir                            core
 ShipLaunches                            cut 1
 ShipPlan                                core

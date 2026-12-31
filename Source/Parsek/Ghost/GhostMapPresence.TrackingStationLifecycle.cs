@@ -1665,7 +1665,8 @@ namespace Parsek
             var spawnResult = GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(
                 rec, false,
                 treeContext: null,
-                GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence(rec));
+                GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence(rec),
+                nowUT: currentUT);
             if (!spawnResult.needsSpawn)
             {
                 // The shared decision refuses a non-tip chain segment too; keep the Tracking

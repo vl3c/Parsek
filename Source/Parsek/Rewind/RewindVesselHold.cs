@@ -504,7 +504,9 @@ namespace Parsek
         /// <summary>
         /// Pure: one entry per pid from <paramref name="chainEntries"/> and
         /// <paramref name="futureEntries"/> (<see cref="ReFlyInvokeHold.Classify(IReadOnlyList{ValueTuple{uint, string}}, ICollection{uint}, IReadOnlyList{Recording}, IReadOnlyList{GameAction}, IReadOnlyList{ReFlyInvokeHold.ChangeClaim}, double, out int)"/>),
-        /// keeping the earliest first claim and every flying recording either side names.
+        /// keeping the earliest first claim and every flying recording either side names. A chain keeps
+        /// its hold against an earlier hit: its flight brings the ship back, and a release before that
+        /// would be a second one.
         /// </summary>
         internal static List<ReFlyHoldEntry> Merge(
             IList<ReFlyHoldEntry> chainEntries, IList<ReFlyHoldEntry> futureEntries)
@@ -548,7 +550,8 @@ namespace Parsek
                 }
                 if (string.IsNullOrEmpty(existing.LaunchGuid))
                     existing.LaunchGuid = e.LaunchGuid;
-                if (e.FirstClaimUT < existing.FirstClaimUT)
+                if (e.FirstClaimUT < existing.FirstClaimUT
+                    && !(e.LaterDamage && existing.Evidence == EvidenceChain))
                 {
                     existing.FirstClaimUT = e.FirstClaimUT;
                     existing.RecordingId = e.RecordingId;

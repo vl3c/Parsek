@@ -106,6 +106,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True for a <see cref="GameActionType.VesselDamaged"/> row whose ship is the one
+        /// <paramref name="recordingId"/> left in the world. Never evidence that the ship is gone.
+        /// </summary>
+        internal static bool IsVesselDamagedRow(GameAction action, string recordingId)
+        {
+            return action != null
+                && action.Type == GameActionType.VesselDamaged
+                && !string.IsNullOrEmpty(recordingId)
+                && string.Equals(action.LostRecordingId, recordingId, StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Pure predicate, the termination twin of <see cref="IsRecoveredByLedgerRow"/>: the
         /// recording's terminal left the vessel in the world
         /// (<see cref="ResurrectionRetirementEligibility.VesselOutlivedTerminal"/>) and
