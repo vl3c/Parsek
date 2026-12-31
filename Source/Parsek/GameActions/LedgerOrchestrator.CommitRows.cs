@@ -704,6 +704,12 @@ namespace Parsek
                 // can destroy two ships in one instant.
                 case GameActionType.VesselDestroyed:
                     return (a.RecordingId ?? "") + "|" + (a.LostRecordingId ?? "");
+                // VesselDamaged: the first lost part too; one flight can hit one ship twice, and
+                // a part is lost once.
+                case GameActionType.VesselDamaged:
+                    return (a.RecordingId ?? "") + "|" + (a.LostRecordingId ?? "") + "|"
+                        + (a.LostPartUids != null && a.LostPartUids.Count > 0
+                            ? a.LostPartUids[0].ToString(CultureInfo.InvariantCulture) : "");
                 // ResourceScanUnlocked: per (body, biome). The default "" would collapse
                 // two bodies or two biomes unlocked at the same UT into one row.
                 case GameActionType.ResourceScanUnlocked:

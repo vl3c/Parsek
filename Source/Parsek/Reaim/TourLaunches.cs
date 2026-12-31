@@ -208,6 +208,9 @@ namespace Parsek.Reaim
 
         public string RootBody => plan.Root;
 
+        /// <summary>The flight, with the ships that part from it.</summary>
+        internal MissionTour Tour => ships[0];
+
         public int Count => found.Count;
 
         /// <summary>True once a search ended with no path at all: there will be no further launch.</summary>

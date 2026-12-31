@@ -14,8 +14,15 @@ namespace Parsek
     ///
     /// <para>The name carries the Re-Fly staging prefix, so a file a crash leaves behind goes with
     /// the cold-load sweep (<see cref="ParsekScenario.SweepStaleParsekTempSaves"/>), and as a save
-    /// in the root it keeps the recording files it names. It is deleted once the Re-Fly has
-    /// started, did not start, or was put back.</para>
+    /// in the root it keeps the recording files it names. It is deleted when the Re-Fly did not
+    /// start or was put back.</para>
+    ///
+    /// <para>Once the Re-Fly has started it moves to <c>Parsek/ReFlyReturn/&lt;session&gt;.sfs</c>
+    /// (<see cref="KeepForRestart"/>), out of stock's Load list, for as long as that session lives:
+    /// the running game of a Restart is the cancelled attempt's, so a Restart takes this file back
+    /// (<see cref="TakeBackForRestart"/>) and goes to it when it fails. The name is the only link.
+    /// <see cref="SweepKept"/> deletes it at the first load without that session, or outside flight,
+    /// where the player can change the career in ways the kept game does not know.</para>
     /// </summary>
     internal static class ReFlyReturnSave
     {
@@ -85,7 +92,118 @@ namespace Parsek
             return returnAsked;
         }
 
-        /// <summary>Deletes the file of a Re-Fly that started, or did not start. No-op without one.</summary>
+        /// <summary>The Re-Fly has started: keeps its file for a Restart of that session.</summary>
+        internal static void KeepForRestart(string sessionId)
+        {
+            string path = filePath;
+            if (path == null)
+                return;
+            string kept = KeptPathFor(sessionId);
+            if (kept == null || !MoveFiles(path, kept, "kept for a Restart"))
+            {
+                Drop("the Re-Fly started and the file could not be kept");
+                return;
+            }
+            filePath = null;
+            returnAsked = false;
+        }
+
+        /// <summary>
+        /// A Restart cancels session <paramref name="sessionId"/>: its kept file is again the one to
+        /// go back to. False when that session has none; a failed Restart then stays at the separation.
+        /// </summary>
+        internal static bool TakeBackForRestart(string sessionId)
+        {
+            Drop("a Restart takes the kept one");
+            string kept = KeptPathFor(sessionId);
+            if (kept == null || !File.Exists(kept))
+            {
+                ParsekLog.Info(Tag, $"No game from before the Re-Fly kept for sess={sessionId ?? "<no-id>"}; a Restart " +
+                    "that fails will stay at the separation");
+                return false;
+            }
+            string path = RecordingPaths.ResolveSaveScopedPath(FileNameFor(sessionId) + ".sfs");
+            if (path == null || !MoveFiles(kept, path, "taken back for the Restart"))
+                return false;
+            filePath = path;
+            return true;
+        }
+
+        /// <summary>
+        /// Deletes every kept file but that of the live session, or all of them when
+        /// <paramref name="liveSessionId"/> is null. Returns the number of games deleted.
+        /// </summary>
+        internal static int SweepKept(string liveSessionId)
+        {
+            int deleted = 0;
+            try
+            {
+                string dir = KeptDirectory();
+                if (dir == null || !Directory.Exists(dir))
+                    return 0;
+                foreach (string file in Directory.GetFiles(dir, "*.sfs"))
+                {
+                    if (liveSessionId != null
+                        && string.Equals(Path.GetFileNameWithoutExtension(file), liveSessionId, StringComparison.Ordinal))
+                        continue;
+                    DeleteFiles(file);
+                    deleted++;
+                }
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"Games kept for a Restart not swept: {ex.GetType().Name}: {ex.Message}");
+            }
+            if (deleted > 0)
+                ParsekLog.Info(Tag, "Games kept for a Restart swept: deleted=" +
+                    deleted.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                    $" liveSess={liveSessionId ?? "<none>"}");
+            return deleted;
+        }
+
+        private static string KeptDirectory()
+        {
+            // The root of the save folder is where any save-scoped file of the root lies.
+            string inRoot = RecordingPaths.ResolveSaveScopedPath("persistent.sfs");
+            return inRoot == null ? null : RecordingPaths.ReFlyReturnDirectory(Path.GetDirectoryName(inRoot));
+        }
+
+        private static string KeptPathFor(string sessionId)
+        {
+            string dir = RecordingPaths.ValidateRecordingId(sessionId) ? KeptDirectory() : null;
+            return dir == null ? null : Path.Combine(dir, sessionId + ".sfs");
+        }
+
+        // A rename within the save folder: a full disk does not stop it. The load menu entry
+        // follows on its own; losing it loses nothing of the game.
+        private static bool MoveFiles(string from, string to, string what)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(to));
+                DeleteFiles(to);
+                File.Move(from, to);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"Game before the Re-Fly not {what}: {ex.GetType().Name}: {ex.Message}");
+                return false;
+            }
+            try
+            {
+                string meta = Path.ChangeExtension(from, FileIOUtils.LoadMetaExtension);
+                if (File.Exists(meta))
+                    File.Move(meta, Path.ChangeExtension(to, FileIOUtils.LoadMetaExtension));
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"Load menu entry of the game before the Re-Fly not moved: {ex.GetType().Name}: {ex.Message}");
+            }
+            ParsekLog.Info(Tag, $"Game before the Re-Fly {what}: file='{Path.GetFileName(to)}'");
+            return true;
+        }
+
+        /// <summary>Deletes the file of a Re-Fly that did not start. No-op without one.</summary>
         internal static void Drop(string reason)
         {
             string path = filePath;

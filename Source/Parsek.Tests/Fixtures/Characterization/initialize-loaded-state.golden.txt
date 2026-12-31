@@ -92,6 +92,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -270,6 +271,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -448,6 +450,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -626,6 +629,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -804,6 +808,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -982,6 +987,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -1160,6 +1166,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -1339,6 +1346,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -1520,6 +1528,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=299.5
     lastRecordedVelocity=(1,2,3)
@@ -1703,6 +1712,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=300
     lastRecordedVelocity=(1,2,3)
@@ -1886,6 +1896,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=299.5
     lastRecordedVelocity=(1,2,3)
@@ -2069,6 +2080,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -2249,6 +2261,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -2431,6 +2444,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=299.5
     lastRecordedVelocity=(1,2,3)
@@ -2611,6 +2625,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -2793,6 +2808,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=299.5
     lastRecordedVelocity=(1,2,3)
@@ -2976,6 +2992,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -3158,6 +3175,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=299.5
     lastRecordedVelocity=(1,2,3)
@@ -3337,6 +3355,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)

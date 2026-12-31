@@ -362,6 +362,67 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "The helmet and neck ring of every suit are read off the kerbal and off his saved module, and the replay takes them off and puts them on when he did")]
+        public void TheHelmetComesOffWhenItDid()
+        {
+            double t0 = Planetarium.GetUniversalTime();
+            foreach (AvailablePart suit in Suits())
+            {
+                KerbalEVA kerbal = suit.partPrefab.FindModuleImplementing<KerbalEVA>();
+                BaseField helmetField = kerbal.Fields["isHelmetEnabled"], ringField = kerbal.Fields["isNeckRingEnabled"];
+                InGameAssert.IsTrue(helmetField != null && ringField != null, suit.name + ": stock's helmet fields are not there");
+                object helmetWas = helmetField.GetValue(kerbal), ringWas = ringField.GetValue(kerbal);
+                var read = new List<PartEvent>();
+                var looks = new Dictionary<uint, int>();
+                var saved = new ConfigNode("MODULE");
+                try
+                {
+                    foreach (var worn in new[] { (true, true), (false, true), (false, true), (false, false), (true, false) })
+                    {
+                        helmetField.SetValue(worn.Item1, kerbal);
+                        ringField.SetValue(worn.Item2, kerbal);
+                        PartStatePoller.PollKerbalLamp(suit.partPrefab, new HashSet<uint>(), t0, read, Tag, looks);
+                        if (!worn.Item1 && !worn.Item2) kerbal.Fields.Save(saved);
+                    }
+                }
+                finally
+                {
+                    helmetField.SetValue(helmetWas, kerbal);
+                    ringField.SetValue(ringWas, kerbal);
+                }
+                read.RemoveAll(e => e.eventType != PartEventType.KerbalHelmetSet);
+                InGameAssert.IsTrue(string.Join(",", read.Select(e => ((int)e.value).ToString(Ic)).ToArray()) == "1,0,3",
+                    suit.name + ": the helmet changes read are " + string.Join(",", read.Select(e => e.value.ToString(Ic)).ToArray()));
+
+                // The kerbal had it all off as the recording began.
+                Recording rec = ModPartModuleGhostTests.Fixture(suit.name, t0,
+                    ("KerbalEVA", "isHelmetEnabled", saved.GetValue("isHelmetEnabled")),
+                    ("KerbalEVA", "isNeckRingEnabled", saved.GetValue("isNeckRingEnabled")));
+                ModPartModuleGhostTests.AddEvent(rec, t0 + 10.0, read[0].eventType, read[0].value);
+                ModPartModuleGhostTests.AddEvent(rec, t0 + 20.0, read[2].eventType, read[2].value);
+                ModPartModuleGhostTests.WithGhost(rec, state =>
+                {
+                    GhostKerbalRig rig = RigOf(state, suit);
+                    Transform helmet = rig.DrawnFor(kerbal.helmetTransform);
+                    Transform ring = kerbal.neckRingTransform != null ? rig.DrawnFor(kerbal.neckRingTransform) : null;
+                    InGameAssert.IsTrue(helmet != null && helmet.GetComponentsInChildren<Renderer>(true).Length > 0,
+                        suit.name + ": the ghost draws no helmet");
+                    foreach (var at in new[] { (5.0, false, false), (15.0, false, true), (25.0, true, true) })
+                    {
+                        ModPartModuleGhostTests.Play(rec, state, t0 + at.Item1);
+                        InGameAssert.IsTrue(helmet.gameObject.activeInHierarchy == at.Item2
+                            && (ring == null || ring.gameObject.activeInHierarchy == at.Item3),
+                            $"{suit.name}: at {at.Item1.ToString("F0", Ic)} s helmet={helmet.gameObject.activeInHierarchy} " +
+                            $"ring={(ring != null ? ring.gameObject.activeInHierarchy.ToString() : "none")}");
+                    }
+                    GhostPlaybackLogic.RestoreKerbalHelmets(state);
+                    InGameAssert.IsTrue(!helmet.gameObject.activeSelf, suit.name + ": a loop's next pass starts with the helmet on");
+                    ParsekLog.Info(Tag, $"helmet: part={suit.name} ring={ring != null}");
+                });
+            }
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "A recording without movement changes, as every one made before them, still walks: the movement is worked out from its samples")]
         public void AnOlderFlightsKerbalWalks()
         {

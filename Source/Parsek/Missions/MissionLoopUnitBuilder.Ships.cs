@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek
 {
@@ -25,6 +26,7 @@ namespace Parsek
             public List<RecordingTree> Trees;
             public bool IsOf106;      // the ships as 1.0.6 sent them, read for the runs they have under way
             public double LeaveFromUT = double.NaN; // from when the ships leave after the rules of 1.0.7 began
+            public GhostPlaybackLogic.LoopUnit? OnlyFinishes; // a loop's flight as 1.0.6 had it: the further ships end their runs of it and leave no more
             public GhostPlaybackLogic.LoopUnit? RouteBefore; // a route's flight as 1.0.6 had it, whose launches it counts on from
         }
 
@@ -144,13 +146,18 @@ namespace Parsek
                     ships = windows = tour.Ships;
                     stride = 1;
                 }
+                // One ship at a time today, where 1.0.6 sent one in every window: those under way fly on.
+                GhostPlaybackLogic.LoopUnit clock = TripTiming.KnowsItsStations(built[i].Key) ? built[i].Value
+                    : StationLaunchCommitment.OwnClockOf(built[i].Key.Id, built[i].Value);
+                GhostPlaybackLogic.LoopUnit? finishes = ships <= 1 && routeBefore == null ? clock.EarlierRun?.LoopOf106 : null;
+                if (finishes.HasValue)
+                    ships = PlannedShips(finishes.Value, out windows, out stride);
                 if (ships > 1)
                     plans.Add(new ShipPlan
                     {
                         Mission = built[i].Key, Recorded = built[i].Value, Ships = ships, Stride = stride, Windows = windows, Tour = tour,
-                        RouteBefore = routeBefore,
-                        Clock = TripTiming.KnowsItsStations(built[i].Key) ? built[i].Value
-                            : StationLaunchCommitment.OwnClockOf(built[i].Key.Id, built[i].Value),
+                        RouteBefore = routeBefore, OnlyFinishes = finishes,
+                        Clock = clock,
                     });
             }
             if (plans.Count == 0)
@@ -201,6 +208,13 @@ namespace Parsek
                         }
                     }
                 }
+                if (plan.OnlyFinishes.HasValue)
+                {
+                    foreach (GhostPlaybackLogic.LoopUnit ship in ShipsThatOnlyFinish(
+                        plan, trees, all, indexById, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode, forceFaithful, supersedes))
+                        Put(ship);
+                    continue;
+                }
                 var units = new List<GhostPlaybackLogic.LoopUnit> { plan.Recorded };
                 GhostPlaybackLogic.EarlierLoopRun[] runs = RunsOf106(
                     plan, trees, all, indexById, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode, forceFaithful, supersedes);
@@ -240,12 +254,15 @@ namespace Parsek
             void Keep(GhostPlaybackLogic.FlightShips flight)
             {
                 for (int ship = 1; ship < flight.Count; ship++)
-                {
-                    unitsByOwner[flight[ship].OwnerIndex] = flight[ship];
-                    foreach (int member in flight[ship].MemberIndices)
-                        ownerByIndex[member] = flight[ship].OwnerIndex;
-                }
+                    Put(flight[ship]);
                 flights[flight[0].OwnerIndex] = flight;
+            }
+
+            void Put(in GhostPlaybackLogic.LoopUnit ship)
+            {
+                unitsByOwner[ship.OwnerIndex] = ship;
+                foreach (int member in ship.MemberIndices)
+                    ownerByIndex[member] = ship.OwnerIndex;
             }
         }
 
@@ -266,9 +283,12 @@ namespace Parsek
             IReadOnlyList<RecordingSupersedeRelation> supersedes)
         {
             var members = new HashSet<int>(plan.Recorded.MemberIndices);
+            // Where the ships of today's flight part, the recorded flight's unit has not all of the recordings.
+            if (plan.OnlyFinishes.HasValue)
+                members.UnionWith(plan.OnlyFinishes.Value.MemberIndices);
             RecordingTree tree = FindTree(trees, plan.Mission.TreeId);
             var riders = new HashSet<Recording>(CollectLoopRiders(
-                committed, plan.Recorded.MemberIndices,
+                committed, members.ToArray(),
                 MissionCountingFlight.Of(tree, MissionStructureBuilder.Build(tree), supersedes).Tree));
             plan.Rows = new List<int>();
             var treeIds = new HashSet<string>(StringComparer.Ordinal) { tree.Id };
@@ -371,6 +391,46 @@ namespace Parsek
                     $"finishing={finishing} withoutAShip={dropped} from={fromUT.ToString("F1", CultureInfo.InvariantCulture)} " +
                     $"newLaunchesFrom={plan.LeaveFromUT.ToString("F1", CultureInfo.InvariantCulture)}", 60.0);
             return runs;
+        }
+
+        /// <summary>
+        /// The further ships of a loop that has one ship at a time by today's timing and had several by that of 1.0.6
+        /// (<see cref="ShipPlan.OnlyFinishes"/>): each that was under way when the rules of 1.0.7 began ends its run as it left, and
+        /// leaves no more. The recorded flight's own unit flies every launch after that, so none of these counts as a ship of it.
+        /// </summary>
+        private static List<GhostPlaybackLogic.LoopUnit> ShipsThatOnlyFinish(
+            ShipPlan plan, IReadOnlyList<RecordingTree> trees, IReadOnlyList<Recording> rows, Dictionary<string, int> indexById,
+            double autoLoopIntervalSeconds, IBodyInfo bodyInfo, TransitedBodyRotationMode transitedBodyRotationMode, bool forceFaithful,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            ShipPlan before = PlanOf106(plan, plan.OnlyFinishes.Value);
+            var finishing = new List<GhostPlaybackLogic.LoopUnit>();
+            string refused = null;
+            for (int ship = 1; ship < before.Ships; ship++)
+            {
+                string why;
+                GhostPlaybackLogic.LoopUnit flying = default;
+                try
+                {
+                    why = TryBuildShip(before, ship, ship, null, trees, rows, indexById, autoLoopIntervalSeconds, bodyInfo,
+                        transitedBodyRotationMode, forceFaithful, supersedes, out flying, out _);
+                }
+                catch (Exception ex)
+                {
+                    // The recorded flight's own unit is built by now: it goes on without this ship.
+                    why = ex.GetType().Name + " " + ex.Message;
+                }
+                if (why != null)
+                    refused = "ship " + ship.ToString(CultureInfo.InvariantCulture) + ": " + why;
+                else if (TryGetRunUnderWay(flying, plan.Mission.LoopRules107FromUT, out _, out double untilUT))
+                    finishing.Add(flying.WithVesselsAsRecorded(plan.Recorded.StationsAsRecorded, plan.Recorded.OwnShips).UntilItsRunIsOver(untilUT));
+            }
+            if (!SuppressLogging)
+                ParsekLog.InfoRateLimited("Reaim", "ships-only-finish|" + plan.Mission.Id + "|" + finishing.Count + "|" + refused,
+                    $"MissionLoopUnit: mission='{plan.Mission.Name}' has one ship at a time now, further ships finish their runs: " +
+                    $"shipsBefore={before.Ships} finishing={finishing.Count} refused={refused ?? "none"} " +
+                    $"from={plan.Mission.LoopRules107FromUT.ToString("F1", CultureInfo.InvariantCulture)}", 60.0);
+            return finishing;
         }
 
         // Two windows are not evenly apart, so a run may be over a little after the even step.

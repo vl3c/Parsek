@@ -161,6 +161,7 @@ GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
 GreyLedger                              with ButtonEntry
 GroundPartPlacement                     core
+GroundTurn                              cut 1
 GroundVisit                             cut 1
 GroundVisitOrbits                       cut 1
 GroundWaitArrivalAim                    core
@@ -559,6 +560,7 @@ SessionSuppressionState                 core
 SettingsWindowPresentation              cut 2
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
+ShipDamage                              core
 ShipInTheAir                            core
 ShipLaunches                            cut 1
 ShipPlan                                core
@@ -601,6 +603,7 @@ StationLoopCancel                       core
 StationMeetingDiagnostic                core
 StationMeetingPoint                     with IStationReach
 StationNextLock                         core
+StationNextPass                         cut 1
 StationOrbitMatch                       cut 1
 StationOriginLock                       core
 StationOverhead                         cut 1
@@ -714,5 +717,6 @@ WatchModeController                     cut 2
 WatchWarpCapController                  cut 2
 WayDown                                 with WayDown
 WayDownCoast                            with WayDown
+WayWithTheGround                        cut 1
 WindowPathLaunches                      cut 1
 Work                                    cut 3

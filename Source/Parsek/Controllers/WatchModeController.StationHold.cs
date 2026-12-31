@@ -13,16 +13,23 @@ namespace Parsek
 
         private bool lineEndHold;               // the hold is the end of a watched line, not an explosion
         private float lineEndHoldShown;         // unpaused real seconds of it so far
+        private long lineEndHoldCycle;          // the launch of the mission whose line ended
 
         private string stationHoldRecordingId;  // null: no hold at a station
         private LoopStationApproachPlan stationHoldPlan;
         private Vector3d stationHoldOffset;
 
-        private void StartLineEndHold(int index, IPlaybackTrajectory traj)
+        internal void StartLineEndHold(int index, IPlaybackTrajectory traj, long endedCycle)
         {
             lineEndHold = true;
             lineEndHoldShown = 0f;
             stationHoldRecordingId = null;
+            StartHoldAtStation(index, traj);
+            StartLoopEndCountdownIfTheWatchEnds(index, traj, endedCycle);
+        }
+
+        private void StartHoldAtStation(int index, IPlaybackTrajectory traj)
+        {
             if (!host.Engine.TryGetStationDockLineEnd(index, out LoopStationApproachPlan plan, out GhostPlaybackState ended))
                 return;
             if (!host.Positioner.TryReadStationHoldOffset(plan, traj, ended, out stationHoldOffset, out bool asDrawn))
@@ -69,12 +76,66 @@ namespace Parsek
             return isLineEndHold && !nextLaunchFlies && shownSeconds < LineEndHoldRealSeconds;
         }
 
-        private bool KeepsLineEndHoldNow()
+        /// <summary>Pure: the mission's first recording flies, and in a later launch than the one whose line ended.
+        /// In the same launch it is only another ship of that launch, still under way (a dropped stage ends first).</summary>
+        internal static bool IsNextLaunch(bool rootFlies, long rootCycle, long endedCycle)
         {
-            if (!lineEndHold)
+            return rootFlies && rootCycle > endedCycle;
+        }
+
+        internal bool KeepsLineEndHoldNow()
+        {
+            if (!lineEndHold && !IsLoopEndCountdownRunning)
                 return false;
             lineEndHoldShown += UnpausedFrameSecondsNow();
-            return KeepsLineEndHold(true, lineEndHoldShown, IsNextLaunchOfMissionFlying());
+            bool nextLaunch = TryReadMissionRoot(CurrentUTNow(), out long cycle, out bool flies)
+                && IsNextLaunch(flies, cycle, lineEndHoldCycle);
+            if (IsLoopEndCountdownRunning)
+            {
+                if (!nextLaunch)
+                {
+                    TickEndCountdown();
+                    if (WatchEndCountdown.SecondsLeft(endCountdownStartRealTime, RealtimeNow()) > 0)
+                        return true;
+                    FinishEndCountdownAtHoldExpiry();
+                    return false;
+                }
+                InterruptEndCountdown(WatchEndCountdown.InterruptedNextLaunch);
+            }
+            return KeepsLineEndHold(lineEndHold, lineEndHoldShown, nextLaunch);
+        }
+
+        /// <summary>
+        /// The watched line of a loop ended, quietly or in a crash: the end countdown runs when the watch ends with this hold
+        /// (<see cref="WatchEndCountdown.CountsAtLoopEnd"/>). The post-hold step
+        /// (<see cref="TryResolveOverlapRetarget"/>) then finds no ship to go to and the watch hands back.
+        /// </summary>
+        internal void StartLoopEndCountdownIfTheWatchEnds(int index, IPlaybackTrajectory traj, long endedCycle)
+        {
+            lineEndHoldCycle = endedCycle;
+            double now = CurrentUTNow();
+            double holdEnd = now + LineEndHoldRealSeconds * System.Math.Max(1f, CurrentWarpRateNow());
+            bool known = TryReadMissionRoot(now, out _, out bool fliesNow);
+            long cycleThen = -1;
+            bool fliesThen = false;
+            known = known && TryReadMissionRoot(holdEnd, out cycleThen, out fliesThen);
+            bool counts = WatchEndCountdown.CountsAtLoopEnd(known, fliesNow, fliesThen, cycleThen, lineEndHoldCycle);
+            ParsekLog.Verbose(WatchEndCountdown.Tag, string.Format(CultureInfo.InvariantCulture,
+                "watch end countdown: loop end rec=#{0} cycle={1} counts={2} missionKnown={3} firstShipFlies={4} atHoldEnd={5} cycleAtHoldEnd={6}",
+                index, lineEndHoldCycle, counts, known, fliesNow, fliesThen, cycleThen));
+            if (!counts || !WatchEndCountdown.RunsForWatch(host.IsRewatchForWatch))
+                return;
+            if (host.policy != null)
+                host.policy.DropWarpForEndCountdown(index, traj?.VesselName, watchedRecordingId);
+            StartEndCountdown(WatchEndCountdown.ReasonLoopEnded, index, watchedRecordingId, 0u);
+        }
+
+        /// <summary>The hold gave way to something else (an explosion, a copy to follow, the watch's end).</summary>
+        private void DropLineEndHold()
+        {
+            lineEndHold = false;
+            if (IsLoopEndCountdownRunning)
+                InterruptEndCountdown(WatchEndCountdown.InterruptedHoldOver);
         }
 
         private void NoteLineEndHoldOver()
@@ -88,18 +149,18 @@ namespace Parsek
                 stationHoldRecordingId != null ? stationHoldPlan.StationPid : 0u));
         }
 
-        // A mission whose copies overlap always has a newer one in flight: that one is no reason to cut the hold short.
-        private bool IsNextLaunchOfMissionFlying()
+        // The mission's first recording at an instant, the ship the watch goes on to after a hold. False for a
+        // mission whose copies overlap: it always has a newer one in flight, and the hold goes to that one.
+        private bool TryReadMissionRoot(double ut, out long cycle, out bool flies)
         {
+            cycle = -1;
+            flies = false;
             var rows = PlaybackRows.All;
             if (host.Engine.IsSelfOverlapUnitMember(watchedRecordingIndex)
                 || !host.Engine.TryGetUnitThroughLineRoot(watchedRecordingIndex, out int root)
                 || root < 0 || root >= rows.Count || rows[root] == null)
                 return false;
-            Recording rec = rows[root];
-            return host.Engine.TryResolveUnitMemberPlaybackUT(
-                    root, CurrentUTNow(), rec.StartUT, rec.EndUT, out double loopUT, out bool betweenLaunches)
-                && !betweenLaunches && loopUT >= rec.StartUT && loopUT <= rec.EndUT;
+            return host.Engine.TryReadUnitMemberFlight(root, ut, rows[root].StartUT, rows[root].EndUT, out cycle, out flies);
         }
     }
 }

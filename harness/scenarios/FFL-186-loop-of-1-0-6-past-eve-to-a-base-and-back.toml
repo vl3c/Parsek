@@ -1,0 +1,150 @@
+schema = 1
+id = "FFL-186-loop-of-1-0-6-past-eve-to-a-base-and-back"
+tier = "operator"
+# =====================================================================================
+# A LOOP SAVED BY 1.0.6 PAST EVE TO A DUNA BASE AND BACK, ITS SHIP AT THE BASE: IT FLIES HOME AS IT LEFT, THOUGH AFTER THE LOAD
+# THE GAME HAS TO FIND FIRST WHEN IT LEFT. AUTHORED 2026-12-30, LIVE-PROVEN 2026-12-31: `2026-12-30_2359` on b8365b03d1, PASS, 413 s.
+#
+# RULE (owner, 2026-12-23 21:04): a loop takes new timing from its next launch, and a run under way ends on its old times
+# (docs/parsek-missions-design.md 7.5a, docs/dev/route-and-loop-rules.md section 14 point 9). Todo
+# LOOP-BASE-AND-BACK-WITH-A-PROBE-NOT-A-TOUR.
+#
+# THE FLIGHT IS MADE UP: `kerbin-past-eve-duna-base-and-back-probe` of `RetouchedFlights`, from the pad past Eve to a base on Duna
+# and back to the ground of Kerbin, with a probe let go on the way to Eve. 1.0.6 took the base for the flight, and had the ship on
+# its way home and the probe on clocks of their own. The preset `forged-old-loop-...` (`LoopRules/ForgedSave.cs`) writes it into
+# `pad-runway-pair` as 1.0.6 saved it, looped since the flight's end and without `loopRules107FromUT`, with the ship docked at the base.
+#
+# The launches of such a flight take a search of some seconds, so right after a load it is not known which ship is under way. Nothing
+# in the unit tests has that wait at its real pace: this lane does.
+#
+# THE DRIVE: 90 s at 1x after the load for the search; the ship of 1.0.6 over the edges Duna to Sun and Sun to Kerbin, and past the end
+# of its run; then the next launch over its six edges.
+#
+# WHAT IT PROVES:
+#   1. The loop waits for its launches of 1.0.6, then finishes the run under way: `waits:` first, `finishes=run-under-way` after it.
+#   2. The ship of 1.0.6 flies home from the base, clean at both edges, when it would have.
+#   3. The next launch, timed by 1.0.7 for the way home too, is clean at all six.
+# A RED MEANS: no `finishes=run-under-way`, the ship under way was dropped because its launch was not known yet; an edge that is
+# not clean, a ship on the wrong clock.
+#
+# STOPS: `OldLoopLaneTests` injects the same save, flies these steps dry over the units the real builder makes of it, runs every
+# log pattern below over the lines the code writes, and prints the new stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-185 has no search after the load; one boot.
+#   2 waits: explicit-UT.                      3 dwells: 90 s at 1x for the search, 20 s over each edge, 30 s for a watch.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "A save as 1.0.6 wrote it (preset forged-old-loop-kerbin-past-eve-duna-base-and-back-probe): a loop past Eve to a Duna base and back that lets a probe go, its ship at the base. The game finds its launch after the load, the ship flies home as it left, and the next launch is clean at all six edges (todo LOOP-BASE-AND-BACK-WITH-A-PROBE-NOT-A-TOUR)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-186", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "far-watch", "surface-base", "gravity-assist", "kerbin", "eve", "duna", "map-render", "save-compat"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-old-loop-kerbin-past-eve-duna-base-and-back-probe"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # The search for the launches of 1.0.6 runs a little in every frame.
+  { cmd = "WarpToUT", args = { ut = "234129640", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "ffl186-old-run" }, expect = "OK" },
+  # The ship of 1.0.6 over the edges Duna to Sun (238112804.1) and Sun to Kerbin (245684538.0) at 1x, and watched between them.
+  { cmd = "TimeJump", args = { ut = "238112794" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "238112814", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "238113000" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", rec = "8f62efb9cf790a27937e55cac6c0c112", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "238113030", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl186-old-ship-on-its-way-home" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "245684528" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "245684548", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Its run is over at 245774186.3.
+  { cmd = "TimeJump", args = { ut = "245774170" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "245774200", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the first launch on the timing of 1.0.7.
+  { cmd = "StartLoopPlayback", args = { tree = "f53ffae320d32d6dd78c7554db021f94" }, label = "s0", expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+60}" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "ffl186-new-launch" }, expect = "OK" },
+  # Over the edges Kerbin to Sun (+56755.5), Sun to Eve (+4068446.9), Eve to Sun (+4133144.4), Sun to Duna (+9171860.1),
+  # Duna to Sun (+10011931.5) and Sun to Kerbin (+15849826.7) at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+56745}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+56765}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4068436}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4068456}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4133134}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4133154}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+9171850}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9171870}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+10011921}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10011941}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+15849816}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+15849836}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl186-new-ship-back-at-kerbin" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "eve", "duna", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 11, max = 11 }
+
+[expectations.logContracts]
+required = [
+  "the 1\\.0\\.7 timing rules hold for '[^']*' \\(tree=f53ffae320d32d6dd78c7554db021f94\\) from 234129529 on \\(was NaN\\)",
+  "launches hand-over from=234129529\\.0 waits: the launches of 1\\.0\\.6 are being worked out",
+  "(?s)hand-over from=234129529\\.0 waits: .*?launches hand-over from=234129529\\.0 finishes=run-under-way [^\\r\\n]*until=24577418(?:6|7)\\.[0-9] .*?MISSIONMARK label=ffl186-old-run ",
+  "(?s)MISSIONMARK label=ffl186-old-run (?:(?!MISSIONMARK ).)*?seam-crossing pid=\\d+ recId=[0-9a-f]{32} cycle=[uo]\\d+ from=Duna to=Sun verdict=clean ",
+  "(?s)MISSIONMARK label=ffl186-old-run (?:(?!MISSIONMARK ).)*?\\[FarWatch\\] follow body=Sun recordingBody=Sun match=True rec=#7 ",
+  "(?s)MISSIONMARK label=ffl186-old-run (?:(?!MISSIONMARK ).)*?seam-crossing pid=\\d+ recId=[0-9a-f]{32} cycle=[uo]\\d+ from=Sun to=Kerbin verdict=clean ",
+  "startloopplayback initiated:",
+  "(?s)MISSIONMARK label=ffl186-new-launch .*?seam-crossing pid=\\d+ recId=[0-9a-f]{32} cycle=[uo]\\d+ from=Kerbin to=Sun verdict=clean ",
+  "(?s)MISSIONMARK label=ffl186-new-launch .*?seam-crossing pid=\\d+ recId=[0-9a-f]{32} cycle=[uo]\\d+ from=Sun to=Eve verdict=clean ",
+  "(?s)MISSIONMARK label=ffl186-new-launch .*?seam-crossing pid=\\d+ recId=[0-9a-f]{32} cycle=[uo]\\d+ from=Eve to=Sun verdict=clean ",
+  "(?s)MISSIONMARK label=ffl186-new-launch .*?seam-crossing pid=\\d+ recId=[0-9a-f]{32} cycle=[uo]\\d+ from=Sun to=Duna verdict=clean ",
+  "(?s)MISSIONMARK label=ffl186-new-launch .*?seam-crossing pid=\\d+ recId=[0-9a-f]{32} cycle=[uo]\\d+ from=Duna to=Sun verdict=clean ",
+  "(?s)MISSIONMARK label=ffl186-new-launch .*?seam-crossing pid=\\d+ recId=[0-9a-f]{32} cycle=[uo]\\d+ from=Sun to=Kerbin verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "warptout refused",
+  "farwatch rejected reason=",
+  "ghost deviation over the watch samples=0 ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f]{32} cycle=[uo]\\d+ from=\\w+ to=\\w+ verdict=(?:jump|unmeasured)",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

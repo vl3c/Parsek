@@ -23,7 +23,7 @@ namespace Parsek
         private readonly double[] arrivesUTs;
         private readonly PathChange[] changes;
         private readonly Func<double, string> bodyAt;
-        private readonly double standsAtUT;
+        private readonly double[] standsAtUTs;
         private readonly PathChange[] turnedFurther;
 
         /// <summary>A launch <paramref name="leavesAfterSeconds"/> later than the recorded one.
@@ -43,13 +43,15 @@ namespace Parsek
                 changes, bodyAt)
         {
             this.turnedFurther = turnedFurther;
-            this.standsAtUT = standsAtUT;
+            standsAtUTs = new[] { standsAtUT };
         }
 
-        /// <summary>The same for a path of any number of parts, with a recorded instant on each of them.</summary>
-        internal LoopPathLaunch(double leavesAfterSeconds, double[] arrivesUTs, PathChange[] changes, Func<double, string> bodyAt)
+        /// <summary>The same for a path of any number of parts, with a recorded instant on each of them. While it waits at one of
+        /// <paramref name="standsAtUTs"/> it stands on the ground; null for none.</summary>
+        internal LoopPathLaunch(
+            double leavesAfterSeconds, double[] arrivesUTs, PathChange[] changes, Func<double, string> bodyAt, double[] standsAtUTs = null)
         {
-            standsAtUT = double.NaN;
+            this.standsAtUTs = standsAtUTs ?? new double[0];
             this.leavesAfterSeconds = leavesAfterSeconds;
             this.arrivesUTs = arrivesUTs;
             this.changes = changes;
@@ -75,8 +77,9 @@ namespace Parsek
         /// </summary>
         internal double KnobSeconds(LoopPathTurn turn, double ut, double offsetSeconds)
         {
-            if (LoopPathTurn.IsAt(ut, standsAtUT))
-                return 0.0;
+            foreach (double standsUT in standsAtUTs)
+                if (LoopPathTurn.IsAt(ut, standsUT))
+                    return 0.0;
             double turnedFor = leavesAfterSeconds + (turn.Changes ? LateOnPart(turn, turn.IndexAt(ut)) : 0.0);
             LoopPathTurn at = turn.At(ut);
             string body = bodyAt(ut);

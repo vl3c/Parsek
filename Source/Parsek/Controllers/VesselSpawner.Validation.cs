@@ -44,6 +44,8 @@ namespace Parsek
             // copy (a chain tip's, or a route-fed leaf's) drops the route cargo a rewind refunded.
             // The prepared-snapshot overloads receive a copy their caller already adjusted.
             ChainTipRouteCargo.ApplyToSpawnCopy(snapshot, rec, resolvedContext);
+            // After the cargo, which was moved while the ship was whole.
+            ShipDamage.ApplyToSpawnCopy(snapshot, rec, currentUT, resolvedContext);
             // The same for the seats: the stored snapshot names the slot owner where his stand-in flew.
             SeatRecordedCrew(snapshot, "Spawner", resolvedContext);
             return snapshot;
