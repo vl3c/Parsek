@@ -1113,6 +1113,10 @@ namespace Parsek
         {
             PlaybackHost.ReleaseRescuePodHold(pid, currentUT);
         }
+        internal void KeepRescuePodHold(ChainClaimedVessel claim, HashSet<string> takenOut)
+        {
+            PlaybackHost.KeepRescuePodHold(claim, takenOut);
+        }
         private ParsekFlightSpawnHost spawnHost;
         internal ParsekFlightSpawnHost SpawnHost =>
             spawnHost ?? (spawnHost = new ParsekFlightSpawnHost(this));
