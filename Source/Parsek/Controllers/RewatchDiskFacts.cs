@@ -20,8 +20,8 @@ namespace Parsek
 
         /// <summary>Real seconds a finished size stands before it is read again.</summary>
         internal const float RefreshSeconds = 5f;
-        /// <summary>Real seconds a finished size is good enough for a start. The open Missions window keeps it
-        /// under ten; what a save grows by in a minute is far below the gate's own headroom.</summary>
+        /// <summary>Real seconds a finished size is good enough for a start. The open Missions window keeps it far
+        /// younger; what a save grows by in a minute is far below the gate's own headroom.</summary>
         internal const float StartSeconds = 60f;
         /// <summary>The most a step reads before it leaves the rest for the next frame.</summary>
         internal const double StepBudgetMs = 1.0;
