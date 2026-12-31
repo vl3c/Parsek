@@ -833,6 +833,92 @@ namespace Parsek.Tests
             Assert.False(engine.HasGhost(hi));
         }
 
+        private ParsekPlaybackPolicy StartWaitBeforeAMiddleFlight(bool middleHidden, Func<double> ut,
+            out GhostPlaybackEngine engine, out Recording middle, out int fi, out int mi, Action<Recording> change = null)
+        {
+            Recording first = Ended("first", 100, 200);
+            middle = Ended("middle", 500, 520);
+            middle.PlaybackEnabled = !middleHidden;
+            change?.Invoke(middle);
+            Recording later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = "middle";
+            middle.TerminalSpawnSupersededByRecordingId = "later";
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(middle);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            fi = IndexOf(first);
+            mi = IndexOf(middle);
+            engine = MakeEngine();
+            var policy = MakePolicy(engine, ut, () => 10f, () => -1, new List<string>(), () => false);
+            policy.IsGhostDrawnOverrideForTesting = null;
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut(), queueCompletion: true);
+            return policy;
+        }
+
+        // catches: the ship drawn twice, once waiting for the later flight and once flying the middle one.
+        [Theory]
+        [InlineData(300.0)]
+        [InlineData(505.0)]
+        public void MiddleFlightShownAgainDuringTheWait_TakesTheShipOver(double shownAtUT)
+        {
+            double ut = 201.0;
+            var policy = StartWaitBeforeAMiddleFlight(true, () => ut, out var engine, out Recording middle, out int fi, out int mi);
+            Assert.Equal("later", policy.continuationCoasts["first"].TakeoverRecordingId);
+
+            ut = shownAtUT;
+            middle.PlaybackEnabled = true;
+            policy.UpdateContinuationCoasts();
+            Assert.Equal("middle", policy.continuationCoasts["first"].TakeoverRecordingId);
+            Assert.True(engine.HasGhost(fi));
+
+            ut = 506.0;
+            engine.ghostStates[mi] = new GhostPlaybackState { vesselName = middle.VesselName };
+            policy.UpdateContinuationCoasts();
+            Assert.False(engine.HasGhost(fi));
+            Assert.True(engine.HasGhost(mi));
+        }
+
+        [Fact]
+        public void MiddleFlightShownAgainAfterItsTime_TheWaitGoesOn()
+        {
+            double ut = 201.0;
+            var policy = StartWaitBeforeAMiddleFlight(true, () => ut, out var engine, out Recording middle, out int fi, out _);
+            ut = 600.0;
+            middle.PlaybackEnabled = true;
+            policy.UpdateContinuationCoasts();
+            Assert.Equal("later", policy.continuationCoasts["first"].TakeoverRecordingId);
+            Assert.True(engine.HasGhost(fi));
+        }
+
+        [Fact]
+        public void MiddleFlightHiddenDuringTheWait_TheShipWaitsForTheNextDrawnOne()
+        {
+            double ut = 201.0;
+            var policy = StartWaitBeforeAMiddleFlight(false, () => ut, out var engine, out Recording middle, out int fi, out _);
+            Assert.Equal("middle", policy.continuationCoasts["first"].TakeoverRecordingId);
+            ut = 300.0;
+            middle.PlaybackEnabled = false;
+            policy.UpdateContinuationCoasts();
+            ut = 800.0;
+            policy.UpdateContinuationCoasts();
+            Assert.Equal("later", policy.continuationCoasts["first"].TakeoverRecordingId);
+            Assert.True(engine.HasGhost(fi));
+        }
+
+        // The hidden flight is another ship's, which took this one in: its next piece may be drawn with this one in it.
+        [Fact]
+        public void HiddenFlightOfAnotherShipThatTookItIn_IsNotLookedPast()
+        {
+            double ut = 201.0;
+            var policy = StartWaitBeforeAMiddleFlight(true, () => ut, out _, out _, out _, out _, m =>
+            {
+                m.VesselPersistentId = 987654u;
+                m.RecordedVesselGuid = "bbbbbbbb-0000-0000-0000-00000000000b";
+            });
+            Assert.Equal("middle", policy.continuationCoasts["first"].TakeoverRecordingId);
+        }
+
         // catches: an unwatched coast missing its takeover (and destroying its ghost through the
         // missed-takeover release) because the later recording's ghost is beyond the render
         // range, where the distance tier keeps its state but unloads its visuals.
