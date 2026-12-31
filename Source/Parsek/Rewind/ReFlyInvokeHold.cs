@@ -89,6 +89,11 @@ namespace Parsek
             public string RecordingId;
             public string Kind;
             /// <summary>
+            /// Only on a dock or board claim the joined flight makes because the arriving one does not
+            /// play: the arriving flight. A launch the player took back is known by that one.
+            /// </summary>
+            public string ArrivingRecordingId;
+            /// <summary>
             /// Only on a dock or board claim whose launch resolved to nothing: the snapshots the
             /// claiming tree recorded of the vessel the dock or board made (the branch point's
             /// child recordings' ghost and vessel snapshots), the evidence
@@ -288,7 +293,9 @@ namespace Parsek
                     if (claim == null || !claim.Names(pid, guid)) continue;
                     matched = true;
                     if (double.IsNaN(claim.UT) || claim.UT <= rewindUT) continue;
-                    if (claimExempt != null && claimExempt(pid, guid, claim.RecordingId))
+                    if (claimExempt != null
+                        && (claimExempt(pid, guid, claim.RecordingId)
+                            || (claim.ArrivingRecordingId != null && claimExempt(pid, guid, claim.ArrivingRecordingId))))
                     {
                         claimsExempted++;
                         continue;
@@ -421,7 +428,8 @@ namespace Parsek
             IReadOnlyList<RecordingTree> committedTrees,
             double rewindUT,
             Func<string, bool> claimantSkipped,
-            out int skipped)
+            out int skipped,
+            Func<string, string, bool> joinedFlightClaims = null)
         {
             if (committedTrees == null || double.IsNaN(rewindUT) || double.IsInfinity(rewindUT))
             {
@@ -429,7 +437,7 @@ namespace Parsek
                 return new List<ChangeClaim>();
             }
             return CollectChangeClaimsInWindow(
-                committedTrees, rewindUT, double.PositiveInfinity, claimantSkipped, out skipped);
+                committedTrees, rewindUT, double.PositiveInfinity, claimantSkipped, out skipped, joinedFlightClaims);
         }
 
         /// <summary>
@@ -512,13 +520,18 @@ namespace Parsek
         /// claims at or before the landing UT for the restored-world stale-vessel pass (a
         /// committed dock into a vessel the restored save still holds, todo
         /// REWIND-MIRROR-VESSELS-NOT-REMOVED gap a). A NaN bound collects nothing.
+        /// <paramref name="joinedFlightClaims"/> (claimant id, joined flight id) is asked about a
+        /// skipped claimant: when it answers true for the flight after the dock or board, that flight
+        /// makes the claim (the arriving ship was already under way at the landing and does not play,
+        /// the joined one does and carries the ship).
         /// </summary>
         internal static List<ChangeClaim> CollectChangeClaimsInWindow(
             IReadOnlyList<RecordingTree> committedTrees,
             double afterUT,
             double throughUT,
             Func<string, bool> claimantSkipped,
-            out int skipped)
+            out int skipped,
+            Func<string, string, bool> joinedFlightClaims = null)
         {
             skipped = 0;
             var result = new List<ChangeClaim>();
@@ -534,13 +547,22 @@ namespace Parsek
                     if (bp == null || bp.TargetVesselPersistentId == 0u) continue;
                     if (bp.Type != BranchPointType.Dock && bp.Type != BranchPointType.Board) continue;
                     if (!(bp.UT > afterUT) || !(bp.UT <= throughUT)) continue;
+                    string arriving = null;
                     string claimant = bp.ParentRecordingIds != null && bp.ParentRecordingIds.Count > 0
                         ? bp.ParentRecordingIds[0] : null;
                     if (string.IsNullOrEmpty(claimant)) continue;
                     if (claimantSkipped != null && claimantSkipped(claimant))
                     {
-                        skipped++;
-                        continue;
+                        string joined = joinedFlightClaims == null
+                            ? null
+                            : bp.ChildRecordingIds?.Find(id => !string.IsNullOrEmpty(id) && joinedFlightClaims(claimant, id));
+                        if (joined == null)
+                        {
+                            skipped++;
+                            continue;
+                        }
+                        arriving = claimant;
+                        claimant = joined;
                     }
                     string launchGuid = MissionCrossTreeDock.ResolveClaimLaunchGuid(
                         tree, bp.TargetVesselPersistentId, bp.TargetVesselGuid);
@@ -550,6 +572,7 @@ namespace Parsek
                         LaunchGuid = launchGuid,
                         UT = bp.UT,
                         RecordingId = claimant,
+                        ArrivingRecordingId = arriving,
                         Kind = bp.Type == BranchPointType.Dock ? "dock" : "board",
                         MergedSnapshots = VesselLaunchIdentity.NormalizeGuid(launchGuid) == null
                             ? CollectMergedSnapshots(tree, bp) : null,

@@ -176,7 +176,8 @@ namespace Parsek.Tests
                 world, null, roots, AdjustedUT, includeChains: false, changeClaims: out _).FutureEntries;
         }
 
-        private void AssertHeldUntilTheDock(List<uint> pidsInSave, uint pid, string guid, uint rootUid = 0u)
+        private void AssertHeldUntilTheDock(
+            List<uint> pidsInSave, uint pid, string guid, uint rootUid = 0u, string claimedBy = "D")
         {
             Assert.Contains(pid, pidsInSave);
             Assert.DoesNotContain(DepotPid, pidsInSave);
@@ -188,7 +189,7 @@ namespace Parsek.Tests
             ReFlyHoldEntry hold = Assert.Single(HoldFinds(pid, guid, rootUid));
             Assert.Equal(ReFlyInvokeHold.EvidenceChanges, hold.Evidence);
             Assert.Equal(DockUT, hold.FirstClaimUT, 6);
-            Assert.Equal("D", hold.RecordingId);
+            Assert.Equal(claimedBy, hold.RecordingId);
         }
 
         private void AssertStripped(List<uint> pidsInSave, uint pid = LabPid)
@@ -365,16 +366,40 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("docks and boardings ahead of the landing: claims=0 skipped=1"));
         }
 
-        [Fact]
-        public void DockingFlightThatDoesNotReplay_ClaimsNothing()
+        [Theory]
+        [InlineData(TerminalState.Orbiting)]
+        [InlineData(TerminalState.Destroyed)]
+        public void DockingFlightUnderWayAtTheLanding_TheJoinedFlightClaimsTheShip(TerminalState ending)
         {
-            // The docking flight began before the landing and is history. A known limit (todo
-            // DOCKED-TO-SHIP-GONE-AFTER-REWIND, "Left"): the strip does not count its dock. HoldFinds asks
-            // the change claims alone; the load's scan also reads the ghost chains, which do have it.
+            // The docking flight began before the landing and does not play again; the joined one does.
+            // The strip did not count such a dock and took the lab, which was in no scene until then.
+            Commit(Build(depotStart: 900.0, joinedEnding: ending));
+            AssertHeldUntilTheDock(Rewind(WriteSave()), LabPid, LabGuid, claimedBy: "C");
+        }
+
+        [Fact]
+        public void TheJoinedFlightsClaim_StaysTiedToTheArrivingFlight()
+        {
+            // A launch the player took back is known by the arriving flight's id.
             Commit(Build(depotStart: 900.0));
-            Rewind(WriteSave());
-            Assert.Empty(RewindContext.RewindSaveInventory.LeftForHold);
-            Assert.Empty(HoldFinds(LabPid, LabGuid));
+            List<ReFlyInvokeHold.ChangeClaim> claims = ReFlyInvokeHold.CollectChangeClaims(
+                RecordingStore.CommittedTrees, AdjustedUT, id => id == "D", out int skipped, (claimant, joined) => joined == "C");
+            ReFlyInvokeHold.ChangeClaim claim = Assert.Single(claims);
+            Assert.Equal(("C", "D", 0), (claim.RecordingId, claim.ArrivingRecordingId, skipped));
+
+            Assert.Empty(ReFlyInvokeHold.CollectChangeClaims(
+                RecordingStore.CommittedTrees, AdjustedUT, id => id == "D", out skipped));
+            Assert.Equal(1, skipped);
+        }
+
+        [Fact]
+        public void AReplacedDockingFlightUnderWay_ClaimsNothing_ThoughTheJoinedFlightIsStillListed()
+        {
+            Timeline t = Build(depotStart: 900.0);
+            Commit(t);
+            RewindSpawnScope.RewindSaveInventory inventory = ReadInventory(WriteSave());
+            Assert.NotEmpty(ScopeWith(inventory, new List<Recording> { t.Lab, t.Depot, t.Joined }).WaitingShips);
+            Assert.Empty(ScopeWith(inventory, new List<Recording> { t.Lab, t.Joined }).WaitingShips);
         }
 
         private static RewindSpawnScope.RewindSaveInventory ReadInventory(string sfs)
