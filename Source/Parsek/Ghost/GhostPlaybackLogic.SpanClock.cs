@@ -1422,8 +1422,8 @@ namespace Parsek
             /// <summary>The vessels the loop that draws recording <paramref name="recordingId"/> of
             /// <paramref name="committed"/> has as recorded, wherever the real ones are
             /// (<see cref="LoopUnit.StationsAsRecorded"/>): none of ITS ghosts is placed beside a real one. Another
-            /// flight to the same station has its own answer, and so has the run of a flight that is still being finished at
-            /// <paramref name="currentUT"/>. Null for none.</summary>
+            /// flight to the same station has its own answer, and so has each ship of one flight (its row's id) and a run that is
+            /// still being finished at <paramref name="currentUT"/>. Null for none.</summary>
             internal uint[] StationsAsRecordedFor(string recordingId, IReadOnlyList<IPlaybackTrajectory> committed, double currentUT)
             {
                 if (string.IsNullOrEmpty(recordingId) || committed == null)

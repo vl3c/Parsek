@@ -756,6 +756,50 @@ namespace Parsek.Tests.LoopRules
             Assert.True(AsRecorded(UT(again.DockedHoldEndUT) + 5.0), "leaving its replay");
         }
 
+        // catches: a ship at the real station that is drawn beside the recorded one, because the ship that left before it docked with
+        // its replay the second time and is still on its trip: every ship was given the answer of the first.
+        [Fact]
+        public void AStationPushedBetweenTwoDocksOfOneShip_IsTheRealOneForTheNextShip()
+        {
+            LoopFlight f = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, new[]
+            {
+                Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Station("D", "Duna", 100e3), Stop.Station("E", "Duna", 200e3), Stop.Again("D"),
+                Stop.Ground("Duna", waitSeconds: 2e7), Stop.Ground("Kerbin"),
+            }), false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            LoopStationApproachPlan first = f.Unit.StationApproach, again = first.Next;
+            while (again.StationPid != first.StationPid)
+                again = again.Next;
+            double leaves = LaunchTable.First(f.Unit, 2)[1].UT + 10.0;
+            Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(f.Unit, leaves, first.DockedHoldEndUT, out double from)
+                & GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(f.Unit, leaves, again.SectionStartUT - 10.0, out double to));
+            double now = LookAt(f, 0.5 * (from + to));
+            PushAll(now, 4.9);
+
+            GhostPlaybackLogic.LoopUnitSet BuiltAt(double ut)
+            {
+                world.ClockUT = f.NowUT = world.BuildUT = ut;
+                return MissionLoopUnitBuilder.Build(new List<Mission> { f.Mission }, f.Trees, f.Committed, 30.0, world.Bodies);
+            }
+            bool AsRecorded(GhostPlaybackLogic.LoopUnitSet units, int owner, double ut)
+                => ParsekFlight.StationsAsRecordedFor(units, PlaybackRows.All[units.UnitsByOwner[owner].MemberIndices.Last()].RecordingId, ut)
+                    ?.Contains(first.StationPid) == true;
+
+            GhostPlaybackLogic.LoopUnitSet set = BuiltAt(now);
+            int next = 0;
+            foreach (int owner in set.UnitsByOwner.Keys.Where(o => o != f.Unit.OwnerIndex).ToList())
+                foreach (double undock in new[] { first.DockedHoldEndUT, again.DockedHoldEndUT })
+                    for (double look = now; look < now + 4e7; look += 1e6)
+                        if (GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(set.UnitsByOwner[owner].At(look), look, undock + 5.0, out double at) && at > to
+                            && AsRecorded(BuiltAt(at), f.Unit.OwnerIndex, at))
+                        {
+                            Assert.False(AsRecorded(BuiltAt(at), owner, at), "ship " + owner + " at " + at.ToString("F0"));
+                            next++;
+                            break;
+                        }
+            Assert.True(next >= 2, "no other ship at the station while the first is still on its trip");
+        }
+
         // catches: a watched ship that is lost at its second undock from the replay of one station: the rows after that dock are
         // hidden for the first one too.
         [Theory]

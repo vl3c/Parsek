@@ -489,6 +489,9 @@ namespace Parsek.Tests.LoopRules
             ref ProbeGhost g, IPlaybackTrajectory drawn, double live, StartStationPhase startStation, GhostPlaybackState state)
         {
             Recording rec = committed[g.Member];
+            // ParsekFlight.IsReadAsRecorded: a station the loop flies to as recorded is no live one for it.
+            uint[] asRecorded = units.StationsAsRecordedFor(rec.RecordingId, committed, live);
+            bool InPlace(Recording station) => asRecorded?.Contains(station.VesselPersistentId) != true;
             // An aimed arc round the Sun has no sections: what was flown beside another ship there is on the arc.
             if (!(ReaimedTrajectory.DrawnSourceAt(drawn, g.ReplayUT)?.TrackSections?.Count > 0))
                 return false;
@@ -537,9 +540,6 @@ namespace Parsek.Tests.LoopRules
         private static bool ReadsItOverTheGround(IPlaybackTrajectory drawn, int section)
             => drawn?.TrackSections != null && section < drawn.TrackSections.Count
                 && drawn.TrackSections[section].referenceFrame != ReferenceFrame.Relative;
-
-        // ParsekFlight.IsReadAsRecorded: a station the loop flies to as recorded is no live one for it.
-        private bool InPlace(Recording station) => unit.StationsAsRecorded?.Contains(station.VesselPersistentId) != true;
 
         // A base turns with its ground.
         private Quaternion AttitudeOf(uint station, double live)
