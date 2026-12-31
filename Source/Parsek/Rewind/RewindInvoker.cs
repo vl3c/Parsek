@@ -117,11 +117,13 @@ namespace Parsek
         /// </para>
         /// <para>
         /// The running game is saved first (<see cref="ReFlyReturnSave"/>), so a Re-Fly that fails
-        /// after the load goes back to it. A Restart passes <paramref name="keepReturnSave"/> false:
-        /// its running game is the cancelled attempt's, which is no game to go back to.
+        /// after the load goes back to it. A Restart passes <paramref name="saveRunningGame"/> false:
+        /// its running game is the cancelled attempt's, so it goes back to the game its Re-Fly was
+        /// clicked in, which <see cref="ReFlyReturnSave.TakeBackForRestart"/> holds ready, and sees
+        /// to that itself when nothing was started.
         /// </para>
         /// </summary>
-        internal static void StartInvoke(RewindPoint rp, ChildSlot selected, bool keepReturnSave = true)
+        internal static void StartInvoke(RewindPoint rp, ChildSlot selected, bool saveRunningGame = true)
         {
             if (rp == null)
             {
@@ -171,14 +173,13 @@ namespace Parsek
                 $"Re-Fly (Rewind-to-Separation) StartInvoke: sess={sessionId} rp={rp.RewindPointId} " +
                 $"slot={selected.SlotIndex}. Re-fly from a RewindPoint, NOT a plain Rewind-to-Launch");
 
-            if (keepReturnSave)
+            if (saveRunningGame)
                 ReFlyReturnSave.Write(sessionId);
-            else
-                ReFlyReturnSave.Drop("a Restart keeps none");
             LoadRewindPoint(rp, selected, sessionId);
             if (!RewindInvokeContext.Pending)
             {
-                ReFlyReturnSave.Drop("the Re-Fly did not start");
+                if (saveRunningGame)
+                    ReFlyReturnSave.Drop("the Re-Fly did not start");
                 TakeAutomationShipMissingFault();
             }
         }

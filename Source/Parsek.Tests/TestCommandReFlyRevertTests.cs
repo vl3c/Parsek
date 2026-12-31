@@ -44,6 +44,21 @@ namespace Parsek.Tests
 
         // ----- dispatch -----
 
+        // reflyFault= arms the ship-missing fault for a Retry only (lane RF-48).
+        [Theory]
+        [InlineData(null, ReFlyRevertChoice.Discard, true, false)]
+        [InlineData(null, ReFlyRevertChoice.Retry, true, false)]
+        [InlineData("ship-missing", ReFlyRevertChoice.Retry, true, true)]
+        [InlineData("ship-missing", ReFlyRevertChoice.Discard, false, true)]
+        [InlineData("ship-missing", ReFlyRevertChoice.Cancel, false, true)]
+        [InlineData("Ship-Missing", ReFlyRevertChoice.Retry, false, false)]
+        [InlineData("", ReFlyRevertChoice.Retry, false, false)]
+        internal void TryParseFault_OnlyARetryCanFail(string raw, ReFlyRevertChoice choice, bool ok, bool shipMissing)
+        {
+            Assert.Equal(ok, TestCommandReFlyRevert.TryParseFault(raw, choice, out bool parsed));
+            Assert.Equal(shipMissing, parsed);
+        }
+
         [Fact]
         public void Dispatch_InFlight_Executes()
         {

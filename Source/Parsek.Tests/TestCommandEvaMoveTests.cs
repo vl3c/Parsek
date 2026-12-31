@@ -38,6 +38,17 @@ namespace Parsek.Tests
             Assert.Equal(expected, lamp);
         }
 
+        [Theory]
+        [InlineData(null, null, null)]
+        [InlineData("on", true, null)]
+        [InlineData("off", false, null)]
+        [InlineData("False", null, "evamove-helmet-invalid")]
+        public void Parse_Helmet(string raw, bool? expected, string reason)
+        {
+            Assert.Equal(reason, TestCommandEvaMove.TryParseHelmet(raw, out bool? helmet));
+            Assert.Equal(expected, helmet);
+        }
+
         [Fact]
         public void Parse_WalkForward_StowDefaultsFalse()
         {
@@ -276,11 +287,12 @@ namespace Parsek.Tests
         {
             Assert.Equal(new[] { TestCommandEvaMove.ModeInvalidReason, TestCommandEvaMove.DirInvalidReason,
                 TestCommandEvaMove.SecondsInvalidReason, TestCommandEvaMove.StowInvalidReason,
-                TestCommandEvaMove.LampInvalidReason },
+                TestCommandEvaMove.LampInvalidReason, TestCommandEvaMove.HelmetInvalidReason },
                 TestCommandEvaMove.ArgReasons);
             Assert.Equal(new[] { TestCommandEvaMove.NotEvaReason, TestCommandEvaMove.NoJetpackReason,
                 TestCommandEvaMove.NoFuelReason, TestCommandEvaMove.RagdollReason,
-                TestCommandEvaMove.NotOnGroundReason, TestCommandEvaMove.PackRefusedReason },
+                TestCommandEvaMove.NotOnGroundReason, TestCommandEvaMove.PackRefusedReason,
+                TestCommandEvaMove.HelmetRefusedReason },
                 TestCommandEvaMove.Reasons);
             Assert.Equal(new[] { TestCommandEvaMove.ThrewReason, TestCommandEvaMove.KerbalLostReason,
                 TestCommandEvaMove.RagdolledReason, TestCommandEvaMove.NoEffectReason,

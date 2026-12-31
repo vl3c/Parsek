@@ -1179,12 +1179,66 @@ namespace Parsek.Tests
                 && l.Contains(nextIsRelative ? "offsetToo=true" : "offsetToo=false"));
         }
 
-        // No body-fixed sample at all on one side: there is no neighbour to blend from, the cut is
-        // refused and the recording stays as it was.
+        // The cut falls a few hundredths before the edge, past the section's only sample (measured in
+        // lane SWL-4: one sample at 357.23, the cut at 357.75, the next section from 357.79).
+        // catches: a kept piece of one sample and no length, which is never drawn.
         [Theory]
-        [InlineData(100.25, "head-half bodyFixedFrames")]
-        [InlineData(102.75, "tail-half bodyFixedFrames")]
-        public void SplitAtUT_NoBodyFixedSampleOnOneSide_ReturnsNullAndChangesNothing(double cutUT, string half)
+        [InlineData(true)]
+        [InlineData(false)]
+        public void SplitAtUT_JustBeforeASectionEdge_ClosesAOneSampleHead(bool nextIsRelative)
+        {
+            Recording rec = ParentAnchoredPiece("rec-near-edge", 100.56, 100.0);
+            Recording rest = ParentAnchoredPiece("rest", 103.0, 100.56, 102.0, 103.0);
+            TrackSection next = rest.TrackSections[0];
+            next.startUT = 100.56;
+            if (!nextIsRelative)
+            {
+                next.referenceFrame = ReferenceFrame.Absolute;
+                next.anchorRecordingId = null;
+                next.frames = next.bodyFixedFrames;
+                next.bodyFixedFrames = null;
+            }
+            rec.TrackSections.Add(next);
+            rec.Points.AddRange(next.frames);
+
+            Recording tip = RecordingOptimizer.SplitAtUT(rec, 100.5);
+
+            Assert.NotNull(tip);
+            TrackSection head = Assert.Single(rec.TrackSections);
+            Assert.Equal(new[] { 100.0, 100.5 }, head.bodyFixedFrames.ConvertAll(f => f.ut));
+            Assert.Equal(nextIsRelative ? 2 : 1, head.frames.Count);
+            Assert.Equal(100.0, rec.StartUT);
+            Assert.Equal(100.5, rec.EndUT, 9);
+            Assert.True(rec.TryGetActualTrajectoryBounds(out _, out double actualEnd));
+            Assert.Equal(100.5, actualEnd, 9);
+            Assert.Equal(103.0, tip.EndUT);
+            Assert.Contains(logLines, l => l.Contains("[Optimizer]")
+                && l.Contains("closed the one-sample head of rec-near-edge"));
+        }
+
+        // A next section that starts after a gap is no neighbour: the way across it is unknown.
+        [Fact]
+        public void SplitAtUT_JustBeforeAnEdgeWithAGapAfterIt_AddsNoSample()
+        {
+            Recording rec = ParentAnchoredPiece("rec-gap", 100.56, 100.0);
+            Recording rest = ParentAnchoredPiece("rest", 203.0, 201.0, 202.0, 203.0);
+            TrackSection next = rest.TrackSections[0];
+            next.startUT = 201.0;
+            rec.TrackSections.Add(next);
+            rec.Points.AddRange(next.frames);
+
+            Recording tip = RecordingOptimizer.SplitAtUT(rec, 100.5);
+
+            Assert.NotNull(tip);
+            Assert.Single(Assert.Single(rec.TrackSections).bodyFixedFrames);
+        }
+
+        // No body-fixed sample at all on one side: each half keeps the samples it has, nothing is
+        // made up. catches: the cut refused, which left the old flight whole beside a Re-Fly's new one.
+        [Theory]
+        [InlineData(100.25, 0, 2)]
+        [InlineData(102.75, 2, 0)]
+        public void SplitAtUT_NoBodyFixedSampleOnOneSide_IsStillCut(double cutUT, int headBodyFixed, int tailBodyFixed)
         {
             Recording rec = ParentAnchoredPiece("rec-no-neighbour", 103.0, 100.0, 101.0, 102.0, 103.0);
             TrackSection section = rec.TrackSections[0];
@@ -1193,163 +1247,152 @@ namespace Parsek.Tests
 
             Recording tip = RecordingOptimizer.SplitAtUT(rec, cutUT);
 
-            Assert.Null(tip);
-            Assert.Contains(logLines, l => l.Contains("[Optimizer]")
-                && l.Contains("v13 debris contract") && l.Contains(half) && l.Contains("rec-no-neighbour"));
-            TrackSection kept = Assert.Single(rec.TrackSections);
-            Assert.Equal(103.0, kept.endUT);
-            Assert.Equal(new[] { 100.0, 101.0, 102.0, 103.0 }, kept.frames.ConvertAll(f => f.ut));
-            Assert.Equal(new[] { 101.0, 102.0 }, kept.bodyFixedFrames.ConvertAll(f => f.ut));
-            Assert.Equal(4, rec.Points.Count);
+            Assert.NotNull(tip);
+            TrackSection head = Assert.Single(rec.TrackSections);
+            TrackSection tail = Assert.Single(tip.TrackSections);
+            Assert.Equal(cutUT, head.endUT);
+            Assert.Equal(cutUT, tail.startUT);
+            Assert.Equal(headBodyFixed, head.bodyFixedFrames.Count);
+            Assert.Equal(tailBodyFixed, tail.bodyFixedFrames.Count);
+            Assert.All(head.frames, f => Assert.True(f.ut <= cutUT));
+            Assert.All(tail.frames, f => Assert.True(f.ut >= cutUT));
+            Assert.Equal(4, head.frames.Count + tail.frames.Count);
+            Assert.All(rec.Points, pt => Assert.True(pt.ut <= cutUT));
+            Assert.Contains(logLines, l => l.Contains("[Optimizer]") && l.Contains("added no sample on the cut")
+                && l.Contains("rec-no-neighbour")
+                && l.Contains($"body-fixed samples head={headBodyFixed} tail={tailBodyFixed}"));
+        }
+
+        // A section that starts before its first sample gives nothing to the first half.
+        [Fact]
+        public void SplitAtUT_NoSampleBeforeTheCutInTheSection_TheSectionGoesToTheTail()
+        {
+            Recording rec = ParentAnchoredPiece("rec-late-section", 100.0, 98.0, 99.0, 100.0);
+            Recording rest = ParentAnchoredPiece("rest", 103.0, 101.0, 102.0, 103.0);
+            TrackSection next = rest.TrackSections[0];
+            next.startUT = 100.0;
+            rec.TrackSections.Add(next);
+            rec.Points.AddRange(next.frames);
+
+            Recording tip = RecordingOptimizer.SplitAtUT(rec, 100.5);
+
+            Assert.NotNull(tip);
+            Assert.Equal(100.0, Assert.Single(rec.TrackSections).endUT);
+            Assert.Equal(100.5, Assert.Single(tip.TrackSections).startUT);
+            Assert.Equal(new[] { 101.0, 102.0, 103.0 }, tip.TrackSections[0].frames.ConvertAll(f => f.ut));
         }
 
         #endregion
 
-        #region Defensive guards (Pass 2 review Opus-H1 / Opus-H2)
+        #region Past the sections, and the one refusal
 
-        [Fact]
-        public void SplitAtUT_SplitUTPastAllSectionStartUTs_ReturnsNullWithoutCrash()
+        private static TrackSection AbsoluteSection(double startUT, double endUT, params double[] uts)
         {
-            // Pass 2 review Opus-H1: the prior gap-fallback fell through with
-            // sectionIndex = TrackSections.Count, which SplitAtSection's first
-            // line dereferenced as `original.TrackSections[Count].startUT` -
-            // ArgumentOutOfRangeException. The fix returns null with a Warn
-            // so callers (the splitter) fall back to whole-recording supersede
-            // instead of the merge crashing.
-            //
-            // Fixture: recording's flat Points extend to UT 53 but the only
-            // TrackSection covers [8..30]. splitUT=40 satisfies the
-            // strict-span pre-condition (8 < 40 < 53) but no TrackSection
-            // straddles or follows it.
-            var rec = new Recording { RecordingId = "rec-no-section-after-splitUT" };
-            rec.Points.Add(PointAt(8.0));
-            rec.Points.Add(PointAt(20.0));
-            rec.Points.Add(PointAt(30.0));
-            rec.Points.Add(PointAt(53.0));
-            rec.TrackSections.Add(new TrackSection
+            return new TrackSection
             {
                 environment = SegmentEnvironment.Atmospheric,
                 referenceFrame = ReferenceFrame.Absolute,
-                startUT = 8.0,
-                endUT = 30.0,
+                startUT = startUT,
+                endUT = endUT,
                 sampleRateHz = 1f,
                 minAltitude = float.NaN,
                 maxAltitude = float.NaN,
-                frames = new List<TrajectoryPoint>
-                {
-                    PointAt(8.0), PointAt(30.0),
-                },
-            });
-            rec.ExplicitStartUT = 8.0;
-            rec.ExplicitEndUT = 53.0;
+                frames = new List<double>(uts).ConvertAll(ut => PointAt(ut)),
+            };
+        }
 
-            int sectionCountBefore = rec.TrackSections.Count;
-            double sectionEndUtBefore = rec.TrackSections[0].endUT;
-            int pointsCountBefore = rec.Points.Count;
+        // The recording goes on past its last section: flat samples, or the coast predicted for an
+        // unfinished flight. catches: the cut refused for want of a section to anchor it.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void SplitAtUT_PastTheLastSection_CutsWhatLiesThere(bool predictedTail)
+        {
+            var rec = new Recording { RecordingId = "rec-past-sections", TerminalStateValue = TerminalState.Orbiting };
+            rec.Points.AddRange(new[] { PointAt(8.0), PointAt(20.0), PointAt(30.0) });
+            rec.TrackSections.Add(AbsoluteSection(8.0, 30.0, 8.0, 20.0, 30.0));
+            if (predictedTail)
+                rec.OrbitSegments.Add(new OrbitSegment
+                {
+                    startUT = 30.0, endUT = 53.0, bodyName = "Kerbin", semiMajorAxis = 700_000.0,
+                    eccentricity = 0.1, isPredicted = true,
+                });
+            else
+                rec.Points.AddRange(new[] { PointAt(36.0), PointAt(53.0) });
 
             Recording tip = RecordingOptimizer.SplitAtUT(rec, 40.0);
 
-            Assert.Null(tip);
+            Assert.NotNull(tip);
+            Assert.Equal(30.0, Assert.Single(rec.TrackSections).endUT);
+            Assert.Empty(tip.TrackSections);
+            Assert.Equal(TerminalState.Orbiting, tip.TerminalStateValue);
+            Assert.Null(rec.TerminalStateValue);
+            Assert.Equal(8.0, rec.StartUT);
+            Assert.Equal(40.0, rec.EndUT);
+            Assert.Equal(40.0, tip.StartUT);
+            Assert.Equal(53.0, tip.EndUT);
+            if (predictedTail)
+            {
+                Assert.Equal(40.0, Assert.Single(rec.OrbitSegments).endUT);
+                Assert.Equal(40.0, Assert.Single(tip.OrbitSegments).startUT);
+                Assert.Equal(3, rec.Points.Count);
+            }
+            else
+            {
+                Assert.Equal(new[] { 8.0, 20.0, 30.0, 36.0, 40.0 }, rec.Points.ConvertAll(q => q.ut));
+                Assert.Equal(new[] { 40.0, 53.0 }, tip.Points.ConvertAll(q => q.ut));
+            }
             Assert.Contains(logLines, l => l.Contains("[Optimizer]")
-                && l.Contains("defensive guard")
-                && l.Contains("past every")
-                && l.Contains("rec-no-section-after-splitUT"));
-
-            // Byte-identical contract: no mutation since neither Ensure (no
-            // OrbitSegments) nor the synthetic-insert path ran.
-            Assert.Equal(sectionCountBefore, rec.TrackSections.Count);
-            Assert.Equal(sectionEndUtBefore, rec.TrackSections[0].endUT);
-            Assert.Equal(pointsCountBefore, rec.Points.Count);
+                && l.Contains("no section of rec-past-sections reaches splitUT=40.00"));
         }
 
+        // Old alpha recordings can have no sections at all.
         [Fact]
-        public void SplitAtUT_NullTrackSectionsList_ReturnsNullWithoutCrash()
+        public void SplitAtUT_NoSectionList_CutsTheFlatSamples()
         {
-            // Pass 2 review Opus-H1: structurally pathological but the prior
-            // code would have crashed with NullReferenceException (or
-            // ArgumentOutOfRangeException on SplitAtSection's index-0 read of
-            // a null list).
             var rec = new Recording { RecordingId = "rec-null-sections" };
             rec.Points.Add(PointAt(8.0));
             rec.Points.Add(PointAt(53.0));
             rec.TrackSections = null;
-            rec.ExplicitStartUT = 8.0;
-            rec.ExplicitEndUT = 53.0;
 
             Recording tip = RecordingOptimizer.SplitAtUT(rec, 34.0);
 
-            Assert.Null(tip);
-            Assert.Contains(logLines, l => l.Contains("[Optimizer]")
-                && l.Contains("defensive guard")
-                && l.Contains("null TrackSections"));
-            Assert.Null(rec.TrackSections);
-            Assert.Equal(2, rec.Points.Count);
+            Assert.NotNull(tip);
+            Assert.Equal(new[] { 8.0, 34.0 }, rec.Points.ConvertAll(q => q.ut));
+            Assert.Equal(new[] { 34.0, 53.0 }, tip.Points.ConvertAll(q => q.ut));
+            Assert.Empty(rec.TrackSections);
+            Assert.Empty(tip.TrackSections);
         }
 
+        // The one shape that is refused, and the promise that a refusal changes nothing: the
+        // recording's bounds reach before the cut, but no sample or orbit does. The orbit makes the
+        // checkpoint pass add a section first, which the refusal has to take back.
         [Fact]
-        public void SplitAtUT_EnsureMutatedThenGapFallbackHits_RestoresPreEnsureState()
+        public void SplitAtUT_NothingRecordedBeforeTheCut_ReturnsNullAndRestoresTheSections()
         {
-            // Pass 2 review Opus-H2: when Ensure has run + mutated (added a
-            // checkpoint section from a top-level OrbitSegment) AND a
-            // downstream guard returns null (here: the Opus-H1 past-every-
-            // startUT case), the byte-identical contract requires the
-            // checkpoint section + CachedStats / OrbitSegments to be
-            // restored.
-            //
-            // Fixture: recording has one TrackSection at [8..30], one
-            // top-level OrbitSegment at [5..7] that Ensure will materialize
-            // into a checkpoint TrackSection. After Ensure, TrackSections
-            // are [checkpoint[5..7], section[8..30]] (sorted). splitUT=40
-            // is past every TrackSection startUT → Opus-H1 null return →
-            // restore must run.
-            var rec = new Recording { RecordingId = "rec-ensure-then-gap" };
-            rec.Points.Add(PointAt(8.0));
-            rec.Points.Add(PointAt(53.0));
-            rec.TrackSections.Add(new TrackSection
-            {
-                environment = SegmentEnvironment.Atmospheric,
-                referenceFrame = ReferenceFrame.Absolute,
-                startUT = 8.0,
-                endUT = 30.0,
-                sampleRateHz = 1f,
-                minAltitude = float.NaN,
-                maxAltitude = float.NaN,
-                frames = new List<TrajectoryPoint> { PointAt(8.0), PointAt(30.0) },
-            });
+            var rec = new Recording { RecordingId = "rec-nothing-before" };
+            rec.Points.AddRange(new[] { PointAt(101.0), PointAt(110.0) });
+            rec.TrackSections.Add(AbsoluteSection(100.0, 110.0, 101.0, 110.0));
             rec.OrbitSegments.Add(new OrbitSegment
             {
-                startUT = 5.0,
-                endUT = 7.0,
-                bodyName = "Kerbin",
-                semiMajorAxis = 700_000.0,
-                eccentricity = 0.1,
-                inclination = 0.5,
-                isPredicted = false,
+                startUT = 120.0, endUT = 130.0, bodyName = "Kerbin", semiMajorAxis = 700_000.0,
+                eccentricity = 0.1, inclination = 0.5, isPredicted = false,
             });
-            rec.ExplicitStartUT = 8.0;
-            rec.ExplicitEndUT = 53.0;
+            rec.ExplicitStartUT = 100.0;
+            rec.ExplicitEndUT = 130.0;
 
-            int trackSectionsBefore = rec.TrackSections.Count;
-            int orbitSegmentsBefore = rec.OrbitSegments.Count;
-            // CachedStats is null by default - no pre-existing cache to restore.
-
-            Recording tip = RecordingOptimizer.SplitAtUT(rec, 40.0);
+            Recording tip = RecordingOptimizer.SplitAtUT(rec, 100.5);
 
             Assert.Null(tip);
-            Assert.Contains(logLines, l => l.Contains("[Optimizer]")
-                && l.Contains("defensive guard"));
-            // The restoration log fires only when ensureStats.Changed was true.
-            // The orbit at [5..7] is non-overlapping with section [8..30], so
-            // Ensure adds a checkpoint section -> stats.Changed = true ->
-            // restoration fires.
-            Assert.Contains(logLines, l => l.Contains("[Optimizer]")
-                && l.Contains("restored pre-Ensure snapshot"));
-
-            // Byte-identical: track sections + orbit segments back to
-            // pre-Ensure counts.
-            Assert.Equal(trackSectionsBefore, rec.TrackSections.Count);
-            Assert.Equal(orbitSegmentsBefore, rec.OrbitSegments.Count);
-            Assert.Equal(30.0, rec.TrackSections[0].endUT);
+            Assert.Contains(logLines, l => l.Contains("[WARN][Optimizer]")
+                && l.Contains("nothing recorded in rec-nothing-before before splitUT=100.50"));
+            Assert.Contains(logLines, l => l.Contains("[Optimizer]") && l.Contains("restored pre-Ensure snapshot"));
+            TrackSection kept = Assert.Single(rec.TrackSections);
+            Assert.Equal(100.0, kept.startUT);
+            Assert.Equal(110.0, kept.endUT);
+            Assert.Equal(new[] { 101.0, 110.0 }, kept.frames.ConvertAll(f => f.ut));
+            Assert.Single(rec.OrbitSegments);
+            Assert.Equal(2, rec.Points.Count);
         }
 
         #endregion

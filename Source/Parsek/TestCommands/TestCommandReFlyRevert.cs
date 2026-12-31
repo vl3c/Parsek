@@ -121,7 +121,9 @@ namespace Parsek.TestCommands
     /// cannot reach.</para>
     ///
     /// <para>Grammar: <c>cmd=ReFlyRevert choice=discard|retry|cancel
-    /// target=launch|prelaunch</c>, issued in FLIGHT with a live Re-Fly session. TWO-PHASE,
+    /// target=launch|prelaunch [reflyFault=ship-missing]</c>, issued in FLIGHT with a live Re-Fly
+    /// session; the fault (<see cref="TestCommandInvokeRewind.FaultKey"/>) goes with
+    /// <c>choice=retry</c> only and makes the restarted Re-Fly fail after its load. TWO-PHASE,
     /// RequiresGameLoaded (the wrong scene is its own typed REJECTED), 300 s.</para>
     /// </summary>
     internal static class TestCommandReFlyRevert
@@ -241,6 +243,14 @@ namespace Parsek.TestCommands
                 case PrelaunchToken: target = RevertTarget.Prelaunch; return null;
                 default: return TargetArgInvalidReason;
             }
+        }
+
+        /// <summary>Parses the optional <c>reflyFault=</c>, fail-closed: absent arms nothing, and
+        /// only a Retry starts a Re-Fly that can fail.</summary>
+        internal static bool TryParseFault(string raw, ReFlyRevertChoice choice, out bool shipMissing)
+        {
+            return TestCommandInvokeRewind.TryParseFault(raw, out shipMissing)
+                && (!shipMissing || choice == ReFlyRevertChoice.Retry);
         }
 
         internal static string ChoiceToken(ReFlyRevertChoice choice)
