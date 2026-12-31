@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **The Missions window opens at your newest mission,** at the end of the list, instead of the
+  oldest at the top. After that it stays where you scroll it. (MISSIONS-OPENS-AT-NEWEST)
 - **A replayed ship's map menu works when stock's "Add Maneuver" menu opens with it:** both stand
   side by side and take clicks. (GHOST-MENU-DEAD-UNDER-ADD-MANEUVER)
 - **REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler are supported:** wheels, walking

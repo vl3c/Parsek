@@ -1209,6 +1209,11 @@ names it and in the expanded `after undock: X left` line (a ship KSP re-pidded a
 the same vessel and keeps its name). Empty state: `No missions recorded yet.`, one sentence in the
 house muted grey (`ParsekUI.GetEmptyStateStyle`, the empty-list voice of every window).
 
+The first time the list is drawn in a scene it stands at its end, on the newest mission, whose
+title bar is at the top of the view when its rows do not all fit (owner request 2026-12-31,
+`OpenAtLastBlock`, todo MISSIONS-OPENS-AT-NEWEST). After that the scroll is the player's, also
+over a close and a reopen; a Go to that opens the window wins. The Recordings tab opens at its top.
+
 Only the rows in view are drawn, with an empty space of the exact height for the rest
 (`VisibleRowWindow`, 2026-12-26); a GUI tree dump still lists every row. A new row method asks
 `BeginRow` first and ends with `EndRow` (gate `VisibleRowWindowTests`). The Recordings tab, the
