@@ -564,10 +564,13 @@ namespace Parsek
         /// the crew live on in that ship); it spawns nothing and takes no stock-held stamp. A
         /// recording whose vessel the replay spawned is skipped, as in <see cref="Decide"/>, and
         /// so is the crash of a linked old tip, whose ending is commit evidence only.
-        /// Returns the number stamped; one Info line when any was.
+        /// Returns the number stamped; one Info line when any was. Every crash stamped is added to
+        /// <paramref name="crashesCalledOff"/>: what the rows, the crew and the reconciler read from
+        /// it changed with no change of the committed list, so the caller bumps the store's version.
         /// </summary>
         internal static int NoteMergedAway(
-            IEnumerable<Recording> recordings, string guid, double ut, string how, string intoVesselName)
+            IEnumerable<Recording> recordings, string guid, double ut, string how, string intoVesselName,
+            ICollection<Recording> crashesCalledOff = null)
         {
             string key = VesselLaunchIdentity.NormalizeGuid(guid);
             if (recordings == null || key == null || !IsFinite(ut))
@@ -584,17 +587,16 @@ namespace Parsek
                 if (!crash && !IsStockFatePrediction(rec))
                     continue;
                 if (crash)
+                {
                     crashes++;
+                    crashesCalledOff?.Add(rec);
+                }
                 else
                     NoteStockHeld(rec, ut);
                 rec.MergedAwayUT = ut;
                 stamped++;
                 firstId = firstId ?? rec.RecordingId;
             }
-            // The committed list did not change, but what its rows, its crew and the reconciler's
-            // next pass read from it did.
-            if (crashes > 0)
-                RecordingStore.BumpStateVersion();
             if (stamped > 0)
                 ParsekLog.Info(LogTag,
                     $"Vessel of a predicted ending merged into another ship: guid={key} how={how ?? "(none)"} " +
@@ -644,7 +646,8 @@ namespace Parsek
         /// stock state the game no longer holds, so it is cleared (the replay then spawns the
         /// vessel at its touchdown as for any recording of the future). Returns the number
         /// cleared; one Info line when any was. Every predicted crash whose merge stamp went is
-        /// added to <paramref name="crashesAgain"/>: it counts again, and so do its deaths.
+        /// added to <paramref name="crashesAgain"/>: it counts again, and so do its deaths
+        /// (the caller bumps the store's version).
         /// </summary>
         internal static int ForgetStockHeldAfterTimeTravel(
             IEnumerable<Recording> recordings, double loadedUT, string kind,
@@ -673,8 +676,6 @@ namespace Parsek
                 rec.StockHeldVesselUT = double.NaN;
                 cleared++;
             }
-            if (crashes > 0)
-                RecordingStore.BumpStateVersion();
             if (cleared > 0 || unmerged > 0)
                 ParsekLog.Info(LogTag,
                     $"Time-travel load kind={kind ?? "(none)"} loadedUT={FormatUT(loadedUT)}: cleared " +

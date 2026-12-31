@@ -25,6 +25,8 @@ namespace Parsek
         public readonly List<string> CrewNames = new List<string>();
         // MissionStructure.SeatOwners of the tree: whose name finds a stand-in's end state.
         public Dictionary<string, Dictionary<string, string>> SeatOwners;
+        // The request's CrewEndStateNow.
+        public Func<Recording, string, KerbalEndState, KerbalEndState> CrewEndStateNow;
         public readonly List<MissionProfileLine> Children = new List<MissionProfileLine>();
         // Docks (and their undocks) another mission recorded onto this line's vessel, in UT
         // order (section 3.2): named, never expanded.
@@ -152,6 +154,7 @@ namespace Parsek
             MissionVesselRow row, MissionProfileLine line, ref MissionProfileLineTally tally)
         {
             line.SeatOwners = structure.SeatOwners;
+            line.CrewEndStateNow = req.CrewEndStateNow;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var owners = new List<string>();
             foreach (MissionCompositionNode iv in row.Intervals)

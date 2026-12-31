@@ -739,9 +739,14 @@ class RealTreeHeadlessTests(unittest.TestCase):
         return headless.analyse(index, config, modules or self.modules)
 
     def pure_headless(self, module="Core"):
-        """A headless method of `module` that cannot reach the game and calls nothing in the assembly."""
+        """A headless method of `module` that cannot reach the game and calls nothing in the assembly,
+        with no direct caller in a module that is not headless: a mutant of a method one of those calls
+        makes that caller live too, and the headless callers of the caller are leaks of their own."""
+        outside = {callee for e in self.facts["methods"].values()
+                   if self.index.module(e["type"]) not in self.modules for callee in e["calls"]}
         return min(k for k, e in self.facts["methods"].items()
                    if self.index.module(e["type"]) == module and k not in self.reach and not e["calls"]
+                   and k not in outside
                    and not e["compilerGenerated"] and "abstract" not in e["flags"] and "::.ctor" not in k)
 
     def edited(self, key, **changes):

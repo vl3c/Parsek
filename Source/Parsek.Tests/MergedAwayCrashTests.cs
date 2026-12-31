@@ -146,11 +146,11 @@ namespace Parsek.Tests
             CommitTreeWith(Core(), stage);
             Assert.Equal(KerbalEndState.Dead, RowState());
             string actionId = Rows(GameActionType.KerbalAssignment, StageId)[0].ActionId;
-            int version = RecordingStore.StateVersion;
+            var calledOff = new List<Recording>();
 
             Assert.Equal(1, PredictedTouchdownStockFate.NoteMergedAway(
-                RecordingStore.CommittedRecordings, StageGuid, 250.0, "couple", "Station"));
-            Assert.NotEqual(version, RecordingStore.StateVersion);
+                RecordingStore.CommittedRecordings, StageGuid, 250.0, "couple", "Station", calledOff));
+            Assert.Same(stage, Assert.Single(calledOff));
             Assert.True(PredictedTouchdownStockFate.IsMergedAwayCrash(stage));
             Assert.True(double.IsNaN(stage.StockHeldVesselUT));
             Assert.Contains(logLines, l => l.Contains("merged into another ship") && l.Contains("predictedCrashes=1"));
@@ -279,15 +279,45 @@ namespace Parsek.Tests
             Assert.Null(TimelineRowHover.LaunchEnd(stage));
         }
 
-        // catches: the load putting the stamp away without the crew rows, or before the stamps go
+        // catches: the Mission Profile still calling the crew lost
+        [Fact]
+        public void TheMissionProfile_TakesTheCrewStateOfNow()
+        {
+            Recording stage = PredictedStage();
+            RecordingTree tree = CommitTreeWith(Core(), stage);
+            tree.RootRecordingId = StageId;
+            stage.TrackSections.AddRange(new ProfilePiece("path")
+                .Sec(SegmentEnvironment.ExoBallistic, 100, 160, alt0: 80000, alt1: 90000).Build().TrackSections);
+            Func<string> crewFact = () => MissionProfileBuilder.BuildProfile(new MissionProfileRequest
+            {
+                Tree = tree, BodyFacts = RecordingOptimizer.StockBodyFacts,
+                CrewEndStateNow = KerbalsModule.CrewEndStateNow,
+            }).SummaryFacts.Find(f => f.StartsWith("Crew of Crewed Stage", StringComparison.Ordinal));
+            Assert.Equal("Crew of Crewed Stage: " + Jeb + " (lost)", crewFact());
+            stage.MergedAwayUT = 250.0;
+            Assert.Equal("Crew of Crewed Stage: " + Jeb + " (aboard)", crewFact());
+            string window = SourceScanText.StripCSharpComments(System.IO.File.ReadAllText(System.IO.Path.Combine(
+                ParsekScenarioOnLoadCharacterizationTests.ParsekSourceRoot(), "UI", "StructureListWindowUI.cs")));
+            Assert.Contains("CrewEndStateNow = KerbalsModule.CrewEndStateNow", window);
+        }
+
+        // catches: the load putting the stamp away without the crew rows, or before the stamps go,
+        // and a stamped or cleared crash that no cached row or list hears of
         [Fact]
         public void ATimeTravelLoad_PutsTheCrewRowsBack()
         {
             string text = System.IO.File.ReadAllText(System.IO.Path.Combine(
-                ParsekScenarioOnLoadCharacterizationTests.ParsekSourceRoot(), "Controllers", "ParsekScenario.cs"));
+                ParsekScenarioOnLoadCharacterizationTests.ParsekSourceRoot(), "Controllers", "ParsekScenario.cs"))
+                .Replace("\r\n", "\n");
             int forget = text.IndexOf("PredictedTouchdownStockFate.ForgetStockHeldAfterTimeTravel(", StringComparison.Ordinal);
             int crew = text.IndexOf("LedgerOrchestrator.RederiveCrewRows(crashesAgain", StringComparison.Ordinal);
             Assert.True(forget > 0 && crew > forget);
+            int bump = text.IndexOf("RecordingStore.BumpStateVersion();", forget, StringComparison.Ordinal);
+            Assert.True(bump > forget && bump < crew);
+            int note = text.IndexOf("PredictedTouchdownStockFate.NoteMergedAway(\n", StringComparison.Ordinal);
+            int noteBump = text.IndexOf("RecordingStore.BumpStateVersion();", note, StringComparison.Ordinal);
+            int noteEnd = text.IndexOf("Merged vessel not noted", note, StringComparison.Ordinal);
+            Assert.True(note > 0 && noteBump > note && noteBump < noteEnd);
         }
     }
 }
