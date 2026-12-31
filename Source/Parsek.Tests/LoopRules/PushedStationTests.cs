@@ -370,6 +370,68 @@ namespace Parsek.Tests.LoopRules
             Assert.True(jumps.Meters < 100.0, jumps.Where);
         }
 
+        // On the way out such a ship waits at both of its planet's stations.
+        // catches: the wait at one of them flown on another orbit once that one alone is pushed, or after a save and load.
+        [Theory]
+        [InlineData(true, false, 'A', 0.06)]
+        [InlineData(true, false, 'A', 0.3)]
+        [InlineData(true, true, 'B', 0.5)]
+        [InlineData(false, false, 'B', 0.3)]
+        [InlineData(false, true, 'M', 0.7)]
+        public void OnTheWayOut_AShipThatWaitsAtBoth_StaysWhereItIsWhenOneIsPushed(bool fromThePad, bool route, char pushed, double part)
+        {
+            var stops = new List<Stop> { Stop.Station("A", "Kerbin", 150e3, 5.0), Stop.Station("B", "Kerbin", 300e3, 5.0), Stop.Station("M", "Mun", 50e3) };
+            if (fromThePad)
+                stops.Insert(0, Stop.Ground("Kerbin", -0.0972, -74.5577));
+            LoopFlight f = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, stops.ToArray()), route);
+            Assert.True(f.Refusal == null, f.Refusal);
+            uint pid = world.StationPids.OrderBy(p => p).ElementAt("ABM".IndexOf(pushed));
+            double launchUT = LaunchTable.First(f.Unit, 2)[1].UT;
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(f.Unit, launchUT + 1.0, out double leftUT, out double endUT));
+            double now = leftUT + part * (endUT - leftUT), saved = now + 0.3 * (endUT - now);
+            LookAt(f, now);
+            Dictionary<int, Vector3d> was = ShipsDrawn(f, now);
+            world.BurnStation(pid, now, pushed == 'M' ? 1.0 : 5.0, 0.0, 0.0);
+            Build(f, now);
+            AssertSamePlace(was, ShipsDrawn(f, now), 5.0);
+            world.ClockUT = saved;
+            Build(f, saved);
+            was = ShipsDrawn(f, saved);
+            LoopFlight after = f.Reload(saved, routeTicked: true);
+            Assert.True(after.Refusal == null, after.Refusal);
+            AssertSamePlace(was, ShipsDrawn(after, saved), 1.0);
+            Build(after, saved + 1.0);
+            var jumps = new ShipJumps(after, saved + 1.0, endUT - 2.0);
+            Assert.True(jumps.Meters < 100.0, jumps.Where);
+            world.ClockUT = saved + 1.0;
+            AuditResult next = RuleAudit.Run(after, 2, endUT + 10.0);
+            Assert.True(next.Worst(LoopEventKind.Dock) < 100.0 && next.WorstJump < 100.0, next.Table());
+        }
+
+        // catches: a wait of less than a lap beside the first station flown on an orbit as long as that station's of today, which moves the
+        // ship up to 12 km once that one is pushed.
+        [Theory]
+        [InlineData(0.0, 0.03, 0.5, false)]
+        [InlineData(2.5, 0.0, 0.5, true)]
+        [InlineData(2.5, 0.0, 0.9, false)]
+        public void OnTheWayOut_AShipThatWaitsForLessThanALap_StaysWhereItIsWhenThatStationIsPushed(double tilt, double ecc, double part, bool route)
+        {
+            LoopFlight f = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, Stop.Ground("Kerbin", -0.0972, -74.5577),
+                Stop.Station("A", "Kerbin", 150e3, tilt, ecc), Stop.Station("B", "Kerbin", 300e3, tilt), Stop.Station("M", "Mun", 50e3)), route);
+            Assert.True(f.Refusal == null, f.Refusal);
+            uint pid = world.StationPids.Min();
+            LoopInsert wait = default;
+            LaunchTable.Launch at = LaunchTable.First(f.Unit, 40).First(l => f.Unit.Launches.TryGetActiveTiming(l.UT + 1.0, out _, out LaunchTimingEntry timing)
+                && (wait = timing.Inserts.FirstOrDefault(i => i.Circling)).Seconds > 300.0 && wait.Seconds < 0.5 * LapOf(pid));
+            Assert.True(f.Unit.Launches.TryGetEventUT(at.Cycle, wait.AtUT - 0.1, out double begins));
+            double now = begins + part * wait.Seconds;
+            LookAt(f, now);
+            Dictionary<int, Vector3d> was = ShipsDrawn(f, now);
+            world.BurnStation(pid, now, 5.0, 0.0, 0.0);
+            Build(f, now);
+            AssertSamePlace(was, ShipsDrawn(f, now), 5.0);
+        }
+
         private double LapOf(uint pid)
         {
             OrbitSegment o = world.StationOrbit(pid);

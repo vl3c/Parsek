@@ -64,6 +64,8 @@ namespace Parsek
             /// (<see cref="IAimedLaunch.OrbitLeftOn"/>).</summary>
             internal double StandsAtUT, StandsSeconds;
             internal OrbitSegment CirclesOn;
+            /// <summary><see cref="LoopInsert.BeginsAside"/> of that wait.</summary>
+            internal Vector3d CirclesAside;
             internal OrbitSegment? LeftOn;
         }
 
@@ -168,14 +170,14 @@ namespace Parsek
             var sorted = new List<OrbitSegment>(ask.Orbits);
             sorted.SortCounted((x, y) => x.startUT.CompareTo(y.startUT));
             if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(ask.CirclesOn, mu, out TwoBodyOrbit planned)
-                || !TryAside(ask, before, ask.CirclesOn, out TwoBodyOrbit circles)
+                || !TryAside(ask, before, ask.CirclesOn, ask.CirclesAside, out TwoBodyOrbit circles)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(ask.LeftOn ?? ask.CirclesOn, mu, out TwoBodyOrbit goesOn))
                 return Refuse("it cannot circle beside its own path", out reason);
             // Too short a wait to come that low is none of its business.
             if (!StationApproachCoast.StaysUp(planned, circles, ask.StandsAtUT, ask.StandsAtUT + Math.Min(ask.StandsSeconds, circles.Period), ask.LowestRadius))
                 return Refuse("it would circle too low beside its own path", out reason);
-            after = AsideAfter(planned, circles, goesOn, ask.StandsAtUT, ask.StandsSeconds);
-            if (!TryAside(ask, after, ask.LeftOn ?? ask.CirclesOn, out _))
+            after = AsideAfter(planned, circles, goesOn, ask.LeftOn.HasValue ? Vector3d.zero : ask.CirclesAside, ask.StandsAtUT, ask.StandsSeconds);
+            if (!TryAside(ask, after, ask.LeftOn ?? ask.CirclesOn, ask.LeftOn.HasValue ? Vector3d.zero : ask.CirclesAside, out _))
                 return Refuse("it cannot go on beside its own path", out reason);
             List<OrbitSegment> arcs = StationApproachCoast.SlideArcs(
                 sorted, ask.EndUT, ask.StandsAtUT, ask.Body.BodyName, mu,
@@ -200,10 +202,12 @@ namespace Parsek
 
         // Where the wait is no whole lap, what is flown after it is turned to begin where it ends, so how far aside the ship is then
         // is told by the two orbits it waited on, turned alike.
-        private static Aside AsideAfter(in TwoBodyOrbit planned, in TwoBodyOrbit flown, in TwoBodyOrbit goesOn, double atUT, double seconds)
+        private static Aside AsideAfter(
+            in TwoBodyOrbit planned, in TwoBodyOrbit flown, in TwoBodyOrbit goesOn, Vector3d goesOnAside, double atUT, double seconds)
         {
             planned.GetStateAtUT(atUT + seconds, out Vector3d ends, out Vector3d endSpeed);
             goesOn.GetStateAtUT(atUT, out Vector3d begins, out Vector3d beginSpeed);
+            begins += OrbitPointJoin.ToFrame(goesOnAside, begins, beginSpeed);
             // Most waits end as far over the equator as they begin, for a turn about the pole, wherever the ship is headed by then.
             TrajectoryMath.AxisTurn turn = Math.Abs(ends.z - begins.z) < SamePoleHeightMeters && Math.Abs(ends.magnitude - begins.magnitude) < SamePoleHeightMeters
                 ? TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), (Math.Atan2(begins.y, begins.x) - Math.Atan2(ends.y, ends.x)) * (180.0 / Math.PI))
@@ -503,20 +507,24 @@ namespace Parsek
         internal override bool TryCircleAside(double atUT, ref OrbitSegment circles, ref OrbitSegment leftOn)
         {
             if (!(ask.StandsAtUT > 0.0) || !(Math.Abs(atUT - ask.StandsAtUT) <= TrajectoryMath.EdgeHoleSeconds)
-                || !TryAside(ask, beforeWait, circles, out TwoBodyOrbit beside) || !TryAside(ask, afterWait, leftOn, out TwoBodyOrbit from))
+                || !TryAside(ask, beforeWait, circles, ask.CirclesAside, out TwoBodyOrbit beside)
+                || !TryAside(ask, afterWait, leftOn, ask.LeftOn.HasValue ? Vector3d.zero : ask.CirclesAside, out TwoBodyOrbit from))
                 return false;
             circles = BallisticExtrapolator.CreateSegmentStoredFrame(beside, ask.Body.BodyName, circles.startUT, circles.endUT);
             leftOn = BallisticExtrapolator.CreateSegmentStoredFrame(from, ask.Body.BodyName, leftOn.startUT, leftOn.endUT);
             return true;
         }
 
-        // An orbit as long as the other one, from as far aside of its place where the recorded time stands.
-        private static bool TryAside(in LeaveAsk ask, in Aside aside, in OrbitSegment orbit, out TwoBodyOrbit beside)
+        // An orbit as long as the other one, from as far aside of the ship's own place where the recorded time stands, which `begins` (along
+        // the orbit's axes) from the orbit.
+        private static bool TryAside(in LeaveAsk ask, in Aside aside, in OrbitSegment orbit, Vector3d begins, out TwoBodyOrbit beside)
         {
             beside = default(TwoBodyOrbit);
-            return TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, ask.Body.GravParameter, out TwoBodyOrbit planned)
-                && PathCrossOver.TryOrbitAside(
-                    orbit, planned, ask.StandsAtUT, aside.Move(planned.GetPositionAtUT(ask.StandsAtUT), 1.0), ask.Body, MostLowerShare, out beside);
+            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, ask.Body.GravParameter, out TwoBodyOrbit planned))
+                return false;
+            planned.GetStateAtUT(ask.StandsAtUT, out Vector3d place, out Vector3d velocity);
+            return PathCrossOver.TryOrbitAside(
+                orbit, planned, ask.StandsAtUT, aside.Move(place + OrbitPointJoin.ToFrame(begins, place, velocity), 1.0), ask.Body, MostLowerShare, out beside);
         }
 
         // The clock stands a rounding step before the instant of a wait.
