@@ -161,7 +161,7 @@ namespace Parsek.Tests
         // ---------- TryGetMapOrbitKey -------------------------------------------
 
         [Fact]
-        public void TryGetMapOrbitKey_OnlySegmentAndTerminalOrbitSourcesHaveAKey()
+        public void TryGetMapOrbitKey_EverySourceOnAnOrbitHasAKey()
         {
             var seg = Seg(0.0, 10.0, "Mun");
             seg.semiMajorAxis = 250000.0;
@@ -172,13 +172,16 @@ namespace Parsek.Tests
             Assert.Equal(("Mun", 250000.0, 0.2), key);
             Assert.True(GhostMapPresence.TryGetMapOrbitKey(
                 GhostMapPresence.TrackingStationGhostSource.TerminalOrbit, seg, out _));
+            // catches: a map vessel on its end orbit left out of every flight update list, so nothing
+            // parked it past its end and its line and icon stayed hidden.
+            Assert.True(GhostMapPresence.TryGetMapOrbitKey(
+                GhostMapPresence.TrackingStationGhostSource.EndpointTail, seg, out _));
 
             foreach (var source in new[]
             {
                 GhostMapPresence.TrackingStationGhostSource.None,
                 GhostMapPresence.TrackingStationGhostSource.StateVector,
                 GhostMapPresence.TrackingStationGhostSource.StateVectorSoiGap,
-                GhostMapPresence.TrackingStationGhostSource.EndpointTail,
             })
             {
                 Assert.False(GhostMapPresence.TryGetMapOrbitKey(source, seg, out var none));

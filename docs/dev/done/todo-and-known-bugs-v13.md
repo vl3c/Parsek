@@ -12394,7 +12394,7 @@ Not a replay defect or left: `bluedog_LRV_HingePlate_Aft` stands at its saved `t
 
 Left as they are: a landing leg's strut pair that looks at each other (`vela.landing.leg.srf.2`, `ye85.landing.leg.srf.1`) rolls to another angle on every real run; colliders without a mesh count as a difference in the sweep (11 cases).
 
-Still open: a flap already open on a ship that splits off and is flown at once gets no angle event, so its replay keeps the side its config names.
+A flap already open on a ship that splits off and is flown at once got no angle event; fixed 2026-12-24 (SPLIT-OFF-OPEN-FLAP-WRONG-SIDE, v14).
 
 Not a replay defect: OPT's `opt_vtol_hc1` shows the plume of its unlit second engine mode on the real part.
 

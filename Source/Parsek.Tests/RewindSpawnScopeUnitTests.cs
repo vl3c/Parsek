@@ -343,6 +343,70 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Reproduced_LatchedEarlierFlightOfTheShipThatWasHandedOn_IsNotTheSameVesselRoute()
+        {
+            // The probe a one-second flight latched into replay scope years before the landing:
+            // that flight's ship was picked up by the next one, so nothing re-produces it and the
+            // rewind must leave it in the world.
+            var early = Rec("early", "Bop 1", "tA", 30, 31, 7u);
+            early.TerminalSpawnSupersededByRecordingId = "h";
+            var holder = Rec("h", "Bop 1", "tB", 50, 60, 7u);
+            holder.SpawnedVesselPersistentId = 7u;
+            PlaybackScopeTracker.NotePlayhead("early", 31.0, 30.0);
+            Assert.True(RewindSpawnScope.WillReplayAfterRewind(early, AdjustedUT));
+
+            Assert.False(RewindSpawnScope.IsSpawnedVesselReproducedByRewindReplay(
+                holder, new List<Recording> { early, holder }, AdjustedUT, out string via));
+            Assert.Null(via);
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE][Rewind]")
+                && l.Contains("spawned pid=7 of 'Bop 1' (id=h) is not re-produced by same-vessel-recording-replays:early"));
+
+            var scope = RewindSpawnScope.ResolveRewindSpawnStripScope(
+                new List<Recording> { early, holder }, AdjustedUT);
+            Assert.Contains(7u, scope.KeptPids);
+            Assert.DoesNotContain(7u, scope.StripPids);
+        }
+
+        [Fact]
+        public void Reproduced_LatchedFlightTheRewindLandsBefore_StillCounts()
+        {
+            var early = Rec("early", "Bop 1", "tA", AdjustedUT + 30, AdjustedUT + 31, 7u);
+            early.TerminalSpawnSupersededByRecordingId = "h";
+            var holder = Rec("h", "Bop 1", "tB", 50, 60, 7u);
+            holder.SpawnedVesselPersistentId = 7u;
+
+            Assert.True(RewindSpawnScope.IsSpawnedVesselReproducedByRewindReplay(
+                holder, new List<Recording> { early, holder }, AdjustedUT, out string via));
+            Assert.Equal("same-vessel-recording-replays:early", via);
+        }
+
+        [Theory]
+        [InlineData(50.0, false)]
+        [InlineData(5000.0, true)]
+        public void Reproduced_LatchedFirstPieceOfAChain_CountsOnlyWhenALaterPieceReplays(double tipStart, bool expected)
+        {
+            var first = Rec("c0", "Bop 1", "t", 30, 31, 7u, chainId: "chain");
+            first.ChainIndex = 0;
+            first.SpawnedVesselPersistentId = 7u;
+            var tip = Rec("c1", "Bop 1", "t", tipStart, tipStart + 10, 7u, chainId: "chain");
+            tip.ChainIndex = 1;
+            PlaybackScopeTracker.NotePlayhead("c0", 31.0, 30.0);
+            Assert.True(RewindSpawnScope.WillReplayAfterRewind(first, AdjustedUT));
+
+            Assert.Equal(expected, RewindSpawnScope.IsSpawnedVesselReproducedByRewindReplay(
+                first, new List<Recording> { first, tip }, AdjustedUT, out _));
+        }
+
+        [Fact]
+        public void HandsItsShipToHistory_NoListOrNoLaterPiece_IsFalse()
+        {
+            var alone = Rec("a", "Probe", "t", 30, 31, 7u);
+            Assert.False(RewindSpawnScope.HandsItsShipToHistory(null, AdjustedUT, new List<Recording>()));
+            Assert.False(RewindSpawnScope.HandsItsShipToHistory(alone, AdjustedUT, null));
+            Assert.False(RewindSpawnScope.HandsItsShipToHistory(alone, AdjustedUT, new List<Recording> { alone }));
+        }
+
+        [Fact]
         public void Reproduced_TransferAdoptedFlier_IsNotTheSameVesselRoute()
         {
             var holder = Rec("h", "Probe", "t", 10, 100, 5u);

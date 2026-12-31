@@ -575,7 +575,8 @@ namespace Parsek
         private void CheckConverterState(Vessel v)
         {
             if (v == null || v.parts == null) return;
-            PartStatePoller.PollConverters(v, activeConverterParts, Planetarium.GetUniversalTime(), ActivePollSink);
+            PartStatePoller.PollConverters(
+                v, activeConverterParts, runningConverters, Planetarium.GetUniversalTime(), ActivePollSink);
         }
 
         /// <summary>

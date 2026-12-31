@@ -609,10 +609,11 @@ namespace Parsek
         /// counts.</item>
         /// <item>A ConverterActivated at the owner's start UT is the promotion seed of a part that
         /// was already running (<see cref="FlightRecorder.EmitConverterSeedEventsForPromotion"/>).
-        /// It does not count when the part has exactly one converter. The events are per PART, so on
-        /// a part with several (a stock drill has three, an ISRU four) the player can start or stop
-        /// another one and leave nothing but the seed: there, and when the number is unknown
-        /// (<see cref="CountConvertersOnPart"/>), it counts.</item>
+        /// It does not count: starting or stopping another converter of the part (a stock drill has
+        /// three, an ISRU four) is an event of its own, <see cref="PartEventType.ConvertersChanged"/>,
+        /// which counts. A seed without a value was written by a build that did not record that
+        /// (<see cref="ConverterSet"/>); there it counts unless the part has exactly one converter
+        /// (<see cref="CountConvertersOnPart"/>).</item>
         /// <item>A part state (parachute, deployable, gear, bay, wheel, shroud, fairing) at the
         /// owner's start UT is the promotion's account of how the vessel already stood
         /// (<see cref="PartStateSeeder.EmitPromotionStateEvents"/>), so it does not count either;
@@ -697,7 +698,7 @@ namespace Parsek
                     return true;
 
                 // The promotion seed (FlightRecorder.EmitConverterSeedEventsForPromotion) of a
-                // part whose only converter was already running when the segment began.
+                // part that was already running when the segment began.
                 case PartEventType.ConverterActivated:
                     if (owner != null && evt.ut <= owner.StartUT
                         && !RunningPartMayHideAToggle(evt, owner))
@@ -768,14 +769,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True unless the part of a converter start seed has exactly one converter. The recorder
-        /// writes one on / off pair per part (<see cref="FlightRecorder.IsAnyConverterActiveOnPart"/>),
-        /// so while one converter runs, starting or stopping another writes nothing. No end state
-        /// is at hand to compare with: the live flush copies events and trajectory, never the
-        /// vessel's end snapshot.
+        /// Whether another converter of the part could have been switched without an event: only for a
+        /// start seed without a value, from a build before <see cref="PartEventType.ConvertersChanged"/>,
+        /// on a part that has not exactly one converter. No end state is at hand to compare with: the
+        /// live flush copies events and trajectory, never the vessel's end snapshot.
         /// </summary>
         private static bool RunningPartMayHideAToggle(PartEvent seed, Recording owner)
         {
+            if (seed.value > 0f)
+                return false;
             int converters = CountConvertersOnPart(owner, seed.partPersistentId, seed.partName);
             if (converters == 1)
                 return false;

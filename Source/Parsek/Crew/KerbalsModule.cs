@@ -195,6 +195,8 @@ namespace Parsek
             public string OwnerRecordingId;
             public double RecoveryUT;
             public bool IsKscRetirement;
+            /// <summary>KSC retirement only: the retired recording's end has him aboard, not just a row of his.</summary>
+            public bool AboardRetiredShip;
             public bool IsTermination;
             public bool IsTakenOut;
             /// <summary>The <see cref="GameActionType.VesselTerminated"/> or stamped
