@@ -865,7 +865,10 @@ namespace Parsek.Tests.Generators
         {
             // The route specs number their launch guids from a process-wide counter.
             RouteSaveRoundTripTests.guidCounter = 0;
-            var rt = new FieldRoundTrip(RouteSaveRoundTripTests.Specs(), seed: 63000);
+            FieldSpec[] specs = RouteSaveRoundTripTests.Specs();
+            // Never written, and filling every plan it holds takes longer than all the rest of the save.
+            specs.Single(s => s.Type == typeof(Route)).Fill("CachedLoopUnit", () => null);
+            var rt = new FieldRoundTrip(specs, seed: 63000);
             var committed = StaticFieldValue<List<Route>>(typeof(RouteStore), "committedRoutes");
             var dormant = StaticFieldValue<List<Route>>(typeof(RouteStore), "dormantRoutes");
             Route r0 = rt.Build<Route>();

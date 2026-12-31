@@ -45,6 +45,8 @@ namespace Parsek.Tests
             nameof(ParsekFlightPlaybackLane.LoopTurnBackBodiesOf),
             nameof(ParsekFlightPlaybackLane.AttitudeSeams),
             nameof(ParsekFlightPlaybackLane.ghostPosEntries),
+            // Emptied by the first entry added to an empty ghostPosEntries.
+            "ghostsWithPosEntry",
             nameof(ParsekFlightPlaybackLane.ghostPreCullReapplyFrame),
             nameof(ParsekFlightPlaybackLane.ghostLateUpdateReapplyFrame),
         };
