@@ -5,7 +5,7 @@ using Parsek.Tests.Generators;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The replayed ships of the Warp to Real stress lanes (RSC-9 to RSC-15), all authored against
+    /// The replayed ships of the Warp to Real stress lanes (RSC-9 to RSC-17); all but the last are authored against
     /// <c>eva2-lko-crewed</c>'s focused Kerbal X at UT 421.19. Every ship is a ghost chain: per flight one
     /// committed tree with a Destroyed root ended before the save and a parentless background recording of the
     /// ship, as the <c>chain-station</c> preset has them.
@@ -266,6 +266,75 @@ namespace Parsek.Tests
                 buoy.Flights.Add(new Flight { Id = "rsc-" + p.Key + "-buoy", Coasts = new[] { From(behind, baseUT, baseUT + 5.0) } });
                 ships.Add(station);
                 ships.Add(buoy);
+            }
+            return ships;
+        }
+
+        // ---------- parked-for-years: RSC-17 ----------
+
+        internal struct ParkedShip
+        {
+            internal string Id, Name;
+            internal double Lat, RealSeconds;
+        }
+
+        /// <summary>
+        /// Two probes parked beside the launch pad: one real between the two purchases of RSC-17, one after
+        /// the deadline of its contract (UT 9,201,960).
+        /// </summary>
+        internal static readonly ParkedShip[] ParkedShips =
+        {
+            new ParkedShip { Id = "rsc17-first", Name = "Parked First", Lat = SyntheticRecordingTests.SpawnControlTargetLat, RealSeconds = 490.44 },
+            new ParkedShip { Id = "rsc17-second", Name = "Parked Second", Lat = -0.1030, RealSeconds = 9500000.0 },
+        };
+
+        /// <summary>
+        /// Each stands from a second after the save to 20 s before its end and rolls its last 8 m: without the
+        /// roll the load would cut the idle flight back to its first minute.
+        /// </summary>
+        internal static RecordingBuilder[] ParkedForYears(double baseUT)
+        {
+            const double rollSeconds = 20.0, rollDegrees = 8.0 / 600000.0 * 180.0 / Math.PI;
+            var ships = new RecordingBuilder[ParkedShips.Length];
+            for (int n = 0; n < ships.Length; n++)
+            {
+                ParkedShip ship = ParkedShips[n];
+                const double lon = SyntheticRecordingTests.SpawnControlTargetLon, alt = SyntheticRecordingTests.SpawnControlTargetAlt;
+                var b = new RecordingBuilder(ship.Name)
+                    .WithRecordingId(ship.Id)
+                    .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(ship.Id))
+                    .WithSplitRuleVersion(SplitRuleV4.Version)
+                    .WithRecordingGroup("Synthetic");
+                void Stretch(SegmentEnvironment environment, double from, double to, double fromLon, double toLon)
+                {
+                    var frames = new List<TrajectoryPoint>();
+                    for (int i = 0; i <= 10; i++)
+                    {
+                        var p = new TrajectoryPoint
+                        {
+                            ut = baseUT + from + (to - from) * i / 10.0, latitude = ship.Lat,
+                            longitude = fromLon + (toLon - fromLon) * i / 10.0, altitude = alt,
+                            rotation = UnityEngine.Quaternion.identity, bodyName = "Kerbin",
+                        };
+                        frames.Add(p);
+                        if (i > 0 || environment == SegmentEnvironment.SurfaceStationary)
+                            b.AddPoint(p.ut, p.latitude, p.longitude, p.altitude);
+                    }
+                    b.AddTrackSection(environment, ReferenceFrame.Absolute, TrackSectionSource.Active,
+                        baseUT + from, baseUT + to, frames, sampleRateHz: (float)(10.0 / (to - from)));
+                }
+                double roll = ship.RealSeconds - rollSeconds;
+                Stretch(SegmentEnvironment.SurfaceStationary, 1.0, roll, lon + rollDegrees, lon + rollDegrees);
+                Stretch(SegmentEnvironment.SurfaceMobile, roll, ship.RealSeconds, lon + rollDegrees, lon);
+                b.WithTerminalState((int)TerminalState.Landed);
+                b.WithTerrainHeightAtEnd(alt - 2.0);
+                VesselSnapshotBuilder Snapshot(double at) => VesselSnapshotBuilder.FlatProbeLander(
+                        ship.Name, pid: ScenarioWriter.DeriveVesselPersistentId(ship.Id))
+                    .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(ship.Id))
+                    .AsLanded(ship.Lat, at, alt);
+                b.WithGhostVisualSnapshot(Snapshot(lon + rollDegrees));
+                b.WithVesselSnapshot(Snapshot(lon));
+                ships[n] = b;
             }
             return ships;
         }

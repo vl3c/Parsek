@@ -222,6 +222,8 @@ RP_SIDECAR_BY_PRESET = {
     "stations-in-a-row": None,
     "stations-at-the-limits": None,
     "group-around-the-player": None,
+    # RSC-17's two parked probes: single-recording trees, no RP.
+    "parked-for-years": None,
     "stations-other-orbits": None,
     "stations-other-bodies": None,
     # CI-16's depot and the docking mission: two committed trees, no RP.

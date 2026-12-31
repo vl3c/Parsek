@@ -14195,6 +14195,60 @@ namespace Parsek.Tests
         public void InjectGroupAroundThePlayer()
             => InjectStressShips("group-around-the-player", baseUT => WarpToRealStressFixture.GroupAroundThePlayer(baseUT));
 
+        /// <summary>The <c>parked-for-years</c> preset (RSC-17), over a career on the launch pad.</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("parked-for-years-fixture")]
+        public void InjectParkedForYears()
+        {
+            InjectSingleSubjectPreset("parked-for-years-fixture",
+                (writer, baseUT) =>
+                {
+                    foreach (RecordingBuilder ship in WarpToRealStressFixture.ParkedForYears(baseUT))
+                        writer.AddRecordingAsTree(ship);
+                },
+                content =>
+                {
+                    foreach (WarpToRealStressFixture.ParkedShip ship in WarpToRealStressFixture.ParkedShips)
+                        Assert.Contains(ship.Id, content);
+                });
+        }
+
+        // The player on the pad: both within the Warp's reach, the first the nearer one; neither leaves by its
+        // roll, and the load's pass keeps their ends.
+        [Fact]
+        public void ParkedForYears_AreReadyFromThePad_AndKeepTheirEndsOverTheLoadsPass()
+        {
+            const double baseUT = 409.56;
+            double nearer = 0.0;
+            RecordingBuilder[] ships = WarpToRealStressFixture.ParkedForYears(baseUT);
+            for (int i = 0; i < ships.Length; i++)
+            {
+                WarpToRealStressFixture.ParkedShip ship = WarpToRealStressFixture.ParkedShips[i];
+                Recording rec = MaterializeSpawnSafetyRecording(ships[i], ship.Id);
+                rec.SplitRuleVersion = SplitRuleV4.Version;
+                double apart = SpawnCollisionDetector.SurfaceDistance(
+                    LaunchPadLat, LaunchPadLon, ship.Lat, SpawnControlTargetLon, 600000.0);
+                Assert.InRange(apart, nearer + 3.0, ParsekFlight.SpawnWarpRadius - 3.0);
+                nearer = apart;
+                RecordingStore.SuppressLogging = true;
+                RecordingStore.ResetForTesting();
+                try
+                {
+                    OptimizerSplitShapes.CommitAlone(rec);
+                    CommittedListOptimizer.RunOptimizationPass();
+                    Recording loaded = Assert.Single(RecordingStore.CommittedRecordings);
+                    Assert.Equal(baseUT + ship.RealSeconds, loaded.EndUT, 6);
+                    Assert.True(TimeJumpManager.EvaluateSurfaceReadyGate(
+                        loaded, "Kerbin", 600000.0, LaunchPadLat, LaunchPadLon).Passed);
+                    Assert.False(GroundDepartureFinder.TryFind(new[] { loaded }, baseUT + 60.0, "Kerbin", 600000.0, out _));
+                }
+                finally
+                {
+                    RecordingStore.ResetForTesting();
+                }
+            }
+        }
+
         /// <summary>The <c>stations-at-the-limits</c> preset (RSC-14).</summary>
         [Trait("Category", "Manual")]
         [InjectTargetFact("stations-at-the-limits-fixture")]

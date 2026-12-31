@@ -597,6 +597,8 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         "stations-in-a-row",
                                         "stations-at-the-limits",
                                         "group-around-the-player",
+                                        # RSC-17, over career-earned-pad.
+                                        "parked-for-years",
                                         "stations-other-orbits",
                                         "stations-other-bodies",
                                         # chain-born-later: chain-tip-dock's
