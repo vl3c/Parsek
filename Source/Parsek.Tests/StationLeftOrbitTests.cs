@@ -247,6 +247,9 @@ namespace Parsek.Tests
                 if (b.Type != BranchPointType.Dock || !f.Source.Live.TryGetValue(b.TargetVesselPersistentId, out StationLiveOrbit live)
                     || live.OnSurface)
                     continue;
+                // A save from before the docking (a rewound one) holds the station as it was then.
+                if (live.Elements.epoch < b.UT)
+                    continue;
                 var dock = new StationMeetingCandidate
                 {
                     Origin = StationMeetingOrigin.DockBranchPoint, StationPid = b.TargetVesselPersistentId, StationGuid = b.TargetVesselGuid,

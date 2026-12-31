@@ -41,6 +41,7 @@ ChildSlot                               core
 CirclingDeparture                       core
 CirclingDepartureQuery                  core
 ClaimedPartsLookup                      core
+ClaimedVesselHoldGhostState             cut 1
 ClaimedVesselRemoval                    core
 ClickReservation                        core
 ClickReservationGate                    core

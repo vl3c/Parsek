@@ -198,6 +198,7 @@ namespace Parsek.Tests
             "bdock-redock-transfer-recorded",
             "bdock-relative-recorded",
             "bdock-station-flown-recorded",
+            "dkn-dock-rewound",
             "duna-aerocapture-recorded",
             "duna-direct-landing-recorded",
             "duna-long-park-landing-recorded",

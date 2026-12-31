@@ -8,6 +8,12 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**
+  with icon and orbit line, in flight and in the Tracking Station. (WAITING-SHIP-DARK-ON-THE-MAP)
+- **A rewind no longer removes a ship for good** when its flights are all over and one of them was
+  very short. (REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT)
+- **Loading a save while a ship waits for a later docking** no longer adds a second, real copy
+  of it. (WAITING-SHIP-REAL-AFTER-A-LOAD)
 - **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
   dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
@@ -324,12 +330,12 @@ Not released yet.
   record.** (PUT-BACK-SHIP-COUNTS-AS-ANOTHER-LAUNCH)
 - **A ship that waits between two of its flights is seen there after a rewind** to the time between
   them. (REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING)
-- **A Re-Fly of a ship you had later flown on replaces its whole old flight,** not only the last
-  part of it. (REFLY-FIRST-PIECE-STAYS)
+- **A Re-Fly of a ship you had later flown on replaces its whole old flight,** so the ship never
+  shows twice. (REFLY-FIRST-PIECE-STAYS)
 - **Fly also works on a part you let go while its ship stood on the pad.** The game used to open a
   flight without a ship. (REFLY-PAD-SPLIT-NAN-ORBIT)
-- **A Re-Fly that fails while it loads puts the game back as it was** and takes you to the Space
-  Center. (REFLY-FAILED-KEEPS-THE-OLD-WORLD)
+- **A Re-Fly, or its restart, that fails while it loads puts the game back as it was** and takes you
+  to the Space Center. (REFLY-FAILED-KEEPS-THE-OLD-WORLD)
 - **A ship you docked with no longer reads as destroyed with its crew dead** when you then discard
   the flight that docked. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED)
 - **A Re-Fly you merge before it recorded anything leaves no empty second row of the ship;** Fly

@@ -15928,6 +15928,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-26-rewatch-with-an-open-slot-then-refly",
         # A Re-Fly that fails after its load: the game of the click comes back.
         "RF-31-failed-refly-puts-the-game-back",
+        # The same after a Restart: the game of the first click comes back.
+        "RF-48-failed-restart-puts-the-game-back",
         # A visit after Rewind to Launch, with a ship held for its recovery: the save comes back.
         "MRW-27-rewatch-after-rewind-to-launch",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
@@ -19281,6 +19283,13 @@ class ReFlyRevertSourceSyncTests(unittest.TestCase):
             with self.subTest(target=bad):
                 self.assertIn("reflyrevert-target-arg-invalid",
                               v(0, {"choice": "discard", "target": bad})[0])
+        fault = hlib.INVOKEREWIND_FAULT_KEY
+        self.assertEqual([], v(0, {"choice": "retry", "target": "launch", fault: "ship-missing"}))
+        for choice, value in (("retry", "ship-gone"), ("retry", ""), ("discard", "ship-missing"),
+                              ("cancel", "ship-missing")):
+            with self.subTest(choice=choice, fault=value):
+                self.assertIn(hlib.INVOKEREWIND_FAULT_INVALID_REASON,
+                              v(0, {"choice": choice, "target": "launch", fault: value})[0])
 
     def test_validate_spec_runs_the_step_validator(self):
         spec = copy.deepcopy(load_spec("B10-career-passive-safety.toml"))
@@ -19295,6 +19304,12 @@ class ReFlyRevertSourceSyncTests(unittest.TestCase):
         self.assertEqual([], list(v.errors))
         cmds = [s.get("cmd") for s in spec["driver"]["steps"]]
         self.assertIn(hlib.REFLYREVERT_VERB, cmds)
+        spec = copy.deepcopy(load_spec("RF-48-failed-restart-puts-the-game-back.toml"))
+        self.assertEqual([], list(hlib.validate_spec(spec, load_registry()).errors))
+        step = next(s for s in spec["driver"]["steps"] if s.get("cmd") == hlib.REFLYREVERT_VERB)
+        step["args"][hlib.INVOKEREWIND_FAULT_KEY] = "ship-gone"
+        self.assertTrue(any(hlib.INVOKEREWIND_FAULT_INVALID_REASON in e
+                            for e in hlib.validate_spec(spec, load_registry()).errors))
         # The verb runs after the rewind that makes the session it reverts.
         self.assertLess(cmds.index("InvokeRewind"), cmds.index(hlib.REFLYREVERT_VERB))
 
@@ -19934,6 +19949,7 @@ class InvokeRewindFaultSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string FaultArgInvalidReason = "%s";'
                       % hlib.INVOKEREWIND_FAULT_INVALID_REASON, text)
         self.assertIn("TestCommandInvokeRewind.TryParseFault(", source("TestCommandDispatcher.cs"))
+        self.assertIn("TestCommandInvokeRewind.TryParseFault(", source("TestCommandReFlyRevert.cs"))
         self.assertEqual("driver-arg",
                          hlib._SEAM_REFUSAL_SUBKINDS.get(hlib.INVOKEREWIND_FAULT_INVALID_REASON))
         self.assertIn(hlib.INVOKEREWIND_FAULT_INVALID_REASON, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)

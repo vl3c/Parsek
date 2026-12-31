@@ -725,6 +725,9 @@ the updates below record how each verb arrived.
 > phase), so lane RF-31 can fly a Re-Fly that fails after its load; the step then ends
 > `ERROR rewind-failed`. Absent, nothing changes. Any other value is
 > `REJECTED msg=refly-fault-arg-invalid`. Mirrored by `InvokeRewindFaultSourceSyncTests`.
+> Since 2026-12-31 `ReFlyRevert choice=retry` takes the same argument (lane RF-48): the restarted Re-Fly fails
+> after its load, and the step ends `ERROR reflyrevert-wrong-destination` at the Space Center. With another
+> `choice` it is `REJECTED msg=refly-fault-arg-invalid`.
 
 > Update (CycleVessel, 2026-10-22): one ADDITIVE verb, taking the table to **54 implemented / 4
 > reserved**, to live-prove GC-4 (PR #2156: inside physics range a ghost map marker is a LOADED
@@ -1167,6 +1170,11 @@ the no-vessel SPACECENTER resume). PRESENT, the route is caller-chosen:
 forces the KSC resume even on a save that would otherwise fly. Game VALIDITY still outranks
 the request - a null / incompatible / flight-state-less game is `ERROR msg=load-failed` on
 every route, because a requested scene cannot rescue a save that did not parse.
+
+Do not go BACK in time with `scene=trackstation` in one session: Parsek's Tracking Station map
+vessels are made before stock sets the loaded save's clock, so they are made at the old one, and no
+player can load that way (todo TRACKING-STATION-LOAD-FROM-A-LATER-CLOCK). Load with
+`scene=spacecenter`, then `GoToTrackingStation`.
 
 **Why an argument and not a verb.** Cause C is that scene ENTRY is two-valued; the fix is
 making the ENTRY three-valued. No consumer needs a live transition INTO the tracking

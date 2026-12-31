@@ -1,0 +1,5733 @@
+GAME
+{
+	version = 1.12.5
+	Title = dkn-dock-rewound (SANDBOX)
+	Description = Parsek autotest fixture (file-constructed by build_dock_neighbours_fixtures.py: ships about to join above Kerbin).
+	linkURL = 
+	linkCaption = 
+	Mode = SANDBOX
+	Status = 1
+	Seed = 432392471
+	ROCSeed = 1377031203
+	scene = 5
+	editor = None
+	flag = Squad/Flags/default
+	launchID = 3
+	defaultVABLaunchSite = LaunchPad
+	defaultSPHLaunchSite = Runway
+	modded = True
+	envInfo =  - Environment Info - Win32NT 7FFFFFFFFFFFFFFF  Args: KSP_x64.exe  - 
+	versionFull = 1.12.5.3190 (WindowsPlayer x64)
+	versionCreated = 1.12.5.3190 (WindowsPlayer x64)
+	RemovedROCs
+	{
+	}
+	CometNames
+	{
+	}
+	PARAMETERS
+	{
+		preset = Normal
+		FLIGHT
+		{
+			CanQuickSave = True
+			CanQuickLoad = True
+			CanAutoSave = True
+			CanUseMap = True
+			CanSwitchVesselsNear = True
+			CanSwitchVesselsFar = True
+			CanTimeWarpHigh = True
+			CanTimeWarpLow = True
+			CanEVA = True
+			CanIVA = True
+			CanBoard = True
+			CanRestart = True
+			CanLeaveToEditor = True
+			CanLeaveToTrackingStation = True
+			CanLeaveToSpaceCenter = True
+			CanLeaveToMainMenu = True
+		}
+		EDITOR
+		{
+			CanSave = True
+			CanLoad = True
+			CanStartNew = True
+			CanLaunch = True
+			CanLeaveToSpaceCenter = True
+			CanLeaveToMainMenu = False
+			startUpMode = 0
+			craftFileToLoad = 
+		}
+		TRACKINGSTATION
+		{
+			CanFlyVessel = True
+			CanAbortVessel = True
+			CanLeaveToSpaceCenter = True
+			CanLeaveToMainMenu = False
+		}
+		SPACECENTER
+		{
+			CanGoInVAB = True
+			CanGoInSPH = True
+			CanGoInTrackingStation = True
+			CanLaunchAtPad = True
+			CanLaunchAtRunway = True
+			CanGoToAdmin = True
+			CanGoToAstronautC = True
+			CanGoToMissionControl = True
+			CanGoToRnD = True
+			CanSelectFlag = True
+			CanLeaveToMainMenu = True
+		}
+		DIFFICULTY
+		{
+			AutoHireCrews = False
+			MissingCrewsRespawn = True
+			RespawnTimer = 7200
+			BypassEntryPurchaseAfterResearch = True
+			AllowStockVessels = True
+			IndestructibleFacilities = False
+			ResourceAbundance = 1
+			ReentryHeatScale = 1
+			EnableCommNet = False
+			AllowOtherLaunchSites = True
+			persistKerbalInventories = False
+		}
+		CAREER
+		{
+			TechTreeUrl = GameData\ModuleManager.TechTree
+			StartingFunds = 25000
+			StartingScience = 0
+			StartingReputation = 0
+			FundsGainMultiplier = 1
+			RepGainMultiplier = 1
+			ScienceGainMultiplier = 1
+			FundsLossMultiplier = 1
+			RepLossMultiplier = 1
+			RepLossDeclined = 1
+		}
+		ParsekSettings
+		{
+			SamplingDensityLevel = Medium
+			AutoLoopDisplayUnit = Sec
+			autoRecordOnLaunch = False
+			autoRecordOnEva = False
+			autoRecordOnFirstModificationAfterSwitch = False
+			autoMerge = True
+			verboseLogging = True
+			ghostRenderTracing = False
+			mapRenderTracing = False
+			ledgerTracing = False
+			renderProbe = False
+			writeReadableSidecarMirrors = True
+			uiComplexityMode = 1
+			samplingDensity = 1
+			autoLoopIntervalSeconds = 30
+			autoLoopTimeUnit = 0
+			forceFaithfulLoopPlayback = False
+			ghostAudioVolume = 0.7
+		}
+		CommNetParams
+		{
+			requireSignalForControl = False
+			plasmaBlackout = False
+			rangeModifier = 1
+			DSNModifier = 1
+			occlusionMultiplierVac = 0.9
+			occlusionMultiplierAtm = 0.75
+			enableGroundStations = True
+		}
+		CTB
+		{
+			showPopup = False
+			focusFollowsclick = True
+			universalClickBlocking = False
+			global = True
+			cleanupDelay = 0.5
+		}
+		AdvancedParams
+		{
+			EnableKerbalExperience = False
+			ImmediateLevelUp = False
+			AllowNegativeCurrency = False
+			PressurePartLimits = False
+			GPartLimits = False
+			GKerbalLimits = False
+			KerbalGToleranceMult = 1
+			ResourceTransferObeyCrossfeed = False
+			ActionGroupsAlways = False
+			BuildingImpactDamageMult = 0.05
+			PartUpgradesInSandbox = False
+			PartUpgradesInCareer = True
+			PartUpgradesInMission = False
+			EnableFullSASInSandbox = True
+			EnableFullSASInMissions = False
+		}
+		MissionParamsGeneral
+		{
+			enableFunding = False
+			startingFunds = 100000
+			spacer = 
+			enableKerbalLevels = False
+			kerbalLevelPilot = 4
+			kerbalLevelScientist = 4
+			kerbalLevelEngineer = 4
+			spacer2 = 
+			preventVesselRecovery = False
+		}
+		MissionParamsExtras
+		{
+			facilityOpenAC = False
+			astronautHiresAreFree = True
+			spacer = 
+			facilityOpenEditor = False
+			launchSitesOpen = True
+			spacer2 = 
+			cheatsEnabled = False
+		}
+		MissionParamsFacilities
+		{
+			facilityLevelAdmin = 3
+			facilityLevelAC = 3
+			facilityLevelLaunchpad = 3
+			facilityLevelMC = 3
+			facilityLevelRD = 3
+			facilityLevelRunway = 3
+			facilityLevelSPH = 3
+			facilityLevelTS = 3
+			facilityLevelVAB = 3
+		}
+		TC
+		{
+			showStockTooltips = True
+			hoverTimeout = 0.5
+			allowAllToolbarButtonsHidden = False
+			debugMode = False
+			oldDebugMode = False
+		}
+	}
+	SCENARIO
+	{
+		name = ROCScenario
+		scene = 7
+	}
+	SCENARIO
+	{
+		name = AlarmClockScenario
+		scene = 5, 6, 7, 8
+		UIUpdatePeriod = 0.10000000000000001
+		warpChangeTimeSafteyMultiplier = 1.20000005
+		warpChangeIndicatorDuration = 3
+		ALARMS
+		{
+		}
+		SETTINGS
+		{
+			defaultRawTime = 300
+			defaultManeuverMargin = 60
+			soundName = Classic
+			soundRepeats = 3
+		}
+	}
+	SCENARIO
+	{
+		name = PartUpgradeManager
+		scene = 6, 5, 7
+		UPGRADES
+		{
+			Unlocks
+			{
+			}
+			Enableds
+			{
+			}
+		}
+	}
+	SCENARIO
+	{
+		name = ResourceScenario
+		scene = 7, 8, 5, 6, 21
+		RESOURCE_SETTINGS
+		{
+			GameSeed = 1799743401
+			ROCMissionSeed = 1799743401
+			MaxDeltaTime = 21600
+		}
+	}
+	SCENARIO
+	{
+		name = ProgressTracking
+		scene = 6, 7, 8, 5
+		Progress
+		{
+			FirstLaunch
+			{
+				completedManned = 27.939999999999493
+			}
+			RecordsAltitude
+			{
+				completed = 169.69988372801578
+				record = 70000
+			}
+			RecordsSpeed
+			{
+				reached = 323.03153320307416
+				record = 790
+			}
+			RecordsDistance
+			{
+				completed = 154.09988372801888
+				record = 100000
+			}
+			ReachedSpace
+			{
+				completedManned = 169.73988372801577
+				vessel
+				{
+					name = LABX Orbital Lab
+					flag = 
+				}
+				crew
+				{
+					crews = Valentina Kerman, Bob Kerman
+				}
+			}
+			Kerbin
+			{
+				reached = 314.43153320308198
+				Orbit
+				{
+					completed = 314.43153320308198
+					vessel
+					{
+						name = LABX Orbital Lab
+						flag = 
+					}
+					crew
+					{
+						crews = Valentina Kerman, Bob Kerman
+					}
+				}
+				Rendezvous
+				{
+					completedUnmanned = 355.87153320304429
+				}
+			}
+		}
+	}
+	SCENARIO
+	{
+		name = VesselRecovery
+		scene = 5, 7, 8, 6
+	}
+	SCENARIO
+	{
+		name = KerbalInventoryScenario
+		scene = 7, 8, 5, 21, 6
+	}
+	SCENARIO
+	{
+		name = ScenarioAchievements
+		scene = 7, 8, 5, 6
+	}
+	SCENARIO
+	{
+		name = ScenarioCustomWaypoints
+		scene = 7, 8, 21
+	}
+	SCENARIO
+	{
+		name = ScenarioDestructibles
+		scene = 5, 7, 6, 8
+		SpaceCenter/Administration/Facility/mainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/AstronautComplex/Facility/building
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_cylTank
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_launchPad
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_sphereTank
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_waterTower
+		{
+			intact = True
+		}
+		SpaceCenter/LaunchPad/Facility/LaunchPadMedium/KSCFlagPoleLaunchPad
+		{
+			intact = True
+		}
+		SpaceCenter/MissionControl/Facility/building
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/ksp_pad_cylTank
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/SmallLab
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/CentralBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/MainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/CornerLab
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/WindTunnel
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/Observatory
+		{
+			intact = True
+		}
+		SpaceCenter/ResearchAndDevelopment/Facility/SideLab
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_SE
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_NE
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_NW
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_SW
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/End09
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/End27
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/Section1
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/Section2
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/Section3
+		{
+			intact = True
+		}
+		SpaceCenter/Runway/Facility/Section4
+		{
+			intact = True
+		}
+		SpaceCenter/SpaceplaneHangar/Facility/Tank
+		{
+			intact = True
+		}
+		SpaceCenter/SpaceplaneHangar/Facility/ksp_pad_cylTank
+		{
+			intact = True
+		}
+		SpaceCenter/SpaceplaneHangar/Facility/ksp_pad_waterTower
+		{
+			intact = True
+		}
+		SpaceCenter/SpaceplaneHangar/Facility/mainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/TrackingStation/Facility/dish_array/dish_south
+		{
+			intact = True
+		}
+		SpaceCenter/TrackingStation/Facility/dish_array/dish_north
+		{
+			intact = True
+		}
+		SpaceCenter/TrackingStation/Facility/dish_array/dish_east
+		{
+			intact = True
+		}
+		SpaceCenter/TrackingStation/Facility/MainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/VehicleAssemblyBuilding/Facility/ksp_pad_cylTank
+		{
+			intact = True
+		}
+		SpaceCenter/VehicleAssemblyBuilding/Facility/Tank
+		{
+			intact = True
+		}
+		SpaceCenter/VehicleAssemblyBuilding/Facility/mainBuilding
+		{
+			intact = True
+		}
+		SpaceCenter/VehicleAssemblyBuilding/Facility/PodMemorial
+		{
+			intact = True
+		}
+		SpaceCenter/FlagPole/Facility
+		{
+			intact = True
+		}
+	}
+	SCENARIO
+	{
+		name = SentinelScenario
+		scene = 7, 8, 5
+		NextSpawnTime = 30702.402653161142
+	}
+	SCENARIO
+	{
+		name = CommNetScenario
+		scene = 7, 8, 5, 6
+	}
+	SCENARIO
+	{
+		name = DeployedScience
+		scene = 7, 8, 5, 6
+		ScienceTimeDelay = 60
+		DataSendFailedTimeDelay = 600
+		SCIENCECLUSTERS
+		{
+		}
+		DIMINISHINGRETURNS
+		{
+			ENTRY
+			{
+				ExpCount = 1
+				Rate = 1
+			}
+			ENTRY
+			{
+				ExpCount = 2
+				Rate = 0.200000003
+			}
+			ENTRY
+			{
+				ExpCount = 3
+				Rate = 0.349999994
+			}
+			ENTRY
+			{
+				ExpCount = 4
+				Rate = 0.449999988
+			}
+			ENTRY
+			{
+				ExpCount = 5
+				Rate = 0.5
+			}
+		}
+		SEISMICENERGY
+		{
+			MinimumEnergyRequired = 3000
+			SeismicScienceProcessingDelay = 3
+			ENTRY
+			{
+				BodyName = Moho
+				Energy = 2.02E+09
+			}
+			ENTRY
+			{
+				BodyName = Eve
+				Energy = 9.78000036E+10
+			}
+			ENTRY
+			{
+				BodyName = Gilly
+				Energy = 1000000
+			}
+			ENTRY
+			{
+				BodyName = Kerbin
+				Energy = 4.1840001E+10
+			}
+			ENTRY
+			{
+				BodyName = Mun
+				Energy = 782000000
+			}
+			ENTRY
+			{
+				BodyName = Minmus
+				Energy = 21200000
+			}
+			ENTRY
+			{
+				BodyName = Duna
+				Energy = 3.62E+09
+			}
+			ENTRY
+			{
+				BodyName = Ike
+				Energy = 223000000
+			}
+			ENTRY
+			{
+				BodyName = Dres
+				Energy = 258000000
+			}
+			ENTRY
+			{
+				BodyName = Laythe
+				Energy = 2.3600001E+10
+			}
+			ENTRY
+			{
+				BodyName = Vall
+				Energy = 2.48999987E+09
+			}
+			ENTRY
+			{
+				BodyName = Tylo
+				Energy = 3.38999992E+10
+			}
+			ENTRY
+			{
+				BodyName = Bop
+				Energy = 29900000
+			}
+			ENTRY
+			{
+				BodyName = Pol
+				Energy = 8660000
+			}
+			ENTRY
+			{
+				BodyName = Eeloo
+				Energy = 894000000
+			}
+		}
+	}
+	SCENARIO
+	{
+		name = DiscoverableObjects
+		scene = 7, 8, 5
+	}
+	SCENARIO
+	{
+		name = ParsekScenario
+		scene = 7, 5, 8, 6
+		gameStateEventCount = 0
+		routeStateFloorUT = 373.03153320302869
+		ledgerHeldThroughUT = 373.03153320302869
+		saveStamp = 497c081c474d45baa7862d89c98be781
+		savedAtUT = 358.15153320302858
+		parsekSaveFormat = 2
+		parsekWrittenBy = 1.0.7.0
+		RECORDING_TREE
+		{
+			id = 8facfe25ce864718a5e14ce6bb0e796c
+			treeName = DKN Station
+			rootRecordingId = b8f3ad341e6b4215883cdc4fdaa356ae
+			treeFormatVersion = 0
+			recordingSchemaGeneration = 4
+			activeRecordingId = b8f3ad341e6b4215883cdc4fdaa356ae
+			autoGeneratedRootGroupId = aaa6b6c7e99242f094591624402b60dc
+			RECORDING
+			{
+				recordingId = b8f3ad341e6b4215883cdc4fdaa356ae
+				vesselName = DKN Station
+				treeId = 8facfe25ce864718a5e14ce6bb0e796c
+				treeOrder = 0
+				vesselPersistentId = 2710523000
+				recordedVesselGuid = b18c337347d4b0e93238b4945a5f54ef
+				explicitStartUT = 365.83153320303524
+				explicitEndUT = 371.97153320302965
+				terminalState = 0
+				endpointPhase = 3
+				endpointBodyName = Kerbin
+				tOrbInc = 0.089524385797168107
+				tOrbEcc = 0.010354032510658631
+				tOrbSma = 699745.82835392246
+				tOrbLan = 136.7492545332596
+				tOrbArgPe = 177.84990208249107
+				tOrbMna = 1.8291760950374927
+				tOrbEpoch = 371.95153320302967
+				tOrbBody = Kerbin
+				recordingFormatVersion = 2
+				recordingSchemaGeneration = 4
+				ghostSnapshotMode = Separate
+				sidecarEpoch = 3
+				precHash = b4a58a4b5058bb60
+				vesselHash = 21d9db01eda6ade8
+				ghostHash = 971e4237c21f708b
+				loopPlayback = False
+				loopIntervalSeconds = 10
+				segmentPhase = exo
+				segmentBodyName = Kerbin
+				splitRuleVersion = 4
+				segmentRole = space
+				startBodyName = Kerbin
+				startBiome = Water
+				startSituation = Orbiting
+				rewindSave = 
+				rewindResFunds = 0
+				rewindResSci = 0
+				rewindResRep = 0
+				lastResIdx = -1
+				pointCount = 29
+				maxDist = 12501.197810785852
+				crewEndStatesResolved = True
+				CONTROLLER
+				{
+					type = ProbeCore
+					part = probeCoreOcto.v2
+					pid = 2710023000
+				}
+				ROUTE_RUN_MANIFEST
+				{
+					TRANSPORT_PART_PIDS
+					{
+						pid = 2710023000
+						pid = 2710023001
+						pid = 2710023002
+					}
+				}
+				DELTAV
+				{
+					SNAPSHOT = 368.83153320303251,Start,Unknown
+					SNAPSHOT = 371.97153320302965,End,Unknown
+				}
+				FOREIGN_ANCHOR
+				{
+					pid = 2710524000
+					guid = 72491b530be9547e384fa412d838b946
+					name = DKN Tug
+					firstUT = 365.85153320303522
+				}
+			}
+		}
+		RECORDING_TREE
+		{
+			id = 7f68561bd05242be886301a61c58bb48
+			treeName = DKN Tug
+			rootRecordingId = bf47eb6bccaf4b4487c39a0c5c330c3b
+			treeFormatVersion = 0
+			recordingSchemaGeneration = 4
+			activeRecordingId = e3fd53782ce249c7ae2239ffd3425780
+			autoGeneratedRootGroupId = 8f1fad0490b74aefafbc0371571e3ed3
+			RECORDING
+			{
+				recordingId = bf47eb6bccaf4b4487c39a0c5c330c3b
+				vesselName = DKN Tug
+				treeId = 7f68561bd05242be886301a61c58bb48
+				treeOrder = 0
+				vesselPersistentId = 2710524000
+				recordedVesselGuid = 72491b530be9547e384fa412d838b946
+				explicitStartUT = 373.05153320302867
+				explicitEndUT = 401.37153320300291
+				terminalState = 6
+				endpointPhase = 3
+				endpointBodyName = Kerbin
+				childBranchPointId = 69c16ca6bbc14771884d842c7aa9b729
+				recordingFormatVersion = 2
+				recordingSchemaGeneration = 4
+				ghostSnapshotMode = Separate
+				sidecarEpoch = 2
+				precHash = b345b89fdbf48dc4
+				ghostHash = 8e9f209fb1d4f516
+				loopPlayback = False
+				loopIntervalSeconds = 10
+				splitRuleVersion = 4
+				segmentRole = space
+				startBodyName = Kerbin
+				startBiome = Water
+				startSituation = Orbiting
+				rewindSave = 
+				rewindResFunds = 0
+				rewindResSci = 0
+				rewindResRep = 0
+				spawnSuppressedByRewind = True
+				spawnSuppressedByRewindReason = same-recording
+				spawnSuppressedByRewindUT = 373.03153320302869
+				lastResIdx = -1
+				pointCount = 131
+				maxDist = 57604.512296826491
+				CONTROLLER
+				{
+					type = ProbeCore
+					part = probeCoreOcto.v2
+					pid = 2710024000
+				}
+				ROUTE_RUN_MANIFEST
+				{
+					endCaptured = True
+					TRANSPORT_PART_PIDS
+					{
+						pid = 2710024000
+						pid = 2710024001
+						pid = 2710024002
+					}
+				}
+				DELTAV
+				{
+					SNAPSHOT = 376.05153320302594,Start,Unknown
+					SNAPSHOT = 401.37153320300291,End,Unknown
+				}
+				FOREIGN_ANCHOR
+				{
+					pid = 2710523000
+					guid = b18c337347d4b0e93238b4945a5f54ef
+					name = DKN Station
+					firstUT = 373.07153320302865
+				}
+			}
+			RECORDING
+			{
+				recordingId = e3fd53782ce249c7ae2239ffd3425780
+				vesselName = DKN Station
+				treeId = 7f68561bd05242be886301a61c58bb48
+				treeOrder = 1
+				vesselPersistentId = 2710523000
+				recordedVesselGuid = b18c337347d4b0e93238b4945a5f54ef
+				explicitStartUT = 401.37153320300291
+				explicitEndUT = 417.9915332029878
+				terminalState = 0
+				endpointPhase = 3
+				endpointBodyName = Kerbin
+				parentBranchPointId = 69c16ca6bbc14771884d842c7aa9b729
+				tOrbInc = 0.088860520664465314
+				tOrbEcc = 0.010800738087104024
+				tOrbSma = 699752.41711821256
+				tOrbLan = 137.9258056731141
+				tOrbArgPe = 177.59624908983872
+				tOrbMna = 1.9599854495963418
+				tOrbEpoch = 418.01153320298778
+				tOrbBody = Kerbin
+				recordingFormatVersion = 2
+				recordingSchemaGeneration = 4
+				ghostSnapshotMode = Separate
+				sidecarEpoch = 2
+				precHash = b3f84920f6c60761
+				vesselHash = b8799d823cde4307
+				ghostHash = 05b5b877afe1af1f
+				loopPlayback = False
+				loopIntervalSeconds = 10
+				segmentPhase = exo
+				segmentBodyName = Kerbin
+				splitRuleVersion = 4
+				segmentRole = space
+				startBodyName = Kerbin
+				startBiome = Water
+				startSituation = Orbiting
+				lastResIdx = -1
+				pointCount = 77
+				maxDist = 33661.641593677567
+				crewEndStatesResolved = True
+				transferTargetPid = 2710523000
+				transferKind = DockingPort
+				CONTROLLER
+				{
+					type = ProbeCore
+					part = probeCoreOcto.v2
+					pid = 2710023000
+				}
+				CONTROLLER
+				{
+					type = ProbeCore
+					part = probeCoreOcto.v2
+					pid = 2710024000
+				}
+				ROUTE_ORIGIN_PROOF
+				{
+					startDockedOriginBindState = UnboundAtStop
+					startDockedOriginPickupValidated = False
+					startDockedOriginPickupKind = NoUndockManifest
+					START_DOCKED_PAIR
+					{
+						HALF_A
+						{
+							rootPartUId = 1710023000
+							vesselName = DKN Station
+							vesselType = 7
+						}
+						HALF_B
+						{
+							rootPartUId = 1710024000
+							vesselName = DKN Tug
+							vesselType = 3
+						}
+					}
+				}
+				ROUTE_RUN_MANIFEST
+				{
+					endCaptured = True
+					TRANSPORT_PART_PIDS
+					{
+						pid = 2710023000
+						pid = 2710023001
+						pid = 2710023002
+						pid = 2710024001
+						pid = 2710024000
+						pid = 2710024002
+					}
+				}
+				ROUTE_CONNECTION_WINDOWS
+				{
+					WINDOW
+					{
+						windowId = dock-401.37153320300291-target-2710523000
+						dockUT = 401.37153320300291
+						transferTargetPid = 2710523000
+						endpointRootPartUId = 1710023000
+						transferKind = DockingPort
+						transferEndpointSituation = 32
+						TRANSPORT_PART_PIDS
+						{
+							pid = 2710024000
+							pid = 2710024001
+							pid = 2710024002
+						}
+						ENDPOINT_PART_PIDS
+						{
+							pid = 2710023000
+							pid = 2710023001
+							pid = 2710023002
+						}
+						ENDPOINT_AT_DOCK
+						{
+							vesselPersistentId = 2710523000
+							rootPartUId = 1710023000
+							launchGuid = b18c337347d4b0e93238b4945a5f54ef
+							bodyName = Kerbin
+							latitude = -0.084539196911975492
+							longitude = -30.781824483907425
+							altitude = 102315.16298064415
+							isSurface = False
+						}
+					}
+				}
+				DELTAV
+				{
+					SNAPSHOT = 405.671533202999,Dock,Unknown
+					SNAPSHOT = 417.9915332029878,End,Unknown
+				}
+				FOREIGN_ANCHOR
+				{
+					pid = 2710522000
+					guid = 39a00aa61327224802adb10b1da15e5d
+					name = DKN Watcher
+					firstUT = 401.43153320300286
+				}
+			}
+			BRANCH_POINT
+			{
+				id = 69c16ca6bbc14771884d842c7aa9b729
+				ut = 401.37153320300291
+				type = 2
+				parentId = bf47eb6bccaf4b4487c39a0c5c330c3b
+				childId = e3fd53782ce249c7ae2239ffd3425780
+				mergeCause = DOCK
+				targetVesselPid = 2710523000
+				targetVesselGuid = b18c337347d4b0e93238b4945a5f54ef
+			}
+			MERGE_PARTNER_COAST
+			{
+				bpId = 69c16ca6bbc14771884d842c7aa9b729
+				gravParameter = 3531599999999.9995
+				ORBIT_SEGMENT
+				{
+					startUT = 401.37153320300291
+					endUT = 0
+					inc = 0.0888605206663936
+					ecc = 0.010461787074603292
+					sma = 699747.37346225907
+					lan = 137.92580567298239
+					argPe = 176.90338693324213
+					mna = 1.919511339602946
+					epoch = 401.41153320300288
+					body = Kerbin
+					isPredicted = False
+				}
+			}
+		}
+		MISSION
+		{
+			id = 49225608fde548f68c4966b0dc970671
+			treeId = 8facfe25ce864718a5e14ce6bb0e796c
+			name = DKN Station
+			loopPlayback = False
+			loopIntervalSeconds = 10
+			loopTimeUnit = Sec
+			loopAnchorUT = NaN
+			collapsed = False
+			selectionSchemaGeneration = 1
+		}
+		MISSION
+		{
+			id = fc012ee5d7a84e6aae798fb700e1a401
+			treeId = 7f68561bd05242be886301a61c58bb48
+			name = DKN Tug
+			loopPlayback = False
+			loopIntervalSeconds = 10
+			loopTimeUnit = Sec
+			loopAnchorUT = NaN
+			collapsed = False
+			selectionSchemaGeneration = 1
+		}
+		VESSEL_NAMES
+		{
+			nextSeq = 1
+			DOCK_ABSORB
+			{
+				rootUid = 1710024000
+				guid = 72491b530be9547e384fa412d838b946
+			}
+		}
+		FOLDERS
+		{
+			FOLDER
+			{
+				id = aaa6b6c7e99242f094591624402b60dc
+				name = DKN Station
+				rec = b8f3ad341e6b4215883cdc4fdaa356ae
+			}
+			FOLDER
+			{
+				id = 8f1fad0490b74aefafbc0371571e3ed3
+				name = DKN Tug
+				rec = bf47eb6bccaf4b4487c39a0c5c330c3b
+				rec = e3fd53782ce249c7ae2239ffd3425780
+			}
+		}
+		MILESTONE_STATE
+		{
+			id = 391ea79ca3834034bd3a03c302930ec0
+			lastReplayedIdx = 2
+		}
+		MILESTONE_STATE
+		{
+			id = 6807e84cbab94618a54bb254bdaaec21
+			lastReplayedIdx = -1
+		}
+		GAME_STATE
+		{
+			LEDGER
+			{
+				version = 0
+				recordingSchemaGeneration = 4
+				takeBackFromCseq = 1
+				timelineBreak = 7 373.03153320302869 PlainRewind 0
+				allowNegativeLocked = 0
+				GAME_ACTION
+				{
+					ut = 355.87153320304429
+					type = 43
+					actionId = act_0e882598f81144b7bb973ffd123eccf4
+					seq = 1
+					cseq = 1
+					milestoneId = Kerbin/Orbit
+					milestoneKind = unmanned
+				}
+				GAME_ACTION
+				{
+					ut = 355.87153320304429
+					type = 4
+					actionId = act_54067a5d355a43bfbcf2ebf66bb7aee1
+					seq = 2
+					cseq = 2
+					insideRepSeed = True
+					milestoneId = Kerbin/Rendezvous
+					milestoneFundsAwarded = 0
+					milestoneRepAwarded = 0
+					milestoneSciAwarded = 0
+					milestoneCompletedAs = unmanned
+				}
+				GAME_ACTION
+				{
+					ut = 355.87153320304429
+					type = 43
+					actionId = act_b3a2039503eb47178d185ce779fd0d2a
+					seq = 3
+					cseq = 3
+					milestoneId = Kerbin/Rendezvous
+					milestoneKind = unmanned
+				}
+				GAME_ACTION
+				{
+					ut = 401.37153320300291
+					type = 4
+					actionId = act_8d82b4a13c8141959c7b38e5d1782895
+					recordingId = bf47eb6bccaf4b4487c39a0c5c330c3b
+					seq = 1
+					cseq = 4
+					insideRepSeed = True
+					milestoneId = Kerbin/StationConstruction
+					milestoneFundsAwarded = 0
+					milestoneRepAwarded = 0
+					milestoneSciAwarded = 0
+					milestoneCompletedAs = unmanned
+					milestoneVesselName = DKN Station
+					milestoneVesselFlag = 
+				}
+				GAME_ACTION
+				{
+					ut = 401.37153320300291
+					type = 43
+					actionId = act_25be7f7a66d1454fba3a7abdbe584df8
+					recordingId = bf47eb6bccaf4b4487c39a0c5c330c3b
+					seq = 2
+					cseq = 5
+					milestoneId = Kerbin/StationConstruction
+					milestoneKind = unmanned
+				}
+				GAME_ACTION
+				{
+					ut = 401.37153320300291
+					type = 4
+					actionId = act_b5e6db0163e0454cbe0010d65f9d9512
+					recordingId = bf47eb6bccaf4b4487c39a0c5c330c3b
+					seq = 3
+					cseq = 6
+					insideRepSeed = True
+					milestoneId = Kerbin/Docking
+					milestoneFundsAwarded = 0
+					milestoneRepAwarded = 0
+					milestoneSciAwarded = 0
+					milestoneCompletedAs = unmanned
+				}
+				GAME_ACTION
+				{
+					ut = 401.37153320300291
+					type = 43
+					actionId = act_07438a005ad440bd8d2eebbe95b0ca90
+					recordingId = bf47eb6bccaf4b4487c39a0c5c330c3b
+					seq = 4
+					cseq = 7
+					milestoneId = Kerbin/Docking
+					milestoneKind = unmanned
+				}
+				PROGRESS_SEED
+				{
+					captured = True
+					node = FirstLaunch
+					node = Kerbin/Orbit
+					node = ReachedSpace
+					RECORD
+					{
+						id = RecordsAltitude
+						paidCount = 5
+					}
+					RECORD
+					{
+						id = RecordsDistance
+						paidCount = 5
+					}
+					RECORD
+					{
+						id = RecordsSpeed
+						paidCount = 4
+					}
+				}
+			}
+			PARSEK_GAME_STATE
+			{
+				version = 1
+			}
+			PARSEK_MILESTONES
+			{
+				version = 1
+				MILESTONE
+				{
+					id = 391ea79ca3834034bd3a03c302930ec0
+					startUT = 0
+					endUT = 356.15153320304404
+					recordingId = 
+					committed = True
+					lastReplayedIdx = 2
+					GAME_STATE_EVENT
+					{
+						ut = 355.87153320304429
+						type = 28
+						key = Kerbin/Orbit
+						detail = kind=unmanned
+						cseq = 1
+					}
+					GAME_STATE_EVENT
+					{
+						ut = 355.87153320304429
+						type = 18
+						key = Kerbin/Rendezvous
+						detail = funds=0;rep=0;sci=0
+						cseq = 2
+					}
+					GAME_STATE_EVENT
+					{
+						ut = 355.87153320304429
+						type = 28
+						key = Kerbin/Rendezvous
+						detail = kind=unmanned
+						cseq = 3
+					}
+				}
+				MILESTONE
+				{
+					id = 6807e84cbab94618a54bb254bdaaec21
+					startUT = 356.15153320304404
+					endUT = 417.9915332029878
+					recordingId = 7f68561bd05242be886301a61c58bb48
+					committed = True
+					lastReplayedIdx = -1
+					GAME_STATE_EVENT
+					{
+						ut = 401.37153320300291
+						type = 18
+						key = Kerbin/StationConstruction
+						detail = funds=0;rep=0;sci=0
+						recordingId = bf47eb6bccaf4b4487c39a0c5c330c3b
+						cseq = 4
+					}
+					GAME_STATE_EVENT
+					{
+						ut = 401.37153320300291
+						type = 28
+						key = Kerbin/StationConstruction
+						detail = kind=unmanned
+						recordingId = bf47eb6bccaf4b4487c39a0c5c330c3b
+						cseq = 5
+					}
+					GAME_STATE_EVENT
+					{
+						ut = 401.37153320300291
+						type = 18
+						key = Kerbin/Docking
+						detail = funds=0;rep=0;sci=0
+						recordingId = bf47eb6bccaf4b4487c39a0c5c330c3b
+						cseq = 6
+					}
+					GAME_STATE_EVENT
+					{
+						ut = 401.37153320300291
+						type = 28
+						key = Kerbin/Docking
+						detail = kind=unmanned
+						recordingId = bf47eb6bccaf4b4487c39a0c5c330c3b
+						cseq = 7
+					}
+				}
+			}
+			BASELINES
+			{
+				PARSEK_BASELINE
+				{
+					ut = 355.83153320304433
+					funds = 0
+					science = 0
+					reputation = 0
+					scienceKnown = True
+					reputationKnown = True
+					TECH_IDS
+					{
+					}
+					FACILITY_LEVELS
+					{
+					}
+					BUILDING_INTACT
+					{
+					}
+					ACTIVE_CONTRACTS
+					{
+					}
+					CREW_ROSTER
+					{
+						CREW
+						{
+							name = Jebediah Kerman
+							status = Missing
+							trait = Pilot
+						}
+						CREW
+						{
+							name = Bill Kerman
+							status = Available
+							trait = Engineer
+						}
+						CREW
+						{
+							name = Bob Kerman
+							status = Available
+							trait = Scientist
+						}
+						CREW
+						{
+							name = Valentina Kerman
+							status = Available
+							trait = Pilot
+						}
+					}
+				}
+				PARSEK_BASELINE
+				{
+					ut = 371.97153320302965
+					funds = 0
+					science = 0
+					reputation = 0
+					scienceKnown = True
+					reputationKnown = True
+					TECH_IDS
+					{
+					}
+					FACILITY_LEVELS
+					{
+						SpaceCenter/VehicleAssemblyBuilding = 1
+						SpaceCenter/TrackingStation = 1
+						SpaceCenter/SpaceplaneHangar = 1
+						SpaceCenter/Runway = 1
+						SpaceCenter/ResearchAndDevelopment = 1
+						SpaceCenter/MissionControl = 1
+						SpaceCenter/LaunchPad = 1
+						SpaceCenter/AstronautComplex = 1
+						SpaceCenter/Administration = 1
+					}
+					BUILDING_INTACT
+					{
+						SpaceCenter/FlagPole/Facility = True
+						SpaceCenter/VehicleAssemblyBuilding/Facility/PodMemorial = True
+						SpaceCenter/VehicleAssemblyBuilding/Facility/mainBuilding = True
+						SpaceCenter/VehicleAssemblyBuilding/Facility/Tank = True
+						SpaceCenter/VehicleAssemblyBuilding/Facility/ksp_pad_cylTank = True
+						SpaceCenter/TrackingStation/Facility/MainBuilding = True
+						SpaceCenter/TrackingStation/Facility/dish_array/dish_east = True
+						SpaceCenter/TrackingStation/Facility/dish_array/dish_north = True
+						SpaceCenter/TrackingStation/Facility/dish_array/dish_south = True
+						SpaceCenter/SpaceplaneHangar/Facility/mainBuilding = True
+						SpaceCenter/SpaceplaneHangar/Facility/ksp_pad_waterTower = True
+						SpaceCenter/SpaceplaneHangar/Facility/ksp_pad_cylTank = True
+						SpaceCenter/SpaceplaneHangar/Facility/Tank = True
+						SpaceCenter/Runway/Facility/Section4 = True
+						SpaceCenter/Runway/Facility/Section3 = True
+						SpaceCenter/Runway/Facility/Section2 = True
+						SpaceCenter/Runway/Facility/Section1 = True
+						SpaceCenter/Runway/Facility/End27 = True
+						SpaceCenter/Runway/Facility/End09 = True
+						SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_SW = True
+						SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_NW = True
+						SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_NE = True
+						SpaceCenter/Runway/Facility/model_runway_new_v43/runway_light_SE = True
+						SpaceCenter/ResearchAndDevelopment/Facility/SideLab = True
+						SpaceCenter/ResearchAndDevelopment/Facility/Observatory = True
+						SpaceCenter/ResearchAndDevelopment/Facility/WindTunnel = True
+						SpaceCenter/ResearchAndDevelopment/Facility/CornerLab = True
+						SpaceCenter/ResearchAndDevelopment/Facility/MainBuilding = True
+						SpaceCenter/ResearchAndDevelopment/Facility/CentralBuilding = True
+						SpaceCenter/ResearchAndDevelopment/Facility/SmallLab = True
+						SpaceCenter/ResearchAndDevelopment/Facility/ksp_pad_cylTank = True
+						SpaceCenter/MissionControl/Facility/building = True
+						SpaceCenter/LaunchPad/Facility/LaunchPadMedium/KSCFlagPoleLaunchPad = True
+						SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_waterTower = True
+						SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_sphereTank = True
+						SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_launchPad = True
+						SpaceCenter/LaunchPad/Facility/LaunchPadMedium/ksp_pad_cylTank = True
+						SpaceCenter/AstronautComplex/Facility/building = True
+						SpaceCenter/Administration/Facility/mainBuilding = True
+					}
+					ACTIVE_CONTRACTS
+					{
+					}
+					CREW_ROSTER
+					{
+						CREW
+						{
+							name = Jebediah Kerman
+							status = Missing
+							trait = Pilot
+						}
+						CREW
+						{
+							name = Bill Kerman
+							status = Available
+							trait = Engineer
+						}
+						CREW
+						{
+							name = Bob Kerman
+							status = Available
+							trait = Scientist
+						}
+						CREW
+						{
+							name = Valentina Kerman
+							status = Available
+							trait = Pilot
+						}
+					}
+				}
+			}
+			PENDING_SCIENCE
+			{
+			}
+		}
+		RETIRED_ROUTE_CARGO
+		{
+			WATERMARK
+			{
+				tree = 7f68561bd05242be886301a61c58bb48
+				rec = e3fd53782ce249c7ae2239ffd3425780
+				captureUT = 417.9915332029878
+				fingerprint = 7acd4c27221853cc
+				lowestCutoffUT = 373.03153320302869
+			}
+		}
+		STOCK_POOL_REFERENCE
+		{
+		}
+		REWIND_VESSEL_HOLDS
+		{
+			HOLD
+			{
+				vesselName = DKN Station
+				INVOKE_HOLD
+				{
+					pid = 2710523000
+					launchGuid = b18c337347d4b0e93238b4945a5f54ef
+					recordingId = b8f3ad341e6b4215883cdc4fdaa356ae
+					firstClaimUT = 365.81153320303525
+					evidence = flies
+					flyingRecordingId = b8f3ad341e6b4215883cdc4fdaa356ae
+					flyingRecordingId = e3fd53782ce249c7ae2239ffd3425780
+				}
+				VESSEL
+				{
+					pid = b18c337347d4b0e93238b4945a5f54ef
+					persistentId = 2710523000
+					name = DKN Station
+					type = Ship
+					sit = ORBITING
+					landed = False
+					skipGroundPositioning = False
+					skipGroundPositioningForDroppedPart = False
+					vesselSpawning = False
+					launchedFrom = 
+					landedAt = 
+					displaylandedAt = 
+					splashed = False
+					met = 346.13153320302916
+					lct = 26.899999999999515
+					lastUT = 373.03153320302869
+					distanceTraveled = 34071.766288396255
+					root = 0
+					lat = -0.086867647685451285
+					lon = -35.487736476270541
+					alt = 101691.06086503994
+					hgt = 101691.063
+					nrm = 0.817113698,-0.00151621248,-0.576474547
+					rot = 4.25632152E-09,0.00248471298,5.00942399E-08,0.99999696
+					CoM = -1.52427182E-10,0.00669240952,-4.17460511E-11
+					stg = 0
+					prst = False
+					ref = 1710023000
+					ctrl = True
+					PQSMin = 2
+					PQSMax = 10
+					GroupOverride = 0
+					OverrideDefault = False,False,False,False
+					OverrideActionControl = 0,0,0,0
+					OverrideAxisControl = 0,0,0,0
+					OverrideGroupNames = ,,,
+					altDispState = ASL
+					cPch = 0
+					cHdg = 0
+					cMod = 0
+					ORBIT
+					{
+						SMA = 699745.82835178915
+						ECC = 0.010354032495510293
+						INC = 0.089524385864772682
+						LPE = 177.84990203998726
+						LAN = 136.74925454759068
+						MNA = 1.8326434563211964
+						EPH = 373.03153320302869
+						REF = 1
+					}
+					PART
+					{
+						name = probeCoreOcto.v2
+						cid = 4271023000
+						uid = 1710023000
+						mid = 1610000023
+						persistentId = 2710023000
+						launchID = 123
+						parent = 0
+						position = 0,0,0
+						rotation = 0,0,0,1
+						mirror = 1,1,1
+						symMethod = Radial
+						istg = -1
+						resPri = 0
+						dstg = 0
+						sqor = -1
+						sepI = -1
+						sidx = -1
+						attm = 0
+						sameVesselCollision = False
+						srfN = , -1
+						attN = bottom, 2
+						attN = top, 1
+						mass = 0.100000001
+						shielded = False
+						temp = 289.9908710133688
+						tempExt = 289.79776064040828
+						tempExtUnexp = 4
+						staticPressureAtm = 0
+						expt = 0
+						state = 0
+						PreFailState = 0
+						attached = True
+						autostrutMode = Off
+						rigidAttachment = False
+						flag = 
+						rTrf = _default
+						modCost = 0
+						modMass = 0
+						moduleVariantName = 
+						moduleCargoStackableQuantity = 1
+						EVENTS
+						{
+						}
+						ACTIONS
+						{
+							ToggleSameVesselInteraction
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							SetSameVesselInteraction
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							RemoveSameVesselInteraction
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							AutostrutOff
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							AutostrutRoot
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							AutostrutHeaviest
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							AutostrutGrandparent
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							ResourcesEnableFlow
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							ResourcesDisableFlow
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+						}
+						PARTDATA
+						{
+						}
+						MODULE
+						{
+							name = ModuleCommand
+							isEnabled = True
+							hibernation = False
+							hibernateOnWarp = False
+							activeControlPointName = _default
+							stagingEnabled = True
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								MakeReferenceToggle
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								HibernateToggle
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+						MODULE
+						{
+							name = ModuleReactionWheel
+							isEnabled = True
+							actuatorModeCycle = 0
+							authorityLimiter = 100
+							stateString = Idle
+							stagingEnabled = True
+							WheelState = Active
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								CycleAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								Activate
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								Deactivate
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								Toggle
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+						MODULE
+						{
+							name = ModuleSAS
+							isEnabled = True
+							standaloneToggle = True
+							stagingEnabled = True
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+						MODULE
+						{
+							name = ModuleKerbNetAccess
+							isEnabled = True
+							stagingEnabled = True
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								OpenKerbNetAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+						MODULE
+						{
+							name = ModuleDataTransmitter
+							isEnabled = True
+							xmitIncomplete = False
+							stagingEnabled = True
+							canComm = True
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								StartTransmissionAction
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+						MODULE
+						{
+							name = ModuleCargoPart
+							isEnabled = True
+							packedVolume = 180
+							beingAttached = False
+							beingSettled = False
+							reinitResourcesOnStoreInVessel = False
+							stagingEnabled = True
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+						MODULE
+						{
+							name = MechJebCore
+							isEnabled = True
+							running = True
+							stagingEnabled = True
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								OnOrbitProgradeAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnOrbitRetrogradeAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnOrbitNormalAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnOrbitAntinormalAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnOrbitRadialInAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnOrbitRadialOutAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnKillRotationAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnDeactivateSmartASSAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnLandsomewhereAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnLandTargetAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnPanicAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnTranslatronOffAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnTranslatronKeepVertAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnTranslatronZeroSpeedAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnTranslatronPlusOneSpeedAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnTranslatronMinusOneSpeedAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnTranslatronToggleHSAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								OnAscentAPToggleAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							MechJebLocalSettings
+							{
+								MechJebModuleMenu
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleAirplaneAutopilot
+								{
+									HeadingHoldEnabled = False
+									AltitudeHoldEnabled = False
+									VertSpeedHoldEnabled = False
+									RollHoldEnabled = False
+									SpeedHoldEnabled = False
+									AltitudeTarget = 0
+									HeadingTarget = 90
+									RollTarget = 0
+									SpeedTarget = 0
+									VertSpeedTarget = 0
+									BankAngle = 30
+									UnlockParts = 
+									UnlockTechs = 
+									AccKp
+									{
+										ValConfig = 0.5
+										TextConfig = 0.5
+									}
+									AccKi
+									{
+										ValConfig = 0.5
+										TextConfig = 0.5
+									}
+									AccKd
+									{
+										ValConfig = 0.0050000000000000001
+										TextConfig = 0.005
+									}
+									PitKp
+									{
+										ValConfig = 2
+										TextConfig = 2
+									}
+									PitKi
+									{
+										ValConfig = 1
+										TextConfig = 1
+									}
+									PitKd
+									{
+										ValConfig = 0.0050000000000000001
+										TextConfig = 0.005
+									}
+									RolKp
+									{
+										ValConfig = 0.5
+										TextConfig = 0.5
+									}
+									RolKi
+									{
+										ValConfig = 0.02
+										TextConfig = 0.02
+									}
+									RolKd
+									{
+										ValConfig = 0.5
+										TextConfig = 0.5
+									}
+									YawKp
+									{
+										ValConfig = 1
+										TextConfig = 1
+									}
+									YawKi
+									{
+										ValConfig = 0.25
+										TextConfig = 0.25
+									}
+									YawKd
+									{
+										ValConfig = 0.02
+										TextConfig = 0.02
+									}
+									YawLimit
+									{
+										ValConfig = 10
+										TextConfig = 10
+									}
+									RollLimit
+									{
+										ValConfig = 45
+										TextConfig = 45
+									}
+									PitchDownLimit
+									{
+										ValConfig = 15
+										TextConfig = 15
+									}
+									PitchUpLimit
+									{
+										ValConfig = 25
+										TextConfig = 25
+									}
+								}
+								MechJebModuleAirplaneGuidance
+								{
+									showpid = False
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleAscentClassicAutopilot
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleAscentClassicPathMenu
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleAscentMenu
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleAscentPVGAutopilot
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleAscentPVGSettingsMenu
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleAscentSettings
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleAscentSettingsMenu
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleAttitudeAdjustment
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleCustomWindowEditor
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleDebugArrows
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleDockingAutopilot
+								{
+									forceRol = False
+									overrideSafeDistance = False
+									overrideTargetSize = False
+									UnlockParts = 
+									UnlockTechs = 
+									rol
+									{
+										ValConfig = 0
+										TextConfig = 0
+									}
+								}
+								MechJebModuleDockingGuidance
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleInfoItems
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleLandingAutopilot
+								{
+									DeployGears = True
+									DeployChutes = True
+									RCSAdjustment = True
+									UnlockParts = 
+									UnlockTechs = 
+									TouchdownSpeed
+									{
+										ValConfig = 0.5
+										TextConfig = 0.5
+									}
+									LimitGearsStage
+									{
+										ValConfig = 0
+										TextConfig = 0
+									}
+									LimitChutesStage
+									{
+										ValConfig = 0
+										TextConfig = 0
+									}
+								}
+								MechJebModuleLandingGuidance
+								{
+									_landingSiteIdx = 0
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleLandingPredictions
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleManeuverPlanner
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleStageStats
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleNodeEditor
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleNodeExecutor
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleGuidanceController
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleRCSBalancerWindow
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleRendezvousAutopilot
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleRendezvousAutopilotWindow
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleRendezvousGuidance
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleRoverController
+								{
+									ControlHeading = False
+									ControlSpeed = False
+									BrakeOnEject = False
+									BrakeOnEnergyDepletion = False
+									WarpToDaylight = False
+									StabilityControl = False
+									LimitAcceleration = False
+									UnlockParts = 
+									UnlockTechs = 
+									heading
+									{
+										ValConfig = 0
+										TextConfig = 0
+									}
+									speed
+									{
+										ValConfig = 10
+										TextConfig = 10
+									}
+								}
+								MechJebModuleRoverWindow
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleSettings
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleSmartASS
+								{
+									mode = ORBITAL
+									target = OFF
+									advReference = INERTIAL
+									advDirection = FORWARD
+									forceRol = False
+									forcePitch = True
+									forceYaw = True
+									UnlockParts = 
+									UnlockTechs = 
+									srfHdg
+									{
+										ValConfig = 90
+										TextConfig = 90
+									}
+									srfPit
+									{
+										ValConfig = 90
+										TextConfig = 90
+									}
+									srfRol
+									{
+										ValConfig = 0
+										TextConfig = 0
+									}
+									srfVelYaw
+									{
+										ValConfig = 0
+										TextConfig = 0
+									}
+									srfVelPit
+									{
+										ValConfig = 0
+										TextConfig = 0
+									}
+									srfVelRol
+									{
+										ValConfig = 0
+										TextConfig = 0
+									}
+									rol
+									{
+										ValConfig = 0
+										TextConfig = 0
+									}
+								}
+								MechJebModuleSmartRcs
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleSpaceplaneAutopilot
+								{
+									bBreakAsSoonAsLanded = False
+									UnlockParts = 
+									UnlockTechs = 
+									glideslope
+									{
+										ValConfig = 2.5
+										TextConfig = 2.5
+									}
+									approachSpeed
+									{
+										ValConfig = 80
+										TextConfig = 80
+									}
+									touchdownSpeed
+									{
+										ValConfig = 60
+										TextConfig = 60
+									}
+									maximumSafeBankAngle
+									{
+										ValConfig = 25
+										TextConfig = 25
+									}
+								}
+								MechJebModuleSpaceplaneGuidance
+								{
+									runwayIndex = 0
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleSpinupController
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleSuicideTimer
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleTargetController
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleThrustWindow
+								{
+									autostageSavedState = False
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleTranslatron
+								{
+									UnlockParts = 
+									UnlockTechs = 
+									trans_spd
+									{
+										ValConfig = 0
+										TextConfig = 0
+									}
+								}
+								MechJebModuleWarpHelper
+								{
+									UnlockParts = 
+									UnlockTechs = 
+									phaseAngle
+									{
+										ValConfig = 0
+										TextConfig = 0
+									}
+								}
+								MechJebModuleWaypointWindow
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleWaypointHelpWindow
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								ModExtensionDemo
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModulePVGGlueBall
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleCustomInfoWindow
+								{
+								}
+								MechJebModuleCustomInfoWindow
+								{
+								}
+								MechJebModuleCustomInfoWindow
+								{
+								}
+								MechJebModuleCustomInfoWindow
+								{
+								}
+								MechJebModuleCustomInfoWindow
+								{
+								}
+								MechJebModuleCustomInfoWindow
+								{
+								}
+								MechJebModuleCustomInfoWindow
+								{
+								}
+								MechJebModuleCustomInfoWindow
+								{
+								}
+								MechJebModuleCustomInfoWindow
+								{
+								}
+								MechJebModuleWarpController
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleDeployableAntennaController
+								{
+									prev_shouldDeploy = False
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleSolarPanelController
+								{
+									prev_shouldDeploy = False
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleThrustController
+								{
+									LimitThrottle = False
+									LimiterMinThrottle = True
+									ElectricThrottle = False
+									UnlockParts = 
+									UnlockTechs = 
+									MaxThrottle
+									{
+										ValConfig = 1
+										TextConfig = 100
+									}
+									MinThrottle
+									{
+										ValConfig = 0.050000000000000003
+										TextConfig = 5
+									}
+									ElectricThrottleLo
+									{
+										ValConfig = 0.050000000000000003
+										TextConfig = 5
+									}
+									ElectricThrottleHi
+									{
+										ValConfig = 0.14999999999999999
+										TextConfig = 15
+									}
+								}
+								MechJebModuleRCSController
+								{
+									UnlockParts = 
+									UnlockTechs = 
+									Tf
+									{
+										ValConfig = 1
+										TextConfig = 1
+									}
+									Kp
+									{
+										ValConfig = 0.125
+										TextConfig = 0.125
+									}
+									Ki
+									{
+										ValConfig = 0.070000000000000007
+										TextConfig = 0.07
+									}
+									Kd
+									{
+										ValConfig = 0.53000000000000003
+										TextConfig = 0.53
+									}
+								}
+								MechJebModuleRCSBalancer
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleAttitudeController
+								{
+									UnlockParts = 
+									UnlockTechs = 
+									MJAttitudeController
+									{
+									}
+									KosAttitudeController
+									{
+									}
+									HybridController
+									{
+									}
+									BetterController
+									{
+									}
+									LQRController
+									{
+									}
+								}
+								MechJebModuleStagingController
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleFlightRecorder
+								{
+									MarkUT = 355.87153320304429
+									DeltaVExpended = NaN
+									DragLosses = NaN
+									GravityLosses = 1.2242155680168372
+									SteeringLosses = NaN
+									MarkLAN = 13.674925454430991
+									MarkLatitude = -0.008792277552685232
+									MarkLongitude = -3.8341716935848469
+									MarkAltitude = 10130.477768201672
+									MarkBodyIndex = 1
+									MaxDragGees = NaN
+									UnlockParts = 
+									UnlockTechs = 
+								}
+								MechJebModuleFlightRecorderGraph
+								{
+									UnlockParts = 
+									UnlockTechs = 
+								}
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+						MODULE
+						{
+							name = KOSNameTag
+							isEnabled = True
+							nameTag = 
+							stagingEnabled = True
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+						MODULE
+						{
+							name = ModuleScienceExperiment
+							isEnabled = True
+							Deployed = False
+							Inoperable = False
+							cooldownToGo = 0
+							stagingEnabled = True
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								DeployAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResetAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+						MODULE
+						{
+							name = ModuleTripLogger
+							isEnabled = True
+							stagingEnabled = True
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+							}
+							Log
+							{
+								flight = 0
+								0 = Flight,Kerbin
+								0 = Suborbit,Kerbin
+								0 = Orbit,Kerbin
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+						RESOURCE
+						{
+							name = ElectricCharge
+							amount = 49.931920001520304
+							maxAmount = 50
+							flowState = True
+							isTweakable = True
+							hideFlow = False
+							isVisible = True
+							flowMode = Both
+						}
+					}
+					PART
+					{
+						name = dockingPort3
+						cid = 4271023001
+						uid = 1710023001
+						mid = 1610000023
+						persistentId = 2710023001
+						launchID = 123
+						parent = 0
+						position = 0,0.18700000643730164,0
+						rotation = 0,0,0,1
+						mirror = 1,1,1
+						symMethod = Radial
+						istg = -1
+						resPri = 0
+						dstg = 0
+						sqor = -1
+						sepI = 0
+						sidx = -1
+						attm = 0
+						sameVesselCollision = False
+						srfN = srfAttach, -1
+						attN = top, -1
+						attN = bottom, 0
+						mass = 0.0199999996
+						shielded = False
+						temp = 289.93391169364071
+						tempExt = 289.6207689135249
+						tempExtUnexp = 4
+						staticPressureAtm = 0
+						expt = 0.5
+						state = 0
+						PreFailState = 0
+						attached = True
+						autostrutMode = Off
+						rigidAttachment = False
+						flag = 
+						rTrf = dockingPort3
+						modCost = 0
+						modMass = 0
+						moduleVariantName = 
+						moduleCargoStackableQuantity = 1
+						EVENTS
+						{
+						}
+						ACTIONS
+						{
+							ToggleSameVesselInteraction
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							SetSameVesselInteraction
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							RemoveSameVesselInteraction
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							AutostrutOff
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							AutostrutRoot
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							AutostrutHeaviest
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							AutostrutGrandparent
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							ResourcesEnableFlow
+							{
+								actionGroup = None
+								active = False
+								wasActiveBeforePartWasAdjusted = False
+							}
+							ResourcesDisableFlow
+							{
+								actionGroup = None
+								active = False
+								wasActiveBeforePartWasAdjusted = False
+							}
+						}
+						PARTDATA
+						{
+						}
+						MODULE
+						{
+							name = ModuleDockingNode
+							isEnabled = True
+							acquireForceTweak = 100
+							crossfeed = True
+							nodeIsLocked = True
+							targetAngle = 0
+							inverted = False
+							stagingEnabled = False
+							state = Ready
+							dockUId = 0
+							dockNodeIdx = 0
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleLockedAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ServoEngageLockAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ServoDisgageLockAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								UndockAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								DecoupleAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								MakeReferenceToggle
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								EnableXFeedAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								DisableXFeedAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ToggleXFeedAction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							AXISGROUPS
+							{
+								targetAngle
+								{
+									axisGroup = None
+									axisIncremental = Pitch, Yaw, Roll, TranslateX, TranslateY, TranslateZ, WheelSteer, WheelThrottle, Custom01, Custom02, Custom03, Custom04
+									axisSpeedMultiplier = 0
+									axisInverted = None
+									overrideIncremental0 = Pitch, Yaw, Roll, TranslateX, TranslateY, TranslateZ, WheelSteer, WheelThrottle, Custom01, Custom02, Custom03, Custom04
+									overrideIncremental1 = Pitch, Yaw, Roll, TranslateX, TranslateY, TranslateZ, WheelSteer, WheelThrottle, Custom01, Custom02, Custom03, Custom04
+									overrideIncremental2 = Pitch, Yaw, Roll, TranslateX, TranslateY, TranslateZ, WheelSteer, WheelThrottle, Custom01, Custom02, Custom03, Custom04
+									overrideIncremental3 = Pitch, Yaw, Roll, TranslateX, TranslateY, TranslateZ, WheelSteer, WheelThrottle, Custom01, Custom02, Custom03, Custom04
+								}
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+						MODULE
+						{
+							name = ModuleCargoPart
+							isEnabled = True
+							packedVolume = 140
+							beingAttached = False
+							beingSettled = False
+							reinitResourcesOnStoreInVessel = False
+							stagingEnabled = True
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+						MODULE
+						{
+							name = KOSNameTag
+							isEnabled = True
+							nameTag = 
+							stagingEnabled = True
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+					}
+					PART
+					{
+						name = batteryBankMini
+						cid = 4271023002
+						uid = 1710023002
+						mid = 1610000023
+						persistentId = 2710023002
+						launchID = 123
+						parent = 0
+						position = 0,-0.28700000047683716,0
+						rotation = 1,0,0,0
+						mirror = 1,1,1
+						symMethod = Radial
+						istg = -1
+						resPri = 0
+						dstg = 0
+						sqor = -1
+						sepI = -1
+						sidx = -1
+						attm = 0
+						sameVesselCollision = False
+						srfN = srfAttach, -1
+						attN = top, -1
+						attN = bottom, 0
+						mass = 0.00999999978
+						shielded = False
+						temp = 289.89678324412142
+						tempExt = 289.58563489601551
+						tempExtUnexp = 4
+						staticPressureAtm = 0
+						expt = 0.5
+						state = 0
+						PreFailState = 0
+						attached = True
+						autostrutMode = Off
+						rigidAttachment = False
+						flag = 
+						rTrf = batteryBankMini
+						modCost = 0
+						modMass = 0
+						moduleVariantName = 
+						moduleCargoStackableQuantity = 1
+						EVENTS
+						{
+						}
+						ACTIONS
+						{
+							ToggleSameVesselInteraction
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							SetSameVesselInteraction
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							RemoveSameVesselInteraction
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							AutostrutOff
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							AutostrutRoot
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							AutostrutHeaviest
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							AutostrutGrandparent
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							ResourcesEnableFlow
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+							ResourcesDisableFlow
+							{
+								actionGroup = None
+								wasActiveBeforePartWasAdjusted = False
+							}
+						}
+						PARTDATA
+						{
+						}
+						MODULE
+						{
+							name = ModuleCargoPart
+							isEnabled = True
+							packedVolume = 80
+							beingAttached = False
+							beingSettled = False
+							reinitResourcesOnStoreInVessel = False
+							stagingEnabled = True
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+						MODULE
+						{
+							name = KOSNameTag
+							isEnabled = True
+							nameTag = 
+							stagingEnabled = True
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+							}
+							UPGRADESAPPLIED
+							{
+							}
+						}
+						RESOURCE
+						{
+							name = ElectricCharge
+							amount = 199.72768000608121
+							maxAmount = 200
+							flowState = True
+							isTweakable = True
+							hideFlow = False
+							isVisible = True
+							flowMode = Both
+						}
+					}
+					ACTIONGROUPS
+					{
+						Stage = False, 0
+						Gear = False, 0
+						Light = False, 0
+						RCS = False, 0
+						SAS = False, 0
+						Brakes = False, 0
+						Abort = False, 0
+						Custom01 = False, 0
+						Custom02 = False, 0
+						Custom03 = False, 0
+						Custom04 = False, 0
+						Custom05 = False, 0
+						Custom06 = False, 0
+						Custom07 = False, 0
+						Custom08 = False, 0
+						Custom09 = False, 0
+						Custom10 = False, 0
+					}
+					DISCOVERY
+					{
+						state = -1
+						lastObservedTime = 0
+						lifetime = Infinity
+						refTime = Infinity
+						size = 2
+					}
+					FLIGHTPLAN
+					{
+					}
+					CTRLSTATE
+					{
+						pitch = 0
+						yaw = 0
+						roll = 0
+						trimPitch = 0
+						trimYaw = 0
+						trimRoll = 0
+						mainThrottle = 0
+					}
+					VESSELMODULES
+					{
+						FlightIntegrator
+						{
+						}
+						AxisGroupsModule
+						{
+						}
+						SuspensionLoadBalancer
+						{
+						}
+						CommNetVessel
+						{
+							controlState = ProbeFull
+							canComm = True
+						}
+					}
+				}
+			}
+		}
+		PLAYBACK_REPLAY_SCOPE
+		{
+			inScope = b8f3ad341e6b4215883cdc4fdaa356ae
+			inScope = bf47eb6bccaf4b4487c39a0c5c330c3b
+			inScope = e3fd53782ce249c7ae2239ffd3425780
+			seenBeforeActivation = b8f3ad341e6b4215883cdc4fdaa356ae
+			seenBeforeActivation = bf47eb6bccaf4b4487c39a0c5c330c3b
+			seenBeforeActivation = e3fd53782ce249c7ae2239ffd3425780
+		}
+		UNRECORDED_DEPARTURES
+		{
+			ABSORBED
+			{
+				pid = 2710524000
+				guid = 72491b530be9547e384fa412d838b946
+				rootUid = 1710024000
+				type = Probe
+				name = DKN Tug
+			}
+		}
+	}
+	SCENARIO
+	{
+		name = ScenarioDiscoverableObjects
+		scene = 7, 8, 5
+		lastSeed = 2026723628
+		untrackedIDs = 3398682507
+		discoveredIDs = 3398682507
+		sizeCurve
+		{
+			key = 0 0 1.5 1.5
+			key = 0.3 0.45 0.875 0.875
+			key = 0.7 0.55 0.875 0.875
+			key = 1 1 1.5 1.5
+		}
+	}
+	FLIGHTSTATE
+	{
+		version = 1.12.5
+		UT = 358.15153320302858
+		activeVessel = 0
+		mapViewFiltering = -1026
+		commNetUIModeTracking = Network
+		commNetUIModeFlight = Path
+		VESSEL
+		{
+			pid = 39a00aa61327224802adb10b1da15e5d
+			persistentId = 2710522000
+			name = DKN Watcher
+			type = Probe
+			sit = ORBITING
+			landed = False
+			skipGroundPositioning = False
+			skipGroundPositioningForDroppedPart = False
+			vesselSpawning = False
+			launchedFrom = 
+			landedAt = 
+			displaylandedAt = 
+			splashed = False
+			met = 346.13153320302916
+			lct = 26.899999999999515
+			lastUT = 373.03153320302869
+			distanceTraveled = 34071.815072823963
+			root = 0
+			lat = -0.086870177407455895
+			lon = -35.495880860389718
+			alt = 101690.05921269103
+			hgt = 101690.063
+			nrm = 0.0062144557,0.268597841,-0.963232338
+			rot = 0.237265602,-0.233914852,-0.666199923,0.667208016
+			CoM = 7.48623279E-08,0.0260942988,5.32716513E-07
+			stg = 0
+			prst = False
+			ref = 1710022000
+			ctrl = True
+			PQSMin = 2
+			PQSMax = 10
+			GroupOverride = 0
+			OverrideDefault = False,False,False,False
+			OverrideActionControl = 0,0,0,0
+			OverrideAxisControl = 0,0,0,0
+			OverrideGroupNames = ,,,
+			altDispState = ASL
+			cPch = 0
+			cHdg = 0
+			cMod = 0
+			ORBIT
+			{
+				SMA = 699745.82833846577
+				ECC = 0.010354032412205966
+				INC = 0.089524385710791396
+				LPE = 177.84990138284138
+				LAN = 136.74925490552721
+				MNA = 1.8325005527207554
+				EPH = 373.03153320302869
+				REF = 1
+			}
+			PART
+			{
+				name = probeCoreOcto.v2
+				cid = 4271022000
+				uid = 1710022000
+				mid = 1610000022
+				persistentId = 2710022000
+				launchID = 122
+				parent = 0
+				position = 0,0,0
+				rotation = 0,0,0,1
+				mirror = 1,1,1
+				symMethod = Radial
+				istg = -1
+				resPri = 0
+				dstg = 0
+				sqor = -1
+				sepI = 0
+				sidx = -1
+				attm = 0
+				sameVesselCollision = False
+				srfN = , -1
+				attN = bottom, -1
+				attN = top, 1
+				mass = 0.100000001
+				shielded = False
+				temp = 290.00226971857131
+				tempExt = 290.03298333338421
+				tempExtUnexp = 4
+				staticPressureAtm = 0
+				expt = 0
+				state = 0
+				PreFailState = 0
+				attached = True
+				autostrutMode = Off
+				rigidAttachment = False
+				flag = 
+				rTrf = _default
+				modCost = 0
+				modMass = 0
+				moduleVariantName = 
+				moduleCargoStackableQuantity = 1
+				EVENTS
+				{
+				}
+				ACTIONS
+				{
+					ToggleSameVesselInteraction
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					SetSameVesselInteraction
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					RemoveSameVesselInteraction
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					AutostrutOff
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					AutostrutRoot
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					AutostrutHeaviest
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					AutostrutGrandparent
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					ResourcesEnableFlow
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					ResourcesDisableFlow
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+				}
+				PARTDATA
+				{
+				}
+				MODULE
+				{
+					name = ModuleCommand
+					isEnabled = True
+					hibernation = False
+					hibernateOnWarp = False
+					activeControlPointName = _default
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						MakeReferenceToggle
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						HibernateToggle
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleReactionWheel
+					isEnabled = True
+					actuatorModeCycle = 0
+					authorityLimiter = 100
+					stateString = Idle
+					stagingEnabled = True
+					WheelState = Active
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						CycleAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						Activate
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						Deactivate
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						Toggle
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleSAS
+					isEnabled = True
+					standaloneToggle = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleKerbNetAccess
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						OpenKerbNetAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleDataTransmitter
+					isEnabled = True
+					xmitIncomplete = False
+					stagingEnabled = True
+					canComm = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						StartTransmissionAction
+						{
+							actionGroup = None
+							active = False
+							wasActiveBeforePartWasAdjusted = False
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleCargoPart
+					isEnabled = True
+					packedVolume = 180
+					beingAttached = False
+					beingSettled = False
+					reinitResourcesOnStoreInVessel = False
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = MechJebCore
+					isEnabled = True
+					running = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						OnOrbitProgradeAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnOrbitRetrogradeAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnOrbitNormalAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnOrbitAntinormalAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnOrbitRadialInAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnOrbitRadialOutAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnKillRotationAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnDeactivateSmartASSAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnLandsomewhereAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnLandTargetAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnPanicAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnTranslatronOffAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnTranslatronKeepVertAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnTranslatronZeroSpeedAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnTranslatronPlusOneSpeedAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnTranslatronMinusOneSpeedAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnTranslatronToggleHSAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						OnAscentAPToggleAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+					}
+					MechJebLocalSettings
+					{
+						MechJebModuleMenu
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleAirplaneAutopilot
+						{
+							HeadingHoldEnabled = False
+							AltitudeHoldEnabled = False
+							VertSpeedHoldEnabled = False
+							RollHoldEnabled = False
+							SpeedHoldEnabled = False
+							AltitudeTarget = 0
+							HeadingTarget = 90
+							RollTarget = 0
+							SpeedTarget = 0
+							VertSpeedTarget = 0
+							BankAngle = 30
+							UnlockParts = 
+							UnlockTechs = 
+							AccKp
+							{
+								ValConfig = 0.5
+								TextConfig = 0.5
+							}
+							AccKi
+							{
+								ValConfig = 0.5
+								TextConfig = 0.5
+							}
+							AccKd
+							{
+								ValConfig = 0.0050000000000000001
+								TextConfig = 0.005
+							}
+							PitKp
+							{
+								ValConfig = 2
+								TextConfig = 2
+							}
+							PitKi
+							{
+								ValConfig = 1
+								TextConfig = 1
+							}
+							PitKd
+							{
+								ValConfig = 0.0050000000000000001
+								TextConfig = 0.005
+							}
+							RolKp
+							{
+								ValConfig = 0.5
+								TextConfig = 0.5
+							}
+							RolKi
+							{
+								ValConfig = 0.02
+								TextConfig = 0.02
+							}
+							RolKd
+							{
+								ValConfig = 0.5
+								TextConfig = 0.5
+							}
+							YawKp
+							{
+								ValConfig = 1
+								TextConfig = 1
+							}
+							YawKi
+							{
+								ValConfig = 0.25
+								TextConfig = 0.25
+							}
+							YawKd
+							{
+								ValConfig = 0.02
+								TextConfig = 0.02
+							}
+							YawLimit
+							{
+								ValConfig = 10
+								TextConfig = 10
+							}
+							RollLimit
+							{
+								ValConfig = 45
+								TextConfig = 45
+							}
+							PitchDownLimit
+							{
+								ValConfig = 15
+								TextConfig = 15
+							}
+							PitchUpLimit
+							{
+								ValConfig = 25
+								TextConfig = 25
+							}
+						}
+						MechJebModuleAirplaneGuidance
+						{
+							showpid = False
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleAscentClassicAutopilot
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleAscentClassicPathMenu
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleAscentMenu
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleAscentPVGAutopilot
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleAscentPVGSettingsMenu
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleAscentSettings
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleAscentSettingsMenu
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleAttitudeAdjustment
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleCustomWindowEditor
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleDebugArrows
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleDockingAutopilot
+						{
+							forceRol = False
+							overrideSafeDistance = False
+							overrideTargetSize = False
+							UnlockParts = 
+							UnlockTechs = 
+							rol
+							{
+								ValConfig = 0
+								TextConfig = 0
+							}
+						}
+						MechJebModuleDockingGuidance
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleInfoItems
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleLandingAutopilot
+						{
+							DeployGears = True
+							DeployChutes = True
+							RCSAdjustment = True
+							UnlockParts = 
+							UnlockTechs = 
+							TouchdownSpeed
+							{
+								ValConfig = 0.5
+								TextConfig = 0.5
+							}
+							LimitGearsStage
+							{
+								ValConfig = 0
+								TextConfig = 0
+							}
+							LimitChutesStage
+							{
+								ValConfig = 0
+								TextConfig = 0
+							}
+						}
+						MechJebModuleLandingGuidance
+						{
+							_landingSiteIdx = 0
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleLandingPredictions
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleManeuverPlanner
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleStageStats
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleNodeEditor
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleNodeExecutor
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleGuidanceController
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleRCSBalancerWindow
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleRendezvousAutopilot
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleRendezvousAutopilotWindow
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleRendezvousGuidance
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleRoverController
+						{
+							ControlHeading = False
+							ControlSpeed = False
+							BrakeOnEject = False
+							BrakeOnEnergyDepletion = False
+							WarpToDaylight = False
+							StabilityControl = False
+							LimitAcceleration = False
+							UnlockParts = 
+							UnlockTechs = 
+							heading
+							{
+								ValConfig = 0
+								TextConfig = 0
+							}
+							speed
+							{
+								ValConfig = 10
+								TextConfig = 10
+							}
+						}
+						MechJebModuleRoverWindow
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleSettings
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleSmartASS
+						{
+							mode = ORBITAL
+							target = OFF
+							advReference = INERTIAL
+							advDirection = FORWARD
+							forceRol = False
+							forcePitch = True
+							forceYaw = True
+							UnlockParts = 
+							UnlockTechs = 
+							srfHdg
+							{
+								ValConfig = 90
+								TextConfig = 90
+							}
+							srfPit
+							{
+								ValConfig = 90
+								TextConfig = 90
+							}
+							srfRol
+							{
+								ValConfig = 0
+								TextConfig = 0
+							}
+							srfVelYaw
+							{
+								ValConfig = 0
+								TextConfig = 0
+							}
+							srfVelPit
+							{
+								ValConfig = 0
+								TextConfig = 0
+							}
+							srfVelRol
+							{
+								ValConfig = 0
+								TextConfig = 0
+							}
+							rol
+							{
+								ValConfig = 0
+								TextConfig = 0
+							}
+						}
+						MechJebModuleSmartRcs
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleSpaceplaneAutopilot
+						{
+							bBreakAsSoonAsLanded = False
+							UnlockParts = 
+							UnlockTechs = 
+							glideslope
+							{
+								ValConfig = 2.5
+								TextConfig = 2.5
+							}
+							approachSpeed
+							{
+								ValConfig = 80
+								TextConfig = 80
+							}
+							touchdownSpeed
+							{
+								ValConfig = 60
+								TextConfig = 60
+							}
+							maximumSafeBankAngle
+							{
+								ValConfig = 25
+								TextConfig = 25
+							}
+						}
+						MechJebModuleSpaceplaneGuidance
+						{
+							runwayIndex = 0
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleSpinupController
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleSuicideTimer
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleTargetController
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleThrustWindow
+						{
+							autostageSavedState = False
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleTranslatron
+						{
+							UnlockParts = 
+							UnlockTechs = 
+							trans_spd
+							{
+								ValConfig = 0
+								TextConfig = 0
+							}
+						}
+						MechJebModuleWarpHelper
+						{
+							UnlockParts = 
+							UnlockTechs = 
+							phaseAngle
+							{
+								ValConfig = 0
+								TextConfig = 0
+							}
+						}
+						MechJebModuleWaypointWindow
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleWaypointHelpWindow
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						ModExtensionDemo
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModulePVGGlueBall
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleCustomInfoWindow
+						{
+						}
+						MechJebModuleCustomInfoWindow
+						{
+						}
+						MechJebModuleCustomInfoWindow
+						{
+						}
+						MechJebModuleCustomInfoWindow
+						{
+						}
+						MechJebModuleCustomInfoWindow
+						{
+						}
+						MechJebModuleCustomInfoWindow
+						{
+						}
+						MechJebModuleCustomInfoWindow
+						{
+						}
+						MechJebModuleCustomInfoWindow
+						{
+						}
+						MechJebModuleCustomInfoWindow
+						{
+						}
+						MechJebModuleWarpController
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleDeployableAntennaController
+						{
+							prev_shouldDeploy = False
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleSolarPanelController
+						{
+							prev_shouldDeploy = False
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleThrustController
+						{
+							LimitThrottle = False
+							LimiterMinThrottle = True
+							ElectricThrottle = False
+							UnlockParts = 
+							UnlockTechs = 
+							MaxThrottle
+							{
+								ValConfig = 1
+								TextConfig = 100
+							}
+							MinThrottle
+							{
+								ValConfig = 0.050000000000000003
+								TextConfig = 5
+							}
+							ElectricThrottleLo
+							{
+								ValConfig = 0.050000000000000003
+								TextConfig = 5
+							}
+							ElectricThrottleHi
+							{
+								ValConfig = 0.14999999999999999
+								TextConfig = 15
+							}
+						}
+						MechJebModuleRCSController
+						{
+							UnlockParts = 
+							UnlockTechs = 
+							Tf
+							{
+								ValConfig = 1
+								TextConfig = 1
+							}
+							Kp
+							{
+								ValConfig = 0.125
+								TextConfig = 0.125
+							}
+							Ki
+							{
+								ValConfig = 0.070000000000000007
+								TextConfig = 0.07
+							}
+							Kd
+							{
+								ValConfig = 0.53000000000000003
+								TextConfig = 0.53
+							}
+						}
+						MechJebModuleRCSBalancer
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleAttitudeController
+						{
+							UnlockParts = 
+							UnlockTechs = 
+							MJAttitudeController
+							{
+							}
+							KosAttitudeController
+							{
+							}
+							HybridController
+							{
+							}
+							BetterController
+							{
+							}
+							LQRController
+							{
+							}
+						}
+						MechJebModuleStagingController
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleFlightRecorder
+						{
+							MarkUT = 355.91153320304426
+							DeltaVExpended = NaN
+							DragLosses = NaN
+							GravityLosses = 1.2213581693238249
+							SteeringLosses = NaN
+							MarkLAN = 13.674925454430991
+							MarkLatitude = -0.008792301866723494
+							MarkLongitude = -3.8343211553800076
+							MarkAltitude = 10130.46753982472
+							MarkBodyIndex = 1
+							MaxDragGees = NaN
+							UnlockParts = 
+							UnlockTechs = 
+						}
+						MechJebModuleFlightRecorderGraph
+						{
+							UnlockParts = 
+							UnlockTechs = 
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = KOSNameTag
+					isEnabled = True
+					nameTag = 
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleScienceExperiment
+					isEnabled = True
+					Deployed = False
+					Inoperable = False
+					cooldownToGo = 0
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+						DeployAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+						ResetAction
+						{
+							actionGroup = None
+							wasActiveBeforePartWasAdjusted = False
+						}
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = ModuleTripLogger
+					isEnabled = True
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					Log
+					{
+						flight = 0
+						0 = Flight,Kerbin
+						0 = Suborbit,Kerbin
+						0 = Orbit,Kerbin
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				RESOURCE
+				{
+					name = ElectricCharge
+					amount = 49.932080001516731
+					maxAmount = 50
+					flowState = True
+					isTweakable = True
+					hideFlow = False
+					isVisible = True
+					flowMode = Both
+				}
+			}
+			PART
+			{
+				name = batteryBankMini
+				cid = 4271022001
+				uid = 1710022001
+				mid = 1610000022
+				persistentId = 2710022001
+				launchID = 122
+				parent = 0
+				position = 0,0.28700000047683716,0
+				rotation = 0,0,0,1
+				mirror = 1,1,1
+				symMethod = Radial
+				istg = -1
+				resPri = 0
+				dstg = 0
+				sqor = -1
+				sepI = 0
+				sidx = -1
+				attm = 0
+				sameVesselCollision = False
+				srfN = srfAttach, -1
+				attN = top, -1
+				attN = bottom, 0
+				mass = 0.00999999978
+				shielded = False
+				temp = 289.92980855327227
+				tempExt = 289.73376683650537
+				tempExtUnexp = 4
+				staticPressureAtm = 0
+				expt = 0.5
+				state = 0
+				PreFailState = 0
+				attached = True
+				autostrutMode = Off
+				rigidAttachment = False
+				flag = 
+				rTrf = batteryBankMini
+				modCost = 0
+				modMass = 0
+				moduleVariantName = 
+				moduleCargoStackableQuantity = 1
+				EVENTS
+				{
+				}
+				ACTIONS
+				{
+					ToggleSameVesselInteraction
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					SetSameVesselInteraction
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					RemoveSameVesselInteraction
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					AutostrutOff
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					AutostrutRoot
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					AutostrutHeaviest
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					AutostrutGrandparent
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					ResourcesEnableFlow
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+					ResourcesDisableFlow
+					{
+						actionGroup = None
+						wasActiveBeforePartWasAdjusted = False
+					}
+				}
+				PARTDATA
+				{
+				}
+				MODULE
+				{
+					name = ModuleCargoPart
+					isEnabled = True
+					packedVolume = 80
+					beingAttached = False
+					beingSettled = False
+					reinitResourcesOnStoreInVessel = False
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				MODULE
+				{
+					name = KOSNameTag
+					isEnabled = True
+					nameTag = 
+					stagingEnabled = True
+					EVENTS
+					{
+					}
+					ACTIONS
+					{
+					}
+					UPGRADESAPPLIED
+					{
+					}
+				}
+				RESOURCE
+				{
+					name = ElectricCharge
+					amount = 199.72832000606692
+					maxAmount = 200
+					flowState = True
+					isTweakable = True
+					hideFlow = False
+					isVisible = True
+					flowMode = Both
+				}
+			}
+			ACTIONGROUPS
+			{
+				Stage = False, 0
+				Gear = False, 0
+				Light = False, 0
+				RCS = False, 0
+				SAS = False, 0
+				Brakes = False, 0
+				Abort = False, 0
+				Custom01 = False, 0
+				Custom02 = False, 0
+				Custom03 = False, 0
+				Custom04 = False, 0
+				Custom05 = False, 0
+				Custom06 = False, 0
+				Custom07 = False, 0
+				Custom08 = False, 0
+				Custom09 = False, 0
+				Custom10 = False, 0
+			}
+			DISCOVERY
+			{
+				state = -1
+				lastObservedTime = 0
+				lifetime = Infinity
+				refTime = Infinity
+				size = 2
+			}
+			FLIGHTPLAN
+			{
+			}
+			CTRLSTATE
+			{
+				pitch = 0
+				yaw = 0
+				roll = 0
+				trimPitch = 0
+				trimYaw = 0
+				trimRoll = 0
+				mainThrottle = 0
+			}
+			VESSELMODULES
+			{
+				FlightIntegrator
+				{
+				}
+				AxisGroupsModule
+				{
+				}
+				SuspensionLoadBalancer
+				{
+				}
+				CommNetVessel
+				{
+					controlState = ProbeFull
+					canComm = True
+				}
+			}
+		}
+		VESSEL
+		{
+			pid = d0d155a6aaab4ea8acec8588d8e0378f
+			persistentId = 3398682507
+			name = Ast. BWU-939
+			type = SpaceObject
+			sit = ORBITING
+			landed = False
+			skipGroundPositioning = False
+			skipGroundPositioningForDroppedPart = False
+			vesselSpawning = True
+			launchedFrom = 
+			landedAt = 
+			displaylandedAt = 
+			splashed = False
+			met = 358.05153320302867
+			lct = 358.05153320302867
+			lastUT = -1
+			distanceTraveled = 0
+			root = 0
+			lat = 0.86783012233441548
+			lon = -169.95649796774367
+			alt = 15051994798.494267
+			hgt = -1
+			nrm = 0,1,0
+			rot = -0.296449751,-0.623230934,-0.0900428072,0.718048155
+			CoM = 0,0,0
+			stg = 0
+			prst = False
+			ref = 0
+			ctrl = False
+			PQSMin = 0
+			PQSMax = 0
+			GroupOverride = 0
+			OverrideDefault = False,False,False,False
+			OverrideActionControl = 0,0,0,0
+			OverrideAxisControl = 0,0,0,0
+			OverrideGroupNames = ,,,
+			altDispState = DEFAULT
+			ORBIT
+			{
+				SMA = 14526639592.621319
+				ECC = 0.066702994456448797
+				INC = 1.512414824574259
+				LPE = 181.49927718193112
+				LAN = 155.33219351511946
+				MNA = 6.2546901061672511
+				EPH = 3964096.1496777344
+				REF = 0
+			}
+			PART
+			{
+				name = PotatoRoid
+				cid = 0
+				uid = 2026723628
+				mid = 2026723628
+				persistentId = 2484969181
+				launchID = 0
+				parent = 0
+				position = 0,0,0
+				rotation = 0,0,0,1
+				mirror = 1,1,1
+				symMethod = Radial
+				istg = 0
+				resPri = 0
+				dstg = 0
+				sqor = 0
+				sepI = 0
+				sidx = 0
+				attm = 0
+				sameVesselCollision = False
+				srfN = None, -1
+				mass = 150
+				shielded = False
+				temp = -1
+				tempExt = 0
+				tempExtUnexp = 0
+				staticPressureAtm = 0
+				expt = 1
+				state = 0
+				PreFailState = 0
+				attached = True
+				autostrutMode = Off
+				rigidAttachment = False
+				flag = 
+				rTrf = 
+				modCost = 0
+				modMass = 0
+				moduleVariantName = 
+				moduleCargoStackableQuantity = 1
+			}
+			ACTIONGROUPS
+			{
+			}
+			DISCOVERY
+			{
+				state = 1
+				lastObservedTime = 358.05153320302867
+				lifetime = 467732.60650634766
+				refTime = 1728000
+				size = 2
+			}
+			FLIGHTPLAN
+			{
+			}
+			CTRLSTATE
+			{
+			}
+			VESSELMODULES
+			{
+				FlightIntegrator
+				{
+				}
+				AxisGroupsModule
+				{
+				}
+				SuspensionLoadBalancer
+				{
+				}
+			}
+		}
+	}
+	LoaderInfo
+	{
+		ModuleManager v4.2.3.0 = True
+		ClickThroughBlocker v2.1.10.23 = True
+		0Harmony v2.2.1.0 = True
+		HarmonyInstallChecker v2.2.1.0 = True
+		ToolbarControl v0.1.9.14 = True
+		B9PartSwitch v2.21.0.4 = False
+		BetterTimeWarpCont v2.3.14.1 = False
+		DistantObject v0.0.0.0 = False
+		KSPe.Light.DOE v2.5.5.3 = False
+		HideEmptyTechTreeNodes v1.0.0.0 = False
+		Kopernicus.Parser v1.0.0.0 / v1.0.0.0+2398a50e208a22315a68553b89918c791ea0f073 = False
+		ModularFlightIntegrator v1.0.0.0 / v1.2.10.0 = False
+		SharpDX v4.2.0.0 / v4.2.0+8e5df9f17b1d328c595a9df5851dbb2537b55621 / v4.2.0 = False
+		SharpDX.DXGI v4.2.0.0 / v4.2.0+8e5df9f17b1d328c595a9df5851dbb2537b55621 / v4.2.0 = False
+		SharpDX.Direct3D11 v4.2.0.0 / v4.2.0+8e5df9f17b1d328c595a9df5851dbb2537b55621 / v4.2.0 = False
+		KSPTextureLoader v1.0.35.0 / v1.0.35+8cd1ceadab334317d8c3f03d85ea12791a176b4b = False
+		Kopernicus v1.0.247.0 / v1.0.247+2398a50e208a22315a68553b89918c791ea0f073 / v1.12.247.0 = False
+		0_MultipleModuleInPartAPI v1.0.0.0 / v1.0.0+7969fdc50bf4e350193abe5ba2e89533b12ca02f = True
+		KSPCommunityFixes v1.41.0.0 / v1.41.1+7969fdc50bf4e350193abe5ba2e89533b12ca02f / v1.41.1.0 = True
+		Parsek v0.10.3.0 = False
+		Restock v1.0.0.0 / v1.0.0+7f266364f4d5f763ed815d920b99e1b449d29ef2 = False
+		Waterfall v0.11.0.0 / v0.11.0+6be4f897ad86577c6ce2c17e6da0848b14d5250a = False
+		000_ClickThroughBlocker = True
+		000_Harmony = True
+		001_ToolbarControl = True
+		B9PartSwitch = False
+		BetterTimeWarp = False
+		CommunityDeltaVMaps = True
+		CommunityTechTree = True
+		DistantObject = False
+		HideEmptyTechTreeNodes = False
+		Kopernicus = False
+		KSPCommunityFixes = True
+		KSPTextureLoader = False
+		ModularFlightIntegrator = False
+		Parsek = True
+		ProbesBeforeCrew = True
+		ReStock = False
+		ReStockPlus = False
+		RestockWaterfallExpansion = False
+		StockWaterfallEffects = False
+		Waterfall = False
+		WaterfallRestock = False
+		ModuleManager.4.2.3.dll = True
+		ModuleManager.ConfigCache = False
+		ModuleManager.ConfigSHA = False
+		ModuleManager.Physics = False
+		ModuleManager.TechTree = False
+		Google.Protobuf v3.10.1.0 / v3.10.1+d09d649aea36f02c03f8396ba39a8d4db8a607e4 = True
+		KRPC.Core v0.5.4.0 = True
+		KRPC v0.5.4.0 = True
+		KRPC.DockingCamera v0.5.4.0 = True
+		KRPC.Drawing v0.5.4.0 = True
+		KRPC.InfernalRobotics v0.5.4.0 = True
+		KRPC.IO.Ports v0.0.0.0 = True
+		KRPC.KerbalAlarmClock v0.5.4.0 = True
+		KRPC.LiDAR v0.5.4.0 = True
+		KRPC.MechJeb v0.8.1.0 / v0.8.1 = True
+		KRPC.RemoteTech v0.5.4.0 = True
+		KRPC.SpaceCenter v0.5.4.0 = True
+		KRPC.UI v0.5.4.0 = True
+		TestingTools v0.5.4.0 = True
+		alglib v1.0.0.0 = True
+		MechJeb2 v2.5.1.0 / v / v2.15.1.0 = True
+		MechJebLib v1.0.0.0 = True
+		MechJebLibBindings v1.0.0.0 = True
+		Parsek v0.10.6.0 = False
+		kRPC = True
+		MechJeb2 = True
+		Parsek v1.0.7.0 = True
+	}
+	ROSTER
+	{
+		KERBAL
+		{
+			name = Jebediah Kerman
+			gender = Male
+			type = Crew
+			trait = Pilot
+			brave = 0.5
+			dumb = 0.5
+			badS = True
+			veteran = True
+			tour = False
+			state = Missing
+			inactive = False
+			inactiveTimeEnd = 0
+			gExperienced = 0
+			outDueToG = False
+			ToD = 2023.5799999999995
+			idx = 0
+			extraXP = 0
+			hasHelmetOn = False
+			hasNeckRingOn = False
+			hasVisorDown = False
+			lightR = 1
+			lightG = 0.5176
+			lightB = 0
+			completedFirstEVA = False
+			suit = Default
+			hero = True
+			INVENTORY
+			{
+				name = ModuleInventoryPart
+				isEnabled = True
+				stagingEnabled = True
+				inventory = evaChute,evaJetpack
+				EVENTS
+				{
+				}
+				ACTIONS
+				{
+				}
+				STOREDPARTS
+				{
+					STOREDPART
+					{
+						slotIndex = 0
+						partName = evaChute
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaChute
+							cid = 4294804522
+							uid = 0
+							mid = 0
+							persistentId = 1305381914
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 0
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.00400000019
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaChute
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 10
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = False
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+						}
+					}
+					STOREDPART
+					{
+						slotIndex = 1
+						partName = evaJetpack
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaJetpack
+							cid = 4294804584
+							uid = 0
+							mid = 0
+							persistentId = 1736929821
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 2
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.0199999996
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaJetpack
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 17
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							RESOURCE
+							{
+								name = EVA Propellant
+								amount = 5
+								maxAmount = 5
+								flowState = True
+								isTweakable = False
+								hideFlow = False
+								isVisible = True
+								flowMode = Both
+							}
+						}
+					}
+				}
+				UPGRADESAPPLIED
+				{
+				}
+			}
+			CAREER_LOG
+			{
+				flight = 1
+				0 = Recover
+			}
+			FLIGHT_LOG
+			{
+				flight = 1
+			}
+		}
+		KERBAL
+		{
+			name = Bill Kerman
+			gender = Male
+			type = Crew
+			trait = Engineer
+			brave = 0.5
+			dumb = 0.800000012
+			badS = False
+			veteran = True
+			tour = False
+			state = Available
+			inactive = False
+			inactiveTimeEnd = 0
+			gExperienced = 0
+			outDueToG = False
+			ToD = 0
+			idx = -1
+			extraXP = 0
+			hasHelmetOn = False
+			hasNeckRingOn = False
+			hasVisorDown = False
+			lightR = 1
+			lightG = 0.5176
+			lightB = 0
+			completedFirstEVA = False
+			suit = Default
+			hero = True
+			INVENTORY
+			{
+				inventory = evaChute,evaJetpack
+				STOREDPARTS
+				{
+					STOREDPART
+					{
+						slotIndex = 0
+						partName = evaChute
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaChute
+							cid = 4294804522
+							uid = 0
+							mid = 0
+							persistentId = 0
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 0
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.00400000019
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaChute
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 10
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = False
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+						}
+					}
+					STOREDPART
+					{
+						slotIndex = 1
+						partName = evaJetpack
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaJetpack
+							cid = 4294804584
+							uid = 0
+							mid = 0
+							persistentId = 0
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 2
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.0199999996
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaJetpack
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 17
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							RESOURCE
+							{
+								name = EVA Propellant
+								amount = 5
+								maxAmount = 5
+								flowState = True
+								isTweakable = False
+								hideFlow = False
+								isVisible = True
+								flowMode = Both
+							}
+						}
+					}
+				}
+			}
+			CAREER_LOG
+			{
+				flight = 0
+			}
+			FLIGHT_LOG
+			{
+				flight = 0
+			}
+		}
+		KERBAL
+		{
+			name = Bob Kerman
+			gender = Male
+			type = Crew
+			trait = Scientist
+			brave = 0.300000012
+			dumb = 0.100000001
+			badS = False
+			veteran = True
+			tour = False
+			state = Available
+			inactive = False
+			inactiveTimeEnd = 0
+			gExperienced = 0
+			outDueToG = False
+			ToD = 0
+			idx = -1
+			extraXP = 0
+			hasHelmetOn = False
+			hasNeckRingOn = False
+			hasVisorDown = False
+			lightR = 1
+			lightG = 0.5176
+			lightB = 0
+			completedFirstEVA = False
+			suit = Default
+			hero = True
+			INVENTORY
+			{
+				name = ModuleInventoryPart
+				isEnabled = True
+				stagingEnabled = True
+				inventory = evaChute,evaJetpack
+				EVENTS
+				{
+				}
+				ACTIONS
+				{
+				}
+				STOREDPARTS
+				{
+					STOREDPART
+					{
+						slotIndex = 0
+						partName = evaChute
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaChute
+							cid = 4294883584
+							uid = 0
+							mid = 0
+							persistentId = 2368356453
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 0
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.00400000019
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaChute
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 10
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = False
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = KOSNameTag
+								isEnabled = True
+								nameTag = 
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+						}
+					}
+					STOREDPART
+					{
+						slotIndex = 1
+						partName = evaJetpack
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaJetpack
+							cid = 4294883650
+							uid = 0
+							mid = 0
+							persistentId = 3864479889
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 2
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.0199999996
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaJetpack
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 17
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = KOSNameTag
+								isEnabled = True
+								nameTag = 
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							RESOURCE
+							{
+								name = EVA Propellant
+								amount = 5
+								maxAmount = 5
+								flowState = True
+								isTweakable = False
+								hideFlow = False
+								isVisible = True
+								flowMode = Both
+							}
+						}
+					}
+				}
+				UPGRADESAPPLIED
+				{
+				}
+			}
+			CAREER_LOG
+			{
+				flight = 0
+			}
+			FLIGHT_LOG
+			{
+				flight = 0
+				0 = Flight,Kerbin
+				0 = Suborbit,Kerbin
+				0 = Orbit,Kerbin
+			}
+		}
+		KERBAL
+		{
+			name = Valentina Kerman
+			gender = Female
+			type = Crew
+			trait = Pilot
+			brave = 0.550000012
+			dumb = 0.400000006
+			badS = True
+			veteran = True
+			tour = False
+			state = Available
+			inactive = False
+			inactiveTimeEnd = 0
+			gExperienced = 0
+			outDueToG = False
+			ToD = 0
+			idx = -1
+			extraXP = 0
+			hasHelmetOn = False
+			hasNeckRingOn = False
+			hasVisorDown = False
+			lightR = 1
+			lightG = 0.5176
+			lightB = 0
+			completedFirstEVA = False
+			suit = Default
+			hero = True
+			INVENTORY
+			{
+				name = ModuleInventoryPart
+				isEnabled = True
+				stagingEnabled = True
+				inventory = evaChute,evaJetpack
+				EVENTS
+				{
+				}
+				ACTIONS
+				{
+				}
+				STOREDPARTS
+				{
+					STOREDPART
+					{
+						slotIndex = 0
+						partName = evaChute
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaChute
+							cid = 4294883584
+							uid = 0
+							mid = 0
+							persistentId = 2706328212
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 0
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.00400000019
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaChute
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 10
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = False
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = KOSNameTag
+								isEnabled = True
+								nameTag = 
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+						}
+					}
+					STOREDPART
+					{
+						slotIndex = 1
+						partName = evaJetpack
+						quantity = 1
+						stackCapacity = 1
+						variantName = 
+						PART
+						{
+							name = evaJetpack
+							cid = 4294883650
+							uid = 0
+							mid = 0
+							persistentId = 2441293760
+							launchID = 0
+							parent = 0
+							position = 0,0,0
+							rotation = 0,0,0,0
+							mirror = 1,1,1
+							symMethod = Radial
+							istg = 0
+							resPri = 2
+							dstg = 0
+							sqor = -1
+							sepI = 0
+							sidx = -1
+							attm = 0
+							sameVesselCollision = False
+							srfN = None, -1
+							mass = 0.0199999996
+							shielded = False
+							temp = -1
+							tempExt = 0
+							tempExtUnexp = 0
+							staticPressureAtm = 0
+							expt = 0.5
+							state = 0
+							PreFailState = 0
+							attached = True
+							autostrutMode = Off
+							rigidAttachment = False
+							flag = 
+							rTrf = evaJetpack
+							modCost = 0
+							modMass = 0
+							moduleVariantName = 
+							moduleCargoStackableQuantity = 1
+							EVENTS
+							{
+							}
+							ACTIONS
+							{
+								ToggleSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								SetSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								RemoveSameVesselInteraction
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutOff
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutRoot
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutHeaviest
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								AutostrutGrandparent
+								{
+									actionGroup = None
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesEnableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+								ResourcesDisableFlow
+								{
+									actionGroup = None
+									active = False
+									wasActiveBeforePartWasAdjusted = False
+								}
+							}
+							PARTDATA
+							{
+							}
+							MODULE
+							{
+								name = ModuleCargoPart
+								isEnabled = True
+								packedVolume = 17
+								beingAttached = False
+								beingSettled = False
+								reinitResourcesOnStoreInVessel = True
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							MODULE
+							{
+								name = KOSNameTag
+								isEnabled = True
+								nameTag = 
+								stagingEnabled = True
+								EVENTS
+								{
+								}
+								ACTIONS
+								{
+								}
+								UPGRADESAPPLIED
+								{
+								}
+							}
+							RESOURCE
+							{
+								name = EVA Propellant
+								amount = 5
+								maxAmount = 5
+								flowState = True
+								isTweakable = False
+								hideFlow = False
+								isVisible = True
+								flowMode = Both
+							}
+						}
+					}
+				}
+				UPGRADESAPPLIED
+				{
+				}
+			}
+			CAREER_LOG
+			{
+				flight = 0
+			}
+			FLIGHT_LOG
+			{
+				flight = 0
+				0 = Flight,Kerbin
+				0 = Suborbit,Kerbin
+				0 = Orbit,Kerbin
+			}
+		}
+	}
+	MESSAGESYSTEM
+	{
+		flash = False
+	}
+}
