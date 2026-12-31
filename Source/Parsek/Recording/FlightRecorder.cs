@@ -166,6 +166,9 @@ namespace Parsek
         /// <summary>The motion last recorded per kerbal pid. Empty at a recording's start, so its first poll
         /// writes the motion the kerbal is in (<see cref="EvaMotionPoll"/>); no seed, no rails diff.</summary>
         private readonly Dictionary<uint, EvaMotionTrack> evaMotionTracks = new Dictionary<uint, EvaMotionTrack>();
+        /// <summary>What each kerbal last wore, helmet and neck ring, per pid. Empty at a recording's start, so
+        /// its first poll writes a helmet that is off (<see cref="KerbalHelmet.Track"/>).</summary>
+        private readonly Dictionary<uint, int> kerbalHelmets = new Dictionary<uint, int>();
         /// <summary>
         /// S4: consecutive frames each pid has read JetpackIsThrusting == true. Recorder-local
         /// bookkeeping for the debounce, NOT part state, so it deliberately does not join

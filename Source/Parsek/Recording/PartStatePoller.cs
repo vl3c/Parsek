@@ -20,6 +20,10 @@ namespace Parsek
         /// <summary>The list a new part event is appended to (read at each append).</summary>
         internal abstract List<PartEvent> Events { get; }
 
+        /// <summary>What each kerbal of the polled vessel last wore (<see cref="KerbalHelmet"/>); null for a
+        /// poll that does not follow it.</summary>
+        internal virtual Dictionary<uint, int> KerbalHelmets => null;
+
         /// <summary>Text after <c>pid=N</c> on a plain part-event line.</summary>
         internal abstract string EventSuffix();
 
@@ -266,6 +270,16 @@ namespace Parsek
             return parsedNames;
         }
 
+        /// <summary>
+        /// Whether a part whose jettison flags are all clear has lost its cover, from the covers it hides and
+        /// draws, one per ModuleJettison. An engine with a cover for each size hides the ones its mesh switch did
+        /// not choose, so a hidden cover beside a drawn one was never thrown.
+        /// </summary>
+        internal static bool HiddenCoverIsThrown(int hiddenCovers, int drawnCovers)
+        {
+            return hiddenCovers > 0 && drawnCovers == 0;
+        }
+
         internal static void PollJettisons(Vessel v, HashSet<uint> jettisonedShrouds,
             Dictionary<ulong, string> jettisonNameRawCache,
             Dictionary<ulong, string[]> parsedJettisonNamesCache, double ut, PartPollSink sink)
@@ -282,6 +296,7 @@ namespace Parsek
                 JettisonCarrierState carriedOffState = JettisonCarrierState.NoReference;
                 string carriedOffBy = null;
                 int jettisonModuleIndex = 0;
+                int hiddenCovers = 0, drawnCovers = 0;
                 // Parts with ModulePartVariants legitimately hide non-selected transforms
                 // (e.g. Poodle DoubleBell hides Shroud2). The transform-visibility fallback
                 // would misinterpret those as jettisoned, so skip it for variant parts.
@@ -318,8 +333,9 @@ namespace Parsek
                         break;
                     }
 
-                    // Fallback: if any configured jettison object is already hidden,
-                    // treat as jettisoned. Skip for variant parts (see above).
+                    // Fallback: a configured jettison object that is already hidden reads as
+                    // jettisoned, unless another cover of the part is drawn
+                    // (HiddenCoverIsThrown). Skip for variant parts (see above).
                     if (skipTransformFallback)
                         continue;
 
@@ -329,21 +345,20 @@ namespace Parsek
 
                     string[] names = GetCachedJettisonNames(
                         jettisonNameRawCache, parsedJettisonNamesCache, moduleKey, jettisonNames);
-                    for (int n = 0; n < names.Length; n++)
+                    bool found = false, hidden = false;
+                    for (int n = 0; n < names.Length && !hidden; n++)
                     {
                         Transform jt = FindModelTransformNotInlined(p, names[n]);
-                        if (jt != null && !IsTransformActiveInHierarchy(jt)
-                            && !HasShroudCopyOnBottomPart(p, jettison))
-                        {
-                            isJettisoned = true;
-                            break;
-                        }
+                        if (jt == null) continue;
+                        found = true;
+                        hidden = !IsTransformActiveInHierarchy(jt) && !HasShroudCopyOnBottomPart(p, jettison);
                     }
-                    if (isJettisoned)
-                        break;
+                    if (hidden) hiddenCovers++;
+                    else if (found) drawnCovers++;
                 }
 
                 if (!hasJettisonModule) continue;
+                isJettisoned |= HiddenCoverIsThrown(hiddenCovers, drawnCovers);
 
                 var evt = FlightRecorder.CheckJettisonTransition(
                     p.persistentId, p.partInfo?.name ?? "unknown", isJettisoned, jettisonedShrouds, ut);
@@ -1145,7 +1160,7 @@ namespace Parsek
                 // For parts with ONLY ModuleColorChanger, this produces the LightOn/LightOff events.
                 if (!hasModuleLight)
                 {
-                    if (PollKerbalLamp(p, lightsOn, ut, sink.Events, sink.Tag)) continue;
+                    if (PollKerbalLamp(p, lightsOn, ut, sink.Events, sink.Tag, sink.KerbalHelmets)) continue;
                     bool foundToggleableColorChanger = false;
                     var modules = p.Modules;
                     for (int mi = 0; mi < modules.Count; mi++)
@@ -1174,15 +1189,18 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The helmet lamp of a kerbal, on foot or in a command seat, as LightOn / LightOff of his part.
+        /// The helmet lamp of a kerbal, on foot or in a command seat, as LightOn / LightOff of his part, and
+        /// with it the helmet itself (<see cref="KerbalHelmet.Poll"/>).
         /// False for a part that is no kerbal. A suit's own ModuleColorChanger is not read beside it: stock's
         /// <c>KerbalEVA.ToggleLamp</c> (KSP 1.12.5, decompiled) switches both together.
         /// </summary>
         internal static bool PollKerbalLamp(
-            Part p, HashSet<uint> lightsOn, double ut, List<PartEvent> events, string logTag)
+            Part p, HashSet<uint> lightsOn, double ut, List<PartEvent> events, string logTag,
+            Dictionary<uint, int> helmets = null)
         {
             KerbalEVA kerbal = p.FindModuleImplementing<KerbalEVA>();
             if (kerbal == null) return false;
+            KerbalHelmet.Poll(kerbal, p, ut, helmets, events, logTag);
             var evt = FlightRecorder.CheckLightTransition(
                 p.persistentId, p.partInfo?.name ?? "unknown", kerbal.lampOn, lightsOn, ut);
             if (evt.HasValue)

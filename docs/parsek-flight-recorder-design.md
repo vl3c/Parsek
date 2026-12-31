@@ -1191,6 +1191,12 @@ their kerbals move too, by a movement worked out while they play.
   the state its snapshot was saved with (`lampOn`): the lamp stays as it was when the recording began, on or off, the rule
   for every part state without events. Every light draws its surroundings again, so beyond the same 1000 m the lamp keeps
   its flares and casts no light (`GhostPlaybackLogic.KerbalLampLights`).
+- **The helmet.** A kerbal who takes off his helmet, or the neck ring too, has it off on the replay from that moment, and
+  puts it on again when he did. Each change is one `KerbalHelmetSet` event of his part (`KerbalHelmet`: 0 none, 1 the ring
+  only, 3 the helmet on, which stock never shows without the ring), read by both recorders from stock's saved switches
+  `isHelmetEnabled` and `isNeckRingEnabled`, not from the meshes, which a mod may hide for a view from his eyes. The look at
+  the start comes from the snapshot, so an older recording keeps it to the end. The lamp and its flares sit on the helmet and
+  go with it. Like the lamp's, the event is for the eyes only.
 - **Older flights.** `KerbalMotionInference` works the motions out from speed, height above the ground, flags,
   experiments, parachute and falls. Such a recording holds no trace of a ladder: holding still or creeping up or
   down in the air without a jetpack is read as one. Only a kerbal alone in his recording gets this; one who is a
@@ -1200,7 +1206,8 @@ their kerbals move too, by a movement worked out while they play.
   replayed.
 - **Log** (tag `GhostKerbal`): `Kerbal rig built:`, `Kerbal prop built:`, `Kerbal motions: rec= pid= source=recorded|worked-out
   spans=` and `Kerbal motion shown: rec= pid= motion= ut= clips= source=`; the recorder writes `Part event:
-  EvaMotionChanged '<part>' pid= motion= ut= elapsed= state=`. In-game category `KerbalMotions`, lane EVA-27.
+  EvaMotionChanged '<part>' pid= motion= ut= elapsed= state=` and `Part event: KerbalHelmetSet '<part>' pid= helmet= ring= ut=`,
+  and the ghost `Kerbal helmet shown: pid= helmet= ring= atStart=`. In-game category `KerbalMotions`, lane EVA-27.
 
 ### 4.17 Lines and Cables in a Replay
 

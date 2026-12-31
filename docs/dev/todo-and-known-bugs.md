@@ -165,8 +165,8 @@ Suspects left over from the search for ships that vanish. None was flown. What r
 - Found by the second flight (`2026-12-30_1855`, red for it; the first one had it too): warp raised in the second or so in which the hand-back puts the player's ship back is physics warp over the unpack. At 3x the parked rover was thrown into the air at up to 5.7 m/s and a recording began by itself; at 1x it stood still both times. A player reaches it with a warp key right after the watch ends. Fix: a raise waits until the ship stands (`FarWatchReturnWarpPatch`). An older fault too.
 - Left: a parked ship that is in the air for a moment when the switch to it is read (a hop) gets no 5 s to settle, so the hop alone can start a recording (`CapturePostSwitchAutoRecordBaseline` reads the situation of that one frame). No cause of such a hop is known now.
 - Not a fault: the booster that flew ahead of the ship. It was let go at an apoapsis of 153 km and is replayed as recorded: it falls behind for 76 s, then the ship brakes and it overtakes. And only that one ship and its booster were drawn, one run at a time.
-- Left: the 3 real seconds do not hold while the mission's first recording still plays in the same launch (a booster's line that ends early): the hold is then 3 game seconds, as before.
-- Left: at a loop's end the line `Watch ending: back to <ship> in N` does not count, as it does at the end of a flight that is not looped.
+- Fixed 2026-12-31: the 3 real seconds did not hold while the mission's first recording still played in the same launch (a booster's line that ends early). Only a later launch cuts the hold short now (`WatchModeController.IsNextLaunch`).
+- Fixed 2026-12-31: at a loop's end the line `Watch ending: back to <ship> in N` did not count, as it does at the end of a flight that is not looped. It counts when the watch ends with the hold: the mission's first ship flies neither now nor when a hold of 3 real seconds at this warp would be over (`WatchEndCountdown.CountsAtLoopEnd`). The hold is then 5 real seconds at 1x, and a launch during the count takes the camera. A loop that ends in a crash counts too. A mission whose copies overlap never counts: its watch goes on to another copy. Tests: `WatchLoopEndCountdownTests`. Lanes FW-45 (`2026-12-31_0015`), FW-14 (`_0032`) and act 1 of FW-37 (`_0023`) showed it. Act 2 of FW-37 was red for an older check, that a hold with no copy to follow ends after 45 s: a looped ship is always drawn since 2026-12-26, so there is a copy, and the lane now asks that the camera goes on to it. Only a loop with a middle recording taken out still reaches the 45 s (unit tests).
 
 ## ~~UNDOCKED-DEPOT-NOT-RECORDED: a half with no command part and no kerbal that undocks from the ship you fly is not recorded~~ [FOUND 2026-12-30 by reading, after the owner missed his science lab after a rewind; recorder, high; FIXED 2026-12-30, 1.0.7, unit tests; lane DKN-14 not flown yet]
 
@@ -868,9 +868,9 @@ Read from the source of all four mods and their library DockingFunctions, checke
 - Found by the flights of 2026-12-29 and fixed:
   - The wall of the MOBL in its white skin was white on replays and is grey on the real ship. Its model has two unlike materials called `MOLEWhite`. Stock's variants keep one material of each name, the first in the model, and write it to all others (`PartVariant.TryCopyMaterial`, `ModulePartVariants.ApplyVariant`, decompiled). The ghost of every part with variants now does the same (`GhostVisualBuilder.ApplyVariantNamesakeMaterials`).
   - The Spyglass's cabin windows lit up with its spotlight. They are a stock colour changer with a switch of its own, and are now a lamp of their own (`ModPartModuleRow.lampPartName`). In a recording made before, they stay dark. A stock or modded part with both and no row still lights both by the spotlight.
+- Fixed 2026-12-31, unit tests: an engine with a cover for each of two sizes, each with a `ModuleJettison`, of which its mesh switch hides one (MOLE's retired Corvette), showed no cover on the replay. `PartStatePoller.PollJettisons` read the hidden one as thrown, and an event covers the whole part. A hidden cover counts as thrown only when the part draws no other (`HiddenCoverIsThrown`), and the ghost no longer switches on a cover the part's mesh switch hides. A flight recorded before keeps its event.
 - OPEN, each small and cosmetic:
   - Tracking dishes do not turn.
-  - MOLE's retired Corvette engine (hidden in the parts list) has two covers for two sizes, each with a `ModuleJettison`; its mesh switch hides one. `PartStatePoller.PollJettisons` reads the hidden one as thrown, and an event covers the whole part, so the replay shows neither. An engine of another mod with two covers would do the same.
   - Mk-33 with Decals (`WBIDecal`, `WBIMeshSwitcher`): every tile set and decal is drawn, with the default picture. Logo panels show the default picture too.
   - MOLE's retired Bigby Fairing (hidden in the parts list) has its texture on replays and none on the real ship. Stock's `ModuleProceduralFairing.onVariantApplied` writes an empty texture into the variant's first material when the config names no `BaseMaterialName` and the model has no mesh called `Base`. Its successor is right.
 
@@ -1393,7 +1393,14 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 - Was: no recorder read `KerbalEVA.lampOn`, and nothing gave the ghost the lamp's light; the small flares on the helmet were drawn whether it was on or off.
 - Fixed: each change is a `LightOn` / `LightOff` of the kerbal's part, from both recorders (`PartStatePoller.PollKerbalLamp`), and the ghost's lamp object, a copy of the suit's own light with its flares, is switched by them (`GhostVisualBuilder.BuildKerbalLampInfo`). Older recordings show the lamp as their snapshot saved it (`lampOn`). Beyond 1000 m the light is off and the flares stay, so many kerbals cost little. Design: `docs/parsek-flight-recorder-design.md` 4.16.
-- Left: a helmet taken off is not shown (stock saves `isHelmetEnabled`), so a replayed kerbal always wears it, with his lamp. Proven by EVA-28 (night, on and off) and EVA-27's new cell, both green 2026-12-28.
+- What it left, a helmet taken off, is KERBAL-HELMET-OFF-ON-REPLAYS below. Proven by EVA-28 (night, on and off) and EVA-27's new cell, both green 2026-12-28.
+
+## ~~KERBAL-HELMET-OFF-ON-REPLAYS: a replayed kerbal always wears the helmet~~ [FOUND 2026-12-28 with the helmet lamp; ghosts, visual, low; FIXED 2026-12-31, unit tests; lanes EVA-27 and EVA-28 not flown with it yet]
+
+- Was: no recorder read whether the helmet is on, so a kerbal who took it off (and the neck ring with it, or not) wore both on the replay.
+- Fix: each change is one `KerbalHelmetSet` event of the kerbal's part, from both recorders (`KerbalHelmet.Poll`, value 0 none, 1 neck ring only, 3 helmet on). It reads stock's saved fields `isHelmetEnabled` and `isNeckRingEnabled`, not the meshes, which first person mods hide. The start look comes from the snapshot, so an older recording shows the helmet as it was when the recording began. The ghost hides what stock hides: the helmet, its visor, lamp and flares, and the ring only when both are off. A restart of a loop or a walk goes back to the start look.
+- Like the lamp, the event never keeps an idle visit and never makes a ship a ghost. Additive, no format bump.
+- Tests: `KerbalHelmetTests`; in game `TheHelmetComesOffWhenItDid` (EVA-27); EVA-28 takes it off and puts it on during its walk.
 
 ## ~~KOE-STRIPS-GHOST-PART-TEXTURES: with Kerbal OverEngineering, replayed ships show some stock parts without their paint~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, low; owner's go 2026-12-29 "do it please"; FIXED 2026-12-29, unit tests, lane PP-169 green `2026-12-29_1527`]
 
@@ -1690,7 +1697,7 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 - Cause: the row keeps the ending of its commit on purpose, and these readers took it at face value.
 - Fix: the row's Status word, its hover and its sort order ask `RecordingChainQueries.EndingWasFlownPast` (a predicted ending or Destroyed, on a linked old tip) and show the row like any earlier piece. An ending that was flown, such as Orbiting, still shows.
 - Same reading, wrong too, fixed: the camera at the end of a loop copy held for an explosion that is not played instead of going on with the ship (`GhostPlaybackEngine.LoopPlayback` / `.LoopFalls`); `SeamCarry.BuildLinks` said such a ship does not go on, so the far watch camera held at the seam; `GhostPlaybackLogic.ComesDownBy` refused the arrival shift of a cut parking orbit as if the ship had come down.
-- Left: the Tracking Station ghost popup's `End state` still prints the row's own ending.
+- Fixed 2026-12-31: the Tracking Station ghost popup's `End state` still printed the row's own ending. A row whose ending was flown past has no `End state` line now, as its Recordings row names none.
 - Tests: `OldTipReader_TableRow_ShowsNoEndingTheShipFlewPast`, `Watch_CrashThatWasFlownPast_GoesOnToTheNextRow`, `GoesOn_AfterAPredictedCrashThatWasFlownPast`, `TheDecisionAtTheTarget_NamesWhyItDeclines`, each with the unchanged version-3 row or a real crash beside it.
 
 ---
@@ -2102,7 +2109,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT: a looped ship jumps by some hundred metres where thousands of laps are left out [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; ~~OPEN~~ FIXED 2026-12-28, computed, not seen in the game]
+## ~~LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT: a looped ship jumps by some hundred metres where thousands of laps are left out~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; FIXED 2026-12-28, computed, not seen in the game]
 
 - Mission 20, a flight that waited 75 days round Kerbin and ends round the Sun: 328 m at recorded 12406088.9, on every launch (the sweep's limit is 100 m).
 - Cause, recomputed from the recording: 3,393 laps are left out, counted with the lap of the first orbit of the wait (`ReaimLoiterCompressor.DetectRuns`, `firstA`). That orbit was recorded for 0.76 s and is 1 cm larger than the one the ship then stayed on. The lap differs by 0.000044 s, over all laps by 0.148 s, which is 334 m at that speed.
@@ -2147,7 +2154,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK: a loop stops drawing a depot a few seconds after the undock, and draws it again when the flight goes back to it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; ~~OPEN~~ FIXED 2026-12-28, tested and swept, not seen in the game]
+## ~~LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK: a loop stops drawing a depot a few seconds after the undock, and draws it again when the flight goes back to it~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; FIXED 2026-12-28, tested and swept, not seen in the game]
 
 - Mission 40, fuel moved between vehicles on the ground: a landed depot of another mission is drawn for the 11 s recorded after the undock, then not for 273.8 s, then again from where the flight switches to it and recovers it.
 - The rules decide it (`route-and-loop-rules.md`, The ship is always drawn): between two recordings of one ship it is drawn up to the start of the next one, on the ground where it was left; and a station recorded in the flight itself is left out only while the real one is there. This one is recorded in the flight twice and is gone from the world. "Nothing after them" is about a second copy beside the real station, of which the flight holds only the seconds at the undock.
@@ -2253,12 +2260,12 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~REFLY-CUT-REFUSED-JUST-AFTER-THE-SEPARATION: a re-flown ship can lose the first half second of its old flight~~ [FOUND 2026-12-27 in two flights of lane RVT-1; older than 1.0.7; Re-Fly, visual, low; FIXED 2026-12-29, unit tests; lane RVT-1 to be flown again]
+## ~~REFLY-CUT-REFUSED-JUST-AFTER-THE-SEPARATION: a re-flown ship can lose the first half second of its old flight~~ [FOUND 2026-12-27 in two flights of lane RVT-1; older than 1.0.7; Re-Fly, visual, low; FIXED 2026-12-29, unit tests; lane RVT-1 green again `2026-12-31_0027`]
 
 - A Re-Fly merge keeps the old recording up to the rewind point and replaces the rest. The rewind point is saved about 0.5 s after the separation, so that kept piece is very short. Inside a section, `RecordingOptimizer.SplitAtUT` refuses the cut when fewer than two body-fixed samples lie before it, and `RecordingTreeSplitter` then replaces the whole recording ("falling back to whole-recording supersede"). A later replay shows nothing of the dropped ship for that half second.
 - At a section's edge the same cut is allowed and keeps a piece with one sample. Which of the two happens depends on one physics frame. Evidence on the PC: `automation\results-archive\2026-12-27_0845_RVT-1-revert-then-fly-it-again` (refused) and `2026-12-27_0940_...` (cut).
 - Why the check is there: a piece with one body-fixed sample cannot be drawn by the parent-anchored path, which needs two. An idea is to give the head a second sample at the cut, interpolated from its neighbours, and to do the same at a section's edge.
-- Fix: a half with one body-fixed sample gets a second one at the cut, blended from the samples on both sides of it, inside a section (`RecordingOptimizer.TryAddSampleAtCut`) and at a section's edge (`CloseHeadAtSectionEdge`). Only a half with none is still refused. Recordings already merged keep what they have. Tests: `RecordingOptimizerSplitAtUTTests`, "Two body-fixed samples per half". RVT-1 now demands the 38 rows of a cut that worked.
+- Fix: a half with one body-fixed sample gets a second one at the cut, blended from the samples on both sides of it, inside a section (`RecordingOptimizer.TryAddSampleAtCut`) and at a section's edge (`CloseHeadAtSectionEdge`). A half with none was still refused until 2026-12-31; it is cut now and keeps what it has (REFLY-FIRST-PIECE-STAYS). Recordings already merged keep what they have. Tests: `RecordingOptimizerSplitAtUTTests`, "Two body-fixed samples per half". RVT-1 now demands the 38 rows of a cut that worked.
 
 ---
 
@@ -2350,13 +2357,14 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~REFLY-FIRST-PIECE-STAYS: a Re-Fly of a ship that was flown on from the Tracking Station leaves the first piece of its old flight in the timeline~~ [FOUND 2026-12-27 by lane SWL-4; older than 1.0.7; Re-Fly merge, medium; FIXED 2026-12-27]
+## ~~REFLY-FIRST-PIECE-STAYS: a Re-Fly of a ship that was flown on from the Tracking Station leaves the first piece of its old flight in the timeline~~ [FOUND 2026-12-27 by lane SWL-4; older than 1.0.7; Re-Fly merge, medium; FIXED 2026-12-27, what it left 2026-12-31]
 
 - Seen: the tender's old flight is two recordings, 332522f4 (357.27 to 371.99) and, after a Fly from the Tracking Station, 927f4f48. The merge of its Re-Fly wrote one supersede row, for 927f4f48; 332522f4 stayed beside the new flight. Same run as REFLY-MERGE-LOSES-A-SHIP.
 - Cause: the merge roots its closure at the last piece. The rewind point is written after the coalesce window (357.79), so the first piece starts 0.5 s before it and is left to `RecordingTreeSplitter`. That found it, but `SplitAtUT` refused the cut (one body-fixed sample before it, two are needed), and the fallback "whole-recording supersede" then took the unchanged root, the last piece.
 - Rule: every piece of the slot's vessel after the separation is replaced; a piece with history from before the separation is not, and no other vessel's ever is.
 - Fix: when the cut is refused or skipped, the first piece becomes the closure root if it starts at the rewind point's own separation (`RecordingTreeSplitter.RerootWholeSupersedeAtSeparationPiece`), also in the journal finisher's whole-recording stage. Contract: `docs/parsek-rewind-to-separation-design.md` section 6.12 step 3.
-- Left: a refused cut of a piece WITH older history (a later separation the ship flew through) still keeps that piece whole, its part after the rewind point included; logged as `stretch ancestor ... keeps its place`. Not seen in a flight. Saves already merged keep the extra piece.
+- ~~Left: a refused cut of a piece WITH older history (a later separation the ship flew through) kept that piece whole, its part after the rewind point included, so the ship showed twice from there on.~~ FIXED 2026-12-31: such a cut is made. `RecordingOptimizer.SplitAtUT` refused a half with no body-fixed sample and a cut past the last section; now each half keeps the samples it has, and only a recording with nothing before the cut is refused. A cut just before a section's edge closes the kept piece from the next section, or its one sample would never be drawn (found by SWL-4, `2026-12-31_0032`). One with nothing before a cut that was moved out of a time jump is replaced whole. Tests: `RecordingOptimizerSplitAtUTTests`, `ReFlySwitchedOnSlotMergeTests`. Never seen in a flight, so there is no lane of its own; SWL-4 and RVT-1 fly the split.
+- Left: when the split throws twice (a fault in the program), the merge journal's finisher skips it and a piece with older history stays whole, logged as `stretch ancestor ... keeps its place`. Saves already merged keep the extra piece.
 
 ---
 
@@ -2396,13 +2404,13 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~REFLY-FAILED-KEEPS-THE-OLD-WORLD: a Re-Fly that fails after its load leaves the save in the rewind point's world~~ DONE 2026-12-27, flown green 2026-12-28: RF-31 [FILED 2026-12-27 with the entry above; Re-Fly, medium, rare]
+## ~~REFLY-FAILED-KEEPS-THE-OLD-WORLD: a Re-Fly that fails after its load leaves the save in the rewind point's world~~ DONE 2026-12-27, flown green 2026-12-28: RF-31; its Restart 2026-12-31: RF-48 [FILED 2026-12-27 with the entry above; Re-Fly, medium, rare]
 
 - What stayed: the clock at the separation, without the two ships of the split and without ships and changes that came after the point and that no recording holds. The committed missions, the career ledger and the rewind points stayed. The flight's own first save writes that world to persistent.sfs before the failure is known (MRW-26: 1.7 s after the load, the failure at 10 s).
 - Fix: `StartInvoke` saves the running game to a file of its own before it loads the point (`ReFlyReturnSave`). After a failure `RewindInvoker.ReturnToGameBeforeReFly` writes that file over persistent.sfs and leaves for the Space Center like stock's quit without saving: a Cold save-file load, nothing of the failed flight committed or saved, one message there. No load kind of its own was needed. Contract: `docs/parsek-rewind-to-separation-design.md` 6.9.
-- A flight under way at the click is in that file as it was, so at the Space Center it is committed as after any other way out of a flight; its ship can be flown on. Its pilot is then reserved, so the career may get a stand-in.
+- A flight under way at the click is in that file as it was, so at the Space Center it is committed as after any other way out of a flight; its ship can be flown on. Its pilot is then reserved; since 2026-12-29 no stand-in comes for them, because they sit in the ship.
 - Found by RF-31 (`2026-12-27_2337`): the failure recalculated the career in the world it was about to drop, which booked the ships launched since the separation as a loss of funds. That recalculation now runs only when the kept game cannot be put back.
-- Left as it was: a Restart of a running Re-Fly keeps no such file, because its running game belongs to the attempt it cancels. If that Restart fails after its load, the player stays at the separation (or, without a ship, goes to the Space Center there).
+- ~~Left as it was: a Restart of a running Re-Fly kept no such file, because its running game belongs to the attempt it cancels. If that Restart failed after its load, the player stayed at the separation.~~ FIXED 2026-12-31: the file of the first click is kept in `Parsek/ReFlyReturn` while the Re-Fly runs, and a Restart that fails, or does not start, goes back to it. Without it (a session begun by an older build or resumed through the Space Center after a quit, or F9 to an earlier attempt's quicksave) the old exit stands. Lane RF-48 (`ReFlyRevert choice=retry reflyFault=ship-missing`), green in `2026-12-31_0023`.
 - Cost: one more save of the game at each Re-Fly, beside a scene load.
 - Tests: `RewindFailureExitTests`. Lane RF-31 forces the failure (`InvokeRewind reflyFault=ship-missing`, armed seam only); green in `2026-12-28_0029`.
 

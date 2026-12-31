@@ -31,7 +31,11 @@ Not released yet.
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
   popup now opens from its icon on the map. (TS-LIST-CLICK-OPENS-GHOST-POPUP)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
-  dock it stays with the station for 3 seconds. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+  end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+- **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when
+  that came off. (KERBAL-HELMET-OFF-ON-REPLAYS)
+- **The Tracking Station popup of a replay no longer says Destroyed for a ship that flew on.**
+- **A modded engine with a cover for each size keeps the right one on replays,** not none.
 - **Real Spawn Control's Warp and the Tracking Station's Warp to Spawn name the ships you would lose
   on the way,** like "Probe 3 (hits Mun)", before you press. (DESIGN-REVIEW-2026-12-23)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**
@@ -340,12 +344,12 @@ Not released yet.
   record.** (PUT-BACK-SHIP-COUNTS-AS-ANOTHER-LAUNCH)
 - **A ship that waits between two of its flights is seen there after a rewind** to the time between
   them. (REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING)
-- **A Re-Fly of a ship you had later flown on replaces its whole old flight,** not only the last
-  part of it. (REFLY-FIRST-PIECE-STAYS)
+- **A Re-Fly of a ship you had later flown on replaces its whole old flight,** so the ship never
+  shows twice. (REFLY-FIRST-PIECE-STAYS)
 - **Fly also works on a part you let go while its ship stood on the pad.** The game used to open a
   flight without a ship. (REFLY-PAD-SPLIT-NAN-ORBIT)
-- **A Re-Fly that fails while it loads puts the game back as it was** and takes you to the Space
-  Center. (REFLY-FAILED-KEEPS-THE-OLD-WORLD)
+- **A Re-Fly, or its restart, that fails while it loads puts the game back as it was** and takes you
+  to the Space Center. (REFLY-FAILED-KEEPS-THE-OLD-WORLD)
 - **A ship you docked with no longer reads as destroyed with its crew dead** when you then discard
   the flight that docked. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED)
 - **A Re-Fly you merge before it recorded anything leaves no empty second row of the ship;** Fly

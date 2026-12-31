@@ -47,6 +47,8 @@ namespace Parsek
                 case PartEventType.DeployLimitSet:
                 // A clip on the kerbal's own bones.
                 case PartEventType.EvaMotionChanged:
+                // His helmet and neck ring, meshes the ghost already has.
+                case PartEventType.KerbalHelmetSet:
                 // Other materials on the meshes the ghost already has.
                 case PartEventType.PartRepainted:
                 // A science run is a Log entry; nothing on the ghost changes.

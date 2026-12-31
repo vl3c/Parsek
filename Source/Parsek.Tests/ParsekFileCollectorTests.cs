@@ -873,6 +873,23 @@ namespace Parsek.Tests
                 p => p.EndsWith(Path.Combine("pre-switch-link-repair", "persistent.sfs"), StringComparison.Ordinal));
         }
 
+        // catches: a recording of the game before a running Re-Fly collected while a Restart can
+        // still go back to that game.
+        [Fact]
+        public void Collect_TheGameBeforeARunningReFlyIsAReferrer()
+        {
+            string dir = NewSaveDir("reflyreturn");
+            Write(dir, "persistent.sfs", ParsekScenarioText(RecordingNode("rec-a")));
+            Write(dir, "Parsek/ReFlyReturn/sess_x.sfs", ParsekScenarioText(RecordingNode("rec-before")));
+            AddMemoryRecording("rec-a");
+            string head = Write(dir, "Parsek/Recordings/rec-before.prec");
+
+            var result = ParsekFileCollector.Run("test", null);
+
+            Assert.Equal(2, result.Referrers);
+            Assert.True(File.Exists(head), "expected kept: " + head);
+        }
+
         [Fact]
         public void Collect_TwoSavesInOneFolder_TheOtherSavesFilesSurvive()
         {
