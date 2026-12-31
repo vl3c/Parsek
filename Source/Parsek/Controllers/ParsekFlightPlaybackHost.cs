@@ -908,7 +908,8 @@ namespace Parsek
                 recordingId: previewRecording?.RecordingId,
                 pointFrameSource: "preview-flat-points",
                 flatPointSections: previewRecording?.TrackSections,
-                coastTrajectory: previewRecording);
+                coastTrajectory: previewRecording,
+                overShortHoles: true);
 
             if (previewGhostState != null && previewRecording != null)
             {
@@ -1236,7 +1237,8 @@ namespace Parsek
                         pointFrameSource: "chain-flat-points",
                         flatPointSections: bgRec.TrackSections,
                         coastTrajectory: bgRec,
-                        coastScope: CoastArcScope.ForFlatPoints(bgRec.TrackSections, currentUT));
+                        coastScope: CoastArcScope.ForFlatPoints(bgRec.TrackSections, currentUT),
+                        overShortHoles: true);
 
                     // Update ghost map ProtoVessel orbit if segment changed
                     UpdateChainGhostOrbitIfNeeded(chain, bgRec.OrbitSegments, currentUT);

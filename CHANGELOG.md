@@ -41,6 +41,8 @@ Not released yet.
   ship itself stopped on the launch pad or runway.
 - **After a rewind, a wreck with two kerbals waits for both of its rescue missions,** not just the
   first one. (RESCUE-POD-OF-TWO-RELEASED-EARLY)
+- **A ship that a later flight docks to no longer stops for a moment on replays** where its orbit
+  begins. (GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT)
 - **A modded engine with a cover for each size keeps the right one on replays,** not none.
 - **Real Spawn Control's Warp and the Tracking Station's Warp to Spawn name the ships you would lose
   on the way,** like "Probe 3 (hits Mun)", before you press. (DESIGN-REVIEW-2026-12-23)
