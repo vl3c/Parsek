@@ -837,6 +837,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   rival saw the ship jump by 20 m where the arcs end.
   *A station pushed while the ship is on its way there* (2026-12-31): the ship flies on to where the station was, and comes over to the real one in its last minutes. That is told as two `BESIDE`: the orbit the ship is aimed at, which nobody
   sees, and the real station with `from` = that one. With only the real one told, `ahead` counted laps of two different orbits, and a rival saw the ship 30 to 500 km off (`LaunchStretchReader.AimedAt`).
+  Only for a ship that flies on by the plan it left on (`fliesOn`): a station that shook a few metres makes no new plan, and its loop stays the row that was told.
 - *Proof:* the routes of `LoopRules/LaunchListTests` (several stations), and its rows with a station pushed by 10 to 28 km.
 
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)

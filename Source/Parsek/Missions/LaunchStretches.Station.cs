@@ -122,7 +122,7 @@ namespace Parsek
             look.On = coast;
         }
 
-        // Further than this from where the ship is aimed at the station has been pushed since.
+        // Further than this from where a ship that flies on is aimed at the station has been pushed since.
         private const double PushedMeters = 5.0;
 
         /// <summary>The station as the ship is aimed at it. One that was pushed while the ship was on its way is told as that one, which
@@ -134,7 +134,7 @@ namespace Parsek
                 return known.AtStation;
             double mu = bodies.GravParameter(aimed.StationAimedAt.bodyName);
             LaunchSide told = side;
-            if (TwoBodyOrbit.TryCreateFromSegmentStoredFrame(aimed.StationAimedAt, mu, out TwoBodyOrbit then) && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(side.StationOrbit, mu, out TwoBodyOrbit now)
+            if (fliesOn && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(aimed.StationAimedAt, mu, out TwoBodyOrbit then) && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(side.StationOrbit, mu, out TwoBodyOrbit now)
                 && !((then.GetPositionAtUT(clockUT) - now.GetPositionAtUT(clockUT)).magnitude <= PushedMeters))
             {
                 told = MakeSide(0u, null, rows[index], at, aimed.StationAimedAt);

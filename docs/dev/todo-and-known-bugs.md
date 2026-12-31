@@ -4239,6 +4239,15 @@ the parts it had at the end of its recording. Next: a `HIDES`-like list of parts
 
 ---
 
+## MP-LOOP-ROW-AFTER-A-SHAKE: a loop to one example station is shared anew after its station shook a few metres [OPEN, minor; measured in unit tests 2026-12-31]
+
+With `station-direct-recorded`, a station 0.002 degrees (about 25 m) back on its orbit, or with an orbit wider by 1e-8 of
+itself, ends the loop's row in the shared file and writes another one when the loop was not planned anew in between
+(`AStationThatShookALittle_LeavesTheLoopTheSame_WithNoNewPlan` holds the cases that stay one row). Rivals see the same
+ship either way; the file grows by a row a visit. Next: find which part of `LoopLaunches.IsSameWay` differs there.
+
+---
+
 ## MP-RIVAL-CALLED-OFF-CRASH: a rival still sees a ship crash that another ship caught in time [OPEN, minor; read in the code 2026-12-31 while merging main's PR 4170, not seen in game]
 
 Main calls off a predicted crash when another ship takes the craft along in a flight nothing recorded

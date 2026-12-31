@@ -1093,7 +1093,10 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               own game may aim a ship a little early or late.
                               "clock = ship"
                               is a station that goes by the clock of the ship, and
-                              "from" the number of the BESIDE it comes over from.
+                              "from" the number of the BESIDE it comes over from:
+                              the station it leaves, or the orbit it was aimed at
+                              when its station was pushed on its way (no flight,
+                              no "at"; nobody sees a station there).
                               "along" is the way in along the station's orbit, up
                               to the first "at": recorded date, and metres away
                               from the planet, forward and out of the plane of the

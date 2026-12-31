@@ -238,7 +238,7 @@ namespace Parsek
                 {
                     newest = launch;
                     said = readsFinishing
-                        ? LaunchStretchReader.TryRead(mission, finishes.Unit, units.TimedAt(nowUT), finishingRows, bodies, launch, nowUT, out drawn, out why, tree)
+                        ? LaunchStretchReader.TryRead(mission, finishes.Unit, units.TimedAt(nowUT), finishingRows, bodies, launch, nowUT, out drawn, out why, tree, finishes: true)
                         : LaunchStretchReader.TryRead(mission, unit, units, rows, bodies, launch, Math.Max(nowUT, finishes?.UntilUT ?? nowUT), out drawn, out why, tree);
                 }
             }
