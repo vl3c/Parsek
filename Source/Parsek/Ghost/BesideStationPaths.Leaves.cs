@@ -234,14 +234,14 @@ namespace Parsek
                 return leave;
             leave.UndockUT = stretch.StartUT + offset;
             leave.LeaveUT = stretch.EndUT + offset;
-            string outcome = Solve(units, index, unit, rec, cycle, stretch, last, offset, leave);
+            string outcome = Solve(units, index, unit, rec, cycle, stretch, last, offset, launchUT, leave);
             Log(leave, launchUT, outcome);
             return leave;
         }
 
         private string Solve(
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, Recording rec, long cycle,
-            LeaveStretch stretch, Piece last, double offset, AimedLeave leave)
+            LeaveStretch stretch, Piece last, double offset, double launchUT, AimedLeave leave)
         {
             LoopInsert wait = default(LoopInsert);
             List<double> times = null;
@@ -299,8 +299,9 @@ namespace Parsek
             if (!leftAlready && s.Visits == false && StationLeaveBlend.IsOutOfDockingRange(gap))
                 return "the ship is not at the station on this launch";
             StationLiveOrbit live = source.ReadStationOrbit(last.Station.VesselPersistentId, last.Station.RecordedVesselGuid);
-            double untilUT = LastOnTheClock(unit, cycle, stretch.EndUT, offset, Math.Min(rec.EndUT, FirstPartingUT(rec, stretch.EndUT)));
-            StationLeaveCoast coast = StationLeaveCoast.TrySolve(new StationLeaveCoast.LeaveAsk
+            double partsUT = Math.Min(rec.EndUT, FirstPartingUT(rec, stretch.EndUT));
+            double untilUT = LastOnTheClock(unit, cycle, stretch.EndUT, offset, partsUT);
+            var ask = new StationLeaveCoast.LeaveAsk
             {
                 Ship = rec,
                 Orbits = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
@@ -311,9 +312,31 @@ namespace Parsek
                 EndsThere = EndsThere(unit, index, rec),
                 Now = now, Then = then, OffsetSeconds = offset,
                 Limits = unit.Limits, MaySlide = true,
-            }, out string reason);
+            };
+            StationLeaveCoast coast = StationLeaveCoast.TrySolve(ask, out string reason);
+            string notAside = "";
+            // It circles before it is back on its own path.
+            if ((coast == null || (coast.Slides && coast.CostMetersPerSecond > StationApproachCoast.SlideMetersPerSecond))
+                && gap > StationApproachCoast.SmallestGapMeters
+                && TryReadStand(unit, cycle, launchUT, Math.Max(untilUT, stretch.EndUT - BeforeWaitSeconds), partsUT, offset, 0.0, out Stand stand)
+                && GhostPlaybackLogic.CirclesNow(unit, stand.AtUT + 0.5 * (offset + stand.Offset), stand.AtUT, out LoopInsert circles)
+                && string.Equals(circles.Orbit.bodyName, ask.Body.BodyName, StringComparison.Ordinal)
+                // A tour turns that orbit too (LoopCircling.InSpace), and the ship would be told beside the unturned one.
+                && !(unit.DrawsEachLaunch && unit.LaunchCutAt(stand.AtUT + 0.5 * (offset + stand.Offset))?.TurnAt(stand.AtUT) != null))
+            {
+                ask.CirclesOn = circles.Orbit;
+                ask.StandsAtUT = stand.AtUT;
+                ask.StandsSeconds = stand.EndLeadSeconds;
+                ask.LeftOn = unit.Launches.AimsItsWaysDown ? aim?.OrbitLeftOn(rec.RecordingId, stand.AtUT) : null;
+                ask.UntilUT = UntilWhen(
+                    unit, index, cycle, stand.AtUT, stand.Offset, StationApproachCoast.SlideSecondsFor(gap), double.NegativeInfinity, partsUT);
+                StationLeaveCoast waits = StationLeaveCoast.TryWaitAside(ask, out string why);
+                if (waits != null && (coast == null || waits.CostMetersPerSecond < coast.CostMetersPerSecond))
+                    coast = waits;
+                notAside = why == null ? "" : ", did not wait aside: " + why;
+            }
             leave.Coast = coast;
-            return coast?.Describe() ?? reason;
+            return (coast?.Describe() ?? reason) + notAside;
         }
 
         // The clock of the launch still runs then.

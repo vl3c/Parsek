@@ -1,4 +1,6 @@
 using System;
+using System.Text.RegularExpressions;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using Parsek.Logistics;
@@ -643,28 +645,80 @@ namespace Parsek.Tests.LoopRules
             output.WriteLine(reading.HowFarOff);
         }
 
-        // Launches between planets and to a moon time one dock of each stay. Over a long one the pushed station gains so much that no
-        // coast joins the flown path from it, so a loop flies to the station as recorded, whole; a route's ship is drawn at the real one.
+        // Launches between planets and to a moon time one dock of each stay. Over a long one the pushed station gains so much that the ship
+        // leaves it far from its own path. It docks and undocks with the real one all the same, and is on its way with no jump.
+        // catches: a loop within the limit of a push sent to the recorded station; the ship jumping at the undock, also where the
+        // station passes half a lap from its recorded place while the ship slides back (the third launch).
         [Theory]
-        [InlineData("mun-minmus-stations-and-home")]
-        [InlineData("mun-station-base-station-home")]
-        public void ALoopWithALongStayAtAPushedStation_FliesToTheRecordedOne(string name)
+        [InlineData("mun-minmus-stations-and-home", false, 5.0)]
+        [InlineData("mun-minmus-stations-and-home", false, -5.0, 3)]
+        [InlineData("mun-minmus-stations-and-home", true, 5.0)]
+        [InlineData("mun-station-base-station-home", false, 5.0)]
+        [InlineData("mun-station-base-station-home", false, -5.0)]
+        [InlineData("kerbin-ground-laythe-vall-tylo-stations", false, 5.0)]
+        public void ALongStayAtAPushedStation_IsLeftWithNoJump(string name, bool route, double metersPerSecond, int launches = 2)
         {
-            LoopFlight f = Pushed(name, false, 5.0, across: false);
-            Assert.NotEmpty(StationsAsFlown.ReadAsRecorded(f.Mission.Id) ?? new uint[0]);
-            AuditResult a = RuleAudit.Run(f, 2);
+            LoopFlight f = Pushed(name, route, metersPerSecond, across: false);
+            Assert.Null(StationsAsFlown.ReadAsRecorded(f.Mission.Id));
+            AuditResult a = RuleAudit.Run(f, launches);
             output.WriteLine(a.Table());
-            Assert.Equal(2, a.Launches.Count);
+            Assert.Equal(launches, a.Launches.Count);
             Assert.InRange(a.WorstJump, 0.0, 5.0);
+            Assert.InRange(a.Worst(LoopEventKind.Dock), 0.0, 5.0);
+            Assert.InRange(a.Worst(LoopEventKind.Undock), 0.0, 5.0);
         }
 
-        // The same loop with its stations left alone meets the real ones.
-        [Fact]
-        public void ALoopWithALongStayAtAStationLeftAlone_MeetsTheRealOne()
+        // A ship that begins to circle within seconds or minutes of such an undock circles beside its planned orbit, and goes back to
+        // its own path afterwards, at its usual speed.
+        // catches: the ship crossing tens of km before the wait begins, at up to 960 m/s.
+        [Theory]
+        [InlineData("kerbin-ground-two-stations-mun-station", false, 5.0)]
+        [InlineData("kerbin-ground-minmus-station-base-station-home", true, -5.0)]
+        public void AShipThatCirclesSoonAfterSuchAnUndock_IsNotHurriedBack(string name, bool route, double metersPerSecond)
         {
-            LoopFlight f = Pushed("mun-station-base-station-home", false, 0.0, across: false);
-            Assert.Null(StationsAsFlown.ReadAsRecorded(f.Mission.Id));
-            Assert.InRange(RuleAudit.Run(f, 2).Worst(LoopEventKind.Dock), 0.0, 5.0);
+            LoopFlight f = Pushed(name, route, metersPerSecond, across: false);
+            var leaves = new HashSet<string>();
+            ParsekLog.TestSinkForTesting = line => { if (line.Contains("coast from the station: ") && line.Contains("circles aside at ut=")) leaves.Add(line); };
+            AuditResult a = RuleAudit.Run(f, 2);
+            ParsekLog.TestSinkForTesting = null;
+            Assert.InRange(a.WorstJump, 0.0, 5.0);
+            Assert.NotEmpty(leaves);
+            foreach (string leave in leaves)
+            {
+                output.WriteLine(leave);
+                double speed = double.Parse(Regex.Match(leave, @"([\d.]+)m/s at most").Groups[1].Value, CultureInfo.InvariantCulture);
+                Assert.InRange(speed, 0.0, StationApproachCoast.SlideMetersPerSecond + 1.0);
+            }
+        }
+
+        // The place a ship slides through while its station passes half a lap from its recorded place, on orbits a little apart and tilted.
+        // catches: the ship on the other side of the planet at once, where the short way round changes sides.
+        [Fact]
+        public void WayRound_KeepsItsSidePastHalfALap()
+        {
+            const double mu = 3.5316e12, r = 700000.0;
+            double v = Math.Sqrt(mu / r);
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(new Vector3d(r, 0.0, 0.0), new Vector3d(0.0, v, 0.0), mu, 0.0, out var then));
+            double at = 179.0 * Math.PI / 180.0;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(
+                new Vector3d((r - 9000.0) * Math.Cos(at), (r - 9000.0) * Math.Sin(at), 0.0),
+                new Vector3d(-Math.Sin(at), Math.Cos(at), 0.002) * (v * 1.004), mu, 0.0, out var now));
+            StationApproachCoast.WayRound? round = StationApproachCoast.WayRound.PastHalfALap(then, now, 0.0, 600.0);
+            Assert.NotNull(round);
+            Assert.Null(StationApproachCoast.WayRound.PastHalfALap(then, then, 0.0, 600.0));
+            double most = 0.0, mostTheShortWay = 0.0;
+            Vector3d? last = null, lastTheShortWay = null;
+            for (double ut = 0.0; ut <= 600.0; ut += 1.0)
+            {
+                Vector3d a = then.GetPositionAtUT(ut), b = now.GetPositionAtUT(ut);
+                Vector3d place = StationApproachCoast.SlidOver(a, a, b, 0.5, round), shortWay = StationApproachCoast.SlidOver(a, a, b, 0.5);
+                most = Math.Max(most, last.HasValue ? (place - last.Value).magnitude : 0.0);
+                mostTheShortWay = Math.Max(mostTheShortWay, lastTheShortWay.HasValue ? (shortWay - lastTheShortWay.Value).magnitude : 0.0);
+                last = place;
+                lastTheShortWay = shortWay;
+            }
+            Assert.InRange(most, 0.0, 1.1 * v);
+            Assert.True(mostTheShortWay > 5.0 * v, "the two never pass half a lap");
         }
     }
 }

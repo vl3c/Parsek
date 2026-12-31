@@ -34,6 +34,11 @@ namespace Parsek
         /// <summary>Whether the ship is moved on its samples alone: its recording has no orbit the change is on.</summary>
         protected virtual bool MovesSamplesAlone => false;
 
+        /// <summary>Puts the orbit <paramref name="circles"/> that the ship circles on while its recorded time stands at
+        /// <paramref name="atUT"/>, and the one <paramref name="leftOn"/> by which its place is told that it is drawn at then, where
+        /// this has them. False where it leaves them alone.</summary>
+        internal virtual bool TryCircleAside(double atUT, ref OrbitSegment circles, ref OrbitSegment leftOn) => false;
+
         /// <summary>Names the changed path for a cache of what is made from it.</summary>
         internal virtual ulong Digest => unchecked((ulong)PathKey) | 1UL;
 
@@ -147,6 +152,9 @@ namespace Parsek
         }
 
         internal override ulong Digest => unchecked(First.Digest * 1099511628211UL ^ Then.Digest) | 1UL;
+
+        internal override bool TryCircleAside(double atUT, ref OrbitSegment circles, ref OrbitSegment leftOn)
+            => First.TryCircleAside(atUT, ref circles, ref leftOn) | Then.TryCircleAside(atUT, ref circles, ref leftOn);
 
         internal override List<OrbitSegment> OrbitsOf(List<OrbitSegment> drawn) => Then.OrbitsOf(First.OrbitsOf(drawn));
 

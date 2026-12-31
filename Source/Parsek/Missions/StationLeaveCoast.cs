@@ -24,6 +24,10 @@ namespace Parsek
         private const double SameShapeMeters = 5.0;
         private const double SameShapeMetersPerSecond = 0.05;
         private const double SameShapeRadians = 1e-4;
+        private const double SamePoleHeightMeters = 1.0;
+        // From tens of km aside an orbit as long as the planned one is stretched: lower by this share of its lowest height at most, and
+        // out of the air (StaysUp).
+        private const double MostLowerShare = 0.25;
         // Pieces of one orbit differ by rounding alone, half a millimetre at most: then the first one counts.
         private const double AsGoodAMatch = 1e-4;
         // A launch that is aimed on this very coast already starts it where it was recorded.
@@ -55,6 +59,32 @@ namespace Parsek
             /// <summary>Whether a burn right after the undock is enough to look at: what the reach of a ship is judged by, about once a
             /// second beside a station that moves (<see cref="StationReach"/>).</summary>
             internal bool PlainSearchOnly;
+            /// <summary>For <see cref="TryWaitAside"/>: the recorded time stands here for so long, and the orbit it circles on. The
+            /// orbit it goes on by from there, where that is another one
+            /// (<see cref="IAimedLaunch.OrbitLeftOn"/>).</summary>
+            internal double StandsAtUT, StandsSeconds;
+            internal OrbitSegment CirclesOn;
+            internal OrbitSegment? LeftOn;
+        }
+
+        // A turn round the body with a change of height, a part of which the ship is away from its own path by.
+        private struct Aside
+        {
+            private readonly Vector3d axis;
+            private readonly double degrees, stretch;
+
+            internal Aside(Vector3d from, Vector3d to)
+            {
+                Vector3d a = Vector3d.Cross(from, to);
+                degrees = Math.Atan2(a.magnitude, Vector3d.Dot(from, to)) * (180.0 / Math.PI);
+                axis = a.magnitude > 0.0 ? a.normalized : new Vector3d(0.0, 0.0, 1.0);
+                stretch = to.magnitude / from.magnitude - 1.0;
+            }
+
+            internal Vector3d Turn(Vector3d v) => TrajectoryMath.AxisTurn.About(axis, degrees).Rotate(v);
+
+            internal Vector3d Move(Vector3d place, double share)
+                => TrajectoryMath.AxisTurn.About(axis, degrees * share).Rotate(place) * (1.0 + stretch * share);
         }
 
         // One aimed coast, of the recorded path.
@@ -79,6 +109,13 @@ namespace Parsek
         internal bool FliesFree { get; }
         // Until when the ship slides over to its own path; not a number when a coast brings it there.
         private readonly double slidesUntilUT;
+        // How far it is from its own path up to where it circles, and from there on; it slides after the wait.
+        private Aside beforeWait, afterWait;
+        // The way round it slides, where the short one changes sides on the way.
+        private StationApproachCoast.WayRound? wayRound;
+
+        /// <summary>Whether the ship slides over to its own path: no coast brings it there.</summary>
+        internal bool Slides => !double.IsNaN(slidesUntilUT);
 
         private StationLeaveCoast(in LeaveAsk ask, List<LeaveLeg> legs, bool fliesFree, double cost, double slidesUntilUT = double.NaN)
         {
@@ -104,10 +141,89 @@ namespace Parsek
         private static Vector3d ShiftRate(in LeaveAsk ask, double ut) => Shift(ask, ut + 0.5) - Shift(ask, ut - 0.5);
 
         // A place of the ship's own path then, moved with the station or as far as the ship has not slid back yet.
-        private static Vector3d Moved(in LeaveAsk ask, double slidesUntilUT, Vector3d place, double ut)
+        private static Vector3d Moved(
+            in LeaveAsk ask, double slidesUntilUT, in StationApproachCoast.WayRound? round, Vector3d place, double ut)
             => double.IsNaN(slidesUntilUT) ? place + Shift(ask, ut)
                 : StationApproachCoast.SlidOver(place, ask.Then.GetPositionAtUT(ut), ask.Now.GetPositionAtUT(ut),
-                    1.0 - StationApproachCoast.Eased((ut - ask.EndUT) / (slidesUntilUT - ask.EndUT)));
+                    1.0 - StationApproachCoast.Eased((ut - ask.EndUT) / (slidesUntilUT - ask.EndUT)), round);
+
+        /// <summary>
+        /// The leave of a ship that begins to circle too soon after the undock to slide back before: it stays as far round the body
+        /// from its own path as the station was, circles there, on an orbit as long as the planned one, and slides back after it. Null with <paramref name="reason"/> where it cannot.
+        /// </summary>
+        internal static StationLeaveCoast TryWaitAside(in LeaveAsk ask, out string reason)
+        {
+            double mu = ask.Body.GravParameter, gap = Shift(ask, ask.EndUT).magnitude;
+            double until = Math.Min(LastRoundTheBody(ask), ask.StandsAtUT + StationApproachCoast.SlideSecondsFor(gap));
+            List<ShipCoast> recorded = ShipCoast.ReadCoasts(ask.Ship.OrbitSegments, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
+            List<ShipCoast> coasts = ShipCoast.ReadCoasts(ask.Orbits, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
+            if (!(ask.StandsAtUT > ask.EndUT) || !(until - ask.StandsAtUT >= StationApproachCoast.ShortestCoastSeconds))
+                return Refuse("too little time after its wait", out reason);
+            if (recorded.Count == 0 || coasts.Count == 0 || !TryTurnBetween(ask, recorded[0], coasts[0], out TrajectoryMath.AxisTurn turn, out _))
+                return Refuse("no coast after its wait, or not the recorded one", out reason);
+            TrajectoryMath.AxisTurn back = turn.Inverse();
+            LeaveAsk of = ask;
+            var before = new Aside(ask.Then.GetPositionAtUT(ask.EndUT), ask.Now.GetPositionAtUT(ask.EndUT));
+            Aside after = before;
+            Vector3d MovedAside(Vector3d place, double ut) => Moved(of, until, before, after, back.Rotate(place), ut);
+
+            var sorted = new List<OrbitSegment>(ask.Orbits);
+            sorted.SortCounted((x, y) => x.startUT.CompareTo(y.startUT));
+            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(ask.CirclesOn, mu, out TwoBodyOrbit planned)
+                || !TryAside(ask, before, ask.CirclesOn, out TwoBodyOrbit circles)
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(ask.LeftOn ?? ask.CirclesOn, mu, out TwoBodyOrbit goesOn))
+                return Refuse("it cannot circle beside its own path", out reason);
+            // Too short a wait to come that low is none of its business.
+            if (!StationApproachCoast.StaysUp(planned, circles, ask.StandsAtUT, ask.StandsAtUT + Math.Min(ask.StandsSeconds, circles.Period), ask.LowestRadius))
+                return Refuse("it would circle too low beside its own path", out reason);
+            after = AsideAfter(planned, circles, goesOn, ask.StandsAtUT, ask.StandsSeconds);
+            if (!TryAside(ask, after, ask.LeftOn ?? ask.CirclesOn, out _))
+                return Refuse("it cannot go on beside its own path", out reason);
+            List<OrbitSegment> arcs = StationApproachCoast.SlideArcs(
+                sorted, ask.EndUT, ask.StandsAtUT, ask.Body.BodyName, mu,
+                (place, ut) => Moved(of, until, before, before, back.Rotate(place), ut), count: 1);
+            List<OrbitSegment> slide = StationApproachCoast.SlideArcs(sorted, ask.StandsAtUT, until, ask.Body.BodyName, mu, MovedAside);
+            if (arcs == null || slide == null)
+                return Refuse("no arcs between its places", out reason);
+            arcs.AddRange(slide);
+            var legs = new List<LeaveLeg>();
+            foreach (OrbitSegment arc in arcs)
+            {
+                if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(arc, mu, out TwoBodyOrbit orbit))
+                    return Refuse("no arcs between its places", out reason);
+                legs.Add(new LeaveLeg { StartUT = arc.startUT, EndUT = arc.endUT, Orbit = orbit });
+            }
+            reason = null;
+            return new StationLeaveCoast(ask, legs, false, StationApproachCoast.SlideSpeed(gap, until - ask.StandsAtUT), until)
+            {
+                beforeWait = before, afterWait = after,
+            };
+        }
+
+        // Where the wait is no whole lap, what is flown after it is turned to begin where it ends, so how far aside the ship is then
+        // is told by the two orbits it waited on, turned alike.
+        private static Aside AsideAfter(in TwoBodyOrbit planned, in TwoBodyOrbit flown, in TwoBodyOrbit goesOn, double atUT, double seconds)
+        {
+            planned.GetStateAtUT(atUT + seconds, out Vector3d ends, out Vector3d endSpeed);
+            goesOn.GetStateAtUT(atUT, out Vector3d begins, out Vector3d beginSpeed);
+            // Most waits end as far over the equator as they begin, for a turn about the pole, wherever the ship is headed by then.
+            TrajectoryMath.AxisTurn turn = Math.Abs(ends.z - begins.z) < SamePoleHeightMeters && Math.Abs(ends.magnitude - begins.magnitude) < SamePoleHeightMeters
+                ? TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), (Math.Atan2(begins.y, begins.x) - Math.Atan2(ends.y, ends.x)) * (180.0 / Math.PI))
+                : TrajectoryMath.AxisTurn.Onto(ends, endSpeed, begins, beginSpeed);
+            return new Aside(begins, turn.Rotate(flown.GetPositionAtUT(atUT + seconds)));
+        }
+
+        // A place of the ship's own path, as far aside as it is then. Beside the station it is moved along with it, not turned.
+        private static Vector3d Moved(in LeaveAsk ask, double slidesUntilUT, in Aside before, in Aside after, Vector3d place, double ut)
+        {
+            if (ut <= ask.EndUT)
+                return place + Shift(ask, ut);
+            if (ut >= ask.StandsAtUT - AtTheStandSeconds)
+                return after.Move(place, 1.0 - StationApproachCoast.Eased((ut - ask.StandsAtUT) / (slidesUntilUT - ask.StandsAtUT)));
+            Vector3d beside = ask.Then.GetPositionAtUT(ut) - place;
+            double untilStand = 1.0 - StationApproachCoast.Eased((ut - ask.EndUT) / (ask.StandsAtUT - ask.EndUT));
+            return before.Move(place, 1.0) + (before.Move(beside, 1.0) - beside) * (untilStand * StationApproachCoast.NearShare(beside, place));
+        }
 
         /// <summary>The leave of <paramref name="ask"/>, or null with <paramref name="reason"/>.</summary>
         internal static StationLeaveCoast TrySolve(in LeaveAsk ask, out string reason)
@@ -173,9 +289,10 @@ namespace Parsek
                 return false;
             LeaveAsk of = ask;
             TrajectoryMath.AxisTurn turn = back;
+            StationApproachCoast.WayRound? round = StationApproachCoast.WayRound.PastHalfALap(ask.Then, ask.Now, ask.EndUT, until);
             List<OrbitSegment> arcs = StationApproachCoast.SlideArcs(
                 ask.Orbits, ask.EndUT, until, ask.Body.BodyName, ask.Body.GravParameter,
-                (place, ut) => Moved(of, until, turn.Rotate(place), ut));
+                (place, ut) => Moved(of, until, round, turn.Rotate(place), ut));
             why = "no arcs between its places";
             if (arcs == null)
                 return false;
@@ -186,7 +303,7 @@ namespace Parsek
                     return false;
                 legs.Add(new LeaveLeg { StartUT = arc.startUT, EndUT = arc.endUT, Orbit = orbit });
             }
-            slide = new StationLeaveCoast(ask, legs, false, StationApproachCoast.SlideSpeed(gap, until - ask.EndUT), until);
+            slide = new StationLeaveCoast(ask, legs, false, StationApproachCoast.SlideSpeed(gap, until - ask.EndUT), until) { wayRound = round };
             return true;
         }
 
@@ -385,6 +502,28 @@ namespace Parsek
 
         protected override long PathKey => pathKey;
 
+        internal override bool TryCircleAside(double atUT, ref OrbitSegment circles, ref OrbitSegment leftOn)
+        {
+            if (!(ask.StandsAtUT > 0.0) || !(Math.Abs(atUT - ask.StandsAtUT) <= TrajectoryMath.EdgeHoleSeconds)
+                || !TryAside(ask, beforeWait, circles, out TwoBodyOrbit beside) || !TryAside(ask, afterWait, leftOn, out TwoBodyOrbit from))
+                return false;
+            circles = BallisticExtrapolator.CreateSegmentStoredFrame(beside, ask.Body.BodyName, circles.startUT, circles.endUT);
+            leftOn = BallisticExtrapolator.CreateSegmentStoredFrame(from, ask.Body.BodyName, leftOn.startUT, leftOn.endUT);
+            return true;
+        }
+
+        // An orbit as long as the other one, from as far aside of its place where the recorded time stands.
+        private static bool TryAside(in LeaveAsk ask, in Aside aside, in OrbitSegment orbit, out TwoBodyOrbit beside)
+        {
+            beside = default(TwoBodyOrbit);
+            return TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, ask.Body.GravParameter, out TwoBodyOrbit planned)
+                && PathCrossOver.TryOrbitAside(
+                    orbit, planned, ask.StandsAtUT, aside.Move(planned.GetPositionAtUT(ask.StandsAtUT), 1.0), ask.Body, MostLowerShare, out beside);
+        }
+
+        // The clock stands a rounding step before the instant of a wait.
+        private const double AtTheStandSeconds = 2e-3;
+
         // ------------------------------------------------------------------ the samples
 
         protected override void Place(
@@ -471,17 +610,20 @@ namespace Parsek
         // On an aimed coast, else beside the station or on a burn that moves along with it.
         private Vector3d PlaceAt(TrajectoryPoint p, in TrajectoryMath.AxisTurn turn)
         {
+            bool stood = ask.StandsAtUT > 0.0 && p.ut >= ask.StandsAtUT - AtTheStandSeconds;
             foreach (LeaveLeg leg in legs)
-                if (p.ut >= leg.StartUT - TrajectoryMath.EdgeHoleSeconds && p.ut <= leg.EndUT + TrajectoryMath.EdgeHoleSeconds)
+                if ((ask.StandsAtUT == 0.0 || stood == leg.EndUT > ask.StandsAtUT + AtTheStandSeconds) && p.ut >= leg.StartUT - TrajectoryMath.EdgeHoleSeconds && p.ut <= leg.EndUT + TrajectoryMath.EdgeHoleSeconds)
                     return turn.Rotate(leg.Orbit.GetPositionAtUT(p.ut));
-            return turn.Rotate(Moved(ask, slidesUntilUT, turn.Inverse().Rotate(Lift(p, ask.Body)), p.ut));
+            Vector3d own = turn.Inverse().Rotate(Lift(p, ask.Body));
+            return turn.Rotate(ask.StandsAtUT > 0.0 ? Moved(ask, slidesUntilUT, beforeWait, afterWait, own, p.ut) : Moved(ask, slidesUntilUT, wayRound, own, p.ut));
         }
 
         internal string Describe()
         {
             var ic = CultureInfo.InvariantCulture;
             if (!double.IsNaN(slidesUntilUT))
-                return "no coast joins its own path, slides over to it until ut=" + slidesUntilUT.ToString("F1", ic)
+                return "no coast joins its own path, " + (ask.StandsAtUT > 0.0 ? "circles aside at ut=" + ask.StandsAtUT.ToString("F1", ic) + ", " : "")
+                    + "slides over to it until ut=" + slidesUntilUT.ToString("F1", ic)
                     + ", " + CostMetersPerSecond.ToString("F1", ic) + "m/s at most";
             return (FliesFree ? "flies on beside it, nothing follows" : "joins its own path at ut=" + JoinUT.ToString("F1", ic))
                 + " after " + legs.Count.ToString(ic) + " coast(s), " + CostMetersPerSecond.ToString("F1", ic) + "m/s";

@@ -273,8 +273,8 @@ As built, the push (`StationOrbitMatch.ReachOfAPush`): the game cannot see a pus
 push can do there: about 6 km and 15 m/s in a 100 km orbit round Kerbin (three times the push, on the far side of the orbit). Which way the push went and where on the orbit does not matter. The launch waits for the pushed
 station's own laps, a docked stay lasts as many of its laps as the flight needs, and the limits of a turned launch grow by what the push did (`DriftOf`), so a pushed station is met as often as before. A pushed station gains or
 loses time on every lap (about 25 s in low Kerbin orbit for 5 m/s), so after a long stay it is far along its orbit when the ship leaves. A flight between several stations and a tour of moons waits docked that much longer or shorter.
-Launches between planets and to a moon time one dock of each stay: there a LOOP with so long a stay that no coast joins the flown path flies to the station as recorded, whole (`StationsAsFlown.DriftsAway`), and a ROUTE goes on
-and its ship jumps along the orbit as it undocks (todo PUSHED-STATION-LONG-STAYS). Measured on 145 computed flights, pushed ahead, back, outward and sideways: none stops, and all but those of that todo entry dock and undock within 5 m.
+Launches between planets and to a moon time one dock of each stay, and nothing at the undock. The ship docks and undocks with the real station all the same, loops too (until 2026-12-31 a loop flew such a flight to the station as recorded, whole),
+and gets back to its own path in the time it has (below). Measured on 165 computed flights, loops and routes, over six launches each, pushed ahead and back by 5 m/s: none stops, and 646 of 660 cases dock, undock and fly on within 5 m (todo PUSHED-STATION-LONG-STAYS).
 
 As built, farther than a push (`StationReach`, read once when the launches are worked out, so the answer does not flicker):
 
@@ -283,6 +283,9 @@ As built, farther than a push (`StationReach`, read once when the launches are w
 - Every dock of a flight gets its aimed coast, a later one too, and so does a dock back at a station the ship was at before.
 - **The slide.** Where no coast reaches the station the ship goes over to it in the last 5 minutes, at 30 m/s at most, so for more than some 5 km it starts earlier. Where less time is left since the ship's last burn or dock it
   is faster. The slide follows the planet round and never cuts through it. After an undock the ship goes back to its own path the same way, unless its first coast leads there.
+- **It waits before it is back** (built 2026-12-31, `StationLeaveCoast.TryWaitAside`). A ship that starts to circle before it could be back on its own path does not hurry there, unless it would circle too low. It stays as far beside its planned orbit as the
+  station was, on an orbit as long as that one, and goes back after the wait. One that is only a little way off, still beside its station when it starts to circle, moves over during the wait (`BesideStationPaths.AsideAtWait`).
+- **It keeps its way round** (built 2026-12-31, `StationApproachCoast.WayRound`). Where the station stands about half a lap from its recorded place the shorter way round changes sides during the slide. The ship goes on the way it began.
 - **A ship on its way when its station is pushed** (built 2026-12-30, loops and routes). It keeps its launch and its docks. Where its path is another one by the station's new orbit, it goes over from where it is, bit by bit
   round the body it circles, in 5 minutes or longer at 30 m/s at most, and is on the new path before its next burn or dock; with less than 10 s left it is there at once (`PathCrossOver`). A ship that waits on its way (for days at the edge of another planet's reach, or for its landing place) goes over along its orbit while it waits (where it waits for whole laps in the middle of a coast it keeps beside its new path until then, and goes over after); in its
   last minutes before a dock it is drawn from the station itself, and nothing has to change. When the launches themselves change

@@ -231,16 +231,66 @@ namespace Parsek
         /// slid <paramref name="share"/> of the way to the station's place <paramref name="now"/>, from 0 (its own place) to 1 (moved
         /// as far as the station). It goes round the body and keeps its height: straight across, a long slide would lead through
         /// the ground. Pure.</summary>
-        internal static Vector3d SlidOver(Vector3d place, Vector3d then, Vector3d now, double share)
+        internal static Vector3d SlidOver(Vector3d place, Vector3d then, Vector3d now, double share, in WayRound? round = null)
         {
             Vector3d axis = Vector3d.Cross(then, now);
             double degrees = Math.Atan2(axis.magnitude, Vector3d.Dot(then, now)) * (180.0 / Math.PI);
             axis = axis.magnitude > 0.0 ? axis.normalized : new Vector3d(0.0, 0.0, 1.0);
+            if (round.HasValue)
+            {
+                axis = round.Value.Axis;
+                degrees = round.Value.DegreesBetween(then, now);
+            }
             TrajectoryMath.AxisTurn whole = TrajectoryMath.AxisTurn.About(axis, degrees);
             // Turned with the station, a ship beside it would stand on another side of it: made good there, and only there.
             Vector3d beside = then - place;
-            double near = beside.sqrMagnitude / (BesideShare * BesideShare * then.sqrMagnitude);
-            return TrajectoryMath.AxisTurn.About(axis, share * degrees).Rotate(place) + (now - whole.Rotate(then)) * share + (whole.Rotate(beside) - beside) * (share / (1.0 + near * near));
+            return TrajectoryMath.AxisTurn.About(axis, share * degrees).Rotate(place) + (now - whole.Rotate(then)) * share + (whole.Rotate(beside) - beside) * (share * NearShare(beside, then));
+        }
+
+        /// <summary>The side a ship slides round a body on where its station stands about half a lap from its recorded place: the short
+        /// way round changes sides there, and the ship would be on the other side of the body at once.</summary>
+        internal readonly struct WayRound
+        {
+            private const double NearHalfALapDegrees = 170.0;
+            private const int Samples = 16;
+
+            internal readonly Vector3d Axis;
+            private readonly double startDegrees;
+
+            private WayRound(in TwoBodyOrbit then, in TwoBodyOrbit now, double fromUT)
+            {
+                then.GetStateAtUT(fromUT, out Vector3d place, out Vector3d speed);
+                Axis = Vector3d.Cross(place, speed).normalized;
+                startDegrees = 0.0;
+                startDegrees = DegreesBetween(place, now.GetPositionAtUT(fromUT));
+            }
+
+            /// <summary>Null where the short way does not come near half a lap between the two times. Pure.</summary>
+            internal static WayRound? PastHalfALap(in TwoBodyOrbit then, in TwoBodyOrbit now, double fromUT, double untilUT)
+            {
+                for (int k = 0; k <= Samples; k++)
+                {
+                    double ut = fromUT + (untilUT - fromUT) * k / Samples;
+                    if (Vector3d.Angle(then.GetPositionAtUT(ut), now.GetPositionAtUT(ut)) > NearHalfALapDegrees)
+                        return new WayRound(then, now, fromUT);
+                }
+                return null;
+            }
+
+            /// <summary>How far round the axis it is from one place to the other, on the side it began on.</summary>
+            internal double DegreesBetween(Vector3d then, Vector3d now)
+            {
+                double degrees = Math.Atan2(Vector3d.Dot(Axis, Vector3d.Cross(then, now)),
+                    Vector3d.Dot(then, now) - Vector3d.Dot(Axis, then) * Vector3d.Dot(Axis, now)) * (180.0 / Math.PI);
+                return degrees + 360.0 * Math.Round((startDegrees - degrees) / 360.0);
+            }
+        }
+
+        /// <summary>1 beside the station, going to 0 away from it. Pure.</summary>
+        internal static double NearShare(Vector3d beside, Vector3d place)
+        {
+            double near = beside.sqrMagnitude / (BesideShare * BesideShare * place.sqrMagnitude);
+            return 1.0 / (1.0 + near * near);
         }
 
         /// <summary>What <paramref name="orbits"/>, sorted by time, are between the two times on a path that

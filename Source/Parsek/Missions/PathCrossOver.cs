@@ -139,22 +139,32 @@ namespace Parsek
         // The recorded time stands at the very instant, so the orbit it waits on ends a moment after it.
         private const double PastTheStandSeconds = 2e-6;
 
+        /// <summary>An orbit as long as <paramref name="orbit"/>, that of <paramref name="segment"/>, from <paramref name="aside"/> on at <paramref name="ut"/>. False where that comes lower by more than
+        /// <paramref name="mostLowerShare"/> of the lowest height. Pure.</summary>
+        internal static bool TryOrbitAside(
+            in OrbitSegment segment, in TwoBodyOrbit orbit, double ut, Vector3d aside, in BodyRotation body, double mostLowerShare, out TwoBodyOrbit beside)
+        {
+            beside = default(TwoBodyOrbit);
+            orbit.GetStateAtUT(ut, out Vector3d now, out Vector3d speed);
+            double squared = body.GravParameter * (2.0 / aside.magnitude - 1.0 / segment.semiMajorAxis);
+            if (!(segment.semiMajorAxis > 0.0) || !(squared > 0.0) || !TwoBodyOrbit.TryCreate(
+                    aside, TrajectoryMath.AxisTurn.Shortest(now, aside).Rotate(speed).normalized * Math.Sqrt(squared),
+                    body.GravParameter, ut, out beside))
+                return false;
+            double lowest = segment.semiMajorAxis * (1.0 - segment.eccentricity);
+            return beside.SemiMajorAxis * (1.0 - beside.Eccentricity) >= lowest - mostLowerShare * Math.Max(0.0, lowest - body.Radius);
+        }
+
         private static PathCrossOver AfterWholeLaps(
             in Ask ask, in OrbitSegment segment, in TwoBodyOrbit orbit, double toldUT, Vector3d toldPlace, Vector3d toldSpeed, out string reason)
         {
             reason = "it cannot wait beside its new path";
             double onUT = ask.FromUT + ask.LeadSeconds, standsUT = ask.StandsAtUT + PastTheStandSeconds, mu = ask.Body.GravParameter;
-            orbit.GetStateAtUT(onUT, out Vector3d now, out Vector3d speed);
-            double squared = mu * (2.0 / ask.Drawn.magnitude - 1.0 / segment.semiMajorAxis);
-            if (!(segment.semiMajorAxis > 0.0) || !(squared > 0.0) || !((ask.Drawn - now).magnitude <= MostAsideShare * now.magnitude)
-                || !(ask.UntilUT - standsUT >= ShortestSeconds)
-                || !TwoBodyOrbit.TryCreate(
-                    ask.Drawn, TrajectoryMath.AxisTurn.Shortest(now, ask.Drawn).Rotate(speed).normalized * Math.Sqrt(squared), mu, onUT, out TwoBodyOrbit beside))
+            if (!(ask.UntilUT - standsUT >= ShortestSeconds)
+                || !((ask.Drawn - orbit.GetPositionAtUT(onUT)).magnitude <= MostAsideShare * ask.Drawn.magnitude)
+                || !TryOrbitAside(segment, orbit, onUT, ask.Drawn, ask.Body, MostLowerShare, out TwoBodyOrbit beside))
                 return null;
             OrbitSegment waitsOn = BallisticExtrapolator.CreateSegmentStoredFrame(beside, ask.Body.BodyName, Math.Min(segment.startUT, ask.FromUT), standsUT);
-            double lowest = segment.semiMajorAxis * (1.0 - segment.eccentricity);
-            if (!(waitsOn.semiMajorAxis * (1.0 - waitsOn.eccentricity) >= lowest - MostLowerShare * Math.Max(0.0, lowest - ask.Body.Radius)))
-                return null;
             var after = new Ask
             {
                 Orbits = ask.Orbits, Body = ask.Body, FromUT = standsUT, UntilUT = ask.UntilUT,
