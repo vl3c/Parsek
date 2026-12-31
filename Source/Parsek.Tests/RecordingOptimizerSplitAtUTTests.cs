@@ -1179,6 +1179,60 @@ namespace Parsek.Tests
                 && l.Contains(nextIsRelative ? "offsetToo=true" : "offsetToo=false"));
         }
 
+        // The cut falls a few hundredths before the edge, past the section's only sample (measured in
+        // lane SWL-4: one sample at 357.23, the cut at 357.75, the next section from 357.79).
+        // catches: a kept piece of one sample and no length, which is never drawn.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void SplitAtUT_JustBeforeASectionEdge_ClosesAOneSampleHead(bool nextIsRelative)
+        {
+            Recording rec = ParentAnchoredPiece("rec-near-edge", 100.56, 100.0);
+            Recording rest = ParentAnchoredPiece("rest", 103.0, 100.56, 102.0, 103.0);
+            TrackSection next = rest.TrackSections[0];
+            next.startUT = 100.56;
+            if (!nextIsRelative)
+            {
+                next.referenceFrame = ReferenceFrame.Absolute;
+                next.anchorRecordingId = null;
+                next.frames = next.bodyFixedFrames;
+                next.bodyFixedFrames = null;
+            }
+            rec.TrackSections.Add(next);
+            rec.Points.AddRange(next.frames);
+
+            Recording tip = RecordingOptimizer.SplitAtUT(rec, 100.5);
+
+            Assert.NotNull(tip);
+            TrackSection head = Assert.Single(rec.TrackSections);
+            Assert.Equal(new[] { 100.0, 100.5 }, head.bodyFixedFrames.ConvertAll(f => f.ut));
+            Assert.Equal(nextIsRelative ? 2 : 1, head.frames.Count);
+            Assert.Equal(100.0, rec.StartUT);
+            Assert.Equal(100.5, rec.EndUT, 9);
+            Assert.True(rec.TryGetActualTrajectoryBounds(out _, out double actualEnd));
+            Assert.Equal(100.5, actualEnd, 9);
+            Assert.Equal(103.0, tip.EndUT);
+            Assert.Contains(logLines, l => l.Contains("[Optimizer]")
+                && l.Contains("closed the one-sample head of rec-near-edge"));
+        }
+
+        // A next section that starts after a gap is no neighbour: the way across it is unknown.
+        [Fact]
+        public void SplitAtUT_JustBeforeAnEdgeWithAGapAfterIt_AddsNoSample()
+        {
+            Recording rec = ParentAnchoredPiece("rec-gap", 100.56, 100.0);
+            Recording rest = ParentAnchoredPiece("rest", 203.0, 201.0, 202.0, 203.0);
+            TrackSection next = rest.TrackSections[0];
+            next.startUT = 201.0;
+            rec.TrackSections.Add(next);
+            rec.Points.AddRange(next.frames);
+
+            Recording tip = RecordingOptimizer.SplitAtUT(rec, 100.5);
+
+            Assert.NotNull(tip);
+            Assert.Single(Assert.Single(rec.TrackSections).bodyFixedFrames);
+        }
+
         // No body-fixed sample at all on one side: each half keeps the samples it has, nothing is
         // made up. catches: the cut refused, which left the old flight whole beside a Re-Fly's new one.
         [Theory]

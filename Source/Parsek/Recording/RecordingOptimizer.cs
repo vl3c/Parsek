@@ -1889,18 +1889,25 @@ namespace Parsek
             if (head.referenceFrame != ReferenceFrame.Relative || head.bodyFixedFrames == null
                 || head.bodyFixedFrames.Count != 1 || Math.Abs(head.endUT - cutUT) > EffectiveState.PidPeerStartUtEpsilonSeconds)
                 return;
+            CloseHeadFromNextSection(original.RecordingId, head, next, cutUT);
+        }
+
+        private static bool CloseHeadFromNextSection(string recordingId, TrackSection head, TrackSection next, double cutUT)
+        {
             List<TrajectoryPoint> nextOnBody = next.referenceFrame == ReferenceFrame.Relative ? next.bodyFixedFrames
                 : next.referenceFrame == ReferenceFrame.Absolute ? next.frames : null;
             if (!TryAddSampleAtCut(head.bodyFixedFrames, nextOnBody, cutUT, relativeOffsets: false, toHead: true))
-                return;
-            bool sameAnchor = next.referenceFrame == ReferenceFrame.Relative
+                return false;
+            bool sameAnchor = head.referenceFrame == ReferenceFrame.Relative
+                && next.referenceFrame == ReferenceFrame.Relative
                 && next.anchorVesselId == head.anchorVesselId
                 && string.Equals(next.anchorRecordingId, head.anchorRecordingId, StringComparison.Ordinal);
             bool offsetToo = sameAnchor
                 && TryAddSampleAtCut(head.frames, next.frames, cutUT, relativeOffsets: true, toHead: true);
             ParsekLog.Verbose("Optimizer",
-                $"SplitAtUT: closed the one-sample head of {original.RecordingId} at the section edge " +
+                $"SplitAtUT: closed the one-sample head of {recordingId} at the section edge " +
                 $"UT={cutUT.ToString("F2", CultureInfo.InvariantCulture)} (offsetToo={(offsetToo ? "true" : "false")})");
+            return true;
         }
 
         /// <summary>
@@ -2986,6 +2993,15 @@ namespace Parsek
                 bool offsets = straddle.referenceFrame == ReferenceFrame.Relative;
                 if (headClosed)
                     TryAddSampleAtCut(headSection.frames, tailSection.frames, splitUT, offsets, toHead: true);
+                // The section ends just after the cut with no sample left in it (lane SWL-4: a cut
+                // 0.04 s before the edge): its neighbour is the first sample of the section that
+                // follows without a gap.
+                else if (headShort && tailSection.bodyFixedFrames.Count == 0
+                    && straddleIndex + 1 < original.TrackSections.Count
+                    && Math.Abs(original.TrackSections[straddleIndex + 1].startUT - straddle.endUT)
+                        <= EffectiveState.PidPeerStartUtEpsilonSeconds)
+                    headClosed = CloseHeadFromNextSection(
+                        original.RecordingId, headSection, original.TrackSections[straddleIndex + 1], splitUT);
                 if (tailOpened)
                     TryAddSampleAtCut(headSection.frames, tailSection.frames, splitUT, offsets, toHead: false);
                 if (headClosed || tailOpened || headSection.bodyFixedFrames.Count < 2
