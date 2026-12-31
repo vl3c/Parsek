@@ -68,15 +68,22 @@ namespace Parsek
                     double cutBeforeDeparture = plan.RecordedDepartureUT
                         - GhostPlaybackLogic.CompressSpanUT(plan.RecordedDepartureUT, cuts);
                     double cutBeforeUndock = station.UndockUT - GhostPlaybackLogic.CompressSpanUT(station.UndockUT, cuts);
-                    sched = MoonLaunchPlanner.Plan(
-                        null, new MoonOrbits(station.LapSeconds, 0.0, station.LateSeconds),
-                        request.Bodies.OrbitPeriod(plan.LaunchBody), request.Bodies.OrbitPeriod(plan.TargetBody),
-                        plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds,
-                        cutBeforeDeparture, Math.Max(0.0, cutBeforeDeparture - cutBeforeUndock),
-                        request.SpanStartUT, request.SpanEndUT, request.ReferenceUT, null, station.UndockUT,
-                        launchNotBeforeUT: request.ReferenceUT,
-                        waitAtTargetSeconds: LongestWaitAtTarget(request, plan.TargetBody, roomToWaitAtTarget),
-                        station: station, climb: climb);
+                    while (true)
+                    {
+                        sched = MoonLaunchPlanner.Plan(
+                            null, new MoonOrbits(station.LapSeconds, 0.0, station.LateSeconds),
+                            request.Bodies.OrbitPeriod(plan.LaunchBody), request.Bodies.OrbitPeriod(plan.TargetBody),
+                            plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds,
+                            cutBeforeDeparture, Math.Max(0.0, cutBeforeDeparture - cutBeforeUndock),
+                            request.SpanStartUT, request.SpanEndUT, request.ReferenceUT, null, station.UndockUT,
+                            launchNotBeforeUT: request.ReferenceUT,
+                            waitAtTargetSeconds: LongestWaitAtTarget(request, plan.TargetBody, roomToWaitAtTarget),
+                            station: station, climb: climb);
+                        // Two stations and a moon that line up too seldom to wait for are aimed at on the way.
+                        if (sched.Valid || !(climb?.AimedInstead is ClimbToStation aimed))
+                            break;
+                        climb = aimed;
+                    }
                     if (!sched.Valid)
                         decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
                     else if (climb != null)

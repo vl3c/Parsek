@@ -74,6 +74,31 @@ namespace Parsek
                 : timing.Climb != null ? (request.Trip ?? request.ReadTrip)?.FromFirstStationAboveTheGround()
                 : request.Trip ?? request.ReadTrip?.FromFirstStation();
 
+        // When a first leg can be flown, and how: with the ground or a moon as a whole, or aimed on the way.
+        private readonly struct FirstLegLaunches
+        {
+            internal readonly double LongestGapSeconds, EverySeconds;
+            internal readonly Func<double, double> LastBefore;
+            internal readonly Func<double, string> LineUp;
+            internal readonly Func<double, AimedMoonExit> WayOf;
+            internal readonly IReadOnlyList<double> AimedFrom;
+            internal readonly string Says;
+
+            private FirstLegLaunches(double longestGapSeconds, double everySeconds, Func<double, double> lastBefore, string says) : this()
+                => (LongestGapSeconds, EverySeconds, LastBefore, Says) = (longestGapSeconds, everySeconds, lastBefore, says);
+
+            internal FirstLegLaunches(StationOverhead passes)
+                : this(passes.LongestGapSeconds(), passes.PeriodSeconds, passes.LastPassBefore, passes.ToString())
+            {
+            }
+
+            internal FirstLegLaunches(MoonCarriedLeg leg) : this(leg.LongestGapSeconds, leg.MeanGapSeconds, leg.LastBefore, leg.ToString())
+                => LineUp = leg.DescribeLineUp;
+
+            internal FirstLegLaunches(AimedLeg leg) : this(leg.LongestGapSeconds, leg.MeanGapSeconds, leg.LastBefore, leg.ToString())
+                => (LineUp, WayOf, AimedFrom) = (leg.DescribeLineUp, leg.WayOf, leg.DigestValues);
+        }
+
         /// <summary>The way up from the ground of <paramref name="body"/>, the planet the flight leaves or a moon of it, to
         /// <paramref name="station"/>, or null with <paramref name="decline"/>: a second station before the flight leaves, a
         /// station whose orbit tilts (the ground turns about the pole alone), one that does not come over the launch site, or
@@ -82,7 +107,7 @@ namespace Parsek
         private static ClimbToStation ReadClimb(
             in LaunchPlanRequest request, IStationGeometrySource geometry, in ReaimMissionPlan plan, string body, LaunchStation station,
             MissionTrip trip, int transferMemberIndex, out string decline, MoonCarriedTurn carried = null, LaunchStation first = null,
-            StationOverhead leaves = null)
+            StationOverhead leaves = null, Func<StationOverhead, AimedLeg> aim = null, bool aims = false)
         {
             decline = null;
             double exitUT = plan.RecordedSoiExitUT;
@@ -105,12 +130,19 @@ namespace Parsek
                 if (passes == null)
                     decline = ClimbDeclinePasses + why;
             }
-            MoonCarriedLeg leg = decline == null && carried != null ? new MoonCarriedLeg(leaves, passes, tolerance, carried) : null;
-            double gap = leg?.LongestGapSeconds ?? passes?.LongestGapSeconds() ?? double.NaN;
-            if (decline == null && double.IsInfinity(gap))
-                decline = ClimbDeclinePasses + "[" + (leg?.ToString() ?? passes.ToString()) + "]";
+            // Turned with a moon on a tilted orbit the three line up once in years: aimed on the way they need not.
+            AimedLeg aimed = decline == null && aim != null && (aims || carried.LosesTheMoon()) ? aim(passes) : null;
+            if (aims && aimed == null)
+                return null;
             if (decline != null)
                 return null;
+            FirstLegLaunches launches = aimed != null ? new FirstLegLaunches(aimed)
+                : carried != null ? new FirstLegLaunches(new MoonCarriedLeg(leaves, passes, tolerance, carried)) : new FirstLegLaunches(passes);
+            if (double.IsInfinity(launches.LongestGapSeconds))
+            {
+                decline = ClimbDeclinePasses + "[" + launches.Says + "]";
+                return null;
+            }
 
             // The two meet where the station's space begins and dock later: the stay is the docked time alone.
             double holdUT = HoldInTheStay(request, body, trip.StartDockUT, station.UndockUT);
@@ -126,12 +158,21 @@ namespace Parsek
             if (carried != null)
                 stayOrbit = ClimbStayOrbit.Of(
                     geometry.ReadStationOrbit(station.Pid, station.Guid).Elements, 0.0, trip.StartDockUT, station.UndockUT);
+            Func<ClimbToStation> aimedInstead = null;
+            if (aim != null && aimed == null)
+            {
+                LaunchPlanRequest asked = request;
+                ReaimMissionPlan planned = plan;
+                aimedInstead = () => ReadClimb(asked, geometry, planned, body, station, trip, transferMemberIndex, out _, carried, first, leaves, aim, true);
+            }
             var climb = new ClimbToStation(
                 ground.Value, trip.StartDockUT, holdUT, station.UndockUT,
-                Math.Max(0.0, holdUT - StandSeconds - StayDrawnSeconds - trip.StartDockUT), gap, leg?.MeanGapSeconds ?? passes.PeriodSeconds,
-                passes.BiasSeconds + (leaves?.BiasSeconds ?? 0.0), leg != null ? leg.LastBefore : (Func<double, double>)passes.LastPassBefore, stayOrbit,
+                Math.Max(0.0, holdUT - StandSeconds - StayDrawnSeconds - trip.StartDockUT),
+                launches.LongestGapSeconds, launches.EverySeconds,
+                passes.BiasSeconds + (leaves?.BiasSeconds ?? 0.0), launches.LastBefore, stayOrbit,
                 stayOrbit is OrbitSegment stay ? ClimbStayOrbit.RecordingsOf(request.Committed, request.MemberIndices, trip.StartDockUT, stay) : null,
-                first, carried: carried, stationAsRecorded: station.AsRecorded, lineUp: leg == null ? (Func<double, string>)null : leg.DescribeLineUp);
+                first, carried: carried, stationAsRecorded: station.AsRecorded, lineUp: launches.LineUp,
+                aimed: launches.WayOf, aimedFrom: launches.AimedFrom, aimedInstead: aimedInstead);
             Recording transfer = transferMemberIndex >= 0 && transferMemberIndex < request.Committed.Count
                 ? request.Committed[transferMemberIndex] : null;
             if (transfer == null || climb.IsFlownBefore(transfer.StartUT))
@@ -226,7 +267,47 @@ namespace Parsek
                 decline = ClimbDeclinePasses + why;
                 return null;
             }
-            return ReadClimb(request, geometry, plan, outOfTheMoon ? plan.LaunchBody : moon, station, on, transferMemberIndex, out decline, turn, first, leaves);
+            Func<StationOverhead, AimedLeg> aim = null;
+            if (request.Settings.AimsBetweenItsStations)
+            {
+                LaunchPlanRequest asked = request;
+                double fromUT = first.UndockUT, untilUT = on.StartDockUT;
+                aim = comesTo => ReadAimedLeg(asked, moon, turn, outOfTheMoon ? comesTo : leaves, outOfTheMoon ? leaves : comesTo, fromUT, untilUT);
+            }
+            return ReadClimb(request, geometry, plan, outOfTheMoon ? plan.LaunchBody : moon, station, on, transferMemberIndex, out decline, turn, first, leaves, aim);
+        }
+
+        // The same way with one burn between the moon and its planet for every ship of the flight; null, with a log line, when one of
+        // them cannot be aimed.
+        private static AimedLeg ReadAimedLeg(
+            in LaunchPlanRequest request, string moon, MoonCarriedTurn turn, StationOverhead atPlanet, StationOverhead atMoon, double fromUT, double untilUT)
+        {
+            List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnPieces(request.MemberWindowByIndex, request.Committed,
+                CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree), fromUT);
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                MoonTrip.Piece piece = pieces[i];
+                piece.ToUT = Math.Min(piece.ToUT, untilUT);
+                pieces[i] = piece;
+            }
+            pieces.RemoveAll(p => p.Recording == null || !(Math.Max(p.FromUT, p.Recording.StartUT) < Math.Min(p.ToUT, p.Recording.EndUT)));
+            StationLiveOrbit orbit = ((IMoonOrbitSource)request.Bodies).ReadBodyOrbit(moon);
+            double lap = Math.Abs(turn.TurnsAs.RotationPeriod);
+            void PlaceOnLap(double crossingUT, double share, out Vector3d position, out Vector3d velocity, out double turned)
+            {
+                turn.StateAt(crossingUT + share * lap, out position, out velocity);
+                turned = turn.Radians(share * lap);
+            }
+            MoonBends bends = MoonBends.TryRead(
+                MoonTrip.ReadNear(pieces, turn.Planet.BodyName, moon), pieces, turn.Planet.GravParameter, _ => turn.Moon.GravParameter,
+                request.Bodies.SoiRadius(moon),
+                new MoonBend.Limits(MoonBends.BurnLimitFor(orbit.Elements.inclination, 2.0 * Math.PI * orbit.Elements.semiMajorAxis / lap, request.Limits)),
+                PlaceOnLap, out string reason, ways: new MoonBends.Ways { GoesOn = true, GroundRadius = (request.Bodies as ITourBodies)?.Find(turn.Planet.BodyName)?.ClearRadius }, lapSeconds: lap);
+            if (bends == null && !SuppressLogging)
+                ParsekLog.InfoRateLimited("Reaim", "leg-not-aimed|" + request.Mission.Id + "|" + reason,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' the way between {turn.Planet.BodyName} and {moon} is not aimed: {reason}", 60.0);
+            AimedLeg leg = bends == null ? null : new AimedLeg(atPlanet, atMoon, turn, bends);
+            return leg == null || double.IsInfinity(leg.LongestGapSeconds) ? null : leg;
         }
 
         // When a ship of the flight goes from one body's space to the other's between two instants; NaN when none was recorded.

@@ -88,13 +88,14 @@ namespace Parsek.Reaim
                 MoonLaunchTiming launches = schedule.MoonLaunch;
                 double ground = window >= 0 ? launches.ClimbTurnDegrees(window) : 0.0;
                 windowIndex = window;
-                if (ground == 0.0)
+                AimedMoonExit way = window >= 0 ? launches.Climb.WayOf(launches.UndockShiftSeconds(window)) : null;
+                if (ground == 0.0 && way == null)
                     return false;
                 CacheEntry goesOn = default(CacheEntry);
                 bool turns = launches.Climb.NeedsTheWayOn
                     && TryResolveWindowEntry(transfer, transferSegments, plan, schedule, window, out goesOn, out _) && goesOn.Segments != null;
                 return TryGetOrBuildPieceEntry(piece, set, plan, CombinePieceDigest(pieceDigest, transfer.Digest),
-                    window, ground, null, null, out entry, launches.Climb,
+                    window, ground, null, way, out entry, launches.Climb,
                     launches.Climb.StayOrbitOf(launches.UndockShiftSeconds(window), turns ? AsTheShipGoesOn : (Func<OrbitSegment, OrbitSegment>)null));
 
                 // An orbit flown at the recorded undock, turned as everything after it is.
@@ -174,12 +175,15 @@ namespace Parsek.Reaim
                 // a launch or a landing carries that turn.
                 string groundTailBody = OrbitArrivalTurn.ClockCarriesTurn(set.Use)
                     ? OrbitArrivalTurn.GroundTailBody(piece.TerminalStateValue, piece.OrbitSegments) : null;
-                IReadOnlyList<OrbitSegment> segments =
-                    exit?.Segments(pieceId, piece.OrbitSegments, groundTailBody) ?? piece.OrbitSegments;
-                List<TrackSection> sections = exit?.Sections(pieceId, piece.TrackSections) ?? piece.TrackSections;
-                List<TrajectoryPoint> points = exit?.Points(pieceId, piece.Points) ?? piece.Points;
+                IReadOnlyList<OrbitSegment> segments = piece.OrbitSegments;
+                List<TrackSection> sections = piece.TrackSections;
+                List<TrajectoryPoint> points = piece.Points;
+                // As recorded, so it goes in before either turn.
                 if (stayOrbit is OrbitSegment stay && climb.StayRecordings?.Contains(pieceId) == true)
                     ClimbStayOrbit.Put(stay, climb.BodyTurn, piece, ref segments, ref sections, ref points, climb.Moon != null);
+                segments = exit?.Segments(pieceId, segments, groundTailBody) ?? segments;
+                sections = exit?.Sections(pieceId, sections) ?? sections;
+                points = exit?.Points(pieceId, points) ?? points;
                 // The way up turns with the ground, whatever the departure turns about.
                 surface = OrbitArrivalTurn.TurnPieceSurface(segments, sections,
                     turnBodies, psi, groundTailBody,

@@ -1175,6 +1175,11 @@ namespace Parsek
                 hasScenario ? scenario.RecordingRewindRetirements : null);
         }
 
+        /// <summary>Whether the recording still counts: neither replaced by a Re-Fly nor retired by a rewind
+        /// (<see cref="ComputeLiveTimelineInactiveRecordingIds"/>).</summary>
+        internal static bool IsOnLiveTimeline(IReadOnlyList<Recording> recordings, string recordingId)
+            => !ComputeLiveTimelineInactiveRecordingIds(recordings).ContainsKey(recordingId);
+
         /// <summary>
         /// Cascade overload: true when <paramref name="rec"/> is directly
         /// retired OR is a parent-anchored descendant of a retired recording.

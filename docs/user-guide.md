@@ -634,6 +634,7 @@ The README lists the supported mods. This is what they do together with Parsek, 
 - **Physics Range Extender.** Your recording stays on the ship you fly. The mod's long range is off while the camera is away from it.
 - **HullcamVDS Continued and Camera Tools Continued.** The **V** key also steps through the hull cameras on the ship you watch. Camera Tools' chase, fly-by and path cameras film it in a Mission Rewatch and when it is far from your own ship.
 - **Seamless.** Its camera moves stay in place of the loading screens, with four exceptions: a switch to a far ship, a Mission Rewatch, the start of a Re-Fly, and an exit where Parsek asks Merge or Discard.
+- **Loading Screen Manager** shows your own pictures and tips while the game starts, as without Parsek. It does not change the loading screens between scenes.
 - **Haystack Continued and Tracking Station Evolved** show your replays as the Tracking Station does. Haystack's Go keeps your recording like any other switch, and a ship you terminate with it ends as one terminated in the Tracking Station. Tracking Station Evolved's eye button does not hide a replay's orbit line.
 - **Space Weather and Atmospheric Orbital Decay** lowers your real ships and leaves replays on the map alone.
 

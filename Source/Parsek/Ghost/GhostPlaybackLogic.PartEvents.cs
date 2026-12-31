@@ -102,6 +102,7 @@ namespace Parsek
                 RestartEngineEdges(state);
                 RestartModPartMotion(state);
                 RestoreDeployClipHolds(state);
+                RestoreBuiltDeployLimits(state);
                 RestoreBuiltPaint(state);
             }
             // Same: the servos re-arm their interpolation segments from the replayed events.
@@ -555,6 +556,10 @@ namespace Parsek
                     break;
                 case PartEventType.CargoBayClosed:
                     RecordCargoBayEvent(tally, state, evt, open: false);
+                    break;
+                case PartEventType.DeployLimitSet:
+                    tally.Record(evt.eventType, GhostPartEventSurface.Deployable, evt.partPersistentId,
+                        ApplyDeployLimitEvent(state, evt));
                     break;
                 case PartEventType.FairingJettisoned:
                     tally.Record(

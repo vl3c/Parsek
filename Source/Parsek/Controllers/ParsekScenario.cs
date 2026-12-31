@@ -1210,6 +1210,8 @@ namespace Parsek
             }
             inertGameModePassthroughNode = null;
             timelineAtLoad = TimelineAtLoad.OnTimeline;
+            // Before anything of this load dates a row or reads the clock.
+            KrashPractice.RestoreEditorClock(HighLogic.LoadedScene, ReadLoadedFlightStateUTRaw());
             // The pre-rewind world capture lives for the restored-world load it was armed for
             // only; the removal guard names the last scene's vessels, and the ground-science
             // spawn links name the copies this save's spawns made, kept by every load of the same
