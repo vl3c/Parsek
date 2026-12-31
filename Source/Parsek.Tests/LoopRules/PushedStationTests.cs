@@ -178,6 +178,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-two-mun-stations", false, 0.3)]
         [InlineData("kerbin-two-mun-stations", true, 0.8)]
         [InlineData("kerbin-minmus-ground-station", true, 0.6)]
+        // In the low orbit on its way home, where it waits for the last station.
+        [InlineData("kerbin-two-mun-stations-low-orbit-kerbin-station", true, 0.8)]
         public void AShipOnItsWay_DoesNotJumpUpToTheEndOfItsRun(string name, bool route, double part)
         {
             LoopFlight f = ForgedFlights.Play(world, name, route);
@@ -278,9 +280,17 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-two-stations-duna-station", true)]
         // Past a dock with a station that had left its place: the ship is beside where that was.
         [InlineData("kerbin-two-mun-stations-kerbin-station", false)]
+        [InlineData("kerbin-two-mun-stations-low-orbit-kerbin-station", false)]
+        [InlineData("kerbin-two-mun-stations-low-orbit-kerbin-station", true)]
+        // Pushed, that last station goes round so nearly as the ship does in its low orbit that no ship would wait there for it.
+        [InlineData(HomeBesideAStation, false)]
+        [InlineData(HomeBesideAStation, true)]
         public void ASaveOnTheWay_KeepsTheShipAndTheNextLaunches(string name, bool route)
         {
-            LoopFlight f = ForgedFlights.Play(world, name, route);
+            LoopFlight f = name == HomeBesideAStation
+                ? ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit("Kerbin", 100e3),
+                    Stop.Station("M", "Mun", 30e3), Stop.Station("O", "Mun", 60e3), Stop.Orbit("Kerbin", 195e3, 1.5), Stop.Station("K", "Kerbin", 200e3)), route)
+                : ForgedFlights.Play(world, name, route);
             double pushed = OnItsWay(f, 0.35, out double takes);
             PushAll(pushed, 5.0);
             Build(f, pushed + 1.0);
@@ -298,6 +308,8 @@ namespace Parsek.Tests.LoopRules
             foreach ((LaunchTable.Launch kept, LaunchTable.Launch found) in due.Zip(LaunchTable.First(after.Unit, 3, saved), (a, b) => (a, b)))
                 Assert.InRange(Math.Abs(found.UT - kept.UT), 0.0, 1.0);
         }
+
+        private const string HomeBesideAStation = "two Mun stations, then laps beside a Kerbin station";
 
         // catches: launches that are kept over one save and lost over the next, or counted from the last push alone.
         [Theory]

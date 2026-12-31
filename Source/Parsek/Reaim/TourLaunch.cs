@@ -201,7 +201,7 @@ namespace Parsek.Reaim
                 return;
             if (longer < 0.0)
                 // The laps of a round orbit are left out a little after the clock stood there, so that it is before them then.
-                cuts.Add(new LoopCut { StartUT = !stay.IsLaps ? stay.AtUT + 0.5 * longer : stay.FromUT + (stay.Round.HasValue ? 0.5 * stay.LapSeconds : 0.0),
+                cuts.Add(new LoopCut { StartUT = !stay.IsLaps ? stay.AtUT + 0.5 * longer : stay.FromUT + (stay.CutsAfterSeconds > 0.0 ? stay.CutsAfterSeconds : stay.Round.HasValue ? 0.5 * stay.LapSeconds : 0.0),
                     LengthSeconds = -longer });
             else
                 waits.Add(new LoopInsert { AtUT = stay.AtUT, Seconds = longer, LapSeconds = stay.IsBesideAStation ? longer : stay.LapSeconds, Holds = !stay.IsLaps });
@@ -225,6 +225,12 @@ namespace Parsek.Reaim
             TourWayThere there = plan.WayThere;
             cuts.AddRange(there.Piece.Cuts);
             double longer = plan.LeavesTheStopUT(aim) - aim.WayThere.StopUT;
+            if (there.Stay.HasNoWholeLap)
+            {
+                if (longer > LeastStayChangeSeconds)
+                    waits.Add(there.AllOfTheWait(aim.WayThere.Aim, aim, longer) is LadderCircling round ? InThePieceBefore(round.ToInsert()) : PartOfALap(there.Stay, longer));
+                return;
+            }
             if (there.Stay.IsLaps)
             {
                 double part = there.PartOfALapSeconds(aim.WayThere.Aim, aim);
