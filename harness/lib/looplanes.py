@@ -41,6 +41,7 @@ LEAVE_BEFORE = 3.0                # a ship that ends while others fly on is left
 RATES = (5, 10, 50, 100, 1000, 10000, 100000)
 SHORT_SHIP = 120.0                # a part put down beside a kerbal is seen from him, not watched itself
 LONGEST_CHUNK, CHUNKED_UP_TO = 24000.0, 200000.0   # a coast low over a body may be held to 50x or 100x
+LONGEST_COAST = 4.0e7             # and one at 100000x takes 400 s for this much, of the 540 s a step has (66.3 million s were too many)
 SLOW_CHUNK = 180.0                # and one at 1x has to end inside the most a step may take
 STEP_CAP = 540
 SHOTS = 8
@@ -194,11 +195,12 @@ def slow_budget(seconds):
 
 
 def chunks(a, b, longest=LONGEST_CHUNK, up_to=CHUNKED_UP_TO):
-    """The wait from a to b in steps that keep their time limit even at 50x."""
-    if longest < b - a <= up_to:
-        while b - a > longest:
-            a += longest
-            yield a
+    """The wait from a to b in steps that keep their time limit: up to `up_to` even at 50x, a longer one at the fastest warp."""
+    if b - a > up_to:
+        longest = LONGEST_COAST
+    while b - a > longest:
+        a += longest
+        yield a
     yield b
 
 

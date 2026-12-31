@@ -439,6 +439,8 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - Seen in a rewatch of a career mission: a stage left in orbit was drawn there after its recording ended, "drawn when nothing of it may be". The game does that since 2026-12-30: a ship waits in sight until it is recovered, terminated or destroyed.
 - Fix: the expectations read the ledger of the save and give such a ship its place until that day (`GhostExpectations.LeavingOf`, a `rest` line with `until`). Drawn there it is a note, drawn elsewhere or after that day a fault. That one is missing is not called a fault: the game keeps none whose orbit runs into the ground or the air.
 - With it: a waiting ship is expected where the game draws it, its root part and not its centre of mass on the orbit (`OrbitPointJoin`, as inside a recording). A stage of nine parts was 6.7 m beside its expected place, past the limit of 5 m.
+- And a ship that burned just before its recording ended was expected on its stored orbit from before the burn, millions of km from where the game rightly drew it. The game takes the last frames of the coast after the burn, and so do the expectations now (`GhostExpectations.EndOrbitOf`). A recording that ends in the burn itself would still go on along its stored orbit in the game, by reading the code; none was seen.
+- The same run found that a lane's wait of 66 million seconds does not fit into the 540 s of one step at 100000x: `looplanes.chunks` splits it.
 
 ## ~~GHOST-COMPARE-FAR-SHIPS-AND-NEW-GHOSTS: the comparison of a flown loop called two right things a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
 

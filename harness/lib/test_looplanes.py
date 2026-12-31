@@ -309,6 +309,10 @@ class LoopLaneTests(unittest.TestCase):
         self.assertEqual([200000.0], list(ll.chunks(0.0, 200000.0, ll.LONGEST_CHUNK, 1.0)))
         parts = list(ll.chunks(0.0, 100000.0))
         self.assertTrue(all((b - a) / 50.0 < ll.STEP_CAP for a, b in zip([0.0] + parts, parts)))
+        # A coast of 66.3 million s: one step ran out of its 540 s at 100000x with 12.7 million left.
+        parts = list(ll.chunks(10.0, 66.4e6))
+        self.assertEqual(66.4e6, parts[-1])
+        self.assertTrue(all((b - a) / ll.RATES[-1] + ll.RAMP[ll.RATES[-1]] < ll.STEP_CAP for a, b in zip([10.0] + parts, parts)))
         self.assertLess(ll.SLOW_CHUNK + 60, ll.slow_budget(ll.SLOW_CHUNK))
 
     def test_the_dry_check_finds_a_missed_event(self):
