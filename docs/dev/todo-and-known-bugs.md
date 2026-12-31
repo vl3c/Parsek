@@ -37,6 +37,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Not changed: the Space Center, which draws no ghosts of waiting ships.
 - Tests: `HeldShipsOnTheFlightMapTests`, `PlaybackHostHeldVesselTests`, `WaitingShipsInTheTrackingStationTests`, `TrackingStationRefreshCharacterizationTests` (its golden file changed: past the end no window), `LandedShipBetweenFlightsTests` (cause 4), `SpawnTailSeedAnyWaitTests.MapOrbitOfAWaitingShip_ComesFromTheLastSamples_AndHasNoWindow` (cause 1, with the lab's own recorded numbers and with the save WSH-7 flies). Lanes WSH-5, and WSH-7 for cause 1. WSH-7's first flight (`2026-12-31_0006`, PARSEK-FAIL on its own proof line) drew the station all the way but did not reach cause 1, because its save had no orbit inside the flight. With one (`2026-12-31_0031`, PARSEK-FAIL on the same line of the flight act) it reached cause 1 in the Tracking Station and the fix held; in flight the fault needs a scene entered after the ship's own flight ended, as the owner did with the depot, so the lane has that act now.
 
+## ~~WAITING-SHIP-REAL-AFTER-A-LOAD: a save loaded between a ship's last flight and the docking that takes it puts the real ship beside its ghost~~ [FOUND 2026-12-31 by lane WSH-7, `2026-12-31_0038` PARSEK-FAIL; flight scene, ghost chains, medium; FIXED 2026-12-31, unit tests, WSH-7 to fly again]
+
+- What happened: after a rewind, a save made while the station waits for the depot was loaded into flight. A real station stood there, and beside it the ghost chain's stand-in for the joined ship. Nothing takes such a copy out again: it has a new id, so the later docking does not claim it.
+- Rule: a ship that a later flight takes stays a ghost until that flight's end (`ShouldSuppressSpawnForChain`).
+- Cause: the flight scene's playback pass runs from its first frame, and the ghost chains were walked only at OnFlightReady, some frames later. A recording that was already over completed in that gap, with no chain to say that a docking follows, and spawned its ship. Older than the waiting-ship fixes. The Space Center and the Tracking Station walk the chains in the same pass and never had it, nor does a ship whose recording names the later flight itself (`TerminalSpawnSupersededByRecordingId`), as the owner's lab does.
+- Fix: until OnFlightReady the pass and the coast that follows it read the chains from a walk made for the decision alone (`ParsekFlightSpawnHost.ChainsForEndDecisions`, once per state of the store); nothing is ghosted earlier than before.
+- Not repaired: a second copy that such a load already left in a save. The player can recover or terminate it.
+- Tests: `WaitingShipAfterALoadTests`. Lane WSH-7, act 2.
+
 ## ~~REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT: a rewind takes a ship out of the world for good~~ [FOUND 2026-12-30 by the owner; rewind, data loss, high; FIXED 2026-12-30, unit tests, lane WSH-6 green `2026-12-30_2330`]
 
 - What he saw: after a rewind the probe `Bop 1`, whose flights were years old, was gone: no ship, no ghost, no message. His two saves got it back by hand; the log is on the PC, same folder as above.
