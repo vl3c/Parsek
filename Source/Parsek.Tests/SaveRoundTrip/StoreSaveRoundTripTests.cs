@@ -128,10 +128,13 @@ namespace Parsek.Tests.SaveRoundTrip
                         .NotPersisted("the launches of all ships of a tour, set only on the copy one ship's loop unit is built from",
                             "FurtherShipOf")
                         .Fill("FurtherShipOf", () => ((Parsek.Reaim.TourLaunches)null, 1))
+                        .NotPersisted("the search a loop-unit build waits for, asked for again by the first build after a load",
+                            "AwaitsRunOf106")
+                        .Fill("AwaitsRunOf106", () => ((Parsek.MissionRelaunchSchedule)null, 1.0))
                         .NotPersisted("cache of the docked time a looped mission leaves out, planned again by the next loop-unit build",
                             "StayCutPlan")
                         .NotPersisted("supply route docked wait and way back, set only on a route-owned Mission that is never stored",
-                            "RouteGoesBack", "RouteLadderStay", "RouteNextDockUT")
+                            "RouteGoesBack", "RouteLadderStay", "RouteNextDockUT", "RouteLandsAfterNext")
                         .NotPersisted("supply route station ladder base, copied from the route by BuildMission on a route-owned Mission that is never stored",
                             "RouteCarriesLaunchChain", "RouteLadderBase", "RouteLadderNext", "RouteLadderNextSet", "RouteLadderBaseDeferred",
                             "RouteLadderBuildUT")
@@ -214,6 +217,8 @@ namespace Parsek.Tests.SaveRoundTrip
                 {
                     new FieldSpec(typeof(RewindVesselHold.Hold)).Fill("Snapshot", () => VesselNode())
                         .NotPersisted("whether the hold misses parts of this install, asked again by every scan", "WaitsForParts"),
+                    new FieldSpec(typeof(ReFlyHoldEntry))
+                        .NotPersisted("read only while new entries are merged with the chain holds", "LaterDamage"),
                 },
             },
             new StoreCase

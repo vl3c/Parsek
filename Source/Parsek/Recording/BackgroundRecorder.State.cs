@@ -78,6 +78,8 @@ namespace Parsek
             public HashSet<uint> ragdollParts = new HashSet<uint>();
             /// <summary>The motion last recorded per kerbal pid (see FlightRecorder.evaMotionTracks).</summary>
             public readonly Dictionary<uint, EvaMotionTrack> evaMotionTracks = new Dictionary<uint, EvaMotionTrack>();
+            /// <summary>What each kerbal last wore (see FlightRecorder.kerbalHelmets).</summary>
+            public readonly Dictionary<uint, int> kerbalHelmets = new Dictionary<uint, int>();
             /// <summary>The lines and cables this vessel's recording has as hanging (see FlightRecorder.cableRecorder).</summary>
             public readonly CableRecorder cableRecorder = new CableRecorder();
             public HashSet<uint> lightsOn = new HashSet<uint>();
@@ -97,6 +99,7 @@ namespace Parsek
             public Dictionary<ulong, float> modPoseTargets = new Dictionary<ulong, float>();
             public Dictionary<ulong, float> modLamps = new Dictionary<ulong, float>();
             public readonly PartPaintPoll paintPoll = new PartPaintPoll();
+            public readonly DeployLimitPoll deployLimitPoll = new DeployLimitPoll();
             public Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
 
             // Engine/RCS/robotic caches

@@ -163,6 +163,9 @@ namespace Parsek
         // flies on as recorded.
         public double RouteNextDockUT = double.NaN;
 
+        // The run comes down after its last station: it flies on as recorded unless that landing waits for its place.
+        public bool RouteLandsAfterNext;
+
         // Set anew on every selection of the drawn missions, never saved: this mission's ship did not
         // leave at its last launch, so the scenes leave its loop unit out of the set they publish
         // (MissionLoopUnitBuilder.ResolveLiveUnits). Nothing Build reads: the unit stays built and
@@ -260,6 +263,10 @@ namespace Parsek
         /// one this is. Empty on every other mission. Never stored.</summary>
         internal (Reaim.TourLaunches Flight, int Ship) FurtherShipOf;
 
+        /// <summary>The launches of the loop as 1.0.6 flew it, while a build waits for them, and the date it needs them up to: known,
+        /// they change the signature the loop is built again by. Never stored.</summary>
+        internal (MissionRelaunchSchedule Launches, double UntilUT) AwaitsRunOf106;
+
         /// <summary>This mission over the rows of its ship <paramref name="ship"/>
         /// (<see cref="PlaybackRows"/>), for one unit build: the same tree, clock and selection. Never
         /// stored.</summary>
@@ -309,6 +316,7 @@ namespace Parsek
             of.RouteGoesBack = RouteGoesBack;
             of.RouteLadderStay = RouteLadderStay;
             of.RouteNextDockUT = RouteNextDockUT;
+            of.RouteLandsAfterNext = RouteLandsAfterNext;
         }
 
         private static readonly char[] IntervalKeyMarks = { '/', '@' };

@@ -725,6 +725,9 @@ the updates below record how each verb arrived.
 > phase), so lane RF-31 can fly a Re-Fly that fails after its load; the step then ends
 > `ERROR rewind-failed`. Absent, nothing changes. Any other value is
 > `REJECTED msg=refly-fault-arg-invalid`. Mirrored by `InvokeRewindFaultSourceSyncTests`.
+> Since 2026-12-31 `ReFlyRevert choice=retry` takes the same argument (lane RF-48): the restarted Re-Fly fails
+> after its load, and the step ends `ERROR reflyrevert-wrong-destination` at the Space Center. With another
+> `choice` it is `REJECTED msg=refly-fault-arg-invalid`.
 
 > Update (CycleVessel, 2026-10-22): one ADDITIVE verb, taking the table to **54 implemented / 4
 > reserved**, to live-prove GC-4 (PR #2156: inside physics range a ghost map marker is a LOADED
@@ -2280,6 +2283,21 @@ answers with the whole physics ladder (`physicsWarpRates.Length - 1`, the tail o
 apply to the physics ladder (`maxPhysicsRate_index` is a HIGH-mode gate that indexes the
 rails array, so it is not the physics ceiling).
 
+**A ship still moving on the ground waits at 1x first (2026-12-30).** Stock's
+`TimeWarp.Update` keeps a landed ship in physics warp while its surface speed squared is over
+`GThreshold` (0.1, so about 0.32 m/s) and returns it to rails below that. A `WarpToUT` sent
+right after a load met the rover while it still settled on its suspension, picked rung 3 of the
+physics ladder, and the 4x physics threw it on its wheels until they broke (RLH-9, todo
+LANDED-ROVER-HOST-BREAKS-WHEELS-AT-LOAD); the whole span then ran at 4x too. With the auto
+ladder the applier now asks for no rung while stock is in physics mode at 1x and the active ship
+touches the ground or did within the last second (`TestCommandWarpToUT.ShouldWaitForGroundRest`),
+for at most `GroundRestMaxWaitSeconds` (15 s of wall time, one budget per warp); a ship that
+still moves then gets the physics ladder as before. It logs `warptout waits at 1x for the ship
+to come to rest on the ground mode= landed= srfSpeed= reachedUT= ut= maxWait=` and `warptout
+ground wait over waited=<s>s gaveUp=<bool> ...`. Not held back: `ladder=phys`, a warp already
+above 1x, a ship in the air or on water, a kerbal on foot, and a far watch's drone. A
+`detach=true` start that waits answers `requested=-1 applied=0`.
+
 **The ladder is advisory; the read-back is truth.** Stock owns the real clamps - a body's
 rails altitude limit, a vessel under acceleration, an SOI-transition guard - and applies
 them inside `TimeWarp.SetRate`. The pure `TestCommandWarpToUT.SelectRateIndex` picks the
@@ -2358,7 +2376,7 @@ between `warptout detached start` and the detached `warptout complete`.
 **Pure decision.** `TestCommandWarpToUT` (`ResolveTargetUt`, `ResolveMaxRate`,
 `IsForwardWarp`, `EvaluateFeasibility`, `EvaluateSceneFeasibility`,
 `IsTransientPhysicsHoldOnly`, `ShouldDeferForPhysicsHold`, `HasReached`, `SelectRateIndex`,
-`BottomRungIndex`, `MinRealSecondsForRung`, `ShouldSetRateInstantly`, `DecideWarpCompletion`, `BuildCompletePayload`,
+`BottomRungIndex`, `MinRealSecondsForRung`, `ShouldSetRateInstantly`, `ShouldWaitForGroundRest`, `DecideWarpCompletion`, `BuildCompletePayload`,
 `ResolveDetach`, `DecideDetachedWarp`, `DetachedWarpYieldsTo`, `BuildDetachedPayload`, and the refusal-reason constants) plus
 `TestCommandDispatcher.IsWarpScene` and the `WarpToUT` dispatch case,
 xUnit-covered in `TestCommandWarpToUTTests.cs`. The partial
@@ -5571,7 +5589,7 @@ way a player clicks them, and read the part's module state back.
 **Grammar.** `cmd=PartAction button=<undock|decouple|controlfrom|deploy|retract|startconverter|
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
 transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall|
-jettison|wildbluetransmit|menu|repaint>
+jettison|wildbluetransmit|menu|repaint|deploylimit>
 [part=<part name>] [event=<event name>]
 [converter=<ConverterName>] [experiment=<experimentID>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
@@ -5679,6 +5697,11 @@ receiver holds no more than before answers ERROR `partaction-science-not-moved` 
 `enableTextureSet` and `setSectionColors` on its `KSPTextureSwitch`, the calls Lazy Painter makes: the module's last
 texture set, magenta at the first press and yellow on a part that is magenta. A part without that module is
 `partaction-event-unavailable`. A test batch cannot do this for a lane: it puts the ship back when it ends.
+`button=deploylimit part=<name>` (2026-12-30, lane BAY-1) drags the Deploy Limit slider of an animated part or cargo bay
+in one step, by writing `ModuleAnimateGeneric.deployPercent`, the only thing the slider does (stock's `FixedUpdate`
+moves the clip): from any limit to 100 percent, from there to 20, then to 0, then to 100 again. Line
+`partaction deploy limit: part= pid= percent=<before>-><after>`. A part without the slider (`allowDeployLimit` false)
+is `partaction-event-unavailable`.
 `button=takeall part=<name>` (2026-12-27, lane SDM-2) is the EVA kerbal's "Take Data (n)" on a pod or a science
 container of the vessel `pid=` names: the `ModuleScienceContainer`'s own `CollectDataExternalEvent`, the same event name
 as the experiment's. One press takes the data of EVERY `IScienceDataContainer` module on that part (KSP 1.12.5
@@ -6259,16 +6282,19 @@ a load or a merge journal is in flight:
   `maneuver` adds a zero delta-v node to the active ship and sets stock's maneuver alarm a minute
   before it. One title names one alarm.
 - `op=delete title=<text>`; `op=list [title=<text>]`.
+- `clock=kac` on any of the three (default `stock`): the list of the mod Kerbal Alarm Clock (lane KAC-2),
+  `type=raw` only. Its `alarmId` is the mod's own, `pid` is read back from the launch guid the alarm names,
+  and its lines end in `clock=kac`. `-no-alarm-clock` when the mod is not installed.
 
 OK payload `op count` and, for the alarm `title=` names, `alarmId type ut pid ship node triggered`:
 `ship` is `none` (the alarm names no ship), `missing` (it names one that is not in the world) or
 `here`; `node=true` when stock's maneuver alarm holds its node, which stock looks for on the active
 ship only. Lines `alarms entry title='...'` (one for each alarm in the list) and `alarms complete:`.
 REJECTED `alarms-op-arg-missing`, `-op-arg-invalid`, `-title-arg-missing`, `-dt-arg-invalid`,
-`-type-arg-invalid`, `-ship-arg-invalid` (deterministic), `-no-alarm-clock`, `-title-taken`,
+`-type-arg-invalid`, `-ship-arg-invalid`, `-clock-arg-invalid` (deterministic), `-no-alarm-clock`, `-title-taken`,
 `-title-not-found`, `-no-active-ship`, `-no-node-solver`; ERROR `alarms-add-failed`. Pure half
-`TestCommandAlarms`, applier `ParsekTestCommandAddon.Alarms.cs`, xUnit `TestCommandAlarmsTests`,
-mirrored by `AlarmsSourceSyncTests`.
+`TestCommandAlarms`, applier `ParsekTestCommandAddon.Alarms.cs` (the mod's list: `KerbalAlarmClockTestList`), xUnit
+`TestCommandAlarmsTests`, mirrored by `AlarmsSourceSyncTests`.
 
 #### KrashPractice (additive; a KRASH practice flight started, restarted, ended)
 
@@ -6781,10 +6807,11 @@ is the one the FSM reads that frame. `ToggleJetpack()` is a silent no-op outside
 `JetpackIsThrusting` is recomputed every frame.
 
 **Grammar.** `cmd=EvaMove mode=jetpack|walk dir=forward|back|left|right|up|down
-seconds=<0.1..30> [stow=true|false] [lamp=on|off]`, issued in FLIGHT. `walk` takes no `up` / `down`.
+seconds=<0.1..30> [stow=true|false] [lamp=on|off] [helmet=on|off]`, issued in FLIGHT. `walk` takes no `up` / `down`.
 `lamp` switches the helmet lamp as he sets off, by the lights key's own call (`KerbalEVA.ToggleLamp()`),
-unless it already is as asked.
-Arg-class refusals: `evamove-mode-invalid`, `evamove-dir-invalid`, `evamove-seconds-invalid`,
+unless it already is as asked. `helmet` takes the helmet off or puts it on before he sets off, by the part menu's own call
+(`KerbalEVA.ToggleHelmet(bool)`); where stock refuses (no air to breathe) the step is REJECTED `evamove-helmet-refused`.
+Arg-class refusals: `evamove-helmet-invalid`, `evamove-mode-invalid`, `evamove-dir-invalid`, `evamove-seconds-invalid`,
 `evamove-stow-invalid`, `evamove-lamp-invalid`.
 
 **Behavior.** Dispatch defers `not-eva` until the active vessel is an EVA kerbal. REJECTED

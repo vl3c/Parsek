@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using Parsek.Display;
 using Parsek.Patches;
 using Xunit;
 
@@ -12,7 +13,7 @@ namespace SeamlessShape
 {
     internal sealed class Transitions
     {
-        internal enum Phase { Idle, Depart, Arrive }
+        internal enum Phase { Idle, Depart, Capture, PendingLoad, Loading, Arrive, ArriveKsc, Reveal }
 
         internal static Transitions instance;
         internal static bool bypass;
@@ -58,6 +59,7 @@ namespace Parsek.Tests
             NoSaveSceneExit.FrameForTesting = () => frame;
             Seamless.ResetForTesting();
             Seamless.FrameForTesting = () => frame;
+            MapPictureHold.ResetForTesting();
             SeamlessShape.Transitions.instance = new SeamlessShape.Transitions();
             SeamlessShape.Transitions.bypass = false;
             HighLogic.LoadedScene = GameScenes.FLIGHT;
@@ -68,6 +70,7 @@ namespace Parsek.Tests
             HighLogic.LoadedScene = priorScene;
             SeamlessShape.Transitions.instance = null;
             Seamless.ResetForTesting();
+            MapPictureHold.ResetForTesting();
             RewindInvokeContext.Pending = false;
             SceneExitInterceptor.ResetTestOverrides();
             RewatchSession.ResetForTesting();
@@ -216,6 +219,71 @@ namespace Parsek.Tests
             SeamlessShape.Transitions.bypass = false;
             SeamlessShape.Transitions.instance = null;
             Assert.False(GoesThrough(GameScenes.FLIGHT));
+        }
+
+        // Off while the mod's camera flies. The Tracking Station's lines come in with the picture that
+        // dissolves over it; in a flight the mod keeps the game's off until it is done.
+        [Theory]
+        [InlineData("Idle", GameScenes.TRACKSTATION, false)]
+        [InlineData("Depart", GameScenes.TRACKSTATION, true)]
+        [InlineData("Capture", GameScenes.TRACKSTATION, true)]
+        [InlineData("PendingLoad", GameScenes.TRACKSTATION, true)]
+        [InlineData("Loading", GameScenes.TRACKSTATION, false)]
+        [InlineData("Arrive", GameScenes.FLIGHT, true)]
+        [InlineData("ArriveKsc", GameScenes.SPACECENTER, true)]
+        [InlineData("Reveal", GameScenes.TRACKSTATION, false)]
+        [InlineData("Reveal", GameScenes.FLIGHT, true)]
+        public void WhileTheModFliesTheCamera_TheMapLinesAreOff(string phase, GameScenes scene, bool off)
+        {
+            HighLogic.LoadedScene = scene;
+            SeamlessShape.Transitions.instance.phase = (SeamlessShape.Transitions.Phase)Enum.Parse(
+                typeof(SeamlessShape.Transitions.Phase), phase);
+            Assert.Equal(off ? "Seamless" : null, Seamless.HidesMapLines(Mod));
+        }
+
+        [Fact]
+        public void TheMapHold_FollowsTheMod_FrameByFrame()
+        {
+            Assert.False(MapPictureHold.LinesHidden);
+            MapPictureHold.FrameForTesting = () => frame;
+            int reads = 0;
+            MapPictureHold.SetSource(() => { reads++; return Seamless.HidesMapLines(Mod); });
+            Assert.False(MapPictureHold.LinesHidden);
+            SeamlessShape.Transitions.instance.phase = SeamlessShape.Transitions.Phase.Depart;
+            frame++;
+            Assert.True(MapPictureHold.LinesHidden);
+            Assert.Equal("Seamless", MapPictureHold.HiddenBy());
+            Assert.Equal(2, reads);
+            SeamlessShape.Transitions.instance.phase = SeamlessShape.Transitions.Phase.Idle;
+            frame++;
+            Assert.False(MapPictureHold.LinesHidden);
+            SeamlessShape.Transitions.instance = null;
+            frame++;
+            Assert.False(MapPictureHold.LinesHidden);
+        }
+
+        [Fact]
+        public void AModWithoutThoseFields_LeavesTheLinesOn_WithAWarning()
+        {
+            Assert.Null(Seamless.HidesMapLines(typeof(SeamlessShape.OtherTransitions)));
+            Assert.Contains(logLines, l => l.Contains("[WARN][Seamless]") && l.Contains("they stay on"));
+        }
+
+        // catches: one of the places that put a replay's line or icon on the map every frame no
+        // longer asking first. None of them can run outside the game.
+        [Theory]
+        [InlineData("Display/GhostTrajectoryPolylineRenderer.cs", "private void OnMapCameraPreCull(", "TryDrawOwnedLeg(")]
+        [InlineData("Patches/GhostOrbitLinePatch.cs", "private static void PostfixCore(", "line.active = lineActive;")]
+        [InlineData("Controllers/GhostIconPlacementPass.cs", "private void ApplyToRenderer(", "renderer.drawMode = ")]
+        public void EveryPlaceThatDraws_AsksFirst(string file, string method, string draw)
+        {
+            string code = SourceScanText.ReadCode(System.IO.Path.Combine(OptimizerRepeatPassSweepTests.RepoRoot(),
+                "Source", "Parsek", file));
+            int start = code.IndexOf(method, StringComparison.Ordinal);
+            Assert.True(start >= 0, method);
+            int asked = code.IndexOf("MapPictureHold.LinesHidden", start, StringComparison.Ordinal);
+            int drawn = code.IndexOf(draw, start, StringComparison.Ordinal);
+            Assert.True(asked > 0 && drawn > asked, "asks before " + draw);
         }
 
         // Harmony binds the prefixes to the mod's own methods and takes their answers.

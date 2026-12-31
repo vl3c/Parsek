@@ -1756,7 +1756,9 @@ namespace Parsek
                 return false;
             if (!string.IsNullOrEmpty(rec.EvaCrewName))
                 return TryAbandonEvaSpawnForGapDeadKerbal(rec, "eva #" + index);
-            if (!ShouldBlockSpawnForDeadCrewInSnapshot(rec.VesselSnapshot, out List<string> snapshotCrew))
+            // Those who died in a part another flight broke off later are not the ship's any more.
+            if (!ShouldBlockSpawnForDeadCrewInSnapshot(
+                    ShipDamage.SnapshotAfterDamage(rec.VesselSnapshot, rec), out List<string> snapshotCrew))
                 return false;
             rec.VesselSpawned = true;
             rec.SpawnAbandoned = true;

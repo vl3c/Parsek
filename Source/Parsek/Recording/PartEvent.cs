@@ -215,7 +215,24 @@ namespace Parsek
         /// and the values it saves on the part), not the part's name. One event per finished repaint, dated at
         /// its last change (<see cref="PartPaintPoll"/>).
         /// </summary>
-        PartRepainted = 56
+        PartRepainted = 56,
+
+        /// <summary>
+        /// The Deploy Limit slider of a cargo bay's or an animated part's clip was moved in flight, and stock
+        /// put the clip at the new stop at once (ModuleAnimateGeneric.FixedUpdate, state CLAMPED).
+        /// <c>value</c> = the clip time it rests at; moduleIndex = the clip's module, or
+        /// <see cref="DeployLimitEvents.BayClipIndex"/> for the clip of a cargo bay. One event per finished
+        /// move, dated at its last change (<see cref="DeployLimitPoll"/>); an opened or closed the move
+        /// caused stands right after it, at the same UT.
+        /// </summary>
+        DeployLimitSet = 57,
+
+        /// <summary>
+        /// A kerbal outside a ship took his helmet or neck ring off or put it on: <c>value</c> is what is
+        /// drawn of the two from here on (<see cref="KerbalHelmet"/>). A build without the number leaves the
+        /// kerbal as he was.
+        /// </summary>
+        KerbalHelmetSet = 58
     }
 
     /// <summary>

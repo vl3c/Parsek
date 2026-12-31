@@ -27,6 +27,9 @@ namespace Parsek
 
         internal bool IsEndCountdownRunning => endCountdownStartRealTime >= 0f;
 
+        private bool IsLoopEndCountdownRunning =>
+            IsEndCountdownRunning && endCountdownReason == WatchEndCountdown.ReasonLoopEnded;
+
         internal string EndCountdownReasonForTesting => endCountdownReason;
 
         /// <summary>
@@ -117,10 +120,13 @@ namespace Parsek
             if (TryCompleteEndSpawnCountdownEarly(WatchEndCountdown.InterruptedKey, skipCameraRestore: false))
                 return true;
             int index = EndCountdownIndex;
+            bool loop = IsLoopEndCountdownRunning;
             InterruptEndCountdown(WatchEndCountdown.InterruptedKey);
             watchEndHoldUntilRealTime = -1;
             watchEndHoldMaxRealTime = -1;
-            DestroyWatchedGhostAtEnd(index, "watch end countdown skipped");
+            // A loop's ghost belongs to its loop, which hides it once nobody holds there.
+            if (!loop)
+                DestroyWatchedGhostAtEnd(index, "watch end countdown skipped");
             ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonEndHoldExpired);
             return true;
         }

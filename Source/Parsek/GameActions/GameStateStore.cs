@@ -292,14 +292,15 @@ namespace Parsek
         /// internal bookkeeping (Available↔Assigned) and not a player action;
         /// ContractOffered is a KSP ContractSystem tick artifact — the UT a contract
         /// was advertised to the player carries no planning value and pre-#398 saves
-        /// still carry these events baked into historical milestones; VesselDestroyed is
-        /// spawn evidence, like the recovery and termination rows, which get no entry either.
+        /// still carry these events baked into historical milestones; VesselDestroyed
+        /// and VesselDamaged are spawn evidence, like the recovery and termination rows, which get no entry either.
         /// </summary>
         internal static bool IsMilestoneFilteredEvent(GameStateEventType type)
         {
             return IsResourceEvent(type) ||
                    type == GameStateEventType.CrewStatusChanged ||
                    type == GameStateEventType.VesselDestroyed ||
+                   type == GameStateEventType.VesselDamaged ||
                    type == GameStateEventType.ContractOffered;
         }
 

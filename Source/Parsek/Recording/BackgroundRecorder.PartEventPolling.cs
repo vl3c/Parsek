@@ -22,6 +22,7 @@ namespace Parsek
 
             internal override string Tag => "BgRecorder";
             internal override List<PartEvent> Events => TreeRec.PartEvents;
+            internal override Dictionary<uint, int> KerbalHelmets => State.kerbalHelmets;
             internal override string EventSuffix() => $" (bg vessel {State.vesselPid})";
             internal override string DeployableBrokenSuffix(ModuleDeployablePart.DeployState ds) =>
                 $" (bg vessel {State.vesselPid}, deployable-broken edge)";
@@ -98,7 +99,7 @@ namespace Parsek
         ///     [x] CheckRobotArmScannerState   - DeployableExtended / DeployableRetracted (robot arms)
         ///     [x] CheckAnimateHeatState       - ThermalAnimationHot / ThermalAnimationMedium / ThermalAnimationCold
         ///     [x] CheckAnimateGenericState    - DeployableExtended / DeployableRetracted (generic animations)
-        ///     [x] CheckLightState             - LightOn / LightOff / LightBlinkEnabled / LightBlinkDisabled / LightBlinkRate
+        ///     [x] CheckLightState             - LightOn / LightOff / LightBlinkEnabled / LightBlinkDisabled / LightBlinkRate / KerbalHelmetSet
         ///     [x] CheckGearState              - GearDeployed / GearRetracted
         ///     [x] CheckCargoBayState          - CargoBayOpened / CargoBayClosed
         ///     [x] CheckFairingState           - FairingJettisoned
@@ -119,6 +120,7 @@ namespace Parsek
         ///                                        is parity with reality, not a coverage gap.)
         ///
         ///     [x] PartPaintPoll               - PartRepainted
+        ///     [x] DeployLimitPoll             - DeployLimitSet
         ///
         ///   GAME-EVENT DRIVEN (via SubscribePartEvents):
         ///     [x] onPartDie                   - Destroyed / ParachuteDestroyed (OnBackgroundPartDie)
@@ -152,6 +154,7 @@ namespace Parsek
             CheckRobotArmScannerState(v, state, treeRec, ut);
             CheckAnimateHeatState(v, state, treeRec, ut);
             CheckModPartModuleState(v, state, treeRec, ut);
+            CheckDeployLimits(v, state, treeRec, ut);
             CheckAnimateGenericState(v, state, treeRec, ut);
             CheckLightState(v, state, treeRec, ut);
             CheckGearState(v, state, treeRec, ut);
@@ -289,7 +292,7 @@ namespace Parsek
         {
             PartStatePoller.PollCargoBays(v, state.openCargoBays, state.loggedCargoBayDeployIndexIssues,
                 state.loggedCargoBayAnimationIssues, state.loggedCargoBayClosedPositionIssues,
-                ut, BindPollSink(state, treeRec));
+                ut, BindPollSink(state, treeRec), state.deployLimitPoll);
         }
 
         private void CheckFairingState(Vessel v, BackgroundVesselState state,
@@ -429,12 +432,20 @@ namespace Parsek
                 state.loggedAnimateHeatClassificationMisses, ut, BindPollSink(state, treeRec));
         }
 
+        /// <summary>The Deploy Limit sliders; before the polls whose opened and closed it may hold.</summary>
+        private void CheckDeployLimits(Vessel v, BackgroundVesselState state,
+            Recording treeRec, double ut)
+        {
+            state.deployLimitPoll.Poll(v, ut, treeRec, treeRec.PartEvents, state.openCargoBays,
+                state.deployedAnimateGenericModules, "BgRecorder");
+        }
+
         private void CheckAnimateGenericState(Vessel v, BackgroundVesselState state,
             Recording treeRec, double ut)
         {
             PartStatePoller.PollAnimateGeneric(v, state.deployedAnimateGenericModules,
                 state.loggedAnimateGenericClassificationMisses, ut, BindPollSink(state, treeRec),
-                state.cachedModPartModules);
+                state.cachedModPartModules, state.deployLimitPoll);
         }
 
         /// <summary>The mod part modules Parsek supports by name; nothing on a vessel without one.</summary>

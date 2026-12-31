@@ -38,6 +38,12 @@ namespace Parsek
 
         private readonly List<PendingMemberDock> pendingMemberDocks = new List<PendingMemberDock>();
 
+        /// <summary>
+        /// Told of every dock written into the tree: the merged ship's recording, the ship (null when it
+        /// is gone) and the launch guid of the partner the branch point names.
+        /// </summary>
+        internal Action<Recording, Vessel, string> MemberDockBranched;
+
         internal bool HasPendingMemberDocks => pendingMemberDocks.Count > 0;
 
         /// <summary>
@@ -279,6 +285,7 @@ namespace Parsek
                 $"parents=[{string.Join(",", parentIds)}] child={child.RecordingId} pid={dock.SurvivorPid} " +
                 $"name='{child.VesselName}' target={bp.TargetVesselPersistentId} supersededSpawns={superseded} " +
                 $"ut={dock.CoupleUT.ToString("F2", CultureInfo.InvariantCulture)} reason={reason}");
+            MemberDockBranched?.Invoke(child, merged, dock.PartnerGuid);
             return child;
         }
 

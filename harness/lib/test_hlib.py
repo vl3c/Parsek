@@ -4372,6 +4372,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H82-jump-alarm-landed":     ("JumpAlarmLanded", 1, "FLIGHT"),
         "H83-jump-alarm-tracking-station": ("JumpAlarmTrackingStation", 1, "TRACKSTATION"),
         "H84-jump-alarm-space-center": ("JumpAlarmSpaceCenter", 1, "SPACECENTER"),
+        # The ships a jump without a question will lose (design 14.6). Authored 2026-12-30, never
+        # flown; the only Skip is for a host without its recording, so pinned whole.
+        "H89-jump-loss-spawn-control": ("JumpLossSpawnControl", 1, "FLIGHT"),
+        "H90-jump-loss-tracking-station": ("JumpLossTrackingStation", 1, "TRACKSTATION"),
         # H34's driver over `gloops-airshow-career` (H34's host converted to CAREER by
         # harness/tools/build_route_career.py). Same (category, scene), so the same
         # attribute derivation; the split is MEASURED at 2/0/45, H34's, off
@@ -5366,8 +5370,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # cell below cannot catch either, because it compares two sets that shrink
         # together. Same shape as CommittedBatchTallySourceSyncTests's
         # test_the_source_tree_is_actually_readable.
-        self.assertEqual(55, len(self.GROUP),
-                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H88 group is 55 "
+        self.assertEqual(57, len(self.GROUP),
+                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H90 group is 57 "
                          "specs; if it genuinely changed size, update this floor AND the "
                          "counts in docs/dev/autotest-ingame-category-inventory.md and "
                          "docs/dev/autotest-status.md in the same commit")
@@ -5615,6 +5619,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
                          "H82-jump-alarm-landed": ("spawn-control-target", 1),
                          "H83-jump-alarm-tracking-station": ("leaves-departure", 1),
                          "H84-jump-alarm-space-center": ("leaves-departure", 1),
+                         "H89-jump-loss-spawn-control": ("spawn-control-target", 1),
+                         "H90-jump-loss-tracking-station": ("leaves-departure", 1),
                          "H86-base-modules-back-while-away": ("base-modules", 2)}
         self.assertEqual(set(), corpus_backed & recorded_fixture,
                          "a member cannot be both corpus-backed and "
@@ -7315,6 +7321,7 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # reads where the flown ship stands.
         "JumpAlarmOrbit": "orbiting",
         "JumpAlarmLanded": "loaded-vessel",
+        "JumpLossSpawnControl": "loaded-vessel",
     }
 
     # spec id -> the requirement THAT LANE's host is held to, consulted BEFORE
@@ -11699,6 +11706,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1345); owed: the ordinary promotion call",
         "KAC-1-kerbal-alarm-clock-jump-to-ship.toml": "tier=operator by the calibration discipline, NOT debt: Kerbal Alarm Clock's Jump to Ship button on modded-parts takes the switch rules in flight and from the Tracking Station (todo KAC-JUMP-TO-SHIP-SKIPS-GATES). LIVE-PROVEN 2026-12-28 (run 2026-12-28_1518)",
+        "KAC-2-kerbal-alarm-clock-alarms.toml": "tier=operator by the calibration discipline, NOT debt: a rewind keeps the alarms of Kerbal Alarm Clock and a time jump stops at one, on modded-parts (todo DESIGN-REVIEW-2026-12-23, X1-G3 and X1-G4). LIVE-PROVEN 2026-12-30 (run 2026-12-30_2151)",
         "KER-1-kerbal-engineer-switch-to-target.toml": "tier=operator by the calibration discipline, NOT debt: Kerbal Engineer's Switch to Target button on modded-parts takes the switch rules (todo KER-SWITCH-TO-TARGET-SKIPS-GATES). LIVE-PROVEN 2026-12-25 (run 2026-12-25_1452)",
         "CRM-1-crew-manifest-kerbal-holds.toml": "tier=operator by the calibration discipline, NOT debt: the mods Crew Manifest and FreeIva on modded-parts follow the kerbal holds (todos CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, FREEIVA-SEAT-MOVES-A-HELD-KERBAL, owner request 2026-12-28). LIVE-PROVEN 2026-12-29 (run 2026-12-29_0858); owed: the ordinary promotion call",
         "CRM-2-ship-manifest-kerbal-holds.toml": "tier=operator by the calibration discipline, NOT debt: the mod Ship Manifest on modded-parts follows the kerbal holds (todo CREW-MODS-SKIP-THE-KERBAL-RULES, owner request 2026-12-28). LIVE-PROVEN 2026-12-29 (run 2026-12-29_1242); owed: the ordinary promotion call",
@@ -11920,7 +11928,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FW-30-far-watch-w-overlap-copies.toml": "tier=operator by the calibration discipline (authored 2026-12-01, first green flight `2026-12-02_1627`, tag `pending-flight` again since the 2026-12-22 re-timing), NOT debt; design-far-watch.md 13 #30 / 17.4 (todo FAR-WATCH-W-OVERLAP-COPIES) on `kerbin-splashdown-overlap-loop` (FW-2's host `kerbin-splashdown-recorded` with W1's Kerbal X looping alone every 300 s, harness/tools/build_kerbin_splashdown_overlap_loop.py): W during a far watch offers the newer copy of the plain overlap loop, followed when far, a hand-back to the near watch on it when it flies near the ship; PR 3098's loop turn-back moved the copies (84.4 km where 313.5 km was read), so the start and both W presses moved to the first copies after the load; owed: the re-flight, then the ordinary promotion call",
         "FW-38-far-watch-clamped-pad-rocket.toml": "tier=operator by the calibration discipline (LIVE-PROVEN 2026-12-22), NOT debt; todo FAR-WATCH-PULLS-A-CLAMPED-SHIP on FW-6's host `mun-landing-recorded` without its three pad clamps: a fresh Kerbal X on its launch clamps on the pad, a far watch in hold mode that keeps it loaded and hands back at once, the rocket within 2 m of its place with every part; red on 980497856",
         "FW-31-far-watch-w-mission-copies.toml": "tier=operator by the calibration discipline (authored 2026-12-01, first green flight `2026-12-02_1903`, re-pinned 2026-12-22 on the copies' own clock and green, `2026-12-22_0952`), NOT debt; owner request 2026-12-01 (design-far-watch.md 13 #30 for a looped mission) on FW-22's host `eva2-lko-crewed`: the lane records an orbit-only Kerbal X mission (one recording, its dish retracted near the end so the boring-tail trim keeps the coast), loops it every 490 s (unconstrained, so it overlaps), and W during a far watch moves to the mission's newest copy far from the watched one (the drone follows) and beside the ship (the 150 km hand-back); `2026-12-22_0427` INVALID (the Probe beside the ship locked the loop to it; now removed before the load, as FW-37 does); owed: the refly, then the ordinary promotion call",
-        "FW-37-watch-hold-end-orbit-and-limit.toml": "tier=operator by the calibration discipline, NOT debt: todos LOOP-WATCH-HOLD-HAS-NO-LIMIT and WATCH-HOLD-FAMILY-LEFTOVERS on FW-24's host `eva2-lko-crewed` without the Probe (its road: Kerbal X recorded twice with a gap, one mission ending in orbit): a loop with one copy at a time whose watched end coasts on its end orbit, then an overlapping loop with no copy drawn for 180 s after the watched end, whose hold must end by itself after 45 s. LIVE-PROVEN 2026-12-22 `2026-12-22_0512` PASS on its second flight, tag `flown`; owed: the ordinary promotion call",
+        "FW-37-watch-hold-end-orbit-and-limit.toml": "tier=operator by the calibration discipline, NOT debt: todos LOOP-WATCH-HOLD-HAS-NO-LIMIT and WATCH-HOLD-FAMILY-LEFTOVERS on FW-24's host `eva2-lko-crewed` without the Probe (its road: Kerbal X recorded twice with a gap, one mission ending in orbit): a loop with one copy at a time whose watched end coasts on its end orbit, then an overlapping loop whose camera must go on, after the hold, to the copy that coasts between its two recordings (act 2 re-pinned 2026-12-31: before the ruling of 2026-12-26 nothing was drawn there and the hold ended after 45 s). LIVE-PROVEN 2026-12-22 `2026-12-22_0512` PASS on its second flight, with the old act 2, tag `flown`; owed: the ordinary promotion call",
         "FW-22-watch-coasts-to-later-recording.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-END-CONTINUATION-COAST on SPW-4's host `eva2-lko-crewed`, which the lane builds into two recordings of Kerbal X with a gap (A ends in orbit, B's commit supersedes A's end spawn), rewinds and reloads four times (near watch, far watch, nobody watching, a far watch left mid-gap then 100x); AUTHORED 2026-11-29, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_1109`, its third flight); owed: the ordinary promotion call",
         "MRW-1-rewatch-the-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 1, the step 1 Rewatch seam verb on B1's host `b1-pad-craft`: B1's pad hop then a Mission Rewatch from the Space Center (the return point, the rewind, the drone flight start at the countdown, the restore and the cold return); FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1159`, 476 s, on 698570a02); owed: the re-flight on the save-safety fix build (branch rewatch-step1-fix), then the ordinary promotion call",
         "MRW-2-rewatch-ends-by-itself.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 4 / 6.1 / 11.16 on MRW-1's host `b1-pad-craft` and setup: no seam stop, the root's end (the warp-deferred end spawn's flush) starts the Ending countdown and its spawn is refused, a warp re-engaged during the count is dropped to 1x by the countdown, 5 to 1 at 1x, the leave MissionEnded, the verified restore and cold return, careerCompare; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1836`, its second flight); owed: the ordinary promotion call",
@@ -15920,6 +15928,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-26-rewatch-with-an-open-slot-then-refly",
         # A Re-Fly that fails after its load: the game of the click comes back.
         "RF-31-failed-refly-puts-the-game-back",
+        # The same after a Restart: the game of the first click comes back.
+        "RF-48-failed-restart-puts-the-game-back",
         # A visit after Rewind to Launch, with a ship held for its recovery: the save comes back.
         "MRW-27-rewatch-after-rewind-to-launch",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
@@ -19273,6 +19283,13 @@ class ReFlyRevertSourceSyncTests(unittest.TestCase):
             with self.subTest(target=bad):
                 self.assertIn("reflyrevert-target-arg-invalid",
                               v(0, {"choice": "discard", "target": bad})[0])
+        fault = hlib.INVOKEREWIND_FAULT_KEY
+        self.assertEqual([], v(0, {"choice": "retry", "target": "launch", fault: "ship-missing"}))
+        for choice, value in (("retry", "ship-gone"), ("retry", ""), ("discard", "ship-missing"),
+                              ("cancel", "ship-missing")):
+            with self.subTest(choice=choice, fault=value):
+                self.assertIn(hlib.INVOKEREWIND_FAULT_INVALID_REASON,
+                              v(0, {"choice": choice, "target": "launch", fault: value})[0])
 
     def test_validate_spec_runs_the_step_validator(self):
         spec = copy.deepcopy(load_spec("B10-career-passive-safety.toml"))
@@ -19287,6 +19304,12 @@ class ReFlyRevertSourceSyncTests(unittest.TestCase):
         self.assertEqual([], list(v.errors))
         cmds = [s.get("cmd") for s in spec["driver"]["steps"]]
         self.assertIn(hlib.REFLYREVERT_VERB, cmds)
+        spec = copy.deepcopy(load_spec("RF-48-failed-restart-puts-the-game-back.toml"))
+        self.assertEqual([], list(hlib.validate_spec(spec, load_registry()).errors))
+        step = next(s for s in spec["driver"]["steps"] if s.get("cmd") == hlib.REFLYREVERT_VERB)
+        step["args"][hlib.INVOKEREWIND_FAULT_KEY] = "ship-gone"
+        self.assertTrue(any(hlib.INVOKEREWIND_FAULT_INVALID_REASON in e
+                            for e in hlib.validate_spec(spec, load_registry()).errors))
         # The verb runs after the rewind that makes the session it reverts.
         self.assertLess(cmds.index("InvokeRewind"), cmds.index(hlib.REFLYREVERT_VERB))
 
@@ -19516,7 +19539,8 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RunTestToken", "TransferToken", "ServoMaxToken", "ServoMinToken",
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
                   "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken",
-                  "JettisonToken", "WildBlueTransmitToken", "MenuToken", "RepaintToken")
+                  "JettisonToken", "WildBlueTransmitToken", "MenuToken", "RepaintToken",
+                  "DeployLimitToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
@@ -19925,6 +19949,7 @@ class InvokeRewindFaultSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string FaultArgInvalidReason = "%s";'
                       % hlib.INVOKEREWIND_FAULT_INVALID_REASON, text)
         self.assertIn("TestCommandInvokeRewind.TryParseFault(", source("TestCommandDispatcher.cs"))
+        self.assertIn("TestCommandInvokeRewind.TryParseFault(", source("TestCommandReFlyRevert.cs"))
         self.assertEqual("driver-arg",
                          hlib._SEAM_REFUSAL_SUBKINDS.get(hlib.INVOKEREWIND_FAULT_INVALID_REASON))
         self.assertIn(hlib.INVOKEREWIND_FAULT_INVALID_REASON, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
@@ -20778,6 +20803,8 @@ class AlarmsSourceSyncTests(unittest.TestCase):
                          re.findall(r'const string Type(?:Raw|Maneuver) = "([a-z]+)";', text))
         self.assertEqual(list(hlib.ALARMS_SHIPS),
                          re.findall(r'const string Ship(?:Active|None) = "([a-z]+)";', text))
+        self.assertEqual(list(hlib.ALARMS_CLOCKS),
+                         re.findall(r'const string Clock(?:Stock|Kac) = "([a-z]+)";', text))
         self.assertEqual(list(hlib.ALARMS_REASONS),
                          StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
         self.assertEqual(list(hlib.ALARMS_ERROR_REASONS),
@@ -20807,7 +20834,9 @@ class AlarmsSourceSyncTests(unittest.TestCase):
         for good in ({"op": "list"}, {"op": "list", "title": "a"}, {"op": "delete", "title": "a"},
                      {"op": "add", "title": "a", "dt": "30"},
                      {"op": "add", "title": "a", "dt": "30", "ship": "active"},
-                     {"op": "add", "title": "a", "dt": "30", "type": "maneuver"}):
+                     {"op": "add", "title": "a", "dt": "30", "type": "maneuver"},
+                     {"op": "add", "title": "a", "dt": "30", "ship": "active", "clock": "kac"},
+                     {"op": "list", "clock": "stock"}):
             self.assertEqual([], v(0, good), good)
         for reason, bad in (
                 ("alarms-op-arg-missing", {}), ("alarms-op-arg-invalid", {"op": "drop"}),
@@ -20818,6 +20847,9 @@ class AlarmsSourceSyncTests(unittest.TestCase):
                 ("alarms-ship-arg-invalid", {"op": "add", "title": "a", "dt": "1", "ship": "all"}),
                 ("alarms-ship-arg-invalid", {"op": "add", "title": "a", "dt": "1",
                                              "type": "maneuver", "ship": "none"}),
+                ("alarms-clock-arg-invalid", {"op": "list", "clock": "KAC"}),
+                ("alarms-type-arg-invalid", {"op": "add", "title": "a", "dt": "1",
+                                             "type": "maneuver", "clock": "kac"}),
                 ("silently ignored", {"op": "list", "dt": "1"})):
             self.assertEqual(1, len(v(0, bad)), bad)
             self.assertIn(reason, v(0, bad)[0])
@@ -21333,7 +21365,7 @@ class EvaMoveSourceSyncTests(unittest.TestCase):
         v = hlib.validate_eva_move_step
         self.assertEqual([], v(0, {"mode": "jetpack", "dir": "up", "seconds": 1.5, "stow": True}))
         self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3"}))
-        self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3", "lamp": "off"}))
+        self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3", "lamp": "off", "helmet": "on"}))
         self.assertEqual([], v(0, {"mode": "jetpack", "dir": "down", "seconds": "${hop.seconds}"}))
         bad = [
             ({"mode": "fly", "dir": "up", "seconds": 1}, "evamove-mode-invalid"),
@@ -21346,6 +21378,7 @@ class EvaMoveSourceSyncTests(unittest.TestCase):
             ({"mode": "jetpack", "dir": "up", "seconds": 1, "stow": "yes"}, "evamove-stow-invalid"),
             ({"mode": "walk", "dir": "left", "seconds": 1, "stow": True}, "evamove-stow-invalid"),
             ({"mode": "walk", "dir": "left", "seconds": 1, "lamp": "true"}, "evamove-lamp-invalid"),
+            ({"mode": "walk", "dir": "left", "seconds": 1, "helmet": True}, "evamove-helmet-invalid"),
         ]
         for args, reason in bad:
             errs = v(3, args)
@@ -24572,6 +24605,47 @@ class RepaintInFlightLaneTests(unittest.TestCase):
         self.assertFalse(any(re.search(p, "\n".join(lines)) for p in contracts["forbidden"]))
 
 
+class DeployLimitInFlightLaneTests(unittest.TestCase):
+    """BAY-1 (todo DEPLOY-SLIDER-MOVED-IN-FLIGHT): the log patterns against the lines the code writes."""
+
+    def test_the_patterns_read_three_moves_recorded_and_replayed(self):
+        spec = load_spec("BAY-1-runway-cargo-bays.toml")
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        contracts = spec["expectations"]["logContracts"]
+        event = ("[Parsek][INFO][Recorder] Part event: DeployLimitSet 'mk3CargoBayM' pid=7 midx=255 ut=%s "
+                 "stop=%s percent=%s with=%s")
+        shown = ("[Parsek][VERBOSE][GhostVisual] Deploy limit moved: pid=7 midx=255 ut=%s stop=%s travel=%s "
+                 "open=%s motion=%ss")
+        lines = [event % ("90.10", "0.000", "100.0", "CargoBayOpened"),
+                 event % ("94.12", "0.800", "20.0", "none"),
+                 event % ("98.14", "1.000", "0.0", "CargoBayClosed"),
+                 "MISSIONMARK label=bay1-rewound ut=15",
+                 shown % ("90.10", "0.000", "1.000", "True", "9.30"),
+                 "[Parsek][VERBOSE][GhostPartEvents] apply family=DeployLimitSet surface=deployable rec=0 pid=7 "
+                 "applied=1 skipped=0 reason=applied",
+                 shown % ("94.12", "0.800", "0.200", "True", "1.86"),
+                 shown % ("98.14", "1.000", "0.000", "False", "1.86"),
+                 "MISSIONMARK label=bay1-dwell-done ut=110",
+                 "[Parsek][INFO][TestRunner] Deploy limit cell: parts=12 bays=7 moved=36 of 36 problems=0",
+                 "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=DeployLimitGhost scene=SPACECENTER"]
+        mine = [p for p in contracts["required"] if re.search("DeployLimit|Deploy limit", p)]
+        met = lambda text: [bool(re.search(p, text)) for p in mine]
+        self.assertEqual([True] * 5, met("\n".join(lines)))
+        # One move not recorded, one not replayed, and moves in another order.
+        for n in (0, 1, 2):
+            self.assertEqual([False, True, True, True, True], met("\n".join(lines[:n] + lines[n + 1:])))
+        for n in (4, 6, 7):
+            self.assertEqual([True, False, True, True, True], met("\n".join(lines[:n] + lines[n + 1:])))
+        self.assertFalse(met("\n".join([lines[1], lines[0]] + lines[2:]))[0])
+        self.assertFalse(any(re.search(p, "\n".join(lines)) for p in contracts["forbidden"]))
+        other = lines[0].replace("mk3CargoBayM", "mk3CargoBayL")
+        self.assertTrue(any(re.search(p, other) for p in contracts["forbidden"]))
+        presses = [s["args"]["part"] for s in spec["driver"]["steps"] if s.get("args", {}).get("button") == "deploylimit"]
+        self.assertEqual(["mk3CargoBayM"] * 3, presses)
+
+
 class PartParityNerteaLanesShapeTests(unittest.TestCase):
     """PP-53 to PP-56 (todo NERTEA-PARTS-2): Nertea's engine and tank packs stowed, deployed, at
     work and in motion, report-only."""
@@ -25243,6 +25317,11 @@ class LaunchSiteProbeSourceSyncTests(unittest.TestCase):
                       text)
         self.assertEqual(list(hlib.LAUNCHSITEPROBE_ANSWER_VALUES),
                          StockScreenSourceSyncTests._cs_string_array(text, "AnswerTokens"))
+        self.assertIn('internal const string ProbeArg = "%s";' % hlib.LAUNCHSITEPROBE_PROBE_KEY,
+                      text)
+        self.assertIn('internal const string ShotArg = "%s";' % hlib.LAUNCHSITEPROBE_SHOT_KEY, text)
+        self.assertEqual(list(hlib.LAUNCHSITEPROBE_PROBE_VALUES),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ProbeTokens"))
         route = self._source("TestCommands", "TestCommandEditorRoute.cs")
         self.assertEqual(list(hlib.LAUNCHSITEPROBE_FACILITY_VALUES),
                          StockScreenSourceSyncTests._cs_string_array(route, "FacilityTokens"))
@@ -25251,6 +25330,7 @@ class LaunchSiteProbeSourceSyncTests(unittest.TestCase):
         self.assertEqual(list(hlib.LAUNCHSITEPROBE_ERROR_REASONS),
                          StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
         arg_reasons = {"launchsiteprobe-answer-arg-invalid", "launchsiteprobe-facility-arg-invalid",
+                       "launchsiteprobe-probe-arg-invalid", "launchsiteprobe-shot-arg-invalid",
                        "launchsiteprobe-craft-arg-invalid", "launchsiteprobe-arg-not-for-scene",
                        "launchsiteprobe-craft-arg-missing"}
         for reason in hlib.LAUNCHSITEPROBE_REASONS:
@@ -25287,8 +25367,9 @@ class LaunchSiteProbeSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {}))
         self.assertEqual([], v(0, {"answer": "abort"}))
         self.assertEqual([], v(0, {"facility": "SPH", "craft": "Kerbal X", "answer": "proceed"}))
+        self.assertEqual([], v(0, {"probe": "parts", "shot": "mp1-window", "answer": "proceed"}))
         for bad in ({"answer": "Proceed"}, {"answer": "recover"}, {"press": "OK"}, {"facility": "vab"},
-                    {"craft": "  "}, {"site": "LaunchPad"}):
+                    {"craft": "  "}, {"site": "LaunchPad"}, {"probe": "Parts"}, {"shot": "a b"}):
             with self.subTest(args=bad):
                 errs = v(4, bad)
                 self.assertEqual(1, len(errs), errs)

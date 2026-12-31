@@ -39,6 +39,8 @@ namespace Parsek
         /// <summary>Clip lengths by <see cref="KerbalClip"/>; 0 where the suit lacks one.</summary>
         internal readonly float[] lengths = new float[(int)KerbalClip.Count];
         internal Transform scienceAnchor, hammerAnchor, gunHand;
+        /// <summary>What he wore as the recording began (<see cref="KerbalHelmet"/>).</summary>
+        internal int helmetAtStart = KerbalHelmet.On;
 
         private Animation player;
         private AnimationState resting;
@@ -111,6 +113,26 @@ namespace Parsek
         /// <summary>The ghost's copy of one of the suit's own transforms; null for one it does not draw.</summary>
         internal Transform DrawnFor(Transform ofPrefab)
             => ghostOf.TryGetValue(ofPrefab, out Transform drawn) ? drawn : null;
+
+        /// <summary>Draws the helmet and neck ring a <see cref="KerbalHelmet"/> number stands for. False for a suit
+        /// whose helmet the ghost does not draw. A lamp that hangs on the helmet goes with it, as in the game.</summary>
+        internal bool ShowHelmet(int look, out bool changed)
+        {
+            changed = false;
+            Transform helmet = prefab.helmetTransform != null ? DrawnFor(prefab.helmetTransform) : null;
+            Transform ring = prefab.neckRingTransform != null ? DrawnFor(prefab.neckRingTransform) : null;
+            if (helmet == null) return false;
+            changed |= SetDrawn(helmet, KerbalHelmet.ShowsHelmet(look));
+            if (ring != null) changed |= SetDrawn(ring, KerbalHelmet.ShowsRing(look));
+            return true;
+        }
+
+        private static bool SetDrawn(Transform piece, bool on)
+        {
+            if (piece.gameObject.activeSelf == on) return false;
+            piece.gameObject.SetActive(on);
+            return true;
+        }
 
         internal static Transform FindBelow(Transform root, string childName)
         {

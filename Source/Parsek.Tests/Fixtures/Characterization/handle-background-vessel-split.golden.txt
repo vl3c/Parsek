@@ -56,6 +56,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -82,6 +85,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -225,6 +229,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -251,6 +258,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -372,6 +380,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -398,6 +409,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -518,6 +530,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -544,6 +559,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -665,6 +681,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -691,6 +710,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -834,6 +854,9 @@
     debrisProximityReason=null
     debrisProximityTier=None
     decoupledPartIds=count=0
+    deployLimitPoll=
+      clips=null
+      tracks=count=0
     deployedAeroSurfaceModules=count=0
     deployedAnimateGenericModules=count=0
     deployedAnimationGroups=count=0
@@ -860,6 +883,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)

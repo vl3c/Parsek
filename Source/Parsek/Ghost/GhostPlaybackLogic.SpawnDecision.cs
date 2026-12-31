@@ -317,11 +317,17 @@ namespace Parsek
         /// caller that does not ask. It gates the standalone Rewind-to-Launch
         /// target lift in <see cref="ShouldBlockSpawnForRewindSuppression"/>.
         /// </param>
+        /// <param name="nowUT">
+        /// The clock of a scene that would spawn now: a ship another flight damages later waits for
+        /// the last hit (<see cref="TryRejectSpawnBeforeDamage"/>). NaN asks whether the ship is ever
+        /// put back, and then that wait does not count.
+        /// </param>
         internal static (bool needsSpawn, string reason) ShouldSpawnAtRecordingEnd(
             Recording rec,
             bool isActiveChainMember,
             RecordingTree treeContext,
-            bool liveSameLaunchVesselPresent = true)
+            bool liveSameLaunchVesselPresent = true,
+            double nowUT = double.NaN)
         {
             string rejectReason;
             if (TryRejectSpawnForRecordingState(rec, liveSameLaunchVesselPresent, out rejectReason))
@@ -338,7 +344,40 @@ namespace Parsek
                 return (false, SpawnRejectReasonText.AlreadySpawned(rec.SpawnedVesselPersistentId));
             }
 
+            if (TryRejectSpawnBeforeDamage(rec, nowUT, out rejectReason))
+                return (false, rejectReason);
+
             return (true, "");
+        }
+
+        internal const string DamagedLaterSpawnReason =
+            "another flight damages the ship later: a ghost until the last hit, then put back without the lost parts";
+
+        internal const string HeldForDamageSpawnReason =
+            "the ship is held back until another flight's hit: the hold puts it back, not the end spawn";
+
+        /// <summary>
+        /// Refuses the end spawn while the ship still waits for the last hit another flight does to it
+        /// (<see cref="DamagedLaterAtUT"/>), or while a rewind's hold names it: that hold brings the ship
+        /// back at the same moment, so without this both would (flight recorder design 12.9.6). It passes
+        /// by itself later, so a caller that latches one attempt asks this first. False with no clock.
+        /// Separate from <see cref="TryRejectSpawnForTerminalAndSituation"/>, which the restored-world
+        /// stale-copy pass reads as "never spawns".
+        /// </summary>
+        internal static bool TryRejectSpawnBeforeDamage(Recording rec, double nowUT, out string reason)
+        {
+            reason = "";
+            if (rec == null || double.IsNaN(nowUT))
+                return false;
+            if (RewindVesselHold.HoldsDamagedShipOf(rec))
+            {
+                reason = HeldForDamageSpawnReason;
+                return true;
+            }
+            if (!(nowUT < DamagedLaterAtUT(rec)))
+                return false;
+            reason = DamagedLaterSpawnReason;
+            return true;
         }
 
         /// <summary>
@@ -1032,7 +1071,7 @@ namespace Parsek
                 return false;
             var (needsSpawn, _) = ShouldSpawnAtRecordingEnd(
                 rec, isActiveChainMember: false, treeContext: null,
-                ResolveRewindSuppressionLiveLaunchPresence(rec));
+                ResolveRewindSuppressionLiveLaunchPresence(rec), nowUT: rec.EndUT);
             if (!needsSpawn)
                 return false;
             // Held for missing parts (VesselSpawner.TryHoldEndSpawnForMissingParts): same reason.
@@ -1112,7 +1151,8 @@ namespace Parsek
             var result = ShouldSpawnAtRecordingEnd(
                 rec, false,
                 treeContext: null,
-                ResolveRewindSuppressionLiveLaunchPresence(rec));
+                ResolveRewindSuppressionLiveLaunchPresence(rec),
+                nowUT: currentUT);
 
             // The ghost-chain hold-back the Tracking Station and flight apply: a vessel a
             // later committed flight docks to or boards (an intermediate chain link) is
@@ -1375,19 +1415,50 @@ namespace Parsek
         /// ship is there, so it waits as a ghost, relays and is on the map as one a later flight takes on does (owner
         /// ruling Q2 of 2026-12-11). No end spawn comes for it at any time.
         /// </summary>
-        internal static double RemovedLaterAtUT(Recording rec)
+        internal static double LeavesTheWorldLaterAtUT(Recording rec)
         {
             double ut = EffectiveState.EarliestVesselRemovalRowUTLive(rec);
             return rec != null && ut > rec.EndUT + GhostCommNetMath.ContinuationTakeoverToleranceSeconds ? ut : double.NaN;
         }
 
         /// <summary>
-        /// Does the ship wait as a ghost where <paramref name="rec"/> left it: a later flight owns its end
-        /// (<see cref="LaterFlightOwnsTheEnd"/>) or it leaves the world on a later day (<see cref="RemovedLaterAtUT"/>)?
+        /// When another flight does its last damage to the ship <paramref name="rec"/> left in the world after its
+        /// end; NaN when none does. Until then the ship waits as a ghost, and then its end spawn puts it back without
+        /// the lost parts (flight recorder design 12.9.6). NaN too when the ship leaves the world on any day, or a
+        /// later flight or docking takes it on: that flight's own recording shows and brings back the ship.
         /// </summary>
-        internal static bool WaitsPastItsEnd(Recording rec)
+        internal static double DamagedLaterAtUT(Recording rec)
         {
-            return LaterFlightOwnsTheEnd(rec) || !double.IsNaN(RemovedLaterAtUT(rec));
+            double ut = rec != null ? EffectiveState.LastDamageUTLive(rec) : double.NaN;
+            if (double.IsNaN(ut) || !(ut > rec.EndUT + GhostCommNetMath.ContinuationTakeoverToleranceSeconds))
+                return double.NaN;
+            if (!double.IsNaN(EffectiveState.EarliestVesselRemovalRowUTLive(rec)) || LaterFlightOwnsTheEnd(rec)
+                || GhostChainWalker.LiveChainHoldingTheEndOf(rec)?.IsTerminated == false)
+                return double.NaN;
+            return ut;
+        }
+
+        /// <summary>
+        /// When the ghost that waits where <paramref name="rec"/> left its ship ends although no later flight takes
+        /// it over: the day the ship leaves the world (<see cref="LeavesTheWorldLaterAtUT"/>), or the last hit, after
+        /// which the real ship stands there (<see cref="DamagedLaterAtUT"/>). NaN for never.
+        /// </summary>
+        internal static double RemovedLaterAtUT(Recording rec)
+        {
+            double ut = LeavesTheWorldLaterAtUT(rec);
+            return double.IsNaN(ut) ? DamagedLaterAtUT(rec) : ut;
+        }
+
+        /// <summary>
+        /// Does the ship wait as a ghost where <paramref name="rec"/> left it: a later flight owns its end
+        /// (<see cref="LaterFlightOwnsTheEnd"/>), it leaves the world on a later day, or another flight damages it
+        /// later (<see cref="RemovedLaterAtUT"/>)? With <paramref name="ut"/> a hit already past counts no more: the
+        /// real ship is due.
+        /// </summary>
+        internal static bool WaitsPastItsEnd(Recording rec, double ut = double.NaN)
+        {
+            return LaterFlightOwnsTheEnd(rec) || !double.IsNaN(LeavesTheWorldLaterAtUT(rec))
+                || (double.IsNaN(ut) ? !double.IsNaN(DamagedLaterAtUT(rec)) : ut < DamagedLaterAtUT(rec));
         }
 
         /// <summary>

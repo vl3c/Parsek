@@ -112,6 +112,11 @@ namespace Parsek
                     $"details={validation.Details ?? "<none>"}");
             }
 
+            // Outside flight the player can spend and build while the session is still alive (a game
+            // quit during the Re-Fly comes back at the Space Center), and the kept game has none of it.
+            ReFlyReturnSave.SweepKept(
+                markerValid && HighLogic.LoadedScene == GameScenes.FLIGHT ? marker.SessionId : null);
+
             // ----------------------------------------------------------------
             // Step 2 (§6.9 step 4): gather the spare set — the session-
             // provisional recordings and RPs kept alive by the live marker.

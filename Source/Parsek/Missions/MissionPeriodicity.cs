@@ -1718,7 +1718,7 @@ namespace Parsek
             MissionRelaunchSchedule.StayCuts stayCuts = null,
             CirclingDeparture ladderCircling = null, CirclingDeparture ladderCirclingBack = null,
             IReadOnlyList<StationLegOn> ladderFurther = null, TurnedAfterDock ladderAfterDock = null,
-            IReadOnlyList<StationUndock> ladderUndocks = null)
+            IReadOnlyList<StationUndock> ladderUndocks = null, LandingAfterLaps ladderLanding = null)
         {
             schedule = null;
             if (support != Support.Supported)
@@ -1734,7 +1734,7 @@ namespace Parsek
                 return StationLadder.TryBuildSchedule(
                     constraints, ut0, floorUT, out schedule, minSpacingSeconds,
                     committedLaunches, ladderBase, ladderTag, ladderCoast, ladderBuildUT, ladderStay,
-                    ladderCoastBack, ladderCircling, ladderCirclingBack, ladderFurther, ladderAfterDock, ladderUndocks);
+                    ladderCoastBack, ladderCircling, ladderCirclingBack, ladderFurther, ladderAfterDock, ladderUndocks, ladderLanding);
             // The lone station (lock plan gap 5, rung 4 and owner ruling Q6): a locked station
             // that is the mission's only constraint builds a schedule anchored on that station,
             // ahead of the two-constraint guards below, so no other input reaches this branch.
@@ -4340,7 +4340,7 @@ namespace Parsek
         internal bool LaunchRetimesCoast(long cycleIndex)
             => LaunchRetimesCoastToStation(cycleIndex)
                 || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
-                    && (l.Later != null || l.UndockWaits != null));
+                    && (l.Later != null || l.UndockWaits != null || l.Meeting?.Changes.Length > 0));
 
         /// <summary>The same for what lies before the dock the launches are timed to: later waits, a changed stay at that
         /// station, and the wait for a landing after its last station, leave the way to it as it was.</summary>

@@ -22,6 +22,8 @@ namespace Parsek
         {
             new LaunchMethod("long-wait", TimeByLongWait,
                 "long-wait"),
+            new LaunchMethod("ground-on-the-way", TimeByGroundOnTheWay,
+                "station-to-station", "next-station", "orbit-to-landing"),
             new LaunchMethod("both-stations", TimeByBothStations,
                 "station-to-station", "next-station"),
             new LaunchMethod("ground-between-stations", TimeByGroundBetweenStations,

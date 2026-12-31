@@ -1115,7 +1115,8 @@ namespace Parsek
             bool liveLaunchMatchedAnchorOfActiveMember = false,
             bool transferMemberDescentContinuation = false,
             bool allowPlacedSource = false,
-            bool waitsPastItsEnd = false)
+            bool waitsPastItsEnd = false,
+            string waitOverReason = null)
         {
             segment = default(OrbitSegment);
             stateVectorPoint = default(TrajectoryPoint);
@@ -1201,6 +1202,9 @@ namespace Parsek
                 return ReturnDecision(TrackingStationGhostSource.Placed, skipReason,
                     CombineSourceDetails(placedDetail, terminalSourceDetail));
             }
+            // Only the wait kept this ship here past its end, so what ended the wait is why it goes.
+            if (terminalSource == TrackingStationGhostSource.None && waitOverReason != null)
+                skipReason = waitOverReason;
             return ReturnDecision(terminalSource, skipReason, terminalSourceDetail);
         }
 
@@ -2012,7 +2016,8 @@ namespace Parsek
         /// carries it (<see cref="TryDecideSuccessorTookOverPastEnd"/> over the committed store, and
         /// <see cref="TryDecideGhostChainTookOverPastEnd"/> over the ghost chains)
         /// or once the player removed it
-        /// (<see cref="TryDecideVesselRemovedPastEnd"/> over the effective ledger).
+        /// (<see cref="TryDecideVesselRemovedPastEnd"/> over the effective ledger). A ship another
+        /// flight only damaged is not gone: it stands there, so its map vessel stays until the real one.
         /// </summary>
         internal static bool TryDecideVesselGonePastEnd(
             Recording rec, double sampleUT, out string reason, out string detail)
@@ -2616,6 +2621,9 @@ namespace Parsek
             // loopMemberInWindow (true whenever effUT != live currentUT) lets a looped member draw
             // its map ghost alongside a persisted real terminal vessel; false on the pure-predicate
             // wrapper keeps it unchanged.
+            string waitOverReason = null;
+            bool waitsPastItsEnd = allowPlacedSource && !loopMemberInWindow
+                && WaitsWhereItLanded(rec, currentUT, out waitOverReason);
             TrackingStationGhostSource source = ResolveMapPresenceGhostSource(
                 rec,
                 isSuppressed,
@@ -2633,7 +2641,8 @@ namespace Parsek
                 liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember,
                 transferMemberDescentContinuation: transferMemberDescentContinuation,
                 allowPlacedSource: allowPlacedSource,
-                waitsPastItsEnd: allowPlacedSource && !loopMemberInWindow && WaitsWhereItLanded(rec, currentUT));
+                waitsPastItsEnd: waitsPastItsEnd,
+                waitOverReason: waitOverReason);
 
             // Map icons step 9, one map vessel per ship: past its own end a recording whose vessel
             // a later recording took over, or the player removed, resolves nothing, even where it

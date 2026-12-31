@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using Parsek.Display;
 using Parsek.Patches;
 using UnityEngine;
 
@@ -710,6 +711,14 @@ namespace Parsek
         private void ApplyToRenderer(
             OrbitRendererBase renderer, uint pid, GhostIconMode mode, OrbitRendererBase.DrawIcons conicIcons)
         {
+            if (MapPictureHold.LinesHidden)
+            {
+                // The mod that hides the lines has set the draw mode and puts it back itself.
+                if (renderer.OrbitLine != null)
+                    renderer.OrbitLine.active = false;
+                renderer.drawIcons = OrbitRendererBase.DrawIcons.NONE;
+                return;
+            }
             if (mode == GhostIconMode.Conic)
             {
                 if (renderer.drawMode == OrbitRendererBase.DrawMode.OFF)

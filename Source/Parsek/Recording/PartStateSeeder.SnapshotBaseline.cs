@@ -82,6 +82,8 @@ namespace Parsek
         public List<string> realChuteCanopyStates;
         /// <summary>ModuleLight.isOn; on a kerbal the helmet lamp, <c>KerbalEVA.lampOn</c>.</summary>
         public bool? lightOn;
+        /// <summary>What a kerbal wore (<see cref="KerbalHelmet"/>), read off his saved module.</summary>
+        public int? kerbalHelmet;
         /// <summary>ModuleLight.isBlinking.</summary>
         public bool? lightBlinking;
         /// <summary>ModuleLight.blinkRate (only when strictly positive).</summary>
@@ -118,6 +120,7 @@ namespace Parsek
             || !string.IsNullOrEmpty(parachutePersistentState)
             || (realChuteCanopyStates != null && realChuteCanopyStates.Count > 0)
             || lightOn.HasValue
+            || kerbalHelmet.HasValue
             || lightBlinking.HasValue
             || lightBlinkRate.HasValue
             || colorChangerOn.HasValue
@@ -313,6 +316,7 @@ namespace Parsek
                     case "KerbalEVA":
                         if (TryParseSnapshotBool(module.GetValue("lampOn"), out bool lampOn))
                             baseline.lightOn = lampOn;
+                        baseline.kerbalHelmet = KerbalHelmet.FromSaved(module);
                         continue;
                     case "ModuleColorChanger":
                         if (!baseline.colorChangerOn.HasValue

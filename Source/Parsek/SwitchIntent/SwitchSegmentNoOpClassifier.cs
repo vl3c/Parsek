@@ -619,6 +619,7 @@ namespace Parsek
         /// the recorder's own first poll comes a physics frame later.</item>
         /// <item>A mod pose the module works by itself (Firespitter's slats, by speed and angle of
         /// attack) does not count; a flap, air brake or tilt the player set does.</item>
+        /// <item>A kerbal's helmet going off or on never counts, like his lamp.</item>
         /// <item>Cosmetic light / thermal-animation events never count, nor does a mod part's
         /// light that is an animation clip (<see cref="LightOnlyClips"/>).</item>
         /// </list>
@@ -673,9 +674,16 @@ namespace Parsek
                     if (owner == null || evt.ut > owner.StartUT + PartPaintPoll.PollSeconds) return true;
                     passive.StateSeeds++;
                     return false;
+                // As the paint: DeployLimitPoll writes what a slider changed before the segment at its start.
+                case PartEventType.DeployLimitSet:
+                    if (owner == null || evt.ut > owner.StartUT + DeployLimitPoll.StartSlackSeconds) return true;
+                    passive.StateSeeds++;
+                    return false;
                 // What the kerbal's body does. Walking shows as surface motion, a flag and an
                 // experiment as events of their own; standing and fidgeting change nothing.
                 case PartEventType.EvaMotionChanged:
+                // His helmet, like his lamp.
+                case PartEventType.KerbalHelmetSet:
                     return false;
 
                 // The promotion seed (PartStateSeeder.EmitEvaStateSeedEvents) of a pack the

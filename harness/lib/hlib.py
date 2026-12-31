@@ -130,7 +130,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # KerBalloons, Feline Utility Rovers, Orbital Material Science, Haystack, Tracking Station Evolved, Crew Manifest, FreeIva, Ship Manifest and TRP-Hire, the host of the
 # mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105, PP-116,
 # PP-124 and PP-125,
-# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of KAC-1, of PP-120, of BLN-1,
+# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of KAC-1 and KAC-2, of PP-120, of BLN-1,
 # of PP-132, of PP-133 and of CRM-1 to CRM-3
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
@@ -199,8 +199,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # times larger, the host of the lanes PP-135 to PP-138 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
-# modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-5 (todos
-# SEAMLESS-HELD-SCENE-LOADS, SEAMLESS-NEVER-TRIED).
+# modded-seamless is stock-minimal plus Seamless and Loading Screen Manager, the host of the lanes
+# SML-1 to SML-6 (todos SEAMLESS-HELD-SCENE-LOADS, SEAMLESS-NEVER-TRIED,
+# SEAMLESS-REPLAY-LINES-STAY-ON) and LSM-1.
 # modded-wildblue is stock-minimal plus MOLE, Pathfinder and Mk-33, the host of the lanes WBI-1 (todo
 # WILD-BLUE-LAB-SCIENCE-TWICE), PP-152, PP-153 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155 (todo
 # RENAMED-DRILL-STOPS-AFTER-A-REPLAY).
@@ -1225,7 +1226,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     breakpanel|breakwheel (stock's breakPanels() / DamageWheel(), the physics path's break;
     #     refusals deployable-not-found / wheel-not-found)|jettison (a shroud's own "Jettison",
     #     ModuleJettison's or ModuleDecouplerShroud's)|repaint (Textures Unlimited's own
-    #     enableTextureSet / setSectionColors: magenta, then yellow)|takedata|collectall|takeall (the EVA
+    #     enableTextureSet / setSectionColors: magenta, then yellow)|deploylimit (the Deploy
+    #     Limit slider of a ModuleAnimateGeneric: 100, 20, 0, 100 percent ...)|takedata|collectall|takeall (the EVA
     #     kerbal's "Take Data" on another vessel's experiment, ModuleScienceExperiment.
     #     CollectDataExternalEvent with the kerbal active; a container's "Collect All",
     #     ModuleScienceContainer.CollectAllAction on the active vessel; takeall is the EVA
@@ -1343,6 +1345,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     one of its buttons through the button's own callback and reports the facts. OK
     #     `path= site= dialog= buttons= proceedOffered= proceedInteractable= pressed= outcome=
     #     obstructingBefore= obstructingAfter=`; the lane judges them in its log contract.
+    #     `probe=parts` probes stock's "Unavailable Experimental Parts" window instead (no
+    #     obstruction needed; outcome= may read `reopened`), `shot=<label>` photographs it.
     "LaunchSiteProbe",
     # ADDITIVE (58 -> 59 implemented, reserved unchanged at 4), the scripted campaign
     # program's CS-0 host.
@@ -1535,7 +1539,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #   Alarms op=add title= dt=<seconds> [type=raw|maneuver] [ship=active|none] | op=delete
     #     title= | op=list [title=], FLIGHT / Space Center / Tracking Station, SINGLE-PHASE,
     #     default 60 s: alarms of the stock Alarm Clock added, deleted and read. OK `op= count=`
-    #     and, for a named alarm, `alarmId= type= ut= pid= ship= node= triggered=`.
+    #     and, for a named alarm, `alarmId= type= ut= pid= ship= node= triggered=`. With
+    #     clock=kac the list of the mod Kerbal Alarm Clock in place of stock's (lane KAC-2).
     #     World-mutating.
     "Alarms",
 )
@@ -4885,7 +4890,8 @@ TSROUTE_POST_ACT_REASONS: Tuple[str, ...] = (
 # ReFlyRevert: mirrored from TestCommands/TestCommandReFlyRevert.cs (ReFlyRevertSourceSyncTests
 # keeps them byte-equal). Two REQUIRED closed-value args, checked by
 # validate_refly_revert_step (not VERB_SCOPED_CLOSED_ARGS: `choice` is AnswerMergeDialog's
-# arg name too, and that table admits one owner verb per key). The menu / dialog refusals
+# arg name too, and that table admits one owner verb per key), and the OPTIONAL
+# INVOKEREWIND_FAULT_KEY with choice=retry (lane RF-48). The menu / dialog refusals
 # are decided by the completion poll and arrive as late REJECTEDs (no dialog button was
 # pressed; the seam closes the stock menus first).
 REFLYREVERT_VERB = "ReFlyRevert"
@@ -4922,6 +4928,15 @@ def validate_refly_revert_step(index: int, step_args: Dict) -> List[str]:
                 "driver.steps[%d].args.%s: %r must be one of %s (case-sensitive); the seam "
                 "answers REJECTED reflyrevert-%s-arg-invalid"
                 % (index, key, raw, " or ".join(repr(v) for v in values), key))
+    fault = step_args.get(INVOKEREWIND_FAULT_KEY)
+    if fault is not None and (fault not in INVOKEREWIND_FAULT_VALUES
+                              or step_args.get(REFLYREVERT_CHOICE_KEY) != "retry"):
+        errors.append(
+            "driver.steps[%d].args.%s: %r must be one of %s and goes with choice='retry' only; "
+            "the seam answers REJECTED %s"
+            % (index, INVOKEREWIND_FAULT_KEY, fault,
+               " or ".join(repr(v) for v in INVOKEREWIND_FAULT_VALUES),
+               INVOKEREWIND_FAULT_INVALID_REASON))
     return errors
 
 
@@ -5080,6 +5095,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
     "collectall", "takeall", "jettison", "wildbluetransmit", "menu", "repaint",
+    "deploylimit",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")
@@ -5669,7 +5685,8 @@ EVAMOVE_DIR_KEY = "dir"
 EVAMOVE_SECONDS_KEY = "seconds"
 EVAMOVE_STOW_KEY = "stow"
 EVAMOVE_LAMP_KEY = "lamp"
-EVAMOVE_ARG_KEYS: Tuple[str, ...] = ("mode", "dir", "seconds", "stow", "lamp")
+EVAMOVE_HELMET_KEY = "helmet"
+EVAMOVE_ARG_KEYS: Tuple[str, ...] = ("mode", "dir", "seconds", "stow", "lamp", "helmet")
 EVAMOVE_LAMPS: Tuple[str, ...] = ("on", "off")
 EVAMOVE_MODES: Tuple[str, ...] = ("jetpack", "walk")
 EVAMOVE_DIRS: Tuple[str, ...] = ("forward", "back", "left", "right", "up", "down")
@@ -5678,11 +5695,11 @@ EVAMOVE_MIN_SECONDS = 0.1
 EVAMOVE_MAX_SECONDS = 30.0
 EVAMOVE_ARG_REASONS: Tuple[str, ...] = (
     "evamove-mode-invalid", "evamove-dir-invalid", "evamove-seconds-invalid",
-    "evamove-stow-invalid", "evamove-lamp-invalid",
+    "evamove-stow-invalid", "evamove-lamp-invalid", "evamove-helmet-invalid",
 )
 EVAMOVE_REASONS: Tuple[str, ...] = (
     "evamove-not-eva", "evamove-no-jetpack", "evamove-no-fuel", "evamove-ragdoll",
-    "evamove-not-on-ground", "evamove-pack-refused",
+    "evamove-not-on-ground", "evamove-pack-refused", "evamove-helmet-refused",
 )
 EVAMOVE_ERROR_REASONS: Tuple[str, ...] = (
     "evamove-threw", "evamove-kerbal-lost", "evamove-ragdolled", "evamove-no-effect",
@@ -5925,7 +5942,7 @@ def validate_pick_up_flag_step(index: int, step_args: Dict) -> List[str]:
 def validate_eva_move_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``EvaMove`` step, the C# TryParseArgs rules: mode and
     dir from their closed sets (up / down jetpack only), seconds a number in [0.1, 30],
-    stow true / false and jetpack only, lamp on / off, no other key."""
+    stow true / false and jetpack only, lamp and helmet on / off, no other key."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     mode = step_args.get(EVAMOVE_MODE_KEY)
@@ -5962,6 +5979,10 @@ def validate_eva_move_step(index: int, step_args: Dict) -> List[str]:
     if lamp not in EVAMOVE_LAMPS:
         errors.append("%s.%s: %r is not on/off (the seam would refuse "
                       "evamove-lamp-invalid)" % (where, EVAMOVE_LAMP_KEY, lamp))
+    helmet = step_args.get(EVAMOVE_HELMET_KEY, "on")
+    if helmet not in EVAMOVE_LAMPS:
+        errors.append("%s.%s: %r is not on/off (the seam would refuse "
+                      "evamove-helmet-invalid)" % (where, EVAMOVE_HELMET_KEY, helmet))
     extra = sorted(str(k) for k in step_args if k not in EVAMOVE_ARG_KEYS)
     if extra:
         errors.append("%s: %s reads only %s, so %s would be silently ignored"
@@ -6719,10 +6740,15 @@ LAUNCHSITEPROBE_VERB = "LaunchSiteProbe"
 LAUNCHSITEPROBE_FACILITY_KEY = "facility"
 LAUNCHSITEPROBE_CRAFT_KEY = "craft"
 LAUNCHSITEPROBE_ANSWER_KEY = "answer"
+LAUNCHSITEPROBE_PROBE_KEY = "probe"
+LAUNCHSITEPROBE_SHOT_KEY = "shot"
 LAUNCHSITEPROBE_ANSWER_VALUES: Tuple[str, ...] = ("abort", "proceed")
+LAUNCHSITEPROBE_PROBE_VALUES: Tuple[str, ...] = ("site", "parts")
 LAUNCHSITEPROBE_FACILITY_VALUES: Tuple[str, ...] = ("VAB", "SPH")
 LAUNCHSITEPROBE_REASONS: Tuple[str, ...] = (
     "launchsiteprobe-answer-arg-invalid",
+    "launchsiteprobe-probe-arg-invalid",
+    "launchsiteprobe-shot-arg-invalid",
     "launchsiteprobe-facility-arg-invalid",
     "launchsiteprobe-craft-arg-invalid",
     "launchsiteprobe-wrong-scene",
@@ -6751,7 +6777,8 @@ def validate_launch_site_probe_step(index: int, step_args: Dict) -> List[str]:
     SCENE takes (the editor takes only ``answer``; the Space Center needs ``craft``) is the
     seam's own REJECTED gate: the spec does not know the scene a step lands in."""
     errors: List[str] = []
-    known = (LAUNCHSITEPROBE_FACILITY_KEY, LAUNCHSITEPROBE_CRAFT_KEY, LAUNCHSITEPROBE_ANSWER_KEY)
+    known = (LAUNCHSITEPROBE_FACILITY_KEY, LAUNCHSITEPROBE_CRAFT_KEY, LAUNCHSITEPROBE_ANSWER_KEY,
+             LAUNCHSITEPROBE_PROBE_KEY, LAUNCHSITEPROBE_SHOT_KEY)
     extra = sorted(str(k) for k in step_args if k not in known)
     if extra:
         errors.append("driver.steps[%d].args: LaunchSiteProbe reads only %s, so %s would be "
@@ -6762,6 +6789,16 @@ def validate_launch_site_probe_step(index: int, step_args: Dict) -> List[str]:
             errors.append("driver.steps[%d].args.answer: %r is not one of %s"
                           % (index, step_args[LAUNCHSITEPROBE_ANSWER_KEY],
                              "/".join(LAUNCHSITEPROBE_ANSWER_VALUES)))
+    if LAUNCHSITEPROBE_PROBE_KEY in step_args:
+        if str(step_args[LAUNCHSITEPROBE_PROBE_KEY]) not in LAUNCHSITEPROBE_PROBE_VALUES:
+            errors.append("driver.steps[%d].args.probe: %r is not one of %s"
+                          % (index, step_args[LAUNCHSITEPROBE_PROBE_KEY],
+                             "/".join(LAUNCHSITEPROBE_PROBE_VALUES)))
+    if LAUNCHSITEPROBE_SHOT_KEY in step_args:
+        shot = str(step_args[LAUNCHSITEPROBE_SHOT_KEY])
+        if not _CAPTURE_LABEL_RE.match(shot) or len(shot) > CAPTURE_LABEL_MAX_LENGTH:
+            errors.append("driver.steps[%d].args.shot: %r is not a screenshot label"
+                          % (index, step_args[LAUNCHSITEPROBE_SHOT_KEY]))
     if LAUNCHSITEPROBE_FACILITY_KEY in step_args:
         v = str(step_args[LAUNCHSITEPROBE_FACILITY_KEY])
         if v not in LAUNCHSITEPROBE_FACILITY_VALUES:
@@ -7041,15 +7078,17 @@ ALARMS_VERB = "Alarms"
 ALARMS_OPS: Tuple[str, ...] = ("add", "delete", "list")
 # The keys each op reads.
 ALARMS_OP_KEYS: Dict[str, Tuple[str, ...]] = {
-    "add": ("op", "title", "dt", "type", "ship"), "delete": ("op", "title"), "list": ("op", "title"),
+    "add": ("op", "title", "dt", "type", "ship", "clock"), "delete": ("op", "title", "clock"),
+    "list": ("op", "title", "clock"),
 }
 ALARMS_TYPES: Tuple[str, ...] = ("raw", "maneuver")
 ALARMS_SHIPS: Tuple[str, ...] = ("active", "none")
+ALARMS_CLOCKS: Tuple[str, ...] = ("stock", "kac")
 ALARMS_REASONS: Tuple[str, ...] = (
     "alarms-op-arg-missing", "alarms-op-arg-invalid", "alarms-title-arg-missing",
     "alarms-dt-arg-invalid", "alarms-type-arg-invalid", "alarms-ship-arg-invalid",
     "alarms-no-alarm-clock", "alarms-title-taken", "alarms-title-not-found",
-    "alarms-no-active-ship", "alarms-no-node-solver",
+    "alarms-no-active-ship", "alarms-no-node-solver", "alarms-clock-arg-invalid",
 )
 ALARMS_ERROR_REASONS: Tuple[str, ...] = ("alarms-add-failed",)
 
@@ -7390,6 +7429,10 @@ def validate_alarms_step(index: int, step_args: Dict) -> List[str]:
         return [error("op", "%r is not one of %s" % (op, ", ".join(ALARMS_OPS)),
                       "alarms-op-arg-invalid")]
     errors: List[str] = []
+    clock = str(step_args.get("clock") or "stock")
+    if clock not in ALARMS_CLOCKS:
+        errors.append(error("clock", "%r is not one of %s" % (clock, ", ".join(ALARMS_CLOCKS)),
+                            "alarms-clock-arg-invalid"))
     if op != "list" and str(step_args.get("title") or "") == "":
         errors.append(error("title", "op=%s REQUIRES it" % op, "alarms-title-arg-missing"))
     if op == "add":
@@ -7401,9 +7444,9 @@ def validate_alarms_step(index: int, step_args: Dict) -> List[str]:
             errors.append(error("dt", "%r is not a positive number of seconds"
                                 % (step_args.get("dt"),), "alarms-dt-arg-invalid"))
         kind = str(step_args.get("type") or "raw")
-        if kind not in ALARMS_TYPES:
-            errors.append(error("type", "%r is not one of %s" % (kind, ", ".join(ALARMS_TYPES)),
-                                "alarms-type-arg-invalid"))
+        if kind not in ALARMS_TYPES or (clock == "kac" and kind == "maneuver"):
+            errors.append(error("type", "%r is not one of %s, or is none of clock=%s"
+                                % (kind, ", ".join(ALARMS_TYPES), clock), "alarms-type-arg-invalid"))
         ship = str(step_args.get("ship") or "")
         if ship != "" and (ship not in ALARMS_SHIPS or (kind == "maneuver" and ship == "none")):
             errors.append(error("ship", "%r with type=%s" % (ship, kind), "alarms-ship-arg-invalid"))
@@ -11420,6 +11463,10 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # NewGame reads its own `mode=` (UiAction owns the table row); its value set
             # is checked by validate_new_game_step.
             if cmd == NEWGAME_VERB and arg_key in NEWGAME_ARG_KEYS:
+                continue
+            # ReFlyRevert takes InvokeRewind's `reflyFault=` with choice=retry;
+            # validate_refly_revert_step checks it.
+            if cmd == REFLYREVERT_VERB and arg_key == INVOKEREWIND_FAULT_KEY:
                 continue
             # MapCamera reads its own `focus=` (a body name) and `copy=` (oldest|newest; UiAction owns the table row
             # for op=pointer's true/false); validate_map_camera_step checks it.
@@ -16596,6 +16643,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "alarms-dt-arg-invalid": "driver-arg",
     "alarms-type-arg-invalid": "driver-arg",
     "alarms-ship-arg-invalid": "driver-arg",
+    "alarms-clock-arg-invalid": "driver-arg",
     "alarms-no-alarm-clock": "driver-gate",
     "alarms-title-taken": "driver-gate",
     "alarms-title-not-found": "driver-gate",
@@ -16688,12 +16736,14 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "evamove-seconds-invalid": "driver-arg",
     "evamove-stow-invalid": "driver-arg",
     "evamove-lamp-invalid": "driver-arg",
+    "evamove-helmet-invalid": "driver-arg",
     "evamove-not-eva": "driver-gate",
     "evamove-no-jetpack": "driver-gate",
     "evamove-no-fuel": "driver-gate",
     "evamove-ragdoll": "driver-gate",
     "evamove-not-on-ground": "driver-gate",
     "evamove-pack-refused": "driver-gate",
+    "evamove-helmet-refused": "driver-gate",
     # The map-geometry pair (MapGeometrySeamVerbSourceSyncTests). MapCamera's arg
     # spellings, ranges and a body the game does not have are the SPEC's fault; a map that
     # is not open (FLIGHT) or a scene with no map is a live state the verb does not drive
@@ -16783,6 +16833,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # held launch lock, a site with nothing on it, no building / an open picker / no such
     # craft row) (LaunchSiteProbeSourceSyncTests).
     "launchsiteprobe-answer-arg-invalid": "driver-arg",
+    "launchsiteprobe-probe-arg-invalid": "driver-arg",
+    "launchsiteprobe-shot-arg-invalid": "driver-arg",
     "launchsiteprobe-facility-arg-invalid": "driver-arg",
     "launchsiteprobe-craft-arg-invalid": "driver-arg",
     "launchsiteprobe-arg-not-for-scene": "driver-arg",
@@ -17596,6 +17648,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
     "alarms-op-arg-missing", "alarms-op-arg-invalid", "alarms-title-arg-missing",
     "alarms-dt-arg-invalid", "alarms-type-arg-invalid", "alarms-ship-arg-invalid",
+    "alarms-clock-arg-invalid",
     "krashpractice-op-arg-missing", "krashpractice-op-arg-invalid",
     "menuskey-op-arg-missing", "menuskey-op-arg-invalid",
     "menuskey-key-arg-missing", "menuskey-key-arg-invalid",

@@ -102,7 +102,9 @@ namespace Parsek
                 RestartEngineEdges(state);
                 RestartModPartMotion(state);
                 RestoreDeployClipHolds(state);
+                RestoreBuiltDeployLimits(state);
                 RestoreBuiltPaint(state);
+                RestoreKerbalHelmets(state);
             }
             // Same: the servos re-arm their interpolation segments from the replayed events.
             if (evtIdx == 0)
@@ -478,6 +480,10 @@ namespace Parsek
                     tally.Record(evt.eventType, GhostPartEventSurface.Eva, evt.partPersistentId,
                         GhostPartEventOutcome.DeferredToDriver);
                     break;
+                case PartEventType.KerbalHelmetSet:
+                    tally.Record(evt.eventType, GhostPartEventSurface.Eva, evt.partPersistentId,
+                        ShowKerbalHelmet(state, evt.partPersistentId, (int)evt.value, atStart: false));
+                    break;
                 case PartEventType.PartRepainted:
                     tally.Record(evt.eventType, GhostPartEventSurface.Paint, evt.partPersistentId,
                         ApplyRepaintEvent(state, evt));
@@ -555,6 +561,10 @@ namespace Parsek
                     break;
                 case PartEventType.CargoBayClosed:
                     RecordCargoBayEvent(tally, state, evt, open: false);
+                    break;
+                case PartEventType.DeployLimitSet:
+                    tally.Record(evt.eventType, GhostPartEventSurface.Deployable, evt.partPersistentId,
+                        ApplyDeployLimitEvent(state, evt));
                     break;
                 case PartEventType.FairingJettisoned:
                     tally.Record(

@@ -389,6 +389,12 @@ namespace Parsek
             /// and the time it plays each moment at, so the ships past that beginning fly on and no other one is seen. Pure.</summary>
             internal LoopUnit BeginningLater(double laterSeconds, EarlierLoopRun after) => new LoopUnit(this, laterSeconds, after);
 
+            /// <summary>This unit's run until <paramref name="untilUT"/>, after which nothing leaves any more: the same recordings on a
+            /// clock whose first launch never comes. Pure.</summary>
+            internal LoopUnit UntilItsRunIsOver(double untilUT)
+                => new LoopUnit(OwnerIndex, MemberIndices, SpanStartUT, SpanEndUT, CadenceSeconds, double.PositiveInfinity, CadenceSeconds, memberWindows,
+                    null, null, null, earlierRun: new EarlierLoopRun(this, untilUT, untilUT));
+
             private readonly int? flightOwnerIndex;
 
             /// <summary>The owner of the unit whose ship the flight is timed for: the same for all units of one flight whose ships
@@ -1432,9 +1438,8 @@ namespace Parsek
                 if (string.IsNullOrEmpty(recordingId) || committed == null)
                     return null;
                 bool? visits = null;
-                foreach (LoopUnit owned in unitsByOwner.Values)
+                foreach (LoopUnit unit in TimedAt(currentUT).unitsByOwner.Values)
                 {
-                    LoopUnit unit = owned.At(currentUT);
                     if (!Array.Exists(unit.MemberIndices, i => i >= 0 && i < committed.Count && committed[i]?.RecordingId == recordingId))
                         continue;
                     visits = false;
@@ -1480,7 +1485,8 @@ namespace Parsek
             /// <summary>
             /// This set with each unit that is still finishing an earlier run at <paramref name="currentUT"/>
             /// replaced by that run's unit (<see cref="LoopUnit.At"/>). The members and owners are the same
-            /// ones. This same instance when there is none (the steady state, no allocation), else a memoized
+            /// ones, except where the ships of that run part (<see cref="LoopUnit.Parted"/>): then all units of the flight are
+            /// replaced by those of the run, each with the recordings it flew. This same instance when there is none (the steady state, no allocation), else a memoized
             /// set, rebuilt only when a run ends or a rewind goes back before one did. Pure: no logging.
             /// </summary>
             internal LoopUnitSet TimedAt(double currentUT)
@@ -1503,16 +1509,45 @@ namespace Parsek
 
                 var runs = new List<EarlierLoopRun>(count);
                 var timed = new Dictionary<int, LoopUnit>(unitsByOwner.Count);
+                List<EarlierLoopRun> ofShipsThatPart = null;
                 foreach (var kv in unitsByOwner)
                 {
                     EarlierLoopRun run = kv.Value.EarlierRunAt(currentUT);
                     if (run != null)
                         runs.Add(run);
                     timed.Add(kv.Key, run?.Unit ?? kv.Value);
+                    if (run != null && run.Unit.Parted.Count > 0)
+                        (ofShipsThatPart = ofShipsThatPart ?? new List<EarlierLoopRun>()).Add(run);
                 }
+                Dictionary<int, int> owners = ownerByIndex;
+                for (int i = 0; ofShipsThatPart != null && i < ofShipsThatPart.Count; i++)
+                    owners = PutShipsOf(ofShipsThatPart[i].Unit, timed, owners);
                 timedViewRuns = runs;
-                timedView = new LoopUnitSet(timed, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations, WaysOut);
+                timedView = new LoopUnitSet(timed, owners, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations, WaysOut);
                 return timedView;
+            }
+
+            // The units of the ships of one run in place of those its flight has today. Returns the owners with them.
+            private static Dictionary<int, int> PutShipsOf(in LoopUnit first, Dictionary<int, LoopUnit> units, Dictionary<int, int> owners)
+            {
+                var today = new List<int>();
+                foreach (KeyValuePair<int, LoopUnit> kv in units)
+                    if (kv.Key != first.OwnerIndex && kv.Value.FlightOwnerIndex == first.OwnerIndex)
+                        today.Add(kv.Key);
+                foreach (int owner in today)
+                    units.Remove(owner);
+                var with = new Dictionary<int, int>();
+                foreach (KeyValuePair<int, int> of in owners)
+                    with[of.Key] = today.Contains(of.Value) ? first.OwnerIndex : of.Value;
+                foreach (LoopUnit ship in first.Parted)
+                {
+                    units[ship.OwnerIndex] = ship.WithVesselsAsRecorded(first.StationsAsRecorded, first.OwnShips);
+                    foreach (int index in ship.MemberIndices)
+                        with[index] = ship.OwnerIndex;
+                }
+                foreach (int index in first.MemberIndices)
+                    with[index] = first.OwnerIndex;
+                return with;
             }
 
             private static bool FinishesEarlierRunAt(in LoopUnit unit, double currentUT) => unit.EarlierRunAt(currentUT) != null;

@@ -24,6 +24,7 @@ id = "WSH-3-ship-recovered-later-stands-until-then"
 # measured. (9) owed. Takes no mouse and no focus.
 # =====================================================================================
 # STATUS: LIVE-PROVEN 2026-12-29 (`2026-12-29_2254`).
+# The last pattern asks for the removal reason since 2026-12-30 (green in run 2026-12-30_2140).
 tier = "operator"
 description = "A ship recovered later stands where it landed until that day: a rover is recorded, left standing and recovered minutes later; after a Rewind to Launch its ghost stands past the end of its replay until the recovery, seen from a second rover, in a flight that begins during the wait, and in the Tracking Station."
 instanceProfile = "stock-minimal"
@@ -133,9 +134,8 @@ required = [
   "MISSIONMARK label=wsh3-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh3-scene-pause (?:(?!MISSIONMARK label=wsh3-scene-done )[\\s\\S])*?Continuation coast ReleaseShipRemoved: #[0-9]+ \"Mining Rover RC\" id=\\1 [^\\r\\n]*ut=2[0-3][0-9]\\.[0-9] ",
   # ---- act 3: listed on the ground until then ----
   "MISSIONMARK label=wsh3-scene-done (?:(?!MISSIONMARK label=wsh3-ts )[\\s\\S])*?Waiting ship kept in the Tracking Station where it landed: #[0-9]+ \"Mining Rover RC\" pid=[0-9]+ terminal=Landed ut=[78][0-9]\\.[0-9] endUT=5[0-9]\\.[0-9]",
-  # No reason= literal: past its end only the wait keeps a landed ghost listed, and the wait stops at the
-  # recovery row, so the line names what is left then (`no-state-vector-point`), not `vessel-removed`.
-  "MISSIONMARK label=wsh3-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh3-ts (?:(?!destroy: rec=\\1 )[\\s\\S])*?MISSIONMARK label=wsh3-ts-pause (?:(?!MISSIONMARK label=wsh3-ts-done )[\\s\\S])*?destroy: rec=\\1 [^\\r\\n]*scene=TRACKSTATION [^\\r\\n]*\\s+[^\\r\\n]*Removed tracking-station ghost #[0-9]+ [^\\r\\n]{1,8}UT 2[0-3][0-9]\\.[0-9] ",
+  # Both lines name the recovery as the reason (todo WAITING-GHOST-REMOVED-UNDER-A-WRONG-REASON).
+  "MISSIONMARK label=wsh3-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh3-ts (?:(?!destroy: rec=\\1 )[\\s\\S])*?MISSIONMARK label=wsh3-ts-pause (?:(?!MISSIONMARK label=wsh3-ts-done )[\\s\\S])*?destroy: rec=\\1 [^\\r\\n]*scene=TRACKSTATION reason=vessel-removed\\s+[^\\r\\n]*Removed tracking-station ghost #[0-9]+ [^\\r\\n]{1,8}UT 2[0-3][0-9]\\.[0-9] reason=vessel-removed\\s",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -600,6 +600,8 @@ namespace Parsek
 
                 // Before the ledger is written: this save holds the mod's progress up to now.
                 ModProgressKeeper.Flush("save");
+                // The same for the parts a recorded ship has just lost.
+                FlushRecordedShipDamage("save");
 
                 // Diagnostic: detect if HighLogic.SaveFolder changed since this scenario loaded.
                 // Under normal KSP flow OnSave fires before the folder changes, but if it doesn't,
@@ -1206,6 +1208,8 @@ namespace Parsek
             }
             inertGameModePassthroughNode = null;
             timelineAtLoad = TimelineAtLoad.OnTimeline;
+            // Before anything of this load dates a row or reads the clock.
+            KrashPractice.RestoreEditorClock(HighLogic.LoadedScene, ReadLoadedFlightStateUTRaw());
             // The pre-rewind world capture lives for the restored-world load it was armed for
             // only; the removal guard names the last scene's vessels, and the ground-science
             // spawn links name the copies this save's spawns made, kept by every load of the same

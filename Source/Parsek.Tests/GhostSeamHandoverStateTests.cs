@@ -213,7 +213,7 @@ namespace Parsek.Tests
         // nozzle or engine edge re-bind starts it again; Carry = describes what is applied to the object; Written =
         // remembers the last write to the object or the air it was sized in, and the in-game cells
         // compare the object; BehindFlag = read only behind a flag that is reset, and compared there
-        // only while the flag is on; LogOnce = only words or a log line's timing; Redriven = what was
+        // only while the flag is on; LogOnce = only words, a log line's timing or an answer kept; Redriven = what was
         // last written for the lamp's level and the air, which the new piece's first frame writes
         // again (Waterfall installs only, which no seam lane flies); InGame = reset by a
         // Unity write, pinned by the in-game equality cells, which also compare every Built field.
@@ -230,7 +230,8 @@ namespace Parsek.Tests
             { typeof(HitchGhostInfo), "bend:InGame part:Built parentEnd:Built ends:Built rings:Built ringShares:Built otherEnd:Built" },
             { typeof(GhostDockedArms), "released:InGame links:InGame pieces:InGame placed:InGame" },
             { typeof(GhostDockedPiece), "partPids:InGame onPiece:InGame partPid:InGame onPid:InGame relPos:InGame relRot:InGame movePos:InGame moveRot:InGame part:InGame on:InGame members:InGame jointPos:InGame jointRot:InGame" },
-            { typeof(DeployableGhostInfo), "transitionActive:Reset transitionDurationSeconds:Reset transitionEventUT:Reset transitionStartUT:BehindFlag transitionStartFraction:BehindFlag transitionTargetFraction:BehindFlag clipLengthSeconds:Restored surfaceClipAngleDeg:Restored builtSurfaceDeployedRots:Reset builtSurfaceClipLengthSeconds:BehindFlag builtSurfaceClipAngleDeg:BehindFlag deployFraction:InGame currentDeployed:InGame breakSubtreeHidden:InGame partPersistentId:Built transforms:Built lookAtConstraints:Built colors:Built poseClip:Built poseClipStop:Built breakSubtreeRoot:Built extendMotionSeconds:Built retractMotionSeconds:Built surfaceComposition:Built snapsOnEvent:Built engineClip:Built engineClipModuleIndex:Built engineRunMask:Reset stowedObjects:Built stowedObjectsHidden:InGame spawnStowedObjectsHidden:Built clips:Built sharedPoses:Built moduleIndex:Built clipLayer:Built cargoBay:Built poseReleasedUT:Reset sharedTransforms:Built secondClip:Built firstClipSpan:Built secondClipSpan:Built startSeedSnaps:Built retractClipSeconds:Built startPoses:Built atStartPose:InGame notHeldOnLoad:Built lamps:Built" },
+            { typeof(DeployableGhostInfo), "transitionActive:Reset transitionDurationSeconds:Reset transitionEventUT:Reset transitionStartUT:BehindFlag transitionStartFraction:BehindFlag transitionTargetFraction:BehindFlag clipLengthSeconds:Restored surfaceClipAngleDeg:Restored builtSurfaceDeployedRots:Reset builtSurfaceClipLengthSeconds:BehindFlag builtSurfaceClipAngleDeg:BehindFlag deployFraction:InGame currentDeployed:InGame breakSubtreeHidden:InGame partPersistentId:Built transforms:Restored lookAtConstraints:Built colors:Restored poseClip:Built poseClipStop:Built breakSubtreeRoot:Built extendMotionSeconds:Restored retractMotionSeconds:Restored surfaceComposition:Built snapsOnEvent:Built engineClip:Built engineClipModuleIndex:Built engineRunMask:Reset stowedObjects:Built stowedObjectsHidden:InGame spawnStowedObjectsHidden:Built clips:Built sharedPoses:Built moduleIndex:Built clipLayer:Built cargoBay:Built poseReleasedUT:Reset sharedTransforms:Built secondClip:Built firstClipSpan:Built secondClipSpan:Built startSeedSnaps:Built retractClipSeconds:Built startPoses:Built atStartPose:InGame notHeldOnLoad:Built lamps:Restored limit:Built" },
+            { typeof(DeployLimitClip), "moved:Reset closedTime:Built resolveWhole:LogOnce wholeClip:LogOnce builtTransforms:BehindFlag builtColors:BehindFlag builtLamps:BehindFlag builtExtendMotionSeconds:BehindFlag builtRetractMotionSeconds:BehindFlag" },
             { typeof(WheelDamageGhostInfo), "damaged:InGame partPersistentId:Built damagedTransforms:Built undamagedTransforms:Built" },
             { typeof(GimbalGhostInfo), "currentDeflection:Reset lookAtDeflection:InGame partPersistentId:Built gimbalTransforms:Built neutralRotations:Built gimbalRangeDegrees:Built lookAtConstraints:Built" },
             { typeof(ControlSurfaceGhostInfo), "currentDeflection:Reset moduleIndex:Built partPersistentId:Built surfaceTransforms:Built neutralRotations:Built flap:Built rangeDegrees:Built ignorePitch:Built ignoreYaw:Built ignoreRoll:Built" },
@@ -328,6 +329,7 @@ namespace Parsek.Tests
             if (type.IsPrimitive) return Convert.ChangeType(7, type, System.Globalization.CultureInfo.InvariantCulture);
             if (type.IsArray) return Array.CreateInstance(type.GetElementType(), 1);
             if (type == typeof(Action<double>)) return new Action<double>(_ => { });
+            if (type == typeof(Func<List<DeployableTransformState>>)) return new Func<List<DeployableTransformState>>(() => null);
             if (type.IsGenericType && typeof(IEnumerable).IsAssignableFrom(type)) return Activator.CreateInstance(type);
             object boxed = FormatterServices.GetUninitializedObject(type);
             if (type.IsValueType)

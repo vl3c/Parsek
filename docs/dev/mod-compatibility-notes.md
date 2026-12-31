@@ -1308,7 +1308,7 @@ Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mod
 | USI Core, USI Tools, Community Resource Pack, Community Category Kit | 0.68M / 0.77M / 2.35M / 1.36M | Nothing to build; the test install `modded-usi` carries the first two. The Category Kit only adds editor categories |
 | Malemute Rover, Asteroid Recycling, Sounding Rockets, Nuclear Rockets (Orion, Medusa) | 0.20M / 0.33M / 0.11M / 0.19M | In PR 3945 on `modded-usi`; the pulse engines' blasts are drawn since (USI-PULSE-ENGINES-NO-BLASTS, `USI_PulseDrive` above). Asteroid Recycling's crew tank opens its hatch at an asteroid and saves no state for it: not drawn |
 | Konstruction | 0.48M, every MKS install included | Weld, arms, shipyard frames and the link of a ship to its shipyard built 2026-12-28 (lanes PP-147 to PP-149) |
-| MKS (Kolonization Systems) | 0.52M | Part motions built 2026-12-28 (lane PP-148). Its career, logistics and WOLF: limits for now |
+| MKS (Kolonization Systems) | 0.52M | Part motions built 2026-12-28 (lane PP-148). Colony rewards and WOLF payments count once since 2026-12-30. Its hire panel, its logistics and the ships WOLF takes: limits for now |
 | Life Support | 0.58M | Works with the stated limit. A kerbal frozen in its CryoTank stays aboard since 1.0.7 (`design-frozen-kerbals.md`) |
 | Alcubierre warp drive | 0.34M | Advised against |
 
@@ -1323,7 +1323,7 @@ Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mod
 
 **MKS.**
 - Parts. 26 configs fold out through `USIAnimation`, drills through stock animation groups, looks through Firespitter: all replayed. The Tundra habitation ring turns once it is out (`secondaryAnimationName`, a `DeployLoop` clip) and stops where it stands on the retract. The one tank that inflates with its fill (`USIAnimatedFuelTank`) follows the share of all its resources together, recorded in twentieths: 20 events for a tank flown dry. The mod stands the clip at the fill and never plays it, so the replay takes one second to each recorded fill, not the clip's own 42 s. A tank that empties by itself is no player action to the switch classifier.
-- Colony rewards and WOLF payments (`ModuleColonyRewards`, `RewardsManager`) are paid under stock's contract reward reason. Parsek keeps the money, as money the timeline has no row for, but cannot tell it was already paid: after a rewind the mod's own count is back too and can pay again. `ModMoneyScope`, built for ResearchBodies, is the model for a fix: small to medium, reputation would be new.
+- Colony rewards and WOLF payments (`ModuleColonyRewards`, `RewardsManager`) are paid under stock's contract reward reason, and after a rewind the mod's own count is back too and pays again. Counted once since 2026-12-30 (`Patches/UsiColonyPatches.cs`, unit tests, never flown). `CheckRewards` pays the sum of every `KolonizationEntry` of the planet: a row for each, in proportion. The mod keys an entry by `Vessel.id`, which is new for a ship Parsek puts back, so the old entry stays in the save with what it was owed at the rewind; its `LastUpdate` says by when that was earned. WOLF's four `RewardsManager` methods get the scope, not their callers: the callers also make the ship vanish (`Poof.GoPoof`), and stock takes reputation for its crew.
 - It replaces the Astronaut Complex hire panel. Its button calls `GetNewKerbal` and takes the money itself, never `KerbalRoster.HireApplicant`, so Parsek's checks and the hire row are skipped.
 - Its planetary, local and orbital logistics move resources between ships without docking, and stock kept per planet lives in the mod's scenario. They are no Parsek supply routes. After a rewind they start again from the old state, while the recorded flights stay.
 - WOLF turns ships into depots: the ship and its crew are taken out of the game, and crew flights set kerbals Missing and seat them elsewhere. To Parsek those kerbals are gone (the support for frozen kerbals does not cover them: they are aboard no ship).
@@ -1483,13 +1483,37 @@ Todos REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS, Seamless 1.4.0.0 (S
 
 All other camera moves stay.
 
-**When the mod changes.** The two methods and three fields are found by name at load. If one is gone: one warning per method, and the mod works as it does alone. If reading them throws: a warning, and the mod decides.
+**The map while its camera flies** (todo SEAMLESS-REPLAY-LINES-STAY-ON). On the way out of the Tracking Station the mod switches every `OrbitRendererBase` to draw nothing and hides the canvases, flies the camera, then holds a still picture up while the scene loads and lets it dissolve. Rule for the player: what the game's own lines do, the lines of the replays do. `Display/MapPictureHold.cs` reads the mod's `phase` once per frame (`Seamless.HidesMapLines`):
 
-**Log** (tag `Seamless`): `Seamless found: version=`, `Scene load goes through at once, without Seamless's camera move: dest= reason=`, `Ship switch reloads the flight, as without Seamless: targetPid=`; tag `SceneExit`: `Quit without saving held`.
+| The mod's phase | Parsek's flight paths, the replays' orbit lines and icons |
+| --- | --- |
+| Idle | as ever |
+| Depart, Capture, PendingLoad, Arrive, ArriveKsc | off |
+| Loading (the still picture is up) | as ever, behind the picture |
+| Reveal (it dissolves over the new scene) | in the Tracking Station they come in with it; in any other scene off until the mod is done |
+
+Asked at the three places that draw: the pass in `GhostTrajectoryPolylineRenderer` before the camera renders, `GhostOrbitLinePatch` and `GhostIconPlacementPass`. The plain markers Parsek paints over the screen need nothing: the mod blanks every OnGUI repaint while it hides the interface (`HarmonyHook.BeginGuiPostfix`). The walk that decides the lines runs on, so nothing has to be put back. `PlanetariumRig.Leave` in the mod restores the draw modes it changed; Parsek never writes them while the lines are off.
+
+**When the mod changes.** The two methods and three fields are found by name at load. If one is gone: one warning per method, and the mod works as it does alone. If reading them throws: a warning, and the mod decides, and the replays' lines stay on.
+
+**Log** (tag `Seamless`): `Seamless found: version=`, `Scene load goes through at once, without Seamless's camera move: dest= reason=`, `Ship switch reloads the flight, as without Seamless: targetPid=`; tag `SceneExit`: `Quit without saving held`; tag `GhostMap`: `Map lines off while another mod flies the camera: by= scene= legs= arcs= bridges=`, `Map lines no longer held off: frames= stockStillShown=` (the last must be 0).
 
 **Loads that need nothing.** Discard Re-Fly and Rewind to launch load the Space Center themselves and ask nothing on the way, so the mod may hold and repeat them. The far watch switches only to a loaded ship of its own, which the mod leaves to stock. The switch dialogs of the map open before any load; the answer then takes the reload of the table's last row.
 
-**Status:** xUnit-proven (`SeamlessPatchTests`, `NoSaveSceneExitTests`, `StockActionIntentLoadTieTests`); SML-1 to SML-5 on `modded-seamless` (SML-4: Discard Re-Fly; SML-5: far watch, Rewind to launch) and MRW-11 on steam-mirror flown green 2026-12-29.
+**Status:** xUnit-proven (`SeamlessPatchTests`, `NoSaveSceneExitTests`, `StockActionIntentLoadTieTests`); SML-1 to SML-5 on `modded-seamless` (SML-4: Discard Re-Fly; SML-5: far watch, Rewind to launch) and MRW-11 on steam-mirror flown green 2026-12-29; SML-6 (the map lines) 2026-12-30.
+
+## Loading Screen Manager - pictures and tips while the game starts
+Loading Screen Manager 1.2.8.3 (linuxgurugamer, after paulprogart, CC BY-NC-SA), read 2026-12-30 from its source; the DLL of its GitHub release decompiles to the same code. No code in Parsek names it.
+
+**What was read.** The mod is not a second Seamless. It has no Harmony patches and hooks no scene load. It runs in two places:
+- **The start.** Its startup addon replaces the lists `LoadingScreen.Instance.loaders` and `Screens` with one entry per picture, between stock's `GameDatabase` and its other loaders. Stock uses `LoadingScreen` only while the game starts (`GameDatabase` starts it, `PartLoader` reads its frame time; decompiled, KSP 1.12.5). The addon removes itself at the main menu.
+- **The main menu.** It turns the menu's web link into its settings entry and locks the menu's buttons while that window is open.
+
+**Why nothing had to be built.** The mask between two scenes is another stock class (`LoadingBufferMask`), which the mod leaves alone. Parsek adds no loader and reads none of the two lists. Its line on the main menu is appended to stock's version readout (`VersionReadout`), not to a button. While the main menu is up, the mod makes the window texture of `HighLogic.Skin` opaque, and it stays so for the session; Parsek's windows are drawn from `GUI.skin`.
+
+**With Seamless.** Seamless takes over scene loads, Loading Screen Manager the start; they share nothing.
+
+**Status:** read; lane LSM-1 on `modded-seamless`, green 2026-12-30 (`2026-12-30_2334`). The mod finished its picture list there: its own cfg read `displayTime = 1.68908763` afterwards, which it works out from the number of pictures.
 
 ## Haystack Continued - a ship list with its own Go and Terminate
 Todo HAYSTACK-LIST-SKIPS-THE-RULES, Haystack Continued 0.5.7.7 (linuxgurugamer, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code.
@@ -1513,7 +1537,7 @@ Todo HAYSTACK-LIST-SKIPS-THE-RULES, Haystack Continued 0.5.7.7 (linuxgurugamer, 
 ## Tracking Station Evolved - its own list in the Tracking Station
 Tracking Station Evolved 1.0.9.2 (linuxgurugamer, after DMagic's Better Tracking, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code. No code in Parsek names it.
 
-**Why nothing had to be built.** The mod hides stock's list and builds its own from stock's rows, two frames after `SpaceTracking.buildVesselsList`, and its clicks go through stock's row and stock's buttons. So a replay's row, its absence between two runs of a loop, its popup, and the holds on Fly, Recover and Terminate arrive in the mod's list by themselves.
+**Why nothing had to be built.** The mod hides stock's list and builds its own from stock's rows, two frames after `SpaceTracking.buildVesselsList`, and its clicks go through stock's row and stock's buttons. So a replay's row, its absence between two runs of a loop, the click that focuses it, and the holds on Fly, Recover and Terminate arrive in the mod's list by themselves.
 
 **The two frames of a rebuild (the mod's own, with or without Parsek).** Stock destroys its old rows at once and the mod makes its new ones two frames later. In between the mod's rows are blank and a click on one does nothing, with no error. Parsek has the list rebuilt only when a replay enters or leaves it: measured, once in a loop run of 20 s, with one blank frame in 1239. Leaving the Tracking Station inside those two frames logs one `NullReferenceException` from the mod's `WidgetListReset`, whose list is gone; the scene is closing and the next visit makes a new list, so nothing follows from it.
 
@@ -1534,10 +1558,28 @@ Todo KAC-JUMP-TO-SHIP-SKIPS-GATES, Kerbal Alarm Clock 3.14.2.7 (linuxgurugamer, 
 
 **Status:** xUnit-proven (`KerbalAlarmClockSwitchPatchTests`), in-game cell `KerbalAlarmClockSwitch` (1, FLIGHT, skips without the mod); lane KAC-1 on `modded-parts`, live-proven `2026-12-28_1518`.
 
+## Kerbal Alarm Clock - its alarms
+Todo DESIGN-REVIEW-2026-12-23 (X1-G3, X1-G4), Kerbal Alarm Clock 3.14.2.7, read 2026-12-30 from its source and its release DLL. The owner's rules of 2026-12-29 for the stock alarms (flight recorder design 14.1 and 14.6.1) hold for the mod's.
+
+**The mod's list.** One static `List<KACAlarm>` (`KerbalAlarmClock.alarms`) for every scene, saved by the scenario module `KerbalAlarmClockScenario` (`KACAlarmListStorage` / `list` / one node for each alarm). An alarm has an id of its own, names its ship by `Vessel.id` (a crew alarm keeps the kerbal's name in that field), and rings once: `Triggered`, then `Actioned`. It stops the warp or pauses the game by its `Actions.Warp`.
+
+**What Parsek does** (`KerbalAlarmClockAlarms`, everything by name).
+- A time jump reads the list beside stock's. An alarm set by the real clock (`EarthTime`) has no game time and is left out.
+- The three time-travel loads have the live module save itself, and merge that into the loaded game's node: the save's alarms first, one in both as it is now, the live ones after. One whose time is ahead of the landing is armed again.
+- The mod deletes a contract alarm whose contract is not in the game (`MonitorContracts`, on by default), also when the timeline brings the contract back later. The merge writes such an alarm as `Raw` with its contract id kept; once a second the hosts look, and it is a `Contract` alarm again when the contract is in the mod's own list.
+- When a repeating alarm rings, the mod adds a copy at the next time (`CreateAlarmRepeats`). A copy whose original rings again after the rewind is left out, else the two would go on side by side and double at each rewind. So is the next window of a repeating transfer alarm: the mod looks for one at the window's own time, but stores it a margin earlier, so with a margin it never finds it. The Ap and Pe alarms of a ship all stay, and only the last keeps `RepeatAlarm`: the mod makes the next one only while the ship is in the world, which after a rewind may be later than the first ones ring.
+- A ship Parsek put back has a new `Vessel.id`. Its alarm is pointed at it by the same once-a-second look, through `SpawnIdentityMap`.
+
+**When the mod changes.** One warning; its alarms stop no jump, and after a rewind they are those of the save, as before.
+
+**Log** (tag `Alarms`): `live Kerbal Alarm Clock alarms captured:`, `Kerbal Alarm Clock alarms merged: total= saveOnly= both= nowOnly= armedAgain= shipChanged= onContract= repeatsLeftOut= repeatsHandedOn=`, `Kerbal Alarm Clock alarm points at its ship again:`, `... is on its contract again:`. In `[JumpAlarm]` lines its alarms have the id `kac-<id>`.
+
+**Status:** xUnit-proven (`KerbalAlarmClockAlarmsTests`), in-game cell `KerbalAlarmClockJump` (1, SPACECENTER, skips without the mod); lane KAC-2 on `modded-parts`, PASS on its first flight (`2026-12-30_2151`). Unit tests only: contract, repeating and replay-ship alarms, Re-Fly and Discard Re-fly.
+
 ## Flight and cockpit mods read on 2026-12-28
 Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.
 
-- **Kerbal Alarm Clock 3.14.2.7.** Alarms live in the mod's own scenario module, so after a rewind they are those of the save it goes back to, and later ones ring again. A ringing alarm drops the time warp, which a replay and a rewatch jump already allow for. Its Jump to Ship button was the one gap, see the section above.
+- **Kerbal Alarm Clock 3.14.2.7.** Alarms live in the mod's own scenario module; since 2026-12-30 a rewind keeps them all, see the section above. A ringing alarm drops the time warp, which a replay and a rewatch jump already allow for. Its Jump to Ship button was a gap, see its section above.
 - **Kerbal Joint Reinforcement, Continued 3.9.1.0 and Next 4.2.28.** Both add joints between the parts of loaded ships and write nothing to the save. Replays have no parts and get none. An added joint that breaks reaches stock's `PartJoint.OnJointBreak` on the same part, which takes the part off, so the break Parsek records is a real one. For the first moments after a ship loads its parts are held unbreakable. Nothing to build.
 - **Docking Port Alignment Indicator 6.13.1.0.** Reads the target and the active ship's ports, never switches ships, and saves only the port's name with the part. It lists ports of loaded ships only, so a replay on the map is a target without ports. Nothing to build.
 - **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to a seat in another part is put back in his own when stock's Transfer would refuse him (`CrewFreeIvaSeatPatch`, log tag `ModCrew`: `FreeIva found: version=`; todo FREEIVA-SEAT-MOVES-A-HELD-KERBAL; in-game cell `FreeIvaSeat`, lane CRM-1 on `modded-parts`, green 2026-12-29). FreeIva's release has every name its source has at that tag, and no network, process or native calls; it was not built and compared.

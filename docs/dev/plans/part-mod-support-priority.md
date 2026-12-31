@@ -250,7 +250,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | Mods | CKAN downloads | Guess |
 | --- | --- | --- |
 | Kerbal Engineer Redux | 1.94M | DONE 2026-12-25, see below the table |
-| Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | READ 2026-12-28 (compatibility notes, "Flight and cockpit mods read on 2026-12-28"). Alarm Clock's Jump to Ship button takes the switch rules since 2026-12-28 (todo KAC-JUMP-TO-SHIP-SKIPS-GATES, install `modded-parts`, lane KAC-1); the cockpit hatches are fixed; nothing else to build. In the cabin view of a watched ship the screens of RasterPropMonitor and FreeIva stay blank |
+| Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | READ 2026-12-28 (compatibility notes, "Flight and cockpit mods read on 2026-12-28"). Alarm Clock's Jump to Ship button takes the switch rules since 2026-12-28 (todo KAC-JUMP-TO-SHIP-SKIPS-GATES, install `modded-parts`, lane KAC-1), and its alarms follow the rules of the stock ones since 2026-12-30 (lane KAC-2); the cockpit hatches are fixed; nothing else to build. In the cabin view of a watched ship the screens of RasterPropMonitor and FreeIva stay blank |
 | Engine Lighting Relit, Aviation Lights, Surface Mounted Lights | not looked up | BUILT 2026-12-28 on the owner's go (todo MOD-LIGHTS-ON-REPLAYS, install `modded-lights`, lane PP-123; what replays and the gaps: compatibility notes, "Aviation Lights and Surface Mounted Lights" and "Engine Lighting Relit") |
 | Crew Light | not looked up | READ 2026-12-28 (compatibility notes, "Crew Light"). It switches stock lights, which Parsek records; nothing to build for the mod |
 | Pathfinder, Mk-33, MOLE, Psi Wedge | 0.02M to 0.08M | READ 2026-12-28 (compatibility notes, "Mk-33, MOLE, Pathfinder and the Wild Blue plugins"). Owner's go of 2026-12-28: everything, the career part first. Both parts BUILT 2026-12-28: laboratory science counted once after a rewind and none for a time jump (lane WBI-1), and the looks (todo WILD-BLUE-LOOKS-ON-REPLAYS, installs `modded-wildblue` and `modded-lights`, lanes PP-152 to PP-155). Psi Wedge is not on a test install |
@@ -282,6 +282,9 @@ Haystack Continued and Tracking Station Evolved (owner's go 2026-12-28): Haystac
 Terminate follow the Tracking Station's rules since that day (todo HAYSTACK-LIST-SKIPS-THE-RULES, lane
 PP-132); Tracking Station Evolved needed no code (lane PP-133). Both on `modded-parts`, green
 2026-12-28.
+
+Loading Screen Manager (owner's go 2026-12-30), on no list: its source was read that day, it needed no
+code (install `modded-seamless`, lane LSM-1).
 
 ### Far Future Technologies (Nertea)
 
