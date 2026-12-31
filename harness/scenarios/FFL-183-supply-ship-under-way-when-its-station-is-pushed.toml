@@ -3,7 +3,7 @@ id = "FFL-183-supply-ship-under-way-when-its-station-is-pushed"
 # =====================================================================================
 # A SUPPLY SHIP IS ON ITS WAY TO THE MUN WHEN THE PLAYER PUSHES THE STATION IT FLIES TO: ALSO AFTER A SAVE AND A LOAD IT ARRIVES AT
 # ITS OWN TIME, DOCKS AT THE REAL STATION AND DELIVERS ONCE. THE LAUNCHES AFTER IT ARE TIMED BY THE STATION AS IT ORBITS NOW.
-# AUTHORED 2026-12-31, never flown. Flown dry by `RouteTimelineLaneTests`.
+# AUTHORED 2026-12-31, first flight `2026-12-31_0234` green. Flown dry by `RouteTimelineLaneTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md, "The limit" and section 6): a push of up to 5 m/s stops no route. A ship under way
 # flies on where it left for and goes over to the real station as it docks. A save keeps the run under way, and the load goes

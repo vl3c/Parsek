@@ -3,7 +3,7 @@ id = "FFL-182-loop-ship-under-way-when-its-station-is-pushed"
 # =====================================================================================
 # A LOOPED SHIP IS ON ITS WAY TO THE MUN WHEN THE PLAYER PUSHES THE STATION IT FLIES TO: IT STAYS WHERE IT IS DRAWN, ALSO AFTER A
 # SAVE AND A LOAD, DOCKS WHERE IT LEFT FOR, AND THE NEXT LAUNCH FLIES TO THE STATION AS IT ORBITS NOW.
-# AUTHORED 2026-12-31, never flown. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-31. Flown dry by `ReplayLaneSpecTests`. First flight `2026-12-31_0223` INVALID before the push: see the warp to launch 1.
 #
 # RULES (docs/dev/route-and-loop-rules.md, "The limit" and section 6): a push of up to 5 m/s stops no loop. A ship under way
 # flies on where it left for; a station that is more than 1 km from there by the end of the run is docked with as a ghost.
@@ -59,16 +59,14 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "ec2943631efa4b6eb9285ca25c865393", loop = "true" }, label = "mc", expect = "OK" },
-  { cmd = "StartLoopPlayback", args = { tree = "ec2943631efa4b6eb9285ca25c865393" }, label = "s0", expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+80}", maxRate = "10" }, expect = "OK", budget = 120 },
-  { cmd = "StartLoopPlayback", args = { tree = "ec2943631efa4b6eb9285ca25c865393" }, label = "s1", expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+18000}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  # Launch 1 is reached by warp: a jump of the clock breaks the wheels of the rover on the pad, and only physics warp is left.
+  { cmd = "WarpToUT", args = { ut = "173460.84", maxRate = "1000" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+18010}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "173470.84", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "MissionMark", args = { label = "ffl182-push" }, expect = "OK" },
   { cmd = "SetVesselOrbit", args = { pid = "2710512000", op = "shift", dSma = "3000", dInc = "0.4" }, label = "p", expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+18025}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "173485.84", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "MissionMark", args = { label = "ffl182-pushed" }, expect = "OK" },
   { cmd = "SaveGame", args = { name = "ffl182-on-the-way" }, expect = "OK", budget = 120 },
@@ -76,15 +74,15 @@ steps = [
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "ffl182-loaded" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+26735}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "182195.84", maxRate = "1000" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "start", tree = "ec2943631efa4b6eb9285ca25c865393", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+26802}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "182262.84", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl182-docked" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+27382}", maxRate = "50" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+27415}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "182842.84", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "182875.84", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl182-left" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+27500}", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "182960.84", maxRate = "100" }, expect = "OK", budget = 120 },
   { cmd = "StartLoopPlayback", args = { tree = "ec2943631efa4b6eb9285ca25c865393" }, label = "s2", expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "ffl182-next" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },

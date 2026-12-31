@@ -144,6 +144,14 @@ Whole step at 64 ghosts 25.2 to 13.3 ms, the frame 37.6 to 24.6 ms.
 - How often: a booster of a flight to a station is down after about 25 minutes and the test routes leave 40 minutes or more apart, so rarely; a stage dropped on the way to the Mun can meet it (7 h run, launches 7.9 h apart). Not flown.
 - Ruling (owner, 2026-12-30 20:15): "we don't care about what debris does". The next ship does not wait for dropped stages; nothing to build.
 
+## JUMP-BREAKS-ROVER-WHEELS: after a jump of the clock with a rover active, its wheels throw errors on every step and only physics warp is left [FOUND 2026-12-31 by lane FFL-182, run `2026-12-31_0223`; time jumps, medium; OPEN]
+
+- Seen: the active ship was a rover on the pad. `StartLoopPlayback` jumped the clock by 523 s, the way a player's warp-to buttons do (`TimeJumpManager`). "Took vessel off rails" is logged for the rover, and from the next lines on `VPWheelCollider` throws a NullReferenceException on every step, over 230,000 in 9 minutes. After that the game offered no rails warp: a warp for 1000x ran at 4x (`stockMode=LOW`) until it timed out.
+- Known before as V23M-FORWARD-JUMP-PACKS-LANDED-WHEELS (`done/todo-and-known-bugs-v11.md`), closed 2026-11-07 as noise of stock wheels: "no player harm is known". The lost rails warp is harm. A save and a load should cure it (not tried).
+- Not every lane has it: FFL-97 throws the same errors after its first jump but only warps 12 s after it. FFL-44, FFL-171, FFL-187 and LSD-24 sit in a station and have none.
+- A guess, not checked: the jump calls `Vessel.GoOnRails()` and `GoOffRails()` in one frame, while stock leaves frames between them, so the wheels are switched off before they have finished switching on. Look first at whether the rover comes back when the two are some physics steps apart.
+- FFL-182 now warps to its launch instead. Size: S once the cause is known.
+
 ## PUSHED-STATION-LONG-STAYS: what is left where a pushed station gained time over a long stay [FOUND 2026-12-29 on computed flights while building review item S8-G6; the ruling itself BUILT 2026-12-30; loops and supply routes, low; OPEN]
 
 - Built 2026-12-30, with the rest of the ruling of 12-29 (`route-and-loop-rules.md`, "The limit"): a station is followed beyond 5 m/s while the ship's last coast reaches it for at most 100 m/s (`StationReach`), every dock of a flight gets an aimed coast, a ship that no coast brings to its station, or from it back to its own path, slides over within minutes, and the paused message says how far the ship can follow. A route also holds when its start station is out of reach only where the ship comes back to it (it launched once in 140 years: Kerbin station, Minmus base and back at 20 m/s). Lanes FFL-166 (route) and FFL-167 (loop).
