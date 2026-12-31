@@ -190,7 +190,7 @@ namespace Parsek
                 && !TryReadClock(unit, cycle, launchUT, stand.AfterUT = untilUT, out stand.Offset))
                 return false;
             stand.EndLeadSeconds = leadSeconds + stand.Offset - offset;
-            return stand.Offset - offset > PathCrossOver.ShortestSeconds;
+            return stand.Offset > offset;
         }
 
         /// <summary>Whether the ship is still on the orbit it is on now where the recorded time stands, with no samples drawn between,
@@ -200,11 +200,13 @@ namespace Parsek
         {
             wholeLaps = false;
             List<OrbitSegment> orbits = now.Orbits;
+            string body = now.BodyName;
             bool At(double ut, out TwoBodyOrbit orbit)
             {
                 orbit = default(TwoBodyOrbit);
                 foreach (OrbitSegment s in orbits)
-                    if (ut >= s.startUT && ut <= s.endUT && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s, mu, out orbit))
+                    if (ut >= s.startUT && ut <= s.endUT && string.Equals(s.bodyName, body, StringComparison.Ordinal)
+                        && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s, mu, out orbit))
                         return true;
                 return false;
             }

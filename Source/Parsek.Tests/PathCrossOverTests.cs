@@ -71,6 +71,11 @@ namespace Parsek.Tests
                 Assert.InRange((At(over, ut, 0.0) - 2.0 * At(over, ut + 1.0, 0.0) + At(over, ut + 2.0, 0.0)).magnitude, 0.0, 200.0);
         }
 
+        // catches: laps through the ground or the air for a ship that was drawn well above its new path.
+        [Fact]
+        public void AWaitBesideThePathThatWouldComeTooLow_IsRefused()
+            => Assert.Null(PathCrossOver.TryMake(WaitsForLaps(new List<OrbitSegment> { Orbit(1000.0, 4000.0) }, 0.0, 1.05), out _));
+
         [Fact]
         public void AWaitOfWholeLaps_IsTheSameFromTheSave()
         {
@@ -90,11 +95,16 @@ namespace Parsek.Tests
         public void ABurnOrAStretchOfSamplesBeforeTheWait_IsNotOneOrbit()
         {
             bool OneOrbit(double leadAtTheEnd, out bool wholeLaps, params OrbitSegment[] orbits) => BesideStationPaths.IsOnOneOrbit(
-                new GhostMapPresence.DrawnShip { HeadUT = From, Orbits = new List<OrbitSegment>(orbits) }, Mu, Stands, leadAtTheEnd, out wholeLaps);
+                new GhostMapPresence.DrawnShip { BodyName = "Kerbin", HeadUT = From, Orbits = new List<OrbitSegment>(orbits) }, Mu, Stands, leadAtTheEnd, out wholeLaps);
 
             Assert.True(OneOrbit(2.0 * Lap, out bool laps, Orbit(1000.0, 4000.0)));
             Assert.True(laps);
             Assert.True(OneOrbit(0.4 * Lap, out laps, Orbit(1000.0, 1500.0), Orbit(1500.0, 4000.0)));
+            Assert.False(laps);
+            // At the edge of a planet's reach the orbits round two bodies share an instant.
+            OrbitSegment round = Orbit(Stands, 4000.0, 0.9 * Axis);
+            round.bodyName = "Mun";
+            Assert.True(OneOrbit(0.4 * Lap, out laps, round, Orbit(1000.0, Stands)));
             Assert.False(laps);
             Assert.False(OneOrbit(2.0 * Lap, out _, Orbit(1000.0, 1500.0), Orbit(1530.0, 4000.0)));
             Assert.False(OneOrbit(2.0 * Lap, out _, Orbit(1000.0, 1500.0), Orbit(1500.0, 4000.0, 1.01 * Axis)));

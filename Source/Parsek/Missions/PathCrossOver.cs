@@ -132,8 +132,10 @@ namespace Parsek
             };
         }
 
-        // A share of the distance to the middle of the body: an orbit as long as the ship's own that is farther off dips too low.
+        // A share of the distance to the middle of the body.
         private const double MostAsideShare = 0.1;
+        // An orbit as long as the ship's own, from a place above or below it, comes lower somewhere: by this share of its lowest height.
+        private const double MostLowerShare = 0.1;
         // The recorded time stands at the very instant, so the orbit it waits on ends a moment after it.
         private const double PastTheStandSeconds = 2e-6;
 
@@ -149,20 +151,23 @@ namespace Parsek
                 || !TwoBodyOrbit.TryCreate(
                     ask.Drawn, TrajectoryMath.AxisTurn.Shortest(now, ask.Drawn).Rotate(speed).normalized * Math.Sqrt(squared), mu, onUT, out TwoBodyOrbit beside))
                 return null;
+            OrbitSegment waitsOn = BallisticExtrapolator.CreateSegmentStoredFrame(beside, ask.Body.BodyName, Math.Min(segment.startUT, ask.FromUT), standsUT);
+            double lowest = segment.semiMajorAxis * (1.0 - segment.eccentricity);
+            if (!(waitsOn.semiMajorAxis * (1.0 - waitsOn.eccentricity) >= lowest - MostLowerShare * Math.Max(0.0, lowest - ask.Body.Radius)))
+                return null;
             var after = new Ask
             {
                 Orbits = ask.Orbits, Body = ask.Body, FromUT = standsUT, UntilUT = ask.UntilUT,
                 Now = orbit.GetPositionAtUT(standsUT), Drawn = beside.GetPositionAtUT(standsUT),
             };
-            double startUT = Math.Min(segment.startUT, ask.FromUT);
-            var over = new PathCrossOver(after, startUT, toldUT, toldPlace, toldSpeed) { asked = ask };
+            var over = new PathCrossOver(after, waitsOn.startUT, toldUT, toldPlace, toldSpeed) { asked = ask };
             var sorted = new List<OrbitSegment>(ask.Orbits);
             sorted.SortCounted((x, y) => x.startUT.CompareTo(y.startUT));
             List<OrbitSegment> arcs = StationApproachCoast.SlideArcs(sorted, standsUT, ask.UntilUT, ask.Body.BodyName, mu, over.Moved);
             reason = arcs == null ? "no arcs between its places" : null;
             if (arcs == null)
                 return null;
-            arcs.Insert(0, BallisticExtrapolator.CreateSegmentStoredFrame(beside, ask.Body.BodyName, startUT, standsUT));
+            arcs.Insert(0, waitsOn);
             over.arcs = arcs;
             return over;
         }
