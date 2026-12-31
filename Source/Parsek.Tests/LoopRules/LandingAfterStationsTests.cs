@@ -111,7 +111,7 @@ namespace Parsek.Tests.LoopRules
             LoopFlight At(double updateUT, double loadUT)
             {
                 l.Mission.LoopRules107FromUT = updateUT;
-                LoopFlight again = l.Reload(loadUT);
+                LoopFlight again = l.Reload(loadUT, savedByThisBuild: false);
                 Assert.True(again.Refusal == null, again.Refusal);
                 return again;
             }
@@ -145,7 +145,7 @@ namespace Parsek.Tests.LoopRules
             LoopFlight At(double updateUT, double loadUT)
             {
                 l.Mission.LoopRules107FromUT = updateUT;
-                LoopFlight again = l.Reload(loadUT);
+                LoopFlight again = l.Reload(loadUT, savedByThisBuild: false);
                 Assert.True(again.Refusal == null, again.Refusal);
                 return again;
             }
