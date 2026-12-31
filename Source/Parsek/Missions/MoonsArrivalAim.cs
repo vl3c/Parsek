@@ -282,6 +282,8 @@ namespace Parsek
                     yield return stay.StayOrbit.HasValue ? 1.0 : 0.0;
                     yield return dockedRoomSeconds;
                 }
+                foreach (double number in KeptNumbers())
+                    yield return number;
             }
         }
 
@@ -342,7 +344,7 @@ namespace Parsek
                 return known;
             if (windows.Count >= WindowsKept)
                 windows.Clear();
-            var found = new Window(this, arrivalShiftSeconds, MeetingsIn(arrivalShiftSeconds));
+            var found = new Window(this, arrivalShiftSeconds, WithTheShipUnderWay(arrivalShiftSeconds, MeetingsIn(arrivalShiftSeconds)));
             return windows[arrivalShiftSeconds] = found;
         }
 

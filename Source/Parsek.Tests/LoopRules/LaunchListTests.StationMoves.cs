@@ -231,6 +231,72 @@ namespace Parsek.Tests.LoopRules
                 }
             });
 
+        // catches: a loop or route with several ships under way at once told with one of them on its new waits or path while its owner
+        // sees it keep the waits it left with (main's PR 4194), or gone from the list with the push.
+        [Theory]
+        [InlineData("kerbin-ground-laythe-tylo-stations", true, 0.5, 0.5)]
+        [InlineData("kerbin-ground-laythe-tylo-stations", false, 0.7, 0.5)]
+        // The loop has one ship more from then on.
+        [InlineData("kerbin-ground-laythe-tylo-stations", false, 0.7, 2.0)]
+        [InlineData("kerbin-ground-laythe-tylo-stations", true, 0.7, 2.0)]
+        [InlineData("kerbin-ground-laythe-vall-tylo-stations", true, 0.7, 0.5)]
+        [InlineData("kerbin-ground-laythe-vall-tylo-stations", false, 0.5, 2.0)]
+        public void WhenItsStationsArePushed_ARivalSeesEveryShipUnderWay_WhereItsOwnerDoes(string name, bool route, double part, double metersPerSecond)
+            => InASave(name, () =>
+            {
+                asRoute = route;
+                if (route)
+                    FlyRoute(name);
+                else
+                    Fly(name);
+                Share(flight.NowUT);
+                Assert.True(rows.Count > 1, "one ship");
+                // Late enough that each ship of it has left.
+                StandingLoop last = rows.OrderBy(r => r.Launches[0].UT).Last();
+                double left = last.Launches[0].UT;
+                Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(UnitOf(last.Number), left + 1.0, out _, out double endUT));
+                double now = left + part * (endUT - left);
+                Build(now);
+                Share(now);
+                foreach (uint pid in world.StationPids.Where(p => !world.StationOnSurface(p)).ToList())
+                    world.BurnStation(pid, now, metersPerSecond, 0.0, 0.0);
+                Build(now);
+                Share(now + 1.0);
+                Assert.DoesNotContain(log, l => l.Contains("launch left out") || l.Contains("loop not shared"));
+                List<StandingLoop> loops = ThroughAFile(out _).Where(r => !r.UntilUT.HasValue).ToList();
+                PlannedLoops.Units.Ships.TryGet(UnitOf(0).OwnerIndex, out GhostPlaybackLogic.FlightShips several);
+                Assert.Equal(Enumerable.Range(0, several.Count), loops.Select(l => l.Number).OrderBy(n => n));
+                alsoAt.AddRange(Enumerable.Range(0, 20).Select(k => now + 1.3 + 50.0 * k));
+                var flown = new Dictionary<string, RivalFlight>();
+                int underWay = 0;
+                foreach (StandingLoop loop in loops)
+                {
+                    if (GhostPlaybackLogic.TryGetRunUnderWay(UnitOf(loop.Number).At(now + 1.0), now + 1.0, out double at, out _))
+                    {
+                        underWay++;
+                        Assert.Contains(loop.Launches, l => System.Math.Abs(l.UT - at) < 60.0);
+                        loop.Launches.RemoveAll(l => l.UT < at - 60.0);
+                    }
+                    var drawn = new Drawn();
+                    FlyBeside(name, loop, flown, drawn);
+                    output.WriteLine(name + " " + route + " " + metersPerSecond + " ship " + loop.Number + " launches=" + loop.Launches.Count + " places=" + drawn.Places + " worst=" + drawn.Worst + " onMap=" + drawn.WorstOnMap + " (" + drawn.WhereOnMap + ") " + drawn.Where);
+                    // Its owner's ship is on the straight line between two samples 2 s apart, round Tylo 2.5 m inside its orbit.
+                    Assert.True(drawn.Worst <= 5.0 && drawn.WorstOnMap <= WithinOnMap(name), "ship " + loop.Number + ": " + drawn.Worst + " m at " + drawn.Where + ", on the map " + drawn.WorstOnMap);
+                }
+                Assert.True(underWay > 1, "only " + underWay + " under way");
+
+                void Build(double ut)
+                {
+                    if (route)
+                        BuildAt(ut);
+                    else
+                    {
+                        world.ClockUT = ut;
+                        At(Set(), ut);
+                    }
+                }
+            });
+
         // catches: the same ship where it was recorded in samples, at normal speed: on its new path at once there and back on the way over.
         [Theory]
         [InlineData("kerbin-ground-station", false, 0.5)]

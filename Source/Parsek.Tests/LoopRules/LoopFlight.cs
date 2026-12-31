@@ -331,6 +331,14 @@ namespace Parsek.Tests.LoopRules
         /// among them.</summary>
         internal IEnumerable<int> Members => Unit.MemberIndices.Concat(Unit.Parted.SelectMany(u => u.MemberIndices));
 
+        /// <summary>Plays a unit of a later build, with the ways to and from its stations that build worked out.</summary>
+        internal void SetUnit(GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet built)
+        {
+            besideStations = built.BesideStations;
+            waysOut = built.WaysOut;
+            SetUnit(unit);
+        }
+
         internal GhostPlaybackLogic.LoopUnit UnitOf(int member)
             => Units.TryGetUnitForMember(member, out GhostPlaybackLogic.LoopUnit of) ? of : Unit;
 

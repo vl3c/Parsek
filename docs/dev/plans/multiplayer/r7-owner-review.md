@@ -845,6 +845,8 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   `RACE-63` is made to show it in the game (made-up flight of `FFL-187`, 327 m); green in KSP (run 2026-12-31_0601).
 - *A ship that waits at each stop round one moon* (main's PR 4197, 2026-12-31): nothing new is told, a launch is looked at through the own game's drawing code whatever planned it. `LaunchListTests` holds the eight new made-up flights to
   the owner's view, as loops and as routes, five of them also with their stations pushed while the ship is docked or on its way.
+- *Several ships under way when a station is pushed* (main's PR 4194, 2026-12-31): each keeps the waits it left with, and a hard push may add a ship. A rival sees every ship of the flights to two and three
+  stations round Jool's moons where its owner does; right after an undock up to 3.2 m beside it, because the owner's ship is drawn on the straight line between samples 2 s apart and the rival's on the orbit.
 - *A ship that leaves a pushed station after a long stay* (main's PR 4190, 2026-12-31): the station may stand anywhere on its orbit by then, and the own ship slides back to its own path the way round it began, or circles beside it first.
   The way round is not told: the rival's game works it out from the two orbits of the station that are told (`Trajectory/StationWayRound.cs`, the own game's class). The waiting aside is told as `circlesAside` in a `BESIDE`
   (`Core/StationAside.cs`, shared by both games), one `BESIDE` for the way there and one for the way back, which also carries what a way down moves that path by. Untold, a rival saw the ship up to 1,490 km off for the 20 seconds of a burn, and
