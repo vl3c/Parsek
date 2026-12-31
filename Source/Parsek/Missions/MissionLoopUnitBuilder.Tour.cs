@@ -61,7 +61,7 @@ namespace Parsek
                         RotationsOf(of), lapsAsFlown, limits)
                 : MissionTour.Read(ships, of.Committed, of.MemberWindowByIndex, of.Bodies as ITourBodies, of.SpanStartUT, of.SpanEndUT, out why, stations,
                     RotationsOf(of),
-                    keepsFarBurns, meetsMoonsBesideTheGround, lapsAsFlown, limits, waitsAtAMoonOfHome);
+                    keepsFarBurns, meetsMoonsBesideTheGround, lapsAsFlown, limits, waitsAtAMoonOfHome, of.Settings.FliesWithTheShipThatGoesOn);
             MissionTour tour = Read(request, request.Settings.KeepsFarBurns, request.Settings.MeetsMoonsBesideTheGround, request.Settings.CountsLapsAsFlown, request.Limits, request.Settings.WaitsAtAMoonOfHome, out string reason);
             if (tour == null)
                 return reason;

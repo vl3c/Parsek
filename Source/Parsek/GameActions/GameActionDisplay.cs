@@ -198,6 +198,9 @@ namespace Parsek
                 case GameActionType.VesselDestroyed:
                     return "Vessel destroyed: " + ResolveRecoveredVesselDisplayName(action);
 
+                case GameActionType.VesselDamaged:
+                    return "Vessel damaged: " + ResolveRecoveredVesselDisplayName(action);
+
                 case GameActionType.MilestoneKindAchieved:
                     return "Milestone " + (action.MilestoneKind ?? "unknown") + ": " +
                         (action.MilestoneId ?? "unknown");
@@ -619,13 +622,15 @@ namespace Parsek
         /// <see cref="GameAction.RecoveredVesselName"/>, else <c>"unknown"</c>. The stored value
         /// is never rewritten (design-vessel-and-mission-names.md 7.11), so a cache that bakes
         /// this text keys on <see cref="DisplayNames.Version"/>. A
-        /// <see cref="GameActionType.VesselDestroyed"/> row's ship is its
+        /// <see cref="GameActionType.VesselDestroyed"/> or
+        /// <see cref="GameActionType.VesselDamaged"/> row's ship is its
         /// <see cref="GameAction.LostRecordingId"/>'s.
         /// </summary>
         internal static string ResolveRecoveredVesselDisplayName(GameAction action)
         {
             if (action == null) return "unknown";
             string ownerId = action.Type == GameActionType.VesselDestroyed
+                || action.Type == GameActionType.VesselDamaged
                 ? action.LostRecordingId : action.RecordingId;
             Recording owner = string.IsNullOrEmpty(ownerId)
                 ? null

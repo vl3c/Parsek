@@ -23,6 +23,9 @@ namespace Parsek
             LandingAfterLaps landing = schedule.Landing;
             if (landing?.Wait != null)
                 Add(landing.Wait.HoldUT, landing.Lander, landing.Wait.BodyName);
+            if (schedule.LadderGrid is TurnedStationsLaunch stations)
+                foreach (KeyValuePair<LandingWait, uint> down in stations.WaysDown)
+                    Add(down.Key.HoldUT, down.Value, down.Key.BodyName);
             if (schedule.LadderGrid is LowOrbitMeeting meeting)
                 foreach (LowOrbitWait wait in meeting.LowOrbitWaits)
                     if (wait != null && wait.LeavesBesideItsPlace)

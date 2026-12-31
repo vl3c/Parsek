@@ -2018,7 +2018,8 @@ namespace Parsek
         /// carries it (<see cref="TryDecideSuccessorTookOverPastEnd"/> over the committed store, and
         /// <see cref="TryDecideGhostChainTookOverPastEnd"/> over the ghost chains)
         /// or once the player removed it
-        /// (<see cref="TryDecideVesselRemovedPastEnd"/> over the effective ledger).
+        /// (<see cref="TryDecideVesselRemovedPastEnd"/> over the effective ledger). A ship another
+        /// flight only damaged is not gone: it stands there, so its map vessel stays until the real one.
         /// </summary>
         internal static bool TryDecideVesselGonePastEnd(
             Recording rec, double sampleUT, out string reason, out string detail)

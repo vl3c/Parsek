@@ -11,8 +11,9 @@ namespace Parsek
     /// The one place that deletes Parsek's own files under <c>Parsek/Recordings</c>,
     /// <c>Parsek/RewindPoints</c> and <c>Parsek/Saves</c> (design-load-restores-the-save.md 4.5).
     /// A file is kept while any save file in the save folder (its <c>*.sfs</c>,
-    /// <c>Backup/*.sfs</c> and the lost switch link repair's copies in
-    /// <c>Parsek/Backups/pre-switch-link-repair/*.sfs</c>, the referrers) or the in-memory state
+    /// <c>Backup/*.sfs</c>, the lost switch link repair's copies in
+    /// <c>Parsek/Backups/pre-switch-link-repair/*.sfs</c> and the game before a running Re-Fly
+    /// in <c>Parsek/ReFlyReturn/*.sfs</c>, the referrers) or the in-memory state
     /// names it; everything else is
     /// collected. A referrer that cannot be read stops the whole run (fail closed). What each save
     /// names is remembered between runs of the game (<see cref="SaveReferenceListFile"/>), but a
@@ -333,6 +334,8 @@ namespace Parsek
             // The lost switch link repair's copies of the saves: still referrers, so a copy put back
             // into the save folder loads whole (plan-switch-link-old-saves.md 7.1).
             AddSfsFiles(RecordingPaths.SwitchLinkRepairBackupDirectory(saveDir), paths);
+            // The game before a running Re-Fly: a Restart that fails goes back to it.
+            AddSfsFiles(RecordingPaths.ReFlyReturnDirectory(saveDir), paths);
             paths.Sort(StringComparer.Ordinal);
             return paths;
         }

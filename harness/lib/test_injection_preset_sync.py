@@ -128,6 +128,9 @@ class ForgedPresetFamilyTests(unittest.TestCase):
             if flights is stock and flight.startswith("old-route-"):
                 # The same flight in a save that already holds its route (ForgedSave.OldRoute).
                 flight = flight[len("old-route-"):]
+            if flights is stock and flight.startswith("old-loop-"):
+                # The same flight in a save that already loops it (ForgedSave.OldLoop).
+                flight = flight[len("old-loop-"):]
             self.assertIn(flight, flights, name)
             if needs:
                 self.assertEqual(needs, install, name)

@@ -1938,13 +1938,16 @@ namespace Parsek
         {
             string vesselName = GhostMarkerPopup.FormatVesselName(selection.VesselName);
             string recordingStatus = BuildGhostPopupRecordingStatus(selection, currentUT, loopReplay);
-            string endState = selection.TerminalState.HasValue
-                ? selection.TerminalState.Value.ToString()
-                : "(unknown)";
+            // A crash the ship flew on from is not its ending, and a row like that names none.
+            string endState = selection.EndingWasFlownPast
+                ? string.Empty
+                : "\nEnd state: " + (selection.TerminalState.HasValue
+                    ? selection.TerminalState.Value.ToString()
+                    : "(unknown)");
 
             return string.Format(
                 CultureInfo.InvariantCulture,
-                "Name: {0}\nRecording: {1}\nEnd state: {2}{3}",
+                "Name: {0}\nRecording: {1}{2}{3}",
                 vesselName,
                 recordingStatus,
                 endState,

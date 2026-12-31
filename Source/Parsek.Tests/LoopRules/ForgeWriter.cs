@@ -246,13 +246,14 @@ namespace Parsek.Tests.LoopRules
             };
         }
 
-        private void EndInOrbit(Recording r, Piece p)
+        private void EndInOrbit(Recording r, Piece p) => EndInOrbit(r, p.Conic.ToSegment(p.Body, p.EndUT, p.EndUT + 1.0));
+
+        internal static void EndInOrbit(Recording r, OrbitSegment o)
         {
-            OrbitSegment o = p.Conic.ToSegment(p.Body, p.EndUT, p.EndUT + 1.0);
             r.TerminalStateValue = TerminalState.Orbiting;
             r.EndpointPhase = RecordingEndpointPhase.OrbitSegment;
-            r.EndpointBodyName = p.Body;
-            r.TerminalOrbitBody = p.Body;
+            r.EndpointBodyName = o.bodyName;
+            r.TerminalOrbitBody = o.bodyName;
             r.TerminalOrbitInclination = o.inclination;
             r.TerminalOrbitEccentricity = o.eccentricity;
             r.TerminalOrbitSemiMajorAxis = o.semiMajorAxis;

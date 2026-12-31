@@ -24,7 +24,8 @@ tier = "operator"
 #      passes the ship` line each, and never a hand-back for distance.
 #   2. At both docks the camera and the drone stay with the live station: `station hold: ...` with the ship's place beside it, no
 #      hold of the drone over the ground, no jump of the drone before the view goes back.
-#   3. The player sees that hold for 3 real seconds, at 10x and at 50x (`line end hold over: ... shownS=`).
+#   3. The player sees that hold for 5 real seconds at 10x and at 50x (`line end hold over: ... shownS=`), while "Watch ending"
+#      counts down (3 seconds and no count when it flew; todo ROUTE-WATCH-PASS-AND-DOCK-CAMERA, 2026-12-31, not flown yet).
 # A RED MEANS: at 1, `FarWatchPass`; at 2, `WatchModeController.StationHold.cs` or the HoldLast case of
 # `FarWatchController.Gaps.cs`; at 3, `KeepsLineEndHold`.
 #
@@ -121,10 +122,13 @@ required = [
   # Run 0: the dock at 10x. The camera stays with the station, for 3 real seconds, then the view goes back to the ship.
   "(?s)MISSIONMARK label=fw45-pass2 (?:(?!MISSIONMARK label=fw45-docked0 ).)*?unit watch: the watched line ended, holding at its end owner=[0-9]+ member #[0-9]+ id=048a1963199a972b5241b6a11487f610 [^\\r\\n]* end=station-dock(?:(?!MISSIONMARK label=fw45-docked0 ).)*?line end hold over: #[0-9]+ shownS=[3-9]\\.[0-9] pastDueS=[0-9.]+ station=2710512000(?:(?!MISSIONMARK label=fw45-docked0 ).)*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit (?:(?!MISSIONMARK label=fw45-docked0 ).)*?farwatch status state=Idle ",
   "(?s)MISSIONMARK label=fw45-pass2 (?:(?!MISSIONMARK label=fw45-docked0 ).)*?station hold: the camera stays with the live station pid=2710512000 after the dock of #[0-9]+ offsetM=[0-9]{1,3}\\.[0-9] from=(?:last-drawn|dock-place)",
+  # And "Watch ending" counts from 5 to 1, as it does for a flight that is not looped (2026-12-31, not flown yet).
+  "(?s)MISSIONMARK label=fw45-pass2 (?:(?!MISSIONMARK label=fw45-docked0 ).)*?\\[WatchEnd\\] watch end countdown: start reason=loop-ended rec=#([0-9]+) id=048a1963199a972b5241b6a11487f610 ship='[^'\\r\\n]+' seconds=5 spawnedPid=0(?:(?!MISSIONMARK label=fw45-docked0 ).)*?watch end countdown: tick 1 reason=loop-ended rec=#\\1(?:(?!MISSIONMARK label=fw45-docked0 ).)*?watch end countdown: end reason=loop-ended rec=#\\1 elapsed=[4-6]\\.[0-9]s",
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle ",
   # Run 1: the pass and the dock at 50x.
   "(?s)MISSIONMARK label=fw45-far1 (?:(?!MISSIONMARK label=fw45-pass3 ).)*?\\[FarWatch\\] ghost only passes the ship distToShipKm=1(?:[34][0-9]\\.[0-9]|50\\.0) closestKm=(?:9[5-9]|10[0-9])\\.[0-9] awayInS=[0-9]+ rec=#[0-9]+; the far watch goes on(?:(?!MISSIONMARK label=fw45-pass3 ).)*?farwatch status state=Following ",
   "(?s)MISSIONMARK label=fw45-pass3 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?station hold: the camera stays with the live station pid=2710512000 after the dock of #[0-9]+ offsetM=[0-9]{1,3}\\.[0-9] from=(?:last-drawn|dock-place)(?:(?!MISSIONMARK label=fw45-docked1 ).)*?line end hold over: #[0-9]+ shownS=[3-9]\\.[0-9] pastDueS=[0-9.]+ station=2710512000(?:(?!MISSIONMARK label=fw45-docked1 ).)*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
+  "(?s)MISSIONMARK label=fw45-pass3 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?\\[WatchEnd\\] watch end countdown: start reason=loop-ended rec=#([0-9]+) id=048a1963199a972b5241b6a11487f610 ship='[^'\\r\\n]+' seconds=5 spawnedPid=0(?:(?!MISSIONMARK label=fw45-docked1 ).)*?watch end countdown: tick 1 reason=loop-ended rec=#\\1(?:(?!MISSIONMARK label=fw45-docked1 ).)*?watch end countdown: end reason=loop-ended rec=#\\1 elapsed=[4-6]\\.[0-9]s",
   # The stop at 115700 asks for warp while the ship is put back: it waits, and the parked ship stands where it stood.
   "(?s)MISSIONMARK label=fw45-pass3 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?\\[FarWatchWarp\\] warp stays as it is while the ship comes back: requested=[1-9] current=0 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?ship after the far watch verdict=Settled shipPid=95298807 ",
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle ",

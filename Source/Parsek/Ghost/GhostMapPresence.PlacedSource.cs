@@ -259,7 +259,7 @@ namespace Parsek
                 || !ParsekFlight.IsSurfaceTerminalState(rec.TerminalStateValue))
                 return false;
             // A chain whose ship is lost later leaves the real ship to come back at the end.
-            return (GhostPlaybackLogic.WaitsPastItsEnd(rec) || GhostChainWalker.LiveChainHoldingTheEndOf(rec)?.IsTerminated == false)
+            return (GhostPlaybackLogic.WaitsPastItsEnd(rec, ut) || GhostChainWalker.LiveChainHoldingTheEndOf(rec)?.IsTerminated == false)
                 && !TryDecideVesselGonePastEnd(rec, ut, out overReason, out _);
         }
 

@@ -19,8 +19,10 @@ namespace Parsek
     // lap, for every kind of wait) and is off with the first pass of the next station from then on. The path goes with the
     // station it leaves, so the ship leaves it at its true place after any time.
     //
-    // A ship that comes down after its last station goes round its last orbit until the place its way down was flown to is
-    // under it again (LandingWait), and flies that over the ground it was recorded over.
+    // A ship that comes down goes round its last orbit until the place its way down was flown to is
+    // under it again (LandingWait), and flies that over the ground it was recorded over. One that goes up to a station again from
+    // there stands on the ground until that one passes over it as it did (StationOverhead): the ground is then the "station" it
+    // leaves (GroundTurn), as it is for a flight that begins there.
     internal sealed class TurnedStationsLaunch : LowOrbitMeeting
     {
         /// <summary>One way of the flight: from the station the ship leaves to the next one, or to nowhere after the
@@ -40,6 +42,14 @@ namespace Parsek
             public double StayFromUT, StayUntilUT;
             /// <summary>The most of the docked time from <see cref="WaitUT"/> on that a launch may leave out; 0 for none.</summary>
             public double MostCutSeconds;
+            /// <summary><see cref="To"/> is no dock but the station the flight begins at, which has to pass over the ground it
+            /// comes down to first.</summary>
+            public bool BeginsThere;
+            /// <summary>The wait in the last orbit before the ground the ship leaves on this way; null for a way from a
+            /// station, and where the path was over that ground already.</summary>
+            public LandingWait Down;
+            /// <summary>The ship that comes down after it.</summary>
+            public uint Lander;
             /// <summary>The recorded dock at the next station, and how that station is timed.</summary>
             public double DockUT;
             public PhaseConstraint Station;
@@ -52,6 +62,11 @@ namespace Parsek
         private const int LapsCounted = 65536;
         // A station a hair before its place is not waited for a whole beat, and no ship waits for less than this.
         private const double SameInstantSeconds = 0.002;
+        // How far from the turned place a station may stand as the ship leaves it, beyond a push of it: the nearest of these
+        // whose launches come at least half as often as with the last one. Before them all come the passes at which each station
+        // it flies to is on time by its mean lap.
+        private static readonly double[] LeftWithinMeters = { 0.0, 5000.0, 15000.0, StationLeaveBlend.MaxGapAtLeaveMeters };
+        private const double SeldomTimes = 2.0;
 
         private sealed class StationsLaunch : Launch
         {
@@ -60,8 +75,8 @@ namespace Parsek
             private readonly double[] arrives;
 
             internal StationsLaunch(TurnedStationsLaunch grid, double leaves, double[] arrives, PathChange[] changes, double landingSeconds)
-                : base(leaves, leaves, null, grid.LeftoverAt(0, leaves), changes,
-                    new LoopPathLaunch(leaves, grid.partUTs, changes, ut => grid.bodyName))
+                : base(leaves, arrives[0], null, grid.LeftoverAt(grid.docks[0], arrives[0]), changes,
+                    new LoopPathLaunch(leaves, grid.partUTs, changes, ut => grid.bodyName, grid.standsUTs))
             {
                 this.grid = grid;
                 this.arrives = arrives;
@@ -74,14 +89,14 @@ namespace Parsek
             internal override bool LeavesStagesOut => true;
 
             internal override double LeftoverAtLaterDock(int laterDock)
-                => laterDock < arrives.Length ? grid.LeftoverAt(laterDock, arrives[laterDock]) : double.NaN;
+                => laterDock < arrives.Length ? grid.LeftoverAt(grid.docks[laterDock], arrives[laterDock]) : double.NaN;
 
             internal override bool LeavesDockedTimeOut => ExtraSeconds < 0.0;
 
-            // The wait before the landing follows from the others.
+            // The wait before a landing follows from the others.
             internal override LadderWait[] ToWaits()
             {
-                PathChange[] docked = LandingSeconds > 0.0 ? Array.FindAll(Changes, c => c.AtUT != grid.Landing.Wait.HoldUT) : Changes;
+                PathChange[] docked = Array.FindAll(Changes, c => !grid.WaitsForALandingAt(c.AtUT));
                 return docked.Length == 0 ? null : Array.ConvertAll(docked, c => new LadderWait
                 {
                     Kind = WaitKind.DockedLaps, AtUT = c.AtUT, Steps = 1, StepSeconds = c.Seconds,
@@ -90,10 +105,16 @@ namespace Parsek
         }
 
         private readonly Leg[] legs;
-        // How many of them end at a station: all, or all but the last.
-        private readonly int docks;
-        // A recorded instant on each part of the path: the docks, and the last orbit before a landing.
+        // Those that end at a station: all but the last one of a ship that flies on, and those down to the ground.
+        private readonly int[] docks;
+        // The waits before the landings asked for so far, while the launches are searched; null after that.
+        private Dictionary<(LandingWait, double), (bool, double)> landingsRead;
+        // The passes of the station each way from the ground ends at, for one it stands there for; null else.
+        private readonly StationNextPass[] fromTheGround;
+        // A recorded instant on each part of the path: the docks, the last orbit before a landing, and the stay on the ground.
         private readonly double[] partUTs;
+        // Where it waits on the ground.
+        private readonly double[] standsUTs;
         private readonly string bodyName;
         private readonly double daySeconds;
 
@@ -122,20 +143,39 @@ namespace Parsek
             Landing = landing?.Wait != null ? landing : null;
             this.legs = legs;
             this.daySeconds = daySeconds;
-            docks = legs[legs.Length - 1].To != null ? legs.Length : legs.Length - 1;
             bodyName = legs[0].From.BodyName;
-            var parts = new List<double>(Array.ConvertAll(Array.FindAll(legs, l => l.To != null), l => l.DockUT));
+            var ends = new List<int>();
+            var parts = new List<double>();
+            var stands = new List<double>();
+            fromTheGround = new StationNextPass[legs.Length];
+            for (int i = 0; i < legs.Length; i++)
+            {
+                if (legs[i].Down != null)
+                    parts.Add(legs[i].Down.HoldUT);
+                if (StandsBefore(i))
+                {
+                    parts.Add(legs[i].WaitUT);
+                    stands.Add(legs[i].WaitUT);
+                    fromTheGround[i] = new StationNextPass(legs[i].To);
+                }
+                if (legs[i].To == null || legs[i].BeginsThere)
+                    continue;
+                ends.Add(i);
+                parts.Add(legs[i].DockUT);
+            }
+            docks = ends.ToArray();
+            standsUTs = stands.ToArray();
             if (Landing != null)
                 parts.Add(Landing.Wait.HoldUT);
             partUTs = parts.ToArray();
             PeriodSeconds = legs[0].To.PeriodSeconds;
             BiasSeconds = legs[0].To.BiasSeconds;
             var later = new List<PhaseConstraint>();
-            for (int i = 1; i < docks; i++)
-                later.Add(legs[i].Station);
+            for (int n = 1; n < docks.Length; n++)
+                later.Add(legs[docks[n]].Station);
             LaterStations = later;
             LoopPathTurn turn = Landing != null ? LoopPathTurn.WithGround : null;
-            double untilUT = Landing?.TurnsFromUT ?? double.NaN;
+            double untilUT = Landing != null ? LandingAfterLaps.TurnsFromUTOf(Landing.Wait) : double.NaN;
             for (int i = legs.Length - 1; i >= 0; i--)
             {
                 if (i > 0 && double.IsNaN(legs[i].WaitUT))
@@ -143,11 +183,33 @@ namespace Parsek
                 LoopPathTurn own = PathTurnWith(legs[i].From);
                 turn = turn == null ? own : own.Between(double.NaN, null, untilUT, turn);
                 untilUT = legs[i].WaitUT;
+                if (legs[i].Down == null)
+                    continue;
+                // Over the ground on both sides of the stay there, which each launch is turned for by itself.
+                turn = LoopPathTurn.WithGround.Between(double.NaN, null, untilUT, turn);
+                untilUT = LandingAfterLaps.TurnsFromUTOf(legs[i].Down);
             }
             PathTurn = turn;
         }
 
-        private LoopPathTurn PathTurnWith(StationTurn station) => PathTurnWith(station, bodyName, daySeconds);
+        private LoopPathTurn PathTurnWith(StationTurn station)
+            => station is GroundTurn ? LoopPathTurn.WithGround : PathTurnWith(station, bodyName, daySeconds);
+
+        /// <summary>The ways down to the ground between two stations: the wait before each, and the ship.</summary>
+        internal IEnumerable<KeyValuePair<LandingWait, uint>> WaysDown
+        {
+            get
+            {
+                foreach (Leg leg in legs)
+                    if (leg.Down != null)
+                        yield return new KeyValuePair<LandingWait, uint>(leg.Down, leg.Lander);
+            }
+        }
+
+        // Whether the ship stands on the ground before it flies that way.
+        private bool StandsBefore(int leg) => leg > 0 && legs[leg].From is GroundTurn;
+
+        private bool WaitsForALandingAt(double ut) => ut == Landing?.Wait.HoldUT || Array.Exists(legs, l => l.Down?.HoldUT == ut);
 
         /// <summary>The path that turns with <paramref name="station"/>; one that stays where it was recorded in space for null.
         /// Pure.</summary>
@@ -177,12 +239,42 @@ namespace Parsek
         /// <paramref name="daySeconds"/>, <paramref name="spacingSeconds"/> apart at least. Null with
         /// <paramref name="reason"/> when they come more rarely than <paramref name="mostGapSeconds"/>, as between
         /// stations on tilted or stretched orbits, which the turned path fits at a few places alone. How often they come is
-        /// read with the docked time they leave out. Pure.</summary>
+        /// read with the docked time they leave out. With <paramref name="fartherOff"/>, for a flight that has no other timing, the
+        /// ship may leave a station that stands farther from the turned place (<see cref="LeftWithinMeters"/>). Pure.</summary>
         internal static TurnedStationsLaunch TryBuild(
             Leg[] legs, double daySeconds, double spacingSeconds, double mostGapSeconds, LowOrbitCompanions companions, out string reason,
-            double spanSeconds, double askedSpacingSeconds, LandingAfterLaps landing = null)
+            double spanSeconds, double askedSpacingSeconds, LandingAfterLaps landing = null, bool fartherOff = false)
         {
-            var grid = new TurnedStationsLaunch(legs, daySeconds, companions, landing) { AskedSpacingSeconds = askedSpacingSeconds };
+            // Every read asks for the same ways down, and on a slowly turning body one looks through hundreds of laps.
+            var landings = new Dictionary<(LandingWait, double), (bool, double)>();
+            TurnedStationsLaunch Within(double meters, bool anyPass) => Read(
+                Array.ConvertAll(legs, l =>
+                {
+                    l.From = l.From.LeftWithin(meters);
+                    l.To = anyPass ? l.To?.MetAtAnyPass() : l.To;
+                    return l;
+                }), daySeconds, spacingSeconds, companions, spanSeconds, askedSpacingSeconds, landing, landings);
+
+            TurnedStationsLaunch grid = fartherOff ? Within(LeftWithinMeters[LeftWithinMeters.Length - 1], true) : Within(0.0, false);
+            for (int i = -1; fartherOff && i < LeftWithinMeters.Length - 1 && !double.IsInfinity(grid.MeanGapSeconds); i++)
+            {
+                TurnedStationsLaunch nearer = Within(LeftWithinMeters[Math.Max(0, i)], i >= 0);
+                if (!(nearer.MeanGapSeconds <= SeldomTimes * grid.MeanGapSeconds))
+                    continue;
+                grid = nearer;
+                break;
+            }
+            bool often = grid.MeanGapSeconds <= mostGapSeconds;
+            reason = often ? null : "a turned path fits its stations more rarely than every "
+                + mostGapSeconds.ToString("F0", CultureInfo.InvariantCulture) + $"s [{grid}]";
+            return often ? grid : null;
+        }
+
+        private static TurnedStationsLaunch Read(
+            Leg[] legs, double daySeconds, double spacingSeconds, LowOrbitCompanions companions, double spanSeconds, double askedSpacingSeconds,
+            LandingAfterLaps landing, Dictionary<(LandingWait, double), (bool, double)> landings)
+        {
+            var grid = new TurnedStationsLaunch(legs, daySeconds, companions, landing) { AskedSpacingSeconds = askedSpacingSeconds, landingsRead = landings };
             // The launch at step 0 is the recorded one, which always fits and tells nothing.
             int good = 0, flown = 0;
             double back = double.NegativeInfinity;
@@ -197,12 +289,10 @@ namespace Parsek
                 back = launch.LeavesAfterSeconds + (launch.LeavesDockedTimeOut
                     ? grid.SpacingAfter(launch, spacingSeconds, spanSeconds) : spacingSeconds + launch.ExtraSeconds);
             }
+            grid.landingsRead = null;
             grid.UsableShare = good / (double)StepsProbed;
             grid.MeanGapSeconds = StepsProbed * grid.PeriodSeconds / flown;
-            bool often = grid.MeanGapSeconds <= mostGapSeconds;
-            reason = often ? null : "a turned path fits its stations more rarely than every "
-                + mostGapSeconds.ToString("F0", CultureInfo.InvariantCulture) + $"s [{grid}]";
-            return often ? grid : null;
+            return grid;
         }
 
         /// <summary>The mean time between two launches of the same flight when nothing is turned: the first station is in
@@ -231,13 +321,21 @@ namespace Parsek
             launch = null;
             if (!legs[0].To.TryReadExactPass(step, out double leaves) || !legs[0].From.TakesTheShipAlong(leaves))
                 return false;
-            var waits = new double[legs.Length];
+            double[] waits = new double[legs.Length], down = new double[legs.Length];
             double at = leaves;
             for (int i = 1; i < legs.Length; i++)
             {
                 bool fits = true;
                 double mostCut = legs[i].MostCutSeconds;
-                if (legs[i].To != null)
+                if (StandsBefore(i))
+                {
+                    if (!TryReadLanding(legs[i].Down, i, at, out down[i]))
+                        return false;
+                    at += down[i];
+                    fits = fromTheGround[i].TryFind(at - SameInstantSeconds, out double passes);
+                    waits[i] = WaitOf(passes - at);
+                }
+                else if (legs[i].To != null)
                     fits = TryReadWait(legs[i], at, mostCut, out waits[i]);
                 else if (double.IsNaN(legs[i].WaitUT))
                     fits = legs[i].From.IsWhereAPathBegins(at, legs[i - 1].From.Radians(at));
@@ -247,23 +345,32 @@ namespace Parsek
                     return false;
                 at += waits[i];
             }
-            if (!TryReadLanding(at, out double landingSeconds))
+            if (!TryReadLanding(Landing?.Wait, legs.Length, at, out double landingSeconds))
                 return false;
-            launch = Make(leaves, waits, landingSeconds);
+            launch = Make(leaves, waits, down, landingSeconds);
             return true;
         }
 
-        // How long the ship goes round its last orbit until its landing place is back, `late` seconds later than recorded and
-        // on a path turned with the station it left last. False, with the pass that is off by the least, when none fits.
-        private bool TryReadLanding(double late, out double seconds)
+        // How long the ship goes round the orbit of `wait` until its landing place is back, `late` seconds later than recorded and
+        // on a path turned with the station it left last before the way `before`. 0 for no such wait. False, with the pass that is
+        // off by the least, when none fits.
+        private bool TryReadLanding(LandingWait wait, int before, double late, out double seconds)
         {
             seconds = 0.0;
-            if (Landing == null)
+            if (wait == null)
                 return true;
-            StationTurn from = legs[Math.Max(0, Array.FindLastIndex(legs, l => !double.IsNaN(l.WaitUT)))].From;
-            bool fits = Landing.Wait.TryRead(late - from.Radians(late) / (2.0 * Math.PI) * daySeconds, 0.0, out seconds, out _);
+            StationTurn from = legs[Math.Max(0, Array.FindLastIndex(legs, before - 1, l => !double.IsNaN(l.WaitUT)))].From;
+            double shift = late - from.Radians(late) / (2.0 * Math.PI) * daySeconds;
+            if (landingsRead != null && landingsRead.TryGetValue((wait, shift), out (bool Fits, double Seconds) known))
+            {
+                seconds = known.Seconds;
+                return known.Fits;
+            }
+            bool fits = wait.TryRead(shift, 0.0, out seconds, out _);
             if (!(seconds > 0.0))
                 seconds = 0.0;
+            if (landingsRead != null)
+                landingsRead[(wait, shift)] = (fits, seconds);
             return fits;
         }
 
@@ -290,22 +397,29 @@ namespace Parsek
         internal static double WaitOf(double seconds) => Math.Abs(seconds) > SameInstantSeconds ? seconds : 0.0;
 
         // `places`: where a launch saved earlier waits, by leg; null for the places of today.
-        private StationsLaunch Make(double leaves, double[] waits, double landingSeconds, double[] places = null)
+        private StationsLaunch Make(double leaves, double[] waits, double[] down, double landingSeconds, double[] places = null)
         {
             var changes = new List<PathChange>();
-            var arrives = new double[docks];
-            double at = arrives[0] = leaves;
+            var arrives = new List<double>();
+            if (docks[0] == 0)
+                arrives.Add(leaves);
+            double at = leaves;
             for (int i = 1; i < legs.Length; i++)
             {
-                at += waits[i];
-                if (i < docks)
-                    arrives[i] = at;
+                if (down[i] > 0.0)
+                    changes.Add(new PathChange { AtUT = legs[i].Down.HoldUT, Seconds = down[i], LapSeconds = legs[i].Down.LapSeconds });
+                at += down[i] + waits[i];
+                if (legs[i].To != null)
+                    arrives.Add(at);
                 if (waits[i] != 0.0)
-                    changes.Add(new PathChange { AtUT = places?[i] ?? legs[i].WaitUT, Seconds = waits[i], LapSeconds = legs[i].From.PeriodSeconds });
+                    changes.Add(new PathChange
+                    {
+                        AtUT = places?[i] ?? legs[i].WaitUT, Seconds = waits[i], LapSeconds = StandsBefore(i) ? 0.0 : legs[i].From.PeriodSeconds,
+                    });
             }
             if (landingSeconds > 0.0)
                 changes.Add(new PathChange { AtUT = Landing.Wait.HoldUT, Seconds = landingSeconds, LapSeconds = Landing.Wait.LapSeconds });
-            return new StationsLaunch(this, leaves, arrives, changes.ToArray(), landingSeconds);
+            return new StationsLaunch(this, leaves, arrives.ToArray(), changes.ToArray(), landingSeconds);
         }
 
         internal override Launch Restore(
@@ -332,10 +446,14 @@ namespace Parsek
             if (problem != null)
                 return null;
             double late = leavesAfterSeconds;
-            foreach (double wait in waits)
-                late += wait;
-            TryReadLanding(late, out double landingSeconds);
-            return Make(leavesAfterSeconds, waits, landingSeconds, places);
+            var down = new double[legs.Length];
+            for (int i = 0; i < legs.Length; i++)
+            {
+                TryReadLanding(legs[i].Down, i, late, out down[i]);
+                late += down[i] + waits[i];
+            }
+            TryReadLanding(Landing?.Wait, legs.Length, late, out double landingSeconds);
+            return Make(leavesAfterSeconds, waits, down, landingSeconds, places);
         }
 
         /// <summary>True when a path that left <paramref name="offsetSeconds"/> later than recorded is turned by both as far, within
@@ -366,19 +484,21 @@ namespace Parsek
                 : Math.Max(AskedSpacingSeconds, spanSeconds + launch.ExtraSeconds);
 
         internal override double TurnedSecondsAtStation(Launch launch)
-            => legs[0].From.Radians(launch.ArrivesAfterSeconds) / (2.0 * Math.PI) * daySeconds;
+            => legs[docks[0]].From.Radians(launch.ArrivesAfterSeconds) / (2.0 * Math.PI) * daySeconds;
+
+        internal override long StepOf(double leavesAfterSeconds, double arrivesAfterSeconds) => base.StepOf(leavesAfterSeconds, leavesAfterSeconds);
 
         public override bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters)
-            => legs[0].To.TryReadPass(offsetSeconds, out leftoverSeconds, out missMeters);
+            => legs[docks[0]].To.TryReadPass(offsetSeconds, out leftoverSeconds, out missMeters);
 
-        public override double LeftoverOrNaN(double offsetSeconds) => LeftoverAt(0, offsetSeconds);
+        public override double LeftoverOrNaN(double offsetSeconds) => LeftoverAt(docks[0], offsetSeconds);
 
         public override string ToString()
             => Words(legs) + (Landing != null ? " landing=[" + Landing.Wait + "]" : "") + " flown=" + UsableShare.ToString("F3", CultureInfo.InvariantCulture);
 
         /// <summary>The ways of a flight for a log line.</summary>
         internal static string Words(Leg[] legs)
-            => string.Join(" then ", Array.ConvertAll(legs, l => "from [" + l.From + "]" + (l.To != null ? " to [" + l.To + "]" : " on")
+            => string.Join(" then ", Array.ConvertAll(legs, l => (l.Down != null ? "down [" + l.Down + "] " : "") + "from [" + l.From + "]" + (l.To != null ? " to [" + l.To + "]" : " on")
                     + (l.MostCutSeconds > 0.0 ? " cut<=" + l.MostCutSeconds.ToString("F1", CultureInfo.InvariantCulture) + "s" : "")));
     }
 }

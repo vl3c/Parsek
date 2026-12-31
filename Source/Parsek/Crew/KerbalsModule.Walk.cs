@@ -171,7 +171,7 @@ namespace Parsek
             {
                 ParsekLog.Verbose(Tag,
                     $"PrePass: {terminationClosures.ToString(CultureInfo.InvariantCulture)} aboard crew " +
-                    "hold(s) end at a VesselTerminated or VesselDestroyed row (not a recovery)");
+                    "hold(s) end at a VesselTerminated, VesselDestroyed or VesselDamaged row (not a recovery)");
             }
 
             int takenOutClosures = 0;
@@ -487,7 +487,9 @@ namespace Parsek
                     endUT = closedAtUT;
                     string closedBy = closing.IsKscRetirement ? "KSC retirement"
                         : closing.IsTermination
-                            ? closing.TerminatedRow?.Type == GameActionType.VesselDestroyed ? "loss of the ship" : "termination"
+                            ? closing.TerminatedRow?.Type == GameActionType.VesselDestroyed ? "loss of the ship"
+                                : closing.TerminatedRow?.Type == GameActionType.VesselDamaged ? "loss of the part he was in"
+                                : "termination"
                         : closing.IsTakenOut ? "leaving the ship" : "recovery";
                     ParsekLog.Verbose(Tag,
                         $"Reservation bounded by {closedBy}: '{name}' recording '{recordingId}' " +
@@ -645,6 +647,9 @@ namespace Parsek
         /// the ship that was lost (<see cref="GameAction.LostRecordingId"/>; its own recording is the
         /// flight that did it). One without the crew stamp, from before it, closes nothing: nobody
         /// knows whether the crew died with the ship.</para>
+        /// <para>A <see cref="GameActionType.VesselDamaged"/> row closes only the holds of the kerbals
+        /// it names (<see cref="GameAction.LosesKerbal"/>): the ship and everybody else aboard live on
+        /// until a later row of the three.</para>
         /// Pure.
         /// </summary>
         internal static int CollectTerminationClosures(
@@ -654,19 +659,26 @@ namespace Parsek
         {
             if (actions == null || into == null) return 0;
             var terminatedByOwner = new Dictionary<string, GameAction>(StringComparer.Ordinal);
+            List<GameAction> damages = null;
             for (int i = 0; i < actions.Count; i++)
             {
                 var a = actions[i];
                 if (a == null) continue;
                 string owner = a.Type == GameActionType.VesselTerminated ? a.RecordingId
-                    : a.Type == GameActionType.VesselDestroyed && a.CrewRespawns.HasValue ? a.LostRecordingId : null;
+                    : (a.Type == GameActionType.VesselDestroyed || a.Type == GameActionType.VesselDamaged)
+                        && a.CrewRespawns.HasValue ? a.LostRecordingId : null;
                 if (string.IsNullOrEmpty(owner)) continue;
                 if (double.IsNaN(a.UT) || double.IsInfinity(a.UT)) continue;
+                if (a.Type == GameActionType.VesselDamaged)
+                {
+                    (damages ?? (damages = new List<GameAction>())).Add(a);
+                    continue;
+                }
                 GameAction prior;
                 if (!terminatedByOwner.TryGetValue(owner, out prior) || a.UT < prior.UT)
                     terminatedByOwner[owner] = a;
             }
-            if (terminatedByOwner.Count == 0) return 0;
+            if (terminatedByOwner.Count == 0 && damages == null) return 0;
 
             int added = 0;
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -681,7 +693,13 @@ namespace Parsek
                     continue;
                 if (IsTakenOutAliveRow(a, takenOutByRecording)) continue;
                 GameAction terminated;
-                if (!terminatedByOwner.TryGetValue(a.RecordingId, out terminated)) continue;
+                terminatedByOwner.TryGetValue(a.RecordingId, out terminated);
+                for (int d = 0; damages != null && d < damages.Count; d++)
+                    if (string.Equals(damages[d].LostRecordingId, a.RecordingId, StringComparison.Ordinal)
+                        && damages[d].LosesKerbal(a.KerbalName)
+                        && (terminated == null || damages[d].UT < terminated.UT))
+                        terminated = damages[d];
+                if (terminated == null) continue;
                 if (!seen.Add(a.KerbalName + "|" + a.RecordingId)) continue;
 
                 List<RecoveryClosure> list;

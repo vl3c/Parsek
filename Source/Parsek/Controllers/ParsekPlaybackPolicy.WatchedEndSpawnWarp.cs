@@ -183,7 +183,7 @@ namespace Parsek
         /// The countdown runs at 1x: a watched end with no spawn drops warp first (the end spawn
         /// dropped it before its spawn). One Info line when a drop was needed.
         /// </summary>
-        private void DropWarpForEndCountdown(int index, string vesselName, string recordingId)
+        internal void DropWarpForEndCountdown(int index, string vesselName, string recordingId)
         {
             bool warp = IsWarpActiveOverrideForTesting != null
                 ? IsWarpActiveOverrideForTesting()
