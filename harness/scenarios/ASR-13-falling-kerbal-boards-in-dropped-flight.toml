@@ -2,7 +2,7 @@ schema = 1
 id = "ASR-13-falling-kerbal-boards-in-dropped-flight"
 # =====================================================================================
 # ASR-13: A KERBAL COMMITTED AS A PREDICTED CRASH BOARDS A SHIP IN A FLIGHT THAT IS THEN
-# DROPPED, AND IS NOT DEAD ANY MORE. AUTHORED 2026-12-31, not green yet.
+# DROPPED, AND IS NOT DEAD ANY MORE. AUTHORED 2026-12-31.
 # =====================================================================================
 #
 # WHAT IT PROVES (owner rulings P-STOCK / Q1b / Q6c; todo DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-
@@ -41,11 +41,12 @@ id = "ASR-13-falling-kerbal-boards-in-dropped-flight"
 # THIRD FLIGHT 2026-12-31 (9e451202): PARSEK-FAIL(expectation), the end mark set too early. The
 # resumed flight owned the crash until it was dropped; the pass 60 ms after the drop read
 # mergedIntoAnotherShip=1. The mark now follows the drop, and that contract runs to the end.
+# GREEN 2026-12-31 on 2a4b7dbb (`2026-12-31_0148`, 143 s).
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) ASR-4 must keep the ship to itself, no other host
 # has a crewed fall above the air; (2) explicit-UT waits; (3) the dwells are the recorder's few
 # samples and the reconciler's 3 s settle; (4)(5) no burn, no coast; (6) retry `once`; (7) the
-# count window is tightened after the first flight; (8) operator until flown; (9) owed.
+# count is the measured 4; (8) operator until flown; (9) owed.
 # =====================================================================================
 tier = "operator"
 description = "Owner rulings P-STOCK / Q6c: on graze-low-probe-stack Bob goes outside and is committed in flight as a predicted crash, then boards the ship in a flight that is discarded. His committed crash is called off and his crew row reads Aboard; loading the save from before the board puts the crash back, and the save from after it, loaded cold, keeps it called off."
@@ -116,9 +117,8 @@ D14 = ["kerbin", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The ship's legs (before the EVA, after it, after the click) and Bob; one more when the
-# recorder the commit resumes got two frames in (ASR-9). Tightened after the first flight.
-count = { min = 3, max = 6 }
+# The ship's legs (before the EVA, after it, after the click) and Bob: 4 in both full flights.
+count = { min = 4, max = 4 }
 
 [expectations.recordings.structure]
 gating         = false
