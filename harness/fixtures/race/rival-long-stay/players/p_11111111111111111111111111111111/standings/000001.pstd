@@ -20,7 +20,7 @@ STANDING
 			startUT = 100000
 			endUT = 100150
 			prec = 38b2d4404d75336d
-			ghost = 5dc0e28a2198ff2d
+			ghost = 3e0e2eb802c164b9
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -31,7 +31,7 @@ STANDING
 			startUT = 320939.94194110052
 			endUT = 320949.94194110052
 			prec = b2a1169a88cb4b22
-			ghost = e51d149af9063d89
+			ghost = d5b0f70d26743d08
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -42,7 +42,7 @@ STANDING
 			startUT = 320339.94194110052
 			endUT = 320939.94194110052
 			prec = 8d8db2839f5a3089
-			ghost = dd9c5273cb79b29d
+			ghost = 182131ed7dc41bc2
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -53,7 +53,7 @@ STANDING
 			startUT = 318198.30264419189
 			endUT = 318208.30264419189
 			prec = fb4397e1cb9c9ad9
-			ghost = d84959ff10451877
+			ghost = 5a781c5742576cdc
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -64,7 +64,7 @@ STANDING
 			startUT = 100150
 			endUT = 100750
 			prec = 81f7a8c60d4c2231
-			ghost = ea90ee125d0b4b9a
+			ghost = 6aa6ff8ac65b9b90
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -75,7 +75,7 @@ STANDING
 			startUT = 320939.94194110052
 			endUT = 320999.94194110052
 			prec = b7f34d84fa55b49f
-			ghost = 5dc0e28a2198ff2d
+			ghost = 3e0e2eb802c164b9
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -86,7 +86,7 @@ STANDING
 			startUT = 102198.30264419186
 			endUT = 318198.30264419189
 			prec = 65dac590011fe1d3
-			ghost = 330a4f8b0cf409ac
+			ghost = 19ea4901d2c05a92
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -97,7 +97,7 @@ STANDING
 			startUT = 100750
 			endUT = 100760
 			prec = 2303bf70a7bdb90c
-			ghost = b9fedcb957b0bf0b
+			ghost = dd0de9edfd4bfce7
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -108,7 +108,7 @@ STANDING
 			startUT = 100750
 			endUT = 102198.30264419186
 			prec = 9f275e6c138dbf75
-			ghost = 5dc0e28a2198ff2d
+			ghost = 3e0e2eb802c164b9
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -119,7 +119,7 @@ STANDING
 			startUT = 318198.30264419189
 			endUT = 320339.94194110052
 			prec = 403efdf29db5326e
-			ghost = 5dc0e28a2198ff2d
+			ghost = 3e0e2eb802c164b9
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -129,8 +129,8 @@ STANDING
 		TREE
 		{
 			id = f19946a81c7fd8ab7092ddae8fb97455
-			hash = 68eb895975eb5f21
-			proof = efd9e06a344bea747dea2df24654b581126aedd079dc36bb04279b9f77a20c6c
+			hash = 2f0fe0c06b372fb7
+			proof = be0160302d3a11743dded149ae7495a6ba1a4e1dc7681087f4730391824965a2
 		}
 	}
 	LEFTOVERS
@@ -252,7 +252,6 @@ STANDING
 					{
 						recordingId = 68795efe2269c8958aff4eed2c9d19d1
 						orbit = 2
-						leaves = 318198.30264419189 318208.30264419189
 						at = 318198.3026 0 0 0 -0.68595 0.69662 -0.10715 -0.18087
 						at = 318207.3026 0 0 0 -0.68708 0.69604 -0.11315 -0.17505
 					}
@@ -1039,7 +1038,6 @@ STANDING
 					{
 						recordingId = 68795efe2269c8958aff4eed2c9d19d1
 						orbit = 2
-						leaves = 318198.30264419189 318208.30264419189
 						at = 318198.3026 0 0 0 -0.68595 0.69662 -0.10715 -0.18087
 						at = 318207.3026 0 0 0 -0.68708 0.69604 -0.11315 -0.17505
 					}
@@ -1778,6 +1776,7 @@ STANDING
 				orbit = Kerbin 1000000 0 19.999999999999996 360 314.35335743838141 -1.1073859770763264 322256.35016557074
 				orbit = Kerbin 984139.65860908793 0.016115945793027147 20.000000856255266 359.99999975416529 354.39178562729933 3.1415924657635874 318202.30264419189
 				orbit = Kerbin 1300000 0 20 360 0.42148480775530867 2.4551021431358961 322256.35016557074
+				aside = 2 5976.2858821589034 15768.941209252109 -4.61322412916303E-11 -2.9092113101930963E-05 -5.5731766894260524E-09
 			}
 			LAUNCH
 			{
@@ -1842,6 +1841,7 @@ STANDING
 				orbit = Kerbin 1000000 0 19.999999999999996 360 314.35335743838141 -0.96547387968252 446039.31055221322
 				orbit = Kerbin 996577.854167354 0.0034338971293984837 20.000000856255266 359.99999975416529 354.39182476458006 3.1415917823373842 318202.30264419189
 				orbit = Kerbin 1300000 0 20 360 0.42148480775530867 2.3147259096864303 446039.31055221322
+				aside = 2 5900.7708060062723 15879.66038900218 5.85704212613172E-11 -2.9064589391599896E-05 1.8223128548656411E-09
 			}
 			LAUNCH
 			{
@@ -1959,4 +1959,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 115205 a00705fce801c733e94cac546caca831c8c38e7f6800b075c146e0ba5880529f
+// parsek-proof 115340 260703be4e5a54e9c1266327d9f205fa76fa74e51a9cec5554e40234f5f7848e
