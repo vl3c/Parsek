@@ -2,6 +2,8 @@ ActivePartPollSink                      core
 AfterAMoon                              cut 4
 AimedApproach                           cut 4
 AimedLeave                              cut 4
+AimedLeg                                cut 1
+AimedMoonExit                           with AimedMoonExit
 AnchorCandidateBuilder                  cut 4
 AnchorCorrectionInterval                core
 AnchorFrameResolver                     core
@@ -43,7 +45,7 @@ ClaimedVesselRemoval                    core
 ClickReservation                        core
 ClickReservationGate                    core
 ClickReservationSnapshot                core
-ClimbToStation                          with ClimbToStation
+ClimbToStation                          with AimedMoonExit
 CoexistingTreeSiblingSpawn              core
 CommittedFutureIndex                    core
 CommittedFutureIndexCache               core
@@ -92,7 +94,7 @@ Driver                                  core
 EarlierLoopRun                          cut 1
 EarningsWindowCheck                     core
 EffectiveState                          core
-EligibilityInputs                       with ClimbToStation
+EligibilityInputs                       with AimedMoonExit
 EndpointOwner                           core
 EndpointPartScope                       core
 EndpointScopedCache                     core
@@ -109,6 +111,7 @@ FailClosedClassifier                    core
 FarWatchController                      cut 2
 FiledRecordingCommit                    core
 FinalizationLiveVesselAccess            cut 2
+FirstLegLaunches                        cut 1
 FlightGlobalsBodyInfo                   core
 FlightGlobalsProvider                   core
 FlightGlobalsVesselSet                  core
@@ -310,7 +313,7 @@ MoonWay                                 cut 1
 MoonsArrivalAim                         cut 1
 NoSaveSceneExit                         cut 3
 OneLaunch                               cut 1
-OrbitArrivalTurn                        with ClimbToStation
+OrbitArrivalTurn                        with AimedMoonExit
 OrbitDepartureTurn                      cut 1
 OrbitReseed                             with OrbitReseed
 OrbitSegmentCheckpointBridge            core
