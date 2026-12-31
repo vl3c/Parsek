@@ -77,6 +77,10 @@ namespace Parsek.Tests.LoopRules
         // by up to 30 km, and the ground at the moon's end of it by 1 km.
         [InlineData("MNK", 4.0, false, 200.0)]
         [InlineData("NmK", 4.0, true, 120.0)]
+        // Down from it to the landing place at home, which comes round about the pole: a search that counts the station's passes by its lap, though the turned path
+        // meets it a little later each time, looks at the wrong ones and leaves out 20 years.
+        [InlineData("MNK", 10.0, false, 150.0)]
+        [InlineData("MNK", 25.0, false, 150.0)]
         // Where that moon is in reach twice in a lap only.
         [InlineData("mKN", 4.0, false, 120.0)]
         public void EveryDockIsMet(string stops, double tilt, bool route, double mostDays) => AssertMet(Fly(stops, tilt, route), 5, mostDays);
@@ -99,8 +103,8 @@ namespace Parsek.Tests.LoopRules
         {
             AuditResult audit = RuleAudit.Run(f, launches, f.NowUT);
             Assert.Equal(launches, audit.Launches.Count);
-            // Landed too it waits for as long as the next stop takes to be there. And down to the ground from a station on another tilt than the pole it is up to 300 m beside it.
-            List<RuleBreak> broken = Situations.Judge(f, audit).Where(b => b.Rule != LoopRule.Wait && !(b.Rule == LoopRule.Ground && b.Size < 300.0)).ToList();
+            // Landed too it waits for as long as the next stop takes to be there.
+            List<RuleBreak> broken = Situations.Judge(f, audit).Where(b => b.Rule != LoopRule.Wait).ToList();
             Assert.True(broken.Count == 0, string.Join("; ", broken) + "\n" + audit.Table());
             Assert.InRange(audit.LongestSpacing / DaySeconds, 0.0, mostDays);
         }

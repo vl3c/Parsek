@@ -20,8 +20,6 @@ namespace Parsek.Reaim
         // By how much later than recorded each recorded time is flown, and by how many degrees more than the path what is flown at the moon is turned.
         private Func<Func<double, double>, double, IMoonWindowAim> coasts;
 
-        internal bool IsAimed => coasts != null;
-
         internal void AimBy(Func<Func<double, double>, double, IMoonWindowAim> by) => coasts = by;
 
         internal IMoonWindowAim CoastsOf(TourPiece piece, TourAim aim)

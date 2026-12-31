@@ -919,6 +919,9 @@ namespace Parsek.Reaim
                 piece.MoonAxis = null;
                 piece.MoonOfTheAxis = null;
             }
+            // The same from a station of the planet down to the ground there.
+            if (before != null && moon == null && piece.Ties.Exists(tie => tie.Ground))
+                piece.Axis = null;
             // Turned about the axis of the station it leaves, it leaves right beside that one, however little the pole is off it.
             if ((before != null && !before.Stay.IsLaps || staysThere && piece.Ties.Count > 0) && piece.Ties.TrueForAll(tie => tie.Station != null && tie.Body == piece.Ties[0].Body))
             {

@@ -47,7 +47,7 @@ namespace Parsek.Reaim
         private const double LooksAheadSeconds = 100.0 * 21600.0;
         private const int MostTriesForTwoMoons = 4000;
         // How far the station the ship comes to may be from where the turned path leads: the last coast before the dock takes it up.
-        // One it leaves is that far from it at once.
+        // One it leaves is that far from it at once, but on its way down to the ground of the planet it has as much room.
         private const double MostApartMeters = 1000.0, MostApartAtAnUndockMeters = 300.0;
 
         private TourSide(TourPlan plan, double stopsAtUT)
@@ -140,8 +140,9 @@ namespace Parsek.Reaim
                 return false;
             if (TourStation.IsSameAxis(about, to))
                 return true;
+            bool leadsDown = one == null && other.Body == Piece.Planet;
             double apart = Vector3d.Cross(about, to).magnitude * Math.Pow(mu * lap * lap / (4.0 * Math.PI * Math.PI), 1.0 / 3.0);
-            mostTurnDeg = (other.Undocks ? MostApartAtAnUndockMeters : MostApartMeters) / apart * 180.0 / Math.PI;
+            mostTurnDeg = (other.Undocks && !leadsDown ? MostApartAtAnUndockMeters : MostApartMeters) / apart * 180.0 / Math.PI;
             return Vector3d.Dot(about, to) > 0.0;
         }
 
@@ -222,20 +223,19 @@ namespace Parsek.Reaim
         {
             TourAim first = null, leastStep = null, nearest = null;
             double fromAnchorUT = notBeforeUT - Piece.PlayedSinceAnchor(fromTheStop ? stopsAtUT : Plan.StartUT), untilAnchorUT = fromAnchorUT + untilUT - notBeforeUT;
-            double at = fromAnchorUT, step = StepSeconds(aimer.Bodies), nearestShare = double.PositiveInfinity, leastStepShare = double.PositiveInfinity;
+            double at = fromAnchorUT, nextAt = at, step = StepSeconds(aimer.Bodies), nearestShare = double.PositiveInfinity, leastStepShare = double.PositiveInfinity;
             bool isRare = !double.IsInfinity(mostTurnDeg);
             int tries = Tries(aimer, step, 2 * MostTries), looksAhead = isRare && !atTheMoon.HasValue ? tries : 0;
-            var rhythm = new Rhythm();
-            long steps = 1;
-            for (int tried = 0; tried < tries + looksAhead && (tried < 2 * MostTries || !isRare || at <= untilAnchorUT); tried++, at += steps * step, rhythm.Steps += steps)
+            var rhythm = new Rhythm(step);
+            for (int tried = 0; tried < tries + looksAhead && (tried < 2 * MostTries || !isRare || at <= untilAnchorUT); tried++, at = nextAt)
             {
-                steps = 1;
+                nextAt = at + step;
                 if (!TryAim(aimer, at, out TourAim aim) || !aimer.TryWaitInLowOrbit(aim))
                     continue;
-                rhythm.Note(aim.TurnDeg[0]);
+                rhythm.Note(aim.AnchorUT[0], aim.TurnDeg[0]);
                 // Past the tries that are looked at one by one it goes from each time that should do to the next.
                 if (tried >= tries)
-                    steps = rhythm.StepsToWithin(mostTurnDeg, (long)((untilAnchorUT - at) / step));
+                    nextAt = rhythm.NextWithin(mostTurnDeg, untilAnchorUT);
                 if ((fromTheStop ? StopUT(aim) : LaunchUT(aim)) < notBeforeUT - TourAimer.StayRoundsSeconds)
                     continue;
                 double docks = ShareOfTheRoom(aimer, aim, out double edge);
@@ -270,43 +270,47 @@ namespace Parsek.Reaim
             return (Plan.MoonToMoon == null ? first ?? leastStep : leastStep ?? first) ?? nearest;
         }
 
-        // How the angle that says whether all is in place goes on from one time to the next: by the same step where the orbits are round.
+        // How the angle that says whether all is in place goes on from one time to the next: by the same angle, after as long, where the orbits are round.
         private sealed class Rhythm
         {
-            // What a step is known to.
-            private const double StepExactDeg = 2e-6;
-            internal long Steps;
-            private long notedAt = -1;
-            private double lastDeg, stepDeg = double.NaN;
+            // What the angle of a pass is known to.
+            private const double PassExactDeg = 2e-6;
+            private readonly double leastSeconds;
+            private double lastUT = double.NaN, lastDeg, passSeconds = double.NaN, passDeg = double.NaN;
 
-            internal void Note(double deg)
+            /// <param name="stepSeconds">About how long a pass takes. The path turns meanwhile, so it is not the lap of what comes round.</param>
+            internal Rhythm(double stepSeconds) => leastSeconds = 0.5 * stepSeconds;
+
+            internal void Note(double ut, double deg)
             {
-                if (notedAt >= 0)
+                if (!double.IsNaN(lastUT))
                 {
-                    double by = Steps - notedAt;
-                    stepDeg = double.IsNaN(stepDeg) || by == 1 ? TourAimer.Wrap180(deg - lastDeg) : stepDeg + TourAimer.Wrap180(deg - lastDeg - by * stepDeg) / by;
+                    if (!(ut - lastUT > leastSeconds))
+                        return;
+                    double by = double.IsNaN(passSeconds) ? 1.0 : Math.Max(1.0, Math.Round((ut - lastUT) / passSeconds));
+                    passDeg = by == 1.0 ? TourAimer.Wrap180(deg - lastDeg) : passDeg + TourAimer.Wrap180(deg - lastDeg - by * passDeg) / by;
+                    passSeconds = (ut - lastUT) / by;
                 }
+                lastUT = ut;
                 lastDeg = deg;
-                notedAt = Steps;
             }
 
-            // To the next time the angle is within `mostDeg`, or where none of the next `most` is, to the one it is smallest at.
-            internal long StepsToWithin(double mostDeg, long most)
+            // The next time the angle is within `mostDeg`, or where it is at none until `untilUT`, the one it is smallest at.
+            internal double NextWithin(double mostDeg, double untilUT)
             {
-                long nearest = most + 1;
-                double nearestDeg = Math.Abs(lastDeg);
-                for (long by = 1; by <= most; by++)
+                double most = Math.Floor((untilUT - lastUT) / passSeconds), nearest = Math.Max(0.0, most) + 1.0, nearestDeg = Math.Abs(lastDeg);
+                for (double by = 1.0; by <= most; by++)
                 {
-                    double deg = Math.Abs(TourAimer.Wrap180(lastDeg + by * stepDeg));
-                    if (deg <= mostDeg + by * StepExactDeg)
-                        return by;
+                    double deg = Math.Abs(TourAimer.Wrap180(lastDeg + by * passDeg));
+                    if (deg <= mostDeg + by * PassExactDeg)
+                        return lastUT + by * passSeconds;
                     if (deg < nearestDeg)
                     {
                         nearestDeg = deg;
                         nearest = by;
                     }
                 }
-                return nearest;
+                return lastUT + nearest * passSeconds;
             }
         }
 
