@@ -19,7 +19,7 @@ id = "RSC-8-parked-ship-that-leaves"
 tier = "operator"
 description = "Real Spawn Control on the ground beside a parked ship that flies away before it becomes real: over gloops-airshow plus the parked-hopper preset, press the Leaves row's Warp from the pad and require the jump to 15 s before its lift-off, the Leaving row, the ship flying off, the player's pod not moved and nothing spawned."
 instanceProfile = "stock-minimal"
-tags = ["RSC-8", "real-spawn-control", "time-jump", "ui-seam", "injected-recordings", "kerbin", "sandbox"]
+tags = ["RSC-8", "real-spawn-control", "time-jump", "ui-seam", "injected-recordings", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"

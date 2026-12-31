@@ -32,7 +32,7 @@ tier = "operator"
 description = "Real Spawn Control beside a station that a later committed flight raises to another orbit: over eva2-lko-crewed plus the station-raised preset, press the Leaves row's Warp and require the jump to 15 s before that burn with the ghost leaving beside the player and no spawn; then put the player on the new orbit and require a Ready row, the placement jump to the station's spawn and the real station beside the Kerbal X."
 instanceProfile = "stock-minimal"
 tags = ["RSC-7", "real-spawn-control", "ghost-chain", "time-jump", "ui-seam", "injected-recordings",
-        "kerbin", "sandbox"]
+        "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
