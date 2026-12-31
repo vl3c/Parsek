@@ -11,10 +11,10 @@ AnchorPropagator                        core
 ApplyDeliveryContext                    core
 ArcClipPlan                             core
 ArcLogState                             core
-ArrivalHoldPlanner                      cut 1
-ArrivalTurnSource                       cut 1
+ArrivalHoldPlanner                      cut 4
+ArrivalTurnSource                       cut 2
 AskedAside                              core
-AttemptDiscardSummary                   cut 4
+AttemptDiscardSummary                   core
 AwayDriveInsert                         core
 BackgroundPartPollSink                  core
 BackgroundRecorder                      core
@@ -75,7 +75,7 @@ CrewTakenOutTracker                     cut 1
 CrossMemberSeamStitcher                 core
 CrossOver                               core
 DamagedShips                            core
-DebrisParentStateGate                   cut 4
+DebrisParentStateGate                   core
 DebugActions                            core
 DeferredContractPatch                   core
 DepartureTurnSolution                   cut 2
@@ -101,7 +101,7 @@ EarlierLoopRun                          core
 EarningsWindowCheck                     core
 EffectiveState                          core
 EligibilityInputs                       with AimedMoonExit
-EmptyCatalog                            cut 4
+EmptyCatalog                            core
 EndpointOwner                           core
 EndpointPartScope                       core
 EndpointScopedCache                     core
@@ -127,7 +127,7 @@ FlightShips                             core
 Flown                                   core
 ForeignInventoryTransfer                core
 ForeignLaneGhostRefusal                 core
-FourWays                                cut 1
+FourWays                                core
 FrameContext                            core
 FreeTechUnlockCapturePatch              core
 FrozenCrewKeeper                        core
@@ -150,15 +150,15 @@ GhostIconClickPatch                     cut 1
 GhostMapPlacementResolver               core
 GhostMapPresence                        core
 GhostMapVessels                         core
-GhostMapWatchHelper                     cut 2
+GhostMapWatchHelper                     cut 1
 GhostMarkBuilder                        core
 GhostMarkSource                         core
 GhostNearVesselTrace                    cut 1
 GhostOrbitArcPatch                      core
 GhostOrbitLinePatch                     core
 GhostPlaybackEngine                     core
-GhostPlaybackLogic                      cut 1
-GhostPosEntry                           cut 2
+GhostPlaybackLogic                      cut 2
+GhostPosEntry                           cut 1
 GhostRenderDirector                     core
 GhostRenderReconciler                   core
 GhostRenderTrace                        core
@@ -179,9 +179,10 @@ GroundWaitLaunch                        core
 GroupHierarchyStore                     core
 HeldLaunch                              core
 IGhostMapScene                          core
-IMergeFlowHost                          cut 2
-IParsekUIWindows                        cut 2
-IPlaybackCatalog                        cut 4
+IMergeFlowHost                          cut 1
+IParsekUIWindows                        cut 1
+IPathCrossOvers                         core
+IPlaybackCatalog                        core
 IRaceSetupHost                          core
 IReservedFloorModule                    core
 IRouteRuntimeEnvironment                core
@@ -205,9 +206,9 @@ KerbalsWindowUI                         core
 KscActionExpectationClassifier          core
 KscActionReconciler                     core
 KspStatePatcher                         core
-LadderLaunch                            cut 1
+LadderLaunch                            core
 LadderWorlds                            with LadderWorlds
-LandingAim                              cut 1
+LandingAim                              cut 2
 LandingWait                             with LandingWait
 LapsBesideOtherShips                    core
 LaterCoastAim                           core
@@ -336,25 +337,25 @@ OrbitalCheckpointDensifier              core
 OwnShips                                cut 4
 ParkedSplitSaveOverlay                  cut 3
 ParsekFileCollector                     cut 3
-ParsekFlight                            cut 2
-ParsekFlightGhostPositioner             cut 2
-ParsekFlightMapMarkers                  cut 2
-ParsekFlightMergeFlow                   cut 2
-ParsekFlightPlaybackHost                cut 2
-ParsekFlightPlaybackLane                cut 2
-ParsekFlightPostSwitchAutoRecord        cut 2
-ParsekFlightRivalLane                   cut 2
-ParsekFlightSpawnHost                   cut 2
-ParsekFlightSplitBrancher               cut 2
-ParsekFlightSurfaceCapture              cut 2
-ParsekFlightSwitchContinuation          cut 2
+ParsekFlight                            cut 1
+ParsekFlightGhostPositioner             cut 1
+ParsekFlightMapMarkers                  cut 1
+ParsekFlightMergeFlow                   cut 1
+ParsekFlightPlaybackHost                cut 1
+ParsekFlightPlaybackLane                cut 1
+ParsekFlightPostSwitchAutoRecord        cut 1
+ParsekFlightRivalLane                   cut 1
+ParsekFlightSpawnHost                   cut 1
+ParsekFlightSplitBrancher               cut 1
+ParsekFlightSurfaceCapture              cut 1
+ParsekFlightSwitchContinuation          cut 1
 ParsekHarmony                           cut 3
 ParsekKSC                               core
 ParsekPlaybackPolicy                    core
 ParsekScenario                          cut 3
 ParsekTrackingStation                   core
 ParsekTrackingStationRivalLane          core
-ParsekUI                                cut 2
+ParsekUI                                cut 1
 ParsekWindowSet                         core
 PartLoaderPrecondition                  core
 PartStatePoller                         core
@@ -363,6 +364,7 @@ PartedLaunches                          core
 PartedShip                              core
 PartnerTreeView                         core
 PassAnswers                             core
+PathCrossOver                           core
 PayloadLoad                             core
 PendingCrewEvent                        core
 PendingTreeSlot                         core
@@ -372,7 +374,7 @@ PhasingKnobInput                        cut 2
 PhysicsFramePatch                       core
 PickerWindowLayout                      core
 PlacementPlan                           core
-PlanetTie                               cut 1
+PlanetTie                               cut 4
 PlannedLoops                            core
 PlaybackRows                            core
 PostLoadStripper                        core
@@ -395,7 +397,7 @@ RaceGameTable                           with LadderWorlds
 RaceLadder                              with LadderWorlds
 RaceLookDresser                         core
 RaceLooks                               core
-RaceOwnSuits                            cut 2
+RaceOwnSuits                            cut 1
 RacePlanetPlace                         with RacePlanetPlace
 RacePlayerSettings                      core
 RaceRuntime                             core
@@ -423,11 +425,11 @@ ReFlySettleStabilityTracker             core
 ReFlySuppressionSearchTreeCache         core
 ReFlySwitchGate                         core
 ReadingAhead                            core
-ReaimClassifier                         cut 1
-ReaimLoiterCompressor                   cut 1
-ReaimMemberKey                          cut 1
-ReaimMemberVerdict                      cut 1
-ReaimMissionPlan                        cut 1
+ReaimClassifier                         cut 4
+ReaimLoiterCompressor                   cut 2
+ReaimMemberKey                          cut 2
+ReaimMemberVerdict                      cut 2
+ReaimMissionPlan                        cut 2
 ReaimPlaybackResolver                   core
 ReaimSplitSiblingDiag                   cut 4
 ReaimWindowDigest                       cut 2
@@ -491,12 +493,12 @@ RewindPointReaper                       core
 RewindSlotClaims                        core
 RewindSpawnScope                        core
 RewindVesselHold                        core
-RivalBreakups                           cut 2
+RivalBreakups                           cut 1
 RivalFlightLoader                       core
-RivalGroundLift                         cut 2
+RivalGroundLift                         cut 1
 RivalMapPresence                        core
 RivalPlaces                             core
-RivalPlaybackPolicy                     cut 2
+RivalPlaybackPolicy                     cut 1
 RivalStore                              core
 RivalStyleSource                        core
 RosterRow                               core
@@ -603,7 +605,7 @@ SegmentPhaseClassifier                  core
 SessionMerger                           core
 SessionSuppressionState                 core
 SettingsRaceSection                     core
-SettingsWindowPresentation              cut 2
+SettingsWindowPresentation              cut 1
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
 ShipDamage                              core
@@ -697,9 +699,9 @@ SurfaceSpawnPlace                       core
 SwitchSegmentAttempts                   core
 SwitchSegmentBuilder                    cut 3
 SwitchSegmentNoOpClassifier             core
-TableWindowChrome                       cut 2
-TerrainCacheBuckets                     cut 2
-TestRunnerUI                            cut 2
+TableWindowChrome                       cut 1
+TerrainCacheBuckets                     cut 1
+TestRunnerUI                            cut 1
 Tiles                                   with GhostTileShieldTag
 TimeJumpManager                         core
 TimeJumpPlacement                       core
@@ -710,31 +712,31 @@ TimelineEntryDisplay                    core
 TimelineRowHover                        core
 TimelineScrollTarget                    core
 TimelineWindowUI                        core
-ToldLeave                               cut 4
-TourAim                                 cut 1
-TourAimer                               cut 1
-TourArc                                 cut 1
-TourBurns                               cut 1
-TourGrid                                cut 1
-TourKeptBurn                            cut 1
-TourLaunch                              cut 1
-TourLaunches                            cut 1
-TourLeadOut                             cut 1
-TourMoonAim                             cut 1
-TourParting                             cut 1
-TourPartings                            cut 1
-TourPath                                cut 1
-TourPiece                               cut 1
-TourPlan                                cut 1
-TourSearch                              cut 1
-TourShip                                cut 1
-TourShipLaunches                        cut 1
-TourSide                                cut 1
-TourStation                             cut 1
-TourStationVisit                        cut 1
-TourStay                                cut 1
-TourTie                                 cut 1
-TourWayThere                            cut 1
+ToldLeave                               core
+TourAim                                 core
+TourAimer                               core
+TourArc                                 core
+TourBurns                               core
+TourGrid                                core
+TourKeptBurn                            core
+TourLaunch                              core
+TourLaunches                            core
+TourLeadOut                             core
+TourMoonAim                             core
+TourParting                             core
+TourPartings                            cut 4
+TourPath                                core
+TourPiece                               core
+TourPlan                                core
+TourSearch                              core
+TourShip                                core
+TourShipLaunches                        core
+TourSide                                core
+TourStation                             cut 4
+TourStationVisit                        core
+TourStay                                cut 4
+TourTie                                 cut 4
+TourWayThere                            core
 TracedPathTreatment                     core
 TrackingStationGhostActionPresentation  core
 TrackingStationScene                    core
