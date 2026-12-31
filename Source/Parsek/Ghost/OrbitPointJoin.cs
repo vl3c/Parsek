@@ -100,6 +100,13 @@ namespace Parsek
                 ? radial * offset.x + forward * offset.y + normal * offset.z
                 : Vector3d.zero;
 
+        /// <summary>The other way round: <paramref name="offset"/> of that frame along the orbit's axes. Zero where the two span
+        /// no plane.</summary>
+        internal static Vector3d ToAxes(Vector3d offset, Vector3d position, Vector3d velocity)
+            => TryAxes(position, velocity, out Vector3d radial, out Vector3d forward, out Vector3d normal)
+                ? new Vector3d(Vector3d.Dot(offset, radial), Vector3d.Dot(offset, forward), Vector3d.Dot(offset, normal))
+                : Vector3d.zero;
+
         private static bool TryAxes(Vector3d position, Vector3d velocity,
             out Vector3d radial, out Vector3d forward, out Vector3d normal)
         {
@@ -276,7 +283,7 @@ namespace Parsek
                     (lat, lon, alt) => UnrecordedCoastBridge.SurfaceYup(lat, lon, alt, body.Radius), out Vector3d place))
                 return false;
             conic.GetStateAtUT(point.ut, out Vector3d position, out Vector3d velocity);
-            if (!TryAxes(position, velocity, out Vector3d radial, out Vector3d forward, out Vector3d normal))
+            if (!TryAxes(position, velocity, out _, out _, out _))
                 return false;
             Vector3d off = place - position;
             double meters = off.magnitude;
@@ -289,7 +296,7 @@ namespace Parsek
             note = string.Format(CultureInfo.InvariantCulture, "{0}{1:F2}m@{2:F3}", within ? "" : "refused:", meters, point.ut);
             if (!within)
                 return false;
-            offset = new Vector3d(Vector3d.Dot(off, radial), Vector3d.Dot(off, forward), Vector3d.Dot(off, normal));
+            offset = ToAxes(off, position, velocity);
             return true;
         }
     }

@@ -95,11 +95,11 @@ namespace Parsek.Tests.LoopRules
             return Situations.Judge(f, audit).Select(b => b.Rule).ToList();
         }
 
-        // The route is planned for a station that is then moved along its orbit. The approach blends onto the live one, as it is
-        // meant to, so the dock itself stays exact; the ship then no longer comes from where its path is.
+        // The route is planned for a station that is then moved along its orbit. The ship leaves from beside it where it is now
+        // and goes over to its own path during the wait that follows, so nothing steps.
         // catches: a station taken from the plan or the recording, not from the world.
         [Fact]
-        public void AStationMovedByFiveKilometres_IsRed()
+        public void AStationMovedByFiveKilometres_IsLeftFromWhereItIs()
         {
             LoopFlight f = LoopFlight.Fixture(world, "station-phasing-recorded").AsRoute();
             Assert.Null(f.Refusal);
@@ -113,8 +113,17 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange((world.StationPos(pid, undock) - was).magnitude, 4800.0, 5200.0);
             List<LoopRule> broken = Broken(f, out AuditResult audit);
             output.WriteLine(string.Join(", ", broken) + "\n" + audit.Table());
-            Assert.Contains(LoopRule.Jump, broken);
-            Assert.InRange(audit.WorstJump, 4000.0, 6000.0);
+            Assert.Empty(broken);
+            Assert.InRange(audit.WorstJump, 0.0, 1.0);
+            double wait = undock + 75.0; // it circles from there on
+            GhostPlaybackLogic.LoopUnit built = f.Unit;
+            foreach (double at in new[] { wait - 30.0, wait - 0.1, wait + 0.1 })
+            {
+                f.SetUnit(built.At(at));
+                Vector3d ship = new ReplayProbe(f).Flight(at).Single(g => g.Placed).Pos;
+                f.SetUnit(built);
+                Assert.InRange((ship - world.StationPos(pid, at)).magnitude, 0.0, 100.0);
+            }
         }
 
         // Planned on one ground and flown over another: half a degree on, the climb no longer meets its orbit.

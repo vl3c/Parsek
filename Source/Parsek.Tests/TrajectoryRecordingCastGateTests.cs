@@ -27,6 +27,7 @@ namespace Parsek.Tests
             { "GhostHeldPart.Apply", "accepted loss: a part a rival kerbal carries in hand is not drawn" },
             { "GhostIconPlacementPass.ResolveFinalPose", "not run: looks the icon up in the committed list first" },
             { "GhostIconPlacementPass.ResolvePose", "not run: looks the icon up in the committed list first" },
+            { "GhostMapPresence.DrawnStateVectorPath", "not run: own map presence; rivals have their own" },
             { "GhostMapPresence.IsMaterializedForMapPresence", "not run: own map presence; rivals have their own" },
             { "GhostMapPresence.ResolveGhostProtoPresenceTerminal", "not run: own map presence; rivals have their own" },
             { "GhostMapPresence.ResolveLiveSegmentBearingChainTip", "not run: own map presence; rivals have their own" },

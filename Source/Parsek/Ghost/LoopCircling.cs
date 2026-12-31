@@ -30,8 +30,18 @@ namespace Parsek
         /// <see cref="Orbit"/> all through the wait.</summary>
         internal readonly OrbitSegment DrawnFrom;
 
-        internal LoopCircling(in LoopInsert insert, double leadSeconds, LaunchSideTurn inSpace = null, OrbitSegment? drawnFrom = null)
+        // Where the ship is when the wait begins, less its place on Orbit, along that orbit's axes there
+        // (OrbitPointJoin.ToFrame), and how long the wait is.
+        private readonly Vector3d startsAside;
+        private readonly double waitSeconds;
+
+        /// <param name="startsAside">Not zero for a ship that is still drawn beside the real station it left when the wait
+        /// begins (<see cref="BesideStationPaths.AsideAtWait"/>).</param>
+        internal LoopCircling(in LoopInsert insert, double leadSeconds, LaunchSideTurn inSpace = null, OrbitSegment? drawnFrom = null,
+            Vector3d startsAside = default(Vector3d))
         {
+            this.startsAside = startsAside;
+            waitSeconds = insert.Seconds;
             InSpace = inSpace != null;
             Orbit = InSpace ? inSpace.WholeOn(insert.Orbit.bodyName).Turn(insert.Orbit) : insert.Orbit;
             DrawnFrom = drawnFrom ?? Orbit;
@@ -42,6 +52,13 @@ namespace Parsek
 
         /// <summary>The UT <see cref="Orbit"/> is read at.</summary>
         internal double OrbitUT => HoldUT + LeadSeconds;
+
+        /// <summary>How far beside <see cref="Orbit"/> the ship is at <paramref name="orbitUT"/>, where that has it at
+        /// <paramref name="position"/> with <paramref name="velocity"/> (z along the pole): all it starts with, and nothing at the
+        /// end of the wait. That takes at least a lap, so the ship moves over by a few metres a second at most. Pure.</summary>
+        internal Vector3d AsideAt(double orbitUT, Vector3d position, Vector3d velocity)
+            => startsAside == Vector3d.zero || !(waitSeconds > 0.0) ? Vector3d.zero
+                : OrbitPointJoin.ToFrame(startsAside * (1.0 - LoopStationAnchor.Smoothstep((orbitUT - HoldUT) / waitSeconds)), position, velocity);
 
         /// <summary>The log line of a ghost drawn while it circles, one form for every scene.
         /// <paramref name="radiusMeters"/> is its distance from the body's centre. Pure.</summary>

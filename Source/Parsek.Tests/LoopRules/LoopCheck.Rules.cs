@@ -295,6 +295,14 @@ namespace Parsek.Tests.LoopRules
             if (one == null || other == null)
                 return;
             string what = at.Type + " of " + other.Said.Name + " and " + one.Said.Name + ", place to each other";
+            // One of the two can be on its orbit and the other on its samples, which lie up to 2e-8 rad beside it: hundreds of metres
+            // far round the Sun. The game draws the orbit joined to the samples then.
+            using (f.World.OrbitsJoined())
+                Parting(launch, cycle, at, parts, a, b, one, other, what);
+        }
+
+        private void Parting(int launch, long cycle, BranchPoint at, bool parts, int a, int b, Ship one, Ship other, string what)
+        {
             double First(int m) => Math.Max(f.StartOf(m), GhostPlaybackEngine.ResolveGhostActivationStartUT(f.Committed[m]));
             double ut = parts ? Math.Max(at.UT, Math.Max(First(a), First(b))) + 0.02 : Math.Min(at.UT, Math.Min(f.EndOf(a), f.EndOf(b))) - 0.02;
             void NotMeasured(string why) => Say("A3", CheckVerdict.NotMeasured, launch, other, what, why, recorded: at.UT);
@@ -320,7 +328,9 @@ namespace Parsek.Tests.LoopRules
                 NotMeasured((p == null ? one : other).Said.Name + " is not drawn then");
                 return;
             }
-            if (!probe.Recorded(a, p.Value.ReplayUT, out ProbeGhost r) || !probe.Recorded(b, q.Value.ReplayUT, out ProbeGhost s))
+            // Both as recorded at one time: a launch can wait or leave out laps on the way of one of the two from this very moment on, and
+            // round the Sun a hundredth of a second is a hundred metres.
+            if (!probe.Recorded(a, ut, out ProbeGhost r) || !probe.Recorded(b, ut, out ProbeGhost s))
             {
                 NotMeasured("the recording has no place then");
                 return;
@@ -331,11 +341,42 @@ namespace Parsek.Tests.LoopRules
             if (p.Value.Beside != q.Value.Beside)
                 what += ", one of them drawn beside the live vessel " + Math.Max(p.Value.Beside, q.Value.Beside).ToString(IC);
             Vector3d now2 = beside ? q.Value.Pos - p.Value.Pos : AlongTheWay(p.Value, q.Value, live, Speed(a, live, cycle));
-            Vector3d then = AlongTheWay(r, s, p.Value.ReplayUT, FlownSpeed(a, p.Value.ReplayUT));
+            Vector3d then = AlongTheWay(r, s, ut, FlownSpeed(a, ut));
+            if (PartingsText != null)
+                WriteParting(launch, at, live, ut, p.Value, q.Value, r, s, now2, then);
             double off = beside ? Math.Abs(now2.magnitude - (s.Pos - r.Pos).magnitude) : (now2 - then).magnitude;
             double limit = beside ? Situations.ExactMeters : SideLimit(then.magnitude);
             Say("A3", double.IsNaN(off) ? CheckVerdict.NotMeasured : off > limit ? CheckVerdict.Fault : CheckVerdict.Ok, launch, other, what,
-                double.IsNaN(off) ? "no speed to tell its way by" : "", off, limit, "m", at.UT, live);
+                double.IsNaN(off) ? "no speed to tell its way by"
+                    : off > limit ? string.Format(IC, "{0:F1} m apart, recorded {1:F1} m", now2.magnitude, then.magnitude) : "", off, limit, "m", at.UT, live);
+        }
+
+        /// <summary>Where every parting is written with the orbits both ships are drawn and recorded on, without their names; null: nowhere.</summary>
+        internal static System.IO.TextWriter PartingsText;
+
+        private void WriteParting(int launch, BranchPoint at, double live, double ut, in ProbeGhost p, in ProbeGhost q, in ProbeGhost r, in ProbeGhost s, Vector3d now, Vector3d then)
+        {
+            string V(Vector3d v) => string.Format(IC, "({0:F2} {1:F2} {2:F2})", v.x, v.y, v.z);
+            string Orbit(OrbitSegment o) => string.Format(IC, "{0} {1:R}..{2:R} a={3:R} e={4:R} i={5:R} lan={6:R} w={7:R} m={8:R} epoch={9:R} clock={10:R}{11}", o.bodyName, o.startUT, o.endUT,
+                o.semiMajorAxis, o.eccentricity, o.inclination, o.longitudeOfAscendingNode, o.argumentOfPeriapsis, o.meanAnomalyAtEpoch, o.epoch, o.aimedClockSeconds, o.isPredicted ? " predicted" : "");
+            PartingsText.WriteLine(string.Format(IC, "PARTING launch={0} {1} at={2:R} read={3:R} live={4:R} apart={5:F2} {6} recorded={7:F2} {8}", launch, at.Type, at.UT, ut, live, now.magnitude, V(now), then.magnitude, V(then)));
+            foreach (double after in new[] { 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 60.0, 600.0 })
+                if (probe.Recorded(p.Member, ut + after, out ProbeGhost a) && probe.Recorded(q.Member, ut + after, out ProbeGhost b))
+                    PartingsText.WriteLine(string.Format(IC, "  recorded {0} s later {1:F2} {2}", after, (b.Pos - a.Pos).magnitude, V(AlongTheWay(a, b, ut + after, FlownSpeed(p.Member, ut + after)))));
+            foreach ((ProbeGhost drawn, ProbeGhost flown) in new[] { (p, r), (q, s) })
+            {
+                Recording rec = f.Committed[drawn.Member];
+                IPlaybackTrajectory way = probe.Trajectory(drawn.Member, live);
+                PartingsText.WriteLine(string.Format(IC, "  member={0} {1} replay={2:R} beside={3} rec={4:R}..{5:R} drawn={6} source={7}", drawn.Member, way.GetType().Name, drawn.ReplayUT, drawn.Beside, rec.StartUT, rec.EndUT,
+                    V(drawn.Pos - f.World.BodyPos(drawn.Body, live)), Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(way, drawn.ReplayUT)?.GetType().Name));
+                foreach (OrbitSegment o in way.OrbitSegments.Where(o => o.endUT >= drawn.ReplayUT - 600.0 && o.startUT <= drawn.ReplayUT + 600.0))
+                    PartingsText.WriteLine("    drawn " + Orbit(o));
+                foreach (OrbitSegment o in rec.OrbitSegments.Where(o => o.endUT >= ut - 600.0 && o.startUT <= ut + 600.0))
+                    PartingsText.WriteLine("    flown " + Orbit(o));
+                foreach (TrackSection t in rec.TrackSections.Where(t => t.endUT >= ut - 600.0 && t.startUT <= ut + 600.0))
+                    PartingsText.WriteLine(string.Format(IC, "    section {0}/{1} {2:R}..{3:R} frames={4} {5:R}..{6:R} seam={7}", t.referenceFrame, t.environment, t.startUT, t.endUT, t.frames?.Count ?? 0,
+                        t.frames?.Count > 0 ? t.frames[0].ut : double.NaN, t.frames?.Count > 0 ? t.frames[t.frames.Count - 1].ut : double.NaN, t.isBoundarySeam));
+            }
         }
 
         private Vector3d Speed(int m, double live, long cycle)
