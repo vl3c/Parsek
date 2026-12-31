@@ -112,6 +112,49 @@ namespace Parsek.Tests.LoopRules
             AssertAsBefore(l.Reload(now + 2.0, routeTicked: true), "loaded");
         }
 
+        // The launches of every ship from `fromUT` on, up to `untilUT`: when it leaves, its number, and when it comes to its last station.
+        private static List<(double UT, long Number, double DocksUT)> LaunchesOf(LoopFlight l, double fromUT, double untilUT)
+        {
+            var found = new List<(double UT, long Number, double DocksUT)>();
+            for (int ship = 0; ship < l.Ships; ship++)
+                for (double ut = GhostPlaybackLogic.NextLoopLaunchUT(l.EveryShip[ship], fromUT); ut < untilUT; ut = GhostPlaybackLogic.NextLoopLaunchUT(l.EveryShip[ship], ut + 1.0))
+                {
+                    GhostPlaybackLogic.LoopUnit unit = l.EveryShip[ship].At(ut + 1.0);
+                    Assert.True(unit.Launches.TryGetActive(ut + 1.0, out long launch), "no ship leaves at " + ut.ToString("F0", IC));
+                    Assert.True(GhostPlaybackLogic.TryResolveLiveUTOfLaunch(unit, launch, ((IMoonDocksInOrder)unit.ReaimPlan.Value.MoonAim).DockUTsAfterWaits.Last(), out double docks));
+                    found.Add((ut, launch, docks));
+                }
+            return found.OrderBy(f => f.UT).ToList();
+        }
+
+        // catches: a launch that is lost, or flown twice, when a station's orbit changes by the 0.4 m that loading it alone can make. That
+        // is some 80 km one launch later, so the launches are planned again, and those of a loop are counted from 0 again (lane FFL-180).
+        // Not where the new plan needs more ships than the old one: todo SEVERAL-MOON-STATIONS-DOCKED-WAIT, "Left" (3).
+        [Fact]
+        public void AStationThatIsOnlyLoaded_CostsTheLoopNoLaunch()
+        {
+            LoopFlight l = Played(false, Flights["from a station"]);
+            double now = WhileItWaits(l, 0, 0.5);
+            LookAt(l, now);
+            double window = l.Unit.CadenceSeconds / l.Ships, until = now + 4.5 * window;
+            List<(double UT, long Number, double DocksUT)> was = LaunchesOf(l, now, until);
+            Assert.True(was.Count >= 4 && was.All(x => x.Number > 0), "launches " + was.Count);
+
+            Push(world.StationBody(l.Unit.StationApproach.StationPid), 0.4, now);
+            void AssertNoneLost(LoopFlight f, string when)
+            {
+                List<(double UT, long Number, double DocksUT)> are = LaunchesOf(f, now + 1.0, until);
+                string all = when + " " + string.Join(" ", are.Select(x => x.UT.ToString("F0", IC) + "/" + x.Number)) + " was " + string.Join(" ", was.Select(x => x.UT.ToString("F0", IC) + "/" + x.Number));
+                Assert.True(are.Count == was.Count, all);
+                for (int i = 0; i < was.Count; i++)
+                    Assert.True(Math.Abs(are[i].UT - was[i].UT) < 0.1 * window && are[i].DocksUT > are[i].UT, all);
+                Assert.True(are.Any(x => x.Number == 0), "counted on: " + all);
+            }
+            LookAt(l, now + 1.0);
+            AssertNoneLost(l, "loaded beside it");
+            AssertNoneLost(l.Reload(now + 2.0, routeTicked: true), "after a save and a load");
+        }
+
         // catches: one more ship than before a push, which is on the very flight another one is ending: the tenth ship to stations on steep
         // orbits had its second launch under way then, and was moved on by one launch alone, onto it.
         [Theory]
