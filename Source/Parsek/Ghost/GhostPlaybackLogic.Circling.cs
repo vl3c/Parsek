@@ -223,8 +223,8 @@ namespace Parsek
         /// to that leg's station approach: the ship is no longer beside the station it left, which is
         /// laps on by now, so a section recorded relative to it is drawn from its body-fixed shadow,
         /// turned like the rest of the flight (<see cref="LoopTurnBack.ShadowSections"/>), and the start
-        /// station's own recorded piece is not drawn. A leg starts at the dock before it, so a circling
-        /// on the way out says nothing about the way back.
+        /// station's own recorded piece is not drawn. A leg starts at the undock before it: a circling
+        /// on the way out says nothing about the way back, and one that waits docked goes round with the station.
         /// </summary>
         internal static bool HasCircledAwayFromStation(in LoopUnit unit, double currentUT, double loopUT)
         {
@@ -233,7 +233,7 @@ namespace Parsek
             // A loop's list may begin with the station the flight left, which has no dock.
             while (plan != null && (double.IsNaN(plan.DockUT) || loopUT >= plan.DockUT))
             {
-                legStart = double.IsNaN(plan.DockUT) ? legStart : plan.DockUT;
+                legStart = double.IsNaN(plan.DockUT) ? legStart : double.IsNaN(plan.DockedHoldEndUT) ? plan.DockUT : plan.DockedHoldEndUT;
                 plan = plan.Next;
             }
             double until = plan == null ? double.NaN

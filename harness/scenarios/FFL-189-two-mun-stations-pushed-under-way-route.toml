@@ -1,0 +1,169 @@
+schema = 1
+id = "FFL-189-two-mun-stations-pushed-under-way-route"
+# =====================================================================================
+# A SUPPLY ROUTE FROM THE PAD TO TWO STATIONS ROUND THE MUN DOCKS WITH BOTH ON EVERY RUN, ALSO WHEN THE PLAYER PUSHES THEM WHILE ITS SHIP IS ON THE WAY.
+# AUTHORED 2026-12-31, not flown yet. Flown dry by `RouteTimelineLaneTests`.
+#
+# In gameplay terms: a ship brings fuel from the launch pad to one station round the Mun and on to a higher one. Until 1.0.7 nothing timed such
+# a flight: the route waited over a year for all recorded places at once, and still passed hundreds of km beside the stations.
+#
+# RULE (docs/dev/route-and-loop-rules.md section 7 and "Where a wait goes"): the ship waits docked at the first station until the second one is in place.
+#
+# THE FLIGHT IS MADE UP: `kerbin-two-mun-stations` of `ForgedFlights`: from the pad to Station M (pid 2710512000) and Station O (pid 2710513000),
+# 10 LiquidFuel given at each. The preset writes it into `pad-runway-pair`, each station with 660 of 720 LiquidFuel.
+#
+# THE DRIVE: the player stands on the pad. At 212000, with the ship of run 1 on its way, `SetVesselOrbit op=shift` raises both stations by 400 m
+# (about 0.5 m/s): by the undock Station M is some 25 km from where that ship's path expects it. No save in between: todo TOUR-SHIP-FORGETS-A-PUSH-AFTER-A-LOAD.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): launches 147225.8 and 196981.7, docks at Station M 179705.0 and 229558.5,
+# undocks 181717.3 and 230213.4, docks at Station O 183404.7 and 231900.8.
+#
+# WHAT IT PROVES, on both runs: 1. each dock is at the real station and brings its fuel once. 2. The camera follows the ship over the undock without a
+# jump: the ship leaves from where the pushed station is and flies over to its own path (it stepped by the whole distance before).
+# A RED MEANS: at `Launch plan`, the flight is not timed by waits at each stop (`MissionLoopUnitBuilder.Tour.cs`); at `coast from the station` or
+# `drone follow target jumped`, the way off the pushed station (`GhostPlaybackLogic.Circling.cs` `HasCircledAwayFromStation`); at a tank, the route's books.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no lane has two stations round one moon on a route; FFL-183 pushes the only station of its flight.
+#   2 explicit-UT waits only.   3 dwells at 1x: 25 s to each dock at K, 40 s round its undock, 15 s after the push.
+#   4 the rest at 1000x, beside the ship at 5x to 100x.   5 no burn.   6 fail fast: retry "none", deterministic.
+#   7 windows: recordings, counters and tank reads exact.   8 tier operator; expected wall about 700 s.   9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-kerbin-two-mun-stations) from the launch pad to two stations round the Mun, run as a supply route: on two runs it docks at both live stations, 10 LiquidFuel at each, the second time with both pushed by about 0.5 m/s while the ship is on its way, and leaves the pushed station without a jump."
+instanceProfile = "stock-minimal"
+tags = ["FFL-189", "forged-flight", "logistics", "route", "two-stations", "multi-stop", "mun", "station", "docking", "undock", "pushed-station", "far-watch", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-two-mun-stations"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0k", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0m", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "1d907e79d6c9b5fab1d25042ccc3994e", name = "FFL189 Two Mun Stations" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl189-active" }, expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL189 Two Mun Stations" }, expect = "OK", budget = 120 },
+  # Run 0: beside the ship from 300 s before its dock at Station M, 179705.0.
+  { cmd = "WarpToUT", args = { ut = "179405", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "1d907e79d6c9b5fab1d25042ccc3994e", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "179690", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "179715", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl189-atK0" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl189-docked0" }, expect = "OK" },
+  # It undocks at 181717.3 and flies on to Station O, 183404.7.
+  { cmd = "WarpToUT", args = { ut = "181707", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "181747", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "183345", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  # The run ends at that dock, and the watch would end with it.
+  { cmd = "WarpToUT", args = { ut = "183385", maxRate = "5" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl189-left0" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "183415", maxRate = "50" }, expect = "OK", budget = 90 },
+  { cmd = "MissionMark", args = { label = "ffl189-run0" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1k", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1m", expect = "OK" },
+  # Run 1, launched at 196981.7: the player pushes both stations while its ship is on the way to the Mun.
+  { cmd = "WarpToUT", args = { ut = "212000", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "ffl189-push" }, expect = "OK" },
+  { cmd = "SetVesselOrbit", args = { pid = "2710512000", op = "shift", dSma = "400" }, label = "pk", expect = "OK" },
+  { cmd = "SetVesselOrbit", args = { pid = "2710513000", op = "shift", dSma = "400" }, label = "pm", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "212015", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "ffl189-pushed" }, expect = "OK" },
+  # Run 1: beside the ship from 300 s before its dock at Station M, 229558.5.
+  { cmd = "WarpToUT", args = { ut = "229258", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "1d907e79d6c9b5fab1d25042ccc3994e", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "229544", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "229568", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl189-atK1" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl189-docked1" }, expect = "OK" },
+  # It undocks at 230213.4 and flies on to Station O, 231900.8.
+  { cmd = "WarpToUT", args = { ut = "230203", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "230243", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "231841", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  # The run ends at that dock, and the watch would end with it.
+  { cmd = "WarpToUT", args = { ut = "231881", maxRate = "5" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl189-left1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "231911", maxRate = "50" }, expect = "OK", budget = 90 },
+  { cmd = "MissionMark", args = { label = "ffl189-run1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2k", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2m", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "mun", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 11, max = 11 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=1d907e79d6c9b5fab1d25042ccc3994e route=[^ \\r\\n]+ name='FFL189 Two Mun Stations' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL189 Two Mun Stations' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # THE PLAN: a wait at each stop. It is written at most once a minute, so not looked for after the push.
+  "Launch plan: mission='FFL189 Two Mun Stations' method=each-stop ",
+  # Made anew after the push: a live approach to each station.
+  "(?s)setvesselorbit applied: op=shift pid=2710513000 (?:(?!MISSIONMARK label=ffl189-pushed ).)*?MissionLoopUnit: mission='FFL189 Two Mun Stations' tree=1d907e79d6c9b5fab1d25042ccc3994e station approach plan: mode=LiveApproach station=2710512000 [^\\r\\n]* dock=132621\\.[0-9]+ ",
+  "(?s)setvesselorbit applied: op=shift pid=2710513000 (?:(?!MISSIONMARK label=ffl189-pushed ).)*?MissionLoopUnit: mission='FFL189 Two Mun Stations' tree=1d907e79d6c9b5fab1d25042ccc3994e station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=134908\\.[0-9]+ ",
+  # RUN 0.
+  "(?s)MISSIONMARK label=ffl189-active (?:(?!MISSIONMARK label=ffl189-docked0 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station M pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 capacity=720 path=(?:loaded|unloaded) ",
+  "coast from the station: rec=d4bf369073abdbbc88694166ca7e6eaa launch=(?:147222|147223|147224|147225|147226|147227|147228)(?:\\.[0-9]+)? undock=(?:181714|181715|181716|181717|181718|181719|181720)(?:\\.[0-9]+)? stationPid=2710512000 the station stands where it was recorded",
+  "(?s)MISSIONMARK label=ffl189-left0 (?:(?!MISSIONMARK label=ffl189-run0 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station O pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 capacity=720 path=(?:loaded|unloaded) ",
+  "(?s)MISSIONMARK label=ffl189-left0 (?:(?!MISSIONMARK label=ffl189-run0 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 last dock reached [^\\r\\n]*window stop=1 emitted=1 [^\\r\\n]*completedCycles=1 skippedCycles=0 lostUndelivered=0 [^\\r\\n]*runUT=(?:183400|183401|183402|183403|183404|183405|183406|183407|183408)(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl189-run0 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL189 Two Mun Stations' status=Active completed=1 skipped=0 [^\\r\\n]* stops=2 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=2 ",
+  # RUN 1, with both stations pushed while its ship was under way.
+  "setvesselorbit applied: op=shift pid=2710512000 [^\\r\\n]*dSma=400\\.0 ",
+  "setvesselorbit applied: op=shift pid=2710513000 [^\\r\\n]*dSma=400\\.0 ",
+  "(?s)MISSIONMARK label=ffl189-pushed (?:(?!MISSIONMARK label=ffl189-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station M pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 capacity=720 path=(?:loaded|unloaded) ",
+  "(?s)MISSIONMARK label=ffl189-push .*?coast from the station: rec=d4bf369073abdbbc88694166ca7e6eaa launch=(?:196978|196979|196980|196981|196982|196983|196984)(?:\\.[0-9]+)? undock=(?:230210|230211|230212|230213|230214|230215|230216)(?:\\.[0-9]+)? stationPid=2710512000 gap=[0-9]+m joins its own path ",
+  "(?s)MISSIONMARK label=ffl189-left1 (?:(?!MISSIONMARK label=ffl189-run1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station O pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 capacity=720 path=(?:loaded|unloaded) ",
+  "(?s)MISSIONMARK label=ffl189-left1 (?:(?!MISSIONMARK label=ffl189-run1 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 last dock reached [^\\r\\n]*window stop=1 emitted=1 [^\\r\\n]*completedCycles=2 skippedCycles=0 lostUndelivered=0 [^\\r\\n]*runUT=(?:231896|231897|231898|231899|231900|231901|231902|231903|231904)(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl189-run1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL189 Two Mun Stations' status=Active completed=2 skipped=0 [^\\r\\n]* stops=2 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=4 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand (?:rejected|refused|error)",
+  "warptout refused",
+  "setvesselorbit rejected",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "farwatch rejected reason=",
+  "drone follow target jumped [^\\r\\n]*kind=SameBody",
+  "LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-[0-9]+ cMin=[0-9]+ BLOCKED",
+  "RouteHeld",
+  "no station ladder: constraints=",
+  "no coast takes that up",
+  "no coast reaches it",
+  "StationApproach\\] station lost mid-cycle",
+  "StationApproach\\] docked hold refused:",
+  "(?s)cycle=cycle-0 cMin=0 last dock reached .*cycle=cycle-0 cMin=0 last dock reached ",
+  "(?s)cycle=cycle-1 cMin=1 last dock reached .*cycle=cycle-1 cMin=1 last dock reached ",
+  "LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-2 ",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
