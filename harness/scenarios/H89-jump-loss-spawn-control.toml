@@ -5,7 +5,7 @@ id = "H89-jump-loss-spawn-control"
 # First flight green 2026-12-30, run 2026-12-30_2146 (design review 2026-12-23; flight recorder design 14.6).
 #
 # THE HOST. RSC-1's and H82's: `gloops-airshow` plus `spawn-control-target`, a ship on the pad and one
-# landed replay 130 m away whose recording ends at UT 82.2; the save is at UT 21.5.
+# landed replay 90 m away whose recording ends at UT 82.2; the save is at UT 21.5.
 #
 # THE CELL, category `JumpLossSpawnControl`: a real probe is put 45 km over the Mun, falling at 1500 m/s,
 # so it is on the ground 25 to 31 s later (the walk itself is unit-tested on these numbers). With an alarm
@@ -58,7 +58,7 @@ count = { min = 1, max = 1 }
 [expectations.logContracts]
 required = [
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=JumpLossSpawnControl scene=FLIGHT",
-  "\\[JumpLossTest\\] cell=spawn-control from=[0-9.]+ endAtAlarm=[0-9.]+ end=82\\.[0-9] landed=82\\.[0-9] gone=True hoverToAlarm='Warps to [^']*, when Spawn Control Target is due to spawn here\\.' hover='Warps to [^']*\\. Lost on the way: ClockJump loss hover \\(hits Mun\\)\\.'",
+  "\\[JumpLossTest\\] cell=spawn-control from=[0-9.]+ endAtAlarm=[0-9.]+ end=82\\.[0-9] landed=82\\.[0-9] gone=True hoverToAlarm='Warps to [^']*, when Spawn Control Target becomes real\\.' hover='Warps to [^']*\\. Lost on the way: ClockJump loss hover \\(hits Mun\\)\\.'",
   "Time jump \\(hover\\): target=82\\.2 followed=[0-9]+ willBeLost=1 text='Lost on the way: ClockJump loss hover \\(hits Mun\\)'",
   "Time jump \\(epoch-shift\\): ship pid=[0-9]+ name=ClockJump loss hover type=Probe crew=0 lost at UT=[0-9.]+ body=Mun cause=ground gone=True",
 ]

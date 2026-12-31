@@ -161,10 +161,10 @@ namespace Parsek.Tests
         // ---------------- group ----------------
 
         [Theory]
-        [InlineData(249.0, 1.9, false, false, true, true)]
-        [InlineData(250.0, 2.0, false, false, true, true)]
-        [InlineData(251.0, 1.9, false, false, true, false)]
-        [InlineData(249.0, 2.1, false, false, true, false)]
+        [InlineData(199.0, 0.9, false, false, true, true)]
+        [InlineData(200.0, 1.0, false, false, true, true)]
+        [InlineData(201.0, 0.9, false, false, true, false)]
+        [InlineData(199.0, 1.1, false, false, true, false)]
         [InlineData(20.0, 0.1, true, false, true, false)]   // landed never joins
         [InlineData(20.0, 0.1, false, true, true, false)]   // ghost map vessel never joins
         [InlineData(20.0, 0.1, false, false, false, false)] // other body
@@ -217,23 +217,19 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void EstimateBurn_OrbitRaise_Refuses()
+        public void EstimateBurn_OrbitRaise_ReadsTheRaise()
         {
-            double dv = BurnAcross(30.0, 0.0, 1200.0);
-            Assert.InRange(dv, 28.0, 32.0);
-            Assert.Equal(MoveRefusal.Burns, TimeJumpPlacement.EvaluateGates(BaseInputs(dv)).Refusal);
+            Assert.InRange(BurnAcross(30.0, 0.0, 1200.0), 28.0, 32.0);
         }
 
-        [Theory]
-        [InlineData(1.99, true)]
-        [InlineData(2.01, false)]
-        public void EstimateBurn_PlaneChange_AtTheEdge(double dvPlane, bool passes)
+        [Fact]
+        public void EstimateBurn_PlaneChange_ReadsTheChange()
         {
+            const double dvPlane = 2.0;
             double speed = Math.Sqrt(KerbinMu / 700000.0);
             double angle = 2.0 * Math.Asin(dvPlane / (2.0 * speed));
             double dv = BurnAcross(0.0, angle, 1200.0);
             Assert.InRange(dv, dvPlane - 0.005, dvPlane + 0.005);
-            Assert.Equal(passes, TimeJumpPlacement.EvaluateGates(BaseInputs(dv)).Passed);
         }
 
         [Fact]
@@ -246,7 +242,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void EstimateBurn_BadInput_RefusesAsInfinite()
+        public void EstimateBurn_BadInput_IsInfinite()
         {
             var r = new Vector3d(700000, 0, 0);
             var v = new Vector3d(0, 2200, 0);
@@ -257,14 +253,13 @@ namespace Parsek.Tests
 
         // ---------------- gates ----------------
 
-        private static MoveGateInputs BaseInputs(double burn = 0.0)
+        private static MoveGateInputs BaseInputs()
         {
             return new MoveGateInputs
             {
                 ActiveBody = "Kerbin",
                 ReferenceBodyT0 = "Kerbin",
                 ReferenceBodyT1 = "Kerbin",
-                BurnDeltaV = burn,
             };
         }
 
@@ -304,14 +299,6 @@ namespace Parsek.Tests
             i.ActiveBody = "Mun";
             Assert.Equal(MoveRefusal.BodyChange, TimeJumpPlacement.EvaluateGates(i).Refusal);
 
-            i = BaseInputs(2.5);
-            v = TimeJumpPlacement.EvaluateGates(i);
-            Assert.Equal(MoveRefusal.Burns, v.Refusal);
-            Assert.Equal("dv=2.50 max=2.0", v.Detail);
-
-            i = BaseInputs(double.NaN);
-            Assert.Equal(MoveRefusal.Burns, TimeJumpPlacement.EvaluateGates(i).Refusal);
-
             i = BaseInputs();
             i.FrameDegenerate = true;
             Assert.Equal(MoveRefusal.Degenerate, TimeJumpPlacement.EvaluateGates(i).Refusal);
@@ -328,7 +315,7 @@ namespace Parsek.Tests
         [Fact]
         public void EvaluateGates_FirstFailureWins_InTheDesignOrder()
         {
-            MoveGateInputs i = BaseInputs(10.0);
+            MoveGateInputs i = BaseInputs();
             i.ReferenceInsideAtmosphereT0 = true;
             i.ReferenceBodyT1 = "Mun";
             i.FrameDegenerate = true;
@@ -337,8 +324,6 @@ namespace Parsek.Tests
             i.ReferenceInsideAtmosphereT0 = false;
             Assert.Equal(MoveRefusal.BodyChange, TimeJumpPlacement.EvaluateGates(i).Refusal);
             i.ReferenceBodyT1 = "Kerbin";
-            Assert.Equal(MoveRefusal.Burns, TimeJumpPlacement.EvaluateGates(i).Refusal);
-            i.BurnDeltaV = 0.0;
             Assert.Equal(MoveRefusal.Degenerate, TimeJumpPlacement.EvaluateGates(i).Refusal);
             i.FrameDegenerate = false;
             Assert.Equal(MoveRefusal.DestinationTaken, TimeJumpPlacement.EvaluateGates(i).Refusal);

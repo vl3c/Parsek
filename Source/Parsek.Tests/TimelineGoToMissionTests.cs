@@ -292,53 +292,6 @@ namespace Parsek.Tests
             Assert.DoesNotContain("\"GoTo\"", dense);
         }
 
-        // --- The mode -> wording bridge (design 9.1) ---
-
-        // The one link between the UI mode and the proximity message. Re-key it to ANY
-        // Basic-visible surface and Basic silently goes back to telling the player to open a
-        // window it has hidden the launcher for - with every other cell still green, because
-        // the formatter cells pass the bool in directly and cannot see this.
-        [Fact]
-        public void SpawnControlReachabilityFollowsTheModeGate()
-        {
-            ParsekSettings.CurrentOverrideForTesting = new ParsekSettings();
-            try
-            {
-                ParsekUI.SetUiComplexityMode(UiComplexityMode.Advanced);
-                ParsekUI.ApplyPendingUiComplexityModeIfAny();
-                Assert.True(ParsekUI.IsSpawnControlReachable);
-
-                ParsekUI.SetUiComplexityMode(UiComplexityMode.Basic);
-                ParsekUI.ApplyPendingUiComplexityModeIfAny();
-                Assert.False(ParsekUI.IsSpawnControlReachable);
-            }
-            finally
-            {
-                ParsekSettings.CurrentOverrideForTesting = null;
-                ParsekUI.ResetUiComplexityModeForTesting();
-            }
-        }
-
-        // ...and that the proximity call site actually consults it, rather than passing a
-        // literal. Source-text, for the same reason as the GoTo gate: the call sits in a
-        // per-frame flight path with no headless seam.
-        [Fact]
-        public void ProximityNotificationAsksTheUiWhetherSpawnControlIsReachable()
-        {
-            string projectRoot = Path.GetFullPath(Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string path = Path.Combine(projectRoot, "Source", "Parsek", "Controllers", "ParsekFlight.cs");
-            if (!File.Exists(path))
-                path = Path.Combine(projectRoot, "Parsek", "Controllers", "ParsekFlight.cs");
-            Assert.True(File.Exists(path), $"ParsekFlight.cs not found at {path}");
-
-            string dense = Regex.Replace(SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadAll(Path.GetDirectoryName(path))), @"\s+", string.Empty);
-
-            Assert.Contains(
-                "SelectiveSpawnUI.FormatProximityNotification(cand,currentUT,ParsekUI.IsSpawnControlReachable)",
-                dense);
-        }
-
         // --- The gate key (design 4.1a) ---
 
         // The button is gated by its TARGET surface's key. That only protects anyone if the

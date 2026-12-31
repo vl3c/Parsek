@@ -5,15 +5,15 @@ tier = "nightly"
 # `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`). NEVER FLOWN: its first
 # flight is a READING run, and the production brackets below are tightened after it.
 #
-# HOST: `miner-rover-watched` (harness/tools/build_miner_rover_watched.py), MINE-9's host:
+# HOST: `miner-rover-near` (harness/tools/build_miner_rover_near.py), MINE-9's host:
 # V's "Mining Rover RC" (pid 110406740, four MiniDrill `Surface Harvester`s, a MiniISRU,
-# radiators on, RTG power, tanks empty) and `Miner Watcher` (pid 3179797026) parked 120 m
+# radiators on, RTG power, tanks empty) and `Miner Watcher` (pid 3179797026) parked 80 m
 # north, the FLIGHT host after the rewind.
 #
 # THE STORY. MINE-9's first half verbatim (record half an hour of mining at 100x, commit,
 # Rewind-to-Launch, save and reload on the watcher, press Real Spawn Control's Warp on the
 # miner's live ghost). Then NO Parsek jump: the watcher stays active with the spawned miner
-# loaded 120 m away and its converters on (the end snapshot carries IsActivated; MINE-9
+# loaded 80 m away and its converters on (the end snapshot carries IsActivated; MINE-9
 # measured `Lf+Ox:active=1` on the spawn), and real time plays forward: 15 s at 1x, then
 # half an hour of rails warp at no more than 100x. A real warp IS production time (owner
 # ruling; ConverterJumpPolicy covers Parsek jumps only), so:
@@ -59,12 +59,12 @@ tier = "nightly"
 # (3) the 1x stretch is 15 s (enough for a negative catch-up to show, short in wall time);
 # the warp is the half hour MINE-9's recording measured a rate over. (6) retry once, as
 # MINE-9. (7) count pinned 1. (8)/(9) after the first green flight.
-description = "MINE-7: after MINE-9's record, commit, Rewind-to-Launch and Real Spawn of the mining rover beside a neighbouring rover, the spawned miner (not recording, converters on, loaded 120 m away) starts from exactly its end snapshot, shows no negative catch-up over 15 s at 1x, and after half an hour of real rails warp holds more LiquidFuel and Oxidizer than the snapshot by a plausible amount, with no recorder, converter event or harvest window written for it."
+description = "MINE-7: after MINE-9's record, commit, Rewind-to-Launch and Real Spawn of the mining rover beside a neighbouring rover, the spawned miner (not recording, converters on, loaded 80 m away) starts from exactly its end snapshot, shows no negative catch-up over 15 s at 1x, and after half an hour of real rails warp holds more LiquidFuel and Oxidizer than the snapshot by a plausible amount, with no recorder, converter event or harvest window written for it."
 instanceProfile = "stock-minimal"
 tags = ["mining", "isru", "rewind", "real-spawn-control", "warp-rails", "MINE-7", "reading-run"]
 
 [fixture]
-saveTemplate = "fixtures/saves/miner-rover-watched"
+saveTemplate = "fixtures/saves/miner-rover-near"
 injectedRecordings = "none"
 craft = []
 
@@ -99,7 +99,7 @@ steps = [
   { cmd = "DiscardTree",                                                                  expect = "OK" },
   { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
-  # The recording starts near UT 31 (the proximity notice prints there); at UT 42 its ghost stands 120 m from the watcher.
+  # The recording starts near UT 31 (the proximity notice prints there); at UT 42 its ghost stands 80 m from the watcher.
   { cmd = "WarpToUT",            args = { ut = "42", maxRate = "1" },                     expect = "OK", budget = 120 },
   { cmd = "RealSpawn",           args = { rec = "${c0.rec0}" },                           expect = "OK", budget = 180 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c2",             expect = "OK" },

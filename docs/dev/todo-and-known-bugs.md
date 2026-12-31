@@ -21,6 +21,33 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION: beside a station's ghost at 14 m and 0 m/s there is no way to warp to the real station~~ [FOUND 2026-12-31 by the owner in his game; Real Spawn Control, high; FIXED 2026-12-31, lanes RSC-5 and RSC-6]
+
+- Seen by a player: he flew to 40 m, then 14 m, from a station's ghost, at rest beside it, and the Real Spawn Control button never came.
+- Cause, two parts. (1) Basic mode hid the window. (2) The station is used by later committed flights, so the flight whose ghost was drawn is an intermediate link of a ghost chain and spawns nothing itself; the proximity scan looked only for ghosts that spawn at their OWN end and dropped this one without a log line. The station becomes real when the last flight that uses it ends.
+- Rules (owner, 2026-12-31; design 14.6): the button is there in both modes within 200 m of any ghost at up to 20 m/s and can then be pressed; the window says in plain text what Warp needs; Warp needs under 100 m and under 1 m/s, at a station later flights use too; a ghost that never becomes real is listed with its reason.
+- Fix: `ParsekFlightSpawnHost.NearbyScan.cs` collects every drawn ship (flights, further copies of loops, stand-ins of waiting ships), and `NearbySpawnTargetResolver` goes from the drawn flight to the one whose end puts the ship into the world. The jump goes to that end; where the ship is at an alarm stop in between comes from the flight that covers the moment (`PlacementReferencePath`). One log line per ghost says what it turns into.
+- Tests: `NearbySpawnTargetTests`, `ChainStation_TheDrawnFlightSpawnsNothingAndTheRowOffersTheTip`, `SpawnControlPresentationTests`, lane RSC-5; RSC-4 now requires a loop's replay to be listed with its reason.
+- On the ground a jump moves nobody, so a parked ship that a later flight takes to orbit or farther than 2 km away has a greyed Warp with that reason (`EvaluateSurfaceReadyGate`); before the review it read Ready and left the player alone. A ship held back after a rewind says why from its hold, and an alarm stop beside it reads the kept orbit only until the hold's first use.
+- Dropped with it: the refusal when the other ship burned more than 2 m/s of its own before it becomes real (ruling Q6 of 2026-10-25). The player is carried along to the ship's new orbit, free of fuel.
+- A station that docks to another ship later becomes real as part of the joined ship, and the row warps to that. Debris stays out of the list (owner, 2026-12-05).
+
+## ~~WARP-STARTS-A-RECORDING-WITH-RCS-ON: after Real Spawn Control's Warp a recording of your own ship starts by itself when RCS and SAS are on~~ [FOUND 2026-12-31 by lane SPW-11, run `2026-12-31_1505`; recording start, medium; FIXED 2026-12-31, lane SPW-11]
+
+- Seen: nothing was being recorded and nobody touched the controls. 0.35 s after the jump the ship was back in physics and swayed by about 1.3 degrees. SAS stopped that with RCS in about 2 s, and the watch that starts a recording at the player's first change took the firing for the player ("trigger=SustainedRcsActivity"). In the game since the watch is armed on a load (PR 3513). JUMP-STARTS-A-RECORDING covered attitude, orbit and place after a jump, not the thrusters.
+- Rule (owner, 2026-11-01): only real player movement counts as a change.
+- Fix: after a time jump, while SAS alone steadies the ship, the RCS firing, the propellant it burns and the orbit it moves are no change (`ParsekFlightPostSwitchAutoRecord.StepJumpSteadying`). It lasts 5 s, longer while the thrusters still fire. It ends at the player's first steering: a turn or a push by key, stick, trim, a changed SAS mode or an autopilot mod, or an open throttle. What fires from then on starts the recording as before. A ship the recorded flight already follows, a kerbal and a ship on the ground are left as they were.
+- Not changed, not seen yet: the same sway right after a load or at the end of time warp, when SAS steadies the ship with RCS and nothing is being recorded.
+
+## WARP-TO-REAL-LEFTOVERS: rare ghosts beside the player that Real Spawn Control lists but cannot warp to [FOUND 2026-12-31 by the two reviews of PR 4205, by reading; Real Spawn Control, low]
+
+- A ship that another ship's flight still damages, or takes a kerbal out of, becomes real at that date and not at a recording's end. Its row says `Later` and its Warp is greyed. Fix idea: let the row warp to the date (`GhostPlaybackLogic.DamagedLaterAtUT`, the hold's `FirstClaimUT`).
+- A waiting ship whose next flight takes it to another body or the ground reads "changes orbit body first" or "lands before it becomes real". A flight that is drawn offers the moment before it leaves (`Leaves`); a waiting ship does not yet, since its next flight's departure is not read.
+- An alarm that stops the jump at a moment the ship's flights recorded only relative to another ship refuses the move (`Degenerate`).
+- A chain's last flight whose end was never drawn and whose spawn is blocked keeps no ghost to stand beside (`RetryGhostlessSpawns`), so it has no row.
+- A ship that waits beside another launch of the same craft (`siblingHoldGhosts`, PR 4211) is listed like any other. Its target marker still sits on its orbit, not on the hull: `GhostHullMarkerPass` finds a stand-in by its vessel number, which the two launches share.
+- The TIME_JUMP event now can span a change of orbit of the player's ship larger than the old drift; replay draws the step at the jump. Not looked at in a watch yet.
+
 ## ~~TARGET-MARKER-BESIDE-THE-HULL: the target marker of a replayed ship floats beside its hull~~ [REPORTED 2026-12-31 by the owner with a picture: a station 20.6 m off, its marker well below the hull; flight scene, visual, medium; FIXED 2026-12-31, unit tests; proven in game, lane CN-2, run 2026-12-31_1349]
 
 - Asked by the owner: put the point the marker hangs on inside the ghost, at its centre.

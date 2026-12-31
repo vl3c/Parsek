@@ -8,6 +8,14 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Real Spawn Control works at a station that later flights still use, and in Basic mode too:** its
+  button is there within 200 m of any ghost. (WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION)
+- **Real Spawn Control says what Warp needs:** under 100 m and 1 m/s. A ship that never becomes
+  real is listed with the reason.
+- **Warping with Real Spawn Control no longer starts a recording by itself** when SAS steadies your
+  ship with RCS after the jump. (WARP-STARTS-A-RECORDING-WITH-RCS-ON)
+- **Real Spawn Control also warps to a ship that changes its orbit before it becomes real:** you
+  arrive beside it on the new orbit.
 - **A long replayed station is drawn on its orbit whichever way it is turned:** it could lie up to
   20 m beside its true place. (HULL-ASIDE-IN-MID-COAST)
 - **The target marker of a replayed ship sits in the middle of its hull,** where it floated up to a
