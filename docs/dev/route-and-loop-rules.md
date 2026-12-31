@@ -813,7 +813,7 @@ make the best of a bad situation".
    Proposed; built 2026-12-25 for loops, on the owner's flight of four probes to four moons of Jool. As built:
    - A ship that goes its own way round the Sun leaves the other one from where that one is in this launch, with the burn it made, and
      is then aimed at its own planet and moon. Until it is out of sight of that ship, 20 km away, it flies as recorded, small burns
-     included, and only there bends onto the aimed path (2026-12-31; before, it left at up to 250 m/s, for the bend was at the parting). Near a planet both are turned and timed together until the ship has left it.
+     included, and only there bends onto the aimed path (2026-12-31, drawing alone; before, it left at up to 250 m/s, for the bend was at the parting). Near a planet both are turned and timed together until the ship has left it.
    - All ships of one launch leave together. A launch after which one of them does not fit cleanly is passed over for the next one
      (at most 24 of them, and never longer than the 20 or 30 years of point 4; then the cheapest of those flies).
    - At the moment of a split nothing waits and nothing is left out, and a planet where a ship was let go is no weak pass (point 5).

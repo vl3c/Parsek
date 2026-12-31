@@ -187,15 +187,17 @@ namespace Parsek.Reaim
         /// <summary>
         /// Has the ship of <paramref name="plan"/> leave the other one, which is on <paramref name="other"/> (live), as it was flown: with its
         /// drift until the two are out of sight of each other. Then it bends to meet the arc it is aimed on. Only what is
-        /// <paramref name="drawn"/> of the first part of that arc changes, no time. Not where the ship made a big burn as it left. Pure.
+        /// <paramref name="drawn"/> of the first part of that arc changes, no time. Not where the ship made a big burn as it left. The end
+        /// of that part is still on the arc, for the ship flies on along it while the clock stands there: an orbit that only meets the arc there
+        /// is off by thousands of km after a wait of months. Returns the end, NaN where nothing changed. Pure.
         /// </summary>
-        internal static void LeaveAsFlown(TourPlan plan, TwoBodyOrbit other, List<OrbitSegment> drawn)
+        internal static double LeaveAsFlown(TourPlan plan, TwoBodyOrbit other, List<OrbitSegment> drawn)
         {
             double from = plan.Pieces[0].ExitUT;
             int at = drawn.FindIndex(s => s.bodyName == plan.Root && s.startUT == from);
             if (!plan.LeavesWith.HasValue || from > plan.StartUT || at < 0
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(drawn[at], plan.RootMu, out TwoBodyOrbit arc))
-                return;
+                return double.NaN;
             OrbitSegment aimed = drawn[at];
             double later = aimed.aimedClockSeconds;
             arc.Epoch += later;
@@ -207,19 +209,19 @@ namespace Parsek.Reaim
             const int Steps = 1000;
             double step = (aimed.endUT - from) / Steps, back = from, gone = 0.0;
             Vector3d was = PlaceOn(arc, from);
-            for (int i = 1; i <= Steps; i++)
+            for (int i = 1; i < Steps; i++)
             {
                 Vector3d next = PlaceOn(arc, from + i * step);
                 gone += KeptFirstLeg.BendDegrees(was, next);
                 if (gone > BackOnTheArcDeg)
                     break;
                 was = next;
-                back = i == Steps ? aimed.endUT : from + i * step;
+                back = from + i * step;
             }
             Drift drift = plan.LeavesWith.Value;
             double bends = Math.Min(from + MostOfTheWay * (back - from), OutOfSightUT(drift, from));
             if (!(bends - from >= LeastSeconds) || !TryDrift(other, from + later, drift.Place, drift.Speed, plan.RootMu, null, out TwoBodyOrbit goesOn))
-                return;
+                return double.NaN;
             var way = new List<OrbitSegment>();
             double since = from;
             foreach (KeyValuePair<double, Vector3d> burn in drift.Later)
@@ -231,7 +233,7 @@ namespace Parsek.Reaim
                 if (ut > since)
                     way.Add(TourLaunch.InRecordedTime(goesOn, plan.Root, later, since, ut));
                 if (ut > from && !TryDrift(other, ut + later, Vector3d.zero, burn.Value, plan.RootMu, place, out goesOn))
-                    return;
+                    return double.NaN;
                 since = ut;
             }
             way.Add(TourLaunch.InRecordedTime(goesOn, plan.Root, later, since, bends));
@@ -240,15 +242,13 @@ namespace Parsek.Reaim
             if (!UvLambert.SolveFast(plan.RootMu, starts, PlaceOn(arc, back), back - bends, Vector3d.Cross(position, velocity).z > 0.0, Vector3d.zero,
                     out Vector3d goes, out _)
                 || !TwoBodyOrbit.TryCreate(starts, goes, plan.RootMu, bends + later, out TwoBodyOrbit over))
-                return;
+                return double.NaN;
             way.Add(TourLaunch.InRecordedTime(over, plan.Root, later, bends, back));
-            if (back < aimed.endUT)
-            {
-                aimed.startUT = back;
-                way.Add(aimed);
-            }
+            aimed.startUT = back;
+            way.Add(aimed);
             drawn.RemoveAt(at);
             drawn.InsertRange(at, way);
+            return aimed.endUT;
         }
 
         // When a ship with this drift is out of sight of the other one, infinite when it never is.
