@@ -18,6 +18,9 @@ id = "RSC-20-supply-runs-around-a-warp"
 #              and are left out, because their station was not there; nothing leaves Station A.
 #   next run   8461 delivers 45 Ore to the real Station B.
 #
+# STATION B COMES BACK UNDER A NEW PID, as any ship whose own flights are the roots of their trees does (IR-15): its
+# tank is read through the second flight's recording, and the route's end may move to that ship, never to another.
+#
 # READING RUN: the two left-out runs are judged in the frame after the jump, when the station may stand already. A
 # run made there (`FIRED` for cycle 0 or 1) is a finding, not a pin to loosen.
 #
@@ -74,6 +77,7 @@ steps = [
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "7000", maxRate = "50" }, expect = "OK", budget = 300 },
   { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "b2", expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "7020", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "CommitTree", expect = "OK", budget = 120 },
@@ -102,13 +106,13 @@ steps = [
   { cmd = "MissionMark", args = { label = "rsc20-real" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "rsc20-real" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "r1a", expect = "OK" },
-  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${b2.activeRec}", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "r1b", expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   # ---- the next run ----
   { cmd = "WarpToUT",   args = { ut = "8480", maxRate = "50" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "rsc20-delivered" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:180", tolerance = "0.01" }, label = "r2a", expect = "OK" },
-  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r2b", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${b2.activeRec}", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r2b", expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "SaveGame",   expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -137,7 +141,7 @@ required = [
   # ---- the Warp ----
   "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?WarpToRecordingEnd: jumping to UT=702[0-9]\\.[0-9] for 'Station B' \\(delta=[0-9]+\\.[0-9]s, mode=placement\\)",
   "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?\\[TimeJump\\] Placement jump: ref=\\S+ kind=Ready T0=40[12][0-9]\\.[0-9] T1=702[0-9]\\.[0-9] ",
-  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?\\[TimeJump\\] Placement spawn check: ref=\\S+ pid=2710513000 ut=[0-9.]+ toActive=(?:[4-9][0-9])\\.[0-9]m expected=(?:[4-9][0-9])\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?\\[TimeJump\\] Placement spawn check: ref=\\S+ pid=[0-9]+ ut=[0-9.]+ toActive=(?:[4-9][0-9])\\.[0-9]m expected=(?:[4-9][0-9])\\.[0-9]m drift=[0-4]\\.[0-9]m ",
   # ---- the two runs due while it was a replay ----
   "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 BLOCKED kind=EndpointLost reason=stop-0-endpoint-chain-ghosted[^\\r\\n]* runUT=454[4-9]\\.",
   "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 BLOCKED kind=EndpointLost reason=stop-0-endpoint-chain-ghosted[^\\r\\n]* runUT=650[1-7]\\.",
@@ -155,7 +159,7 @@ forbidden = [
   "readvesselresources expect [^\\r\\n]*match=false",
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[01] FIRED",
   # No other craft takes the held station's place.
-  "(?s)MISSIONMARK label=rsc20-rewound .*Route endpoint transferred: ",
+  "Route endpoint transferred: [^\\r\\n]* to=[0-9]+/'(?!Station B')",
   "BLOCKED kind=EndpointLost reason=stop-0-no-",
 ]
 

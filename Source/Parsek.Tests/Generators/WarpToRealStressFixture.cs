@@ -66,7 +66,12 @@ namespace Parsek.Tests
         /// </summary>
         internal static List<Ship> LongLife(double baseUT)
         {
-            var station = new Ship { Name = "Old Station", Mu = SyntheticRecordingTests.KerbinGravParameter, BodyIndex = 1, Port = true };
+            // A Lander, not a Station: stock's dominant ship of a docking is the higher type, and RSC-15's docked
+            // pair is to stay the Kerbal X (Vessel.GetDominantVessel).
+            var station = new Ship
+            {
+                Name = "Old Station", Mu = SyntheticRecordingTests.KerbinGravParameter, BodyIndex = 1, Port = true, Type = "Lander",
+            };
             OrbitSegment orbit = BesideKerbalX(baseUT, 78.0);
             station.Flights.Add(new Flight { Id = "rsc9-station-0", Coasts = new[] { From(orbit, baseUT, baseUT + 30.0) } });
             double[] startDays = { 45.0 / DaySeconds, 1.0, 5.0, 12.0, 25.0, LongLifeDays - 600.0 / DaySeconds };

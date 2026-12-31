@@ -103,6 +103,12 @@ namespace Parsek.InGameTests
             while (rec.SpawnedVesselPersistentId == 0 && Time.realtimeSinceStartup < spawnDeadline)
                 yield return null;
             Vessel real = FlightGlobals.Vessels.Find(v => v != null && v.persistentId == rec.SpawnedVesselPersistentId);
+            // On rails a ship's GetWorldPos3D can still read the place from before the jump.
+            while (real != null && (real.packed || active.packed) && Time.realtimeSinceStartup < spawnDeadline)
+                yield return null;
+            for (int i = 0; i < 3; i++)
+                yield return new WaitForFixedUpdate();
+            InGameAssert.IsTrue(real == null || (!real.packed && !active.packed), "the two ships did not come off rails after the Warp");
             double realApart = real != null ? Vector3d.Distance(real.GetWorldPos3D(), active.GetWorldPos3D()) : double.NaN;
             ParsekLog.Info(Tag, string.Format(IC, "press at={0:F1}m landedAt={1:F1} end={2:F1} real={3} realAt={4:F1}m",
                 apart, landed, rec.EndUT, real != null, realApart));

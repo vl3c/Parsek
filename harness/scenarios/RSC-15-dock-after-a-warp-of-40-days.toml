@@ -5,7 +5,8 @@
 # docking, and warp again. CI-9 docks after a jump of a minute and goes no further.
 #
 # HOST: RSC-9's `eva2-lko-crewed` plus `station-long-life`. "Old Station" (pid 3246441666, 78 m ahead, seven
-# flights, real at UT 864421.19) has a Clamp-O-Tron that faces the Kerbal X where it becomes real.
+# flights, real at UT 864421.19) has a Clamp-O-Tron that faces the Kerbal X where it becomes real. Its type is
+# Lander: stock keeps the ship of the higher type in a docking, so the pair is the Kerbal X (a Ship).
 #
 # THE FLIGHT
 #   1. Real Spawn Control's Warp over 40 days; the station is real, once;

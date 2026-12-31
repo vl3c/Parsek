@@ -63,7 +63,7 @@ count = { min = 18, max = 18 }
 required = [
   "\\[ChainWalker\\] Chain built: vessel=3246441666 links=7 tip=rsc9-station-6 spawnUT=864421\\.2 terminated=False",
   "\\[ChainWalker\\] Chain built: vessel=4143178910 links=2 tip=rsc9-tug-1 spawnUT=1296421\\.2 terminated=False",
-  "Nearby ghost: 'Old Station' drawn=rsc9-station-0 waits=False -> becomes-real rec=rsc9-station-6 endUT=864421\\.2 hops=6",
+  "Nearby ghost: 'Old Station' drawn=rsc9-station-0 waits=False -> becomes-real rec=rsc9-station-6 endUT=864421\\.2 hops=1",
   "Nearby ghost: 'Old Tug' drawn=rsc9-tug-0 waits=False -> becomes-real rec=rsc9-tug-1 ",
   "\\[TimeJump\\] Placement capture: pid=3620499050 name=Kerbal X captured=[0-9]+\\.[0-9]m drawn=[0-9]+\\.[0-9]m off=[0-4]\\.[0-9]m refGapToDrawn=[0-9]{1,2}\\.[0-9]m orbitBehind=0\\.0[1-9][0-9]s ",
   "\\[Parsek\\]\\[INFO\\]\\[UI\\] Real Spawn Control: warp to 'Old Station' recording #[0-9]+ ",

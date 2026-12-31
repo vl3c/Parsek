@@ -77,7 +77,8 @@ namespace Parsek.InGameTests
                     "the base must read Ready and the rover Leaves, they read " + words);
                 NearbySpawnCandidate row = flight.NearbySpawnCandidates.Find(c => c.drawnKey == roverId);
                 double departure = row.departureUT;
-                InGameAssert.IsTrue(Math.Abs(departure - (start + DriveStartSeconds)) < 3.0, string.Format(IC,
+                // It has left once it is 5 m from its place, some three seconds into so slow a start.
+                InGameAssert.IsTrue(Math.Abs(departure - (start + DriveStartSeconds)) < 6.0, string.Format(IC,
                     "the rover leaves at {0:F1}, the row says {1:F1}", start + DriveStartSeconds, departure));
 
                 flight.WarpToDeparture(row.recordingIndex, departure, roverId);
