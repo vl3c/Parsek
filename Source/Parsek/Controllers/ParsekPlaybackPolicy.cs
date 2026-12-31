@@ -2597,6 +2597,7 @@ namespace Parsek
         /// Live form of <see cref="DecideContinuationHoldMapRetention"/> over the committed list
         /// and the loaded timeline-inactive rows. <paramref name="takeoverUT"/> and
         /// <paramref name="carrierId"/> name the later recording (NaN / null when none), or the day the ship leaves the world.
+        /// A later recording the player hides is looked past, as the flight's own wait does (<see cref="HiddenFlightLookPast"/>).
         /// </summary>
         internal static bool ShouldRetainMapPresenceForContinuationHold(
             Recording rec,
@@ -2618,6 +2619,12 @@ namespace Parsek
                 return false;
             ContinuationTakeover takeover = GhostCommNetMath.EndedByRemoval(
                 GhostCommNetMath.ResolveContinuationTakeover(rec, committed, chain, out Recording carrier), removalUT);
+            if (!takeover.ShipRemoved && HiddenFlightLookPast.TryResolveForMap(rec, carrier, committed, chain,
+                    out ContinuationTakeover drawn, out Recording next, out _))
+            {
+                takeover = drawn;
+                carrier = next;
+            }
             takeoverUT = takeover.TakeoverUT;
             carrierId = takeover.ShipRemoved ? "(ship removed)" : carrier?.RecordingId;
             return DecideContinuationHoldMapRetention(hasFutureSegment, loopReplay, rec.IsDebris,

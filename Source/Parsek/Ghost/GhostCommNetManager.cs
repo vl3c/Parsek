@@ -55,7 +55,8 @@ namespace Parsek
         /// holds, one a rewind or a Re-Fly holds, and one the Tracking Station lists, so no scene leaves a kind out.
         /// Before its first claim it sits on rails in the form of <paramref name="snapshot"/> and relays from it; from
         /// the claim on the saved flight that carries it relays instead. False when there is no
-        /// copy to read, or the ship is offered already (a chain and a rewind can hold the same one).
+        /// copy to read, or the ship is offered already (a chain and a rewind can hold the same one). Another launch of
+        /// the same craft shares the number and is a relay of its own, under a key with its launch.
         /// </summary>
         internal static bool AddHeldShip(List<GhostCommNetCandidate> candidates, ChainClaimedVessel claim,
             ConfigNode snapshot, string vesselName, double currentUT)
@@ -64,8 +65,13 @@ namespace Parsek
                 return false;
             string key = GhostCommNetMath.ChainKey(claim.Pid);
             for (int i = candidates.Count - 1; i >= 0; i--)
-                if (candidates[i].ChainSnapshot != null && candidates[i].Key == key)
+            {
+                if (candidates[i].ChainSnapshot == null || candidates[i].VesselPid != claim.Pid)
+                    continue;
+                if (!VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(candidates[i].LaunchGuid, claim.LaunchGuid))
                     return false;
+                key = GhostCommNetMath.ChainKey(claim.Pid) + ":" + claim.LaunchGuid;
+            }
             bool preClaim = currentUT < claim.FirstClaimUT;
             candidates.Add(new GhostCommNetCandidate
             {

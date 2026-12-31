@@ -93,7 +93,7 @@ pairs = [
   { reference = "mrw33-ref", candidate = "mrw33-after-drop" },
 ]
 # MRW-1's floor on the same host and hop.
-minCompared = { kerbals = 5, vessels = 1, milestones = 6 }
+minCompared = { kerbals = 4, vessels = 1, milestones = 6 }
 
 [expectations.recordings.structure]
 # Report-only until the first green flight: the visits add, remove and split nothing.

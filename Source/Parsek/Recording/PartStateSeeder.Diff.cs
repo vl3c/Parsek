@@ -24,6 +24,7 @@ namespace Parsek
             clone.brokenDeployables = new HashSet<uint>(source.brokenDeployables ?? new HashSet<uint>());
             clone.activeConverterParts = new HashSet<uint>(source.activeConverterParts ?? new HashSet<uint>());
             clone.runningConverters = new Dictionary<uint, int>(source.runningConverters ?? new Dictionary<uint, int>());
+            clone.convertersSwitchedByThemselves = new Dictionary<uint, int>(source.convertersSwitchedByThemselves ?? new Dictionary<uint, int>());
             clone.damagedWheelParts = new HashSet<uint>(source.damagedWheelParts ?? new HashSet<uint>());
             clone.jetpackDeployedParts = new HashSet<uint>(source.jetpackDeployedParts ?? new HashSet<uint>());
             clone.ragdollParts = new HashSet<uint>(source.ragdollParts ?? new HashSet<uint>());
@@ -288,6 +289,25 @@ namespace Parsek
                 if (before.runningConverters != null && before.runningConverters.TryGetValue(now.Key, out int was)
                     && was != now.Value)
                     emit(now.Key, 0, PartEventType.ConvertersChanged, now.Value);
+            MarkConvertersThatSwitchedThemselves(before, after, events);
+        }
+
+        private static void MarkConvertersThatSwitchedThemselves(
+            PartTrackingSets before, PartTrackingSets after, List<PartEvent> events)
+        {
+            if (before.runningConverters == null || after.convertersSwitchedByThemselves == null) return;
+            for (int i = 0; i < events.Count; i++)
+            {
+                PartEvent evt = events[i];
+                if (evt.eventType != PartEventType.ConverterActivated
+                    && evt.eventType != PartEventType.ConverterDeactivated
+                    && evt.eventType != PartEventType.ConvertersChanged) continue;
+                before.runningConverters.TryGetValue(evt.partPersistentId, out int ranBefore);
+                after.runningConverters.TryGetValue(evt.partPersistentId, out int running);
+                after.convertersSwitchedByThemselves.TryGetValue(evt.partPersistentId, out int byThemselves);
+                if (ConverterSet.AllSwitchedThemselves(ranBefore, running, byThemselves))
+                    events[i] = ConverterSet.MarkSwitchedThemselves(evt, running);
+            }
         }
 
         /// <summary>The mod parts repaired across the span that now stand deployed: their
