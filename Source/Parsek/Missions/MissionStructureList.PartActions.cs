@@ -82,6 +82,7 @@ namespace Parsek
                 case PartEventType.RCSNozzles: return null;
                 case PartEventType.PartRepainted: return null;
                 case PartEventType.KerbalHelmetSet: return null;
+                case PartEventType.ConvertersChanged: return null;
                 default: return null;
             }
         }

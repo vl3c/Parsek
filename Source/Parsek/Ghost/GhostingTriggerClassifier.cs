@@ -33,6 +33,7 @@ namespace Parsek
                 // HIDES a mesh subtree, which is a geometry change.
                 case PartEventType.ConverterActivated:
                 case PartEventType.ConverterDeactivated:
+                case PartEventType.ConvertersChanged:
                 case PartEventType.EvaJetpackDeployed:
                 case PartEventType.EvaJetpackStowed:
                 case PartEventType.EvaJetpackThrustStarted:

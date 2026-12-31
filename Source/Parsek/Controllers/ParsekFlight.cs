@@ -550,6 +550,10 @@ namespace Parsek
         }
 
         internal readonly List<GhostPosEntry> ghostPosEntries = new List<GhostPosEntry>();
+
+        // Every ghost in ghostPosEntries, perhaps more (an entry taken off the list stays here until the list
+        // is empty), so placing a ghost for the first time in a frame searches no list of large structs.
+        private readonly HashSet<GameObject> ghostsWithPosEntry = new HashSet<GameObject>();
         private int ghostPreCullReapplyFrame = -1;
         private int ghostLateUpdateReapplyFrame = -1;
 
@@ -558,8 +562,12 @@ namespace Parsek
             if (entry.ghost == null)
                 return;
 
+            if (ghostPosEntries.Count == 0)
+                ghostsWithPosEntry.Clear();
+            bool mayBeListed = !ghostsWithPosEntry.Add(entry.ghost);
+
             int removed = 0;
-            for (int i = ghostPosEntries.Count - 1; i >= 0; i--)
+            for (int i = mayBeListed ? ghostPosEntries.Count - 1 : -1; i >= 0; i--)
             {
                 if (ghostPosEntries[i].ghost != entry.ghost)
                     continue;

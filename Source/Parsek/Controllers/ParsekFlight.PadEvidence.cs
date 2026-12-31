@@ -362,7 +362,7 @@ namespace Parsek
         /// <summary>
         /// Counts the converter part events (drills, ISRU, any BaseConverter) the player caused
         /// across every recording of <paramref name="tree"/>: ConverterActivated /
-        /// ConverterDeactivated after the recording's start seed. Pure, null-safe.
+        /// ConverterDeactivated / ConvertersChanged after the recording's start seed. Pure, null-safe.
         /// </summary>
         internal static int CountPlayerConverterToggles(RecordingTree tree)
         {
@@ -376,7 +376,8 @@ namespace Parsek
                 {
                     PartEvent ev = rec.PartEvents[i];
                     if ((ev.eventType == PartEventType.ConverterActivated
-                            || ev.eventType == PartEventType.ConverterDeactivated)
+                            || ev.eventType == PartEventType.ConverterDeactivated
+                            || ev.eventType == PartEventType.ConvertersChanged)
                         && ev.ut > seedUT)
                         count++;
                 }
