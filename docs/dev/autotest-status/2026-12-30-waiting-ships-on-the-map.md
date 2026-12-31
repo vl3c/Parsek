@@ -15,7 +15,10 @@ second flight, `2026-12-31_0031`, reached the fault in the Tracking Station, whe
 vessel that is there while the station flies is parked on its end orbit before the end. The owner's lab got its map vessel
 14 s after its recording's end, when he entered flight with the depot, so the lane has an act that does the same.
 With it, `2026-12-31_0038` was a PARSEK-FAIL that found an older fault: a save loaded while the station waits put a real
-station into the game beside its ghost (todo WAITING-SHIP-REAL-AFTER-A-LOAD).
+station into the game beside its ghost (todo WAITING-SHIP-REAL-AFTER-A-LOAD). With that fixed, `2026-12-31_0112` was right
+in both flight acts, and a PARSEK-FAIL in the third: it loaded an earlier save straight into the Tracking Station, where
+the map vessels are made before stock sets the clock back. No player can do that (todo
+TRACKING-STATION-LOAD-FROM-A-LATER-CLOCK), so the act goes in through the Space Center now.
 
 WSH-5's first flight, `2026-12-30_2325`, was a PARSEK-FAIL and found one more fault: the station's ghost was dropped at the
 end of its own flight, because the joined ship's first sample comes 0.06 s after the docking that claims it (cause 4 in the
@@ -27,4 +30,4 @@ ghost fail on it.
 | --- | --- | --- | --- |
 | WSH-5-station-drawn-until-the-depot-docks | operator by the calibration discipline (stock-minimal, `dkn-drift-dock-lko`) | live-proven `2026-12-31_0002` (PASS), `2026-12-30_2325` red before the fix. After a rewind to before the tug's launch the station has its icon and orbit line without a gap: held, replayed, coasting to the docking; on the flight map and in the Tracking Station; then the joined ship once | D5 cross-tree-foreign-dock; D9 rewind-to-launch |
 | WSH-6-probe-flown-on-survives-a-rewind | operator by the calibration discipline (stock-minimal, `b17-duna-pad`) | live-proven `2026-12-30_2330` (PASS). A probe with a recording of one second and a later one is still in the world after a rewind to a later mission, and the player flies to it from the Tracking Station | D1 switch-segment; D9 rewind-to-launch |
-| WSH-7-station-whose-last-sample-is-newer-than-its-end-orbit | operator by the calibration discipline (stock-minimal, `dkn-dock-rewound`) | `2026-12-31_0006` and `2026-12-31_0031` red, did not reach their whole subject; `2026-12-31_0038` red, found a second fault, fixed (above); TO FLY AGAIN. The coast stretch of WSH-5 for a station whose map orbit is made from its last samples, as in the owner's save: icon and orbit line from the end of its flight to the docking, on the flight map and in the Tracking Station | boot facts only |
+| WSH-7-station-whose-last-sample-is-newer-than-its-end-orbit | operator by the calibration discipline (stock-minimal, `dkn-dock-rewound`) | `2026-12-31_0006` and `2026-12-31_0031` red, did not reach their whole subject; `2026-12-31_0038` red, found a second fault, fixed; `2026-12-31_0112` red, flight acts right, the third act entered the Tracking Station in a way no player can (above); TO FLY AGAIN. The coast stretch of WSH-5 for a station whose map orbit is made from its last samples, as in the owner's save: icon and orbit line from the end of its flight to the docking, on the flight map and in the Tracking Station | boot facts only |
