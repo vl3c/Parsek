@@ -260,6 +260,32 @@ namespace Parsek.Tests
             AssertViewIsWhole(list, list.Frame());
         }
 
+        // catches: a slider dragged out and back that ends with nearly every row drawn until it is let go.
+        [Theory]
+        [InlineData(0f, false)]
+        [InlineData(1000f, false)]
+        [InlineData(0f, true)]
+        [InlineData(1000f, true)]
+        public void AHeldSliderMovedOutAndBack_GathersNoRows(float scroll, bool inTheMiddle)
+        {
+            FakeList list = Career();
+            list.Settle();
+            list.Pass.ScrollY = scroll;
+            list.Settle();
+            list.Pass.PressHeld = true;
+            List<FakeRow> all = list.Rows.ToList();
+            int most = 0;
+            for (int gone = 0; gone <= 2 * 120; gone += 4)
+            {
+                list.Rows.Clear();
+                list.Rows.AddRange(all);
+                list.Rows.RemoveRange(inTheMiddle ? 1 : 0, gone <= 120 ? gone : 240 - gone);
+                AssertViewIsWhole(list, list.Frame());
+                most = Math.Max(most, list.Window.DrawnRows);
+            }
+            Assert.InRange(most, 1, 80);
+        }
+
         // catches: a gap between two rows that were never drawn next to each other, which is then
         // guessed: the list's length stays wrong and rows jump by it when it is scrolled.
         [Fact]

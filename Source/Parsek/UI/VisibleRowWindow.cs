@@ -161,8 +161,11 @@ namespace Parsek
         // The same with every unknown row as low as it can be: no row stands higher up than this.
         private float lowY;
         private int readsLeft;
-        // Since the button went down neither the scroll nor the list area has changed.
+        // Since the button went down neither the scroll, the list area nor the rows have changed.
         private bool pressStill;
+        private int lastRowCount;
+        private VisibleRowKey firstRow;
+        private bool rowsChanged;
         // A row above the view is unknown: every row below it may stand elsewhere than summed.
         private bool placesUnsure;
         private Item previous;
@@ -221,6 +224,8 @@ namespace Parsek
                 && input.ViewportWidth == pass.ViewportWidth;
             pass = input;
             passId++;
+            lastRowCount = decisions.Count;
+            rowsChanged = false;
             decisions.Clear();
             DrawnRows = 0;
             mustDrawPassed = false;
@@ -346,8 +351,16 @@ namespace Parsek
                 skipped += gap + height;
             }
             item.Drawn = draw;
-            if (previous != null)
+            if (previous == null)
+            {
+                rowsChanged = !item.Key.Equals(firstRow);
+                firstRow = item.Key;
+            }
+            else
+            {
+                rowsChanged |= !ReferenceEquals(previous.Next, item);
                 previous.Next = item;
+            }
             previous = item;
             decisions.Add(new Decision
             {
@@ -364,7 +377,8 @@ namespace Parsek
             bool known = IsKnown(item), above = bottom < viewTop, inView = !above && lowTop <= viewBottom;
             if (pass.Hold)
                 return isNew ? inView : item.Drawn;
-            // A held slider can filter the list: rows that come into view then are drawn.
+            // A held slider can filter the list: rows that come into view then are drawn, and from the
+            // next pass on those that leave it go, or a slider moved out and back would gather them all.
             if (inView || ((pass.KeepDrawn || pressStill) && item.Drawn))
                 return true;
             bool besideDrawn = ReferenceEquals(lastDrawn, previous);
@@ -442,6 +456,7 @@ namespace Parsek
                 trailing.HasSpace = anySkipped;
                 trailing.Space = skipped;
                 TotalHeight = y;
+                pressStill &= !rowsChanged && decisions.Count == lastRowCount;
                 Prune();
             }
             space = trailing.Space;
