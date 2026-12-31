@@ -48,6 +48,9 @@ namespace Parsek.TestCommands
         internal const string TargetAmbiguousReason = "placebeside-target-ambiguous";
         internal const string TargetIsActiveReason = "placebeside-target-is-active";
         internal const string TargetNotInFlightReason = "placebeside-target-not-in-flight";
+        /// <summary>A ship just rolled out, still packed on the ground: stock unpacks it there with the
+        /// orbit it was given, its position turns NaN and stock deletes it (CI-21, 2026-12-31_0320).</summary>
+        internal const string StillPackedOnTheGroundReason = "placebeside-still-packed-on-the-ground";
 
         // Literal, in order: hlib's PLACEBESIDE_REASONS mirrors this array
         // (PlaceBesideSourceSyncTests).
@@ -58,6 +61,7 @@ namespace Parsek.TestCommands
             "placebeside-distance-arg-invalid", "placebeside-no-active-vessel",
             "placebeside-target-not-found", "placebeside-target-ambiguous",
             "placebeside-target-is-active", "placebeside-target-not-in-flight",
+            "placebeside-still-packed-on-the-ground",
         };
 
         /// <summary>One live vessel the target lookup considers (ghost map vessels are

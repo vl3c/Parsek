@@ -33,6 +33,13 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            if (active.packed && active.LandedOrSplashed)
+            {
+                RejectPlaceBeside(TestCommandPlaceBeside.StillPackedOnTheGroundReason,
+                    $"vessel={active.vesselName} pid={active.persistentId.ToString(CultureInfo.InvariantCulture)} situation={active.situation}");
+                return;
+            }
+
             // Every live non-ghost vessel is a candidate; a Parsek ghost map vessel is a
             // rendering artifact, never a place to put a ship.
             var vessels = new List<Vessel>();

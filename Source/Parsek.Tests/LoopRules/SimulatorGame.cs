@@ -128,9 +128,15 @@ namespace Parsek.Tests.LoopRules
             // Not every way home comes down at the Space Center: then the depot stands elsewhere on Kerbin. And not every one can be
             // flown to a level station: then it stands in the plane the ship comes in on.
             bool depot = EndsAtTheDepot(e.Stops());
-            foreach ((bool home, bool level) in new[] { (true, true), (true, false), (false, true), (false, false) }.Skip(depot ? 0 : 2))
+            // The times a trip is flown at (Stop.On) are those of the tilted stations: level ones may need others.
+            foreach ((bool home, bool level, bool timed) in new[]
+                { (true, true, true), (true, true, false), (true, false, true), (false, true, true), (false, true, false), (false, false, true) }.Skip(depot ? 0 : 3))
             {
                 Stop[] stops = e.Stops();
+                if (!timed && stops.All(s => s.Times == null))
+                    continue;
+                foreach (Stop s in stops.Where(_ => !timed))
+                    s.Times = null;
                 if (depot) stops[stops.Length - 1] = home ? Stop.AtBase("KSC depot", "Kerbin", -0.0972, -74.5577) : Stop.AtBase("KSC depot", "Kerbin");
                 List<Stop> stations = stops.Where(s => s.Kind == StopKind.Station && s.Body != null).ToList();
                 for (int k = 0; k < stations.Count; k++)
