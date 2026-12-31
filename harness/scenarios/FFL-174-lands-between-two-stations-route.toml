@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-174-lands-between-two-stations-route"
 # =====================================================================================
 # A SUPPLY ROUTE THAT LANDS BETWEEN TWO OF ITS STATIONS DOCKS WITH BOTH AND COMES DOWN ON ITS PLACE, ON EVERY RUN.
-# AUTHORED 2026-12-30, not flown yet. Flown dry by `RouteTimelineLaneTests` (todo LOOP-STATIONS-GROUND-STATION).
+# AUTHORED 2026-12-30, green on its first flight (2026-12-30_2352, 704 s). Flown dry by `RouteTimelineLaneTests` (todo LOOP-STATIONS-GROUND-STATION).
 #
 # In gameplay terms: a ship leaves one station, brings fuel to a higher one, comes down to the ground and goes up to a third one.
 # Until 1.0.7 such a route missed the third station by up to 1,590 km, and the same flight as a loop by up to 2,370 km.

@@ -8,4 +8,4 @@ such a route missed the third station by up to 1,590 km.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FFL-174-lands-between-two-stations-route | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-two-stations-ground-station`) | Dry; not flown yet. Launch plan `ground-on-the-way`, the waits in orbit and on the ground, the dock with the real third station, one delivery at each stop; two runs | D10 delivery, resource-cargo, dispatch-cadence |
+| FFL-174-lands-between-two-stations-route | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-two-stations-ground-station`) | GREEN on its first flight, 2026-12-30_2352, 704 s. Launch plan `ground-on-the-way`, the waits in orbit and on the ground, the dock with the real third station, one delivery at each stop; two runs | D10 delivery, resource-cargo, dispatch-cadence |
