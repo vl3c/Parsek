@@ -1992,6 +1992,7 @@ namespace Parsek
             paintPoll.Forget();
             deployLimitPoll.Forget();
             animateHeatLevels.Clear();
+            partStateFlicker.Clear();
             loggedLadderClassificationMisses.Clear();
             loggedAnimationGroupClassificationMisses.Clear();
             loggedAnimateGenericClassificationMisses.Clear();

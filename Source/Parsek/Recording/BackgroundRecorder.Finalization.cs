@@ -286,6 +286,7 @@ namespace Parsek
                     // closeUT is commitUT whenever the vessel is live (ResolveBackgroundCommitTrackCloseUT).
                     SampleBackgroundEndPoint(v, flushRec, closeUT, "background_commit_loaded");
 
+                    FinishPartStateFlicker(state, flushRec);
                     var terminalEvents = FlightRecorder.EmitTerminalEngineAndRcsEvents(
                         state.activeEngineKeys, state.activeRcsKeys, state.activeRoboticKeys,
                         state.lastRoboticPosition, commitUT, "BgRecorder");

@@ -866,6 +866,29 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void HeatSwingingAtEveryStep_BothRecordersHoldIt_AndWriteWhereItEnds()
+        {
+            foreach (Side side in new[] { FlightSide("PollPartStates"), BackgroundSide("PollPartEvents") })
+            {
+                var heat = Module<ModuleAnimateHeat>();
+                Vessel v = MakeVessel(LiveVesselPid, MakePart(1001, "radiator", heat));
+                v.packed = side.Name == "FG";
+                double ut = StartUT;
+                Action<float> step = level => { heat.inputState = level; side.Poll(v, ut += 20.0); };
+                float[] levels = { 0.9f, 0.5f, 0.1f };
+                for (int i = 0; i < 300; i++) step(levels[i % 3]);
+
+                List<PartEvent> events = side.Events();
+                Assert.InRange(events.Count, 1, 12);
+                Assert.Equal(PartEventType.ThermalAnimationMedium, events[events.Count - 1].eventType);
+                double lastSwingUT = ut;
+                for (int i = 0; i < PartStateFlickerGate.QuietPolls; i++) step(0.1f);
+                Assert.Equal(PartEventType.ThermalAnimationCold, events[events.Count - 1].eventType);
+                Assert.Equal(lastSwingUT, events[events.Count - 1].ut);
+            }
+        }
+
+        [Fact]
         public void AnimateHeat_MissKeyCarriesTheModuleIndex()
         {
             RunFamily("animate-heat-miss-key", "CheckAnimateHeatState",
