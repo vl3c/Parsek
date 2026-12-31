@@ -38,6 +38,9 @@ id = "ASR-13-falling-kerbal-boards-in-dropped-flight"
 # SECOND FLIGHT 2026-12-31 (8ad4af4c): INVALID at the last load, `recording-active`: going back
 # resumes the committed flight, which records by itself, so the load says so (QL-22's opt-in), as
 # F9 does. Up to there every contract fitted, the board stamp and both crew rows among them.
+# THIRD FLIGHT 2026-12-31 (9e451202): PARSEK-FAIL(expectation), the end mark set too early. The
+# resumed flight owned the crash until it was dropped; the pass 60 ms after the drop read
+# mergedIntoAnotherShip=1. The mark now follows the drop, and that contract runs to the end.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) ASR-4 must keep the ship to itself, no other host
 # has a crewed fall above the air; (2) explicit-UT waits; (3) the dwells are the recorder's few
@@ -96,10 +99,11 @@ steps = [
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "asr13-after", playerLoad = "true", allowLiveRecorder = "quickload" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },          expect = "OK" },
   { cmd = "WarpToUT",       args = { ut = "466", maxRate = "1" },                        expect = "OK", budget = 60 },
-  { cmd = "MissionMark",    args = { label = "asr13-end" },                              expect = "OK" },
-  # The flight this load resumes is not the subject: dropped, so the save holds one tree.
+  # The flight this load resumes is dropped: while it is live it owns the crash and the pass reads
+  # ownedElsewhere=1; the pass that comes with the drop reads the stamp from the save.
   { cmd = "StopRecording",                                                               expect = "OK" },
   { cmd = "DiscardTree",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "asr13-end" },                              expect = "OK" },
   { cmd = "SaveGame",       args = { name = "persistent" },                              expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                expect = "OK" },
 ]
@@ -137,8 +141,8 @@ required = [
   # 3: back before the board, the stamp goes and he is dead by the prediction again.
   "MISSIONMARK label=asr13-load-before [\\s\\S]*?Load classified: early=InSession refined=QuickloadFlight [\\s\\S]*?MISSIONMARK label=asr13-load-after ",
   "MISSIONMARK label=asr13-load-before [\\s\\S]*?TimeTravelLoad:QuickloadFlight: crew rows of recording='[\\w-]+' vessel='Bob Kerman' derived again \\(predicted crash called off=False\\): rows=1 dead=1 [\\s\\S]*?MISSIONMARK label=asr13-load-after ",
-  # 4: the stamp was in the save.
-  "MISSIONMARK label=asr13-load-after [\\s\\S]*?Load classified: early=Cold refined=Cold scene=FLIGHT [\\s\\S]*?\\[PredictedCrashReconcile\\] Pass: scene=FLIGHT [^\\r\\n]*mergedIntoAnotherShip=[1-9][\\s\\S]*?MISSIONMARK label=asr13-end ",
+  # 4: the stamp was in the save. No end mark: the pass may come a frame before or after it.
+  "MISSIONMARK label=asr13-load-after [\\s\\S]*?Load classified: early=Cold refined=Cold scene=FLIGHT [\\s\\S]*?\\[PredictedCrashReconcile\\] Pass: scene=FLIGHT [^\\r\\n]*mergedIntoAnotherShip=[1-9]",
   "savegame name=persistent folder=\\S+ saved=true",
 ]
 forbidden = [

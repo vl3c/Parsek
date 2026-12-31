@@ -14,6 +14,8 @@ now lets go first). PRB-2 PARSEK-FAIL(log-contract), a real fault: the rover on 
 SubOrbital, because stock calls an unloaded ship FLYING by the pressure of its last load; fixed in the same PR.
 Second flights on 8ad4af4c: **PRB-2 PASS attempt 1** (`2026-12-31_0109`, 136 s). ASR-13 INVALID at its last load
 (`recording-active`: the load before it resumes the committed flight, which records); that load now takes QL-22's opt-in.
+Third flight on 9e451202: every step ran, one contract read its mark too early (the pass came with the last drop, just
+after it); that contract now runs to the end of the log, no game fault.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
