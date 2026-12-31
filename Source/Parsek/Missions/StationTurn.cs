@@ -11,7 +11,7 @@ namespace Parsek
     /// that would leave it too far off is not taken, by the limits a station is met with
     /// (<see cref="StationOverhead"/>). Pure.
     /// </summary>
-    internal sealed class StationTurn
+    internal class StationTurn
     {
         private const double TwoPi = 2.0 * Math.PI;
         // The places of a lap looked at for one the station can be left from.
@@ -19,13 +19,22 @@ namespace Parsek
 
         private readonly TwoBodyOrbit orbit;
         private readonly Vector3d left, leftVelocity;
-        private readonly double leavesUT, biasSeconds, missLimitMeters, slantLimit, aheadRadians;
+        private readonly double leavesUT, biasSeconds, slantLimit, aheadRadians;
+        private double missLimitMeters;
 
         internal string BodyName { get; }
         internal double PeriodSeconds { get; }
 
         /// <summary>How fast the station goes round the body's axis (radians per second, signed).</summary>
         internal double Rate { get; }
+
+        /// <summary>A path that leaves no station and goes round evenly with <paramref name="bodyName"/>.</summary>
+        protected StationTurn(string bodyName, double periodSeconds)
+        {
+            BodyName = bodyName;
+            PeriodSeconds = Math.Abs(periodSeconds);
+            Rate = TwoPi / periodSeconds;
+        }
 
         private StationTurn(
             in TwoBodyOrbit orbit, in StationLiveOrbit live, in StationMeetingPoint meeting, double biasSeconds, double leavesUT, double mostMeters)
@@ -70,7 +79,7 @@ namespace Parsek
 
         /// <summary>The angle (radians, about the body's axis) the station has gone round for a ship that leaves it
         /// <paramref name="offsetSeconds"/> later than recorded, whole laps counted. Pure.</summary>
-        internal double Radians(double offsetSeconds) => AngleAt(offsetSeconds, aheadRadians);
+        internal virtual double Radians(double offsetSeconds) => AngleAt(offsetSeconds, aheadRadians);
 
         // The turn nearest to the mean one of a station so far ahead: half a lap ahead it would else jump by a whole turn.
         private double AngleAt(double offsetSeconds, double ahead)
@@ -91,10 +100,22 @@ namespace Parsek
 
         /// <summary>Whether the turned path begins at the station then: it stands no farther from there, and goes no
         /// other way, than a station that is met may. Pure.</summary>
-        internal bool TakesTheShipAlong(double offsetSeconds) => IsWhereAPathBegins(offsetSeconds, Radians(offsetSeconds));
+        internal virtual bool TakesTheShipAlong(double offsetSeconds) => IsWhereAPathBegins(offsetSeconds, Radians(offsetSeconds));
+
+        /// <summary>The same station, left while it stands up to <paramref name="meters"/> from the turned place, when that is
+        /// more than it may already: the ship is drawn from the one to the other as it leaves (<see cref="StationLeaveBlend"/>).
+        /// Pure.</summary>
+        internal virtual StationTurn LeftWithin(double meters)
+        {
+            if (!(meters > missLimitMeters))
+                return this;
+            var wider = (StationTurn)MemberwiseClone();
+            wider.missLimitMeters = meters;
+            return wider;
+        }
 
         /// <summary>The same for a path turned by <paramref name="angle"/> (radians), whatever turned it. Pure.</summary>
-        internal bool IsWhereAPathBegins(double offsetSeconds, double angle)
+        internal virtual bool IsWhereAPathBegins(double offsetSeconds, double angle)
         {
             orbit.GetStateAtUT(leavesUT + offsetSeconds, out Vector3d at, out Vector3d velocity);
             return (at - StationOverhead.Turned(left, angle)).magnitude <= missLimitMeters
@@ -103,7 +124,7 @@ namespace Parsek
 
         /// <summary>The first time from <paramref name="offsetSeconds"/> on at which the station takes the ship along: at
         /// once from a round, level orbit, and in its recorded place, less than a lap later, from any. Pure.</summary>
-        internal double NextToLeaveAt(double offsetSeconds)
+        internal virtual double NextToLeaveAt(double offsetSeconds)
         {
             double inPlace = PhaseGrid.Ceil(offsetSeconds, -biasSeconds, PeriodSeconds) * PeriodSeconds - biasSeconds;
             for (double at = offsetSeconds; at < inPlace; at += PeriodSeconds / PlacesPerLap)
@@ -114,10 +135,37 @@ namespace Parsek
 
         /// <summary>How the path turns while it goes with this station: its angle over the one the ground, which
         /// takes <paramref name="daySeconds"/> for a turn, has turned by. Pure.</summary>
-        internal double ShareOfTheGround(double offsetSeconds, double daySeconds)
+        internal virtual double ShareOfTheGround(double offsetSeconds, double daySeconds)
             => Math.Abs(offsetSeconds) >= 1.0 ? Radians(offsetSeconds) / TwoPi * daySeconds / offsetSeconds : Rate * daySeconds / TwoPi;
 
         public override string ToString()
             => "lap=" + PeriodSeconds.ToString("F2", CultureInfo.InvariantCulture) + "s";
+    }
+
+    /// <summary>The turn of a path that leaves the ground, a launch place or a base: it goes with the ground, which is under it
+    /// at every instant. Pure.</summary>
+    internal sealed class GroundTurn : StationTurn
+    {
+        // Two readings of one angle.
+        private const double SameRadians = 1e-9;
+
+        internal GroundTurn(string bodyName, double daySeconds) : base(bodyName, daySeconds)
+        {
+        }
+
+        internal override double Radians(double offsetSeconds) => Rate * offsetSeconds;
+
+        internal override bool TakesTheShipAlong(double offsetSeconds) => true;
+
+        internal override bool IsWhereAPathBegins(double offsetSeconds, double angle)
+            => Math.Abs(Math.IEEERemainder(angle - Radians(offsetSeconds), 2.0 * Math.PI)) <= SameRadians;
+
+        internal override double NextToLeaveAt(double offsetSeconds) => offsetSeconds;
+
+        internal override StationTurn LeftWithin(double meters) => this;
+
+        internal override double ShareOfTheGround(double offsetSeconds, double daySeconds) => 1.0;
+
+        public override string ToString() => "the ground";
     }
 }
