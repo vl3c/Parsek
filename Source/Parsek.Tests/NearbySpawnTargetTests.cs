@@ -160,7 +160,7 @@ namespace Parsek.Tests
         public void WithHoldEvidence_TheHoldsReasonSpeaks(int found, string evidence, int expected)
         {
             Assert.Equal((NeverRealReason)expected,
-                NearbySpawnTargetResolver.WithHoldEvidence((NeverRealReason)found, evidence));
+                ParsekFlightSpawnHost.WithHoldEvidence((NeverRealReason)found, evidence));
         }
 
         // ---------- a player on the ground ----------

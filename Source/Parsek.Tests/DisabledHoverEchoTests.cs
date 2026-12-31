@@ -358,7 +358,7 @@ namespace Parsek.Tests
         [Fact]
         public void WarpButtonReportsDistanceThenSpeedThenTheClock()
         {
-            Assert.Contains("within 250 m",
+            Assert.Contains("within 100 m",
                 DisabledReasonWordingTests.SpawnRowReason(distance: 400, speed: 9, endUT: 50));
             Assert.Contains("relative speed",
                 DisabledReasonWordingTests.SpawnRowReason(distance: 100, speed: 9, endUT: 50));

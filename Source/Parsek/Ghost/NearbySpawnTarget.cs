@@ -150,24 +150,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// What the hold that keeps a waiting ship out of the world says about it
-        /// (<see cref="ReFlyHoldEntry.Evidence"/>), over <paramref name="found"/>, what its flights say. A
-        /// recovery or a loss is the ship's end whatever flights it had. A rescue pickup or a hit puts the
-        /// ship back at that date, which only matters when no flight of its own does.
-        /// </summary>
-        internal static NeverRealReason WithHoldEvidence(NeverRealReason found, string evidence)
-        {
-            switch (evidence)
-            {
-                case ReFlyInvokeHold.EvidenceRecovery: return NeverRealReason.Recovered;
-                case ReFlyInvokeHold.EvidenceTerminated: return NeverRealReason.Lost;
-                case ReFlyInvokeHold.EvidenceRescue:
-                    return found == NeverRealReason.None ? found : NeverRealReason.AfterAnotherFlight;
-                default: return found;
-            }
-        }
-
-        /// <summary>
         /// Why the end of <paramref name="rec"/> puts no ship into the world. <paramref name="recovered"/>,
         /// <paramref name="terminated"/> and <paramref name="hitLater"/> are the timeline's rows about the
         /// ship after its end, <paramref name="spawnableTerminal"/> is

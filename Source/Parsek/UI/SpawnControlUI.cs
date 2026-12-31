@@ -451,7 +451,11 @@ namespace Parsek
                 if (!rowWarpEnabled)
                 {
                     GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
-                    GUILayout.Label(blockedReason, parentUI.GetEmptyStateStyle());
+                    // The muted grey of the empty-state sentence, on the cell style, so it starts under the name.
+                    Color savedReasonColor = GUI.contentColor;
+                    GUI.contentColor = ParsekUI.MutedTextColor;
+                    GUILayout.Label(blockedReason, cellStyle);
+                    GUI.contentColor = savedReasonColor;
                     GUILayout.EndHorizontal();
                 }
             }
