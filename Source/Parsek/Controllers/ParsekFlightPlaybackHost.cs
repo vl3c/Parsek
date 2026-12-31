@@ -908,7 +908,8 @@ namespace Parsek
                 recordingId: previewRecording?.RecordingId,
                 pointFrameSource: "preview-flat-points",
                 flatPointSections: previewRecording?.TrackSections,
-                coastTrajectory: previewRecording);
+                coastTrajectory: previewRecording,
+                overShortHoles: true);
 
             if (previewGhostState != null && previewRecording != null)
             {
@@ -1236,7 +1237,8 @@ namespace Parsek
                         pointFrameSource: "chain-flat-points",
                         flatPointSections: bgRec.TrackSections,
                         coastTrajectory: bgRec,
-                        coastScope: CoastArcScope.ForFlatPoints(bgRec.TrackSections, currentUT));
+                        coastScope: CoastArcScope.ForFlatPoints(bgRec.TrackSections, currentUT),
+                        overShortHoles: true);
 
                     // Update ghost map ProtoVessel orbit if segment changed
                     UpdateChainGhostOrbitIfNeeded(chain, bgRec.OrbitSegments, currentUT);
@@ -3894,6 +3896,21 @@ namespace Parsek
                 System.Globalization.CultureInfo.InvariantCulture,
                 "Rescue pod hold let go before its derelict spawns: pid={0} invokeHold={1} holdGhost={2} ghosterTracked={3}",
                 pid, invokeHold, ghost, tracked));
+        }
+
+        /// <summary>
+        /// A rescue pod waits for the pickup of another kerbal: this flight's hold and its ghost go on
+        /// until then, without the kerbals already <paramref name="takenOut"/>.
+        /// </summary>
+        internal void KeepRescuePodHold(ChainClaimedVessel claim, HashSet<string> takenOut)
+        {
+            if (!host.reFlyInvokeHolds.ContainsKey(claim.Pid)) return;
+            host.reFlyInvokeHolds[claim.Pid] = claim;
+            VesselSnapshotOps.RemoveSpecificCrewFromSnapshot(
+                host.vesselGhoster?.GetGhostedInfo(claim.Pid)?.snapshot, takenOut);
+            ParsekLog.Verbose(ClaimedVesselHoldGhost.Tag, string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                "Rescue pod hold goes on until its next use: pid={0} useUT={1:F1}", claim.Pid, claim.FirstClaimUT));
         }
 
         /// <summary>Destroys every hold ghost (scene teardown, chain reset).</summary>
