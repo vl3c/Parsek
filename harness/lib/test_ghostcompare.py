@@ -367,6 +367,24 @@ class GhostCompareTests(unittest.TestCase):
     def test_a_ship_the_watch_does_not_hold_may_not_be_drawn_after_its_end(self):
         self.assertEqual(gc.FAULT, self.ship(self.held(POD))["verdict"])
 
+    def held_in_a_rewatch(self, ended=60, watched=SHIP):
+        self.run_.drop(self.run_.expected(1, SHIP, ended))
+        last = self.run_.ghosts(1, SHIP)[-1]
+        for f in [f for f in self.run_.s if f["k"] == "f" and f["rewatch"] and T0 + 60 <= f["ut"] < T0 + 63]:
+            f.update(far="Following", watch=watched, wc=-1)
+            self.run_.s.append(dict(last, n=f["n"], ut=f["ut"], rut=f["ut"]))
+        return self.ship(self.run_.compare(), SHIP, "replay")
+
+    def test_a_rewatch_holds_the_ship_it_ends_with_for_three_seconds_and_no_other_or_longer(self):
+        said = self.held_in_a_rewatch()
+        self.assertEqual(gc.OK, said["verdict"], said["said"])
+        self.assertIn("held at its end while it is watched", [a["what"] for a in said["said"]])
+        for case in ({"watched": POD}, {"watched": None}, {"ended": 57}):
+            self.run_ = Run()
+            said = self.held_in_a_rewatch(**case)
+            self.assertEqual(gc.FAULT, said["verdict"], case)
+            self.assertIn("drawn when nothing of it may be", [a["what"] for a in said["said"]], case)
+
     def rests(self, a=52, b=56, told=True, off=0.0, drawn=True, watched=SHIP, near=True, warp=1.0, seen=1e9, real=False):
         """Nothing records the replay's ship between ``a`` and ``b``; its next recording goes on from there. The calculated flight
         names where it is until then, and the game draws it ``off`` metres from there, up to ``seen``."""

@@ -70,6 +70,7 @@ CHORD_SECONDS = 5.0                        # the speeds of a burn are read over 
 REPEATED = ("BurnStart", "BurnEnd", "Start", "End")
 WATCH_STARTS = 5.0                         # a watch can start only when the ghost of the launch exists, some seconds after it
 HOLDS_END = -2                             # the launch a watch is on ("wc") while it holds the ship at its end, 3 s (WatchModeController)
+HOLD_SECONDS = 3.5                         # those 3 s in a rewatch, whose watch is on no launch, and one sample more
 LEAD_SECONDS = 15.0                        # a rewatch begins up to this long before the recording
 
 # The checks of the calculated flight that have to have passed for a kind of difference to be a planned one.
@@ -728,6 +729,10 @@ class _Comparison(object):
         for (n, ut, rid, c), x in self.x.items():
             if self.flight_of.get((n, ut)) == fl and (n, ut) in self.frames:
                 wanted[(n, ut)][self._key(fl, rid, c)].append((rid, c, x))
+        last, over = {}, {}                        # the last frame a ship belongs in, and the real time of the last one so far
+        for key in frames:
+            for ship in set(wanted[key]) | {self._key(fl, rid, None) for rid in self.rests.get(key, {})}:
+                last[ship] = key
         for key in frames:
             for (rid, c) in self.g.get(key, {}):
                 self._report(fl, rid, c)
@@ -736,6 +741,8 @@ class _Comparison(object):
             for (rid, c), g in self.g.get(key, {}).items():
                 drawn[self._key(fl, rid, c)].append(g)
             rests = {self._key(fl, rid, None): x for rid, x in self.rests.get(key, {}).items()}
+            for ship in set(wanted[key]) | set(rests):
+                over[ship] = frame["rt"]
             for ship in set(wanted[key]) | set(drawn) | set(rests):
                 must = [w for w in wanted[key][ship] if w[2].get("lat") is not None]
                 shows = [self._shown(g, frame, must[0][2] if must else None, key) for g in drawn[ship]] or [self._shown(None, frame)]
@@ -749,7 +756,9 @@ class _Comparison(object):
                     state = ("placeless" if best[0] == OK else "gone", "")
                 else:
                     waits = best[0] == OK and self._waits_at_its_start(fl, drawn[ship])
-                    held = best[0] == OK and frame.get("wc") == HOLDS_END and all(g["id"] == frame.get("watch") for g in drawn[ship] if g.get("on"))
+                    # A rewatch that ends with the ship on the screen holds it too, and says so in the log only.
+                    ends = frame.get("wc") == HOLDS_END or self.mode[fl] == "replay" and ship in over and key > last[ship] and frame["rt"] - over[ship] <= HOLD_SECONDS
+                    held = best[0] == OK and ends and all(g["id"] == frame.get("watch") for g in drawn[ship] if g.get("on"))
                     rests_there = best[0] == OK and self._rests_between_recordings(key, drawn[ship])
                     absent = best[0] != OK and ship in rests and self._absent(drawn[ship], frame, rests[ship], key)
                     state = ("waits", "") if waits else ("held", "") if held else ("rests", "") if rests_there else absent if absent else ("extra", "") if best[0] == OK else ("gone", "")

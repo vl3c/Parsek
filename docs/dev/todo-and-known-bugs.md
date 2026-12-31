@@ -441,6 +441,7 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - With it: a waiting ship is expected where the game draws it, its root part and not its centre of mass on the orbit (`OrbitPointJoin`, as inside a recording). A stage of nine parts was 6.7 m beside its expected place, past the limit of 5 m.
 - And a ship that burned just before its recording ended was expected on its stored orbit from before the burn, millions of km from where the game rightly drew it. The game takes the last frames of the coast after the burn, and so do the expectations now (`GhostExpectations.EndOrbitOf`). A recording that ends in the burn itself would still go on along its stored orbit in the game, by reading the code; none was seen.
 - The same run found that a lane's wait of 66 million seconds does not fit into the 540 s of one step at 100000x: `looplanes.chunks` splits it.
+- Two more right things called a fault, both FIXED 2026-12-31. A rewatch that ends with the ship on the screen holds it there for 3 s, as a loop does: a note now, for that ship and that long only (`HOLD_SECONDS`). And in the 0.4 s between a section of points and the coast after it, a ship was expected on the straight line between two points 3.8 s apart, 6 m under its orbit: it is expected on that orbit now, from the time the orbit was read (`GhostExpectations.OrbitInGap`).
 
 ## ~~GHOST-COMPARE-FAR-SHIPS-AND-NEW-GHOSTS: the comparison of a flown loop called two right things a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
 
