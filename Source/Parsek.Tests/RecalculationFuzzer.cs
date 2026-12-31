@@ -345,6 +345,9 @@ namespace Parsek.Tests
                     action.RecoveredVesselName = "Jumping Flea " + iteration;
                     action.RecoveredVesselPid = 100000u + (uint)iteration;
                     break;
+                case GameActionType.VesselDamaged:
+                    action.LostPartUids = new List<uint> { 100000u + (uint)iteration, 200000u + (uint)iteration };
+                    goto case GameActionType.VesselDestroyed;
                 case GameActionType.VesselDestroyed:
                     action.RecoveredVesselName = "Mun Base " + iteration;
                     action.RecoveredVesselPid = 100000u + (uint)iteration;

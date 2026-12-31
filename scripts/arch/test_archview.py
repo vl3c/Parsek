@@ -4215,7 +4215,9 @@ class RealTreeSmokeTests(unittest.TestCase):
         # read by Missions, RaceCore and RaceWorld: 18.
         # StationSlide.cs (how a looped ship slides over to a station that stands elsewhere) is read by
         # Missions and RaceWorld: 19.
-        self.assertEqual(self.by_name["Core"]["files"], 19)
+        # SnapshotPartRemoval.cs (takes parts out of a saved ship, over ConfigNode alone) is called
+        # by Rewind and Controllers: 20.
+        self.assertEqual(self.by_name["Core"]["files"], 20)
 
     def test_kernel_files_resolve_to_core(self):
         kernel = [
@@ -4238,6 +4240,7 @@ class RealTreeSmokeTests(unittest.TestCase):
             "Core/LiveStationIdentity.cs",
             "Core/StationHurry.cs",
             "Core/StationSlide.cs",
+            "Core/SnapshotPartRemoval.cs",
         ]
         for name in kernel:
             self.assertEqual(self.model["fileModules"][name], "Core")

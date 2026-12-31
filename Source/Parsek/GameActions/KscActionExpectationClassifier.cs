@@ -349,6 +349,7 @@ namespace Parsek
                 // A vessel's end outside a recording (race fact) moves no pool.
                 case GameActionType.VesselEnded:
                 case GameActionType.VesselDestroyed:
+                case GameActionType.VesselDamaged:
                 case GameActionType.ResourceScanUnlocked:
                 // A milestone completion kind moves no pool.
                 case GameActionType.MilestoneKindAchieved:

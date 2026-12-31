@@ -38,7 +38,8 @@ namespace Parsek.Tests
         internal readonly ConfigNode Scenario;
 
         /// <param name="switchOnUT">When the lane switches the loop on; NaN is 5 s after the save's own clock.</param>
-        /// <param name="forged">The forged flight the lane injects into the fixture, by its preset name.</param>
+        /// <param name="forged">The forged flight the lane injects into the fixture, by its preset name. One that is looped in the save
+        /// already runs on from the save's clock.</param>
         /// <param name="interval">The seconds between launches the lane asks for; NaN is as often as it can.</param>
         /// <param name="gameSun">With the Sun's pull to the digit the game has: the numbers a lane pins whole.</param>
         internal ReplayLaneModel(string fixture, string treeId = null, double switchOnUT = double.NaN, string forged = null, double interval = double.NaN, bool gameSun = false)
@@ -61,7 +62,8 @@ namespace Parsek.Tests
             Tree = treeId == null ? trees.Single() : trees.SingleOrDefault(t => t.Id == treeId)
                 ?? throw new ArgumentException("no tree " + treeId + ", the save holds " + string.Join(" ", trees.Select(t => t.Id)));
             Scenario = FixtureCorpus.ScenarioNode(dir);
-            SwitchOnUT = double.IsNaN(switchOnUT) ? SaveUT(dir) + 5.0 : switchOnUT;
+            bool runs = forged != null && ForgedSave.IsOldLoop(forged);
+            SwitchOnUT = runs ? SaveUT(dir) : double.IsNaN(switchOnUT) ? SaveUT(dir) + 5.0 : switchOnUT;
             ConfigNode saved = Scenario.GetNodes("MISSION").FirstOrDefault(n => n.GetValue("treeId") == Tree.Id);
             Mission = saved != null ? Mission.Load(saved) : new Mission("m-" + Tree.Id, Tree.Id, Tree.TreeName);
             Mission.LoopPlayback = true;
@@ -70,7 +72,16 @@ namespace Parsek.Tests
                 Mission.LoopTimeUnit = LoopTimeUnit.Sec;
                 Mission.LoopIntervalSeconds = interval;
             }
-            Mission.LoopAnchorUT = Mission.LoopTrueWindowsFromUT = Mission.LoopRules107FromUT = SwitchOnUT; // MissionStore.SetLoopEnabled
+            if (runs)
+            {
+                // The game's own load, which gives the loop the date the rules of 1.0.7 hold from.
+                MissionStore.ResetForTesting();
+                MissionStore.Load(Scenario);
+                MissionStore.RestampLoopsAheadOfClock(SwitchOnUT, false, "dry run");
+                Mission = MissionStore.FindById(Mission.Id);
+            }
+            else
+                Mission.LoopAnchorUT = Mission.LoopTrueWindowsFromUT = Mission.LoopRules107FromUT = SwitchOnUT; // MissionStore.SetLoopEnabled
             Built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, trees, Committed, 30.0, World.Bodies,
                 TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit);
             Unit = unit;
@@ -146,6 +157,7 @@ namespace Parsek.Tests
             GhostMapPresence.NoteMapLoopUnits(null);
             ReaimPlaybackResolver.Shared.ResetForTesting();
             OptimizerRepeatPassSweepTests.Reset();
+            MissionStore.ResetForTesting();
             World.Dispose();
             if (temporary != null) Directory.Delete(temporary, true);
         }

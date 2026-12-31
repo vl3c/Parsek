@@ -1011,6 +1011,11 @@ namespace Parsek
             policy?.ShipLosses.NotePieceSplit(originalVessel, newVessel);
             PostSwitchAutoRecorder.OnDecoupleNewVesselForPostSwitchWatch(originalVessel, newVessel);
         }
+        // Always subscribed too: what a recorded ship nobody records loses to this flight.
+        private void OnPartWillDieForShipDamage(Part part) =>
+            policy?.ShipLosses.NotePartDying(part, sceneChangeInProgress);
+        private void OnPartJointBreakForShipDamage(PartJoint joint, float breakForce) =>
+            policy?.ShipLosses.NoteJointBroke(joint, breakForce, sceneChangeInProgress);
         private void OnDecoupleNewVesselDuringSplitCheck(Vessel originalVessel, Vessel newVessel) =>
             SplitBrancher.OnDecoupleNewVesselDuringSplitCheck(originalVessel, newVessel);
 
@@ -1263,6 +1268,8 @@ namespace Parsek
             GameEvents.onPartUndock.Add(OnPartUndock);
             GameEvents.onVesselsUndocking.Add(OnVesselsUndocking);
             GameEvents.onPartDeCoupleNewVesselComplete.Add(OnDecoupleNewVesselForPostSwitchWatch);
+            GameEvents.onPartWillDie.Add(OnPartWillDieForShipDamage);
+            GameEvents.onPartJointBreak.Add(OnPartJointBreakForShipDamage);
             GameEvents.onGroundSciencePartDeployed.Add(OnGroundSciencePartDeployed);
             GameEvents.onGroundSciencePartRemoved.Add(OnGroundSciencePartRemoved);
             GameEvents.onNewVesselCreated.Add(OnNewVesselCreatedForGroundPart);
@@ -1871,6 +1878,8 @@ namespace Parsek
             GameEvents.onPartUndock.Remove(OnPartUndock);
             GameEvents.onVesselsUndocking.Remove(OnVesselsUndocking);
             GameEvents.onPartDeCoupleNewVesselComplete.Remove(OnDecoupleNewVesselForPostSwitchWatch);
+            GameEvents.onPartWillDie.Remove(OnPartWillDieForShipDamage);
+            GameEvents.onPartJointBreak.Remove(OnPartJointBreakForShipDamage);
             GameEvents.onGroundSciencePartDeployed.Remove(OnGroundSciencePartDeployed);
             GameEvents.onGroundSciencePartRemoved.Remove(OnGroundSciencePartRemoved);
             GameEvents.onNewVesselCreated.Remove(OnNewVesselCreatedForGroundPart);
@@ -1897,6 +1906,8 @@ namespace Parsek
         void OnSceneChangeRequested(GameScenes scene)
         {
             sceneChangeInProgress = true;
+            // While the flight still records and its ships still stand.
+            ParsekScenario.FlushRecordedShipDamage("scene change");
             mapMarkers?.DismissGhostMarkerMenu("scene-change");
 
             // Phase 7 (design doc §13.2, §18 Phase 7): clear the per-scene

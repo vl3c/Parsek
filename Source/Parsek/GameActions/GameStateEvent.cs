@@ -128,7 +128,15 @@ namespace Parsek
         /// <see cref="GameActionType.VesselDestroyed"/> row. Explicitly numbered and append-only,
         /// like <see cref="ExperienceGained"/>.
         /// </summary>
-        VesselDestroyed = 31
+        VesselDestroyed = 31,
+
+        /// <summary>
+        /// A ship a committed recording left in the world lost parts and stands on, and the running
+        /// flight does not record it. As <see cref="VesselDestroyed"/>, with <c>parts=</c> the
+        /// comma-separated flightIDs of the lost parts. Converted to a
+        /// <see cref="GameActionType.VesselDamaged"/> row. Explicitly numbered and append-only.
+        /// </summary>
+        VesselDamaged = 32
     }
 
     public struct GameStateEvent
@@ -287,6 +295,7 @@ namespace Parsek
                 case GameStateEventType.ModProgressMade:
                     return "Mod";
                 case GameStateEventType.VesselDestroyed:
+                case GameStateEventType.VesselDamaged:
                     return "Vessel";
                 default:
                     return "Event";
@@ -423,6 +432,8 @@ namespace Parsek
                     return ExtractDetailField(detail, "label") ?? "Mod progress: " + key;
                 case GameStateEventType.VesselDestroyed:
                     return $"\"{ExtractDetailField(detail, "vessel") ?? key}\" destroyed";
+                case GameStateEventType.VesselDamaged:
+                    return $"\"{ExtractDetailField(detail, "vessel") ?? key}\" damaged";
                 case GameStateEventType.ResourceScanCompleted:
                 {
                     string biome = ExtractDetailField(detail, "biome");

@@ -103,6 +103,8 @@ Not released yet.
   station is there again, also in orbit. (DESIGN-REVIEW-2026-12-23)
 - **What a science lab pays counts once after a rewind,** also when you discarded the visit or
   flew it with nothing recording. (DESIGN-REVIEW-2026-12-23)
+- **A base that another ship broke parts off stays without them after a rewind:** a ghost until
+  the hit, then the real base as it was left. (DESIGN-REVIEW-2026-12-23)
 - **A base whose last piece is destroyed in a later flight counts as lost,** and no longer comes
   back beside that piece. (DESIGN-REVIEW-2026-12-23)
 - **The crew that died with a base another ship destroyed is back after the respawn time,** instead
@@ -153,8 +155,10 @@ Not released yet.
   (LOOP-LANDING-PAST-MINMUS-JUMPS-AT-ITS-CAPTURE)
 - **A depot you moved is drawn at its recorded place between two visits** of a looped mission, no
   longer missing there. (LOOP-MOVED-DEPOT-HIDES-ITS-GHOST)
-- **At the update from 1.0.6 a looped trip to a planet and back** keeps the second ship it has on
-  its way. (LOOP-TOUR-HAND-OVER-DROPS-COPIES)
+- **At the update from 1.0.6 a looped trip to a planet and back** keeps every ship it has on its
+  way until it is home. (LOOP-TOUR-HAND-OVER-DROPS-COPIES)
+- **A looped trip to a base on another planet and back that lets a probe go** comes home to Kerbin,
+  no longer far beside it. (LOOP-BASE-AND-BACK-WITH-A-PROBE-NOT-A-TOUR)
 - **In looped missions a part a kerbal places stands there at once,** not a minute or two later.
   (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with

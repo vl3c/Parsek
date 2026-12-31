@@ -366,7 +366,19 @@ namespace Parsek
         /// No value, not resource-impacting, a loss row for the Re-Fly value gate. Explicitly
         /// numbered and append-only; an older build keeps it as an unknown type.
         /// </summary>
-        VesselDestroyed = 47
+        VesselDestroyed = 47,
+
+        /// <summary>
+        /// A ship a committed recording left in the world lost parts to a flight that does not
+        /// record it, and stands on (S2-G1). The same fields as <see cref="VesselDestroyed"/>, with
+        /// <see cref="GameAction.LostPartUids"/> the parts of this one hit; <see cref="GameAction.LostCrew"/>
+        /// names only the kerbals who died in them. No removal evidence: the ship is held as a
+        /// ghost until the hit and then put back without the parts
+        /// (<see cref="EffectiveState.LastDamageUTLive"/>, <see cref="EffectiveState.LostPartUidsLive"/>).
+        /// No value, not resource-impacting, a loss row for the Re-Fly value gate. Explicitly
+        /// numbered and append-only; an older build keeps it as an unknown type.
+        /// </summary>
+        VesselDamaged = 48
     }
 
     /// <summary>
@@ -1430,7 +1442,8 @@ namespace Parsek
         /// only when set; no schema bump.
         /// <para>A <see cref="GameActionType.VesselDestroyed"/> row carries the same three for the crew
         /// that died with the ship (decompiled <c>Part.Die</c>), also with nobody lost: a row without
-        /// them, from before the stamp, ends no hold.</para>
+        /// them, from before the stamp, ends no hold. A <see cref="GameActionType.VesselDamaged"/> row
+        /// carries them for the crew that died in the lost parts and ends the holds of those alone.</para>
         /// </summary>
         public bool? CrewRespawns;
 
@@ -1476,21 +1489,65 @@ namespace Parsek
             a.LostCrew = node.GetValue(LostCrewKey);
         }
 
-        // ---- Lost ship fields (VesselDestroyed) ----
+        // ---- Lost ship fields (VesselDestroyed, VesselDamaged) ----
 
         /// <summary>
-        /// The committed recording whose ship was destroyed, on a
-        /// <see cref="GameActionType.VesselDestroyed"/> row; the row's
-        /// <see cref="RecordingId"/> is the ship that destroyed it. Null on every other type.
+        /// The committed recording whose ship was destroyed or damaged, on a
+        /// <see cref="GameActionType.VesselDestroyed"/> or <see cref="GameActionType.VesselDamaged"/>
+        /// row; the row's <see cref="RecordingId"/> is the ship that did it. Null on every other type.
         /// </summary>
         public string LostRecordingId;
 
         /// <summary>
-        /// Launch guid of the destroyed ship on a <see cref="GameActionType.VesselDestroyed"/>
-        /// row. A ship Parsek put back has its own pid and guid; a restored world is searched by
+        /// Launch guid of that ship on a <see cref="GameActionType.VesselDestroyed"/> or
+        /// <see cref="GameActionType.VesselDamaged"/> row. A ship Parsek put back has its own pid and guid; a restored world is searched by
         /// these and by <see cref="LostRecordingId"/>'s ship. Null on every other type.
         /// </summary>
         public string LostVesselGuid;
+
+        /// <summary>
+        /// On a <see cref="GameActionType.VesselDamaged"/> row: the flightIDs of every part the ship
+        /// lost in this hit, the one it had in the world and the one it was launched with
+        /// (<see cref="SpawnIdentityMap.OriginalPartUid"/>), distinct. Null on every other type.
+        /// </summary>
+        public List<uint> LostPartUids;
+
+        internal const string LostPartKey = "lostPart";
+
+        private void SerializeVesselLoss(ConfigNode node)
+        {
+            SerializeVesselRecovered(node);
+            if (LostRecordingId != null) node.AddValue(LostRecordingIdKey, LostRecordingId);
+            if (LostVesselGuid != null) node.AddValue(LostVesselGuidKey, LostVesselGuid);
+            SerializeLostCrew(node);
+        }
+
+        private static void DeserializeVesselLoss(ConfigNode node, GameAction a)
+        {
+            DeserializeVesselRecovered(node, a);
+            a.LostRecordingId = node.GetValue(LostRecordingIdKey);
+            a.LostVesselGuid = node.GetValue(LostVesselGuidKey);
+            DeserializeLostCrew(node, a);
+        }
+
+        private void SerializeLostParts(ConfigNode node)
+        {
+            for (int i = 0; LostPartUids != null && i < LostPartUids.Count; i++)
+                node.AddValue(LostPartKey, LostPartUids[i].ToString(IC));
+        }
+
+        private static void DeserializeLostParts(ConfigNode node, GameAction a)
+        {
+            string[] values = node.GetValues(LostPartKey);
+            var parts = new List<uint>();
+            for (int i = 0; i < values.Length; i++)
+                if (uint.TryParse(values[i], NumberStyles.None, IC, out uint uid) && uid != 0u)
+                    parts.Add(uid);
+            if (parts.Count != values.Length)
+                ParsekLog.Warn("GameAction", string.Format(IC,
+                    "VesselDamaged row: {0} of {1} lost part ids are not readable", values.Length - parts.Count, values.Length));
+            a.LostPartUids = parts.Count > 0 ? parts : null;
+        }
 
         // ---- Resource scan fields (ResourceScanUnlocked) ----
 
@@ -1919,10 +1976,11 @@ namespace Parsek
                     SerializeVesselEnded(node);
                     break;
                 case GameActionType.VesselDestroyed:
-                    SerializeVesselRecovered(node);
-                    if (LostRecordingId != null) node.AddValue(LostRecordingIdKey, LostRecordingId);
-                    if (LostVesselGuid != null) node.AddValue(LostVesselGuidKey, LostVesselGuid);
-                    SerializeLostCrew(node);
+                    SerializeVesselLoss(node);
+                    break;
+                case GameActionType.VesselDamaged:
+                    SerializeVesselLoss(node);
+                    SerializeLostParts(node);
                     break;
                 case GameActionType.ResourceScanUnlocked:
                     SerializeResourceScanUnlocked(node);
@@ -2141,10 +2199,11 @@ namespace Parsek
                     DeserializeVesselEnded(node, a);
                     break;
                 case GameActionType.VesselDestroyed:
-                    DeserializeVesselRecovered(node, a);
-                    a.LostRecordingId = node.GetValue(LostRecordingIdKey);
-                    a.LostVesselGuid = node.GetValue(LostVesselGuidKey);
-                    DeserializeLostCrew(node, a);
+                    DeserializeVesselLoss(node, a);
+                    break;
+                case GameActionType.VesselDamaged:
+                    DeserializeVesselLoss(node, a);
+                    DeserializeLostParts(node, a);
                     break;
                 case GameActionType.ResourceScanUnlocked:
                     DeserializeResourceScanUnlocked(node, a);

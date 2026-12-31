@@ -108,6 +108,8 @@ namespace Parsek.Tests.SaveRoundTrip
         {
             yield return new FieldSpec(typeof(ReFlySessionMarker))
                 .Derived("not written; LoadFrom sets it true on every marker it reads back", "LoadedFromSave");
+            yield return new FieldSpec(typeof(ReFlyHoldEntry))
+                .NotPersisted("read only while new entries are merged with the chain holds", "LaterDamage");
             yield return new FieldSpec(typeof(ContractSnapshot))
                 .Fill("contractNode", () => ContractNode("snap"));
             yield return new FieldSpec(typeof(GameStateBaseline))

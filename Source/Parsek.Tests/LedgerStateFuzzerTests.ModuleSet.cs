@@ -20,9 +20,10 @@ namespace Parsek.Tests
     {
         // Sha-256 over the corpus below (numbers rounded to 3 decimals so a last-bit
         // difference between runtimes cannot move it). Recompute by reading the failure
-        // message; a change here is a change to a ledger result.
+        // message; a change here is a change to a ledger result, or a new action type: the corpus draws
+        // from every type (then the old pin must hold with the new type left out of NonSeedTypes).
         private const string WalkDigestPin =
-            "ce88956fb6091b3668cff9f7a6595267b5fde21c5146f7716a423755c6d9c585";
+            "120838dbc936e819da53e43b3d7941d7186d84bae482619f9046839936466eb7";
         private const int DigestIterations = 120;
         private const int MirrorIterations = 40;
 

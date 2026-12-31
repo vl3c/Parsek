@@ -100,7 +100,7 @@ namespace Parsek.Tests.LoopRules
             this.units = units;
             this.committed = committed = DrawnRows(units, committed);
             oneShip = ship != null;
-            main = unit = ship ?? units.UnitsByOwner.Values.Single(u => !units.UnitsByOwner.Values.Any(o => o.Parted.Any(p => p.OwnerIndex == u.OwnerIndex)));
+            main = unit = ship ?? units.UnitsByOwner.Values.Single(u => u.FlightOwnerIndex == u.OwnerIndex);
             recorded = committed.Cast<IPlaybackTrajectory>().ToList();
             positioner = NewPositioner(units, out lane);
             marker = new GhostMapPlacementResolver("GhostMap", "Map marker", "replay-probe-", null, n => world.Has(n) ? world[n] : null);
