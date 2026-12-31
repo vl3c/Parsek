@@ -564,6 +564,21 @@ namespace Parsek.Tests
                 && l.Contains("reason=velocity-zero") && l.Contains("retryLater=true"));
         }
 
+        // catches: a vessel of a looped flight made with the recorded time as the time of its orbit: its icon is read at the live
+        // one, so it stood elsewhere until the first update.
+        [UnityEntryFact]
+        public void Create_SeedsTheOrbitAtTheTimeItsIconIsReadAt()
+        {
+            CelestialBody kerbin = Kerbin();
+            GhostMapPresence.FindBodyByNameForTesting = name => kerbin;
+            Recording rec = StateVectorOrbitUpdateCharacterizationTests.Rec("c1",
+                StateVectorOrbitUpdateCharacterizationTests.Section(ReferenceFrame.Absolute, 100, 900));
+            // The vessel itself needs the game.
+            Record.Exception(() => GhostMapPresence.CreateGhostVesselFromStateVectors(
+                3, rec, StateVectorOrbitUpdateCharacterizationTests.Pt(500), 500.0, out _, loopEpochShiftSeconds: 2000.0));
+            Assert.Contains(logLines, l => l.Contains("FromWorldPosAndRecordedVelocity") && l.Contains("ut=2500"));
+        }
+
         // catches: MAP1-6, a create that waits for its anchor (or for a usable velocity) writing its
         // intent, skip and seed lines on every flight frame.
         [UnityEntryFact]
