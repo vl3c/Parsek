@@ -94,7 +94,7 @@ namespace Parsek.Tests
             private readonly ReplayLaneModel m;
             private readonly SeamCrossingTracker census;
             private readonly LoopWorldBody[] bodies;
-            private readonly List<SeamCrossingTracker> shipCensus;
+            private List<SeamCrossingTracker> shipCensus;
             private readonly List<string> log;
             private readonly Dictionary<string, double> labels, saves = new Dictionary<string, double>();
             private readonly Dictionary<string, ConfigNode> savedRuns = new Dictionary<string, ConfigNode>(); // after a push
@@ -255,7 +255,7 @@ namespace Parsek.Tests
 
             private void DrawAnew()
             {
-                drawn.SetUnit(m.Unit);
+                drawn.SetUnit(m.Unit, m.LastBuild);
                 audited = 0;
                 if (seat != 0) SitOn(seat);
             }
@@ -389,12 +389,15 @@ namespace Parsek.Tests
                             // The build the scene has drawn the ship by until now: from there it goes over to a path that moves.
                             int said = log.Count;
                             m.BuildAgain(now);
+                            drawn.SetUnit(m.Unit, m.LastBuild);
+                            new ReplayProbe(drawn).Flight(now); // its paths are made as they are drawn: before the station moves
                             log.RemoveRange(said, log.Count - said);
                             ParsekLog.ResetRateLimitsForTesting();
                             m.World.ShiftStation(pushed, now, metres, degrees);
                             log.Add("[Parsek][INFO][TestCommands] " + RouteLaneDryFlight.PushLine(m.World, pushed, "Station", now, was, metres, degrees));
                             m.BuildAgain(now);
                             pushedOnTheWay = true;
+                            shipCensus = m.FurtherShips.Select(x => x.NewCensus()).ToList();
                             DrawAnew();
                             break;
                         case "WarpToUT":
@@ -486,7 +489,9 @@ namespace Parsek.Tests
                             {
                                 now = saves[s.Args["name"]];
                                 m.LoadAgain(runs, now);
-                                drawn.SetUnit(m.Unit);
+                                shipCensus = m.FurtherShips.Select(x => x.NewCensus()).ToList();
+                                audited = 0;
+                                drawn.SetUnit(m.Unit, m.LastBuild);
                             }
                             if (s.Args.TryGetValue("focusPid", out string focus)) SitOn(uint.Parse(focus, IC));
                             log.Add("[Parsek][INFO][TestCommands] loadgame complete scene="

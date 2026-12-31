@@ -988,6 +988,7 @@ reason = "the looped station dock's launch commitment: the launches each mission
 [type.fields]
 byMission = "save: every OnLoad clears it through ResetForLoad, since a load starts another timeline, and the first build takes up what the save has of it"
 runs = "save: what each station loop flew at its last build, so a run under way is finished when its stations change its launches; every OnLoad clears it through ResetForLoad with byMission"
+dockedShips = "save: the waits of the ships under way of flights that wait docked round several moons, so a new build keeps them; every OnLoad clears it through ResetForLoad with byMission and reads what the save has of it"
 
 [[type]]
 name = "Parsek.MissionLoopUnitBuilder"

@@ -14,7 +14,7 @@ namespace Parsek.Tests.LoopRules
     /// reach, and the part at each moon is turned to where its station then is.
     /// </summary>
     [Collection("Sequential")]
-    public class StationsAtFarMoonsTests : IDisposable
+    public partial class StationsAtFarMoonsTests : IDisposable
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private readonly LoopWorld world;

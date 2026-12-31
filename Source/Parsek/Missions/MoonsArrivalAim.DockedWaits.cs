@@ -177,7 +177,15 @@ namespace Parsek
         /// <summary>How long a launch that comes in turned by <paramref name="pathDeg"/> stays docked at stop
         /// <paramref name="stay"/> of <see cref="DockedStays"/> after its recorded stay.</summary>
         internal double DockedSeconds(int stay, double arrivalShiftSeconds, double pathDeg)
-            => dockedLegs == null ? 0.0 : Of(arrivalShiftSeconds).Find(pathDeg)?.Legs?[stay + 1].WaitSeconds ?? 0.0;
+        {
+            if (dockedLegs == null)
+                return 0.0;
+            LegFlown[] legs = Of(arrivalShiftSeconds).Find(pathDeg)?.Legs;
+            if (legs == null)
+                return 0.0;
+            NoteFlown(arrivalShiftSeconds, pathDeg);
+            return legs[stay + 1].WaitSeconds;
+        }
 
         /// <summary>
         /// By how many windows the time between two launches of a ship has to grow for every window within
@@ -297,18 +305,19 @@ namespace Parsek
         }
 
         // The first whole lap of the station it is docked at after which the next moon is in reach, with its station in place,
-        // and the one after that from there.
-        private bool TryGoOnFrom(int l, LegFlown[] legs, MoonBend.Aim[] aims, double roomSeconds, int price, ref int tries)
+        // and the one after that from there. notBeforeSeconds: this part begins no sooner than so long after the recorded flight.
+        private bool TryGoOnFrom(
+            int l, LegFlown[] legs, MoonBend.Aim[] aims, double roomSeconds, int price, ref int tries, double notBeforeSeconds = double.NegativeInfinity)
         {
             if (l == dockedLegs.Count)
                 return true;
             DockedLeg leg = dockedLegs[l];
-            double lap = leg.From.LapSeconds, start = legs[l - 1].OffsetSeconds, notBefore = double.NegativeInfinity;
+            double lap = leg.From.LapSeconds, start = legs[l - 1].OffsetSeconds, notBefore = notBeforeSeconds;
             if (!(roomSeconds >= 0.0))
                 return false;
             long first = (long)Math.Floor(start / lap), phase = (long)Math.Round((start - first * lap) * PhasesASecond);
             long last = first + (long)(roomSeconds / lap);
-            for (long at = first; TryFindNext(leg, phase, ref at, last); at++)
+            for (long at = Math.Max(first, notBefore > start ? first + (long)Math.Ceiling((notBefore - start) / lap) : first); TryFindNext(leg, phase, ref at, last); at++)
             {
                 double wait = (at - first) * lap, offset = start + wait;
                 if (offset < notBefore)

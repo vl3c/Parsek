@@ -21,7 +21,7 @@ namespace Parsek
 
         private enum RunKind { Loop, OfRoute, Way }
 
-        private delegate bool BuildBySavedReadings(StationReadings by, double buildUT, double fromUT, out GhostPlaybackLogic.LoopUnit built);
+        private delegate bool BuildBySavedReadings(StationReadings by, double buildUT, double fromUT, double roomSeconds, out GhostPlaybackLogic.LoopUnit built);
 
         private struct SavedRun
         {
@@ -59,6 +59,9 @@ namespace Parsek
             foreach (List<ConfigNode> ofMission in savedRuns.Values)
                 foreach (ConfigNode node in ofMission)
                 {
+                    // One of a further ship the flight no longer has is never taken up.
+                    if (ShipRowId.ShipOf(node.GetValue("mission")) > 0 && double.TryParse(node.GetValue("untilUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out double untilUT) && untilUT <= nowUT)
+                        continue;
                     all.AddNode(node.CreateCopy());
                     waiting++;
                 }
@@ -87,10 +90,12 @@ namespace Parsek
             int left = StationsLeft.SaveInto(all, nowUT);
             int tours = SaveTours(all, nowUT);
             SaveCrossOvers(all, nowUT);
+            int goingOver = all.CountNodes - runs - chains - left - tours;
+            StationLaunchCommitment.SaveDockedShips(all, nowUT);
             if (all.CountNodes > 0)
                 parsekNode.AddNode(all);
             if (all.CountNodes > 0)
-                ParsekLog.Info("Mission", $"loop runs saved: finished={kept} waitingForABuild={waiting} chains={chains} left={left} tours={tours} goingOver={all.CountNodes - runs - chains - left - tours} ut={nowUT.ToString("F1", CultureInfo.InvariantCulture)}");
+                ParsekLog.Info("Mission", $"loop runs saved: finished={kept} waitingForABuild={waiting} chains={chains} left={left} tours={tours} goingOver={goingOver} dockedFlights={all.CountNodes - runs - chains - left - tours - goingOver} ut={nowUT.ToString("F1", CultureInfo.InvariantCulture)}");
             return kept + waiting;
         }
 
@@ -111,7 +116,9 @@ namespace Parsek
                 return null;
             node.AddValue("launchUT", launchUT.ToString("R", ic));
             node.AddValue("untilUT", run.Finishing.UntilUT.ToString("R", ic));
-            node.AddValue("shipFromUT", (kind == RunKind.Way ? 0.0 : run.FinishingFromUT).ToString("R", ic));
+            node.AddValue("shipFromUT", (kind == RunKind.Way ? 0.0
+                // A further ship is built from a window on (TryBuildShip).
+                : ShipRowId.ShipOf(missionId) > 0 ? WindowStartUT(run.Finishing.Unit) : run.FinishingFromUT).ToString("R", ic));
             var asRecorded = new List<string>();
             for (LoopStationApproachPlan dock = run.Finishing.Unit.StationApproach; dock != null; dock = dock.Next)
                 if (dock.AsRecorded)
@@ -119,6 +126,7 @@ namespace Parsek
             if (asRecorded.Count > 0)
                 node.AddValue(DocksAsRecordedKey, string.Join(",", asRecorded));
             by.SaveInto(node);
+            StationLaunchCommitment.SaveDockedShipsOf(node, run.Finishing.Unit);
             if (launches != null)
                 StationLaunchCommitment.Save(node, launches, nowUT);
             return node;
@@ -128,6 +136,7 @@ namespace Parsek
         {
             ForgetSavedRuns();
             ConfigNode all = parsekNode?.GetNode(SavedRunsNode);
+            StationLaunchCommitment.LoadDockedShips(all);
             int tours = LoadTours(all);
             if (all == null)
                 return;
@@ -229,14 +238,16 @@ namespace Parsek
             Dictionary<string, StationLaunchCommitment.Entry> kept = StationLaunchCommitment.EntriesOf(mission.Id);
             StationLaunchCommitment.SetEntries(mission.Id, StationLaunchCommitment.Load(node));
             bool built;
-            GhostPlaybackLogic.LoopUnit ship;
+            GhostPlaybackLogic.LoopUnit ship = default;
+            StationReadings by = run.By;
+            double fromUT = run.ShipFromUT;
             // Of a run that is over the saved launches tell no more than when it was: it is timed without them, and they wait for the next build.
             bool isOver = nowUT >= run.UntilUT;
             Dictionary<ulong, FlownTour> flown = isOver ? new Dictionary<ulong, FlownTour>(toursFlown) : null;
             savedToursAskedAtUT = isOver ? double.NegativeInfinity : nowUT;
             try
             {
-                built = build(run.By, run.By.AskedUT, run.ShipFromUT, out ship);
+                built = StationLaunchCommitment.BuildWithDockedShipsOf(node, mission.Id, room => build(by, by.AskedUT, fromUT, room, out ship));
             }
             finally
             {

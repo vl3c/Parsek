@@ -6,7 +6,7 @@ tier = "operator"
 # NEXT MOON AND ITS STATION ARE IN PLACE.
 # AUTHORED 2026-12-31. First flight 2026-12-31_0307: every dock and edge clean, but the second launch came to Laythe 36,640 s
 # after the computed time, between two stops of the lane, so that edge was not measured (see STOPS).
-# FLOWN GREEN 2026-12-31_0337 at 9a897e1b (1292 s).
+# FLOWN GREEN 2026-12-31_0337 at 9a897e1b (1292 s) and 2026-12-31_1059 at 80735e6a (1267 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 11; todo SEVERAL-MOON-STATIONS-DOCKED-WAIT; owner, 2026-12-20: a ship from A
 # to B to C waits docked at B until C is in place). Before, the waits were as long as recorded, so stations tilted by 3 to 5
@@ -31,6 +31,11 @@ tier = "operator"
 # The second launch has two ways in to Laythe that end within 40 s of each other: 23 laps docked there, or 36,640 s later and 4
 # laps docked. The second is on the edge of what its burns may cost: with the numbers of the table here it is left out, with
 # Jool's pull smaller by 1e-7, and in the game, it is taken. Both are right, so the lane looks for that edge at both times.
+#
+# COUNT: loading a station and starting warp beside it can change its orbit past what counts as the same one
+# (`StationLockMemo.SamePeriodSeconds`), by chance at one load or another. The launches are then planned again, which moves
+# that station by some 80 km at the next one, and a loop counts them from 0 again: red 2026-12-31_0903, all six lines of the
+# second launch clean but as launch 0. The green flight had the same and forgot it at its next load (before PR 4176).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no committed flight docks round three moons.
@@ -251,13 +256,14 @@ required = [
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Vall to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Jool to=Tylo verdict=clean ",
   "(?s)MISSIONMARK label=ffl180-near-t0 (?:(?!MISSIONMARK label=ffl180-docked-t0 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=33804(?:209\\.99|210\\.00) [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
-  # The same ship's next one, with other waits.
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Jool to=Laythe verdict=clean ",
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Laythe to=Jool verdict=clean ",
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Jool to=Vall verdict=clean ",
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Vall to=Jool verdict=clean ",
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Jool to=Tylo verdict=clean ",
-  "(?s)MISSIONMARK label=ffl180-near-t1 (?:(?!MISSIONMARK label=ffl180-docked-t1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=33804(?:209\\.99|210\\.00) [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  # The same ship's next one, with other waits, after the last dock of the first. Its number is 1, or 0 when the launches were
+  # planned again on the way (see COUNT).
+  "(?s)MISSIONMARK label=ffl180-docked-t0 (?:(?!MISSIONMARK label=ffl180-near-t1 ).)*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo][01] from=Jool to=Laythe verdict=clean ",
+  "(?s)MISSIONMARK label=ffl180-docked-t0 (?:(?!MISSIONMARK label=ffl180-near-t1 ).)*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo][01] from=Laythe to=Jool verdict=clean ",
+  "(?s)MISSIONMARK label=ffl180-docked-t0 (?:(?!MISSIONMARK label=ffl180-near-t1 ).)*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo][01] from=Jool to=Vall verdict=clean ",
+  "(?s)MISSIONMARK label=ffl180-docked-t0 (?:(?!MISSIONMARK label=ffl180-near-t1 ).)*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo][01] from=Vall to=Jool verdict=clean ",
+  "(?s)MISSIONMARK label=ffl180-docked-t0 (?:(?!MISSIONMARK label=ffl180-near-t1 ).)*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo][01] from=Jool to=Tylo verdict=clean ",
+  "(?s)MISSIONMARK label=ffl180-near-t1 (?:(?!MISSIONMARK label=ffl180-docked-t1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[01] mode=LiveApproach origin=[a-z-]+ dockUT=33804(?:209\\.99|210\\.00) [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -74,7 +74,7 @@ namespace Parsek
 
             // As a saved run was built (MissionLoopUnitBuilder.SavedRuns), by what its stations answered then.
             int[] membersAsSaved = null;
-            bool BuildAsSaved(StationReadings by, double buildUT, double fromUT, out GhostPlaybackLogic.LoopUnit built)
+            bool BuildAsSaved(StationReadings by, double buildUT, double fromUT, double roomSeconds, out GhostPlaybackLogic.LoopUnit built)
             {
                 IBodyInfo now = bodyInfo;
                 double nowUT = mission.RouteLadderBuildUT;
@@ -139,6 +139,7 @@ namespace Parsek
             // one counted from another start would take the kept launches of the last one's place.
             unit.RelaunchSchedule?.AnnounceLoopChain(mission.Id);
             StationLaunchCommitment.NoteKept(mission.Id);
+            StationLaunchCommitment.KeepDockedShips(mission.Id, unit, BuildClock(mission, bodyInfo));
             return true;
         }
 

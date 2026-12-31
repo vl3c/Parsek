@@ -48,9 +48,12 @@ namespace Parsek
             StationsAtMoons stations = request.StationsAtMoons;
             if (stations?.AskAgain == true)
                 return "docked-waits-need-another-reading";
+            double nowUT = BuildClock(request.Mission, request.Bodies), roomBefore = 0.0;
+            List<MoonsArrivalAim.DockedFlight> before = stations == null ? null
+                : StationLaunchCommitment.DockedShipsOf(request.Mission.Id, nowUT, out roomBefore);
             if (stations == null || stations.NeverWaitDocked || !request.Settings.WaitsDockedAtItsMoons || stations.Stops.Count < 2
                 // Asked before there is more room: with it, a longer wait at the planet's edge might do.
-                || !(stations.RoomToWaitDocked > 0.0) && aimed.FindsAllStationsAlways(LongestSearchSeconds, windowSeconds))
+                || !(stations.RoomToWaitDocked > 0.0) && before.Count == 0 && aimed.FindsAllStationsAlways(LongestSearchSeconds, windowSeconds))
                 return null;
             List<MoonsArrivalAim.Stay> stays = StaysAtMoons(stations, trip, pieces, bodies, out string reason);
             double room = RoomToWaitDocked(request, unit) - LandingTurnHold.HoldSnapSeconds;
@@ -70,19 +73,27 @@ namespace Parsek
             {
                 int most = Math.Max(0, GhostPlayback.MaxOverlapMissionInstances - (int)Math.Round(unit.CadenceSeconds / windowSeconds));
                 int more = aimed.WindowsToWaitDocked(room, LongestSearchSeconds, windowSeconds, most);
+                // Ships that wait docked are under way: the flight goes on so, with no fewer ships.
+                if (more < 0 && before.Count > 0)
+                {
+                    more = 0;
+                    aimed.DockedRoomSeconds = room;
+                }
                 if (more < 0)
                 {
                     aimed.WaitAtTheEdgeAlone();
                     stations.NeverWaitDocked = true;
                     return NotDocked(request, "no wait leads to all stations at most windows");
                 }
-                if (more > 0)
+                double needs = Math.Max(more > 0 ? room + (more - ShortOfRoomShare) * windowSeconds : 0.0, before.Count > 0 ? roomBefore : 0.0);
+                if (needs > room)
                 {
-                    stations.RoomToWaitDocked = room + (more - ShortOfRoomShare) * windowSeconds;
+                    stations.RoomToWaitDocked = needs;
                     stations.AskAgain = true;
                     return "needs-room-to-wait-docked";
                 }
             }
+            aimed.KeepShipsUnderWay(before, request.SpanStartUT, unit.RecordedArrivalUT, request.SpanEndUT, windowSeconds, nowUT);
             waits = true;
             if (!SuppressLogging)
                 ParsekLog.InfoRateLimited("Reaim", "docked-waits|" + request.Mission.Id,
@@ -90,6 +101,10 @@ namespace Parsek
                     $"until the next one is in place: up to {aimed.DockedRoomSeconds.ToString("F0", CultureInfo.InvariantCulture)}s in all", 60.0);
             return null;
         }
+
+        // When a build asks, by the game's clock; not a number where nothing can tell.
+        private static double BuildClock(Mission mission, IBodyInfo bodies)
+            => mission.RouteLadderBuildUT > 0.0 ? mission.RouteLadderBuildUT : (bodies as ILaunchClock)?.NowUT ?? double.NaN;
 
         // Once with the room its docked waits need, and once without those where that room could not be had.
         private static void ChooseLaunchesWithDockedWaits(
