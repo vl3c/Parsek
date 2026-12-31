@@ -18,7 +18,8 @@ namespace Parsek
         private struct DrawnShipGhost
         {
             /// <summary>The recording's id; the id with the loop cycle for a further copy; or
-            /// <c>hold:&lt;pid&gt;</c> for the stand-in of a ship held back for a later flight.</summary>
+            /// <c>hold:&lt;pid&gt;</c> for the stand-in of a ship held back for a later flight, with its launch
+            /// added when it waits beside another launch of the same craft.</summary>
             public string Key;
             public Vector3d Position;
             public string VesselName;
@@ -33,6 +34,8 @@ namespace Parsek
             /// <summary>A stand-in's chain and pid; null and 0 for a recording's ghost.</summary>
             public GhostChain HoldChain;
             public uint HoldPid;
+            /// <summary>The launch of a stand-in's ship: two launches of one craft share the pid.</summary>
+            public string HoldLaunchGuid;
         }
 
         private readonly List<DrawnShipGhost> drawnShipGhostScratch = new List<DrawnShipGhost>();
@@ -105,35 +108,49 @@ namespace Parsek
             }
 
             foreach (var kvp in host.PlaybackHost.claimedVesselHoldGhosts)
+                AddStandIn(HoldKey(kvp.Value), kvp.Value, currentUT, into);
+            // The ships that wait beside another launch of the same craft, whose number they share.
+            foreach (var kvp in host.PlaybackHost.siblingHoldGhosts)
+                AddStandIn(HoldKeyPrefix + kvp.Key, kvp.Value, currentUT, into);
+        }
+
+        private static string HoldKey(ParsekFlight.ClaimedVesselHoldGhostState s)
+            => HoldKeyPrefix + (s != null ? s.pid : 0u).ToString(CultureInfo.InvariantCulture);
+
+        private static bool IsDrawn(ParsekFlight.ClaimedVesselHoldGhostState s)
+            => s != null && s.ghost != null && s.ghost.activeSelf;
+
+        private void AddStandIn(
+            string key, ParsekFlight.ClaimedVesselHoldGhostState s, double currentUT, List<DrawnShipGhost> into)
+        {
+            if (!IsDrawn(s) || s.body == null)
+                return;
+            ConfigNode[] parts = s.visual?.GetNodes("PART");
+            if (parts == null || parts.Length == 0)
+                return;
+            string launchGuid = s.mapHold?.Entry?.LaunchGuid;
+            GhostChain chain = GhostChainWalker.FindChainForVessel(host.activeGhostChains, s.chainPid);
+            Recording firstUse = NearbySpawnTargetResolver.FindFirstFlightOf(
+                RecordingStore.CommittedRecordings, s.pid, launchGuid, currentUT, out int firstUseIndex);
+            into.Add(new DrawnShipGhost
             {
-                ParsekFlight.ClaimedVesselHoldGhostState s = kvp.Value;
-                if (s == null || s.ghost == null || !s.ghost.activeSelf || s.body == null)
-                    continue;
-                ConfigNode[] parts = s.visual?.GetNodes("PART");
-                if (parts == null || parts.Length == 0)
-                    continue;
-                GhostChain chain = GhostChainWalker.FindChainForVessel(host.activeGhostChains, s.chainPid);
-                Recording firstUse = NearbySpawnTargetResolver.FindFirstFlightOf(
-                    committed, s.pid, s.mapHold?.Entry?.LaunchGuid, currentUT, out int firstUseIndex);
-                into.Add(new DrawnShipGhost
-                {
-                    Key = HoldKeyPrefix + s.pid.ToString(CultureInfo.InvariantCulture),
-                    Position = GhostHullCentre.TryRead(s.ghost, out Vector3 hull) ? hull : s.ghost.transform.position,
-                    VesselName = s.vesselName,
-                    Recording = firstUse,
-                    RecordingIndex = firstUseIndex,
-                    WaitsOn = s.orbit != null
-                        ? (OrbitSegment?)TimeJumpReference.SegmentFromOrbit(
-                            s.orbit, s.body.bodyName, 0.0, currentUT, double.PositiveInfinity)
-                        : null,
-                    // The hold's own first use: also a docking or a pickup by another ship's flight.
-                    WaitsUntilUT = Math.Min(
-                        firstUse != null ? firstUse.StartUT : double.PositiveInfinity,
-                        s.mapHold?.Entry != null ? s.mapHold.Entry.FirstClaimUT : double.PositiveInfinity),
-                    HoldChain = chain,
-                    HoldPid = s.pid,
-                });
-            }
+                Key = key,
+                Position = GhostHullCentre.TryRead(s.ghost, out Vector3 hull) ? hull : s.ghost.transform.position,
+                VesselName = s.vesselName,
+                Recording = firstUse,
+                RecordingIndex = firstUseIndex,
+                WaitsOn = s.orbit != null
+                    ? (OrbitSegment?)TimeJumpReference.SegmentFromOrbit(
+                        s.orbit, s.body.bodyName, 0.0, currentUT, double.PositiveInfinity)
+                    : null,
+                // The hold's own first use: also a docking or a pickup by another ship's flight.
+                WaitsUntilUT = Math.Min(
+                    firstUse != null ? firstUse.StartUT : double.PositiveInfinity,
+                    s.mapHold?.Entry != null ? s.mapHold.Entry.FirstClaimUT : double.PositiveInfinity),
+                HoldChain = chain,
+                HoldPid = s.pid,
+                HoldLaunchGuid = launchGuid,
+            });
         }
 
         private static void AddFurtherCopy(
@@ -165,8 +182,10 @@ namespace Parsek
             if (key.StartsWith(HoldKeyPrefix, StringComparison.Ordinal))
             {
                 foreach (var kvp in host.PlaybackHost.claimedVesselHoldGhosts)
-                    if (kvp.Value?.ghost != null && kvp.Value.ghost.activeSelf
-                        && key == HoldKeyPrefix + kvp.Value.pid.ToString(CultureInfo.InvariantCulture))
+                    if (IsDrawn(kvp.Value) && key == HoldKey(kvp.Value))
+                        return kvp.Value.ghost.transform.position;
+                foreach (var kvp in host.PlaybackHost.siblingHoldGhosts)
+                    if (IsDrawn(kvp.Value) && key == HoldKeyPrefix + kvp.Key)
                         return kvp.Value.ghost.transform.position;
                 return null;
             }
@@ -352,7 +371,7 @@ namespace Parsek
                 FindSuccessor, r => ClassifyEndLive(r, currentUT));
             if (ghost.HoldPid != 0 && ghost.HoldChain == null)
                 target.NeverReal = WithHoldEvidence(
-                    target.NeverReal, FindHoldEvidence(ghost.HoldPid));
+                    target.NeverReal, FindHoldEvidence(ghost.HoldPid, ghost.HoldLaunchGuid));
             return target;
         }
 
@@ -374,22 +393,27 @@ namespace Parsek
             }
         }
 
-        /// <summary>Why the ship of <paramref name="pid"/> is held back, from the rewind's holds or the
+        /// <summary>Why the ship of <paramref name="pid"/> and this launch is held back, from the rewind's holds or the
         /// Re-Fly session's; null for neither.</summary>
-        private static string FindHoldEvidence(uint pid)
+        private static string FindHoldEvidence(uint pid, string launchGuid)
         {
             IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
             for (int i = 0; i < holds.Count; i++)
-                if (holds[i]?.Entry != null && holds[i].Entry.Pid == pid)
+                if (IsHoldOf(holds[i]?.Entry, pid, launchGuid))
                     return holds[i].Entry.Evidence;
             ParsekScenario scenario = ParsekScenario.Instance;
             List<ReFlyHoldEntry> invoke = object.ReferenceEquals(null, scenario)
                 ? null : scenario.ActiveReFlySessionMarker?.InvokeHolds;
             for (int i = 0; invoke != null && i < invoke.Count; i++)
-                if (invoke[i] != null && invoke[i].Pid == pid)
+                if (IsHoldOf(invoke[i], pid, launchGuid))
                     return invoke[i].Evidence;
             return null;
         }
+
+        /// <summary>Pure: the hold is for this ship; an unknown launch falls back to the pid alone.</summary>
+        internal static bool IsHoldOf(ReFlyHoldEntry entry, uint pid, string launchGuid)
+            => entry != null && entry.Pid == pid
+                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(launchGuid, entry.LaunchGuid);
 
         private GhostChain ChainHoldingTheEnd(Recording rec)
             => GhostChainWalker.FindIntermediateLinkChain(host.activeGhostChains, rec);

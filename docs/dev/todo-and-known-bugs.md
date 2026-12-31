@@ -45,6 +45,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - A waiting ship whose next flight takes it to another body or the ground reads "changes orbit body first" or "lands before it becomes real". A flight that is drawn offers the moment before it leaves (`Leaves`); a waiting ship does not yet, since its next flight's departure is not read.
 - An alarm that stops the jump at a moment the ship's flights recorded only relative to another ship refuses the move (`Degenerate`).
 - A chain's last flight whose end was never drawn and whose spawn is blocked keeps no ghost to stand beside (`RetryGhostlessSpawns`), so it has no row.
+- A ship that waits beside another launch of the same craft (`siblingHoldGhosts`, PR 4211) is listed like any other. Its target marker still sits on its orbit, not on the hull: `GhostHullMarkerPass` finds a stand-in by its vessel number, which the two launches share.
 - The TIME_JUMP event now can span a change of orbit of the player's ship larger than the old drift; replay draws the step at the jump. Not looked at in a watch yet.
 
 ## ~~TARGET-MARKER-BESIDE-THE-HULL: the target marker of a replayed ship floats beside its hull~~ [REPORTED 2026-12-31 by the owner with a picture: a station 20.6 m off, its marker well below the hull; flight scene, visual, medium; FIXED 2026-12-31, unit tests; proven in game, lane CN-2, run 2026-12-31_1349]

@@ -37,6 +37,22 @@ namespace Parsek.Tests
             Assert.Contains("Position = HullCentreOf(chosen)", collect);
             Assert.Contains("Position = HullCentreOf(copy)", collect);
             Assert.Contains("Position = GhostHullCentre.TryRead(s.ghost,", collect);
+            // A ship that waits beside another launch of its craft is a ghost like any other.
+            Assert.Contains("in host.PlaybackHost.claimedVesselHoldGhosts", collect);
+            Assert.Contains("in host.PlaybackHost.siblingHoldGhosts", collect);
+        }
+
+        // catches: the reason of one launch shown on another launch of the same craft.
+        [Fact]
+        public void AHold_BelongsToItsOwnLaunch()
+        {
+            string a = Guid.NewGuid().ToString("N"), b = Guid.NewGuid().ToString("N");
+            var hold = new ReFlyHoldEntry { Pid = 7, LaunchGuid = a };
+            Assert.True(ParsekFlightSpawnHost.IsHoldOf(hold, 7, a));
+            Assert.False(ParsekFlightSpawnHost.IsHoldOf(hold, 7, b));
+            Assert.False(ParsekFlightSpawnHost.IsHoldOf(hold, 8, a));
+            Assert.True(ParsekFlightSpawnHost.IsHoldOf(hold, 7, null));
+            Assert.False(ParsekFlightSpawnHost.IsHoldOf(null, 7, a));
         }
 
         private Recording Rec(string id, double start, double end, TerminalState? terminal = TerminalState.Orbiting)
