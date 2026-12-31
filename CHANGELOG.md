@@ -28,6 +28,10 @@ Not released yet.
   replay in the same flight. (MAP-STAND-IN-TAKEN-BY-ANOTHER-LAUNCH)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
   part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
+- **A parked rover keeps working wheels and time warp after a time jump:** before, its wheels broke
+  and only physics warp was left. (JUMP-BREAKS-ROVER-WHEELS)
+- **A time jump right after a load no longer starts a recording** of the parked ship you sit in.
+  (JUMP-STARTS-A-RECORDING)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
   popup now opens from its icon on the map. (TS-LIST-CLICK-OPENS-GHOST-POPUP)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
@@ -41,6 +45,8 @@ Not released yet.
   ship itself stopped on the launch pad or runway.
 - **After a rewind, a wreck with two kerbals waits for both of its rescue missions,** not just the
   first one. (RESCUE-POD-OF-TWO-RELEASED-EARLY)
+- **During a Re-Fly, a ship that another saved flight damages later is a ghost until then,**
+  and comes back with that damage, not whole. (REFLY-START-MISSES-A-LATER-HIT)
 - **A ship that a later flight docks to no longer stops for a moment on replays** where its orbit
   begins. (GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT)
 - **A modded engine with a cover for each size keeps the right one on replays,** not none.

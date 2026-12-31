@@ -128,6 +128,70 @@ namespace Parsek.Tests
 
         private static int Parts(ConfigNode ship) => ship.GetNodes("PART").Length;
 
+        // ---------- a Re-Fly start ----------
+
+        [Theory]
+        [InlineData(null, true)]
+        [InlineData(HitterRec, false)] // the replaced flight's own hit: the attempt can hit it again or miss it
+        [InlineData(ShipRec, false)]   // the ship's own flight is replaced
+        public void AReFlyStart_HoldsAShipAKeptFlightHitsLater(string replaced, bool held)
+        {
+            Commit();
+            Hit(HitUT, Tank);
+            var world = new List<(uint pid, string guid, IList<string> crew)> { (ShipPid, ShipGuid, null) };
+
+            List<ReFlyInvokeHold.ChangeClaim> claims = RewindInvoker.CollectPutBackClaims(
+                world, EffectiveState.ComputeELS(), RewindUT, id => id == replaced,
+                RecordingStore.FindRecordingById, out int rescues, out int hits);
+            List<ReFlyHoldEntry> entries = ReFlyInvokeHold.Classify(
+                new List<(uint pid, string guid)> { (ShipPid, ShipGuid) }, null,
+                RecordingStore.CommittedRecordings, Ledger.Actions, claims, RewindUT, out _);
+
+            Assert.Equal(0, rescues);
+            Assert.Equal(held ? 1 : 0, hits);
+            if (!held)
+            {
+                Assert.Empty(entries);
+                return;
+            }
+            Hold(Assert.Single(entries));
+            var putBack = new List<ConfigNode>();
+            Release(HitUT - 1, ShipPid, putBack);
+            Assert.Empty(putBack);
+            Release(HitUT, ShipPid, putBack);
+            Assert.True(Parts(Assert.Single(putBack)) < Whole);
+            Assert.Empty(RewindVesselHold.Holds);
+        }
+
+        [Theory]
+        [InlineData(null, 1)]
+        [InlineData(HitterRec, 0)]
+        public void AReFlyStart_HoldsAWreckAKeptFlightPicksAKerbalUpFrom(string replaced, int expected)
+        {
+            Commit();
+            Ledger.AddAction(new GameAction
+            {
+                UT = HitUT, Type = GameActionType.KerbalRescue, RecordingId = HitterRec, KerbalName = "Rayvan Kerman",
+            });
+            var world = new List<(uint pid, string guid, IList<string> crew)>
+                { (PutBackPid, PutBackGuid, new List<string> { "Rayvan Kerman" }), (ShipPid, ShipGuid, null) };
+
+            List<ReFlyInvokeHold.ChangeClaim> claims = RewindInvoker.CollectPutBackClaims(
+                world, EffectiveState.ComputeELS(), RewindUT, id => id == replaced,
+                RecordingStore.FindRecordingById, out int rescues, out int hits);
+            List<ReFlyHoldEntry> entries = ReFlyInvokeHold.Classify(
+                world.Select(v => (v.pid, v.guid)).ToList(), null,
+                RecordingStore.CommittedRecordings, Ledger.Actions, claims, RewindUT, out _);
+
+            Assert.Equal(expected, rescues);
+            Assert.Equal(0, hits);
+            Assert.Equal(expected, entries.Count);
+            if (expected == 0) return;
+            Assert.Equal(PutBackPid, entries[0].Pid);
+            Assert.Equal(HitUT, entries[0].FirstClaimUT);
+            Assert.Equal(ReFlyInvokeHold.EvidenceRescue, entries[0].Evidence);
+        }
+
         // ---------- the claim ----------
 
         [Fact]
@@ -349,6 +413,81 @@ namespace Parsek.Tests
             Assert.Equal(heldPid, ship.SpawnedVesselPersistentId);
             Assert.False(EndSpawn(ship, HitUT).needsSpawn);
             Assert.Contains(logLines, l => l.Contains("Damaged ship stands, its recording's end spawn is settled: rec=rec-rover"));
+        }
+
+        // A kerbal was picked up from the ship, it was hit, and a tug docks to it later and is lost with it. At the
+        // hit the hold becomes the tug's: the ship stays out of the world, so its end spawn may not bring it either.
+        [Fact]
+        public void HeldOnForALaterDock_TheEndSpawnDoesNotBringTheShip()
+        {
+            Recording ship = Commit();
+            Hit(HitUT, Tank);
+            Hold(new ReFlyHoldEntry
+            {
+                Pid = ShipPid, LaunchGuid = ShipGuid, FirstClaimUT = HitUT, RecordingId = ShipRec,
+                Evidence = ReFlyInvokeHold.EvidenceRescue, LaterDamage = true,
+            });
+            int spawns = 0;
+            RewindVesselHold.RunRescuePodReleasePass(HitUT, false, null, new List<(uint pid, string guid)>(), null,
+                (hold, leftOut) => { spawns++; return ShipPid; }, null, hold => true, null, null,
+                hold => new ReFlyHoldEntry
+                {
+                    Pid = ShipPid, LaunchGuid = ShipGuid, FirstClaimUT = 600, RecordingId = "rec-tug",
+                    Evidence = ReFlyInvokeHold.EvidenceChanges,
+                });
+
+            Assert.Equal(0, spawns);
+            Assert.Equal("rec-tug", Assert.Single(RewindVesselHold.Holds).Entry.RecordingId);
+            foreach (double ut in new[] { HitUT, HitUT + 50, 700 })
+                Assert.Equal((false, GhostPlaybackLogic.HeldForDamageSpawnReason), EndSpawn(ship, ut));
+
+            // Another launch of the same craft, or no hit at all: such a hold says nothing about this end spawn.
+            RewindVesselHold.Holds[0].Entry.LaunchGuid = PutBackGuid;
+            Assert.True(EndSpawn(ship, 700).needsSpawn);
+            RewindVesselHold.Holds[0].Entry.LaunchGuid = ShipGuid;
+            Ledger.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            Assert.True(EndSpawn(ship, 700).needsSpawn);
+        }
+
+        // The rewind holds the ship for its own flight, which brings it to where it is hit after that. That hold
+        // stays in the list when its flight is over, and keeps no end spawn off.
+        [Fact]
+        public void FlownFirstAndHitLater_ComesBackAtTheHit()
+        {
+            Recording ship = Commit();
+            Hit(HitUT, Tank);
+            ReFlyHoldEntry entry = Assert.Single(HoldsAfterRewindTo(50));
+            Assert.Equal(ReFlyInvokeHold.EvidenceFlies, entry.Evidence);
+            Hold(entry);
+
+            Assert.Equal(0, Release(HitUT, ShipPid, new List<ConfigNode>()));
+            Assert.Single(RewindVesselHold.Holds);
+            Assert.False(EndSpawn(ship, HitUT - 1).needsSpawn);
+            Assert.True(EndSpawn(ship, HitUT).needsSpawn);
+        }
+
+        // A Re-Fly start keeps the copy of a live ship, which names the owner in a seat his stand-in sits in.
+        [Fact]
+        public void AReFlyStartsHold_BringsTheStandInBack_NotTheKerbalHeStandsInFor()
+        {
+            ConfigNode live = SnapshotPartRemovalTests.Rover();
+            live.GetNodes("PART")[0].AddValue("crew", "Leia Kerman");
+            KerbalsModule.ReverseMapCrewNamesInSnapshot(
+                live, new Dictionary<string, string> { ["Bob Kerman"] = "Leia Kerman" }, "test");
+            Assert.Contains("Bob Kerman", live.GetNodes("PART")[0].GetValues("crew"));
+
+            Assert.True(RewindVesselHold.KeepShipTakenFromTheWorld(new ReFlyHoldEntry
+            {
+                Pid = ShipPid, LaunchGuid = ShipGuid, FirstClaimUT = HitUT, RecordingId = ShipRec,
+                Evidence = ReFlyInvokeHold.EvidenceRescue, LaterDamage = true,
+            }, "Mining Rover RC", live, RewindUT, "test", VesselSpawner.SeatWhoFlewInAHold));
+            var putBack = new List<ConfigNode>();
+            Assert.Equal(1, Release(HitUT, ShipPid, putBack));
+
+            Assert.Contains("Leia Kerman", putBack[0].GetNodes("PART")[0].GetValues("crew"));
+            Assert.DoesNotContain("Bob Kerman", putBack[0].GetNodes("PART")[0].GetValues("crew"));
+            Assert.Contains("Bob Kerman", live.GetNodes("PART")[0].GetValues("crew"));
         }
 
         // From the moment the hold is gone only the recording's claim keeps its end spawn off.

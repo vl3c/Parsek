@@ -105,9 +105,9 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Reasons_AreTheTenRefusals()
+        public void Reasons_AreTheElevenRefusals()
         {
-            Assert.Equal(10, TestCommandPlaceBeside.Reasons.Length);
+            Assert.Equal(11, TestCommandPlaceBeside.Reasons.Length);
             Assert.Equal(TestCommandPlaceBeside.Reasons.Length, TestCommandPlaceBeside.Reasons.Distinct().Count());
             Assert.All(TestCommandPlaceBeside.Reasons, r => Assert.StartsWith("placebeside-", r));
             Assert.Equal(new[]
@@ -117,6 +117,7 @@ namespace Parsek.Tests
                 TestCommandPlaceBeside.DistanceArgInvalidReason, TestCommandPlaceBeside.NoActiveVesselReason,
                 TestCommandPlaceBeside.TargetNotFoundReason, TestCommandPlaceBeside.TargetAmbiguousReason,
                 TestCommandPlaceBeside.TargetIsActiveReason, TestCommandPlaceBeside.TargetNotInFlightReason,
+                TestCommandPlaceBeside.StillPackedOnTheGroundReason,
             }, TestCommandPlaceBeside.Reasons);
         }
     }
