@@ -408,8 +408,7 @@ namespace Parsek.Tests.LoopRules
                 return Raw(rec, rec.EndUT, out body, out at, out _, out _);
             (body, at) = (null, Vector3d.zero);
             if (!coasts.TryGetValue(rec.RecordingId, out OrbitSegment? on))
-                coasts[rec.RecordingId] = on = ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, false, out OrbitSegment chosen, out _, out _, false, world.BridgeBodyOf)
-                    && world.Has(chosen.bodyName) ? chosen : (OrbitSegment?)null;
+                coasts[rec.RecordingId] = on = EndOrbitOf(rec, world.BridgeBodyOf) is OrbitSegment chosen && world.Has(chosen.bodyName) ? chosen : (OrbitSegment?)null;
             if (on == null)
                 return false;
             Vector3d there = world.OrbitPos(on.Value, ut);
@@ -419,6 +418,12 @@ namespace Parsek.Tests.LoopRules
             (body, at) = (on.Value.bodyName, Ground(world, on.Value.bodyName, there, ut));
             return true;
         }
+
+        // The stored orbit can be one from before the last burn. The game flies on from the last recorded frames then
+        // (ParsekPlaybackPolicy.TryResolveContinuationEndOrbit, which asks the spawn for it and needs the game's bodies).
+        internal static OrbitSegment? EndOrbitOf(Recording rec, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+            => ParsekPlaybackPolicy.IsStoredOrbitOlderThanItsEnd(rec) && RecordedEndOrbit.TryBuild(rec, out OrbitSegment flown, out _, out _, bodies) ? flown
+                : ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, false, out OrbitSegment stored, out _, out _, false, bodies) ? stored : (OrbitSegment?)null;
 
         private readonly Dictionary<string, OrbitSegment?> coasts = new Dictionary<string, OrbitSegment?>(StringComparer.Ordinal);
 

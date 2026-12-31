@@ -38,7 +38,7 @@ namespace Parsek.Tests
             EffectiveState.ResetCachesForTesting();
         }
 
-        private static UnrecordedCoastBridge.BridgeBody? MunOnly(string name) => name != "Mun"
+        internal static UnrecordedCoastBridge.BridgeBody? MunOnly(string name) => name != "Mun"
             ? (UnrecordedCoastBridge.BridgeBody?)null
             : new UnrecordedCoastBridge.BridgeBody
             {
@@ -53,7 +53,7 @@ namespace Parsek.Tests
         };
 
         /// <summary>A piece whose end is a Mun flyby and whose stored end is the Sun orbit of a dropped prediction.</summary>
-        private static Recording FlybyPiece(double segmentEnd = End)
+        internal static Recording FlybyPiece(double segmentEnd = End)
         {
             Recording rec = ContinuationCoastSwitchChildTests.Ended("piece", 3400000.0, End, Guid);
             rec.TerminalPredicted = true;
@@ -68,7 +68,7 @@ namespace Parsek.Tests
             return rec;
         }
 
-        private static void AddEndFrames(Recording rec, SegmentEnvironment environment = SegmentEnvironment.ExoBallistic)
+        internal static void AddEndFrames(Recording rec, SegmentEnvironment environment = SegmentEnvironment.ExoBallistic)
         {
             rec.TrackSections.Add(new TrackSection
             {
