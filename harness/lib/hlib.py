@@ -202,8 +202,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-seamless is stock-minimal plus Seamless and Loading Screen Manager, the host of the lanes
 # SML-1 to SML-6 (todos SEAMLESS-HELD-SCENE-LOADS, SEAMLESS-NEVER-TRIED,
 # SEAMLESS-REPLAY-LINES-STAY-ON) and LSM-1.
-# modded-wildblue is stock-minimal plus MOLE, Pathfinder and Mk-33, the host of the lanes WBI-1 (todo
-# WILD-BLUE-LAB-SCIENCE-TWICE), PP-152, PP-153 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155 (todo
+# modded-wildblue is stock-minimal plus MOLE, Pathfinder, Mk-33 and Decals, the host of the lanes WBI-1 (todo
+# WILD-BLUE-LAB-SCIENCE-TWICE), PP-152, PP-153, PP-185, PP-186 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155 (todo
 # RENAMED-DRILL-STOPS-AFTER-A-REPLAY).
 # modded-krash is stock-minimal plus KRASH, the host of the lane KRASH-1 (todo
 # KRASH-PRACTICE-JOINS-THE-TIMELINE).

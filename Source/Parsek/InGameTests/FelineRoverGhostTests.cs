@@ -50,7 +50,7 @@ namespace Parsek.InGameTests
         internal static List<Transform> Named(Transform root, string name)
             => root.GetComponentsInChildren<Transform>(true).Where(t => t.name == name).ToList();
 
-        private static bool ActiveUpTo(Transform t, Transform root)
+        internal static bool ActiveUpTo(Transform t, Transform root)
         {
             for (; t != null && t != root; t = t.parent)
                 if (!t.gameObject.activeSelf) return false;

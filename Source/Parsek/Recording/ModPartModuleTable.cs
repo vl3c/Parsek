@@ -930,6 +930,12 @@ namespace Parsek
                 kind = ModPoseKind.Show, targetField = "isVisible", transformField = "nameTagTransforms",
                 oneGroup = true, semicolonGroups = true,
             }),
+            // The flags and decals of the mod Decals, on Mk-33's parts and its own.
+            ChoiceRow(DecalsDecal, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "isVisible", transformField = "decalTransforms",
+                oneGroup = true, semicolonGroups = true,
+            }),
             // A fuel tank that becomes a workshop, and back.
             ChoiceRow(WetWorkshop, new ModPoseRow
             {
@@ -1098,6 +1104,16 @@ namespace Parsek
                     },
                 },
             },
+            // Pathfinder's ground station and observatory. A new angle counts every 5 degrees, and where the
+            // dish comes to stand.
+            new ModPartModuleRow
+            {
+                moduleName = TrackingControllerModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    TrackingAxis("targetRotation", "rotationTransformName", "referenceRotationTransformName", "minRotationAngle"),
+                    TrackingAxis("targetElevation", "elevationTransformName", "referenceElevationTransformName", "minElevationAngle"),
+                },
+            },
             // Airships' cargo lift. The floor keeps no target and does not save where it hangs. Its speed
             // follows a slider; the ghost goes at full speed from step to step.
             new ModPartModuleRow
@@ -1198,6 +1214,8 @@ namespace Parsek
         internal const string WildBlueMeshHelper = "WBIMeshHelper";
         internal const string WildBlueMeshToggle = "WBIMeshToggle";
         internal const string WildBlueNameTag = "WBINameTag";
+        internal const string DecalsDecal = "WBIDecal";
+        internal const string TrackingControllerModuleName = "WBITrackingController";
         internal const string WetWorkshop = "WBIWetWorkshop";
         internal const string MirroredSolarPanel = "WBIModuleMirroredSolarPanel";
         internal const string CoolingTower = "WBICoolingTower";
@@ -1264,6 +1282,12 @@ namespace Parsek
             clipFrames = 401, restValue = 200f, onlyWhileFlag = "IsDeployed", busyFlag = "moving",
             savedStateField = "state", savedStateStart = "Docked", step = 10f, settleSeconds = 0.5,
             rate = 120f, backRate = 60f, automatic = true,
+        };
+
+        private static ModPoseRow TrackingAxis(string target, string transform, string reference, string limit) => new ModPoseRow
+        {
+            kind = ModPoseKind.Dish, targetField = target, transformField = transform, restField = reference,
+            limitField = limit, round = true, step = 5f, settleSeconds = 2.0, automatic = true,
         };
 
         // A turbine closes a share of the gap to its speed each second: half way in 0.7 s.
@@ -1525,7 +1549,7 @@ namespace Parsek
                         row.poses[i].unsetFlag, row.poses[i].unsetGate,
                         row.poses[i].groupField, row.poses[i].foldedField,
                         row.poses[i].restObjectsField, row.poses[i].moreObjectsField,
-                        row.poses[i].standField, row.poses[i].movingField, row.poses[i].roundMinField,
+                        row.poses[i].standField, row.poses[i].movingField, row.poses[i].roundMinField, row.poses[i].limitField,
                         row.poses[i].roundMaxField);
                 for (int i = 0; row.spinBodies != null && i < row.spinBodies.Length; i++)
                     AddMembers(members, row.spinBodies[i].transformField, row.spinBodies[i].axisField,

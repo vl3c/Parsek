@@ -627,7 +627,7 @@ The README lists the supported mods. This is what they do together with Parsek, 
 
 **Parts on replays**
 
-- **Parts that stand still.** Bluedog's Mariner scan platforms do not move, HabTech2's roll-out solar array stays rolled up and Pathfinder's dishes do not turn. The arms of Starship's launch tower move only when the tower belongs to that flight. The cables of the KIU Pack's recovery ship stand still until the stage is caught.
+- **Parts that stand still.** Bluedog's Mariner scan platforms do not move, and HabTech2's roll-out solar array stays rolled up. The arms of Starship's launch tower move only when the tower belongs to that flight. The cables of the KIU Pack's recovery ship stand still until the stage is caught.
 - **Looks that differ.** Impulse Party's engines burn only in the colour you picked (in the game that mod lights its other colours too). The shiny looks of Textures Unlimited are not shown. Heat shield tiles appear a moment after the ship, and tiles lost in flight stay on until the next recording. ReStockPBR is an alpha and was tested with 0.0.6.
 - **Links between ships.** Supply routes need a docking port (Flexible Docking's tubes count) or a claw, not a KAS link.
 

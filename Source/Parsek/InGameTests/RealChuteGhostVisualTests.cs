@@ -52,7 +52,8 @@ namespace Parsek.InGameTests
                 ConfigNode procedural = partNode.AddNode("MODULE");
                 procedural.AddValue("name", "ProceduralChute");
                 procedural.AddValue("size", sizeIndex.ToString(CultureInfo.InvariantCulture));
-                procedural.AddValue("originalSize", FormatVector(prefab.transform.GetChild(0).localScale));
+                // The form stock saves the field in.
+                procedural.AddValue("originalSize", "(" + FormatVector(prefab.transform.GetChild(0).localScale).Replace(",", ", ") + ")");
             }
 
             return new Recording

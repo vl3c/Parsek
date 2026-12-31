@@ -555,8 +555,9 @@ namespace Parsek
             if (moduleNode == null || state == null) return 0;
             CultureInfo ic = CultureInfo.InvariantCulture;
             moduleNode.SetValue("initiated", "True", true);
-            moduleNode.SetValue("originalSize", originalSize.x.ToString("R", ic) + "," + originalSize.y.ToString("R", ic)
-                + "," + originalSize.z.ToString("R", ic), true);
+            // Brackets, as stock saves the field.
+            moduleNode.SetValue("originalSize", "(" + originalSize.x.ToString("R", ic) + ", " + originalSize.y.ToString("R", ic)
+                + ", " + originalSize.z.ToString("R", ic) + ")", true);
             moduleNode.SetValue("size", state.sizeIndex.ToString(ic), true);
             moduleNode.SetValue("lastSize", state.sizeIndex.ToString(ic), true);
             moduleNode.SetValue("caseId", state.caseId.ToString(ic), true);

@@ -23871,7 +23871,7 @@ class PartParityUsiAirSeaLaneShapeTests(unittest.TestCase):
 
 
 class WildBlueLanesShapeTests(unittest.TestCase):
-    """PP-152 to PP-154 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155, MINE-7 with a modded drill (todo
+    """PP-152 to PP-154, PP-185, PP-186 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155, MINE-7 with a modded drill (todo
     RENAMED-DRILL-STOPS-AFTER-A-REPLAY)."""
 
     SWEEPS = {
@@ -23881,6 +23881,36 @@ class WildBlueLanesShapeTests(unittest.TestCase):
             ("modded-lights", {"pp154": ("skins", 2), "pp154st": ("states", 2)}),
     }
     DRILL = "PP-155-modded-drill-put-back-mines-on.toml"
+    DECALS, DISHES = "PP-185-mk33-with-decals.toml", "PP-186-pathfinder-dishes-turn.toml"
+
+    def test_the_decal_and_dish_lanes_drive_their_cells(self):
+        for name, category, cells in ((self.DECALS, "WildBlueDecals", 2), (self.DISHES, "WildBlueDishes", 2)):
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-wildblue", spec["instanceProfile"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                steps = spec["driver"]["steps"]
+                self.assertEqual([category], [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                        sum(int(s.get("budget", 0) or 0) for s in steps))
+                self.assertEqual("none", spec["retry"]["policy"])
+                self.assertEqual(1, sum("total=%d passed=%d failed=0 skipped=0 category=%s " % (cells, cells, category) in p
+                                        for p in spec["expectations"]["logContracts"]["required"]))
+
+    def test_the_decal_lane_sweeps_the_parts_the_mod_changes(self):
+        spec = load_spec(self.DECALS)
+        self.assertEqual(["pp185"], partparity.sweep_labels(spec))
+        self.assertEqual({"Mk33*,*Decal,wbiMiniFlag"},
+                         {s["args"]["filter"] for s in spec["driver"]["steps"]
+                          if s["cmd"] == hlib.PARTPARITY_VERB and s["args"]["op"] == "run"})
+        self.assertTrue(partparity.gating_armed(spec["expectations"]))
+
+    def test_the_dish_lines_match_their_pins(self):
+        required = load_spec(self.DISHES)["expectations"]["logContracts"]["required"]
+        line = "[Parsek][INFO][TestRunner] WildBlueDishes dish '%s': events=%d stands=127 ends at 22.5 135.0"
+        for part in ("wbiGroundStation", "wbiCastilloObservatory"):
+            self.assertEqual(1, sum(bool(re.search(p, line % (part, 41))) for p in required))
+            self.assertEqual(0, sum(bool(re.search(p, line % (part, 0))) for p in required))
 
     def test_each_sweep_covers_the_packs_in_resumable_steps(self):
         for name, (profile, labels) in self.SWEEPS.items():
