@@ -84,7 +84,8 @@ namespace Parsek
 
         private void ReadLaunches(double nowUT, Dictionary<string, LoopDepartures> home, Dictionary<LaunchList, StandingLoop> open)
         {
-            var watch = Stopwatch.StartNew();
+            // Of the reading alone: to compare a long tour with what is told of it can take as long, and none would be read again.
+            var watch = new Stopwatch();
             looksToWait = Math.Max(0, looksToWait - 1);
             foreach (LaunchList list in loopReader.Lists)
             {
@@ -92,6 +93,7 @@ namespace Parsek
                     continue;
                 AskForMore(list, open, home, nowUT);
                 bool wasRead = list.IsRead;
+                watch.Start();
                 while (!list.IsRead && watch.Elapsed.TotalMilliseconds < LaunchesMsPerLook && !(list.GoesOn && list.LastTookLong && looksToWait > 0))
                 {
                     if (!list.ReadOne(nowUT))
@@ -102,6 +104,7 @@ namespace Parsek
                         break;
                     }
                 }
+                watch.Stop();
                 // The last one read may be the first that is not as it was shared: all of them are read before anything is said.
                 if (list.IsRead && !wasRead)
                     AskForMore(list, open, home, nowUT);

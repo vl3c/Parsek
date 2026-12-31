@@ -252,20 +252,22 @@ namespace Parsek
         /// like the rest of the flight (<see cref="LoopTurnBack.ShadowSections"/>): the ship circled away from that
         /// station (<see cref="HasCircledAwayFromStation"/>), came to it on an arrival timed to another one, or flies to or
         /// from one that was moved or lost, so the real one stands somewhere else; or it is beside another ship of a tour
-        /// or of a flight turned to its moon.
+        /// or of a flight turned to its moon. One of <paramref name="units"/> (null for none) that goes over to another path
+        /// has it in its own samples alone (<see cref="PathCrossOver"/>).
         /// Pure over the unit.
         /// </summary>
         internal static bool DrawsFromOwnSamples(
-            in LoopUnit unit, IPlaybackTrajectory traj, double currentUT, double loopUT)
+            in LoopUnit unit, IPlaybackTrajectory traj, double currentUT, double loopUT, LoopUnitSet units = null)
             => HasCircledAwayFromStation(unit, currentUT, loopUT) || IsBesideAnUntimedStation(unit, traj, currentUT, loopUT)
-                || IsBesideAShipOfItsTour(unit, traj, loopUT);
+                || IsBesideAShipOfItsTour(unit, traj, loopUT)
+                || units?.BesideStations?.GoesOverAt(traj?.RecordingId, unit, currentUT, loopUT) == true;
 
-        /// <summary><see cref="DrawsFromOwnSamples(in LoopUnit, IPlaybackTrajectory, double, double)"/> for a member or
+        /// <summary><see cref="DrawsFromOwnSamples(in LoopUnit, IPlaybackTrajectory, double, double, LoopUnitSet)"/> for a member or
         /// the debris on its clock.</summary>
         internal static bool DrawsFromOwnSamples(
             int committedIndex, IPlaybackTrajectory traj, double currentUT, double loopUT, LoopUnitSet units)
             => TryGetUnitOrParentUnit(committedIndex, traj, units, out LoopUnit unit)
-                && DrawsFromOwnSamples(unit, traj, currentUT, loopUT);
+                && DrawsFromOwnSamples(unit, traj, currentUT, loopUT, units);
 
         private static bool IsBesideAnUntimedStation(
             in LoopUnit unit, IPlaybackTrajectory traj, double currentUT, double loopUT)

@@ -36,12 +36,17 @@ namespace Parsek.Reaim
             plan = tour.Plan;
             this.launch = launch;
             if (plan.WayThere != null)
-                AddCoasts(plan.WayThere.Plan, launch.Aim.WayThere.Aim);
+            {
+                TourAim there = launch.Aim;
+                foreach (TourWayThere way in plan.WaysThere)
+                    AddCoasts(way.Plan, there = there.WayThere.Aim);
+            }
             AddCoasts(plan, launch.Aim);
             Func<string, double, double> groundAngleDeg = (name, ut) => tour.Bodies.Find(name)?.GroundAngleDeg(ut) ?? double.NaN;
             var turns = new List<LaunchSideTurn>();
-            if (plan.WayThere != null && plan.WayThere.Stay.OnTheGround)
-                turns.Add(LaunchSideTurn.OnTheGround(plan.WayThere.Stay.FromUT, plan.WayThere.Stay.UntilUT));
+            foreach (TourWayThere way in plan.WaysThere)
+                if (way.Stay.OnTheGround)
+                    turns.Add(LaunchSideTurn.OnTheGround(way.Stay.FromUT, way.Stay.UntilUT));
             // A ship that stands on the ground for longer than recorded goes round with it.
             foreach (TourArc link in plan.Arcs)
                 if (link.Stay != null && link.Stay.OnTheGround)
@@ -93,6 +98,9 @@ namespace Parsek.Reaim
 
         public bool FliesAnArcAt(string recordingId, double recordedUT)
             => !IsTurned(recordedUT) && recordedUT <= tour.LineUntilUT(recordingId);
+
+        public bool IsAimedAtStation(string bodyName, double recordedUT)
+            => string.Equals(bodyName, plan.Root, System.StringComparison.Ordinal) && !IsTurned(recordedUT);
 
         // Drawn every frame, so each is made once.
         private readonly Dictionary<int, KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory>> drawn =

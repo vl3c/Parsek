@@ -103,7 +103,18 @@ namespace Parsek.Tests.LoopRules
         }
 
         private GhostPlaybackLogic.LoopUnitSet Set()
-            => MissionLoopUnitBuilder.Build(new List<Mission> { flight.Mission }, flight.Trees, flight.Committed, 30.0, world.Bodies, flight.Mode);
+        {
+            // The ships on their way go over from where the last units drew them by now.
+            world.BuildUT = world.ClockUT > 0.0 ? world.ClockUT : double.NaN;
+            try
+            {
+                return MissionLoopUnitBuilder.Build(new List<Mission> { flight.Mission }, flight.Trees, flight.Committed, 30.0, world.Bodies, flight.Mode);
+            }
+            finally
+            {
+                world.BuildUT = double.NaN;
+            }
+        }
 
         private RaceExportSource Source()
         {

@@ -671,6 +671,21 @@ class ResponseStreamTests(unittest.TestCase):
         {"id": "0003", "cmd": "FlushAndQuit", "expect": "OK"},
     ]
 
+    def test_a_watch_press_for_the_ship_watched_already_is_met_where_the_step_says_so(self):
+        step = {"id": "0001", "cmd": "FarWatch", "args": {"op": "start", "rec": "a", "via": "recordings"}, "expect": "OK"}
+        line = "id=0001 cmd=FarWatch verdict=REJECTED ut=1.0 msg=" + hlib.ALREADY_WATCHED_REASON
+        self.assertFalse(hlib.evaluate_response_stream([line], [step]).all_expected_met)
+        told = dict(step, okWhenWatched=True)
+        self.assertTrue(hlib.evaluate_response_stream([line], [told]).all_expected_met)
+        self.assertFalse(hlib.step_answer_met(told, "REJECTED", "button-entry-refused:disabled"))
+        self.assertFalse(hlib.step_answer_met(told, "ERROR", hlib.ALREADY_WATCHED_REASON))
+        self.assertTrue(hlib.step_answer_met(told, "OK", ""))
+        self.assertEqual([], hlib.validate_ok_when_watched(0, told))
+        self.assertEqual([], hlib.validate_ok_when_watched(0, step))
+        for bad in (dict(told, okWhenWatched="true"), dict(told, cmd="Rewatch"), dict(told, expect="REJECTED"),
+                    dict(told, args={"op": "start", "rec": "a"})):
+            self.assertEqual(1, len(hlib.validate_ok_when_watched(3, bad)), bad)
+
     def test_all_met(self):
         lines = [
             "id=0001 cmd=LoadGame verdict=OK seq=1 ut=10.0 scene=FLIGHT save=fresh-career",

@@ -161,7 +161,7 @@ namespace Parsek.Tests.LoopRules
         /// <summary>The same loop or route after the player saved at <paramref name="ut"/>, quit and loaded again: the mission or
         /// the route as its save node holds it, the runs that are over marked as delivered, the stations' orbits told from then
         /// on, and nothing left in the product's memory.</summary>
-        internal LoopFlight Reload(double ut)
+        internal LoopFlight Reload(double ut, bool savedByThisBuild = true, bool routeTicked = false)
         {
             var again = new LoopFlight { World = World, Name = Name, Tree = Tree, Trees = Trees, Committed = Committed, NowUT = ut, Faithful = Faithful };
             if (Route != null)
@@ -170,7 +170,7 @@ namespace Parsek.Tests.LoopRules
                 List<LaunchTable.Launch> flown = LaunchTable.First(Unit, 4);
                 for (int n = 8; n < 1000 && flown.Count == n / 2 && flown[flown.Count - 1].UT + lasts < ut; n *= 2)
                     flown = LaunchTable.First(Unit, n);
-                foreach (LaunchTable.Launch over in flown.TakeWhile(l => l.UT + lasts < ut))
+                foreach (LaunchTable.Launch over in flown.TakeWhile(l => !routeTicked && l.UT + lasts < ut))
                 {
                     Route.LastObservedLoopCycleIndex = over.Cycle;
                     foreach (RouteStop stop in Route.Stops)
@@ -190,8 +190,12 @@ namespace Parsek.Tests.LoopRules
                 Mission.Save(node);
                 again.Mission = Mission.Load(node);
             }
+            var parsekNode = new ConfigNode("PARSEK");
+            if (savedByThisBuild)
+                MissionLoopUnitBuilder.SaveRuns(parsekNode, Math.Max(ut, NowUT));
             ForgetBuilds();
             ForgetSearches();
+            MissionLoopUnitBuilder.LoadRuns(parsekNode);
             World.TellStationsAnewAt(ut);
             if (again.Route != null)
                 again.Mission = RouteBackingMission.BuildMission(again.Route, ut);
@@ -203,7 +207,10 @@ namespace Parsek.Tests.LoopRules
             ReaimPlaybackResolver.Shared.ForgetWindowsForTesting();
             StationLockMemo.ResetForTesting();
             StationLaunchCommitment.ResetForTesting();
+            MissionLoopUnitBuilder.ForgetDrawnUnits();
+            MissionLoopUnitBuilder.ForgetSavedRuns();
             StationLoopCancel.ResetForTesting();
+            StationsLeft.Forget();
         }
 
         // What the launches found for a tour or a moon's turn do not say: the bodies they were found among. A search is seconds

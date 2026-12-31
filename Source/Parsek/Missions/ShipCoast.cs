@@ -13,6 +13,8 @@ namespace Parsek
         private const double SameCoastMeters = 500.0;
         private const double SameCoastMetersPerSecond = 0.5;
         private const double SolvedMeters = 0.01;
+        // Far from the middle of its body a place is no finer than this share of the distance: round the Sun it is a metre or two.
+        private const double SolvedShare = 1e-10;
         private const int SolverSteps = 20;
 
         internal double StartUT, EndUT;
@@ -66,6 +68,7 @@ namespace Parsek
             orbit = default(TwoBodyOrbit);
             const double h = 0.01;
             Vector3d v = v0;
+            double nearest = double.PositiveInfinity;
             for (int step = 0; step < SolverSteps; step++)
             {
                 if (!TryEnd(p0, v, startUT, endUT, mu, out orbit, out Vector3d end))
@@ -73,6 +76,9 @@ namespace Parsek
                 Vector3d miss = p1 - end;
                 if (miss.magnitude <= SolvedMeters)
                     return true;
+                if (miss.magnitude <= p1.magnitude * SolvedShare && !(miss.magnitude < 0.5 * nearest))
+                    return true;
+                nearest = Math.Min(nearest, miss.magnitude);
                 if (!TryEnd(p0, v + new Vector3d(h, 0, 0), startUT, endUT, mu, out _, out Vector3d ex)
                     || !TryEnd(p0, v + new Vector3d(0, h, 0), startUT, endUT, mu, out _, out Vector3d ey)
                     || !TryEnd(p0, v + new Vector3d(0, 0, h), startUT, endUT, mu, out _, out Vector3d ez))

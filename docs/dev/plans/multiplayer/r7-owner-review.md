@@ -842,7 +842,15 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   (`Core/ShipAside.cs`): how far off its orbit the ship begins, and from when until when it moves over. The rival's game keeps the orbit and draws the ship joined to it (`OrbitPointJoin.TryBuildAside`), so nothing is written out as
   samples. Untold, a rival saw the ship jump by 57 to 63 m at the undock. On the rival's map the ship is on the orbit itself, off by as much. A launch to come is read with the stations as they are now, apart from what the scenes
   draw (`BesideStationPaths.ReadAhead`). A row stays the same for up to 100 m of difference: a loaded station shakes and turns.
-  `RACE-63` is made to show it in the game (made-up flight of `FFL-187`, 327 m); not flown yet.
+  `RACE-63` is made to show it in the game (made-up flight of `FFL-187`, 327 m); green in KSP (run 2026-12-31_0601).
+- *A ship on its way when its station is pushed* (main's PR 4176, 2026-12-31): the own ship goes over to its new path bit by bit (`PathCrossOver`), or a supply ship whose launch the push took from its route ends its run as it left.
+  A rival sees both. The way over is told as orbits of that one launch, the arcs its owner's ship is on (`LaunchStretches.CrossOver.cs`), so the files have no new key; the run that ends is told as a loop's is (`LaunchList`), and which launches of a route
+  stayed home is asked by their dates. A way over of up to 200 m is not told: visits shake a station by as much, and each would write the loop anew. Also mended: a long tour whose comparison with what is told took 5 ms stopped being read (`ReadLaunches` times the reading alone). A launch whose way over
+  takes more arcs than are read is told without it: that ship is on its new path at once. *Left:* where the ship goes over while it climbs or burns, no orbit has it: a rival's ship is on the new path at once, a minute or two early (todo MP-RIVAL-GOES-OVER-IN-A-CLIMB). Tests
+  `WhenItsStationsArePushed_ARivalSeesTheShipGoOver_AsItsOwnerDoes`, `WhenAStationIsPushed_AFriendIsToldWhatItsOwnerSees`.
+- *A coast flown without time warp* (2026-12-31): it is recorded in samples, and on a launch that aims the coast anew the own game moves them onto the new orbit. A rival has them where they were recorded, so its ship
+  jumped aside there, 30 to 5,000 km on the way to or from a moon. Such a stretch is told as the orbit now, where the moved sample lies on it within a metre (`LaunchStretchReader.TryLookOnItsCoast`; no new key). Found with
+  `ForgeWriter.SamplesInCoasts`, which records part of every coast of a made-up flight that way. Tests `ARouteWithCoastsFlownAtNormalSpeed_IsWhereItsOwnerSeesIt`, `ALoopWithCoastsFlownAtNormalSpeed_IsWhereItsOwnerSeesIt`.
 - *Proof:* the routes of `LoopRules/LaunchListTests` (several stations), and its rows with a station pushed by 10 to 28 km.
 
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)

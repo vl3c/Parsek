@@ -88,7 +88,7 @@ namespace Parsek
                 return circling;
             List<OrbitSegment> flown = ResolveFlownMapOrbitSegments(
                 committedIndex, recordingId, recorded, liveCurrentUT, unit, copyCycle, out windowIndex);
-            List<OrbitSegment> leaving = GhostPlaybackLogic.LeaveOf(loopUnits, committedIndex, liveCurrentUT, copyCycle)?.OrbitsOf(flown);
+            List<OrbitSegment> leaving = GhostPlaybackLogic.PathChangeOf(loopUnits, committedIndex, liveCurrentUT, copyCycle)?.OrbitsOf(flown);
             long launch = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
             leaving = GhostPlaybackLogic.WayOutOf(loopUnits, unit, recordingId, leaving ?? flown, launch)?.Orbits ?? leaving;
             if (leaving == null || ReferenceEquals(leaving, flown))
@@ -322,7 +322,7 @@ namespace Parsek
         private static List<OrbitSegment> WithLeave(
             List<OrbitSegment> flown, GhostPlaybackLogic.LoopUnitSet loopUnits, int committedIndex, double liveUT, long copyCycle)
             => flown == null ? null
-                : GhostPlaybackLogic.LeaveOf(loopUnits, committedIndex, liveUT, copyCycle)?.OrbitsOf(flown) ?? flown;
+                : GhostPlaybackLogic.PathChangeOf(loopUnits, committedIndex, liveUT, copyCycle)?.OrbitsOf(flown) ?? flown;
 
         // A switched-on later piece of an arrival-turned window (W1 step E2): its turned segment list
         // and the target body, read from the TRANSFER member's window decision (the piece turns by
@@ -1331,7 +1331,7 @@ namespace Parsek
             long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             ulong flown = ResolveFlownWindowDigest(committedIndex, recordingId, recorded, loopUnits, windowIndex);
-            StationLeaveCoast leave = windowIndex < 0 ? null : GhostPlaybackLogic.LeaveOf(loopUnits, committedIndex, liveUT, copyCycle);
+            LaunchPathChange leave = windowIndex < 0 ? null : GhostPlaybackLogic.PathChangeOf(loopUnits, committedIndex, liveUT, copyCycle);
             flown = leave == null ? flown : unchecked(flown * 1099511628211UL ^ leave.Digest) | 1UL;
             ulong wayOut = windowIndex >= 0 && loopUnits?.WaysOut != null && loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
                 ? GhostPlaybackLogic.WayOutDigest(loopUnits, unit, recorded, windowIndex) : 0UL;

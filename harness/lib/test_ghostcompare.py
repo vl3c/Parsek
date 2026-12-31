@@ -394,7 +394,7 @@ class GhostCompareTests(unittest.TestCase):
             self.run_ = Run()
             said = self.rests(**case)
             self.assertEqual(gc.OK, said["verdict"], (case, said["said"]))
-            self.assertIn("drawn where it was left until its next recording begins", [a["what"] for a in said["said"]], case)
+            self.assertIn("drawn where it was left until its next recording begins or it leaves the world", [a["what"] for a in said["said"]], case)
 
     def test_but_not_off_that_place_and_not_when_nothing_takes_it_on(self):
         for case in ({"off": 50.0}, {"told": False}, {"a": 32, "b": 36, "off": 50.0}):

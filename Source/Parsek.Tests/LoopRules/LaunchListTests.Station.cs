@@ -179,13 +179,16 @@ namespace Parsek.Tests.LoopRules
         // over Duna with samples 2 s apart.
         // A ship that waits on a parking orbit goes round as far beside it as its last sample was, 7.8 m here; it is told on it.
         // One comes over to a station that is 10 km from its own path.
-        private static double Within(string fixture) => fixture == "depot-route-recorded" ? 5.0 : fixture == "station-trio-recorded" ? 3.0 : fixture == "minmus-station-recorded" ? 8.0
+        private static double Within(string fixture) => Math.Max(WithinSamples, WithinOrbits(fixture));
+        // Its owner's ship is on the straight line between two samples of a coast, a rival's on the orbit.
+        private static double WithinSamples => ForgeWriter.SamplesInCoasts ? 2.5 : 0.0;
+        private static double WithinOrbits(string fixture) => fixture == "depot-route-recorded" ? 5.0 : fixture == "station-trio-recorded" ? 3.0 : fixture == "minmus-station-recorded" ? 8.0
             // Beside a coast hundreds of km from the station, before it is led in.
             : fixture.StartsWith("duna-station-", StringComparison.Ordinal) || fixture == "duna-two-stations-recorded" || fixture == "ike-station-recorded" || fixture == "duna-depot-undocked" ? 1.5
             : fixture == "kerbin-ground-duna-station-base" || fixture == "kerbin-ground-station-duna-station-base" ? 2.0 : 1.0;
         // The map moves a ship that hurries in steps of a quarter of a second, as its owner's does.
         // One that begins to circle beside its station is on its orbit there.
-        private double WithinOnMap(string fixture) => Math.Max(fixture == "minmus-station-recorded" ? 8.0 : rows.Any(r => r.Launches.Any(l => l.Hurries.Count > 0)) ? 300.0 : 1.0,
+        private double WithinOnMap(string fixture) => Math.Max(fixture == "minmus-station-recorded" ? 8.0 : rows.Any(r => r.Launches.Any(l => l.Hurries.Count > 0)) ? 300.0 : Math.Max(WithinSamples, 1.0),
             1.0 + rows.SelectMany(r => r.Launches).SelectMany(l => l.Asides.Values).Select(a => a.Offset.magnitude).DefaultIfEmpty(0.0).Max());
 
         /// <summary>The station where the row has it, for a viewer whose game shows no such station.</summary>

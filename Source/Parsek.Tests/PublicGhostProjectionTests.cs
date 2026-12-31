@@ -362,6 +362,7 @@ namespace Parsek.Tests
             { "MODULE/deployAltitude", "the recorder's, for a chute it watches" },
             { "MODULE/dockUId", "the ship's own number of the part a port is docked to; without it the port's parent is taken" },
             { "MODULE/isEnabled", "read of a procedural part's shapes, which share it" },
+            { "MODULE/launchUT", "a solar panel's own; the literal is the launch of an own ship that goes over to a new path" },
         };
 
         private static string TextOf(string path)
@@ -445,10 +446,12 @@ namespace Parsek.Tests
         }
 
         /// <summary>Files of the ghost's sources that read other things than a craft: Waterfall's templates,
-        /// the replay state kept in the save, a mod's own object, the marks of an own recording, a part's config.</summary>
+        /// the replay state kept in the save, a mod's own object, the marks of an own recording, a part's config,
+        /// the ways over of the own ships in the save.</summary>
         private static readonly string[] NoCraftRead =
             { "Waterfall", "RemovedReplayFlags", "PlaybackScopeTracker", "GhostRenderTrace", "GhostMapVessels", "VesselGhoster",
-                "GhostTileMod", "GhostMarkState", "KasLinkConfig", "GhostSmokeScreenPlume" };
+                "GhostTileMod", "GhostMarkState", "KasLinkConfig", "GhostSmokeScreenPlume",
+                "BesideStationPaths" };
 
         // How the ghost's sources call what they read a saved craft from. The second row are names that also
         // stand for a part's config, so what is read from the config through them is listed below.

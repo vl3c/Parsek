@@ -93,6 +93,8 @@ Not released yet.
   dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+- **A watched looped ship stays in view when it leaves a station that was moved meanwhile:** the
+  watch ended by itself at that undock. (FAR-WATCH-ENDS-AT-A-GHOST-STATIONS-UNDOCK)
 - **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when
   that came off. (KERBAL-HELMET-OFF-ON-REPLAYS)
 - **The Tracking Station popup of a replay no longer says Destroyed for a ship that flew on.**
@@ -120,10 +122,12 @@ Not released yet.
   until the move, then orbits. A ship put back on the ground as well. (UNFOCUSED-SHIP-MOVED)
 - **A falling ship you catch by docking no longer counts as crashed, nor its crew as dead,** when
   you then discard the flight that caught it. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT)
-- **Replayed ships near you take about half the time per frame,** so scenes with many of them run
-  smoother. (MP-GHOST-STEP-GROWS)
+- **Replayed ships near you take much less time per frame,** most of all with engines lit near the
+  ground, so scenes with many of them run smoother. (MP-GHOST-STEP-GROWS)
 - **The time warp keys (, . /) work with the mouse over a Parsek window;** while you type in a
   text field they still type. (WARP-KEYS-OVER-PARSEK-WINDOWS)
+- **A looped or supply ship on its way no longer jumps when its station is pushed,** and is still in
+  its place after a save and load. (SHIP-UNDER-WAY-STEPS-WHEN-ITS-STATION-IS-PUSHED)
 - **A click anywhere on a supply route's row opens or closes its details,** except on its buttons.
   The details now start with the next launch, above what each run delivers.
 - **The Create Route and Trim Route windows no longer list the cargo twice:** it stays in the Cargo
@@ -379,8 +383,10 @@ Not released yet.
   out, and Ike on the way past Duna or down to it. (LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT)
 - **Looped and supply flights with a long wait in them launch far more often:** months at a Mun base
   or in orbit play as seconds or a lap or two. (LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED)
-- **A looped or supply ship that stops at the Mun or Minmus on its way to another planet waits**
-  there for its window and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+- **A supply route by way of a Mun or Minmus station to another planet delivers on time** when you
+  move a station while its ship flies. (ROUTE-CARGO-EARLY-WHILE-A-STATION-IS-AWAY)
+- **A looped or supply ship with stops near home (stations, Mun, Minmus) before another planet**
+  waits there for its window and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **Supply routes fly like loops here too: they meet Ike at Duna and make a big burn far from any
   planet.** A ship under way at the update keeps its path. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.

@@ -266,7 +266,7 @@ class _Comparison(object):
         for r in expected:
             if r.get("k") == "x":
                 self.x[(r["n"], r["ut"], r["id"], self._cycle(r))] = r
-        self.rests = collections.defaultdict(dict)  # frame -> recording -> where its ship waits for its next recording
+        self.rests = collections.defaultdict(dict)  # frame -> recording -> where its ship waits for its next recording or its last day
         for r in expected:
             if r.get("k") == "rest":
                 self.rests[(r["n"], r["ut"])][r["id"]] = r
@@ -786,7 +786,7 @@ class _Comparison(object):
                 elif state == "held":
                     rep.say(NOTE, "held at its end while it is watched", "", seconds, None, "s", track[i][0], track[i][4])
                 elif state == "rests":
-                    rep.say(NOTE, "drawn where it was left until its next recording begins", "", seconds, None, "s", track[i][0], track[i][4])
+                    rep.say(NOTE, "drawn where it was left until its next recording begins or it leaves the world", "", seconds, None, "s", track[i][0], track[i][4])
                 elif state == "placeless":
                     rep.say(NOT_MEASURED, "drawn where the calculated flight has no place for it", "", seconds, None, "s", track[i][0], track[i][4])
                 elif state in ("missing", "extra"):
@@ -813,7 +813,8 @@ class _Comparison(object):
         return a[1] + (b[1] - a[1]) * ((at[0] - a[0]) / (b[0] - a[0]) if b[0] > a[0] else 0.0)
 
     def _rests_between_recordings(self, key, drawn):
-        """Between two of its recordings a ship of a replay stands where the first one ended, or flies on along the orbit stored there."""
+        """Between two of its recordings, or until it leaves the world, a ship of a replay stands where the recording ended, or flies on
+        along the orbit stored there."""
         for g in drawn:
             if not g.get("on"):
                 continue

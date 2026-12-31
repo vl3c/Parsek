@@ -40,5 +40,8 @@ namespace Parsek
         bool FliesAnArcAt(string recordingId, double recordedUT);
         /// <summary>The same path for who asks beside the scenes, which keep what they were handed.</summary>
         ILaunchPath Beside();
+        /// <summary>True for a ship beside a station round the body the arcs go round (the Sun) at
+        /// <paramref name="recordedUT"/>: the launch is aimed at where that station is then.</summary>
+        bool IsAimedAtStation(string bodyName, double recordedUT);
     }
 }

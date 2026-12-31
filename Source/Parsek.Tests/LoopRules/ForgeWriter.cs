@@ -27,6 +27,10 @@ namespace Parsek.Tests.LoopRules
         /// <summary>In how many recordings a docked stay is recorded in samples all through, as one flown at normal speed
         /// is; the second begins where a kerbal went outside. 0: on an orbit after the first seconds.</summary>
         internal static int SampledStays;
+        /// <summary>Of each long coast some stretches are recorded in samples, as they are at normal speed.</summary>
+        internal static bool SamplesInCoasts;
+        private const double SampledSeconds = 240.0, LeastSliceSeconds = 600.0;
+        private const int MostSlices = 12;
         /// <summary>How long after its undock a station is recorded once more, for <see cref="AgainSeconds"/>, as when
         /// the player switches back to it; 0: never. In between the flight knows nothing of it.</summary>
         internal static double StationAgainAfter;
@@ -339,6 +343,12 @@ namespace Parsek.Tests.LoopRules
                     }
                     bool burnsNext = Burns(pieces, i + 1);
                     if (burnsNext) to = p.EndUT - Half(p);
+                    double slice = Math.Max(LeastSliceSeconds, (to - from) / MostSlices);
+                    for (; SamplesInCoasts && to - from > 2.0 * slice; from += slice)
+                    {
+                        Coast(r, p, from, from + slice - SampledSeconds);
+                        Samples(r, p.Body, from + slice - SampledSeconds, from + slice, p.Conic.Pos, false);
+                    }
                     if (to > from) Coast(r, p, from, to);
                     if (burnsNext) Samples(r, p.Body, to, p.EndUT, p.Conic.Pos, true);
                     return;

@@ -97,6 +97,8 @@ namespace Parsek.Tests
             private readonly List<SeamCrossingTracker> shipCensus;
             private readonly List<string> log;
             private readonly Dictionary<string, double> labels, saves = new Dictionary<string, double>();
+            private readonly Dictionary<string, ConfigNode> savedRuns = new Dictionary<string, ConfigNode>(); // after a push
+            private bool pushedOnTheWay;
             internal readonly List<(string Label, double At, long Cycle)> Launches = new List<(string, double, long)>();
             private double now;
             private bool watching, watchingNear; // a far watch, and a watch from the ship the player is on
@@ -319,7 +321,9 @@ namespace Parsek.Tests
                 else if (watched >= 0 && (watchedId == null || at < 0) && looping && !Live(watched) && watchedShip.Unit.StationApproachOf(watched) == null)
                 {
                     // At a dock and an undock the game itself says which recording the ship goes on in.
-                    int branch = GhostPlaybackLogic.FindUnitBranchWatchTarget(watchedShip.Committed[watched], watchedShip.Committed,
+                    LoopStationApproachPlan leaves = GhostPlaybackEngine.StationTheWatchedShipLeaves(watchedShip.Unit, watchedShip.Committed, watched,
+                        guid => VesselLaunchIdentity.GuidsPositivelySameIdentity(guid, watchedGuid));
+                    int branch = leaves != null && head >= leaves.DockedHoldEndUT && Live(leaves.DockedHoldNextIndex) ? leaves.DockedHoldNextIndex : GhostPlaybackLogic.FindUnitBranchWatchTarget(watchedShip.Committed[watched], watchedShip.Committed,
                         RecordingStore.CommittedTrees, Live, null, watchedGuid);
                     if (branch >= 0)
                         (at, via) = (branch, "branch");
@@ -380,11 +384,17 @@ namespace Parsek.Tests
                             Assert.Equal("shift", s.Args["op"]);
                             uint pushed = uint.Parse(s.Args["pid"], IC);
                             Assert.True(looping && pushed != seat, "a push is written for a station the player is not on, with the loop on");
-                            double metres = double.Parse(s.Args["dSma"], IC);
+                            double metres = RouteLaneDryFlight.Number(s, "dSma"), degrees = RouteLaneDryFlight.Number(s, "dInc");
                             OrbitSegment was = m.World.StationOrbit(pushed);
-                            m.World.ShiftStation(pushed, now, metres);
-                            log.Add("[Parsek][INFO][TestCommands] " + RouteLaneDryFlight.PushLine(m.World, pushed, "Station", now, was, metres));
+                            // The build the scene has drawn the ship by until now: from there it goes over to a path that moves.
+                            int said = log.Count;
                             m.BuildAgain(now);
+                            log.RemoveRange(said, log.Count - said);
+                            ParsekLog.ResetRateLimitsForTesting();
+                            m.World.ShiftStation(pushed, now, metres, degrees);
+                            log.Add("[Parsek][INFO][TestCommands] " + RouteLaneDryFlight.PushLine(m.World, pushed, "Station", now, was, metres, degrees));
+                            m.BuildAgain(now);
+                            pushedOnTheWay = true;
                             DrawAnew();
                             break;
                         case "WarpToUT":
@@ -468,8 +478,16 @@ namespace Parsek.Tests
                             break;
                         case "SaveGame":
                             saves[s.Args["name"]] = now;
+                            if (!pushedOnTheWay) break;
+                            MissionLoopUnitBuilder.SaveRuns(savedRuns[s.Args["name"]] = new ConfigNode("PARSEK"), now);
                             break;
                         case "LoadGame":
+                            if (savedRuns.TryGetValue(s.Args["name"], out ConfigNode runs))
+                            {
+                                now = saves[s.Args["name"]];
+                                m.LoadAgain(runs, now);
+                                drawn.SetUnit(m.Unit);
+                            }
                             if (s.Args.TryGetValue("focusPid", out string focus)) SitOn(uint.Parse(focus, IC));
                             log.Add("[Parsek][INFO][TestCommands] loadgame complete scene="
                                 + (s.Args.TryGetValue("scene", out string scene) ? scene.ToUpperInvariant() : "FLIGHT") + " ");

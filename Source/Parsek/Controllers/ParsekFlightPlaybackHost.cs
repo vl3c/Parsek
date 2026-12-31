@@ -2856,7 +2856,7 @@ namespace Parsek
                 || !host.Lane.cachedLoopUnits.TryGetUnitForMember(index, out GhostPlaybackLogic.LoopUnit unit))
                 return slotTraj;
             return GhostPlaybackLogic.LeavingTrajectory(host.Lane.cachedLoopUnits, index,
-                SelectReaimCopyTrajectory(unit, index, StationLeaveCoast.Without(slotTraj), reaimSubstitutionUT, copyCycle),
+                SelectReaimCopyTrajectory(unit, index, LaunchPathChange.Without(slotTraj), reaimSubstitutionUT, copyCycle),
                 reaimSubstitutionUT, copyCycle);
         }
 

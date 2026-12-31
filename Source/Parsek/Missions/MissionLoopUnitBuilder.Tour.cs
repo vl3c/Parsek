@@ -73,6 +73,13 @@ namespace Parsek
             if (kind == TourKind.PastPlanets && tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0 && !tour.Plan.FliesAnOpenArc && !tour.Plan.MeetsAStationRoundTheRoot && tour.Plan.WayThere == null
                 && !(tour.Plan.PassesAMoonAtHome && tour.Plan.OneTimeSuitsTheArrival(tour.Bodies)))
                 return LaunchRefusals.Direct;
+            // Its two stations near home are found in place by one burn between them, with a docked wait of hours and not of weeks.
+            if (kind == TourKind.PastPlanets && tour.Plan.WayThere?.WaitsAtEachStop == true)
+            {
+                var between = new LaunchPlan { CadenceSeconds = request.CadenceSeconds };
+                if (TimeBetweenPlanets(request, between) == null && between.ReaimSchedule?.MoonLaunch?.Climb?.Moon != null)
+                    return LaunchRefusals.Direct;
+            }
             TourLaunches launches = request.Mission.FurtherShipOf.Flight ?? LaunchesOf(
                 tour, request.Mission, request.ReferenceUT, request.Bodies is ILaunchClock clock ? clock.NowUT : double.NaN, !request.Settings.CountsFromItsAnchor,
                 request.Settings.UntouchedFliesOneShip, request.Settings.FinishesOneShip);
@@ -233,7 +240,7 @@ namespace Parsek
             {
                 TourPiece piece = tour.Plan.Pieces[i];
                 TourStay stay = i > 0 ? tour.Plan.Arcs[i - 1].Stay : null;
-                if (i == 0 && tour.Plan.WayThere is TourWayThere there)
+                foreach (TourWayThere there in i == 0 ? tour.Plan.WaysThere.Reverse() : Enumerable.Empty<TourWayThere>())
                     way.Add(there.Piece.Planet + "+" + (there.Stay.IsLaps ? "laps" : (there.Stay.OnTheGround ? "stands@" : "docked@") + (there.Moon ?? there.Piece.Planet)));
                 string ties = piece.Ties.Count > 0 ? "*" + piece.Ties.Count.ToString(CultureInfo.InvariantCulture) : "";
                 if (stay == null)

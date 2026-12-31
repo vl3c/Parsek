@@ -186,7 +186,7 @@ namespace Parsek.Display
             long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             bool any = TryResolveFlownLegFilter(recordingIndex, rec, currentUT, loopUnits, out filter, copyCycle);
-            StationLeaveCoast leave = rec == null ? null : GhostPlaybackLogic.LeaveOf(loopUnits, recordingIndex, currentUT, copyCycle);
+            LaunchPathChange leave = rec == null ? null : GhostPlaybackLogic.PathChangeOf(loopUnits, recordingIndex, currentUT, copyCycle);
             if (leave == null)
                 return any;
             filter.Coasts = leave.CoastsWith(filter.Coasts, rec.OrbitSegments);

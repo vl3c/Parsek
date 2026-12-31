@@ -311,12 +311,12 @@ namespace Parsek.Tests.LoopRules
                 l.Mission.LoopRules107FromUT = l.Mission.LoopTrueWindowsFromUT = l.NowUT + 60.0 * Situations.YearSeconds;
                 double firstUT = LaunchTable.First(l.Build().Unit.At(l.NowUT), 2)[1].UT + 0.1 * lasts;
                 l.Mission.LoopTrueWindowsFromUT = firstUT;
-                l = l.Reload(firstUT);
+                l = l.Reload(firstUT, savedByThisBuild: false);
                 double secondUT = LaunchesFrom(l.Unit, firstUT, 9)[8] + 0.1 * lasts;
-                l = l.Reload(secondUT);
+                l = l.Reload(secondUT, savedByThisBuild: false);
                 List<double> due = LaunchesFrom(l.Unit, secondUT, 5);
                 l.Mission.LoopRules107FromUT = secondUT;
-                l = l.Reload(secondUT);
+                l = l.Reload(secondUT, savedByThisBuild: false);
                 Assert.All(LaunchesFrom(l.Unit, secondUT, 5).Zip(due, (a, b) => Math.Abs(a - b)), late => Assert.InRange(late, 0.0, 1.0));
                 Assert.True(l.Unit.At(secondUT).Limits.AreStock);
             }

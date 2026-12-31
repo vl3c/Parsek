@@ -73,6 +73,10 @@ namespace Parsek.Tests.LoopRules
             "kerbin-minmus-station-duna-orbit", "kerbin-minmus-base-duna-station", "kerbin-station-minmus-ground-duna-orbit", "kerbin-mun-station-duna-orbit",
             "kerbin-minmus-ground-duna-station", "kerbin-minmus-orbit-station-duna-orbit", "kerbin-past-ike-duna-base", "kerbin-past-ike-duna-laps-base",
             "kerbin-past-ike-two-duna-bases", "kerbin-past-eve-burn-duna-station",
+            // Several stops near home before another planet.
+            "kerbin-two-stations-duna-orbit", "kerbin-two-stations-duna-station", "kerbin-station-mun-station-duna-orbit",
+            "kerbin-station-minmus-station-duna-orbit", "kerbin-station-minmus-base-duna-station", "kerbin-mun-station-mun-ground-duna-orbit",
+            "kerbin-mun-backward-station-mun-ground-duna-orbit",
             // A long wait on the way.
             "kerbin-long-docked-landing", "kerbin-long-docked-landing-left-and-flown-on", "kerbin-mun-long-base-kerbin-station",
             "kerbin-mun-long-base-kerbin-station-left-and-flown-on", "kerbin-long-low-orbit-station", "kerbin-long-low-orbit-station-left-and-flown-on",
@@ -131,6 +135,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-duna-laps-landing", 3)]
         [InlineData("kerbin-past-ike-duna-ground-and-back", 6)]
         [InlineData("kerbin-station-mun-ground-same-station", 12)]
+        [InlineData("kerbin-station-minmus-station-duna-orbit", 3)]
+        [InlineData("kerbin-two-stations-duna-station", 3)]
         [InlineData("mun-orbit-landing", 0)]
         public void AFriendSeesTheShipsOfAMadeUpLoop_WhereItsOwnerDoes(string name, int launches)
             => InASave(name, () =>

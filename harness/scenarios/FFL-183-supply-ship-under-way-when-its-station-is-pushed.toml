@@ -1,0 +1,140 @@
+schema = 1
+id = "FFL-183-supply-ship-under-way-when-its-station-is-pushed"
+# =====================================================================================
+# A SUPPLY SHIP IS ON ITS WAY TO THE MUN WHEN THE PLAYER PUSHES THE STATION IT FLIES TO: ALSO AFTER A SAVE AND A LOAD IT ARRIVES AT
+# ITS OWN TIME, DOCKS AT THE REAL STATION AND DELIVERS ONCE. THE LAUNCHES AFTER IT ARE TIMED BY THE STATION AS IT ORBITS NOW.
+# AUTHORED 2026-12-31, first flight `2026-12-31_0234` green. Flown dry by `RouteTimelineLaneTests`.
+#
+# RULES (docs/dev/route-and-loop-rules.md, "The limit" and section 6): a push of up to 5 m/s stops no route. A ship under way
+# flies on where it left for and goes over to the real station as it docks. A save keeps the run under way, and the load goes
+# on with it.
+#
+# THE FLIGHT IS MADE UP, the one of FFL-182: `kerbin-ground-mun-station` of `ForgedFlights`: from the pad to a station 50 km over
+# the Mun, 10 LiquidFuel given. 7 rows. The preset (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` with its
+# station, pid 2710512000, 660 of 720 LiquidFuel.
+#
+# THE DRIVE: the player makes and starts the route on the pad. At 140000, 13,090 s after launch 0, `SetVesselOrbit op=shift`
+# raises the station by 4,400 m (about 4.6 m/s), so that all launches after it are others. 15 s later the game is saved and
+# loaded on the station, and the dock is seen there.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests` prints them when they move):
+#   launch 0: 126909.92, dock 153932.19 (27,022.3 s later), as without the push.
+#   launch 1: 156695.68. Without the push it is 155460.84.
+#
+# WHAT IT PROVES:
+#   1. The push is noticed in flight and the ship under way ends its run by the launches it left by.
+#   2. The save holds that run and the load takes it up, with the launches counted from its end.
+#   3. The ship docks at its own time, and 10 LiquidFuel are paid in once. The run ends there, so no line says how far the
+#      drawn ship is from the station then: watch it.
+#   4. The route goes on with a launch timed by the pushed station and is never held.
+# A RED MEANS: no `ends its run at`: the ship was put on the new launches. No `saved run (OfRoute) taken up`: the load forgot it,
+# and the cargo is not delivered or late. At the tank: the route's books.
+#
+# FIRST-FLIGHT WATCH ITEMS:
+#   - After the load the player's station is loaded, so a launch may move by about a second.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-182's flight, but a route has clocks and books of its own. 2 explicit-UT waits only.
+#   3 dwells at 1x: 15 s after the push, 55 s to the dock. 4 the rest at 1000x: 30,000 game s. 5 no burn, no coast.
+#   6 fail fast: retry "none", deterministic.  7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; expected wall about 350 s. 9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "A supply route from the pad to a Mun station (preset forged-kerbin-ground-mun-station) whose station is pushed by about 4.6 m/s while its ship is on the way: after a save and a load the ship docks at the real station at its own time and delivers 10 LiquidFuel once, and the next launch is timed by the station as it orbits now (docs/dev/route-and-loop-rules.md, the limit of 5 m/s and section 6)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-183", "FFL-182", "forged-flight", "logistics", "route", "mun", "station", "docking", "kerbin", "pushed-station", "save-load"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-ground-mun-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "ec2943631efa4b6eb9285ca25c865393", name = "FFL183 Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL183 Run" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "140000", maxRate = "1000" }, expect = "OK", budget = 300 },
+  # The push, with the ship of launch 0 on its way to the Mun.
+  { cmd = "MissionMark", args = { label = "ffl183-push" }, expect = "OK" },
+  { cmd = "SetVesselOrbit", args = { pid = "2710512000", op = "shift", dSma = "4400" }, label = "p", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "140015", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "ffl183-pushed" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl183-on-the-way" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl183-on-the-way", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl183-loaded" }, expect = "OK" },
+  # The dock at 153932.2, beside the player.
+  { cmd = "WarpToUT", args = { ut = "153885", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "153940", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl183-docked" }, expect = "OK" },
+  # Past the first of the new launches (156695.7).
+  { cmd = "WarpToUT", args = { ut = "156720", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: a route records nothing.
+count = { min = 7, max = 7 }
+
+[expectations.logContracts]
+required = [
+  "Launch plan: mission='FFL183 Run' method=moon-station refused=\\[",
+  "Route ladder base: route [0-9a-f]+ base cycle=0 [^\\r\\n]*ut=126(?:90[7-9]|91[0-3])\\.[^\\r\\n]* next cycle=1 [^\\r\\n]*ut=1554(?:5[7-9]|6[0-4])\\.",
+  # THE PUSH: the ship under way ends its run by the launches it left by.
+  "setvesselorbit applied: op=shift pid=2710512000 [^\\r\\n]*dSma=4400\\.0 ",
+  "(?s)MISSIONMARK label=ffl183-push (?:(?!MISSIONMARK label=ffl183-pushed ).)*?the launches of the route changed with its stations: the ship launched at 1269(?:0[7-9]|1[0-3])\\.[0-9] ends its run at 15393[0-5]\\.[0-9], new launches from 15393[0-5]\\.[0-9]",
+  # THE SAVE AND THE LOAD.
+  "(?s)MISSIONMARK label=ffl183-pushed (?:(?!MISSIONMARK label=ffl183-loaded ).)*?loop runs saved: finished=1 waitingForABuild=0 ",
+  "saved run \\(OfRoute\\) taken up, its ship launched at 1269(?:0[7-9]|1[0-3])\\.[0-9] flies until 15393[0-5]\\.[0-9], new launches from 15393[0-5]\\.[0-9]",
+  # THE DOCK at the ship's own time, and one delivery.
+  "(?s)MISSIONMARK label=ffl183-loaded (?:(?!MISSIONMARK label=ffl183-docked ).)*?Delivery write: route=[0-9a-f]+ [^\\r\\n]*pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
+  "(?s)MISSIONMARK label=ffl183-loaded (?:(?!MISSIONMARK label=ffl183-docked ).)*?Route timing hand-over: route [0-9a-f]+ earlier clock done at 15393[0-5]\\.",
+  # THE LAUNCH AFTER IT is timed by the pushed station.
+  "(?s)MISSIONMARK label=ffl183-docked .*?Route ladder base: route [0-9a-f]+ base cycle=0 [^\\r\\n]*ut=1566(?:9[0-9])\\.",
+  "readvesselresources expect resource=LiquidFuel expected=670\\.0000 [^\\r\\n]*match=true",
+  "listhandles route index=0 [^\\r\\n]*status=Active completed=1 skipped=0 [^\\r\\n]*dispatched=1 [^\\r\\n]*delivered=1 [^\\r\\n]*held=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand (?:rejected|error)",
+  "warptout refused",
+  "setvesselorbit rejected",
+  "type=RouteHeld",
+  "StationApproach\\] station lost mid-cycle",
+  "tankBefore=670",
+  # One delivery for the run under way, and no other run before the lane ends.
+  "(?s)cycle=cycle-0 FIRED full cycle .*cycle=cycle-[0-9]+ FIRED full cycle ",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

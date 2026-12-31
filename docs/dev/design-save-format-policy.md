@@ -178,6 +178,10 @@ An older build opening a save from a newer one keeps what it cannot read and wri
 - **Optional nodes in a recorded vessel snapshot** (`PARSEK_CREW_INVENTORY`, `PARSEK_CREW_FLIGHT_LOG`,
   `PARSEK_FROZEN_CREW`) are additive: an older build and stock `ProtoVessel` ignore them, and a snapshot without the node
   spawns as it did before the node existed.
+- **`LOOP_RUNS` in the PARSEK node** (2026-12-30, `MissionLoopUnitBuilder.SaveRuns`) is additive: the looped and supply ships on
+  their way, as what their stations answered when they were timed, never as positions. Each run, list of launches and way over in it has its own `savedUT`, and is taken up only at that
+  time: parts of a loop that is off are handed on from save to save. An older build drops it, and any run that
+  cannot be timed again to the same launch is left out with one log line, so the ship is timed by its stations as they are.
 
 ### 4.1 Damaged data is held too (crash safety, owner ruling 2026-12-05)
 

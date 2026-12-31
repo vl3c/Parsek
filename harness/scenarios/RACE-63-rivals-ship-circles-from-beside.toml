@@ -5,7 +5,7 @@ tier = "operator"
 # A RIVAL'S ROUTE SHIP THAT CIRCLES RIGHT AFTER ITS UNDOCK BEGINS BESIDE ITS STATION (multiplayer R7-12;
 # docs/dev/plans/multiplayer/r7-owner-review.md, "a ship that circles from beside its station"; rule
 # docs/dev/plans/plan-route-catch-up-hop.md section 4, "No jump"; design docs/dev/design-competitive-multiplayer.md 7.7, `aside`).
-# NEVER FLOWN.
+# LIVE-PROVEN 2026-12-31 on 116e1dc806 (run 2026-12-31_0601), at the first attempt.
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/rival-circling-route`), the made-up flight of FFL-187: from the pad to station K at 200 km
 # and on to station L at 240 km. Dan flies 150 m behind station K, on its orbit.

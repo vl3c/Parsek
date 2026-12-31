@@ -427,6 +427,9 @@ namespace Parsek
         /// </summary>
         internal System.Func<int, System.Func<int, bool>, int> ResolveWatchedBranchContinuation;
 
+        /// <summary>Whether the player began the watch on the vessel of this launch guid. Null for no host.</summary>
+        internal System.Func<string, bool> WatchesVessel;
+
         // Camera events (engine detects cycle changes, host handles FlightCamera).
         internal event Action<CameraActionEvent> OnLoopCameraAction;
         internal event Action<CameraActionEvent> OnOverlapCameraAction;

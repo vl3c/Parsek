@@ -149,11 +149,11 @@ namespace Parsek.Tests.LoopRules
         // The player pushed the station along its orbit while a ship is on its way to it.
         // catches: that ship put on another path in mid flight; and launches that miss the station from then on.
         [Theory]
-        [InlineData("past Eve to a station as it came", false, 0.0)]
-        [InlineData("past Eve to a station as it came", true, 0.0)]
-        [InlineData("to a station, home as soon as it leaves", false, 1e-5)]
-        [InlineData("to two stations", true, 1e-5)]
-        public void AStationPushedAlong_LeavesTheRunUnderWay_AndTheNextOneMeetsIt(string way, bool route, double wider)
+        [InlineData("past Eve to a station as it came", false, 0.0, true)]
+        [InlineData("past Eve to a station as it came", true, 0.0, false)]
+        [InlineData("to a station, home as soon as it leaves", false, 1e-5, false)]
+        [InlineData("to two stations", true, 1e-5, false)]
+        public void AStationPushedAlong_LeavesTheRunUnderWay_AndTheNextOneMeetsIt(string way, bool route, double wider, bool finishes)
         {
             LoopFlight f = Fly(way, route);
             double launch = LaunchTable.First(f.Unit, 2)[1].UT, now = launch + 0.5 * (f.Unit.SpanEndUT - f.Unit.SpanStartUT);
@@ -172,8 +172,11 @@ namespace Parsek.Tests.LoopRules
                 World = world, Name = f.Name, Tree = f.Tree, Trees = f.Trees, Committed = f.Committed, Mission = f.Mission, Route = f.Route, NowUT = now,
             }.Build();
 
-            Assert.Equal(launch, LaunchTable.First(after.Unit, 2)[1].UT, 3);
-            Assert.Same(path, after.Unit.PathOf(1));
+            // Its path was aimed at where the station was then, so a looped ship finishes that run with a ghost of it.
+            GhostPlaybackLogic.LoopUnit flying = after.Unit.EarlierRun?.Unit ?? after.Unit;
+            Assert.Equal(launch, LaunchTable.First(flying, 2)[1].UT, 3);
+            Assert.Same(path, flying.PathOf(1));
+            Assert.Equal(finishes, after.Unit.EarlierRun != null);
             AuditResult audit = Audit(after, 3);
             AuditRow[] docks = audit.Of(LoopEventKind.Dock).ToArray();
             Assert.InRange(docks[docks.Length - 1].MissMeters, 0.0, 5.0);
