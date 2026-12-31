@@ -1355,7 +1355,7 @@ namespace Parsek
                         TreeId = rec.TreeId,
                         StartUT = rec.StartUT,
                         EndUT = rec.EndUT,
-                        EndState = kvp.Value,
+                        EndState = KerbalsModule.CrewEndStateNow(rec, kvp.Key, kvp.Value),
                         WhoSatThere = KerbalsModule.WhoSatInSeatOf(rec, kvp.Key)
                     });
                 }

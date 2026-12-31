@@ -1422,6 +1422,8 @@ namespace Parsek
         {
             skipReason = null;
             detail = null;
+            // A vessel another ship took along is real too, under that ship's launch guid.
+            alreadyMaterialized |= GhostPlaybackLogic.IsMergedIntoAnotherShip(traj as Recording);
             // A persisted real vessel (a completed mission's craft materialized at its
             // terminal, e.g. parked in orbit) normally suppresses a duplicate map ghost.
             // But when this recording is a Mission-loop member replaying inside its loop

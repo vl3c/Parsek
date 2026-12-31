@@ -1842,6 +1842,38 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void DetermineTerminalStateFromOrbitEvidence_FlyingOnAStableOrbit_ReturnsOrbiting()
+        {
+            // Lane PRB-2: a rover a mod put on a 100 km orbit while unloaded keeps the static
+            // pressure of the ground, so stock still calls it FLYING at the commit.
+            var result = RecordingTree.DetermineTerminalStateFromOrbitEvidence(
+                (int)Vessel.Situations.FLYING,
+                eccentricity: 0.0,
+                periapsisRadius: 700000.0,
+                bodyRadius: 600000.0,
+                deletionAltitude: OrbitClearanceTestValues.KerbinDeletionAltitude);
+
+            Assert.Equal(TerminalState.Orbiting, result);
+        }
+
+        [Theory]
+        [InlineData(0.99, 3000.0)]      // an aircraft: its conic runs through the planet
+        [InlineData(0.0967, 616642.0)]  // low point under the deletion altitude
+        [InlineData(1.02, 675000.0)]    // leaves the planet
+        public void DetermineTerminalStateFromOrbitEvidence_FlyingWithoutAStableOrbit_RemainsSubOrbital(
+            double eccentricity, double periapsisRadius)
+        {
+            var result = RecordingTree.DetermineTerminalStateFromOrbitEvidence(
+                (int)Vessel.Situations.FLYING,
+                eccentricity,
+                periapsisRadius,
+                bodyRadius: 600000.0,
+                deletionAltitude: OrbitClearanceTestValues.KerbinDeletionAltitude);
+
+            Assert.Equal(TerminalState.SubOrbital, result);
+        }
+
+        [Fact]
         public void DetermineTerminalStateFromOrbitEvidence_OrbitingSubSurfacePeriapsis_ReturnsSubOrbital()
         {
             var result = RecordingTree.DetermineTerminalStateFromOrbitEvidence(

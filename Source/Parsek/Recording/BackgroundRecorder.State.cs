@@ -37,6 +37,12 @@ namespace Parsek
             public bool packedInsideAtmosphere;
             public bool isLanded;
             public double lastExplicitEndUpdate;
+            /// <summary>Where the ship stands while the span is on the ground (landed, splashed
+            /// or on the pad); null while it coasts. Not saved: read again after a load.</summary>
+            public SurfacePosition? groundPlace;
+            /// <summary>When a coasting ship was put on the ground, until the next look writes the
+            /// stay that began there.</summary>
+            public double? groundStayStartUT;
         }
 
         private class BackgroundVesselState

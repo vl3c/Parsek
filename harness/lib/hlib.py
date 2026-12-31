@@ -1507,7 +1507,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     (op=restore). OK `op= pid= vessel= body= ut= sma= inc= ecc= pe= ap= posDelta=
     #     settleUT=`; world-mutating. ADDITIVE op (lock plan step 3, lane LSD-7):
     #     op=phase dDeg=<deg> keeps the orbit and moves the vessel along it (mean anomaly at
-    #     now + dDeg; restore undoes it too).
+    #     now + dDeg; restore undoes it too). ADDITIVE op (lane PRB-2): op=lift alt=<m> puts a
+    #     non-active vessel that STANDS on the ground onto a circular orbit that high.
     "SetVesselOrbit",
     # ADDITIVE (76 -> 77 implemented, reserved unchanged at 4), multiplayer plan R1-08 / R1-09:
     #   RaceCommand action=status, any scene with a loaded game, SINGLE-PHASE and read-only:
@@ -7330,25 +7331,29 @@ def _menus_key_name_shape_ok(raw: str) -> bool:
 
 
 # SetVesselOrbit: mirrored from TestCommands/TestCommandSetVesselOrbit.cs
-# (SetVesselOrbitSourceSyncTests). `pid=` and `op=shift|restore|phase` REQUIRED; op=shift reads
+# (SetVesselOrbitSourceSyncTests). `pid=` and `op=shift|restore|phase|lift` REQUIRED; op=shift reads
 # `dSma=` (metres) and `dInc=` (degrees), at least one non-zero, within the bounds below; op=phase
-# reads `dDeg=` (degrees of mean anomaly, non-zero, within +-180).
+# reads `dDeg=` (degrees of mean anomaly, non-zero, within +-180); op=lift reads `alt=` (metres above
+# the surface, above 0, at most 10,000 km) and takes a vessel that stands on the ground.
 SETVESSELORBIT_VERB = "SetVesselOrbit"
 SETVESSELORBIT_PID_KEY = "pid"
 SETVESSELORBIT_OP_KEY = "op"
 SETVESSELORBIT_DSMA_KEY = "dSma"
 SETVESSELORBIT_DINC_KEY = "dInc"
 SETVESSELORBIT_DDEG_KEY = "dDeg"
-SETVESSELORBIT_OPS: Tuple[str, ...] = ("shift", "restore", "phase")
-SETVESSELORBIT_ARG_KEYS: Tuple[str, ...] = ("pid", "op", "dSma", "dInc", "dDeg")
+SETVESSELORBIT_ALT_KEY = "alt"
+SETVESSELORBIT_OPS: Tuple[str, ...] = ("shift", "restore", "phase", "lift")
+SETVESSELORBIT_ARG_KEYS: Tuple[str, ...] = ("pid", "op", "dSma", "dInc", "dDeg", "alt")
 SETVESSELORBIT_ARG_KEYS_BY_OP: Dict[str, Tuple[str, ...]] = {
     "shift": ("pid", "op", "dSma", "dInc"),
     "restore": ("pid", "op"),
     "phase": ("pid", "op", "dDeg"),
+    "lift": ("pid", "op", "alt"),
 }
 SETVESSELORBIT_MAX_ABS_DSMA = 1000000.0
 SETVESSELORBIT_MAX_ABS_DINC = 90.0
 SETVESSELORBIT_MAX_ABS_DDEG = 180.0
+SETVESSELORBIT_MAX_LIFT_ALT = 10000000.0
 SETVESSELORBIT_REASONS: Tuple[str, ...] = (
     "setvesselorbit-pid-arg-missing", "setvesselorbit-pid-arg-invalid",
     "setvesselorbit-op-arg-missing", "setvesselorbit-op-arg-invalid",
@@ -7359,7 +7364,8 @@ SETVESSELORBIT_REASONS: Tuple[str, ...] = (
     "setvesselorbit-apoapsis-past-soi", "setvesselorbit-inclination-out-of-range",
     "setvesselorbit-no-saved-orbit", "setvesselorbit-restore-body-changed",
     "setvesselorbit-pack-failed", "setvesselorbit-ddeg-arg-invalid",
-    "setvesselorbit-phase-arg-missing",
+    "setvesselorbit-phase-arg-missing", "setvesselorbit-alt-arg-missing",
+    "setvesselorbit-alt-arg-invalid", "setvesselorbit-vessel-not-landed",
 )
 
 # RaceCommand: mirrored from TestCommands/TestCommandRaceCommand.cs (RaceCommandSourceSyncTests).
@@ -7569,9 +7575,9 @@ def _set_vessel_orbit_delta(raw, max_abs: float) -> Optional[float]:
 
 def validate_set_vessel_orbit_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``SetVesselOrbit`` step: ``pid=`` a positive uint (or a
-    ``${label.key}`` handle) and ``op=shift|restore|phase`` REQUIRED; op=shift needs ``dSma=`` and
-    / or ``dInc=`` in range with one non-zero, op=phase a non-zero ``dDeg=`` in range (a ``${...}``
-    handle is not checked); no key the op does not read."""
+    ``${label.key}`` handle) and ``op=shift|restore|phase|lift`` REQUIRED; op=shift needs ``dSma=`` and
+    / or ``dInc=`` in range with one non-zero, op=phase a non-zero ``dDeg=`` in range, op=lift an ``alt=``
+    above 0 in range (a ``${...}`` handle is not checked); no key the op does not read."""
     errors: List[str] = []
     pid = step_args.get(SETVESSELORBIT_PID_KEY)
     if pid is None or str(pid).strip() == "":
@@ -7630,6 +7636,18 @@ def validate_set_vessel_orbit_step(index: int, step_args: Dict) -> List[str]:
                 errors.append("driver.steps[%d].args: %s op=phase needs a non-zero %s; the seam "
                               "answers REJECTED setvesselorbit-phase-arg-missing"
                               % (index, SETVESSELORBIT_VERB, SETVESSELORBIT_DDEG_KEY))
+    if op == "lift":
+        raw_alt = step_args.get(SETVESSELORBIT_ALT_KEY)
+        if raw_alt is None or str(raw_alt) == "":
+            errors.append("driver.steps[%d].args.%s: %s op=lift REQUIRES it; the seam answers "
+                          "REJECTED setvesselorbit-alt-arg-missing"
+                          % (index, SETVESSELORBIT_ALT_KEY, SETVESSELORBIT_VERB))
+        elif "${" not in str(raw_alt):
+            alt = _set_vessel_orbit_delta(raw_alt, SETVESSELORBIT_MAX_LIFT_ALT)
+            if alt is None or alt <= 0.0:
+                errors.append("driver.steps[%d].args.%s: %r is not metres above 0 and at most %g; "
+                              "the seam answers REJECTED setvesselorbit-alt-arg-invalid"
+                              % (index, SETVESSELORBIT_ALT_KEY, raw_alt, SETVESSELORBIT_MAX_LIFT_ALT))
     known = SETVESSELORBIT_ARG_KEYS_BY_OP[op]
     extra = sorted(str(k) for k in step_args if k not in known)
     if extra:
@@ -18307,6 +18325,9 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "setvesselorbit-pack-failed": "driver-gate",
     "setvesselorbit-ddeg-arg-invalid": "driver-arg",
     "setvesselorbit-phase-arg-missing": "driver-arg",
+    "setvesselorbit-alt-arg-missing": "driver-arg",
+    "setvesselorbit-alt-arg-invalid": "driver-arg",
+    "setvesselorbit-vessel-not-landed": "driver-gate",
     # TrackingStationTerminate: a malformed arg is the SPEC's fault; the wrong scene, a ghost,
     # a vessel the world does not hold, an unowned object and a greyed Delete are live states
     # the press would not act in (TrackingStationTerminateSourceSyncTests).
@@ -19399,6 +19420,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "setvesselorbit-dsma-arg-invalid", "setvesselorbit-dinc-arg-invalid",
     "setvesselorbit-shift-arg-missing",
     "setvesselorbit-ddeg-arg-invalid", "setvesselorbit-phase-arg-missing",
+    "setvesselorbit-alt-arg-missing", "setvesselorbit-alt-arg-invalid",
     "tsterminate-pid-arg-missing", "tsterminate-pid-arg-invalid",
     "tswarp-rec-arg-missing",
     "difficultysettings-multiplier-arg-invalid", "difficultysettings-switch-arg-invalid",

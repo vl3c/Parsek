@@ -446,7 +446,8 @@ namespace Parsek
                     continue;
                 // A linked old tip (split rule v4 5.4) keeps its commit-time terminal, but its
                 // line goes on in the chain's later piece: no line end.
-                if (LinkedOldTip.Is(rec, tree.Recordings.Values))
+                // Nor is a predicted crash another ship called off.
+                if (LinkedOldTip.Is(rec, tree.Recordings.Values) || PredictedTouchdownStockFate.IsMergedAwayCrash(rec))
                     continue;
                 if (!string.IsNullOrEmpty(rec.ChildBranchPointId)
                     && !RecordingTree.IsVesselLineEnd(

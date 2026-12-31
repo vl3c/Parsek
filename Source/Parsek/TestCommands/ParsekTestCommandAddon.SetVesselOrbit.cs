@@ -8,7 +8,8 @@ namespace Parsek.TestCommands
     /// The thin Unity applier for the automation-only <c>SetVesselOrbit</c> verb; the contract is
     /// on <see cref="TestCommandSetVesselOrbit"/>. SINGLE-PHASE: the target's orbit is set inside
     /// the call, on rails, the way stock's Set Orbit cheat sets the active vessel's (op=phase sets
-    /// the same orbit with the mean anomaly moved, through the same calls).
+    /// the same orbit with the mean anomaly moved, through the same calls; op=lift also clears what
+    /// holds the vessel to the ground, as PrepForOrbitSet does for the active one).
     /// </summary>
     public partial class ParsekTestCommandAddon
     {
@@ -23,15 +24,18 @@ namespace Parsek.TestCommands
             string rawDSma = ArgOrNull(cmd, TestCommandSetVesselOrbit.DSmaKey);
             string rawDInc = ArgOrNull(cmd, TestCommandSetVesselOrbit.DIncKey);
             string rawDDeg = ArgOrNull(cmd, TestCommandSetVesselOrbit.DDegKey);
-            string reason = TestCommandSetVesselOrbit.ParseArgs(rawPid, rawOp, rawDSma, rawDInc, rawDDeg,
-                out uint pid, out string op, out double dSma, out double dInc, out double dDeg);
+            string rawAlt = ArgOrNull(cmd, TestCommandSetVesselOrbit.AltKey);
+            string reason = TestCommandSetVesselOrbit.ParseArgs(rawPid, rawOp, rawDSma, rawDInc, rawDDeg, rawAlt,
+                out uint pid, out string op, out double dSma, out double dInc, out double dDeg, out double alt);
             if (reason != null)
             {
                 RejectSetVesselOrbit(reason, $"pid={rawPid ?? string.Empty} op={rawOp ?? string.Empty} " +
-                    $"dSma={rawDSma ?? string.Empty} dInc={rawDInc ?? string.Empty} dDeg={rawDDeg ?? string.Empty}");
+                    $"dSma={rawDSma ?? string.Empty} dInc={rawDInc ?? string.Empty} dDeg={rawDDeg ?? string.Empty} " +
+                    $"alt={rawAlt ?? string.Empty}");
                 return;
             }
 
+            bool lift = string.Equals(op, TestCommandSetVesselOrbit.LiftOp, StringComparison.Ordinal);
             Vessel active = FlightGlobals.ActiveVessel;
             uint activePid = active != null ? active.persistentId : 0u;
 
@@ -50,7 +54,8 @@ namespace Parsek.TestCommands
                     Situation = ClassifySetVesselOrbitSituation(v.situation),
                 });
             }
-            reason = TestCommandSetVesselOrbit.PickTarget(candidates, pid, activePid, out int index);
+            reason = TestCommandSetVesselOrbit.PickTarget(candidates, pid, activePid, out int index,
+                wantGrounded: lift);
             if (reason != null)
             {
                 RejectSetVesselOrbit(reason, $"pid={pid.ToString(CultureInfo.InvariantCulture)} op={op} " +
@@ -81,7 +86,12 @@ namespace Parsek.TestCommands
             TestCommandSetVesselOrbit.OrbitElements after;
             string memory;
             bool phase = string.Equals(op, TestCommandSetVesselOrbit.PhaseOp, StringComparison.Ordinal);
-            if (string.Equals(op, TestCommandSetVesselOrbit.ShiftOp, StringComparison.Ordinal))
+            if (lift)
+            {
+                reason = TestCommandSetVesselOrbit.ComputeLift(body.bodyName, ut, alt, limits, out after);
+                memory = "none";
+            }
+            else if (string.Equals(op, TestCommandSetVesselOrbit.ShiftOp, StringComparison.Ordinal))
             {
                 reason = TestCommandSetVesselOrbit.ComputeShift(before, orbit.getMeanAnomalyAtUT(ut), ut,
                     dSma, dInc, limits, out after);
@@ -106,7 +116,8 @@ namespace Parsek.TestCommands
                     $"inc={before.Inclination.ToString("F3", CultureInfo.InvariantCulture)} " +
                     $"dSma={dSma.ToString("F1", CultureInfo.InvariantCulture)} " +
                     $"dInc={dInc.ToString("F3", CultureInfo.InvariantCulture)} " +
-                    $"dDeg={dDeg.ToString("F3", CultureInfo.InvariantCulture)}");
+                    $"dDeg={dDeg.ToString("F3", CultureInfo.InvariantCulture)} " +
+                    $"alt={alt.ToString("F0", CultureInfo.InvariantCulture)}");
                 return;
             }
 
@@ -141,6 +152,22 @@ namespace Parsek.TestCommands
                     RejectSetVesselOrbit(reason, $"pid={pid.ToString(CultureInfo.InvariantCulture)} op={op} after-pack");
                     return;
                 }
+            }
+
+            // Stock's PrepForOrbitSet for the active vessel (decompiled), after the pack: a mod that
+            // moves a standing ship finds it on rails. A packed ship on the ground idles its orbit
+            // driver (Vessel.GoOnRails), so it is set going again.
+            if (lift)
+            {
+                target.Landed = false;
+                target.Splashed = false;
+                target.SetLandedAt(string.Empty, null, string.Empty);
+                if (loaded)
+                {
+                    target.KillPermanentGroundContact();
+                    target.ResetGroundContact();
+                }
+                target.orbitDriver.SetOrbitMode(OrbitDriver.UpdateMode.UPDATE);
             }
 
             Vector3d posBefore = orbit.getRelativePositionAtUT(ut);

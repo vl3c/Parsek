@@ -657,6 +657,7 @@ namespace Parsek
                 PartTitleResolver = ResolvePartTitle,
                 CommittedTrees = RecordingStore.CommittedTrees,
                 TreeMissionName = otherTreeId => MissionsWindowUI.ResolvePartnerMissionName(otherTreeId, null),
+                CrewEndStateNow = KerbalsModule.CrewEndStateNow,
             };
             if (tree == null)
                 return request;
