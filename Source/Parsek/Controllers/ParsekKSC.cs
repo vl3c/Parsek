@@ -538,7 +538,11 @@ namespace Parsek
             if (committed.Count == 0) PlaybackRows.Publish(null);
             ReapOrphanedKscGhosts(PlaybackRows.All.Count);
 
-            if (committed.Count == 0) return;
+            if (committed.Count == 0)
+            {
+                ClearHeldShipsKsc("no-recordings");
+                return;
+            }
 
             // One live-vessel set per frame for the predicted-tail hide below (the cache is
             // otherwise only invalidated by the FLIGHT and Tracking Station passes).
@@ -609,6 +613,7 @@ namespace Parsek
                 if (kscFailurePause.Count > 0)
                     NoteKscRecordingWorked(i, rec);
             }
+            UpdateHeldShipsKsc(currentUT);
             LogKscPassFailures(failedThisFrame, pausedThisFrame, currentUT);
 
             // One line per change of the pass's structural split, never per frame; the
@@ -842,11 +847,22 @@ namespace Parsek
                 double targetUT = SeamCarryTable.TryHold(i, rec.EndUT, currentUT, out double heldUT) && !BreaksUpAtItsEnd(rec)
                     ? heldUT : currentUT;
                 bool inRange = targetUT >= rec.StartUT && targetUT <= rec.EndUT;
+                // Past its end a ship that waits for a later flight stands where it ended.
+                bool wasWaiting = rec.RecordingId != null && waitingShipsNoted.ContainsKey(rec.RecordingId);
+                bool stands = !inRange && UpdateWaitingShipKsc(i, rec, currentUT);
+                if (stands)
+                {
+                    targetUT = rec.EndUT;
+                    inRange = true;
+                }
                 // A ghost on the real clock carries no loop cycle, as in flight: when its mission's
                 // loop goes live, the handover tells it from cycle 0 (HandOverFirstRunKsc).
                 UpdateSingleGhostKsc(i, rec, currentUT, targetUT,
                     GhostPlaybackLogic.OrdinaryGhostCycleIndex, inRange, false,
-                    warpRate, suppressGhosts, suppressVisualFx);
+                    warpRate, suppressGhosts && !stands, suppressVisualFx);
+                // Its ghost has no end for now, so the flags past its last sample are planted here.
+                if (stands && !wasWaiting && kscGhosts.TryGetValue(i, out GhostPlaybackState standing))
+                    GhostPlaybackLogic.ApplyFlagEventsAtTimelineEnd(standing, rec, currentUT, "ksc");
             }
         }
 
@@ -3876,6 +3892,8 @@ namespace Parsek
                     DestroyKscGhost(kv.Value[i], kv.Key);
             }
             kscOverlapGhosts.Clear();
+            ClearHeldShipsKsc("scene-left");
+            waitingShipsNoted.Clear();
             if (primaryCount + overlapCount > 0)
                 ParsekLog.Info("KSCGhost", $"Destroyed {primaryCount} primary + {overlapCount} overlap KSC ghosts");
             loggedGhostSpawn.Clear();

@@ -6,8 +6,8 @@ where an earlier rewind had put it back) or from the rewind's hold (CI-20, the f
 
 CI-19's first flight (`2026-12-31_0004`) was red by its own patterns: it expected the hold after rewind 2. The game
 did the right thing, once, with 18 parts, after both rewinds. Both lanes are green since: `2026-12-31_0019` and `_0029`.
-Not in either lane: the Space Center draws no ship that waits past the end of its recording, this one included
-(todo STANDING-SHIP-NOT-IN-THE-TRACKING-STATION, last point).
+Since 2026-12-31 the Space Center draws a waiting ship (todo STANDING-SHIP-NOT-IN-THE-TRACKING-STATION, last point) and
+CI-19 asks for it: the rover from the end of its replay to the hit, and the other ship, held, until its flight. Owed a flight.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
