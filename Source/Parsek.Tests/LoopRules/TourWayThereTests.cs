@@ -44,10 +44,12 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-mun-ground-duna-orbit", false)]
         [InlineData("kerbin-minmus-station-duna-orbit", false)]
         [InlineData("kerbin-minmus-base-duna-station", true)]
+        [InlineData("kerbin-two-stations-duna-station", true)]
+        [InlineData("kerbin-station-minmus-station-duna-orbit", false)]
         public void FortyYearsOn_EveryWindowIsFlown_WithNoJump(string name, bool route)
         {
             LoopFlight f = Play(name, route, 40.0);
-            Assert.Contains(log, l => l.Contains("@M") && l.Contains("Kerbin+"));
+            Assert.Contains(log, l => l.Contains("tour=Kerbin+") && l.Contains("@"));
             List<LaunchTable.Launch> launches = LaunchTable.First(f.Unit, 6);
             foreach ((LaunchTable.Launch a, LaunchTable.Launch b) in launches.Zip(launches.Skip(1), (a, b) => (a, b)))
                 Assert.InRange((b.UT - a.UT) / DaySeconds, 850.0, 960.0);
@@ -61,6 +63,7 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [InlineData("kerbin-minmus-ground-duna-landing")]
         [InlineData("kerbin-minmus-station-duna-orbit")]
+        [InlineData("kerbin-station-minmus-ground-duna-orbit")]
         public void TheShipUnderWay_FinishesAsItStarted_AndTheNextOneTakesTheNewTiming(string name)
         {
             LoopFlight l = Play(name);
@@ -86,12 +89,28 @@ namespace Parsek.Tests.LoopRules
             Assert.Contains(today, ut => Math.Abs(ut - nextUT) < 1.0);
         }
 
-        // catches: a split where a station of the planet and Minmus each want their own time: one of them would be missed.
-        [Fact]
-        public void AStationOnTheWayToTheMoon_KeepsTheEarlierTiming()
+        // catches: a flight with two things that each want their own time read with one stop: one of the two is missed at every launch.
+        [Theory]
+        [InlineData("kerbin-station-minmus-ground-duna-orbit", "docked@Kerbin", "stands@Minmus")]
+        [InlineData("kerbin-two-stations-duna-orbit", "docked@Kerbin", "docked@Kerbin")]
+        [InlineData("kerbin-station-minmus-station-duna-orbit", "docked@Kerbin", "docked@Minmus")]
+        public void TwoStopsBeforeTheWindow_AreEachMet(string name, string first, string second)
         {
-            Play("kerbin-station-minmus-ground-duna-orbit");
-            Assert.DoesNotContain(log, l => l.Contains("@Minmus"));
+            LoopFlight f = Play(name);
+            Assert.Contains(log, l => l.Contains("tour=Kerbin+" + first + "-Kerbin+" + second));
+            AuditResult audit = RuleAudit.Run(f, 6, f.NowUT);
+            List<RuleBreak> broken = Situations.Judge(f, audit);
+            Assert.True(broken.Count == 0, string.Join("; ", broken) + "\n" + audit.Table());
+        }
+
+        // catches: a landing turned with the tilted station that the ship left before it: 3.9 km beside its place on the Mun.
+        [Fact]
+        public void ALandingAfterAStationOfTheSameMoon_IsOnItsPlace()
+        {
+            LoopFlight f = Play("kerbin-mun-station-mun-ground-duna-orbit");
+            AuditResult audit = RuleAudit.Run(f, 6, f.NowUT);
+            List<RuleBreak> broken = Situations.Judge(f, audit);
+            Assert.True(broken.Count == 0, string.Join("; ", broken) + "\n" + audit.Table());
         }
 
         // The way the ship of a forged flight is read for its launches, and the first of them.

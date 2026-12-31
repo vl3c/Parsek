@@ -143,8 +143,8 @@ namespace Parsek.Reaim
             double window = TourGrid.Synodic(bodies.Find(from).LapSeconds, bodies.Find(to).LapSeconds), run = plan.EndUT - plan.StartUT;
             foreach (TourPiece piece in plan.Pieces)
                 run -= GhostPlaybackLogic.TotalCutLength(piece.Cuts);
-            if (plan.WayThere != null)
-                run -= GhostPlaybackLogic.TotalCutLength(plan.WayThere.Piece.Cuts);
+            foreach (TourWayThere way in plan.WaysThere)
+                run -= GhostPlaybackLogic.TotalCutLength(way.Piece.Cuts);
             if (!(window > 0.0) || double.IsInfinity(window) || !(run > window))
                 return 1;
             windowSeconds = window;

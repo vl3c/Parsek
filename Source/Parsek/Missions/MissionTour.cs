@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Parsek.Reaim;
 
 namespace Parsek
@@ -342,10 +343,12 @@ namespace Parsek
                         return false;
                     }
             }
-            else if (plan.WayThere?.Moon != null && known.Source is IBodyInfo around && known.Find(plan.WayThere.Moon) is TourBody stopsAt
-                // A station turns what is flown at the moon about its own axis.
-                && (plan.WayThere.Piece.MoonAxis.HasValue || stopsAt.StraysBy > TourPlan.NoticedShare * stopsAt.SoiRadius))
-                AimAt(plan.WayThere.Plan, 0, plan.WayThere.Moon, false, tour, committed, around);
+            else
+                foreach (TourWayThere way in plan.WaysThere)
+                    if (way.MoonOnTheWay != null && way.Plan.Recorded.Any(s => s.bodyName != way.MoonOnTheWay) && known.Source is IBodyInfo around && known.Find(way.MoonOnTheWay) is TourBody stopsAt
+                        // A station turns what is flown at the moon about its own axis.
+                        && (way.Piece.MoonAxis.HasValue || stopsAt.StraysBy > TourPlan.NoticedShare * stopsAt.SoiRadius))
+                        AimAt(way.Plan, 0, way.MoonOnTheWay, false, tour, committed, around);
             if (plan.WayThere != null)
                 tour.DigestWithoutStations = plan.WayThere.Mix(tour.DigestWithoutStations);
             if (plan.WayOn != null)

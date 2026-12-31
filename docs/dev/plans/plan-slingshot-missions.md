@@ -368,7 +368,13 @@ loops of made-up flights held to the rules (`TourReplayTests`: every edge met, t
     the stop, with its own low orbit wait, moon aim and turn. The search looks for the way on alone; then `TourWayThere.Find` takes
     the last way there from which that launch is still made, and steps back by what comes round (ground, station or launch site)
     where the moon cannot be reached cheaply. A docked wait is drawn as a circling wait on the station's lap (`TourLaunch.AddTheStop`).
-    Not split, and read as one piece as before: a way there with two things that each want their own time, one that passes another
+    A way there with two things that each want their own time is split at each stop before it too (`TourWayThere.Before`,
+    2026-12-31, lanes `FFL-176` and `FFL-177`): each way leads from one stop to the next and is timed backwards from it. Two stations are in place together by a
+    turn about their common axis and a time (`TourSide.TryTakeTwoStations`); a station of the planet and one at the moon by a
+    line-up within 0.4 degrees (`IsInPlaceAtTheMoon`), the part at the moon turned by the rest. This is read only where nothing else reads
+    the flight, or where the landing after a station of that moon was turned with the station. Left to the method between planets
+    where one burn between the two stations has them in place within hours (`Reaim/AimedLeg.cs`).
+    Not split, and read as one piece as before: a way there with stations tilted against each other, one that passes another
     moon first, one that was turned before its low orbit wait by a tie of
     its own, and one off ground that turns with the moon (Duna's with Ike). Off for the launches of 1.0.6
     (`LaunchSettings.WaitsAtAMoonOfHome`).

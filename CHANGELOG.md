@@ -304,8 +304,8 @@ Not released yet.
   out, and Ike on the way past Duna or down to it. (LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT)
 - **Looped and supply flights with a long wait in them launch far more often:** months at a Mun base
   or in orbit play as seconds or a lap or two. (LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED)
-- **A looped or supply ship that stops at the Mun or Minmus on its way to another planet waits**
-  there for its window and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+- **A looped or supply ship with stops near home (stations, Mun, Minmus) before another planet**
+  waits there for its window and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **Supply routes fly like loops here too: they meet Ike at Duna and make a big burn far from any
   planet.** A ship under way at the update keeps its path. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.

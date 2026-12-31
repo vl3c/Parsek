@@ -53,11 +53,7 @@ namespace Parsek.Reaim
             var waits = new List<LoopInsert>();
             var drawn = new List<OrbitSegment>();
             List<TurnedPart> parts = PartsOf(plan, aim);
-            foreach (LadderCircling lowOrbit in new[] { aim.WayThere?.Aim.LowOrbit, aim.LowOrbit })
-                if (lowOrbit != null)
-                    waits.Add(InThePieceBefore(lowOrbit.ToInsert()));
-            if (aim.WayThere != null)
-                AddTheStop(plan, aim, cuts, waits);
+            AddLowOrbitAndStop(plan, aim, cuts, waits);
             List<StationStretch> beside = StretchesOf(plan, aim);
             foreach (TurnedPart part in parts)
                 foreach (OrbitSegment s in plan.Recorded)
@@ -172,9 +168,11 @@ namespace Parsek.Reaim
                     from = plan.LowOrbit.LeaveUT;
                 }
                 TourPiece at = plan.Pieces[i];
+                double atTheMoonDeg = aim.TurnDeg[i] + aim.TurnedMoreAtTheMoonDeg;
                 parts.Add(new TurnedPart { FromUT = from, UntilUT = at.EdgeUT, Planet = at.Planet, Turn = aim.Turn[i],
-                    Moon = at.MoonOfTheAxis,
-                    AtTheMoon = at.MoonAxis.HasValue ? TrajectoryMath.AxisTurn.About(at.MoonAxis.Value, aim.TurnDeg[i]) : aim.Turn[i] });
+                    Moon = at.MoonOfTheAxis ?? (aim.TurnedMoreAtTheMoonDeg != 0.0 ? at.Ties.Find(tie => !tie.IsExact).Body : null),
+                    AtTheMoon = at.MoonAxis.HasValue ? TrajectoryMath.AxisTurn.About(at.MoonAxis.Value, atTheMoonDeg)
+                        : aim.TurnedMoreAtTheMoonDeg != 0.0 ? at.TurnBy(atTheMoonDeg) : aim.Turn[i] });
             }
             return parts;
         }
@@ -191,6 +189,17 @@ namespace Parsek.Reaim
                     LengthSeconds = -longer });
             else
                 waits.Add(new LoopInsert { AtUT = stay.AtUT, Seconds = longer, LapSeconds = stay.IsBesideAStation ? longer : stay.LapSeconds, Holds = !stay.IsLaps });
+        }
+
+        // The wait in the low orbit of what is flown after the stop near home, that stop, and the same of the way there.
+        private static void AddLowOrbitAndStop(TourPlan plan, TourAim aim, List<LoopCut> cuts, List<LoopInsert> waits)
+        {
+            if (aim.WayThere != null)
+                AddLowOrbitAndStop(plan.WayThere.Plan, aim.WayThere.Aim, cuts, waits);
+            if (aim.LowOrbit != null)
+                waits.Add(InThePieceBefore(aim.LowOrbit.ToInsert()));
+            if (aim.WayThere != null)
+                AddTheStop(plan, aim, cuts, waits);
         }
 
         // The stop at a moon near home lasts from when the ship comes there until the way on begins. Docked, it goes round with the
@@ -394,8 +403,18 @@ namespace Parsek.Reaim
             int at = plan.PieceAt(way.startUT);
             TourBody planet = bodies.Find(way.bodyName);
             // Up to the stop at a moon near home the clock is that of the way there.
-            bool isOnTheWayThere = at == 0 && plan.WayThere != null && leavesUT < plan.WayThere.Stay.AtUT;
-            double leavesLiveUT = isOnTheWayThere ? Aim.WayThere.StopUT + plan.WayThere.Piece.PlayedSinceAnchor(leavesUT)
+            TourWayThere there = null;
+            TourWayThere.FlownWay flown = Aim.WayThere, on = null;
+            foreach (TourWayThere stop in plan.WaysThere)
+            {
+                if (at == 0 && leavesUT < stop.Stay.AtUT)
+                {
+                    there = stop;
+                    on = flown;
+                }
+                flown = flown.Aim.WayThere;
+            }
+            double leavesLiveUT = there != null ? on.StopUT + there.Piece.PlayedSinceAnchor(leavesUT)
                 : at >= 0 ? Aim.AnchorUT[at] + plan.Pieces[at].PlayedSinceAnchor(leavesUT) : double.NaN;
             return at >= 0 && plan.PieceAt(leavesUT) == at && plan.Pieces[at].Station == null && planet != null
                 && string.Equals(planet.Parent, plan.Root, StringComparison.Ordinal)
