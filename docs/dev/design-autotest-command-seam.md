@@ -1176,6 +1176,11 @@ forces the KSC resume even on a save that would otherwise fly. Game VALIDITY sti
 the request - a null / incompatible / flight-state-less game is `ERROR msg=load-failed` on
 every route, because a requested scene cannot rescue a save that did not parse.
 
+Do not go BACK in time with `scene=trackstation` in one session: Parsek's Tracking Station map
+vessels are made before stock sets the loaded save's clock, so they are made at the old one, and no
+player can load that way (todo TRACKING-STATION-LOAD-FROM-A-LATER-CLOCK). Load with
+`scene=spacecenter`, then `GoToTrackingStation`.
+
 **Why an argument and not a verb.** Cause C is that scene ENTRY is two-valued; the fix is
 making the ENTRY three-valued. No consumer needs a live transition INTO the tracking
 station - a TRACKSTATION batch spec boots straight there - and boot-route parity with the
