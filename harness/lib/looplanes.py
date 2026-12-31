@@ -305,9 +305,10 @@ def pass_steps(mission, base, short, tag, launch=None, style=WARPED, tree=""):
 
     def to_ship(rec):
         watch.began = rec
-        # A rewatch has only the button of the Recordings table; a launch is left and watched again, as after a jump.
+        # A rewatch has only the button of the Recordings table, dead for a ship the watch went on to by itself (first flight of
+        # mission 29); a launch is left and watched again, as after a jump.
         if not loop:
-            return [step("FarWatch", {"op": "start", "rec": rec, "via": "recordings"}, budget=120)]
+            return [dict(step("FarWatch", {"op": "start", "rec": rec, "via": "recordings"}, budget=120), okWhenWatched=True)]
         return [step("FarWatch", {"op": "stop"}, budget=120), _wait(base, now + SETTLE, 1, slow_budget(SETTLE)),
                 step("FarWatch", {"op": "start", "mode": "follow", "rec": rec}, budget=120)]
 

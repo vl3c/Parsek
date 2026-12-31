@@ -1485,6 +1485,11 @@ the FIRST terminal line (M-A2 crash-recovery rewrites re-emit a byte-equivalent
 line; first-wins matches the seam's own orchestrator contract), and for each
 expected step compare the observed verdict against `expect`. A step whose observed
 verdict does not equal its `expect` marks the driver stage failed at that step.
+One step key widens that: `okWhenWatched = true` on a `FarWatch op=start via=...` step
+also takes the refusal `button-entry-refused:already-watching`, because the ship the
+step asks for is watched then (a watch goes on by itself into the ship's next
+recording). The loop lane tool writes it on the presses of a rewatch. Leave it off
+where the lane has to notice that a watch did not end.
 
 ### Runtime handles: payload capture and `${step.field}` substitution (R10)
 

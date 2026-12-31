@@ -106,6 +106,7 @@ class LoopLaneTests(unittest.TestCase):
         steps = ll.pass_steps(lane().mission, "b", "x", "p")[0]
         self.assertEqual([LANDER, SHIP], [s["args"]["rec"] for s in steps if s["cmd"] == "FarWatch"])
         self.assertEqual({"recordings"}, {s["args"]["via"] for s in steps if s["cmd"] == "FarWatch"})
+        self.assertEqual({True}, {s.get("okWhenWatched") for s in steps if s["cmd"] == "FarWatch"})
 
     def test_no_button_is_pressed_for_a_ship_that_is_docked_to_the_watched_one(self):
         own = [r for r in rows()]
