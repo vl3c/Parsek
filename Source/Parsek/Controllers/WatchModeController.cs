@@ -3787,6 +3787,10 @@ namespace Parsek
                 isLive, supersedes, watchedIdentityGuid);
         }
 
+        /// <summary>Host side of <see cref="GhostPlaybackEngine.WatchesVessel"/>.</summary>
+        internal bool WatchesVessel(string launchGuid)
+            => VesselLaunchIdentity.GuidsPositivelySameIdentity(launchGuid, watchedIdentityGuid);
+
         /// <summary>
         /// Transfers watch mode from the current recording to the next segment.
         /// Preserves camera state (no restore to player vessel) since we're switching between ghosts.

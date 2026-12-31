@@ -321,7 +321,9 @@ namespace Parsek.Tests
                 else if (watched >= 0 && (watchedId == null || at < 0) && looping && !Live(watched) && watchedShip.Unit.StationApproachOf(watched) == null)
                 {
                     // At a dock and an undock the game itself says which recording the ship goes on in.
-                    int branch = GhostPlaybackLogic.FindUnitBranchWatchTarget(watchedShip.Committed[watched], watchedShip.Committed,
+                    LoopStationApproachPlan leaves = GhostPlaybackEngine.StationTheWatchedShipLeaves(watchedShip.Unit, watchedShip.Committed, watched,
+                        guid => VesselLaunchIdentity.GuidsPositivelySameIdentity(guid, watchedGuid));
+                    int branch = leaves != null && head >= leaves.DockedHoldEndUT && Live(leaves.DockedHoldNextIndex) ? leaves.DockedHoldNextIndex : GhostPlaybackLogic.FindUnitBranchWatchTarget(watchedShip.Committed[watched], watchedShip.Committed,
                         RecordingStore.CommittedTrees, Live, null, watchedGuid);
                     if (branch >= 0)
                         (at, via) = (branch, "branch");

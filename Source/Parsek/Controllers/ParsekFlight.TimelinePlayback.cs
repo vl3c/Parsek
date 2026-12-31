@@ -585,10 +585,13 @@ namespace Parsek
         /// real one; those of another flight to that station are. Every ship of one flight is asked as the recorded one.</summary>
         internal static Func<Recording, double, (Vector3d pos, Quaternion rot)?> LiveLaunchMatchedAnchorFor(string focusedRecordingId)
         {
-            uint[] asRecorded = Instance?.cachedLoopUnits?.StationsAsRecordedFor(
-                ShipRowId.Recorded(focusedRecordingId), RecordingStore.CommittedRecordings);
+            uint[] asRecorded = StationsAsRecordedFor(focusedRecordingId);
             return asRecorded == null ? TryResolveLiveLaunchMatchedAnchorPoseForResolver : LiveLaunchMatchedAnchorExcept(asRecorded);
         }
+
+        private static uint[] StationsAsRecordedFor(string focusedRecordingId)
+            => Instance?.cachedLoopUnits?.StationsAsRecordedFor(
+                ShipRowId.Recorded(focusedRecordingId), RecordingStore.CommittedRecordings, Planetarium.GetUniversalTime());
 
         // Its own method: a lambda in the caller would allocate its closure for every ghost and frame, also when none is needed.
         private static Func<Recording, double, (Vector3d pos, Quaternion rot)?> LiveLaunchMatchedAnchorExcept(uint[] asRecorded)
@@ -601,8 +604,7 @@ namespace Parsek
         /// <paramref name="anchor"/>, its real vessel being elsewhere (<see cref="LiveLaunchMatchedAnchorFor"/>).</summary>
         internal static bool IsReadAsRecorded(string focusedRecordingId, Recording anchor)
         {
-            uint[] asRecorded = Instance?.cachedLoopUnits?.StationsAsRecordedFor(
-                ShipRowId.Recorded(focusedRecordingId), RecordingStore.CommittedRecordings);
+            uint[] asRecorded = StationsAsRecordedFor(focusedRecordingId);
             return asRecorded != null && anchor != null && Array.IndexOf(asRecorded, anchor.VesselPersistentId) >= 0;
         }
 
