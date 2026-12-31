@@ -530,9 +530,9 @@ namespace Parsek
             Transform cameraPivot = ReadCameraPivotUnder(entry.ghost.transform);
             Quaternion cameraPivotRotation = cameraPivot != null ? cameraPivot.rotation : Quaternion.identity;
 
-            entry.ghost.transform.position = targetPosition + entry.seamCarryOffset;
             entry.ghost.transform.rotation =
-                host.Positioner.ResolveFinalAttitude(entry, targetPosition, targetRotation);
+                host.Positioner.ResolveFinalAttitude(entry, targetPosition, targetRotation, out Vector3 massShift);
+            entry.ghost.transform.position = targetPosition + entry.seamCarryOffset + massShift;
 
             if (cameraPivot != null)
             {

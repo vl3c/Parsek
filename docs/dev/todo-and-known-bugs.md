@@ -28,13 +28,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: `GhostHullMarker` moves only the transform of the map vessel, each frame after the ghosts are placed, to the middle of the drawn parts, or to the part nearest to it when the middle is empty space (`GhostHullCentre`, 2.5 m). `CoMD` and the orbit driver stay on the orbit, so the map icon, the orbit line and the closest-approach marks do not move. The orbit driver's own writers put the transform back with the offset of the last frame, for the readers that run before that. The same holds for the further ships of a loop, for ghost chains and for the stand-in of a held ship.
 - A hull that is not drawn, or is more than 2 km from the orbit place, leaves the marker on the orbit.
 - Tests: `GhostHullMarkerTests`; in game `TargetMarkerOnHullInGameTest` (lane CN-2, run 2026-12-31_1349: a 23 m station, 1.25 orbits into its coast; the marker inside its hull in 60 of 60 frames, 9.4 m from the root part and 14.6 m from the orbit, the icon on the orbit).
-- Related, open: HULL-ASIDE-IN-MID-COAST.
+- Related: HULL-ASIDE-IN-MID-COAST.
 
-## HULL-ASIDE-IN-MID-COAST: in the middle of a long coast a replayed ship is drawn up to twice its root-to-centre length from its true place [FOUND 2026-12-31 while fixing TARGET-MARKER-BESIDE-THE-HULL; ghosts, visual, low; OPEN]
+## ~~HULL-ASIDE-IN-MID-COAST: in the middle of a long coast a replayed ship is drawn up to twice its root-to-centre length from its true place~~ [FOUND 2026-12-31 while fixing TARGET-MARKER-BESIDE-THE-HULL; ghosts, visual, low; FIXED 2026-12-31, unit tests, SGH-4 and CN-2 flown green]
 
-- `OrbitPointJoin` keeps the gap between the orbit (centre of mass) and the root part as metres along the orbit's axes, taken from the real ship at the two ends of the coast. The real ship held its attitude in space, the drawn one points along its path (owner ruling 2026-12-04), so between the ends the drawn hull hangs from the wrong side of the orbit: 17 m for the reported station (`docs/parsek-ghost-trajectory-rendering-design.md`, "From points to an orbit and back", names the limit).
-- What it changes for a player: the real ship appears that much beside its ghost when it becomes real in mid-coast, and a rendezvous flown on the hull ends that far off. The marker follows the hull.
-- Direction: put the centre of mass of the drawn hull on the orbit (root = orbit place less the drawn rotation times the snapshot's `CoM`), and slide to the recorded points at the two ends of the coast.
+- Cause: `OrbitPointJoin` kept the gap between the orbit (centre of mass) and the root part as metres along the orbit's axes, taken from the real ship at the two ends of the coast. The real ship held its attitude in space, the drawn one points along its path (owner ruling 2026-12-04), so between the ends the drawn hull hung from the wrong side of the orbit: 17 m for the reported station. The turns at both ends of a coast went about the root part too, so the hull swung beside its path.
+- What it changed for a player: a rendezvous flown on the hull ended that far from the ship that becomes real there (Real Spawn, Warp to Real and the spawn itself always used the true place, so nothing could appear inside the player's ship).
+- Fix: a ghost on an orbit is drawn with its centre of mass on that orbit, and turns about it (`GhostMassCentre`). The centre is measured from the recorded points at the ends of the coast, as the way from the point (root part) to the orbit in the root part's own axes (`OrbitPointJoin.TryMassCentre`). At the ends the ship still stands exactly on its points. The turn that goes on after a coast is about the same centre (`GhostAttitudeSeams`).
+- Why not the snapshot's `CoM`: it is as old as the snapshot, up to 19 m off after the fuel of a lift-off. In the 326 coasts of the committed flights with points at both ends, the two ends agree to 1 cm in the middle and to 1.3 m in 95 of 100; where they differ by over 5 m one is taken.
+- Left as it was: coasts more than 100,000 km from the body (the points there lie a small angle beside the orbit, which hides the ship's length), re-aimed launches, a flight without points beside its coast, and the pose of an anchor on rails (a ship recorded beside one is over 2 km from it then).
+- Tests: `GhostMassCentreTests`, `GhostAttitudeSeamsTests.MassCentre_*`; in game `StageBesideProbe` (lane SGH-4, run 2026-12-31_1502: turned by 84 degrees, centre of mass within 0.11 m of its path) and `TargetMarker` (lane CN-2, run 2026-12-31_1507: the 23 m station 1.9 m from its orbit, 14.6 m before).
 
 ## ~~CUT-HELD-FLIGHT-SPAWNS-SECOND-SHIP: a flight from before a rewind, cut in two at its commit, puts a second ship beside the flight that continued it~~ [FOUND 2026-12-30 by reading, proven by a test; rewinds and commit, medium; FIXED 2026-12-30, unit tests]
 
@@ -3021,7 +3024,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## TWO-STATIONS-OF-ONE-MOON: a loop or route to two stations round the same moon misses them by up to 520 km and launches once a year [FOUND 2026-12-24 (todo MOON-TURN); FIXED 2026-12-31 (1.0.7), lanes FFL-188 and FFL-189 green, FFL-192 owed; OPEN: the shapes below; mission loops and supply routes, low]
+## TWO-STATIONS-OF-ONE-MOON: a loop or route to two stations round the same moon misses them by up to 520 km and launches once a year [FOUND 2026-12-24 (todo MOON-TURN); FIXED 2026-12-31 (1.0.7), lanes FFL-188, FFL-189 and FFL-192 green; OPEN: the shapes below; mission loops and supply routes, low]
 
 - What the player saw: a ship that docks with one station round the Mun and then with another there, or lands in between, passed up to 520 km beside them; a route left for the first time after 383 days. Two round Minmus alike.
 - Cause: no launch method can have more in place than one turn and one time bring there, so nothing timed such a flight.
@@ -3039,13 +3042,25 @@ Not timed, or not good:
 - Two Mun stations and then straight to a Kerbin station, with no low orbit on the way, as a loop leave every 4 to 84 days: nothing can wait on the way home. The rules let that coast take up to 5% longer or shorter (`route-and-loop-rules.md` section 6, "Home from the moon"); not built for these flights. Size: M.
 - Two Mun stations, low orbit, and then a Kerbin station tilted by 10 degrees, both Mun stations again, or a Minmus station: still at the recorded places. Two Minmus stations, low orbit, home: every 29 to 234 days, one launch with 57 km at the edge.
 - Two Mun stations and then one round Minmus (519 km beside it), and a second station stretched by 5%: still at the recorded places.
-- From the ground of Duna to two Ike stations, and Kerbin station, moon orbit, second moon, home, as loops; a flight docked at the start to two Mun stations and back (1,971 km); two stations of a moon and then another planet.
+- From the ground of Duna to two Ike stations, and Kerbin station, moon orbit, second moon, home, as loops; two stations of a moon and then another planet.
 - One launch in nine from a Kerbin station to two Mun stations steps by 2.3 km at the undock: the coast aimed at the moon begins there.
 - A low orbit tilted by half a degree or more that lies within some 6 km of the station's own (374 km up, station at 380): where the ship would have to go on for half a lap no circle leads there, and the next time it may go on is 50 to 109 laps later. One launch of 20 then comes 205 days after the one before (1 of 720 random made-up flights).
 - A long stay in a low orbit with a burn into another plane in it (30 laps on each side): laps are left out on one side of the burn only, so a launch comes every 3 days instead of twice a day and the ship still flies the other 30. Before, laps were left out over the burn and the ship jumped by 2 to 8 km (`TourPlan.InOnePlane`).
 - For 0.00001 s at the end of such a wait in an orbit the clock is past the wait and still in the piece before it: a frame that falls into it draws the ship where the wait began (100 km back in one made-up flight). One launch in some 2,000 at 50 frames a second (`TourLaunch.InThePieceBefore`; not new).
 - 13.5 km as the ship leaves the second Mun station after weeks of waiting docked, with the stations pushed meanwhile (to a Kerbin station at 200 km by way of a low orbit at 195).
 - 13.5 km at the edge of the Mun's space as the ship leaves for a Kerbin station (`kerbin-two-mun-stations-kerbin-station`, `mun-station-mun-station-kerbin-station`), under the measure the rules allow.
+
+---
+
+## LOOP-BACK-AT-ITS-START-AND-ON: a loop that starts docked at a station, visits a moon, comes back to that station and goes on to a second one misses the second by up to 1,900 km [FOUND 2026-12-31 with made-up flights, no game; FIXED 2026-12-31 (1.0.7), lane FFL-193 `2026-12-31_1440`; mission loops, medium]
+
+- What the player sees: undock from a Kerbin station, dock with one round the Mun or Minmus, come back to the first and go up to a second one round Kerbin, looped. At every launch the ship comes up to an empty place: the second station is 1,232 to 1,900 km away. The same flight as a supply route met it.
+- Cause: a loop goes on from its first station to the next stop, which here is the dock back at the start (a route is told the station it delivers to). That dock had been read with the start already and was added once more (`MissionLoopUnitBuilder.AddNextStation`), so the stops read were as many as the flight has and the last one was never looked for.
+- Fix: a dock that was read with the start is not added again; the further stops are then read as for a route (`AddFurtherStations`). The ship waits beside the orbit of the first station after its second visit until the other is in place ("Where a wait goes" of `route-and-loop-rules.md`): 1.5 hours to 3 hours in FFL-193.
+- Measured, loops, 20 launches each: every dock and undock in place; from the Mun every 4.0 days (before 3.8), from Minmus every 18.2, a second station tilted by 5 degrees every 4.8, one on a stretched orbit (0.02) every 5.3 and once after 28. A loop of 1.0.6 that is under way at the update finishes its flight as it began it (`TwoStationsOnTheWayTests.TheShipUnderWayAtTheUpdate_FinishesAsItStarted`).
+- Fixed with it, loops and supply routes: with the first station pushed the ship docked with it on its return, but jumped as it left it again, 62 km for a push of 0.3 m/s, 208 km for 1 m/s, by way of Minmus 1,054 km. How early or late the station was at the first undock was used at the second one too, days later (`MissionRelaunchSchedule.TryGetLadderStartStation`). From the return on the ship is drawn beside the station as it stands (`LowOrbitMeeting.StartStationAsItStandsFromUT`). Tests: four in `PushedStationTests`, with pushes before a launch and in the middle of a run, a save and a load.
+- Open: a flight that begins in a low orbit under the first station (100 km, 1.3 laps) and then goes this way, as a loop with that station pushed by 1 m/s, docks 204 m beside it and steps by 763 m (827 m and 3 km for 4 m/s); as a route it does not.
+- Open: with a first station tilted by 5 degrees some launches still miss the second by 1,778 km, as loop and as route alike; and Mun station, Kerbin station, the same Mun station, a second Mun station is timed by nothing (1,590 km, and steps at the edge of the Mun's space).
 
 ---
 
