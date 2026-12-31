@@ -196,6 +196,7 @@ KscActionReconciler                     core
 KspStatePatcher                         core
 LadderLaunch                            cut 1
 LandingAim                              cut 1
+LandingWait                             with LandingWait
 LapsBesideOtherShips                    cut 1
 LaterCoastAim                           core
 LaunchIndex                             cut 4
@@ -716,8 +717,8 @@ WarpToTimeConsumer                      core
 WarpToTimeController                    core
 WatchModeController                     cut 2
 WatchWarpCapController                  cut 2
-WayDown                                 with WayDown
-WayDownCoast                            with WayDown
+WayDown                                 with LandingWait
+WayDownCoast                            with LandingWait
 WayWithTheGround                        cut 1
 WindowPathLaunches                      cut 1
 Work                                    cut 3

@@ -59,7 +59,7 @@ namespace Parsek
                 if (!stop.OnGround && focus.IsSet)
                 {
                     reading = StationNextLock.Read(focus, request.Tree, windows, request.Committed, source);
-                    if (!request.Settings.ReadsStationsAsFlown && reading.HaveCandidate)
+                    if (!request.Settings.ReadsStationsAsFlown && !request.OnlyCompares && reading.HaveCandidate)
                     {
                         read++;
                         StationLockMemo.Remember(StationNextLock.MemoKey(request.Mission.Id, read), reading);
@@ -83,7 +83,8 @@ namespace Parsek
                 if (IsBackAt(trip, i))
                     further.MayWait &= allWait;
             }
-            StationNextLock.Forget(request.Mission, read + 1);
+            if (!request.OnlyCompares)
+                StationNextLock.Forget(request.Mission, read + 1);
             if (stopped != null && first + 1 < trip.Stops.Count)
                 words.Append(" then as recorded: ").Append(stopped);
             if (!further.MayWait)
