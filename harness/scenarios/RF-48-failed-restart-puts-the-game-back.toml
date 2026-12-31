@@ -27,8 +27,8 @@ id = "RF-48-failed-restart-puts-the-game-back"
 # 2 explicit-UT WarpToUT only. 3 the two Re-Flies 25 s each. 4-5 n/a. 6 `none`: deterministic.
 # 7 RF-31's windows. 8-9 owed.
 #
-# STATUS: 2026-12-31_0011 (337 s, on d16c9585) PARSEK-FAIL(expectation): the game came back as it was, only the
-# clock pattern of the mark before the Restart was missed, by 0.02 s (185829.98); widened.
+# STATUS: LIVE-PROVEN 2026-12-31_0023 (332 s, on 74e6e192). Before it, 2026-12-31_0011 PARSEK-FAIL(expectation):
+# the game came back as it was, only the clock pattern of the mark before the Restart was missed, by 0.02 s; widened.
 # =====================================================================================
 tier = "operator"
 description = "A Restart that fails after its load: RF-31's flight on cs-career-mun4 (a CS Flea Probe drops its probe stand, hops and lands, a second one stands on the Runway), but the Re-Fly of the stand starts and is then restarted from the revert dialog, and the restarted one never gets its ship (ReFlyRevert reflyFault=ship-missing). The game comes back at the Space Center as it was at the first click (careerCompare against the save made then, the clock, the open slot), and the same slot then re-flies and merges."
