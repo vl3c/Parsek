@@ -152,8 +152,8 @@ allowedAnomalies = []
 [expectations.careerCompare]
 gating = true
 pairs = [ { reference = "mrw4-ref", candidate = "mrw4-after" } ]
-# MRW-1's flights compared 5 kerbals, 1 vessel and 6 milestones on this host.
-minCompared = { kerbals = 5, vessels = 1, milestones = 6 }
+# MRW-1's flights compare 4 kerbals, 1 vessel and 6 milestones on this host (5 kerbals before PR 4106, see there).
+minCompared = { kerbals = 4, vessels = 1, milestones = 6 }
 
 [expectations.recordings.structure]
 # Report-only until 2026-12-22: the hop's one committed tree.
