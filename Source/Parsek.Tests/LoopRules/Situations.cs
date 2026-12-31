@@ -303,6 +303,8 @@ namespace Parsek.Tests.LoopRules
                             double recorded = undock.UT - audit.Events.Last(e => e.Kind == LoopEventKind.Dock && e.UT < undock.UT).UT, by = ComesByIn(f, undock, dock);
                             most = double.IsNaN(by) ? Lap(f, w) + ComesByAgainIn(f, undock, dock) : Math.Min(LapOf(f, undock), recorded) + by;
                         }
+                        // "Waits at each stop until the next one is in place and at the last one until the window."
+                        most = Math.Max(most, BetweenStopsNearHome(f, audit, w));
                         // "Laps until the landing place has turned under the ship", from a tilted or stretched station.
                         if (undock != null && f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is GroundWaitArrivalAim ground
                             && ground.LeaveUT > w.ReplayUT && ground.LeaveUT <= undock.UT + 1.0)
@@ -426,6 +428,32 @@ namespace Parsek.Tests.LoopRules
             // "Until the moon is in reach and the station round it in place too, at most 20 laps of the moon."
             return dock.Body == undock.Body ? ComesByAgainIn(f, undock, dock)
                 : OrbitWaitArrivalAim.MostLapsForAPlace * ComesRoundIn(f, audit, body);
+        }
+
+        // Section 12, "Several stops near home": where a station of the planet and one or the ground of its moon have to fit, they do
+        // so at least once in this time (Kerbin days of six hours).
+        private const double FitNearHomeSeconds = 150.0 * 21600.0;
+
+        // How long a ship that makes several stops near home and then goes to another planet waits at one of them: until the next is
+        // in place, at the last one from the last time that the way there was. Two stations round the planet are so once in the
+        // time one gains a lap on the other. 0 on any other wait.
+        private static double BetweenStopsNearHome(LoopFlight f, AuditResult audit, AuditWait w)
+        {
+            LoopEvent leaves = audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Edge && !e.Entering && f.World.ParentOf(e.Body) == f.World.Root);
+            if (leaves == null || w.ReplayUT > leaves.UT)
+                return 0.0;
+            List<LoopEvent> stops = audit.Events.Where(e => e.UT < leaves.UT && (e.Kind == LoopEventKind.Dock || e.Kind == LoopEventKind.Landing)).ToList();
+            // A start docked at a station is a stop too.
+            LoopEvent start = audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Undock || e.Kind == LoopEventKind.Liftoff);
+            if (start != null && start.Kind == LoopEventKind.Undock && start.UT < leaves.UT && !stops.Exists(e => e.UT < start.UT))
+                stops.Insert(0, start);
+            int at = stops.FindLastIndex(e => e.UT <= w.ReplayUT + 1.0);
+            if (stops.Count < 2 || at < 0)
+                return 0.0;
+            LoopEvent from = stops[Math.Min(at, stops.Count - 2)], to = stops[Math.Min(at, stops.Count - 2) + 1];
+            if (stops.Exists(e => e.Body != leaves.Body))
+                return stops.Exists(e => e.Body == leaves.Body) ? FitNearHomeSeconds : 0.0;
+            return from.StationPid == to.StationPid || from.StationPid == 0 || to.StationPid == 0 ? 0.0 : ComesByAgainIn(f, from, to);
         }
 
         private static bool TurnsWithItsStations(LoopFlight f) => f.Unit.RelaunchSchedule?.LadderGrid is TurnedStationsLaunch;
