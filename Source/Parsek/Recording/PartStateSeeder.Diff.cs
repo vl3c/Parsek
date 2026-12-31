@@ -23,6 +23,7 @@ namespace Parsek
             clone.extendedDeployables = new HashSet<uint>(source.extendedDeployables ?? new HashSet<uint>());
             clone.brokenDeployables = new HashSet<uint>(source.brokenDeployables ?? new HashSet<uint>());
             clone.activeConverterParts = new HashSet<uint>(source.activeConverterParts ?? new HashSet<uint>());
+            clone.runningConverters = new Dictionary<uint, int>(source.runningConverters ?? new Dictionary<uint, int>());
             clone.damagedWheelParts = new HashSet<uint>(source.damagedWheelParts ?? new HashSet<uint>());
             clone.jetpackDeployedParts = new HashSet<uint>(source.jetpackDeployedParts ?? new HashSet<uint>());
             clone.ragdollParts = new HashSet<uint>(source.ragdollParts ?? new HashSet<uint>());

@@ -106,7 +106,7 @@ namespace Parsek
         ///     [x] CheckRoboticState           - RoboticMotionStarted / RoboticPositionSample / RoboticMotionStopped
         ///                                       (wheel MOTOR spin excluded — derived from ground speed at playback)
         ///     [x] CheckJointTurnState         - the same three events, for docked parts that turn (JointTurn)
-        ///     [x] CheckConverterState         - ConverterActivated / ConverterDeactivated
+        ///     [x] CheckConverterState         - ConverterActivated / ConverterDeactivated / ConvertersChanged
         ///     [x] CheckWheelDamageState       - WheelBroken / WheelRepaired
         ///     [x] CheckModPartModuleState     - the modules of ModPartModuleTable: DeployableExtended / DeployableRetracted,
         ///                                       DeployableBroken, ShroudJettisoned, LightOn / LightOff, ThermalAnimation*,
@@ -213,7 +213,7 @@ namespace Parsek
         private void CheckConverterState(Vessel v, BackgroundVesselState state,
             Recording treeRec, double ut)
         {
-            PartStatePoller.PollConverters(v, state.activeConverterParts, ut, BindPollSink(state, treeRec));
+            PartStatePoller.PollConverters(v, state.activeConverterParts, state.runningConverters, ut, BindPollSink(state, treeRec));
         }
 
         /// <summary>

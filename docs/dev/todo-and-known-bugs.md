@@ -1303,8 +1303,8 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 - Seen in the code: the contract slot forecast after a rewind asked the limit of a committed Mission Control upgrade by its 1..3 tier. With six levels (1, 2, 4, 7, 12, no limit: Career Reimagined) level 5 read as no limit instead of 12, so an accept could take a later flight's slot, and level 4 read 4 instead of 7, so one was refused for nothing.
 - Fix: the committed-future entry carries the level count, and `LimitAfterLevelChange` asks for the exact level (`GetActiveContractsLimit` at that level's fraction). Stock buildings are read as before.
-- The strategy limit of the Administration building has the same fix since STRATEGIA-SUPPORT (`StrategySlotLimits.ForOwnLevel`). Left: the Career window shows the limit of the tier. A committed Rebuild of a building with its own level count is not done again after a rewind (design 10.2).
-- Tests: `ContractSlotReservationTests.OnABuildingWithItsOwnLevels_*`.
+- The strategy limit of the Administration building has the same fix since STRATEGIA-SUPPORT (`StrategySlotLimits.ForOwnLevel`). The hover of the Career rows and the slot counts of the walk ask for the exact level too since 2026-12-31 (`CareerSlotSummary.SlotsAt`; before, the tier's). Left on purpose: a committed Rebuild of such a building is not done again after a rewind, because a level bought while Parsek was uninstalled can be one no row names, and lowering would take it away (`FacilityStatePatcher.ResolveFacilityLevelPatch`).
+- Tests: `ContractSlotReservationTests.OnABuildingWithItsOwnLevels_*`, `CareerSlotSummaryTests.Build_ABuildingWithItsOwnLevels_IsAskedAtTheExactLevel`.
 
 ---
 
@@ -1544,13 +1544,21 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ---
 
+## ~~VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE~~: a look at a base whose drill or ISRU is running is kept as a flight [FILED 2026-12-27 as the limit of VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE; switch segments, low; FIXED 2026-12-31, unit tests, MINE-15 owed]
+
+- Cause: the recorders wrote one on / off pair per part, so on a part with several converters (a drill has three, an ISRU four) another one switched while one ran left no event. The no-change check could not tell, so a visit was always kept, and a resume in place in which one was switched could be dropped.
+- Fix: a new part event `ConvertersChanged` (59, `ConverterSet`) says which converters of a running part run when that changes, from both recorders. The `ConverterActivated` a recording starts with carries the same number, so the check knows that the changes are recorded; a start event without it (an older build) is judged as before. Nothing on the replay changes.
+- Left: a converter that stops by itself (full tank, no power) still keeps the visit, the event does not say who stopped it.
+- Tests: `PromotionPartStateTests.AVisitToARunningDrill_IsANoOp_AndAnotherConverterSwitchedIsKept`, the converter golden of `PartStatePollerCharacterizationTests`, and in the game the cell of lane MINE-15.
+
+---
+
 ## ~~VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE: a look at a station whose lab is running is kept as a flight~~ [FOUND 2026-12-27 in the owner's station route playtest; switch segments, medium; FIXED 2026-12-27, unit tests, no flight]
 
 - Seen: two visits to a station that changed nothing were kept, with `noOp=False reason=part-event:ConverterActivated`.
 - Cause: when a recording starts, the recorder writes one `ConverterActivated` for each converter that is already running (`FlightRecorder.EmitConverterSeedEventsForPromotion`), and `SwitchSegmentNoOpClassifier.IsMeaningfulPartEvent` read it as the player switching the lab on.
 - Fix: a `ConverterActivated` at the segment's own start does not count when its part has exactly one converter (a lab, a fuel cell), like the seed of a jetpack that was already out. A start or a stop after the segment's start counts, and so does a lab payout. A converter that stops by itself (full tank, no power) keeps the visit too: the event does not say who stopped it. `PartStateSeeder.IsPromotionStateEvent` is unchanged.
-- Known limit: a visit to a running drill (three converters) or ISRU (four) is still kept. The recorder writes one event per part, so a change to another converter of a running part leaves nothing but the seed, and the segment has no end snapshot yet to compare with. `SwitchSegmentNoOpClassifier.CountConvertersOnPart` counts them in the segment's start snapshot; an unknown number keeps the visit.
-- Left, as before this fix: a resume in place (`IsNoOpResumeTail`) reads only what comes after the resume, so there a change to another converter of a running drill or ISRU goes unseen and the resume can be dropped.
+- The limit it left (a visit to a running drill or ISRU was always kept, and a resume in place in which another converter of one was switched could be dropped) is fixed 2026-12-31: VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE.
 - Tests: `PromotionPartStateTests` (`AVisitToAStationWithARunningLab_IsANoOp_AndALaterStartIsThePlayers`, `AVisitInWhichARunningConverterStops_IsKept`, `AVisitToARunningPartWithSeveralOrUnknownConverters_IsKept`, `ConvertersOnAPart_AreCountedByPid_ThenByName_InEitherSnapshot`). No lane visits a running lab and leaves; S0.12 is the same visit without one.
 
 ---
@@ -2192,10 +2200,11 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## RETIRED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN: a ship retired at the Space Center still ends the hold of a kerbal flying in a cabin that came off it [FILED 2026-12-30 while fixing TERMINATED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN; crew, low, rare; read from the code, not seen; OPEN]
+## ~~RETIRED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN~~: a ship retired at the Space Center still ends the hold of a kerbal flying in a cabin that came off it [FILED 2026-12-30 while fixing TERMINATED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN; crew, low, rare; read from the code, not seen; FIXED 2026-12-31, unit tests]
 
-- `KerbalsModule.CollectKscRetirementClosures` closes the holds of a retired ship's crew as a recovery does, and the new check (`IsShipHeLeft`) is asked for a termination only.
-- Direction: ask it there too, after checking who a retirement counts as aboard.
+- What happened: a ship that ends its flight on the pad or runway never becomes real, so its crew is free at its end. That also freed a kerbal who had left it in a cabin still flying, so he could be hired out twice.
+- Fix: the check of a termination (`KerbalsModule.IsShipHeLeft`) is asked for a retirement too. A kerbal the retired ship itself has aboard at its end had gone back to it (`RecoveryClosure.AboardRetiredShip`) and is free there, as before.
+- Tests: `TerminatedParentCabinHoldTests` (`TheShipIsRetiredAtKsc_*` red before the fix, `TheRetiredShipHasHimAboard_*`, `TheCabinIsRetiredToo_*`).
 
 ---
 
