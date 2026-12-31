@@ -326,6 +326,9 @@ namespace Parsek
         /// <summary>The middle of the parts shown, ghost-local: where the camera pivot belongs. The
         /// pivot itself runs behind it for half a second on the watched ghost (WatchPivotEase).</summary>
         internal Vector3 cameraPivotCentre;
+        /// <summary>The same middle kept on a part, ghost-local: where the target marker sits. Null until
+        /// the parts were read. Ask <see cref="GhostHullCentre.TryRead(GhostPlaybackState, out Vector3)"/>.</summary>
+        internal Vector3? hullCentre;
         public Transform horizonProxy; // child of cameraPivot; horizon-aligned rotation for locked camera mode
         /// <summary>The successor state that took this state's ghost at a chain seam (todo
         /// SEAM-HANDOVER-NEAR-WATCH). Read only while this state holds no ghost, so the watch, which
@@ -525,6 +528,7 @@ namespace Parsek
             anchorRetiredThisFrame = false;
             positionedThisFrame = false;
             cameraPivot = null;
+            hullCentre = null;
             horizonProxy = null;
             seamGhostTakenBy = null;
             pendingVisualBuild = null;
