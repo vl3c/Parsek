@@ -261,10 +261,22 @@ namespace Parsek.Reaim
                 if (s.bodyName == plan.Root && s.endUT > partsUT && s.startUT < nextUT)
                     on.Add(s);
             on.Sort((a, b) => a.startUT.CompareTo(b.startUT));
-            double end = Math.Min(until, on.Count > 0 ? on[0].endUT : until), apart = Math.Min(end, OutOfSightUT(drift, partsUT));
+            // A launch that leaves out the time they part shows both first where it goes on, on another arc and by another clock.
+            double from = partsUT;
+            if (on.Count > 0 && on[0].startUT > partsUT && on[0].startUT < until && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(on[0], plan.RootMu, out TwoBodyOrbit goesOn))
+            {
+                arc = goesOn;
+                from = on[0].startUT;
+                clock = on[0].aimedClockSeconds;
+            }
+            double end = Math.Min(until, on.Count > 0 ? on[0].endUT : until), apart = Math.Min(end, OutOfSightUT(drift, from));
+            // The arc before a big burn that a launch keeps has none of it, not the first part of one flown in several either.
+            foreach (TourKeptBurn burn in plan.FarBurns)
+                if (burn.UT > from)
+                    apart = Math.Min(apart, Math.Max(from, burn.FromUT));
             arc.Epoch += clock;
             var way = new List<OrbitSegment>();
-            if (!TryDriftOn(plan, arc, drift, clock, partsUT, apart, way, out TwoBodyOrbit stays))
+            if (!TryDriftOn(plan, arc, drift, clock, from, apart, way, out TwoBodyOrbit stays))
                 return;
             // One orbit from there on, whatever the other ship does.
             double since = way[way.Count - 1].startUT;
@@ -281,8 +293,8 @@ namespace Parsek.Reaim
             }
             way.Add(TourLaunch.InRecordedTime(stays, plan.Root, clock, since, until));
             drawn.RemoveAt(drawn.Count - 1);
-            last.endUT = partsUT;
-            if (partsUT > last.startUT)
+            last.endUT = from;
+            if (from > last.startUT)
                 drawn.Add(last);
             drawn.AddRange(way);
         }

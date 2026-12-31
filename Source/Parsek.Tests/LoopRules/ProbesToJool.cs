@@ -130,6 +130,39 @@ namespace Parsek.Tests.LoopRules
             return ForgeWriter.WriteShips(world, pol.Sky, "let-go-late", "let-go-late|" + releaseUT, carrier, new List<ForgedShip> { probe }, new List<ForgedEvent>());
         }
 
+        /// <summary>A carrier that lets the Pol probe go on the way to Jool and stays round the Sun. The probe burns so long after it left, each
+        /// time so much of what still misses Jool. The carrier's last orbit is flown with <paramref name="speed"/> of the speed that leads there.</summary>
+        internal static ForgedFlight LetGoOnTheWay(LoopWorld world, double releaseUT, double speed, params (double After, double Share)[] burns)
+        {
+            ProbesToJool vall = new ProbesToJool(world, "carrier-probe-vall"), pol = new ProbesToJool(world, "carrier-probe-pol");
+            List<Piece> way = vall.WayOf(vall.LetGo[0]).Pieces.Where(x => x.StartUT < releaseUT).ToList(), to = pol.LetGo[0].Pieces;
+            Piece last = way[way.Count - 1];
+            Vector3d leads = last.Conic.Vel(last.StartUT);
+            last.Conic = ForgeConic.FromState(last.Conic.Mu, last.Conic.Pos(last.StartUT), leads * speed, last.StartUT);
+            last.BurnAtStart += leads.magnitude * Math.Abs(1.0 - speed);
+            last.EndUT = releaseUT + 10.0;
+            var carrier = new ForgedShip { Name = "Carrier", Pid = ForgeWriter.ShipPid, Rows = new[] { (way[0].StartUT, last.EndUT) } };
+            carrier.Pieces.AddRange(way);
+            var probe = new ForgedShip { Name = "Probe", Pid = ForgeWriter.ShipPid + 1, Rows = new[] { (releaseUT, to[to.Count - 1].EndUT) } };
+            ForgeConic on = last.Conic;
+            int jool = to.FindIndex(x => x.Body == "Jool");
+            double edge = to[jool].StartUT, since = releaseUT, burned = 0.0;
+            foreach ((double after, double share) in burns)
+            {
+                double burn = releaseUT + after;
+                if (!ForgeSky.TryAim(on.Mu, on.Pos(burn), on.Vel(burn), burn, to[jool - 1].Conic.Pos(edge), edge, 60, true, out ForgeConic aimed))
+                    throw new InvalidOperationException("the burn does not lead to Jool");
+                Vector3d gains = share * (aimed.Vel(burn) - on.Vel(burn));
+                probe.Pieces.Add(Coast("Sun", on, since, burn, burned));
+                on = ForgeConic.FromState(on.Mu, on.Pos(burn), on.Vel(burn) + gains, burn);
+                since = burn;
+                burned = gains.magnitude;
+            }
+            probe.Pieces.Add(Coast("Sun", on, since, edge, burned));
+            probe.Pieces.AddRange(to.Skip(jool));
+            return ForgeWriter.WriteShips(world, pol.Sky, "let-go-on-the-way", "let-go-on-the-way|" + releaseUT + "|" + burns.Length, carrier, new List<ForgedShip> { probe }, new List<ForgedEvent>());
+        }
+
         /// <summary>What a probe flew from the pad on: with the carrier, then by itself.</summary>
         internal ForgedFlight WayOf(ForgedShip probe)
         {

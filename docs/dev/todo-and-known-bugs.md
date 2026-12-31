@@ -2251,7 +2251,9 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - It kept the clock of that moment too. Where the launch leaves laps of the way to Jool out, 100 days later, the carrier jumped by some 7 million km.
 - Fix, drawing alone: `MissionTour.ReadLeft` reads how the two parted, `TourParting.StayBehind` draws the carrier moving away with that and then on one orbit, on the launch's clock up to the next planet. No launch, cut or wait moves.
 - Tests: `ShipsThatPartTests.TheShipLeftByTheOneOfTheLaunch_StaysBehindAsFlown`, `..._IsPushedBackAsRecorded`.
-- Left: past the next planet the clock of the last arc before it is kept, so a wait or a cut there still moves the carrier. The two are far apart by then.
+- Where the launch leaves out the time they part, both begin beside each other where it goes on. A big burn the launch keeps is not taken from the carrier (review).
+- Tests for these: `TheShipLeftInTheLapsALaunchLeavesOut_...`, `TheShipLeftBeforeABigBurnInTwoParts_KeepsItsOrbit`.
+- Left: past the next planet the clock of the last arc before it is kept, so a wait or a cut there still moves the carrier, far from the probe by then. A launch that leaves out everything from the split to that planet still jumps the carrier, by some 3 million km.
 
 ---
 
