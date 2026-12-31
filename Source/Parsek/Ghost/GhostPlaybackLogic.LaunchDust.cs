@@ -202,10 +202,21 @@ namespace Parsek
         /// </summary>
         internal static float ComputeSurfaceFxPushWeight(float remainingLifetime, float startLifetime)
         {
-            if (float.IsNaN(remainingLifetime) || float.IsNaN(startLifetime) || startLifetime <= 0f
-                || remainingLifetime <= 0f)
-                return 0f;
-            return (float)Math.Pow(remainingLifetime / startLifetime, SurfaceFxPushThreshold);
+            if (!(startLifetime > 0f) || !(remainingLifetime > 0f)) return 0f;
+            // The threshold is one half, and a square root costs a fraction of a power.
+            return (float)Math.Sqrt(remainingLifetime / startLifetime);
+        }
+
+        /// <summary>
+        /// The share of a push added up over several frames that a particle gets: stock pushes it on the
+        /// frames it lives through, the one it is born in included, so one born half way gets about half.
+        /// Without this the particles of one push at a low frame rate would start off in a bunch.
+        /// </summary>
+        internal static float ComputeSurfaceFxPushShare(float livedSeconds, float overSeconds, float oneFrame)
+        {
+            if (!(overSeconds > 0f)) return 1f;
+            float share = (livedSeconds + 0.5f * oneFrame) / overSeconds;
+            return share >= 1f ? 1f : share > 0f ? share : 0f;
         }
 
         /// <summary>

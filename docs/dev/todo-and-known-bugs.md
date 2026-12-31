@@ -121,18 +121,20 @@ Suspects left over from the search for ships that vanish. None was flown. What r
 - Fix: the flight scene leaves a hold with a copy for each ship it makes a ghost this way (`ParsekFlightSpawnHost.KeepHoldOfChainShip`), after a revert or not. The revert itself is unchanged: after a revert to the editor the ship stays real until a flight begins.
 - Left: a Re-Fly start loads its scene before it knows which flight it replaces, so a ship only that flight docks to can be kept as a ghost until the next rewind. Not seen, read in the code only.
 
-## MP-GHOST-STEP-GROWS: a ghost costs more later in a flight than at its start [FOUND 2026-12-23 by multiplayer spike S11 as "each ghost costs more when there are many", in single player too; ghosts, frame time, low; HALVED 2026-12-31, lane PP-174 green before and after; the rest OPEN]
+## ~~MP-GHOST-STEP-GROWS: a ghost costs more later in a flight than at its start~~ [FOUND 2026-12-23 by multiplayer spike S11 as "each ghost costs more when there are many", in single player too; ghosts, frame time, low; FIXED 2026-12-31, lane PP-174 green `2026-12-31_0425`]
 
 S11 read 0.26 ms a ghost at 8 ghosts and 0.44 at 64, with other games running. PP-174 times copies of a 73-part ship on a
-quiet PC, one flight on each build (`2026-12-31_0141` at a45449fd69, `2026-12-31_0143` at ff0fd966fd). Median ms per ghost in
+quiet PC, one flight on each build (`2026-12-31_0141` at a45449fd69, `2026-12-31_0143` at ff0fd966fd with the first two
+fixes, `2026-12-31_0425` at c08059fb2a with the launch dust). Median ms per ghost in
 `UpdatePlayback`, in the order they were timed:
 
 | | 8 | 16 | 32 | 64 | 64 in eight engines | 8 of 64 standing | 8 again, alone |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | before | 0.206 | 0.272 | 0.337 | 0.385 | 0.380 | 0.355 | 0.321 |
-| after | 0.076 | 0.120 | 0.163 | 0.200 | 0.195 | 0.206 | 0.200 |
+| first two fixes | 0.076 | 0.120 | 0.163 | 0.200 | 0.195 | 0.206 | 0.200 |
+| launch dust too | 0.040 | 0.040 | 0.044 | 0.053 | 0.054 | 0.061 | 0.056 |
 
-Whole step at 64 ghosts 25.2 to 13.3 ms, the frame 37.6 to 24.6 ms.
+Whole step at 64 ghosts 25.2, 13.3, then 3.9 ms; the frame 37.6, 24.6, then 13.6 ms.
 
 - Removed: `TrackGhostAppearance` walked every renderer of every drawn ghost each frame, read its bounds and threw the
   answer away once the ghost had been shown. It keeps the renderer that proved the ghost visible
@@ -142,7 +144,18 @@ Whole step at 64 ghosts 25.2 to 13.3 ms, the frame 37.6 to 24.6 ms.
 - The growth is real, but it does not come from the number of ghosts: one engine of 64 costs what eight engines of 8 cost,
   and the same 8 ghosts alone at the end of the flight cost what each of the 64 did, 2.6 times their first reading.
   Walking all their renderers (0.110 and 0.118 ms) and moving them cost the same both times, so the PC had not slowed down.
-- Left: what in the step costs more after the first seconds. Not looked for yet.
+- What grew (`2026-12-31_0302`, timers around each phase of the step, a build that was never merged): the launch dust
+  alone, 54 microseconds a ghost at first, 157 two seconds later and 175 at the end; everything else in the step together
+  about 22. Eight new ghosts start at 52 again.
+- Cause: stock pushes the dust along the ground by reading every live particle back from Unity each frame, adding a speed
+  to it and writing it again, and the replay did the same. Stock's prefab holds about 1,500 dust particles for one ship
+  (500 a second, 2 to 4 s each) and 350 in the cloud (30 a second, 8 to 15 s each), so the loop grows for that long.
+- Fix: the pushes are added up and given on every fourth frame (`LaunchDustPush`), on another frame from ghost to ghost;
+  the weight is a square root instead of a power, and one scratch array serves all ghosts instead of 1.3 MB in each.
+- Tried first and red (`2026-12-31_0333`): Unity's own particle force for the push. Stock's prefab uses that force itself.
+- The look (PP-174's third cell, `2026-12-31_0425`): dust and spray pushed this way hold the same particles as under stock's
+  push on every frame, their mean speed and place at most 5.2% of the push off (the dust; the others at most 2.1%).
+- Left as it is: 0.016 ms a ghost still come with time, by its size the same loop, which costs about a third of what it did.
 
 ## ~~WAITING-SHIP-DARK-ON-THE-MAP: after a rewind a station has no icon and no orbit line until a depot docks with it~~ [FOUND 2026-12-30 by the owner; map, Tracking Station and ghosts, medium; FIXED 2026-12-30, unit tests, lanes WSH-5 green `2026-12-31_0002`, WSH-7 green `2026-12-31_0131`]
 
