@@ -104,7 +104,7 @@ namespace Parsek.Tests.LoopRules
                     RecordingTree tree = Load(dir, out ConfigNode mission);
                     Assert.True(double.Parse(state.GetValue("UT"), IC) > tree.Recordings.Values.Max(r => r.EndUT), "the clock is not past the flight");
                     Mission entry = Mission.Load(mission);
-                    Assert.False(entry.LoopPlayback);
+                    Assert.Equal(ForgedSave.IsOldLoop(preset), entry.LoopPlayback);
                     LoopFlight f = LoopFlight.FromStore(world, preset);
                     Assert.Equal(rows, f.Committed.Select(Row).OrderBy(r => r, StringComparer.Ordinal));
                     f = route ? f.AsRoute() : f.Loop(m => m.ExcludedIntervalKeys.UnionWith(entry.ExcludedIntervalKeys));

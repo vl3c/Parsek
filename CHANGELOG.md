@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
+  dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
   part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
@@ -104,8 +106,10 @@ Not released yet.
   (LOOP-LANDING-PAST-MINMUS-JUMPS-AT-ITS-CAPTURE)
 - **A depot you moved is drawn at its recorded place between two visits** of a looped mission, no
   longer missing there. (LOOP-MOVED-DEPOT-HIDES-ITS-GHOST)
-- **At the update from 1.0.6 a looped trip to a planet and back** keeps the second ship it has on
-  its way. (LOOP-TOUR-HAND-OVER-DROPS-COPIES)
+- **At the update from 1.0.6 a looped trip to a planet and back** keeps every ship it has on its
+  way until it is home. (LOOP-TOUR-HAND-OVER-DROPS-COPIES)
+- **A looped trip to a base on another planet and back that lets a probe go** comes home to Kerbin,
+  no longer far beside it. (LOOP-BASE-AND-BACK-WITH-A-PROBE-NOT-A-TOUR)
 - **In looped missions a part a kerbal places stands there at once,** not a minute or two later.
   (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
@@ -250,6 +254,8 @@ Not released yet.
   misses the second one by up to 1,700 km. (LOOP-TWO-STATIONS-NOT-TIMED)
 - **A supply route that docks at two or more stations and ends at a base** leaves far more often,
   meets every stop and no longer jumps. (ROUTE-ENDS-AT-A-BASE-AFTER-TWO-STATIONS)
+- **A looped flight or supply route that lands between two of its stations** meets each station and
+  lands on its place, not up to 2,370 km off. (LOOP-STATIONS-GROUND-STATION)
 - **A supply route that delivers to the ship you sit in, or picks up from it,** no longer starts a
   recording of that ship. (ROUTE-CARGO-STARTS-A-RECORDING)
 - **A looped ship no longer jumps 50 to 145 km after it undocks from a second station** on a

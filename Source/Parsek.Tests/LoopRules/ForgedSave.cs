@@ -32,6 +32,9 @@ namespace Parsek.Tests.LoopRules
         /// <summary><c>forged-old-route-NAME</c>: the save holds a supply route of that flight as 1.0.6 wrote it, its first ship
         /// <see cref="UnderWay"/> of the way along, or with all of its ships under way.</summary>
         internal const string OldRoute = "old-route-";
+        /// <summary><c>forged-old-loop-NAME</c>: the save holds that flight looped since its end by 1.0.6, with every ship 1.0.6 has under way
+        /// at once.</summary>
+        internal const string OldLoop = "old-loop-";
         private const double SecondsAfterTheEnd = 100.0, UnderWay = 0.6;
         // The second part of VesselSnapshotBuilder.FlatProbeLander.
         private const string FlatProbeLanderEngine = "liquidEngineMini.v2";
@@ -68,12 +71,18 @@ namespace Parsek.Tests.LoopRules
 
         internal static bool IsOldRoute(string preset) => preset.StartsWith(Prefix + OldRoute, StringComparison.Ordinal);
 
+        internal static bool IsOldLoop(string preset) => preset.StartsWith(Prefix + OldLoop, StringComparison.Ordinal);
+
+        // The preset of the flight itself.
+        private static string FlightOf(string preset) => IsOldLoop(preset) ? Prefix + preset.Substring(Prefix.Length + OldLoop.Length) : preset;
+
         internal static LoopWorld World(string preset) => IsRescaled(preset) ? RescaledFlights.World(RescaledFlights.SystemOf(RescaledName(preset)))
             : IsMinorPlanets(preset) ? MinorPlanetsTable.World() : IsOuterPlanets(preset) ? OuterPlanetsTable.World() : LoopWorld.Stock();
 
         /// <summary>Forges the flight a preset names, in the world given.</summary>
         internal static ForgedFlight Flight(string preset, LoopWorld world)
         {
+            preset = FlightOf(preset);
             if (IsRescaled(preset))
                 return RescaledFlights.Make(world, RescaledName(preset));
             if (IsMinorPlanets(preset))
@@ -90,7 +99,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         /// <summary>The id of the preset's tree, without making the flight.</summary>
-        internal static string TreeId(string preset) => IsProbesToJool(preset) ? ProbesToJool.TreeId(preset.Substring(Prefix.Length))
+        internal static string TreeId(string preset) => IsOldLoop(preset) ? TreeId(FlightOf(preset)) : IsProbesToJool(preset) ? ProbesToJool.TreeId(preset.Substring(Prefix.Length))
             : ForgeIds.TreeId(ForgedFlights.FromUT, (IsRescaled(preset) ? RescaledFlights.Get(RescaledName(preset)) : IsMinorPlanets(preset)
             ? MinorPlanetsFlights.Get(preset.Substring(MinorPlanetsPrefix.Length)) : IsOuterPlanets(preset)
             ? OuterPlanetsFlights.Get(preset.Substring(OuterPlanetsPrefix.Length)) : IsRetouched(preset)
@@ -112,12 +121,17 @@ namespace Parsek.Tests.LoopRules
                 var tree = new ConfigNode("RECORDING_TREE");
                 f.Tree.Save(tree);
                 Mission entry = f.AsLoopMission();
-                entry.LoopPlayback = false;
-                entry.LoopAnchorUT = entry.LoopTrueWindowsFromUT = double.NaN;
+                double clock = ClockUT(f);
+                if (IsOldLoop(preset))
+                    clock = ShipsOf106UnderWayUT(world, f);
+                else
+                {
+                    entry.LoopPlayback = false;
+                    entry.LoopAnchorUT = entry.LoopTrueWindowsFromUT = double.NaN;
+                }
                 var mission = new ConfigNode("MISSION");
                 entry.Save(mission);
                 ScenarioWriter writer = new ScenarioWriter().AddTree(tree).AddScenarioNode("MISSION", mission);
-                double clock = ClockUT(f);
                 if (IsOldRoute(preset))
                 {
                     var routes = new ConfigNode("PARSEK");
@@ -133,6 +147,24 @@ namespace Parsek.Tests.LoopRules
                 }
             }
             LoopFlight.ResetStores();
+        }
+
+        /// <summary>When 1.0.6 has all ships of the looped flight under way, <see cref="UnderWay"/> of the time they are: whole seconds. Its
+        /// mission is saved with no <c>loopRules107FromUT</c>, as 1.0.6 did.</summary>
+        private static double ShipsOf106UnderWayUT(LoopWorld world, ForgedFlight f)
+        {
+            LoopFlight l = ForgedFlights.Play(world, f, false);
+            if (l.Refusal != null) throw new InvalidOperationException(l.Refusal);
+            if (!MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(l.Mission, l.Trees, l.Committed, 30.0, world.Bodies, l.Mode, l.Faithful, out GhostPlaybackLogic.LoopUnit old, of106: true))
+                throw new InvalidOperationException("1.0.6 has no loop of this flight");
+            double fromUT = GhostPlaybackLogic.NextLoopLaunchUT(old, l.NowUT);
+            if (!GhostPlaybackLogic.TryGetRunUnderWay(old, fromUT + 1.0, out _, out double untilUT))
+                throw new InvalidOperationException("no run of 1.0.6 under way");
+            // The further ships leave one window after the other.
+            int ships = MissionLoopUnitBuilder.PlannedShips(old, out int windows, out int stride);
+            fromUT += (ships - 1) * stride * (old.CadenceSeconds / windows);
+            if (!(fromUT < untilUT)) throw new InvalidOperationException("the ships of 1.0.6 are never all under way");
+            return Math.Floor(fromUT + UnderWay * (untilUT - fromUT));
         }
 
         /// <summary>Writes the route the product makes of the flight, running since the flight's end on the timing of 1.0.6 and
