@@ -285,6 +285,48 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("saveStampStripPids=0"));
         }
 
+        // The kept copy's recording forgets it: memory's later spawn pid names nothing in the save,
+        // so the reconcile clears it and nothing stamps the save's pid again. The player then
+        // recovers (or terminates) the kept lander.
+        [Theory]
+        [InlineData(GameActionType.VesselRecovered)]
+        [InlineData(GameActionType.VesselTerminated)]
+        public void KeptEarlierSpawn_RecoveredOrTerminatedAfterTheRewind_WritesTheRowOfItsFlight(GameActionType type)
+        {
+            KspStatePatcher.SuppressUnityCallsForTesting = true;
+            try
+            {
+                var shape = BuildPlayTestShape(latched: false);
+                Assert.True(VesselNameStore.AddLink(Mun5SaveVesselGuid, Mun5Guid, VesselIdentityLinkKind.Spawn, "spawn"));
+                string sfs = WriteRewindSave();
+
+                PreProcess(sfs);
+                RewindLauncher.ResetAllPlaybackState(RewindContext.RewindHistoricalSpawnKeepRecordingIds);
+                ParsekScenario.ReconcileSpawnStateAfterStrip(
+                    new List<(uint pid, string guid)>
+                    {
+                        (Mun5SaveStamp, Mun5SaveVesselGuid), (Mun6SaveStamp, Mun6SaveVesselGuid)
+                    }, RecordingStore.CommittedRecordings);
+
+                Assert.Contains(Mun5SaveStamp, SavePids(sfs));
+                Assert.Equal(0u, shape.mun5.SpawnedVesselPersistentId);
+
+                double ut = SaveUT + 5000.0;
+                int written = type == GameActionType.VesselRecovered
+                    ? LedgerOrchestrator.OnRealVesselRecovered(ut, Mun5SaveStamp, Mun5SaveVesselGuid, "Mun 5 - SPL")
+                    : LedgerOrchestrator.OnRealVesselTerminated(ut, Mun5SaveStamp, Mun5SaveVesselGuid, "Mun 5 - SPL");
+
+                Assert.Equal(1, written);
+                Assert.Contains(Ledger.Actions, a => a.Type == type && a.RecordingId == Mun5Id && a.UT == ut);
+                Assert.DoesNotContain(Ledger.Actions, a => a.RecordingId == Mun6Id);
+            }
+            finally
+            {
+                LedgerOrchestrator.ResetForTesting();
+                KspStatePatcher.ResetForTesting();
+            }
+        }
+
         [Fact]
         public void SaveStampEqualsMemoryStamp_DecidedByMemoryPassOnly()
         {

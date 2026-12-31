@@ -22,7 +22,7 @@ namespace Parsek
     /// the craft). The recorded-launch arm is
     /// <see cref="VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch"/>; the spawn arm
     /// accepts a GENUINE Parsek spawn only (a KSP-unique spawn pid, which is conclusive on
-    /// its own). An adoption stamp (spawn pid == recorded pid) is the craft-baked pid again
+    /// its own, or the link row that spawn wrote for its fresh launch guid). An adoption stamp (spawn pid == recorded pid) is the craft-baked pid again
     /// and so goes through the positive launch arm.</para>
     /// </summary>
     internal static class CrewRecoveryReservationClose
@@ -30,16 +30,15 @@ namespace Parsek
         /// <summary>
         /// True when the live vessel (<paramref name="livePid"/>, launch guid
         /// <paramref name="liveGuid"/>) is the vessel <paramref name="rec"/> recorded
-        /// (positive launch-guid match) or the vessel Parsek spawned from it (genuine spawn
-        /// pid).
+        /// (positive launch-guid match) or the vessel Parsek spawned from it: by its genuine spawn
+        /// pid, or once a rewind cleared that, by the spawn's link row
+        /// (<see cref="VesselLaunchIdentity.LiveVesselIsPutBackShipOf"/>).
         /// </summary>
         internal static bool IsRecoveredVesselRecording(Recording rec, uint livePid, string liveGuid)
         {
-            if (rec == null || livePid == 0) return false;
-            uint spawnedPid = rec.SpawnedVesselPersistentId;
-            if (spawnedPid != 0 && spawnedPid == livePid && spawnedPid != rec.VesselPersistentId)
-                return true;
-            return VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(rec, livePid, liveGuid);
+            return VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(rec, livePid, liveGuid)
+                || VesselLaunchIdentity.LiveVesselIsPutBackShipOf(
+                    rec, livePid, VesselLaunchIdentity.PutBackFromGuid(liveGuid));
         }
 
         /// <summary>

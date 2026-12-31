@@ -392,6 +392,35 @@ namespace Parsek.Tests
             AssertHoldReleased(f, "covered-by-recording");
         }
 
+        // catches: two ghosts of a ship Parsek had put back (its own pid and launch guid) while a rewind holds it
+        // until its recovery, the held copy's and the one its flight left standing.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void HoldPass_KeptGhostOfThePutBackShipsFlight_ReleasesAsCoveredByRecording(bool linked)
+        {
+            const string copyGuid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", flownGuid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+            HoldFixture f = ShownHold(viaChain: false);
+            f.Snapshot.AddValue("pid", copyGuid);
+            f.Host.reFlyInvokeHolds[HeldPid] = Claim(HeldPid, 500.0, copyGuid);
+            Recording ended = CoveringRecording(HeldPid + 1, 50.0, 150.0, flownGuid);
+            if (linked)
+                VesselNameStore.AddLink(copyGuid, flownGuid, VesselIdentityLinkKind.Spawn, "test");
+            // The other way round: while the held copy is drawn, the flight's ghost is not built beside it.
+            Assert.Equal(linked, f.Host.PlaybackHost.HoldGhostDraws(ended));
+
+            var engine = new GhostPlaybackEngine(null);
+            engine.ghostStates[RecordingStore.CommittedRecordings.ToList().IndexOf(ended)] =
+                new GhostPlaybackState { ghost = ChainPauseCoastTests.FakeLoadedGhost() };
+            f.Host.policy = ContinuationCoastSwitchChildTests.MakePolicy(
+                engine, () => 200.0, () => 0f, () => -1, new List<string>(), () => false);
+            Assert.Equal(linked, f.Host.policy.DrawsShipPastItsEnd(HeldPid, copyGuid, 200.0));
+            if (!linked)
+                return;
+            f.Host.PlaybackHost.UpdateClaimedVesselHoldGhosts(200.0);
+            AssertHoldReleased(f, "covered-by-recording");
+        }
+
         [Fact]
         public void HoldPass_ChainTerminated_ReleasesAsChainInactive()
         {

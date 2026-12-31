@@ -1257,6 +1257,7 @@ GuidLinkRule = "process: dependency-inversion rule installed once by VesselNameS
 SnapshotHydrateRule = "process: dependency-inversion rule installed once by RecordingSidecarStore.EnsureLaunchIdentityHydrateRuleInstalled"
 linkRowsVersion = "process: version counter VesselNameStore moves through NoteLinkRowsChanged whenever the link rows change; caches key on it, never reset"
 JoinedGuidsRule = "process: dependency-inversion rule installed once by VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled"
+putBackGuidRule = "process: dependency-inversion rule installed once by VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled"
 linkRowCount = "process: mirror of VesselNameStore's link row count, written by NoteLinkRowsChanged on every add, load and clear of the rows"
 LaunchGuidText = "process: memo of Guid.ToString(N), a pure function of its key; bounded, emptied when full"
 

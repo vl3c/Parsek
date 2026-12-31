@@ -34,6 +34,7 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
             RecordingStore.ResetForTesting();
             RewindVesselHold.ResetForTesting();
+            VesselNameStore.ResetForTesting();
             GhostPlaybackLogic.ResetForTesting();
             GhostPlaybackLogic.ResetVesselExistsOverride();
             ParsekScenario.ResetInstanceForTesting();
@@ -141,8 +142,13 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("Waiting ship drawn beside another launch of its craft: pid=2710523400 launch=" + LaunchB));
 
             b.buildFailed = false;
-            Assert.True(host.PlaybackHost.HoldGhostDraws(Craft, LaunchB));
-            Assert.False(host.PlaybackHost.HoldGhostDraws(Craft, LaunchC));
+            Recording Flight(uint pid, string launch) => new Recording { VesselPersistentId = pid, RecordedVesselGuid = launch };
+            Assert.True(host.PlaybackHost.HoldGhostDraws(Flight(Craft, LaunchB)));
+            Assert.False(host.PlaybackHost.HoldGhostDraws(Flight(Craft, LaunchC)));
+            // The stand-in is the ship Parsek put back for launch C's flight, which has another number.
+            Assert.False(host.PlaybackHost.HoldGhostDraws(Flight(77u, LaunchC)));
+            Assert.True(VesselNameStore.AddLink(LaunchB, LaunchC, VesselIdentityLinkKind.Spawn, "test"));
+            Assert.True(host.PlaybackHost.HoldGhostDraws(Flight(77u, LaunchC)));
             Assert.True(host.PlaybackHost.ShowsHeldShipOfChainOnMap(
                 new GhostChain { OriginalVesselPid = Craft, LaunchGuid = LaunchB, GhostStartUT = 500 }, 100));
 

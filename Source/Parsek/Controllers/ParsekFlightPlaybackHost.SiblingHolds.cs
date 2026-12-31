@@ -124,6 +124,16 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>Is the ship of this recording drawn as such a sibling, itself or as Parsek put it back?</summary>
+        private bool SiblingHoldDraws(Recording rec)
+        {
+            foreach (var kv in siblingHoldGhosts)
+                if (!kv.Value.buildFailed && VesselLaunchIdentity.HeldShipIsRecordedShip(
+                        rec.VesselPersistentId, rec.RecordedVesselGuid, kv.Value.pid, kv.Value.mapHold?.Entry?.LaunchGuid))
+                    return true;
+            return false;
+        }
+
         private void OfferSiblingHoldsToCommNet(List<GhostCommNetCandidate> candidates, double currentUT)
         {
             foreach (var kv in siblingHoldGhosts)
