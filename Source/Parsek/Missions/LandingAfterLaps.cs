@@ -378,7 +378,10 @@ namespace Parsek
 
         /// <summary>The recorded instant from which what lands is over its recorded ground again: as soon as the
         /// stretch of its way down is found. Pure.</summary>
-        internal double TurnsFromUT => Wait.HoldUT + StretchFromHoldSeconds - StartSlackSeconds;
+        internal double TurnsFromUT => TurnsFromUTOf(Wait);
+
+        /// <summary>The same for any such wait. Pure.</summary>
+        internal static double TurnsFromUTOf(LandingWait wait) => wait.HoldUT + StretchFromHoldSeconds - StartSlackSeconds;
 
         /// <summary>How long after the wait's instant the stretch of a way down begins.</summary>
         internal const double StretchFromHoldSeconds = 0.5 * LandingWait.HoldBeforeEndSeconds;
