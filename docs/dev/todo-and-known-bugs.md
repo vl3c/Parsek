@@ -48,6 +48,27 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: after a time jump, while SAS alone steadies the ship, the RCS firing, the propellant it burns and the orbit it moves are no change (`ParsekFlightPostSwitchAutoRecord.StepJumpSteadying`). It lasts 5 s, longer while the thrusters still fire. It ends at the player's first steering: a turn or a push by key, stick, trim, a changed SAS mode or an autopilot mod, or an open throttle. What fires from then on starts the recording as before. A ship the recorded flight already follows, a kerbal and a ship on the ground are left as they were.
 - Not changed, not seen yet: the same sway right after a load or at the end of time warp, when SAS steadies the ship with RCS and nothing is being recorded.
 
+## KSPWHEEL-PACKS: the part packs whose wheels run on KSPWheel, beside Kerbal Foundries [ASKED by the owner 2026-12-30, go 2026-12-31; recording and ghosts, low; BUILT 2026-12-31, unit tests, lanes PP-181 to PP-184 green; the faults they show are open, below]
+
+- KSPWheel's last release is of 2019, but it runs on KSP 1.12 and living packs need it. Parsek has replayed its wheels since 1.0.6 for a part of any mod (USI-FOUNDRIES-PARTS), but only Kerbal Foundries was flown.
+- Five more packs, read 2026-12-31 from their part configs and sources: REKT 0.4.9.1, Recycled Parts 0.2.5.2, Retro Future 0.3.1, PLANA 1.2.5, Critter Crawler and Retracting Vectoring Engines 1.3.6.2. Of KSPWheel they use what is replayed already, but for one module.
+- That module is `KSPWheelAnimation`: a clip the wheels play while the part stands on them. Critter Crawler's six legs walk with it. Before, they slid over the ground without moving.
+- Fix: `KspWheelSpec.driveClips` reads it, `KspWheelDriveClip` plays it from the recorded path, with the library's own speed rule (the mean speed of all wheels over the base's top speed). Nothing is recorded for it. Folded, folding or broken, the legs stand at the clip's start.
+- Install `modded-wheels`: the five packs and their plugins on modded-restock. Lanes PP-181 (stowed), PP-182 (deployed, then the `UsiParts` cells), PP-183 (motion), PP-184 (effects).
+- Flown 2026-12-31 on one copy (run ids in `docs/dev/autotest-status/2026-12-31-kspwheel-packs.md`). All 18 parts with KSPWheel roll, steer and press right, Critter Crawler's legs walk, and the wheels cost 2.32 us per part and frame (stock wheels 1.89). Of the 964 cases of the four sweeps 845 pass and 12 are small colour or speed warnings.
+- Open, found in the pictures, to fix next:
+  - A part whose own animation stands beside a control surface has its fold neither recorded nor replayed: REKT's fins and winglets (`rektOTAVairFins`, `rektOTAVwingletPort`, `rektOTAVwingletStbd`), Farscape's wings (`MNZFarscapeWingLH`, `MNZFarscapeWingRH`), PLANA's swing wings (`PROXI-SC-SwingWingL`, `PROXI-SC-SwingWingR`) and `PROXI-SC-body`, and SXT's folding wing before them. `FlightRecorder.SkipsStandaloneAnimateGeneric` takes the surface for the animation's own handler. On the real part the surface also stands still while the fold's clip holds it.
+  - `PROXI-DCY-VAC`: the nozzle does not extend in the vacuum mode. `ModuleMultiStateEngine` names its clip in `EngineAnimationName` (`NozzleExtend`), and the ghost looks only for `OpenJet` and `ReverseThrust`.
+  - `RetRCSBlock`, `RetRCSBlockC`: the thruster block stays down in its housing. `AnimatedRCS` (BDAnimationModules) raises it while RCS is on.
+  - `PWR210`, `pwr185p`, `kumoJet`: Firespitter's `FSanimateThrottle` moves the nozzle petals, and holds the glow, with the throttle. The ghost shows the model's rest pose and the glow of the heat clip instead.
+  - `critterCrawler`: the hatch of its engine stays shut on the ghost while the engine burns (`AnimatedEngine` beside a KSPWheel leg).
+  - Small ones not looked into: the parachute cap of `ramp` sits 1% lower, the shrouds of `rektOTAVcore2` with a part under it, the direction of `rfRadialSpike`'s flame at low throttle, the thruster flames of `PROXI-SC-body` start 2 to 3 cm aside, and two parts whose heat or thruster state builds nothing (`MNZFarDrive`, `MNZFarscape`).
+- Not Parsek's: B9 Procedural Wings throws in `SetupMeshReferences` on Retro Future's wings (`rFpWing1`, `rFpSurface`, `rFpCtrlSrf`, `rFpWingtip`), so the real part shows its default shape, and the ghost the same.
+- Not measured: PLANA's parts with `ModuleDepthMask`. The module throws on a part that stands alone, the real one then shows its mask as a white plate, and the sweep's repair knows only ReStock's class (`PartParityDepthMaskRepair`). The ghosts look right.
+- Left out: ROCapsules (needs Realism Overhaul, which the owner left out 2026-12-16), the HL-20 kit (only on SpaceDock), B9 Aerospace Legacy's gear (the pack is not listed for KSP 1.12).
+
+---
+
 ## WARP-TO-REAL-LEFTOVERS: rare ghosts beside the player that Real Spawn Control lists but cannot warp to [FOUND 2026-12-31 by the two reviews of PR 4205, by reading; Real Spawn Control, low]
 
 - A ship that another ship's flight still damages, or takes a kerbal out of, becomes real at that date and not at a recording's end. Its row says `Later` and its Warp is greyed. Fix idea: let the row warp to the date (`GhostPlaybackLogic.DamagedLaterAtUT`, the hold's `FirstClaimUT`).
