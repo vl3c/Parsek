@@ -45,6 +45,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.StationToPlanet, Route, "kerbin-station-minmus-base-duna-station").Meets(),
             Row(Situations.StationToPlanet, Loop, "kerbin-mun-station-mun-ground-duna-orbit").Meets(),
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-station-mun-ground-duna-orbit").Meets(),
+            Row(Situations.StationToPlanet, Loop, "kerbin-mun-backward-station-mun-ground-duna-orbit").Gap(EdgeWaits, Ground(91116), Jump(91104)),
+            Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-backward-station-mun-ground-duna-orbit").Meets(),
         };
     }
 }

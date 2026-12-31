@@ -27,6 +27,8 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-station-minmus-station-duna-orbit", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("N", "Minmus", 30e3), Low("Duna", 100e3)));
             Add("kerbin-station-minmus-base-duna-station", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Low("Minmus", 20e3), Stop.AtBase("G", "Minmus"), Stop.Station("D", "Duna", 100e3)));
             Add("kerbin-mun-station-mun-ground-duna-orbit", Way, () => S(Pad(), Low("Kerbin", 100e3), Stop.Station("M", "Mun", 50e3), Down("Mun"), Low("Mun", 30e3), Low("Duna", 100e3)));
+            // The station goes round against the turn of the Mun: its own turn and that of the ground go opposite ways.
+            Add("kerbin-mun-backward-station-mun-ground-duna-orbit", Way, () => S(Pad(), Low("Kerbin", 100e3), Stop.Station("M", "Mun", 50e3, 175.0), Down("Mun"), Low("Duna", 100e3)));
         }
     }
 }

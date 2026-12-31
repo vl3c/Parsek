@@ -104,6 +104,25 @@ namespace Parsek.Tests.LoopRules
             Assert.True(broken.Count == 0, string.Join("; ", broken) + "\n" + audit.Table());
         }
 
+        // catches: a ship that lets the last time go by when all its stops fit: it then stays docked for 140 days.
+        [Theory]
+        [InlineData("kerbin-station-minmus-station-duna-orbit", 105.0)]
+        [InlineData("kerbin-station-mun-station-duna-orbit", 75.0)]
+        public void ItLeavesTheFirstStation_AtTheLastTimeThatFits(string name, double mostDays)
+        {
+            AuditResult audit = RuleAudit.Run(Play(name), 6);
+            Assert.InRange(audit.LongestWait(WaitWhere.Docked) / DaySeconds, 0.0, mostDays);
+        }
+
+        // catches: a station that goes round against the turn of its moon timed for a turn the other way: the ship undocks up to 496 km beside it.
+        [Fact]
+        public void AStationRoundTheMoonTheOtherWay_IsNotTurnedWithTheGroundBelowIt()
+        {
+            Play("kerbin-mun-backward-station-mun-ground-duna-orbit");
+            Assert.Contains(log, l => l.Contains("tour=Kerbin+stands@Mun"));
+            Assert.DoesNotContain(log, l => l.Contains("docked@Mun"));
+        }
+
         // catches: a landing turned with the tilted station that the ship left before it: 3.9 km beside its place on the Mun.
         [Fact]
         public void ALandingAfterAStationOfTheSameMoon_IsOnItsPlace()

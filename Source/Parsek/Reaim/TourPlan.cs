@@ -895,6 +895,9 @@ namespace Parsek.Reaim
             // From a tilted station down to the ground of its moon: the landing is exact, and that comes round about the pole.
             if (before != null && there.Count > 0)
             {
+                // One that goes round against the pole about an axis of its own is not where that turn has it.
+                if (piece.Ties.Exists(tie => tie.Station != null && tie.Station.Axis.HasValue && tie.Station.Axis.Value.z < 0.0))
+                    return null;
                 piece.MoonAxis = null;
                 piece.MoonOfTheAxis = null;
             }
