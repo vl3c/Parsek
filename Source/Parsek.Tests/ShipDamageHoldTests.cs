@@ -415,6 +415,41 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("Damaged ship stands, its recording's end spawn is settled: rec=rec-rover"));
         }
 
+        // A kerbal was picked up from the ship, it was hit, and a tug docks to it later and is lost with it. At the
+        // hit the hold becomes the tug's: the ship stays out of the world, so its end spawn may not bring it either.
+        [Fact]
+        public void HeldOnForALaterDock_TheEndSpawnDoesNotBringTheShip()
+        {
+            Recording ship = Commit();
+            Hit(HitUT, Tank);
+            Hold(new ReFlyHoldEntry
+            {
+                Pid = ShipPid, LaunchGuid = ShipGuid, FirstClaimUT = HitUT, RecordingId = ShipRec,
+                Evidence = ReFlyInvokeHold.EvidenceRescue, LaterDamage = true,
+            });
+            int spawns = 0;
+            RewindVesselHold.RunRescuePodReleasePass(HitUT, false, null, new List<(uint pid, string guid)>(), null,
+                (hold, leftOut) => { spawns++; return ShipPid; }, null, hold => true, null, null,
+                hold => new ReFlyHoldEntry
+                {
+                    Pid = ShipPid, LaunchGuid = ShipGuid, FirstClaimUT = 600, RecordingId = "rec-tug",
+                    Evidence = ReFlyInvokeHold.EvidenceChanges,
+                });
+
+            Assert.Equal(0, spawns);
+            Assert.Equal("rec-tug", Assert.Single(RewindVesselHold.Holds).Entry.RecordingId);
+            foreach (double ut in new[] { HitUT, HitUT + 50, 700 })
+                Assert.Equal((false, GhostPlaybackLogic.HeldForDamageSpawnReason), EndSpawn(ship, ut));
+
+            // Another launch of the same craft, or no hit at all: such a hold says nothing about this end spawn.
+            RewindVesselHold.Holds[0].Entry.LaunchGuid = PutBackGuid;
+            Assert.True(EndSpawn(ship, 700).needsSpawn);
+            RewindVesselHold.Holds[0].Entry.LaunchGuid = ShipGuid;
+            Ledger.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            Assert.True(EndSpawn(ship, 700).needsSpawn);
+        }
+
         // From the moment the hold is gone only the recording's claim keeps its end spawn off.
         [Fact]
         public void TheRecordingKnowsItsShip_BeforeTheHoldGoes()

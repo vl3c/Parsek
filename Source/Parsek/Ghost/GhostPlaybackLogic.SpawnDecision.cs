@@ -374,8 +374,17 @@ namespace Parsek
                 reason = HeldForDamageSpawnReason;
                 return true;
             }
-            if (!(nowUT < DamagedLaterAtUT(rec)))
+            double hitUT = DamagedLaterAtUT(rec);
+            if (double.IsNaN(hitUT))
                 return false;
+            // Past the hit the ship can still be held, for a later flight that docks to it and is lost with it.
+            if (!(nowUT < hitUT))
+            {
+                if (!RewindVesselHold.HoldsShipOf(rec))
+                    return false;
+                reason = HeldForDamageSpawnReason;
+                return true;
+            }
             reason = DamagedLaterSpawnReason;
             return true;
         }
