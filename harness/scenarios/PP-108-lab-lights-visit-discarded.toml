@@ -13,7 +13,7 @@ id = "PP-108-lab-lights-visit-discarded"
 #
 # THE BATCH at the end (category LightOnlyClips, 2026-12-31) reads every clip of every installed part:
 # stock bays and the shielded docking port move, the mod's four labs only light, and no clip that
-# poses a replay reads as a lamp. It has not flown yet.
+# poses a replay reads as a lamp. Green 2026-12-31 (`2026-12-31_1525`): 87 clips, 8 of them lamps.
 #
 # HOST. `eva2-lko-spectrometer` (harness/tools/build_eva2_lko_spectrometer.py): S0.12's orbiting
 # Kerbal X Probe (pid 2614652043, no crew, in no tree) with a Spectrometron, saved while its lights
