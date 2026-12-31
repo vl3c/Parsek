@@ -743,7 +743,7 @@ namespace Parsek
             for (int i = 0; i < committed.Count; i++)
                 if (committed[i] != null && !memberIndices.Contains(i)
                     && (memberIndices.Contains(committed[i].LoopSyncParentIdx)
-                        || (committed[i].IsDebris && committed[i].ParentAnchorRecordingId != null
+                        || (committed[i].IsDebris && !committed[i].UndockedHalf && committed[i].ParentAnchorRecordingId != null
                             && members.Contains(ShipRowId.Of(
                                 committed[i].ParentAnchorRecordingId, ShipRowId.ShipOf(committed[i].RecordingId))))))
                     drawn.Add(i);

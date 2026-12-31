@@ -123,7 +123,9 @@ namespace Parsek
                     leftover: places.IsLoop(slot) || places.Flights[slot].IsDrawnOnAt(now));
                 seams = new RivalSeams(places.Flights, places.ShipOf, RecordingSidecarStore.ConfigNodesEquivalent);
                 engine.ResolveSeamHandoverPair = seams.PairOf;
-                engine.ResolvePartsCarriedOn = new RivalBreakups(places.Flights, places.ShipOf).PartsCarriedOn;
+                var breakups = new RivalBreakups(places.Flights, places.ShipOf);
+                engine.ResolvePartsCarriedOn = breakups.PartsCarriedOn;
+                engine.ResolvePartsOfNextShips = breakups.PartsOfNextShips;
                 hasGhost = slot => engine.TryGetGhostState(slot, out GhostPlaybackState state) && state != null;
                 policy = new RivalPlaybackPolicy(engine);
                 map = new RivalMapPresence(places.Flights, styles, isShown);

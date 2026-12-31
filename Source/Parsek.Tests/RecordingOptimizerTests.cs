@@ -3092,11 +3092,13 @@ namespace Parsek.Tests
             var rec = MakeRecordingWithSections(17000, 17030, 17060,
                 SegmentEnvironment.ExoBallistic, SegmentEnvironment.Atmospheric);
             rec.IsDebris = true;
+            rec.UndockedHalf = true;
 
             var second = RecordingOptimizer.SplitAtSection(rec, 1);
 
             Assert.True(rec.IsDebris);
             Assert.True(second.IsDebris);
+            Assert.True(second.UndockedHalf);
         }
 
         [Fact]

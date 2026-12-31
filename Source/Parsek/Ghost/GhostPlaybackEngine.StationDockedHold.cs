@@ -60,8 +60,7 @@ namespace Parsek
                 LogDockedHoldRefusal(i, traj, unit, plan, rt, ctx.currentUT, unitCycle, loopUT, decision);
                 return false;
             }
-            unit.Launches.TryGetActiveStationLeftover(
-                ctx.currentUT, plan.LaterDock, out long launch, out double leftover);
+            GhostPlaybackLogic.TryGetStationLeftover(unit, plan, ctx.currentUT, out long launch, out double leftover);
             if (plan.IsStartDock)
                 leftover = 0.0;
             double launchUT = unit.Launches.LaunchUT(launch);

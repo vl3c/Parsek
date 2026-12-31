@@ -119,7 +119,12 @@ namespace Parsek
 
         /// <summary>This wait, with passes later than <paramref name="seconds"/> not looked at. Pure.</summary>
         internal LandingWait NoLongerThan(double seconds)
-            => new LandingWait(orbit, HoldUT, place, course, turnRate, shipRate, Math.Min(seconds, LongestSeconds), MaxGapMeters, BodyName);
+            => new LandingWait(orbit, HoldUT, place, course, turnRate, shipRate, Math.Min(seconds, LongestSeconds), MaxGapMeters, BodyName) { WayDown = WayDown };
+
+        /// <summary>The way down after it; null where the first pass within the limits is taken, whatever follows. With it the ship
+        /// goes round for up to one turn of the body more, to a pass from which a coast leads onto its recorded path
+        /// (<see cref="WayDownCoast.Joins"/>): from the first one it would step over to it.</summary>
+        internal WayDownCoast WayDown { get; set; }
 
         /// <summary>How long a launch may have to wait: the longest first pass over changed laps that leave the ground
         /// anywhere round the body, and one pass more for those between the ones tried. Pure.</summary>
@@ -176,6 +181,7 @@ namespace Parsek
             if (leastSeconds > first)
                 first += Math.Max(0.0, Math.Floor((leastSeconds - first) / between)) * between;
             double longest = LongestSeconds, leastOver = double.PositiveInfinity;
+            bool fits = false;
             for (double guess = first; guess <= longest; guess += between)
             {
                 double wait = SettlePass(turned, guess, out double gap, out double turnDegrees);
@@ -183,10 +189,20 @@ namespace Parsek
                     continue;
                 if (gap <= MaxGapMeters && turnDegrees <= MaxTurnDegrees)
                 {
-                    waitSeconds = wait;
-                    gapMeters = gap;
-                    return true;
+                    bool joins = WayDown == null || WayDown.Joins(wait, turned / turnRate + wait);
+                    if (joins || !fits)
+                    {
+                        waitSeconds = wait;
+                        gapMeters = gap;
+                    }
+                    if (joins)
+                        return true;
+                    if (!fits)
+                        longest = Math.Min(longest, wait + TwoPi / Math.Abs(turnRate));
+                    fits = true;
                 }
+                if (fits)
+                    continue;
                 double over = Math.Max(gap / MaxGapMeters, turnDegrees / MaxTurnDegrees);
                 if (over < leastOver)
                 {
@@ -195,7 +211,7 @@ namespace Parsek
                     waitSeconds = wait;
                 }
             }
-            return false;
+            return fits;
         }
 
         // The instant near `wait` at which ship and place are closest, with how far apart they and their

@@ -29,6 +29,13 @@ namespace Parsek
         // True if vessel has no controller parts (debris). Minimal recording only.
         public bool IsDebris;
 
+        // The half with no command part and no kerbal that a docking port of the recorded ship let go
+        // (ParsekFlightSplitBrancher.RecordUndockedHalf). Such an undock is no Undock branch of the ship's
+        // recording, so supply routes and loops go on reading that flight as if the half had never been
+        // recorded: it rides no loop, ends no docked stay and leaves the station a foreign one.
+        // Only ever set together with IsDebris. Saved as the optional key undockedHalf, written only when true.
+        public bool UndockedHalf;
+
         // Set on parent-anchored recordings to the parent recording's id; null when
         // the recording has no parent anchor. Stamped on debris, on
         // controlled-decoupled children, and on any other parent-anchored recording.
@@ -1596,6 +1603,7 @@ namespace Parsek
                 Controllers = new List<ControllerInfo>(source.Controllers);
             ToolUses = source.ToolUses != null ? new List<ToolUse>(source.ToolUses) : null;
             IsDebris = source.IsDebris;
+            UndockedHalf = source.UndockedHalf;
             // Propagate the parent-anchor contract alongside IsDebris.
             // Without this, every cloned parent-anchored recording would silently
             // lose the contract — see plan §"`IsDebris` propagation surface" site #4.

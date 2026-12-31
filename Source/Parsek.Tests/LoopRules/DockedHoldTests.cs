@@ -52,8 +52,8 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [InlineData("station-stay-recorded", true, 0, 1969)]            // 9,799 s when recorded
         [InlineData("station-trio-recorded", true, 1, 1970)]            // 5,884 s
-        [InlineData("kerbin-ground-two-stations", true, 0, 600)]
-        [InlineData("kerbin-ground-two-stations", true, 1, 7115)]       // 600 s, then docked until the next station lines up
+        [InlineData("kerbin-ground-two-stations", true, 0, 1966)]       // 600 s, then docked until the next station lines up
+        [InlineData("kerbin-ground-two-stations", true, 1, 917)]
         [InlineData("kerbin-three-stations", true, 0, 1901)]
         [InlineData("kerbin-station-and-back", true, 1, 600)]
         [InlineData("kerbin-station-long-stay", true, 1, 5363)]         // 60 hours

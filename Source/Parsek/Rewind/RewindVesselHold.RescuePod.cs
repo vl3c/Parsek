@@ -273,7 +273,10 @@ namespace Parsek
         /// adjustment is pending (the clock is not yet the landing world's); a pod the loaded
         /// world already holds (<paramref name="world"/>, <see cref="IsHeldVesselInWorld"/>) is
         /// not spawned again; the derelict leaves out only the kerbals a committed rescue picked
-        /// up at or before <paramref name="nowUT"/> (<see cref="CollectRescuedByUT"/>).
+        /// up at or before <paramref name="nowUT"/> (<see cref="CollectRescuedByUT"/>); a pod that
+        /// another committed mission still uses (<paramref name="nextUseOf"/>: a dock, a board, a chain, a
+        /// recovery) or takes another kerbal out of stays held (<see cref="HoldForLaterUses"/>), and
+        /// <paramref name="heldForNextUse"/> tells the scene.
         /// </summary>
         internal static int RunRescuePodReleasePass(
             double nowUT,
@@ -284,12 +287,115 @@ namespace Parsek
             Func<Hold, HashSet<string>, uint> spawn,
             Func<Hold, bool> waitsForParts = null,
             Func<Hold, bool> isDamagedShip = null,
-            Action<Hold, uint> onStands = null)
+            Action<Hold, uint> onStands = null,
+            Action<Hold, HashSet<string>> heldForNextUse = null,
+            Func<Hold, ReFlyHoldEntry> nextUseOf = null)
         {
             if (rewindPending || !HasDueRescuePod(Holds, nowUT)) return 0;
             HashSet<string> rescued = CollectRescuedByUT(ledgerActions, nowUT);
+            HoldForLaterUses(nowUT, ledgerActions, rescued, world, isDamagedShip, heldForNextUse, nextUseOf);
             return ReleaseDueRescuePods(nowUT, rescued.Contains, prepare, spawn,
                 hold => IsHeldVesselInWorld(hold?.Entry, world), waitsForParts, isDamagedShip, onStands);
+        }
+
+        /// <summary>
+        /// A due pod that a later committed mission takes another kerbal out of stays held until that
+        /// pickup: released now it would stand in the world with him aboard, free to be flown or rescued
+        /// before the flight that does it. The hold becomes the later pickup's (its UT and recording, so
+        /// a save, a rewind and the hold ghost follow it), and its copy loses the kerbals already picked
+        /// up. A hold for later damage keeps the ship's own recording, which tells what it is
+        /// (<see cref="IsDamageHoldOf"/>). When a committed flight uses the ship itself first or at the same
+        /// time (<paramref name="nextUseOf"/>: it docks to it, boards it, flies it or recovers it), the hold
+        /// becomes that use's: it is no pickup hold any more, so it is never released, and that flight brings
+        /// the ship back or takes it away. Released as well, the ship would stand there twice.
+        /// A pod the world already has is left to the release. Returns how many wait.
+        /// </summary>
+        private static int HoldForLaterUses(
+            double nowUT, IReadOnlyList<GameAction> ledgerActions, HashSet<string> rescued,
+            IReadOnlyList<(uint pid, string guid)> world, Func<Hold, bool> isDamagedShip,
+            Action<Hold, HashSet<string>> heldForNextUse, Func<Hold, ReFlyHoldEntry> nextUseOf)
+        {
+            int waiting = 0;
+            foreach (Hold hold in Holds)
+            {
+                if (!IsRescuePodDue(hold, nowUT) || IsHeldVesselInWorld(hold.Entry, world)) continue;
+                GameAction next = FindNextPickup(hold.Snapshot, ledgerActions, rescued, nowUT);
+                ReFlyHoldEntry use = ReadNextUse(hold, nextUseOf);
+                bool usedItself = use != null && (next == null || use.FirstClaimUT <= next.UT);
+                if (next == null && !usedItself) continue;
+                double pickupUT = hold.Entry.FirstClaimUT;
+                bool damaged = isDamagedShip != null && isDamagedShip(hold);
+                HashSet<string> gone = CollectRescuedCrew(hold.Snapshot, rescued.Contains);
+                VesselSnapshotOps.RemoveSpecificCrewFromSnapshot(hold.Snapshot, gone);
+                string goneText = gone.Count > 0 ? string.Join(",", new List<string>(gone).ToArray()) : "(none)";
+                waiting++;
+                if (usedItself)
+                {
+                    hold.Entry.FirstClaimUT = use.FirstClaimUT;
+                    hold.Entry.RecordingId = use.RecordingId;
+                    hold.Entry.Evidence = use.Evidence;
+                    hold.Entry.FlyingRecordingIds = new List<string>(use.FlyingRecordingIds);
+                    heldForNextUse?.Invoke(hold, gone);
+                    ParsekLog.Info(RewindVesselHold.Tag, string.Format(ic,
+                        "{0} left to the flight that uses it next: '{1}' pid={2} {3}={4:F1} nowUT={5:F1} crewTakenOut={6} " +
+                        "nextUseUT={7:F1} evidence={8} recording={9}",
+                        damaged ? "Damaged ship" : "Rescue pod", hold.VesselName ?? "(unnamed)", hold.Entry.Pid,
+                        damaged ? "hitUT" : "pickupUT", pickupUT, nowUT, goneText,
+                        use.FirstClaimUT, use.Evidence, use.RecordingId ?? "(none)"));
+                    continue;
+                }
+                hold.Entry.FirstClaimUT = next.UT;
+                if (!damaged) hold.Entry.RecordingId = next.RecordingId;
+                heldForNextUse?.Invoke(hold, gone);
+                ParsekLog.Info(RewindVesselHold.Tag, string.Format(ic,
+                    "Rescue pod held for its next pickup: '{0}' pid={1} pickupUT={2:F1} nowUT={3:F1} crewTakenOut={4} " +
+                    "nextPickupUT={5:F1} nextKerbal={6} recording={7}",
+                    hold.VesselName ?? "(unnamed)", hold.Entry.Pid, pickupUT, nowUT,
+                    goneText, next.UT, next.KerbalName, next.RecordingId));
+            }
+            return waiting;
+        }
+
+        // The next committed use of the held ship other than a pickup out of it; null when there is none, or
+        // the read failed (asked again every frame it would throw every frame).
+        private static ReFlyHoldEntry ReadNextUse(Hold hold, Func<Hold, ReFlyHoldEntry> nextUseOf)
+        {
+            if (nextUseOf == null) return null;
+            try
+            {
+                ReFlyHoldEntry use = nextUseOf(hold);
+                return use == null || string.Equals(use.Evidence, ReFlyInvokeHold.EvidenceRescue, StringComparison.Ordinal)
+                    ? null : use;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(RewindVesselHold.Tag, string.Format(ic,
+                    "Next use of the held ship pid={0} could not be read, only its pickups count: {1}: {2}",
+                    hold.Entry.Pid, ex.GetType().Name, ex.Message));
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Pure: the earliest <see cref="GameActionType.KerbalRescue"/> row after <paramref name="nowUT"/> of
+        /// a recording that takes a kerbal seated in <paramref name="snapshot"/> and not yet
+        /// <paramref name="rescued"/>; null when nobody aboard is picked up later.
+        /// </summary>
+        internal static GameAction FindNextPickup(
+            ConfigNode snapshot, IReadOnlyList<GameAction> ledgerActions, HashSet<string> rescued, double nowUT)
+        {
+            GameAction next = null;
+            if (ledgerActions == null) return null;
+            HashSet<string> aboard = CollectRescuedCrew(snapshot, name => !rescued.Contains(name));
+            for (int i = 0; aboard.Count > 0 && i < ledgerActions.Count; i++)
+            {
+                GameAction a = ledgerActions[i];
+                if (a != null && a.Type == GameActionType.KerbalRescue && a.UT > nowUT
+                    && !string.IsNullOrEmpty(a.RecordingId) && !string.IsNullOrEmpty(a.KerbalName)
+                    && aboard.Contains(a.KerbalName) && (next == null || a.UT < next.UT))
+                    next = a;
+            }
+            return next;
         }
 
         /// <summary>
@@ -347,15 +453,25 @@ namespace Parsek
         /// place, so whether its pod is still owed describes the world of the save, not memory:
         /// memory's rescue holds are replaced by the loaded node's (<paramref name="saved"/>).
         /// A revert to a launch made before the release gets its hold back (the launch save
-        /// lacks the pod), and a save written after the release keeps none.
+        /// lacks the pod), and a save written after the release keeps none. The same for a pod memory has
+        /// since left to the flight that uses it next (<see cref="HoldForLaterUses"/>): a save that still
+        /// waits for an earlier pickup out of it has everybody aboard, so its hold wins.
         /// </summary>
         internal static List<Hold> MergeRescueHoldsFromSave(IReadOnlyList<Hold> memory, IList<Hold> saved)
         {
             var result = new List<Hold>();
             var pids = new HashSet<uint>();
+            bool SaveWaitsForAnEarlierPickup(Hold m)
+            {
+                for (int i = 0; saved != null && i < saved.Count; i++)
+                    if (IsRescueHold(saved[i]) && saved[i].Entry.Pid == m.Entry.Pid
+                        && saved[i].Entry.FirstClaimUT < m.Entry.FirstClaimUT) return true;
+                return false;
+            }
             if (memory != null)
                 for (int i = 0; i < memory.Count; i++)
-                    if (memory[i]?.Entry != null && !IsRescueHold(memory[i]) && pids.Add(memory[i].Entry.Pid))
+                    if (memory[i]?.Entry != null && !IsRescueHold(memory[i])
+                        && !SaveWaitsForAnEarlierPickup(memory[i]) && pids.Add(memory[i].Entry.Pid))
                         result.Add(memory[i]);
             if (saved != null)
                 for (int i = 0; i < saved.Count; i++)
@@ -367,7 +483,9 @@ namespace Parsek
         /// <summary>
         /// Pure: the rescue pickup holds a load that drops or recomputes the holds (a plain
         /// rewind, a Re-Fly start, a Discard Re-fly) carries over: memory's and the loaded
-        /// node's (memory first, one per pid) whose pickup comes after <paramref name="landingUT"/>
+        /// node's (one per pid, the earliest pickup: memory's hold moves on to a later pickup when the
+        /// first one is due, <see cref="HoldForLaterUses"/>, and the landed world still owes that one;
+        /// both while <paramref name="landingUT"/> is not known) whose pickup comes after <paramref name="landingUT"/>
         /// (every one when it is unusable) and whose pod <paramref name="world"/> (when given)
         /// lacks. The landed world may lack the pod because an earlier
         /// rewind held it (a rewind point or launch written while it was held), so a recompute
@@ -379,23 +497,57 @@ namespace Parsek
             IReadOnlyList<(uint pid, string guid)> world = null)
         {
             var result = new List<Hold>();
-            var pids = new HashSet<uint>();
-            if (memory != null)
-                for (int i = 0; i < memory.Count; i++)
-                    if (IsCarriedRescueHold(memory[i], landingUT, world) && pids.Add(memory[i].Entry.Pid))
-                        result.Add(memory[i]);
-            if (saved != null)
-                for (int i = 0; i < saved.Count; i++)
-                    if (IsCarriedRescueHold(saved[i], landingUT, world) && pids.Add(saved[i].Entry.Pid))
-                        result.Add(saved[i]);
+            bool landingKnown = !double.IsNaN(landingUT) && !double.IsInfinity(landingUT);
+            foreach (IEnumerable<Hold> holds in new[] { memory, (IEnumerable<Hold>)saved })
+            {
+                if (holds == null) continue;
+                foreach (Hold h in holds)
+                    if (IsCarriedRescueHold(h, landingUT, world)
+                        && (landingKnown || !result.Exists(r => r.Entry.Pid == h.Entry.Pid && r.Entry.FirstClaimUT == h.Entry.FirstClaimUT)))
+                    {
+                        KeepTheEarlierHeldAt(h, saved);
+                        AddEarliest(result, h, replace: landingKnown);
+                    }
+            }
             return result;
+        }
+
+        // One hold per pid, the earliest pickup; both are kept without <paramref name="replace"/>.
+        private static bool AddEarliest(List<Hold> result, Hold hold, bool replace)
+        {
+            int at = replace ? result.FindIndex(r => r.Entry.Pid == hold.Entry.Pid) : -1;
+            if (at < 0)
+            {
+                result.Add(hold);
+                return true;
+            }
+            if (hold.Entry.FirstClaimUT < result[at].Entry.FirstClaimUT)
+                result[at] = hold;
+            return false;
+        }
+
+        /// <summary>
+        /// The session's hold of a pod can be newer than the landed save's own of the same pod, which
+        /// proves that the pod existed earlier (<see cref="Hold.HeldAtUT"/>). Returns whether it moved.
+        /// </summary>
+        private static bool KeepTheEarlierHeldAt(Hold hold, IList<Hold> landed)
+        {
+            bool moved = false;
+            for (int i = 0; landed != null && i < landed.Count; i++)
+                if (IsRescueHold(hold) && IsRescueHold(landed[i]) && IsSameShip(hold, landed[i])
+                    && landed[i].HeldAtUT < hold.HeldAtUT)
+                {
+                    hold.HeldAtUT = landed[i].HeldAtUT;
+                    moved = true;
+                }
+            return moved;
         }
 
         /// <summary>
         /// Pure: <paramref name="computed"/> (the holds a recompute found in the landed world)
         /// plus every <paramref name="carried"/> rescue hold whose pickup comes after
         /// <paramref name="landingUT"/>, whose pod <paramref name="world"/> lacks and whose pid
-        /// the recompute did not hold.
+        /// the recompute did not hold; of two for one pid the earlier pickup.
         /// </summary>
         internal static List<Hold> MergeCarriedRescueHolds(
             IReadOnlyList<Hold> computed, IReadOnlyList<Hold> carried, double landingUT,
@@ -411,13 +563,13 @@ namespace Parsek
                         result.Add(computed[i]);
                         pids.Add(computed[i].Entry.Pid);
                     }
+            var kept = new List<Hold>();
             if (carried != null)
                 for (int i = 0; i < carried.Count; i++)
-                    if (IsCarriedRescueHold(carried[i], landingUT, world) && pids.Add(carried[i].Entry.Pid))
-                    {
-                        result.Add(carried[i]);
+                    if (IsCarriedRescueHold(carried[i], landingUT, world) && !pids.Contains(carried[i].Entry.Pid)
+                        && AddEarliest(kept, carried[i], replace: true))
                         added++;
-                    }
+            result.AddRange(kept);
             return result;
         }
 
@@ -438,7 +590,9 @@ namespace Parsek
 
         /// <summary>
         /// Pure: adds to <paramref name="parsekNode"/>'s <see cref="NodeName"/> every
-        /// <paramref name="landedRescueHolds"/> hold whose pid the node does not hold yet, and
+        /// <paramref name="landedRescueHolds"/> hold whose pid the node does not hold yet, or holds
+        /// only for a later pickup or use (<see cref="HoldForLaterUses"/>: that copy has lost the kerbals
+        /// the landed world still has aboard), and
         /// returns how many it added. A plain rewind's and a Discard Re-fly's OnLoad node is the
         /// session's node spliced around the landed world
         /// (<c>RevertInterceptor.SpliceLiveParsekScenarioNode</c>); a rescue pod released in the
@@ -452,17 +606,28 @@ namespace Parsek
         {
             if (parsekNode == null || landedRescueHolds == null || landedRescueHolds.Count == 0)
                 return 0;
-            var pids = new HashSet<uint>();
             List<Hold> present = LoadFrom(parsekNode);
+            bool earlier = false;
             for (int i = 0; i < present.Count; i++)
-                pids.Add(present[i].Entry.Pid);
+                earlier |= KeepTheEarlierHeldAt(present[i], landedRescueHolds);
             ConfigNode root = parsekNode.GetNode(NodeName);
+            if (earlier)
+            {
+                root.RemoveNodes(HoldNodeName);
+                for (int i = 0; i < present.Count; i++)
+                {
+                    ConfigNode written = WriteHoldNode(root, present[i]);
+                    if (present[i].InLandedSave) written.AddValue(LandedSaveHoldKey, "True");
+                }
+            }
             int added = 0;
             for (int i = 0; i < landedRescueHolds.Count; i++)
             {
                 Hold h = landedRescueHolds[i];
-                if (!IsRescueHold(h) || h.Entry.Pid == 0u || !pids.Add(h.Entry.Pid))
+                if (!IsRescueHold(h) || h.Entry.Pid == 0u || present.Exists(p => p.Entry.Pid == h.Entry.Pid
+                        && p.Entry.FirstClaimUT <= h.Entry.FirstClaimUT))
                     continue;
+                present.Add(h);
                 if (root == null)
                     root = parsekNode.AddNode(NodeName);
                 WriteHoldNode(root, h);
@@ -492,8 +657,9 @@ namespace Parsek
         /// (<see cref="AddLandedRescueHolds"/>) predates whatever the session did with the
         /// released derelict; if a committed flight docked to it, recovered it or flew it, that
         /// flight's ghost and spawn carry the pod, and releasing the stale hold too would bring
-        /// back a second copy or a pod the timeline recovered. Such a hold is dropped and the pod
-        /// stays out of the world until that flight brings it back. <paramref name="dropped"/>
+        /// back a second copy or a pod the timeline recovered. Such a hold is dropped, the pod
+        /// stays out of the world until that flight brings it back, and it is held for that flight
+        /// like any other ship when the flight is its first use (<see cref="SelectPodsHeldForTheirOwnUse"/>). <paramref name="dropped"/>
         /// counts them.
         /// </summary>
         internal static List<Hold> DropRescueHoldsTheFutureUses(

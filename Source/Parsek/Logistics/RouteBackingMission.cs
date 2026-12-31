@@ -2342,6 +2342,7 @@ namespace Parsek.Logistics
             IReadOnlyList<RecordingSupersedeRelation> supersedes = EffectiveState.CurrentSupersedesOrEmpty();
             if (supersedes.Count > 0)
                 tree = MissionCountingFlight.Of(tree, MissionStructureBuilder.Build(tree), supersedes).Tree;
+            tree = tree.WithoutUndockedHalves();
 
             RouteStop last = stops[stops.Count - 1];
             BranchPoint lastDock = last != null ? FindDockBranchPoint(tree, last.RecordedDockUT) : null;

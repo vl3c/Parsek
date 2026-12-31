@@ -159,5 +159,9 @@ namespace Parsek
         public abstract bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters);
 
         public abstract double LeftoverOrNaN(double offsetSeconds);
+
+        /// <summary>Whether no launch is taken that is not on time at dock number <paramref name="laterDock"/>. A dock the
+        /// flight is not timed by is no such one. Pure.</summary>
+        internal virtual bool MeetsAlways(int laterDock) => false;
     }
 }

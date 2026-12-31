@@ -92,7 +92,7 @@ namespace Parsek.Tests
             {
                 Rec("stack", 100, 200, to: "undock"), Rec("ship", 200.04, 300, from: "undock", to: "dock"),
                 Rec("station", 200.06, 300.1, from: "undock", to: "dock"), debris, elsewhere, Rec("again", 300.12, 400, from: "dock", to: "late"),
-                Rec("late", 401, 500, from: "late"), wreck, Rec("after", 200.04, 300, from: "crash"),
+                Rec("late", 401, 500, from: "late"), wreck, Rec("after", 200.04, 300, from: "crash"), Rec("gone", 200.04, 200.1, from: "crash"),
                 Rec("c", 700.3, 800, "chain", 5), Rec("a", 500, 600, "chain", 0), Rec("side", 600.1, 700, "chain", 1, branch: 1),
                 Rec("b", 600.2, 700, "chain", 3), Rec("x", 10, 20, "far", 0), Rec("y", 20.7, 30, "far", 1),
             };
@@ -110,7 +110,19 @@ namespace Parsek.Tests
                 Assert.Equal(link.UntilUT, flags.seamUntilUT, 6);
                 Assert.Equal(link.WaitsForBuild, flags.seamWaitsForBuild);
             }
-            Assert.Equal(5, seen);
+            Assert.Equal(6, seen);
+        }
+
+        [Fact]
+        public void AShipThatBrokeUp_GoesOnInNoKerbalAndNoDebris()
+        {
+            Recording wreck = Rec("wreck", 100, 200, to: "crash"), after = Rec("after", 200.04, 300, from: "crash");
+            wreck.TerminalStateValue = TerminalState.Destroyed;
+            Assert.Equal(new[] { 1 }, Stamped(200.02, new[] { Flight(wreck), Flight(after) })[0].seamSuccessors);
+            Assert.Null(Stamped(200.02, new[] { Flight(wreck), Flight(after, craft: Craft("kerbalEVA")) })[0].seamSuccessors);
+            Assert.Null(Stamped(200.02, new[] { Flight(wreck), Flight(after, opened: false) })[0].seamSuccessors);
+            after.IsDebris = true;
+            Assert.Null(Stamped(200.02, new[] { Flight(wreck), Flight(after) })[0].seamSuccessors);
         }
 
         [Fact]

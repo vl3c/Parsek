@@ -360,6 +360,7 @@ namespace Parsek
                     else if (host.vesselGhoster.GhostVessel(claimPid, reFlyVesselPid))
                     {
                         ghostedCount++;
+                        KeepHoldOfChainShip(chain, claimPid, currentUT);
                         // A Re-Fly can keep the tip stamped as this very vessel; it is gone now.
                         string claimContext = "chain=" + pid.ToString(CultureInfo.InvariantCulture);
                         VesselGhoster.ReleaseTipSpawnClaimOnGhostedVessel(
@@ -377,6 +378,27 @@ namespace Parsek
                 }
             }
             return ghostedCount;
+        }
+
+        // The chain feed takes a ship out of the world for good, and the chain only draws it in a flight
+        // that saw it there: the next scene of the save would have no trace of it (after a stock revert,
+        // whose own holds leave the chains' ships to this feed; todo REVERT-LOSES-CHAIN-SHIPS-AFTER-THE-FLIGHT).
+        private void KeepHoldOfChainShip(GhostChain chain, uint pid, double currentUT)
+        {
+            ChainClaimedVessel claim = chain.HeldBackVessels().Find(c => c.Pid == pid);
+            VesselGhoster.GhostedVesselInfo info = host.vesselGhoster.GetGhostedInfo(pid);
+            if (claim.Pid == 0u || info == null)
+                return;
+            RewindVesselHold.KeepShipTakenFromTheWorld(
+                new ReFlyHoldEntry
+                {
+                    Pid = pid,
+                    LaunchGuid = claim.LaunchGuid ?? VesselLaunchIdentity.TryReadVesselGuid(info.snapshot),
+                    RecordingId = chain.TipRecordingId,
+                    FirstClaimUT = claim.FirstClaimUT,
+                    Evidence = RewindVesselHold.EvidenceChain,
+                },
+                info.vesselName, info.snapshot, currentUT, "flight-chain-feed");
         }
 
         internal const string ChainResolvedLiveTipVessel = "live-tip-vessel-past-recorded-end";

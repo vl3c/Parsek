@@ -230,6 +230,10 @@ namespace Parsek
 
         // ------------------------------------------------------------------ one launch
 
+        /// <summary>True when a launch that waits for <paramref name="waitSeconds"/>, its path turned by what the body turns in
+        /// <paramref name="turnedSeconds"/> from then on, comes onto its recorded path without a step. Pure.</summary>
+        internal bool Joins(double waitSeconds, double turnedSeconds) => new WayDown(this, 0.0, waitSeconds, turnedSeconds, null).Joins;
+
         /// <inheritdoc/>
         public IAimedLaunch ForLaunch(double offsetSeconds, double waitSeconds, double turnedSeconds, IAimedLaunch onTheWay)
         {
@@ -284,6 +288,8 @@ namespace Parsek
             private readonly Dictionary<string, Drawn> drawn = new Dictionary<string, Drawn>(StringComparer.Ordinal);
 
             internal bool IsMoved { get; }
+
+            internal bool Joins => IsMoved || gap <= SmallestGapMeters;
 
             internal IAimedLaunch First => first;
 

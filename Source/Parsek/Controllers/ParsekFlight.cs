@@ -963,6 +963,10 @@ namespace Parsek
         {
             PlaybackHost.ReleaseRescuePodHold(pid, currentUT);
         }
+        internal void KeepRescuePodHold(ChainClaimedVessel claim, HashSet<string> takenOut)
+        {
+            PlaybackHost.KeepRescuePodHold(claim, takenOut);
+        }
         private ParsekFlightSpawnHost spawnHost;
         internal ParsekFlightSpawnHost SpawnHost =>
             spawnHost ?? (spawnHost = new ParsekFlightSpawnHost(this));
@@ -1100,8 +1104,8 @@ namespace Parsek
         internal static string SceneChangeGhostCleanupReason(GameScenes destination)
             => "scene-change-" + destination.ToString();
         internal List<ReFlyHoldEntry> HoldReFlyInvokeVessels(
-            IList<ReFlyHoldEntry> entries, out int notLive, out int alreadyHeld) =>
-            PlaybackHost.HoldReFlyInvokeVessels(entries, out notLive, out alreadyHeld);
+            IList<ReFlyHoldEntry> entries, out int notLive, out int alreadyHeld, double nowUT) =>
+            PlaybackHost.HoldReFlyInvokeVessels(entries, out notLive, out alreadyHeld, nowUT);
         internal IEnumerable<RecordingAnchorCandidate> BuildGhostRecordingAnchorCandidatesForRecorder(
             RecordingTree focusTree, string focusedRecordingId, uint focusedVesselPid, double ut) =>
             PlaybackHost.BuildGhostRecordingAnchorCandidatesForRecorder(focusTree, focusedRecordingId, focusedVesselPid, ut);
@@ -1346,6 +1350,7 @@ namespace Parsek
             engine.ResolveSeamHandoverPair = idx => PlaybackHost.ResolveSeamHandoverPair(idx);
             // A breakup's ending explodes only the parts no piece carries on.
             engine.ResolvePartsCarriedOn = BreakupCarriedParts.OfEnding;
+            engine.ResolvePartsOfNextShips = BreakupCarriedParts.OfNextShips;
             policy = new ParsekPlaybackPolicy(engine, this);
             // Phase 8d.0: route the per-frame map-presence tick through the scene adapter. The seam
             // delegates verbatim to policy.CheckPendingMapVessels; relocating the body is Phase 8d.1.

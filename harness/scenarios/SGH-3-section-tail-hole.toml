@@ -12,7 +12,7 @@ id = "SGH-3-section-tail-hole"
 #
 # HOST: `mun-landing-recorded-v4`, as SGH-1: it boots into FLIGHT on a landed ship. The probe is made up.
 #
-# WHAT THE BATCH PROVES (`SectionTailHole`, 3 declarations, FLIGHT, batch-allowed): the real ghost
+# WHAT THE BATCH PROVES (`SectionTailHole`, 4 declarations, FLIGHT, batch-allowed): the real ghost
 # engine with the real flight positioner plays a probe through two sections recorded beside its ship
 # that end after their last sample, by 0.04 s with samples next and by 1 s on a coast sampled every
 # 3 s with an orbit next. The ghost is drawn in every frame, within 1 m of the probe's straight path.
@@ -20,18 +20,23 @@ id = "SGH-3-section-tail-hole"
 # The second cell plays a ship that undocks into two, with no recording for 0.12 s between them: some
 # ship is drawn in every frame, on the path, and never the old one together with both new ones. It runs as a
 # plain flight and as the second round of a mission loop.
+# WIDENED 2026-12-31, NOT FLOWN YET (todo BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP): the same cell then plays
+# a ship of two parts that loses its root part, ends Destroyed and flies on in one next recording, plain and
+# looped. It is drawn in every frame, without the lost part, and never together with the next one.
 # The third cell (2026-12-26, todo PROBE-FIRST-HALF-SECOND-MISSING) plays a probe whose first section holds
 # one sample, of the split, 0.52 s before the next: it is drawn at that moment and in every frame after it.
 # LIVE-PROVEN 2026-12-26_0534: PASS in 54 s, 53 frames, 0 hidden, 0.000 m off the path.
+# The fourth cell (2026-12-31, todo GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT) places a ship as a chain and the preview
+# of a recording do, where its samples end 0.2 s before its orbit begins: on that orbit, not on the last sample. NOT FLOWN YET.
 #
 # NOT COVERED: the rewatch itself, which MissionRewatchNextShipTests reads.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 host reused, a made-up
-# recording; 2 to 5 no waits, dwells, burns or coasts; 6 retry "none"; 7 the tally is pinned whole (3 of 3);
+# recording; 2 to 5 no waits, dwells, burns or coasts; 6 retry "none"; 7 the tally is pinned whole (4 of 4);
 # 8 operator; 9 the whole run takes 61 s, KSP's start and quit included.
 # =====================================================================================
 tier = "operator"
-description = "The SectionTailHole in-game category on mun-landing-recorded-v4: a made-up probe's ghost stays drawn, on its path, where a section recorded beside its ship ends 0.04 s and 1 s after its last sample, a ship that undocks is drawn until the two ships after it are, and a probe is drawn from the moment it comes off its ship."
+description = "The SectionTailHole in-game category on mun-landing-recorded-v4: a made-up probe's ghost stays drawn, on its path, where a section recorded beside its ship ends 0.04 s and 1 s after its last sample, a ship that undocks or breaks up is drawn until the ships after it are, a probe is drawn from the moment it comes off its ship, and a ship of a chain flies on along its orbit over 0.2 s left out before it."
 instanceProfile = "stock-minimal"
 tags = ["SGH-3", "ghost-visual", "ingame-batch", "recorded-fixture", "flown"]
 
@@ -59,11 +64,15 @@ allowedAnomalies = []
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=SectionTailHole scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=SectionTailHole scene=FLIGHT",
   "\\[TestRunner\\] SectionTailHole: frames=[0-9]+ inHoles=[1-9][0-9]+ hidden=0 firstHiddenUT=none worstOffPathM=0\\.[0-9]+",
   "\\[TestRunner\\] SeamCarry: loop=F frames=[0-9]+ inGap=[3-9] noShip=0 firstNoShipUT=none twice=0 firstTwiceUT=none worstOffPathM=0\\.[0-9]+ worstUT=[0-9.]+ oldShown=F",
   "\\[TestRunner\\] SeamCarry: loop=T frames=[0-9]+ inGap=[3-9] noShip=0 firstNoShipUT=none twice=0 firstTwiceUT=none worstOffPathM=0\\.[0-9]+ worstUT=[0-9.]+ oldShown=F",
+  "\\[TestRunner\\] BreakupSeam: loop=F frames=[0-9]+ inGap=[3-9] noShip=0 firstNoShipUT=none twice=0 firstTwiceUT=none worstOffPathM=0\\.[0-9]+ worstUT=[0-9.]+ oldShown=F wrongParts=0",
+  "\\[TestRunner\\] BreakupSeam: loop=T frames=[0-9]+ inGap=[3-9] noShip=0 firstNoShipUT=none twice=0 firstTwiceUT=none worstOffPathM=0\\.[0-9]+ worstUT=[0-9.]+ oldShown=F wrongParts=0",
+  "\\[SeamCarry\\] Broken ship drawn on until its next recording is: #0 [^\\n]* shipParts=1 partsOff=1 ",
   "\\[TestRunner\\] SplitProbe: shownAtSplit=T buildFrames=[0-9]+ frames=[0-9]+ hidden=0 worstOffPathM=0\\.[0-9]+",
+  "\\[TestRunner\\] HoleBesideOrbit: inHole=(9|10) worstOffOrbitM=0\\.[0-9]+ afterM=0\\.[0-9]+ heldOnSampleM=[0-9]+\\.[0-9]",
   "\\[SeamCarry\\] Ending ghost carried across the seam: #0 .* successors=2 ",
   "RELATIVE section edge drawn across the seam: recordingId=ingame-t",
 ]

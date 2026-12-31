@@ -4340,8 +4340,10 @@ in-session load line, `rescueHoldsCarried=` on the hold summary, `Load (<kind>):
 rescue pickup holds carried= (memory=, owed after landingUT=)`, `Rewind vessel hold dropped: pid= remaining=
 reason=`, `refusing early completion of recovery contract`.
 
-Not covered (open gaps): a pod with two kerbals picked up by two different later missions is
-released at the first pickup with the second kerbal still aboard (live until his own pickup). The
+A pod with two kerbals picked up by two different later missions was released at the first pickup with the
+second still aboard; since 2026-12-31 it stays held until his pickup (RESCUE-POD-OF-TWO-RELEASED-EARLY).
+
+Not covered (open gaps): the
 Re-Fly invoke hold (`HoldResurrectedVesselsWithCommittedFuture`) does not
 read the pickup claim, so a Re-Fly started before a later mission's rescue leaves that pod live; a flight
 load outside a rewind and the GC-2 Recover / Delete gate still use the chain walker, which does not count

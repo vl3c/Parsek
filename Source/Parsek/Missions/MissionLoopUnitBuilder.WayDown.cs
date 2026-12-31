@@ -34,12 +34,7 @@ namespace Parsek
 
             void Add(double waitUT, uint ship, string bodyName)
             {
-                BodyOrbitLimits? limits = OrbitLimitsOf(bodyInfo, bodyName);
-                TrajectoryMath.BoundaryFrame.BodyRotation? body = source.BodyRotationOf(bodyName);
-                string reason = "the body is not known";
-                WayDownCoast way = !limits.HasValue || !body.HasValue ? null : WayDownCoast.TryBuild(
-                    waitUT, ship, body.Value, limits.Value.HasAtmosphere ? limits.Value.Radius + limits.Value.AtmosphereDepth : 0.0,
-                    flown, tree?.BranchPoints, tree?.Recordings?.Values, out reason, speeds);
+                WayDownCoast way = ReadWayDown(waitUT, ship, bodyName, flown, tree, bodyInfo, speeds, out string reason);
                 if (way != null)
                     ways.Add(way);
                 if (!SuppressLogging)
@@ -47,6 +42,28 @@ namespace Parsek
                         + waitUT.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " on " + bodyName + ": "
                         + (way != null ? "begins where the ship is [" + way + "]" : "as recorded: " + reason));
             }
+        }
+
+        private static WayDownCoast ReadWayDown(
+            double waitUT, uint ship, string bodyName, IReadOnlyList<Recording> flown, RecordingTree tree, IBodyInfo bodyInfo, SpeedLimits speeds,
+            out string reason)
+        {
+            BodyOrbitLimits? limits = OrbitLimitsOf(bodyInfo, bodyName);
+            TrajectoryMath.BoundaryFrame.BodyRotation? body = (bodyInfo as IStationGeometrySource)?.BodyRotationOf(bodyName);
+            reason = "the body is not known";
+            return !limits.HasValue || !body.HasValue ? null : WayDownCoast.TryBuild(
+                waitUT, ship, body.Value, limits.Value.HasAtmosphere ? limits.Value.Radius + limits.Value.AtmosphereDepth : 0.0,
+                flown, tree?.BranchPoints, tree?.Recordings?.Values, out reason, speeds);
+        }
+
+        // The same for a landing after stations, which settle its launch: the wait looks for a pass from which it leads on without a step.
+        private static WayDownCoast WayDownAfter(LandingWait wait, uint ship, IEnumerable<int> members, IReadOnlyList<Recording> committed, RecordingTree tree,
+            IBodyInfo bodyInfo, SpeedLimits speeds)
+        {
+            var flown = new List<Recording>();
+            foreach (int m in members)
+                flown.Add(committed[m]);
+            return ReadWayDown(wait.HoldUT, ship, wait.BodyName, flown, tree, bodyInfo, speeds, out _);
         }
     }
 }

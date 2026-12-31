@@ -464,6 +464,32 @@ namespace Parsek.Tests.Logistics
             Assert.True(legal == r.IsEligible, $"{r.Status} {r.TrimRefusalReason}");
         }
 
+        // The undock from a depot with no command part does not cut the ship's recording, and its stay
+        // reads as before the depot's own recording existed: open, so the drill after it is refused.
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void MiningStart_UndockOfADepotWithNoCommandPart_LeavesTheStayAsItWas(bool half, bool legal)
+        {
+            RouteConnectionWindow b = RouteTrimTests.LoadAtB(undockUT: double.NaN);
+            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree(
+                withStages: false, startWindow: b, deliveryWindow: RouteTrimTests.DeliverAtA());
+            BranchPoint undock = tree.BranchPoints.Find(bp => bp.Id == "undockB-bp");
+            undock.Type = BranchPointType.JointBreak;
+            undock.SplitCause = "UNDOCK";
+            Recording depot = Rec("depot", undock.UT, undock.UT + 60.0, undock.Id);
+            depot.IsDebris = true;
+            depot.UndockedHalf = half;
+            tree.AddOrReplaceRecording(depot);
+            undock.ChildRecordingIds = new List<string> { "depot" };
+            tree.Recordings["transit"].RouteHarvestWindows = new List<RouteHarvestWindow> { DrillAt("h-free", 1600.0, 2000.0) };
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
+                new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } });
+
+            Assert.True(legal == r.IsEligible, $"{r.Status} {r.TrimRefusalReason}");
+        }
+
         // The open dock joined ship 1+2 to vessel 5+6; the cell gives the transport's vessel after an
         // undock and the later dock's transport.
         [Theory]

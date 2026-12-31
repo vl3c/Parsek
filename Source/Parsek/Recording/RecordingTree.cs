@@ -634,6 +634,77 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Does this undock let go only a half with no command part and no kerbal
+        /// (<see cref="Recording.UndockedHalf"/>)? It is no undock of the ship's recording: that one goes on
+        /// uncut, so what cuts or times it at its undocks (split rules, a route's docked stay) passes it over. Pure.
+        /// </summary>
+        internal bool LetsGoOnlyAnUndockedHalf(BranchPoint bp)
+        {
+            if (bp?.ChildRecordingIds == null || bp.ChildRecordingIds.Count == 0)
+                return false;
+            foreach (string id in bp.ChildRecordingIds)
+                if (id == null || !Recordings.TryGetValue(id, out Recording child) || child == null || !child.UndockedHalf)
+                    return false;
+            return true;
+        }
+
+        /// <summary>
+        /// The tree as if no half with no command part had been recorded at its undock
+        /// (<see cref="Recording.UndockedHalf"/>): without those recordings and what broke off them, without
+        /// their undocks, and with a later dock with one read as a dock with a vessel of no recording. Loops
+        /// and routes time a flight by this view, so the half's recording cuts no stay or wait and moves no
+        /// start. The tree itself when it has no such half; else a view whose recordings are the tree's own
+        /// objects, a ship's <see cref="Recording.ChildBranchPointId"/> perhaps naming a branch point left out. Pure.
+        /// </summary>
+        internal RecordingTree WithoutUndockedHalves()
+        {
+            var gone = new HashSet<string>(StringComparer.Ordinal);
+            if (Recordings == null || BranchPoints == null)
+                return this;
+            foreach (KeyValuePair<string, Recording> kv in Recordings)
+                if (kv.Value != null && kv.Value.UndockedHalf)
+                    gone.Add(kv.Key);
+            if (gone.Count == 0)
+                return this;
+            for (int before = 0; before != gone.Count;)
+            {
+                before = gone.Count;
+                foreach (KeyValuePair<string, Recording> kv in Recordings)
+                    if (kv.Value != null && kv.Value.IsDebris && kv.Value.ParentAnchorRecordingId != null
+                        && gone.Contains(kv.Value.ParentAnchorRecordingId))
+                        gone.Add(kv.Key);
+            }
+
+            var view = (RecordingTree)MemberwiseClone();
+            view.Recordings = new Dictionary<string, Recording>();
+            foreach (KeyValuePair<string, Recording> kv in Recordings)
+                if (!gone.Contains(kv.Key))
+                    view.Recordings[kv.Key] = kv.Value;
+            view.BranchPoints = new List<BranchPoint>();
+            foreach (BranchPoint bp in BranchPoints)
+            {
+                if (bp == null)
+                    continue;
+                List<string> parents = bp.ParentRecordingIds?.FindAll(id => id == null || !gone.Contains(id));
+                List<string> children = bp.ChildRecordingIds?.FindAll(id => id == null || !gone.Contains(id));
+                bool lostParents = parents != null && parents.Count < bp.ParentRecordingIds.Count;
+                bool lostChildren = children != null && children.Count < bp.ChildRecordingIds.Count;
+                if ((lostParents && parents.Count == 0) || (lostChildren && children.Count == 0))
+                    continue;
+                if (!lostParents && !lostChildren)
+                {
+                    view.BranchPoints.Add(bp);
+                    continue;
+                }
+                BranchPoint copy = DeepCloneBranchPoint(bp);
+                copy.ParentRecordingIds = parents;
+                copy.ChildRecordingIds = children;
+                view.BranchPoints.Add(copy);
+            }
+            return view;
+        }
+
+        /// <summary>
         /// Branch types an EVA kerbal writes beside his own recording while he keeps
         /// recording: <see cref="BranchPointType.GroundPartPlaced"/> (a part he placed became
         /// its own vessel) and <see cref="BranchPointType.InventoryTransfer"/> (a foreign

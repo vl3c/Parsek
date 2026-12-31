@@ -78,6 +78,7 @@ namespace Parsek.Tests
             "ParsekFlightSpawnHost.cs",
             "ParsekFlightSplitBrancher.cs",
             "ParsekFlightSplitBrancher.FiredShots.cs",
+            "ParsekFlightSplitBrancher.UndockedHalf.cs",
             "ParsekFlightSurfaceCapture.cs",
             "ParsekFlightSwitchContinuation.cs",
         };

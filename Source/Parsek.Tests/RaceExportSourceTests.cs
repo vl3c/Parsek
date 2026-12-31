@@ -1493,7 +1493,7 @@ namespace Parsek.Tests
             + "RECOVERED_CREW GROUND_SCIENCE_CLUSTER CONTROLLER CREW_END_STATES CREW_SEATS CREW_TAKEN_OUT "
             + "RESOURCE_MANIFEST INVENTORY_MANIFEST CREW_MANIFEST ROUTE_ORIGIN_PROOF ROUTE_RUN_MANIFEST "
             + "ROUTE_HARVEST_WINDOWS ROUTE_CONNECTION_WINDOWS DELTAV SCIENCE_DATA FOREIGN_ANCHOR PRE_REFLY_ANCHOR "
-            + "TOOL_USE groundScanEnd explodedEnd";
+            + "TOOL_USE groundScanEnd explodedEnd undockedHalf";
 
         private static void AssertOnlyShared(ConfigNode node)
         {
