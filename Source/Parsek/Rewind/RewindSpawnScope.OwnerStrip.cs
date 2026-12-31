@@ -159,6 +159,11 @@ namespace Parsek
         /// Adds to the name-only set every EVA kerbal vessel name of the owner's chain (a
         /// recording of the same chain with an EVA crew name, named, under another name than
         /// the owner), and logs how many the set holds.
+        /// <para>Finds something only in saves from before 1.0, which chained a kerbal's walk to his
+        /// ship. The members of a chain are the cuts of ONE recording and share its crew name, and a
+        /// walk or a boarding hangs on a branch point, so a kerbal left outside by an earlier flight is
+        /// never stripped by name here (todo REWIND-STRIPS-A-KERBAL-BY-NAME). A new producer of chain
+        /// ids that mixes vessels would break that.</para>
         /// </summary>
         internal static void AddChainEvaChildNames(
             RewindOwnerStrip strip, Recording owner, IReadOnlyList<Recording> committedRecordings)

@@ -778,6 +778,8 @@ namespace Parsek
                     $"(terminal={traj?.TerminalStateValue?.ToString() ?? "none"} kept as commit evidence; the chain goes on)");
                 return;
             }
+            if (EndCarriedBreakup(state, traj, recIdx))
+                return;
             if (!state.explosionFired && state.ghost != null && GhostPlaybackLogic.IsQuietDestroyedEnd(traj))
             {
                 state.explosionFired = true;
@@ -830,6 +832,10 @@ namespace Parsek
         /// <summary>The host's answer to which parts of a Destroyed ending fly on in other
         /// recordings (<see cref="BreakupCarriedParts"/>); null for none. Asked once an ending.</summary>
         internal Func<IPlaybackTrajectory, HashSet<uint>> ResolvePartsCarriedOn;
+
+        /// <summary>The same without the parts of debris (<see cref="BreakupCarriedParts.OfNextShips"/>);
+        /// null when no ship goes on. Asked once a seam.</summary>
+        internal Func<IPlaybackTrajectory, HashSet<uint>> ResolvePartsOfNextShips;
 
         // Not inlined: it holds the Unity calls TriggerExplosionIfDestroyed must compile without (a
         // copy with no mesh reaches it on a headless host).

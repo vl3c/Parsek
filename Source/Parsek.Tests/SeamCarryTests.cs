@@ -72,7 +72,7 @@ namespace Parsek.Tests
                 destroyed, Child("wreck", 200, 300, "bp2") })
                 RecordingStore.AddRecordingWithTreeForTesting(rec);
             Assert.True(SeamCarryTable.GoesOn(0));
-            // A pause nobody recorded, the last piece, a ship that was lost, a row that is not there.
+            // A pause nobody recorded, the last piece, a lost ship whose piece has nothing to draw, a row that is not there.
             Assert.False(SeamCarryTable.GoesOn(1));
             Assert.False(SeamCarryTable.GoesOn(2));
             Assert.False(SeamCarryTable.GoesOn(3));
@@ -153,7 +153,11 @@ namespace Parsek.Tests
 
             Recording wreck = Parent("stack", 100, 200, "bp");
             wreck.TerminalStateValue = TerminalState.Destroyed;
-            Assert.Empty(Links(wreck, Child("ship", 200.04, 300, "bp")));
+            // Lost for good; one that breaks up into a ship that flies on is BreakupCarriedPartsTests.
+            Assert.Empty(Links(wreck, Child("ship", 200.04, 200.05, "bp")));
+            Recording chained = Piece("a", 100, 200, 0);
+            chained.TerminalStateValue = TerminalState.Destroyed;
+            Assert.Empty(Links(chained, Piece("b", 200.12, 300, 1)));
         }
 
         [Fact]
@@ -443,7 +447,7 @@ namespace Parsek.Tests
             string source = SourceScanText.ReadCode(System.IO.Path.Combine(
                 AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", "ParsekKSC.cs"));
             Assert.Contains("GhostPlaybackLogic.HoldAtSeam(unit, i, ref decision, ref spanLoopUT);", source);
-            Assert.Contains("SeamCarryTable.TryHold(i, rec.EndUT, currentUT, out double heldUT) ? heldUT : currentUT;", source);
+            Assert.Contains("SeamCarryTable.TryHold(i, rec.EndUT, currentUT, out double heldUT)", source);
         }
 
         // catches: the first ship's ghosts taken for the ones that take over a further ship.

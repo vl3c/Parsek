@@ -289,7 +289,7 @@ namespace Parsek
             RecordingTree tree = FindTree(trees, plan.Mission.TreeId);
             var riders = new HashSet<Recording>(CollectLoopRiders(
                 committed, members.ToArray(),
-                MissionCountingFlight.Of(tree, MissionStructureBuilder.Build(tree), supersedes).Tree));
+                MissionCountingFlight.Of(tree, MissionStructureBuilder.Build(tree), supersedes).TimedTree));
             plan.Rows = new List<int>();
             var treeIds = new HashSet<string>(StringComparer.Ordinal) { tree.Id };
             for (int i = 0; i < committed.Count; i++)

@@ -56,7 +56,7 @@ namespace Parsek.Tests
             // branch, and CreateSplitBranch stamps it on the Undock branch point.
             string brancher = Prepared("ParsekFlightSplitBrancher.cs");
             Assert.Contains("pendingUndockPartPid = undockedPartPid;", brancher);
-            Assert.Contains("host.DeferredUndockBranch(oldPid, newPid, undockRootPartSeed, undockPartPid)", brancher);
+            Assert.Contains("oldPid, newPid, undockRootPartSeed, undockPartPid, leavingHalf));", brancher);
             Assert.Contains("bp.DecouplerPartId = undockedPartPid;", brancher);
             Assert.Contains("undockedPartPid: undockedPartPid", Prepared("ParsekFlight.SplitBranching.cs"));
         }

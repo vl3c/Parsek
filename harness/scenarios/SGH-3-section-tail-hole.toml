@@ -20,6 +20,9 @@ id = "SGH-3-section-tail-hole"
 # The second cell plays a ship that undocks into two, with no recording for 0.12 s between them: some
 # ship is drawn in every frame, on the path, and never the old one together with both new ones. It runs as a
 # plain flight and as the second round of a mission loop.
+# WIDENED 2026-12-31, NOT FLOWN YET (todo BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP): the same cell then plays
+# a ship of two parts that loses its root part, ends Destroyed and flies on in one next recording, plain and
+# looped. It is drawn in every frame, without the lost part, and never together with the next one.
 # The third cell (2026-12-26, todo PROBE-FIRST-HALF-SECOND-MISSING) plays a probe whose first section holds
 # one sample, of the split, 0.52 s before the next: it is drawn at that moment and in every frame after it.
 # LIVE-PROVEN 2026-12-26_0534: PASS in 54 s, 53 frames, 0 hidden, 0.000 m off the path.
@@ -31,7 +34,7 @@ id = "SGH-3-section-tail-hole"
 # 8 operator; 9 the whole run takes 61 s, KSP's start and quit included.
 # =====================================================================================
 tier = "operator"
-description = "The SectionTailHole in-game category on mun-landing-recorded-v4: a made-up probe's ghost stays drawn, on its path, where a section recorded beside its ship ends 0.04 s and 1 s after its last sample, a ship that undocks is drawn until the two ships after it are, and a probe is drawn from the moment it comes off its ship."
+description = "The SectionTailHole in-game category on mun-landing-recorded-v4: a made-up probe's ghost stays drawn, on its path, where a section recorded beside its ship ends 0.04 s and 1 s after its last sample, a ship that undocks or breaks up is drawn until the ships after it are, and a probe is drawn from the moment it comes off its ship."
 instanceProfile = "stock-minimal"
 tags = ["SGH-3", "ghost-visual", "ingame-batch", "recorded-fixture", "flown"]
 
@@ -63,6 +66,9 @@ required = [
   "\\[TestRunner\\] SectionTailHole: frames=[0-9]+ inHoles=[1-9][0-9]+ hidden=0 firstHiddenUT=none worstOffPathM=0\\.[0-9]+",
   "\\[TestRunner\\] SeamCarry: loop=F frames=[0-9]+ inGap=[3-9] noShip=0 firstNoShipUT=none twice=0 firstTwiceUT=none worstOffPathM=0\\.[0-9]+ worstUT=[0-9.]+ oldShown=F",
   "\\[TestRunner\\] SeamCarry: loop=T frames=[0-9]+ inGap=[3-9] noShip=0 firstNoShipUT=none twice=0 firstTwiceUT=none worstOffPathM=0\\.[0-9]+ worstUT=[0-9.]+ oldShown=F",
+  "\\[TestRunner\\] BreakupSeam: loop=F frames=[0-9]+ inGap=[3-9] noShip=0 firstNoShipUT=none twice=0 firstTwiceUT=none worstOffPathM=0\\.[0-9]+ worstUT=[0-9.]+ oldShown=F wrongParts=0",
+  "\\[TestRunner\\] BreakupSeam: loop=T frames=[0-9]+ inGap=[3-9] noShip=0 firstNoShipUT=none twice=0 firstTwiceUT=none worstOffPathM=0\\.[0-9]+ worstUT=[0-9.]+ oldShown=F wrongParts=0",
+  "\\[SeamCarry\\] Broken ship drawn on until its next recording is: #0 [^\\n]* shipParts=1 partsOff=1 ",
   "\\[TestRunner\\] SplitProbe: shownAtSplit=T buildFrames=[0-9]+ frames=[0-9]+ hidden=0 worstOffPathM=0\\.[0-9]+",
   "\\[SeamCarry\\] Ending ghost carried across the seam: #0 .* successors=2 ",
   "RELATIVE section edge drawn across the seam: recordingId=ingame-t",

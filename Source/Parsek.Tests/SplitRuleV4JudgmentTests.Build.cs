@@ -642,6 +642,31 @@ namespace Parsek.Tests
             else Assert.Empty(debris.Fences);
         }
 
+        // catches: the ship's recording, which goes on uncut past the undock of a half with no command
+        // part, cut there by the split rules, so its loops and routes changed.
+        [Fact]
+        public void FenceSet_AnUndockThatLetsGoOnlyAHalfWithNoCommandPart_IsNone()
+        {
+            var tree = new RecordingTree { Id = "uh", TreeName = "uh" };
+            Recording ship = Build("a", 0, Lko(200));
+            Recording half = Build("c", 100, Lko(60));
+            half.VesselPersistentId = 99;
+            half.ParentBranchPointId = "bp";
+            half.IsDebris = true;
+            tree.AddOrReplaceRecording(ship);
+            tree.AddOrReplaceRecording(half);
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp", UT = 100, Type = BranchPointType.JointBreak, SplitCause = "UNDOCK",
+                ParentRecordingIds = new List<string> { "a" }, ChildRecordingIds = new List<string> { "c" },
+            });
+            Assert.Single(CheckedLines(tree, null).Single(l => l.Pieces[0].Rec.RecordingId == "a").Fences);
+
+            half.UndockedHalf = true;
+
+            Assert.Empty(CheckedLines(tree, null).Single(l => l.Pieces[0].Rec.RecordingId == "a").Fences);
+        }
+
         // catches: an EVA read as a fence (Re-Fly is for vessel separations only, so Begin
         // refuses it and the line stops there), or a fence at a branch point type Begin would
         // refuse.

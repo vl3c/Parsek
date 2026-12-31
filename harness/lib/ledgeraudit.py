@@ -133,6 +133,7 @@ SRC_SCENARIO_SPLIT = (
 )
 SRC_SCENARIO_OTHER = (
     "ParsekScenario.AwayDrives.cs",
+    "ParsekScenario.CarriedHolds.cs",
     "ParsekScenario.ChainHeadRepair.cs",
     "ParsekScenario.DiscardedFlightRestore.cs",
     "ParsekScenario.FlightCutShort.cs",

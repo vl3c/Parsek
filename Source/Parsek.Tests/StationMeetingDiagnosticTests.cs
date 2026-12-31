@@ -452,6 +452,54 @@ namespace Parsek.Tests
             Assert.NotEqual(up.CadenceSeconds, ul.CadenceSeconds);
         }
 
+        // catches: the recording of a half with no command part the ship let go, or its undock, moving
+        // anything of the loop: the same flight without it is timed the same, line for line.
+        [Theory]
+        [InlineData(150.0, false)]   // on the way to the station
+        [InlineData(150.0, true)]    // the half is the station: the ship docks with it again
+        [InlineData(250.0, false)]   // while docked
+        public void Build_AnUndockedHalfWithNoCommandPart_ChangesNothing(double undockUT, bool redocked)
+        {
+            string Build(bool half)
+            {
+                StationLockMemo.ResetForTesting();
+                StationLaunchCommitment.ResetForTesting();
+                OrbitSegment e = StationElements();
+                RecordingTree tree = DockTree(e, out List<Recording> committed);
+                if (half)
+                {
+                    string from = undockUT < DockUT ? "a" : "b";
+                    Recording depot = redocked
+                        ? Leg("depot", StationPid, undockUT, DockUT, StationGuid) : Leg("depot", 555u, undockUT, undockUT + 60.0);
+                    if (redocked)
+                        tree.BranchPoints[0].ParentRecordingIds.Add("depot");
+                    depot.TreeId = "t1";
+                    depot.IsDebris = depot.UndockedHalf = true;
+                    depot.ParentAnchorRecordingId = from;
+                    depot.ParentBranchPointId = "undock";
+                    tree.Recordings["depot"] = depot;
+                    committed.Add(depot);
+                    tree.Recordings[from].ChildBranchPointId = "undock";
+                    var bp = new BranchPoint
+                    {
+                        Id = "undock", UT = undockUT, Type = BranchPointType.JointBreak, SplitCause = "UNDOCK", ParentContinues = true,
+                    };
+                    bp.ParentRecordingIds.Add(from);
+                    bp.ChildRecordingIds.Add("depot");
+                    tree.BranchPoints.Add(bp);
+                    CommittedListOptimizer.PopulateLoopSyncParentIndices(committed);
+                }
+                logLines.Clear();
+                GhostPlaybackLogic.LoopUnit unit = SingleUnit(MissionLoopUnitBuilder.Build(
+                    new List<Mission> { LoopMission("t1") }, new[] { tree }, committed, 30.0,
+                    new StationBodies { Station = LiveStation(e) }));
+                return string.Join(",", unit.MemberIndices) + " " + unit.SpanStartUT + ".." + unit.SpanEndUT + " " + unit.CadenceSeconds
+                    + "\n" + string.Join("\n", logLines.FindAll(l => l.Contains("MissionLoopUnit") || l.Contains("StationMeeting:")));
+            }
+            Build(false); // the lines said once or rate-limited
+            Assert.Equal(Build(false), Build(true));
+        }
+
         [Fact]
         public void Build_SuppressLogging_NoLineButTheSameLock()
         {
