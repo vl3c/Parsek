@@ -338,6 +338,12 @@ Whole step at 64 ghosts 25.2, 13.3, then 3.9 ms; the frame 37.6, 24.6, then 13.6
 - Fix: a station met both ways is kept on a list of its own (`LoopUnit.WithVesselsAsRecorded`, `atOneDock`), and whoever asks says when: `LoopUnitSet.StationsAsRecordedAt(recordedUT)` reads the dock whose stretch of the flight that is. `LoopUnitSet.StationsAsRecordedFor` asks at the clock of the run, and the scene asks for the row it draws: each ship of a flight with several under way has its own answer (until now every one got that of the first ship). Launches do not change; a route never has such a station.
 - Tests: `PushedStationTests.AStationPushedBetweenTwoDocks_IsTheRealOneAtTheFirstAlone` (fails on both flights with the list read for the whole run), `PushedStationTests.AStationPushedBetweenTwoDocksOfOneShip_IsTheRealOneForTheNextShip` (three ships to Duna; fails when each is asked as the first).
 
+## ~~LOOP-RUN-FINISHED-FORGETS-ITS-OWN-SHIPS: while a loop finishes a run after its station was moved, its lander may be drawn beside the real mother ship~~ [FOUND 2026-12-31 in the review of PR #4215, by reading and on a computed flight; loops, low, rare; never released; FIXED 2026-12-31, 1.0.7, unit test]
+
+- When: a looped flight has a second ship of its own, the player still has the real one in orbit, and a run is finished on its earlier timing (a station was moved, or the update). Since #4186 such a run answers itself which vessels it has as recorded, and it named only its stations.
+- Fix: the run gets the ships of its flight too, but for one it docks with (`EarlierLoopRun.WithPidsOf`).
+- Test: `MotherShipTests.ARunFinishedAfterItsStationMoved_KnowsTheFlightsOwnShips`.
+
 ## ~~FAR-WATCH-ENDS-AT-A-GHOST-STATIONS-UNDOCK: the watch of a looped ship that docked with a ghost of its station ends by itself at the undock~~ [FOUND 2026-12-31 by lane FFL-182 (`2026-12-31_0252`); loops, watch, low; FIXED 2026-12-31, 1.0.7, PR #4186, lane FFL-182 watches past the undock, green `2026-12-31_0551`]
 
 - When: a looped ship is on its way while its station is moved out of reach, so that run docks with a ghost of the station. At the undock the watch goes to the station's half, whose ghost is hidden in the same frame as the double of the real station ("live-anchor double"), and it ends.

@@ -590,11 +590,14 @@ namespace Parsek
         }
 
         private static uint[] StationsAsRecordedFor(string focusedRecordingId)
-            => StationsAsRecordedFor(Instance?.cachedLoopUnits, focusedRecordingId, Planetarium.GetUniversalTime());
+        {
+            GhostPlaybackLogic.LoopUnitSet units = Instance?.cachedLoopUnits;
+            return units == null ? null : StationsAsRecordedFor(units, focusedRecordingId, Planetarium.GetUniversalTime());
+        }
 
         // The row's own id, not the recorded one: an earlier ship may be at the replay of a station a later one is at for real.
         internal static uint[] StationsAsRecordedFor(GhostPlaybackLogic.LoopUnitSet units, string focusedRecordingId, double currentUT)
-            => units?.StationsAsRecordedFor(focusedRecordingId, PlaybackRows.All, currentUT);
+            => units.StationsAsRecordedFor(focusedRecordingId, PlaybackRows.All, currentUT);
 
         // Its own method: a lambda in the caller would allocate its closure for every ghost and frame, also when none is needed.
         private static Func<Recording, double, (Vector3d pos, Quaternion rot)?> LiveLaunchMatchedAnchorExcept(uint[] asRecorded)

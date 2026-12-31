@@ -324,6 +324,8 @@ namespace Parsek
                 StationsAsRecorded = stationsAsRecorded;
                 StationsOnceAsRecorded = stationsOnceAsRecorded;
                 OwnShips = ownShips;
+                if (ownShips != null)
+                    EarlierRun = from.EarlierRun?.WithPidsOf(ownShips);
             }
 
             private LoopUnit(in LoopUnit from, IReadOnlyDictionary<int, MemberWindow> memberWindows)
@@ -463,6 +465,16 @@ namespace Parsek
 
             internal LoopUnit WithVesselsAsRecorded(uint[] pids, OwnShips ownShips, uint[] atOneDock = null)
                 => new LoopUnit(this, StationApproach, pids, atOneDock, ownShips);
+
+            // A run being finished answers for itself (LoopUnitSet.TimedAt). Not a ship it docks with: it ends as it left.
+            internal LoopUnit WithPidsOf(OwnShips ownShips)
+            {
+                HashSet<uint> pids = ownShips.Pids();
+                for (LoopStationApproachPlan dock = StationApproach; dock != null; dock = dock.Next)
+                    pids.Remove(dock.StationPid);
+                pids.UnionWith(StationsAsRecorded ?? Array.Empty<uint>());
+                return new LoopUnit(this, StationApproach, pids.Count > 0 ? new List<uint>(pids).ToArray() : null, StationsOnceAsRecorded, OwnShips);
+            }
 
             /// <summary>This unit with those of another ship of its flight. Pure.</summary>
             internal LoopUnit WithVesselsAsRecordedOf(in LoopUnit first)

@@ -710,12 +710,14 @@ namespace Parsek.Tests.LoopRules
             Dictionary<uint, OrbitSegment> was = world.StationPids.Where(p => !world.StationOnSurface(p)).ToDictionary(p => p, p => world.StationOrbit(p));
             PushAll(now, 5.0);
             Build(f, now);
-            Assert.NotNull(f.Unit.At(now).StationsAsRecorded);
+            // Its own ship is on the list too, all the time.
+            bool AStationIsAsRecorded() => f.Unit.At(now).StationsAsRecorded?.Any(was.ContainsKey) == true;
+            Assert.True(AStationIsAsRecorded());
             now += 60.0;
             foreach (KeyValuePair<uint, OrbitSegment> station in was)
                 world.AddStation(station.Key, null, "back", station.Value);
             LookAt(f, now);
-            Assert.Null(f.Unit.At(now).StationsAsRecorded);
+            Assert.False(AStationIsAsRecorded());
             var jumps = new ShipJumps(f, now, endUT - 2.0);
             Assert.True(jumps.Meters < 100.0, jumps.Where);
         }
