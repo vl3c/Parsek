@@ -1285,6 +1285,16 @@ namespace Parsek.Logistics
                     if (RouteHarvestCapture.IsConvertedInputUnknown(hw))
                         convertedInputUnknown++;
                 }
+
+                List<BridgedHarvestGain> resumed = CollectResumedWindowGains(
+                    windows, anchorStartUT, dockUT);
+                for (int g = 0; g < resumed.Count; g++)
+                {
+                    AddAllTo(harvested, resumed[g].Witnessed);
+                    AddAllTo(plausible, resumed[g].Plausible);
+                    AddAllTo(converted, resumed[g].Converted);
+                    AddAllTo(plausibleConverted, resumed[g].PlausibleConverted);
+                }
             }
 
             // Bridged boundary deltas (plan D5, review BLOCKER 1 scope): only
@@ -1393,6 +1403,48 @@ namespace Parsek.Logistics
             return gains;
         }
 
+        /// <summary>
+        /// The gains made INSIDE one recording between a window closed by a recorder's stop and
+        /// the next one, opened by the start of the recorder that resumed the recording (a
+        /// quickload, a resume in place): the converters ran on, and the seconds between the two
+        /// recorders belong to neither window. The two windows' own manifests are the operands
+        /// (one recording is one composition), limited like a D5 bridge to the converters' rate
+        /// over the gap. Windows under the free-inputs cheat, and a second window that opens
+        /// before the first one's end, bridge nothing. Pure.
+        /// </summary>
+        internal static List<BridgedHarvestGain> CollectResumedWindowGains(
+            List<RouteHarvestWindow> windows, double fromUT, double toUT)
+        {
+            var gains = new List<BridgedHarvestGain>();
+            if (windows == null || windows.Count < 2)
+                return gains;
+            var ordered = new List<RouteHarvestWindow>();
+            for (int i = 0; i < windows.Count; i++)
+            {
+                RouteHarvestWindow w = windows[i];
+                if (w != null && !double.IsNaN(w.StartUT) && w.StartUT >= fromUT && w.StartUT <= toUT)
+                    ordered.Add(w);
+            }
+            ordered.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
+            for (int i = 1; i < ordered.Count; i++)
+            {
+                RouteHarvestWindow before = ordered[i - 1];
+                RouteHarvestWindow after = ordered[i];
+                if (!before.ClosedAtRecordingStop || !after.OpenedAtRecordingStart
+                    || before.FreeInputsCheat || after.FreeInputsCheat
+                    || !(after.StartUT >= before.EndUT))
+                    continue;
+                BridgedHarvestGain gain = BuildBridgedGain(
+                    before.EndTransportResources, after.StartTransportResources,
+                    after.StartUT, after.StartUT - before.EndUT,
+                    RouteHarvestCapture.MergePlausibleRates(before.PlausibleRates, after.PlausibleRates),
+                    RouteHarvestCapture.MergeConverterInputs(before.ConverterInputs, after.ConverterInputs));
+                if (gain != null)
+                    gains.Add(gain);
+            }
+            return gains;
+        }
+
         private static BridgedHarvestGain TryBridge(Recording legN, Recording legN1)
         {
             RouteRunCargoManifest mN = legN.RouteRunManifest;
@@ -1404,19 +1456,36 @@ namespace Parsek.Logistics
             if (!WindowOpenAtBoundary(legN, legN1) || BoundaryWindowFreeInputsCheat(legN, legN1))
                 return null;
 
+            return BuildBridgedGain(
+                mN.EndTransportResources, mN1.StartTransportResources,
+                legN1.StartUT, legN1.StartUT - legN.EndUT,
+                BoundaryPlausibleRates(legN, legN1), BoundaryConverterInputs(legN, legN1));
+        }
+
+        // The routable gains between two tank readings gapSeconds apart, each limited to the
+        // converters' rate (null rates: unlimited), with the converter input used for them.
+        // Null when nothing was gained.
+        private static BridgedHarvestGain BuildBridgedGain(
+            Dictionary<string, ResourceAmount> before,
+            Dictionary<string, ResourceAmount> after,
+            double boundaryUT,
+            double gapSeconds,
+            Dictionary<string, double> rates,
+            List<string> inputNames)
+        {
+            if (after == null)
+                return null;
             var gain = new BridgedHarvestGain
             {
-                BoundaryUT = legN1.StartUT,
+                BoundaryUT = boundaryUT,
                 Witnessed = new Dictionary<string, double>(StringComparer.Ordinal),
                 Plausible = new Dictionary<string, double>(StringComparer.Ordinal)
             };
-            Dictionary<string, double> rates = BoundaryPlausibleRates(legN, legN1);
-            double gapSeconds = legN1.StartUT - legN.EndUT;
-            foreach (KeyValuePair<string, ResourceAmount> kvp in mN1.StartTransportResources)
+            foreach (KeyValuePair<string, ResourceAmount> kvp in after)
             {
                 if (!ResourceTransferability.IsRoutableResource(kvp.Key, out _))
                     continue;
-                double delta = kvp.Value.amount - GetAmount(mN.EndTransportResources, kvp.Key);
+                double delta = kvp.Value.amount - GetAmount(before, kvp.Key);
                 if (delta <= 0.0)
                     continue;
                 AddTo(gain.Witnessed, kvp.Key, delta);
@@ -1425,11 +1494,10 @@ namespace Parsek.Logistics
             }
             if (gain.Witnessed.Count == 0)
                 return null;
-            List<string> inputNames = BoundaryConverterInputs(legN, legN1);
             gain.Converted = RouteHarvestCapture.ComputeConvertedInputs(
-                mN.EndTransportResources, mN1.StartTransportResources, gain.Witnessed, 1.0, inputNames);
+                before, after, gain.Witnessed, 1.0, inputNames);
             gain.PlausibleConverted = RouteHarvestCapture.ComputeConvertedInputs(
-                mN.EndTransportResources, mN1.StartTransportResources, gain.Witnessed,
+                before, after, gain.Witnessed,
                 RouteHarvestCapture.PlausibleShare(gain.Witnessed, gain.Plausible), inputNames);
             return gain;
         }

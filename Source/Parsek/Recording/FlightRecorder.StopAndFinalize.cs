@@ -99,10 +99,9 @@ namespace Parsek
                 pendingRouteOriginProofStartPartPids,
                 stopIsChainBoundary);
             // M2 run manifest (plan D3 rule 4): complete the END half from the
-            // capture snapshot scoped to the START pid set - this is the only
-            // path that completes a manifest (active stops: StopRecording,
-            // chain boundary, pid change). ForceStop never builds a capture, so
-            // its legs keep a start-only manifest and degrade to legacy.
+            // capture snapshot scoped to the START pid set (active stops:
+            // StopRecording, chain boundary, pid change). A forced stop, which
+            // builds no capture, completes it in CaptureLogisticsAtForcedStop.
             RouteProofCapture.CompleteRunCargoManifestAtStop(capture, pendingRouteRunManifest);
             // M2 harvest windows (plan D4): close any open window from the
             // capture snapshot (close-at-stop) and forward the leg's windows.
@@ -679,6 +678,7 @@ namespace Parsek
             }
 
             CaptureAtStop = null;
+            LogisticsAtForcedStop = null;
             HasPendingJointBreakCheck = false;
             pendingJointChildPartOriginSeeds.Clear();
 

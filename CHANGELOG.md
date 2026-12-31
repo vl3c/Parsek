@@ -8,6 +8,10 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A miner is offered as a supply route also when you flew another ship on the way:** switching
+  back goes on with its mission, and its mining is kept. (MINER-ROUTE-NOT-OFFERED)
+- **A ship that waits over half an hour on the pad before launch is no longer listed as "cancelled
+  rollout"** in the Timeline.
 - **A replayed ship's map menu works when stock's "Add Maneuver" menu opens with it:** both stand
   side by side and take clicks. (GHOST-MENU-DEAD-UNDER-ADD-MANEUVER)
 - **REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler are supported:** wheels, walking

@@ -1103,8 +1103,8 @@ namespace Parsek.Tests
             Assert.False(ParsekFlight.ShouldSkipCommittedTreeRestoreForFreshLaunch(
                 activeVesselPid: Y, freshRolloutVesselPid: X));
 
-            // Player switches back to the fresh launch craft → still skip (it remains
-            // the rollout vessel for the entire scene).
+            // Player switches back to the fresh launch craft → the pid rule still skips; the
+            // switch lifts it once the craft's own flight is saved (FindSavedFlightOfFreshRollout).
             Assert.True(ParsekFlight.ShouldSkipCommittedTreeRestoreForFreshLaunch(
                 activeVesselPid: X, freshRolloutVesselPid: X));
 
@@ -1113,6 +1113,61 @@ namespace Parsek.Tests
                 activeVesselPid: X, freshRolloutVesselPid: Z));
             Assert.False(ParsekFlight.ShouldSkipCommittedTreeRestoreForFreshLaunch(
                 activeVesselPid: Y, freshRolloutVesselPid: Z));
+        }
+
+        // catches: a craft launched in this scene, saved by a vessel switch and switched back to
+        // that starts another mission at every return; and the guard lifted by an earlier launch
+        // of the same craft file, which carries the same pid (todo MINER-ROUTE-NOT-OFFERED).
+        [Theory]
+        [InlineData(500u, "aaaa", "aaaa", true)]   // its own saved flight
+        [InlineData(500u, "bbbb", "aaaa", false)]  // an earlier launch of the same craft
+        [InlineData(500u, null, "aaaa", false)]    // the recording's launch is unknown
+        [InlineData(500u, "aaaa", null, false)]    // the live ship's launch is unknown
+        [InlineData(501u, "aaaa", "aaaa", false)]  // another ship
+        public void FindSavedFlightOfFreshRollout_NeedsThePidAndBothLaunchGuids(
+            uint recordedPid, string recordedGuid, string liveGuid, bool found)
+        {
+            var rec = new Recording
+            {
+                RecordingId = "saved",
+                VesselPersistentId = recordedPid,
+                RecordedVesselGuid = recordedGuid
+            };
+            var tree = new RecordingTree { Id = "t" };
+            tree.Recordings[rec.RecordingId] = rec;
+            var trees = new List<RecordingTree> { null, tree };
+
+            Assert.Equal(found ? rec : null, ParsekFlight.FindSavedFlightOfFreshRollout(
+                trees, newVesselPid: 500u, newVesselGuid: liveGuid, freshRolloutVesselPid: 500u));
+        }
+
+        [Fact]
+        public void FindSavedFlightOfFreshRollout_NotTheRolloutOrNothingSaved_FindsNothing()
+        {
+            var rec = new Recording { RecordingId = "saved", VesselPersistentId = 500u, RecordedVesselGuid = "aaaa" };
+            var tree = new RecordingTree { Id = "t" };
+            tree.Recordings[rec.RecordingId] = rec;
+            var trees = new List<RecordingTree> { tree };
+
+            Assert.Null(ParsekFlight.FindSavedFlightOfFreshRollout(trees, 500u, "aaaa", freshRolloutVesselPid: 0u));
+            Assert.Null(ParsekFlight.FindSavedFlightOfFreshRollout(trees, 500u, "aaaa", freshRolloutVesselPid: 7u));
+            Assert.Null(ParsekFlight.FindSavedFlightOfFreshRollout(null, 500u, "aaaa", freshRolloutVesselPid: 500u));
+        }
+
+        // catches: the switch consumed (and the vessel's tree restore refused) before the guard
+        // is lifted, or the restore no longer asking for the lifted guard.
+        [Fact]
+        public void FreshRolloutGuard_IsLiftedBeforeTheSwitchIntentIsConsumed()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            string src = SourceScanText.StripCSharpComments(
+                ParsekFlightSourceFiles.ReadAll(System.IO.Path.Combine(root, "Source", "Parsek")));
+            int handler = src.IndexOf("NoteSwitchBackToFreshRollout(newVessel)", System.StringComparison.Ordinal);
+            Assert.True(handler >= 0);
+            int consume = src.IndexOf("SwitchContinuation.TryConsumeStockActionIntent(newVessel)", System.StringComparison.Ordinal);
+            Assert.True(consume > handler);
+            Assert.Contains("if (!freshRolloutFlightSaved", src);
         }
 
         [Fact]

@@ -321,6 +321,13 @@ namespace Parsek
         // Zero if the scene was loaded from a save / revert (RESUME_SAVED_*).
         private uint freshRolloutVesselPid;
 
+        // The player came back to that vessel after its own flight was saved
+        // (NoteSwitchBackToFreshRollout): from then on it is the end of a saved flight like any
+        // other, and the committed-tree restore takes it. The pid above stays as captured: the
+        // crew placement and the quickload and chain guards ask whether the vessel rolled out in
+        // this scene, which a saved flight does not change.
+        private bool freshRolloutFlightSaved;
+
         // Deferred watch target after fast-forward — the ghost needs one frame
         // to be positioned after the time jump before we can enter watch mode.
         // Uses recording ID (not index) to be safe against list reordering.
@@ -814,6 +821,13 @@ namespace Parsek
 
             RecordedDataAppend.Append(treeRec, recorder);
             RecordedDataAppend.FillStart(treeRec, recorder);
+            // What the ship mined so far: the recorder that made these windows does not
+            // survive a load of this save.
+            MergeHarvestWindowsInto(
+                treeRec,
+                recorder.BuildHarvestWindowsForSave(Planetarium.GetUniversalTime()),
+                "recorder",
+                "FlushRecorderIntoActiveTreeForSerialization");
 
             LiftStampedExplicitEndToTrajectoryEnd(treeRec, "FlushRecorderIntoActiveTreeForSerialization");
 

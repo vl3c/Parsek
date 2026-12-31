@@ -536,6 +536,7 @@ namespace Parsek
             snapshotBackupCosts.Reset();
             VesselDestroyedDuringRecording = false;
             CaptureAtStop = null;
+            LogisticsAtForcedStop = null;
             TransitionToBackgroundPending = false;
             RecordingVesselId = v.persistentId;
             RecordingStartedAsEva = v.isEVA;

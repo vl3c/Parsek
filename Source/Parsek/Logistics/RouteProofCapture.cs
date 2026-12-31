@@ -2466,6 +2466,33 @@ namespace Parsek
         }
 
         /// <summary>
+        /// <see cref="CompleteRunCargoManifestAtStop"/> for a stop that takes no snapshot (a
+        /// scene exit or a commit): the END half comes from the live vessel, already scoped to
+        /// the START pid set. <paramref name="measured"/> false (the vessel could not be read)
+        /// forwards the manifest WITHOUT an end, so an end left by an earlier stop of a resumed
+        /// recording never stands for this one.
+        /// </summary>
+        internal static void CompleteRunCargoManifestAtForcedStop(
+            Recording logistics,
+            RouteRunCargoManifest pending,
+            bool measured,
+            Dictionary<string, ResourceAmount> endTransportResources)
+        {
+            if (logistics == null || pending == null)
+                return;
+            pending.EndTransportResources =
+                measured && endTransportResources != null && endTransportResources.Count > 0
+                    ? endTransportResources
+                    : null; // empty as null: the codec drops empty manifests, the hash must agree
+            pending.EndCaptured = measured;
+            logistics.RouteRunManifest = pending.DeepClone();
+            ParsekLog.Verbose("Recorder",
+                $"RouteRunManifest end at forced stop: measured={(measured ? "1" : "0")} " +
+                $"startRes={pending.StartTransportResources?.Count ?? 0} " +
+                $"endRes={pending.EndTransportResources?.Count ?? 0}");
+        }
+
+        /// <summary>
         /// Voids the active tree recording's run manifest on a background
         /// transition (M2 / plan D3 rule 3): the END half of a BG-transiting leg
         /// can never be captured trustworthily, and a voided manifest makes the
