@@ -49,6 +49,10 @@ Not released yet.
   as a real vessel after a rewind. (UNDOCKED-DEPOT-NOT-RECORDED)
 - **A spent stage or depot that a later flight docks with stays in sight until that dock** after a
   rewind, not only for its first minute. (DEBRIS-GONE-UNTIL-ITS-DOCK)
+- **A parked ship that a mod puts into orbit while you fly another one replays that too:** it stands
+  until the move, then orbits. A ship put back on the ground as well. (UNFOCUSED-SHIP-MOVED)
+- **A falling ship you catch by docking no longer counts as crashed, nor its crew as dead,** when
+  you then discard the flight that caught it. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT)
 - **Replayed ships near you take about half the time per frame,** so scenes with many of them run
   smoother. (MP-GHOST-STEP-GROWS)
 - **The time warp keys (, . /) work with the mouse over a Parsek window;** while you type in a

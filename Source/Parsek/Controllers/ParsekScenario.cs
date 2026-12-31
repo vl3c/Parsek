@@ -1709,8 +1709,14 @@ namespace Parsek
         {
             if (!StockShadowTakeBack.IsTimeTravelLoad(kind))
                 return;
+            var crashesAgain = new List<Recording>();
             PredictedTouchdownStockFate.ForgetStockHeldAfterTimeTravel(
-                CollectStockFateBookkeepingRecordings(), loadedWorldUT, kind.ToString());
+                CollectStockFateBookkeepingRecordings(), loadedWorldUT, kind.ToString(), crashesAgain);
+            if (crashesAgain.Count > 0)
+                RecordingStore.BumpStateVersion();
+            // The load's own recalculation walks these rows. A ledger still to be read from the
+            // save re-derives them itself (MigrateKerbalAssignments).
+            LedgerOrchestrator.RederiveCrewRows(crashesAgain, "TimeTravelLoad:" + kind);
         }
 
         /// <summary>
@@ -1725,10 +1731,13 @@ namespace Parsek
                 return;
             try
             {
+                var crashesCalledOff = new List<Recording>();
                 PredictedTouchdownStockFate.NoteMergedAway(
                     CollectStockFateBookkeepingRecordings(),
                     absorbed.id.ToString("N", CultureInfo.InvariantCulture),
-                    Planetarium.GetUniversalTime(), how, into.vesselName);
+                    Planetarium.GetUniversalTime(), how, into.vesselName, crashesCalledOff);
+                if (crashesCalledOff.Count > 0)
+                    RecordingStore.BumpStateVersion();
             }
             catch (Exception ex)
             {

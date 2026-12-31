@@ -1485,6 +1485,31 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>
+        /// How the kerbal of seat owner <paramref name="owner"/> stands now, where the recording
+        /// stores <paramref name="stored"/> for him. The two differ only for a predicted crash
+        /// another ship called off by taking the craft along in a flight nothing committed
+        /// (<see cref="PredictedTouchdownStockFate.IsMergedAwayCrash"/>): the forecast crash killed
+        /// nobody, so its Dead read Aboard. A death the recording carries by itself stays: gone
+        /// from the end snapshot, or his part destroyed (<see cref="CollectRecordedCrewDeaths"/>;
+        /// with no end snapshot his start seat decides, so a doubt keeps him dead). The recording is
+        /// not changed: when a load takes the merge back, the stored answer counts again.
+        /// </summary>
+        internal static KerbalEndState CrewEndStateNow(Recording rec, string owner, KerbalEndState stored)
+        {
+            if (stored != KerbalEndState.Dead || !PredictedTouchdownStockFate.IsMergedAwayCrash(rec))
+                return stored;
+            if (rec.VesselSnapshot == null)
+            {
+                Dictionary<string, uint> startSeats = ExtractCrewPartPids(
+                    rec.GhostVisualSnapshot, CrewReservationManager.CrewReplacements);
+                return startSeats.TryGetValue(owner, out uint seat) && seat != 0
+                    && CollectDestroyedPartPids(rec).Contains(seat)
+                    ? stored : KerbalEndState.Aboard;
+            }
+            return CollectRecordedCrewDeaths(rec, null).Contains(owner) ? stored : KerbalEndState.Aboard;
+        }
+
         internal static bool ShouldUseGhostOnlyChainHandoffEndState(Recording rec)
         {
             return rec != null

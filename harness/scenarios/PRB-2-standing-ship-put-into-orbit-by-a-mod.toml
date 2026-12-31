@@ -1,0 +1,148 @@
+schema = 1
+id = "PRB-2-standing-ship-put-into-orbit-by-a-mod"
+# =====================================================================================
+# PRB-2: A ROVER LEFT STANDING BESIDE THE FLOWN ONE IS PUT INTO ORBIT BY A MOD, AND ITS REPLAY
+# GOES THERE TOO. AUTHORED 2026-12-31.
+# =====================================================================================
+#
+# WHAT IT PROVES (todo UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT). Stock never moves a ship on
+# rails between the ground and an orbit, and no event says that a mod did. A recorded ship that
+# stood on the ground when it went on rails had no orbit to compare, so its recording stayed at
+# the old place for good.
+#   FIXED: the background recorder keeps the place it stands on and looks at the ship every 30
+#   frames; off the ground it ends the stay there and opens the ship's new orbit (`Ship on the
+#   ground put into orbit on rails, not by stock`).
+#
+# HOST: `miner-rover-watched` (MINE-12's, UT 30): `Mining Rover RC` (110406740) and, 120 m away,
+# `Miner Watcher` (3179797026), both standing at the space center.
+#
+# THE FLIGHT: record the rover, click the watcher (MINE-12's switch: the rover records on in the
+# background), then `SetVesselOrbit op=lift alt=100000` puts the rover on a 100 km circle the way
+# a teleport mod does. Coast, commit: it ends Orbiting, not Landed. Then Rewind to Launch, past
+# the recording's end, and the Tracking Station puts the real rover back in orbit (DKN-8's end).
+#
+# READING A RED. No `Ship on the ground put into orbit` line: read `setvesselorbit applied:
+# op=lift` first (the setup), then whether the rover was on rails and `(landed)` before it.
+#
+# FIRST FLIGHT 2026-12-31 (f7e46ae5): PARSEK-FAIL(log-contract), a real fault. The orbit was
+# recorded, but the commit wrote SubOrbital: stock keeps an unloaded ship's air pressure from the
+# ground, so it calls the rover FLYING on a 100 km circle, and the commit believed it. Now the
+# orbit decides for FLYING as it did for SUB_ORBITAL. REC-003 was not due (see [expectations]).
+# GREEN 2026-12-31 on 8ad4af4c (`2026-12-31_0109`, 136 s).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) MINE-12 mines that rover on the ground to its end;
+# (2) explicit-UT waits; (3) 8 s at 1x cover the 30 frame look, the coast is at 50x; (4)(5) no
+# burn; (6) no retry, nothing varies; (7) one recording; (8) operator until flown; (9) owed.
+# =====================================================================================
+tier = "operator"
+description = "Todo UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT: on miner-rover-watched the mining rover is recorded, left standing for the rover beside it, and put onto a 100 km orbit the way a teleport mod does. Its recording follows: the stay on the ground ends there, the orbit is recorded, it is committed Orbiting, and after a rewind the real rover comes back in orbit."
+instanceProfile = "stock-minimal"
+tags = ["PRB-2", "background-recording", "moved-orbit", "vessel-switch", "commit-in-flight", "rewind",
+        "end-spawn", "tracking-station", "kerbin", "sandbox", "reading-run"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/miner-rover-watched"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },         expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                               expect = "OK" },
+  { cmd = "DiscardTree",                                                                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },     expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },          expect = "OK" },
+  { cmd = "StartRecording",                                                              expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "45", maxRate = "1" },                         expect = "OK", budget = 120 },
+  # ---- 1: the rover left standing, still recorded ----
+  { cmd = "SimulateStockSwitchClick", args = { pid = "3179797026" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "55", maxRate = "1" },                         expect = "OK", budget = 120 },
+  # ---- 2: THE SUBJECT ----
+  { cmd = "MissionMark",    args = { label = "prb2-lift" },                              expect = "OK" },
+  { cmd = "SetVesselOrbit", args = { pid = "110406740", op = "lift", alt = "100000" },   expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "63", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "prb2-lifted" },                            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "300", maxRate = "50" },                       expect = "OK", budget = 120 },
+  { cmd = "CommitTree",                                                                  expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                               expect = "OK" },
+  { cmd = "DiscardTree",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "prb2-committed" },                         expect = "OK" },
+  # ---- 3: the replay ends in orbit too ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                            expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "310", maxRate = "50" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "prb2-past-the-end" },                      expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                         expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "325", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "prb2-ts" },                                expect = "OK" },
+  { cmd = "SaveGame",                                                                    expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["switch-backgrounds-recording"]
+D5  = ["bg-recording", "bg-on-rails"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-ts", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+# The rover's recorder goes to the background at the switch and nothing is stopped, so no stop
+# line is due (FW-16's case). REC-003 only.
+recordingEndsInBackground = true
+
+[expectations.recordings]
+count = { min = 1, max = 2 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+spawnedVessels = { min = 1, max = 1 }
+vesselNames    = { "Mining Rover RC" = { min = 1, max = 1 }, "Miner Watcher" = { min = 1, max = 1 } }
+
+[expectations.recordings.endings.vessels."Mining Rover RC"]
+ended               = { min = 1, max = 1 }
+terminalStates      = ["Orbiting"]
+predictedSegments   = { max = 0 }
+terminalOrbitBodies = ["Kerbin"]
+
+[expectations.logContracts]
+required = [
+  "Transitioned to background \\(pid=110406740, points=[0-9]+, orbitSegments=0\\)[\\s\\S]*?MISSIONMARK label=prb2-lift ",
+  "MISSIONMARK label=prb2-lift [\\s\\S]*?setvesselorbit applied: op=lift pid=110406740 vessel='Mining Rover RC' body=Kerbin [^\\r\\n]*smaAfter=700000\\.0 ",
+  # THE FIX, once, from the place it stood on, with the stay written as samples.
+  "MISSIONMARK label=prb2-lift [\\s\\S]*?Ship on the ground put into orbit on rails, not by stock: pid=110406740 rec=[\\w-]+ from=\\[[^\\r\\n]*\\] body=Kerbin sma=700000\\.0 ecc=0\\.0000 height=(?:99[0-9]{3}|100[0-9]{3}) groundPoints=[1-9][0-9]* UT=[0-9.]+[\\s\\S]*?MISSIONMARK label=prb2-lifted ",
+  "MISSIONMARK label=prb2-lifted [\\s\\S]*?CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Kerbin\\b[\\s\\S]*?MISSIONMARK label=prb2-committed ",
+  "MISSIONMARK label=prb2-past-the-end [\\s\\S]*?Tracking-station handoff spawned #[0-9]+ \"Mining Rover RC\" pid=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=prb2-ts ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "setvesselorbit rejected",
+  "switchclick refused",
+  # Once: it does not come down again, and the orbit is not taken for a second move.
+  "Ship on the ground put into orbit on rails[\\s\\S]*Ship on the ground put into orbit on rails",
+  "Coasting ship put on the ground on rails",
+  "Orbit changed on rails, not by stock: pid=110406740 ",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Landed ",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[expectations.rewind]
+gating        = false
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+# The load 660, the rewind 660, eight waits, the click, the Tracking Station and the save.
+budgetSeconds = 4200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
