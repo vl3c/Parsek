@@ -310,9 +310,26 @@ namespace Parsek.Tests.LoopRules
             return r == null ? (UnrecordedCoastBridge.BridgeBody?)null : new UnrecordedCoastBridge.BridgeBody { Rotation = r.Value, InverseRotThresholdAltitude = rowOf[name].TurnsBelow };
         }
 
+        /// <summary>How every station in orbit is turned in space: as recorded, unless a test turns them.</summary>
+        internal UnityEngine.Quaternion StationAttitude = UnityEngine.Quaternion.identity;
+
         /// <summary>Draws every orbit joined to the points recorded beside it, as the game does (<see cref="OrbitPointJoin"/>).
         /// The other checks of a loop hold a ghost to the bare orbit.</summary>
         internal void JoinOrbits() => OrbitPointJoin.BodiesForTesting = BridgeBodyOf;
+
+        /// <summary>The same until it is disposed.</summary>
+        internal IDisposable OrbitsJoined()
+        {
+            Func<string, UnrecordedCoastBridge.BridgeBody?> before = OrbitPointJoin.BodiesForTesting;
+            JoinOrbits();
+            return new Until { End = () => OrbitPointJoin.BodiesForTesting = before };
+        }
+
+        private sealed class Until : IDisposable
+        {
+            internal Action End;
+            public void Dispose() => End();
+        }
 
         /// <summary>The bodies as the trajectory finalizer reads them, every ground at sea level.</summary>
         internal Dictionary<string, ExtrapolationBody> ExtrapolationBodies()
@@ -659,7 +676,7 @@ namespace Parsek.Tests.LoopRules
                         new List<TestLiveVessel> { TestLiveVessel.Of(s.Pid, s.Guid) }, out _, out _),
                     LaunchGuid = s.Guid, VesselName = s.Name, VesselPid = s.Pid,
                     // ReplayProbe.StationAttitude: it does not turn in space.
-                    SurfaceAttitude = TrajectoryMath.PureInverse(w.GroundAttitude(s.Orbit.bodyName, w.clock.time)), OnSurface = s.OnSurface, Latitude = s.Lat, Longitude = s.Lon, Packed = true, Elements = s.Orbit,
+                    SurfaceAttitude = TrajectoryMath.PureMultiply(TrajectoryMath.PureInverse(w.GroundAttitude(s.Orbit.bodyName, w.ClockUT > 0.0 ? w.ClockUT : w.clock.time)), w.StationAttitude), OnSurface = s.OnSurface, Latitude = s.Lat, Longitude = s.Lon, Packed = true, Elements = s.Orbit,
                     BodyGravParameter = b.gravParameter, BodyRadius = b.Radius, BodyHasAtmosphere = b.atmosphere,
                     BodyAtmosphereDepth = b.atmosphereDepth,
                 };

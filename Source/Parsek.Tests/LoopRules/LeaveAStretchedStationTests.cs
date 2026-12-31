@@ -178,6 +178,66 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange((Place(f, now) - was).magnitude, 0.0, 5.0);
         }
 
+        // catches: a route's ship that begins to circle two seconds after it undocked, still drawn beside the real station, and
+        // steps a kilometer or two over to its own orbit; and one that stands elsewhere on that way once the route is built anew.
+        [Fact]
+        public void AShipThatCirclesFromBesideItsStation_MovesOverDuringTheWait()
+        {
+            LoopFlight f = ForgedFlights.Play(world, "kerbin-ground-two-near-stations", true);
+            Assert.True(f.Refusal == null, f.Refusal);
+            RuleAudit.Film film = RuleAudit.Play(f, 4);
+            Assert.Contains(log, l => l.Contains("it starts to circle beside the station at ut=102115.1, 1028m from its own path"));
+            Assert.InRange(film.Result.WorstJump, 0.0, Situations.JumpMeters);
+            double undock = film.Result.Of(LoopEventKind.Undock).Single(u => u.Launch == 2).LiveUT;
+            Vector3d Beside(double ut) => Place(f, ut) - world.StationPos(2710512000u, ut);
+            // It circles in laps that end in time for the next station, up to 20 m/s faster than this one goes round.
+            for (double after = 0.1; after < 10.0; after += 0.1)
+                Assert.InRange((Beside(undock + after) - Beside(undock + after - 0.1)).magnitude, 0.0, 2.0);
+            double now = undock + 600.0;
+            Vector3d was = Place(f, now);
+            world.ClockUT = now;
+            f.BuildAgain(now);
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.InRange((Place(f, now) - was).magnitude, 0.0, 1.0);
+        }
+
+        // catches: a ship 300 m away from a station that stands turned otherwise than when it was recorded, which swings round
+        // it on the way to its wait and steps back as that begins (300 to 420 m), or steps by the turn of the planet (50 to 80 m)
+        // when the route is built anew during the wait, or swings round a station that is turned during it.
+        [Theory]
+        [InlineData(0f, 0f, 0f, 1f)]
+        [InlineData(0f, 0.7071068f, 0f, 0.7071068f)]
+        [InlineData(0.5f, -0.5f, 0.5f, 0.5f)]
+        public void AShipFarFromATurnedStation_CirclesFromWhereItStands(float x, float y, float z, float w)
+        {
+            world.StationAttitude = new UnityEngine.Quaternion(x, y, z, w);
+            LoopFlight f = ForgedFlights.Play(world, "kerbin-ground-two-near-stations", true);
+            foreach (Recording rec in f.Committed.Where(r => r.TrackSections.Count > 0 && Math.Abs(r.StartUT - 102113.06) < 0.1))
+                foreach (TrackSection s in rec.TrackSections.Where(s => s.referenceFrame == ReferenceFrame.Relative && s.startUT < 102200.0))
+                    for (int i = 0; i < s.frames.Count; i++)
+                    {
+                        TrajectoryPoint p = s.frames[i];
+                        p.longitude += 300.0;
+                        s.frames[i] = p;
+                    }
+            RuleAudit.Film film = RuleAudit.Play(f, 2);
+            double wait = film.Result.Of(LoopEventKind.Undock).Single(u => u.Launch == 0).LiveUT + 2.0;
+            Vector3d Beside(double ut) => Place(f, ut) - world.StationPos(2710512000u, ut);
+            Assert.Contains(log, l => l.Contains("it starts to circle beside the station"));
+            for (double at = wait - 1.5; at < wait + 5.0; at += 0.05)
+                Assert.InRange((Beside(at) - Beside(at - 0.05)).magnitude, 0.0, 1.0); // up to 20 m/s, as above
+            Assert.InRange(Beside(wait - 0.05).magnitude, 250.0, 350.0);
+            foreach (double into in new[] { 600.0, 1500.0 })
+            {
+                double now = wait + into;
+                Vector3d was = Place(f, now);
+                world.ClockUT = now;
+                f.BuildAgain(now);
+                Assert.InRange((Place(f, now) - was).magnitude, 0.0, 1.0);
+                world.StationAttitude = new UnityEngine.Quaternion(w, z, -y, -x); // turned half round while the ship is on its way
+            }
+        }
+
         private static Vector3d Place(LoopFlight f, double ut)
         {
             GhostPlaybackLogic.LoopUnit built = f.Unit;
