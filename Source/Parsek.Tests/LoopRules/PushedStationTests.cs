@@ -168,6 +168,10 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-ground-sun-station", false, 0.3)]
         [InlineData("kerbin-minmus-base-duna-station", false, 0.6)]
         [InlineData("kerbin-ground-jool-station-eeloo-station", true, 0.6)]
+        // Docked at its first stop near home, at its second, and on the way between the two.
+        [InlineData("kerbin-station-minmus-station-duna-orbit", false, 0.05)]
+        [InlineData("kerbin-two-stations-duna-station", true, 0.001)]
+        [InlineData("kerbin-two-stations-duna-station", true, 0.02)]
         public void AShipOnItsWay_DoesNotJumpUpToTheEndOfItsRun(string name, bool route, double part)
         {
             LoopFlight f = ForgedFlights.Play(world, name, route);
@@ -398,7 +402,8 @@ namespace Parsek.Tests.LoopRules
             uint pid = world.StationPids.Single(p => world.StationBody(p) == "Mun");
             world.BurnStation(pid, now, 0.0, 0.0, Most(pid, 5.0));
             Assert.InRange((ShipAt(f, now) - was).magnitude, 0.0, 5.0);
-            Assert.Equal(second.UT, LaunchTable.First(f.Unit, 2)[1].UT, 0);
+            // The run under way is one of the launches still, or finished by those it left by.
+            Assert.Equal(second.UT, LaunchTable.First(f.Unit.At(now), 2)[1].UT, 0);
         }
 
         // A ship docked for some laps when its station is pushed stays on that station, leaves with it, and docks with the next
