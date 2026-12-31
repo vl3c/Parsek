@@ -32,7 +32,8 @@ namespace Parsek
         Leaves,
         /// <summary>Close enough but passing faster than the Warp speed. "Too fast".</summary>
         TooFast,
-        /// <summary>Its departure is due now. "Leaving", orange.</summary>
+        /// <summary>Its departure is due now, or within the seconds its Warp would stop before it.
+        /// "Leaving", orange.</summary>
         Leaving,
         /// <summary>Its spawn time is behind the clock. "Passed".</summary>
         Passed,
@@ -184,13 +185,17 @@ namespace Parsek
             if (!(candidate.relativeSpeed <= maxRelativeSpeed))
                 return SpawnCandidateStatus.TooFast;
             if (candidate.willDepart)
-                return candidate.departureUT > currentUT
-                    ? SpawnCandidateStatus.Leaves
-                    : SpawnCandidateStatus.Leaving;
+                return IsLeavingNow(candidate.departureUT, currentUT)
+                    ? SpawnCandidateStatus.Leaving
+                    : SpawnCandidateStatus.Leaves;
             return candidate.endUT > currentUT
                 ? SpawnCandidateStatus.Ready
                 : SpawnCandidateStatus.Passed;
         }
+
+        /// <summary>Pure: the departure is no farther off than where its Warp would end.</summary>
+        internal static bool IsLeavingNow(double departureUT, double currentUT)
+            => !(departureUT - RecordingStore.RewindToLaunchLeadTimeSeconds > currentUT);
 
         /// <summary>Pure: a row with no moment to warp to, so its two time cells read
         /// <see cref="NoTimeText"/>.</summary>
@@ -303,6 +308,20 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: the line under a row whose Warp is live but does not go to the spawn (owner,
+        /// 2026-12-31: the player has to follow the craft); null for every other row.
+        /// </summary>
+        internal static string FollowLine(SpawnCandidateRowPresentation row, NearbySpawnCandidate candidate)
+        {
+            if (!row.WarpButtonEnabled || !row.UsesDepartureWarp)
+                return null;
+            string destination = SelectiveSpawnUI.FormatDepartureDestination(
+                candidate.departureKind, candidate.destination);
+            return string.Format(IC, "Warp goes to its departure{0}; follow it there to warp to its spawn",
+                string.IsNullOrEmpty(destination) ? string.Empty : " " + destination);
+        }
+
+        /// <summary>
         /// Pure: the Warp hover of a craft that leaves its orbit before it would spawn. The
         /// button jumps to just before the departure, and the craft does not spawn here.
         /// </summary>
@@ -346,6 +365,8 @@ namespace Parsek
                     return string.Format(IC, "Can't warp: {0} changes orbit body first", name);
                 case MoveRefusal.Lands:
                     return string.Format(IC, "Can't warp: {0} lands before it becomes real", name);
+                case MoveRefusal.OtherOrbit:
+                    return string.Format(IC, "Can't warp: {0} moves to another orbit first", name);
                 case MoveRefusal.DestinationTaken:
                     return string.Format(IC, "Can't warp: the spot beside {0} is taken then", name);
                 case MoveRefusal.ElsewhereThen:

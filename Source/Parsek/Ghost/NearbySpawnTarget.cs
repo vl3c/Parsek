@@ -127,6 +127,30 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The recordings on the way from <paramref name="drawn"/> to <paramref name="target"/>, in order;
+        /// the target stands last also where the steps do not reach it.
+        /// </summary>
+        internal static List<Recording> ListFlights(
+            Recording drawn, Recording target,
+            Func<Recording, GhostChain> chainHoldingTheEnd,
+            Func<Recording, GhostChain, Recording> findSuccessor)
+        {
+            var flights = new List<Recording>();
+            Recording cur = drawn;
+            while (cur != null && !ReferenceEquals(cur, target) && !flights.Contains(cur) && flights.Count < MaxHops)
+            {
+                flights.Add(cur);
+                Recording next = findSuccessor(cur, chainHoldingTheEnd(cur));
+                if (next == null || next.EndUT < cur.EndUT - SuccessorEndToleranceSeconds)
+                    break;
+                cur = next;
+            }
+            if (target != null)
+                flights.Add(target);
+            return flights;
+        }
+
+        /// <summary>
         /// The first committed flight still ahead of the clock that uses the ship of
         /// <paramref name="pid"/> and <paramref name="launchGuid"/> (null: unknown), or null: where the
         /// search starts for a ship that waits for it.

@@ -11,7 +11,7 @@ tier = "nightly"
 # `leaves-departure` preset: ONE committed single-recording tree whose probe rides the
 # Kerbal X's own orbit ~90 m ahead, burns 118 m/s retrograde 300 s after load
 # (UT 721.19) and lands 900 s after load (UT 1321.19). Until 2026-12-31 it burned to a higher orbit;
-# a ship that ends round the same body reads Ready since. Its row reads Leaves; the Warp jumps to 15 s
+# RSC-7 has that case now, by a later flight. Its row reads Leaves; the Warp jumps to 15 s
 # before the burn (UT 706.19) and must place the Kerbal X and the Probe at the same spot
 # beside the ghost they held at the press.
 #

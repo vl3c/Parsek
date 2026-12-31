@@ -196,6 +196,7 @@ namespace Parsek.Tests
         [InlineData((int)MoveRefusal.BodyChange, "Can't warp: Mun Lander changes orbit body first")]
         [InlineData((int)MoveRefusal.Degenerate, "Can't warp: Mun Lander is not on an orbit you can follow")]
         [InlineData((int)MoveRefusal.DestinationTaken, "Can't warp: the spot beside Mun Lander is taken then")]
+        [InlineData((int)MoveRefusal.OtherOrbit, "Can't warp: Mun Lander moves to another orbit first")]
         [InlineData((int)MoveRefusal.ElsewhereThen, "Can't warp: Mun Lander is somewhere else when it becomes real")]
         public void Leaves_RefusedMove_GreysTheWarpWithTheGateReason(int refusal, string reason)
         {
@@ -236,6 +237,38 @@ namespace Parsek.Tests
             Assert.Equal("Leaving this orbit now for a new orbit; it does not spawn here",
                 row.WarpButtonDisabledReason);
             Assert.DoesNotContain("maneuver", row.StatusHover);
+        }
+
+        // Its Warp would end 15 s before the departure: from there on nothing is left to warp.
+        [Theory]
+        [InlineData(115.0, "Leaving")]
+        [InlineData(115.5, "Leaves")]
+        public void Leaving_StartsWhereItsWarpWouldEnd(double departureUT, string status)
+        {
+            Assert.Equal(status, Row(new NearbySpawnCandidate
+            {
+                vesselName = "Tug", endUT = 9000, willDepart = true, departureUT = departureUT,
+                distance = 50, relativeSpeed = 0.5
+            }).StatusText);
+        }
+
+        // Owner, 2026-12-31: the player has to follow the craft to warp to its spawn. The row says so while
+        // its Warp is live; a greyed one shows its reason in the same place.
+        [Fact]
+        public void FollowLine_StandsUnderALiveLeavesRowOnly()
+        {
+            var cand = new NearbySpawnCandidate
+            {
+                vesselName = "Station", endUT = 9000, willDepart = true, departureUT = 220,
+                departureKind = DepartureKind.NewOrbit, destination = "Kerbin", distance = 50, relativeSpeed = 0.5
+            };
+            Assert.Equal("Warp goes to its departure for a new orbit; follow it there to warp to its spawn",
+                SpawnControlPresentation.FollowLine(Row(cand), cand));
+            cand.moveRefusal = MoveRefusal.DestinationTaken;
+            Assert.Null(SpawnControlPresentation.FollowLine(Row(cand), cand));
+            cand.moveRefusal = MoveRefusal.None;
+            cand.willDepart = false;
+            Assert.Null(SpawnControlPresentation.FollowLine(Row(cand), cand));
         }
 
         [Fact]
@@ -490,7 +523,7 @@ namespace Parsek.Tests
             var leaves = SpawnControlPresentation.BuildRowPresentation(new NearbySpawnCandidate
             {
                 vesselName = name, endUT = 900, willDepart = true, departureUT = 500,
-                departureKind = DepartureKind.Crash, destination = "Kerbin",
+                departureKind = DepartureKind.Landing, destination = "Kerbin",
                 distance = 10, relativeSpeed = 0.1
             }, 100, Radius, MaxRelSpeed, longDate);
             texts.Add(ready.StatusHover);

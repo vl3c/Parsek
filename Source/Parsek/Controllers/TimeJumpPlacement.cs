@@ -20,6 +20,9 @@ namespace Parsek
         BodyChange,
         /// <summary>The reference is landed or splashed when it becomes real.</summary>
         Lands,
+        /// <summary>The reference moves to another orbit round the same body first
+        /// (<see cref="ShipDepartureFinder"/>).</summary>
+        OtherOrbit,
         /// <summary>The reference's local frame cannot be built (no orbit to follow).</summary>
         Degenerate,
         /// <summary>A group member's placed spot overlaps a vessel outside the group.</summary>
@@ -76,6 +79,9 @@ namespace Parsek
         public string ActiveBody;
         public string ReferenceBodyT0;
         public string ReferenceBodyT1;
+        /// <summary>From the reference's orbit at T0 to its orbit at T1, and the most it may be.</summary>
+        public double BurnDeltaV;
+        public double BurnLimit;
         public bool FrameDegenerate;
         public bool DestinationTaken;
         public string DestinationBlocker;
@@ -220,15 +226,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The reference's own manoeuvring between two of its states, for the plan's log line
-        /// (it is no gate: owner, 2026-12-31), measured
-        /// on the ORBIT, not on a state difference (along-track drift would grow a 0.8 m/s
-        /// trim into about 12 m/s over 20 minutes). Small-change Gauss estimate:
-        /// <c>max(v |da| / (2a), v |de| / 2) + v * dplane</c>, with de the eccentricity
-        /// vector difference and dplane the angle between the orbit normals. A single
-        /// prograde impulse on a circular orbit returns the impulse. Both states must be in
-        /// the same frame (resolved at the same body rotation). Non-finite input returns
-        /// +infinity.
+        /// The least burn (m/s) that turns the orbit through one state into the orbit through the other:
+        /// what a ship was pushed, or moved itself, in between. Read on the ORBITS, not on the state
+        /// difference (along-track drift would grow a 0.8 m/s trim into about 12 m/s over 20 minutes).
+        /// The smaller of two readings, since each reads too much where the other is right:
+        /// <see cref="LeastSinglePush"/>, exact for one push on any orbit, and the small-change Gauss
+        /// estimate <c>max(v |da| / (2a), v |de| / 2) + v * dplane</c>, right for several pushes on a
+        /// nearly round one. Both states must be in the same frame (resolved at the same body
+        /// rotation). Non-finite input returns +infinity.
         /// </summary>
         internal static double EstimateBurnDeltaV(
             Vector3d r0, Vector3d v0, Vector3d r1, Vector3d v1, double gravParameter)
@@ -244,8 +249,59 @@ namespace Parsek
             double sizeTerm = speed * Math.Abs(Math.Abs(a1) - aRef) / (2.0 * aRef);
             double shapeTerm = speed * (e1 - e0).magnitude / 2.0;
             double plane = Math.Atan2(Vector3d.Cross(h0, h1).magnitude, Vector3d.Dot(h0, h1));
-            double result = Math.Max(sizeTerm, shapeTerm) + speed * Math.Abs(plane);
+            double result = Math.Min(
+                Math.Max(sizeTerm, shapeTerm) + speed * Math.Abs(plane),
+                LeastSinglePush(r0, e0, h0, e1, h1, gravParameter));
             return IsFinite(result) ? result : double.PositiveInfinity;
+        }
+
+        private const int SinglePushPlaces = 360;
+
+        /// <summary>
+        /// Over the places of the first orbit, the least of the speed difference against the second orbit
+        /// there plus the gap between them times the angular rate there. A push made at one place leaves no
+        /// gap at that place and its own size as the speed difference, so one push never reads more than it
+        /// is (1% for the step of the search).
+        /// </summary>
+        private static double LeastSinglePush(
+            Vector3d r0, Vector3d e0, Vector3d h0, Vector3d e1, Vector3d h1, double mu)
+        {
+            Vector3d x = r0.normalized;
+            Vector3d y = Vector3d.Cross(h0.normalized, x);
+            double best = double.PositiveInfinity;
+            for (int i = 0; i < SinglePushPlaces; i++)
+            {
+                double turn = 2.0 * Math.PI * i / SinglePushPlaces;
+                if (!TryStateTowards(x * Math.Cos(turn) + y * Math.Sin(turn), e0, h0, mu, out Vector3d ra, out Vector3d va)
+                    || !TryStateTowards(ra, e1, h1, mu, out Vector3d rb, out Vector3d vb))
+                    continue;
+                double radius = ra.magnitude;
+                double rate = Math.Sqrt(mu / radius) / radius;
+                double push = (vb - va).magnitude + (rb - ra).magnitude * rate;
+                if (push < best)
+                    best = push;
+            }
+            return best;
+        }
+
+        // The state of the orbit with this eccentricity vector and angular momentum where it passes the
+        // direction (turned into its plane); false where an open orbit has no such place.
+        private static bool TryStateTowards(
+            Vector3d direction, Vector3d e, Vector3d h, double mu, out Vector3d r, out Vector3d v)
+        {
+            r = v = Vector3d.zero;
+            double h2 = h.sqrMagnitude;
+            Vector3d inPlane = direction - h * (Vector3d.Dot(direction, h) / h2);
+            double length = inPlane.magnitude;
+            if (!(length > 0.0))
+                return false;
+            Vector3d u = inPlane / length;
+            double q = 1.0 + Vector3d.Dot(e, u);
+            if (!(q > 1e-6))
+                return false;
+            r = u * (h2 / mu / q);
+            v = Vector3d.Cross(h, e + u) * (mu / h2);
+            return true;
         }
 
         private static bool TryElements(
@@ -277,7 +333,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The gates of design Section 4.3, in order: Atmosphere, BodyChange,
+        /// The gates of design Section 4.3, in order: Atmosphere, BodyChange, OtherOrbit,
         /// Degenerate, DestinationTaken. Returns the first failure with a short detail.
         /// Called only for an orbital player vessel.
         /// </summary>
@@ -297,6 +353,10 @@ namespace Parsek
                 return Refuse(MoveRefusal.BodyChange,
                     "active=" + (i.ActiveBody ?? "?") + " refT0=" + (i.ReferenceBodyT0 ?? "?")
                     + " refT1=" + (i.ReferenceBodyT1 ?? "?"));
+
+            if (!(i.BurnDeltaV <= i.BurnLimit))
+                return Refuse(MoveRefusal.OtherOrbit,
+                    "dv=" + i.BurnDeltaV.ToString("F2", IC) + " max=" + i.BurnLimit.ToString("F2", IC));
 
             if (i.FrameDegenerate)
                 return Refuse(MoveRefusal.Degenerate, "frame=degenerate");

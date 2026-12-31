@@ -118,18 +118,30 @@ namespace Parsek.Tests
             Assert.Equal("B", result.Value.vesselName);
         }
 
-        // A ship that only changes its orbit is still round this body when it becomes real, so its
-        // Warp goes there and not to just before the burn (owner, 2026-12-31).
+        // The soonest moment wins, a departure or a spawn; a departure within the 15 s its Warp stops
+        // before it is no moment to warp to.
         [Theory]
-        [InlineData((int)DepartureKind.NewOrbit, false)]
-        [InlineData((int)DepartureKind.OtherBody, true)]
-        [InlineData((int)DepartureKind.Landing, true)]
-        [InlineData((int)DepartureKind.Crash, true)]
-        public void LeavesBeforeItIsReal_NotForAnotherOrbitRoundTheSameBody(int kind, bool leaves)
+        [InlineData(1500.0, 2000.0, "Leaves")]
+        [InlineData(3000.0, 2000.0, "Spawns")]
+        [InlineData(500.0, 3000.0, "Spawns")]
+        [InlineData(1010.0, 3000.0, "Spawns")]
+        public void FindNextSpawnCandidate_WeighsADepartureAgainstASpawn(double departureUT, double endUT, string expected)
         {
-            Assert.Equal(leaves, SelectiveSpawnUI.LeavesBeforeItIsReal(
-                new DepartureInfo { willDepart = true, kind = (DepartureKind)kind, departureUT = 150 }));
-            Assert.False(SelectiveSpawnUI.LeavesBeforeItIsReal(new DepartureInfo { kind = (DepartureKind)kind }));
+            var candidates = new List<NearbySpawnCandidate>
+            {
+                new NearbySpawnCandidate { vesselName = "Leaves", endUT = 5000, willDepart = true, departureUT = departureUT },
+                new NearbySpawnCandidate { vesselName = "Spawns", endUT = endUT },
+            };
+            Assert.Equal(expected, SelectiveSpawnUI.FindNextSpawnCandidate(
+                candidates, 1000, Radius, MaxRelSpeed).Value.vesselName);
+        }
+
+        [Fact]
+        public void TerminalSurfaceBody_ReadsTheEndPosition()
+        {
+            var rec = new Recording { TerminalPosition = new SurfacePosition { body = "Mun" }, EndpointBodyName = "Kerbin" };
+            Assert.Equal("Mun", SelectiveSpawnUI.TerminalSurfaceBody(rec));
+            Assert.Null(SelectiveSpawnUI.TerminalSurfaceBody(new Recording()));
         }
 
         // catches: Warp to Next Spawn jumping to a Leaves row whose own Warp is greyed.
@@ -361,8 +373,6 @@ namespace Parsek.Tests
         [InlineData((int)DepartureKind.NewOrbit, "Kerbin", "for a new orbit")]
         [InlineData((int)DepartureKind.Landing, "Kerbin", "to land on Kerbin")]
         [InlineData((int)DepartureKind.Landing, null, "to land")]
-        [InlineData((int)DepartureKind.Crash, "Duna", "to come down on Duna")]
-        [InlineData((int)DepartureKind.Crash, "", "to come down")]
         [InlineData((int)DepartureKind.None, "Mun", "")]
         public void FormatDepartureDestination_IsPlayerWords(
             int kind, string body, string expected)

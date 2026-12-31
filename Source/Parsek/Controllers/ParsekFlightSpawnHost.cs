@@ -1897,11 +1897,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Epoch-shifted warp to a ghost's departure UT (when it leaves its current orbit).
-        /// Used by Real Spawn Control when a ghost will depart before its EndUT.
-        /// Preserves rendezvous geometry — both player and ghost stay at current positions.
+        /// Warp to just before the ghost beside the player leaves its orbit, for a Real Spawn Control
+        /// row that reads Leaves: in orbit the group is placed beside the ghost at the new clock.
+        /// <paramref name="recordingIndex"/> and <paramref name="drawnKey"/> name the row.
         /// </summary>
-        internal void WarpToDeparture(int recordingIndex, double departureUT)
+        internal void WarpToDeparture(int recordingIndex, double departureUT, string drawnKey = null)
         {
             if (RefuseWhileFarWatch("WarpToDeparture"))
                 return;
@@ -1917,7 +1917,8 @@ namespace Parsek
             Recording rec = committed[recordingIndex];
             double currentUT = Planetarium.GetUniversalTime();
             // Land RewindToLaunchLeadTimeSeconds before departure, matching Rewind's pre-launch lead.
-            double targetUT = TimeJumpManager.ApplyJumpLead(departureUT, currentUT);
+            double targetUT = TimeJumpManager.ResolveDepartureTarget(
+                departureUT, FindRow(recordingIndex, drawnKey)?.departureCoastStartUT ?? double.NaN, currentUT);
 
             if (!TimeJumpManager.IsValidJump(currentUT, targetUT))
             {
@@ -1933,9 +1934,10 @@ namespace Parsek
                 return;
             Vessel active = BorrowedFocus.FlownVessel();
             bool moveGroup = active != null && TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation);
+            PlacementReferencePath path = BuildReferencePathFor(recordingIndex, drawnKey);
             if (end.StopsAtAlarm)
             {
-                WarpToAlarmStop("WarpToDeparture", rec, currentUT, end, active, moveGroup);
+                WarpToAlarmStop("WarpToDeparture", rec, currentUT, end, active, moveGroup, path);
                 return;
             }
             ParsekLog.Info("Flight",
@@ -1948,7 +1950,7 @@ namespace Parsek
             {
                 // Orbital player vessel: the group is placed beside the ghost at the new clock
                 // (design 4.1). A refusal leaves everything as it was.
-                TryWarpToDepartureWithPlacement(rec, currentUT, targetUT, departureUT, active);
+                TryWarpToDepartureWithPlacement(rec, path, currentUT, targetUT, departureUT, active);
                 return;
             }
 
@@ -2132,7 +2134,7 @@ namespace Parsek
                 return;
             }
             if (next.Value.willDepart)
-                WarpToDeparture(next.Value.drawnRecordingIndex, next.Value.departureUT);
+                WarpToDeparture(next.Value.recordingIndex, next.Value.departureUT, next.Value.drawnKey);
             else
                 WarpToRecordingEnd(next.Value.recordingIndex, next.Value.drawnKey);
         }
@@ -2145,7 +2147,7 @@ namespace Parsek
         internal static double SpawnWarpEndUT(NearbySpawnCandidate cand, double currentUT)
         {
             double targetUT = cand.willDepart
-                ? TimeJumpManager.ResolveJumpLeadTarget(cand.departureUT, currentUT)
+                ? TimeJumpManager.ResolveDepartureTarget(cand.departureUT, cand.departureCoastStartUT, currentUT)
                 : cand.endUT;
             return JumpAlarmStop.Preview(currentUT, targetUT).UT;
         }
@@ -2165,12 +2167,11 @@ namespace Parsek
         /// happen. A refusal is the button's race backstop, so no screen message.
         /// </summary>
         private bool TryWarpToDepartureWithPlacement(
-            Recording rec, double currentUT, double targetUT, double departureUT, Vessel active)
+            Recording rec, PlacementReferencePath path, double currentUT, double targetUT, double departureUT, Vessel active)
         {
-            string recId = rec.RecordingId;
             bool started = TimeJumpManager.TryStartLeavesPlacementJump(
-                rec, targetUT, departureUT, active, host.recorder,
-                () => TryGetDrawnGhostWorldPosition(recId), out _);
+                rec, path, targetUT, departureUT, active, host.recorder,
+                DrawnReferenceNow(rec, path), out _);
             if (!started)
                 return false;
             host.PlaybackHost.RefreshBlockedChainTipGhostOrbitsAfterJump();

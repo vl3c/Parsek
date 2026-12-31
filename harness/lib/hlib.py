@@ -573,6 +573,16 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # another UT. No RP. Consumer:
                                         # RSC-5-warp-to-a-station-later-flights-use and RSC-6.
                                         "chain-station",
+                                        # station-raised: chain-station with a second
+                                        # flight (UT +45 to +900) that raises the
+                                        # station with burns at +300 and +600 s, and
+                                        # a buoy, a ship of its own that is real from
+                                        # +5 s on and coasts on that new orbit 140 m
+                                        # behind the station. `--filter
+                                        # InjectStationRaised`; the injector refuses
+                                        # a target save at another UT. No RP.
+                                        # Consumer: RSC-7-follow-a-station-to-its-new-orbit.
+                                        "station-raised",
                                         # chain-born-later: chain-tip-dock's
                                         # shape on the same host, with the
                                         # claimed vessel (its own derived pid

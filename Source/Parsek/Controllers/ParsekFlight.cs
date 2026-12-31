@@ -1244,8 +1244,8 @@ namespace Parsek
         // UI and test-command entry points; the bodies live on SpawnHost.
         internal void WarpToRecordingEnd(int recordingIndex, string drawnKey = null) =>
             SpawnHost.WarpToRecordingEnd(recordingIndex, drawnKey);
-        internal void WarpToDeparture(int recordingIndex, double departureUT) =>
-            SpawnHost.WarpToDeparture(recordingIndex, departureUT);
+        internal void WarpToDeparture(int recordingIndex, double departureUT, string drawnKey = null) =>
+            SpawnHost.WarpToDeparture(recordingIndex, departureUT, drawnKey);
         internal void FastForwardToRecording(Recording rec) => SpawnHost.FastForwardToRecording(rec);
         internal void FastForwardToEventUT(double eventUT, string label) => SpawnHost.FastForwardToEventUT(eventUT, label);
         internal void WarpToNextCraftSpawn() => SpawnHost.WarpToNextCraftSpawn();

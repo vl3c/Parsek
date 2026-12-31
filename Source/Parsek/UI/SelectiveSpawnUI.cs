@@ -19,11 +19,11 @@ namespace Parsek
         public double relativeSpeed;   // m/s; double.PositiveInfinity when no valid second sample yet
         public string recordingId;
         public string drawnKey;        // the ghost beside the player (a recording's id, or a stand-in's key)
-        public int drawnRecordingIndex; // the recording that ghost plays
         public Vector3d relativeVelocity; // world velocity of the ghost against the player (zero when unmeasured)
         public NeverRealReason neverReal; // why it never becomes real (None = it does); then endUT means nothing
         public bool willDepart;        // ghost will leave current orbit before EndUT
         public double departureUT;     // UT when ghost departs (0 if !willDepart)
+        public double departureCoastStartUT; // when the coast it departs from began, or the scan's moment
         public DepartureKind departureKind; // where it goes when it leaves (None if !willDepart)
         public string destination;     // the body named by departureKind (null if !willDepart)
         public MoveRefusal moveRefusal; // why a Leaves / Ready Warp cannot move the player's group (None = it can)
@@ -44,21 +44,7 @@ namespace Parsek
         /// <summary>A different orbit around the same body; destination names that body.</summary>
         NewOrbit,
         /// <summary>Down to land or splash down on the body it orbits now.</summary>
-        Landing,
-        /// <summary>Down to be destroyed on the body it orbits now.</summary>
-        Crash
-    }
-
-    /// <summary>
-    /// Result of departure analysis for a ghost craft.
-    /// Indicates whether the ghost will leave its current orbit before recording ends.
-    /// </summary>
-    internal struct DepartureInfo
-    {
-        public bool willDepart;
-        public double departureUT;     // endUT of the current orbit segment (0 if !willDepart)
-        public DepartureKind kind;     // None when !willDepart
-        public string destination;     // the body the kind refers to; null when unknown
+        Landing
     }
 
     /// <summary>
@@ -145,8 +131,8 @@ namespace Parsek
                 // (design 4.3).
                 if (c.moveRefusal != MoveRefusal.None || c.neverReal != NeverRealReason.None)
                     continue;
-                // The > currentUT filter also skips departing candidates whose departure is
-                // already in the past.
+                if (c.willDepart && SpawnControlPresentation.IsLeavingNow(c.departureUT, currentUT))
+                    continue;
                 double effectiveUT = EffectiveWarpUT(c);
                 if (effectiveUT > currentUT && effectiveUT < bestUT)
                 {
@@ -172,7 +158,7 @@ namespace Parsek
 
         /// <summary>
         /// Pure: where a departing ghost goes, as the words that follow "leaves orbit"
-        /// ("for Mun", "for a new orbit", "to land on Kerbin", "to come down on Kerbin").
+        /// ("for Mun", "for a new orbit", "to land on Kerbin").
         /// Empty for <see cref="DepartureKind.None"/>.
         /// </summary>
         internal static string FormatDepartureDestination(DepartureKind kind, string body)
@@ -186,8 +172,6 @@ namespace Parsek
                     return "for a new orbit";
                 case DepartureKind.Landing:
                     return hasBody ? "to land on " + body : "to land";
-                case DepartureKind.Crash:
-                    return hasBody ? "to come down on " + body : "to come down";
                 default:
                     return string.Empty;
             }
@@ -209,14 +193,6 @@ namespace Parsek
             return string.Format(IC,
                 "Nearby craft: {0}. Open the Real Spawn Control window to fast forward and interact.",
                 candidate.vesselName);
-        }
-
-        /// <summary>Pure: the craft is round another body or on the ground when it becomes real, so its Warp
-        /// goes to just before it leaves. A burn to another orbit round the same body is no reason: the
-        /// player is placed beside it on that orbit (owner, 2026-12-31).</summary>
-        internal static bool LeavesBeforeItIsReal(DepartureInfo departure)
-        {
-            return departure.willDepart && departure.kind != DepartureKind.NewOrbit;
         }
 
         /// <summary>
@@ -251,172 +227,6 @@ namespace Parsek
             return string.Format(IC,
                 "Warps to when {0} becomes real, in {1}.",
                 c.vesselName, ParsekTimeFormat.FormatDuration(delta));
-        }
-
-        // ================================================================
-        //  Departure Detection
-        // ================================================================
-
-        // Tolerances for OrbitsMatch - tight enough that any intentional maneuver
-        // is detected, loose enough to handle float noise from re-captured orbits.
-        internal const double SmaRelativeTolerance = 0.001;      // 0.1%
-        internal const double EccAbsoluteTolerance = 0.0001;
-        internal const double IncDegreeTolerance = 0.01;
-        internal const double ArgPeDegreeTolerance = 1.0;
-        internal const double EccThresholdForArgPe = 0.01;       // skip argPe below this
-
-        /// <summary>
-        /// Pure: compare two orbit segments for functional equivalence.
-        /// Checks body, SMA, eccentricity, inclination, and argument of periapsis
-        /// (argPe only for eccentric orbits where it is physically meaningful).
-        /// LAN and mean anomaly are NOT compared - they are time-dependent.
-        /// </summary>
-        internal static bool OrbitsMatch(OrbitSegment a, OrbitSegment b)
-        {
-            // Body must match
-            if (a.bodyName != b.bodyName) return false;
-
-            // SMA: relative tolerance using absolute values (handles negative SMA for hyperbolic)
-            double absA = System.Math.Abs(a.semiMajorAxis);
-            double absB = System.Math.Abs(b.semiMajorAxis);
-            double maxAbs = System.Math.Max(absA, absB);
-            if (maxAbs > 0 && System.Math.Abs(a.semiMajorAxis - b.semiMajorAxis) / maxAbs > SmaRelativeTolerance)
-                return false;
-
-            // Eccentricity: absolute tolerance
-            if (System.Math.Abs(a.eccentricity - b.eccentricity) > EccAbsoluteTolerance)
-                return false;
-
-            // Inclination: degree tolerance
-            if (System.Math.Abs(a.inclination - b.inclination) > IncDegreeTolerance)
-                return false;
-
-            // Argument of periapsis: only for eccentric orbits (> 0.01) where it matters
-            if (System.Math.Max(a.eccentricity, b.eccentricity) > EccThresholdForArgPe)
-            {
-                double argPeDiff = System.Math.Abs(a.argumentOfPeriapsis - b.argumentOfPeriapsis);
-                // Wrap around 360 degrees
-                if (argPeDiff > 180.0) argPeDiff = 360.0 - argPeDiff;
-                if (argPeDiff > ArgPeDegreeTolerance)
-                    return false;
-            }
-
-            return true;
-        }
-
-        /// <summary>
-        /// Pure: determine whether a ghost will depart its current orbit before the recording ends.
-        /// Takes minimal data (not a full Recording) for testability and interface independence.
-        ///
-        /// A surface terminal (Landed / Splashed / Destroyed) is decided first: a ghost in
-        /// orbit now whose flight ends on a surface always leaves its orbit, whatever orbit
-        /// the recording last captured on the way down. It comes down on
-        /// <paramref name="terminalSurfaceBody"/> (the body it ended on), falling back to the
-        /// body it orbits now when that is unknown.
-        ///
-        /// Otherwise the "final orbit" to compare against resolves by this cascade:
-        /// 1. Orbit segment covering endUT
-        /// 2. Terminal orbit fields (if body is non-empty and SMA != 0)
-        /// 3. Last orbit segment in the list (covers recordings ending in off-rails phase)
-        /// </summary>
-        internal static DepartureInfo ComputeDepartureInfo(
-            System.Collections.Generic.List<OrbitSegment> orbitSegments, double endUT,
-            string terminalOrbitBody, double terminalOrbitSMA,
-            double terminalOrbitEcc, double terminalOrbitInc,
-            double terminalOrbitArgPe,
-            TerminalState? terminalState,
-            double currentUT,
-            string terminalSurfaceBody = null)
-        {
-            var noDeparture = new DepartureInfo { willDepart = false, kind = DepartureKind.None };
-
-            if (orbitSegments == null || orbitSegments.Count == 0)
-                return noDeparture;
-
-            // Find current orbit segment
-            OrbitSegment? currentSeg = TrajectoryMath.FindOrbitSegment(orbitSegments, currentUT);
-            if (!currentSeg.HasValue)
-                return noDeparture;  // off-rails / atmospheric - can't detect departure
-
-            OrbitSegment current = currentSeg.Value;
-
-            bool isSurfaceTerminal = terminalState.HasValue &&
-                (terminalState.Value == TerminalState.Landed ||
-                 terminalState.Value == TerminalState.Splashed ||
-                 terminalState.Value == TerminalState.Destroyed);
-            if (isSurfaceTerminal)
-            {
-                return new DepartureInfo
-                {
-                    willDepart = true,
-                    departureUT = current.endUT,
-                    kind = terminalState.Value == TerminalState.Destroyed
-                        ? DepartureKind.Crash
-                        : DepartureKind.Landing,
-                    destination = !string.IsNullOrEmpty(terminalSurfaceBody)
-                        ? terminalSurfaceBody
-                        : current.bodyName
-                };
-            }
-
-            // Resolution cascade for the final orbit
-            OrbitSegment? finalSeg = TrajectoryMath.FindOrbitSegment(orbitSegments, endUT);
-            OrbitSegment finalOrbit;
-
-            if (finalSeg.HasValue)
-            {
-                finalOrbit = finalSeg.Value;
-            }
-            else if (!string.IsNullOrEmpty(terminalOrbitBody) && terminalOrbitSMA != 0)
-            {
-                // Build from terminal orbit fields
-                finalOrbit = new OrbitSegment
-                {
-                    bodyName = terminalOrbitBody,
-                    semiMajorAxis = terminalOrbitSMA,
-                    eccentricity = terminalOrbitEcc,
-                    inclination = terminalOrbitInc,
-                    argumentOfPeriapsis = terminalOrbitArgPe
-                };
-            }
-            else
-            {
-                // Fallback: use last segment in list (recording ends in off-rails phase)
-                finalOrbit = orbitSegments[orbitSegments.Count - 1];
-            }
-
-            if (OrbitsMatch(current, finalOrbit))
-                return noDeparture;
-
-            // Orbits differ - ghost will depart, either into another body's SOI or onto
-            // a different orbit around the body it orbits now.
-            bool otherBody = current.bodyName != finalOrbit.bodyName;
-            return new DepartureInfo
-            {
-                willDepart = true,
-                departureUT = current.endUT,
-                kind = otherBody ? DepartureKind.OtherBody : DepartureKind.NewOrbit,
-                destination = otherBody ? finalOrbit.bodyName : current.bodyName
-            };
-        }
-
-        /// <summary>
-        /// Convenience overload taking a Recording directly.
-        /// Extracts the minimal fields needed for ComputeDepartureInfo.
-        /// </summary>
-        internal static DepartureInfo ComputeDepartureInfo(Recording rec, double currentUT)
-        {
-            if (rec == null)
-                return new DepartureInfo { willDepart = false };
-
-            return ComputeDepartureInfo(
-                rec.OrbitSegments, rec.EndUT,
-                rec.TerminalOrbitBody, rec.TerminalOrbitSemiMajorAxis,
-                rec.TerminalOrbitEccentricity, rec.TerminalOrbitInclination,
-                rec.TerminalOrbitArgumentOfPeriapsis,
-                rec.TerminalStateValue,
-                currentUT,
-                TerminalSurfaceBody(rec));
         }
 
         /// <summary>

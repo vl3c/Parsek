@@ -38,8 +38,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: `ParsekFlightSpawnHost.NearbyScan.cs` collects every drawn ship (flights, further copies of loops, stand-ins of waiting ships), and `NearbySpawnTargetResolver` goes from the drawn flight to the one whose end puts the ship into the world. The jump goes to that end; where the ship is at an alarm stop in between comes from the flight that covers the moment (`PlacementReferencePath`). One log line per ghost says what it turns into.
 - Tests: `NearbySpawnTargetTests`, `ChainStation_TheDrawnFlightSpawnsNothingAndTheRowOffersTheTip`, `SpawnControlPresentationTests`, lane RSC-5; RSC-4 now requires a loop's replay to be listed with its reason.
 - On the ground a jump moves nobody, so a parked ship that a later flight takes to orbit or farther than 2 km away has a greyed Warp with that reason (`EvaluateSurfaceReadyGate`); before the review it read Ready and left the player alone. A ship held back after a rewind says why from its hold, and an alarm stop beside it reads the kept orbit only until the hold's first use.
-- Dropped with it: the refusal when the other ship burned more than 2 m/s of its own before it becomes real (ruling Q6 of 2026-10-25). The player is carried along to the ship's new orbit, free of fuel.
+- Wrong in it, and put right the same day: WARP-TO-REAL-CARRIES-THE-PLAYER-TO-A-NEW-ORBIT.
 - A station that docks to another ship later becomes real as part of the joined ship, and the row warps to that. Debris stays out of the list (owner, 2026-12-05).
+
+## ~~WARP-TO-REAL-CARRIES-THE-PLAYER-TO-A-NEW-ORBIT: a Warp beside a station that a later flight raises takes the player to the new orbit without fuel~~ [FOUND 2026-12-31 by the owner; Real Spawn Control, high; FIXED 2026-12-31, lane RSC-7]
+
+- Owner, 2026-12-31: "the rule was that we only allow "Warp to departure" in this type of case, and we see the ghost leave to its higher orbit; and we have to follow it as a target to 120km if we want to warp to real". PR 4205 of the same day had read "Warp is always there" as a ride along (main da39236227 to 4ce5a1f829).
+- Rule (design 14.6, "A ship that still has a move ahead"; `design-realspawn-time-jump-move.md` 4.3a): the ship's orbit now against its orbit when it becomes real, over all its flights ahead. Up to 5 m/s, or 5% of its speed where that is less, is the same orbit (the limit of a pushed station in routes and loops); else the row says `Leaves` and Warp ends 15 s before it goes.
+- Fix: `ShipDepartureFinder` (pure) and `TimeJumpManager.TryFindDeparture` (its live side) replace `SelectiveSpawnUI.ComputeDepartureInfo`, which read the drawn recording alone. `TimeJumpPlacement.EstimateBurnDeltaV` reads one push at its own size on every orbit; before, it read up to several times too much on eccentric ones. The refusal of a jump that would change the orbit is back as a backstop (`MoveRefusal.OtherOrbit`).
+- Also: a waiting ship offers its next flight's departure, and a ship under thrust reads `Leaving`, where it read `Ready`.
+- Open to the owner's change: a ship that comes back to the same orbit at another place on it stays `Ready` (rule of 2026-04-01), so along the orbit the player is still carried.
+- Tests: `ShipDepartureFinderTests`, `TimeJumpPlacementTests`, `StationRaised_LeavesAtTheLaterFlightsBurn_AndStaysOnTheNewOrbit`, lane RSC-7.
 
 ## ~~WARP-STARTS-A-RECORDING-WITH-RCS-ON: after Real Spawn Control's Warp a recording of your own ship starts by itself when RCS and SAS are on~~ [FOUND 2026-12-31 by lane SPW-11, run `2026-12-31_1505`; recording start, medium; FIXED 2026-12-31, lane SPW-11]
 
@@ -72,11 +81,10 @@ An entry that is only partly done stays here with what is left, and its full tex
 ## WARP-TO-REAL-LEFTOVERS: rare ghosts beside the player that Real Spawn Control lists but cannot warp to [FOUND 2026-12-31 by the two reviews of PR 4205, by reading; Real Spawn Control, low]
 
 - A ship that another ship's flight still damages, or takes a kerbal out of, becomes real at that date and not at a recording's end. Its row says `Later` and its Warp is greyed. Fix idea: let the row warp to the date (`GhostPlaybackLogic.DamagedLaterAtUT`, the hold's `FirstClaimUT`).
-- A waiting ship whose next flight takes it to another body or the ground reads "changes orbit body first" or "lands before it becomes real". A flight that is drawn offers the moment before it leaves (`Leaves`); a waiting ship does not yet, since its next flight's departure is not read.
 - An alarm that stops the jump at a moment the ship's flights recorded only relative to another ship refuses the move (`Degenerate`).
 - A chain's last flight whose end was never drawn and whose spawn is blocked keeps no ghost to stand beside (`RetryGhostlessSpawns`), so it has no row.
 - A ship that waits beside another launch of the same craft (`siblingHoldGhosts`, PR 4211) is listed like any other. Its target marker still sits on its orbit, not on the hull: `GhostHullMarkerPass` finds a stand-in by its vessel number, which the two launches share.
-- The TIME_JUMP event now can span a change of orbit of the player's ship larger than the old drift; replay draws the step at the jump. Not looked at in a watch yet.
+- A flight recorded only relative to another ship says nothing about its orbit on the way, so a burn inside it is a departure at the end of the last coast that is known.
 
 ## ~~TARGET-MARKER-BESIDE-THE-HULL: the target marker of a replayed ship floats beside its hull~~ [REPORTED 2026-12-31 by the owner with a picture: a station 20.6 m off, its marker well below the hull; flight scene, visual, medium; FIXED 2026-12-31, unit tests; proven in game, lane CN-2, run 2026-12-31_1349]
 

@@ -446,15 +446,16 @@ namespace Parsek
                 GUI.enabled = true;
                 GUILayout.EndHorizontal();
 
-                // What is still missing for this craft's Warp, in plain sight under its row
-                // (owner, 2026-12-31).
-                if (!rowWarpEnabled)
+                // In plain sight under the row: what is still missing for this craft's Warp,
+                // or that its Warp goes to its departure (owner, 2026-12-31).
+                string rowLine = rowWarpEnabled ? SpawnControlPresentation.FollowLine(row, cand) : blockedReason;
+                if (rowLine != null)
                 {
                     GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
                     // The muted grey of the empty-state sentence, on the cell style, so it starts under the name.
                     Color savedReasonColor = GUI.contentColor;
                     GUI.contentColor = ParsekUI.MutedTextColor;
-                    GUILayout.Label(blockedReason, cellStyle);
+                    GUILayout.Label(rowLine, cellStyle);
                     GUI.contentColor = savedReasonColor;
                     GUILayout.EndHorizontal();
                 }
@@ -495,9 +496,9 @@ namespace Parsek
             {
                 ParsekLog.Info("UI",
                     string.Format(ic,
-                        "Real Spawn Control: warp to departure '{0}' recording #{1} depUT={2:F1}",
-                        cand.vesselName, cand.drawnRecordingIndex, cand.departureUT));
-                flight.WarpToDeparture(cand.drawnRecordingIndex, cand.departureUT);
+                        "Real Spawn Control: warp to departure '{0}' recording #{1} depUT={2:F1} drawn={3}",
+                        cand.vesselName, cand.recordingIndex, cand.departureUT, cand.drawnKey));
+                flight.WarpToDeparture(cand.recordingIndex, cand.departureUT, cand.drawnKey);
             }
             else
             {

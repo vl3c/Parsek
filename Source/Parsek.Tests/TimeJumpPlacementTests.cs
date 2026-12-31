@@ -251,6 +251,36 @@ namespace Parsek.Tests
                 new Vector3d(double.NaN, 0, 0), v, r, v, KerbinMu)));
         }
 
+        // catches: one push reading more than it is, where the orbit is not round (a 5 m/s puff at a
+        // station on an eccentric orbit would take its Warp away).
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(0.4)]
+        [InlineData(0.8)]
+        [InlineData(1.05)]
+        public void EstimateBurnDeltaV_OnePushReadsItsOwnSize_OnAnyOrbit(double ecc)
+        {
+            EccentricState(700000.0, ecc, out Vector3d r, out Vector3d v);
+            foreach (double at in new[] { 0.0, 400.0, 1500.0 })
+            {
+                Propagate(r, v, 0.0, at, out Vector3d ra, out Vector3d va);
+                foreach (Vector3d way in new[] { va.normalized, ra.normalized, Vector3d.Cross(ra, va).normalized })
+                {
+                    double read = TimeJumpPlacement.EstimateBurnDeltaV(r, v, ra, va + way * 5.0, KerbinMu);
+                    Assert.True(read <= 5.1, "ecc=" + ecc + " at=" + at + " read " + read);
+                }
+            }
+        }
+
+        // The owner's own case: 80 km to 120 km is far more than any bump.
+        [Fact]
+        public void EstimateBurnDeltaV_80To120Km_IsAboutSixtyFiveMetresPerSecond()
+        {
+            CircularState(680000.0, 0.2, 0.05, out Vector3d r, out Vector3d v);
+            CircularState(720000.0, 1.7, 0.05, out Vector3d r1, out Vector3d v1);
+            Assert.InRange(TimeJumpPlacement.EstimateBurnDeltaV(r, v, r1, v1, KerbinMu), 55.0, 75.0);
+        }
+
         // ---------------- gates ----------------
 
         private static MoveGateInputs BaseInputs()
@@ -300,6 +330,17 @@ namespace Parsek.Tests
             Assert.Equal(MoveRefusal.BodyChange, TimeJumpPlacement.EvaluateGates(i).Refusal);
 
             i = BaseInputs();
+            i.BurnDeltaV = 64.96;
+            i.BurnLimit = 5.0;
+            v = TimeJumpPlacement.EvaluateGates(i);
+            Assert.Equal(MoveRefusal.OtherOrbit, v.Refusal);
+            Assert.Equal("dv=64.96 max=5.00", v.Detail);
+            i.BurnDeltaV = 5.0;
+            Assert.True(TimeJumpPlacement.EvaluateGates(i).Passed);
+            i.BurnDeltaV = double.NaN;
+            Assert.Equal(MoveRefusal.OtherOrbit, TimeJumpPlacement.EvaluateGates(i).Refusal);
+
+            i = BaseInputs();
             i.FrameDegenerate = true;
             Assert.Equal(MoveRefusal.Degenerate, TimeJumpPlacement.EvaluateGates(i).Refusal);
 
@@ -318,12 +359,15 @@ namespace Parsek.Tests
             MoveGateInputs i = BaseInputs();
             i.ReferenceInsideAtmosphereT0 = true;
             i.ReferenceBodyT1 = "Mun";
+            i.BurnDeltaV = 30.0;
             i.FrameDegenerate = true;
             i.DestinationTaken = true;
             Assert.Equal(MoveRefusal.Atmosphere, TimeJumpPlacement.EvaluateGates(i).Refusal);
             i.ReferenceInsideAtmosphereT0 = false;
             Assert.Equal(MoveRefusal.BodyChange, TimeJumpPlacement.EvaluateGates(i).Refusal);
             i.ReferenceBodyT1 = "Kerbin";
+            Assert.Equal(MoveRefusal.OtherOrbit, TimeJumpPlacement.EvaluateGates(i).Refusal);
+            i.BurnDeltaV = 0.0;
             Assert.Equal(MoveRefusal.Degenerate, TimeJumpPlacement.EvaluateGates(i).Refusal);
             i.FrameDegenerate = false;
             Assert.Equal(MoveRefusal.DestinationTaken, TimeJumpPlacement.EvaluateGates(i).Refusal);
@@ -516,19 +560,6 @@ namespace Parsek.Tests
             TimeJumpManager.DropPendingPlacement("scene-change");
             Assert.DoesNotContain(logLines, l => l.Contains("Placement jump dropped"));
             Assert.False(TimeJumpManager.HasPendingPlacement);
-        }
-
-        [Fact]
-        public void TryFindLeavesSegment_RefusesWithoutACoveringSegment()
-        {
-            var rec = new Recording { RecordingId = "r" };
-            Assert.False(TimeJumpReference.TryFindLeavesSegment(rec, 100.0, 200.0, out _, out _, out string reason));
-            Assert.Equal("no-segment-at-t0", reason);
-            rec.OrbitSegments.Add(new OrbitSegment { startUT = 0.0, endUT = 150.0, bodyName = "Kerbin" });
-            Assert.False(TimeJumpReference.TryFindLeavesSegment(rec, 100.0, 200.0, out _, out _, out reason));
-            Assert.Equal("t1-past-segment", reason);
-            Assert.False(TimeJumpReference.TryFindLeavesSegment(null, 100.0, 120.0, out _, out _, out reason));
-            Assert.Equal("no-recording", reason);
         }
     }
 }

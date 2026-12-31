@@ -3,6 +3,11 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-31, a ship that a later flight moves to another orbit (3.9, todo
+WARP-TO-REAL-CARRIES-THE-PLAYER-TO-A-NEW-ORBIT): wording and state only. Its row reads `Leaves` (it read `Ready` for
+some hours that day), and a grey line under a live `Leaves` row says that `Warp` goes to the departure and that the
+player has to follow. `Leaving` starts 15 s before the departure. No new control or window.
+
 SURFACE CHANGE 2026-12-31, Real Spawn Control beside any ghost (owner, 3.1, 3.9, todo
 WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION). The main window draws the `Real Spawn Control (N)` button only while a
 ghost is within 200 m at up to 20 m/s, in Basic mode too, and never greyed; with no ghost near there
@@ -2195,7 +2200,7 @@ Status words (`SpawnCandidateStatus`), in priority order, with the hover each ca
 | `Never` | plain | greyed | why it never becomes real (`NeverRealReasonText`), e.g. `It is recovered later, so it never becomes real` or `A replay of a looped mission or supply route never becomes real` |
 | `Too far` | plain | greyed | `Warp needs you within 100 m; it is 140 m away` |
 | `Too fast` | plain | greyed | `Warp needs less than 1 m/s relative speed; it is passing at 8.1 m/s` |
-| `Leaves` | countdown amber | live | `Leaves this orbit on <date> for Mun; it does not spawn here`; the Warp hover is `Warps to just before <craft> leaves orbit on <date>; it does not spawn here.` |
+| `Leaves` | countdown amber | live | `Leaves this orbit on <date> for Mun; it does not spawn here`; the Warp hover is `Warps to just before <craft> leaves orbit on <date>; it does not spawn here.` The line under the row, which other live rows do not have: `Warp goes to its departure for a new orbit; follow it there to warp to its spawn` |
 | `Leaving` | orange | greyed | `Leaving this orbit now for Mun; it does not spawn here` |
 | `Ready` | green | live | `Close and slow enough to warp; it becomes real on <date>`; the Warp hover is `Warps to <date>, when <craft> becomes real.` |
 | `Passed` | plain | greyed | `Its spawn time, <date>, has passed` |
@@ -2210,8 +2215,7 @@ spawned yet: <reason>.`; a spawn that works keeps the spawner's `has appeared!` 
 nothing). The departure
 destination is words, never a raw value (`SelectiveSpawnUI.FormatDepartureDestination` over
 `DepartureKind`): `for Mun` (another body), `for a new orbit` (same body), `to land on Kerbin`
-(Landed or Splashed terminal), `to come down on Kerbin` (Destroyed terminal). A surface
-terminal is decided before any orbit comparison, and its body is the one the flight ended on
+(Landed or Splashed terminal), whose body is the one the flight ended on
 (`SelectiveSpawnUI.TerminalSurfaceBody`: terminal position, endpoint body, last point).
 
 Which craft are listed: every ship's ghost drawn within `ParsekFlight.NearbySpawnRadius` (200 m) and at
