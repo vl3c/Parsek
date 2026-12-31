@@ -45,7 +45,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: the map vessel of such a ship is kept by the vessel number, which comes from the craft file, so every launch of the craft has it. The end of a ghost removed it by that number alone.
 - Fixed for a ghost that ends: `GhostMapPresence.ChainStandInPidOf` compares the launch the map vessel was made for (`LastKnownGhostFrame.LaunchGuid`) with the recording's launch, and leaves another launch's alone. An unknown launch counts as the same, as before.
 - A looped flight whose map vessel is kept over the end of a run asks the same (`TryKeepLoopMemberMapVesselOnGhostDestroyed`).
-- Two launches of one craft that both wait still share one map vessel (see SECOND-REWIND-LOSES-HELD-SHIPS).
+- ~~Two launches of one craft that both wait still share one map vessel.~~ Fixed 2026-12-31, see SECOND-REWIND-LOSES-HELD-SHIPS.
 
 ## ~~JUMP-STARTS-A-RECORDING: a time jump soon after a load starts a recording of the ship you sit in, though you did nothing~~ [FOUND 2026-12-31 by lane FFL-45, run `2026-12-31_0307`; recording start, low; FIXED 2026-12-31, lane H91 green `2026-12-31_0351`]
 
@@ -86,7 +86,11 @@ Suspects left over from the search for ships that vanish. None was flown. What r
 - A ship comes back once: while a hold brings it over, the recording that once spawned it does not spawn it again, also when the landed save never knew that recording (`RewindSpawnScope.HoldBringsVesselOf`). A ship put back has the kerbals its own flight left aboard; one who flies another ship later stays out (`RewindVesselHold.FliesOnAnotherShipLater`). Tests: `HeldShipsReturnTests`.
 - Left, very rare: flags such a recording planted are not planted again when the landed save never knew it.
 - ~~Left: the saved flights are read again only at a rewind, a Re-Fly start or its discard. A ship whose flight goes away in another way stays a ghost until the next of those.~~ [CLOSED 2026-12-31 by reading: cannot happen] No other way is left. A player can't delete a recording (the button and the verb went before 1.0). A stock revert keeps every saved flight. F9, Load and quitting without saving take the holds and the flights from the same save. A Re-Fly merge replaces a flight, but that one claims nothing from the Re-Fly start on, where the holds are read again.
-- Left: two launches of one craft that both wait: one of them is drawn, because the ghosts of waiting ships are kept by the craft's own number. An older limit.
+- ~~Left: two launches of one craft that both wait: one of them is drawn, because the ghosts of waiting ships are kept by the craft's own number.~~ [FIXED 2026-12-31, unit tests; a lane is owed] It was wider than that: launch the same craft again after a rewind, and the waiting ship was in the flight scene neither in 3D nor on the map nor as a relay, because the new ship had its number (`otherLaunch=1` in the hold summary). Now each launch is kept by number and launch.
+  - Flight: a waiting ship whose number another launch has, as a waiting or as a real ship, is drawn from its rewind hold beside it (`ParsekFlightPlaybackHost.SiblingHolds.cs`), by the Tracking Station's own rule. The rest of the flight scene keeps one ship per number as before.
+  - Map and Tracking Station: the second launch's map vessel is kept under a free number (`GhostMapPresence.HeldShipKeyFor`). Relays: one node per launch (`GhostCommNetDerivation.AddHeldShip`). The Space Center view had both already.
+  - A docking of one launch no longer borrows the copy kept of the other. Tests: `TwoLaunchesOfOneCraftWaitTests`.
+  - Left, rare: after the first use of one launch, its docking's own map icon (the ghost chain's) is not drawn while another launch waits under the number.
 - Left: a save that lost such a ship before this fix does not get it back.
 
 ## ~~DOCKED-TO-SHIP-GONE-AFTER-REWIND: after a rewind the ship that is docked to is in no scene until the docking~~ [FOUND 2026-12-30 by reading, proven by tests; rewind, high; FIXED 2026-12-30, unit tests; flown green in WSH-9, `2026-12-31_0113`]
