@@ -553,6 +553,18 @@ namespace Parsek
                 return false;
             }
 
+            // The samples alone do not say that the ship stood there: a coast has none.
+            for (int i = 0; rec.OrbitSegments != null && i < rec.OrbitSegments.Count; i++)
+            {
+                if (!(rec.OrbitSegments[i].endUT > trimUT))
+                    continue;
+                ParsekLog.Verbose("Optimizer",
+                    $"TailMatchesTerminalSurfaceState: rec '{rec.RecordingId}' coasts until " +
+                    $"ut={rec.OrbitSegments[i].endUT.ToString("F2", CultureInfo.InvariantCulture)}, " +
+                    $"past trimUT={trimUT.ToString("F2", CultureInfo.InvariantCulture)}");
+                return false;
+            }
+
             bool sawTailPoint = false;
             int tailPointCount = 0;
             for (int i = 0; i < rec.Points.Count; i++)

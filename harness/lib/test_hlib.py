@@ -21037,13 +21037,17 @@ class SetVesselOrbitSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string DSmaKey = "%s";' % hlib.SETVESSELORBIT_DSMA_KEY, text)
         self.assertIn('internal const string DIncKey = "%s";' % hlib.SETVESSELORBIT_DINC_KEY, text)
         self.assertIn('internal const string DDegKey = "%s";' % hlib.SETVESSELORBIT_DDEG_KEY, text)
-        self.assertEqual(("shift", "restore", "phase"), hlib.SETVESSELORBIT_OPS)
+        self.assertIn('internal const string AltKey = "%s";' % hlib.SETVESSELORBIT_ALT_KEY, text)
+        self.assertEqual(("shift", "restore", "phase", "lift"), hlib.SETVESSELORBIT_OPS)
+        self.assertIn('internal const string LiftOp = "lift";', text)
+        self.assertIn("internal const double MaxLiftAltMeters = %r;"
+                      % hlib.SETVESSELORBIT_MAX_LIFT_ALT, text)
         self.assertIn('internal const string ShiftOp = "shift";', text)
         self.assertIn('internal const string RestoreOp = "restore";', text)
         self.assertIn('internal const string PhaseOp = "phase";', text)
         self.assertEqual((hlib.SETVESSELORBIT_PID_KEY, hlib.SETVESSELORBIT_OP_KEY,
                           hlib.SETVESSELORBIT_DSMA_KEY, hlib.SETVESSELORBIT_DINC_KEY,
-                          hlib.SETVESSELORBIT_DDEG_KEY),
+                          hlib.SETVESSELORBIT_DDEG_KEY, hlib.SETVESSELORBIT_ALT_KEY),
                          hlib.SETVESSELORBIT_ARG_KEYS)
         self.assertIn("internal const double MaxAbsDDegDegrees = %r;"
                       % hlib.SETVESSELORBIT_MAX_ABS_DDEG, text)
@@ -21079,6 +21083,11 @@ class SetVesselOrbitSourceSyncTests(unittest.TestCase):
         self.assertIn("ArgOrNull(cmd, TestCommandSetVesselOrbit.DDegKey)", applier)
         # The pack comes before the orbit set.
         self.assertLess(applier.index("target.GoOnRails();"), applier.index("orbit.SetOrbit("))
+        # op=lift lets go of the ground between the two, as stock does for the active vessel.
+        self.assertLess(applier.index("target.GoOnRails();"), applier.index("target.Landed = false;"))
+        self.assertLess(applier.index("target.Landed = false;"), applier.index("orbit.SetOrbit("))
+        self.assertIn("target.orbitDriver.SetOrbitMode(OrbitDriver.UpdateMode.UPDATE);", applier)
+        self.assertIn("ArgOrNull(cmd, TestCommandSetVesselOrbit.AltKey)", applier)
 
     def test_the_verb_is_registered_on_every_axis(self):
         verb = hlib.SETVESSELORBIT_VERB
@@ -21110,6 +21119,15 @@ class SetVesselOrbitSourceSyncTests(unittest.TestCase):
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
         errs = v(0, {"pid": "1", "op": "shift", "dSma": "5", "dDeg": "30"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
+        self.assertEqual([], v(0, {"pid": "110406740", "op": "lift", "alt": "100000"}))
+        self.assertEqual([], v(0, {"pid": "110406740", "op": "lift", "alt": "${a.alt}"}))
+        self.assertIn("setvesselorbit-alt-arg-missing", v(0, {"pid": "1", "op": "lift"})[0])
+        for bad in ("0", "-5", "high", "10000001"):
+            self.assertIn("setvesselorbit-alt-arg-invalid",
+                          v(0, {"pid": "1", "op": "lift", "alt": bad})[0], bad)
+        errs = v(0, {"pid": "1", "op": "lift", "alt": "100000", "dSma": "5"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
         self.assertIn("setvesselorbit-pid-arg-missing", v(0, {"op": "restore"})[0])

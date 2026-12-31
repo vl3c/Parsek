@@ -852,6 +852,11 @@ the updates below record how each verb arrived.
 > orbit without changing it, so two stations fall out of step (lock plan step 3, lane LSD-7).
 > Contract below (`#### SetVesselOrbit`).
 
+> Update (SetVesselOrbit op=lift, 2026-12-31): one ADDITIVE op on the same verb, `op=lift alt=<m>`
+> (the table is unchanged): a non-active vessel that STANDS on the ground put onto a circular orbit,
+> what a teleport mod does to it (todo UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT, lane PRB-2).
+> Contract below (`#### SetVesselOrbit`).
+
 > Update (KrashPractice, 2026-12-28): one ADDITIVE verb, `KrashPractice op=start|restart|end|over`,
 > taking the table to **80 implemented / 4 reserved** (TrackingStationWarpToSpawn took it to 79).
 > A KRASH practice flight through KRASH's own calls (lane KRASH-1). Full contract below
@@ -6462,15 +6467,16 @@ station without flying it: a part on the station (LSD-5's Sepratron) gave no pus
 (todo LSD5-SEPRATRON-NO-PUSH), `CheatTeleport` and `PlaceBeside` move only the ACTIVE vessel, and
 no other verb puts a vessel back on its recorded orbit for the resume half.
 
-**Grammar.** `cmd=SetVesselOrbit pid=<persistentId> op=shift|restore|phase [dSma=<m>] [dInc=<deg>]
-[dDeg=<deg>]`, issued in FLIGHT. `pid=` required, a positive uint (`setvesselorbit-pid-arg-missing` /
-`-pid-arg-invalid`); `op=` required, ordinal `shift`, `restore` or `phase` (`-op-arg-missing` /
-`-op-arg-invalid`). `op=shift` reads `dSma=` (metres, finite, |dSma| <= 1,000,000) and `dInc=`
+**Grammar.** `cmd=SetVesselOrbit pid=<persistentId> op=shift|restore|phase|lift [dSma=<m>]
+[dInc=<deg>] [dDeg=<deg>] [alt=<m>]`, issued in FLIGHT. `pid=` required, a positive uint (`setvesselorbit-pid-arg-missing` /
+`-pid-arg-invalid`); `op=` required, ordinal `shift`, `restore`, `phase` or `lift`
+(`-op-arg-missing` / `-op-arg-invalid`). `op=shift` reads `dSma=` (metres, finite, |dSma| <= 1,000,000) and `dInc=`
 (degrees, finite, |dInc| <= 90), both optional, InvariantCulture (`-dsma-arg-invalid` /
 `-dinc-arg-invalid`), and needs at least one non-zero (`-shift-arg-missing`); `op=phase` reads only `dDeg=` (degrees
 of mean anomaly, finite, |dDeg| <= 180, InvariantCulture, `-ddeg-arg-invalid`), required and
-non-zero (`-phase-arg-missing`); `op=restore` ignores them all. The nine arg reasons are
-deterministic.
+non-zero (`-phase-arg-missing`); `op=lift` reads only `alt=` (metres above the surface, above 0,
+at most 10,000,000, `-alt-arg-invalid`), required (`-alt-arg-missing`); `op=restore` ignores them
+all. The eleven arg reasons are deterministic.
 
 **Behavior.** Collects every live vessel that is not a Parsek ghost map vessel and picks the
 target: none with that pid (`-vessel-not-found`), the active vessel (`-vessel-is-active`), landed,
@@ -6487,7 +6493,13 @@ current one plus `dDeg`, wrapped to [0, 360)): the vessel passes every point of 
 burn; it remembers the first orbit like a shift. `op=restore` puts back the orbit the FIRST shift
 of that vessel remembered, at its own epoch, so the vessel sits where it would have been had
 nobody moved it; it refuses with nothing remembered (`-no-saved-orbit`) or a vessel now orbiting
-another body (`-restore-body-changed`), and forgets the memory once applied. The memory is per
+another body (`-restore-body-changed`), and forgets the memory once applied. `op=lift` takes only
+a landed, splashed or prelaunch vessel (`-vessel-not-landed` for any other) and puts it on a circular
+equatorial orbit `alt` metres up (`-periapsis-too-low` / `-apoapsis-past-soi` as for a shift): the
+vessel is packed first, still standing, then let go of the ground as `PrepForOrbitSet` does for the
+active one (`Landed` / `Splashed` / `SetLandedAt`, the ground contacts of a loaded one) and its orbit
+driver set going again (`Vessel.GoOnRails` idles it on the ground). It is not remembered
+(`memory=none`), so a restore does not put it back on the ground. The memory is per
 pid on the addon (runtime only; it survives scene changes and loads, not a restart); a second
 shift or phase keeps the first orbit (`memory=kept`). The orbit is set the stock cheat's way
 (`FlightGlobals.SetShipOrbit` decompiled: `PrepForOrbitSet` / `Orbit.SetOrbit` /
@@ -6497,7 +6509,7 @@ and `OrbitPhysicsManager.HoldVesselUnpack` for 10 fixed updates; an unloaded tar
 writes the new orbit (`Vessel.BackupVessel`). No recording, ledger or Parsek store is touched: a
 route or loop sees the station where it now is, as after a player's burn. It logs
 `setvesselorbit applied: op= pid= vessel= body= ut= loaded= packedBefore= dSma= dInc= smaBefore=
-smaAfter= incBefore= incAfter= ecc= peAfter= apAfter= posDelta= memory=new|kept|restored dDeg= ahead=<s>s`
+smaAfter= incBefore= incAfter= ecc= peAfter= apAfter= posDelta= memory=new|kept|restored|none dDeg= ahead=<s>s`
 (`posDelta=` the metres the vessel moved at this instant; `dDeg=` the phase move, 0 for a shift or
 restore, and `ahead=` its share of the period in seconds); a refusal logs Warn `setvesselorbit
 rejected reason=`. All values are InvariantCulture.
