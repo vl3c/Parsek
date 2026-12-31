@@ -10,12 +10,7 @@ namespace Parsek
     {
         private static RecordingTree FindTree(List<RecordingTree> trees, string treeId)
         {
-            if (trees == null || string.IsNullOrEmpty(treeId))
-                return null;
-            for (int i = 0; i < trees.Count; i++)
-                if (trees[i] != null && trees[i].Id == treeId)
-                    return trees[i];
-            return null;
+            return JoinedFlight.Find(trees, treeId);
         }
 
         // Returns the derived (structure, view) for a tree. Built once and kept across frames

@@ -1007,6 +1007,17 @@ placement. Host of `MINE-20-launched-miner-looks-at-another-ship`. Built and dri
 `harness/tools/build_miner_pad_neighbour.py` (`--check`) and
 `harness/lib/test_miner_pad_neighbour.py`.
 
+## depot-route-two-missions (GAME Mode = SANDBOX, 3 VESSELS and asteroids, 22 recordings, derived from depot-route-recorded)
+
+`depot-route-recorded` as a build up to 1.0.6 saved a flight whose player looked at another ship and
+came back: the launch and its boosters are one mission, the rest of the flight, from 1734.52 on, is
+another (`2b7c1d5e90f34a6c8d1e4f7a0b3c6d92`), and nothing links them but the ship's launch id. The
+cut is made by the builder, at the place where the flight's two recordings meet; no trajectory
+changes. No stored route, and room in the orbiting `Depot`. Host of
+`MINE-21-route-of-a-flight-saved-as-two-missions` and of `JoinedFlightReplayTests`. Built and
+drift-gated by `harness/tools/build_depot_route_two_missions.py` (`--check`) and
+`harness/lib/test_build_depot_route_two_missions.py`.
+
 ## miner-rover-watched (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from miner-rover-landed)
 
 `miner-rover-landed` with its index-1 `Observer Probe` swapped for `Miner Watcher`, a crewless

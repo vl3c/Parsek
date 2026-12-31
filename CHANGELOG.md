@@ -8,8 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
-- **A miner is offered as a supply route also when you flew another ship on the way:** switching
-  back goes on with its mission, and its mining is kept. (MINER-ROUTE-NOT-OFFERED)
+- **A miner is offered as a supply route also when you flew another ship on the way,** and so is
+  a flight already saved in several missions because of it. (MINER-ROUTE-NOT-OFFERED)
 - **A ship that waits over half an hour on the pad before launch is no longer listed as "cancelled
   rollout"** in the Timeline.
 - **A replayed ship's map menu works when stock's "Add Maneuver" menu opens with it:** both stand

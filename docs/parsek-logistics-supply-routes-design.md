@@ -829,6 +829,19 @@ Dry part cost means the source transport's parts with stored resources emptied a
 
 Routes store `CostManifest` and `KscDispatchFundsCost` together for transparency and future re-costing. On KSC-origin routes, `CostManifest` is not physically deducted; `KscDispatchFundsCost` is derived from that same source data. If serialized values disagree after load/revalidation, treat that as a bug and recompute from the source recording rather than honoring the desync.
 
+#### 5.2.1 One flight saved as several missions (todo MINER-ROUTE-NOT-OFFERED)
+
+The player's rule: **a flight is one supply run, however many missions it was saved in.** Before 1.0.7 a ship launched in the flight scene started a new mission when the player looked at another ship and came back, so its launch is in one mission and its dock in the next. The later mission alone starts undocked with cargo nobody saw loaded, which no route may do (19.2.2).
+
+`JoinedFlight` (in `Recording/`) reads such missions as one. When a mission alone is refused as `UndockedStartOrigin`, the analysis looks for the mission it goes on from, and reads the two (or more) together if all of this holds:
+
+- The later mission begins with a ship that was already flying: not a launch, not a kerbal on EVA, not a part that came off another ship. Its launch guid is known.
+- A committed, visible recording of the same launch (guid and pid) is the last of its ship in the earlier mission, and ends in orbit, on a suborbital path, landed or splashed. Nothing goes on from it there.
+- It ends before the later mission begins. The time between is flown by nobody; the replay waits it out in the orbit or on the ground where the ship was.
+- The ship begins the later mission with no more of any resource or stored part than it ended the earlier one with. A gain in between has no witness, so the missions stay apart. Cargo is never made up.
+
+The joined flight is a view in memory: the committed recordings are not changed, and nothing of the view is saved. Its id is the ids of its missions in flight order, joined with `+`; a route stores that id in `backingMissionTreeId` and the view is made again from it after every load. The candidate shows once, under the name of the flight's first mission, and its missions are not listed apart as refused runs. One flight backs one route: a route made from any of its missions, or from all of them, takes the flight. The missions a route is made from are protected together, as one mission is (deleting the route frees them). Dismissing the candidate dismisses the flight.
+
 ### 5.3 Validation
 
 The route analysis pass validates the committed tree/path:
