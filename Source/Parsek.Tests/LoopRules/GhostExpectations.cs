@@ -556,10 +556,11 @@ namespace Parsek.Tests.LoopRules
         }
 
         /// <summary>The orbit of the coast after a gap between two sections, from the time it was read on: the ship was on it from then,
-        /// and the straight line between the points round the gap is metres beside it. Null where the gap is not such a one.</summary>
+        /// and the straight line between the points round the gap is metres beside it. Null where the gap is not such a one, and for debris, which the game may
+        /// take away in a gap.</summary>
         internal static OrbitSegment? OrbitInGap(Recording rec, double ut)
         {
-            int next = rec.TrackSections == null ? -1 : rec.TrackSections.FindIndex(x => x.startUT > ut);
+            int next = rec.TrackSections == null || rec.IsDebris ? -1 : rec.TrackSections.FindIndex(x => x.startUT > ut);
             if (next < 1 || !(rec.TrackSections[next - 1].endUT <= ut) || rec.TrackSections[next].referenceFrame != ReferenceFrame.OrbitalCheckpoint
                 || rec.TrackSections[next].checkpoints == null || rec.TrackSections[next].checkpoints.Count == 0)
                 return null;
