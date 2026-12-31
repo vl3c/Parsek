@@ -495,6 +495,8 @@ namespace Parsek.Tests.LoopRules
             }
             else if (LeadIn(rec, ut) is OrbitSegment began)
                 (points, orbits) = (null, new List<OrbitSegment> { began });
+            else if (OrbitInGap(rec, ut) is OrbitSegment held)
+                (points, orbits) = (null, new List<OrbitSegment> { held });
             else if (rec.TrackSections != null && rec.TrackSections.Exists(x => x.referenceFrame == ReferenceFrame.Relative))
                 points = null; // flat points of such a recording may be offsets
             if (Between(points, ut, out TrajectoryPoint a, out TrajectoryPoint b))
@@ -550,6 +552,22 @@ namespace Parsek.Tests.LoopRules
                 return null;
             OrbitSegment on = first.checkpoints[0];
             on.startUT = from;
+            return on;
+        }
+
+        /// <summary>The orbit of the coast after a gap between two sections, from the time it was read on: the ship was on it from then,
+        /// and the straight line between the points round the gap is metres beside it. Null where the gap is not such a one, and for debris, which the game may
+        /// take away in a gap.</summary>
+        internal static OrbitSegment? OrbitInGap(Recording rec, double ut)
+        {
+            int next = rec.TrackSections == null || rec.IsDebris ? -1 : rec.TrackSections.FindIndex(x => x.startUT > ut);
+            if (next < 1 || !(rec.TrackSections[next - 1].endUT <= ut) || rec.TrackSections[next].referenceFrame != ReferenceFrame.OrbitalCheckpoint
+                || rec.TrackSections[next].checkpoints == null || rec.TrackSections[next].checkpoints.Count == 0)
+                return null;
+            OrbitSegment on = rec.TrackSections[next].checkpoints[0];
+            if (on.isPredicted || on.epoch > ut || Math.Abs(on.startUT - rec.TrackSections[next].startUT) > 1e-3)
+                return null;
+            on.startUT = on.epoch;
             return on;
         }
 

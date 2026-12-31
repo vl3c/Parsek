@@ -311,6 +311,31 @@ namespace Parsek.Tests.LoopRules
             });
         }
 
+        // catches: the moment between a section of points and the coast after it, read on the straight line between two points seconds
+        // apart. A ship of a career mission was 6 m above that line, on its orbit, and the comparison called it a fault.
+        [Theory]
+        [InlineData(4.0, true)]
+        [InlineData(12.0, false)]
+        public void BetweenPointsAndACoast_AShipIsExpected_OnTheOrbitSinceItWasRead(double read, bool onIt)
+        {
+            LeadIn(16.1, (rec, from) =>
+            {
+                TrackSection coast = rec.TrackSections[0];
+                OrbitSegment on = coast.checkpoints[0];
+                var point = new TrajectoryPoint { ut = from, bodyName = on.bodyName, altitude = 100000.0 };
+                rec.TrackSections.Insert(0, new TrackSection
+                {
+                    referenceFrame = ReferenceFrame.Absolute, environment = SegmentEnvironment.ExoPropulsive, startUT = from, endUT = from + 4.0, frames = new List<TrajectoryPoint> { point },
+                });
+                rec.Points.Insert(0, point);
+                on.epoch = from + read;
+                coast.checkpoints[0] = on;
+            }, new[] { 8.0 }, (world, on, said) =>
+            {
+                Assert.Equal(onIt, Text(Assert.Single(said), "rsrc") == "orbit");
+            });
+        }
+
         private static Recording Flight(string id, double from, double to, TerminalState ends, uint ship = 7) => new Recording
         {
             RecordingId = id, VesselName = id, VesselPersistentId = ship, TerminalStateValue = ends, ExplicitStartUT = from, ExplicitEndUT = to,
