@@ -881,6 +881,7 @@ namespace Parsek
                 extendedDeployables = state.extendedDeployables,
                 brokenDeployables = state.brokenDeployables,
                 activeConverterParts = state.activeConverterParts,
+                runningConverters = state.runningConverters,
                 damagedWheelParts = state.damagedWheelParts,
                 jetpackDeployedParts = state.jetpackDeployedParts,
                 ragdollParts = state.ragdollParts,

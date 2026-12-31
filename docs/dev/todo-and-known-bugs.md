@@ -21,6 +21,29 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## MP-GHOST-STEP-GROWS: a ghost costs more later in a flight than at its start [FOUND 2026-12-23 by multiplayer spike S11 as "each ghost costs more when there are many", in single player too; ghosts, frame time, low; HALVED 2026-12-31, lane PP-174 green before and after; the rest OPEN]
+
+S11 read 0.26 ms a ghost at 8 ghosts and 0.44 at 64, with other games running. PP-174 times copies of a 73-part ship on a
+quiet PC, one flight on each build (`2026-12-31_0141` at a45449fd69, `2026-12-31_0143` at ff0fd966fd). Median ms per ghost in
+`UpdatePlayback`, in the order they were timed:
+
+| | 8 | 16 | 32 | 64 | 64 in eight engines | 8 of 64 standing | 8 again, alone |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| before | 0.206 | 0.272 | 0.337 | 0.385 | 0.380 | 0.355 | 0.321 |
+| after | 0.076 | 0.120 | 0.163 | 0.200 | 0.195 | 0.206 | 0.200 |
+
+Whole step at 64 ghosts 25.2 to 13.3 ms, the frame 37.6 to 24.6 ms.
+
+- Removed: `TrackGhostAppearance` walked every renderer of every drawn ghost each frame, read its bounds and threw the
+  answer away once the ghost had been shown. It keeps the renderer that proved the ghost visible
+  (`GhostPlaybackState.shownRenderer`) and walks again only when that one is no longer drawn.
+- Removed: `AddOrReplaceGhostPosEntry` searched the frame's list of placed ghosts for each ghost placed. A set answers it
+  for a ghost placed the first time.
+- The growth is real, but it does not come from the number of ghosts: one engine of 64 costs what eight engines of 8 cost,
+  and the same 8 ghosts alone at the end of the flight cost what each of the 64 did, 2.6 times their first reading.
+  Walking all their renderers (0.110 and 0.118 ms) and moving them cost the same both times, so the PC had not slowed down.
+- Left: what in the step costs more after the first seconds. Not looked for yet.
+
 ## ~~WAITING-SHIP-DARK-ON-THE-MAP: after a rewind a station has no icon and no orbit line until a depot docks with it~~ [FOUND 2026-12-30 by the owner; map, Tracking Station and ghosts, medium; FIXED 2026-12-30, unit tests, lanes WSH-5 green `2026-12-31_0002`, WSH-7 green `2026-12-31_0131`]
 
 - The owner: "first i launched the science lab, then the depot which docked to it and became a new larger vessel; the ghost of the depot I saw as it launched, but the lab was not in orbit.. both should be visible when they existed as ghosts before the merge". The log is on the PC, `logs\2026-12-30_2330_missing-ships-after-rewind\`.
@@ -86,9 +109,9 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Left: a parked ship that is in the air for a moment when the switch to it is read (a hop) gets no 5 s to settle, so the hop alone can start a recording (`CapturePostSwitchAutoRecordBaseline` reads the situation of that one frame). No cause of such a hop is known now.
 - Not a fault: the booster that flew ahead of the ship. It was let go at an apoapsis of 153 km and is replayed as recorded: it falls behind for 76 s, then the ship brakes and it overtakes. And only that one ship and its booster were drawn, one run at a time.
 - Fixed 2026-12-31: the 3 real seconds did not hold while the mission's first recording still played in the same launch (a booster's line that ends early). Only a later launch cuts the hold short now (`WatchModeController.IsNextLaunch`).
-- Fixed 2026-12-31: at a loop's end the line `Watch ending: back to <ship> in N` did not count, as it does at the end of a flight that is not looped. It counts when the watch ends with the hold: the mission's first ship flies neither now nor when a hold of 3 real seconds at this warp would be over (`WatchEndCountdown.CountsAtLoopEnd`). The hold is then 5 real seconds at 1x, and a launch during the count takes the camera. A loop that ends in a crash counts too. A mission whose copies overlap never counts: its watch goes on to another copy. Tests: `WatchLoopEndCountdownTests`. Lanes FW-45 (`2026-12-31_0015`), FW-14 (`_0032`) and act 1 of FW-37 (`_0023`) showed it. Act 2 of FW-37 was red for an older check, that a hold with no copy to follow ends after 45 s: a looped ship is always drawn since 2026-12-26, so there is a copy, and the lane now asks that the camera goes on to it. Only a loop with a middle recording taken out still reaches the 45 s (unit tests).
+- Fixed 2026-12-31: at a loop's end the line `Watch ending: back to <ship> in N` did not count, as it does at the end of a flight that is not looped. It counts when the watch ends with the hold: the mission's first ship flies neither now nor when a hold of 3 real seconds at this warp would be over (`WatchEndCountdown.CountsAtLoopEnd`). The hold is then 5 real seconds at 1x, and a launch during the count takes the camera. A loop that ends in a crash counts too. A mission whose copies overlap never counts: its watch goes on to another copy. Tests: `WatchLoopEndCountdownTests`. Lanes FW-45 (`2026-12-31_0015`), FW-14 (`_0032`) and act 1 of FW-37 (`_0023`) showed it. Act 2 of FW-37 was red for an older check, that a hold with no copy to follow ends after 45 s: a looped ship is always drawn since 2026-12-26, so there is a copy, and the lane now asks that the camera goes on to it (green, `_0051`). Only a loop with a middle recording taken out still reaches the 45 s (unit tests).
 
-## ~~WARP-KEYS-OVER-PARSEK-WINDOWS: the time warp keys do nothing while the mouse is over a Parsek window~~ [ASKED by the owner 2026-12-30; windows, all scenes; FIXED 2026-12-30, unit tests; lanes KEY-4 and KEY-5 green, KEY-3 (real mouse) not flown yet]
+## ~~WARP-KEYS-OVER-PARSEK-WINDOWS: the time warp keys do nothing while the mouse is over a Parsek window~~ [ASKED by the owner 2026-12-30; windows, all scenes; FIXED 2026-12-30, unit tests; lanes KEY-3 (real mouse), KEY-4 and KEY-5 green]
 
 - Cause: a Parsek window under the pointer locks every control but the cameras, so that a click does not press what is behind it. Stock's `TimeWarp.Update` returns at once while TIMEWARP is locked. With ClickThroughBlocker's "focus follows click" (the stock test saves have it on) a click in a window sets the lock and it stays until a click elsewhere, so the keys were dead for as long as the player worked in a window.
 - Fix: `ParsekWindowWarpKeys` opens TIMEWARP for the one `TimeWarp.Update` call of a frame in which a warp key went down, and only when nothing but Parsek windows locks it. The lock stays whole otherwise, as the stock warp gauge's buttons read the same bit: a click on a window over the gauge still changes nothing. A key typed into a text field stays with the field, and a dialog, the end of a rewatch or another mod's window still blocks the keys.
@@ -1345,8 +1368,8 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 - Seen in the code: the contract slot forecast after a rewind asked the limit of a committed Mission Control upgrade by its 1..3 tier. With six levels (1, 2, 4, 7, 12, no limit: Career Reimagined) level 5 read as no limit instead of 12, so an accept could take a later flight's slot, and level 4 read 4 instead of 7, so one was refused for nothing.
 - Fix: the committed-future entry carries the level count, and `LimitAfterLevelChange` asks for the exact level (`GetActiveContractsLimit` at that level's fraction). Stock buildings are read as before.
-- The strategy limit of the Administration building has the same fix since STRATEGIA-SUPPORT (`StrategySlotLimits.ForOwnLevel`). Left: the Career window shows the limit of the tier. A committed Rebuild of a building with its own level count is not done again after a rewind (design 10.2).
-- Tests: `ContractSlotReservationTests.OnABuildingWithItsOwnLevels_*`.
+- The strategy limit of the Administration building has the same fix since STRATEGIA-SUPPORT (`StrategySlotLimits.ForOwnLevel`). The hover of the Career rows and the slot counts of the walk ask for the exact level too since 2026-12-31 (`CareerSlotSummary.SlotsAt`; before, the tier's). Left on purpose: a committed Rebuild of such a building is not done again after a rewind, because a level bought while Parsek was uninstalled can be one no row names, and lowering would take it away (`FacilityStatePatcher.ResolveFacilityLevelPatch`).
+- Tests: `ContractSlotReservationTests.OnABuildingWithItsOwnLevels_*`, `CareerSlotSummaryTests.Build_ABuildingWithItsOwnLevels_IsAskedAtTheExactLevel`.
 
 ---
 
@@ -1586,13 +1609,21 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ---
 
+## ~~VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE~~: a look at a base whose drill or ISRU is running is kept as a flight [FILED 2026-12-27 as the limit of VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE; switch segments, low; FIXED 2026-12-31, unit tests, MINE-15 owed]
+
+- Cause: the recorders wrote one on / off pair per part, so on a part with several converters (a drill has three, an ISRU four) another one switched while one ran left no event. The no-change check could not tell, so a visit was always kept, and a resume in place in which one was switched could be dropped.
+- Fix: a new part event `ConvertersChanged` (59, `ConverterSet`) says which converters of a running part run when that changes, from both recorders, also when it happened while the ship was far away. The `ConverterActivated` a recording starts with carries the same number, so the check knows that the changes are recorded; a start event without it (an older build) is judged as before. Nothing on the replay changes.
+- Left: a converter that stops by itself (full tank, no power) still keeps the visit, the event does not say who stopped it.
+- Tests: `PromotionPartStateTests.AVisitToARunningDrill_IsANoOp_AndAnotherConverterSwitchedIsKept`, the converter golden of `PartStatePollerCharacterizationTests`, and in the game the cell of lane MINE-15.
+
+---
+
 ## ~~VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE: a look at a station whose lab is running is kept as a flight~~ [FOUND 2026-12-27 in the owner's station route playtest; switch segments, medium; FIXED 2026-12-27, unit tests, no flight]
 
 - Seen: two visits to a station that changed nothing were kept, with `noOp=False reason=part-event:ConverterActivated`.
 - Cause: when a recording starts, the recorder writes one `ConverterActivated` for each converter that is already running (`FlightRecorder.EmitConverterSeedEventsForPromotion`), and `SwitchSegmentNoOpClassifier.IsMeaningfulPartEvent` read it as the player switching the lab on.
 - Fix: a `ConverterActivated` at the segment's own start does not count when its part has exactly one converter (a lab, a fuel cell), like the seed of a jetpack that was already out. A start or a stop after the segment's start counts, and so does a lab payout. A converter that stops by itself (full tank, no power) keeps the visit too: the event does not say who stopped it. `PartStateSeeder.IsPromotionStateEvent` is unchanged.
-- Known limit: a visit to a running drill (three converters) or ISRU (four) is still kept. The recorder writes one event per part, so a change to another converter of a running part leaves nothing but the seed, and the segment has no end snapshot yet to compare with. `SwitchSegmentNoOpClassifier.CountConvertersOnPart` counts them in the segment's start snapshot; an unknown number keeps the visit.
-- Left, as before this fix: a resume in place (`IsNoOpResumeTail`) reads only what comes after the resume, so there a change to another converter of a running drill or ISRU goes unseen and the resume can be dropped.
+- The limit it left (a visit to a running drill or ISRU was always kept, and a resume in place in which another converter of one was switched could be dropped) is fixed 2026-12-31: VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE.
 - Tests: `PromotionPartStateTests` (`AVisitToAStationWithARunningLab_IsANoOp_AndALaterStartIsThePlayers`, `AVisitInWhichARunningConverterStops_IsKept`, `AVisitToARunningPartWithSeveralOrUnknownConverters_IsKept`, `ConvertersOnAPart_AreCountedByPid_ThenByName_InEitherSnapshot`). No lane visits a running lab and leaves; S0.12 is the same visit without one.
 
 ---
@@ -2234,10 +2265,11 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## RETIRED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN: a ship retired at the Space Center still ends the hold of a kerbal flying in a cabin that came off it [FILED 2026-12-30 while fixing TERMINATED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN; crew, low, rare; read from the code, not seen; OPEN]
+## ~~RETIRED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN~~: a ship retired at the Space Center still ends the hold of a kerbal flying in a cabin that came off it [FILED 2026-12-30 while fixing TERMINATED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN; crew, low, rare; read from the code, not seen; FIXED 2026-12-31, unit tests]
 
-- `KerbalsModule.CollectKscRetirementClosures` closes the holds of a retired ship's crew as a recovery does, and the new check (`IsShipHeLeft`) is asked for a termination only.
-- Direction: ask it there too, after checking who a retirement counts as aboard.
+- What happened: a ship that ends its flight on the pad or runway never becomes real, so its crew is free at its end. That also freed a kerbal who had left it in a cabin still flying, so he could be hired out twice.
+- Fix: the check of a termination (`KerbalsModule.IsShipHeLeft`) is asked for a retirement too. A kerbal the retired ship itself has aboard at its end had gone back to it (`RecoveryClosure.AboardRetiredShip`) and is free there, as before.
+- Tests: `TerminatedParentCabinHoldTests` (`TheShipIsRetiredAtKsc_*` red before the fix, `TheRetiredShipHasHimAboard_*`, `TheCabinIsRetiredToo_*`).
 
 ---
 

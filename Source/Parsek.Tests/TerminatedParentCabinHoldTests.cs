@@ -37,6 +37,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            LiveVesselSnapshot.BodyResolverForTesting = null;
             LedgerOrchestrator.SetKerbalsForTesting(new KerbalsModule());
             CrewReservationManager.ResetReplacementsForTesting();
             ParsekScenario.ResetInstanceForTesting();
@@ -169,6 +170,74 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[KerbalsModule]")
                 && l.Contains("Termination does not end the hold: '" + Bob + "' is aboard recording 'cabin'")
                 && l.Contains("last='ship'") && l.Contains("shipsHeLeft=1") && l.Contains("closures=1"));
+        }
+
+        // ---------------- the ship is retired at the Space Center ----------------
+
+        /// <summary>The recording ends parked on the launch pad, so its ship never becomes real.</summary>
+        private void RetiredAtKsc(string recordingId, params string[] crew)
+        {
+            CelestialBody kerbin = TestBodyRegistry.CreateBody("Kerbin", 600000.0, 3.5316e12);
+            typeof(CelestialBody).GetField("isHomeWorld").SetValue(kerbin, true);
+            LiveVesselSnapshot.BodyResolverForTesting = (string name, out CelestialBody body) =>
+            {
+                body = name == "Kerbin" ? kerbin : null;
+                return name == "Kerbin";
+            };
+            double lat = SpawnCollisionDetector.KscPadLatitude, lon = SpawnCollisionDetector.KscPadLongitude;
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddValue("sit", "LANDED");
+            snapshot.AddValue("lat", lat.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            snapshot.AddValue("lon", lon.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            snapshot.AddValue("alt", "70");
+            ConfigNode part = snapshot.AddNode("PART");
+            foreach (string name in crew) part.AddValue("crew", name);
+            Recording rec = tree.Recordings[recordingId];
+            rec.VesselSnapshot = rec.GhostVisualSnapshot = snapshot;
+            rec.TerminalStateValue = TerminalState.Landed;
+            rec.VesselSpawned = rec.SpawnAbandoned = true;
+            foreach (double ut in new[] { rec.StartUT, rec.EndUT })
+                rec.Points.Add(new TrajectoryPoint { ut = ut, latitude = lat, longitude = lon, altitude = 70, bodyName = "Kerbin" });
+            Assert.True(VesselSpawner.IsKscRetiredFinalFlight(rec));
+        }
+
+        // Red before the fix: free from the end of the ship's recording on.
+        [Fact]
+        public void TheShipIsRetiredAtKsc_TheKerbalInTheCabinStaysHeld_UntilTheCabinsOwnEnd()
+        {
+            CabinLeavesTheShip();
+            RetiredAtKsc("ship", Jeb);
+            Walk();
+            AssertStillHeld();
+            Assert.Equal(300, HeldUntil(Jeb));
+            Assert.Contains(logLines, l => l.Contains("KSC retirement does not end the hold: '" + Bob + "' is aboard recording 'cabin'"));
+
+            rows.Add(new GameAction
+                { UT = 500, Type = GameActionType.KerbalRecovered, RecordingId = "cabin", KerbalName = Bob });
+            WalkAgain(1e6);
+            Assert.Equal(500, HeldUntil(Bob));
+        }
+
+        // The mirror: the ship that is retired has him aboard at its end, so he had gone back to it.
+        [Fact]
+        public void TheRetiredShipHasHimAboard_HeIsFreeAtItsEnd()
+        {
+            CabinLeavesTheShip();
+            rows.RemoveAll(r => r.RecordingId == "ship" && r.KerbalName == Bob);
+            Crew("ship", Bob, KerbalEndState.Aboard);
+            RetiredAtKsc("ship", Jeb, Bob);
+            Walk();
+            Assert.Equal(300, HeldUntil(Bob));
+        }
+
+        [Fact]
+        public void TheCabinIsRetiredToo_HeIsFreeAtItsEnd()
+        {
+            CabinLeavesTheShip();
+            RetiredAtKsc("ship", Jeb);
+            RetiredAtKsc("cabin", Bob);
+            Walk();
+            Assert.Equal(300, HeldUntil(Bob));
         }
 
         // ---------------- the cabin's own end ----------------

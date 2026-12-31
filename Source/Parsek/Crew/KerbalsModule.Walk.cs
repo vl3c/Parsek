@@ -894,6 +894,7 @@ namespace Parsek
                     OwnerRecordingId = a.RecordingId,
                     RecoveryUT = endUT,
                     IsKscRetirement = true,
+                    AboardRetiredShip = a.KerbalEndStateField == KerbalEndState.Aboard,
                 });
                 added++;
             }
@@ -991,7 +992,7 @@ namespace Parsek
         /// <paramref name="recordingId"/>, or +inf when none does. An owner recording that
         /// is no longer committed closes nothing. The termination of a ship he was not aboard
         /// (its row names others) yields to any other closure of his: he flew on elsewhere. The
-        /// termination of the ship he left in this very recording's ship (<see cref="IsShipHeLeft"/>)
+        /// termination or KSC retirement of the ship he left in this very recording's ship (<see cref="IsShipHeLeft"/>)
         /// does not close this hold at all.
         /// </summary>
         private double ResolveRecoveryClosureUT(
@@ -1007,6 +1008,7 @@ namespace Parsek
             bool bestIsElsewhere = false;
             int shipsHeLeft = 0;
             string shipHeLeft = null;
+            bool shipHeLeftRetired = false;
             for (int i = 0; i < closures.Count; i++)
             {
                 var c = closures[i];
@@ -1025,6 +1027,7 @@ namespace Parsek
                 {
                     shipsHeLeft++;
                     shipHeLeft = c.OwnerRecordingId;
+                    shipHeLeftRetired = c.IsKscRetirement;
                     continue;
                 }
                 bool elsewhere = c.TerminatedRow != null && c.TerminatedRow.CrewRespawns.HasValue
@@ -1038,7 +1041,7 @@ namespace Parsek
             }
             if (shipsHeLeft > 0)
                 ParsekLog.Verbose(Tag,
-                    $"Termination does not end the hold: '{kerbalName}' is aboard recording '{recordingId}', " +
+                    $"{(shipHeLeftRetired ? "KSC retirement" : "Termination")} does not end the hold: '{kerbalName}' is aboard recording '{recordingId}', " +
                     $"which came off the ship that ended (last='{shipHeLeft}' " +
                     $"shipsHeLeft={shipsHeLeft.ToString(CultureInfo.InvariantCulture)} " +
                     $"closures={closures.Count.ToString(CultureInfo.InvariantCulture)} " +
@@ -1047,14 +1050,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Is <paramref name="c"/> the end (terminated, or destroyed by another flight) of a ship
+        /// Is <paramref name="c"/> the end (terminated, destroyed by another flight, or retired at KSC) of a ship
         /// <paramref name="kerbalName"/> had left in the ship of <paramref name="recordingId"/>, the
         /// recording whose hold is being resolved? That end is not his: his own ship's recovery,
         /// termination or loss ends this hold (TERMINATED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN).
         /// <para>Only on positive evidence: this recording's end snapshot has him aboard
         /// (<see cref="KerbalEndState.Aboard"/>), it still counts (not replaced by a Re-Fly, not
         /// retired by a rewind) and its ship came off that ship (<see cref="CameOffShip"/>). Never
-        /// when the row says he was lost with that ship (he had gone back), and never for that
+        /// when the row says he was lost with that ship or the retired ship ended with him aboard (he had gone back), and never for that
         /// ship's own recordings. Anything else keeps the end he had: a row that does not name him is
         /// no evidence by itself, since the owner of a seat an older build's stand-in flew in is not
         /// named either and nothing else would ever end his hold.</para>
@@ -1062,7 +1065,7 @@ namespace Parsek
         private bool IsShipHeLeft(RecoveryClosure c, RecordingMeta endedShip, string kerbalName,
             string recordingId, RecordingMeta holdMeta, KerbalEndState endState)
         {
-            if (!c.IsTermination || endState != KerbalEndState.Aboard
+            if (!(c.IsTermination || (c.IsKscRetirement && !c.AboardRetiredShip)) || endState != KerbalEndState.Aboard
                 || string.Equals(c.OwnerRecordingId, recordingId, StringComparison.Ordinal)
                 || IsLostWithShip(c.TerminatedRow, kerbalName, recordingId))
                 return false;

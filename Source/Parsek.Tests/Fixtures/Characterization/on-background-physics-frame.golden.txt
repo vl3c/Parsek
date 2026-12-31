@@ -203,6 +203,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -500,6 +501,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -676,6 +678,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -931,6 +934,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -1139,6 +1143,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -1354,6 +1359,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -1562,6 +1568,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -1770,6 +1777,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -1985,6 +1993,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -2194,6 +2203,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -2402,6 +2412,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -2610,6 +2621,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -2826,6 +2838,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -3042,6 +3055,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -3251,6 +3265,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -3471,6 +3486,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -3680,6 +3696,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -3889,6 +3906,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -4110,6 +4128,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0

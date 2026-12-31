@@ -67,6 +67,7 @@ namespace Parsek.Tests
             var sets = new PartTrackingSets();
             sets.activeConverterParts.Add(100000u);
             sets.activeConverterParts.Add(101111u);
+            sets.runningConverters[101111u] = 5;
             var events = new List<PartEvent>();
 
             int emitted = PartStateSeeder.EmitConverterSeedEvents(
@@ -81,6 +82,7 @@ namespace Parsek.Tests
                 Assert.Equal(0, e.moduleIndex);
             });
             Assert.Contains(events, e => e.partPersistentId == 100000u && e.partName == "RadialDrill");
+            Assert.Equal(5f, events.Find(e => e.partPersistentId == 101111u).value);
             Assert.Contains(logLines, l => l.Contains("[Recorder]")
                 && l.Contains("Seed event: ConverterActivated pid=101111 part='ISRU' (promotion)"));
         }

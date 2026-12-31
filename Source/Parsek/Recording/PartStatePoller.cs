@@ -466,11 +466,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Converter on / off per part, then a stop for every running converter part that left
+        /// Converter on / off per part, and which run when that changes on a running part, then a stop for every running converter part that left
         /// the vessel (decouple, undock, death), or the recording reads it as running to its end.
         /// </summary>
         internal static void PollConverters(Vessel v, HashSet<uint> activeConverterParts,
-            double ut, PartPollSink sink)
+            Dictionary<uint, int> runningConverters, double ut, PartPollSink sink)
         {
             if (v == null || v.parts == null) return;
 
@@ -480,9 +480,17 @@ namespace Parsek
                 Part p = v.parts[i];
                 if (p == null) continue;
 
+                int running = ConverterSet.Read(p);
+                string partName = p.partInfo?.name ?? "unknown";
+                PartEvent? changed = ConverterSet.CheckChange(p.persistentId, partName, running, runningConverters, ut);
+                if (changed.HasValue)
+                {
+                    sink.Events.Add(changed.Value);
+                    ParsekLog.Verbose(sink.Tag, $"Part event: ConvertersChanged '{partName}' " +
+                        $"pid={p.persistentId} running={running}{sink.VesselFirstLabelSuffix("converter")}");
+                }
                 var evt = FlightRecorder.CheckConverterTransition(
-                    p.persistentId, p.partInfo?.name ?? "unknown",
-                    FlightRecorder.IsAnyConverterActiveOnPart(p), activeConverterParts, ut);
+                    p.persistentId, partName, running != 0, activeConverterParts, ut);
                 if (evt.HasValue)
                 {
                     sink.Events.Add(evt.Value);

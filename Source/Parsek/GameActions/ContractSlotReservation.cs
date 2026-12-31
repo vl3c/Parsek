@@ -606,7 +606,7 @@ namespace Parsek
         /// asked the way stock asks it: at the level's normalized value.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int LiveSlotsForOwnLevel(int levelIndex, int levelCount)
+        internal static int LiveSlotsForOwnLevel(int levelIndex, int levelCount)
         {
             GameVariables variables = GameVariables.Instance;
             float normalized = (float)levelIndex / (levelCount - 1);

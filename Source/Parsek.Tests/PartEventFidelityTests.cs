@@ -65,11 +65,12 @@ namespace Parsek.Tests
             Assert.Equal(56, (int)PartEventType.PartRepainted);
             Assert.Equal(57, (int)PartEventType.DeployLimitSet);
             Assert.Equal(58, (int)PartEventType.KerbalHelmetSet);
-            Assert.Equal(58, all.Max());
+            Assert.Equal(59, (int)PartEventType.ConvertersChanged);
+            Assert.Equal(59, all.Max());
 
             // Contiguous 0..58 with no gaps and no duplicates - the property that makes
             // "append at max+1" a safe rule for the next wave.
-            Assert.Equal(59, all.Distinct().Count());
+            Assert.Equal(60, all.Distinct().Count());
             for (int i = 0; i <= 58; i++)
                 Assert.True(Enum.IsDefined(typeof(PartEventType), i), $"PartEventType {i} must be defined");
         }
