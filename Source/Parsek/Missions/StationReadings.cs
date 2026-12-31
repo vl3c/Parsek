@@ -106,6 +106,8 @@ namespace Parsek
                 n.AddValue("vesselPid", at.VesselPid.ToString(ic));
                 n.AddValue("launch", at.LaunchGuid ?? "");
                 n.AddValue("packed", at.Packed ? "True" : "False");
+                if (at.AsRecorded)
+                    n.AddValue("asRecorded", "True");
                 if (at.OnSurface)
                 {
                     n.AddValue("lat", at.Latitude.ToString("R", ic));
@@ -146,6 +148,7 @@ namespace Parsek
                     uint.TryParse(n.GetValue("vesselPid"), NumberStyles.Integer, ic, out at.VesselPid);
                     at.LaunchGuid = string.IsNullOrEmpty(n.GetValue("launch")) ? null : n.GetValue("launch");
                     at.Packed = n.GetValue("packed") == "True";
+                    at.AsRecorded = n.GetValue("asRecorded") == "True";
                     at.OnSurface = double.TryParse(n.GetValue("lat"), ns, ic, out at.Latitude) & double.TryParse(n.GetValue("lon"), ns, ic, out at.Longitude);
                     string[] q = (n.GetValue("attitude") ?? "").Split(',');
                     if (q.Length == 4 && float.TryParse(q[0], ns, ic, out float x) && float.TryParse(q[1], ns, ic, out float y)

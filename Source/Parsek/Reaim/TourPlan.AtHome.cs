@@ -7,6 +7,7 @@ namespace Parsek.Reaim
     internal sealed partial class TourPlan
     {
         internal const string ReasonNoLongStop = "no-long-wait";
+        internal const string ReasonNoStop = "no-stop-to-wait-at";
         internal const string ReasonTooMuchInPlace = "more-in-place-than-a-turn-and-a-time-can-do";
         internal const string ReasonTiltsTheLaps = "a-tilted-station-tilts-the-laps";
 
@@ -21,12 +22,14 @@ namespace Parsek.Reaim
         /// <summary>
         /// Reads a flight that never leaves the planet it starts at, and stands on the ground, is docked or goes round one round, level orbit
         /// for longer than a launch needs: the longest such wait that both sides of it can do without. The inputs are those of <see cref="Read"/>. Null with
-        /// the reason when it has none. Pure.
+        /// the reason when it has none. With <paramref name="atEachStop"/> instead one that has more in place than one turn and one time can do: it waits at each
+        /// stop until the next is in place. Pure.
         /// </summary>
         internal static TourPlan ReadAtHome(
             IReadOnlyList<OrbitSegment> recorded, IReadOnlyList<KeyValuePair<string, double>> groundTouches, ITourBodies bodies, double spanStartUT, double spanEndUT,
             out string reason, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands,
-            Func<double, double, bool, bool> alone, IReadOnlyList<TourTie> stations, bool lapsAsFlown, SpeedLimits limits, Func<string, double, Vector3d?> placeAt)
+            Func<double, double, bool, bool> alone, IReadOnlyList<TourTie> stations, bool lapsAsFlown, SpeedLimits limits, Func<string, double, Vector3d?> placeAt,
+            bool atEachStop)
         {
             List<OrbitSegment> segments = FlownIn(recorded, spanStartUT, spanEndUT, false);
             if (segments.Count == 0)
@@ -43,6 +46,20 @@ namespace Parsek.Reaim
                 FreeStart = new List<OrbitSegment>(), FreeEnd = new List<OrbitSegment>(), moonAims = new TourMoonAim[1], PassesAMoonAtHome = true,
             };
             List<TourWayThere> waits = TourWayThere.StopsAtHome(whole, segments, spanStartUT, spanEndUT, groundTouches, stations, stands, alone, bodies, placeAt);
+            if (atEachStop)
+            {
+                // With no station to be in place the whole turns of the ground are as good, and every part is flown as it was.
+                reason = waits.Count == 0 || stations == null || stations.Count == 0 ? ReasonNoStop : ReasonTooMuchInPlace;
+                if (reason == ReasonNoStop)
+                    return null;
+                TourPlan flight = Side(whole);
+                flight.MayTurnALittle = true;
+                TourWayThere last = TourWayThere.SplitAtHome(flight, whole, segments, waits, groundTouches, moonsMetByOthers, stations, alone, bodies, out TourPlan onward);
+                if (last == null)
+                    return null;
+                reason = null;
+                return onward;
+            }
             foreach (TourStay laps in LongLapsIn(Side(whole), segments, groundTouches, stations, alone, bodies))
                 waits.Add(TourWayThere.In(laps));
             waits.Sort((a, b) => b.Stay.MostCutSeconds.CompareTo(a.Stay.MostCutSeconds));
@@ -76,6 +93,20 @@ namespace Parsek.Reaim
                 return after;
             }
             return null;
+        }
+
+        /// <summary>Makes this the way on from <paramref name="last"/>, the last stop <paramref name="flight"/> waits at. False when a turn and a time cannot
+        /// have all of it in place.</summary>
+        internal bool GoesOnFrom(TourWayThere last, TourPlan flight, ITourBodies bodies)
+        {
+            Pieces[0].UntilUT = new TourPiece().UntilUT;
+            Pieces[0].CountedFromUT = last.Stay.AtUT;
+            StartUT = flight.StartUT;
+            EndUT = flight.EndUT;
+            Recorded = flight.Recorded;
+            WayThere = last;
+            Pieces[0].Cuts.RemoveAll(cut => cut.StartUT < last.Stay.UntilUT);
+            return (WayOn = TourSide.Read(this, last.Stay.AtUT, bodies)) != null;
         }
 
         private bool TiltsWhatGoesRound(string body) => body == Pieces[0].Planet ? Pieces[0].Axis.HasValue : Pieces[0].MoonAxis.HasValue && Pieces[0].MoonOfTheAxis == body;
@@ -186,6 +217,8 @@ namespace Parsek.Reaim
         private bool waitsBetweenGroundAndStation;
         // The same of two stations, on the way from the one to the other.
         internal bool WaitsBetweenStations { get; private set; }
+        /// <summary>A flight that nothing else can time is flown where a turn has a station on another tilt nearly in place (<see cref="TourSide"/>).</summary>
+        internal bool MayTurnALittle { get; private set; }
         internal bool LandsTurnedWithAStation { get; private set; }
     }
 }

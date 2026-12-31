@@ -445,6 +445,8 @@ namespace Parsek.Tests.LoopRules
         private static double BetweenStopsNearHome(LoopFlight f, AuditResult audit, AuditWait w)
         {
             LoopEvent leaves = audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Edge && !e.Entering && f.World.ParentOf(e.Body) == f.World.Root);
+            if (leaves == null && f.Unit.RelaunchSchedule?.DrawsEachLaunch == true)
+                return BetweenStopsOfOnePlanet(f, audit, w);
             if (leaves == null || w.ReplayUT > leaves.UT)
                 return 0.0;
             List<LoopEvent> stops = audit.Events.Where(e => e.UT < leaves.UT && (e.Kind == LoopEventKind.Dock || e.Kind == LoopEventKind.Landing)).ToList();
@@ -460,6 +462,20 @@ namespace Parsek.Tests.LoopRules
                 return stops.Exists(e => e.Body == leaves.Body) ? FitNearHomeSeconds : 0.0;
             return from.StationPid == to.StationPid || from.StationPid == 0 || to.StationPid == 0 ? 0.0 : ComesByAgainIn(f, from, to);
         }
+
+        // "Waits at each stop until the next one is in place", of a flight that never leaves its planet: another station of the same moon comes by, the
+        // ground of a moon stands to a tilted station as recorded once in a lap of it, and a station of the planet fits as in section 12.
+        private static double BetweenStopsOfOnePlanet(LoopFlight f, AuditResult audit, AuditWait w)
+        {
+            LoopEvent from = audit.Events.LastOrDefault(e => IsAStop(e) && e.UT <= w.ReplayUT + 1.0), to = audit.Events.FirstOrDefault(e => IsAStop(e) && e.UT > w.ReplayUT + 1.0);
+            if (from == null || to == null || from.StationPid == 0 && to.StationPid == 0)
+                return 0.0;
+            return from.Body != to.Body ? FitNearHomeSeconds
+                : from.StationPid != 0 && to.StationPid != 0 ? ComesByAgainIn(f, from, to)
+                : ComesRoundIn(f, audit, from.Body);
+        }
+
+        private static bool IsAStop(LoopEvent e) => e.Kind == LoopEventKind.Dock || e.Kind == LoopEventKind.Landing;
 
         private static bool TurnsWithItsStations(LoopFlight f) => f.Unit.RelaunchSchedule?.LadderGrid is TurnedStationsLaunch;
 

@@ -267,6 +267,9 @@ namespace Parsek
         /// they change the signature the loop is built again by. Never stored.</summary>
         internal (MissionRelaunchSchedule Launches, double UntilUT) AwaitsRunOf106;
 
+        /// <summary>The same for the launches a ship of a loaded save left by.</summary>
+        internal (MissionRelaunchSchedule Launches, double UntilUT) AwaitsSavedRun;
+
         /// <summary>This mission over the rows of its ship <paramref name="ship"/>
         /// (<see cref="PlaybackRows"/>), for one unit build: the same tree, clock and selection. Never
         /// stored.</summary>
