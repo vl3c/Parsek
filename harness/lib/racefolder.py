@@ -363,6 +363,7 @@ _MODULE = _allowed(
     "rollaxis rotationDegPerSec rotationState targetPosition travelDistance turbineMinRPS "
     "turbineStateID velocityMetersPerSec yawaxis "
     "targetXTransFrame targetYTransFrame targetXRotFrame targetYRotFrame animationComplete "
+    "targetElevation targetRotation minElevationAngle minRotationAngle "
     "animPosition bottomProgress topProgress prepareProgress releaseProgress bufferElapsed "
     # The two values of a Textures Unlimited paint (PartPaint.Rows).
     "currentTextureSet persistentData",

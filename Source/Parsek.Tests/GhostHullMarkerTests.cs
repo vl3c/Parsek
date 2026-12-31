@@ -51,10 +51,12 @@ namespace Parsek.Tests
         {
             string body = FarWatchSource.Body(
                 FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.cs")), "void LateUpdate()");
-            int reapply = body.IndexOf("ApplyGhostPosEntries(", System.StringComparison.Ordinal);
-            int clamp = body.IndexOf("ClampGhostsToTerrain(", System.StringComparison.Ordinal);
+            // The own ghosts are placed and clamped to the ground in the first (GhostSampleLogTests holds that order).
+            // The rivals' lane puts its own marks, and the pass drops every mark that nobody put this frame.
+            int own = body.IndexOf("PlaybackHost.ReapplyGhostsAtLateUpdate(", System.StringComparison.Ordinal);
+            int rivals = body.IndexOf("rivalLane?.ReapplyAtLateUpdate()", System.StringComparison.Ordinal);
             int pass = body.IndexOf("GhostHullMarkerPass.Run(", System.StringComparison.Ordinal);
-            Assert.True(reapply >= 0 && clamp > reapply && pass > clamp, reapply + " " + clamp + " " + pass);
+            Assert.True(own >= 0 && rivals > own && pass > rivals, own + " " + rivals + " " + pass);
         }
     }
 }

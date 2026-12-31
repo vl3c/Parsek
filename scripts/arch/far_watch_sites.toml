@@ -161,6 +161,7 @@ members = [
 "Parsek.UncountedPartsWarning::Read(Vessel)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "multiplayer R1-22: the warning that a flight will not score reads the vessel the player flies, and nothing while a camera drone exists" }
 
 [sites.IsGhostMapVessel]
+"Parsek.GhostHullMarkerPass::PutRival(uint32,Parsek.GhostPlaybackState)" = { count = 1, codes = ["DRONE-NA"], audit = "todo TARGET-MARKER-BESIDE-THE-HULL: the target marker of a rival's ghost is put on its map vessel, named by the rivals' own list; the drone is in no such list" }
 "Parsek.GhostMapPresence::IsGhostMapVessel(uint32)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Ghost/GhostMapPresence.cs:733, 735: the forwarder to the service; the guard set moved to its owning service (GhostMapVessels, multiplayer P3-02 to P3-04)" }
 "Parsek.GhostMapPresence::RefillVesselIdTableCore()" = { count = 1, codes = ["DRONE-NA"], audit = "todo TS-GHOST-MISSING-FROM-ID-TABLE: puts ghost map vessels back into the id table in the Tracking Station, where no drone exists" }
 "Parsek.WatchModeController::DescribeScreenMarker(UnityEngine.UI.Graphic,UnityEngine.Canvas,float32,float32,float32,float32)" = { count = 1, codes = ["DRONE-NA"], audit = "todo REWATCH-MARKER-OVER-KERBAL: the same log line says whether the labelled vessel is a ghost map vessel; the drone is named by its own vessel name" }
