@@ -277,7 +277,7 @@ namespace Parsek
                 unitsByOwner[unit.OwnerIndex] = unit;
                 foreach (GhostPlaybackLogic.LoopUnit ship in unit.Parted)
                 {
-                    unitsByOwner[ship.OwnerIndex] = ship.WithVesselsAsRecorded(unit.StationsAsRecorded, unit.OwnShips);
+                    unitsByOwner[ship.OwnerIndex] = ship.WithVesselsAsRecordedOf(unit);
                     foreach (int index in ship.MemberIndices)
                         ownerByIndex[index] = ship.OwnerIndex;
                 }

@@ -72,7 +72,8 @@ namespace Parsek.Tests
                     foreach (ProbeGhost g in due.Where(g => !hidden.Contains(g.Member)))
                     {
                         world.StandAt(live, g.Body);
-                        positioner.LiveAnchorPoseForTesting = (r, ut) => f.Unit.StationsAsRecorded?.Contains(r.VesselPersistentId) == true || !Live(r, out uint pid)
+                        uint[] asRecorded = f.Units.StationsAsRecordedFor(f.Committed[g.Member].RecordingId, f.Committed, live);
+                        positioner.LiveAnchorPoseForTesting = (r, ut) => asRecorded?.Contains(r.VesselPersistentId) == true || !Live(r, out uint pid)
                             ? ((Vector3d, Quaternion)?)null : ((world.StationPos(pid, live) - world.BodyPos(g.Body, live)).xzy, Quaternion.identity);
                         var state = new GhostPlaybackState { loopCycleIndex = g.Cycle };
                         GhostPlaybackLogic.StampLoopTurnBack(state, GhostPlaybackLogic.ResolveLoopTurnBackBodies(bodies, g.Member, recorded, f.Units), live, null);

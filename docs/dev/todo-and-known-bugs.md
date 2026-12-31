@@ -21,6 +21,33 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING: a time jump in the first seconds of a miner that has just become real gives it no ore for the skipped time~~ [FOUND 2026-12-31 by lane MINE-9, run `2026-12-31_1558`, on PR 4205, which did not cause it; time jumps, low; FIXED 2026-12-31, proven by MINE-9 `2026-12-31_1654`]
+
+- Seen by a player: he warps to a mining rover with Real Spawn Control and jumps on at once by an hour. Some of the time the rover has the ore of the hour, some of the time none. By the owner's ruling of 2026-12-29 a jump is working time for every ship that is there.
+- Cause: a landed spawn is held a little above the ground until KSP finds ground contact. On a step of normal length a drill whose raycast misses the ground switches itself off (stock `ModuleResourceHarvester.PrepareRecipe`), and Parsek starts it again only after 2 s off rails and landed (`SpawnedHarvesterRestore`). A drill that is off moves its clock on without working (`BaseConverter.GetDeltaTime` runs before the `IsActivated` test), so a jump in between was lost for good. Both runs of that day jumped about 0.2 s after the spawn: with the drills still on (`2026-12-31_1418`, LiquidFuel 0.67) and already off (`_1558`, 0.22).
+- Fix: `ConverterJumpPolicy.Apply`, which every jump calls right after the clock moves, starts the drills of such a ship again (`SpawnedHarvesterRestore.CarryThroughJump`). Stock then works the jump off in long steps, on which the raycast does not count. Log: `Spawned harvester restore: ... when=time jump`.
+- Tests: `AJump_StartsTheDrillsOfALoadedSpawn`, `EveryJump_StartsTheDrillsOfAShipJustPutBack`; MINE-9 presses Stop on the drills right before its jump and requires `restored=4 ... when=time jump`: whether stock switches them off by itself differs from flight to flight (still on 0.8 s after the spawn in `2026-12-31_1635`).
+- Not a fault: how much of the ore the refinery turned into fuel by a few seconds after the jump differs (Ore 0.00 and LiquidFuel 0.67 in `_1418`, Ore 4.45 and LiquidFuel 0.27 in `_1635`). By the stock code a converter with nothing to work on gives up its backlog after 10 short steps since its ship loaded (`BaseConverter.GetDeltaTime`, `catchupRetries`), and the later jump fits those being used up before the drills had delivered. The ore stays in the tank and is refined at the normal rate.
+- Left: stock time warp pressed in the same first seconds. Its steps are of normal length for the warp, so the raycast counts and nothing can start the drills until the ship stands. Not seen in a flight. A jump with the ore tank already full: stock then takes steps of normal length, so a drill whose raycast still misses switches off again, and an ISRU beside it gets little more than what was in the tank.
+
+## ~~WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION: beside a station's ghost at 14 m and 0 m/s there is no way to warp to the real station~~ [FOUND 2026-12-31 by the owner in his game; Real Spawn Control, high; FIXED 2026-12-31, lanes RSC-5 and RSC-6]
+
+- Seen by a player: he flew to 40 m, then 14 m, from a station's ghost, at rest beside it, and the Real Spawn Control button never came.
+- Cause, two parts. (1) Basic mode hid the window. (2) The station is used by later committed flights, so the flight whose ghost was drawn is an intermediate link of a ghost chain and spawns nothing itself; the proximity scan looked only for ghosts that spawn at their OWN end and dropped this one without a log line. The station becomes real when the last flight that uses it ends.
+- Rules (owner, 2026-12-31; design 14.6): the button is there in both modes within 200 m of any ghost at up to 20 m/s and can then be pressed; the window says in plain text what Warp needs; Warp needs under 100 m and under 1 m/s, at a station later flights use too; a ghost that never becomes real is listed with its reason.
+- Fix: `ParsekFlightSpawnHost.NearbyScan.cs` collects every drawn ship (flights, further copies of loops, stand-ins of waiting ships), and `NearbySpawnTargetResolver` goes from the drawn flight to the one whose end puts the ship into the world. The jump goes to that end; where the ship is at an alarm stop in between comes from the flight that covers the moment (`PlacementReferencePath`). One log line per ghost says what it turns into.
+- Tests: `NearbySpawnTargetTests`, `ChainStation_TheDrawnFlightSpawnsNothingAndTheRowOffersTheTip`, `SpawnControlPresentationTests`, lane RSC-5; RSC-4 now requires a loop's replay to be listed with its reason.
+- On the ground a jump moves nobody, so a parked ship that a later flight takes to orbit or farther than 2 km away has a greyed Warp with that reason (`EvaluateSurfaceReadyGate`); before the review it read Ready and left the player alone. A ship held back after a rewind says why from its hold, and an alarm stop beside it reads the kept orbit only until the hold's first use.
+- Dropped with it: the refusal when the other ship burned more than 2 m/s of its own before it becomes real (ruling Q6 of 2026-10-25). The player is carried along to the ship's new orbit, free of fuel.
+- A station that docks to another ship later becomes real as part of the joined ship, and the row warps to that. Debris stays out of the list (owner, 2026-12-05).
+
+## ~~WARP-STARTS-A-RECORDING-WITH-RCS-ON: after Real Spawn Control's Warp a recording of your own ship starts by itself when RCS and SAS are on~~ [FOUND 2026-12-31 by lane SPW-11, run `2026-12-31_1505`; recording start, medium; FIXED 2026-12-31, lane SPW-11]
+
+- Seen: nothing was being recorded and nobody touched the controls. 0.35 s after the jump the ship was back in physics and swayed by about 1.3 degrees. SAS stopped that with RCS in about 2 s, and the watch that starts a recording at the player's first change took the firing for the player ("trigger=SustainedRcsActivity"). In the game since the watch is armed on a load (PR 3513). JUMP-STARTS-A-RECORDING covered attitude, orbit and place after a jump, not the thrusters.
+- Rule (owner, 2026-11-01): only real player movement counts as a change.
+- Fix: after a time jump, while SAS alone steadies the ship, the RCS firing, the propellant it burns and the orbit it moves are no change (`ParsekFlightPostSwitchAutoRecord.StepJumpSteadying`). It lasts 5 s, longer while the thrusters still fire. It ends at the player's first steering: a turn or a push by key, stick, trim, a changed SAS mode or an autopilot mod, or an open throttle. What fires from then on starts the recording as before. A ship the recorded flight already follows, a kerbal and a ship on the ground are left as they were.
+- Not changed, not seen yet: the same sway right after a load or at the end of time warp, when SAS steadies the ship with RCS and nothing is being recorded.
+
 ## KSPWHEEL-PACKS: the part packs whose wheels run on KSPWheel, beside Kerbal Foundries [ASKED by the owner 2026-12-30, go 2026-12-31; recording and ghosts, low; BUILT 2026-12-31, unit tests, lanes PP-181 to PP-184 green; the faults they show are open, below]
 
 - KSPWheel's last release is of 2019, but it runs on KSP 1.12 and living packs need it. Parsek has replayed its wheels since 1.0.6 for a part of any mod (USI-FOUNDRIES-PARTS), but only Kerbal Foundries was flown.
@@ -41,23 +68,6 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Left out: ROCapsules (needs Realism Overhaul, which the owner left out 2026-12-16), the HL-20 kit (only on SpaceDock), B9 Aerospace Legacy's gear (the pack is not listed for KSP 1.12).
 
 ---
-## ~~WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION: beside a station's ghost at 14 m and 0 m/s there is no way to warp to the real station~~ [FOUND 2026-12-31 by the owner in his game; Real Spawn Control, high; FIXED 2026-12-31, lanes RSC-5 and RSC-6]
-
-- Seen by a player: he flew to 40 m, then 14 m, from a station's ghost, at rest beside it, and the Real Spawn Control button never came.
-- Cause, two parts. (1) Basic mode hid the window. (2) The station is used by later committed flights, so the flight whose ghost was drawn is an intermediate link of a ghost chain and spawns nothing itself; the proximity scan looked only for ghosts that spawn at their OWN end and dropped this one without a log line. The station becomes real when the last flight that uses it ends.
-- Rules (owner, 2026-12-31; design 14.6): the button is there in both modes within 200 m of any ghost at up to 20 m/s and can then be pressed; the window says in plain text what Warp needs; Warp needs under 100 m and under 1 m/s, at a station later flights use too; a ghost that never becomes real is listed with its reason.
-- Fix: `ParsekFlightSpawnHost.NearbyScan.cs` collects every drawn ship (flights, further copies of loops, stand-ins of waiting ships), and `NearbySpawnTargetResolver` goes from the drawn flight to the one whose end puts the ship into the world. The jump goes to that end; where the ship is at an alarm stop in between comes from the flight that covers the moment (`PlacementReferencePath`). One log line per ghost says what it turns into.
-- Tests: `NearbySpawnTargetTests`, `ChainStation_TheDrawnFlightSpawnsNothingAndTheRowOffersTheTip`, `SpawnControlPresentationTests`, lane RSC-5; RSC-4 now requires a loop's replay to be listed with its reason.
-- On the ground a jump moves nobody, so a parked ship that a later flight takes to orbit or farther than 2 km away has a greyed Warp with that reason (`EvaluateSurfaceReadyGate`); before the review it read Ready and left the player alone. A ship held back after a rewind says why from its hold, and an alarm stop beside it reads the kept orbit only until the hold's first use.
-- Dropped with it: the refusal when the other ship burned more than 2 m/s of its own before it becomes real (ruling Q6 of 2026-10-25). The player is carried along to the ship's new orbit, free of fuel.
-- A station that docks to another ship later becomes real as part of the joined ship, and the row warps to that. Debris stays out of the list (owner, 2026-12-05).
-
-## ~~WARP-STARTS-A-RECORDING-WITH-RCS-ON: after Real Spawn Control's Warp a recording of your own ship starts by itself when RCS and SAS are on~~ [FOUND 2026-12-31 by lane SPW-11, run `2026-12-31_1505`; recording start, medium; FIXED 2026-12-31, lane SPW-11]
-
-- Seen: nothing was being recorded and nobody touched the controls. 0.35 s after the jump the ship was back in physics and swayed by about 1.3 degrees. SAS stopped that with RCS in about 2 s, and the watch that starts a recording at the player's first change took the firing for the player ("trigger=SustainedRcsActivity"). In the game since the watch is armed on a load (PR 3513). JUMP-STARTS-A-RECORDING covered attitude, orbit and place after a jump, not the thrusters.
-- Rule (owner, 2026-11-01): only real player movement counts as a change.
-- Fix: after a time jump, while SAS alone steadies the ship, the RCS firing, the propellant it burns and the orbit it moves are no change (`ParsekFlightPostSwitchAutoRecord.StepJumpSteadying`). It lasts 5 s, longer while the thrusters still fire. It ends at the player's first steering: a turn or a push by key, stick, trim, a changed SAS mode or an autopilot mod, or an open throttle. What fires from then on starts the recording as before. A ship the recorded flight already follows, a kerbal and a ship on the ground are left as they were.
-- Not changed, not seen yet: the same sway right after a load or at the end of time warp, when SAS steadies the ship with RCS and nothing is being recorded.
 
 ## WARP-TO-REAL-LEFTOVERS: rare ghosts beside the player that Real Spawn Control lists but cannot warp to [FOUND 2026-12-31 by the two reviews of PR 4205, by reading; Real Spawn Control, low]
 
@@ -419,11 +429,21 @@ Whole step at 64 ghosts 25.2, 13.3, then 3.9 ms; the frame 37.6, 24.6, then 13.6
 - Cost, low: while a route's run is finished as it left (`FinishesItsLostRun`), every new build of that route works out its launches twice, as a loop's does: 0.15 s more on the cloud box for a route over three stations, only when it is built anew.
 - A loop whose stations are pushed beyond the limit twice in one run may jump once: the run being finished is forgotten when neither its new nor its kept launches are timed by a station (`FinishesItsRun`). Seen on `mun-orbit-duna-station-landing`, 46,715 km.
 
-## FAR-WATCH-ENDS-AT-A-SECOND-UNDOCK: the watch of a looped ship ends by itself where it leaves a station the second time [FOUND 2026-12-31 on a computed flight, `kerbin-ground-two-stations-back`; loops, watch, low, rare; OPEN]
+## ~~FAR-WATCH-ENDS-AT-A-SECOND-UNDOCK: the watch of a looped ship ends by itself where it leaves a station the second time~~ [FOUND 2026-12-31 on a computed flight, `kerbin-ground-two-stations-back`; loops, watch, low, rare; FIXED 2026-12-31, 1.0.7, PR #4215, lane FFL-194 (red `2026-12-31_1623` before the second half of the fix, green `2026-12-31_1656`)]
 
 - When: the ship docks twice at one station on one run. The first dock is with the real station, which is then pushed out of reach on the way, so the second dock is with its ghost.
-- Why: the list of stations a run meets only as recorded (`MissionLoopUnitBuilder.StationsMetAsRecorded`) is one for the whole run and says nothing of docks. A station met once as the real one is not on it.
-- Fix: tell the list by dock. Size: S to M.
+- Why: the list of stations a run meets only as recorded (`MissionLoopUnitBuilder.StationsMetAsRecorded`) was one for the whole run and said nothing of docks. A station met once as the real one was not on it.
+- Fix: a station met both ways is kept on a list of its own (`LoopUnit.WithVesselsAsRecorded`, `atOneDock`), and whoever asks says when: `LoopUnitSet.StationsAsRecordedAt(recordedUT)` reads the dock whose stretch of the flight that is. `LoopUnitSet.StationsAsRecordedFor` asks at the clock of the run, and the scene asks for the row it draws: each ship of a flight with several under way has its own answer (until now every one got that of the first ship). Launches do not change; a route never has such a station.
+- Second half, found by FFL-194's first flight (`2026-12-31_1623`): the watch ended already 5 s after the second dock. Every later row of a station is on the list of rows its first dock hides for the real one, the docked pair of the second dock too. So with the first dock at the real station and the second at its ghost, station and docked ship were not drawn at all until the undock. `GhostPlaybackLogic.FindAfterDockApproach` now leaves such a row to the later dock where that one is with the ghost (`IsAtItsReplayNow`), in every scene. A second dock the launch no longer meets does not count: the real station may have been pushed after the ship left it, and would be drawn twice. The push itself was noticed and logged, also across the save and the load.
+- Why the dry flight was green: it went on with the row of the recorded dock without asking whether that row is drawn. It asks now (`ReplayLaneSpecTests`, `Shown`), and is red without the fix.
+- Tests: `StationApproachPlanTests.AStationDockedWithTwice_IsHiddenByTheDockItsRowIsAt`, `StationApproachPlanTests.AStationDockedWithTwice_StaysHiddenWhereTheLaunchNoLongerMeetsTheSecondDock`, `PushedStationTests.AStationPushedBetweenTwoDocks_IsTheRealOneAtTheFirstAlone` (fails on both flights with the list read for the whole run), `PushedStationTests.AStationPushedBetweenTwoDocksOfOneShip_IsTheRealOneForTheNextShip` (three ships to Duna; fails when each is asked as the first).
+
+## ~~LOOP-RUN-FINISHED-FORGETS-ITS-OWN-SHIPS: while a loop finishes a run after its station was moved, its lander may be drawn beside the real mother ship~~ [FOUND 2026-12-31 in the review of PR #4215, by reading and on a computed flight; loops, low, rare; never released; FIXED 2026-12-31, 1.0.7, unit test]
+
+- When: a looped flight has a second ship of its own, the player still has the real one in orbit, and a run is finished on its earlier timing (a station was moved, or the update). Since #4186 such a run answers itself which vessels it has as recorded, and it named only its stations.
+- Fix: the run gets the ships of its flight too, but for one it docks with (`EarlierLoopRun.WithPidsOf`).
+- Test: `MotherShipTests.ARunFinishedAfterItsStationMoved_KnowsTheFlightsOwnShips`.
+- Left, read and not seen: two kinds of run that only the update from 1.0.6 makes, once: a run behind another one being finished (`BehindTheLastShip`, loops whose copies overlapped) and `ShipOnItsWay` of a loop.
 
 ## ~~FAR-WATCH-ENDS-AT-A-GHOST-STATIONS-UNDOCK: the watch of a looped ship that docked with a ghost of its station ends by itself at the undock~~ [FOUND 2026-12-31 by lane FFL-182 (`2026-12-31_0252`); loops, watch, low; FIXED 2026-12-31, 1.0.7, PR #4186, lane FFL-182 watches past the undock, green `2026-12-31_0551`]
 
@@ -431,7 +451,7 @@ Whole step at 64 ghosts 25.2, 13.3, then 3.9 ms; the frame 37.6, 24.6, then 13.6
 - Why: only the docks of the run being finished are marked as recorded. The ship's row that starts at the undock asks which stations its run has as recorded (`LoopUnitSet.StationsAsRecordedFor`), is told none, takes the real station as its anchor and hides the ghost. And the camera goes on with the ship only where the dock was with the real station (`ResolveWatchedBranchMember`).
 - Fix: a run that is being finished says itself which stations it meets only as recorded (`MissionLoopUnitBuilder.StationsMetAsRecorded`; a route never does). At the undock the camera goes on with the ship that leaves, unless the player began the watch on the station (`GhostPlaybackEngine.WatchesVessel`).
 - Tests: `StationApproachPlanTests.DockedWithARecordedStation_WatchGoesOnWithTheShipThatLeaves`, `PushedStationTests.AStationPushedAndPutBack_IsTheRealOneAgain`, `PushedStationTests.AWatchedShipThatDocksTwiceAtAReplayedStation_IsFollowedAtEveryUndock`.
-- Left: FAR-WATCH-ENDS-AT-A-SECOND-UNDOCK.
+- A station docked with twice on one run: FAR-WATCH-ENDS-AT-A-SECOND-UNDOCK.
 
 ## ~~TYPED-PERIOD-NOT-FINITE: a loop period box takes "NaN" and "Infinity" and stores them~~ [FOUND 2026-12-29 by reading; windows, loops and supply routes, low; FIXED 2026-12-29, unit tests]
 
