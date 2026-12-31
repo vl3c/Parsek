@@ -4024,6 +4024,14 @@ Known limits, each minor:
 
 ---
 
+## MP-RIVAL-DAMAGED-SHIP-WHOLE: a rival sees a base or ship whole after another ship broke parts off it [OPEN, minor; read in the code by the review of PR 4174, 2026-12-31, not seen in game]
+
+Main keeps the parts a standing ship lost to another flight in a `VesselDamaged` row and takes them off after a rewind. A
+standing tells rivals only when a ship is gone (`VesselDestroyed`, `VesselEnded`), so in their games the ship stands with
+the parts it had at the end of its recording. Next: a `HIDES`-like list of parts and a date in the ship's `L` row.
+
+---
+
 ## ~~MP-RIVAL-MISSION-TIME: a rival's Tracking Station row counts its mission time from the moment its icon was built~~ [seen 2026-12-23; FIXED 2026-12-31 (1.1.0), unit tests only]
 
 Main fixed it for the player's own replays (GHOST-ROW-MET-FROM-BUILD). A rival's row now has the same rule: from its

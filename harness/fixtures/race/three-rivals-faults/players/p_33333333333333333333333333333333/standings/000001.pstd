@@ -20,7 +20,7 @@ STANDING
 			startUT = 60
 			endUT = 460
 			prec = 5f90d988f3895599
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -30,8 +30,8 @@ STANDING
 		TREE
 		{
 			id = tree-cora-hop
-			hash = 92cab8f015fce3e0
-			proof = ccf58037903dc1dfb88eecef6d78b9f596ef2534aa1ed0f75c03aa621010dc85
+			hash = 46576713076f747f
+			proof = 27f40d42700db6092fb8426b3e557b64914fde68a4621892623993f5ab88fa5a
 		}
 	}
 	MILESTONES
@@ -58,4 +58,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 811 f0d07498afec135a2741445aa06247b539f066403ebe7268edc73081c512ca32
+// parsek-proof 811 aae12546a3c29806831865c01d6baee283721789075b71b59040f68565a55917

@@ -5,7 +5,7 @@ STANDING
 	playerId = p_11111111111111111111111111111111
 	exportedRealTime = 2026-12-22T19:30:00Z
 	prevSeq = 1
-	prevHash = 6be45c478e49f7c5000fb2a46ea23aba92eb37d68b98364bf732a8a7d37a688f
+	prevHash = 4f781bb103ef9feba3e34282dac91442eb8e8d417cd1766affd7ee2a7400d88d
 	frontierUT = 70400
 	LOOK
 	{
@@ -22,7 +22,7 @@ STANDING
 			startUT = 70000
 			endUT = 70400
 			prec = edced05fc23563d4
-			ghost = 5edffe37569a1123
+			ghost = 43c0edac80c50c59
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -33,7 +33,7 @@ STANDING
 			startUT = 22000
 			endUT = 50000
 			prec = b03406bb7ca7f85a
-			ghost = 5dc0e28a2198ff2d
+			ghost = 3e0e2eb802c164b9
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 			TOOL
@@ -50,7 +50,7 @@ STANDING
 			startUT = 3000
 			endUT = 9000
 			prec = ab748ed50d1237cb
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -60,20 +60,20 @@ STANDING
 		TREE
 		{
 			id = tree-ada-lander
-			hash = 899c29e2df960a82
-			proof = 479d9755629f3970c44c2bc3e681678df086ff196c9ec9313351e5d65d130f17
+			hash = 9db30ccfc1e5167d
+			proof = e35d6522ff4b9c794794cb8c18264d59361ad5464c0a782e76484e7581abed47
 		}
 		TREE
 		{
 			id = tree-ada-mun
-			hash = 9821cbda865c7c71
-			proof = 0053097000ab3b4a2719a50d8d967a186640b544c8a008afcfc544ae546bf790
+			hash = af17d5b2b1ce6c8c
+			proof = 55a11766e348de7174f616361d595660df245bd1623ea8bf28f7987e936239fb
 		}
 		TREE
 		{
 			id = tree-ada-orbit
-			hash = 31e0d25e1b95fff3
-			proof = 2a2343c652f810e59fd0b2ad51bc0e01383a95c41a92e35417465f765e7f353c
+			hash = afa3828f0a190afd
+			proof = 9d3f28e3e92d46633e9109f2f9b5ba3a5a43f03c601fa091c19bd7d19d04bdd7
 		}
 	}
 	MILESTONES
@@ -205,4 +205,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 3013 0996cce7831a7df07a7759fd36b7eaa2a30f2af334d6cf44d4764d9ceab80f0c
+// parsek-proof 3013 04541c74b413fda0c94776ffe927d66fb29f6a5bba9abd92c0ff4f22d6909457

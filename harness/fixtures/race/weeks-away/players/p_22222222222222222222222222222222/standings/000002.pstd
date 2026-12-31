@@ -5,7 +5,7 @@ STANDING
 	playerId = p_22222222222222222222222222222222
 	exportedRealTime = 2026-12-11T18:01:00Z
 	prevSeq = 1
-	prevHash = 94db9f7306b9e4f2fa3a84307e8491b7b89a43e1e5a584226e4d8d5df7e847b1
+	prevHash = bc5713968e41fb596d4c567cadd2c47c95ed410c46e7d5522ea9312890b5e1a8
 	frontierUT = 117000
 	LOOK
 	{
@@ -22,7 +22,7 @@ STANDING
 			startUT = 24600
 			endUT = 25000
 			prec = 81a3d068dd0611f0
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -33,7 +33,7 @@ STANDING
 			startUT = 111000
 			endUT = 117000
 			prec = 014cb1d50d66ff7f
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -43,14 +43,14 @@ STANDING
 		TREE
 		{
 			id = tree-bob-0
-			hash = fb644dce9f08d106
-			proof = b223121c50f0174722aec672723750fbf19fa5a5907fa2238e2b8556bfa713d7
+			hash = abd796c7151257cb
+			proof = 098e4260d8dfbab12787711b06a543248997191d571b9eda6b7399868056505f
 		}
 		TREE
 		{
 			id = tree-bob-1
-			hash = 3f5e00ded4176178
-			proof = 1a4ef1cf7a7fc78d12fd0053db7accd32ee6b56db9143757ef25d8836e203c6c
+			hash = 66c50487dd9f7c0b
+			proof = 7ef639d74781290ea8a40adcb695cc5784680bfa24ea5766f6f552f7229f187a
 		}
 	}
 	MILESTONES
@@ -104,4 +104,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 1538 6f7b742e19ad3cce52df645e4bc5c4e9ab9e7c9f66ee0f616daf3cd723c34fd8
+// parsek-proof 1538 11557e6d20bfa4c6cc154ffda4747686271b1ffc64181113d7070fb46794d2f3

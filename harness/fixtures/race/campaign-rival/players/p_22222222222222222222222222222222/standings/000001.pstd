@@ -20,7 +20,7 @@ STANDING
 			startUT = 1000
 			endUT = 9000
 			prec = 106d2e5c7d74c741
-			ghost = 803cd6c6eb270f17
+			ghost = 4af8941b28aa56d3
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -30,8 +30,8 @@ STANDING
 		TREE
 		{
 			id = tree-bob-station
-			hash = c178bf102c2ca184
-			proof = f480ef84cd44290e4cdac716747b84be4642e36574f88b2e4063461ed2b64753
+			hash = 372385438654f871
+			proof = e6e2970878d90882ba69de5f57fd08955293a767497b4c27e99f4a37a69b5d18
 		}
 	}
 	MILESTONES
@@ -68,4 +68,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 939 41ae29e969ba0b3f9bbd8fa526617355469e34433aa5ccb63b72f555638e0c6a
+// parsek-proof 939 bf41ae57dc2983f096853bbce15523be5abd355bb55d69879224b70c3029b186

@@ -20,7 +20,7 @@ STANDING
 			startUT = 60
 			endUT = 460
 			prec = 63dc58772072144a
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -30,8 +30,8 @@ STANDING
 		TREE
 		{
 			id = tree-bela-hop
-			hash = 17db4b0596803537
-			proof = 9efb679916c3741be85576888ba6494b36e1cf62fda1c8df48257f7c4bea58b9
+			hash = b3793391c01a47df
+			proof = 5d5e12feec8c9e0a65716fb0ec594cfcbfb3567bc714160a4b2708bbb4c7b871
 		}
 	}
 	MILESTONES
@@ -58,4 +58,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 811 40b6e66a44fa9f9d10faac0122ae30ece81f399f3fe1fa2811d884048021bf7d
+// parsek-proof 811 72d7b86a487576ee812e032fcee1cc77f99d3b89b59157c67a922136f0ffc78d

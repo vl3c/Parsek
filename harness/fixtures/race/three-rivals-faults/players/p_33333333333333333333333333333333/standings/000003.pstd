@@ -5,7 +5,7 @@ STANDING
 	playerId = p_33333333333333333333333333333333
 	exportedRealTime = 2026-12-22T19:30:00Z
 	prevSeq = 2
-	prevHash = b346b37c23daec3b9d69cfb48066df10c9389c8d9c363855f587391c748eea95
+	prevHash = 0d3c3b86b0575728c023eaff4d061be2c445b8694ecbe1c41cd8818026033dfc
 	frontierUT = 26000
 	LOOK
 	{
@@ -22,7 +22,7 @@ STANDING
 			startUT = 60
 			endUT = 460
 			prec = 5f90d988f3895599
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -33,7 +33,7 @@ STANDING
 			startUT = 20000
 			endUT = 26000
 			prec = 4aba5a27ef228baf
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -44,7 +44,7 @@ STANDING
 			startUT = 700
 			endUT = 1100
 			prec = 478f10d4c999bd02
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -55,7 +55,7 @@ STANDING
 			startUT = 740
 			endUT = 1140
 			prec = 1702acfaf39bc229
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -65,20 +65,20 @@ STANDING
 		TREE
 		{
 			id = tree-cora-hop
-			hash = 92cab8f015fce3e0
-			proof = ccf58037903dc1dfb88eecef6d78b9f596ef2534aa1ed0f75c03aa621010dc85
+			hash = 46576713076f747f
+			proof = 27f40d42700db6092fb8426b3e557b64914fde68a4621892623993f5ab88fa5a
 		}
 		TREE
 		{
 			id = tree-cora-orbit
-			hash = c7a8b5cd85d4c7de
-			proof = 5466677a38cb96152f2f0d69730062349ac633f3f0241656f3f26d80572d02c0
+			hash = 006393100dc0370e
+			proof = 9ed9cd78de794e9364f1ee89b006f577352a975a91c94b146e55e92c50a239bc
 		}
 		TREE
 		{
 			id = tree-cora-second
-			hash = ebab0c6faac6635e
-			proof = 5282e1f2be43028ecbca580669fe7a85f818343c981a97a3db25b64155a8cf65
+			hash = a8b1e02f4c75e25f
+			proof = 8e3edd84b2ada4752b9e4c2f70935e7044d17f2e96223b8fb93797698e9462df
 		}
 	}
 	MILESTONES
@@ -147,4 +147,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 2331 4da1e963a1e54e22b84d4879d4b926423a0b929cb253eeda758d57a5902d31c2
+// parsek-proof 2331 f7b39aafb31dbb7ddd57cf0ee38e82b4afb290e857f3bbe03b0b25d1c57a03be

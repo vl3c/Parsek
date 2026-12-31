@@ -20,7 +20,7 @@ STANDING
 			startUT = 1000
 			endUT = 9000
 			prec = 1820e91a6bf4c366
-			ghost = 803cd6c6eb270f17
+			ghost = 4af8941b28aa56d3
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -30,8 +30,8 @@ STANDING
 		TREE
 		{
 			id = tree-ada-station
-			hash = 5db7c6858c65d92d
-			proof = 7193c6e0c08ebaeb68c7256eb2133f77d5789402a9734fa9d857e7b957052aea
+			hash = 80e65c3c8ed49969
+			proof = 2663a715c402ae57250596b89bb548a860716a7b671fec7da0680aef26ccaf4e
 		}
 	}
 	MILESTONES
@@ -68,4 +68,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 939 9b5e1c20247f67ca0a64bf6b8a0b624ad63b0ea95d12468ceb045918e95f0bbc
+// parsek-proof 939 d823ca99ad968b2facc0c9b53161e79ac55f74e040b68f321ebbab08a271e2d7
