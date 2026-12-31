@@ -363,7 +363,7 @@ This is how you make a replayed craft real without losing your place beside it. 
 
 The **Real Spawn Control (N)** button appears in the main Parsek window, in Basic and Advanced alike, when any ghost craft is within 200 m of you and passing at no more than 20 m/s. N is how many there are. Press it to open the window.
 
-The window says at the top what a Warp needs: come within **100 m** of the craft and slow to under **1 m/s** relative to it. It works for every craft that becomes real later, also a station that your later flights still visit: the Warp then goes to the end of the last of those flights, when the station is really there. If one of them moved it to another orbit round the same planet or moon, you arrive beside it there. Below is one row for each craft near you. A craft you cannot warp to has a line under its row that says why. Debris is not listed. When you stand on the ground the Warp moves only the clock, so it is there only for a craft that becomes real within 2 km of you. Each row shows:
+The window says at the top what a Warp needs: come within **100 m** of the craft and slow to under **1 m/s** relative to it. It works for every craft that becomes real later, also a station that your later flights still visit: the Warp then goes to the end of the last of those flights, when the station is really there. If one of them takes it to another orbit first, its row says **Leaves** and the Warp goes to just before that: you see it go, and to warp to the real station you fly after it, with it as your target, and stop beside it on its new orbit. (A small push, up to 5 m/s, does not count as leaving.) Below is one row for each craft near you. A craft you cannot warp to has a line under its row that says why. Debris is not listed. When you stand on the ground the Warp moves only the clock: beside a craft that becomes real within 2 km of you it goes to that moment, and beside one that flies or drives off first it goes to just before that. Each row shows:
 
 - **Craft** - vessel name
 - **Dist** - distance from your active vessel
@@ -372,8 +372,8 @@ The window says at the top what a Warp needs: come within **100 m** of the craft
 - **Spawn date** - the exact date of that moment
 - **Status** - one word; hover it for more:
   - **Ready** - close and slow enough; Warp jumps to when it becomes real. If it still cannot spawn then (something parked on its spot, an orbit too low to hold a vessel, no living crew, a flight that ended on the launch pad), a short message after the Warp says why.
-  - **Leaves** - it leaves its orbit (for another body, or to land) before it becomes real; Warp jumps to just before it leaves, and it does not spawn here.
-  - **Leaving** - it is leaving its orbit now.
+  - **Leaves** - it leaves its orbit (for another orbit, for another body, or to land) or its place on the ground before it becomes real; Warp jumps to 15 seconds before it leaves, and it does not spawn here. Follow it and warp there.
+  - **Leaving** - it is leaving now, or in less than 15 seconds.
   - **Too far** - farther than 100 m; come closer.
   - **Too fast** - passing faster than 1 m/s relative to you; match its speed first.
   - **Passed** - its spawn time is already behind the clock.
@@ -383,7 +383,7 @@ The window says at the top what a Warp needs: come within **100 m** of the craft
 
 Click a column header (Craft, Dist, Speed, Spawns, Status) to sort; click again to reverse. Default sort is by distance. Sorting by Status puts the rows you can warp to first.
 
-The **Warp to Next Spawn** button at the bottom warps to whichever ready or leaving craft comes first. A screen notification appears when you come close enough to a craft to warp to it; for a craft that leaves its orbit first, it says where it goes (for example, "leaves orbit for Mun in 2m 0s").
+The **Warp to Next Spawn** button at the bottom warps to whichever ready or leaving craft comes first. A screen notification appears when you come close enough to a craft to warp to it; for a craft that leaves first, it says where it goes (for example, "leaves for Mun in 2m 0s").
 
 ### Kerbals Window
 

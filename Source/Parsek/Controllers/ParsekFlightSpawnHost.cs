@@ -44,6 +44,10 @@ namespace Parsek
 
         private const float ProximityVelocitySampleMaxDt = 5.0f;
 
+        // Between the scans after a time jump, until every carried row has its speed again.
+        private const float ProximityCheckIntervalAfterJumpSec = 0.6f;
+        private readonly JumpedRows jumpedRows = new JumpedRows();
+
         // Tracks the active vessel pid the proximity samples were captured against; on
         // vessel switch the cached activePos belongs to a different craft and must be
         // discarded (otherwise the next scan would see a teleport-sized delta).
@@ -1599,6 +1603,7 @@ namespace Parsek
             {
                 proximitySkippedForWatch = true;
                 host.proximityVelocitySamples.Clear();
+                jumpedRows.Clear();
                 ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
                     "Proximity check skipped while a watch runs (watching={0} drone={1}): no proximity notice and no Real Spawn Control candidates until it ends",
                     watching, drone));
@@ -1613,6 +1618,26 @@ namespace Parsek
 
         internal void UpdateProximityCheck()
         {
+            CheckProximity();
+            host.nearbySpawnRowsSettling = jumpedRows.Waiting;
+        }
+
+        private void CheckProximity()
+        {
+            // The clock is set, the ships are not placed yet: no position means anything.
+            if (TimeJumpManager.HasPendingPlacement) return;
+            if (jumpedRows.IsNewJump(TimeJumpManager.LastClockSetFrame))
+            {
+                // The rows stay as they are until the scan a moment later: the replays of the new time are being built.
+                int samples = host.proximityVelocitySamples.Count;
+                host.proximityVelocitySamples.Clear();
+                jumpedRows.Begin(TimeJumpManager.LastClockSetFrame, Time.time, host.nearbySpawnCandidates);
+                nextProximityCheckTime = Time.time + ProximityCheckIntervalAfterJumpSec;
+                ParsekLog.Verbose("Flight", string.Format(CultureInfo.InvariantCulture,
+                    "Proximity check: a time jump dropped {0} velocity sample(s), {1} row(s) kept until their speed is measured again",
+                    samples, jumpedRows.Count));
+                return;
+            }
             if (Time.time < nextProximityCheckTime) return;
             nextProximityCheckTime = Time.time + ProximityCheckIntervalSec;
 
@@ -1621,10 +1646,11 @@ namespace Parsek
             // No proximity scan, notice or Real Spawn Control candidate while a watch runs.
             if (SkipProximityForWatch()) return;
 
-            if (BorrowedFocus.FlownVessel() == null) return;
+            Vessel flown = BorrowedFocus.FlownVessel();
+            if (flown == null) return;
 
-            Vector3d activePos = BorrowedFocus.FlownVessel().GetWorldPos3D();
-            uint activePid = BorrowedFocus.FlownVessel().persistentId;
+            Vector3d activePos = flown.GetWorldPos3D();
+            uint activePid = flown.persistentId;
             if (activePid != lastProximityActiveVesselPid)
             {
                 if (lastProximityActiveVesselPid != 0 && host.proximityVelocitySamples.Count > 0)
@@ -1633,11 +1659,14 @@ namespace Parsek
                             "Proximity check: active vessel changed pid {0} -> {1}, dropped {2} velocity sample(s)",
                             lastProximityActiveVesselPid, activePid, host.proximityVelocitySamples.Count));
                 host.proximityVelocitySamples.Clear();
+                jumpedRows.Clear();
                 lastProximityActiveVesselPid = activePid;
             }
             double currentUT = Planetarium.GetUniversalTime();
 
-            CollectNearbySpawnCandidates(activePos, currentUT);
+            CollectNearbySpawnCandidates(activePos, flown.packed, currentUT);
+            if (jumpedRows.Waiting)
+                nextProximityCheckTime = Time.time + ProximityCheckIntervalAfterJumpSec;
 
             // Sort by distance (closest first)
             host.nearbySpawnCandidates.Sort((a, b) => a.distance.CompareTo(b.distance));
@@ -1897,11 +1926,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Epoch-shifted warp to a ghost's departure UT (when it leaves its current orbit).
-        /// Used by Real Spawn Control when a ghost will depart before its EndUT.
-        /// Preserves rendezvous geometry — both player and ghost stay at current positions.
+        /// Warp to just before the ghost beside the player leaves its orbit, for a Real Spawn Control
+        /// row that reads Leaves: in orbit the group is placed beside the ghost at the new clock.
+        /// <paramref name="recordingIndex"/> and <paramref name="drawnKey"/> name the row.
         /// </summary>
-        internal void WarpToDeparture(int recordingIndex, double departureUT)
+        internal void WarpToDeparture(int recordingIndex, double departureUT, string drawnKey = null)
         {
             if (RefuseWhileFarWatch("WarpToDeparture"))
                 return;
@@ -1917,7 +1946,8 @@ namespace Parsek
             Recording rec = committed[recordingIndex];
             double currentUT = Planetarium.GetUniversalTime();
             // Land RewindToLaunchLeadTimeSeconds before departure, matching Rewind's pre-launch lead.
-            double targetUT = TimeJumpManager.ApplyJumpLead(departureUT, currentUT);
+            double targetUT = TimeJumpManager.ResolveDepartureTarget(
+                departureUT, FindRow(recordingIndex, drawnKey)?.departureCoastStartUT ?? double.NaN, currentUT);
 
             if (!TimeJumpManager.IsValidJump(currentUT, targetUT))
             {
@@ -1933,9 +1963,10 @@ namespace Parsek
                 return;
             Vessel active = BorrowedFocus.FlownVessel();
             bool moveGroup = active != null && TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation);
+            PlacementReferencePath path = BuildReferencePathFor(recordingIndex, drawnKey);
             if (end.StopsAtAlarm)
             {
-                WarpToAlarmStop("WarpToDeparture", rec, currentUT, end, active, moveGroup);
+                WarpToAlarmStop("WarpToDeparture", rec, currentUT, end, active, moveGroup, path);
                 return;
             }
             ParsekLog.Info("Flight",
@@ -1948,7 +1979,7 @@ namespace Parsek
             {
                 // Orbital player vessel: the group is placed beside the ghost at the new clock
                 // (design 4.1). A refusal leaves everything as it was.
-                TryWarpToDepartureWithPlacement(rec, currentUT, targetUT, departureUT, active);
+                TryWarpToDepartureWithPlacement(rec, path, currentUT, targetUT, departureUT, active);
                 return;
             }
 
@@ -2132,7 +2163,7 @@ namespace Parsek
                 return;
             }
             if (next.Value.willDepart)
-                WarpToDeparture(next.Value.drawnRecordingIndex, next.Value.departureUT);
+                WarpToDeparture(next.Value.recordingIndex, next.Value.departureUT, next.Value.drawnKey);
             else
                 WarpToRecordingEnd(next.Value.recordingIndex, next.Value.drawnKey);
         }
@@ -2145,7 +2176,7 @@ namespace Parsek
         internal static double SpawnWarpEndUT(NearbySpawnCandidate cand, double currentUT)
         {
             double targetUT = cand.willDepart
-                ? TimeJumpManager.ResolveJumpLeadTarget(cand.departureUT, currentUT)
+                ? TimeJumpManager.ResolveDepartureTarget(cand.departureUT, cand.departureCoastStartUT, currentUT)
                 : cand.endUT;
             return JumpAlarmStop.Preview(currentUT, targetUT).UT;
         }
@@ -2165,12 +2196,11 @@ namespace Parsek
         /// happen. A refusal is the button's race backstop, so no screen message.
         /// </summary>
         private bool TryWarpToDepartureWithPlacement(
-            Recording rec, double currentUT, double targetUT, double departureUT, Vessel active)
+            Recording rec, PlacementReferencePath path, double currentUT, double targetUT, double departureUT, Vessel active)
         {
-            string recId = rec.RecordingId;
             bool started = TimeJumpManager.TryStartLeavesPlacementJump(
-                rec, targetUT, departureUT, active, host.recorder,
-                () => TryGetDrawnGhostWorldPosition(recId), out _);
+                rec, path, targetUT, departureUT, active, host.recorder,
+                DrawnReferenceNow(rec, path), out _);
             if (!started)
                 return false;
             host.PlaybackHost.RefreshBlockedChainTipGhostOrbitsAfterJump();

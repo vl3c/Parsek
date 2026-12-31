@@ -1,0 +1,88 @@
+# RSC-8-parked-ship-that-leaves
+#
+# A player on the ground beside a parked ship that flies away before it becomes real (flight recorder design
+# 14.5, "Surface case"; design-realspawn-time-jump-move.md 4.3a point 6). A jump moves nobody who stands on the
+# ground, so Warp goes to 15 s before the ship leaves, as in orbit; until 2026-12-31 it was greyed.
+#
+# Host: RSC-1's `gloops-airshow` (a pod on the Launch Pad, UT 21.16) and the preset `parked-hopper`: one flight
+# that stands on RSC-1's spot, 89 m away, from UT 22.16, lifts off at 122.16, lands 4 km west at 172.16 and
+# ends there at 232.16. The row reads `Leaves`; Warp ends at 107.16, then the row reads `Leaving`, and the hopper
+# flies off. The pod stays on the pad, and no hopper is real before the lane ends at UT 135.
+#
+# Negative control: before the ground commit of PR 4223 the Warp is greyed (`warp-button-disabled`).
+#
+# FAST LANE: explicit-UT waits; 26 two proximity sightings (RSC-1), 110 two scans after the jump, 135 the
+# hopper is 23 s into its flight.
+
+schema = 1
+id = "RSC-8-parked-ship-that-leaves"
+tier = "operator"
+description = "Real Spawn Control on the ground beside a parked ship that flies away before it becomes real: over gloops-airshow plus the parked-hopper preset, press the Leaves row's Warp from the pad and require the jump to 15 s before its lift-off, the Leaving row, the ship flying off, the player's pod not moved and nothing spawned."
+instanceProfile = "stock-minimal"
+tags = ["RSC-8", "real-spawn-control", "time-jump", "ui-seam", "injected-recordings", "kerbin", "sandbox", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "parked-hopper"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "complexity", mode = "basic" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "26", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "find", window = "spawncontrol", text = "follow it there to warp to its spawn" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc8-parked" }, expect = "OK" },
+  # THE PRESS: to the lift-off, UT 107.16.
+  { cmd = "UiAction", args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "111", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "find", window = "spawncontrol", text = "Leaving now" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "135", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "rsc8-it-leaves" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "Nearby ghost: 'Parked Hopper' drawn=rsc8-hopper waits=False -> becomes-real rec=rsc8-hopper endUT=232\\.2 hops=0",
+  "uiaction find window=spawncontrol text=.*Warp goes to its departure for another place; follow it there to warp to its spawn",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Real Spawn Control: warp to departure 'Parked Hopper' recording #0 depUT=122\\.2 drawn=rsc8-hopper",
+  "uiaction warp window=spawncontrol vessel=Parked Hopper recording=0 departure=true",
+  "WarpToDeparture: jumping to UT=107\\.2 for 'Parked Hopper' \\(delta=[78][0-9]\\.[0-9]s, departUT=122\\.2, endUT=232\\.2, mode=epoch-shift\\)",
+  "uiaction find window=spawncontrol text=.*Leaving now for another place; it does not spawn here",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warp-button-disabled",
+  "warp-no-candidate-row",
+  "window-self-closed",
+  "WarpToRecordingEnd: jumping",
+  "\\[TimeJump\\] Placement jump",
+  "\\[Spawner\\] (?:Orbital vessel|Vessel) spawn for #[0-9]+ \\(Parked Hopper\\)",
+]
+
+[runtime]
+# The deferred worst case run.py waits: LoadGame max(300,600)+60 = 660, three WarpToUT
+# max(120,600)+60 = 660 each, plus 300 for the non-deferred steps -> 2940.
+budgetSeconds = 2940
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -170,6 +170,7 @@ GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
 GhostingTriggerClassifier               core
 GreyLedger                              with ButtonEntry
+GroundDepartureFinder                   core
 GroundPartPlacement                     core
 GroundTurn                              cut 4
 GroundVisit                             core
@@ -582,6 +583,7 @@ SettingsWindowPresentation              cut 1
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
 ShipDamage                              core
+ShipDepartureFinder                     core
 ShipInTheAir                            core
 ShipLaunches                            core
 ShipPlan                                core

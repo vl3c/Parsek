@@ -847,6 +847,7 @@ restoringActiveTree = "scene: cleared in OnDestroy"
 name = "Parsek.TimeJumpManager"
 reason = "the time jump's record of its last clock set, read by the map render tracer and the post-switch watch"
 [type.fields]
+recordedCoastsCache = "process: the coasts of one recording, by its id, rebuilt when RecordingStore.StateVersion moved; also emptied at every placement jump"
 LastClockSetFrame = "scene: the frame the last jump set the clock; stamped by every jump path, cleared by ForgetLastClockSet on every scene switch (ParsekScenario.OnGameSceneSwitchClearEscrow, the event on which the map render probe drops its samples)"
 LastClockSetPreJumpUT = "scene: the clock before the last jump; stamped and cleared with LastClockSetFrame"
 LastClockSetUT = "scene: the clock the last jump left; stamped and cleared with LastClockSetFrame"
