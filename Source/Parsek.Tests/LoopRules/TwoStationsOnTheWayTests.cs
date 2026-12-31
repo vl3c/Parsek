@@ -69,6 +69,8 @@ namespace Parsek.Tests.LoopRules
                 case "tilted-out-level": return new[] { Stop.Station("B", "Kerbin", 300e3, 20.0), low, mun };
                 case "pad-tilted-out-level": return new[] { pad, Stop.Station("A", "Kerbin", 150e3, 5.0), high, mun };
                 case "pad-tilted-out-minmus": return new[] { pad, Stop.Station("A", "Kerbin", 150e3, 5.0), Stop.Station("B", "Kerbin", 300e3, 5.0), minmus };
+                case "tilted-out-low-orbit": return new[] { Stop.Station("A", "Kerbin", 150e3, 5.0), Stop.Station("B", "Kerbin", 300e3, 5.0), Stop.Orbit("Kerbin", 310e3, 3.0, 0.0), mun };
+                case "pad-tilted-out-low-orbit": return new[] { pad, Stop.Station("A", "Kerbin", 150e3, 5.0), Stop.Station("B", "Kerbin", 300e3, ecc: 0.05), Stop.Orbit("Kerbin", 200e3, 3.0, 0.0), mun };
                 case "eccentric-out-and-back": return new[] { Stop.Station("A", "Kerbin", 150e3, ecc: 0.05), high, mun, Stop.Again("A") };
                 case "pad-eccentric-out": return new[] { pad, Stop.Station("A", "Kerbin", 150e3, ecc: 0.05), high, mun };
                 case "ike": return new[] { Stop.Station("A", "Duna", 80e3), Stop.Station("B", "Duna", 200e3), Stop.Station("I", "Ike", 50e3) };
@@ -93,7 +95,8 @@ namespace Parsek.Tests.LoopRules
         // takes another time for a lap than the station does (jumps of 75 and 1,485 km as it flew on).
         // With a first station tilted by over 2 degrees, stretched or met from a tilted moon: a path turned with it, which hardly ever
         // meets the second, and a second dock held to the first one's limit (18 to 46 km short). On the way out: a launch that is timed by
-        // the first one alone (1,800 km beside the second), and a wait beside the first one in the plane of the turned path (a step of 241 km).
+        // the first one alone (1,800 km beside the second), and a wait beside the first one in the plane of the turned path (a step of 241 km), or docked at a tilted second one by a ship that turns to
+        // the moon in a level orbit after it (1,800 km as it leaves that orbit).
         [Theory]
         [InlineData("out-minmus", false, 52.0)]
         [InlineData("pad-out-minmus", true, 52.0)]
@@ -140,6 +143,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("pad-tilted-out-level", false, 20.0)]
         [InlineData("pad-tilted-out-minmus", false, 60.0)]
         [InlineData("pad-eccentric-out", true, 25.0)]
+        [InlineData("tilted-out-low-orbit", false, 60.0)]
+        [InlineData("pad-tilted-out-low-orbit", true, 60.0)]
         [InlineData("ike", false, 12.0)]
         public void ItMeetsBoth_OnEveryLaunch(string shape, bool route, double longestDays)
         {

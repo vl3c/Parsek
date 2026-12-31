@@ -411,7 +411,7 @@ namespace Parsek
                 back?.Lock.Meeting.UT ?? double.PositiveInfinity, out _, homeUT);
             if (ends.WaitsInTiltedOrbits)
             {
-                LowOrbitWait tiltedOut = leaves && outOrbit == null ? TiltedOrbitOf(goesOut, double.NegativeInfinity, outUT) : null;
+                LowOrbitWait tiltedOut = leaves && outOrbit == null && outTie.Hop?.AtTheSecond == null ? TiltedOrbitOf(goesOut, double.NegativeInfinity, outUT) : null;
                 LowOrbitWait tiltedHome = lands && homeOrbit == null ? TiltedOrbitOf(comesHome, homeUT, double.PositiveInfinity) : null;
                 // Without one it is the flight that was read already.
                 refusal = LaunchRefusals.NoLowOrbit;
@@ -636,15 +636,20 @@ namespace Parsek
             // One that starts there leaves with the station as it stands, and hardly ever finds a tilted one turned as its path is.
             double pushedShare = LapAt(first.Lock.Meeting, live, planet, first.Lock.Match.PassUT)?.PushedShare ?? 0.0;
             inWholeLaps |= live.Found && !(LowOrbitWait.IsRound(live.Elements, pushedShare) && LowOrbitWait.IsLevel(live.Elements, pushedShare));
-            // Then the ship waits for its moon at the second: in whole laps of that one, or from a round and level orbit until it leads there.
+            // Then the ship waits for its moon at the second: in the round and level orbit it flew after that one until it leads there, else
+            // docked for whole laps.
             StationHop.WaitAtTheSecond atTheSecond = null;
             if (inWholeLaps && !fromMoon && (fromGround || first.IsStart) && request.Settings.WaitsAtEachStop
                 && TryFindOrbitOfTheStation(pieces, second, ship, planet, toTheMoonUT, out OrbitSegment there, out uint stays, out reason))
             {
-                LowOrbitWait docked = LowOrbitWait.IsRound(there) && LowOrbitWait.IsLevel(there) ? null
+                LowOrbitWait low = LowOrbitWait.TryFind(pieces, ship, planet, toTheMoonUT, out _, meetsUT);
+                LowOrbitWait docked = low != null || (LowOrbitWait.IsRound(there) && LowOrbitWait.IsLevel(there)) ? null
                     : LowOrbitWait.AtTheEndOf(there, stays, planet.GravParameter, second.Timing.PeriodSeconds);
-                if (docked != null || LowOrbitWait.TryFind(pieces, ship, planet, toTheMoonUT, out _, meetsUT) != null)
-                    atTheSecond = new StationHop.WaitAtTheSecond { Docked = docked, FirstBiasSeconds = first.Timing.LivePhaseBiasSeconds, LapSeconds = second.Timing.PeriodSeconds };
+                if (docked != null || low != null)
+                    atTheSecond = new StationHop.WaitAtTheSecond
+                    {
+                        Docked = docked, FirstBiasSeconds = first.Timing.LivePhaseBiasSeconds, LapSeconds = low?.LapSeconds ?? second.Timing.PeriodSeconds,
+                    };
             }
             if (inWholeLaps && !mayStayForLaps && atTheSecond == null)
                 return false;

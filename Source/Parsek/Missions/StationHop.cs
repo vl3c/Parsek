@@ -68,9 +68,9 @@ namespace Parsek
         /// place, and waits there until it goes on as recorded.</summary>
         internal sealed class WaitAtTheSecond
         {
-            /// <summary>The docked wait at the second station, for whole laps of it; null where the ship waits in a low orbit beside it.</summary>
+            /// <summary>The docked wait at the second station, for whole laps of it; null where the ship waits in the low orbit it flew after it.</summary>
             public LowOrbitWait Docked;
-            /// <summary>How far the first station is ahead of its recorded place, and how long the second takes for a lap.</summary>
+            /// <summary>How far the first station is ahead of its recorded place, and how long a lap of the wait takes.</summary>
             public double FirstBiasSeconds, LapSeconds;
         }
 
@@ -225,7 +225,7 @@ namespace Parsek
         {
             wait = null;
             return !(seconds > SameTimeSeconds)
-                || Beside.TryMakeUpToThePlace(laps, seconds, -groundTurnRate * (leavesSeconds - seconds), Turn.PeriodSeconds, out wait);
+                || Beside.TryMakeUpToThePlace(laps, seconds, -groundTurnRate * (leavesSeconds - seconds), out wait);
         }
 
         private bool TryWait(double seconds, double leavesSeconds, double movedSeconds, out LadderCircling wait, out bool exact)

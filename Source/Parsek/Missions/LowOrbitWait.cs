@@ -509,19 +509,20 @@ namespace Parsek
         /// <summary>
         /// The wait beside a station that ends at the ship's place turned by <paramref name="turnRadians"/> as the station then goes there,
         /// whatever its orbit: it begins where that orbit is nearest to the ship's place, no farther off than the station was as the ship came.
-        /// In the <paramref name="laps"/> of the station a launch left with; with one or none known, in as many of
-        /// <paramref name="lapSeconds"/> as fit. Pure.
+        /// In the <paramref name="laps"/> of the station a launch left with; with one or none known, in as many of the recorded orbit as
+        /// fit: the station's lap of today would move a ship under way. Pure.
         /// </summary>
-        internal bool TryMakeUpToThePlace(long laps, double seconds, double turnRadians, double lapSeconds, out LadderCircling wait)
+        internal bool TryMakeUpToThePlace(long laps, double seconds, double turnRadians, out LadderCircling wait)
         {
             wait = null;
-            double turn = turnRadians % TwoPi;
+            double turn = turnRadians % TwoPi, flown = 1.0 / (2.0 / place.magnitude - velocity.sqrMagnitude / gravParameter);
+            double recordedLap = TwoPi * Math.Sqrt(flown * flown * flown / gravParameter);
             Vector3d there = Turned(place, turn), goes = Turned(velocity, turn);
             double part = (MeanAnomalyAt(there, there, goes) - MeanAnomalyAt(place, there, goes)) / TwoPi;
             part -= Math.Round(part);
-            laps = laps > 1 ? laps : (long)Math.Max(0.0, Math.Round(seconds / lapSeconds - part));
-            // A wait of less than a lap is a part of the station's own.
-            double lap = laps > 0 ? seconds / (laps + part) : lapSeconds, a = Math.Pow(gravParameter * lap * lap / (TwoPi * TwoPi), 1.0 / 3.0);
+            laps = laps > 1 ? laps : (long)Math.Max(0.0, Math.Round(seconds / recordedLap - part));
+            // A wait of less than a lap is a part of the recorded one.
+            double lap = laps > 0 ? seconds / (laps + part) : recordedLap, a = Math.Pow(gravParameter * lap * lap / (TwoPi * TwoPi), 1.0 / 3.0);
             Vector3d arrives = goes.normalized * Math.Sqrt(gravParameter * (2.0 / there.magnitude - 1.0 / a));
             if (!((arrives - goes).magnitude <= MaxSpeedStep * goes.magnitude)
                 || !TwoBodyOrbit.TryCreate(there, arrives, gravParameter, LeaveUT + seconds, out TwoBodyOrbit orbit))
