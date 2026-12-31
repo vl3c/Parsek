@@ -1648,7 +1648,8 @@ namespace Parsek
             uint oldVesselPid,
             uint newVesselPid,
             TrajectoryPoint? backgroundInitialTrajectoryPoint = null,
-            uint undockedPartPid = 0u)
+            uint undockedPartPid = 0u,
+            ParsekFlightSplitBrancher.UndockedHalf leavingHalf = null)
         {
             yield return null; // defer one frame for KSP to finalize the split
 
@@ -1726,6 +1727,7 @@ namespace Parsek
                         $"DeferredUndockBranch: vessel pid={backgroundPid} is not trackable (debris), resuming recording " +
                         $"capturedSeed={backgroundInitialTrajectoryPoint.HasValue}");
                     SplitBrancher.ResumeSplitRecorder(pendingSplitRecorder, "undocked vessel is debris");
+                    SplitBrancher.RecordUndockedHalf(leavingHalf, undockedPartPid);
                     yield break;
                 }
 

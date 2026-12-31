@@ -28,6 +28,7 @@ namespace Parsek
             public int[] Next;
             /// <summary>The next piece of one flight that was cut, not the ships of a dock or an undock.</summary>
             public bool IsPiece;
+            public bool BrokeUp;
             /// <summary>Those of <see cref="Next"/> that began where this one ended, as found last.</summary>
             public int[] Near;
         }
@@ -65,9 +66,9 @@ namespace Parsek
             for (int i = 0; i < flights.Count; i++)
             {
                 RivalFlightHeader header = flights[i].Header;
-                if (header.TerminalStateValue == TerminalState.Destroyed)
-                    continue;
-                int next = string.IsNullOrEmpty(header.ChainId) ? -1 : NextPiece(chains[ChainKey(header, shipOf(i))], header.ChainIndex);
+                // A ship that was lost goes on only in the ships it broke into.
+                bool brokeUp = header.TerminalStateValue == TerminalState.Destroyed;
+                int next = brokeUp || string.IsNullOrEmpty(header.ChainId) ? -1 : NextPiece(chains[ChainKey(header, shipOf(i))], header.ChainIndex);
                 if (next >= 0)
                 {
                     seams.Add(new ShipSeam { From = i, Next = new[] { next }, IsPiece = true });
@@ -79,7 +80,7 @@ namespace Parsek
                     if (!goesOnIn.TryGetValue(key, out int[] children))
                         goesOnIn[key] = children = GoesOnIn(key, openedBy, chains, placed);
                     if (children.Length > 0)
-                        seams.Add(new ShipSeam { From = i, Next = children });
+                        seams.Add(new ShipSeam { From = i, Next = children, BrokeUp = brokeUp });
                 }
             }
             ParsekLog.Verbose(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
@@ -190,7 +191,8 @@ namespace Parsek
             for (int n = 0; n < seam.Next.Length; n++)
             {
                 double startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(flights[seam.Next[n]]);
-                if (seam.Next[n] == seam.From || !(Math.Abs(startUT - ending.EndUT) <= SeamCarry.MaxGapSeconds))
+                if (seam.Next[n] == seam.From || !(Math.Abs(startUT - ending.EndUT) <= SeamCarry.MaxGapSeconds)
+                    || (seam.BrokeUp && !IsShipPiece(flights[seam.Next[n]])))
                     continue;
                 found.Add(seam.Next[n]);
                 untilUT = Math.Max(untilUT, startUT);
@@ -203,6 +205,11 @@ namespace Parsek
             flags[seam.From].seamUntilUT = untilUT;
             flags[seam.From].seamWaitsForBuild = true;
         }
+
+        /// <summary>Does the ship that broke up go on in this flight (<see cref="SeamCarry.IsShipPiece"/>)? Not in debris, not in a kerbal.</summary>
+        internal static bool IsShipPiece(RivalFlight piece)
+            => !piece.Header.IsDebris && SeamCarry.IsDrawnPiece(piece)
+                && !RaceLookTable.IsKerbalEvaPartName(piece.GhostVisualSnapshot?.GetNode("PART")?.GetValue("name"));
 
         private static bool IsSame(int[] near, List<int> found)
         {

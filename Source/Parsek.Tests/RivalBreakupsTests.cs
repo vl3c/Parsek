@@ -86,6 +86,20 @@ namespace Parsek.Tests
         private static uint[] Carried(IReadOnlyList<RivalFlight> flights, string id, Func<int, int> shipOf = null)
             => new RivalBreakups(flights, shipOf ?? (i => -1)).PartsCarriedOn(flights.First(f => f.Header.RecordingId == id))?.OrderBy(p => p).ToArray();
 
+        private static uint[] NextShips(IReadOnlyList<RivalFlight> flights, string id)
+            => new RivalBreakups(flights, i => -1).PartsOfNextShips(flights.First(f => f.Header.RecordingId == id))?.OrderBy(p => p).ToArray();
+
+        /// <summary>Debris takes its parts with it, but the old ghost does not wait for it.</summary>
+        [Fact]
+        public void TheOldGhostKeepsOnlyThePartsOfTheShipsThatGoOn()
+        {
+            Recording[] recs = Poll();
+            recs[1].IsDebris = true;
+            RivalFlight[] his = Shared(Splits, recs);
+            Assert.Equal(new uint[] { 2, 3, 4, 5 }, Carried(his, "nine"));
+            Assert.Null(NextShips(his, "nine"));
+        }
+
         private static readonly BranchPoint[] Splits = { Split("bp1", 100, "nine"), Split("bp2", 101.2, "eight") };
 
         private static Recording[] Poll() => new[]
@@ -105,6 +119,9 @@ namespace Parsek.Tests
             tree.BranchPoints.AddRange(Splits);
             foreach (Recording rec in own)
                 Assert.Equal(BreakupCarriedParts.Find(rec, tree, out _)?.OrderBy(p => p).ToArray(), Carried(his, rec.RecordingId));
+            foreach (Recording rec in own)
+                Assert.Equal(BreakupCarriedParts.Find(rec, tree, out _, shipsOnly: true)?.OrderBy(p => p).ToArray(), NextShips(his, rec.RecordingId));
+            Assert.Equal(new uint[] { 2, 3, 4, 5 }, NextShips(his, "nine"));
             Assert.Equal(new uint[] { 2, 3, 4, 5 }, Carried(his, "nine"));
             Assert.Equal(new uint[] { 4, 5 }, Carried(his, "eight"));
             Assert.Null(Carried(his, "six"));

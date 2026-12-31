@@ -160,6 +160,7 @@ namespace Parsek
                 if (srcRec.Controllers != null)
                     merged.Controllers = new List<ControllerInfo>(srcRec.Controllers);
                 merged.IsDebris = srcRec.IsDebris;
+                merged.UndockedHalf = srcRec.UndockedHalf;
                 // PR 3b: propagate the debris parent-anchor contract through merges.
                 merged.ParentAnchorRecordingId = srcRec.ParentAnchorRecordingId;
 

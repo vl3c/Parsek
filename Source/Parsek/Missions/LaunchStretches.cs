@@ -179,8 +179,9 @@ namespace Parsek
         /// <param name="rows">What the scenes draw (<see cref="PlaybackRows.All"/>): with what is drawn past the end of a
         /// recording.</param>
         /// <param name="tree">The flight; without it nothing is known to leave a station.</param>
+        /// <param name="finishes">The unit is that of a run the loop finishes, made before its stations were pushed.</param>
         internal static bool TryRead(Mission mission, in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units,
-            IReadOnlyList<Recording> rows, IBodyInfo bodies, long launch, double nowUT, out DrawnLaunch drawn, out string why, RecordingTree tree = null)
+            IReadOnlyList<Recording> rows, IBodyInfo bodies, long launch, double nowUT, out DrawnLaunch drawn, out string why, RecordingTree tree = null, bool finishes = false)
         {
             drawn = null;
             why = WhyNoLaunchIsSaid(mission, unit, rows, nowUT);
@@ -193,7 +194,7 @@ namespace Parsek
                 why = LeftOut;
             if (why != null)
                 return false;
-            var reader = new LaunchStretchReader(unit, units, rows, bodies) { launch = launch, tree = tree, nowUT = nowUT, path = unit.PathOf(launch)?.Beside() };
+            var reader = new LaunchStretchReader(unit, units, rows, bodies) { launch = launch, tree = tree, nowUT = nowUT, fliesOn = finishes, path = unit.PathOf(launch)?.Beside() };
             reader.ReadTheWayItLeftOn();
             drawn = reader.Read(from);
             why = reader.refusal ?? (drawn.Ships.Count == 0 ? NothingShown : null);

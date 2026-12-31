@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Parsek.Reaim;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek
@@ -84,7 +85,7 @@ namespace Parsek
             var landing = new LandingAfterLaps();
             string refusal = ReadLanding(
                 landing, run, request.Tree, request.Extraction, request.MemberWindowByIndex, request.Committed, request.Bodies,
-                HiddenAtTheStation(request), request.Settings.KnowsLoneStands, LandingWait.TurnsOfASettledLaunch);
+                HiddenAtTheStation(request), request.Settings.KnowsLoneStands, request.Limits);
             if (refusal == null && landing.Wait != null)
                 AddDroppedStages(
                     landing, run, run.BodyName, request.Tree, request.MemberWindowByIndex, request.Committed, request.Bodies);
@@ -296,11 +297,11 @@ namespace Parsek
 
         // Finds the landing on the launch body, or on the body the run goes round, after the run, and the
         // last whole orbit before it. Null with landing.Wait set, null without it when no landing is drawn
-        // there, else why the wait cannot be read.
+        // there, else why the wait cannot be read. `settledWith`: the speeds of a launch whose laps its stations settle.
         private static string ReadLanding(
             LandingAfterLaps landing, PhasingKnobInput run, RecordingTree tree, in ConstraintExtraction extraction,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed,
-            IBodyInfo bodyInfo, HashSet<int> hidden, bool knowsLoneStands, int turns = LandingWait.TurnsLookedThrough)
+            IBodyInfo bodyInfo, HashSet<int> hidden, bool knowsLoneStands, SpeedLimits? settledWith = null)
         {
             string body = null;
             bool drawn = false, twoBodies = false;
@@ -333,9 +334,12 @@ namespace Parsek
             if (!TryFindLastWholeOrbit(line, body, run.RunEndUT, landers[0].Key, limits.Value, out OrbitSegment last))
                 return "no whole orbit between the laps and the way down";
             string problem;
-            LandingWait wait = LandingWait.TryBuild(last, bodyInfo.GravParameter(body), bodyInfo.RotationPeriod(body), out problem, turns);
+            LandingWait wait = LandingWait.TryBuild(last, bodyInfo.GravParameter(body), bodyInfo.RotationPeriod(body), out problem,
+                settledWith.HasValue ? LandingWait.TurnsOfASettledLaunch : LandingWait.TurnsLookedThrough);
             if (wait == null)
                 return problem;
+            if (settledWith.HasValue)
+                wait.WayDown = WayDownAfter(wait, committed[landers[0].Value].VesselPersistentId, members, committed, tree, bodyInfo, settledWith.Value);
             foreach (double ut in CollectDockEventUTs(tree, shipIds))
                 if (ut > last.startUT + 1.0 && ut < landers[0].Key)
                     return "it docks or undocks after its last whole orbit began";

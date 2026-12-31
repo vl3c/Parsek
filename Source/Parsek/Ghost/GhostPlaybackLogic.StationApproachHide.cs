@@ -140,7 +140,7 @@ namespace Parsek
         internal static bool LaunchMeetsStation(
             in LoopUnit unit, LoopStationApproachPlan plan, double currentUT)
             => !plan.IsLaterDock
-                || unit.Launches.TryGetActiveStationLeftover(currentUT, plan.LaterDock, out _, out _);
+                || TryGetStationLeftover(unit, plan, currentUT, out _, out _);
 
         /// <summary>The step (seconds) the map's approach skew moves in. The ghost map vessel's orbit
         /// is re-seeded at each change of the sample's distance from the live clock, so a lead whose

@@ -466,14 +466,15 @@ namespace Parsek
         // A debris recording of the tree, existing before the dock, that carries the dock's
         // target pid with a launch guid not conclusively differing from the partner's: the dock
         // may be with the mission's own debris (or the pid collides with it), so it never names
-        // a foreign station.
+        // a foreign station. A half a docking port let go before (Recording.UndockedHalf) was a ship of its
+        // own when it was docked with, and stays the station it was.
         internal static bool IsOwnDebrisTarget(RecordingTree tree, BranchPoint bp, string partnerGuid)
         {
             if (tree.Recordings == null)
                 return false;
             foreach (var rec in tree.Recordings.Values)
             {
-                if (rec == null || !rec.IsDebris
+                if (rec == null || !rec.IsDebris || rec.UndockedHalf
                     || rec.VesselPersistentId != bp.TargetVesselPersistentId)
                     continue;
                 if (!(rec.StartUT < bp.UT - WindowEpsilonSeconds))

@@ -9,6 +9,9 @@ namespace Parsek
     {
         private LaunchStretchReader left;
         private double leftUntilUT = double.NegativeInfinity;
+        // Its unit was made before a station was pushed, and the ship flies on as it left. Any other unit is made anew when a station
+        // is pushed, and not for less: a station that only shook is where that unit has it.
+        private bool fliesOn;
 
         private LaunchStretchReader At(double ut) => ut < leftUntilUT ? left : this;
 
@@ -17,7 +20,7 @@ namespace Parsek
             GhostPlaybackLogic.EarlierLoopRun run = unit.EarlierRunAt(nowUT);
             if (run == null || !ReferenceEquals(run, unit.ShipOnItsWay))
                 return;
-            left = new LaunchStretchReader(run.Unit, units.TimedAt(nowUT), rows, bodies) { launch = launch, tree = tree, nowUT = nowUT, path = run.Unit.PathOf(launch)?.Beside() };
+            left = new LaunchStretchReader(run.Unit, units.TimedAt(nowUT), rows, bodies) { launch = launch, tree = tree, nowUT = nowUT, fliesOn = true, path = run.Unit.PathOf(launch)?.Beside() };
             leftUntilUT = run.UntilUT;
         }
 

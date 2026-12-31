@@ -396,15 +396,25 @@ namespace Parsek
             string pointFrameSource = "input",
             List<TrackSection> flatPointSections = null,
             IPlaybackTrajectory coastTrajectory = null,
-            CoastArcScope coastScope = default(CoastArcScope))
+            CoastArcScope coastScope = default(CoastArcScope),
+            bool overShortHoles = false)
         {
             // Check orbit segments first (unless suppressed for surface vehicles)
             if (!skipOrbitSegments && segments != null && segments.Count > 0)
             {
                 int foundSegIdx = TrajectoryMath.FindOrbitSegmentIndex(segments, targetUT);
+                OrbitSegment seg = foundSegIdx >= 0 ? segments[foundSegIdx] : default(OrbitSegment);
+                // Only for a caller that hands over a recording as it was flown: the engine asks by itself
+                // before it comes here, with the orbits of the launch it draws.
+                int acrossHoleIdx = -1;
+                if (foundSegIdx < 0 && overShortHoles && OrbitAcrossShortHole.TryFind(
+                        coastTrajectory, targetUT, out seg, out acrossHoleIdx, out int acrossHoleSection))
+                {
+                    foundSegIdx = acrossHoleIdx;
+                    OrbitAcrossShortHole.LogDrawn("Flight", recordingId, coastTrajectory.TrackSections, acrossHoleSection, seg, targetUT);
+                }
                 if (foundSegIdx >= 0)
                 {
-                    OrbitSegment seg = segments[foundSegIdx];
                     if (!TrajectoryMath.HasUsableOrbitSegmentElements(seg))
                     {
                         int smaKey = ~orbitCacheBase; // bitwise complement — guaranteed no collision with positive cache keys
@@ -416,7 +426,7 @@ namespace Parsek
                     {
                         CelestialBody segBody = FindBodyByNameOrNull(FlightGlobals.Bodies, seg.bodyName);
                         // Use segment index as cache key offset
-                        int segIdx = TrajectoryMath.ResolveOrbitSegmentIndexOfFound(
+                        int segIdx = acrossHoleIdx >= 0 ? acrossHoleIdx : TrajectoryMath.ResolveOrbitSegmentIndexOfFound(
                             segments, foundSegIdx, targetUT);
                         int cacheKey = orbitCacheBase + segIdx;
                         if (lane.loggedOrbitSegments.Add(cacheKey))

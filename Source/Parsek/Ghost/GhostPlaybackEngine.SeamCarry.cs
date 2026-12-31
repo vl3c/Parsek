@@ -1,9 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
+    /// <summary>A ship that broke up, whose ghost is drawn on without the parts it lost until the ghosts of the
+    /// ships it broke into are there.</summary>
+    internal sealed class BreakupSeam
+    {
+        /// <summary>The parts those ships have (<see cref="BreakupCarriedParts.OfNextShips"/>); null when none goes on.</summary>
+        internal HashSet<uint> ShipParts;
+        /// <summary>The lost parts have exploded and are off the ghost.</summary>
+        internal bool LossPlayed;
+    }
+
     // The seam between two recordings: the ending ghost drawn on until the next ones are there (SeamCarry).
     internal partial class GhostPlaybackEngine
     {
@@ -17,7 +28,7 @@ namespace Parsek
         /// Is row <paramref name="i"/>'s ghost carried across its seam at <paramref name="ut"/>, and from which UT?
         /// Only a ghost that is already drawn, and only while a recording that takes its ship over is played.
         /// </summary>
-        private bool IsCarriedAcrossSeam(
+        internal bool IsCarriedAcrossSeam(
             int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f, double ut,
             GhostPlaybackState state, out double baseUT)
         {
@@ -31,7 +42,70 @@ namespace Parsek
                 return false;
             baseUT = SeamCarry.BaseUT(traj);
             return HasPlayedSeamSuccessor(f.seamSuccessors)
-                && SeamCarry.IsCarried(ut, baseUT, f.seamUntilUT, f.seamWaitsForBuild, AreSeamSuccessorsDrawn(f.seamSuccessors));
+                && SeamCarry.IsCarried(ut, baseUT, f.seamUntilUT, f.seamWaitsForBuild, AreSeamSuccessorsDrawn(f.seamSuccessors))
+                && (!EndsInABreakup(traj, f) || ShipGoesOn(traj, state));
+        }
+
+        /// <summary>Did the ship of a ghost that ends at a seam break up there?</summary>
+        internal static bool EndsInABreakup(IPlaybackTrajectory traj, TrajectoryPlaybackFlags f)
+            => traj.TerminalStateValue == TerminalState.Destroyed && !f.endIsLinkedOldTip;
+
+        // Asked of the recordings once a ghost, in the first frame past its last sample.
+        private bool ShipGoesOn(IPlaybackTrajectory traj, GhostPlaybackState state)
+        {
+            if (state.breakupSeam == null)
+                state.breakupSeam = new BreakupSeam { ShipParts = ResolvePartsOfNextShips?.Invoke(traj) };
+            return state.breakupSeam.ShipParts != null;
+        }
+
+        /// <summary>
+        /// The UT up to which the part events of a carried ghost that broke up are applied: that of the last frame before
+        /// the seam. The events of its last tick take off it the very pieces it is to show until their own ghosts do.
+        /// </summary>
+        internal static double PartsUTOfABreakup(GhostPlaybackState state, double playbackUT)
+            => state.drawnUT < playbackUT ? state.drawnUT : playbackUT;
+
+        /// <summary>
+        /// The first frame past the end of a ship that broke up, while its ghost is carried: the parts it lost explode now,
+        /// as they would at its end, and only the parts of the ships it goes on in stay.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void LosePartsAtSeam(int i, IPlaybackTrajectory traj, GhostPlaybackState state, float warpRate)
+        {
+            BreakupSeam seam = state.breakupSeam;
+            if (seam?.ShipParts == null || seam.LossPlayed)
+                return;
+            seam.LossPlayed = true;
+            bool quiet = GhostPlaybackLogic.IsQuietDestroyedEnd(traj);
+            bool seen = GhostPlaybackLogic.ShouldPlayExplosionFx(warpRate, false,
+                GhostPlaybackLogic.ResolveExplosionViewDistance(state), GhostPlaybackLogic.ExplosionInViewMaxMeters);
+            if (!quiet && seen)
+            {
+                // Which of them went down in the water: those splash and do not explode.
+                EvaluateGhostSplashAtEnd(i, traj, state, traj.EndUT,
+                    GhostPlaybackLogic.ShouldSuppressVisualFx(warpRate), allowTransientEffects: true);
+                GhostPlaybackLogic.TryPlayVesselEndBlasts(state, GhostVisualBuilder.GetGhostSnapshot(traj),
+                    state.reentryFxInfo != null ? state.reentryFxInfo.vesselLength : GhostVisualBuilder.ComputeGhostLength(state.ghost),
+                    state.audioPaused, $"ghost #{i} \"{traj.VesselName}\"", ResolvePartsCarriedOn?.Invoke(traj));
+            }
+            int lost = GhostPlaybackLogic.TakeOffPartsExcept(state, seam.ShipParts);
+            ParsekLog.Verbose("SeamCarry", string.Format(CultureInfo.InvariantCulture,
+                "Broken ship drawn on until its next recording is: #{0} \"{1}\" id={2} endUT={3:F2} shipParts={4} partsOff={5} explosion={6}",
+                i, traj.VesselName, traj.RecordingId, traj.EndUT, seam.ShipParts.Count, lost,
+                quiet ? "quiet-end" : seen ? "played" : "out-of-view"));
+        }
+
+        /// <summary>The end of a ghost whose loss was played at its seam: the rest of it goes without another explosion.</summary>
+        private static bool EndCarriedBreakup(GhostPlaybackState state, IPlaybackTrajectory traj, int recIdx)
+        {
+            if (state.explosionFired || state.breakupSeam == null || !state.breakupSeam.LossPlayed)
+                return false;
+            state.explosionFired = true;
+            GhostPlaybackLogic.HideAllGhostParts(state);
+            ParsekLog.VerboseRateLimited("SeamCarry", "breakup-end-" + recIdx.ToString(CultureInfo.InvariantCulture),
+                "Broken ship's old ghost ends: #" + recIdx.ToString(CultureInfo.InvariantCulture) + " \"" + traj?.VesselName
+                + "\", its lost parts exploded at the seam", 5.0);
+            return true;
         }
 
         private bool HasPlayedSeamSuccessor(int[] successors)

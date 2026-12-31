@@ -21,7 +21,7 @@ namespace Parsek.Tests
         // ghost is not drawn.
         private static readonly Dictionary<string, string> Sites = new Dictionary<string, string>
         {
-            { "BreakupCarriedParts.OfEnding", "not run: the rival engine asks RivalBreakups" },
+            { "BreakupCarriedParts.FindOf", "not run: the rival engine asks RivalBreakups" },
             { "CoastBridgePlayback.Bridges", "handled: a rival's bridges are in its OrbitSegments (RivalCoastHoles)" },
             { "CoastBridgePlayback.PlaybackOrbitSegments", "handled: returns the rival's OrbitSegments, bridges included" },
             { "GhostHeldPart.Apply", "accepted loss: a part a rival kerbal carries in hand is not drawn" },

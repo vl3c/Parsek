@@ -39,10 +39,15 @@ namespace Parsek
         /// in it was replaced. A view: the recordings are the tree's own objects.</summary>
         internal RecordingTree Tree { get; private set; }
 
+        /// <summary><see cref="Tree"/> as loops and routes time it
+        /// (<see cref="RecordingTree.WithoutUndockedHalves"/>).</summary>
+        internal RecordingTree TimedTree => timedTree ?? (timedTree = Tree?.WithoutUndockedHalves());
+
+        private RecordingTree timedTree;
         private OwnShips ownShips;
 
         /// <summary>The ships that came with the flight, read when first asked for.</summary>
-        internal OwnShips OwnShips => ownShips ?? (ownShips = MissionTripReader.ReadOwnShips(Tree));
+        internal OwnShips OwnShips => ownShips ?? (ownShips = MissionTripReader.ReadOwnShips(TimedTree));
 
         /// <summary>The legs of <see cref="Tree"/>, each new attempt linked behind what it flies
         /// on from; the given structure itself when nothing was replaced.</summary>

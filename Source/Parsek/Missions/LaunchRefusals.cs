@@ -30,6 +30,7 @@ namespace Parsek
 
         // From station to station with the ground on the way.
         internal const string NoGroundOnTheWay = "no-ground-between-its-stations";
+        internal const string MoreOftenAsLaunched = "launches-more-often-with-the-turn-of-its-launch";
 
         // From a station down to the ground.
         internal const string MeetsAStationLater = "meets-a-station-later";

@@ -311,6 +311,34 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        /// <summary>The same while the loop is not planned anew, as it is not for so little.</summary>
+        // catches: a station a few metres off its orbit read as one that was pushed, with two more rows of the loop for each visit.
+        [Theory]
+        [InlineData("bdock-recorded", 1e-8, 0.0)]
+        [InlineData("bdock-recorded", 0.0, 0.0005)]
+        [InlineData("bdock-recorded", 0.0, 0.002)]
+        [InlineData("bdock-recorded", 0.0, -0.002)]
+        [InlineData("station-direct-recorded", 0.0, 0.0005)]
+        public void AStationThatShookALittle_LeavesTheLoopTheSame_WithNoNewPlan(string fixture, double share, double degreesOn)
+        {
+            Fly(fixture);
+            Share(flight.NowUT);
+            double later = rows[0].Launches[Math.Min(2, rows[0].Launches.Count - 1)].UT + 10.0;
+            for (int visit = 1; visit <= 3; visit++)
+            {
+                flight.NowUT = later + visit;
+                Plan();
+                foreach (uint pid in world.StationPids.Where(p => !world.StationOnSurface(p)).ToList())
+                {
+                    world.ShakeStation(pid, share, 0.0, 0.0);
+                    world.DriftStation(pid, visit % 2 == 1 ? degreesOn : -degreesOn);
+                }
+                source = Source();
+                Share(flight.NowUT);
+                Assert.Single(rows);
+            }
+        }
+
         /// <summary>A ship leaves a base on its own path while the base stands where the recording left it. From one that was moved
         /// its owner sees it leave elsewhere, and no launch is told. A ship that lands at a base lands where it was recorded.</summary>
         [Theory]

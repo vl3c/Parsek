@@ -104,6 +104,8 @@ namespace Parsek.Tests.LoopRules
         // from a rival's game until its trip was over, and so were the launches after it.
         [Theory]
         [InlineData("kerbin-ground-mun-station", 0.5)]
+        [InlineData("kerbin-ground-two-stations", 0.1)]
+        [InlineData("kerbin-ground-two-stations", 0.5)]
         [InlineData("kerbin-ground-station-mun-station", 0.5)]
         [InlineData("kerbin-ground-synchronous-station", 0.5)]
         [InlineData("kerbin-two-stations", 0.5)]

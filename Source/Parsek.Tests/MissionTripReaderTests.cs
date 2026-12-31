@@ -191,6 +191,22 @@ namespace Parsek.Tests
             Assert.Equal(MissionTripReader.ProblemOwnDebrisDock, trip.Problem);
         }
 
+        // The mirror: a half with no command part the flight let go and docks with again was a ship of its
+        // own in between, so it is the station it was before that half got a recording.
+        [Fact]
+        public void Dock_WithAHalfThatUndocked_IsAStop()
+        {
+            RecordingTree tree = OneStop(PidB, GuidB, PidNew, GuidNew, PidB, GuidB);
+            Recording half = Rec("D0", PidB, GuidB, null, 0, 20, 60, debris: true);
+            half.UndockedHalf = true;
+            Add(tree, half);
+
+            MissionTrip trip = Read(tree);
+
+            Assert.Single(trip.Stops);
+            Assert.NotEqual(MissionTripReader.ProblemOwnDebrisDock, trip.Problem);
+        }
+
         [Fact]
         public void FlightThatStartsInSpaceAndUndocksWithNoRecordedDock_IsAProblem()
         {

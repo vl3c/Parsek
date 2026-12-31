@@ -43,6 +43,23 @@ namespace Parsek
         /// </summary>
         internal HashSet<uint> PartsCarriedOn(IPlaybackTrajectory ending)
         {
+            HashSet<uint> carried = Find(ending, false, out int pieces);
+            if (carried != null)
+                ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "breakup-carried-" + ending.RecordingId, string.Format(CultureInfo.InvariantCulture,
+                    "Breakup ending: rec={0} endUT={1:F2} goes on in pieces={2} carriedParts={3}; only the other parts explode",
+                    ending.RecordingId, ending.EndUT, pieces, carried.Count), 10.0);
+            return carried;
+        }
+
+        /// <summary>
+        /// The same of the ships it broke into alone, not of debris: what the ended ghost shows until theirs are drawn
+        /// (<see cref="RivalSeams"/>). Null when no ship goes on.
+        /// </summary>
+        internal HashSet<uint> PartsOfNextShips(IPlaybackTrajectory ending) => Find(ending, true, out int _);
+
+        private HashSet<uint> Find(IPlaybackTrajectory ending, bool shipsOnly, out int pieces)
+        {
+            pieces = 0;
             var ended = ending as RivalFlight;
             string[] splits = ended?.Header.EndSplitIds;
             if (splits == null || ended.TerminalStateValue != TerminalState.Destroyed)
@@ -54,7 +71,6 @@ namespace Parsek
                 return null;
 
             HashSet<uint> carried = null;
-            int pieces = 0;
             foreach (string split in splits)
             {
                 if (!piecesOf.TryGetValue((ended.Header.PlayerId, ended.Header.TreeId, shipOf(slot), split), out List<int> found))
@@ -62,7 +78,7 @@ namespace Parsek
                 foreach (int i in found)
                 {
                     RivalFlight piece = flights[i];
-                    if (i == slot || !piece.HasPayload || !IsSeenAfter(ended, piece))
+                    if (i == slot || !piece.HasPayload || !IsSeenAfter(ended, piece) || (shipsOnly && !RivalSeams.IsShipPiece(piece)))
                         continue;
                     List<uint> parts = VesselSnapshotOps.CollectPartPersistentIds(piece.GhostVisualSnapshot);
                     if (parts.Count == 0)
@@ -71,10 +87,6 @@ namespace Parsek
                     (carried ?? (carried = new HashSet<uint>())).UnionWith(parts);
                 }
             }
-            if (carried != null)
-                ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "breakup-carried-" + ended.RecordingId, string.Format(CultureInfo.InvariantCulture,
-                    "Breakup ending: rec={0} endUT={1:F2} goes on in pieces={2} carriedParts={3}; only the other parts explode",
-                    ended.RecordingId, ended.EndUT, pieces, carried.Count), 10.0);
             return carried;
         }
 
@@ -83,8 +95,8 @@ namespace Parsek
         {
             double startUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(piece);
             return Math.Abs(startUT - ended.EndUT) <= BreakupCarriedParts.MinWindowSeconds + BreakupCarriedParts.SlackSeconds
-                && BreakupCarriedParts.DrawsItself(piece)
-                && !piece.IsNotDrawnAt(Math.Max(startUT, ended.EndUT) + 0.5 * BreakupCarriedParts.MinPieceSeconds);
+                && SeamCarry.IsDrawnPiece(piece)
+                && !piece.IsNotDrawnAt(Math.Max(startUT, ended.EndUT) + 0.5 * SeamCarry.MinPieceSeconds);
         }
     }
 }

@@ -682,7 +682,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TakeoverCandidate_OnlyADrawnRecordingInEffect()
+        public void TakeoverCandidate_OnlyARecordingInEffect_HiddenOrNot()
         {
             Recording rec = Ended("x", 100, 200);
             var effective = new HashSet<string> { "x" };
@@ -696,12 +696,18 @@ namespace Parsek.Tests
                 { "x", TimelineInactiveReason.RewindRetired },
             };
             Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, effective, retired));
+            // A flight the player hides still takes the ship over.
             rec.PlaybackEnabled = false;
-            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, effective, null));
+            Assert.True(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, effective, null));
         }
 
-        [Fact]
-        public void UnwatchedEnd_TakeoverToggledOff_NoCoast()
+        // Owner rule 2026-12-30: a ship used later by a saved flight is there as a ghost until that flight takes it.
+        // Hiding that flight hides the flight, not the ship that waits for it (the map and CommNet hold it too).
+        // catches: the ship gone from its end on, and one still drawn while the hidden flight carries it.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TakeoverHiddenByThePlayer_TheShipWaitsForItAndGoesWhenItStarts(bool watched)
         {
             Recording first = Ended("first", 100, 200);
             Recording later = Ended("later", 1082, 1102);
@@ -711,15 +717,53 @@ namespace Parsek.Tests
             RecordingStore.AddRecordingWithTreeForTesting(later);
             int fi = IndexOf(first);
 
+            double ut = 201.0;
+            var calls = new List<string>();
             var engine = MakeEngine();
-            var policy = MakePolicy(engine, () => 201.0, () => 10f, () => -1, new List<string>(), () => false);
+            var policy = MakePolicy(engine, () => ut, () => 10f, () => watched ? fi : -1, calls, () => false);
             engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
-            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), 201.0, queueCompletion: true);
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
 
+            Assert.True(policy.continuationCoasts.TryGetValue("first", out ContinuationCoast coast));
+            Assert.Equal(1082.0, coast.TakeoverUT);
+            ut = 1081.0;
+            policy.UpdateContinuationCoasts();
+            Assert.True(policy.continuationCoasts.ContainsKey("first"));
+            Assert.True(engine.HasGhost(fi));
+
+            // No wait for a ghost that never comes: the hidden flight carries the ship from here on.
+            ut = 1082.0;
+            policy.UpdateContinuationCoasts();
             Assert.Empty(policy.continuationCoasts);
-            Assert.False(engine.HasGhost(fi));
-            Assert.Contains(logLines, l => l.Contains("No continuation coast for")
-                && l.Contains("id=first") && l.Contains("1 hidden or inactive left out"));
+            Assert.Equal(watched, engine.HasGhost(fi));   // a watch keeps it for its end hold
+            Assert.Equal(watched, calls.Exists(c => c.StartsWith("hold:", StringComparison.Ordinal)));
+            Assert.DoesNotContain(calls, c => c.StartsWith("transfer:", StringComparison.Ordinal));
+            Assert.Contains(logLines, l => l.Contains("Continuation coast ReleaseTakeoverHidden") && l.Contains("id=first"));
+        }
+
+        // The engine builds a takeover's ghost at its end and holds its completion for the hand-over. A hidden one
+        // has no ghost. catches: its completion (and the ship it brings) taken back for a ghost that never comes.
+        [Fact]
+        public void HiddenTakeover_CompletionIsNotHeldForTheHandOver()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            later.PlaybackEnabled = false;
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first), li = IndexOf(later);
+
+            double ut = 201.0;
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => ut, () => 10f, () => -1, new List<string>(), () => false);
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
+            Assert.True(policy.continuationCoasts.ContainsKey("first"));
+
+            Assert.False(engine.IsContinuationCoastTakeover(li, 1090.0));
+            later.PlaybackEnabled = true;
+            Assert.True(engine.IsContinuationCoastTakeover(li, 1090.0));
         }
 
         [Fact]
@@ -745,29 +789,134 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("No continuation coast for") && l.Contains("id=first"));
         }
 
-        [Fact]
-        public void HiddenEarlierCarrier_TheCoastWaitsForTheDrawnLaterRecording()
+        // A hidden flight between two drawn ones. catches: the ship gone from the start of the hidden flight until the
+        // next drawn one (a hidden slot can draw no wait of its own), also when the hidden flight follows at once.
+        [Theory]
+        [InlineData(500.0, TerminalState.Orbiting, true)]
+        [InlineData(200.0, TerminalState.Orbiting, true)]
+        // It ends inside another ship, which may be drawn with this one in it: no second copy beside that.
+        [InlineData(500.0, TerminalState.Docked, false)]
+        public void HiddenFlightBetweenTwoDrawnOnes_TheShipWaitsForTheDrawnOne(
+            double hiddenStart, TerminalState hiddenEnd, bool looksPast)
         {
             Recording first = Ended("first", 100, 200);
-            Recording hidden = Ended("hidden", 500, 520);
+            Recording hidden = Ended("hidden", hiddenStart, 520);
             hidden.PlaybackEnabled = false;
+            hidden.TerminalStateValue = hiddenEnd;
             Recording later = Ended("later", 1082, 1102);
-            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            first.TerminalSpawnSupersededByRecordingId = "hidden";
+            hidden.TerminalSpawnSupersededByRecordingId = "later";
             RecordingStore.AddRecordingWithTreeForTesting(first);
             RecordingStore.AddRecordingWithTreeForTesting(hidden);
             RecordingStore.AddRecordingWithTreeForTesting(later);
-            int fi = IndexOf(first);
+            int fi = IndexOf(first), hi = IndexOf(hidden);
 
+            double ut = 201.0;
             var engine = MakeEngine();
-            var policy = MakePolicy(engine, () => 201.0, () => 10f, () => -1, new List<string>(), () => false);
+            var policy = MakePolicy(engine, () => ut, () => 10f, () => -1, new List<string>(), () => false);
             engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
-            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), 201.0, queueCompletion: true);
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
 
             Assert.True(policy.continuationCoasts.TryGetValue("first", out ContinuationCoast coast));
-            Assert.Equal("later", coast.TakeoverRecordingId);
-            Assert.Equal(1082.0, coast.TakeoverUT);
-            Assert.Contains(logLines, l => l.Contains("Ghost coasts past its end for the later recording")
-                && l.Contains("until=1082.0") && l.Contains("id=later"));
+            Assert.Equal(looksPast ? "later" : "hidden", coast.TakeoverRecordingId);
+            Assert.Equal(looksPast ? 1082.0 : 500.0, coast.TakeoverUT);
+            ut = 501.0;
+            policy.UpdateContinuationCoasts();
+            ut = 521.0;
+            TrajectoryPlaybackFlags f = Flags(hidden);
+            f.skipGhost = true;
+            f.skipReason = GhostPlaybackSkipReason.PlaybackDisabled;
+            engine.RunPastEndFrameTailForTesting(hi, hidden, f, ut, queueCompletion: true);
+            ut = 800.0;
+            policy.UpdateContinuationCoasts();
+            Assert.Equal(looksPast, engine.HasGhost(fi));
+            Assert.False(engine.HasGhost(hi));
+        }
+
+        private ParsekPlaybackPolicy StartWaitBeforeAMiddleFlight(bool middleHidden, Func<double> ut,
+            out GhostPlaybackEngine engine, out Recording middle, out int fi, out int mi, Action<Recording> change = null)
+        {
+            Recording first = Ended("first", 100, 200);
+            middle = Ended("middle", 500, 520);
+            middle.PlaybackEnabled = !middleHidden;
+            change?.Invoke(middle);
+            Recording later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = "middle";
+            middle.TerminalSpawnSupersededByRecordingId = "later";
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(middle);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            fi = IndexOf(first);
+            mi = IndexOf(middle);
+            engine = MakeEngine();
+            var policy = MakePolicy(engine, ut, () => 10f, () => -1, new List<string>(), () => false);
+            policy.IsGhostDrawnOverrideForTesting = null;
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut(), queueCompletion: true);
+            return policy;
+        }
+
+        // catches: the ship drawn twice, once waiting for the later flight and once flying the middle one.
+        [Theory]
+        [InlineData(300.0)]
+        [InlineData(505.0)]
+        public void MiddleFlightShownAgainDuringTheWait_TakesTheShipOver(double shownAtUT)
+        {
+            double ut = 201.0;
+            var policy = StartWaitBeforeAMiddleFlight(true, () => ut, out var engine, out Recording middle, out int fi, out int mi);
+            Assert.Equal("later", policy.continuationCoasts["first"].TakeoverRecordingId);
+
+            ut = shownAtUT;
+            middle.PlaybackEnabled = true;
+            policy.UpdateContinuationCoasts();
+            Assert.Equal("middle", policy.continuationCoasts["first"].TakeoverRecordingId);
+            Assert.True(engine.HasGhost(fi));
+
+            ut = 506.0;
+            engine.ghostStates[mi] = new GhostPlaybackState { vesselName = middle.VesselName };
+            policy.UpdateContinuationCoasts();
+            Assert.False(engine.HasGhost(fi));
+            Assert.True(engine.HasGhost(mi));
+        }
+
+        [Fact]
+        public void MiddleFlightShownAgainAfterItsTime_TheWaitGoesOn()
+        {
+            double ut = 201.0;
+            var policy = StartWaitBeforeAMiddleFlight(true, () => ut, out var engine, out Recording middle, out int fi, out _);
+            ut = 600.0;
+            middle.PlaybackEnabled = true;
+            policy.UpdateContinuationCoasts();
+            Assert.Equal("later", policy.continuationCoasts["first"].TakeoverRecordingId);
+            Assert.True(engine.HasGhost(fi));
+        }
+
+        [Fact]
+        public void MiddleFlightHiddenDuringTheWait_TheShipWaitsForTheNextDrawnOne()
+        {
+            double ut = 201.0;
+            var policy = StartWaitBeforeAMiddleFlight(false, () => ut, out var engine, out Recording middle, out int fi, out _);
+            Assert.Equal("middle", policy.continuationCoasts["first"].TakeoverRecordingId);
+            ut = 300.0;
+            middle.PlaybackEnabled = false;
+            policy.UpdateContinuationCoasts();
+            ut = 800.0;
+            policy.UpdateContinuationCoasts();
+            Assert.Equal("later", policy.continuationCoasts["first"].TakeoverRecordingId);
+            Assert.True(engine.HasGhost(fi));
+        }
+
+        // The hidden flight is another ship's, which took this one in: its next piece may be drawn with this one in it.
+        [Fact]
+        public void HiddenFlightOfAnotherShipThatTookItIn_IsNotLookedPast()
+        {
+            double ut = 201.0;
+            var policy = StartWaitBeforeAMiddleFlight(true, () => ut, out _, out _, out _, out _, m =>
+            {
+                m.VesselPersistentId = 987654u;
+                m.RecordedVesselGuid = "bbbbbbbb-0000-0000-0000-00000000000b";
+            });
+            Assert.Equal("middle", policy.continuationCoasts["first"].TakeoverRecordingId);
         }
 
         // catches: an unwatched coast missing its takeover (and destroying its ghost through the
@@ -862,7 +1011,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void WatchedCoast_TakeoverToggledOffMidGap_ReleasesToTheEndHold()
+        public void WatchedCoast_TakeoverHiddenMidGap_KeepsWaiting()
         {
             double ut = 300.0;
             var calls = new List<string>();
@@ -872,12 +1021,9 @@ namespace Parsek.Tests
             ut = 500.0;
             policy.UpdateContinuationCoasts();
 
-            Assert.Empty(policy.continuationCoasts);
-            Assert.Contains("hold:13.0", calls);
-            Assert.DoesNotContain(calls, c => c.StartsWith("transfer:", StringComparison.Ordinal));
-            Assert.True(engine.HasGhost(fi));   // the end hold destroys it when it expires
-            Assert.Contains(logLines, l => l.Contains("Continuation coast ReleaseTakeoverLost")
-                && l.Contains("fallback to the end hold"));
+            Assert.True(policy.continuationCoasts.ContainsKey("first"));
+            Assert.True(engine.HasGhost(fi));
+            Assert.DoesNotContain(calls, c => c.StartsWith("hold:", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -1062,6 +1208,134 @@ namespace Parsek.Tests
             };
             Assert.False(policy.TryStartContinuationCoast(evt, watched: false));
             Assert.Empty(policy.continuationCoasts);
+        }
+
+        // ---- debris a later flight takes over (todo DEBRIS-GONE-UNTIL-ITS-DOCK) ----
+
+        /// <summary>A depot half with no command part: its recording ended, and the joined ship of a later
+        /// dock, another launch, starts at 1082 and carries it on.</summary>
+        private static Recording[] DebrisThenDock(TerminalState end, bool marked, out PlaybackCompletedEvent evt,
+            bool ghostWasActive = true)
+        {
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid => false);
+            Recording debris = Ended("half", 100, 160);
+            debris.IsDebris = true;
+            debris.TerminalStateValue = end;
+            Recording joined = Ended("joined", 1082, 1102);
+            joined.VesselPersistentId = 999;
+            joined.RecordedVesselGuid = "11112222333344445555666677778888";
+            if (marked)
+                debris.TerminalSpawnSupersededByRecordingId = joined.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(debris);
+            RecordingStore.AddRecordingWithTreeForTesting(joined);
+            evt = new PlaybackCompletedEvent
+            {
+                Index = IndexOf(debris), Trajectory = debris, Flags = Flags(debris),
+                CurrentUT = 161.0, GhostWasActive = ghostWasActive,
+            };
+            return new[] { debris, joined };
+        }
+
+        // catches: the end spawn of the debris refused (the dock's mark) while its wait was refused too,
+        // so the ship was gone from its recording's end to the dock.
+        [Theory]
+        [InlineData(TerminalState.Orbiting)]
+        [InlineData(TerminalState.Landed)]
+        [InlineData(TerminalState.Splashed)]
+        public void DebrisALaterFlightDocksWith_WaitsUntilTheDock(TerminalState end)
+        {
+            Recording[] recs = DebrisThenDock(end, marked: true, out PlaybackCompletedEvent evt);
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 161.0, () => 10f, () => -1, new List<string>(), () => false);
+            evt.State = engine.ghostStates[evt.Index] = new GhostPlaybackState { vesselName = "half" };
+
+            Assert.True(policy.TryStartContinuationCoast(evt, watched: false));
+
+            var coast = policy.continuationCoasts[recs[0].RecordingId];
+            Assert.Equal(1082.0, coast.TakeoverUT);
+            Assert.Equal(recs[1].RecordingId, coast.TakeoverRecordingId);
+            Assert.Equal(end != TerminalState.Orbiting, coast.Stands);
+        }
+
+        // The other way the end spawn is withheld: the ghost chain claims the debris for the dock.
+        [Fact]
+        public void DebrisAGhostChainClaims_WaitsUntilTheDock()
+        {
+            Recording[] recs = DebrisThenDock(TerminalState.Orbiting, marked: false, out PlaybackCompletedEvent evt);
+            recs[1].ParentBranchPointId = "dock";
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 161.0, () => 10f, () => -1, new List<string>(), () => false);
+            evt.State = engine.ghostStates[evt.Index] = new GhostPlaybackState { vesselName = "half" };
+            var chain = new GhostChain
+            {
+                OriginalVesselPid = 4242, SpawnUT = 1102, TipRecordingId = "joined", Links = new List<ChainLink>(),
+            };
+            chain.Links.Add(new ChainLink
+            {
+                recordingId = "docker", branchPointId = "dock", ut = 1082, interactionType = "MERGE",
+                claimedVesselPid = 4242, recordedVesselGuid = Guid,
+            });
+            policy.host.activeGhostChains = new Dictionary<uint, GhostChain> { { 4242, chain } };
+            evt.Flags.endSpawnLeftToGhostChain = true;
+
+            Assert.True(policy.TryStartContinuationCoast(evt, watched: false));
+            Assert.Equal(1082.0, policy.continuationCoasts["half"].TakeoverUT);
+        }
+
+        // A scene entered during the wait: a ghost with no model is kept for it, and no map vessel is asked
+        // for (owner: debris has no map icon and no Tracking Station row).
+        [Fact]
+        public void DebrisWaitEnteredLate_KeepsAGhost_AndAsksForNoMapVessel()
+        {
+            DebrisThenDock(TerminalState.Orbiting, marked: true, out PlaybackCompletedEvent evt, ghostWasActive: false);
+            evt.CurrentUT = 500.0;
+            GhostMapPresence.ResetForTesting();
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 500.0, () => 10f, () => -1, new List<string>(), () => false);
+
+            Assert.True(policy.TryStartContinuationCoast(evt, watched: false));
+            Assert.True(engine.HasGhost(evt.Index));
+            Assert.False(GhostMapPresence.flightPendingMapVessels.ContainsKey(evt.Index));
+        }
+
+        // Nobody takes it over: nothing waits, its end spawn brings the real vessel as before.
+        [Fact]
+        public void DebrisNobodyTakesOver_DoesNotWait()
+        {
+            DebrisThenDock(TerminalState.Orbiting, marked: false, out PlaybackCompletedEvent evt);
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 161.0, () => 10f, () => -1, new List<string>(), () => false);
+            evt.State = engine.ghostStates[evt.Index] = new GhostPlaybackState { vesselName = "half" };
+
+            Assert.False(policy.TryStartContinuationCoast(evt, watched: false));
+            Assert.Empty(policy.continuationCoasts);
+        }
+
+        // Debris is no loop member: it rides the clock of the recording it came off.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void DebrisRidingALoopedShip_DoesNotWait(bool missionLoop)
+        {
+            Recording[] recs = DebrisThenDock(TerminalState.Orbiting, marked: true, out PlaybackCompletedEvent evt);
+            Recording ship = Ended("ship", 0, 200);
+            ship.VesselPersistentId = 77;
+            RecordingStore.AddRecordingWithTreeForTesting(ship);
+            int si = IndexOf(ship);
+            recs[0].LoopSyncParentIdx = si;
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 161.0, () => 10f, () => -1, new List<string>(), () => false);
+            evt.State = engine.ghostStates[evt.Index] = new GhostPlaybackState { vesselName = "half" };
+            if (missionLoop)
+                engine.SetLoopUnits(new GhostPlaybackLogic.LoopUnitSet(
+                    new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { si, new GhostPlaybackLogic.LoopUnit(
+                        ownerIndex: si, memberIndices: new[] { si },
+                        spanStartUT: 0, spanEndUT: 200, cadenceSeconds: 250, phaseAnchorUT: 0) } },
+                    new Dictionary<int, int> { { si, si } }));
+            else
+                ship.LoopPlayback = true;
+
+            Assert.False(policy.TryStartContinuationCoast(evt, watched: false));
         }
 
         // ---- fixtures ----

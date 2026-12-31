@@ -95,7 +95,9 @@ namespace Parsek.Tests
         {
             string lane = Read(LaneFile);
             Assert.Contains("engine.ResolveSeamHandoverPair = seams.PairOf;", lane);
-            Assert.Contains("engine.ResolvePartsCarriedOn = new RivalBreakups(places.Flights, places.ShipOf).PartsCarriedOn;", lane);
+            Assert.Contains("var breakups = new RivalBreakups(places.Flights, places.ShipOf);", lane);
+            Assert.Contains("engine.ResolvePartsCarriedOn = breakups.PartsCarriedOn;", lane);
+            Assert.Contains("engine.ResolvePartsOfNextShips = breakups.PartsOfNextShips;", lane);
             Assert.Contains("GroundLift = new RivalGroundLift(places.Flights).At", lane);
             int judged = lane.IndexOf("RivalLaneFrame.ComputeFlags(", StringComparison.Ordinal), told = lane.IndexOf("seams.Stamp(ut, flags, hasGhost);", StringComparison.Ordinal);
             Assert.True(judged >= 0 && judged < told && told < lane.IndexOf("engine.UpdatePlayback(", StringComparison.Ordinal));

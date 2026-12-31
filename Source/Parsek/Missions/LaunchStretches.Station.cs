@@ -108,15 +108,41 @@ namespace Parsek
             LaunchSide side = SideOf(index, plan, at);
             if (side == null)
                 return;
-            side.StationThen = then;
-            side.StationThenOffset = offset;
-            side.SlidesFromUT = aimed.SlidesFromUT;
-            side.SlidesUntilUT = aimed.SlidesUntilUT;
+            LaunchSide aimedAt = AimedAt(index, plan, aimed, side, at, ClockUT(ut));
+            aimedAt.StationThen = then;
+            aimedAt.StationThenOffset = offset;
+            aimedAt.SlidesFromUT = aimed.SlidesFromUT;
+            aimedAt.SlidesUntilUT = aimed.SlidesUntilUT;
             // At the dock the ship may wait for the station with its own clock standing.
             if (at < plan.DockUT - TrajectoryMath.EdgeHoleSeconds)
-                side.AheadSeconds = AheadOf(side, aimed.StationUT(at), ClockUT(ut));
-            look.AtStation = side;
+                aimedAt.AheadSeconds = AheadOf(aimed.StationAimedAt, aimed.StationUT(at), ClockUT(ut));
+            if (comes && aimedAt != side)
+                side.From = aimedAt;
+            look.AtStation = comes ? side : aimedAt;
             look.On = coast;
+        }
+
+        // Further than this from where a ship that flies on is aimed at the station has been pushed since.
+        private const double PushedMeters = 5.0;
+
+        /// <summary>The station as the ship is aimed at it. One that was pushed while the ship was on its way is told as that one, which
+        /// nobody sees, and the ship comes over from there to the real one.</summary>
+        private LaunchSide AimedAt(int index, LoopStationApproachPlan plan, StationApproachCoast.AimedApproach aimed, LaunchSide side, double at, double clockUT)
+        {
+            (int, string) key = (index, "aimed-at");
+            if (sides.TryGetValue(key, out ReadSide known))
+                return known.AtStation;
+            double mu = bodies.GravParameter(aimed.StationAimedAt.bodyName);
+            LaunchSide told = side;
+            if (fliesOn && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(aimed.StationAimedAt, mu, out TwoBodyOrbit then) && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(side.StationOrbit, mu, out TwoBodyOrbit now)
+                && !((then.GetPositionAtUT(clockUT) - now.GetPositionAtUT(clockUT)).magnitude <= PushedMeters))
+            {
+                told = MakeSide(0u, null, rows[index], at, aimed.StationAimedAt);
+                told.ComesFromUT = plan.DockUT + 1.0;
+                told.ComesUntilUT = plan.DockUT + 2.0;
+            }
+            sides[key] = new ReadSide { AtStation = told, Frames = new List<List<TrajectoryPoint>>() };
+            return told;
         }
 
         /// <summary>After a wait in a tilted or stretched orbit the ship begins its way down beside the recorded one. What is flown
@@ -312,9 +338,8 @@ namespace Parsek
         // Closer than this nobody sees that the path is not where the station is.
         private const double SamePathMeters = 0.5;
 
-        private double AheadOf(LaunchSide side, double stationUT, double clockUT)
+        private double AheadOf(in OrbitSegment orbit, double stationUT, double clockUT)
         {
-            OrbitSegment orbit = side.StationOrbit;
             double lap = LapSeconds(orbit), ahead = lap > 0.0 ? Math.IEEERemainder(stationUT - clockUT, lap) : stationUT - clockUT;
             return Math.Abs(ahead) * Math.Sqrt(bodies.GravParameter(orbit.bodyName) / Math.Abs(orbit.semiMajorAxis)) > SamePathMeters ? ahead : double.NaN;
         }

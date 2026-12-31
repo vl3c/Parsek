@@ -1636,6 +1636,8 @@ namespace Parsek
                     || bp.Type == BranchPointType.Terminal || bp.Type == BranchPointType.VesselSwitchContinuation
                     || bp.Type == BranchPointType.GroundPartPlaced || bp.Type == BranchPointType.InventoryTransfer)
                     continue;
+                // The ship's recording goes on uncut past an undock that lets go only a half with no command part.
+                if (tree.LetsGoOnlyAnUndockedHalf(bp)) continue;
                 string continuation = null;
                 int nonDebrisOthers = 0;
                 var released = new List<Recording>();

@@ -138,7 +138,8 @@ namespace Parsek
                     Body = body,
                     WorldPos = worldPos,
                     AnchorPid = 0u,
-                    LastUT = double.NaN
+                    LastUT = double.NaN,
+                    LaunchGuid = chain.LaunchGuid
                 };
             }
 
