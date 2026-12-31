@@ -2684,7 +2684,19 @@ after a wheel turn, the main window kept its height (318) every time and a windo
   - the altitude and speed in the Status hover: 130 -> 4 ms. `ComputeStats` also worked out distance, range and main body, with a body lookup and three searches per point, and nothing shows them. The table now asks for the peaks alone (`ComputePeakStats`).
   - the Re-Fly cell: 80 -> 2 ms, the Rewind cell: 53 -> 1 ms. Both asked for each row whether it is an unfinished flight, and the Rewind cell walked the whole career for each row of a chain. The answers of one pass are now worked out once (`RewindSlotClaims`).
   - log lines: about 1,600 on opening (one per recording for the unfinished-flight answer, for the stats and for the Rewind cell), and three per mission when every folder opens. Each is a file write in the game. A pass now writes the first 20 of a kind and one line with the number of the rest (`FirstDrawLines`); a later change still gets its own line.
-- Left: the first two passes still draw every row once, because the scroll bar needs every height. What Unity's own layout takes for 1,000 rows is not measured.
+- Those two passes are gone since 2026-12-31 (RECORDINGS-TAB-FIRST-PASSES-DRAW-EVERY-ROW, just below).
+
+---
+
+## ~~RECORDINGS-TAB-FIRST-PASSES-DRAW-EVERY-ROW: the first two passes of a long list drew all of its rows~~ [FOUND 2026-12-26, left open by RECORDINGS-TAB-SLOW-FIRST-FRAME; GUI, frame rate, low; FIXED 2026-12-31, not flown yet]
+
+- A row was left out only once its height was measured twice, so an opened list, a changed window width and a switch of the UI mode each drew every row on two passes: 126 ms at worst for the Recordings tab with 551 recordings, 86 ms for the Missions tab (LLS-1 and MWS-1 of 2026-12-27).
+- Fixed in `VisibleRowWindow`: the rows in view are always drawn; of the rows below the view with an unknown height at most 16 are drawn on a pass (`ReadPerPass`), until all are known. Meanwhile each takes an estimate (its own last height, else the lowest seen of its kind), which only the length of the scroll bar shows. With 551 rows it takes about 70 frames.
+- Nothing on the screen moves meanwhile: a row ABOVE the view is never estimated. A list that is scrolled down while heights above the view are unknown (the window made wider or narrower, the scroll bar dragged far down in the first second) still draws all of them on two passes, because where its view stands is known only with them. The Timeline does so when it opens too, because it opens scrolled to the present.
+- While a text field is open or a mouse button is held anywhere in the window no row is read, so no control number moves: a click on Close in the first second would be lost otherwise (`VisibleRowPass.PressHeld`).
+- The rows at the edge of what is measured are drawn together with their neighbours, so every gap between two rows is measured too.
+- Before the first Repaint has measured the list area, the window's own height stands for it (`VisibleRowList.BeginRows`).
+- Tests: `VisibleRowWindowTests`. To measure in the game: LLS-1 and MWS-1, `passMsMax` of the `Recordings tab:` and `Missions tab:` lines.
 
 ---
 

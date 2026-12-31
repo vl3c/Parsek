@@ -47,7 +47,8 @@ namespace Parsek
     internal struct VisibleRowPass
     {
         internal float ScrollY;
-        /// <summary>The list area's height; not above 0 while it was never measured.</summary>
+        /// <summary>The list area's height, or anything it cannot be taller than while it was never
+        /// measured. Not above 0: unknown, and every row is drawn.</summary>
         internal float ViewportHeight;
         /// <summary>The list area's width: rows wrap by it, so another width makes every
         /// remembered height doubtful.</summary>
@@ -64,6 +65,10 @@ namespace Parsek
         internal bool Hold;
         /// <summary>Drop no row the last Layout drew (a text field is open in one of them).</summary>
         internal bool KeepDrawn;
+        /// <summary>A mouse button is held on any control: one drawn after the list has a number
+        /// that counts the list's own, so the rows stay the same until it is let go. A scroll or
+        /// another size still brings rows in, but none is drawn only to be measured.</summary>
+        internal bool PressHeld;
     }
 
     /// <summary>
@@ -77,9 +82,12 @@ namespace Parsek
     /// <see cref="EndPass"/>. A Layout decides; every other pass repeats what the last Layout
     /// decided, because IMGUI needs the same controls in both.</para>
     ///
-    /// <para>A row is left out only when its height is known: measured twice in a row with the
-    /// same result, since a wrapped cell needs one drawn frame to learn its width. Pure: no
-    /// Unity call.</para>
+    /// <para>A row's height is known once it was measured twice in a row with the same result,
+    /// since a wrapped cell needs one drawn frame to learn its width. A row above the view is
+    /// left out only then, so what is on the screen never moves. Below the view an unknown row
+    /// takes an estimate, which only the length of the scroll bar shows, and
+    /// <see cref="ReadPerPass"/> of them are drawn on each pass until all are known: a long
+    /// career's list does not stop the game when it opens. Pure: no Unity call.</para>
     /// </summary>
     internal sealed class VisibleRowWindow
     {
@@ -87,8 +95,13 @@ namespace Parsek
         internal const float Overscan = 60f;
         /// <summary>How long the width must stand still before the heights are read again.</summary>
         internal const float WidthSettleSeconds = 0.25f;
-        /// <summary>The place an unmeasured row takes in the sum; it is drawn in any case.</summary>
+        /// <summary>The place a row takes in the sum while no row of its kind was measured.</summary>
         internal const float UnmeasuredHeight = 22f;
+        /// <summary>No row is lower: with every unknown row this high, those that may reach into the
+        /// view are drawn, so the view is full from the first pass on.</summary>
+        internal const float LowestHeight = 12f;
+        /// <summary>Rows below the view drawn on one pass only to learn their height.</summary>
+        internal const int ReadPerPass = 16;
         /// <summary>How much of a row's top may be out of view while its first line of text can
         /// still be read: the label's own padding and the empty top of a line of text.</summary>
         internal const float ReadableCut = 4f;
@@ -102,6 +115,9 @@ namespace Parsek
             internal int MeasuredGeneration = -1;
             internal bool Steady;
             internal bool Drawn;
+            // The row that last came after this one. While its height is unknown this one is drawn
+            // with it, or the gap between the two is never seen.
+            internal Item Next;
             internal int SeenPass = -1;
             // The margin IMGUI put above and below this row the last time it stood right next
             // to another one; below 0 while never seen. A row's margin follows what it holds (a
@@ -125,6 +141,8 @@ namespace Parsek
 
         private readonly Dictionary<VisibleRowKey, Item> items = new Dictionary<VisibleRowKey, Item>();
         private readonly List<Decision> decisions = new List<Decision>();
+        // The lowest height measured of each kind of row since the heights were last doubted.
+        private readonly Dictionary<int, float> lowestOfKind = new Dictionary<int, float>();
 
         private VisibleRowPass pass;
         private bool layout;
@@ -140,6 +158,13 @@ namespace Parsek
         private float viewTop;
         private float viewBottom;
         private float y;
+        // The same with every unknown row as low as it can be: no row stands higher up than this.
+        private float lowY;
+        private int readsLeft;
+        // Since the button went down neither the scroll nor the list area has changed.
+        private bool pressStill;
+        // A row above the view is unknown: every row below it may stand elsewhere than summed.
+        private bool placesUnsure;
         private Item previous;
         private Item lastDrawn;
         private float skipped;
@@ -191,6 +216,9 @@ namespace Parsek
             if (!isLayout)
                 return;
 
+            pressStill = input.PressHeld && (pressStill || !pass.PressHeld)
+                && input.ScrollY == pass.ScrollY && input.ViewportHeight == pass.ViewportHeight
+                && input.ViewportWidth == pass.ViewportWidth;
             pass = input;
             passId++;
             decisions.Clear();
@@ -198,6 +226,9 @@ namespace Parsek
             mustDrawPassed = false;
             firstInViewPassed = false;
             y = 0f;
+            lowY = 0f;
+            readsLeft = ReadPerPass;
+            placesUnsure = false;
             previous = null;
             lastDrawn = null;
             skipped = 0f;
@@ -209,7 +240,8 @@ namespace Parsek
             // clamps it later in the frame.
             float scrollTop = Math.Max(0f, Math.Min(input.ScrollY, listTop + TotalHeight - input.ViewportHeight)) - listTop;
             viewTop = scrollTop - Overscan;
-            viewBottom = scrollTop + input.ViewportHeight + Overscan;
+            // And one that got longer may be scrolled past its old end already.
+            viewBottom = Math.Max(scrollTop, input.ScrollY - listTop) + input.ViewportHeight + Overscan;
             // Not the clamped one: the summed heights leave out the padding below the last row,
             // so at the very end it lies that much too high. The overscan covers that, this not.
             firstInViewTop = input.ScrollY - listTop;
@@ -220,7 +252,7 @@ namespace Parsek
             if (input.HeightSignature != heightSignature)
             {
                 heightSignature = input.HeightSignature;
-                generation++;
+                DoubtHeights();
             }
             if (!(input.ViewportWidth > 0f))
                 return;
@@ -237,8 +269,27 @@ namespace Parsek
                      && input.Now - widthChangedAt >= WidthSettleSeconds)
             {
                 measuredWidth = seenWidth;
-                generation++;
+                DoubtHeights();
             }
+        }
+
+        private void DoubtHeights()
+        {
+            generation++;
+            lowestOfKind.Clear();
+        }
+
+        private bool IsKnown(Item item) => item.Steady && item.MeasuredGeneration == generation;
+
+        // The best guess, and one that is not above the truth unless the row is lower than all of its kind so far.
+        private void HeightsOf(Item item, out float height, out float low)
+        {
+            bool ofKind = lowestOfKind.TryGetValue(item.Key.Kind, out low);
+            if (!ofKind)
+                low = LowestHeight;
+            height = item.Height > 0f ? item.Height : ofKind ? low : UnmeasuredHeight;
+            if (item.Height > 0f && item.MeasuredGeneration == generation)
+                low = item.Height;
         }
 
         /// <summary>
@@ -256,15 +307,17 @@ namespace Parsek
                 return RepeatRow(key, out hasSpace, out space);
 
             Item item = Find(key);
+            bool isNew = item.SeenPass < 0;
             item.SeenPass = passId;
             float gap = previous != null ? GapBetween(previous, item, false) : 0f;
-            float height = item.Height > 0f ? item.Height : UnmeasuredHeight;
-            float top = y + gap;
+            HeightsOf(item, out float height, out float low);
+            float top = y + gap, lowTop = lowY + gap;
             y = top + height;
+            lowY = lowTop + low;
             AtFirstRowInView = !firstInViewPassed && top >= firstInViewTop - ReadableCut;
             firstInViewPassed |= AtFirstRowInView;
 
-            bool draw = Decide(item, mustDraw, top, y);
+            bool draw = Decide(item, isNew, mustDraw, lowTop, y);
             if (draw)
             {
                 if (anySkipped)
@@ -293,6 +346,8 @@ namespace Parsek
                 skipped += gap + height;
             }
             item.Drawn = draw;
+            if (previous != null)
+                previous.Next = item;
             previous = item;
             decisions.Add(new Decision
             {
@@ -301,19 +356,32 @@ namespace Parsek
             return draw;
         }
 
-        private bool Decide(Item item, bool mustDraw, float top, float bottom)
+        private bool Decide(Item item, bool isNew, bool mustDraw, float lowTop, float bottom)
         {
             // The first row stands on the list's own padding, which a space would not take over.
-            if (pass.DrawAll || mustDraw || previous == null || !(pass.ViewportHeight > 0f)
-                || item.Height <= 0f)
+            if (pass.DrawAll || mustDraw || previous == null || !(pass.ViewportHeight > 0f))
                 return true;
+            bool known = IsKnown(item), above = bottom < viewTop, inView = !above && lowTop <= viewBottom;
             if (pass.Hold)
-                return item.Drawn;
-            if (!item.Steady || item.MeasuredGeneration != generation)
+                return isNew ? inView : item.Drawn;
+            // A held slider can filter the list: rows that come into view then are drawn.
+            if (inView || ((pass.KeepDrawn || pressStill) && item.Drawn))
                 return true;
-            if (pass.KeepDrawn && item.Drawn)
+            bool besideDrawn = ReferenceEquals(lastDrawn, previous);
+            // Not while a text field is open or a button held: rows that come and go would move
+            // the number of the control it is.
+            bool mayRead = !pass.KeepDrawn && !pass.PressHeld;
+            if (known)
+                return mayRead && ((item.Next != null && !IsKnown(item.Next)) || (besideDrawn && !IsKnown(previous)));
+            if (above)
+                placesUnsure = true;
+            if (placesUnsure)
                 return true;
-            return bottom >= viewTop && top <= viewBottom;
+            // The row above it is drawn from the next pass on, and then this one with it.
+            if (!mayRead || !besideDrawn || readsLeft == 0)
+                return false;
+            readsLeft--;
+            return true;
         }
 
         private bool RepeatRow(VisibleRowKey key, out bool hasSpace, out float space)
@@ -354,6 +422,8 @@ namespace Parsek
                 && Math.Abs(item.Height - height) <= SameSize;
             item.Height = height;
             item.MeasuredGeneration = generation;
+            if (!lowestOfKind.TryGetValue(item.Key.Kind, out float lowest) || height < lowest)
+                lowestOfKind[item.Key.Kind] = height;
             if (ReferenceEquals(item, decisions[0].Item))
                 listTop = top;
             if (measuredAbove != null)

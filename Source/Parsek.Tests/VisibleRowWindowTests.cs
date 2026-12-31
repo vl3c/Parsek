@@ -87,10 +87,17 @@ namespace Parsek.Tests
                 return Repeat(repaint: true);
             }
 
+            /// <summary>Frames until every row's height is known: each takes two measurements that agree,
+            /// for at least ReadPerPass rows a frame.</summary>
             internal void Settle()
             {
-                for (int i = 0; i < 3; i++) Frame();
+                for (int i = 0; i < 2 * Rows.Count / VisibleRowWindow.ReadPerPass + 8; i++) Frame();
             }
+
+            /// <summary>What a player sees: the rows that reach into the view, each at its place there.</summary>
+            internal List<KeyValuePair<int, float>> Seen(IEnumerable<int> drawn)
+                => drawn.Where(i => Tops[i] + Rows[i].Height > Pass.ScrollY && Tops[i] < Pass.ScrollY + Pass.ViewportHeight)
+                    .Select(i => new KeyValuePair<int, float>(i, Tops[i] - Pass.ScrollY)).ToList();
 
             internal float FullTop(int index)
             {
@@ -118,21 +125,179 @@ namespace Parsek.Tests
             return list;
         }
 
+        // catches: a list that draws all its rows on one frame when it opens, which stops the game for as
+        // long as all of them take, and one whose view has a hole meanwhile.
         [Fact]
-        public void TheFirstPassesDrawEveryRow_ThenOnlyThoseInView()
+        public void AnOpeningListDrawsItsViewAndAFewRowsMore_UntilEveryHeightIsKnown()
         {
             FakeList list = Career();
-            list.Pass.ViewportHeight = 0f;   // no Repaint has measured the list area yet
-            Assert.Equal(list.Rows.Count, list.Frame().Count);
-            list.Pass.ViewportHeight = 400f;
-            Assert.Equal(list.Rows.Count, list.Frame().Count);   // measured once: not trusted yet
-
-            List<int> drawn = list.Frame();
-            Assert.InRange(drawn.Count, 8, 24);
-            Assert.True(list.Rows.Count > 500);
-            Assert.Equal(list.Rows.Count, list.Window.TotalRows);
-            Assert.Equal(drawn.Count, list.Window.DrawnRows);
+            list.Pass.ViewportHeight = 700f;   // the window's: no Repaint has measured the list area yet
+            int mostInView = (int)Math.Ceiling((700f + VisibleRowWindow.Overscan) / VisibleRowWindow.LowestHeight) + 1;
+            Assert.InRange(list.Frame().Count, 20, mostInView + VisibleRowWindow.ReadPerPass);
             Assert.False(list.Window.DrewEveryRow);
+            list.Pass.ViewportHeight = 400f;
+            var measured = new HashSet<int>();
+            int frames = 0, last = 0;
+            for (; frames < 2 * list.Rows.Count / VisibleRowWindow.ReadPerPass + 8; frames++)
+            {
+                List<int> drawn = list.Frame();
+                AssertViewIsWhole(list, drawn);
+                Assert.True(drawn.Count <= 27 + VisibleRowWindow.ReadPerPass, "drew " + drawn.Count);
+                if (drawn.Except(measured).Any()) last = frames;
+                measured.UnionWith(drawn);
+            }
+            Assert.True(list.Rows.Count > 500);
+            Assert.Equal(list.Rows.Count, measured.Count);
+            Assert.True(last > 30, "read in " + last);
+            Assert.True(list.Window.DrawnRows < 25);
+            Assert.Equal(list.Rows.Count, list.Window.TotalRows);
+            float known = list.ContentHeight;
+            list.Pass.DrawAll = true;
+            list.Layout();
+            Assert.Equal(list.ContentHeight, known, 0.01f);
+        }
+
+        // No row's height above the view is guessed, so nothing on the screen moves.
+        [Fact]
+        public void RowsNeverMoveInTheView_WhileOthersAreRead()
+        {
+            FakeList list = Career();
+            list.Frame();
+            foreach (float scroll in new[] { 0f, 90f, 260f, 700f, 5000f, 5100f, 12000f, 300f })
+            {
+                list.Pass.ScrollY = scroll;
+                list.Frame();
+                List<int> drawn = list.Frame();
+                AssertViewIsWhole(list, drawn);
+                foreach (int i in drawn.Where(i => list.Tops[i] < scroll + 400f))
+                    Assert.Equal(list.FullTop(i), list.Tops[i], 0.01f);
+            }
+        }
+
+        // catches: a hole in the view of a list that grew and was scrolled past its old end in one go.
+        [Fact]
+        public void AListThatGrewAndIsScrolledPastItsOldEnd_ShowsItsRows()
+        {
+            FakeList list = Career();
+            List<FakeRow> all = list.Rows.ToList();
+            list.Rows.RemoveRange(20, all.Count - 20);
+            list.Settle();
+            list.Rows.AddRange(all.Skip(20));
+            list.Pass.ScrollY = 9000f;
+            AssertViewIsWhole(list, list.Frame());
+        }
+
+        [Fact]
+        public void WhileAFieldIsOpenOrAButtonHeld_NoRowIsReadBelowTheView()
+        {
+            foreach (int why in new[] { 0, 1, 2 })
+            {
+                FakeList list = Career();
+                list.Frame();
+                List<int> before = list.Frame();
+                list.Pass.Hold = why == 0;
+                list.Pass.KeepDrawn = why == 1;
+                list.Pass.PressHeld = why == 2;
+                for (int i = 0; i < 4; i++)
+                    Assert.Equal(before, list.Frame());
+                list.Pass.Hold = list.Pass.KeepDrawn = list.Pass.PressHeld = false;
+                list.Settle();
+                Assert.True(list.Window.DrawnRows < 25);
+            }
+        }
+
+        // catches: a scroll bar dragged through a list that is held as it was when the button went down.
+        [Fact]
+        public void AHeldScrollBar_StillShowsTheRowsItComesTo()
+        {
+            FakeList list = Career();
+            list.Settle();
+            list.Pass.PressHeld = true;
+            list.Frame();
+            for (float scroll = 0f; scroll < 9000f; scroll += 371f)
+            {
+                list.Pass.ScrollY = scroll;
+                List<int> drawn = list.Frame();
+                AssertViewIsWhole(list, drawn);
+                Assert.True(drawn.Count < 25, "drew " + drawn.Count);
+                Assert.Equal(drawn, list.Frame());
+            }
+        }
+
+        // catches: a click on a button below the list that is lost, because the list draws other
+        // rows, and so other control numbers, between the press and the release.
+        [Fact]
+        public void APressAtAnyMoment_KeepsTheRowsUntilItIsLetGo()
+        {
+            for (int at = 0; at < 80; at++)
+            {
+                FakeList list = Career();
+                List<int> before = null;
+                for (int i = 0; i <= at; i++) before = list.Frame();
+                list.Pass.PressHeld = true;
+                for (int i = 0; i < 5; i++)
+                    Assert.Equal(before, list.Frame());
+            }
+        }
+
+        // catches: a Timeline that goes partly blank while its From slider is dragged.
+        [Theory]
+        [InlineData(5)]
+        [InlineData(40)]
+        [InlineData(150)]
+        public void RowsFilteredOutByAHeldSlider_LeaveNoHole(int gone)
+        {
+            FakeList list = Career();
+            list.Settle();
+            list.Pass.PressHeld = true;
+            list.Frame();
+            List<FakeRow> all = list.Rows.ToList();
+            list.Rows.RemoveRange(0, gone);
+            for (int i = 0; i < 3; i++)
+                AssertViewIsWhole(list, list.Frame());
+            list.Rows.Clear();
+            list.Rows.AddRange(all);
+            AssertViewIsWhole(list, list.Frame());
+        }
+
+        // catches: a gap between two rows that were never drawn next to each other, which is then
+        // guessed: the list's length stays wrong and rows jump by it when it is scrolled.
+        [Fact]
+        public void EveryGapIsLearned_WhateverTheHeightOfTheListArea()
+        {
+            for (float window = 500f; window < 900f; window += 9f)
+            {
+                FakeList list = Career(missions: 12);
+                list.Pass.ViewportHeight = window;
+                list.Frame();
+                list.Pass.ViewportHeight = window - 110f;
+                list.Settle();
+                list.Layout();
+                int last = list.Rows.Count - 1;
+                Assert.Equal(list.FullTop(last) + list.Rows[last].Height, list.ContentHeight, 0.01f);
+            }
+        }
+
+        [Fact]
+        public void AListAreaOfNoKnownHeight_DrawsEveryRow()
+        {
+            FakeList list = Career();
+            list.Pass.ViewportHeight = 0f;
+            Assert.Equal(list.Rows.Count, list.Frame().Count);
+        }
+
+        // The rows reach from the top of the view to its bottom with no gap wider than a margin.
+        private static void AssertViewIsWhole(FakeList list, List<int> drawn)
+        {
+            float reached = list.Pass.ScrollY + (list.Pass.ScrollY > 0f ? 0f : 4f);
+            foreach (KeyValuePair<int, float> row in list.Seen(drawn))
+            {
+                float top = row.Value + list.Pass.ScrollY;
+                Assert.True(top <= reached + 4.01f, "a hole above row " + row.Key + " from " + reached + " to " + top);
+                reached = top + list.Rows[row.Key].Height;
+            }
+            Assert.True(reached >= Math.Min(list.Pass.ScrollY + list.Pass.ViewportHeight, list.FullTop(list.Rows.Count - 1)) - 4.01f,
+                "the view ends at " + reached + " of " + (list.Pass.ScrollY + list.Pass.ViewportHeight));
         }
 
         [Fact]
@@ -211,6 +376,7 @@ namespace Parsek.Tests
             list.Settle();
             int at = list.Rows.Count - 3;
             list.Rows.Insert(at, new FakeRow { Key = new VisibleRowKey("new", "x", 1), Height = 22f, Margin = 4 });
+            list.Frame();                    // the row above it is drawn from the next frame on
             Assert.Contains(at, list.Frame());
             list.Rows[at].Height = 37f;      // the wrapped height, once its cell knows its width
             Assert.Contains(at, list.Frame());
@@ -301,9 +467,45 @@ namespace Parsek.Tests
                 Assert.True(list.Frame().Count < full);
             }
             list.Pass.Now += 0.3f;
-            Assert.Equal(full, list.Frame().Count);
-            Assert.Equal(full, list.Frame().Count);
-            Assert.True(list.Frame().Count < full);
+            foreach (FakeRow row in list.Rows)     // wider: nothing wraps any more
+                row.Height = row.Key.Kind == 0 ? 52f : 22f;
+            Assert.InRange(ReadsAgain(list), full - 60, full);
+        }
+
+        // Rows drawn, each once, over the frames it takes; the view has no hole meanwhile.
+        private static int ReadsAgain(FakeList list)
+        {
+            var read = new HashSet<int>();
+            for (int i = 0; i < 2 * list.Rows.Count / VisibleRowWindow.ReadPerPass + 5; i++)
+            {
+                List<int> drawn = list.Frame();
+                AssertViewIsWhole(list, drawn);
+                read.UnionWith(drawn);
+            }
+            Assert.True(list.Window.DrawnRows < 40);
+            return read.Count;
+        }
+
+        // Scrolled down, every row above has another height, and where the view then stands is known only with all of them.
+        [Fact]
+        public void AnotherWidth_ReadsEveryHeightAtOnce_WhereTheListIsScrolled()
+        {
+            FakeList list = Career();
+            list.Settle();
+            list.Pass.ScrollY = 6000f;
+            list.Settle();
+            list.Pass.ViewportWidth -= 100f;
+            list.Frame();
+            list.Pass.Now += 0.3f;
+            foreach (FakeRow row in list.Rows)
+                row.Height += 15f;
+            for (int i = 0; i < 2; i++)
+            {
+                List<int> drawn = list.Frame();
+                AssertViewIsWhole(list, drawn);
+                Assert.True(drawn.Count > list.Rows.Count - 60);
+            }
+            Assert.True(list.Frame().Count < 40);
         }
 
         [Fact]
@@ -312,7 +514,7 @@ namespace Parsek.Tests
             FakeList list = Career();
             list.Settle();
             list.Pass.HeightSignature = 1;
-            Assert.Equal(list.Rows.Count, list.Frame().Count);
+            Assert.Equal(list.Rows.Count, ReadsAgain(list));
         }
 
         [Fact]
@@ -348,7 +550,7 @@ namespace Parsek.Tests
             Assert.True(list.Window.Row(list.Rows[0].Key, false, out _, out _));
             list.Window.Measured(0f, 0f);
             Assert.False(list.Window.EndPass(out _));
-            Assert.Equal(list.Rows.Count, list.Frame().Count);
+            Assert.Equal(Career().Frame(), list.Frame());
         }
 
         [Fact]
@@ -363,7 +565,11 @@ namespace Parsek.Tests
             list.Rows.Add(new FakeRow { Key = new VisibleRowKey("m55", null, 0), Height = 60f, Margin = 0 });
             for (int i = 0; i < 40; i++)
                 list.Rows.Insert(10, new FakeRow { Key = new VisibleRowKey("z", "z" + i, 1), Height = 22f, Margin = 4 });
-            Assert.Contains(list.Rows.Count - 1, list.Frame());   // unknown again, so drawn
+            bool read = false;   // unknown again, so drawn once more though it is out of view
+            for (int i = 0; i < 10; i++)
+                read |= list.Frame().Contains(list.Rows.Count - 1);
+            Assert.True(read);
+            Assert.DoesNotContain(list.Rows.Count - 1, list.Frame());
         }
 
         // catches: a list with something above its first row (padding, a header) that places its
@@ -377,7 +583,7 @@ namespace Parsek.Tests
             var list = new FakeList { Above = above };
             for (int i = 0; i < 200; i++)
                 list.Rows.Add(new FakeRow { Key = new VisibleRowKey("t", "r" + i, 0), Height = 20f + i % 3 * 15f });
-            for (int f = 0; f < 3; f++) list.Frame();
+            list.Settle();
             var tops = new List<float>();
             float y = above;
             foreach (FakeRow row in list.Rows)
@@ -427,7 +633,7 @@ namespace Parsek.Tests
             var list = new FakeList { Above = 4f };
             for (int i = 0; i < 200; i++)
                 list.Rows.Add(new FakeRow { Key = new VisibleRowKey("t", "r" + i, 0), Height = 20f + i % 3 * 15f });
-            for (int f = 0; f < 3; f++) list.Frame();
+            list.Settle();
             float rowsEnd = list.ContentHeight;
             // Every way the top of the view can cut the rows there.
             for (float viewport = 400f; viewport < 500f; viewport++)
