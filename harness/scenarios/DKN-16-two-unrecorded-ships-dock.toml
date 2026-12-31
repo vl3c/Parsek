@@ -33,7 +33,8 @@
 # drift is deterministic; (7) counts to be read on the first flight; (8) operator until flown;
 # (9) owed.
 #
-# STATUS: AUTHORED 2026-12-31, not flown.
+# STATUS: AUTHORED 2026-12-31. Green at 1x (`2026-12-31_1429`), where the recording started by
+# OrbitChange 0.33 s before the dock; not flown since the dock moved into physics warp.
 # =============================================================================
 schema = 1
 id = "DKN-16-two-unrecorded-ships-dock"

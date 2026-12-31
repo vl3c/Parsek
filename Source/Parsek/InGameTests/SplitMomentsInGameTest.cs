@@ -341,6 +341,54 @@ namespace Parsek.InGameTests
             }
         }
 
+        [InGameTest(Category = "SplitMoments", Scene = GameScenes.FLIGHT,
+            AllowBatchExecution = false,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            BatchSkipReason = IsolatedOnlyBatchSkipReason,
+            Description = "Nothing records and the first-change watch follows the active ship when another ship " +
+                "undocks from it and it docks back into that ship at once: the joined ship is recorded once")]
+        public IEnumerator WatchedShipDocksBackIntoTheShipThatLeft_IsRecordedOnce()
+        {
+            var cell = new Cell("watched-dock-back");
+            try
+            {
+                IEnumerator step = cell.Begin();
+                while (step.MoveNext()) yield return step.Current;
+
+                step = cell.Spawn(ProbePartName, VesselType.Probe, 30.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part leaving = cell.LastPart;
+                leaving.Couple(cell.Active.rootPart);
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+
+                cell.SetFirstChangeWatch(true);
+                cell.Flight.PostSwitchAutoRecorder.ArmPostSwitchAutoRecord(
+                    cell.Active, "SplitMoments", trackedInActiveTree: false, freshStartParentRecordingId: null);
+                Undock(leaving, VesselType.Probe);
+                uint joinedPid = leaving.vessel.persistentId;
+                uint absorbedPid = cell.Active.persistentId;
+                cell.Active.rootPart.Couple(leaving);
+                // As ModuleDockingNode.DockToVessel does when the active ship is the one absorbed.
+                FlightGlobals.ForceSetActiveVessel(leaving.vessel);
+
+                yield return cell.WaitFor(
+                    () => cell.CountBranches(BranchPointType.Dock) > 0 && cell.Flight.IsRecording);
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+
+                cell.OnlyBranch(BranchPointType.Dock);
+                cell.AssertRecorded(joinedPid, "the joined ship");
+                cell.AssertRecorded(absorbedPid, "the ship that docked back");
+                InGameAssert.IsFalse(cell.InBackground(joinedPid),
+                    "the joined ship is recorded by the live recorder and may not be a background ship too");
+                InGameAssert.IsTrue(cell.Flight.IsRecording, "the joined ship must be recorded");
+                cell.Pass($"joinedPid={joinedPid.ToString(IC)} absorbedPid={absorbedPid.ToString(IC)}");
+            }
+            finally
+            {
+                cell.Teardown();
+            }
+        }
+
         private static void Undock(Part part, VesselType type)
         {
             part.Undock(new DockedVesselInfo
@@ -501,7 +549,8 @@ namespace Parsek.InGameTests
                     try
                     {
                         // A part still joined to the active vessel goes with the baseline quickload.
-                        if (part == null || part.vessel == null || part.vessel == Active) continue;
+                        if (part == null || part.vessel == null || part.vessel == Active
+                            || part.vessel == FlightGlobals.ActiveVessel) continue;
                         part.vessel.Die();
                         destroyed++;
                     }

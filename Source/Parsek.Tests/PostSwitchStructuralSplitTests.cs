@@ -115,8 +115,27 @@ namespace Parsek.Tests
         public void DockStart_FeedsTheCapturedSeparationsToo()
         {
             string body = MethodBody("ParsekFlightPostSwitchAutoRecord.cs", "bool TryStartAtDockOfWatchedVessel(Vessel from, Vessel to)");
-            Assert.Contains("return StartWithCapturedSplits(", body);
+            int drop = body.IndexOf("DropSplitOfDockPartner(state.PendingStructuralSplits, partnerPid)", StringComparison.Ordinal);
+            int start = body.IndexOf("return StartWithCapturedSplits(", StringComparison.Ordinal);
+            Assert.True(drop >= 0 && start > drop, "the dock partner is taken out before the separations are fed");
             Assert.DoesNotContain("TryStartPostSwitchAutoRecord(", body);
+        }
+
+        // Undock, then dock back to the same ship under physics warp.
+        // catches: the joined ship, which keeps the partner's pid, gets a second recording.
+        [Fact]
+        public void DockPartner_IsTakenOutOfTheCapturedSeparations()
+        {
+            var splits = new List<ParsekFlight.PostSwitchStructuralSplit>
+            {
+                new ParsekFlight.PostSwitchStructuralSplit { ChildPid = 20u },
+                new ParsekFlight.PostSwitchStructuralSplit { ChildPid = 30u },
+            };
+            Assert.Equal(0, ParsekFlightPostSwitchAutoRecord.DropSplitOfDockPartner(null, 20u));
+            Assert.Equal(0, ParsekFlightPostSwitchAutoRecord.DropSplitOfDockPartner(splits, 0u));
+            Assert.Equal(0, ParsekFlightPostSwitchAutoRecord.DropSplitOfDockPartner(splits, 40u));
+            Assert.Equal(1, ParsekFlightPostSwitchAutoRecord.DropSplitOfDockPartner(splits, 20u));
+            Assert.Equal(30u, Assert.Single(splits).ChildPid);
         }
 
         [Fact]

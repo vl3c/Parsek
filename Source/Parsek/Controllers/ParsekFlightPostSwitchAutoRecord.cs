@@ -1555,8 +1555,26 @@ namespace Parsek
                     $"suppression={suppression} fromPid={fromPid} toPid={toPid} watchedPid={state.VesselPid}");
                 return false;
             }
+            uint partnerPid = watched == from ? toPid : fromPid;
+            if (DropSplitOfDockPartner(state.PendingStructuralSplits, partnerPid) > 0)
+                ParsekLog.Info("Flight",
+                    $"Post-switch watch: the ship that left docks again, its separation is not recorded: " +
+                    $"partnerPid={partnerPid} watchedPid={state.VesselPid}");
             return StartWithCapturedSplits(
                 watched, state, ParsekFlight.PostSwitchAutoRecordTrigger.Dock, Planetarium.GetUniversalTime());
+        }
+
+        /// <summary>
+        /// Pure: takes the dock partner out of the separations the watch holds. The separations are
+        /// written after stock joined the two ships, so a partner that keeps its pid would be found
+        /// alive as the joined ship and recorded a second time; the Dock branch names it already.
+        /// </summary>
+        internal static int DropSplitOfDockPartner(
+            List<ParsekFlight.PostSwitchStructuralSplit> splits, uint partnerPid)
+        {
+            if (splits == null || partnerPid == 0u)
+                return 0;
+            return splits.RemoveAll(s => s != null && s.ChildPid == partnerPid);
         }
 
         /// <summary>
