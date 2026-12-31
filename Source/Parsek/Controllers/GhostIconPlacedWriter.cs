@@ -522,8 +522,7 @@ namespace Parsek
             if (v == null || driver.driverTransform == null)
                 return;
             Vector3d world = body.position + bodyRelative;
-            Vector3d off = (UnityEngine.QuaternionD)driver.driverTransform.rotation * (Vector3d)v.localCoM;
-            v.SetPosition(world - off);
+            GhostHullMarker.PlaceTransform(v, driver, world);
             v.CoMD = world;
             v.CoM = world;
         }

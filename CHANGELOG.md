@@ -14,6 +14,8 @@ Not released yet.
   real is listed with the reason.
 - **Real Spawn Control also warps to a ship that changes its orbit before it becomes real:** you
   arrive beside it on the new orbit.
+- **The target marker of a replayed ship sits in the middle of its hull,** where it floated up to a
+  ship's length beside it; its distance and the navball follow. (TARGET-MARKER-BESIDE-THE-HULL)
 - **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**
   with icon and orbit line, in flight and in the Tracking Station. (WAITING-SHIP-DARK-ON-THE-MAP)
 - **The Space Center view shows ships and bases near the KSC that wait for their next flight,**

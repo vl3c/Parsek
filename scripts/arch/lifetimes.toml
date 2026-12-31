@@ -1945,3 +1945,10 @@ name = "Parsek.EmptiedPartTextures"
 reason = "which texture belongs in which slot of the part prefabs, for a mod that unloads them"
 [type.fields]
 slotsByPrefab = "process: read once at the first main menu; the prefabs are loaded once with the game"
+
+[[type]]
+name = "Parsek.GhostHullMarker"
+reason = "the target marker of a drawn ghost on its hull (todo TARGET-MARKER-BESIDE-THE-HULL)"
+[type.fields]
+marks = "scene: how far each drawn ghost's map vessel stands from its orbit place; an entry not written in a frame goes at that frame's end, all of it cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
+dropped = "scoped: the pids EndFrame takes out of marks; filled and read within one call"
