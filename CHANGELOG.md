@@ -10,7 +10,7 @@ Not released yet.
 
 - **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**
   with icon and orbit line, in flight and in the Tracking Station. (WAITING-SHIP-DARK-ON-THE-MAP)
-- **A ship that a bigger one docks with later stays in sight after a rewind to that launch:**
+- **A ship that a bigger one docks with later stays in sight after a rewind to before that:**
   a ghost until the docking, when before it was gone. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
 - **A rewind no longer removes a ship for good** when its flights are all over and one of them was
   very short. (REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT)
@@ -67,8 +67,8 @@ Not released yet.
   until the move, then orbits. A ship put back on the ground as well. (UNFOCUSED-SHIP-MOVED)
 - **A falling ship you catch by docking no longer counts as crashed, nor its crew as dead,** when
   you then discard the flight that caught it. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT)
-- **Replayed ships near you take about half the time per frame,** so scenes with many of them run
-  smoother. (MP-GHOST-STEP-GROWS)
+- **Replayed ships near you take much less time per frame,** most of all with engines lit near the
+  ground, so scenes with many of them run smoother. (MP-GHOST-STEP-GROWS)
 - **The time warp keys (, . /) work with the mouse over a Parsek window;** while you type in a
   text field they still type. (WARP-KEYS-OVER-PARSEK-WINDOWS)
 - **A click anywhere on a supply route's row opens or closes its details,** except on its buttons.
@@ -152,6 +152,8 @@ Not released yet.
   station it left. (ROUTE-CIRCLING-DEPARTURE-STEPS)
 - **A looped probe let go far from any planet leaves its ship as slowly as you flew it,** not at up
   to 250 m/s. (LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN)
+- **The empty ship a looped probe leaves on its way** drifts off as you flew it, no longer staying
+  inside the probe and jumping far ahead later. (LOOP-SHIP-LEFT-ON-THE-WAY-STAYS-INSIDE)
 - **The map icon of a looped or supply ship leaving a station** no longer starts 11 km to the side
   for a moment. (TILTED-MOON-STATION-FEW-LAUNCHES)
 - **A looped flight home past Minmus into a tilted orbit** no longer jumps as it brakes there.

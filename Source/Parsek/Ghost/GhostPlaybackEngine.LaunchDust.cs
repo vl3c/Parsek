@@ -113,6 +113,8 @@ namespace Parsek
                 if (water) { info.water = e; info.waterUnavailable = e == null; }
                 else { info.terrain = e; info.terrainUnavailable = e == null; }
                 if (e == null) return;
+                e.dustPush.frames = (recIdx & int.MaxValue) % LaunchDustPush.DefaultEveryFrames;
+                e.cloudPush.frames = ((recIdx & int.MaxValue) + 2) % LaunchDustPush.DefaultEveryFrames;
             }
             sources.TryResolve(out Vector3 position, out Vector3 normal, out Vector3 push);
             DriveLaunchDustEmitter(e, fxScale, position, normal, push, atmosphere);
@@ -239,10 +241,11 @@ namespace Parsek
         /// alpha <c>Lerp(0, 0.5, fxScale)</c> and its emission rate untouched, which is what makes
         /// stock's dust a faint haze that thins as the engine climbs; the dust's and cloud's live
         /// particles are pushed along the surface by <c>Vsrf * (remaining / lifetime)^0.5</c> each
-        /// frame. The built fallback disc is lifted a little so its billboards are not half buried.
+        /// frame, here on every few frames by the sum (<see cref="LaunchDustPush"/>). The built fallback
+        /// disc is lifted a little so its billboards are not half buried.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void DriveLaunchDustEmitter(
+        internal static void DriveLaunchDustEmitter(
             LaunchDustEmitter e, float fxScale, Vector3 position, Vector3 normal, Vector3 push, bool atmosphere)
         {
             if (e?.root == null || e.dust == null) return;
@@ -254,16 +257,16 @@ namespace Parsek
 
             float alpha = GhostPlaybackLogic.ComputeSurfaceFxAlpha(fxScale);
             bool cloud = atmosphere && e.cloud != null;
-            if (cloud) DriveSurfaceFxSystem(e.cloud, e.cloudColor, alpha, push, e.buffer);
+            if (cloud) DriveSurfaceFxSystem(e.cloud, e.cloudColor, alpha, push, e.cloudPush);
             else if (e.cloud != null && e.cloud.isEmitting) e.cloud.Stop(false, ParticleSystemStopBehavior.StopEmitting);
-            DriveSurfaceFxSystem(e.dust, e.dustColor, alpha, push, e.buffer);
+            DriveSurfaceFxSystem(e.dust, e.dustColor, alpha, push, e.dustPush);
             if (e.wake != null) DriveSurfaceFxSystem(e.wake, e.wakeColor, alpha, Vector3.zero, null);
             e.fxScale = fxScale;
             e.emitting = true;
         }
 
         private static void DriveSurfaceFxSystem(
-            ParticleSystem ps, Color rgb, float alpha, Vector3 push, ParticleSystem.Particle[] buffer)
+            ParticleSystem ps, Color rgb, float alpha, Vector3 push, LaunchDustPush owed)
         {
             if (!ps.isPlaying) ps.Play(false);
             // Stock enables each system's emission while it draws; a prefab may ship it disabled.
@@ -271,13 +274,32 @@ namespace Parsek
             if (!emission.enabled) emission.enabled = true;
             var main = ps.main;
             main.startColor = new Color(rgb.r, rgb.g, rgb.b, alpha);
-            if (buffer == null || push.sqrMagnitude <= 0f) return;
+            if (owed == null || !owed.TryTake(push, Time.deltaTime * main.simulationSpeed, out Vector3 due, out float over, out float frame)) return;
             float lifetime = main.startLifetime.constant;
-            int n = ps.GetParticles(buffer);
+            int live = ps.particleCount;
+            if (live == 0) return;
+            if (launchDustParticles == null || launchDustParticles.Length < live)
+                launchDustParticles = new ParticleSystem.Particle[Mathf.NextPowerOfTwo(live)];
+            ParticleSystem.Particle[] particles = launchDustParticles;
+            int n = ps.GetParticles(particles);
             for (int i = 0; i < n; i++)
-                buffer[i].velocity += push * GhostPlaybackLogic.ComputeSurfaceFxPushWeight(buffer[i].remainingLifetime, lifetime);
-            ps.SetParticles(buffer, n);
+            {
+                // Written out: the game's Mono calls every Vector3 operator, and there are thousands of particles.
+                float left = particles[i].remainingLifetime;
+                float weight = GhostPlaybackLogic.ComputeSurfaceFxPushWeight(left, lifetime)
+                    * GhostPlaybackLogic.ComputeSurfaceFxPushShare(particles[i].startLifetime - left, over, frame);
+                Vector3 v = particles[i].velocity;
+                v.x += due.x * weight;
+                v.y += due.y * weight;
+                v.z += due.z * weight;
+                particles[i].velocity = v;
+            }
+            ps.SetParticles(particles, n);
         }
+
+        // Scratch of one push, shared by every ghost: a prefab allows 5,000 particles, too many to keep
+        // room for in each ghost.
+        private static ParticleSystem.Particle[] launchDustParticles;
 
         /// <summary>
         /// One Verbose line when what the dust does changes (the surfaces drawn, the first collider
@@ -331,11 +353,13 @@ namespace Parsek
         /// loop-cycle clear reset.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void StopLaunchDustEmitter(LaunchDustEmitter e)
+        internal static void StopLaunchDustEmitter(LaunchDustEmitter e)
         {
             e.fxScale = 0f;
             if (!e.emitting) return;
             e.emitting = false;
+            e.cloudPush.Clear();
+            e.dustPush.Clear();
             if (e.cloud != null) e.cloud.Stop(false, ParticleSystemStopBehavior.StopEmitting);
             if (e.dust != null) e.dust.Stop(false, ParticleSystemStopBehavior.StopEmitting);
             if (e.wake != null) e.wake.Stop(false, ParticleSystemStopBehavior.StopEmitting);
