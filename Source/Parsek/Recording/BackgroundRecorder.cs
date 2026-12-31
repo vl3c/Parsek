@@ -1071,6 +1071,7 @@ namespace Parsek
                 || rec == null)
                 return;
 
+            FinishPartStateFlicker(loadedState, rec);
             var terminalEvents = FlightRecorder.EmitTerminalEngineAndRcsEvents(
                 loadedState.activeEngineKeys, loadedState.activeRcsKeys, loadedState.activeRoboticKeys,
                 loadedState.lastRoboticPosition, ut, "BgRecorder");

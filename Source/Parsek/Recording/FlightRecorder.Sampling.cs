@@ -651,6 +651,12 @@ namespace Parsek
             TrajectoryPoint absolutePoint = point;
 
             bool relativeApplied = ApplyRelativeOffset(ref point, v);
+            if (!relativeApplied && StandingShip.OnRails(v.packed, v.situation)
+                && TryMoveStandingPointOn(point, v.mainBody.Radius))
+            {
+                lastRecordedWorldRotation = currentWorldRotation;
+                return;
+            }
             CommitRecordedPoint(point, v, relativeApplied ? (TrajectoryPoint?)absolutePoint : null);
         }
 
@@ -858,6 +864,7 @@ namespace Parsek
         /// </summary>
         private void PollPartStates(Vessel v)
         {
+            partStateFlicker.BeginPoll(v.packed);
             CheckParachuteState(v);
             CheckJettisonState(v);
             CheckEngineState(v);
@@ -883,6 +890,7 @@ namespace Parsek
             CheckEvaState(v);
             CheckCables(v);
             CheckPaint(v);
+            partStateFlicker.EndPoll(ActivePollSink);
         }
     }
 }

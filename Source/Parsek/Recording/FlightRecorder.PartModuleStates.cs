@@ -28,6 +28,7 @@ namespace Parsek
 
             internal override string Tag => "Recorder";
             internal override List<PartEvent> Events => owner.PartEvents;
+            internal override PartStateFlickerGate Flicker => owner.partStateFlicker;
             internal override Dictionary<uint, int> KerbalHelmets => owner.kerbalHelmets;
             internal override string EventSuffix() => "";
             internal override string DeployableBrokenSuffix(ModuleDeployablePart.DeployState ds) =>
@@ -1147,10 +1148,6 @@ namespace Parsek
                     break;
             }
 
-            ParsekLog.Verbose("Recorder",
-                $"[Recording][AnimateHeat] Part '{partName}' pid={partPersistentId}: " +
-                $"heat level {current} -> {target} (normalizedHeat={normalizedHeat.ToString("F3", CultureInfo.InvariantCulture)})");
-
             return new PartEvent
             {
                 ut = ut,
@@ -1645,6 +1642,10 @@ namespace Parsek
 
         internal void WritePendingModPoses()
             => ModPartModulePoll.WritePendingPoses(cachedModPartModules, modPoseTargets, ActivePollSink);
+
+        /// <summary>The recording ends or goes to the background: a state held while it swung is
+        /// written as it now stands.</summary>
+        internal void FinishPartStateFlicker() => partStateFlicker.Finish(ActivePollSink);
 
         private void CheckAnimateHeatState(Vessel v)
         {

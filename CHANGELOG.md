@@ -8,6 +8,10 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Smooth time warp with a landed base or miner while recording:** no more stutter, and recordings
+  of a parked ship stay small. (WARP-STANDING-SHIP-POINT-PER-STEP)
+- **Radiators and lamps that switch back and forth nonstop no longer swell a recording:** the replay
+  shows a steady glow until they settle. (WARP-FLICKER-FLOODS-RECORDING)
 - **A replayed ship's map menu works when stock's "Add Maneuver" menu opens with it:** both stand
   side by side and take clicks. (GHOST-MENU-DEAD-UNDER-ADD-MANEUVER)
 - **REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler are supported:** wheels, walking

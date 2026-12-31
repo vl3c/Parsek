@@ -1426,7 +1426,9 @@ Determined automatically at recording time by vessel state. Changes trigger trac
 | SURFACE_STATIONARY | Landed/splashed AND ground speed < 0.1 m/s for >3s | Parked vessel, base module. Body-fixed coordinates. |
 | APPROACH | Airless body AND below the approach-altitude threshold AND not on the surface | Low-altitude descent/approach over airless terrain (powered or coasting; engine on/off does not fragment the segment). Load-bearing in the optimizer split predicate. |
 
-The environment does not set the sample rate. In physics the focused vessel gets a sample when its direction, speed or attitude has changed enough since the last one, never sooner than the minimum interval and always after the maximum one. The Recorder Sample Density setting picks the two: Low 0.5 to 8 s, Medium (default) 0.2 to 3 s, High 0.05 to 1 s. For a moment after a separation, and within 250 m of a piece that came off or of the anchor of a Relative section, every sample comes at the minimum interval. On rails there are no samples, only orbit segments (Section 8).
+The environment does not set the sample rate. In physics the focused vessel gets a sample when its direction, speed or attitude has changed enough since the last one, never sooner than the minimum interval and always after the maximum one. The Recorder Sample Density setting picks the two: Low 0.5 to 8 s, Medium (default) 0.2 to 3 s, High 0.05 to 1 s. For a moment after a separation, and within 250 m of a piece that came off or of the anchor of a Relative section, every sample comes at the minimum interval. On rails there are no samples, only orbit segments (Section 8), except on the ground.
+
+**A ship that stands in time warp.** A ship on the ground or afloat has no orbit to record, so it stays on the sampler, and at 1000x one physics step is 20 s of game time, past every interval. Stock puts it back at the same place and attitude at each step, so its stay is two points: where it began and where it has come to, the second one moved on at each step (`StandingShip`). A new place, attitude or change of the career's pools starts a new point. The periodic whole-ship snapshot waits until the ship is out of warp, as it does in orbit; an event that needs one still takes it. Rule for the player: a base or miner left standing in warp costs nothing, at any warp, and its replay stands where it stood.
 
 Transitions use hysteresis: 1 second for thrust toggle (prevents rapid toggling during pulsed burns), 3 seconds for surface speed threshold.
 
@@ -1495,6 +1497,8 @@ Replay past an Absolute section's last sample borrows from what follows on the s
 ### 7.3 Background Part Event Recording
 
 **All discrete (visual) part events are recorded for every loaded vessel of the tree**: engine ignition/shutdown, staging, decoupling, parachutes, landing gear, solar panels, antennas, cargo bays, fairings, lights, RCS, EVA, etc.
+
+**A state that swings back and forth is held** (both recorders, `PartStateFlickerGate`). A state that a poll reads (glow, light, deploying part, bay, gear, converter, a mod's clip or spin) and that keeps coming back to one it just had is no longer written change by change: a glow stands at medium, anything else at its on state. When it has been quiet for a while, or the recording ends, the state it settled in is written at the time it began. The case is a mod whose simulation overshoots when a step gets long (SystemHeat's coolant loop in warp). Rule for the player: a part that flickers faster than anyone could watch is shown steady, and a part switched by hand is recorded as it was switched.
 
 High-frequency continuous events (engine gimbal angles, control surface deflections, throttle) are captured ONLY for the focused vessel.
 

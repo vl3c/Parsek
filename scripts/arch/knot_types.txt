@@ -357,6 +357,8 @@ ParsekTrackingStation                   core
 ParsekUI                                cut 1
 ParsekWindowSet                         core
 PartLoaderPrecondition                  core
+PartPollSink                            with PartPollSink
+PartStateFlickerGate                    with PartPollSink
 PartStatePoller                         core
 PartStateSeeder                         core
 PartedLaunches                          core

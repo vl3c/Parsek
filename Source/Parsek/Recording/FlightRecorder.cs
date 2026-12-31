@@ -203,6 +203,7 @@ namespace Parsek
         private readonly PartPaintPoll paintPoll = new PartPaintPoll();
         private readonly DeployLimitPoll deployLimitPoll = new DeployLimitPoll();
         private Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
+        private readonly PartStateFlickerGate partStateFlicker = new PartStateFlickerGate();
 
         /// <summary>
         /// Minimum change in recorded engine power that emits an <see cref="PartEventType.EngineThrottle"/>.
@@ -2277,6 +2278,7 @@ namespace Parsek
             // The background recorder samples no held part: close an open hold here.
             CloseHeldPartAtStop("to-background");
             WritePendingModPoses();
+            FinishPartStateFlicker();
             FinishDeployLimits(double.NaN);
             FinishPaint(double.NaN);
 

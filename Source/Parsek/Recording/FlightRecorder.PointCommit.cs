@@ -36,18 +36,20 @@ namespace Parsek
         /// with a <c>currentTrackSection.frames.Add</c>. The flag records whether
         /// the sample was taken under time-warp / on-rails so the section-close
         /// sparse-sampling check can classify each gap. Reads warp state
-        /// defensively (TimeWarp may be absent under xUnit).
+        /// defensively (TimeWarp may be absent under xUnit). A packed ship counts as on
+        /// rails whatever the warp index says: the index reads 0 while warp still runs
+        /// down, with steps of many seconds.
         /// </summary>
-        private void AppendCurrentSectionFrameWarpFlag()
+        private void AppendCurrentSectionFrameWarpFlag(bool packed = false)
         {
-            sectionFrameWarpFlags.Add(isOnRails || IsRailsWarpActiveForDiagnostics());
+            sectionFrameWarpFlags.Add(isOnRails || packed || IsRailsWarpActiveForDiagnostics());
             if (trackSectionActive && currentTrackSection.frames != null
                 && currentTrackSection.frames.Count > 0)
             {
                 SectionWarpRuns.Append(
                     sectionWarpRuns,
                     currentTrackSection.frames[currentTrackSection.frames.Count - 1].ut,
-                    ReadEncodedFrameWarpRateForDiagnostics(isOnRails));
+                    ReadEncodedFrameWarpRateForDiagnostics(isOnRails || packed));
             }
         }
 
@@ -232,7 +234,7 @@ namespace Parsek
             if (trackSectionActive && currentTrackSection.frames != null)
             {
                 currentTrackSection.frames.Add(point);
-                AppendCurrentSectionFrameWarpFlag();
+                AppendCurrentSectionFrameWarpFlag(v.packed);
                 if (currentTrackSection.referenceFrame == ReferenceFrame.Relative
                     && bodyFixedPrimaryPoint.HasValue)
                 {
@@ -252,21 +254,58 @@ namespace Parsek
             if (hasVessel)
                 RefreshBackupSnapshot(v, "periodic");
 
-            // Update diagnostics growth rate
-            if (DiagnosticsState.hasActiveGrowthRate)
-            {
-                double startUT = Recording.Count > 0 ? Recording[0].ut : point.ut;
-                DiagnosticsState.activeGrowthRate = ComputeGrowthRate(
-                    DiagnosticsState.activeGrowthRate,
-                    Recording.Count, PartEvents.Count, startUT, point.ut,
-                    DiagnosticsState.avgBytesPerPoint);
-            }
+            UpdateGrowthRate(point.ut);
 
             if (Recording.Count % 10 == 0)
             {
                 ParsekLog.VerboseRateLimited("Recorder", "recorded-point",
                     $"Recorded point #{Recording.Count}: {point}", 5.0);
             }
+        }
+
+        /// <summary>
+        /// The next sample of a ship standing on rails (<see cref="StandingShip"/>): moves the last
+        /// point of its stay on to it. False when the sample needs a point of its own. The stay's
+        /// two points must both be in the open Absolute section, and the last one, the sample to
+        /// move, must be the flat list's last too and an on-rails sample itself.
+        /// </summary>
+        internal bool TryMoveStandingPointOn(TrajectoryPoint point, double bodyRadius)
+        {
+            if (!trackSectionActive || currentTrackSection.referenceFrame != ReferenceFrame.Absolute) return false;
+            List<TrajectoryPoint> frames = currentTrackSection.frames;
+            if (frames == null || frames.Count < 2 || Recording.Count == 0
+                || sectionFrameWarpFlags.Count != frames.Count) return false;
+
+            int last = frames.Count - 1;
+            TrajectoryPoint standing = frames[last];
+            if (!sectionFrameWarpFlags[last]
+                || Recording[Recording.Count - 1].ut != standing.ut
+                || !StandingShip.CanMoveOn(frames[last - 1], standing, point, bodyRadius)) return false;
+
+            point.recordedGroundClearance = standing.recordedGroundClearance;
+            frames[last] = point;
+            Recording[Recording.Count - 1] = point;
+            lastRecordedUT = point.ut;
+            lastRecordedVelocity = point.velocity;
+            LastRecordedAltitude = point.altitude;
+            SectionWarpRuns.MoveLastOn(sectionWarpRuns, point.ut);
+            UpdateGrowthRate(point.ut);
+            ParsekLog.VerboseRateLimited("Recorder", "standing-on-rails",
+                $"Standing on rails: last point moved on to ut={point.ut.ToString("F2", CultureInfo.InvariantCulture)} " +
+                $"stayFrom={frames[last - 1].ut.ToString("F2", CultureInfo.InvariantCulture)} " +
+                $"points={Recording.Count.ToString(CultureInfo.InvariantCulture)}", 60.0);
+            return true;
+        }
+
+        /// <summary>The recording's growth in the diagnostics report, up to <paramref name="ut"/>.</summary>
+        private void UpdateGrowthRate(double ut)
+        {
+            if (!DiagnosticsState.hasActiveGrowthRate) return;
+            double startUT = Recording.Count > 0 ? Recording[0].ut : ut;
+            DiagnosticsState.activeGrowthRate = ComputeGrowthRate(
+                DiagnosticsState.activeGrowthRate,
+                Recording.Count, PartEvents.Count, startUT, ut,
+                DiagnosticsState.avgBytesPerPoint);
         }
 
         /// <summary>
@@ -312,7 +351,8 @@ namespace Parsek
 
         private void CommitRecordedPointWithoutVessel(
             TrajectoryPoint point,
-            TrajectoryPoint? bodyFixedPrimaryPoint = null)
+            TrajectoryPoint? bodyFixedPrimaryPoint = null,
+            bool packed = false)
         {
             if (ShouldSuppressReFlyPostLoadTrajectoryWrite(point.ut, "commit-recorded-point-without-vessel"))
                 return;
@@ -345,7 +385,7 @@ namespace Parsek
             if (trackSectionActive && currentTrackSection.frames != null)
             {
                 currentTrackSection.frames.Add(point);
-                AppendCurrentSectionFrameWarpFlag();
+                AppendCurrentSectionFrameWarpFlag(packed);
                 if (currentTrackSection.referenceFrame == ReferenceFrame.Relative
                     && bodyFixedPrimaryPoint.HasValue)
                 {
@@ -356,14 +396,7 @@ namespace Parsek
                 UpdateTrackSectionAltitude((float)point.altitude);
             }
 
-            if (DiagnosticsState.hasActiveGrowthRate)
-            {
-                double startUT = Recording.Count > 0 ? Recording[0].ut : point.ut;
-                DiagnosticsState.activeGrowthRate = ComputeGrowthRate(
-                    DiagnosticsState.activeGrowthRate,
-                    Recording.Count, PartEvents.Count, startUT, point.ut,
-                    DiagnosticsState.avgBytesPerPoint);
-            }
+            UpdateGrowthRate(point.ut);
 
             if (Recording.Count % 10 == 0)
             {
@@ -701,6 +734,7 @@ namespace Parsek
             // Trim PartEvents after newUT
             int oldPartEvents = PartEvents.Count;
             PartEvents.RemoveAll(e => e.ut >= newUT);
+            partStateFlicker.Clear();
 
             // Trim OrbitSegments that start after newUT
             int oldOrbitSegs = OrbitSegments.Count;
@@ -985,6 +1019,12 @@ namespace Parsek
         internal void CommitRecordedPointForTesting(TrajectoryPoint point)
         {
             CommitRecordedPoint(point, null);
+        }
+
+        /// <summary>Commits a sample of a packed ship (the flags the vessel path writes).</summary>
+        internal void CommitPackedPointForTesting(TrajectoryPoint point)
+        {
+            CommitRecordedPointWithoutVessel(point, null, packed: true);
         }
 
         internal void SeedBoundaryPointForTesting(TrajectoryPoint point)

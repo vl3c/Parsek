@@ -116,6 +116,11 @@ required = [
   "partaction applied button=inspect pid=110406740 part='MiniISRU' [^\\r\\n]*Lf\\+Ox:active=1",
   "committree committed=true",
   "MISSIONMARK label=mine2-committed-1-[0-9a-f]{32} ",
+  # THE HOUR ON RAILS COSTS NEXT TO NOTHING (todo WARP-STANDING-SHIP-POINT-PER-STEP). At 1000x a
+  # physics step is 20 s of game time: a point and a whole-ship snapshot per step was 180 of each,
+  # on top of the 45 s at 1x (a point at most every 3 s while the rover stands, a snapshot every 10 s).
+  "TrackSection closed: env=Surface[A-Za-z]+ ref=Absolute frames=(?:[0-9]{1,2}|1[0-4][0-9]) [^\\r\\n]*duration=3[0-9]{3}\\.[0-9]{2}s [^\\r\\n]*warpRuns=\\S*rails:[0-9]{1,2}(?![0-9])",
+  "Snapshot backup summary \\([^)\\r\\n]*\\): pid=110406740 backups=[0-9]{1,2} periodic=1?[0-9] ",
   "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
   # Both branches spawn the rover and read its tanks equal to the end snapshot.
   "MISSIONMARK label=mine2-warp-spawned-true-[0-9]+ ",
@@ -131,6 +136,7 @@ forbidden = [
   "Spawn ABANDONED",
   "Spawn FAILED",
   "uidCollisions=[1-9]",
+  "Snapshot backup summary [^\\r\\n]* periodic=(?:[2-9][0-9]|[0-9]{3,}) ",
 ]
 
 [runtime]
