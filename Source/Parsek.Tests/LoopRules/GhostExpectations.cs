@@ -332,7 +332,7 @@ namespace Parsek.Tests.LoopRules
                 to.WriteLine(line.End());
             }
             foreach ((Recording rec, Recording next) in Waits)
-                if (m.UT < next.StartUT - 1e-5 && Resting(m, rec, out GhostSampleLog.Line line, out string on, out Vector3d stands))
+                if (m.UT < next.StartUT - 1e-5 && Resting(m, rec, next, out GhostSampleLog.Line line, out string on, out Vector3d stands))
                 {
                     line.Put("next", next.RecordingId);
                     // Without the mark the game may put the real ship there instead of a ghost, unless the two are one mission.
@@ -343,7 +343,7 @@ namespace Parsek.Tests.LoopRules
                 }
             // Not asked for either: the game keeps no ghost whose orbit runs into the ground or the air.
             foreach ((Recording rec, double until) in Leaving)
-                if (m.UT < until - 1e-5 && Resting(m, rec, out GhostSampleLog.Line line, out string on, out Vector3d stands))
+                if (m.UT < until - 1e-5 && Resting(m, rec, null, out GhostSampleLog.Line line, out string on, out Vector3d stands))
                 {
                     line.Put("until", until, "F3").Put("real", 1);
                     Put(line, "", on, stands);
@@ -351,10 +351,10 @@ namespace Parsek.Tests.LoopRules
                 }
         }
 
-        private bool Resting(Moment m, Recording rec, out GhostSampleLog.Line line, out string on, out Vector3d stands)
+        private bool Resting(Moment m, Recording rec, Recording next, out GhostSampleLog.Line line, out string on, out Vector3d stands)
         {
             (line, on, stands) = (null, null, Vector3d.zero);
-            if (m.UT <= rec.EndUT + 1e-5 || !Rest(rec, m.UT, out on, out stands))
+            if (m.UT <= rec.EndUT + 1e-5 || !Rest(rec, next, m.UT, out on, out stands))
                 return false;
             line = new GhostSampleLog.Line("rest").Put("n", m.Frame).Put("ut", m.UT, "F6").Put("id", rec.RecordingId).Put("ends", rec.TerminalStateValue.ToString());
             return true;
@@ -398,7 +398,7 @@ namespace Parsek.Tests.LoopRules
         // Where a ship is after the end of its recording: on the ground where that ended, or on the orbit stored at its end, which the end
         // spawn would use. That is not always the last segment, and over weeks the two drift metres apart. Which one it is comes from the
         // product; where the ship is on it does not.
-        private bool Rest(Recording rec, double ut, out string body, out Vector3d at)
+        private bool Rest(Recording rec, Recording next, double ut, out string body, out Vector3d at)
         {
             if (rec.TerminalStateValue != TerminalState.Orbiting)
                 return Raw(rec, rec.EndUT, out body, out at, out _, out _);
@@ -408,7 +408,11 @@ namespace Parsek.Tests.LoopRules
                     && world.Has(chosen.bodyName) ? chosen : (OrbitSegment?)null;
             if (on == null)
                 return false;
-            (body, at) = (on.Value.bodyName, Ground(world, on.Value.bodyName, world.OrbitPos(on.Value, ut), ut));
+            Vector3d there = world.OrbitPos(on.Value, ut);
+            // As on an orbit inside a recording (Raw): the orbit is the way of the centre of mass, and the game draws the root part.
+            if (OrbitPointJoin.TryBuild(on.Value, new OrbitJoinRequest { Rec = rec, PastEnd = true, Next = next }, world.BridgeBodyOf, out OrbitPointJoin join) && join.Active)
+                there += OrbitPointJoin.ToFrame(join.OffsetAt(ut), there, world.OrbitVel(on.Value, ut));
+            (body, at) = (on.Value.bodyName, Ground(world, on.Value.bodyName, there, ut));
             return true;
         }
 
