@@ -1720,7 +1720,7 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ---
 
-## ~~VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE~~: a look at a base whose drill or ISRU is running is kept as a flight [FILED 2026-12-27 as the limit of VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE; switch segments, low; FIXED 2026-12-31, unit tests, MINE-15 owed]
+## ~~VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE~~: a look at a base whose drill or ISRU is running is kept as a flight [FILED 2026-12-27 as the limit of VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE; switch segments, low; FIXED 2026-12-31, unit tests, MINE-15 green `2026-12-31_0119`]
 
 - Cause: the recorders wrote one on / off pair per part, so on a part with several converters (a drill has three, an ISRU four) another one switched while one ran left no event. The no-change check could not tell, so a visit was always kept, and a resume in place in which one was switched could be dropped.
 - Fix: a new part event `ConvertersChanged` (59, `ConverterSet`) says which converters of a running part run when that changes, from both recorders, also when it happened while the ship was far away. The `ConverterActivated` a recording starts with carries the same number, so the check knows that the changes are recorded; a start event without it (an older build) is judged as before. Nothing on the replay changes.
