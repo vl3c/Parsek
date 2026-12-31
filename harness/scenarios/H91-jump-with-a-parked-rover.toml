@@ -8,7 +8,7 @@ id = "H91-jump-with-a-parked-rover"
 # marks a wheel's collider for the end of the frame, so the unpack took the marked one: no collider from
 # the next frame on, an exception on every physics step, no grip, and only physics warp left.
 #
-# THE HOST. `pad-runway-pair` with the rover on the pad in focus (pid 95298807, UT 25), parked and unrecorded.
+# THE HOST. `pad-runway-pair` with the rover on the runway in focus (pid 95298807, UT 25), parked and unrecorded.
 #
 # THE CELL, category `JumpWheels`: a forward jump of 120 s, 100 physics steps, then a rails warp and
 # 100 steps more. Every wheel has its collider after both, no wheel threw, and the warp went past 4x.
@@ -22,7 +22,7 @@ id = "H91-jump-with-a-parked-rover"
 # 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "On pad-runway-pair with the rover on the pad in focus: a time jump of 120 s leaves every wheel its collider and throws nothing, and rails warp is offered afterwards."
+description = "On pad-runway-pair with the rover on the runway in focus: a time jump of 120 s leaves every wheel its collider and throws nothing, and rails warp is offered afterwards."
 instanceProfile = "stock-minimal"
 tags = ["H91", "ingame-batch", "time-jump", "wheels", "kerbin", "sandbox"]
 
