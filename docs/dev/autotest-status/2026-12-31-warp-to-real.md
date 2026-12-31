@@ -13,7 +13,19 @@ about 90 m away: presets `spawn-control-target`, `spawn-control-loop`, `chain-ti
 replay is now listed with its reason and a greyed Warp. GUI-7 lost its disabled-button hover, because the
 button is no longer drawn without a ghost near.
 
+Older lanes re-flown for this, each green on its first attempt, on 64dd1dee unless named: RSC-1
+`2026-12-31_1400`, RSC-2 `2026-12-31_1353` (34bf1ab6), RSC-3 `2026-12-31_1402`, RSC-4 `2026-12-31_1404`,
+CI-9 `2026-12-31_1411`, H89 `2026-12-31_1416`. On the
+same commit in the second round: GUI-6 `2026-12-31_1407`, MINE-7 `2026-12-31_1409`, MINE-8 `2026-12-31_1413`,
+MINE-9 `2026-12-31_1418`, H82 `2026-12-31_1433`, VN-3 `2026-12-31_1435`, VN-4 `2026-12-31_1437`,
+CI-6 `2026-12-31_1443`, CI-8 `2026-12-31_1445`, GC-4 `2026-12-31_1447`, PP-155 `2026-12-31_1450`,
+MINE-13 `2026-12-31_1459`, H81 `2026-12-31_1509`.
+
+Red: SPW-11 `2026-12-31_1505`, `recordings.count 2 > max 1`. Everything it checks of Real Spawn Control
+matched. After the jump SAS steadied the player's ship with RCS for 2 seconds, and the watch that starts a
+recording at the player's first change took that for the player (todo WARP-STARTS-A-RECORDING-WITH-RCS-ON).
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RSC-5-warp-to-a-station-later-flights-use | operator by the calibration discipline (stock-minimal, `eva2-lko-crewed` plus `chain-station`) | AUTHORED 2026-12-31, first flight owed. Basic mode: the main window's button, one Ready row for the station, the placement jump to the end of the last flight that uses it, one spawn under the station's own pid beside the Kerbal X | D13 real-spawn-control |
-| RSC-6-warp-to-a-station-that-waits | operator by the calibration discipline (stock-minimal, `eva2-lko-crewed` plus `chain-station`) | AUTHORED 2026-12-31, first flight owed. The row of a ghost that waits on its last orbit (`waits=True`), the jump from that orbit to the end of its next flight, one spawn under the station's own pid beside the Kerbal X | D13 real-spawn-control |
+| RSC-5-warp-to-a-station-later-flights-use | operator by the calibration discipline (stock-minimal, `eva2-lko-crewed` plus `chain-station`) | **GREEN on the first flight** `2026-12-31_1347` (34bf1ab6) and again on the final code `2026-12-31_1421` (64dd1dee). Basic mode: the main window's button, one Ready row for the station, the placement jump to the end of the last flight that uses it, one spawn under the station's own pid beside the Kerbal X | D13 real-spawn-control |
+| RSC-6-warp-to-a-station-that-waits | operator by the calibration discipline (stock-minimal, `eva2-lko-crewed` plus `chain-station`) | **GREEN on the first flight** `2026-12-31_1358` (64dd1dee). The row of a ghost that waits on its last orbit (`waits=True`), the jump from that orbit to the end of its next flight, one spawn under the station's own pid beside the Kerbal X | D13 real-spawn-control |
