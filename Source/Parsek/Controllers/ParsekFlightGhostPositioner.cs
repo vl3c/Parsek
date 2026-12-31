@@ -493,9 +493,7 @@ namespace Parsek
             if (body == null || body.pqsController == null)
                 return true;
 
-            double latitude = body.GetLatitude(rawWorldPos);
-            double longitude = body.GetLongitude(rawWorldPos);
-            double rawAltitude = body.GetAltitude(rawWorldPos);
+            body.GetLatLonAlt(rawWorldPos, out double latitude, out double longitude, out double rawAltitude);
             double terrainHeight = body.TerrainAltitude(latitude, longitude, true);
 
             double minClearance = ParsekFlight.ImmediateLandedGhostClearanceFallbackMeters;

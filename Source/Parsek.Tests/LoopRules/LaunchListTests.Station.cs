@@ -214,6 +214,7 @@ namespace Parsek.Tests.LoopRules
             Drawn drawn = FlyBeside(fixture);
             WriteWhatIsSaid();
             Assert.True(drawn.Worst <= Within(fixture) && drawn.WorstOnMap <= WithinOnMap(fixture) && drawn.WorstFading < 500.0, drawn.Worst + " m: " + drawn.Where);
+            Assert.True(drawn.WorstHull <= HullWithin, drawn.WorstHull + " m between the hulls: " + drawn.WhereHull);
             Assert.True(drawn.Places >= DrawnLaunches * DrawnDates / 2, "only " + drawn.Places + " places compared");
             Assert.Contains(rows[0].LoopWays.SelectMany(w => w.Ships).SelectMany(s => s.Besides), b => b.RecordingId != null && b.Places.Count + b.Along.Count > 0);
         }

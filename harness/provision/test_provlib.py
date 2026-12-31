@@ -356,7 +356,8 @@ class PartPackProfileTests(unittest.TestCase):
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
     (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69, and USI-KONSTRUCTION-AND-MKS, PP-147), modded-raidernick (todo
     STERLING-AND-SMALL-PACKS, PP-82 to PP-85), modded-starship
-    (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122), modded-kiu (todo KIU-PACK-SUPPORT, PP-144 to PP-146) and modded-paint
+    (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122), modded-kiu (todo KIU-PACK-SUPPORT, PP-144 to PP-146),
+    modded-wheels (todo KSPWHEEL-PACKS, PP-181 to PP-184) and modded-paint
     (todo TEXTURES-UNLIMITED-SUPPORT, PP-142, PP-143, PP-157 and PP-158) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
@@ -386,6 +387,9 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-starship": ["starshiplaunchexpansion", "starshipexpansion",
                             "kspcommunitypartmodules", "communityresourcepack", "shabby", None],
         "modded-kiu": ["realchute", "kiupack", None],
+        "modded-wheels": ["kspwheel", "retractableliftingsurface", "bdanimationmodules", "firespitter",
+                          "b9proceduralwings", "kspcommunitypartmodules", "deployableengines", "rekt",
+                          "recycledparts", "retrofuture", "plana", "crittercrawler", None],
         "modded-paint": ["texturesunlimited", "restockrecolour", "proceduralparts", "proceduralfairings",
                          "b9proceduralwings", "routils", "serializationfix", "decouplershroud", None],
         "modded-pbr": ["shabby", "deferred", "resurfaced", "restockpbr"],
@@ -405,10 +409,13 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-usi": {"000_USITools", "Firespitter", "CommunityResourcePack",
                        "CommunityCategoryKit", "UmbraSpaceIndustries/USICore", "KSPWheel",
                        "000_TexturesUnlimited", "AnimatedDecouplers"},
-        "modded-raidernick": {"BahaSP", "000_TexturesUnlimited", "FASA"},
+        "modded-raidernick": {"BahaSP/Plugins/BDAnimationModules.dll", "BahaSP/Plugins/RNModules.dll", "000_TexturesUnlimited", "FASA"},
         "modded-starship": {"StarshipLaunchExpansion", "StarshipExpansionProject",
                             "KSPCommunityPartModules", "CommunityResourcePack", "Shabby"},
         "modded-kiu": {"RealChute"},
+        "modded-wheels": {"KSPWheel", "RetractableLiftingSurface", "BahaSP/Plugins/BDAnimationModules.dll",
+                          "BahaSP/Plugins/CritterCrawler.dll", "Firespitter", "B9_Aerospace_ProceduralWings",
+                          "KSPCommunityPartModules", "DeployableEngines", "SHED/REKT", "SpaceTuxIndustries"},
         "modded-paint": {"000_TexturesUnlimited", "TURD/TU_Restock", "ROUtils", "000_SerializationFix",
                          "SpaceTuxLibrary"},
         "modded-pbr": {"Shabby", "zzz_Deferred", "Resurfaced", "Technicolor/Plugins/Technicolor.dll",
@@ -1062,15 +1069,15 @@ class ModdedCryoProfileTests(unittest.TestCase):
 
 class ModdedWildBlueProfileTests(unittest.TestCase):
     """modded-wildblue (todos WILD-BLUE-LAB-SCIENCE-TWICE and WILD-BLUE-LOOKS-ON-REPLAYS) is
-    stock-minimal plus EXACTLY MOLE, Pathfinder and Mk-33."""
+    stock-minimal plus EXACTLY MOLE, Pathfinder, Mk-33 and Decals."""
 
-    def test_it_adds_exactly_the_three_mods_to_stock_minimal(self):
+    def test_it_adds_exactly_the_four_mods_to_stock_minimal(self):
         loaded = []
         for name in ("stock-minimal.toml", "modded-wildblue.toml"):
             with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
                 loaded.append(tomllib.load(fh))
         sm, mw = loaded
-        self.assertEqual(["mole", "pathfinder", "mk33"], [o.get("pin") for o in mw["optionalMods"]])
+        self.assertEqual(["mole", "pathfinder", "mk33", "decals"], [o.get("pin") for o in mw["optionalMods"]])
         self.assertTrue(all(o["required"] for o in mw["optionalMods"]))
         self.assertEqual("modded-wildblue", mw["name"])
         self.assertEqual("automation/modded-wildblue", mw["instanceDir"])

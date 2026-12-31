@@ -62,6 +62,25 @@ namespace Parsek.Tests
                     true, 100u, false, false, originalPid: 100u, newPid: 0u));
         }
 
+        // Todo SHIPS-LOST-UNPROVEN-SHAPES: a dock of the watched ship starts its recording too.
+        [Theory]
+        [InlineData(true, 100u, false, false, 100u, 200u, false, "Start")]                 // absorbed
+        [InlineData(true, 200u, false, false, 100u, 200u, false, "Start")]                 // absorbs
+        [InlineData(false, 0u, false, false, 100u, 200u, false, "NoWatch")]
+        [InlineData(true, 100u, true, false, 100u, 200u, false, "RecorderBound")]
+        [InlineData(true, 100u, false, true, 100u, 200u, false, "RecorderBound")]
+        [InlineData(true, 300u, false, false, 100u, 200u, false, "NotWatchedVessel")]
+        [InlineData(true, 100u, false, false, 100u, 100u, false, "NotWatchedVessel")]
+        [InlineData(true, 100u, false, false, 100u, 0u, false, "NotWatchedVessel")]
+        [InlineData(true, 100u, false, false, 0u, 100u, false, "NotWatchedVessel")]
+        [InlineData(true, 100u, false, false, 100u, 200u, true, "BackgroundRecorderOwns")]
+        public void DockOfTheWatchedVessel_StartsItsRecording(
+            bool armed, uint watched, bool recorder, bool split, uint from, uint to, bool tracked, string expected)
+        {
+            Assert.Equal(expected, ParsekFlightPostSwitchAutoRecord.EvaluatePostSwitchDock(
+                armed, watched, recorder, split, from, to, tracked).ToString());
+        }
+
         [Fact]
         public void NotRecordingUndock_RoutesToTheWatchBeforeIgnoring()
         {
@@ -77,10 +96,46 @@ namespace Parsek.Tests
         {
             string body = MethodBody("ParsekFlightPostSwitchAutoRecord.cs", "void OnPostSwitchAutoRecordPhysicsFrame(Vessel v)");
             int start = body.IndexOf("PostSwitchAutoRecordTrigger.StructuralSplit, currentUT)", StringComparison.Ordinal);
-            int feed = body.IndexOf("FeedPostSwitchStructuralSplits(splits,", StringComparison.Ordinal);
             int baseline = body.IndexOf("if (!state.BaselineCaptured)", StringComparison.Ordinal);
-            Assert.True(start >= 0 && feed > start && baseline > feed,
-                "a captured separation must start the recording (before the baseline / settle gates) and then be fed");
+            Assert.True(start >= 0 && baseline > start,
+                "a captured separation must start the recording before the baseline / settle gates");
+            Assert.Contains("StartWithCapturedSplits(v, state, ParsekFlight.PostSwitchAutoRecordTrigger.StructuralSplit", body);
+
+            string shared = MethodBody("ParsekFlightPostSwitchAutoRecord.cs", "bool StartWithCapturedSplits(");
+            int copied = shared.IndexOf("(state.PendingStructuralSplits)", StringComparison.Ordinal);
+            int started = shared.IndexOf("if (TryStartPostSwitchAutoRecord(", StringComparison.Ordinal);
+            int fed = shared.IndexOf("FeedPostSwitchStructuralSplits(splits,", StringComparison.Ordinal);
+            Assert.True(copied >= 0 && started > copied && fed > started,
+                "the separations are taken off the watch, the recording starts, then they are fed");
+        }
+
+        // A ship that left the watched one in the frame of the dock, or earlier under physics warp.
+        // catches: the dock's recorder start disarms the watch, and what it held is lost.
+        [Fact]
+        public void DockStart_FeedsTheCapturedSeparationsToo()
+        {
+            string body = MethodBody("ParsekFlightPostSwitchAutoRecord.cs", "bool TryStartAtDockOfWatchedVessel(Vessel from, Vessel to)");
+            int drop = body.IndexOf("DropSplitOfDockPartner(state.PendingStructuralSplits, partnerPid)", StringComparison.Ordinal);
+            int start = body.IndexOf("return StartWithCapturedSplits(", StringComparison.Ordinal);
+            Assert.True(drop >= 0 && start > drop, "the dock partner is taken out before the separations are fed");
+            Assert.DoesNotContain("TryStartPostSwitchAutoRecord(", body);
+        }
+
+        // Undock, then dock back to the same ship under physics warp.
+        // catches: the joined ship, which keeps the partner's pid, gets a second recording.
+        [Fact]
+        public void DockPartner_IsTakenOutOfTheCapturedSeparations()
+        {
+            var splits = new List<ParsekFlight.PostSwitchStructuralSplit>
+            {
+                new ParsekFlight.PostSwitchStructuralSplit { ChildPid = 20u },
+                new ParsekFlight.PostSwitchStructuralSplit { ChildPid = 30u },
+            };
+            Assert.Equal(0, ParsekFlightPostSwitchAutoRecord.DropSplitOfDockPartner(null, 20u));
+            Assert.Equal(0, ParsekFlightPostSwitchAutoRecord.DropSplitOfDockPartner(splits, 0u));
+            Assert.Equal(0, ParsekFlightPostSwitchAutoRecord.DropSplitOfDockPartner(splits, 40u));
+            Assert.Equal(1, ParsekFlightPostSwitchAutoRecord.DropSplitOfDockPartner(splits, 20u));
+            Assert.Equal(30u, Assert.Single(splits).ChildPid);
         }
 
         [Fact]
@@ -119,6 +174,85 @@ namespace Parsek.Tests
                 ParsekFlightPostSwitchAutoRecord.StepClockJump(true, 400, 900, jumpStillSettling: false));
             Assert.Equal(ParsekFlightPostSwitchAutoRecord.ClockJumpStep.None,
                 ParsekFlightPostSwitchAutoRecord.StepClockJump(false, none, 400, jumpStillSettling: false));
+        }
+
+        // ---- SAS steadying the ship after a jump (todo WARP-STARTS-A-RECORDING-WITH-RCS-ON) ----
+
+        // catches: SAS's own firing after a jump read as the player flying; the player's first push
+        // ignored; a pause between two SAS pulses read as the end.
+        [Fact]
+        public void SteadyingAfterAJump_LastsWhileSasFires_AndEndsWhenThePlayerSteers()
+        {
+            Assert.Equal(446.5, ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(446.5, 442.0, false, true));
+            Assert.Equal(446.5, ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(446.5, 446.5, false, false));
+            Assert.Equal(447.2, ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(446.5, 446.2, false, true), 6);
+            Assert.True(double.IsNaN(ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(446.5, 446.6, false, false)));
+            Assert.True(double.IsNaN(ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(446.5, 442.0, true, true)));
+            Assert.True(double.IsNaN(ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(double.NaN, 442.0, false, true)));
+        }
+
+        // catches: a jetpack push or a hop off the ground right after a jump taken for SAS's work.
+        [Fact]
+        public void SteadyingAfterAJump_IsOnlyForAShipOffTheGroundThatNoFlightFollows()
+        {
+            Assert.True(ParsekFlightPostSwitchAutoRecord.CanSasSteadyAfterJump(false, false, false));
+            Assert.False(ParsekFlightPostSwitchAutoRecord.CanSasSteadyAfterJump(true, false, false));
+            Assert.False(ParsekFlightPostSwitchAutoRecord.CanSasSteadyAfterJump(false, true, false));
+            Assert.False(ParsekFlightPostSwitchAutoRecord.CanSasSteadyAfterJump(false, false, true));
+        }
+
+        [Theory]
+        [InlineData(0f, 0f, 0f, 0f, false)]
+        [InlineData(0.005f, 0f, -0.005f, 0f, false)]
+        [InlineData(0f, 0f, -1f, 0f, true)]
+        [InlineData(0.2f, 0f, 0f, 0f, true)]
+        [InlineData(0f, 0f, 0f, 0.5f, true)]
+        public void TranslationCommand_IsAPushOrAnOpenThrottle(float x, float y, float z, float throttle, bool expected)
+            => Assert.Equal(expected, ParsekFlightPostSwitchAutoRecord.IsTranslationCommand(x, y, z, throttle));
+
+        // catches: the monopropellant SAS burned starting the recording a moment later as a resource
+        // change; a pickup or another resource hidden with it.
+        [Fact]
+        public void SteadyingAfterAJump_TakesOnlyTheBurnedPropellantIntoTheBaseline()
+        {
+            var baseline = new Dictionary<string, ResourceAmount>
+            {
+                ["MonoPropellant"] = new ResourceAmount { amount = 230, maxAmount = 750 },
+                ["LiquidFuel"] = new ResourceAmount { amount = 100, maxAmount = 100 },
+                ["Oxidizer"] = new ResourceAmount { amount = 50, maxAmount = 100 },
+            };
+            var current = new Dictionary<string, ResourceAmount>
+            {
+                ["MonoPropellant"] = new ResourceAmount { amount = 229.75, maxAmount = 750 },
+                ["LiquidFuel"] = new ResourceAmount { amount = 90, maxAmount = 100 },
+                ["Oxidizer"] = new ResourceAmount { amount = 60, maxAmount = 100 },
+            };
+            ParsekFlightPostSwitchAutoRecord.TakeBurnedRcsPropellant(
+                baseline, current, new[] { "MonoPropellant", "Oxidizer", "XenonGas" });
+            Assert.Equal(229.75, baseline["MonoPropellant"].amount);
+            Assert.Equal(100, baseline["LiquidFuel"].amount);
+            Assert.Equal(50, baseline["Oxidizer"].amount);
+            Assert.False(baseline.ContainsKey("XenonGas"));
+            ParsekFlightPostSwitchAutoRecord.TakeBurnedRcsPropellant(null, current, new[] { "MonoPropellant" });
+        }
+
+        // catches: the steadying not asked, asked for a ship the flight already follows, or its
+        // thruster picture left behind, so the last pulse's stop starts the recording.
+        [Fact]
+        public void SteadyingAfterAJump_IsWired()
+        {
+            const string file = "ParsekFlightPostSwitchAutoRecord.cs";
+            Assert.Contains("!steadying && EvaluatePostSwitchRcsActivity(",
+                MethodBody(file, "PostSwitchAutoRecordTrigger EvaluatePostSwitchAutoRecordTrigger("));
+            string frame = MethodBody(file, "void OnPostSwitchAutoRecordPhysicsFrame(Vessel v)");
+            Assert.Contains("state.JumpSteadyingUntilUt = CanSasSteadyAfterJump(", frame);
+            Assert.True(frame.IndexOf("TakeSteeringPicture(state, v)", StringComparison.Ordinal) > 0);
+            string step = MethodBody(file, "bool StepJumpSteadying(");
+            Assert.Contains("state.ActiveRcsKeys.Clear();", step);
+            Assert.Contains("state.RcsFrameCountMap.Clear();", step);
+            int burned = MethodBody(file, "void EvaluatePostSwitchManifestChanges(").IndexOf("TakeBurnedRcsPropellant(", StringComparison.Ordinal);
+            int delta = MethodBody(file, "void EvaluatePostSwitchManifestChanges(").IndexOf("ComputeResourceDelta(", StringComparison.Ordinal);
+            Assert.True(burned > 0 && delta > burned);
         }
 
         [Fact]

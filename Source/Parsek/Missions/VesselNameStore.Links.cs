@@ -68,6 +68,7 @@ namespace Parsek
         {
             VesselLaunchIdentity.GuidLinkRule = GuidContinuesIdentity;
             VesselLaunchIdentity.JoinedGuidsRule = GuidsJoinedToIdentity;
+            VesselLaunchIdentity.InstallPutBackGuidRule(PutBackGuidOf);
             return true;
         }
 
@@ -109,6 +110,16 @@ namespace Parsek
             }
             return false;
         }
+
+        /// <summary>
+        /// The guid <paramref name="guid"/>'s own row continues when a Parsek spawn or the flight
+        /// that took the spawned ship on wrote it (<see cref="VesselIdentityLinkKind.Spawn"/>,
+        /// <see cref="VesselIdentityLinkKind.Resume"/>); null for an undock's row or no row.
+        /// </summary>
+        internal static string PutBackGuidOf(string guid)
+            => TryGetLink(guid, out VesselIdentityLink link) && link.Kind != VesselIdentityLinkKind.UndockReturn
+                ? link.ToGuid
+                : null;
 
         /// <summary>
         /// Every guid joined to <paramref name="guid"/> through the link rows, either direction:

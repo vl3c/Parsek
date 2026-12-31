@@ -1815,6 +1815,7 @@ namespace Parsek
             mapLoopUnits = null;
             ghostIconDrivePropagation.Clear();
             ClearPolylineOwningStampsForTesting();
+            GhostHullMarker.Clear();
             vesselsByChainPid.Clear();
             vesselsByRecordingIndex.Clear();
             ClearOverlapCopies();
@@ -2130,6 +2131,7 @@ namespace Parsek
             ghostOrbitAimedClock.Clear();
             ghostOrbitLiveClockEpoch.Clear();
             ghostIconDrivePropagation.Clear();
+            GhostHullMarker.Clear();
             vesselsByChainPid.Clear();
             vesselsByRecordingIndex.Clear();
             ClearOverlapCopies();

@@ -47,6 +47,18 @@ namespace Parsek
         /// </summary>
         internal static Func<string, List<string>> JoinedGuidsRule;
 
+        /// <summary>
+        /// The launch guid of the recording a put-back ship's own link row names (a Parsek spawn,
+        /// or that ship flown on), or null. Installed beside <see cref="GuidLinkRule"/>
+        /// (<see cref="InstallPutBackGuidRule"/>); read through <see cref="PutBackFromGuid"/>.
+        /// </summary>
+        private static Func<string, string> putBackGuidRule;
+
+        internal static void InstallPutBackGuidRule(Func<string, string> rule)
+        {
+            putBackGuidRule = rule;
+        }
+
         private static int linkRowsVersion;
         private static int linkRowCount;
 
@@ -80,6 +92,21 @@ namespace Parsek
                 return null;
             Func<string, List<string>> rule = JoinedGuidsRule;
             return rule == null ? null : rule(guid);
+        }
+
+        /// <summary>
+        /// The recorded launch guid of the ship <paramref name="liveGuid"/> was put back for, or
+        /// null when that vessel is no ship Parsek put back. One step only, by the row the spawn
+        /// (or the flight that took the put-back ship on) wrote: what the recording's spawn pid
+        /// says while it is known. An undock's row is not read, since a ship that left a dock
+        /// belongs to the flight that undocked it.
+        /// </summary>
+        internal static string PutBackFromGuid(string liveGuid)
+        {
+            if (linkRowCount == 0 || KnownGuidOrNull(liveGuid) == null)
+                return null;
+            Func<string, string> rule = putBackGuidRule;
+            return rule == null ? null : KnownGuidOrNull(rule(liveGuid));
         }
 
         /// <summary>
@@ -466,6 +493,36 @@ namespace Parsek
             => rec != null && livePid != 0
                 && (IsGenuineSpawnPidMatch(rec, livePid)
                     || GuidsPositivelySameIdentity(liveGuid, rec.RecordedVesselGuid));
+
+        /// <summary>
+        /// Is the live vessel the ship Parsek put back at the end of <paramref name="rec"/>'s flight:
+        /// by its spawn pid, or once a rewind cleared that, by the link row the spawn left
+        /// (<see cref="PutBackFromGuid"/>, passed in as <paramref name="putBackFromGuid"/> so a
+        /// caller asks once per vessel). The recording's own launch is not asked here.
+        /// </summary>
+        internal static bool LiveVesselIsPutBackShipOf(Recording rec, uint livePid, string putBackFromGuid)
+            => rec != null && livePid != 0
+                && (IsGenuineSpawnPidMatch(rec, livePid)
+                    || (putBackFromGuid != null && string.Equals(
+                        NormalizeGuid(rec.RecordedVesselGuid), putBackFromGuid, StringComparison.OrdinalIgnoreCase)));
+
+        /// <summary>
+        /// Is a held ship (<paramref name="heldPid"/>, <paramref name="heldGuid"/>) the ship of a
+        /// recording, for the question which of their two ghosts is drawn: the recorded pid with
+        /// guids that do not conclusively differ (link rows read), or the ship Parsek put back for
+        /// that recording, which has another pid (<see cref="PutBackFromGuid"/>).
+        /// </summary>
+        internal static bool HeldShipIsRecordedShip(
+            uint recordedPid, string recordedGuid, uint heldPid, string heldGuid)
+        {
+            if (heldPid == 0)
+                return false;
+            if (recordedPid == heldPid && !GuidsConclusivelyDifferAllowingLinks(recordedGuid, heldGuid))
+                return true;
+            string putBackFrom = PutBackFromGuid(heldGuid);
+            return putBackFrom != null
+                && string.Equals(NormalizeGuid(recordedGuid), putBackFrom, StringComparison.OrdinalIgnoreCase);
+        }
 
         /// <summary>
         /// True when a candidate vessel is the SAME launch as a recording — its recorded SOURCE

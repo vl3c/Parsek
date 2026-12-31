@@ -598,9 +598,9 @@ namespace Parsek
             Transform cameraPivot = ReadCameraPivotUnder(entry.ghost.transform);
             Quaternion cameraPivotRotation = cameraPivot != null ? cameraPivot.rotation : Quaternion.identity;
 
-            entry.ghost.transform.position = targetPosition + entry.seamCarryOffset;
             entry.ghost.transform.rotation =
-                positioner.ResolveFinalAttitude(entry, targetPosition, targetRotation);
+                positioner.ResolveFinalAttitude(entry, targetPosition, targetRotation, out Vector3 massShift);
+            entry.ghost.transform.position = targetPosition + entry.seamCarryOffset + massShift;
 
             if (cameraPivot != null)
             {
@@ -788,8 +788,7 @@ namespace Parsek
                     && alt > DistanceThresholds.GhostFlight.ResolveTerrainClampCeiling(
                         OrbitClearance.ResolveMaxTerrainAltitude(body))) continue;
 
-                double lat = body.GetLatitude(pos);
-                double lon = body.GetLongitude(pos);
+                body.GetLatLonAlt(pos, out double lat, out double lon, out _);
                 double terrainHeight = body.TerrainAltitude(lat, lon, true);
 
                 // Outside the physics bubble, the rendered terrain mesh uses lower
@@ -2674,7 +2673,7 @@ namespace Parsek
             void Offer(ChainClaimedVessel claim)
             {
                 var info = host.vesselGhoster.GetGhostedInfo(claim.Pid);
-                if (info != null)
+                if (info != null && !HeldCopyIsOfAnotherLaunch(claim))
                     GhostCommNetDerivation.AddHeldShip(candidates, claim, info.snapshot, info.vesselName, currentUT);
             }
             if (host.activeGhostChains != null)
@@ -2689,6 +2688,7 @@ namespace Parsek
             }
             foreach (var kv in host.reFlyInvokeHolds)
                 Offer(kv.Value);
+            OfferSiblingHoldsToCommNet(candidates, currentUT);
         }
 
         /// <summary>
@@ -3706,6 +3706,7 @@ namespace Parsek
                 && host.reFlyInvokeHolds.Count == 0
                 && (host.activeGhostChains == null || host.activeGhostChains.Count == 0 || host.vesselGhoster == null))
             {
+                UpdateSiblingHoldGhosts(currentUT);
                 UpdateFlightMapOfHeldShips(currentUT);
                 return;
             }
@@ -3725,7 +3726,8 @@ namespace Parsek
                         if (claim.Pid == 0 || claimedVesselHoldDesiredScratch.ContainsKey(claim.Pid))
                             continue;
                         var info = host.vesselGhoster.GetGhostedInfo(claim.Pid);
-                        if (info == null || info.snapshot == null || currentUT >= claim.FirstClaimUT)
+                        if (info == null || info.snapshot == null || currentUT >= claim.FirstClaimUT
+                            || HeldCopyIsOfAnotherLaunch(claim))
                             continue;
                         if (ers == null) ers = EffectiveState.ComputeERS();
                         string reason = ClaimedVesselHoldGhost.DecideHideReason(
@@ -3766,12 +3768,14 @@ namespace Parsek
                 ParsekFlight.ClaimedVesselHoldGhostState s;
                 if (!claimedVesselHoldGhosts.TryGetValue(kv.Key, out s))
                 {
-                    s = CaptureClaimedVesselHoldGhost(kv.Value.Key, kv.Value.Value, currentUT);
+                    var info = host.vesselGhoster.GetGhostedInfo(kv.Key);
+                    s = CaptureClaimedVesselHoldGhost(kv.Value.Key, kv.Value.Value, info.vesselName, info.snapshot, currentUT);
                     claimedVesselHoldGhosts[kv.Key] = s;
                 }
                 PositionClaimedVesselHoldGhost(s, currentUT);
             }
             claimedVesselHoldDesiredScratch.Clear();
+            UpdateSiblingHoldGhosts(currentUT);
             UpdateFlightMapOfHeldShips(currentUT);
         }
 
@@ -3815,6 +3819,9 @@ namespace Parsek
             foreach (var kv in claimedVesselHoldGhosts)
                 if (kv.Value.mapHold != null)
                     heldShipsOnMapScratch.Add(kv.Value.mapHold);
+            foreach (var kv in siblingHoldGhosts)
+                if (kv.Value.mapHold != null)
+                    heldShipsOnMapScratch.Add(kv.Value.mapHold);
             heldShipsOnMapUT = currentUT;
             if (heldShipDrawnOnMap == null)
                 heldShipDrawnOnMap = (pid, guid) => GhostMapPresence.HasRecordingMapVesselOfShip(pid, guid)
@@ -3830,21 +3837,22 @@ namespace Parsek
         /// </summary>
         internal bool ShowsHeldShipOfChainOnMap(GhostChain chain, double currentUT)
         {
-            if (chain == null || claimedVesselHoldGhosts.Count == 0)
+            if (chain == null || (claimedVesselHoldGhosts.Count == 0 && siblingHoldGhosts.Count == 0))
                 return false;
-            if (ShowsHeldShipOnMap(chain.OriginalVesselPid))
+            if (ShowsHeldShipOnMap(chain.OriginalVesselPid, chain.LaunchGuid))
                 return true;
             if (currentUT >= chain.GhostStartUT || chain.ClaimedVessels == null)
                 return false;
             for (int i = 0; i < chain.ClaimedVessels.Count; i++)
-                if (ShowsHeldShipOnMap(chain.ClaimedVessels[i].Pid))
+                if (ShowsHeldShipOnMap(chain.ClaimedVessels[i].Pid, chain.ClaimedVessels[i].LaunchGuid))
                     return true;
             return false;
         }
 
-        private bool ShowsHeldShipOnMap(uint pid)
+        private bool ShowsHeldShipOnMap(uint pid, string launchGuid)
         {
-            return pid != 0 && claimedVesselHoldGhosts.ContainsKey(pid) && !GhostMapPresence.IsHeldShipRefused(pid);
+            return pid != 0 && ((claimedVesselHoldGhosts.ContainsKey(pid) && !GhostMapPresence.IsHeldShipRefused(pid))
+                || SiblingHoldDraws(pid, launchGuid));
         }
 
         private void ReleaseClaimedVesselHoldGhosts(double currentUT)
@@ -3897,13 +3905,15 @@ namespace Parsek
             return "chain-inactive";
         }
 
-        /// <summary>Does a hold's stand-in ghost draw the ship of this pid and launch now?</summary>
-        internal bool HoldGhostDraws(uint pid, string recordedGuid)
+        /// <summary>Does a hold's stand-in ghost draw the ship of this recording now, itself or as Parsek put it back?</summary>
+        internal bool HoldGhostDraws(Recording rec)
         {
-            return pid != 0 && claimedVesselHoldGhosts.TryGetValue(pid, out ParsekFlight.ClaimedVesselHoldGhostState s)
-                && !s.buildFailed
-                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(recordedGuid,
-                    host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
+            foreach (KeyValuePair<uint, ParsekFlight.ClaimedVesselHoldGhostState> kv in claimedVesselHoldGhosts)
+                if (!kv.Value.buildFailed && VesselLaunchIdentity.HeldShipIsRecordedShip(
+                        rec.VesselPersistentId, rec.RecordedVesselGuid, kv.Key,
+                        host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(kv.Key) : null))
+                    return true;
+            return SiblingHoldDraws(rec);
         }
 
         /// <summary>Does a ghost of the held ship's own recording draw it, inside its window or kept past its end?</summary>
@@ -3976,7 +3986,7 @@ namespace Parsek
         /// <summary>Destroys every hold ghost (scene teardown, chain reset).</summary>
         internal void ClearClaimedVesselHoldGhosts(string reason)
         {
-            if (claimedVesselHoldGhosts.Count == 0)
+            if (claimedVesselHoldGhosts.Count == 0 && siblingHoldGhosts.Count == 0)
                 return;
             double ut = 0.0;
             try { ut = Planetarium.GetUniversalTime(); }
@@ -3984,23 +3994,23 @@ namespace Parsek
             foreach (var kvp in claimedVesselHoldGhosts)
                 DestroyClaimedVesselHoldGhost(kvp.Value, reason, ut);
             claimedVesselHoldGhosts.Clear();
+            ClearSiblingHoldGhosts(reason, ut);
         }
 
         private ParsekFlight.ClaimedVesselHoldGhostState CaptureClaimedVesselHoldGhost(
-            GhostChain chain, ChainClaimedVessel claim, double currentUT)
+            GhostChain chain, ChainClaimedVessel claim, string vesselName, ConfigNode snapshot, double currentUT)
         {
-            var info = host.vesselGhoster.GetGhostedInfo(claim.Pid);
             var s = new ParsekFlight.ClaimedVesselHoldGhostState
             {
                 pid = claim.Pid,
                 chainPid = chain != null ? chain.OriginalVesselPid : 0u,
-                vesselName = info.vesselName,
-                snapshot = info.snapshot,
+                vesselName = vesselName,
+                snapshot = snapshot,
                 shownSinceUT = currentUT,
             };
             ConfigNode rewindCopy = ClaimedVesselHoldGhost.TryGetRewindSaveVessel(claim.Pid, claim.LaunchGuid);
             s.fromRewindSave = rewindCopy != null;
-            s.visual = rewindCopy ?? info.snapshot;
+            s.visual = rewindCopy ?? snapshot;
             s.mapHold = new RewindVesselHold.Hold
             {
                 Entry = new ReFlyHoldEntry
@@ -4008,7 +4018,7 @@ namespace Parsek
                     Pid = claim.Pid, LaunchGuid = claim.LaunchGuid, FirstClaimUT = claim.FirstClaimUT,
                     Evidence = chain != null ? RewindVesselHold.EvidenceChain : "hold",
                 },
-                VesselName = info.vesselName,
+                VesselName = vesselName,
                 Snapshot = s.visual,
             };
 
@@ -4090,9 +4100,7 @@ namespace Parsek
                 if (double.IsNaN(pos.x) || double.IsNaN(pos.y) || double.IsNaN(pos.z)
                     || double.IsInfinity(pos.x) || double.IsInfinity(pos.y) || double.IsInfinity(pos.z))
                     return;
-                lat = s.body.GetLatitude(pos);
-                lon = s.body.GetLongitude(pos);
-                alt = s.body.GetAltitude(pos);
+                s.body.GetLatLonAlt(pos, out lat, out lon, out alt);
             }
             else
             {
@@ -4608,9 +4616,7 @@ namespace Parsek
             WatchedHoldGhost h = watchedHoldGhost;
             bool first = !h.HasPose;
             h.Body = body;
-            h.Lat = body.GetLatitude(pos);
-            h.Lon = body.GetLongitude(pos);
-            h.Alt = body.GetAltitude(pos);
+            body.GetLatLonAlt(pos, out h.Lat, out h.Lon, out h.Alt);
             h.SurfaceRelativeRotation = Quaternion.Inverse(body.bodyTransform.rotation) * ghost.transform.rotation;
             h.HasPose = true;
             if (first)
@@ -4820,9 +4826,7 @@ namespace Parsek
             if (body != null)
             {
                 Vector3d endPos = ghost.transform.position;
-                s.holdLat = body.GetLatitude(endPos);
-                s.holdLon = body.GetLongitude(endPos);
-                s.holdAlt = body.GetAltitude(endPos);
+                body.GetLatLonAlt(endPos, out s.holdLat, out s.holdLon, out s.holdAlt);
                 s.surfaceRelativeRotation =
                     Quaternion.Inverse(body.bodyTransform.rotation) * ghost.transform.rotation;
             }
@@ -4890,9 +4894,7 @@ namespace Parsek
                 if (double.IsNaN(pos.x) || double.IsNaN(pos.y) || double.IsNaN(pos.z)
                     || double.IsInfinity(pos.x) || double.IsInfinity(pos.y) || double.IsInfinity(pos.z))
                     return;
-                lat = s.body.GetLatitude(pos);
-                lon = s.body.GetLongitude(pos);
-                alt = s.body.GetAltitude(pos);
+                s.body.GetLatLonAlt(pos, out lat, out lon, out alt);
             }
             else
             {

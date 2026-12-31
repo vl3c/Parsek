@@ -100,14 +100,11 @@ namespace Parsek.Tests
         /// </summary>
         public static IEnumerable<object[]> EveryNewDisabledReason()
         {
-            yield return Row(ParsekUI.SpawnControlLauncherDisabledReason(0),
-                MainWindowBudget, "ParsekUI spawn-control launcher");
-
             // The greyed Real Spawn Control rows, at their longest realistic inputs: a
             // two-digit-year date and the longest destination clause.
             yield return Row(SpawnRowReason(distance: 999, speed: 0.5),
                 SpawnControlBudget, "Spawn row warp - too far");
-            yield return Row(SpawnRowReason(distance: 100, speed: 49.9),
+            yield return Row(SpawnRowReason(distance: 100, speed: 19.9),
                 SpawnControlBudget, "Spawn row warp - too fast");
             yield return Row(SpawnRowReason(distance: 100, speed: double.PositiveInfinity),
                 SpawnControlBudget, "Spawn row warp - speed not measured");
@@ -116,24 +113,28 @@ namespace Parsek.Tests
             yield return Row(SpawnRowReason(distance: 100, speed: 0.5, departureUT: 50,
                     kind: DepartureKind.Crash, body: "Kerbin"),
                 SpawnControlBudget, "Spawn row warp - leaving now");
+            foreach (NeverRealReason never in Enum.GetValues(typeof(NeverRealReason)))
+                if (never != NeverRealReason.None)
+                    yield return Row(SpawnControlPresentation.NeverRealReasonText(never),
+                        SpawnControlBudget, "Spawn row warp - never real: " + never);
+            yield return Row(ReadyMoveReason(MoveRefusal.Lands),
+                SpawnControlBudget, "Spawn row warp - Ready move lands");
             // The Leaves move gates (design-realspawn-time-jump-move.md 4.3).
             yield return Row(LeavesMoveReason(MoveRefusal.Atmosphere),
                 SpawnControlBudget, "Spawn row warp - move inside the atmosphere");
             yield return Row(LeavesMoveReason(MoveRefusal.BodyChange),
                 SpawnControlBudget, "Spawn row warp - move body change");
-            yield return Row(LeavesMoveReason(MoveRefusal.Burns),
-                SpawnControlBudget, "Spawn row warp - move burns");
             yield return Row(LeavesMoveReason(MoveRefusal.Degenerate),
                 SpawnControlBudget, "Spawn row warp - move no orbit to follow");
             yield return Row(LeavesMoveReason(MoveRefusal.DestinationTaken),
                 SpawnControlBudget, "Spawn row warp - move destination taken");
             // The same gates on a Ready row (plan Step 2).
-            yield return Row(ReadyMoveReason(MoveRefusal.Burns),
-                SpawnControlBudget, "Spawn row warp - Ready move burns");
             yield return Row(ReadyMoveReason(MoveRefusal.Degenerate),
                 SpawnControlBudget, "Spawn row warp - Ready move no orbit to follow");
             yield return Row(ReadyMoveReason(MoveRefusal.DestinationTaken),
                 SpawnControlBudget, "Spawn row warp - Ready move destination taken");
+            yield return Row(ReadyMoveReason(MoveRefusal.ElsewhereThen),
+                SpawnControlBudget, "Spawn row warp - Ready move somewhere else then");
 
             yield return Row(TimelineWindowUI.WarpToTimeDisabledReason(false, null, false, false),
                 TimelineBudget, "Timeline warp - no plan reason");
@@ -228,7 +229,7 @@ namespace Parsek.Tests
                 destination = body
             };
             return SpawnControlPresentation.BuildRowPresentation(
-                cand, 100, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxRelativeSpeed,
+                cand, 100, ParsekFlight.SpawnWarpRadius, ParsekFlight.MaxRelativeSpeed,
                 ut => "Y12, D426, 05:59").WarpButtonDisabledReason;
         }
 
@@ -248,7 +249,7 @@ namespace Parsek.Tests
                 moveRefusal = refusal
             };
             return SpawnControlPresentation.BuildRowPresentation(
-                cand, 100, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxRelativeSpeed,
+                cand, 100, ParsekFlight.SpawnWarpRadius, ParsekFlight.MaxRelativeSpeed,
                 ut => "Y12, D426, 05:59").WarpButtonDisabledReason;
         }
 
@@ -264,7 +265,7 @@ namespace Parsek.Tests
                 moveRefusal = refusal
             };
             return SpawnControlPresentation.BuildRowPresentation(
-                cand, 100, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxRelativeSpeed,
+                cand, 100, ParsekFlight.SpawnWarpRadius, ParsekFlight.MaxRelativeSpeed,
                 ut => "Y12, D426, 05:59").WarpButtonDisabledReason;
         }
 
@@ -306,7 +307,6 @@ namespace Parsek.Tests
         [Fact]
         public void EveryReasonFunctionGoesSilentWhenTheControlIsLive()
         {
-            Assert.Equal(string.Empty, ParsekUI.SpawnControlLauncherDisabledReason(1));
             Assert.Equal(string.Empty, DisabledReasonWordingTests.SpawnRowReason(100, 0.5));
             Assert.Equal(string.Empty,
                 TimelineWindowUI.WarpToTimeDisabledReason(true, null, false, false));
@@ -358,7 +358,7 @@ namespace Parsek.Tests
         [Fact]
         public void WarpButtonReportsDistanceThenSpeedThenTheClock()
         {
-            Assert.Contains("within 250 m",
+            Assert.Contains("within 100 m",
                 DisabledReasonWordingTests.SpawnRowReason(distance: 400, speed: 9, endUT: 50));
             Assert.Contains("relative speed",
                 DisabledReasonWordingTests.SpawnRowReason(distance: 100, speed: 9, endUT: 50));

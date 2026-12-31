@@ -1577,7 +1577,7 @@ namespace Parsek
                     $"jettison-hidden-{partName}-{persistentId}",
                     $"    Part '{partName}' pid={persistentId}: {jettisonHidden} jettison transform(s) hidden at build " +
                     (wholePartJettisoned
-                        ? "(isJettisoned=True in snapshot MODULE data)"
+                        ? "(the snapshot has no cover on it)"
                         : "(stock flight-start rule: empty bottom node or hide override)"),
                     5.0);
             }
@@ -1813,7 +1813,7 @@ namespace Parsek
                     partName, ref synthesizedMotionInfos);
             if (hasModPartModules)
                 BuildKspWheels(prefab, partNode, modelRoot, modelNode.transform, partRoot.transform, cloneMap,
-                    partSize.Factor, persistentId, partName, ref synthesizedMotionInfos);
+                    partSize.Factor, persistentId, partName, deployableInfo, ref synthesizedMotionInfos);
 
             if (hasRestockConverter)
                 BuildRestockConverterClips(prefab, modelRoot, modelNode.transform, cloneMap, persistentId, partName,

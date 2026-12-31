@@ -20,9 +20,9 @@ namespace Parsek.Tests.LoopRules
 
         private sealed class Drawn
         {
-            internal int Places, Unplaced, OnMap, Copies, Hangs;
-            internal string WhereOnMap;
-            internal double Worst, WorstInPassing, WorstSlip, WorstFading, WorstHanging, WorstOnMap, LongestMs, AllMs;
+            internal int Places, Unplaced, OnMap, Copies, Hangs, Hulls;
+            internal string WhereOnMap, WhereHull;
+            internal double Worst, WorstInPassing, WorstSlip, WorstFading, WorstHanging, WorstOnMap, WorstHull, LongestMs, AllMs;
             internal string Where = "";
         }
 
@@ -85,7 +85,7 @@ namespace Parsek.Tests.LoopRules
                 change?.Invoke(loop);
                 FlyBeside(fixture, loop, flown, drawn);
             }
-            output.WriteLine(FormattableString.Invariant($"{fixture} loops={loops.Count} ships={flown.Count} places={drawn.Places} unplaced={drawn.Unplaced} worst={drawn.Worst:F4} fading={drawn.WorstFading:F1} onMap={drawn.OnMap} worstOnMap={drawn.WorstOnMap:F4} hangs={drawn.Hangs} worstHanging={drawn.WorstHanging:F2} copies={drawn.Copies} meanMs={drawn.AllMs / Math.Max(1, drawn.Copies):F3} longestMs={drawn.LongestMs:F2} samples={flown.Values.Max(s => s.Points.Count)} {drawn.Where}"));
+            output.WriteLine(FormattableString.Invariant($"{fixture} loops={loops.Count} ships={flown.Count} places={drawn.Places} unplaced={drawn.Unplaced} worst={drawn.Worst:F4} fading={drawn.WorstFading:F1} onMap={drawn.OnMap} worstOnMap={drawn.WorstOnMap:F4} hangs={drawn.Hangs} worstHanging={drawn.WorstHanging:F2} copies={drawn.Copies} meanMs={drawn.AllMs / Math.Max(1, drawn.Copies):F3} longestMs={drawn.LongestMs:F2} samples={flown.Values.Max(s => s.Points.Count)} hulls={drawn.Hulls} worstHull={drawn.WorstHull:F3} ({drawn.WhereHull}) {drawn.Where}"));
             return drawn;
         }
 
@@ -243,6 +243,7 @@ namespace Parsek.Tests.LoopRules
                         if (withoutStations)
                             off = Math.Max(0.0, off - OwnSlip(probe, i, rec, own[0].ReplayUT, ut, own[0].Body, drawn) - WhileItSlides(unit, i, own[0], ut));
                         LookAtTheDock(drawn, ships[id], copy, positioner, at, ut);
+                        LookAtTheHull(drawn, rec, probe.Trajectory(i, ut), own[0].ReplayUT, copy, ut, what);
                         if (OffsetFades(rec, own[0].ReplayUT))
                         {
                             drawn.WorstFading = Math.Max(drawn.WorstFading, off);
@@ -375,6 +376,7 @@ namespace Parsek.Tests.LoopRules
             Drawn drawn = FlyBeside(fixture);
             Assert.True(drawn.Places >= launches * DrawnDates / 2, "only " + drawn.Places + " places compared");
             Assert.True(drawn.Worst < 1.0, drawn.Worst + " m: " + drawn.Where);
+            Assert.True(drawn.WorstHull <= HullWithin, drawn.WorstHull + " m between the hulls: " + drawn.WhereHull);
             Assert.True(drawn.WorstFading < 500.0, drawn.WorstFading + " m while an offset fades out");
             Assert.True(drawn.WorstOnMap < 1.0, drawn.WorstOnMap + " m on the map: " + drawn.WhereOnMap);
             // On the chord between two samples, at the edge of a planet's space.

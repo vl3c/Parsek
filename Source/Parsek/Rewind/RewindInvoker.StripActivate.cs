@@ -444,9 +444,8 @@ namespace Parsek
                 changeClaims, ParsekScenario.CollectRootPartWitnesses(flightState.protoVessels),
                 out partWitnessRefused);
             int matchedWithoutFuture;
-            List<ReFlyHoldEntry> entries = ReFlyInvokeHold.Classify(
-                survivors, excluded, RecordingStore.CommittedRecordings, Ledger.Actions,
-                changeClaims, rewindUT, out matchedWithoutFuture);
+            List<ReFlyHoldEntry> entries = ClassifyInvokeSurvivors(
+                survivors, excluded, changeClaims, rewindUT, out matchedWithoutFuture);
 
             int notLive, alreadyHeld;
             List<ReFlyHoldEntry> held = flight.HoldReFlyInvokeVessels(entries, out notLive, out alreadyHeld, rewindUT);
@@ -477,6 +476,21 @@ namespace Parsek
                 $"lossClaims={lossClaims.Count.ToString(ic)} lossesSkipped={lossesSkipped.ToString(ic)} " +
                 $"rescueClaims={rescueClaims.ToString(ic)} damageClaims={damageClaims.ToString(ic)} " +
                 $"savedOnMarker={(marker != null)}");
+        }
+
+        /// <summary>
+        /// The survivors a flight that still counts uses after <paramref name="rewindUT"/>, over the
+        /// effective recordings and ledger like every other world restore: a flight an earlier Re-Fly
+        /// replaced plays no more, and a recovery it undid must not take the ship away.
+        /// </summary>
+        internal static List<ReFlyHoldEntry> ClassifyInvokeSurvivors(
+            IReadOnlyList<(uint pid, string guid)> survivors, ICollection<uint> excluded,
+            IReadOnlyList<ReFlyInvokeHold.ChangeClaim> changeClaims, double rewindUT,
+            out int matchedWithoutFuture)
+        {
+            return ReFlyInvokeHold.Classify(
+                survivors, excluded, EffectiveState.ComputeERS(), EffectiveState.ComputeELS(),
+                changeClaims, rewindUT, out matchedWithoutFuture);
         }
 
         /// <summary>

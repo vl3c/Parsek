@@ -291,7 +291,12 @@ namespace Parsek
             try
             {
                 if (lateUpdate)
+                {
                     host.PlaybackHost.ReapplyGhostsAtLateUpdate(lane, positioner);
+                    // Before the pass of the player's own ghosts, which ends the frame for all marks.
+                    foreach (KeyValuePair<int, GhostPlaybackState> kv in engine.ghostStates)
+                        GhostHullMarkerPass.PutRival(map.PidOf(places.Flights[kv.Key]), kv.Value);
+                }
                 else
                     host.PlaybackHost.ReapplyGhostsAtCameraPreCull(camera, lane, positioner);
             }

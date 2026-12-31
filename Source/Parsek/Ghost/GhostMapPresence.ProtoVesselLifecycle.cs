@@ -528,6 +528,7 @@ namespace Parsek
             ghostOrbitLiveClockEpoch.Clear();
             mapLoopUnits = null;
             ghostIconDrivePropagation.Clear();
+            GhostHullMarker.Clear();
             vesselsByChainPid.Clear();
             vesselsByRecordingIndex.Clear();
             ClearOverlapCopies();

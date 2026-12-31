@@ -200,6 +200,9 @@ namespace Parsek.Tests.LoopRules
                     Assert.True(lands.Placed, "not drawn " + when + ": " + lands.Reason);
                     Assert.True((lands.Pos - stays.Pos).magnitude < 20.0,
                         (lands.Pos - stays.Pos).magnitude.ToString("F0", IC) + " m from the other ship " + when);
+                    Assert.True(probe.Map(its, live, out ProbeGhost icon) && icon.Placed, "no map icon " + when + ": " + icon.Reason);
+                    Assert.True((icon.Pos - lands.Pos).magnitude < 20.0,
+                        (icon.Pos - lands.Pos).magnitude.ToString("F0", IC) + " m between the icon and the replay " + when);
                 }
             }
         }

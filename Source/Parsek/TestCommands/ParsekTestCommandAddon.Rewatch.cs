@@ -145,7 +145,7 @@ namespace Parsek.TestCommands
             if (!TryResolveTreeHandleArg("rewatch", args.Tree, out string treeId))
                 return;
             Mission mission = MissionStore.FindOriginalMission(treeId);
-            RewatchEntryVerdict verdict = RewatchSession.EvaluateEntryForTree(treeId, out Recording _);
+            RewatchEntryVerdict verdict = RewatchSession.EvaluateEntryForTree(treeId, out Recording _, isStart: false);
             if (!verdict.Allowed)
             {
                 ParsekLog.Warn(Tag, "rewatch start refused reason=" + verdict.Token + " tree=" + treeId);

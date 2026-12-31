@@ -204,6 +204,7 @@ namespace Parsek.Tests.LoopRules
         private void Go(List<Moment> moments)
         {
             int flight = 0;
+            bool shipsSaid = false;
             foreach (IGrouping<string, Moment> of in moments.GroupBy(m => m.Replays ? "" : (m.Mission ?? "") + "\n" + (m.Route?.Key ?? "")))
             {
                 flight++;
@@ -226,6 +227,7 @@ namespace Parsek.Tests.LoopRules
                     launches++;
                 // Counted here for the first ship alone, there over all that are under way at once.
                 LoopCheck.Run(looped, launches * looped.Ships).WriteJson(to, flight);
+                shipsSaid = true;
                 List<(LoopFlight F, ReplayProbe Probe)> ships = Enumerable.Range(0, looped.Ships)
                     .Select(s => s == 0 ? looped : looped.FurtherShip(s)).Select(f => (f, new ReplayProbe(f) { FollowsPredictedEndings = true })).ToList();
                 foreach (Moment m in of)
@@ -236,6 +238,12 @@ namespace Parsek.Tests.LoopRules
                             Drawn(m, f, probe);
                 }
             }
+            // A flight that was only replayed has no loop to name its ships, and the comparison has to know which recordings are one ship.
+            if (shipsSaid || flight == 0)
+                return;
+            var recorded = new LoopCheckReport();
+            recorded.Ships.AddRange(LoopCheck.ShipsOf(RecordingStore.CommittedTrees.Single(t => t.Id == tree)));
+            recorded.WriteShips(to, flight);
         }
 
         private static double LaunchBefore(LoopFlight f, double ut)

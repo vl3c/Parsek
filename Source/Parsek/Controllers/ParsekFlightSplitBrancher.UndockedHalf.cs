@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Parsek
@@ -18,8 +19,10 @@ namespace Parsek
             internal TrajectoryPoint? Pose;
         }
 
-        // The half RecordUndockedHalf is writing; ProcessBreakupEvent marks its recording with it.
-        private uint undockedHalfPid;
+        // Halves with no command part an undock let go, until ProcessBreakupEvent marks the
+        // recording of each: the one RecordUndockedHalf writes, and every further one that left in
+        // the frame of another split (TryFeedConcurrentUndockToCoalescer).
+        private readonly HashSet<uint> undockedHalfPids = new HashSet<uint>();
 
         /// <summary>
         /// The leaving half at its split time, or null for one that gets a branch of its own
@@ -71,14 +74,14 @@ namespace Parsek
                 preTrajectoryPoint: half.Pose,
                 decouplerPartId: undockedPartPid);
             host.recorder?.RegisterHighFidelityProximityVessel(half.VesselPid, half.UT, "split-child-proximity");
-            undockedHalfPid = half.VesselPid;
+            undockedHalfPids.Add(half.VesselPid);
             try
             {
                 return EmitPendingSplitNow("undock of a half with no command part", null);
             }
             finally
             {
-                undockedHalfPid = 0u;
+                undockedHalfPids.Remove(half.VesselPid);
             }
         }
     }

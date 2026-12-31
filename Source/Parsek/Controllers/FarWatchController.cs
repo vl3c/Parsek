@@ -1922,9 +1922,7 @@ namespace Parsek
 
         private void ApplyFloor(CelestialBody body, ref Vector3d world, ref Vector3d vObt, Vector3d vSrf, Vector3d r)
         {
-            double lat = body.GetLatitude(world);
-            double lon = body.GetLongitude(world);
-            double alt = body.GetAltitude(world);
+            body.GetLatLonAlt(world, out double lat, out double lon, out double alt);
             double terrain = SafeTerrain(body, lat, lon);
             bool ocean = body.ocean && terrain < 0.0;
             Vector3d up = r.normalized;
@@ -1952,9 +1950,7 @@ namespace Parsek
         {
             surfaceHeld = true;
             holdBody = body;
-            holdLat = body.GetLatitude(world);
-            holdLon = body.GetLongitude(world);
-            holdAlt = body.GetAltitude(world);
+            body.GetLatLonAlt(world, out holdLat, out holdLon, out holdAlt);
         }
 
         private void WriteHoldPoint()

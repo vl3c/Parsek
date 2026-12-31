@@ -149,8 +149,9 @@ namespace Parsek.Tests
             string place = Body(p, "bool PlaceGhostAtCheckpointOrbitPoint(");
             Assert.Contains("GhostPlaybackLogic.TryResolveTailPlanetTurn(orbitBody, cp.Turn, out planetTurn);", place);
             Assert.Contains("Quaternion ghostRot = planetTurn.ApplyRotation(unturnedRot);", place);
-            Assert.Contains("ghost.transform.position = cp.PlacedPos;", place);
-            Assert.Contains("if (planetTurn.Active) { RegisterBodyFixedPoseEntry(ghost, orbitBody, cp.PlacedPos,", place);
+            Assert.Contains("massArm = planetTurn.ApplyVector(massArm);", place);
+            Assert.Contains("Vector3d drawnPos = cp.PlacedPos + massShift; ghost.transform.position = drawnPos;", place);
+            Assert.Contains("if (planetTurn.Active) { RegisterBodyFixedPoseEntry(ghost, orbitBody, drawnPos,", place);
             // The point is already turned; a second turn here would turn the stage twice.
             Assert.DoesNotContain("ActiveLandingRiderTurnSeconds", place);
             Assert.DoesNotContain("lastOrbitPlacementTurn", place);

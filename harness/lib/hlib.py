@@ -202,8 +202,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-seamless is stock-minimal plus Seamless and Loading Screen Manager, the host of the lanes
 # SML-1 to SML-6 (todos SEAMLESS-HELD-SCENE-LOADS, SEAMLESS-NEVER-TRIED,
 # SEAMLESS-REPLAY-LINES-STAY-ON) and LSM-1.
-# modded-wildblue is stock-minimal plus MOLE, Pathfinder and Mk-33, the host of the lanes WBI-1 (todo
-# WILD-BLUE-LAB-SCIENCE-TWICE), PP-152, PP-153 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155 (todo
+# modded-wildblue is stock-minimal plus MOLE, Pathfinder, Mk-33 and Decals, the host of the lanes WBI-1 (todo
+# WILD-BLUE-LAB-SCIENCE-TWICE), PP-152, PP-153, PP-185, PP-186 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155 (todo
 # RENAMED-DRILL-STOPS-AFTER-A-REPLAY).
 # modded-krash is stock-minimal plus KRASH, the host of the lane KRASH-1 (todo
 # KRASH-PRACTICE-JOINS-THE-TIMELINE).
@@ -215,6 +215,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # host of the lanes PP-113 and PP-114 (todo TECHNICOLOR-PAINT-ON-REPLAYS).
 # modded-kiu is modded-restock plus the KIU Pack, RealChute and the dev install's Waterfall, the
 # host of the part parity lanes PP-144 to PP-146 and of PP-156 (todo KIU-PACK-SUPPORT).
+# modded-wheels is modded-restock plus REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler, the host
+# of the part parity lanes PP-181 to PP-184 (todo KSPWHEEL-PACKS).
 # modded-jnsq is stock-minimal plus JNSQ, whose planets replace stock's, with Kopernicus and
 # Kronometer, the host of the lanes PP-165 to PP-168 (todo RESCALED-SYSTEMS-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
@@ -230,7 +232,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
                                       "modded-avalanche", "modded-seamless", "modded-krash", "modded-kiu",
                                       "modded-funding", "modded-paint", "modded-buffalo", "modded-pbr",
-                                      "modded-scrapyard", "modded-jnsq")
+                                      "modded-scrapyard", "modded-jnsq", "modded-wheels")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -340,7 +342,7 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # SS-1-spawn-safety-corrections.
                                         "spawn-safety",
                                         # spawn-control-target: ONE committed,
-                                        # stationary, Landed recording ~130 m
+                                        # stationary, Landed recording ~90 m
                                         # from the Launch Pad, in progress at the
                                         # save's UT with a future EndUT, so a pad
                                         # vessel sees it as a Real Spawn Control
@@ -534,7 +536,7 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # derived pid and launch guid, absent
                                         # from the save) with an engine ignite /
                                         # shutdown, in progress at the save UT
-                                        # ~130 m from the pad, so the walker
+                                        # ~90 m from the pad, so the walker
                                         # claims it via BACKGROUND_EVENT and it
                                         # is a Real Spawn Control candidate.
                                         # `--filter InjectChainTipRecovery`. No
@@ -551,7 +553,7 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # absent from the save) with an engine
                                         # ignite / shutdown and a 60 s orbit
                                         # tail on the focused Kerbal X's own
-                                        # orbit ~140 m ahead, so the walker
+                                        # orbit ~90 m ahead, so the walker
                                         # claims it via BACKGROUND_EVENT and it
                                         # is an orbital Real Spawn Control
                                         # candidate. `--filter
@@ -559,6 +561,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # refuses a target save at another UT.
                                         # No RP. Consumer: CI-9-chain-tip-dock.
                                         "chain-tip-dock",
+                                        # chain-station: chain-tip-dock's target
+                                        # used by TWO committed trees one after
+                                        # the other (one pid, one launch guid):
+                                        # the first tree's recording is the ghost
+                                        # ~90 m ahead of the Kerbal X and ends
+                                        # 30 s after the save UT, the second
+                                        # (UT +45 to +90) is the chain's tip.
+                                        # `--filter InjectChainStation`; the
+                                        # injector refuses a target save at
+                                        # another UT. No RP. Consumer:
+                                        # RSC-5-warp-to-a-station-later-flights-use and RSC-6.
+                                        "chain-station",
                                         # chain-born-later: chain-tip-dock's
                                         # shape on the same host, with the
                                         # claimed vessel (its own derived pid
@@ -639,9 +653,9 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # eva2-lko-crewed: a probe (its own
                                         # derived pid and launch guid, absent
                                         # from the save) on the focused Kerbal
-                                        # X's own orbit ~140 m ahead that burns
-                                        # 20 m/s prograde 300 s after load and
-                                        # ends 900 s after load, so its Real
+                                        # X's own orbit ~90 m ahead that burns
+                                        # 118 m/s retrograde 300 s after load and
+                                        # lands 900 s after load, so its Real
                                         # Spawn Control row reads Leaves.
                                         # `--filter InjectLeavesDeparture`; the
                                         # injector refuses a target save at
@@ -11252,10 +11266,18 @@ OK_WHEN_WATCHED_KEY = "okWhenWatched"
 ALREADY_WATCHED_REASON = "button-entry-refused:already-watching"
 
 
+# Step key of a `PartAction button=stopconverter` step: a converter that is off already has no live Stop button, and the
+# step takes that refusal as its answer. For a lane that needs the converter off whoever switched it off: stock stops the
+# drills of a ship put back a moment ago by itself, or not, within a few tenths of a second.
+OK_WHEN_OFF_KEY = "okWhenOff"
+ALREADY_OFF_REASON = "partaction-event-unavailable"
+
+
 def step_answer_met(step: Dict, verdict: Optional[str], msg: str) -> bool:
     """Whether a seam step's answer is the one the step expects. Pure."""
     return verdict == str(step.get("expect", "OK")) or (
-        step.get(OK_WHEN_WATCHED_KEY) is True and verdict == "REJECTED" and ALREADY_WATCHED_REASON in (msg or ""))
+        step.get(OK_WHEN_WATCHED_KEY) is True and verdict == "REJECTED" and ALREADY_WATCHED_REASON in (msg or "")) or (
+        step.get(OK_WHEN_OFF_KEY) is True and verdict == "REJECTED" and ALREADY_OFF_REASON in (msg or ""))
 
 
 def validate_ok_when_watched(index: int, step: Dict) -> List[str]:
@@ -11267,6 +11289,17 @@ def validate_ok_when_watched(index: int, step: Dict) -> List[str]:
             and args.get("via") and step.get("expect", "OK") == "OK"):
         return []
     return ["driver.steps[%d].%s: only `true`, on a FarWatch op=start with via= that expects OK" % (index, OK_WHEN_WATCHED_KEY)]
+
+
+def validate_ok_when_off(index: int, step: Dict) -> List[str]:
+    """``okWhenOff`` is exactly true, on a stopconverter press that expects OK. Pure."""
+    if OK_WHEN_OFF_KEY not in step:
+        return []
+    args = step.get("args") if isinstance(step.get("args"), dict) else {}
+    if (step[OK_WHEN_OFF_KEY] is True and step.get("cmd") == "PartAction" and args.get("button") == "stopconverter"
+            and step.get("expect", "OK") == "OK"):
+        return []
+    return ["driver.steps[%d].%s: only `true`, on a PartAction button=stopconverter that expects OK" % (index, OK_WHEN_OFF_KEY)]
 
 
 def evaluate_response_stream(
@@ -12242,6 +12275,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
         if cmd == "LoadGame":
             errors.extend(validate_loadgame_live_recorder_step(i, step_args))
         errors.extend(validate_ok_when_watched(i, step))
+        errors.extend(validate_ok_when_off(i, step))
         # R10 STATIC tier, pass 2 of 2: every ${ref.field} in this step's args must
         # be well-formed AND name an EARLIER seam step that expects OK. A fault here
         # would otherwise put a literal ${...} on the wire, where the seam resolves an

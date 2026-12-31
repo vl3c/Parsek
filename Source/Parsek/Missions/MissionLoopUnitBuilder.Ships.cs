@@ -239,7 +239,7 @@ namespace Parsek
                     {
                         unit = WithItsShipOf106(
                             plan, ship, unit, trees, all, indexById, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode, forceFaithful, supersedes);
-                        units.Add(unit.WithVesselsAsRecorded(plan.Recorded.StationsAsRecorded, plan.Recorded.OwnShips));
+                        units.Add(unit.WithVesselsAsRecordedOf(plan.Recorded));
                         firstLaunch.Add(first);
                     }
                 }
@@ -423,7 +423,7 @@ namespace Parsek
                 if (why != null)
                     refused = "ship " + ship.ToString(CultureInfo.InvariantCulture) + ": " + why;
                 else if (TryGetRunUnderWay(flying, plan.Mission.LoopRules107FromUT, out _, out double untilUT))
-                    finishing.Add(flying.WithVesselsAsRecorded(plan.Recorded.StationsAsRecorded, plan.Recorded.OwnShips).UntilItsRunIsOver(untilUT));
+                    finishing.Add(flying.WithVesselsAsRecordedOf(plan.Recorded).UntilItsRunIsOver(untilUT));
             }
             if (!SuppressLogging)
                 ParsekLog.InfoRateLimited("Reaim", "ships-only-finish|" + plan.Mission.Id + "|" + finishing.Count + "|" + refused,
@@ -702,12 +702,19 @@ namespace Parsek
         // Whether a ship on another row ends the run that `unit` would be on at `nowUT`, launched at `launchUT`.
         private static bool IsEndedByAnotherShip(ShipPlan plan, int row, in GhostPlaybackLogic.LoopUnit unit, double nowUT, out double launchUT)
         {
-            if (!TryGetRunUnderWay(unit, nowUT, out launchUT, out _))
-                return false;
+            launchUT = double.NaN;
+            bool asked = false;
             for (int other = 0; other < row; other++)
             {
                 GhostPlaybackLogic.EarlierLoopRun run = StationLaunchCommitment.FinishingOf(other == 0 ? plan.Mission.Id : ShipRowId.Of(plan.Mission.Id, other));
-                if (run != null && nowUT < run.UntilUT && TryGetRunUnderWay(run.Unit, nowUT, out double otherUT, out _)
+                if (run == null || !(nowUT < run.UntilUT))
+                    continue;
+                // Asked only now: the end of a run is where the next launch takes over, and working that one out can
+                // take a quarter of a second for each ship (todo LOOPED-FLIGHTS-LONG-FRAMES).
+                if (!asked && !TryGetRunUnderWay(unit, nowUT, out launchUT, out _))
+                    return false;
+                asked = true;
+                if (TryGetRunUnderWay(run.Unit, nowUT, out double otherUT, out _)
                     && Math.Abs(otherUT - launchUT) < 0.5 * plan.Clock.ReaimSchedule.Value.SynodicPeriodSeconds)
                     return true;
             }

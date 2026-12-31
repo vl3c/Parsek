@@ -1589,9 +1589,7 @@ namespace Parsek
                     return false;
                 }
 
-                lat = body.GetLatitude(worldPos);
-                lon = body.GetLongitude(worldPos);
-                alt = body.GetAltitude(worldPos);
+                body.GetLatLonAlt(worldPos, out lat, out lon, out alt);
                 if (double.IsNaN(lat) || double.IsNaN(lon) || double.IsNaN(alt)
                     || double.IsInfinity(lat) || double.IsInfinity(lon) || double.IsInfinity(alt))
                 {

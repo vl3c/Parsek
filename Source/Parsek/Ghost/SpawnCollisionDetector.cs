@@ -1296,6 +1296,12 @@ namespace Parsek
             get { return LayerUtil.DefaultEquivalent; }
         }
 
+        private static SurfacePosition SurfacePositionOver(CelestialBody body, Vector3d world)
+        {
+            body.GetLatLonAlt(world, out double latitude, out double longitude, out double altitude);
+            return new SurfacePosition { body = body.name, latitude = latitude, longitude = longitude, altitude = altitude };
+        }
+
         /// <summary>
         /// Checks whether a vessel spawned at <paramref name="spawnWorldPos"/> with
         /// the given <paramref name="spawnBox"/> (its bounds turned to the attitude it appears
@@ -1433,13 +1439,7 @@ namespace Parsek
                         other.mainBody.Radius,
                         site ?? "flight-overlap",
                         candidateUT,
-                        new SurfacePosition
-                        {
-                            body = other.mainBody.name,
-                            latitude = other.mainBody.GetLatitude(spawnWorldPos),
-                            longitude = other.mainBody.GetLongitude(spawnWorldPos),
-                            altitude = other.mainBody.GetAltitude(spawnWorldPos),
-                        }))
+                        SurfacePositionOver(other.mainBody, spawnWorldPos)))
                 {
                     filteredHits++;
                     continue;

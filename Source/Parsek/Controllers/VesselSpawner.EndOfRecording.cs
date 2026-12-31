@@ -1378,7 +1378,8 @@ namespace Parsek
         {
             rec.CollisionBlockCount = 0;
             Vector3d pos = clearance.WorldPos;
-            return (false, body.GetLatitude(pos), body.GetLongitude(pos), body.GetAltitude(pos), pos);
+            body.GetLatLonAlt(pos, out double lat, out double lon, out double alt);
+            return (false, lat, lon, alt, pos);
         }
 
         /// <summary>

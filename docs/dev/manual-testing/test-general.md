@@ -269,7 +269,7 @@ Before capturing any release bundle, verify that the deployed
 
 1. Toolbar button toggles the Parsek window on/off
 2. The window title "Parsek" is bold; the footer shows the full version (e.g. v0.10.5) left of Close
-3. In flight the window opens on the button column (Real Spawn Control on top); there is no status readout
+3. In flight the window opens on the button column (Real Spawn Control on top, only while a ghost is within 200 m); there is no status readout
 4. Every launcher button opens its window
 
 ## Recordings Manager

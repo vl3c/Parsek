@@ -130,8 +130,9 @@ allowedAnomalies = []
 [expectations.careerCompare]
 gating = true
 pairs = [ { reference = "mrw1-ref", candidate = "mrw1-after" } ]
-# The first flight compared 5 kerbals, 1 vessel and 6 milestones; a lower count read less.
-minCompared = { kerbals = 5, vessels = 1, milestones = 6 }
+# Four kerbals, 1 vessel and 6 milestones: a lower count read less. It was 5 kerbals until PR 4106: Jebediah still sits in
+# the landed pod when the reference is saved, so he is away and nobody stands in for him any more (game actions design 9.4.1).
+minCompared = { kerbals = 4, vessels = 1, milestones = 6 }
 
 [expectations.recordings.structure]
 # Report-only until 2026-12-22; the first flight is that reading. The

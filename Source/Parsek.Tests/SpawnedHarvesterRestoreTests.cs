@@ -104,6 +104,16 @@ namespace Parsek.Tests
                     10.0 + SpawnedHarvesterRestore.GiveUpSeconds + 1.0, 10.0, ref settled));
         }
 
+        // catches: a jump right after the spawn, while stock has the drills off, losing its work
+        // (MINE-9 2026-12-31_1558).
+        [Fact]
+        public void AJump_StartsTheDrillsOfALoadedSpawn()
+        {
+            Assert.True(SpawnedHarvesterRestore.RestartsForJump(true, true));
+            Assert.False(SpawnedHarvesterRestore.RestartsForJump(true, false));
+            Assert.False(SpawnedHarvesterRestore.RestartsForJump(false, false));
+        }
+
         private class ModDrill : ModuleResourceHarvester { }
 
         private class ModDrillVariant : ModDrill { }

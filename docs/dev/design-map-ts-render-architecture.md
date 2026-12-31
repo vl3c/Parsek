@@ -1116,6 +1116,11 @@ the row click as he ruled it on 2026-12-30:
 - Set As Target works on a ghost in the air or on the ground like on a real ship (it keeps a map
   vessel off its orbit since step 8); the closest-approach marks are hidden while the ghost is off
   a drawn conic (`GhostTargetApproachMarksPatch`).
+- In flight the target marker of a ghost whose hull is drawn sits in the middle of that hull, on a
+  part (owner request 2026-12-31, todo TARGET-MARKER-BESIDE-THE-HULL). `GhostHullMarker` moves only
+  the map vessel's transform, which stock's marker, its distance, the navball and the autopilot
+  read; `CoMD` and the orbit driver stay on the orbit, so the map icon and the line do not move. A
+  writer of a ghost map vessel's position goes through `GhostHullMarker.PlaceTransform`.
 - A ghost's orbit shows its icon and its line, and no Ap, Pe, AN or DN markers (owner ruling
   2026-12-17, todo GHOST-ORBIT-NODE-MARKERS).
 - While another mod flies the map camera with the game's orbit lines off (Seamless), every line and

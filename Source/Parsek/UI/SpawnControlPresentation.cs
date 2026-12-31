@@ -25,21 +25,24 @@ namespace Parsek
     /// </summary>
     internal enum SpawnCandidateStatus
     {
-        /// <summary>Inside both spawn gates, spawns here later. "Ready", green.</summary>
+        /// <summary>Inside both Warp gates, becomes real later. "Ready", green.</summary>
         Ready,
         /// <summary>Inside both gates, but leaves its orbit before it would spawn.
         /// "Leaves", the countdown amber.</summary>
         Leaves,
-        /// <summary>Close enough but passing faster than the spawn gate. "Too fast".</summary>
+        /// <summary>Close enough but passing faster than the Warp speed. "Too fast".</summary>
         TooFast,
         /// <summary>Its departure is due now. "Leaving", orange.</summary>
         Leaving,
         /// <summary>Its spawn time is behind the clock. "Passed".</summary>
         Passed,
-        /// <summary>Farther than the spawn radius. The list never holds such a row
-        /// (<see cref="SelectiveSpawnUI.IsListedCandidate"/>); the builder still answers
-        /// for one so it is total.</summary>
-        TooFar
+        /// <summary>Near enough to be listed, but farther than the Warp distance. "Too far".</summary>
+        TooFar,
+        /// <summary>It becomes real only after another ship's flight is done with it
+        /// (<see cref="NeverRealReason.AfterAnotherFlight"/>), a moment Warp does not go to. "Later".</summary>
+        Later,
+        /// <summary>It never becomes a real vessel (<see cref="NeverRealReason"/>). "Never".</summary>
+        Never
     }
 
     internal struct SpawnCandidateRowPresentation
@@ -75,7 +78,7 @@ namespace Parsek
         internal string WarpButtonDisabledReason;
         internal bool UsesDepartureWarp;
 
-        /// <summary>True when distance and relative speed are both inside the spawn gates.
+        /// <summary>True when distance and relative speed are both inside the Warp gates.
         /// Distinct from <see cref="WarpButtonEnabled"/>, which also needs the warp moment
         /// to be ahead of the clock.</summary>
         internal bool ConditionsMet;
@@ -99,21 +102,39 @@ namespace Parsek
         internal const string StatusPassedText = "Passed";
         internal const string StatusTooFastText = "Too fast";
         internal const string StatusTooFarText = "Too far";
+        internal const string StatusLaterText = "Later";
+        internal const string StatusNeverText = "Never";
+
+        /// <summary>The Spawns and Spawn date cells of a craft that never becomes real.</summary>
+        internal const string NoTimeText = "-";
+
+        /// <summary>
+        /// The sentence at the top of the window: what a Warp needs (owner, 2026-12-31: "explain
+        /// inside it what conditions we need to be able to warp to its spawn").
+        /// </summary>
+        internal static string ConditionsText(double warpRadius, double maxRelativeSpeed)
+        {
+            return string.Format(IC,
+                "To warp to a craft's spawn, come within {0:0} m of it and slow to under {1:0.#} m/s relative to it.",
+                warpRadius, maxRelativeSpeed);
+        }
+
 
         /// <summary>The Speed cell before a second position sample exists.</summary>
         internal const string NoSpeedText = "-";
 
         /// <summary>
         /// The window's first-open height for <paramref name="rowCount"/> rows: the chrome
-        /// (title bar, header row, hover strip, button row) plus one row height per
-        /// candidate, floored at the window's minimum and capped so a long list opens
-        /// scrolling rather than off screen. Measured off the GUI tree dump of a one-row
-        /// window (header row 31 px, one row 29 px plus its 4 px gap).
+        /// (title bar, conditions line, header row, hover strip, button row) plus one row height
+        /// per candidate and the reason line every greyed row carries, floored at the window's
+        /// minimum and capped so a long list opens scrolling rather than off screen. Row and
+        /// chrome measured off the GUI tree dump of a one-row window (header row 31 px, one row
+        /// 29 px plus its 4 px gap); the two text lines are one label line each.
         /// </summary>
         internal static float FirstOpenHeight(int rowCount)
         {
-            const float ChromePx = 158f;
-            const float RowPx = 33f;
+            const float ChromePx = 158f + 26f;
+            const float RowPx = 33f + 24f;
             const float MaxPx = 400f;
             int rows = Math.Max(1, rowCount);
             float h = ChromePx + RowPx * rows;
@@ -143,7 +164,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: the Status of one candidate. The two proximity gates come before the
+        /// Pure: the Status of one candidate. A craft that never becomes real reads so whatever
+        /// the player does. Then the two proximity gates come before the
         /// clock, because they are the ones the player can still act on; a departure comes
         /// before a spawn, because a craft that leaves first never spawns here.
         /// </summary>
@@ -153,6 +175,10 @@ namespace Parsek
             double proximityRadius,
             double maxRelativeSpeed)
         {
+            if (candidate.neverReal == NeverRealReason.AfterAnotherFlight)
+                return SpawnCandidateStatus.Later;
+            if (candidate.neverReal != NeverRealReason.None)
+                return SpawnCandidateStatus.Never;
             if (candidate.distance > proximityRadius)
                 return SpawnCandidateStatus.TooFar;
             if (!(candidate.relativeSpeed <= maxRelativeSpeed))
@@ -166,6 +192,11 @@ namespace Parsek
                 : SpawnCandidateStatus.Passed;
         }
 
+        /// <summary>Pure: a row with no moment to warp to, so its two time cells read
+        /// <see cref="NoTimeText"/>.</summary>
+        internal static bool HasNoWarpMoment(SpawnCandidateStatus status)
+            => status == SpawnCandidateStatus.Never || status == SpawnCandidateStatus.Later;
+
         internal static string StatusText(SpawnCandidateStatus status)
         {
             switch (status)
@@ -175,6 +206,8 @@ namespace Parsek
                 case SpawnCandidateStatus.Leaving: return StatusLeavingText;
                 case SpawnCandidateStatus.Passed: return StatusPassedText;
                 case SpawnCandidateStatus.TooFast: return StatusTooFastText;
+                case SpawnCandidateStatus.Later: return StatusLaterText;
+                case SpawnCandidateStatus.Never: return StatusNeverText;
                 default: return StatusTooFarText;
             }
         }
@@ -194,7 +227,9 @@ namespace Parsek
             SpawnCandidateStatus status = ClassifyStatus(
                 candidate, currentUT, proximityRadius, maxRelativeSpeed);
             double effectiveUT = SelectiveSpawnUI.EffectiveWarpUT(candidate);
-            string date = FormatDate(effectiveUT, formatDate);
+            string date = HasNoWarpMoment(status)
+                ? NoTimeText
+                : FormatDate(effectiveUT, formatDate);
             string name = candidate.vesselName ?? string.Empty;
             string destination = SelectiveSpawnUI.FormatDepartureDestination(
                 candidate.departureKind, candidate.destination);
@@ -211,9 +246,9 @@ namespace Parsek
             {
                 case SpawnCandidateStatus.Ready:
                     statusHover = string.Format(IC,
-                        "Close and slow enough to spawn; it is due to spawn here on {0}", date);
+                        "Close and slow enough to warp; it becomes real on {0}", date);
                     warpHover = string.Format(IC,
-                        "Warps to {0}, when {1} is due to spawn here.", date, name);
+                        "Warps to {0}, when {1} becomes real.", date, name);
                     moveRefusalReason = MoveRefusalReason(candidate.moveRefusal, name);
                     enabled = moveRefusalReason == null;
                     break;
@@ -233,6 +268,11 @@ namespace Parsek
                 case SpawnCandidateStatus.Passed:
                     statusHover = string.Format(IC,
                         "Its spawn time, {0}, has passed", date);
+                    enabled = false;
+                    break;
+                case SpawnCandidateStatus.Later:
+                case SpawnCandidateStatus.Never:
+                    statusHover = NeverRealReasonText(candidate.neverReal);
                     enabled = false;
                     break;
                 case SpawnCandidateStatus.TooFast:
@@ -304,33 +344,67 @@ namespace Parsek
                     return "Can't warp here: inside the atmosphere";
                 case MoveRefusal.BodyChange:
                     return string.Format(IC, "Can't warp: {0} changes orbit body first", name);
-                case MoveRefusal.Burns:
-                    return string.Format(IC, "Can't warp: {0} burns before it spawns here", name);
+                case MoveRefusal.Lands:
+                    return string.Format(IC, "Can't warp: {0} lands before it becomes real", name);
                 case MoveRefusal.DestinationTaken:
                     return string.Format(IC, "Can't warp: the spot beside {0} is taken then", name);
+                case MoveRefusal.ElsewhereThen:
+                    return string.Format(IC, "Can't warp: {0} is somewhere else when it becomes real", name);
                 default:
                     return string.Format(IC, "Can't warp: {0} is not on an orbit you can follow", name);
             }
         }
 
-        /// <summary>Pure: the Too fast reason, naming the gate and the measured speed.</summary>
+        /// <summary>
+        /// Pure: why a craft never becomes real, or null when it does. The strip's voice (a bare
+        /// clause, no trailing period), shown under the row and on its hovers.
+        /// </summary>
+        internal static string NeverRealReasonText(NeverRealReason reason)
+        {
+            switch (reason)
+            {
+                case NeverRealReason.None:
+                    return null;
+                case NeverRealReason.Replay:
+                    return "A replay of a looped mission or supply route never becomes real";
+                case NeverRealReason.Recovered:
+                    return "It is recovered later, so it never becomes real";
+                case NeverRealReason.Lost:
+                    return "It is lost later, so it never becomes real";
+                case NeverRealReason.JoinsAnotherShip:
+                    return "It joins another ship later, so it never becomes real on its own";
+                case NeverRealReason.AfterAnotherFlight:
+                    return "Another ship's flight reaches it first; it becomes real after that";
+                case NeverRealReason.MissingParts:
+                    return "It needs parts this game does not have";
+                default:
+                    return "Its recorded flight leaves no ship to make real";
+            }
+        }
+
+        /// <summary>Pure: the Too fast reason, naming the gate and the measured speed. Near the gate the
+        /// speed prints two decimals, so 1.04 m/s never reads as the limit itself.</summary>
         internal static string TooFastReason(double relativeSpeed, double maxRelativeSpeed)
         {
             if (double.IsInfinity(relativeSpeed) || double.IsNaN(relativeSpeed))
                 return string.Format(IC,
-                    "Spawns only below {0:0.#} m/s relative speed; its speed is not measured yet",
+                    "Warp needs less than {0:0.#} m/s relative speed; its speed is not measured yet",
                     maxRelativeSpeed);
             return string.Format(IC,
-                "Spawns only below {0:0.#} m/s relative speed; it is passing at {1}",
-                maxRelativeSpeed, FormatRelativeSpeed(relativeSpeed, IC));
+                "Warp needs less than {0:0.#} m/s relative speed; it is passing at {1}",
+                maxRelativeSpeed,
+                relativeSpeed < 2.0
+                    ? string.Format(IC, "{0:F2} m/s", relativeSpeed)
+                    : FormatRelativeSpeed(relativeSpeed, IC));
         }
 
-        /// <summary>Pure: the Too far reason, naming the radius and the distance.</summary>
+        /// <summary>Pure: the Too far reason, naming the radius and the distance (rounded up, so
+        /// 100.3 m never reads as the limit itself).</summary>
         internal static string TooFarReason(double distance, double proximityRadius)
         {
             return string.Format(IC,
-                "Spawns only within {0:F0} m; it is {1:F0} m away",
-                proximityRadius, distance);
+                "Warp needs you within {0:F0} m; it is {1:F0} m away",
+                proximityRadius, Math.Ceiling(distance));
         }
 
         /// <summary>

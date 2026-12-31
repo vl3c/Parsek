@@ -180,22 +180,46 @@ namespace Parsek.Tests.LoopRules
 
         // ------------------------------------------------------------------ the ships
 
+        /// <summary>The ships, kerbals and dropped stages of a recorded flight, with no loop made of it.</summary>
+        internal static List<CheckShip> ShipsOf(RecordingTree tree)
+        {
+            List<CheckShip> all = LinesOf(tree).Select(line => ShipOf(tree, line)).ToList();
+            foreach (Recording rec in tree.Recordings.Values.Where(r => r.IsDebris).OrderBy(r => r.StartUT).ThenBy(r => r.RecordingId, StringComparer.Ordinal))
+                if (!all.Exists(s => s.Head == rec.RecordingId))
+                    all.Add(StageOf(rec));
+            return all;
+        }
+
+        private static IEnumerable<MissionThroughLine> LinesOf(RecordingTree tree)
+            => MissionThroughLineBuilder.Build(MissionStructureBuilder.Build(tree)).ByHeadId.Values.OrderBy(l => l.StartUT).ThenBy(l => l.HeadLegId, StringComparer.Ordinal);
+
+        private static CheckShip ShipOf(RecordingTree tree, MissionThroughLine line)
+        {
+            Recording head = tree.Recordings[line.HeadLegId];
+            return new CheckShip
+            {
+                Head = line.HeadLegId, Name = head.EvaCrewName ?? head.VesselName, Pid = head.VesselPersistentId, IsKerbal = head.EvaCrewName != null,
+                EndsAs = tree.Recordings[line.TailLegId].TerminalStateValue?.ToString() ?? "", Recordings = line.MemberLegIds.ToList(), RecordedFrom = line.StartUT, RecordedTo = line.EndUT,
+            };
+        }
+
+        private static CheckShip StageOf(Recording rec) => new CheckShip
+        {
+            Head = ShipRowId.Recorded(rec.RecordingId), Name = rec.VesselName, Pid = rec.VesselPersistentId, IsDroppedStage = true,
+            EndsAs = rec.TerminalStateValue?.ToString() ?? "", RecordedFrom = rec.StartUT, RecordedTo = rec.EndUT,
+            Recordings = new List<string> { rec.RecordingId },
+        };
+
         private void Follow(int launches)
         {
             ships = new List<Ship>();
             var byId = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (int i in f.Members)
                 byId[f.Committed[i].RecordingId] = i;
-            foreach (MissionThroughLine line in MissionThroughLineBuilder.Build(MissionStructureBuilder.Build(f.Tree)).ByHeadId.Values
-                         .OrderBy(l => l.StartUT).ThenBy(l => l.HeadLegId, StringComparer.Ordinal))
+            foreach (MissionThroughLine line in LinesOf(f.Tree))
             {
-                Recording head = f.Tree.Recordings[line.HeadLegId];
                 Recording tail = f.Tree.Recordings[line.TailLegId];
-                var said = new CheckShip
-                {
-                    Head = line.HeadLegId, Name = head.EvaCrewName ?? head.VesselName, Pid = head.VesselPersistentId, IsKerbal = head.EvaCrewName != null,
-                    EndsAs = tail.TerminalStateValue?.ToString() ?? "", Recordings = line.MemberLegIds.ToList(), RecordedFrom = line.StartUT, RecordedTo = line.EndUT,
-                };
+                CheckShip said = ShipOf(f.Tree, line);
                 CheckShip known = report.Ships.Find(s => ShipRowId.Recorded(said.Head) == ShipRowId.Recorded(s.Head));
                 if (known == null)
                     report.Ships.Add(known = said);
@@ -642,12 +666,7 @@ namespace Parsek.Tests.LoopRules
                     continue;
                 CheckShip said = report.Ships.Find(s => s.Head == ShipRowId.Recorded(rec.RecordingId));
                 if (said == null)
-                    report.Ships.Add(said = new CheckShip
-                    {
-                        Head = ShipRowId.Recorded(rec.RecordingId), Name = rec.VesselName, Pid = rec.VesselPersistentId, IsDroppedStage = true,
-                        EndsAs = rec.TerminalStateValue?.ToString() ?? "", RecordedFrom = rec.StartUT, RecordedTo = rec.EndUT,
-                        Recordings = new List<string> { rec.RecordingId },
-                    });
+                    report.Ships.Add(said = StageOf(rec));
                 var stage = new Ship { Said = said };
                 Ship from = ships.Find(s => s.Own.Contains(rec.LoopSyncParentIdx));
                 if (GhostPlaybackLogic.UnitMemberOverlaps(f.Unit))

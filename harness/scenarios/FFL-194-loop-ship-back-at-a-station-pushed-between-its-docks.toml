@@ -1,0 +1,133 @@
+schema = 1
+id = "FFL-194-loop-ship-back-at-a-station-pushed-between-its-docks"
+# =====================================================================================
+# A LOOPED SHIP DOCKS WITH A STATION, GOES TO A SECOND ONE AND COMES BACK TO THE FIRST, WHICH THE PLAYER HAS MOVED MEANWHILE: IT DOCKS WITH
+# THE REPLAY OF THE STATION, AND A FAR WATCH GOES ON WITH THE SHIP WHEN IT LEAVES THERE.
+# AUTHORED 2026-12-31. First flight 2026-12-31_1623 red: the second dock was hidden for the real K, and the watch ended. Green
+# 2026-12-31_1656 with the fix. Flown dry by `ReplayLaneSpecTests` (todo FAR-WATCH-ENDS-AT-A-SECOND-UNDOCK).
+#
+# RULES (docs/dev/route-and-loop-rules.md, "The limit" and section 6): a ship under way flies on where it left for; a station that is more
+# than 50 km from there by then is docked with as a ghost. Its first dock of the same run was with the real station.
+#
+# THE FLIGHT IS MADE UP: `kerbin-ground-two-stations-back` of `ForgedFlights`: from the pad to Station K at 200 km, to Station L at 350 km,
+# back to K, undock. 12 rows. The preset writes it into `pad-runway-pair` with its stations: K pid 2710512000, L 2710513000.
+#
+# THE DRIVE: the player sits on the pad. 9,000 s after launch 1, with the ship on its way back from L, `SetVesselOrbit op=shift` raises K by
+# 3,000 m (3.9 m/s): 130 km along its orbit by the dock. 15 s later the game is saved and loaded. A far watch follows the dock and the undock.
+#
+# THE NUMBERS come from flying these steps with no game (`ReplayLaneSpecTests` prints them when they move):
+#   launch 1: 137675.95, docks K +1513.1, leaves +6550.6, docks L +8002.6, leaves +8602.6, docks K +18383.7, leaves +18983.7.
+#
+# WHAT IT PROVES:
+#   1. The push is noticed in flight and the run under way is finished as it was started, also after a save and a load.
+#   2. The ship docks at its own time, at the replay of K, and the far watch does not see it jump.
+#   3. At the undock the watch goes on with the ship. Until 1.0.7 its row there was placed by the real K, 130 km away, hidden as that
+#      one's double, and the watch ended by itself.
+# A RED MEANS: `farwatch rejected` at the stop, or no hand-over at the undock: `LoopUnitSet.StationsAsRecordedAt` takes K for the real one again.
+# No hand-over at the dock: `GhostPlaybackLogic.FindAfterDockApproach` hides the second dock's rows for the first one.
+#
+# The station is on rails all the time. A launch may move by about a second.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-182 docks once. The preset is the one of the FFL ladder.
+#   2 explicit-UT waits only.                  3 dwells at 1x: 25 s round the push, 68 s to the dock, 35 s round the undock.
+#   4 the rest at 50x to 1000x: 40,000 game s. 5 no burn.
+#   6 fail fast: retry "none", deterministic.  7 windows: exact recording count.
+#   8 tier operator; expected wall about 400 s. 9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "A looped flight from the pad to a Kerbin station, a second one and back to the first (preset forged-kerbin-ground-two-stations-back) whose first station is pushed while its ship is on the way back: the ship docks with the replay of it at its own time, and a far watch goes on with the ship at the undock (docs/dev/route-and-loop-rules.md, the limit of 5 m/s and section 6)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-194", "forged-flight", "player-loop", "loop-playback", "station", "docking", "kerbin", "far-watch", "pushed-station", "save-load"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-ground-two-stations-back"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "44f6281708f2098a155baad4563690f8", loop = "true" }, label = "mc", expect = "OK" },
+  # Launch 1 is reached by warp: a jump of the clock breaks the wheels of the rover on the pad, and only physics warp is left.
+  { cmd = "WarpToUT", args = { ut = "146665.95", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "146675.95", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "ffl194-push" }, expect = "OK" },
+  { cmd = "SetVesselOrbit", args = { pid = "2710512000", op = "shift", dSma = "3000" }, label = "p", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "146690.95", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "ffl194-pushed" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl194-on-the-way" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl194-on-the-way", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl194-loaded" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "155999.65", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "44f6281708f2098a155baad4563690f8", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "156067.65", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl194-docked" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "156639.65", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "156674.65", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl194-left" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["zero-drift-schedule"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 12, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=44f6281708f2098a155baad4563690f8 loop=True [^\\r\\n]*unitBuilt=True ",
+  "setvesselorbit applied: op=shift pid=2710512000 [^\\r\\n]*dSma=3000\\.0 ",
+  # THE PUSH: the run under way is finished as it was started.
+  "(?s)MISSIONMARK label=ffl194-push (?:(?!MISSIONMARK label=ffl194-pushed ).)*?MissionLoopUnit: mission='[^']*' its launches changed with its stations [^\\r\\n]*new ones after the run under way",
+  # THE SAVE AND THE LOAD.
+  "(?s)MISSIONMARK label=ffl194-pushed (?:(?!MISSIONMARK label=ffl194-loaded ).)*?loop runs saved: finished=1 waitingForABuild=0 ",
+  "(?s)MISSIONMARK label=ffl194-pushed (?:(?!MISSIONMARK label=ffl194-loaded ).)*?loop runs loaded: runs=1 missions=1 ",
+  "saved run \\(Loop\\) taken up, its ship launched at (?:137673|137674|137675|137676|137677|137678)\\.",
+  # The ship docks at its own time (its row ends at the dock), the real station being 130 km away.
+  "(?s)MISSIONMARK label=ffl194-loaded (?:(?!MISSIONMARK label=ffl194-docked ).)*?\\[FarWatch\\] follow re-keyed to the watched recording from=#6 id=6566dc8abd0c9d44c80f5f96862c0af5 to=#7 ",
+  # AT THE UNDOCK the watch goes on with the ship.
+  "(?s)MISSIONMARK label=ffl194-docked (?:(?!MISSIONMARK label=ffl194-left ).)*?\\[FarWatch\\] follow re-keyed to the watched recording from=#7 id=[0-9a-f]{32} to=#[0-9]+ id=2001d6a6",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "timejump refused reason=",
+  "warptout refused",
+  "setvesselorbit rejected",
+  "drone follow target jumped kind=SameBody",
+  "farwatch rejected reason=",
+  "StationApproach\\] station lost mid-cycle",
+  "StationApproach\\] docked hold refused:",
+  "path moved under way: ",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

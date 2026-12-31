@@ -469,9 +469,10 @@ namespace Parsek
         private static bool IsAt(double ut, double placeUT) => Math.Abs(ut - placeUT) <= StationLadder.CommitmentMoveSlackSeconds;
 
         /// <summary>This way as a launch that is at the moon <paramref name="offsetSeconds"/> later than recorded flew
-        /// it, with such a wait, so much longer a coast and so long docked at the other station. False when the recording has no place for them any
+        /// it, with such a wait, so much longer a coast and so long docked at the other station (for so many
+        /// laps, where it left after whole ones). False when the recording has no place for them any
         /// more. Pure.</summary>
-        internal bool TryRestore(double offsetSeconds, double waitSeconds, double extraSeconds, out FlownWay flown, double dockedSeconds = 0.0)
+        internal bool TryRestore(double offsetSeconds, double waitSeconds, double extraSeconds, out FlownWay flown, double dockedSeconds = 0.0, long dockedLaps = 1)
         {
             double leaves = tie.Hop == null ? 0.0 : EndOffset(offsetSeconds, waitSeconds + extraSeconds + (isHome ? dockedSeconds : 0.0));
             double moved = tie.Hop == null ? 0.0 : MovedSince();
@@ -481,7 +482,7 @@ namespace Parsek
             };
             return (extraSeconds == 0.0 || mostExtraSeconds > 0.0)
                 && (waitSeconds == 0.0 || (lowOrbit != null && lowOrbit.TryMake(waitSeconds, TurnInOrbit(), out flown.Wait)))
-                && (dockedSeconds == 0.0 || (tie.Hop != null && tie.Hop.TryWaitAgain(dockedSeconds, leaves, moved, out flown.Beside)));
+                && (dockedSeconds == 0.0 || (tie.Hop != null && tie.Hop.TryWaitAgain(dockedSeconds, leaves, moved, dockedLaps, out flown.Beside)));
 
             // How far the first of two stations was moved since: read where the ship came to it, else by the low orbit it left for the moon.
             double MovedSince()

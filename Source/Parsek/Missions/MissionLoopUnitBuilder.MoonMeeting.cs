@@ -137,6 +137,9 @@ namespace Parsek
             StationEnd start = stations.Find(e => e.IsStart);
             meeting.StartStation = several ? null : start?.Timing;
             meeting.StartStationAsItStands = start != null && (start == met || start == firstOut);
+            // Back at it after the moon, the path was turned to where it stands then.
+            meeting.StartStationAsItStandsFromUT = after.Find(e => start != null && MissionPeriodicity.IsSameAnchorIdentity(e.Lock.Candidate.StationPid,
+                e.Lock.Candidate.StationGuid, start.Lock.Candidate.StationPid, start.Lock.Candidate.StationGuid))?.Lock.Meeting.UT ?? double.NaN;
             return meeting;
 
             MoonDock DockAt(double ut)
@@ -326,7 +329,10 @@ namespace Parsek
                 || !reading.HaveMeeting || !StationLadder.TryBuildOriginConstraint(reading, request.Extraction.UT0, out PhaseConstraint timing))
                 return;
             next = reading;
-            stations.Add(new StationEnd { Lock = reading, Timing = timing });
+            // A loop goes on from its first station also back to the one it left, which was read with the start. 1.0.6 took that
+            // one twice and had no count left for the station after it.
+            if (request.Settings.FollowsTimingOf106 || !stations.Exists(e => e.Lock.Meeting.UT == reading.Meeting.UT))
+                stations.Add(new StationEnd { Lock = reading, Timing = timing });
         }
 
         // The one station of the planet a flight from its moon and back docks with, and the ones round the moon it starts at
@@ -602,13 +608,15 @@ namespace Parsek
             double leavesUT = first.Lock.Meeting.UT, undocksUT = leavesUT, meetsUT = second.Lock.Meeting.UT;
             LowOrbitWait beside = null;
             StationOverhead overGround = null;
+            // Home from the moon the ship comes to the first at its recorded place, and can stay there for whole laps of any orbit.
+            bool inWholeLaps = false, mayStayForLaps = fromMoon && request.Settings.WaitsAtEachStop;
             if (fromGround || fromMoon)
             {
                 if (!TryFindOrbitOfTheStation(pieces, first, ship, planet, meetsUT, out OrbitSegment orbit, out uint flownBy, out reason))
                     return false;
                 reason = TurnsUnevenly;
-                if (!LowOrbitWait.IsRound(orbit) || !LowOrbitWait.IsLevel(orbit)
-                    || (beside = LowOrbitWait.AtTheEndOf(orbit, flownBy, planet.GravParameter, first.Timing.PeriodSeconds)) == null)
+                inWholeLaps = !LowOrbitWait.IsRound(orbit) || !LowOrbitWait.IsLevel(orbit);
+                if (inWholeLaps && !mayStayForLaps || (beside = LowOrbitWait.AtTheEndOf(orbit, flownBy, planet.GravParameter, first.Timing.PeriodSeconds)) == null)
                     return false;
                 leavesUT = beside.LeaveUT;
                 undocksUT = orbit.startUT;
@@ -623,15 +631,18 @@ namespace Parsek
             reason = TurnsUnevenly;
             // One that starts there leaves with the station as it stands, and hardly ever finds a tilted one turned as its path is.
             double pushedShare = LapAt(first.Lock.Meeting, live, planet, first.Lock.Match.PassUT)?.PushedShare ?? 0.0;
-            if (live.Found && !(LowOrbitWait.IsRound(live.Elements, pushedShare) && LowOrbitWait.IsLevel(live.Elements, pushedShare)))
+            inWholeLaps |= live.Found && !(LowOrbitWait.IsRound(live.Elements, pushedShare) && LowOrbitWait.IsLevel(live.Elements, pushedShare));
+            if (inWholeLaps && !mayStayForLaps)
                 return false;
             StationTurn turn = StationTurn.TryBuild(
                 live, first.Lock.Meeting, first.Timing.LivePhaseBiasSeconds, leavesUT, out reason, StationLeaveBlend.MaxGapAtLeaveMeters);
             if (turn == null)
                 return false;
+            if (inWholeLaps)
+                turn = new NoTurn(turn);
             var withTheFirst = new TrajectoryMath.BoundaryFrame.BodyRotation
             {
-                BodyName = planet.BodyName, Rotates = true, RotationPeriod = 2.0 * Math.PI / turn.Rate,
+                BodyName = planet.BodyName, Rotates = true, RotationPeriod = inWholeLaps ? StandsStillSeconds : 2.0 * Math.PI / turn.Rate,
             };
             StationOverhead passes = StationOverhead.TryBuild(
                 second.Lock.Meeting, geometry.ReadStationOrbit(second.Lock.Candidate.StationPid, second.Lock.Candidate.StationGuid), withTheFirst,
@@ -639,15 +650,19 @@ namespace Parsek
                 MissionPeriodicity.LateLimitSecondsFor(second.Timing), turn.Radians);
             if (passes == null)
                 return false;
+            hop = new StationHop(passes, turn, beside, undocksUT, 0.5 * (leavesUT + meetsUT), overGround, planet);
             // As for a station over the ground (TryReadTie).
-            if (!(passes.MeanGapSeconds <= StationLadder.LoopLongestWaitSeconds))
+            if (inWholeLaps ? !hop.ComesOftenEnough() : !(passes.MeanGapSeconds <= StationLadder.LoopLongestWaitSeconds))
             {
                 reason = $"the planet's second station hardly ever stands to the first as it did [{passes}]";
+                hop = null;
                 return false;
             }
-            hop = new StationHop(passes, turn, beside, undocksUT, 0.5 * (leavesUT + meetsUT), overGround, planet);
             return true;
         }
+
+        // The turn of a path that keeps its place among the stars, as one that takes this long.
+        private const double StandsStillSeconds = 1e15;
 
         // When the station of the moon stands where the turned flight meets it.
         private static StationOverhead PassesAtTheMoon(

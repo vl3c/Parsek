@@ -195,6 +195,73 @@ namespace Parsek.Tests
             float offset, float meters, float length, int direction, float expected)
             => Assert.Equal((double)expected, KspWheelSpec.NextBeltOffset(offset, meters, length, direction), 4);
 
+        private static KspWheelSpec Walker(string maxSpeed, params string[] clip)
+        {
+            ConfigNode wheels = maxSpeed == null ? Module("KSPWheelBase") : Module("KSPWheelBase", "maxSpeed", maxSpeed);
+            for (int i = 1; i <= 3; i++)
+                With(wheels, "WHEEL", "colliderName", "wheelCollider" + i, "radius", i == 2 ? "0.3" : "0.1");
+            return KspWheelSpec.Parse(Part(wheels, Module("KSPWheelDeployment", "animationName", "deploy"),
+                Module("KSPWheelAnimation", new[] { "animationName", "walk", "wheelIndex", "2" }.Concat(clip).ToArray())), null);
+        }
+
+        [Fact]
+        public void WalkingLegs_ReadTheirClipAndItsSpeed()
+        {
+            KspWheelDriveClipSpec walk = Walker("12", "animationSpeed", "10", "invertAnimation", "true").driveClips.Single();
+            Assert.Equal("walk", walk.clipName);
+            Assert.Equal(2, walk.piece.wheelIndex);
+            Assert.Equal(-10.0 / 12.0, walk.clipSecondsPerMeter, 4);
+            Assert.True(walk.wraps);
+            // Without a top speed of its own a base has that of its largest wheel at 400 turns a minute.
+            walk = Walker(null, "wrap", "false").driveClips.Single();
+            Assert.Equal(1.0 / (0.3 * 400.0 * 2.0 * Math.PI / 60.0), walk.clipSecondsPerMeter, 4);
+            Assert.False(walk.wraps);
+        }
+
+        [Fact]
+        public void AWalkOnAWheelThatIsNotThere_HasNoWheel()
+        {
+            KspWheelSpec spec = KspWheelSpec.Parse(Part(Module("KSPWheelBase"),
+                Module("KSPWheelAnimation", "animationName", "walk", "wheelIndex", "4")), null);
+            Assert.Null(spec.WheelOf(spec.driveClips.Single().piece));
+        }
+
+        [Theory]
+        [InlineData(1f, 0.5f, 0.5f, true, 0.25f, 0.25f)]
+        [InlineData(0.25f, 1f, -0.5f, true, 0.75f, 0.75f)]
+        [InlineData(0.75f, 10f, 0.5f, true, 0.75f, 0.75f)]
+        [InlineData(1f, 0f, 0.5f, true, 0f, 0f)]
+        [InlineData(1f, 0.5f, 0.5f, false, 1.25f, 0.75f)]
+        [InlineData(1.75f, 1f, 0.5f, false, 0.25f, 0.25f)]
+        [InlineData(0.25f, 1f, -0.5f, false, 1.75f, 0.25f)]
+        public void AWalk_GoesWithTheGround(
+            float phase, float meters, float clipsPerMeter, bool wraps, float next, float position)
+        {
+            float moved = KspWheelSpec.NextDrivePhase(phase, meters, clipsPerMeter, wraps);
+            Assert.Equal((double)next, moved, 4);
+            Assert.Equal((double)position, KspWheelSpec.DriveClipPosition(moved, wraps), 4);
+        }
+
+        [Fact]
+        public void AWalkThatNeverMoved_StandsWhereTheLibraryPutsIt()
+        {
+            Assert.Equal(0f, KspWheelSpec.DriveClipPosition(1f, wraps: true));
+            Assert.Equal(1f, KspWheelSpec.DriveClipPosition(1f, wraps: false));
+        }
+
+        [Fact]
+        public void ALoopCycle_StartsTheWalkOver()
+        {
+            var set = new KspWheelGhostSet();
+            var part = new KspWheelPartGhostInfo();
+            var walk = new KspWheelDriveClip { phase = 0.4f, written = new ModClipGhostInfo() };
+            part.driveClips.Add(walk);
+            set.parts.Add(part);
+            GhostPlaybackLogic.ResetKspWheels(set);
+            Assert.Equal(1f, walk.phase);
+            Assert.Null(walk.written);
+        }
+
         [Theory]
         [InlineData("False", "0.5", 10f)]
         [InlineData("True", "0.5", 0f)]

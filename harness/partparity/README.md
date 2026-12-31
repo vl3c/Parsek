@@ -93,9 +93,14 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-146 | modded-kiu | `pp146` (KIU Pack, effects) | no |
 | PP-159 | modded-buffalo | `pp159` (Buffalo 2, DSEV, Airships, stowed, every skin) | no |
 | PP-160 | modded-buffalo | `pp160` (the same packs, deployed states) | no |
+| PP-181 | modded-wheels | `pp181` (REKT, Recycled Parts, Retro Future, PLANA, Critter Crawler, stowed, every skin) | no |
+| PP-182 | modded-wheels | `pp182` (the same packs, deployed states) | no |
+| PP-183 | modded-wheels | `pp183` (the same packs, motion) | no |
+| PP-184 | modded-wheels | `pp184` (the same packs, effects) | no |
 | PP-113 | modded-pbr | `pp113` (every part Technicolor paints, in loud colours, `skins=painted`), `pp113v` (ReStockPBR's parts, every variant), `pp113f` (stock fairings in their config's paint, closed and open), `pp113fx` (painted engines at work) | no |
 | PP-152 | modded-wildblue | `pp152` (MOLE, Pathfinder, Mk-33, stowed, every skin) | no |
 | PP-153 | modded-wildblue | `pp153` (the same packs, deployed states) | no |
+| PP-185 | modded-wildblue | `pp185` (Mk-33's parts and the decals of the mod Decals, stowed, every skin) | read list |
 | PP-154 | modded-lights | `pp154` (Mk-33 without the Wild Blue plugins, stowed, every skin), `pp154st` (its deployed states) | no |
 | PP-53 | modded-nertea | `pp53` (Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust, stowed, every skin) | read list |
 | PP-54 | modded-nertea | `pp54` (the same mods, deployed states) | read list |

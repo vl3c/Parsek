@@ -583,7 +583,7 @@ namespace Parsek
         /// <summary>The live-anchor bind for the ghosts of <paramref name="focusedRecordingId"/>. A loop whose real station
         /// was moved flies beside the recorded one (<see cref="StationsAsFlown"/>), and so it does beside a ship of its own flight
         /// that still stands somewhere (<see cref="OwnShips"/>), so its ghosts are not placed by the
-        /// real one; those of another flight to that station are. Every ship of one flight is asked as the recorded one.</summary>
+        /// real one; those of another flight to that station are. Each ship of a flight with several under way has its own answer.</summary>
         internal static Func<Recording, double, (Vector3d pos, Quaternion rot)?> LiveLaunchMatchedAnchorFor(string focusedRecordingId)
         {
             uint[] asRecorded = StationsAsRecordedFor(focusedRecordingId);
@@ -591,8 +591,14 @@ namespace Parsek
         }
 
         private static uint[] StationsAsRecordedFor(string focusedRecordingId)
-            => Instance?.Lane?.cachedLoopUnits?.StationsAsRecordedFor(
-                ShipRowId.Recorded(focusedRecordingId), RecordingStore.CommittedRecordings, Planetarium.GetUniversalTime());
+        {
+            GhostPlaybackLogic.LoopUnitSet units = Instance?.Lane?.cachedLoopUnits;
+            return units == null ? null : StationsAsRecordedFor(units, focusedRecordingId, Planetarium.GetUniversalTime());
+        }
+
+        // The row's own id, not the recorded one: an earlier ship may be at the replay of a station a later one is at for real.
+        internal static uint[] StationsAsRecordedFor(GhostPlaybackLogic.LoopUnitSet units, string focusedRecordingId, double currentUT)
+            => units.StationsAsRecordedFor(focusedRecordingId, PlaybackRows.All, currentUT);
 
         // Its own method: a lambda in the caller would allocate its closure for every ghost and frame, also when none is needed.
         private static Func<Recording, double, (Vector3d pos, Quaternion rot)?> LiveLaunchMatchedAnchorExcept(uint[] asRecorded)

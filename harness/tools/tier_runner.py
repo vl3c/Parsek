@@ -225,8 +225,8 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # PP-88 and PP-90 only), modded-lights (stock-minimal plus three light mods and Mk-33, operator lanes PP-123
 # and PP-154 only), modded-background (stock-minimal plus Background Resource Processing
 # and BonVoyage, operator lanes PP-130 / PP-131 only),
-# modded-wildblue (stock-minimal plus MOLE, Pathfinder and Mk-33, operator lanes WBI-1,
-# PP-152, PP-153 and PP-155 only),
+# modded-wildblue (stock-minimal plus MOLE, Pathfinder, Mk-33 and Decals, operator lanes WBI-1,
+# PP-152, PP-153, PP-155, PP-185 and PP-186 only),
 # modded-rescale (stock-minimal with planets 2.5 times larger, operator lanes PP-135 to PP-138 only),
 # modded-cryo (stock-minimal plus DeepFreeze and USI Life Support, operator lane FRZ-1 only),
 # modded-avalanche (stock-minimal plus Avalanche and Pasiphae Launch Systems, operator lane PP-141
@@ -240,8 +240,9 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # PP-157 / PP-158 only),
 # modded-buffalo (stock-minimal plus Buffalo 2, DSEV and Airships, operator lanes PP-159 to PP-161
 # only), modded-pbr (modded-restock plus ReStockPBR, operator lanes PP-113 / PP-114
-# only), modded-scrapyard (stock-tree plus ScrapYard, operator lane PP-170 only) and modded-jnsq
-# (stock-minimal with JNSQ's planets, operator lanes PP-165 to PP-168 only) are last.
+# only), modded-scrapyard (stock-tree plus ScrapYard, operator lane PP-170 only), modded-jnsq
+# (stock-minimal with JNSQ's planets, operator lanes PP-165 to PP-168 only) and modded-wheels
+# (modded-restock plus five KSPWheel part packs, operator lanes PP-181 to PP-184 only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",
@@ -257,7 +258,7 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-avalanche", "modded-seamless", "modded-krash", "modded-kiu",
                                            "modded-funding", "modded-paint", "modded-wildblue",
                                            "modded-buffalo", "modded-pbr",
-                                           "modded-scrapyard", "modded-jnsq")
+                                           "modded-scrapyard", "modded-jnsq", "modded-wheels")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

@@ -178,18 +178,12 @@ namespace Parsek.Reaim
             double latestSeconds = double.PositiveInfinity, bool mayLeave = false)
         {
             choice = default(Choice);
-            if (!TryUnit(sweepNormal, out Vector3d axis)
-                || !TryUnit(r1 - axis * Vector3d.Dot(r1, axis), out Vector3d start))
-                return false;
+            Scan scan = ScanOf(solver, mu, r1, r2, tofSeconds, sweepNormal, mayLeave);
             double best = double.PositiveInfinity;
-            for (double deg = MinArcDeg; deg <= MaxArcDeg; deg += ScanStepDeg)
+            for (int i = 0; i < scan.Count; i++)
             {
-                double rad = deg * Math.PI / 180.0;
-                Vector3d p = Rotate(start, axis, Math.Cos(rad), Math.Sin(rad));
-                double secondArcDeg = ArcDeg(p, r2);
-                if (!(secondArcDeg >= MinArcDeg) || !(secondArcDeg <= MaxArcDeg)
-                    || !TrySolve(solver, mu, r1, r2, tofSeconds, sweepNormal, p, out Legs legs, mayLeave)
-                    || legs.HingeSeconds < EndMarginFraction * tofSeconds
+                Legs legs = scan.Solved[i].Legs;
+                if (legs.HingeSeconds < EndMarginFraction * tofSeconds
                     || legs.HingeSeconds > Math.Min(tofSeconds, latestSeconds) - EndMarginFraction * tofSeconds)
                     continue;
                 double kink = Math.Abs(LatitudeDeg(legs.V2 - targetVel) - entryLatitudeDeg);
@@ -197,11 +191,65 @@ namespace Parsek.Reaim
                 if (!(worst < best))
                     continue;
                 best = worst;
-                choice.HingeDir = p;
+                choice.HingeDir = scan.Solved[i].HingeDir;
                 choice.Legs = legs;
                 choice.ArrivalKinkDeg = kink;
             }
             return best < double.PositiveInfinity;
+        }
+
+        // Every direction of one scan that solves, in the scan's order, and the terms it was solved for. A window asks for
+        // the same one up to six times (its arrival alone, then with its departure, for each way in it tries); only the
+        // entry latitude and the latest fold differ, and those are asked of the solved legs.
+        private sealed class Scan
+        {
+            internal (ITransferSolver, double, Vector3d, Vector3d, double, Vector3d, bool) Terms;
+            internal readonly (Vector3d HingeDir, Legs Legs)[] Solved
+                = new (Vector3d, Legs)[(int)((MaxArcDeg - MinArcDeg) / ScanStepDeg) + 1];
+            internal int Count;
+        }
+
+        private const int MostScans = 8;
+        private static readonly Scan[] scans = new Scan[MostScans];
+        private static int nextScan;
+
+        /// <summary>Scans solved since the start, the kept ones not counted.</summary>
+        internal static int ScansSolved { get; private set; }
+
+        private static Scan ScanOf(ITransferSolver solver, double mu, Vector3d r1, Vector3d r2, double tofSeconds,
+            Vector3d sweepNormal, bool mayLeave)
+        {
+            for (int i = 0; i < MostScans; i++)
+                if (scans[i] != null && IsFor(scans[i], solver, mu, r1, r2, tofSeconds, sweepNormal, mayLeave))
+                    return scans[i];
+            Scan scan = scans[nextScan] ?? new Scan();
+            scans[nextScan] = null; // not found again half solved
+            ScansSolved++;
+            scan.Terms = (solver, mu, r1, r2, tofSeconds, sweepNormal, mayLeave);
+            scan.Count = 0;
+            if (TryUnit(sweepNormal, out Vector3d axis)
+                && TryUnit(r1 - axis * Vector3d.Dot(r1, axis), out Vector3d start))
+                for (double deg = MinArcDeg; deg <= MaxArcDeg; deg += ScanStepDeg)
+                {
+                    double rad = deg * Math.PI / 180.0;
+                    Vector3d p = Rotate(start, axis, Math.Cos(rad), Math.Sin(rad));
+                    double secondArcDeg = ArcDeg(p, r2);
+                    if (secondArcDeg >= MinArcDeg && secondArcDeg <= MaxArcDeg
+                        && TrySolve(solver, mu, r1, r2, tofSeconds, sweepNormal, p, out Legs legs, mayLeave))
+                        scan.Solved[scan.Count++] = (p, legs);
+                }
+            scans[nextScan] = scan;
+            nextScan = (nextScan + 1) % MostScans;
+            return scan;
+        }
+
+        // By equal terms to the last bit, so a kept scan answers as a new one would.
+        private static bool IsFor(Scan scan, ITransferSolver solver, double mu, Vector3d r1, Vector3d r2, double tofSeconds,
+            Vector3d sweepNormal, bool mayLeave)
+        {
+            (ITransferSolver by, double m, Vector3d a, Vector3d b, double seconds, Vector3d n, bool leaves) = scan.Terms;
+            return ReferenceEquals(by, solver) && m == mu && seconds == tofSeconds && leaves == mayLeave
+                && a == r1 && b == r2 && n == sweepNormal;
         }
     }
 }

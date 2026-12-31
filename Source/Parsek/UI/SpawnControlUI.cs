@@ -237,12 +237,6 @@ namespace Parsek
             }
         }
 
-        /// <summary>
-        /// Whether this window currently holds its KSP input lock (diagnostic read for the
-        /// design-7.2 close handler; see ParsekUI.BuildGatedWindowCloseSet).
-        /// </summary>
-        public bool HasInputLock => spawnControlWindowHasInputLock;
-
         public void ReleaseInputLock()
         {
             if (!spawnControlWindowHasInputLock) return;
@@ -289,7 +283,7 @@ namespace Parsek
                     spawnSortColumn,
                     spawnSortAscending,
                     currentUT,
-                    ParsekFlight.NearbySpawnRadius,
+                    ParsekFlight.SpawnWarpRadius,
                     ParsekFlight.MaxRelativeSpeed);
                 cachedCandidateCount = candidates.Count;
                 cachedProximityGeneration = gen;
@@ -297,6 +291,9 @@ namespace Parsek
                 cachedSortAscending = spawnSortAscending;
             }
 
+            GUILayout.Label(
+                SpawnControlPresentation.ConditionsText(ParsekFlight.SpawnWarpRadius, ParsekFlight.MaxRelativeSpeed),
+                GUI.skin.label);
             DrawSpawnCandidateTable(cachedSortedCandidates, currentUT, ic, flight);
 
             DrawSpawnControlBottomBar(candidates, currentUT, flight);
@@ -390,7 +387,7 @@ namespace Parsek
                 SpawnCandidateRowPresentation row =
                     SpawnControlPresentation.BuildRowPresentation(
                         cand, currentUT,
-                        ParsekFlight.NearbySpawnRadius,
+                        ParsekFlight.SpawnWarpRadius,
                         ParsekFlight.MaxRelativeSpeed,
                         RowDateFormatter);
                 // Both time cells show the moment the row's Warp acts on (a departure for a
@@ -410,7 +407,10 @@ namespace Parsek
                 // The house countdown, in the house countdown amber.
                 Color savedCountdownColor = GUI.contentColor;
                 GUI.contentColor = ParsekUI.CountdownTextColor;
-                GUILayout.Label(ParsekTimeFormat.FormatCountdown(delta),
+                GUILayout.Label(
+                    SpawnControlPresentation.HasNoWarpMoment(row.Status)
+                        ? SpawnControlPresentation.NoTimeText
+                        : ParsekTimeFormat.FormatCountdown(delta),
                     cellStyle, GUILayout.Width(SpawnColW_Spawns));
                 GUI.contentColor = savedCountdownColor;
 
@@ -437,12 +437,27 @@ namespace Parsek
                 if (rowWarpEnabled && Event.current.type == EventType.Repaint
                     && GUILayoutUtility.GetLastRect().Contains(Event.current.mousePosition))
                     flight.ReadSpawnWarpLosses(lossHover, cand, currentUT);
-                DisabledHoverEcho.CarryLastControl(rowWarpEnabled,
-                    farWatchBlock ? CameraDroneIdentity.BlockedHoverText : row.WarpButtonDisabledReason);
+                string blockedReason = farWatchBlock
+                    ? CameraDroneIdentity.BlockedHoverText
+                    : row.WarpButtonDisabledReason;
+                DisabledHoverEcho.CarryLastControl(rowWarpEnabled, blockedReason);
                 if (warpClicked)
                     ExecuteRowWarp(cand, row, flight);
                 GUI.enabled = true;
                 GUILayout.EndHorizontal();
+
+                // What is still missing for this craft's Warp, in plain sight under its row
+                // (owner, 2026-12-31).
+                if (!rowWarpEnabled)
+                {
+                    GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
+                    // The muted grey of the empty-state sentence, on the cell style, so it starts under the name.
+                    Color savedReasonColor = GUI.contentColor;
+                    GUI.contentColor = ParsekUI.MutedTextColor;
+                    GUILayout.Label(blockedReason, cellStyle);
+                    GUI.contentColor = savedReasonColor;
+                    GUILayout.EndHorizontal();
+                }
             }
         }
 
@@ -481,16 +496,16 @@ namespace Parsek
                 ParsekLog.Info("UI",
                     string.Format(ic,
                         "Real Spawn Control: warp to departure '{0}' recording #{1} depUT={2:F1}",
-                        cand.vesselName, cand.recordingIndex, cand.departureUT));
-                flight.WarpToDeparture(cand.recordingIndex, cand.departureUT);
+                        cand.vesselName, cand.drawnRecordingIndex, cand.departureUT));
+                flight.WarpToDeparture(cand.drawnRecordingIndex, cand.departureUT);
             }
             else
             {
                 ParsekLog.Info("UI",
                     string.Format(ic,
-                        "Real Spawn Control: warp to '{0}' recording #{1}",
-                        cand.vesselName, cand.recordingIndex));
-                flight.WarpToRecordingEnd(cand.recordingIndex);
+                        "Real Spawn Control: warp to '{0}' recording #{1} drawn={2}",
+                        cand.vesselName, cand.recordingIndex, cand.drawnKey));
+                flight.WarpToRecordingEnd(cand.recordingIndex, cand.drawnKey);
             }
         }
 
@@ -523,11 +538,11 @@ namespace Parsek
             double currentUT = ReadCurrentUT();
             List<NearbySpawnCandidate> sorted = SpawnControlPresentation.SortCandidates(
                 candidates, spawnSortColumn, spawnSortAscending, currentUT,
-                ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxRelativeSpeed);
+                ParsekFlight.SpawnWarpRadius, ParsekFlight.MaxRelativeSpeed);
             cand = sorted[0];
             row = SpawnControlPresentation.BuildRowPresentation(
                 cand, currentUT,
-                ParsekFlight.NearbySpawnRadius,
+                ParsekFlight.SpawnWarpRadius,
                 ParsekFlight.MaxRelativeSpeed,
                 RowDateFormatter);
             if (!row.WarpButtonEnabled)
@@ -542,7 +557,7 @@ namespace Parsek
 
         /// <summary>
         /// Automation-only (the <c>RealSpawn</c> seam verb): find the table row of ONE
-        /// recording by id and build its presentation exactly as the draw pass does (same
+        /// recording by id (the one its Warp goes to, else the one drawn) and build its presentation exactly as the draw pass does (same
         /// candidate list, same <see cref="SpawnControlPresentation.BuildRowPresentation"/>
         /// gates). Presses nothing; false when the table draws no row for the recording.
         /// </summary>
@@ -557,14 +572,15 @@ namespace Parsek
             candidateCount = candidates?.Count ?? 0;
             if (candidates == null || string.IsNullOrEmpty(recordingId))
                 return false;
-            for (int i = 0; i < candidates.Count; i++)
+            int found = candidates.FindIndex(c => c.recordingId == recordingId);
+            if (found < 0)
+                found = candidates.FindIndex(c => c.drawnKey == recordingId);
+            for (int i = found; i >= 0; i = -1)
             {
-                if (candidates[i].recordingId != recordingId)
-                    continue;
                 cand = candidates[i];
                 row = SpawnControlPresentation.BuildRowPresentation(
                     cand, currentUT,
-                    ParsekFlight.NearbySpawnRadius,
+                    ParsekFlight.SpawnWarpRadius,
                     ParsekFlight.MaxRelativeSpeed,
                     RowDateFormatter);
                 return true;
@@ -592,7 +608,7 @@ namespace Parsek
         internal const string WarpRefusalNoRow = "warp-no-candidate-row";
 
         /// <summary><see cref="TryPressFirstRowWarpForTesting"/>: the first row's warp
-        /// button is drawn disabled (too fast, leaving now, or already past its UT).</summary>
+        /// button is drawn disabled (its row says why).</summary>
         internal const string WarpRefusalButtonDisabled = "warp-button-disabled";
 
         /// <summary>
@@ -612,7 +628,7 @@ namespace Parsek
             // Bottom section -- pinned to window bottom
             GUILayout.FlexibleSpace();
 
-            var next = SelectiveSpawnUI.FindNextSpawnCandidate(candidates, currentUT, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxRelativeSpeed);
+            var next = SelectiveSpawnUI.FindNextSpawnCandidate(candidates, currentUT, ParsekFlight.SpawnWarpRadius, ParsekFlight.MaxRelativeSpeed);
             bool droneFlies = CameraDroneIdentity.Exists;
             bool nextHovered = warpButtonRect.width > 0f && warpButtonRect.Contains(Event.current.mousePosition);
             if (nextHovered && next != null && !droneFlies && Event.current.type == EventType.Repaint)

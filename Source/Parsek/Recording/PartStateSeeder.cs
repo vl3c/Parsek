@@ -103,12 +103,18 @@ namespace Parsek
             catch { }
         }
 
-        private static void SeedJettisons(Part p, Vessel v, PartTrackingSets sets, string logTag)
+        internal static void SeedJettisons(Part p, Vessel v, PartTrackingSets sets, string logTag)
         {
+            int leftOff = 0, intact = 0;
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 var jettison = p.Modules[m] as ModuleJettison;
                 if (jettison == null) continue;
+                if (jettison.shroudHideOverride)
+                {
+                    leftOff++;
+                    continue;
+                }
 
                 // The poll's rule (PartStatePoller.IsShroudGone): a shroud stock carried off
                 // with its bottom-node part keeps isJettisoned false, so a recording that
@@ -123,9 +129,14 @@ namespace Parsek
                     ParsekLog.Verbose(logTag,
                         $"Seeded already-jettisoned shroud: '{p.partInfo?.name}' pid={p.persistentId}" +
                         (jettison.isJettisoned ? "" : $" (carried off: carrier={carrier})"));
-                    break; // One jettison per part is enough for the set
+                    return; // One jettison per part is enough for the set
                 }
+                intact++;
             }
+            if (!PartStatePoller.HiddenCoverIsThrown(leftOff, intact)) return;
+            sets.jettisonedShrouds.Add(p.persistentId);
+            ParsekLog.Verbose(logTag,
+                $"Seeded shroud left off in the editor: '{p.partInfo?.name}' pid={p.persistentId}");
         }
 
         private static void SeedParachutes(Part p, PartTrackingSets sets, string logTag)
@@ -321,6 +332,8 @@ namespace Parsek
         /// </summary>
         private static void SeedConverters(Part p, PartTrackingSets sets, string logTag)
         {
+            int byThemselves = ConverterSet.ReadSwitchedByThemselves(p);
+            if (byThemselves != 0) sets.convertersSwitchedByThemselves[p.persistentId] = byThemselves;
             if (!FlightRecorder.IsAnyConverterActiveOnPart(p)) return;
 
             sets.activeConverterParts.Add(p.persistentId);
@@ -1330,6 +1343,10 @@ namespace Parsek
         public HashSet<uint> activeConverterParts = new HashSet<uint>();
         /// <summary>Which converters of those parts run (<see cref="ConverterSet"/>).</summary>
         public Dictionary<uint, int> runningConverters = new Dictionary<uint, int>();
+        /// <summary>Converters that stand as they do by their own doing
+        /// (<see cref="ConverterSet.ReadSwitchedByThemselves"/>). Read from the live part each time, kept by
+        /// no recorder.</summary>
+        public Dictionary<uint, int> convertersSwitchedByThemselves = new Dictionary<uint, int>();
         /// <summary>Pids with a broken ModuleWheelDamage (stock isDamaged).</summary>
         public HashSet<uint> damagedWheelParts = new HashSet<uint>();
         /// <summary>S4: pids whose KerbalEVA has its jetpack extended.</summary>

@@ -255,6 +255,79 @@ namespace Parsek.Tests
             Assert.Equal(430.0, policy.continuationCoasts["a"].TakeoverUT);
         }
 
+        // Two pieces of one flight, the first ended on the ground, the flight goes on at next.
+        private static TrajectoryPlaybackFlags GroundPause(double nextStart, out Recording first, out Recording next)
+        {
+            Recording Piece(string id, double start, double end, int at)
+            {
+                Recording rec = LandedShipBetweenFlightsTests.Flight(id, start, end, TerminalState.Landed);
+                rec.TerminalOrbitBody = null;
+                rec.ChainId = "chain";
+                rec.ChainIndex = at;
+                RecordingStore.AddRecordingWithTreeForTesting(rec);
+                return rec;
+            }
+            first = Piece("a", 100, 200, 0);
+            next = Piece("b", nextStart, nextStart + 100, 1);
+            TrajectoryPlaybackFlags flags = Flags(first);
+            flags.isMidChain = true;
+            flags.chainEndUT = next.EndUT;
+            flags.seamUntilUT = nextStart;
+            return flags;
+        }
+
+        // catches: nothing on the ground until the next piece begins, when the scene begins inside the pause.
+        [Theory]
+        [InlineData(430.0, 300.0)]
+        [InlineData(204.0, 202.0)]
+        public void ChainPauseOnTheGround_SceneEnteredDuringIt_ShipStands_AndHandsOver(double nextStart, double at)
+        {
+            TrajectoryPlaybackFlags flags = GroundPause(nextStart, out Recording first, out _);
+            int fi = IndexOf(first);
+            GhostPlaybackEngine engine = NewScene(out ParsekPlaybackPolicy policy);
+            world.Distance = 500000;
+            Frame(engine, policy, first, flags, at, completes: true);
+            Assert.True(policy.continuationCoasts["a"].Stands);
+            Assert.Equal(nextStart, policy.continuationCoasts["a"].TakeoverUT);
+            Assert.True(engine.StandsPastItsEnd(fi, first, ut));    // the flight map marks it
+            Assert.Empty(built);
+
+            world.Distance = 300;
+            Frame(engine, policy, first, flags, at + 0.5);
+            Frame(engine, policy, first, flags, at + 1.0);
+            Assert.Equal(new[] { fi }, built);
+            Assert.Contains("shown=True", calls);
+
+            laterDrawn = true;
+            Frame(engine, policy, first, flags, nextStart + 0.1);
+            Assert.False(engine.HasGhost(fi));
+            Assert.Empty(policy.continuationCoasts);
+        }
+
+        // catches: the ship seen twice in the pause, or one that comes back though its replay is hidden or its flight goes on.
+        [Theory]
+        [InlineData("next piece began")]
+        [InlineData("skipped")]
+        [InlineData("hidden")]
+        [InlineData("real vessel")]
+        [InlineData("held")]
+        [InlineData("no pause known")]
+        public void ChainPauseOnTheGround_NothingStands_WhenTheShipIsElseThereOrGone(string why)
+        {
+            TrajectoryPlaybackFlags flags = GroundPause(430.0, out Recording first, out _);
+            GhostPlaybackEngine engine = NewScene(out ParsekPlaybackPolicy policy);
+            flags.skipGhost = why == "skipped";
+            first.PlaybackEnabled = why != "hidden";
+            if (why == "no pause known") flags.seamUntilUT = 0.0;
+            if (why == "real vessel")
+                GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid => pid == first.VesselPersistentId);
+            if (why == "held")
+                Hold(policy, first.VesselPersistentId);
+            Frame(engine, policy, first, flags, why == "next piece began" ? 431 : 300, completes: true);
+            Assert.Empty(policy.continuationCoasts);
+            Assert.False(engine.HasGhost(IndexOf(first)));
+        }
+
         // catches: a model built long after the end that is turned by what the planet, or the orbit, has turned since.
         [Theory]
         [InlineData(false, true)]

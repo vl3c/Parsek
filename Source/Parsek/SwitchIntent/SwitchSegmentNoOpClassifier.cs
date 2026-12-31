@@ -604,8 +604,9 @@ namespace Parsek
         /// <item>An EvaJetpackDeployed at the owner's start UT is the promotion seed of a pack
         /// that was already out, so it does not count; a later one is the player's.</item>
         /// <item>A converter (lab, fuel cell, drill, ISRU) that starts or stops after the owner's
-        /// start UT counts, as in <see cref="ParsekFlight.CountPlayerConverterToggles"/>. One can
-        /// also stop by itself (full tank, no power); the event does not say which, so it
+        /// start UT counts, as in <see cref="ParsekFlight.CountPlayerConverterToggles"/>, unless its
+        /// event says that it switched itself (a drill whose ore or power ran out, an overheated ISRU;
+        /// <see cref="ConverterSet.SwitchedThemselves"/>). An event of an older build never says so and
         /// counts.</item>
         /// <item>A ConverterActivated at the owner's start UT is the promotion seed of a part that
         /// was already running (<see cref="FlightRecorder.EmitConverterSeedEventsForPromotion"/>).
@@ -640,6 +641,13 @@ namespace Parsek
         internal static bool IsMeaningfulPartEvent(
             PartEvent evt, Recording owner, ref PassiveSignalTally passive)
         {
+            // A drill whose ore or power ran out, an ISRU that overheated: nobody touched it.
+            if (ConverterSet.SwitchedThemselves(evt))
+            {
+                passive.ConverterSelfSwitches++;
+                return false;
+            }
+
             switch (evt.eventType)
             {
                 // Cosmetic only - never meaningful.
@@ -1118,6 +1126,7 @@ namespace Parsek
             public int StateSeeds;
             public int AutomaticPoses;
             public int LightClips;
+            public int ConverterSelfSwitches;
             public int HitchBends;
             public int SurfaceSettleSections;
             public bool DisplacementMeasured;
@@ -1125,7 +1134,7 @@ namespace Parsek
             public double DisplacementMeters;
 
             public bool Any => WheelRobotic > 0 || StopTransitions > 0 || Ragdoll > 0
-                || JetpackSeeds > 0 || StateSeeds > 0 || AutomaticPoses > 0 || LightClips > 0 || HitchBends > 0
+                || JetpackSeeds > 0 || StateSeeds > 0 || AutomaticPoses > 0 || LightClips > 0 || ConverterSelfSwitches > 0 || HitchBends > 0
                 || SurfaceSettleSections > 0;
         }
 
@@ -1138,7 +1147,7 @@ namespace Parsek
                 $"{check}: no-op despite passive signals rec={rec?.RecordingId ?? "<null>"} " +
                 $"sinceUT={(double.IsNaN(sinceUT) ? "none" : sinceUT.ToString("R", CultureInfo.InvariantCulture))} " +
                 $"wheelRobotic={passive.WheelRobotic} stopTransitions={passive.StopTransitions} " +
-                $"ragdoll={passive.Ragdoll} jetpackSeeds={passive.JetpackSeeds} stateSeeds={passive.StateSeeds} automaticPoses={passive.AutomaticPoses} lightClips={passive.LightClips} hitchBends={passive.HitchBends} settleSections={passive.SurfaceSettleSections} " +
+                $"ragdoll={passive.Ragdoll} jetpackSeeds={passive.JetpackSeeds} stateSeeds={passive.StateSeeds} automaticPoses={passive.AutomaticPoses} lightClips={passive.LightClips} converterSelfSwitches={passive.ConverterSelfSwitches} hitchBends={passive.HitchBends} settleSections={passive.SurfaceSettleSections} " +
                 $"surfaceMoveM={(passive.DisplacementKnown ? passive.DisplacementMeters.ToString("F2", CultureInfo.InvariantCulture) : "n/a")}");
         }
 

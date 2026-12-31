@@ -17,7 +17,7 @@ id = "SPW-11-rsc-warp-orbital-held-target"
 # one-point recording `Single Point Holder` with an orbit tail, in progress at load (save UT
 # 421.19, EndUT 441.19), ending on the co-orbiting Kerbal X Probe in LKO, so its end spawn
 # is collision-blocked on the single-point branch (no walkback). The active vessel is the
-# orbiting Kerbal X, well inside Real Spawn Control's 250 m / 2 m/s gates.
+# orbiting Kerbal X, well inside Real Spawn Control's 100 m / 1 m/s gates.
 #
 # THE FLIGHT: LoadGame; Advanced complexity (the launcher is Advanced-only, RSC-1); a 1x
 # wait to UT 426 so the proximity scan's second sighting admits the row (RSC-1's settle);
@@ -60,6 +60,12 @@ id = "SPW-11-rsc-warp-orbital-held-target"
 # `Real Spawn Control auto-close: reason=zero-candidates candidates=0` and the second press
 # `uiaction rejected reason=window-not-open`. No batch (no pin to move). The target
 # spawned again, so the collision branch is still unread.
+#
+# 2026-12-31, THE RECORDING NOBODY ASKED FOR: run 2026-12-31_1505, PARSEK-FAIL on count 2 > 1.
+# The watch that starts a recording at the player's first change is armed on a load now, and
+# it took SAS steadying the ship with RCS after the jump for the player (todo
+# WARP-STARTS-A-RECORDING-WITH-RCS-ON). The setting stays on here, so this lane guards the fix: the
+# steadying must run out with no steering, and no recording may start.
 #
 # FAST-LANE CHECKLIST: (1) EX-2's host and preset, RSC-1's press. (2) explicit-UT waits.
 # (3)/(4)/(5) none. (6) retry once. (7) count exact 1 (EX-2's). (8) operator until
@@ -121,6 +127,7 @@ required = [
   "WarpToRecordingEnd: jumping to UT=441\\.[0-9] for 'Single Point Holder' \\(delta=[0-9.]+s, mode=placement\\)",
   "Warp spawn watch armed: rec=([^ ]+) vessel=\"Single Point Holder\" targetUT=441\\.[0-9][\\s\\S]*?Warp spawn outcome: rec=\\1 vessel=\"Single Point Holder\" outcome=(?:Spawned cause=spawned|(?:Refused|Held) cause=collision-[a-z-]+) ",
   "MISSIONMARK label=spw11-after-warp-",
+  "Post-switch steadying after the jump is over: pid=3620499050 ut=44[4-9]\\.[0-9] playerSteers=False rcsFired=(?:True|False)",
   # With no candidate left the window closes itself (SpawnControlUI.cs, VerboseOnChange),
   # so the second press finds it closed (first flight, header).
   "MISSIONMARK label=spw11-pressed [\\s\\S]*?Real Spawn Control auto-close: reason=zero-candidates candidates=0[\\s\\S]*?MISSIONMARK label=spw11-after-warp-[\\s\\S]*?uiaction rejected reason=window-not-open op=warp window=spawncontrol",
@@ -135,6 +142,7 @@ forbidden = [
   "Warp spawn outcome: rec=[^\\r\\n]*vessel=\"Single Point Holder\"[\\s\\S]*Warp spawn outcome: rec=[^\\r\\n]*vessel=\"Single Point Holder\"",
   "(?:Orbital|EVA|Breakup) vessel spawn for #[0-9]+ \\(Single Point Holder\\)[\\s\\S]*(?:(?:Orbital|EVA|Breakup) vessel|Vessel) spawn for #[0-9]+ \\(Single Point Holder\\)",
   "Spawn-death detected",
+  "Post-switch trigger accepted: ",
 ]
 
 [runtime]

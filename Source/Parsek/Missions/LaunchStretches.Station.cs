@@ -428,7 +428,8 @@ namespace Parsek
                 sections = leave.Sections;
                 station = leave.Station;
             }
-            if (station.VesselPersistentId == 0u || Array.IndexOf(unit.StationsAsRecorded ?? new uint[0], station.VesselPersistentId) >= 0)
+            if (station.VesselPersistentId == 0u
+                || Array.IndexOf(GhostPlaybackLogic.LoopUnitSet.StationsAsRecordedAt(unit, at) ?? new uint[0], station.VesselPersistentId) >= 0)
                 return false;
             StationLiveOrbit live = Stations.ReadStationOrbit(station.VesselPersistentId, station.RecordedVesselGuid);
             if (!live.Found)

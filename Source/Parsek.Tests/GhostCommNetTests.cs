@@ -1493,6 +1493,32 @@ namespace Parsek.Tests
             Assert.Equal(GhostCommNetMath.ReasonCoveredByRecordingNode, r.excluded["hold"]);
         }
 
+        // The held ship is the copy Parsek put back for the recording: its link names the
+        // recording's launch, never the other way round, and here the recording is the one asking.
+        [Fact]
+        public void ResolveRegistrations_ContinuationHoldYieldsToItsHeldPutBackShip()
+        {
+            VesselNameStore.ResetForTesting();
+            try
+            {
+                Assert.True(VesselNameStore.AddLink(GuidB, GuidA, VesselIdentityLinkKind.Spawn, "test"));
+                var rows = new List<GhostCommNetRegistrationRow>
+                {
+                    Row("hold", GhostCommNetMath.ReasonContinuationGapHold, 42, GuidA),
+                    Row("chain:77", "chain-pre-claim", 77, GuidB, chain: true),
+                    Row("other", GhostCommNetMath.ReasonContinuationGapHold, 42, "bbbbbbbb-0000-0000-0000-00000000000c"),
+                };
+                var r = Resolve(rows);
+                Assert.Equal(new HashSet<string> { "chain:77", "other" }, r.desired);
+                Assert.Equal(GhostCommNetMath.ReasonCoveredByRecordingNode, r.excluded["hold"]);
+                Assert.Equal(1, r.counts.Covered);
+            }
+            finally
+            {
+                VesselNameStore.ResetForTesting();
+            }
+        }
+
         [Fact]
         public void ResolveRegistrations_ChainYieldsToRecordingNode()
         {

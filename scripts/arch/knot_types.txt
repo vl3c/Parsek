@@ -93,7 +93,7 @@ DiscardReFlyLoadIntent                  core
 DiscardSidecarReap                      cut 3
 DockEventGraph                          core
 DockEventGraphCache                     core
-DockedShips                             cut 2
+DockedShips                             cut 4
 DockedStay                              core
 DrawnBy                                 core
 DrawnTail                               with DrawnTail
@@ -148,6 +148,8 @@ GhostChainWalker                        core
 GhostCommNetDerivation                  core
 GhostCommNetManager                     core
 GhostCommNetMath                        core
+GhostHullCentre                         cut 2
+GhostHullMarkerPass                     cut 1
 GhostIconClickPatch                     cut 1
 GhostMapPlacementResolver               core
 GhostMapPresence                        core
@@ -171,6 +173,7 @@ GhostTiledShip                          with GhostTileShieldTag
 GhostTrackingStationSelection           core
 GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
+GhostingTriggerClassifier               core
 GreyLedger                              with ButtonEntry
 GroundPartPlacement                     core
 GroundTurn                              cut 4
@@ -180,6 +183,7 @@ GroundWaitArrivalAim                    core
 GroundWaitLaunch                        core
 GroupHierarchyStore                     core
 HeldLaunch                              core
+HiddenFlightLookPast                    core
 IGhostMapScene                          core
 IMergeFlowHost                          cut 1
 IParsekUIWindows                        cut 1
@@ -232,6 +236,7 @@ LedgerRecoveryFundsPairing              core
 LedgerRolloutAdoption                   core
 LevelOrbit                              cut 2
 LevelOrbitLaps                          core
+LightOnlyClips                          core
 ListedLaunches                          core
 LiveClaimedVesselRemovalTarget          core
 LiveDeliveryCapacityProbe               core
@@ -328,8 +333,9 @@ MoonStationLock                         core
 MoonTripPieces                          core
 MoonTurn                                cut 4
 MoonWay                                 core
-MoonsArrivalAim                         cut 2
+MoonsArrivalAim                         cut 4
 NoSaveSceneExit                         cut 3
+NoTurn                                  cut 4
 OneLaunch                               cut 4
 OrbitArrivalTurn                        with AimedMoonExit
 OrbitDepartureTurn                      cut 2

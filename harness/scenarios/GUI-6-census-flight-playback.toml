@@ -19,14 +19,11 @@ tier = "operator"
 # self-skip everywhere else.
 #
 # REAL SPAWN CONTROL ON THIS HOST IS A NEGATIVE READING. `ParsekFlight.CollectNearbySpawnCandidates`
-# lists a ghost only when it is an ACTIVE ghost at the run's UT, from a COMMITTED recording
-# whose `EndUT` is still ahead, spawn-eligible per `GhostPlaybackLogic.ShouldSpawnAtRecordingEnd`,
-# not chain-suppressed, within the 250 m spawn radius (`NearbySpawnRadius`, also the list
-# bound since the Model 1 redesign) and under `MaxListRelativeSpeed = 50 m/s`. The showcase
-# corpus's only nearby ghost is its rover, measured at 435 m and 470 m on earlier flights,
-# so the window lists nothing and closes itself: `op=open window=spawncontrol` is declared
-# `expect = "ERROR"` and the reason is pinned in the log contracts. A watch runs at that step, so
-# the proximity scan samples nothing (ededcfbb1d) and its own refusal line is pinned with it.
+# lists every ghost drawn within 200 m (`NearbySpawnRadius`) at up to 20 m/s
+# (`MaxListRelativeSpeed`), but a watch runs at that step, so the proximity scan samples nothing
+# (ededcfbb1d), the window lists nothing and closes itself: `op=open window=spawncontrol` is
+# declared `expect = "ERROR"`, and the reason and the scan's own refusal line are pinned in the log
+# contracts.
 # The window's picture with a row in it is RSC-1's.
 #
 # WHAT IT PHOTOGRAPHS (12 PNGs, each with a `<label>.gui.json` dump beside it):
@@ -104,7 +101,7 @@ tier = "operator"
 # `[expectations.recordings]` instead, where it belongs).
 #
 # THE ROVER READING: before the Model 1 redesign the window opened here with ONE row,
-# `Surface Rover Drive / 435m / 7.9 m/s` and a greyed warp button, outside the 250 m spawn
+# `Surface Rover Drive / 435m / 7.9 m/s` and a greyed warp button, outside the then 250 m (now 200 m) spawn
 # gate. That distance is what the redesign now hides.
 #
 # THE OTHER MEASURED FACTS: `EnterWatchMode` picked its own ghost
@@ -295,14 +292,10 @@ steps = [
   { cmd = "DumpGuiTree", args = { label = "play-timeline-refly-flight-advanced" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "close", window = "timeline" }, expect = "OK" },
 
-  # --- QUESTION 2: Real Spawn Control hides a craft that is too far to spawn ---
-  # This host's only candidate is the showcase rover, measured at 435 m and 470 m on
-  # earlier flights: outside the 250 m spawn radius, which since the Model 1 redesign is
-  # also the list bound. So the window has no row and closes itself on its first draw,
-  # and `ERROR window-self-closed` is the verdict this step asserts (GUI-2's shape). The
-  # window's own picture comes from RSC-1, whose candidate is inside both gates. The
-  # `Proximity check skipped while a watch runs` line below names the second reason the list is
-  # empty: this step runs under a watch.
+  # --- QUESTION 2: Real Spawn Control lists nothing while a watch runs ---
+  # So the window has no row and closes itself on its first draw, and `ERROR
+  # window-self-closed` is the verdict this step asserts (GUI-2's shape). The window's own
+  # picture comes from RSC-1.
   { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "ERROR" },
 
   # --- THE LIVE-CREW REFRESH, either side of a real crew change (see the header) ---
@@ -376,11 +369,11 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=FLIGHT complexity=advanced windows=\\d+ open=2 openWindows=main,timeline",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=FLIGHT complexity=advanced windows=\\d+ open=2 openWindows=main,kerbals",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=FLIGHT complexity=basic windows=\\d+ open=1 openWindows=main",
-  # --- REAL SPAWN CONTROL HIDES THE OUT-OF-RADIUS ROVER. The step declares
+  # --- REAL SPAWN CONTROL LISTS NOTHING UNDER A WATCH. The step declares
   # `expect = "ERROR"`; the wire message never reaches KSP.log, so the REASON is pinned
   # here (any other error says something different), beside the window's own auto-close
   # line and the proximity scan's refusal: a watch runs here, so it samples nothing
-  # (ededcfbb1d, 2026-12-01; the 250 m radius itself is RSC-1's).
+  # (ededcfbb1d, 2026-12-01).
   "\\[Parsek\\]\\[ERROR\\]\\[TestCommands\\] uiaction error reason=window-self-closed window=spawncontrol frames=[0-9]+",
   "\\[Parsek\\]\\[VERBOSE\\]\\[UI\\] Real Spawn Control auto-close: reason=zero-candidates candidates=0",
   "\\[Parsek\\]\\[INFO\\]\\[Flight\\] Proximity check skipped while a watch runs ",
