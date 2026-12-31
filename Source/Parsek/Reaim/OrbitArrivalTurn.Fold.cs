@@ -305,7 +305,7 @@ namespace Parsek.Reaim
                     return false;
                 }
                 f.MinExitRadiusRatio = DepartureGates.MinExitRatio(first, second, foldUT,
-                    i.DepartureUT, i.TofSeconds, i.LaunchPositionAtUT, i.ExitPos.magnitude);
+                    i.DepartureUT, i.TofSeconds, i.LaunchPositionAtUT, i.ExitPos.magnitude, i.Mu, i.R1, i.LaunchVelocity);
                 if (f.MinExitRadiusRatio < 1.0 - DepartureGates.OutsideRadiusMargin)
                 {
                     refusal = FoldGateReason(DepartureGates.ReasonInsideExitRadius);
@@ -355,21 +355,9 @@ namespace Parsek.Reaim
         private static double MinEntryRatio(in ShellInputs i, in BallisticExtrapolator.TwoBodyOrbit first,
             in BallisticExtrapolator.TwoBodyOrbit second, double foldUT)
         {
-            double minRatio = double.PositiveInfinity;
-            if (i.TargetPositionAtUT == null)
-                return minRatio;
-            double entryRadius = i.EntryPos.magnitude;
             double span = InsideRadiusSampleFraction * i.TofSeconds;
-            double t0 = i.DepartureUT + i.TofSeconds - span;
-            for (int k = 0; k < InsideRadiusSamples; k++)
-            {
-                double t = t0 + span * k / InsideRadiusSamples;
-                double d = ((t < foldUT ? first : second).GetPositionAtUT(t).xzy - i.TargetPositionAtUT(t)).magnitude;
-                double ratio = d / entryRadius;
-                if (ratio < minRatio)
-                    minRatio = ratio;
-            }
-            return minRatio;
+            return ClosestSample.MinRatio(first, second, foldUT, i.TargetPositionAtUT, i.Mu, i.TargetPos, i.TargetVel,
+                i.DepartureUT + i.TofSeconds - span, span, 0, InsideRadiusSamples, i.EntryPos.magnitude);
         }
     }
 }
