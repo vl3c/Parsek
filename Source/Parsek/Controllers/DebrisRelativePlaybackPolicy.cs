@@ -417,7 +417,7 @@ namespace Parsek
         internal static bool TryGetRelativeSectionEdgeSeam(
             IList<TrackSection> sections, int sectionIndex, double playbackUT,
             out int neighbourIndex, out bool neighbourCovers,
-            out TrajectoryPoint before, out TrajectoryPoint after)
+            out TrajectoryPoint before, out TrajectoryPoint after, bool overLongerHoles = false)
         {
             neighbourIndex = -1;
             neighbourCovers = false;
@@ -473,12 +473,22 @@ namespace Parsek
                 }
                 if ((next == null || next.Count == 0) && !loneSplitSample
                     && (found = CarryOn(own, Math.Max(section.endUT, playbackUT), out after, out maxGapSeconds)))
+                {
                     after = OntoTheCoast(sections, sectionIndex, before, after);
+                    if (overLongerHoles)
+                        maxGapSeconds = CarryOnMaxSeconds;
+                }
+                else if (overLongerHoles && !loneSplitSample)
+                {
+                    maxGapSeconds = UnrecordedCoastBridge.MinHoleSeconds;
+                }
             }
             else if (playbackUT < own[0].ut)
             {
                 after = own[0];
                 neighbourIndex = sectionIndex - 1;
+                if (overLongerHoles)
+                    maxGapSeconds = UnrecordedCoastBridge.MinHoleSeconds;
                 List<TrajectoryPoint> previous = SurfaceSamples(sections, neighbourIndex);
                 neighbourCovers = previous != null && previous.Count > 0
                     && previous[previous.Count - 1].ut >= playbackUT;
@@ -501,6 +511,22 @@ namespace Parsek
                     || after.ut - before.ut
                         <= maxGapSeconds + DebrisRelativeCoveragePrimitives.UtEpsilon);
         }
+
+        /// <summary>
+        /// <see cref="TryGetRelativeSectionEdgeSeam(IList{TrackSection}, int, double, out int, out bool, out TrajectoryPoint, out TrajectoryPoint, bool)"/>
+        /// for one recording. A ship of its own is drawn beside the other ship however long after its last
+        /// sample the section ends, and it does not retire there, so its samples answer for a longer hole too:
+        /// up to <see cref="UnrecordedCoastBridge.MinHoleSeconds"/> between two samples, on a straight line, and
+        /// up to <see cref="CarryOnMaxSeconds"/> along its last stretch with none to draw towards. A
+        /// parent-anchored recording retires past the short seam, so it keeps that bound. Pure.
+        /// </summary>
+        internal static bool TryGetRelativeSectionEdgeSeam(
+            IPlaybackTrajectory rec, int sectionIndex, double playbackUT,
+            out int neighbourIndex, out bool neighbourCovers,
+            out TrajectoryPoint before, out TrajectoryPoint after)
+            => TryGetRelativeSectionEdgeSeam(
+                rec?.TrackSections, sectionIndex, playbackUT, out neighbourIndex, out neighbourCovers,
+                out before, out after, overLongerHoles: !ShouldRetireOnRecordedParentAnchorMiss(rec));
 
         /// <summary>The longest gap after a lone split sample, and how long the recorder carries a
         /// split's place on (ParsekFlight.MaxBreakupSeedPropagationDeltaSeconds reads it). The recorder
@@ -621,7 +647,7 @@ namespace Parsek
             drawnIndex = sectionIndex;
             if (rec == null
                 || !TryGetRelativeSectionEdgeSeam(
-                    rec.TrackSections, sectionIndex, playbackUT, out int neighbourIndex,
+                    rec, sectionIndex, playbackUT, out int neighbourIndex,
                     out bool neighbourCovers, out TrajectoryPoint before, out TrajectoryPoint after))
                 return null;
             if (!neighbourCovers)

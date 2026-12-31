@@ -381,7 +381,7 @@ namespace Parsek.Tests
             ConfigNode procedural = snap.AddNode("MODULE");
             procedural.AddValue("name", "ProceduralChute");
             procedural.AddValue("size", "1");
-            procedural.AddValue("originalSize", "1.5,1.5,1.5");
+            procedural.AddValue("originalSize", "(1.5, 1.5, 1.5)");
 
             RealChuteGhostSpec spec = RealChuteGhostSpecReader.Read(PartConfig(true), snap);
 
@@ -409,6 +409,23 @@ namespace Parsek.Tests
             Assert.True(RealChuteGhostSpecReader.TryResolveCaseScale(spec, out Vector3 caseScale));
             Near(3f, caseScale.x);
             Near(3f, caseScale.y);
+        }
+
+        // catches: the size stock saves with brackets taken for a missing one, so that a chute whose case has
+        // another size than the prefab's is drawn at the prefab's.
+        [Theory]
+        [InlineData("(0.75, 1.5, 0.75)", true)]
+        [InlineData(" (0.75, 1.5, 0.75) ", true)]
+        [InlineData("0.75,1.5,0.75", true)]
+        [InlineData("(0.75, 1.5)", false)]
+        [InlineData("(0.75, NaN, 0.75)", false)]
+        [InlineData("()", false)]
+        [InlineData("", false)]
+        public void TryParseVector3_ReadsBothFormsKspWrites(string raw, bool expected)
+        {
+            Assert.Equal(expected, RealChuteGhostSpecReader.TryParseVector3(raw, out Vector3 v));
+            if (!expected) return;
+            Assert.Equal(new Vector3(0.75f, 1.5f, 0.75f), v);
         }
 
         [Fact]

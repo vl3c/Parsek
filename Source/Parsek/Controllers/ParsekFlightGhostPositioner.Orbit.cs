@@ -556,8 +556,9 @@ namespace Parsek
                     5.0);
             }
             Vector3d worldPos = planetTurn.Apply(body.position, rawOrbitWorldPos);
+            OrbitJoinRequest joined = joinTo.Rec != null ? joinTo : OrbitJoinOf(attitudeTraj ?? traj);
             Vector3d orbitJoinOffset = (Vector3d)planetTurn.ApplyVector((Vector3)OrbitJoinOffset(
-                joinTo.Rec != null ? joinTo : OrbitJoinOf(attitudeTraj ?? traj), segment, cacheKey, orbit, body,
+                joined, segment, cacheKey, orbit, body,
                 rawOrbitWorldPos, ut, drawUT));
             worldPos += orbitJoinOffset;
             Vector3d orbitContinuityOffset = Vector3d.zero;
@@ -654,6 +655,18 @@ namespace Parsek
                 cacheKey, hasOfr, spinning);
 
             ghost.transform.rotation = planetTurn.ApplyRotation(ghostRot);
+            // The hull is drawn with its centre of mass on the orbit, whichever way it is turned.
+            Vector3 massCentre = Vector3.zero, massArm = Vector3.zero, massShift = Vector3.zero;
+            bool hasMassCentre = !orbitTerrainClamped && TryOrbitMassCentre(joined, segment, cacheKey, orbit, body,
+                rawOrbitWorldPos, ut, drawUT, out massCentre, out massArm);
+            if (hasMassCentre)
+            {
+                massArm = planetTurn.ApplyVector(massArm);
+                massShift = GhostMassCentre.Shift(massCentre, massArm, ghost.transform.rotation, ghost.transform.rotation);
+                worldPos += massShift;
+                ghost.transform.position = worldPos;
+                NoteGhostPositioned(ghost);
+            }
             double traceCurrentUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : ut;
             if (GhostRenderTrace.ShouldEmitPhase(recordingId, traceCurrentUT))
             {
@@ -676,6 +689,7 @@ namespace Parsek
                     + " continuityAnchorSource=" + (orbitContinuityAnchorSource ?? "<none>")
                     + " continuityRawOffset=" + GhostRenderTrace.FormatVector3d(rawOrbitContinuityOffset)
                     + " continuityOffset=" + GhostRenderTrace.FormatVector3d(orbitContinuityOffset)
+                    + " massShift=" + GhostRenderTrace.FormatVector3d(massShift)
                     + " terrainClamp=" + (orbitTerrainClamped ? "true" : "false")
                     + " orbitAlt=" + orbitAlt.ToString("F2", CultureInfo.InvariantCulture)
                     + " final=" + GhostRenderTrace.FormatVector3d(ghost.transform.position)
@@ -704,7 +718,8 @@ namespace Parsek
             {
                 // The Orbit re-apply re-evaluates the unturned conic; hold the turned pose in the
                 // body-fixed frame instead (same frame, so a floating-origin shift is exact).
-                RegisterBodyFixedPoseEntry(ghost, body, worldPos, recordingId, ut, attitudeAligned, coast);
+                RegisterBodyFixedPoseEntry(ghost, body, worldPos, recordingId, ut, attitudeAligned, coast,
+                    hasMassCentre, massCentre, massShift);
                 return;
             }
 
@@ -728,6 +743,10 @@ namespace Parsek
                 attitudeAligned = attitudeAligned,
                 coast = coast,
                 orbitJoinOffset = orbitJoinOffset,
+                hasMassCentre = hasMassCentre,
+                massCentre = massCentre,
+                massArm = massArm,
+                placedMassShift = massShift,
                 orbitContinuityOffset = rawOrbitContinuityOffset,
                 hasOrbitContinuityOffset = hasOrbitContinuityOffset,
                 orbitContinuityAnchorUT = orbitContinuityAnchorUT,
@@ -749,7 +768,8 @@ namespace Parsek
         /// </summary>
         private void RegisterBodyFixedPoseEntry(
             GameObject ghost, CelestialBody body, Vector3d worldPos, string recordingId, double pointUT,
-            bool attitudeAligned, GhostCoastPlacement coast)
+            bool attitudeAligned, GhostCoastPlacement coast,
+            bool hasMassCentre = false, Vector3 massCentre = default(Vector3), Vector3 placedMassShift = default(Vector3))
         {
             if (ghost == null || body == null || body.bodyTransform == null)
                 return;
@@ -767,6 +787,11 @@ namespace Parsek
                 interpolatedRot = Quaternion.Inverse(body.bodyTransform.rotation) * ghost.transform.rotation,
                 attitudeAligned = attitudeAligned,
                 coast = coast,
+                // The place is the root part's for this attitude.
+                hasMassCentre = hasMassCentre,
+                massCentre = massCentre,
+                massArm = hasMassCentre ? ghost.transform.rotation * massCentre : Vector3.zero,
+                placedMassShift = placedMassShift,
             });
         }
 
@@ -903,6 +928,12 @@ namespace Parsek
         /// </summary>
         internal Quaternion ResolveFinalAttitude(
             ParsekFlight.GhostPosEntry entry, Vector3d targetPosition, Quaternion targetRotation)
+            => ResolveFinalAttitude(entry, targetPosition, targetRotation, out _);
+
+        /// <summary><paramref name="massShift"/>: what the root moves by when the ship is shown turned another way than
+        /// placed, so that it turns about its centre of mass (<see cref="GhostMassCentre"/>).</summary>
+        internal Quaternion ResolveFinalAttitude(
+            ParsekFlight.GhostPosEntry entry, Vector3d targetPosition, Quaternion targetRotation, out Vector3 massShift)
         {
             CelestialBody body = entry.mode == ParsekFlight.GhostPosMode.Orbit
                 ? entry.orbitBody
@@ -921,8 +952,12 @@ namespace Parsek
                 PlaybackUT = entry.mode == ParsekFlight.GhostPosMode.Orbit ? entry.orbitUT : entry.pointUT,
                 OrbitLeadSeconds = entry.orbitLeadSeconds,
                 Coast = entry.attitudeAligned ? entry.coast : default(GhostCoastPlacement),
+                MassCentre = entry.hasMassCentre ? entry.massCentre : (Vector3?)null,
             };
-            return host.PlaybackHost.AttitudeSeams.ResolveLive(entry.ghost, frame);
+            Quaternion shown = host.PlaybackHost.AttitudeSeams.ResolveLive(entry.ghost, frame, out Vector3 centre);
+            massShift = GhostMassCentre.Shift(
+                centre, entry.hasMassCentre ? entry.massArm : (Vector3?)null, targetRotation, shown);
+            return shown;
         }
 
         internal static Vector3d ResolveOrbitContinuityOffset(ParsekFlight.GhostPosEntry entry, double playbackUT)

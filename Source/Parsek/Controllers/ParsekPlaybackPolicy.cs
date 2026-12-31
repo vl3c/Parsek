@@ -1244,6 +1244,29 @@ namespace Parsek
                 && !((evt.Trajectory as Recording)?.ShipRowOf != null);
         }
 
+        /// <summary>
+        /// At the completion of a chain piece no ghost reached the end of (the scene began in the pause before the next
+        /// piece): the ship stands where it ended until <paramref name="nextPieceUT"/>, as the engine's chain bridge keeps
+        /// a ghost that is there (todo SHIP-GONE-IN-A-CHAIN-PAUSE). Only through a pause the ship stands through
+        /// (<see cref="SeamCarry.BuildLinks"/>), and only after the coast on its end orbit was refused. A ghost that is
+        /// there is left to the bridge.
+        /// </summary>
+        private bool TryStandThroughChainPause(PlaybackCompletedEvent evt, bool watched, double nextPieceUT)
+        {
+            if (evt.GhostWasActive || double.IsNaN(nextPieceUT)
+                || !(SeamCarry.NextStartUT(evt.Trajectory.EndUT, evt.Flags.seamUntilUT) > evt.CurrentUT))
+                return false;
+            var committed = RecordingStore.CommittedRecordings;
+            Recording rec = committed[evt.Index];
+            int next = ResolvePieceThatFlies(ResolveChainNextSlotIndex(evt.Index), committed,
+                CurrentTimelineInactiveRecordingReasons(committed));
+            if (!MayWaitFrom(evt, rec, nextPieceUT) || !TryGetGhostForCoast(evt, rec, stands: true, out GhostPlaybackState state))
+                return false;
+            BeginContinuationCoast(evt.Index, rec, state, watched, next, nextPieceUT,
+                default(OrbitSegment), false, "none:chain-pause", stands: true);
+            return true;
+        }
+
         private void HandlePlaybackCompleted(PlaybackCompletedEvent evt)
         {
             if (TryHoldCompletionForContinuationCoast(evt))
@@ -1261,7 +1284,8 @@ namespace Parsek
             {
                 // A stretch nobody recorded comes before the next piece: the ship is on its orbit
                 // until then, and so is its ghost and the watch on it.
-                if (TryStartChainPauseCoast(evt, isWatched, out double nextPieceUT))
+                if (TryStartChainPauseCoast(evt, isWatched, out double nextPieceUT)
+                    || TryStandThroughChainPause(evt, isWatched, nextPieceUT))
                     return;
                 // Auto-follow watch mode to next chain segment
                 if (isWatched)
@@ -2573,6 +2597,7 @@ namespace Parsek
         /// Live form of <see cref="DecideContinuationHoldMapRetention"/> over the committed list
         /// and the loaded timeline-inactive rows. <paramref name="takeoverUT"/> and
         /// <paramref name="carrierId"/> name the later recording (NaN / null when none), or the day the ship leaves the world.
+        /// A later recording the player hides is looked past, as the flight's own wait does (<see cref="HiddenFlightLookPast"/>).
         /// </summary>
         internal static bool ShouldRetainMapPresenceForContinuationHold(
             Recording rec,
@@ -2594,6 +2619,12 @@ namespace Parsek
                 return false;
             ContinuationTakeover takeover = GhostCommNetMath.EndedByRemoval(
                 GhostCommNetMath.ResolveContinuationTakeover(rec, committed, chain, out Recording carrier), removalUT);
+            if (!takeover.ShipRemoved && HiddenFlightLookPast.TryResolveForMap(rec, carrier, committed, chain,
+                    out ContinuationTakeover drawn, out Recording next, out _))
+            {
+                takeover = drawn;
+                carrier = next;
+            }
             takeoverUT = takeover.TakeoverUT;
             carrierId = takeover.ShipRemoved ? "(ship removed)" : carrier?.RecordingId;
             return DecideContinuationHoldMapRetention(hasFutureSegment, loopReplay, rec.IsDebris,

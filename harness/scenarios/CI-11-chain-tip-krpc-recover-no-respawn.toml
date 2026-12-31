@@ -18,7 +18,7 @@
 # instead of respawning.
 #
 # HOST: `gloops-airshow` + the `chain-tip-recovery` preset, exactly CI-6's (see its header):
-# `ctr-tip-rec`, `CTR Lander`, pid 1344998135, a live chain tip ~130 m from the pad vessel.
+# `ctr-tip-rec`, `CTR Lander`, pid 1344998135, a live chain tip ~90 m from the pad vessel.
 #
 # ACT 1 (seam): RealSpawn the chain tip (chain-tip spawn keeps the original pid and launch
 # guid); the pad mk1-capsule stays active (autoRecordOnLaunch is off, so no tree is live).

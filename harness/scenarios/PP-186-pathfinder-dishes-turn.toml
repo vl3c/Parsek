@@ -1,0 +1,84 @@
+schema = 1
+id = "PP-186-pathfinder-dishes-turn"
+tier = "operator"
+# PATHFINDER'S TRACKING DISHES, BESIDE THE REAL ONES (todo WILD-BLUE-LOOKS-ON-REPLAYS).
+# The in-game category WildBlueDishes on modded-wildblue, in LKO. The ground station and the observatory turn
+# by KerbalActuators' WBITrackingController, which saves no angle:
+#   EveryNamedMemberOfTheTrackerExists  every member the row names is on the loaded module
+#   EveryDishFollowsLikeTheRealOne      first the part as a load leaves a set-up one, with stock holding its
+#                                       unfolding clip: while it holds, the dish is drawn at rest and must be read
+#                                       so (the log says how often, `held=` / `free=`). Then each part's module is switched on and given a target in the sky: two
+#                                       sudden turns, a slow pass, a rest. The recorded events are played on a
+#                                       ghost and compared on the way (12 degrees) and at the end (1.5), and so
+#                                       is a recording that starts with the dish turned
+# The cell spawns its own parts and takes them away. It has no tracked ship: the module takes any transform as
+# its target. `debugEnabled` lifts the module's need for power, which the lone part does not have.
+#
+# SIZING. Two parts, about 100 seconds of game time each.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-161's steps on PP-153's install; a lane of its
+# own, because a spec drives one RunTests. (2) The one game-time wait is an explicit-UT WarpToUT on rails.
+# (3) Dwells are the motions measured. (4)/(5) No burns, no coasts. (6) No retry. (7) Recording count pinned
+# at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
+#
+# FLOWN: 2026-12-31_1621 PASS attempt 1, 34e49766cc; the clip held in all 150 ticks (held=150 free=0) on both parts.
+description = "LIVE-PROVEN 2026-12-31 (todo WILD-BLUE-LOOKS-ON-REPLAYS): the two WildBlueDishes cells on modded-wildblue in LKO: Pathfinder's ground station and observatory follow a target in the sky, and their ghosts point where the real ones pointed."
+instanceProfile = "modded-wildblue"
+tags = ["ingame-batch", "ghost-visual", "wild-blue", "modded-wildblue", "PP-186"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them: Wild Blue's
+  # tank module reads WBIOmniScenario when a ship is saved, and without it no snapshot of the part is made.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned part may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "WildBlueDishes" }, expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the parts the cells spawn are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=WildBlueDishes scene=FLIGHT",
+  "PASSED: WildBlueMotionGhostTests\\.EveryNamedMemberOfTheTrackerExists ",
+  "PASSED: WildBlueMotionGhostTests\\.EveryDishFollowsLikeTheRealOne ",
+  # Both parts were turned and compared.
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] WildBlueDishes dish 'wbiGroundStation': events=[1-9][0-9]* stands=[1-9][0-9]* ends at ",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] WildBlueDishes dish 'wbiCastilloObservatory': events=[1-9][0-9]* stands=[1-9][0-9]* ends at ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets, plus the slower boot of the modded install.
+budgetSeconds = 1380
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -515,12 +515,16 @@ namespace Parsek
             return null;
         }
 
-        /// <summary>KSP's persisted Vector3 form: <c>x,y,z</c> (invariant culture).</summary>
+        /// <summary>A Vector3 in either of KSP's written forms: "(x, y, z)", what stock saves for a module's
+        /// persistent field (<c>BaseField.GetStringValue</c>, RealChute's <c>originalSize</c>), and "x,y,z",
+        /// a config's own.</summary>
         internal static bool TryParseVector3(string raw, out Vector3 value)
         {
             value = Vector3.zero;
             if (string.IsNullOrEmpty(raw)) return false;
-            string[] parts = raw.Split(',');
+            string text = raw.Trim();
+            if (text.Length > 1 && text[0] == '(' && text[text.Length - 1] == ')') text = text.Substring(1, text.Length - 2);
+            string[] parts = text.Split(',');
             if (parts.Length != 3) return false;
             float[] f = new float[3];
             for (int i = 0; i < 3; i++)

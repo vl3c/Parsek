@@ -69,6 +69,12 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            // The row may be asked for by the recording drawn beside the player; the ship becomes real at
+            // the end of the one the row warps to, which is the one waited for.
+            Recording target = RecordingStore.TryFindCommittedRecordingById(cand.recordingId);
+            if (target != null)
+                rec = target;
+            recId = rec.RecordingId;
             ParsekLog.Info(Tag, TestCommandRealSpawn.FormatPressedLine(
                 recId, cand.recordingIndex, rec.VesselName, rec.EndUT, currentUT));
             SpawnControlUI.PressRowWarpForTesting(cand, row, flight);

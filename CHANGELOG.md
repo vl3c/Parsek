@@ -8,8 +8,26 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler are supported:** their wheels roll
+  and steer on replays, and Critter Crawler's legs walk. (KSPWHEEL-PACKS)
+- **Real Spawn Control works at a station that later flights still use, and in Basic mode too:** its
+  button is there within 200 m of any ghost. (WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION)
+- **Real Spawn Control says what Warp needs:** under 100 m and 1 m/s. A ship that never becomes
+  real is listed with the reason.
+- **Warping with Real Spawn Control no longer starts a recording by itself** when SAS steadies your
+  ship with RCS after the jump. (WARP-STARTS-A-RECORDING-WITH-RCS-ON)
+- **A miner that has just become real keeps drilling through a time jump** made in its first
+  seconds; that time could be lost. (JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING)
+- **Real Spawn Control also warps to a ship that changes its orbit before it becomes real:** you
+  arrive beside it on the new orbit.
+- **A long replayed station is drawn on its orbit whichever way it is turned:** it could lie up to
+  20 m beside its true place. (HULL-ASIDE-IN-MID-COAST)
+- **The target marker of a replayed ship sits in the middle of its hull,** where it floated up to a
+  ship's length beside it; its distance and the navball follow. (TARGET-MARKER-BESIDE-THE-HULL)
 - **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**
   with icon and orbit line, in flight and in the Tracking Station. (WAITING-SHIP-DARK-ON-THE-MAP)
+- **A replayed ship no longer goes missing** on the ground between two parts of its flight, and its
+  map icon stays while it flies close beside another ship. (SHIP-GONE-IN-A-CHAIN-PAUSE)
 - **The Space Center view shows ships and bases near the KSC that wait for their next flight,**
   except on the launchpad or at the start of the runway.
 - **A ship that a bigger one docks with later stays in sight after a rewind to before that:**
@@ -24,14 +42,20 @@ Not released yet.
   and after you merge a Re-Fly: a ghost until that flight takes it. (SECOND-REWIND-LOSES-HELD-SHIPS)
 - **No second copy of a ship appears where its older flight ends** when you rewound, flew the ship
   on and then merged both flights. (CUT-HELD-FLIGHT-SPAWNS-SECOND-SHIP)
-- **Hiding a flight no longer hides the ship that waits for it:** the ship stays as a ghost until
-  that flight begins. (HIDDEN-FLIGHT-HIDES-THE-WAITING-SHIP)
+- **A ship Parsek put back is recovered on the record of its flight, and only once:** after a rewind
+  to before the recovery it waits as a ghost until then. (DESIGN-REVIEW-2026-12-23)
+- **Hiding a flight no longer hides the ship that waits for it:** it stays in view, on the map too,
+  until the next flight that is shown begins. (HIDDEN-FLIGHT-HIDES-THE-WAITING-SHIP)
+- **A ship that waits for its next flight stays in view when you launch the same craft again,** and
+  two waiting ships of one craft are both shown.
 - **A waiting ship keeps its map icon and orbit when another launch of the same craft ends** its
   replay in the same flight. (MAP-STAND-IN-TAKEN-BY-ANOTHER-LAUNCH)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
   part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
 - **A parked rover keeps working wheels and time warp after a time jump:** before, its wheels broke
   and only physics warp was left. (JUMP-BREAKS-ROVER-WHEELS)
+- **Rewatch shows its message at once in a big career:** before, the game stood still for a moment
+  first to add up the size of the save. (REWATCH-PRESS-READS-THE-SAVE-SIZE)
 - **A time jump right after a load no longer starts a recording** of the parked ship you sit in.
   (JUMP-STARTS-A-RECORDING)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
@@ -40,6 +64,8 @@ Not released yet.
   the ship waits docked at each until the next is in place. (SEVERAL-MOON-STATIONS-DOCKED-WAIT)
 - **Loops and supply routes to two stations round one moon, or to one, the ground and another,**
   meet them all and leave every few days, not once a year. (TWO-STATIONS-OF-ONE-MOON)
+- **Loops and routes from a station to the Mun or Minmus, back and on to a second one** dock with it
+  without a jump; loops missed it by up to 1,900 km before. (LOOP-BACK-AT-ITS-START-AND-ON)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **A watched looped ship stays in view when it leaves a station that was moved meanwhile:** the
@@ -47,8 +73,10 @@ Not released yet.
 - **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when
   that came off. (KERBAL-HELMET-OFF-ON-REPLAYS)
 - **The Tracking Station popup of a replay no longer says Destroyed for a ship that flew on.**
-- **A look at a base with a running drill or ISRU no longer stays as a flight** when you changed
-  nothing there. (VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE)
+- **A look at a base with running drills or ISRUs no longer stays as a flight** when you changed
+  nothing, even if one stopped by itself. (VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE)
+- **Switching the lights of any mod part no longer keeps a look at a ship as a flight,** also where
+  the light is an animation of the part. (ANIMATED-LIGHT-COUNTS-AS-AN-ACTION)
 - **A kerbal in a cabin that left a ship stays away until the cabin's flight ends,** also when the
   ship itself stopped on the launch pad or runway.
 - **After a rewind, a wreck with two kerbals waits for both of its rescue missions,** not just the
@@ -58,6 +86,9 @@ Not released yet.
 - **A ship that a later flight docks to no longer stops for a moment on replays** where its orbit
   begins. (GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT)
 - **A modded engine with a cover for each size keeps the right one on replays,** not none.
+- **RealChute parachutes keep their size on replays** when the saved size is not the usual one.
+- **Pathfinder's ground station and observatory turn their dishes on replays.**
+- **Mk-33 with the mod Decals shows only the tiles and decals you picked on replays,** not all.
 - **Real Spawn Control's Warp and the Tracking Station's Warp to Spawn name the ships you would lose
   on the way,** like "Probe 3 (hits Mun)", before you press. (DESIGN-REVIEW-2026-12-23)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**
@@ -65,6 +96,8 @@ Not released yet.
   camera that watches it. (BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP)
 - **A depot with no command part stays in the replay after you undock from it,** and comes back
   as a real vessel after a rewind. (UNDOCKED-DEPOT-NOT-RECORDED)
+- **Ships that dock, split or let go of an asteroid in the same instant all stay in the replay,**
+  and so do two ships that dock right after you take one over. (SHIPS-LOST-UNPROVEN-SHAPES)
 - **A spent stage or depot that a later flight docks with stays in sight until that dock** after a
   rewind, not only for its first minute. (DEBRIS-GONE-UNTIL-ITS-DOCK)
 - **A parked ship that a mod puts into orbit while you fly another one replays that too:** it stands

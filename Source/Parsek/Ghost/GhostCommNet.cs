@@ -1120,8 +1120,8 @@ namespace Parsek
         /// superseded or retired recording is not on the timeline, so CommNet's hold, map
         /// presence and the watch's coast all skip it. Playback visibility is NOT read here:
         /// the playback toggle and the ghost-hide rule are display-only, and CommNet relays a
-        /// hidden ghost's vessel as it does a drawn one (lane CN-1). The watch reads
-        /// <see cref="Recording.GhostVisible"/> only at the takeover, where a hidden carrier shows nothing.
+        /// hidden ghost's vessel as it does a drawn one (lane CN-1). The scenes that draw a waiting ship look
+        /// past a hidden carrier afterwards (<see cref="HiddenFlightLookPast"/>).
         /// </summary>
         internal static bool IsContinuationCarrierCandidate(
             Recording carrier,
@@ -1493,21 +1493,25 @@ namespace Parsek
         /// A chain-ghosted real vessel keeps its own node only while no committed recording
         /// of the same launch (baked pid AND a launch guid that does not conclusively differ,
         /// identity link rows read: a resumed spawn's recording keeps the guid from before the
-        /// spawn, its live vessel carries a fresh one) is already relaying, so one physical
-        /// vessel never counts twice.
+        /// spawn, its live vessel carries a fresh one; or the ship Parsek put back for it) is already relaying, so one physical
+        /// vessel never counts twice. <paramref name="askerIsRecording"/>: a recording's own hold
+        /// asks, and what relays may be the ship Parsek put back for it, so the link is read from
+        /// either side.
         /// </summary>
         internal static bool ChainVesselCoveredByRecording(
             uint chainPid,
             string chainLaunchGuid,
-            IList<KeyValuePair<uint, string>> relayingRecordingIdentities)
+            IList<KeyValuePair<uint, string>> relayingRecordingIdentities,
+            bool askerIsRecording = false)
         {
             if (relayingRecordingIdentities == null) return false;
             for (int i = 0; i < relayingRecordingIdentities.Count; i++)
             {
                 var id = relayingRecordingIdentities[i];
-                if (id.Key != chainPid) continue;
-                if (VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(id.Value, chainLaunchGuid)) continue;
-                return true;
+                if (VesselLaunchIdentity.HeldShipIsRecordedShip(id.Key, id.Value, chainPid, chainLaunchGuid)
+                    || (askerIsRecording && VesselLaunchIdentity.HeldShipIsRecordedShip(
+                        chainPid, chainLaunchGuid, id.Key, id.Value)))
+                    return true;
             }
             return false;
         }
@@ -1552,7 +1556,7 @@ namespace Parsek
                         continue;
                     }
                     bool dedupe = pass == 2 || (pass == 3 && r.Pid != 0);
-                    if (dedupe && ChainVesselCoveredByRecording(r.Pid, r.Guid, relaying))
+                    if (dedupe && ChainVesselCoveredByRecording(r.Pid, r.Guid, relaying, askerIsRecording: pass == 3))
                     {
                         counts.Covered++;
                         noteExclusion?.Invoke(i, ReasonCoveredByRecordingNode);

@@ -44,6 +44,10 @@ namespace Parsek.Tests.LoopRules
                 case "out-ground": return new[] { low, high, Stop.Ground("Mun") };
                 case "pad-out-ground": return new[] { pad, low, high, Stop.Ground("Mun") };
                 case "out-and-back": return new[] { low, high, mun, Stop.Again("A") };
+                case "back-and-on": return new[] { low, mun, Stop.Again("A"), high };
+                case "minmus-back-and-on": return new[] { low, minmus, Stop.Again("A"), high };
+                case "back-and-on-tilted": return new[] { low, mun, Stop.Again("A"), Stop.Station("B", "Kerbin", 300e3, 5.0) };
+                case "orbits-back-and-on": return new[] { low, Stop.Orbit("Kerbin", 100e3), mun, Stop.Orbit("Kerbin", 100e3), Stop.Again("A"), high };
                 case "pad-out-base": return new[] { pad, low, high, mun, Stop.AtBase("Mun Base", "Mun") };
                 case "pad-out-third": return new[] { pad, low, high, mun, Stop.Station("C", "Kerbin", 500e3) };
                 case "pad-out-minmus-third": return new[] { pad, low, high, minmus, Stop.Station("C", "Kerbin", 500e3) };
@@ -83,6 +87,11 @@ namespace Parsek.Tests.LoopRules
         [InlineData("pad-out-ground", false, 5.0)]
         [InlineData("out-and-back", false, 7.0)]
         [InlineData("out-and-back", true, 7.0)]
+        [InlineData("back-and-on", false, 5.0)]
+        [InlineData("back-and-on", true, 5.0)]
+        [InlineData("minmus-back-and-on", false, 20.0)]
+        [InlineData("back-and-on-tilted", false, 7.0)]
+        [InlineData("orbits-back-and-on", false, 7.0)]
         [InlineData("pad-out-base", false, 6.0)]
         [InlineData("pad-out-base", true, 6.0)]
         [InlineData("pad-out-third", false, 35.0)]
@@ -115,6 +124,35 @@ namespace Parsek.Tests.LoopRules
                     plan = plan.Next;
                 Assert.True(plan != null, "no approach to " + dock.Event.StationPid);
             }
+        }
+
+        // A loop of 1.0.6 passed this flight's last station by 1,900 km, as the first one was counted twice.
+        // catches: its ship thrown onto the new timing in the middle of its flight at the update, and a loop that goes on missing
+        // that station after it.
+        [Theory]
+        [InlineData(0.4)]
+        [InlineData(0.95)]
+        public void TheShipUnderWayAtTheUpdate_FinishesAsItStarted(double part)
+        {
+            LoopFlight l = Fly("back-and-on", false);
+            double onUT = l.Mission.LoopAnchorUT, lasts = l.Unit.SpanEndUT - l.Unit.SpanStartUT;
+            LoopFlight At(double updateUT, double loadUT)
+            {
+                l.Mission.LoopRules107FromUT = updateUT;
+                LoopFlight again = l.Reload(loadUT);
+                Assert.True(again.Refusal == null, again.Refusal);
+                return again;
+            }
+            LoopFlight before = At(onUT + 6.0 * lasts, onUT);
+            double leftUT = LaunchTable.First(before.Unit.EarlierRun.Unit, 3)[2].UT, updatedUT = leftUT + part * lasts;
+            LoopFlight after = At(updatedUT, updatedUT);
+            for (double ut = updatedUT + 1.0; ut < leftUT + 0.99 * lasts; ut += lasts / 97.0)
+            {
+                double was = Assert.Single(FirstPassLandingTests.ShipsAt(before, ut).Values);
+                Assert.Contains(FirstPassLandingTests.ShipsAt(after, ut).Values, now => Math.Abs(now - was) < 1.0);
+            }
+            AuditResult audit = RuleAudit.Run(At(updatedUT, updatedUT + 2.0 * lasts), 3);
+            Assert.True(audit.Worst(LoopEventKind.Dock) < 5.0 && audit.Worst(LoopEventKind.Undock) < 5.0, audit.Table());
         }
 
         // catches, on one launch in 60 to 250 each: a wait of half a lap past some whole ones flown on a circle, as no other orbit

@@ -16,9 +16,17 @@ namespace Parsek.Tests
         {
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            // What the clip read finds in the mod's models.
+            LightOnlyClips.LampModuleForTesting = (part, module) =>
+                part.StartsWith("LETbay2mOct", StringComparison.Ordinal) && module == LightOnlyClips.BayClip
+                || part == "LETlander2mX3" && module == 1 ? "ModuleAnimateGeneric" : null;
         }
 
-        public void Dispose() => ParsekLog.ResetTestOverrides();
+        public void Dispose()
+        {
+            LightOnlyClips.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+        }
 
         /// <summary>Stock's own loop (decompiled ModuleDeployablePart.CalculateTracking) in the plane the
         /// pivot turns in: the angle off the target it comes to rest at, from a start 30 degrees off.</summary>

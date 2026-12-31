@@ -124,11 +124,11 @@ namespace Parsek.Tests
                 TimeJumpPlacement.TailSeedLanCorrectionDegrees(true, true, KerbinRotationPeriod, 0.0, 1200.0), 9);
         }
 
-        // catches: a scan-time burn gate that compares the T1 orbit built 20 minutes early
+        // catches: a burn estimate that compares the T1 orbit built 20 minutes early
         // without turning its node line: an inclined coasting ghost would read as a plane
-        // change of tens of m/s and grey its Warp.
+        // change of tens of m/s in the plan's log line.
         [Fact]
-        public void BurnGate_OnAnInclinedCoast_RefusesUncorrected_PassesCorrected()
+        public void BurnEstimate_OnAnInclinedCoast_IsZeroOnlyWhenCorrected()
         {
             InclinedCircularState(700000.0, 0.3, 0.5, out Vector3d r0, out Vector3d v0);
             double theta = 2.0 * Math.PI * 1200.0 / KerbinRotationPeriod;
@@ -136,7 +136,7 @@ namespace Parsek.Tests
             Vector3d r1Early = RotateAboutSpinAxis(r0, -theta);
             Vector3d v1Early = RotateAboutSpinAxis(v0, -theta);
             double uncorrected = TimeJumpPlacement.EstimateBurnDeltaV(r0, v0, r1Early, v1Early, KerbinMu);
-            Assert.True(uncorrected > TimeJumpPlacement.MaxReferenceBurnDeltaV, "uncorrected dv " + uncorrected);
+            Assert.True(uncorrected > 2.0, "uncorrected dv " + uncorrected);
 
             double corrRad = TimeJumpPlacement.TailSeedLanCorrectionDegrees(
                 true, true, KerbinRotationPeriod, 1000.0, 2200.0) * Math.PI / 180.0;
@@ -448,7 +448,7 @@ namespace Parsek.Tests
         [Fact]
         public void EvaluateReadyMoveGate_NoActiveVessel_Passes()
         {
-            Assert.True(TimeJumpManager.EvaluateReadyMoveGate(new Recording(), 10.0, null).Passed);
+            Assert.True(TimeJumpManager.EvaluateReadyMoveGate(new Recording(), null, 10.0, null).Passed);
         }
 
         // ---------------- the Ready row ----------------
@@ -458,7 +458,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData((int)MoveRefusal.Atmosphere, "Can't warp here: inside the atmosphere")]
         [InlineData((int)MoveRefusal.BodyChange, "Can't warp: CTD Target changes orbit body first")]
-        [InlineData((int)MoveRefusal.Burns, "Can't warp: CTD Target burns before it spawns here")]
+        [InlineData((int)MoveRefusal.Lands, "Can't warp: CTD Target lands before it becomes real")]
         [InlineData((int)MoveRefusal.Degenerate, "Can't warp: CTD Target is not on an orbit you can follow")]
         [InlineData((int)MoveRefusal.DestinationTaken, "Can't warp: the spot beside CTD Target is taken then")]
         public void Ready_RefusedMove_GreysTheWarpWithTheGateReason(int refusal, string reason)
@@ -466,10 +466,10 @@ namespace Parsek.Tests
             SpawnCandidateRowPresentation row = SpawnControlPresentation.BuildRowPresentation(
                 new NearbySpawnCandidate
                 {
-                    vesselName = "CTD Target", endUT = 481.2, distance = 140, relativeSpeed = 0.1,
+                    vesselName = "CTD Target", endUT = 481.2, distance = 40, relativeSpeed = 0.1,
                     moveRefusal = (MoveRefusal)refusal
                 },
-                428.0, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxRelativeSpeed, null);
+                428.0, ParsekFlight.SpawnWarpRadius, ParsekFlight.MaxRelativeSpeed, null);
 
             Assert.Equal(SpawnCandidateStatus.Ready, row.Status);
             Assert.False(row.WarpButtonEnabled);
@@ -482,8 +482,8 @@ namespace Parsek.Tests
         public void Ready_MoveAllowed_KeepsTheWarpLive()
         {
             SpawnCandidateRowPresentation row = SpawnControlPresentation.BuildRowPresentation(
-                new NearbySpawnCandidate { vesselName = "CTD Target", endUT = 481.2, distance = 140, relativeSpeed = 0.1 },
-                428.0, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxRelativeSpeed, null);
+                new NearbySpawnCandidate { vesselName = "CTD Target", endUT = 481.2, distance = 40, relativeSpeed = 0.1 },
+                428.0, ParsekFlight.SpawnWarpRadius, ParsekFlight.MaxRelativeSpeed, null);
             Assert.Equal(SpawnCandidateStatus.Ready, row.Status);
             Assert.True(row.WarpButtonEnabled);
             Assert.Equal(string.Empty, row.WarpButtonDisabledReason);
@@ -495,11 +495,11 @@ namespace Parsek.Tests
         {
             var candidates = new List<NearbySpawnCandidate>
             {
-                new NearbySpawnCandidate { vesselName = "Refused", endUT = 150, moveRefusal = MoveRefusal.Burns },
+                new NearbySpawnCandidate { vesselName = "Refused", endUT = 150, moveRefusal = MoveRefusal.DestinationTaken },
                 new NearbySpawnCandidate { vesselName = "Moves", endUT = 250 },
             };
             var result = SelectiveSpawnUI.FindNextSpawnCandidate(
-                candidates, 100, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxRelativeSpeed);
+                candidates, 100, ParsekFlight.SpawnWarpRadius, ParsekFlight.MaxRelativeSpeed);
             Assert.NotNull(result);
             Assert.Equal("Moves", result.Value.vesselName);
         }

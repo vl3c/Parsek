@@ -1822,22 +1822,12 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Checks the part snapshot's MODULE nodes for a ModuleJettison with
-        /// isJettisoned = True, indicating the shroud was already jettisoned
-        /// when the snapshot was captured.
+        /// Whether the shroud was already gone when the snapshot was captured. A cover left off
+        /// beside an intact one does not count: its own module starts it hidden.
         /// </summary>
         internal static bool IsJettisonedInSnapshot(ConfigNode partNode)
         {
-            var modules = partNode.GetNodes("MODULE");
-            for (int i = 0; i < modules.Length; i++)
-            {
-                if (modules[i].GetValue("name") != "ModuleJettison") continue;
-                string val = modules[i].GetValue("isJettisoned");
-                if (val != null && val.Equals("True", System.StringComparison.OrdinalIgnoreCase))
-                    return true;
-            }
-            return PartStateSeeder.ReadSavedModPartState(partNode, ModPartStateFamily.Shroud, false)
-                == ModPartStateRead.On;
+            return PartStateSeeder.ShroudGoneInSnapshot(partNode);
         }
 
         /// <summary>

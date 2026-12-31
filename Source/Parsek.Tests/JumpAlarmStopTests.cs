@@ -248,7 +248,7 @@ namespace Parsek.Tests
 
         // The two Real Spawn Control Warps ask before either form of the jump.
         [Theory]
-        [InlineData("void WarpToRecordingEnd(int recordingIndex)", "TryWarpToRecordingEndWithPlacement(")]
+        [InlineData("void WarpToRecordingEnd(int recordingIndex, string drawnKey)", "TryWarpToRecordingEndWithPlacement(")]
         [InlineData("void WarpToDeparture(int recordingIndex, double departureUT)", "TryWarpToDepartureWithPlacement(")]
         public void RealSpawnControlWarp_StopsBeforeThePlacement(string signature, string placement)
         {

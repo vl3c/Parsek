@@ -197,7 +197,7 @@ namespace Parsek.Tests
             {
                 HighLogic.LoadedScene = GameScenes.SPACECENTER;
                 HighLogic.SaveFolder = "";
-                RewatchEntryVerdict v = RewatchSession.EvaluateEntryForTree("tree-pad", out Recording root);
+                RewatchEntryVerdict v = RewatchSession.EvaluateEntryForTree("tree-pad", out Recording root, isStart: true);
                 Assert.Equal("rocket-root", root.RecordingId);
                 Assert.Equal(token, v.Token);
             }

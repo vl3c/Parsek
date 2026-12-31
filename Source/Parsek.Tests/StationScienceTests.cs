@@ -30,11 +30,15 @@ namespace Parsek.Tests
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekLog.VerboseOverrideForTesting = true;
             ContractGoalKeyReader.FinishedContractsForTesting = () => finished;
+            // What the clip read finds in the mod's models: the part's one ModuleAnimateGeneric only glows.
+            LightOnlyClips.LampModuleForTesting = (part, module) =>
+                part.StartsWith("StnSci", StringComparison.Ordinal) && module == 1 ? "ModuleAnimateGeneric" : null;
         }
 
         public void Dispose()
         {
             ContractGoalKeyReader.FinishedContractsForTesting = null;
+            LightOnlyClips.ResetForTesting();
             ParsekLog.ResetTestOverrides();
         }
 
@@ -219,6 +223,7 @@ namespace Parsek.Tests
                 Visit("StnSciLab", 0, Snapshot("StnSciLab", "ModuleDeployableSolarPanel", "ModuleAnimateGeneric")),
                 Visit("StnSciLab", 9, Snapshot("StnSciLab", LabModules)),
                 Visit("StnSciLab", 1, null),
+                Visit("StnSciLab", 1, Snapshot("StnSciLab", "ModuleAnimateGeneric", "StationScienceModule")),
             };
             foreach (Recording rec in cases)
             {

@@ -861,20 +861,25 @@ namespace Parsek
         {
             GhostPlaybackLogic.LoopUnit with = unit.WithStationApproach(marked);
             // The ship of a route is at the real station from the dock on, wherever that is.
-            return mission.IsRouteOwned ? with : with.WithVesselsAsRecorded(StationsMetAsRecorded(marked, unit.StationsAsRecorded), unit.OwnShips);
+            if (mission.IsRouteOwned)
+                return with;
+            uint[] stations = StationsMetAsRecorded(marked, unit.StationsAsRecorded, out uint[] atOneDock);
+            return with.WithVesselsAsRecorded(stations, unit.OwnShips, atOneDock);
         }
 
         // The stations a run meets only as recorded: no ghost of it is drawn beside the real one. One it had so before, that it can
-        // dock with again, is not; nor is one that it docks with twice and only once as recorded, as the list says nothing of docks.
-        private static uint[] StationsMetAsRecorded(LoopStationApproachPlan plans, uint[] had)
+        // dock with again, is not. One that it docks with twice, and only once as recorded, is in `atOneDock` instead.
+        private static uint[] StationsMetAsRecorded(LoopStationApproachPlan plans, uint[] had, out uint[] atOneDock)
         {
             var pids = new SortedSet<uint>(had ?? Array.Empty<uint>());
+            var recorded = new SortedSet<uint>();
+            var real = new SortedSet<uint>();
             for (LoopStationApproachPlan plan = plans; plan != null; plan = plan.Next)
-                if (plan.AsRecorded)
-                    pids.Add(plan.StationPid);
-            for (LoopStationApproachPlan plan = plans; plan != null; plan = plan.Next)
-                if (!plan.AsRecorded)
-                    pids.Remove(plan.StationPid);
+                (plan.AsRecorded ? recorded : real).Add(plan.StationPid);
+            pids.UnionWith(recorded);
+            pids.ExceptWith(real);
+            recorded.IntersectWith(real);
+            atOneDock = recorded.Count == 0 ? null : recorded.ToArray();
             return pids.Count == 0 ? null : pids.ToArray();
         }
 

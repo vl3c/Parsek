@@ -40,6 +40,10 @@ namespace Parsek
         public bool Watched;
         /// <summary>The aligned placement's coast run, segment and pre-turn target; empty for a recorded one.</summary>
         public GhostCoastPlacement Coast;
+        /// <summary>The ship's centre of mass in its root part's axes, where the placement knows it (an orbit).</summary>
+        public Vector3? MassCentre;
+        /// <summary>The persistent id of the root part (0 unknown): two ghosts with the same one share their axes.</summary>
+        public uint RootPart;
         /// <summary>The time warp rate this frame (1 at normal speed), for the pre-turn's start.</summary>
         public float WarpRate;
     }
@@ -104,6 +108,10 @@ namespace Parsek
             public double lastOrbitLeadSeconds;
             public float lastRealTime;
             public int lastFrame;
+
+            // The centre of mass the last orbit placement knew: the turn that goes on after the coast is about it too.
+            public Vector3 massCentre;
+            public uint rootPart;
 
             public bool easing;
             public Quaternion fromBodyFixed;
@@ -200,6 +208,7 @@ namespace Parsek
             public Quaternion alignedFrameRotation;
             public Quaternion reversedFrameRotation;
             public Vector3 noseLocal;
+            public uint rootPart;
         }
 
         private readonly Dictionary<int, Track> tracks = new Dictionary<int, Track>();
@@ -406,6 +415,17 @@ namespace Parsek
             return Store(t, f, applied);
         }
 
+        /// <summary>The centre of mass a ghost turns about on a frame that <see cref="Resolve"/> has answered: the
+        /// placement's own, else the one its last coast knew (zero when none did).</summary>
+        internal Vector3 MassCentreOf(GhostAttitudeFrame f)
+        {
+            if (!tracks.TryGetValue(f.GhostId, out Track t))
+                return f.MassCentre ?? Vector3.zero;
+            if (f.MassCentre.HasValue)
+                t.massCentre = f.MassCentre.Value;
+            return t.massCentre;
+        }
+
         /// <summary>One frame's advance of an ease clock: the real frame time, at most <see cref="MaxEaseStepSeconds"/>.</summary>
         internal static float ClockStep(float realDeltaSeconds)
         {
@@ -601,6 +621,8 @@ namespace Parsek
             }
             t.recordingId = f.RecordingId;
             t.cls = cls;
+            t.massCentre = Vector3.zero;
+            t.rootPart = f.RootPart;
             t.easing = false;
             t.lastUT = f.PlaybackUT;
             ResetPreTurn(t);
@@ -618,6 +640,11 @@ namespace Parsek
                     float jump = TrajectoryMath.ComputeQuaternionAngleDegrees(fromWorld, desired);
                     if (jump >= MinSeamJumpDegrees)
                     {
+                        // The same ship, turning on from how the ghost before it was shown. After a docking the root
+                        // part can be another one, and the old centre is not in its axes.
+                        if (!f.MassCentre.HasValue && f.RootPart != 0u
+                            && tracks.TryGetValue(h.fromGhostId, out Track from) && from.rootPart == f.RootPart)
+                            t.massCentre = from.massCentre;
                         StartEase(t, f, fromWorld);
                         ParsekLog.Info("GhostAttitude", string.Format(CultureInfo.InvariantCulture,
                             "Attitude seam: watch handoff from={0} to={1} jumpDeg={2:F1} ease={3:F1}s ut={4:F1}",
@@ -869,6 +896,7 @@ namespace Parsek
                 alignedFrameRotation = tag != null ? tag.alignedFrameRotation : Quaternion.identity,
                 reversedFrameRotation = GhostAttitudeAxes.ComputeAlignedFrameRotation(-nose),
                 noseLocal = nose,
+                rootPart = tag != null ? tag.rootPart : 0u,
             };
             axes[id] = entry;
             return entry;
@@ -910,18 +938,23 @@ namespace Parsek
         /// <paramref name="frame"/>; this fills the ghost id, the clock and the watched flag.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal Quaternion ResolveLive(GameObject ghost, GhostAttitudeFrame frame)
+        internal Quaternion ResolveLive(GameObject ghost, GhostAttitudeFrame frame, out Vector3 massCentre)
         {
+            massCentre = frame.MassCentre ?? Vector3.zero;
             if (ghost == null || frameCount < 0)
                 return frame.Target;
-            if (!ResolveAxisEntry(ghost).controllable)
+            AxisEntry axis = ResolveAxisEntry(ghost);
+            if (!axis.controllable)
                 return frame.Target;
+            frame.RootPart = axis.rootPart;
             frame.GhostId = ghost.GetInstanceID();
             frame.RealTime = frameRealTime;
             frame.FrameCount = frameCount;
             frame.Watched = frame.GhostId == watchedGhostId;
             frame.WarpRate = frameWarpRate;
-            return Resolve(frame);
+            Quaternion shown = Resolve(frame);
+            massCentre = MassCentreOf(frame);
+            return shown;
         }
     }
 }

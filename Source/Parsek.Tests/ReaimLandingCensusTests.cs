@@ -378,7 +378,9 @@ namespace Parsek.Tests
             // f95e04fbed4d1ea1 unchanged.
             // 158 units since dkn-dock-rewound (one for each of its two trees); without it the other 156 read
             // 721ee5a1f3fdf7da unchanged.
-            Assert.Equal("158 units digest=c6034803a126c5fa", Got(0));
+            // 159 units since the derived fixture put-back-pod-career (the Kerbal X splashdown flight); without it
+            // the other 158 read c6034803a126c5fa unchanged.
+            Assert.Equal("159 units digest=b4fa88a95d2cccfe", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch); the route clock reads that clock too
             // (9c8970cf06b233d2 with the route readings on the even windows).

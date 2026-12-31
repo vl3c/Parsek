@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -20,6 +21,26 @@ namespace Parsek
     }
 
     /// <summary>
+    /// What a recorded point tells about the ship when its orbit passes near: how its root part was turned, and where
+    /// its centre of mass is. The orbit is the path of the centre of mass and the point the place of the root part, so
+    /// the way from the one to the other, in the root part's axes, is the ship's own shape. The two ends of a coast
+    /// give the same one: to a centimetre in the middle of the 326 coasts of the committed flights that have both. A
+    /// snapshot has it too, but as it was when that was taken, 19 m off after the fuel of a lift-off.
+    /// </summary>
+    internal struct RootTurn
+    {
+        internal bool Known;
+        /// <summary>Where the root part's three axes pointed, along the orbit's (radial, forward, normal). Vectors, not
+        /// a rotation: the orbit's frame has the other handedness.</summary>
+        internal Vector3d X, Y, Z;
+        /// <summary>The centre of mass in the root part's axes, in metres.</summary>
+        internal Vector3d Centre;
+
+        /// <summary><paramref name="local"/>, a place in the root part's axes, along the orbit's.</summary>
+        internal Vector3d Of(Vector3d local) => X * local.x + Y * local.y + Z * local.z;
+    }
+
+    /// <summary>
     /// The place of a ship on its orbit, joined to the points recorded before and after it (todo
     /// PROBE-JUMPS-300M-FROM-ITS-STAGE). A recorded point and the stored orbit of the same ship can lie a few
     /// hundred metres apart round the Sun: 280 to 356 m in the mission that showed it, always across the radius
@@ -35,9 +56,10 @@ namespace Parsek
     /// REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT): a point is the place of the ship's root part, a stored orbit the path of
     /// its centre of mass (stock <c>OrbitDriver</c> reads <c>Vessel.CoMD</c>, and puts a ship on rails with its root
     /// <c>rotation * localCoM</c> away from the orbit). The same join takes that distance. It is right at both ends
-    /// of the coast. A drawn ghost holds its attitude to the orbit, so the offset turns with it. The real ship held
-    /// its attitude in space (stock never turns a ship on rails), so in the middle of a long coast the ghost can lie
-    /// up to twice the offset from where the ship was.</para>
+    /// of the coast. Between them a ghost is drawn turned another way than the ship was at its ends, and the root part's
+    /// place alone would draw the hull beside the orbit, by up to twice that distance (todo HULL-ASIDE-IN-MID-COAST).
+    /// So the join also tells where the centre of mass goes (<see cref="TryMassCentre"/>), and the ghost is drawn
+    /// turned about that (<see cref="GhostMassCentre"/>).</para>
     ///
     /// <para>The offsets are kept along the orbit's own axes (radial, forward, normal), so they turn with the
     /// ship and never add up to a drift, as a changed orbit would. A recorded orbit, a spawn and the map's orbit line
@@ -61,6 +83,14 @@ namespace Parsek
         /// (<see cref="OrbitJoinRequest.PointsMoved"/>): close to a planet or a moon nothing is joined then.</summary>
         internal const double MinLimitMeters = 1.0;
 
+        /// <summary>A point tells the ship's shape only while the angle between the points and the orbit cannot come to
+        /// more than this (its limit; the angle itself is a quarter of it): out to 100,000 km from the body.</summary>
+        internal const double MassCentreMaxAngleMeters = 10.0;
+
+        /// <summary>The two ends of a coast that tell the centre of mass farther apart than this do not both tell the
+        /// ship's shape: one point is not where this orbit passes.</summary>
+        internal const double MassCentreAgreesMeters = 5.0;
+
         /// <summary>The nearest point may lie this long before or after the orbit.</summary>
         internal const double MaxSampleGapSeconds = 5.0;
 
@@ -74,6 +104,11 @@ namespace Parsek
         internal double StartUT, EndUT;
         /// <summary>x radial, y forward, z normal, in metres.</summary>
         internal Vector3d StartOffset, EndOffset;
+        /// <summary>The ship at the two points. Known as well where the points are drawn moved onto the orbit
+        /// (<see cref="OrbitJoinRequest.PointsMoved"/>), and nothing is joined there.</summary>
+        internal RootTurn StartTurn, EndTurn;
+        /// <summary>The ship is drawn past its end: the point after it may be of a ship with another root part.</summary>
+        internal bool PastEnd;
         /// <summary>What each side measured, or why it was left alone. For the log.</summary>
         internal string StartNote, EndNote;
 
@@ -89,10 +124,42 @@ namespace Parsek
                 return HasEnd ? EndOffset : Vector3d.zero;
             if (!HasEnd)
                 return StartOffset;
+            double t = Share(ut);
+            return StartOffset * (1.0 - t) + EndOffset * t;
+        }
+
+        private double Share(double ut)
+        {
             double span = EndUT - StartUT;
             double t = span > 0.0 ? (ut - StartUT) / span : 1.0;
-            t = t < 0.0 ? 0.0 : t > 1.0 ? 1.0 : t;
-            return StartOffset * (1.0 - t) + EndOffset * t;
+            return t < 0.0 ? 0.0 : t > 1.0 ? 1.0 : t;
+        }
+
+        /// <summary>
+        /// The ship's centre of mass at <paramref name="ut"/>: <paramref name="centre"/> in the root part's axes, and
+        /// <paramref name="arm"/>, along the orbit's axes, from the joined place to where the centre of mass goes. The
+        /// arm is blended as <see cref="OffsetAt"/> is, so the two together stay on the orbit, and a ship drawn turned as
+        /// a point has it stands where that point is. False when the points do not tell.
+        /// </summary>
+        internal bool TryMassCentre(double ut, out Vector3d centre, out Vector3d arm)
+        {
+            centre = arm = Vector3d.zero;
+            if ((HasStart && !StartTurn.Known) || (HasEnd && !EndTurn.Known) || (!StartTurn.Known && !EndTurn.Known))
+                return false;
+            if (!StartTurn.Known || !EndTurn.Known)
+            {
+                RootTurn only = StartTurn.Known ? StartTurn : EndTurn;
+                centre = only.Centre;
+                arm = only.Of(centre);
+                return true;
+            }
+            double t = Share(ut);
+            Vector3d first = StartTurn.Centre, last = EndTurn.Centre;
+            if ((first - last).magnitude > MassCentreAgreesMeters)
+                first = last = PastEnd || first.magnitude <= last.magnitude ? first : last;
+            centre = first * (1.0 - t) + last * t;
+            arm = StartTurn.Of(first) * (1.0 - t) + EndTurn.Of(last) * t;
+            return true;
         }
 
         /// <summary><paramref name="offset"/> turned from the orbit's axes at a place and velocity (both from the
@@ -149,6 +216,7 @@ namespace Parsek
             // The orbits a loop draws behind its recording are past its end too (LoopTails).
             bool pastEnd = request.PastEnd
                 || (request.Rec.Tail != null && segment.isPredicted && segment.startUT >= request.Rec.Tail.FromUT - 1e-6);
+            join.PastEnd = pastEnd;
             if (pastEnd)
             {
                 double endUT = request.Rec.Tail != null ? request.Rec.Tail.FromUT : request.Rec.EndUT;
@@ -157,7 +225,7 @@ namespace Parsek
                 join.HasStart = TryFindPoint(sections, endedUT, ended, before: true, out TrajectoryPoint last,
                         out OrbitSegment lastOrbit, out join.StartNote)
                     && TryMeasure(last, lastOrbit, body, reach, endUT - last.ut <= MaxSampleGapSeconds,
-                        out join.StartOffset, out join.StartNote);
+                        out join.StartOffset, out join.StartTurn, out join.StartNote);
                 join.StartUT = endUT;
                 join.EndNote = "no-next";
                 // The point it goes on from is read against this same orbit: what lies between was not recorded.
@@ -165,7 +233,7 @@ namespace Parsek
                     && TryFindPoint(request.Next.TrackSections, request.Next.TrackSections[0].startUT, segment, before: false,
                         out TrajectoryPoint next, out _, out join.EndNote))
                 {
-                    join.HasEnd = TryMeasure(next, segment, body, reach, false, out join.EndOffset, out join.EndNote);
+                    join.HasEnd = TryMeasure(next, segment, body, reach, false, out join.EndOffset, out join.EndTurn, out join.EndNote);
                     join.EndUT = next.ut;
                 }
                 return true;
@@ -174,11 +242,11 @@ namespace Parsek
             OrbitSegment first = FirstOfThePredicted(request.Rec.OrbitSegments, segment, segment.startUT, out double firstUT);
             join.HasStart = TryFindPoint(sections, firstUT, first, before: true, out TrajectoryPoint from,
                     out OrbitSegment fromOrbit, out join.StartNote)
-                && TryMeasure(from, fromOrbit, body, reach, false, out join.StartOffset, out join.StartNote);
+                && TryMeasure(from, fromOrbit, body, reach, false, out join.StartOffset, out join.StartTurn, out join.StartNote);
             join.StartUT = from.ut;
             join.HasEnd = TryFindPoint(sections, segment.endUT, segment, before: false, out TrajectoryPoint to,
                     out OrbitSegment toOrbit, out join.EndNote)
-                && TryMeasure(to, toOrbit, body, reach, false, out join.EndOffset, out join.EndNote);
+                && TryMeasure(to, toOrbit, body, reach, false, out join.EndOffset, out join.EndTurn, out join.EndNote);
             join.EndUT = to.ut;
             return true;
         }
@@ -277,9 +345,11 @@ namespace Parsek
         // How far the point lies from the orbit, along the orbit's axes there. False beyond the limit: then the two
         // are not one coast, and the jump is the recording's.
         private static bool TryMeasure(TrajectoryPoint point, OrbitSegment orbit,
-            TrajectoryMath.BoundaryFrame.BodyRotation body, double reach, bool pastEnd, out Vector3d offset, out string note)
+            TrajectoryMath.BoundaryFrame.BodyRotation body, double reach, bool pastEnd,
+            out Vector3d offset, out RootTurn turn, out string note)
         {
             offset = Vector3d.zero;
+            turn = default(RootTurn);
             note = "unusable";
             if (!TrajectoryMath.HasUsableOrbitSegmentElements(orbit)
                 || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
@@ -299,10 +369,35 @@ namespace Parsek
                 limit = PastEndMaxMeters;
             bool within = meters <= limit;
             note = string.Format(CultureInfo.InvariantCulture, "{0}{1:F2}m@{2:F3}", within ? "" : "refused:", meters, point.ut);
-            if (!within)
-                return false;
             offset = ToAxes(off, position, velocity);
-            return true;
+            if (meters <= ShipReachMeters && position.magnitude * MaxAngleRad <= MassCentreMaxAngleMeters)
+                turn = TurnAt(point, offset, body, position, velocity);
+            if (!within)
+                offset = Vector3d.zero;
+            return within;
+        }
+
+        // The recorded attitude turns the root part's axes into the ground's (y along the pole); the ground is where its
+        // turning had brought it by then, as the point's place is lifted.
+        private static RootTurn TurnAt(TrajectoryPoint point, Vector3d offset,
+            TrajectoryMath.BoundaryFrame.BodyRotation body, Vector3d position, Vector3d velocity)
+        {
+            Quaternion q = point.rotation;
+            float norm = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
+            if (!(norm > 0.9f && norm < 1.1f))
+                return default(RootTurn);
+            double ground = TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body, point.ut) * (Math.PI / 180.0);
+            double cos = Math.Cos(ground), sin = Math.Sin(ground), scale = 1.0 / Math.Sqrt(norm);
+            Vector3d Axis(float x, float y, float z)
+            {
+                Vector3 v = TrajectoryMath.PureRotateVector(
+                    new Quaternion((float)(q.x * scale), (float)(q.y * scale), (float)(q.z * scale), (float)(q.w * scale)),
+                    new Vector3(x, y, z));
+                return ToAxes(new Vector3d(v.x * cos - v.z * sin, v.x * sin + v.z * cos, v.y), position, velocity);
+            }
+            var turn = new RootTurn { Known = true, X = Axis(1f, 0f, 0f), Y = Axis(0f, 1f, 0f), Z = Axis(0f, 0f, 1f) };
+            turn.Centre = new Vector3d(-Vector3d.Dot(turn.X, offset), -Vector3d.Dot(turn.Y, offset), -Vector3d.Dot(turn.Z, offset));
+            return turn;
         }
     }
 

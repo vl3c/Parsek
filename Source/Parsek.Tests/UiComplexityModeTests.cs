@@ -40,7 +40,6 @@ namespace Parsek.Tests
         {
             var expected = new HashSet<UiSurface>
             {
-                UiSurface.MainButtonSpawnControl,
                 UiSurface.TabRecordings,
                 UiSurface.MissionsLoopControls,
                 UiSurface.SettingsSectionLooping,
@@ -53,13 +52,17 @@ namespace Parsek.Tests
 
             var actual = new HashSet<UiSurface>(UiSurfaceVisibility.HiddenSurfaces(UiComplexityMode.Basic));
 
-            Assert.Equal(7, actual.Count);
+            Assert.Equal(6, actual.Count);
             Assert.True(UiSurfaceVisibility.IsVisible(
                 UiSurface.MainButtonLogistics, UiComplexityMode.Basic));
             // Owner re-ruling 2026-09-22: the Kerbals window is the only surface that says
             // why a reserved kerbal is missing from stock crew assignment, so Basic keeps it.
             Assert.True(UiSurfaceVisibility.IsVisible(
                 UiSurface.MainButtonKerbals, UiComplexityMode.Basic));
+            // Owner re-ruling 2026-12-31: a station's ghost beside the player offers its warp in
+            // Basic too.
+            Assert.True(UiSurfaceVisibility.IsVisible(
+                UiSurface.MainButtonSpawnControl, UiComplexityMode.Basic));
             Assert.True(expected.SetEquals(actual),
                 "Basic hide-set drifted from design section 4. Expected: " +
                 string.Join(", ", expected.OrderBy(s => s.ToString())) + "; actual: " +

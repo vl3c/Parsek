@@ -21,7 +21,8 @@ namespace Parsek
     /// gap is closed (decompiled <c>BaseConverter.GetDeltaTime</c>), a loaded one on its next fixed
     /// updates and an unloaded one when it loads. The same holds for Wild Blue's part clocks and for
     /// Background Resource Processing, which works through the changes of its rates that are overdue.
-    /// Three mods need help, see <see cref="Apply"/>.</para>
+    /// Three mods need help, see <see cref="Apply"/>, and so do the drills of a ship put back a moment
+    /// ago (<see cref="SpawnedHarvesterRestore.CarryThroughJump"/>).</para>
     ///
     /// <para><b>Put back.</b> Every jumped span since the last load is remembered, and the spawn
     /// removes from each clock of the snapshot the part of those spans that lies after it and after
@@ -201,6 +202,7 @@ namespace Parsek
         internal static void Apply(double preJumpUT, double postJumpUT, string jumpKind)
         {
             NoteJumpedSpan(preJumpUT, postJumpUT);
+            SpawnedHarvesterRestore.CarryThroughJump();
             int labs = OweJumpToLoadedLabs(postJumpUT - preJumpUT);
             int modScenarios = ScenarioRunner.Instance != null
                 ? RunModScenarios(ScenarioRunner.GetLoadedModules()) : 0;

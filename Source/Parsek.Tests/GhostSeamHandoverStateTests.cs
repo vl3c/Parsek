@@ -155,6 +155,7 @@ namespace Parsek.Tests
             { "positionedThisFrame", Decision.Derive },
             { "cameraPivot", Decision.Carry },
             { "cameraPivotCentre", Decision.Derive },
+            { "hullCentre", Decision.Derive },
             { "horizonProxy", Decision.Carry },
             { "seamGhostTakenBy", Decision.Reset },
             { "pendingVisualBuild", Decision.Reset },
@@ -242,7 +243,8 @@ namespace Parsek.Tests
             { typeof(ConverterClipGhostInfo), "active:InGame unfoldUT:InGame unfoldFrom:InGame foldUT:InGame foldFrom:InGame standsFolded:InGame writtenPosition:Written partPersistentId:Built unfold:Built run:Built fold:Built unfoldSeconds:Built foldSeconds:Built finishesFirstTurn:Built" },
             { typeof(SynthesizedMotionGhostInfos), "gimbals:Built controlSurfaces:Built sunTrackers:Built converterLoops:Built converterClips:Built modSpins:Built modClips:Built modPoses:Built modLamps:Built engineLights:Built attachedMeshes:Built kspWheels:Built" },
             { typeof(KspWheelGhostSet), "lastUT:Reset lastRotation:Reset yawRate:Reset compression:Reset parts:Built" },
-            { typeof(KspWheelPartGhostInfo), "active:Redriven deployed:Redriven broken:Redriven deployFraction:Redriven partPersistentId:Built partRoot:Built rollers:Built steers:Built struts:Built sliders:Built belts:Built gear:Built constraints:Built springSum:Built folds:Built" },
+            { typeof(KspWheelPartGhostInfo), "active:Redriven deployed:Redriven broken:Redriven deployFraction:Redriven partPersistentId:Built partRoot:Built rollers:Built steers:Built struts:Built sliders:Built belts:Built gear:Built constraints:Built springSum:Built folds:Built driveClips:Built" },
+            { typeof(KspWheelDriveClip), "phase:Reset written:Reset writtenPosition:Written clip:Built besideFold:Built positions:Built forwards:Built leader:Built clipsPerMeter:Built wraps:Built" },
             { typeof(KspWheelRoller), "t:Built axisLocal:Built radius:Built position:Built forward:Built right:Built steer:Built" },
             { typeof(KspWheelSteer), "writtenDegrees:Written byGear:Built t:Built rest:Built axisLocal:Built maxDegrees:Built position:Built forward:Built right:Built" },
             { typeof(KspWheelBelt), "writtenOffset:Written renderer:Built length:Built direction:Built position:Built forward:Built" },
@@ -250,7 +252,7 @@ namespace Parsek.Tests
             { typeof(KspWheelStrut), "writtenLength:Written t:Built rest:Built perMeter:Built travel:Built offset:Built retractedPosition:Built deployStart:Built deployEnd:Built" },
             { typeof(KspWheelSlider), "writtenFraction:Written t:Built restPosition:Built restRotation:Built restScale:Built position:Built eulerAngles:Built scale:Built" },
             { typeof(ModClipGhostInfo), "spawnDeployed:InGame spawnLevel:InGame deployed:InGame level:InGame deployReadyUT:InGame segmentStartUT:InGame segmentStartPosition:InGame segmentTarget:InGame looping:InGame writtenPosition:Written partPersistentId:Built slot:Built kind:Built onlyWhileDeployed:Built runsToEnd:Built takesOver:Built write:Built followsFill:Built seconds:Built returnSeconds:Built deployDelay:Built limit:Built transforms:Built colors:Built" },
-            { typeof(ModPoseGhostInfo), "spawnTarget:InGame target:InGame segmentStartUT:InGame segmentStartValue:InGame segmentRate:InGame writtenValue:Written partPersistentId:Built ordinal:Built transform:Built slides:Built before:Built baseAngles:Built anglesPerDegree:Built fromPosition:Built toPosition:Built fromRotation:Built toRotation:Built slideTurns:Built inMetres:Built round:Built unitsPerSecond:InGame backUnitsPerSecond:Built clip:Built partner:Built clipRest:Built clipPerUnit:Built balloon:Built spawnUnitsPerSecond:InGame steer:Reset clipFull:Built unitsPerSpeed:Built speedOrdinal:Built lookAtConstraints:Built after:Built minValue:Built maxValue:Built steerRange:Built ignorePitch:Built ignoreYaw:Built ignoreRoll:Built limitClip:Built groups:Built labels:Built emitters:Built heldClip:Built foldedValue:Built startsFolded:Built defaultTarget:Built spawnHeld:InGame held:InGame folded:InGame refolded:InGame shownFrom:Built armClips:Built armSeconds:Built" },
+            { typeof(ModPoseGhostInfo), "spawnTarget:InGame target:InGame segmentStartUT:InGame segmentStartValue:InGame segmentRate:InGame writtenValue:Written partPersistentId:Built ordinal:Built transform:Built slides:Built before:Built baseAngles:Built anglesPerDegree:Built fromPosition:Built toPosition:Built fromRotation:Built toRotation:Built slideTurns:Built inMetres:Built round:Built unitsPerSecond:InGame backUnitsPerSecond:Built clip:Built partner:Built clipRest:Built clipPerUnit:Built balloon:Built spawnUnitsPerSecond:InGame steer:Reset clipFull:Built unitsPerSpeed:Built speedOrdinal:Built lookAtConstraints:Built after:Built minValue:Built maxValue:Built steerRange:Built ignorePitch:Built ignoreYaw:Built ignoreRoll:Built limitClip:Built groups:Built labels:Built emitters:Built heldClip:Built foldedValue:Built startsFolded:Built defaultTarget:Built spawnHeld:InGame held:InGame folded:InGame refolded:InGame shownFrom:Built armClips:Built armSeconds:Built restRotation:Built jumpsAtRest:Built followSeconds:Built" },
             { typeof(KerBalloonGhost), "balloon:Built rope:Built cap:Built ropeEnd:Built balloonRestPosition:Built balloonRestScale:Built balloonRestRotation:Built ropeRestScale:Built ropeRestRotation:Built minPressure:Built maxPressure:Built minScale:Built maxScale:Built" },
             { typeof(ModLampGhostInfo), "spawnOn:InGame spawnValue:InGame on:InGame value:InGame sinceUT:InGame fromLevel:InGame writtenLevel:Written writtenEnabled:Written partPersistentId:Built lamp:Built savedLamp:Built lights:Built onIntensities:Built glow:Built flashes:Built flashOn:Built flashOff:Built interval:Built brightenSpeed:Built dimSpeed:Built animationDim:Built clipSeconds:Built" },
             { typeof(EngineLightGhostInfo), "shown:Written shownPower:Written shownGlow:Written writtenLevel:Written partPersistentId:Built plan:Built light:Built engines:Built glow:Built" },
@@ -590,12 +592,17 @@ namespace Parsek.Tests
             state.synthesizedMotionInfos.modSpins[0].bodies.Add(Filled<ModSpinBody>());
             state.synthesizedMotionInfos.modSpins[0].propeller = new PropellerGhostInfo { motion = Filled<PropellerMotion>() };
 
+            var wheels = new KspWheelPartGhostInfo();
+            wheels.driveClips.Add(Filled<KspWheelDriveClip>());
+            state.synthesizedMotionInfos.kspWheels.parts.Add(wheels);
+
             GhostPlaybackLogic.ResetHandedOverNumbers(state);
 
             AssertResetFields(state.synthesizedMotionInfos.modSpins[0], new ModSpinGhostInfo());
             AssertResetFields(state.synthesizedMotionInfos.modSpins[0].bodies[0], new ModSpinBody());
             AssertResetFields(state.synthesizedMotionInfos.modSpins[0].propeller.motion, new PropellerMotion());
             AssertResetFields(state.synthesizedMotionInfos.kspWheels, new KspWheelGhostSet());
+            AssertResetFields(wheels.driveClips[0], new KspWheelDriveClip());
             AssertResetFields(state.engineInfos[1], new EngineGhostInfo());
             AssertResetFields(state.engineInfos[1].smokeTrailFades[0], new GhostSmokeTrailFade());
             AssertResetFields(state.rcsInfos[1], new RcsGhostInfo());

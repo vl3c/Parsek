@@ -243,7 +243,6 @@ namespace Parsek.InGameTests
         private static void OpenEveryGatedWindow(ParsekUI ui)
         {
             ParsekWindowSet.Of(ui).GetKerbalsUI().IsOpen = true;
-            ParsekWindowSet.Of(ui).GetSpawnControlUI().IsOpen = true;
             ParsekWindowSet.Of(ui).GetTestRunnerUI().IsOpen = true;
         }
 
