@@ -42,7 +42,8 @@ tier = "operator"
 # 0.200 after; eight-again did NOT come back to one-engine at 8 in either (0.321, 0.200): the cost grows with
 # the time in the flight, not with the number of ghosts: it was the launch dust, whose particles pile up
 # (`2026-12-31_0302`, a build with timers). `2026-12-31_0333` at 12c76d9360 was red, 2 of 3: that build let
-# Unity's particle force push the dust, and stock's prefab uses that force itself. The third cell and the build with that fixed are not flown yet.
+# Unity's particle force push the dust, and stock's prefab uses that force itself. LIVE-PROVEN with the dust
+# pushed on every fourth frame: `2026-12-31_0425` at c08059fb2a, 3 of 3, 91 s, 0.040 to 0.053 ms a ghost.
 # =====================================================================================
 description = "LIVE-PROVEN 2026-12-31 (todo MP-GHOST-STEP-GROWS): Parsek's own time per frame for each replayed ship with 8, 16, 32 and 64 copies of a stock Kerbal X beside the player, stepped by one playback engine and by eight."
 instanceProfile = "stock-minimal"
