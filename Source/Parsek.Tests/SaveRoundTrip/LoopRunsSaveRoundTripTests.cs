@@ -66,6 +66,22 @@ namespace Parsek.Tests.SaveRoundTrip
         }
 
         [Fact]
+        public void DockedShips_EveryFieldRoundTrips() => FieldRoundTrip.UnderCommaCulture(() =>
+        {
+            FieldRoundTrip rt = Filler();
+            var flights = new List<MoonsArrivalAim.DockedFlight> { rt.Build<MoonsArrivalAim.DockedFlight>(), rt.Build<MoonsArrivalAim.DockedFlight>() };
+            foreach (bool? overtaken in new bool?[] { true, false, null })
+            {
+                flights[0].Overtaken = overtaken;
+                var parent = new ConfigNode("RUNS");
+                StationLaunchCommitment.WriteDockedShips(parent, flights, 12.5);
+                StationLaunchCommitment.DockedShips read = StationLaunchCommitment.ReadDockedShips(parent.GetNode("DOCKED_SHIPS"));
+                AssertSame(rt, flights, read.Known, "the docked ships");
+                Assert.Equal(12.5, read.RoomSeconds);
+            }
+        });
+
+        [Fact]
         public void KeptLaunches_EveryFieldRoundTrips() => FieldRoundTrip.UnderCommaCulture(() =>
         {
             FieldRoundTrip rt = Filler();

@@ -90,6 +90,7 @@ DiscardReFlyLoadIntent                  core
 DiscardSidecarReap                      cut 3
 DockEventGraph                          core
 DockEventGraphCache                     core
+DockedShips                             cut 2
 DockedStay                              core
 DrawnBy                                 core
 DrawnTail                               with DrawnTail

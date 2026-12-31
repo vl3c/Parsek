@@ -174,6 +174,7 @@ An older build opening a save from a newer one keeps what it cannot read and wri
   their way, as what their stations answered when they were timed, never as positions. Each run, list of launches and way over in it has its own `savedUT`, and is taken up only at that
   time: parts of a loop that is off are handed on from save to save. An older build drops it, and any run that
   cannot be timed again to the same launch is left out with one log line, so the ship is timed by its stations as they are.
+  `DOCKED_SHIPS` in it, and in a run (2026-12-31), has the docked waits of the ships under way round several moons; without it they are chosen anew.
 
 ### 4.1 Damaged data is held too (crash safety, owner ruling 2026-12-05)
 

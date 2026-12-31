@@ -97,7 +97,7 @@ namespace Parsek
             /// <summary>Whether a ship that leaves later comes to one of the stations before launch <paramref name="launch"/>
             /// does, where ships wait docked for the next moon and its station: a wait of years for one is a day's for the
             /// next. The launch that arrives first is flown (docs/dev/route-and-loop-rules.md, G4), so a supply route, whose
-            /// cargo is handed over in the order of its launches, does not send the other. Pure.</summary>
+            /// cargo is handed over in the order of its launches, does not send the other.</summary>
             internal bool IsOvertaken(long launch) => IsOvertaken(launch, 0);
 
             private bool IsOvertaken(long launch, int asked)
@@ -106,14 +106,32 @@ namespace Parsek
                     return false;
                 if (overtaken.TryGetValue(launch, out bool known))
                     return known;
-                bool found = false;
+                Parsek.Reaim.IMoonDocksInOrder aim = AimOf(launch, out double arrives);
+                // One that is under way stays sent or not sent: a push of a station changes nothing of it.
+                bool? was = aim.WasOvertaken(arrives);
+                bool found = was ?? false;
+                if (was.HasValue)
+                    return overtaken[launch] = found;
+                // The cargo of a ship under way comes first, so one that would be there before it is not sent.
+                for (long earlier = Math.Max(0L, launch - Count + 1); earlier < launch && !found; earlier++)
+                    found = TryGetDocks(earlier, out double[] first) && AimOf(earlier, out double shift).WasOvertaken(shift) == false
+                        && IsAnywhereFirst(docks, first);
                 // Its own ship's next launch comes after its run. A later ship that is not sent itself overtakes nobody.
                 for (long later = launch + 1; later < launch + Count && !found; later++)
                     found = TryGetDocks(later, out double[] others) && IsAnywhereFirst(others, docks) && !LeavesOut(later)
                         && (asked >= MostAsked || !IsOvertaken(later, asked + 1));
+                aim.NoteOvertaken(arrives, found);
                 return overtaken[launch] = found;
 
                 bool LeavesOut(long other) => TryGetShip(other, out int s, out long own) && units[s].Launches.LeavesOut(own);
+            }
+
+            private Parsek.Reaim.IMoonDocksInOrder AimOf(long launch, out double arrivalShiftSeconds)
+            {
+                TryGetShip(launch, out int ship, out long own);
+                Parsek.Reaim.ReaimMissionPlan plan = units[ship].ReaimPlan.Value;
+                arrivalShiftSeconds = plan.LandingHold.ArrivalShiftSeconds(own);
+                return (Parsek.Reaim.IMoonDocksInOrder)plan.MoonAim;
             }
 
             private const int MostAsked = 100;

@@ -19,7 +19,7 @@ namespace Parsek
 
         private enum RunKind { Loop, OfRoute, Way }
 
-        private delegate bool BuildBySavedReadings(StationReadings by, double buildUT, double fromUT, out GhostPlaybackLogic.LoopUnit built);
+        private delegate bool BuildBySavedReadings(StationReadings by, double buildUT, double fromUT, double roomSeconds, out GhostPlaybackLogic.LoopUnit built);
 
         private struct SavedRun
         {
@@ -56,6 +56,9 @@ namespace Parsek
             foreach (List<ConfigNode> ofMission in savedRuns.Values)
                 foreach (ConfigNode node in ofMission)
                 {
+                    // One of a further ship the flight no longer has is never taken up.
+                    if (ShipRowId.ShipOf(node.GetValue("mission")) > 0 && double.TryParse(node.GetValue("untilUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out double untilUT) && untilUT <= nowUT)
+                        continue;
                     all.AddNode(node.CreateCopy());
                     waiting++;
                 }
@@ -83,10 +86,12 @@ namespace Parsek
             int chains = all.CountNodes - runs;
             int left = StationsLeft.SaveInto(all, nowUT);
             SaveCrossOvers(all, nowUT);
+            int goingOver = all.CountNodes - runs - chains - left;
+            StationLaunchCommitment.SaveDockedShips(all, nowUT);
             if (all.CountNodes > 0)
                 parsekNode.AddNode(all);
             if (all.CountNodes > 0)
-                ParsekLog.Info("Mission", $"loop runs saved: finished={kept} waitingForABuild={waiting} chains={chains} left={left} goingOver={all.CountNodes - runs - chains - left} ut={nowUT.ToString("F1", CultureInfo.InvariantCulture)}");
+                ParsekLog.Info("Mission", $"loop runs saved: finished={kept} waitingForABuild={waiting} chains={chains} left={left} goingOver={goingOver} dockedFlights={all.CountNodes - runs - chains - left - goingOver} ut={nowUT.ToString("F1", CultureInfo.InvariantCulture)}");
             return kept + waiting;
         }
 
@@ -107,8 +112,11 @@ namespace Parsek
                 return null;
             node.AddValue("launchUT", launchUT.ToString("R", ic));
             node.AddValue("untilUT", run.Finishing.UntilUT.ToString("R", ic));
-            node.AddValue("shipFromUT", (kind == RunKind.Way ? 0.0 : run.FinishingFromUT).ToString("R", ic));
+            node.AddValue("shipFromUT", (kind == RunKind.Way ? 0.0
+                // A further ship is built from a window on (TryBuildShip).
+                : ShipRowId.ShipOf(missionId) > 0 ? WindowStartUT(run.Finishing.Unit) : run.FinishingFromUT).ToString("R", ic));
             by.SaveInto(node);
+            StationLaunchCommitment.SaveDockedShipsOf(node, run.Finishing.Unit);
             if (launches != null)
                 StationLaunchCommitment.Save(node, launches, nowUT);
             return node;
@@ -118,6 +126,7 @@ namespace Parsek
         {
             ForgetSavedRuns();
             ConfigNode all = parsekNode?.GetNode(SavedRunsNode);
+            StationLaunchCommitment.LoadDockedShips(all);
             if (all == null)
                 return;
             LoadCrossOvers(all);
@@ -203,7 +212,10 @@ namespace Parsek
                 return "its stations cannot be read";
             Dictionary<string, StationLaunchCommitment.Entry> kept = StationLaunchCommitment.EntriesOf(missionId);
             StationLaunchCommitment.SetEntries(missionId, StationLaunchCommitment.Load(node));
-            bool built = build(run.By, run.By.AskedUT, run.ShipFromUT, out GhostPlaybackLogic.LoopUnit ship);
+            StationReadings by = run.By;
+            double fromUT = run.ShipFromUT;
+            GhostPlaybackLogic.LoopUnit ship = default;
+            bool built = StationLaunchCommitment.BuildWithDockedShipsOf(node, missionId, room => build(by, by.AskedUT, fromUT, room, out ship));
             run.Kept = StationLaunchCommitment.EntriesOf(missionId);
             StationLaunchCommitment.SetEntries(missionId, kept);
             if (!built)

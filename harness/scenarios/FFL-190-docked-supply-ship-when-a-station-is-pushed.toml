@@ -1,0 +1,146 @@
+schema = 1
+id = "FFL-190-docked-supply-ship-when-a-station-is-pushed"
+tier = "operator"
+# =====================================================================================
+# A SUPPLY SHIP WAITS DOCKED AT LAYTHE FOR THE STATION ROUND TYLO WHEN BOTH ARE PUSHED A LITTLE: ALSO AFTER A SAVE AND A LOAD IT
+# LEAVES WHEN IT WAS TO LEAVE AND BRINGS ITS CARGO TO TYLO ONCE.
+# AUTHORED 2026-12-31, not flown yet.
+#
+# RULES (docs/dev/route-and-loop-rules.md, section 11): the ship waits docked until the next moon and its station are in place. A
+# push stops no route, and what a ship under way has flown stays: it keeps its waits while they lead to its stations.
+#
+# THE FLIGHT IS MADE UP, the one of FFL-45: from the pad to a station 70 km over Laythe and one 40 km over Tylo, tilted by 5
+# degrees, 10 LiquidFuel left at each. The preset (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` with its stations,
+# pids 2710512000 (Laythe) and 2710513000 (Tylo), each 660 of 720 LiquidFuel.
+#
+# THE DRIVE: everything is jumped over from the pad. 96,174 s into the third ship's docked wait `SetVesselOrbit op=shift` raises
+# both stations by 2 m (about 1 mm/s), then the game is saved and loaded, and the clock goes on to the dock at Tylo.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests` prints them when they move):
+#   launch 2, left at 54468359.1: docks at Laythe 84068437.8, at Tylo 84327454.6 (84327454.0 without the push).
+#   Without the fix the push gave it another way in to Laythe, 52,098 s later than it had come, and Tylo at 84329362.3.
+#
+# WHAT IT PROVES: 1. The push and the load leave the ship its dock at Laythe and its wait. 2. Each of the three cargoes is at each
+# station once. WHAT IT DOES NOT: where the ship is drawn meanwhile (`StationsAtFarMoonsTests.Pushed.cs`; for a loop FFL-191).
+# A RED MEANS: at the last dock or at the tank: the ship was given other waits; no `dockedFlights=`: the save forgot them.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-45's flight; its lane sits at the stations and must not have them moved. 2 explicit-UT waits only.
+#   3 dwells at 1x: 12 s after a jump, 126 s to the dock. 4 the rest is jumped. 5 no burn, no coast.
+#   6 fail fast: retry "none", deterministic.  7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; expected wall about 350 s. 9 flight_efficiency.py owed.
+# =====================================================================================
+description = "A supply route from the pad to a station round Laythe and one round Tylo (made-up flight, preset forged-kerbin-ground-laythe-tylo-stations): while its third ship waits docked at Laythe both stations are pushed by about 1 mm/s; after a save and a load the ship leaves at its own time and brings its 10 LiquidFuel to Tylo once."
+instanceProfile = "stock-minimal"
+tags = ["FFL-190", "FFL-45", "forged-flight", "logistics", "route", "route-delivery", "multi-stop", "inter-body", "re-aim", "station", "docking", "time-jump", "kerbin", "jool", "laythe", "tylo", "pushed-station", "save-load"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-ground-laythe-tylo-stations"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0l", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0t", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "7e23d76904666efb66a9392e3d47a76f", name = "FFL190 Moons Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL190 Moons Run" }, expect = "OK", budget = 120 },
+  # The route is on before the first launch, so that it checks every launch from the first.
+  { cmd = "WarpToUT", args = { ut = "33677600", maxRate = "50" }, expect = "OK", budget = 180 },
+  # The launches 34294480.4 and 44381279.6. Two jumps, for the game writes one launch that leaves every 5 s.
+  { cmd = "TimeJump", args = { ut = "44381200" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "44381212", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "44382000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "44382012", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The first two ships have been to both stations (64828659.4 and 76484300.2), and the third one waits docked at Laythe since 84068437.9.
+  { cmd = "TimeJump", args = { ut = "64828700" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "64828712", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "76484340" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "76484352", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "84164600" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "84164612", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:690", tolerance = "0.01" }, label = "r1l", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r1t", expect = "OK" },
+  # Both stations are pushed, then a save and a load.
+  { cmd = "MissionMark", args = { label = "ffl190-push" }, expect = "OK" },
+  { cmd = "SetVesselOrbit", args = { pid = "2710512000", op = "shift", dSma = "2" }, label = "pl", expect = "OK" },
+  { cmd = "SetVesselOrbit", args = { pid = "2710513000", op = "shift", dSma = "2" }, label = "pt", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "84164627", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "ffl190-pushed" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl190-docked" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl190-docked", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl190-loaded" }, expect = "OK" },
+  # Its dock at Tylo, 84327454.9 as without the push: nothing is there a minute before it.
+  { cmd = "TimeJump", args = { ut = "84327382" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "84327394", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2t", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl190-near-tylo" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "84327520", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "ffl190-brought" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:690", tolerance = "0.01" }, label = "r3l", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:690", tolerance = "0.01" }, label = "r3t", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence", "ksc-origin"]
+D11 = ["reaim-lambert", "station-phase-lock"]
+D14 = ["kerbin", "jool", "laythe", "tylo", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 11, max = 11 }
+
+[expectations.logContracts]
+required = [
+  # The third ship docks at Laythe and waits there.
+  "LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-2 cMin=2 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=840684(?:3[0-9]|4[0-5])\\.[0-9]+",
+  # THE PUSH.
+  "setvesselorbit applied: op=shift pid=2710512000 [^\\r\\n]*dSma=2\\.0 ",
+  "setvesselorbit applied: op=shift pid=2710513000 [^\\r\\n]*dSma=2\\.0 ",
+  # THE SAVE AND THE LOAD: the ships that wait docked are in the save.
+  "(?s)MISSIONMARK label=ffl190-pushed (?:(?!MISSIONMARK label=ffl190-loaded ).)*?loop runs saved: [^\\r\\n]* dockedFlights=[1-9]",
+  # THE DOCK round Tylo at the time the ship left Laythe for, with its cargo, once.
+  "(?s)MISSIONMARK label=ffl190-near-tylo (?:(?!MISSIONMARK label=ffl190-brought ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-2 cMin=2 last dock reached [^\\r\\n]* window stop=1 emitted=1 [^\\r\\n]* completedCycles=3 skippedCycles=0 lostUndelivered=0 [^\\r\\n]* runUT=843274(?:4[4-9]|5[0-9]|6[0-5])\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl190-near-tylo (?:(?!MISSIONMARK label=ffl190-brought ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station T pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=680 tankAfter=690 ",
+  "(?s)MISSIONMARK label=ffl190-brought (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL190 Moons Run' status=Active completed=3 skipped=0 [^\\r\\n]* stopFired=2,2 dispatched=3 debited=0 pickedUp=0 delivered=6 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "timejump refused reason=",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "LaunchCheck: route [^ \\r\\n]+ loopCycle=[0-9]+ not sent",
+  "LaunchCheck: route [^ \\r\\n]+ loopCycle=[0-9]+ HELD",
+  "LoopRoute(\\(multi\\))?: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "(?s)cycle=cycle-0 cMin=0 last dock reached.*cycle=cycle-0 cMin=[0-9]+ last dock reached",
+  "(?s)cycle=cycle-1 cMin=1 last dock reached.*cycle=cycle-1 cMin=[0-9]+ last dock reached",
+  "(?s)cycle=cycle-2 cMin=2 last dock reached.*cycle=cycle-2 cMin=[0-9]+ last dock reached",
+  "cycle=cycle-([3-9]|[0-9]{2,}) cMin=[0-9]+ last dock reached",
+  "setvesselorbit rejected",
+  "StationApproach\\] station lost mid-cycle",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

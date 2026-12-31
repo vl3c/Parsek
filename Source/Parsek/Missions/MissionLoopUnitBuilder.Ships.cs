@@ -561,13 +561,13 @@ namespace Parsek
             // the build keeps a day or a moon orbit of room before its first launch.
             string TryBuildFrom(
                 double notBeforeUT, double noLaunchBeforeUT, GhostPlaybackLogic.EarlierLoopRun finishing,
-                ref long firstWindow, ref long number, out GhostPlaybackLogic.LoopUnit built)
+                ref long firstWindow, ref long number, out GhostPlaybackLogic.LoopUnit built, double? roomThen = null)
             {
                 built = default;
                 UnitTiming From(double ut)
                 {
                     UnitTiming timing = UnitTiming.From(ut, finishing).AsTrial()
-                        .WithRoomToWaitDocked((recorded.ReaimPlan?.MoonAim as MoonsArrivalAim)?.RoomAskedForSeconds ?? 0.0);
+                        .WithRoomToWaitDocked(roomThen ?? (recorded.ReaimPlan?.MoonAim as MoonsArrivalAim)?.RoomAskedForSeconds ?? 0.0);
                     return plan.IsOf106 ? timing.AsOf106() : timing;
                 }
                 for (int attempt = 0; attempt < 4; attempt++)
@@ -582,7 +582,8 @@ namespace Parsek
                     if (!ok)
                         return "no unit";
                     if (!built.IsReaim || !built.ReaimSchedule.HasValue
-                        || Math.Abs(built.CadenceSeconds - recorded.CadenceSeconds) > SameClockSeconds)
+                        // Built as it was before its stations moved, the flight may have had another number of ships.
+                        || roomThen == null && Math.Abs(built.CadenceSeconds - recorded.CadenceSeconds) > SameClockSeconds)
                         return "another cadence " + built.CadenceSeconds.ToString("F0", CultureInfo.InvariantCulture);
                     if (members.Length != recorded.MemberIndices.Length)
                         return "other members " + members.Length.ToString(CultureInfo.InvariantCulture);
@@ -600,6 +601,30 @@ namespace Parsek
                     notBeforeUT += plan.Windows * window;
                 }
                 return "not at its window";
+            }
+
+            // As a saved run of this ship was built, by what its stations answered then (MissionLoopUnitBuilder.SavedRuns).
+            bool BuildAsSaved(StationReadings by, double buildUT, double fromUT, double roomSeconds, out GhostPlaybackLogic.LoopUnit built)
+            {
+                IBodyInfo now = bodyInfo;
+                try
+                {
+                    bodyInfo = by;
+                    long at = (long)Math.Round((fromUT - WindowStartUT(recorded)) / window), number = 0;
+                    return TryBuildFrom(recorded.PhaseAnchorUT + (at - 0.5) * window, double.NegativeInfinity, null, ref at, ref number, out built, roomSeconds) == null;
+                }
+                finally
+                {
+                    bodyInfo = now;
+                }
+            }
+
+            bool finishesRuns = !asks && !plan.IsOf106 && !TripTiming.KnowsItsStations(plan.Mission);
+            List<SavedRun> saved = null;
+            if (finishesRuns)
+            {
+                bodyInfo = StationReadings.Noting(bodyInfo);
+                saved = TakeUpSavedRuns(mission, bodyInfo as StationReadings, BuildAsSaved);
             }
 
             // Its window before that may still be open: the window's own path may leave after the even step. Where that launch is over
@@ -623,25 +648,69 @@ namespace Parsek
             if (refused != null)
                 refused = TryBuildFrom(
                     recorded.PhaseAnchorUT + (first - 0.5) * window, leaveFromUT, finishes, ref first, ref firstLaunch, out unit);
-            if (asks || plan.IsOf106 || TripTiming.KnowsItsStations(plan.Mission))
+            if (asks || plan.IsOf106)
                 return refused;
+            if (!finishesRuns)
+            {
+                if (refused == null)
+                    StationLaunchCommitment.KeepDockedShips(mission.Id, unit, BuildClock(mission, bodyInfo));
+                return refused;
+            }
             if (refused != null)
             {
                 StationLaunchCommitment.ForgetRun(mission.Id);
                 return refused;
             }
+            KeepSavedRuns(mission, unit, rows, bodyInfo as StationReadings, saved);
+            // With more ships than before a new one would start in the middle of a flight that another one is ending: it leaves after it.
+            if (IsEndedByAnotherShip(plan, row, unit, BuildClock(mission, bodyInfo), out double endedLaunchUT))
+            {
+                long later = TurnsPast(endedLaunchUT, unit.Launches.LaunchUT(0), plan.Windows * window);
+                first += later * plan.Windows;
+                firstLaunch += later * plan.Ships;
+                refused = TryBuildFrom(recorded.PhaseAnchorUT + (first - 0.5) * window, leaveFromUT, null, ref first, ref firstLaunch, out unit);
+                if (refused != null)
+                    return refused;
+            }
             // Under way when its stations changed its launches, it finishes that run first, as the recorded flight does.
             if (!FinishesItsRun(mission, unit, rows, bodyInfo as IStationGeometrySource, out UnitTiming timing))
+            {
+                StationLaunchCommitment.KeepDockedShips(mission.Id, unit, BuildClock(mission, bodyInfo));
                 return null;
+            }
             GhostPlaybackLogic.EarlierLoopRun run = timing.EarlierRun;
             double fromUT = timing.FloorLaunches(0.0);
             long skipped = (long)Math.Round((fromUT + 0.5 * window - unit.PhaseAnchorUT) / (plan.Windows * window));
             first += skipped * plan.Windows;
             firstLaunch += skipped * plan.Ships;
-            refused = TryBuildFrom(fromUT, run.UntilUT, run, ref first, ref firstLaunch, out unit);
+            // Loaded after that run was over, only its new launches are known.
+            refused = TryBuildFrom(fromUT, run?.UntilUT ?? leaveFromUT, run, ref first, ref firstLaunch, out unit);
             if (refused == null)
+            {
                 StationLaunchCommitment.KeepDrawnUnit(mission.Id, unit);
+                StationLaunchCommitment.KeepDockedShips(mission.Id, unit, BuildClock(mission, bodyInfo));
+            }
             return refused;
+        }
+
+        /// <summary>How many of its own launches a ship lets go, the first at <paramref name="firstLaunchUT"/> and one every
+        /// <paramref name="turnSeconds"/> after it, to leave after the one near <paramref name="launchUT"/>.</summary>
+        internal static long TurnsPast(double launchUT, double firstLaunchUT, double turnSeconds)
+            => 1 + (long)Math.Round((launchUT - firstLaunchUT) / turnSeconds);
+
+        // Whether a ship on another row ends the run that `unit` would be on at `nowUT`, launched at `launchUT`.
+        private static bool IsEndedByAnotherShip(ShipPlan plan, int row, in GhostPlaybackLogic.LoopUnit unit, double nowUT, out double launchUT)
+        {
+            if (!TryGetRunUnderWay(unit, nowUT, out launchUT, out _))
+                return false;
+            for (int other = 0; other < row; other++)
+            {
+                GhostPlaybackLogic.EarlierLoopRun run = StationLaunchCommitment.FinishingOf(other == 0 ? plan.Mission.Id : ShipRowId.Of(plan.Mission.Id, other));
+                if (run != null && nowUT < run.UntilUT && TryGetRunUnderWay(run.Unit, nowUT, out double otherUT, out _)
+                    && Math.Abs(otherUT - launchUT) < 0.5 * plan.Clock.ReaimSchedule.Value.SynodicPeriodSeconds)
+                    return true;
+            }
+            return false;
         }
 
         // What the windows of a ship are counted by: its first launch, or, where it may leave more than a window before the one
