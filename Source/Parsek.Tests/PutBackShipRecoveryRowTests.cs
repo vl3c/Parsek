@@ -277,6 +277,45 @@ namespace Parsek.Tests
                 RecordingStore.CommittedRecordings, Ledger.Actions, RecoveryUT, out _));
         }
 
+        // A Re-Fly start reads what still counts: a recovery an earlier Re-Fly undid, or a flight it
+        // replaced, must not take the ship out of the world. Put back or never put back alike.
+        [Theory]
+        [InlineData(true, false, false, 1)]
+        [InlineData(true, true, false, 0)]
+        [InlineData(true, false, true, 0)]
+        [InlineData(false, false, false, 1)]
+        [InlineData(false, true, false, 0)]
+        [InlineData(false, false, true, 0)]
+        public void ReFlyStart_HoldsAShipOnlyForARecoveryThatStillCounts(
+            bool putBack, bool rowRetired, bool flightReplaced, int holds)
+        {
+            PutBackAndForgotten();
+            uint pid = putBack ? CopyPid : CraftPid;
+            string guid = putBack ? CopyGuid : LaunchGuid;
+            LedgerOrchestrator.OnRealVesselRecovered(RecoveryUT, pid, guid, Name);
+            GameAction row = Assert.Single(Rows(GameActionType.VesselRecovered));
+            var scenario = new ParsekScenario
+            {
+                RecordingSupersedes = new List<RecordingSupersedeRelation>(),
+                LedgerTombstones = new List<LedgerTombstone>(),
+            };
+            if (flightReplaced)
+                scenario.RecordingSupersedes.Add(new RecordingSupersedeRelation
+                {
+                    RelationId = "rsr-1", OldRecordingId = TipId, NewRecordingId = "rec-replacement"
+                });
+            if (rowRetired)
+                scenario.LedgerTombstones.Add(new LedgerTombstone
+                {
+                    TombstoneId = "tomb-1", ActionId = row.ActionId, RetiringRecordingId = "rec-replacement"
+                });
+            ParsekScenario.SetInstanceForTesting(scenario);
+            EffectiveState.ResetCachesForTesting();
+
+            Assert.Equal(holds, RewindInvoker.ClassifyInvokeSurvivors(
+                new List<(uint pid, string guid)> { (pid, guid) }, null, null, 350.0, out _).Count);
+        }
+
         // A flight of the ship still ahead is the strip's and the replay's, not this hold's.
         [Fact]
         public void PutBackCopyOfAFlightStillAhead_IsNotHeldForIt()

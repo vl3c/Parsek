@@ -327,7 +327,7 @@ Source/Parsek/Rewind/RewindPointAuthor.cs
 Source/Parsek/Rewind/RewindInvoker.cs
 # The RewindInvoker partial files (scripts/refactor/split_rewindinvoker.py) that hold its
 # raw reads, under the same rationale: the advisory's sibling slot names, the strip /
-# activate run and its resurrected-vessel hold, the disabled-slot strip and committed vessel
+# activate run, the disabled-slot strip and committed vessel
 # names, the marker write's provisional reap and origin lookup, and the in-place debris strip.
 Source/Parsek/Rewind/RewindInvoker.Advisory.cs
 Source/Parsek/Rewind/RewindInvoker.InPlaceDebris.cs
