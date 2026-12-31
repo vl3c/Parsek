@@ -3,7 +3,7 @@ id = "FFL-185-loop-of-1-0-6-two-ships-under-way"
 tier = "operator"
 # =====================================================================================
 # A LOOP SAVED BY 1.0.6 WITH TWO SHIPS UNDER WAY TO DUNA AND BACK: BOTH END THEIR RUNS, THEN THE LOOP COMES HOME TO KERBIN ON
-# THE TIMING OF 1.0.7. AUTHORED 2026-12-30, not flown yet.
+# THE TIMING OF 1.0.7. AUTHORED 2026-12-30, LIVE-PROVEN 2026-12-31: `2026-12-30_2352` on b8365b03d1, PASS, 395 s.
 #
 # RULE (owner, 2026-12-23 21:04): a loop takes new timing from its next launch, and a run under way ends on its old times
 # (docs/parsek-missions-design.md 7.5a, docs/dev/route-and-loop-rules.md section 14 point 9). Todos

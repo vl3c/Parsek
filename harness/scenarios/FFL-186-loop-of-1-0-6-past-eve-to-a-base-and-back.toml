@@ -3,7 +3,7 @@ id = "FFL-186-loop-of-1-0-6-past-eve-to-a-base-and-back"
 tier = "operator"
 # =====================================================================================
 # A LOOP SAVED BY 1.0.6 PAST EVE TO A DUNA BASE AND BACK, ITS SHIP AT THE BASE: IT FLIES HOME AS IT LEFT, THOUGH AFTER THE LOAD
-# THE GAME HAS TO FIND FIRST WHEN IT LEFT. AUTHORED 2026-12-30, not flown yet.
+# THE GAME HAS TO FIND FIRST WHEN IT LEFT. AUTHORED 2026-12-30, LIVE-PROVEN 2026-12-31: `2026-12-30_2359` on b8365b03d1, PASS, 413 s.
 #
 # RULE (owner, 2026-12-23 21:04): a loop takes new timing from its next launch, and a run under way ends on its old times
 # (docs/parsek-missions-design.md 7.5a, docs/dev/route-and-loop-rules.md section 14 point 9). Todo
