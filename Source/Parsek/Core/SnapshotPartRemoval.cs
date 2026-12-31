@@ -48,38 +48,10 @@ namespace Parsek
             }
 
             ConfigNode[] parts = vessel.GetNodes("PART");
-            var lost = new bool[parts.Length];
-            bool any = false;
-            for (int i = 0; i < parts.Length; i++)
-            {
-                if (TryReadId(parts[i], "uid", out uint uid) && isLost(uid))
-                    lost[i] = any = true;
-            }
-            if (!any)
+            if (!TryFindLost(vessel, parts, isLost, out bool[] lost, out int root, out reason))
+                return false;
+            if (lost == null)
                 return true;
-
-            if (!TryReadIndex(vessel.GetValue("root"), parts.Length, out int root))
-            {
-                reason = "root-index=" + (vessel.GetValue("root") ?? "(none)");
-                return false;
-            }
-            var parents = new int[parts.Length];
-            for (int i = 0; i < parts.Length; i++)
-            {
-                // Stock never reads the root's parent.
-                if (!TryReadIndex(parts[i].GetValue("parent"), parts.Length, out parents[i]) && i != root)
-                {
-                    reason = "parent-index=" + (parts[i].GetValue("parent") ?? "(none)")
-                        + " part=" + i.ToString(IC);
-                    return false;
-                }
-            }
-            SpreadToDescendants(lost, parents, root);
-            if (lost[root])
-            {
-                reason = "root-part-lost";
-                return false;
-            }
 
             var newIndex = new int[parts.Length];
             int kept = 0;
@@ -132,6 +104,54 @@ namespace Parsek
                     else if (name == "ModuleRoboticController")
                         RepairController(module, lostPids, keptPids);
                 }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Which of <paramref name="parts"/> go: those <paramref name="isLost"/> names and everything attached below
+        /// them; <paramref name="lost"/> null when it names none. False and <paramref name="reason"/> as
+        /// <see cref="TryRemoveParts"/>. Pure.
+        /// </summary>
+        internal static bool TryFindLost(
+            ConfigNode vessel, ConfigNode[] parts, Func<uint, bool> isLost, out bool[] lost, out int root, out string reason)
+        {
+            lost = new bool[parts.Length];
+            root = -1;
+            reason = null;
+            bool any = false;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (TryReadId(parts[i], "uid", out uint uid) && isLost(uid))
+                    lost[i] = any = true;
+            }
+            if (!any)
+            {
+                lost = null;
+                return true;
+            }
+
+            if (!TryReadIndex(vessel.GetValue("root"), parts.Length, out root))
+            {
+                reason = "root-index=" + (vessel.GetValue("root") ?? "(none)");
+                return false;
+            }
+            var parents = new int[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                // Stock never reads the root's parent.
+                if (!TryReadIndex(parts[i].GetValue("parent"), parts.Length, out parents[i]) && i != root)
+                {
+                    reason = "parent-index=" + (parts[i].GetValue("parent") ?? "(none)")
+                        + " part=" + i.ToString(IC);
+                    return false;
+                }
+            }
+            SpreadToDescendants(lost, parents, root);
+            if (lost[root])
+            {
+                reason = "root-part-lost";
+                return false;
             }
             return true;
         }

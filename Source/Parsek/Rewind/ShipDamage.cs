@@ -79,6 +79,16 @@ namespace Parsek
             return TryRemove(copy, lostUids, SpawnIdentityMap.OriginalPartUid, out _, out _) ? copy : snapshot;
         }
 
+        /// <summary>
+        /// Which of <paramref name="parts"/> of <paramref name="snapshot"/> one hit takes when the ship is put back
+        /// (<see cref="SnapshotPartRemoval.TryFindLost"/>). Reads only.
+        /// </summary>
+        internal static bool TryFindLost(ConfigNode snapshot, ConfigNode[] parts, HashSet<uint> lostUids, out bool[] lost, out string reason)
+        {
+            return SnapshotPartRemoval.TryFindLost(snapshot, parts,
+                uid => lostUids.Contains(uid) || lostUids.Contains(SpawnIdentityMap.OriginalPartUid(uid)), out lost, out _, out reason);
+        }
+
         private static bool TryRemove(ConfigNode vessel, HashSet<uint> lostUids, Func<uint, uint> originalUid,
             out int removed, out string reason)
         {

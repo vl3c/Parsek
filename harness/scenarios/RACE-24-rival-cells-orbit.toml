@@ -75,7 +75,7 @@ required = [
   "RaceRivalLane rival store OK: flights=[1-9]",
   "RaceRivalLane flight plays OK: ",
   "RaceRivalLane map vessel OK: ",
-  "RaceRivalLane leftover OK: rec=leftover-orbit type=Station ",
+  "RaceRivalLane leftover OK: rec=leftover-orbit type=Station .* brokenOff=[1-9]",
   "RaceRivalLane coast OK: hole=[1-9][0-9]*s worst=[0-9.]+ offMap=[0-9.]+ line=-[1-9][0-9]*",
   "RaceRivalLane station vessel OK: ",
   "RaceVesselFocus OK: live=[0-9]+ saved=[0-9]+ fly [0-9]+ -> [0-9]+ debris -> [0-9]+",

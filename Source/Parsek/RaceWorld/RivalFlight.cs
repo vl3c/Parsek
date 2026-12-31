@@ -317,7 +317,7 @@ namespace Parsek
         /// <summary>The flight this is a copy of at another date (<see cref="MovedCopy"/>); null for a flight itself.</summary>
         internal RivalFlight CopyOf => copyOf;
 
-        /// <summary>False outside the dates a copy is shown at. A flight itself has no such limit.</summary>
+        /// <summary>False outside the dates a copy is shown at. A flight itself has one only when it was called off (<see cref="RivalFlightHeader.CaughtUT"/>).</summary>
         internal bool IsShownAt(double ut) => ut >= shownFromUT && ut < shownUntilUT;
 
         /// <summary>The flight's header (a copy). Its <c>RecordingId</c> is the bare id in the
