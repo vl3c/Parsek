@@ -1,6 +1,9 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using Parsek.TestCommands;
+using UnityEngine;
 
 namespace Parsek.InGameTests
 {
@@ -154,6 +157,84 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue((int)sink.Events[0].value > before && (int)sink.Events[1].value == before,
                 "the events say which converters run");
             return sink.Events.Count;
+        }
+
+        [InGameTest(Category = "PromotionConverterSeed", Scene = GameScenes.FLIGHT,
+            Description = "A drill that finds too little ore and a converter on an overheated core stop themselves, and the recorder's events say so; a stop pressed by the player is the player's")]
+        public IEnumerator AConverterThatStopsItself_IsToldFromAPlayersStop()
+        {
+            Vessel v = FlightGlobals.ActiveVessel;
+            ModuleResourceHarvester drill = null;
+            if (v != null)
+                foreach (ModuleResourceHarvester h in v.FindPartModulesImplementing<ModuleResourceHarvester>())
+                    if (h.IsActivated) drill = h;
+            if (drill == null)
+            {
+                InGameAssert.Skip("needs a running drill on the active vessel (the MINE-15 lane starts the rover's)");
+                yield break;
+            }
+
+            var sink = new PartParityPollSink();
+            var active = new HashSet<uint>();
+            var known = new Dictionary<uint, int>();
+            Func<PartEvent> next = () =>
+            {
+                sink.Events.Clear();
+                PartStatePoller.PollConverters(v, active, known, Planetarium.GetUniversalTime(), sink);
+                List<PartEvent> own = sink.Events.FindAll(e => e.partPersistentId == drill.part.persistentId);
+                InGameAssert.AreEqual(1, own.Count, "one converter event of the drill's part");
+                return own[0];
+            };
+            PartStatePoller.PollConverters(v, active, known, Planetarium.GetUniversalTime(), sink);
+
+            // Stock's own check, in the drill's own step: no ground is this rich.
+            float threshold = drill.HarvestThreshold;
+            try
+            {
+                drill.HarvestThreshold = 1000f;
+                for (int i = 0; i < 20 && drill.IsActivated; i++) yield return new WaitForFixedUpdate();
+            }
+            finally
+            {
+                drill.HarvestThreshold = threshold;
+            }
+            InGameAssert.IsFalse(drill.IsActivated, "the drill did not stop with too little ore");
+            float outOfOre = next().value;
+            InGameAssert.IsTrue(outOfOre < 0f, "a drill that ran out of ore reads as stopped by the player");
+
+            drill.StartResourceConverter();
+            InGameAssert.IsTrue(next().value > 0f, "the player's start reads as the drill's own");
+            for (int i = 0; i < 3; i++) yield return new WaitForFixedUpdate();
+            InGameAssert.IsTrue(drill.IsActivated, "the drill runs again");
+            drill.StopResourceConverter();
+            InGameAssert.IsTrue(next().value >= 0f, "the player's stop reads as the drill's own");
+            drill.StartResourceConverter();
+            next();
+            for (int i = 0; i < 3; i++) yield return new WaitForFixedUpdate();
+
+            // The heat core stops only the converters that do not watch their own heat.
+            ModuleCoreHeat core = drill.part.FindModuleImplementing<ModuleCoreHeat>();
+            InGameAssert.IsNotNull(core, "the drill has a heat core");
+            bool watches = drill.AutoShutdown;
+            double limit = core.CoreShutdownTemp;
+            try
+            {
+                drill.AutoShutdown = false;
+                core.CoreShutdownTemp = -1.0;
+                for (int i = 0; i < 20 && drill.IsActivated; i++) yield return new WaitForFixedUpdate();
+            }
+            finally
+            {
+                drill.AutoShutdown = watches;
+                core.CoreShutdownTemp = limit;
+            }
+            InGameAssert.IsFalse(drill.IsActivated, "the hot core did not stop the drill");
+            float tooHot = next().value;
+            InGameAssert.IsTrue(tooHot < 0f, "a drill stopped by its hot core reads as stopped by the player");
+            drill.StartResourceConverter();
+
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                "AConverterThatStopsItself: part='{0}' outOfOre={1} tooHot={2}", drill.part.partInfo.name, outOfOre, tooHot));
         }
 
         private static FlightRecorder BuildRecorder(string recId, PartEvent? priorEvent)

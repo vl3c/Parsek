@@ -1945,3 +1945,16 @@ name = "Parsek.EmptiedPartTextures"
 reason = "which texture belongs in which slot of the part prefabs, for a mod that unloads them"
 [type.fields]
 slotsByPrefab = "process: read once at the first main menu; the prefabs are loaded once with the game"
+
+[[type]]
+name = "Parsek.LightOnlyClips"
+reason = "which clips of the installed parts only light"
+[type.fields]
+lampModules = "process: read once per clip from the part prefabs, which do not change while the game runs"
+LampModuleForTesting = "test-hook: stands for the read of a part's model"
+
+[[type]]
+name = "Parsek.ConverterOwnSwitch"
+reason = "the converters that switched themselves"
+[type.fields]
+notes = "scene: weak table over live converter modules, an entry goes away with its module"

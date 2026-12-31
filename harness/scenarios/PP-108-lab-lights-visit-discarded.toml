@@ -8,7 +8,12 @@ id = "PP-108-lab-lights-visit-discarded"
 # THE FAULT. The mod's labs and its Spectrometron switch their own lights with a stock
 # ModuleAnimateGeneric. A recording stores that as DeployableExtended / DeployableRetracted, a
 # part unfolding or folding, so a visit in which the player did nothing was kept as a flight
-# (`noOp=False reason=part-event:DeployableExtended`). `LightOnlyClips` names those parts.
+# (`noOp=False reason=part-event:DeployableExtended`). `LightOnlyClips` reads from the clip in the part's
+# model that it moves nothing; until 2026-12-31 it was a list of names.
+#
+# THE BATCH at the end (category LightOnlyClips, 2026-12-31) reads every clip of every installed part:
+# stock bays and the shielded docking port move, the mod's four labs only light, and no clip that
+# poses a replay reads as a lamp. It has not flown yet.
 #
 # HOST. `eva2-lko-spectrometer` (harness/tools/build_eva2_lko_spectrometer.py): S0.12's orbiting
 # Kerbal X Probe (pid 2614652043, no crew, in no tree) with a Spectrometron, saved while its lights
@@ -51,6 +56,7 @@ steps = [
   { cmd = "SimulateStockSwitchClick", args = { site = "ts", vessel = "Kerbal X Probe" },        expect = "OK", budget = 300 },
   { cmd = "WarpToUT",                 args = { ut = "460", maxRate = "1" },                     expect = "OK", budget = 120 },
   { cmd = "ExitToSpaceCenter",                                                                  expect = "OK", budget = 120 },
+  { cmd = "RunTests",                 args = { category = "LightOnlyClips" },                   expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit",                                                                       expect = "OK" },
 ]
 
@@ -74,6 +80,10 @@ required = [
   "IsNoOpSegment: no-op despite passive signals rec=[^\\n]* lightClips=2 ",
   "TryClassifyActiveSwitchSegmentNoOp: sessionId=[0-9a-f-]{36} segId=[0-9a-f-]{36} disposition=Standalone subtreeCount=1 hasDescendants=False noOp=True reason=no-op",
   "TryAutoDiscardNoOpSwitchSegment: no-op switch segment \\(Standalone\\) detected dest=SPACECENTER - discarding without commit",
+  # The clip was read from the model, not from a list.
+  "\\[GhostVisual\\] Clip '[^']+' of 'StnSciSpectro' only lights ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LightOnlyClips scene=SPACECENTER",
+  "LightOnlyClips: clips=\\d+ lamps=\\d+ doorsChecked=[3-5] knownLampsChecked=4 \\[",
   "exittospacecenter complete scene=SPACECENTER game-loaded=true elapsed=[0-9.]+s",
 ]
 forbidden = [
