@@ -258,5 +258,50 @@ namespace Parsek.Tests
         {
             for (int i = 0; i < 50; i++) Assert.True(Poll(PartEventType.ModuleClipPlayed, ModClipEvents.PlayedOnce));
         }
+
+        [Fact]
+        public void Save_WritesWhatEachHeldPartIsIn_AndGoesOnHolding()
+        {
+            for (int i = 0; i < 40; i++)
+                Poll(i % 2 == 0 ? PartEventType.ConverterActivated : PartEventType.ConverterDeactivated);
+            Assert.Equal(1, gate.HoldingCount);
+            Assert.Equal(PartEventType.ConverterActivated, sink.Events.Last().eventType);
+            double lastChange = ut;
+
+            Assert.Equal(1, gate.SettleForSave(sink));
+            Assert.Equal(PartEventType.ConverterDeactivated, sink.Events.Last().eventType);
+            Assert.Equal(lastChange, sink.Events.Last().ut);
+            Assert.Equal(0, gate.SettleForSave(sink));
+
+            int saved = sink.Events.Count;
+            for (int i = 0; i < 400; i++)
+                Poll(i % 2 == 0 ? PartEventType.ConverterActivated : PartEventType.ConverterDeactivated);
+            Assert.Equal(1, gate.HoldingCount);
+            Assert.InRange(sink.Events.Count - saved, 1, 4);
+        }
+
+        [Theory]
+        [InlineData("split")]
+        [InlineData("save")]
+        public void ShipRecordedInTheBackground_EndsAtTheTruth(string how)
+        {
+            var rec = new Recording { RecordingId = "bg", VesselPersistentId = 77u };
+            var tree = new RecordingTree { Id = "tree" };
+            tree.Recordings["bg"] = rec;
+            var bg = new BackgroundRecorder(tree);
+            bg.InjectLoadedStateForTesting(77u, "bg");
+            for (int i = 0; i < 40; i++)
+            {
+                ut += step;
+                bg.PollChangeForTesting(77u, Evt(i % 2 == 0 ? PartEventType.LightOn : PartEventType.LightOff));
+            }
+            Assert.Equal(PartEventType.LightOn, rec.PartEvents.Last().eventType);
+
+            if (how == "split") bg.CloseParentRecordingForTesting(rec, 77u, "bp", ut + 1.0, new TrajectoryPoint { ut = ut + 1.0, bodyName = "Mun" });
+            else bg.CheckpointLoadedTrackSectionsForSerialization(ut + 1.0, tree);
+
+            Assert.Equal(PartEventType.LightOff, rec.PartEvents.Last().eventType);
+            Assert.Equal(ut, rec.PartEvents.Last().ut);
+        }
     }
 }

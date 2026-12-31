@@ -193,6 +193,8 @@ namespace Parsek
                 }
             }
 
+            FinishPartStateFlicker();
+
             // Close final TrackSection
             CloseCurrentTrackSection(stopUT);
 
@@ -249,7 +251,6 @@ namespace Parsek
                     $"robotics={activeRoboticKeys?.Count ?? 0}) pid={RecordingVesselId}");
             }
 
-            FinishPartStateFlicker();
             FinishDeployLimits(stopUT);
             FinishPaint(stopUT);
 

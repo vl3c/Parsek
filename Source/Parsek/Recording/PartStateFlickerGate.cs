@@ -104,14 +104,18 @@ namespace Parsek
             return false;
         }
 
-        /// <summary>One poll of the vessel is over: lets go of every channel quiet for long enough.</summary>
-        internal void EndPoll(PartPollSink sink)
+        /// <summary>One poll of the vessel is over: lets go of every channel quiet for long enough.
+        /// Returns how many events that wrote, each dated back to when its state began.</summary>
+        internal int EndPoll(PartPollSink sink)
         {
-            if (holding == 0) return;
+            if (holding == 0) return 0;
             due.Clear();
             foreach (KeyValuePair<ulong, Channel> pair in channels)
                 if (pair.Value.Holding && poll - pair.Value.LastChangePoll >= QuietPolls) due.Add(pair.Key);
-            for (int i = 0; i < due.Count; i++) LetGo(channels[due[i]], sink, "quiet");
+            int written = 0;
+            for (int i = 0; i < due.Count; i++)
+                if (LetGo(channels[due[i]], sink, "quiet")) written++;
+            return written;
         }
 
         /// <summary>
@@ -120,10 +124,24 @@ namespace Parsek
         /// </summary>
         internal int Finish(PartPollSink sink)
         {
+            int written = LetGoOfAll(sink, "finish");
+            Clear();
+            return written;
+        }
+
+        /// <summary>
+        /// A save writes the recording now and the recorder goes on: every held channel writes the
+        /// state it is in, for a load of that save has no gate to do it. One that still swings is
+        /// held again after <see cref="ReturnsToHoldAgain"/> returns.
+        /// </summary>
+        internal int SettleForSave(PartPollSink sink) => LetGoOfAll(sink, "save");
+
+        private int LetGoOfAll(PartPollSink sink, string reason)
+        {
+            if (holding == 0) return 0;
             int written = 0;
             foreach (Channel channel in channels.Values)
-                if (channel.Holding && LetGo(channel, sink, "finish")) written++;
-            Clear();
+                if (channel.Holding && LetGo(channel, sink, reason)) written++;
             return written;
         }
 

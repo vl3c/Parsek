@@ -873,6 +873,7 @@ namespace Parsek
 
                 if (hasFlushRec)
                 {
+                    FinishPartStateFlicker(loadedState, flushRec);
                     FlushTrackSectionsToRecording(loadedState, flushRec);
 
                     // Sample a final boundary point
@@ -1515,6 +1516,7 @@ namespace Parsek
 
                 if (hasFlushRec)
                 {
+                    FinishPartStateFlicker(loadedState, flushRec);
                     FlushTrackSectionsToRecording(loadedState, flushRec);
                     // Final sample at the destroy UT, as the active recorder's destroy handler
                     // takes one: the last adaptive sample can be metres above the impact point.
@@ -1662,6 +1664,7 @@ namespace Parsek
                 Recording flushRec;
                 if (tree.Recordings.TryGetValue(state.recordingId, out flushRec))
                 {
+                    FinishPartStateFlicker(state, flushRec);
                     FlushTrackSectionsToRecording(state, flushRec);
                     // Bug #280: persist flushed data immediately (see PersistFinalizedRecording docs).
                     PersistFinalizedRecording(flushRec, $"Shutdown pid={state.vesselPid}");

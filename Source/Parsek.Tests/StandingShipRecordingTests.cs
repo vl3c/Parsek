@@ -216,5 +216,45 @@ namespace Parsek.Tests
             Assert.True(FlightRecorder.RequiresPeriodicFinalizationRefresh(
                 false, false, packed, Vessel.Situations.LANDED, null));
         }
+
+        /// <summary>A drill that stops in the middle of the warp: the commit's cut comes 10 s after
+        /// it, not at the last sample before the ship went into warp. Seen at once, or written
+        /// hours later with its own date (a part state that was held).</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void CommitCutsTheIdleTail_WhereTheLastThingHappened_NotWhereTheStayBegan(bool datedBack)
+        {
+            const double stopUT = 12000.0;
+            recorder.StartNewTrackSection(SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute, 940.0);
+            for (double t = 940.0; t < 1000.0; t += 3.0) recorder.CommitPackedPointForTesting(Pt(t));
+            recorder.PartEvents.Add(new PartEvent
+            { ut = 950.0, partPersistentId = 5u, eventType = PartEventType.ConverterActivated });
+            for (double t = 1000.0; t <= 30000.0; t += 20.0)
+            {
+                if (t == (datedBack ? 22000.0 : stopUT))
+                    recorder.PartEvents.Add(new PartEvent
+                    { ut = stopUT, partPersistentId = 5u, eventType = PartEventType.ConverterDeactivated });
+                Sample(Pt(t));
+            }
+            Assert.Equal(Frames.Select(f => f.ut), recorder.Recording.Select(f => f.ut));
+            Assert.Equal(Frames.Select(f => f.ut).OrderBy(t => t), Frames.Select(f => f.ut));
+            Assert.InRange(Frames.Count, 22, 26);
+            recorder.CloseCurrentTrackSection(30000.0);
+
+            var rec = new Recording { RecordingId = "miner", TerminalStateValue = TerminalState.Landed };
+            rec.Points.AddRange(recorder.Recording);
+            rec.TrackSections.AddRange(recorder.TrackSections);
+            rec.PartEvents.AddRange(recorder.PartEvents);
+
+            Assert.True(RecordingOptimizer.TrimBoringTail(rec, new List<Recording> { rec }));
+
+            Assert.Equal(stopUT + 10.0, rec.EndUT);
+            Assert.Equal(2, rec.PartEvents.Count);
+            TrackSection kept = Assert.Single(rec.TrackSections);
+            Assert.Equal(stopUT + 10.0, kept.endUT);
+            Assert.Equal(Pt(0.0).latitude, kept.frames.Last().latitude);
+            Assert.False(RecordingOptimizer.TrimBoringTail(rec, new List<Recording> { rec }));
+        }
     }
 }

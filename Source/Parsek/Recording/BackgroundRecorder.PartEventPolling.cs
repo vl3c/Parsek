@@ -184,6 +184,16 @@ namespace Parsek
                 treeRec.MarkFilesDirty();
         }
 
+        /// <summary>A save takes the recording while the vessel goes on being polled.</summary>
+        private void SettlePartStateFlickerForSave(BackgroundVesselState state)
+        {
+            if (state.partStateFlicker.HoldingCount == 0 || IsBackgroundRecordingDestroyed(state.recordingId)
+                || string.IsNullOrEmpty(state.recordingId) || tree.Recordings == null
+                || !tree.Recordings.TryGetValue(state.recordingId, out Recording treeRec) || treeRec == null) return;
+            if (state.partStateFlicker.SettleForSave(BindPollSink(state, treeRec)) > 0)
+                treeRec.MarkFilesDirty();
+        }
+
         private void CheckParachuteState(Vessel v, BackgroundVesselState state,
             Recording treeRec, double ut)
         {

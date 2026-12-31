@@ -276,8 +276,12 @@ namespace Parsek
             if (frames == null || frames.Count < 2 || Recording.Count == 0
                 || sectionFrameWarpFlags.Count != frames.Count) return false;
 
+            standingBodyRadius = bodyRadius;
+            double eventUT = KeepStandingPointsAtLastEvent();
             int last = frames.Count - 1;
             TrajectoryPoint standing = frames[last];
+            if (standing.ut >= eventUT && standing.ut <= eventUT + RecordingOptimizer.DefaultTailBufferSeconds)
+                return false;
             if (!sectionFrameWarpFlags[last]
                 || Recording[Recording.Count - 1].ut != standing.ut
                 || !StandingShip.CanMoveOn(frames[last - 1], standing, point, bodyRadius)) return false;
@@ -295,6 +299,59 @@ namespace Parsek
                 $"stayFrom={frames[last - 1].ut.ToString("F2", CultureInfo.InvariantCulture)} " +
                 $"points={Recording.Count.ToString(CultureInfo.InvariantCulture)}", 60.0);
             return true;
+        }
+
+        private double standingBodyRadius;
+
+        /// <summary>
+        /// The commit cuts an idle tail 10 s after the last thing that happened, back to the last
+        /// sample before that (<see cref="RecordingOptimizer.TrimBoringTail"/>, a frozen rule). A stay
+        /// of two points has none there, so the cut would fall back to where the stay began and take
+        /// the event with it: the stay keeps a sample at its last event and one 10 s later. Returns
+        /// that event's UT, or NaN.
+        /// </summary>
+        private double KeepStandingPointsAtLastEvent()
+        {
+            double eventUT = double.NaN;
+            for (int i = PartEvents.Count - 1; i >= 0; i--)
+            {
+                if (RecordingOptimizer.IsInertPartEventForTailTrim(PartEvents[i])) continue;
+                eventUT = PartEvents[i].ut;
+                break;
+            }
+            if (SegmentEvents.Count > 0 && !(SegmentEvents[SegmentEvents.Count - 1].ut <= eventUT))
+                eventUT = SegmentEvents[SegmentEvents.Count - 1].ut;
+            if (FlagEvents.Count > 0 && !(FlagEvents[FlagEvents.Count - 1].ut <= eventUT))
+                eventUT = FlagEvents[FlagEvents.Count - 1].ut;
+            if (double.IsNaN(eventUT)) return eventUT;
+
+            KeepStandingPointAt(eventUT);
+            KeepStandingPointAt(eventUT + RecordingOptimizer.DefaultTailBufferSeconds);
+            return eventUT;
+        }
+
+        private void KeepStandingPointAt(double ut)
+        {
+            if (!trackSectionActive || currentTrackSection.referenceFrame != ReferenceFrame.Absolute) return;
+            List<TrajectoryPoint> frames = currentTrackSection.frames;
+            if (frames == null || sectionFrameWarpFlags.Count != frames.Count) return;
+            int next = frames.Count;
+            while (next > 0 && frames[next - 1].ut > ut) next--;
+            if (next == 0 || next == frames.Count || frames[next - 1].ut == ut) return;
+            // Closer samples than the cut's own margin are found by it anyway.
+            if (frames[next].ut - frames[next - 1].ut <= RecordingOptimizer.DefaultTailBufferSeconds
+                || !sectionFrameWarpFlags[next - 1] || !sectionFrameWarpFlags[next]
+                || !StandingShip.SamePose(frames[next - 1], frames[next], standingBodyRadius)) return;
+            int flat = Recording.Count;
+            while (flat > 0 && Recording[flat - 1].ut > ut) flat--;
+            if (flat == 0 || flat == Recording.Count || Recording[flat - 1].ut != frames[next - 1].ut) return;
+
+            TrajectoryPoint kept = frames[next - 1];
+            kept.ut = ut;
+            kept.flags = 0;
+            frames.Insert(next, kept);
+            sectionFrameWarpFlags.Insert(next, true);
+            Recording.Insert(flat, kept);
         }
 
         /// <summary>The recording's growth in the diagnostics report, up to <paramref name="ut"/>.</summary>

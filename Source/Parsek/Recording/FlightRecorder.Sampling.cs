@@ -890,7 +890,7 @@ namespace Parsek
             CheckEvaState(v);
             CheckCables(v);
             CheckPaint(v);
-            partStateFlicker.EndPoll(ActivePollSink);
+            if (partStateFlicker.EndPoll(ActivePollSink) > 0) KeepStandingPointsAtLastEvent();
         }
     }
 }

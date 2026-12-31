@@ -1765,6 +1765,7 @@ namespace Parsek
             // section's samples, so the open section is closed first, as every other stop does.
             double vesselSwitchStopUT = ReadStopUT();
             LastStopUT = vesselSwitchStopUT;
+            FinishPartStateFlicker();
             CloseOpenTrackSectionForVesselSwitchStop(vesselSwitchStopUT);
 
             // A vessel-switch / pid-change stop is a CHAIN BOUNDARY too: the pair may be

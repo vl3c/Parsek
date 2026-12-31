@@ -1645,7 +1645,16 @@ namespace Parsek
 
         /// <summary>The recording ends or goes to the background: a state held while it swung is
         /// written as it now stands.</summary>
-        internal void FinishPartStateFlicker() => partStateFlicker.Finish(ActivePollSink);
+        internal void FinishPartStateFlicker()
+        {
+            if (partStateFlicker.Finish(ActivePollSink) > 0) KeepStandingPointsAtLastEvent();
+        }
+
+        /// <summary>Before a save takes the events: what a held part is in now is written with them.</summary>
+        internal void SettlePartStateFlickerForSave()
+        {
+            if (partStateFlicker.SettleForSave(ActivePollSink) > 0) KeepStandingPointsAtLastEvent();
+        }
 
         private void CheckAnimateHeatState(Vessel v)
         {

@@ -761,6 +761,8 @@ namespace Parsek
             BackgroundVesselState parentLoaded;
             if (loadedStates.TryGetValue(parentPid, out parentLoaded))
             {
+                // Before the trim: a change after the branch belongs to the pieces.
+                FinishPartStateFlicker(parentLoaded, parentRec);
                 TrimParentAtBranchBoundary(parentRec, parentLoaded, parentPid, branchUT);
 
                 if (parentBoundaryPoint.HasValue)
