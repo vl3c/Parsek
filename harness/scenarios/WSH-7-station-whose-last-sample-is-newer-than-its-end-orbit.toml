@@ -23,12 +23,14 @@ id = "WSH-7-station-whose-last-sample-is-newer-than-its-end-orbit"
 #
 # FAST-LANE CHECKLIST: (1) WSH-5 ends its flight either way, by chance. (2) explicit-UT waits. (3) the drift
 # sets the clock: 72 s, 12 s and 48 s of 1x, the subject. (4)(5) none. (6) retry none, no chance in it. (7) exact
-# counts. (8) operator until measured. (9) owed. No mouse, no focus.
+# counts. (8) operator until measured (185 s). (9) owed. No mouse, no focus.
 # =====================================================================================
-# STATUS: 2026-12-31_0006 PARSEK-FAIL(expectation), the save lacked the orbit inside the flight; 2026-12-31_0031
+# STATUS: LIVE-PROVEN 2026-12-31_0131 PASS, attempt 1, 185 s. Before it: 2026-12-31_0006 PARSEK-FAIL(expectation), the save lacked the orbit inside the flight; 2026-12-31_0031
 # PARSEK-FAIL(expectation), the Tracking Station act reached the fault and the fix held, the flight act could
 # not (above). The station was drawn all the way in both. 2026-12-31_0038 PARSEK-FAIL(expectation) with act 2: a
-# real station was put in at the load (todo WAITING-SHIP-REAL-AFTER-A-LOAD, fixed since); to fly again.
+# real station was put in at the load (todo WAITING-SHIP-REAL-AFTER-A-LOAD, fixed since). 2026-12-31_0112
+# PARSEK-FAIL(anomaly): acts 1 and 2 all right; act 3 loaded its save straight into the Tracking Station from a later
+# clock, which no player can do (todo TRACKING-STATION-LOAD-FROM-A-LATER-CLOCK). It enters by the building now.
 tier = "operator"
 description = "A station that waits for a depot after a rewind keeps its icon and orbit line from the end of its own flight to the docking, on the flight map and in the Tracking Station, also when its last recorded sample is newer than its stored end orbit, as in the owner's save."
 instanceProfile = "stock-minimal"
@@ -71,10 +73,11 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "386", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ReadVesselResources", args = { rec = "b8f3ad341e6b4215883cdc4fdaa356ae", resources = "ElectricCharge" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "wsh7-late-coasts" }, expect = "OK" },
-  # ---- ACT 3: the Tracking Station, from the first clock ----
-  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh7-start", scene = "trackstation" }, expect = "OK", budget = 300 },
+  # ---- ACT 3: the Tracking Station, from the first clock, by way of the Space Center as a player goes ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh7-start", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "364", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "wsh7-ts-held" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "399", maxRate = "1" }, expect = "OK", budget = 120 },
