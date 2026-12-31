@@ -19,6 +19,7 @@ namespace Parsek.Tests.LoopRules
     /// PARSEK_LOOP_SWEEP_LAUNCHES how many launches of each loop are checked (default 3)
     /// PARSEK_LOOP_SWEEP_TRACE from,to,step[,body[,ship]]: instead of the checks, every ghost of the first launch in that recorded time,
     ///                         with its height over its own body or over the one named
+    /// PARSEK_LOOP_SWEEP_PARTINGS 1: every parting with the orbits of both ships goes to partings-(mission).txt, without names
     /// PARSEK_LOOP_SWEEP_LOG   1: the product's own log of the build goes into the text too
     /// PARSEK_LOOP_SWEEP_OLDRULES 1: without the stamp of the timing rules of 1.0.7, to compare
     /// </code>
@@ -99,7 +100,10 @@ namespace Parsek.Tests.LoopRules
                     LoopCheck.Trace(flight, Var("TRACE"), text);
                     return;
                 }
-                LoopCheckReport report = LoopCheck.Run(flight, int.Parse(Var("LAUNCHES") ?? "3", CultureInfo.InvariantCulture));
+                LoopCheckReport report;
+                using (LoopCheck.PartingsText = Var("PARTINGS") == "1" ? new StreamWriter(Path.Combine(Var("OUT"), "partings-" + key + ".txt")) : null)
+                    report = LoopCheck.Run(flight, int.Parse(Var("LAUNCHES") ?? "3", CultureInfo.InvariantCulture));
+                LoopCheck.PartingsText = null;
                 report.WriteJson(json, number);
                 text.WriteLine(report.Row(key) + string.Format(CultureInfo.InvariantCulture, ", {0:F1} s", took.Elapsed.TotalSeconds));
                 text.Write(report.Details());

@@ -28,8 +28,16 @@ Not released yet.
   replay in the same flight. (MAP-STAND-IN-TAKEN-BY-ANOTHER-LAUNCH)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
   part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
+- **A parked rover keeps working wheels and time warp after a time jump:** before, its wheels broke
+  and only physics warp was left. (JUMP-BREAKS-ROVER-WHEELS)
+- **A time jump right after a load no longer starts a recording** of the parked ship you sit in.
+  (JUMP-STARTS-A-RECORDING)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
   popup now opens from its icon on the map. (TS-LIST-CLICK-OPENS-GHOST-POPUP)
+- **Loops and supply routes to stations round several moons, like Laythe, Vall and Tylo, meet all:**
+  the ship waits docked at each until the next is in place. (SEVERAL-MOON-STATIONS-DOCKED-WAIT)
+- **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
+  dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when
@@ -41,6 +49,8 @@ Not released yet.
   ship itself stopped on the launch pad or runway.
 - **After a rewind, a wreck with two kerbals waits for both of its rescue missions,** not just the
   first one. (RESCUE-POD-OF-TWO-RELEASED-EARLY)
+- **During a Re-Fly, a ship that another saved flight damages later is a ghost until then,**
+  and comes back with that damage, not whole. (REFLY-START-MISSES-A-LATER-HIT)
 - **A ship that a later flight docks to no longer stops for a moment on replays** where its orbit
   begins. (GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT)
 - **A modded engine with a cover for each size keeps the right one on replays,** not none.
@@ -138,6 +148,12 @@ Not released yet.
   jumps as it gets there; both arrive together. (REAIM-LANDING-ARRIVAL-TURN)
 - **The map icon of a looped ship no longer shows in a wrong place** for one frame when a launch
   starts. (GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN)
+- **A supply ship that circles right after it undocks** no longer hops up to 1.9 km away from the
+  station it left. (ROUTE-CIRCLING-DEPARTURE-STEPS)
+- **A looped probe let go far from any planet leaves its ship as slowly as you flew it,** not at up
+  to 250 m/s. (LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN)
+- **The map icon of a looped or supply ship leaving a station** no longer starts 11 km to the side
+  for a moment. (TILTED-MOON-STATION-FEW-LAUNCHES)
 - **A looped flight home past Minmus into a tilted orbit** no longer jumps as it brakes there.
   (LOOP-LANDING-PAST-MINMUS-JUMPS-AT-ITS-CAPTURE)
 - **A depot you moved is drawn at its recorded place between two visits** of a looped mission, no

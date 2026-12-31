@@ -1,0 +1,131 @@
+schema = 1
+id = "FFL-187-circles-from-beside-the-station-route"
+# =====================================================================================
+# A ROUTE'S SHIP THAT BEGINS TO CIRCLE TWO SECONDS AFTER IT UNDOCKED STARTS BESIDE THE STATION AND MOVES OVER TO ITS ORBIT, WITH NO STEP.
+# Flown green 2026-12-31 (`2026-12-31_0217`) on another flight, that of FFL-171, which leaves without circling since its launches
+# changed (todo ROUTE-BACK-AT-ITS-FIRST-STATION-LEAVES-RARELY). On this flight dry only, by `RouteTimelineLaneTests` (todo
+# ROUTE-CIRCLING-DEPARTURE-STEPS).
+#
+# In gameplay terms: on some of its runs a route's ship goes round its orbit for a while before it flies on to the next station.
+# When that wait began right after the undock, the ship stepped up to 2 km away from the station it had just left.
+#
+# RULE (docs/dev/plans/plan-route-catch-up-hop.md section 4, "No jump"): a ship that begins to circle beside the live station goes on
+# from where it is drawn, and moves over to its own orbit during the wait.
+#
+# THE FLIGHT IS MADE UP: `kerbin-ground-two-near-stations` of `ForgedFlights`: pad, Station K at 200 km (pid 2710512000), Station L
+# at 240 km (pid 2710513000). As a route it ends at Station L, 10 LiquidFuel given at each.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): run 0 leaves at 105382.3, undocks from Station K
+# at 107495.4 and circles from 107497.4 to 128498.3, nine laps. They do not move when the load takes 120 s longer.
+#
+# WHAT IT PROVES: 1. the ship is where it was beside the station when the wait begins and flies off at 18 m/s, the speed of the laps
+# that end in time for Station L: within 180 m for as long as each frame is measured (it was 327 m away from the first one on). 2. It
+# is on its own path when the wait ends: every place it was drawn at is compared with the calculated flight afterwards
+# (`ghostSamples`). 3. Both stations get their fuel once.
+# A RED MEANS: at `it starts to circle`, the wait is not found or the plan is another one (`BesideStationPaths.Leaves.cs`); at a
+# distance, the wait is drawn on its bare orbit (`LoopCircling.AsideAt`); at a tank, the route's books.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no lane flies a route that circles right after an undock.   2 explicit-UT waits only.
+#   3 dwells at 1x: 18 s round the undock, 24 s at the end of the wait.   4 the rest at 1000x: 26,000 game s.   5 no burn.
+#   6 fail fast: retry "none", deterministic.   7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; expected wall about 300 s (321 s on the flight before).   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight to two stations 40 km apart (preset forged-kerbin-ground-two-near-stations) as a supply route: the ship circles from two seconds after its undock from the live Station K. It starts beside the station and moves over to its own orbit during the wait, where it stepped 327 m aside (todo ROUTE-CIRCLING-DEPARTURE-STEPS)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-187", "forged-flight", "logistics", "route", "station-ladder", "two-stations", "multi-stop", "station", "undocking", "circling", "ghost-samples", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-ground-two-near-stations"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0k", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0l", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "75de7de39d38e732a2385ea18ddb0403", name = "FFL187 Circling Start" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL187 Circling Start" }, expect = "OK", budget = 120 },
+  # Run 0 leaves at 105382.3 and docks at Station K, beside the player, at 106895.3.
+  { cmd = "WarpToUT", args = { ut = "107484", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "ffl187-docked0" }, expect = "OK" },
+  # It undocks at 107495.4 and circles from 107497.4 on, measured each frame.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "107502", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl187-left0" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "107560", maxRate = "5" }, expect = "OK", budget = 60 },
+  # Out of the wait, 21,001 s later (128498.3), on its own path by then.
+  { cmd = "WarpToUT", args = { ut = "128486", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "128510", maxRate = "1" }, expect = "OK", budget = 90 },
+  # Its dock at Station L, 129879.5.
+  { cmd = "WarpToUT", args = { ut = "129890", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "ffl187-run0" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1k", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1l", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 9, max = 9 }
+
+[expectations.logContracts]
+required = [
+  "\\[GhostSamples\\] sampling follow=75de7de39d38e732a2385ea18ddb0403 file=parsek-ghost-samples\\.jsonl",
+  "routecommand complete action=create tree=75de7de39d38e732a2385ea18ddb0403 route=[^ \\r\\n]+ name='FFL187 Circling Start' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL187 Circling Start' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # RUN 0 circles from beside Station K: nine laps, from two seconds after the undock.
+  "Route ladder base: route [^ \\r\\n]+ base cycle=0 rung=1 laps=0 ut=10538[0-4]\\.[0-9]+ [^\\r\\n]*waits base=\\[CirclingLaps@102115\\.06 \\+9x233[34]\\.[0-9]{2}s\\] ",
+  # It moves over from beside the station to its own orbit during the wait.
+  "coast from the station: rec=d5228800f7f8e9db196a8d53efa4a036 launch=10538[0-4]\\.[0-9] undock=10749[3-7]\\.[0-9] stationPid=2710512000 it starts to circle beside the station at ut=102115\\.1, 3[0-9]{2}m from its own path, and moves over in 2100[0-2]s",
+  # It leaves the real Station K, and is still near it 2 to 4 seconds into the wait, measured each frame.
+  "(?s)MISSIONMARK label=ffl187-docked0 (?:(?!MISSIONMARK label=ffl187-left0 ).)*?\\[StationApproach\\] docked hold end: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 from=101513\\.06 to=102113\\.06 [^\\r\\n]* station pid=2710512000 ",
+  "(?s)MISSIONMARK label=ffl187-docked0 (?:(?!MISSIONMARK label=ffl187-left0 ).)*?\\[GhostNearVessel\\] sample ghostRec=d5228800f7f8e9db196a8d53efa4a036 vesselPid=2710512000 packed=(?:True|False) ut=107(?:499|50[01])\\.[0-9]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.",
+  # The books: each station gets its fuel once.
+  "(?s)MISSIONMARK label=ffl187-left0 (?:(?!MISSIONMARK label=ffl187-run0 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 last dock reached [^\\r\\n]*window stop=1 emitted=1 [^\\r\\n]*completedCycles=1 skippedCycles=0 lostUndelivered=0 [^\\r\\n]*runUT=1298(?:7[7-9]|8[0-4])(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl187-run0 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL187 Circling Start' status=Active completed=1 skipped=0 [^\\r\\n]* stops=2 [^\\r\\n]* stopFired=0,0 dispatched=1 debited=0 pickedUp=0 delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "\\[GhostSamples\\] stopped: ",
+  "LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-[0-9]+ cMin=[0-9]+ BLOCKED",
+  "RouteHeld: route ",
+  "no station ladder: constraints=",
+  "no place beside the station to circle from",
+  # The step of 327 m aside, seen from the station it left.
+  "\\[GhostNearVessel\\] sample ghostRec=d5228800f7f8e9db196a8d53efa4a036 vesselPid=2710512000 [^\\r\\n]* (?:radial|along|cross)M=-?(?:1[89][0-9]|[2-9][0-9]{2}|[0-9]{4,})\\.",
+  "StationApproach\\] station lost mid-cycle",
+  "StationApproach\\] docked hold refused:",
+  "(?s)cycle=cycle-0 cMin=0 last dock reached .*cycle=cycle-0 cMin=0 last dock reached ",
+  "LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 ",
+]
+
+[runtime]
+budgetSeconds = 1200
+ghostSamples = "75de7de39d38e732a2385ea18ddb0403"
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

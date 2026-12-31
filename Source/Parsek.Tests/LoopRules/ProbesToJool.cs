@@ -108,6 +108,28 @@ namespace Parsek.Tests.LoopRules
             Flight = ForgeWriter.WriteShips(world, Sky, name, "probes-to-jool|" + name, Carrier, LetGo, events);
         }
 
+        /// <summary>A carrier on its own last half turn to Vall that lets the Pol probe go there, at <paramref name="releaseUT"/>: soon after, a
+        /// launch that takes longer has its clock wait. The probe burns so long after it left.</summary>
+        internal static ForgedFlight LetGoLate(LoopWorld world, double releaseUT, double burnsAfterSeconds)
+        {
+            ProbesToJool vall = new ProbesToJool(world, "carrier-probe-vall"), pol = new ProbesToJool(world, "carrier-probe-pol");
+            List<Piece> way = vall.WayOf(vall.LetGo[0]).Pieces.ToList(), to = pol.LetGo[0].Pieces;
+            var carrier = new ForgedShip { Name = "Carrier", Pid = ForgeWriter.ShipPid };
+            carrier.Pieces.AddRange(way);
+            carrier.Rows = new[] { (way[0].StartUT, releaseUT + 0.5), (releaseUT + 0.5, way[way.Count - 1].EndUT) };
+            ForgeConic on = way.Last(x => x.StartUT <= releaseUT).Conic;
+            int jool = to.FindIndex(x => x.Body == "Jool");
+            double edge = to[jool].StartUT, burn = releaseUT + burnsAfterSeconds;
+            if (!ForgeSky.TryAim(on.Mu, on.Pos(burn), on.Vel(burn), burn, to[jool - 1].Conic.Pos(edge), edge, 40, true, out ForgeConic aimed))
+                throw new InvalidOperationException("the burn does not lead to Jool");
+            var probe = new ForgedShip { Name = "Probe", Pid = ForgeWriter.ShipPid + 1 };
+            probe.Pieces.Add(Coast("Sun", on, releaseUT, burn));
+            probe.Pieces.Add(Coast("Sun", aimed, burn, edge, (aimed.Vel(burn) - on.Vel(burn)).magnitude));
+            probe.Pieces.AddRange(to.Skip(jool));
+            probe.Rows = new[] { (releaseUT, to[to.Count - 1].EndUT) };
+            return ForgeWriter.WriteShips(world, pol.Sky, "let-go-late", "let-go-late|" + releaseUT, carrier, new List<ForgedShip> { probe }, new List<ForgedEvent>());
+        }
+
         /// <summary>What a probe flew from the pad on: with the carrier, then by itself.</summary>
         internal ForgedFlight WayOf(ForgedShip probe)
         {

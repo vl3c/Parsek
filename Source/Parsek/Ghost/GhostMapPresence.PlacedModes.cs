@@ -268,8 +268,10 @@ namespace Parsek
 
                 case PlacedModeOutcome.ToStateVector:
                     bool soiGap = source == TrackingStationGhostSource.StateVectorSoiGap;
+                    IPlaybackTrajectory drawn = DrawnStateVectorPath(
+                        loopUnits, idx, traj, source, currentUT, effUT, ref point);
                     if (UpdateGhostOrbitFromStateVectors(
-                            idx, traj, point, effUT,
+                            idx, drawn, point, effUT,
                             allowOrbitalCheckpointStateVector: soiGap,
                             stateVectorUpdateReason: soiGap
                                 ? SoiGapStateVectorFallbackReason
@@ -523,8 +525,10 @@ namespace Parsek
                     break;
                 default:
                     bool soiGap = source == TrackingStationGhostSource.StateVectorSoiGap;
+                    IPlaybackTrajectory drawn = DrawnStateVectorPath(
+                        loopUnits, newIndex, traj, source, currentUT, effUT, ref point);
                     if (UpdateGhostOrbitFromStateVectors(
-                            newIndex, traj, point, effUT,
+                            newIndex, drawn, point, effUT,
                             allowOrbitalCheckpointStateVector: soiGap,
                             stateVectorUpdateReason: "chain-repoint",
                             loopEpochShiftSeconds: loopEpochShiftSeconds))
@@ -676,8 +680,10 @@ namespace Parsek
                     return null;
 
                 case PlacedModeOutcome.ToStateVector:
+                    IPlaybackTrajectory drawn = DrawnStateVectorPath(
+                        loopUnits, idx, rec, source, currentUT, effUT, ref point);
                     if (UpdateGhostOrbitFromStateVectors(
-                            idx, rec, point, effUT,
+                            idx, drawn, point, effUT,
                             allowOrbitalCheckpointStateVector:
                                 source == TrackingStationGhostSource.StateVectorSoiGap,
                             stateVectorUpdateReason: "placed-to-state-vector",
@@ -882,8 +888,10 @@ namespace Parsek
                     mode = "conic";
                     break;
                 default:
+                    IPlaybackTrajectory drawn = DrawnStateVectorPath(
+                        loopUnits, newIndex, rec, source, currentUT, effUT, ref point);
                     if (UpdateGhostOrbitFromStateVectors(
-                            newIndex, rec, point, effUT,
+                            newIndex, drawn, point, effUT,
                             allowOrbitalCheckpointStateVector:
                                 source == TrackingStationGhostSource.StateVectorSoiGap,
                             stateVectorUpdateReason: "chain-repoint",
