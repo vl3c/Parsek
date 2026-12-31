@@ -255,9 +255,7 @@ namespace Parsek
 
             Vector3d world = sampleBody.GetWorldSurfacePosition(sample.latitude, sample.longitude, sample.altitude);
             TrajectoryPoint closing = sample;
-            closing.latitude = targetBody.GetLatitude(world);
-            closing.longitude = targetBody.GetLongitude(world);
-            closing.altitude = targetBody.GetAltitude(world);
+            targetBody.GetLatLonAlt(world, out closing.latitude, out closing.longitude, out closing.altitude);
             closing.bodyName = targetBody.name;
             // srfRelRotation is relative to the body it was read on.
             closing.rotation = TrajectoryMath.SanitizeQuaternion(

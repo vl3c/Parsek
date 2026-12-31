@@ -605,8 +605,7 @@ namespace Parsek
 
                 if (orbitAlt < 0)
                 {
-                    double lat = body.GetLatitude(worldPos);
-                    double lon = body.GetLongitude(worldPos);
+                    body.GetLatLonAlt(worldPos, out double lat, out double lon, out _);
                     worldPos = body.GetWorldSurfacePosition(lat, lon, 0);
                     if (!ParsekFlight.IsFiniteVector3d(worldPos))
                     {
@@ -774,15 +773,16 @@ namespace Parsek
         {
             if (ghost == null || body == null || body.bodyTransform == null)
                 return;
+            body.GetLatLonAlt(worldPos, out double lat, out double lon, out double alt);
             host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
             {
                 ghost = ghost,
                 mode = ParsekFlight.GhostPosMode.SinglePoint,
                 recordingId = recordingId,
                 bodyBefore = body,
-                latBefore = body.GetLatitude(worldPos),
-                lonBefore = body.GetLongitude(worldPos),
-                altBefore = body.GetAltitude(worldPos),
+                latBefore = lat,
+                lonBefore = lon,
+                altBefore = alt,
                 pointUT = pointUT,
                 interpolatedRot = Quaternion.Inverse(body.bodyTransform.rotation) * ghost.transform.rotation,
                 attitudeAligned = attitudeAligned,
@@ -1256,8 +1256,7 @@ namespace Parsek
             double orbitAlt = body.GetAltitude(worldPos);
             if (orbitAlt < 0)
             {
-                double lat = body.GetLatitude(worldPos);
-                double lon = body.GetLongitude(worldPos);
+                body.GetLatLonAlt(worldPos, out double lat, out double lon, out _);
                 worldPos = body.GetWorldSurfacePosition(lat, lon, 0);
             }
 
@@ -1362,8 +1361,7 @@ namespace Parsek
 
                 if (body.GetAltitude(worldPos) < 0)
                 {
-                    double lat = body.GetLatitude(worldPos);
-                    double lon = body.GetLongitude(worldPos);
+                    body.GetLatLonAlt(worldPos, out double lat, out double lon, out _);
                     worldPos = body.GetWorldSurfacePosition(lat, lon, 0);
                     if (!ParsekFlight.IsFiniteVector3d(worldPos))
                         return false;

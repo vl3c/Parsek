@@ -27,6 +27,10 @@ namespace Parsek
             /// <summary>The same at its later dock number <paramref name="laterDock"/>, from 1 on: at the station it
             /// flies on to where it meets two, and at those after it.</summary>
             internal virtual double LeftoverAtLaterDock(int laterDock) => LeftoverSeconds;
+            /// <summary>Whether it meets that station when it is so late there: within <paramref name="toleranceSeconds"/>, the first
+            /// station's, or what the launch was chosen by.</summary>
+            internal virtual bool MeetsLaterDock(int laterDock, double leftoverSeconds, double toleranceSeconds)
+                => Math.Abs(leftoverSeconds) <= toleranceSeconds;
             /// <summary>What it adds and leaves out, in the order it is flown.</summary>
             public readonly PathChange[] Changes;
             /// <summary>How that turns the parts of its path.</summary>

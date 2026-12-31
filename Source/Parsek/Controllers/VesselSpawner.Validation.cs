@@ -337,9 +337,7 @@ namespace Parsek
                 Vector3d orbitPos = endpointOrbit.getPositionAtUT(currentUT);
                 if (!hasEndpointCoords && VesselSnapshotOps.IsFinite(orbitPos))
                 {
-                    endpointLat = body.GetLatitude(orbitPos);
-                    endpointLon = body.GetLongitude(orbitPos);
-                    endpointAlt = body.GetAltitude(orbitPos);
+                    body.GetLatLonAlt(orbitPos, out endpointLat, out endpointLon, out endpointAlt);
                     hasEndpointCoords = true;
                 }
 

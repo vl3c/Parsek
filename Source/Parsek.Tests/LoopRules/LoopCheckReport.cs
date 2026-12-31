@@ -134,9 +134,7 @@ namespace Parsek.Tests.LoopRules
 
         internal void WriteJson(TextWriter w, int mission)
         {
-            void Line(string kind, params (string Key, object Value)[] rest)
-                => w.WriteLine("{" + string.Join(",", new (string Key, object Value)[] { ("kind", kind), ("mission", mission), ("name", Name) }.Concat(rest)
-                    .Select(p => "\"" + p.Key + "\":" + Json(p.Value))) + "}");
+            void Line(string kind, params (string Key, object Value)[] rest) => WriteLine(w, mission, kind, rest);
             Line("mission", new (string, object)[] { ("refusal", Refusal), ("clock", ClockKind), ("moments", Moments) }
                 .Concat(Checks.Select(c => (c, (object)Verdict(c).ToString()))).ToArray());
             foreach (CheckLaunch l in Launches)
@@ -145,10 +143,7 @@ namespace Parsek.Tests.LoopRules
             foreach (CheckPart p in Parts)
                 Line("part", ("recording", p.RecordingId), ("vessel", p.VesselName), ("endsAs", p.EndsAs), ("recordedFrom", p.RecordedFrom), ("recordedTo", p.RecordedTo),
                     ("playedFrom", p.PlayedFrom), ("playedTo", p.PlayedTo), ("drawnTo", p.DrawnTo), ("endPredicted", p.Predicted));
-            foreach (CheckShip s in Ships)
-                Line("ship", ("ship", s.Head), ("shipName", s.Name), ("pid", s.Pid), ("kerbal", s.IsKerbal), ("droppedStage", s.IsDroppedStage), ("endsAs", s.EndsAs),
-                    ("recordedFrom", s.RecordedFrom), ("recordedTo", s.RecordedTo), ("seconds", s.Seconds), ("measuredSeconds", s.MeasuredSeconds),
-                    ("stretches", s.Stretches), ("measuredStretches", s.MeasuredStretches), ("recordings", s.Recordings));
+            WriteShips(w, mission);
             foreach (CheckEvent e in Events)
                 Line("event", ("launch", e.Launch), ("cycle", e.Cycle), ("event", e.Kind), ("body", e.Body), ("ship", e.Ship), ("shipName", e.ShipName),
                     ("recording", e.RecordingId), ("pid", e.VesselPid), ("stationPid", e.StationPid), ("recordedUT", e.RecordedUT), ("liveUT", e.LiveUT),
@@ -157,6 +152,19 @@ namespace Parsek.Tests.LoopRules
                 Line("finding", ("check", f.Check), ("verdict", f.Verdict.ToString()), ("launch", f.Launch), ("ship", f.Ship), ("shipName", f.ShipName),
                     ("value", f.Value), ("limit", f.Limit), ("unit", f.Unit), ("recordedUT", f.RecordedUT), ("liveUT", f.LiveUT), ("what", f.What), ("why", f.Why));
         }
+
+        /// <summary>The ships alone: which recordings are one ship.</summary>
+        internal void WriteShips(TextWriter w, int mission)
+        {
+            foreach (CheckShip s in Ships)
+                WriteLine(w, mission, "ship", ("ship", s.Head), ("shipName", s.Name), ("pid", s.Pid), ("kerbal", s.IsKerbal), ("droppedStage", s.IsDroppedStage), ("endsAs", s.EndsAs),
+                    ("recordedFrom", s.RecordedFrom), ("recordedTo", s.RecordedTo), ("seconds", s.Seconds), ("measuredSeconds", s.MeasuredSeconds),
+                    ("stretches", s.Stretches), ("measuredStretches", s.MeasuredStretches), ("recordings", s.Recordings));
+        }
+
+        private void WriteLine(TextWriter w, int mission, string kind, params (string Key, object Value)[] rest)
+            => w.WriteLine("{" + string.Join(",", new (string Key, object Value)[] { ("kind", kind), ("mission", mission), ("name", Name) }.Concat(rest)
+                .Select(p => "\"" + p.Key + "\":" + Json(p.Value))) + "}");
 
         private static string Json(object v)
         {

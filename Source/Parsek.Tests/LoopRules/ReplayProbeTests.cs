@@ -258,7 +258,7 @@ namespace Parsek.Tests.LoopRules
             GhostExpectations.WriteFromStore(world, rows, f.Tree.Id, said);
             Dictionary<string, object> of = said.ToString().Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(l => (Dictionary<string, object>)TestCommands.PartParityJsonReader.Parse(l))
-                .Single(r => (string)r["k"] == "x" && (string)r["id"] == rec.RecordingId);
+                .Single(r => r.TryGetValue("k", out object k) && (string)k == "x" && (string)r["id"] == rec.RecordingId);
             double height = (double)of["ralt"] + world["Mun"].Radius, was = world.OrbitPos(flown, ut).magnitude;
             Assert.True(Math.Abs(height - was) < 200.0, height + " m from the middle of the Mun, flown " + was);
         }

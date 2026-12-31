@@ -44,7 +44,9 @@ namespace Parsek
     /// The place of a ship on its orbit, joined to the points recorded before and after it (todo
     /// PROBE-JUMPS-300M-FROM-ITS-STAGE). A recorded point and the stored orbit of the same ship can lie a few
     /// hundred metres apart round the Sun: 280 to 356 m in the mission that showed it, always across the radius
-    /// and about the same angle (2.1e-8 to 2.5e-8 rad) for a whole game session. A ghost drawn from points until
+    /// and about the same angle (2.1e-8 to 2.5e-8 rad) for a whole game session. The points of recordings made before
+    /// 1.0.7 are what is off: stock <c>GetLongitude</c>, which the recorder read them with, makes an angle 1.17e-8 of
+    /// itself too large (todo SUN-LEG-DRAWN-757M-ASIDE), 3.7e-8 rad at most. A ghost drawn from points until
     /// its recording ends and from the orbit after that jumps by it, while a probe that just left it is still
     /// drawn from its own points beside it. So the orbit is drawn moved by what it is off at the last point
     /// before it (<see cref="StartOffset"/>) and at the first one after it (<see cref="EndOffset"/>), and by a
@@ -66,7 +68,7 @@ namespace Parsek
     internal struct OrbitPointJoin
     {
         /// <summary>How far a stored orbit may pass from a recorded point of the same coast, as a share of the
-        /// distance to the body's centre: four times the largest angle measured.</summary>
+        /// distance to the body's centre: four times the largest angle measured, and over twice the largest there can be.</summary>
         internal const double MaxAngleRad = 1e-7;
 
         /// <summary>A ship drawn past its end is joined within this, however near its body: the limit within which

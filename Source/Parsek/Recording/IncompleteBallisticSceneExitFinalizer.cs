@@ -2932,8 +2932,7 @@ namespace Parsek
                 // asin(zup.y / |zup|) = 34.21 deg reproduces that reading exactly while the
                 // z-polar (i.e. `.xzy`) reading reproduces the vessel's true latitude.
                 Vector3d worldPos = body.position + TrajectoryMath.SwizzleZupBodyRelativeToWorld(position);
-                latitude = body.GetLatitude(worldPos);
-                longitude = body.GetLongitude(worldPos);
+                body.GetLatLonAlt(worldPos, out latitude, out longitude, out _);
 
                 if (!double.IsNaN(referenceUT)
                     && !double.IsNaN(ut)

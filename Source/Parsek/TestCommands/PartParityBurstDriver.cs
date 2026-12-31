@@ -550,7 +550,10 @@ namespace Parsek.TestCommands
         }
 
         private static double[] ToBodyFixed(CelestialBody body, Vector3d world)
-            => new[] { body.GetLatitude(world), body.GetLongitude(world), body.GetAltitude(world) };
+        {
+            body.GetLatLonAlt(world, out double lat, out double lon, out double alt);
+            return new[] { lat, lon, alt };
+        }
 
         private static Vector3d FromBodyFixed(CelestialBody body, double[] p)
             => body.GetWorldSurfacePosition(p[0], p[1], p[2]);

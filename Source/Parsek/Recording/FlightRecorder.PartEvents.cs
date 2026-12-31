@@ -305,13 +305,14 @@ namespace Parsek
 
             Vector3 velocity = (Vector3)(vessel.rb_velocityD + Krakensbane.GetFrameVelocity());
             Vector3d worldPos = part.transform.position;
+            body.GetLatLonAlt(worldPos, out double latitude, out double longitude, out double altitude);
 
             point = new TrajectoryPoint
             {
                 ut = ut,
-                latitude = body.GetLatitude(worldPos),
-                longitude = body.GetLongitude(worldPos),
-                altitude = body.GetAltitude(worldPos),
+                latitude = latitude,
+                longitude = longitude,
+                altitude = altitude,
                 // Consumers accept this seed only when this part becomes the new
                 // vessel root, so the part's surface-relative rotation is the
                 // child vessel's initial srfRelRotation contract.
