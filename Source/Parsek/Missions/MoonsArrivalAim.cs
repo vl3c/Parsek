@@ -16,7 +16,7 @@ namespace Parsek
     /// moment. Nothing here names a body. Pure but for its log lines, and the same numbers give the same answer:
     /// a window is asked again by its turn alone.
     /// </summary>
-    internal sealed class MoonsArrivalAim : IMoonAim
+    internal sealed partial class MoonsArrivalAim : IMoonAim
     {
         private const double Degree = Math.PI / 180.0;
         // How far off a moon's own way round the path is expected to be turned (MoonTour.Targets).
@@ -63,13 +63,14 @@ namespace Parsek
             new Dictionary<(ulong Digest, int Price, long Step), Moment>();
         private const int MomentsKept = 65536;
         // The answers of the windows asked so far with stations, likewise: one that finds none in place has looked at every
-        // moment there is. And whether a flight's stations are ever in place together.
+        // moment there is. And whether a flight's stations are ever in
+        // place together, and what its docked waits ask for.
         private static readonly Dictionary<(ulong Digest, double Arrives), List<Meeting>> met =
             new Dictionary<(ulong Digest, double Arrives), List<Meeting>>();
-        private static readonly Dictionary<(ulong Digest, double Window), bool> everMet =
-            new Dictionary<(ulong Digest, double Window), bool>();
+        private static readonly Dictionary<(ulong Digest, double Window), int> answers =
+            new Dictionary<(ulong Digest, double Window), int>();
         private const int AnswersKeptOfAll = 4096;
-        private readonly ulong digestOfAll;
+        private ulong digestOfAll;
 
         /// <summary>The flight timed to some of its stations.</summary>
         private sealed class Way
@@ -87,7 +88,17 @@ namespace Parsek
                 Stations = stations;
             }
 
+            /// <summary>The coasts it is about, where a docked wait cuts the flight in two; null for all.</summary>
+            internal List<int> Only;
+            /// <summary>The moon it leaves after such a wait; null for none.</summary>
+            internal string LeftFrom;
+
             internal double[] Reach(MoonBends bends, int price) => reach[price] ?? (reach[price] = Tour.ReachOf(bends, price));
+
+            internal bool ArrivesAt(MoonBends bends, string moon) => Only.Exists(b => bends.All[b].Arrives && bends.All[b].Moon == moon);
+
+            internal MoonBend.Aim[] Aim(MoonBends bends, double offsetSeconds, double pathTurn, int price)
+                => Only == null ? Tour.AimAll(bends, offsetSeconds, pathTurn, price) : Tour.AimSome(bends, Only, offsetSeconds, pathTurn, price);
         }
 
         /// <summary>Moments an even step apart, this long after the recorded flight.</summary>
@@ -125,29 +136,37 @@ namespace Parsek
             digestOfAll = ReaimWindowDigest.Mix(ReaimWindowDigest.OffsetBasis, withinSeconds);
             foreach (Way way in ways)
             {
-                ulong digest = ReaimWindowDigest.OffsetBasis;
-                foreach (MoonTour.VisitedMoon moon in way.Tour.Moons)
-                    digest = Mix(digest, moon.Name, moon.Numbers());
-                foreach (MoonBend bend in bends.All)
-                    digest = Mix(digest, bend.Moon, bend.Numbers());
-                foreach (double number in StationNumbers(way.Tour))
-                    digest = ReaimWindowDigest.Mix(digest, number);
-                digestOfAll = ReaimWindowDigest.Mix(digestOfAll, digest);
+                digestOfAll = ReaimWindowDigest.Mix(digestOfAll, ReadBeats(way, 0.0));
                 foreach (int station in way.Stations)
                     digestOfAll = ReaimWindowDigest.Mix(digestOfAll, station);
-                way.Beats.Add(new Beat
-                {
-                    StepSeconds = stepSeconds, LongestWaitSeconds = Math.Min(LongestWaitLaps * lapSeconds, withinSeconds), Digest = digest,
-                });
-                // A tilted station is at the recorded place once in a lap, for seconds: those instants are looked at one by one.
-                foreach (MoonTour.VisitedMoon moon in way.Tour.Moons)
-                    if (moon.Clock != null)
-                        way.Beats.Add(new Beat
-                        {
-                            FirstSeconds = moon.Clock.BackAfterSeconds, StepSeconds = moon.Clock.LapSeconds, LongestWaitSeconds = withinSeconds,
-                            Digest = Mix(digest, moon.Name, new[] { moon.Clock.BackAfterSeconds, moon.Clock.LapSeconds }),
-                        });
             }
+        }
+
+        // The moments to look at for `way`, and the name its answers go by. leg: which part of the flight it is, 0 for all.
+        private ulong ReadBeats(Way way, double leg)
+        {
+            ulong digest = ReaimWindowDigest.OffsetBasis;
+            foreach (MoonTour.VisitedMoon moon in way.Tour.Moons)
+                digest = Mix(digest, moon.Name, moon.Numbers());
+            foreach (MoonBend bend in bends.All)
+                digest = Mix(digest, bend.Moon, bend.Numbers());
+            foreach (double number in StationNumbers(way.Tour))
+                digest = ReaimWindowDigest.Mix(digest, number);
+            if (leg > 0.0)
+                digest = ReaimWindowDigest.Mix(digest, leg);
+            way.Beats.Add(new Beat
+            {
+                StepSeconds = stepSeconds, LongestWaitSeconds = Math.Min(LongestWaitLaps * lapSeconds, withinSeconds), Digest = digest,
+            });
+            // A tilted station is at the recorded place once in a lap, for seconds: those instants are looked at one by one.
+            foreach (MoonTour.VisitedMoon moon in way.Tour.Moons)
+                if (moon.Clock != null)
+                    way.Beats.Add(new Beat
+                    {
+                        FirstSeconds = moon.Clock.BackAfterSeconds, StepSeconds = moon.Clock.LapSeconds, LongestWaitSeconds = withinSeconds,
+                        Digest = Mix(digest, moon.Name, new[] { moon.Clock.BackAfterSeconds, moon.Clock.LapSeconds }),
+                    });
+            return digest;
         }
 
         /// <summary>
@@ -197,7 +216,7 @@ namespace Parsek
             return new MoonsArrivalAim(
                 ways, bends, planet.Value, firstOffsetSeconds, cadenceSeconds, withinSeconds, waitUnaimed)
             {
-                StationsMet = new HashSet<int>(met), StationsNotMet = notMet,
+                StationsMet = new HashSet<int>(met), StationsNotMet = notMet, stops = stops, readTour = () => Read(out _),
             };
         }
 
@@ -256,6 +275,13 @@ namespace Parsek
                 }
                 foreach (double number in StationNumbers(tour))
                     yield return number;
+                foreach (Stay stay in DockedStays ?? Array.Empty<Stay>())
+                {
+                    yield return stay.LeaveUT;
+                    yield return stay.LapSeconds;
+                    yield return stay.StayOrbit.HasValue ? 1.0 : 0.0;
+                    yield return dockedRoomSeconds;
+                }
             }
         }
 
@@ -287,8 +313,8 @@ namespace Parsek
             if (StationsNotMet.Count > 0 || ways[0].Stations.Count < StationsMet.Count
                 || ways[0].Stations.Count > MostStationsOfARoute || !(windowSeconds > 0.0))
                 return false;
-            if (everMet.TryGetValue((digestOfAll, windowSeconds), out bool known))
-                return known;
+            if (answers.TryGetValue((digestOfAll, windowSeconds), out int known))
+                return known > 0;
             turnsAsked = 0;
             bool isPair = ways[0].Stations.Count <= PairOfStations;
             int left = (int)(seconds / windowSeconds), found = 0;
@@ -296,9 +322,15 @@ namespace Parsek
                 : Math.Max(FewestWindows, (int)Math.Ceiling(left * ShareWithMoreStations));
             for (double shift = windowSeconds; found < needed && found + left >= needed && (isPair || turnsAsked < MostTurnsAsked); shift += windowSeconds, left--)
                 found += HasAMeeting(ways[0], shift) ? 1 : 0;
-            if (everMet.Count >= AnswersKeptOfAll)
-                everMet.Clear();
-            return everMet[(digestOfAll, windowSeconds)] = found >= needed;
+            Keep(digestOfAll, windowSeconds, found >= needed ? 1 : 0);
+            return found >= needed;
+        }
+
+        private static void Keep(ulong question, double windowSeconds, int answer)
+        {
+            if (answers.Count >= AnswersKeptOfAll)
+                answers.Clear();
+            answers[(question, windowSeconds)] = answer;
         }
 
         /// <summary>The stations by their pid, with their numbers; null for a flight with none.</summary>
@@ -321,6 +353,8 @@ namespace Parsek
             internal int Price;
             internal Way Way;
             internal MoonBend.Aim[] Aims;
+            /// <summary>Every part of the flight between two docked waits; null where nothing waits docked.</summary>
+            internal LegFlown[] Legs;
         }
 
         /// <summary>One moment, and the turns tried at it: those that every moon stands near enough to
@@ -341,7 +375,7 @@ namespace Parsek
             {
                 moment.Tried[k] = true;
                 if (!way.Tour.MeetsStations || way.Tour.StationAnglesFit(offsetSeconds, moment.Turns[k] * Degree, price))
-                    moment.Aims[k] = way.Tour.AimAll(bends, offsetSeconds, moment.Turns[k] * Degree, price);
+                    moment.Aims[k] = way.Aim(bends, offsetSeconds, moment.Turns[k] * Degree, price);
             }
             return moment.Aims[k];
         }
@@ -356,7 +390,7 @@ namespace Parsek
             if (asked.Count >= MomentsKept)
                 asked.Clear();
             var moment = new Moment();
-            if (TryTurnsNearAll(beat.Offset(step), way.Reach(bends, price), out double from, out double to))
+            if (TryTurnsNearAll(beat.Offset(step), way.Reach(bends, price), way.Only, out double from, out double to))
             {
                 moment.Turns = new double[TurnsAcross + 1];
                 moment.Tried = new bool[TurnsAcross + 1];
@@ -373,10 +407,10 @@ namespace Parsek
         // By turn, for the lowest price that has any, with as many stations in place as there can be.
         private List<Meeting> MeetingsIn(double arrives)
         {
-            bool isKept = ways.Count > 1;
+            bool isKept = ways.Count > 1 || dockedLegs != null;
             if (isKept && met.TryGetValue((digestOfAll, arrives), out List<Meeting> known))
                 return known;
-            var found = new List<Meeting>();
+            List<Meeting> found = dockedLegs != null ? MeetingsDocked(arrives) : new List<Meeting>();
             for (int i = 0; i < ways.Count && found.Count == 0; i++)
                 found = MeetingsIn(ways[i], arrives);
             if (!isKept)
@@ -432,7 +466,7 @@ namespace Parsek
         {
             asked.Clear();
             met.Clear();
-            everMet.Clear();
+            answers.Clear();
         }
 
         internal static int MomentsKeptForTesting => asked.Count;
@@ -490,18 +524,20 @@ namespace Parsek
         }
 
         // The turns of the path (radians) that every moon stands near to, this long after the recorded flight.
-        private bool TryTurnsNearAll(double offsetSeconds, double[] near, out double from, out double to)
+        // only: which of the coasts count, null for all.
+        private bool TryTurnsNearAll(double offsetSeconds, double[] near, List<int> only, out double from, out double to)
         {
             double first = from = to = 0.0;
-            for (int b = 0; b < bends.All.Count; b++)
+            for (int i = 0; i < (only?.Count ?? bends.All.Count); i++)
             {
+                int b = only?[i] ?? i;
                 MoonTour.VisitedMoon moon = tour.Find(bends.All[b].Moon);
                 double round = moon.RoundSince(bends.All[b].CrossingUT, recordedAt[b], offsetSeconds, out _, out _);
-                if (b == 0)
+                if (i == 0)
                     first = round;
                 double at = first + MoonTour.Near(round - first);
-                from = b == 0 ? at - near[b] : Math.Max(from, at - near[b]);
-                to = b == 0 ? at + near[b] : Math.Min(to, at + near[b]);
+                from = i == 0 ? at - near[b] : Math.Max(from, at - near[b]);
+                to = i == 0 ? at + near[b] : Math.Min(to, at + near[b]);
                 if (from > to)
                     return false;
             }
@@ -511,7 +547,7 @@ namespace Parsek
         public override string ToString() => tour + " aimed=[" + bends + "]";
 
         /// <summary>The moments of one window.</summary>
-        private sealed class Window : MoonArrivalCoasts, IMoonStationsInWindow
+        private sealed partial class Window : MoonArrivalCoasts, IMoonStationsInWindow
         {
             private readonly MoonsArrivalAim owner;
             private readonly double arrivesOffset;
@@ -564,9 +600,19 @@ namespace Parsek
             // The part at a moon the flight touches turns with that moon's ground, which has turned as long as the
             // clock ran, one at a station turns to where that is, and any other turns along with the path.
             private double FurtherOn(MoonTour.VisitedMoon moon, Meeting meeting)
-                => meeting == null || (!moon.Touched && moon.Clock == null) ? 0.0
-                    : Math.IEEERemainder(
-                        moon.SideTurn(arrivesOffset + meeting.WaitSeconds, 0.0) / Degree - meeting.PathDeg, 360.0);
+            {
+                if (meeting == null)
+                    return 0.0;
+                double offset = arrivesOffset + meeting.WaitSeconds, pathDeg = meeting.PathDeg;
+                if (meeting.Legs != null)
+                {
+                    moon = owner.InItsLeg(moon, meeting, out LegFlown flown);
+                    offset = flown.OffsetSeconds;
+                    pathDeg = flown.PathDeg;
+                }
+                return !moon.Touched && moon.Clock == null && pathDeg == meeting.PathDeg ? 0.0
+                    : Math.IEEERemainder(moon.SideTurn(offset, pathDeg * Degree) / Degree - meeting.PathDeg, 360.0);
+            }
 
             public override string Describe(double pathDeg)
             {
@@ -579,7 +625,9 @@ namespace Parsek
                         + "m/s edgeStep=" + meeting.Aims[i].EdgeStep.ToString("F2", ic));
                 return "moons=" + (meeting?.Way.Tour ?? owner.tour) + " psi=" + pathDeg.ToString("F3", ic)
                     + (meeting == null ? " out-of-reach" : " later=" + meeting.WaitSeconds.ToString("F0", ic) + "s price="
-                        + meeting.Price.ToString(ic) + " aimed=[" + string.Join("; ", parts.ToArray()) + "]");
+                        + meeting.Price.ToString(ic) + " aimed=[" + string.Join("; ", parts.ToArray()) + "]")
+                    + (meeting?.Legs == null ? "" : " waitsDocked=" + string.Join(",", meeting.Legs.Skip(1).Select((l, i) => owner.DockedStays[i].Moon + ":"
+                        + l.WaitSeconds.ToString("F0", ic) + "s,then" + l.PathDeg.ToString("F3", ic))));
             }
         }
     }

@@ -2618,16 +2618,16 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## SEVERAL-MOON-STATIONS-DOCKED-WAIT: a flight that docks with steeply tilted stations round several moons of another planet seldom meets them all [FILED 2026-12-25 from computed flights, small; loops and supply routes; no game crash or lost cargo]
+## ~~SEVERAL-MOON-STATIONS-DOCKED-WAIT~~: a flight that docked with tilted stations round several moons of another planet seldom met them all [FILED 2026-12-25; FIXED 2026-12-30, lanes FFL-45 (route) and FFL-180 (loop) not flown yet; loops and supply routes; OPEN: the limits below, small]
 
-A flight from Kerbin that docks with stations round Laythe, Vall and Tylo finds all three in place at each of 24 windows when they are level (0 to 0.2 degrees), at 22 when each is tilted by 1 degree, at 15 by 2 degrees and at none by 5. Its docked times are fixed, so tilted stations have to line up by themselves. A loop meets the first station and as many others as it can. A supply route skips a launch that would miss one; where fewer than a third of the windows find three stations (two: fewer than two windows in 20 years) it flies as before, timed to the moons alone (`MoonsArrivalAim.FindsAllStationsWithin`). So does one to four stations or more (level ones round Laythe, Vall, Tylo and Bop leave up to 26 years between two ships), and one to stations round Tylo, Bop and Pol: they are in place at every window, but the search asks 269,000 turns, 5 s at the first build and 8 s at the first look at the launches (the others at most 12,000, under 1 s), so it stops at 50,000 (`MostTurnsAsked`).
+A flight from Kerbin that docks with stations round Laythe, Vall and Tylo, each tilted by 3 degrees, met all three on 1 of 8 launches, because all of them had to be in place at one moment. Now the ship arrives when the first is, and waits docked at each station for whole laps until the next moon and its station can be flown to (owner, 2026-12-20 14:43): 8 of 8, as loop and as route, also at 20 and 60 degrees, round Tylo, Bop and Pol, with four stations, and from a station round Kerbin. The rule with its numbers: `route-and-loop-rules.md` section 11; how it works: `parsek-missions-design.md` 7.5. Tests: `StationsAtFarMoonsTests`.
 
-**Plan.** The owner's rule for this is there already (2026-12-20 14:43: a ship from A to B to C waits docked at B until C is in place, without a limit). Build it for a launch from another planet:
-1. Two waits per launch, one docked at each station but the last. `GhostPlaybackLogic.SecondWaitAtTarget` holds one docked wait of a launch today; the clock of the unit (`WithSecondWait`, `TryGetSecondWait` and their readers) needs a list of them, each with its recorded instant and its seconds per launch.
-2. `MoonsArrivalAim` aims the first station alone, then for each later one asks, from the undock on, for the first whole lap of the present station at which the next moon and its station can be flown to (`MoonTour` with the one coast between them). The docked ship goes round with its station, so the path after it turns as `OrbitWaitArrivalAim.WayOnExtraDegrees` does.
-3. The room: the waits come to about 59 and 40 Kerbin days on average by a first estimate, and all have to fit between the end of the flight and the next launch of the same ship. Without room, one more ship and a wider spacing, as for Pol.
-4. The map and the watch show the ship docked meanwhile, as in the wait docked at a station of the planet itself (`AimFromTheStation` in `MissionLoopUnitBuilder.StationArrival.cs`).
-5. Then drop the launches left out, and the least share of windows (`ShareWithMoreStations`): every window sends a ship.
+**Limits, all as before the fix.** They keep the wait at the planet's edge, so a loop flies past a station that is not in place and a route leaves that window out:
+- A flight that comes to one of the moons twice (Laythe, Vall and back to Laythe: 5 of 8 launches meet all).
+- Something else of the flight drawn round the planet or its moons during the stay (a stage or probe left there); two stations round one moon; a start at a moon (such a flight keeps its own launches).
+- On the way in the ship still jumps at the edge of Jool's space where the first moon asks for a way in from the far side (accepted by the owner, 2026-12-26 12:14): 5 of the first 24 launches to Laythe, Vall and Tylo, 15 before, for it now has only the first station to aim at.
+- With orbits tilted by some 80 to 90 degrees not every window has a way to all stations: 5 of 8 launches of a loop, and a route sends about 11 ships at 24 windows.
+- A supply route that already runs at the update keeps its old launches until it is started again (another number of ships; owner ruling of 2026-12-23 on running routes, `MissionLoopUnitBuilder.RouteShips.cs`).
 
 ---
 
@@ -2636,7 +2636,6 @@ A flight from Kerbin that docks with stations round Laythe, Vall and Tylo finds 
 - 10 of 20 Jool tours come in from the far side of Jool (`not-inbound`): the ship arrives at the right time, but its icon jumps at the edge to the turned way in. So do a few launches of a tour's further ships.
 - A tour keeps the old wait when a lap of its slowest moon does not fit between two launches (Kerbin to Bop, then a landing on Tylo), when it touches the air or ground of the planet itself, or when it starts at a moon.
 - Station tours: (1) a start at a station tilted by more than a few degrees finds few launches (at 3 degrees about 1 lap in 50); a way out is to let the coast start from the station's real plane. (2) Two stations round one moon, a station and the ground of the same moon, a station round the planet itself and a third station after the destination are refused and keep their windows. (3) The later docked waits of such a run are not cut. (4) The dearer burns after 20 years without a launch are rated for 40 Kerbin years only. (5) Working out such a route again takes 0.2 to 0.4 s.
-- From another planet, a stretched or tilted second station can leave long pauses (FFL-45's route sends 3 of its first 9 ships): SEVERAL-MOON-STATIONS-DOCKED-WAIT.
 - Some tours stop launching for good once their moons are too far out of line: Laythe, Vall and Tylo after about 320 Kerbin years, Tylo to Vall, Bop and Pol after 138, all five moons of Jool after 168. The loop then shows no ship.
 - Still on the old timing: a flight between a moon and the moon of a moon (Outer Planets, Tal to Polta).
 

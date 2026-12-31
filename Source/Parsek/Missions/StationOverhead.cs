@@ -80,8 +80,19 @@ namespace Parsek
         /// <summary>How far from the turned meeting point the station may pass.</summary>
         public double MissLimitMeters { get; private set; }
 
-        /// <summary>The share of all passes a launch can be taken on (0 to 1).</summary>
-        public double UsableShare { get; private set; }
+        /// <summary>The share of all passes a launch can be taken on (0 to 1). Read when first asked for: a flight to several
+        /// moons reads its stations many times and never asks.</summary>
+        public double UsableShare
+        {
+            get
+            {
+                if (double.IsNaN(usableShare))
+                    usableShare = ReadUsableShare();
+                return usableShare;
+            }
+        }
+
+        private double usableShare = double.NaN;
 
         private StationOverhead(
             in TwoBodyOrbit orbit, in StationMeetingPoint meeting, in Vector3d velocity, double turnRate, double biasSeconds, double toleranceSeconds,
@@ -154,7 +165,6 @@ namespace Parsek
             StationOrbitMatch.DriftOf(meeting, live, orbit, out double pushed, out double pushedSpeed);
             overhead.MissLimitMeters += pushed;
             overhead.slantLimit += pushedSpeed / Length(velocity);
-            overhead.UsableShare = overhead.ReadUsableShare();
             return overhead;
         }
 
@@ -250,7 +260,18 @@ namespace Parsek
         /// <summary>For a ship that leaves the station again: the recorded instant it does. On the path turned about the pole
         /// alone the station has to stand near its turned place then too, or the ship cannot be handed back to its own path
         /// there (<see cref="StationLeaveBlend"/>). Not a number for none, and where nothing is asked of that.</summary>
-        internal double LeavesAtUT { get; set; } = double.NaN;
+        internal double LeavesAtUT
+        {
+            get => leavesAtUT;
+            set
+            {
+                // The share is that of the passes themselves.
+                usableShare = UsableShare;
+                leavesAtUT = value;
+            }
+        }
+
+        private double leavesAtUT = double.NaN;
 
         // Whether a flight turned by `angle` about the pole alone meets the station then, and is let go beside its own path.
         private bool MeetsAsTurned(double offsetSeconds, double angle, double missMeters, double slant)
@@ -274,7 +295,7 @@ namespace Parsek
             for (int i = 0; i < ShareSamples && !any; i++)
                 any = TiltAt(PassOffset(i), TurnRadians(PassOffset(i))).HasValue;
             TurnsIntoOrbit = any;
-            UsableShare = ReadUsableShare();
+            usableShare = double.NaN;
             return any;
         }
 

@@ -282,11 +282,12 @@ namespace Parsek
         // Past the widest angle an edge may have the coast itself could only take back a little.
         private const double EdgeRoom = 1.2;
 
-        /// <summary>Whether every station is at its recorded meetings then, whatever the path is turned by. Pure.</summary>
-        internal bool StationsAreInPlace(double offsetSeconds)
+        /// <summary>Whether every station is at its recorded meetings then, whatever the path is turned by;
+        /// <paramref name="leftFrom"/>: but for the one round that moon, which the ship has met already. Pure.</summary>
+        internal bool StationsAreInPlace(double offsetSeconds, string leftFrom = null)
         {
             for (int i = 0; i < Moons.Count; i++)
-                if (Moons[i].Clock != null && !IsLast(Moons[i].Name) && !Moons[i].Clock.IsMet(offsetSeconds))
+                if (Moons[i].Clock != null && !IsLast(Moons[i].Name) && Moons[i].Name != leftFrom && !Moons[i].Clock.IsMet(offsetSeconds))
                     return false;
             return true;
         }
@@ -301,11 +302,31 @@ namespace Parsek
         /// <summary>Whether the coasts may make up for the angle between the path and the part at each station. Pure.</summary>
         internal bool StationAnglesFit(double offsetSeconds, double pathTurn, int price)
         {
-            double widest = EdgeRoom * (price == Prices - 1 ? DearestEdgeStep : MoonBend.MaxEdgeStep);
+            double widest = WidestEdge(price);
             for (int i = 0; i < Moons.Count; i++)
                 if (Moons[i].Clock != null && !IsLast(Moons[i].Name)
                     && 2.0 * Math.Abs(Math.Sin((Moons[i].Clock.TurnAt(offsetSeconds) - pathTurn) / 2.0)) > widest)
                     return false;
+            return true;
+        }
+
+        private static double WidestEdge(int price) => EdgeRoom * (price == Prices - 1 ? DearestEdgeStep : MoonBend.MaxEdgeStep);
+
+        /// <summary>Leaves of the turns between <paramref name="from"/> and <paramref name="to"/> (radians) those
+        /// <see cref="StationAnglesFit"/>; false when none is left. Pure.</summary>
+        internal bool TryKeepTurnsForStations(double offsetSeconds, int price, ref double from, ref double to)
+        {
+            double half = 2.0 * Math.Asin(Math.Min(1.0, WidestEdge(price) / 2.0));
+            for (int i = 0; i < Moons.Count; i++)
+            {
+                if (Moons[i].Clock == null || IsLast(Moons[i].Name))
+                    continue;
+                double middle = (from + to) / 2.0, at = middle + Near(Moons[i].Clock.TurnAt(offsetSeconds) - middle);
+                from = Math.Max(from, at - half);
+                to = Math.Min(to, at + half);
+                if (!(from <= to))
+                    return false;
+            }
             return true;
         }
     }

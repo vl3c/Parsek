@@ -23,7 +23,7 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
-            TurnsPastMoons = MeetsMoonsBesideTheGround = WaitsAtAMoonOfHome = ShortensLongWaits = LandsWithItsProbes = RidesPastMoons = KeepsFarBurns = LandsAfterItsStations = AimsBetweenItsStations = !timing.IsOf106
+            TurnsPastMoons = MeetsMoonsBesideTheGround = WaitsAtAMoonOfHome = ShortensLongWaits = LandsWithItsProbes = RidesPastMoons = KeepsFarBurns = LandsAfterItsStations = AimsBetweenItsStations = WaitsDockedAtItsMoons = !timing.IsOf106
                 && !(mission.IsRouteOwned && double.IsNaN(mission.LoopRules107FromUT));
             MeetsAStationAgain = TurnsPastMoons && !timing.DocksBackAreOneStop;
             LimitsOfHome = !timing.EarlierRules && !timing.StockLimits && TurnsPastMoons;
@@ -120,6 +120,11 @@ namespace Parsek
         /// <summary>A landing on the launch planet after two stations or more waits in its last orbit until its place is back
         /// under the ship (<see cref="StationLadderInput.Landing"/>). Off for the launches of 1.0.6.</summary>
         internal readonly bool LandsAfterItsStations;
+
+        /// <summary>A flight to stations round several moons of another planet stays docked at each until the next moon and its
+        /// station are in place (<see cref="MoonsArrivalAim.TryWaitDocked"/>). Off for the launches of 1.0.6: they wait at the
+        /// planet's edge for all of them together.</summary>
+        internal readonly bool WaitsDockedAtItsMoons;
 
         /// <summary>A flight between a station of a moon and one of its planet, on the way to another planet, changes its course once
         /// on the way where the two and the moon line up too seldom (<see cref="Reaim.AimedLeg"/>). Off for the launches of

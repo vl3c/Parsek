@@ -16,14 +16,14 @@ namespace Parsek
         }
 
         // Mirrors the span clock (GhostPlaybackLogic.ComputeSpanLoopFrame): the span less its cuts, plus
-        // that launch's arrival hold, and its second wait (WithSecondWait).
+        // that launch's arrival hold, and its docked waits (WithSecondWait).
         internal override double EndUT(long launch)
         {
             double span = unit.SpanEndUT - unit.SpanStartUT;
             if (span <= 0.0 || launch < 0)
                 return double.NaN;
             return GhostPlaybackLogic.LiveUTAfterArrivalHold(unit, launch, span)
-                + (unit.ArrivalTurnSource?.SecondWait?.Seconds(launch) ?? 0.0);
+                + (unit.ArrivalTurnSource?.SecondWait?.AllSeconds(launch) ?? 0.0);
         }
 
         /// <summary>A flight between planets that is drawn against the stations it docks with leaves and arrives

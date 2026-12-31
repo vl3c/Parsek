@@ -50,11 +50,11 @@ namespace Parsek
         /// flown on the station's, <paramref name="stationOrbit"/> at the recorded times. Null with
         /// <paramref name="reason"/> when another part of the flight is drawn round that planet, or on
         /// <paramref name="goesOnTo"/> (null for none), when the ship leaves: it would have to go on with a wait of its own
-        /// behind it. Pure.
+        /// behind it. <paramref name="isThereToo"/>: the other bodies that holds for, null for none. Pure.
         /// </summary>
         internal static DockedStay TryRead(
             IReadOnlyList<MoonTrip.Piece> pieces, double dockUT, double undockUT, in OrbitSegment stationOrbit,
-            string planet, string goesOnTo, out string reason)
+            string planet, string goesOnTo, out string reason, Func<string, bool> isThereToo = null)
         {
             double leaveUT = double.NaN;
             uint ship = 0;
@@ -91,7 +91,7 @@ namespace Parsek
             last.endUT = leaveUT;
             // What is round another planet or the Sun then stands with the clock, as it does through a wait at the edge.
             Recording there = OnlyOneThere(
-                pieces.Where(p => !(StructureLocationFormatter.BodyAtUT(p.Recording, StandAt(leaveUT)) is string at) || at == planet || at == goesOnTo).ToList(),
+                pieces.Where(p => !(StructureLocationFormatter.BodyAtUT(p.Recording, StandAt(leaveUT)) is string at) || at == planet || at == goesOnTo || isThereToo?.Invoke(at) == true).ToList(),
                 ship, true, leaveUT, out reason);
             if (reason == null && (there == null || (stay == null && !GhostPlaybackLogic.MemberFliesOrbitAt(there, StandAt(leaveUT)))))
                 reason = "the docked ship is not on an orbit before it leaves the station";
