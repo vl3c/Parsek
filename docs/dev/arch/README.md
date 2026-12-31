@@ -850,23 +850,23 @@ for instructions, and the leaks of the headless ones (`*`):
 | LogIO | 348 | 7% | 3% | 4% | 12,612 | 12% | 7% |  |
 | Trajectory * | 441 | 15% | 12% | 3% | 30,052 | 18% | 8% | 87 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,797 | 26% | 0% | 5 |
-| Missions * | 4,207 | 14% | 2% | 12% | 333,462 | 30% | 2% | 215 |
+| Missions * | 4,257 | 14% | 2% | 12% | 337,852 | 29% | 2% | 215 |
 | GameActions | 3,224 | 21% | 10% | 11% | 222,576 | 31% | 16% |  |
-| Reaim * | 1,631 | 11% | 3% | 8% | 108,283 | 32% | 9% | 98 |
+| Reaim * | 1,634 | 11% | 3% | 8% | 108,300 | 32% | 9% | 98 |
 | Recording | 5,520 | 22% | 15% | 8% | 419,227 | 33% | 19% |  |
 | SwitchIntent | 101 | 25% | 5% | 20% | 9,931 | 33% | 1% |  |
-| Rewind | 1,695 | 21% | 8% | 13% | 143,522 | 34% | 12% |  |
-| MapRender | 894 | 16% | 7% | 9% | 38,135 | 35% | 19% |  |
-| Logistics | 2,014 | 21% | 6% | 15% | 177,670 | 36% | 10% |  |
+| Rewind | 1,698 | 21% | 8% | 13% | 143,685 | 34% | 12% |  |
+| MapRender | 894 | 16% | 7% | 9% | 38,134 | 35% | 19% |  |
+| Logistics | 2,014 | 22% | 6% | 15% | 177,713 | 36% | 10% |  |
 | Crew | 569 | 25% | 17% | 8% | 43,002 | 37% | 21% |  |
 | Rendering | 220 | 24% | 15% | 9% | 17,634 | 44% | 20% |  |
 | Display | 413 | 25% | 19% | 6% | 35,970 | 49% | 43% |  |
 | UI | 2,644 | 35% | 22% | 13% | 147,080 | 56% | 39% |  |
-| Ghost | 7,050 | 36% | 25% | 11% | 523,393 | 57% | 44% |  |
-| Controllers | 6,263 | 43% | 28% | 15% | 459,836 | 63% | 46% |  |
+| Ghost | 7,059 | 36% | 25% | 11% | 523,902 | 57% | 44% |  |
+| Controllers | 6,268 | 43% | 28% | 15% | 460,183 | 63% | 46% |  |
 | Config | 125 | 37% | 17% | 20% | 4,059 | 66% | 13% |  |
 | Patches | 1,943 | 62% | 44% | 18% | 79,527 | 76% | 61% |  |
-At the pin: 419 leaks in 205 methods, 170 seam calls.
+At the pin: 419 leaks in 205 methods, 173 seam calls.
 The live things leaked to most: `CelestialBody` 86, `Orbit` 69, `UnityEngine.Object` 61, `Vessel` 25, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `Planetarium` 6.
 
 **What is declared, and why.** The choice reads each module's description
