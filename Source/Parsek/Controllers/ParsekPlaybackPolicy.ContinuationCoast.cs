@@ -953,7 +953,7 @@ namespace Parsek
         /// A ship that leaves the world before any such recording waits until that day:
         /// <paramref name="takeoverIndex"/> is then -1.
         /// </summary>
-        private bool TryResolveCoastTakeover(Recording rec, bool endSpawnLeftToGhostChain,
+        private bool TryResolveCoastTakeover(Recording rec, double currentUT, bool endSpawnLeftToGhostChain,
             IReadOnlyList<Recording> committed, out double takeoverUT, out int takeoverIndex, out string reason,
             out List<Recording> looksPast)
         {
@@ -991,7 +991,7 @@ namespace Parsek
             HashSet<string> effectiveIds = CurrentCoastEffectiveIds();
             var inactive = CurrentTimelineInactiveRecordingReasons(committed);
             GhostChain chain = endSpawnLeftToGhostChain
-                ? GhostChainWalker.FindIntermediateLinkChain(host.activeGhostChains, rec) : null;
+                ? GhostChainWalker.FindIntermediateLinkChain(host.SpawnHost.ChainsForEndDecisions(currentUT), rec) : null;
             coastCandidateScratch.Clear();
             int excluded = 0;
             for (int i = 0; i < committed.Count; i++)
@@ -1177,7 +1177,7 @@ namespace Parsek
                 return false;
 
             string why;
-            if (!TryResolveCoastTakeover(rec, evt.Flags.endSpawnLeftToGhostChain, committed,
+            if (!TryResolveCoastTakeover(rec, evt.CurrentUT, evt.Flags.endSpawnLeftToGhostChain, committed,
                     out double takeoverUT, out int takeoverIndex, out why, out List<Recording> looksPast))
             {
                 if (evt.GhostWasActive)
@@ -1234,7 +1234,7 @@ namespace Parsek
             coast.TakeoverWasHidden = takeoverHidden;
             if (!shownAgain && !hiddenNow)
                 return;
-            if (!TryResolveCoastTakeover(rec, coast.EndSpawnLeftToGhostChain, committed,
+            if (!TryResolveCoastTakeover(rec, currentUT, coast.EndSpawnLeftToGhostChain, committed,
                     out double takeoverUT, out int takeoverIndex, out _, out List<Recording> looksPast)
                 || takeoverIndex < 0 || ReferenceEquals(committed[takeoverIndex], coast.Takeover)
                 || !(currentUT < committed[takeoverIndex].EndUT))

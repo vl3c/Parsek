@@ -1857,6 +1857,7 @@ namespace Parsek
             // added to the histogram when the reason changes.
             string tallyReason = null;
             int tallyRun = 0;
+            Dictionary<uint, GhostChain> endDecisionChains = host.SpawnHost.ChainsForEndDecisions(currentUT);
             passTimer.MarkLoopStart();
             for (int i = 0; i < committed.Count; i++)
             {
@@ -1973,8 +1974,8 @@ namespace Parsek
                     liveSameLaunchVesselPresent);
                 passTimer.MarkEndSpawn();
 
-                var chainSuppressed = host.activeGhostChains != null
-                    ? GhostPlaybackLogic.ShouldSuppressSpawnForChain(host.activeGhostChains, rec)
+                var chainSuppressed = endDecisionChains != null
+                    ? GhostPlaybackLogic.ShouldSuppressSpawnForChain(endDecisionChains, rec)
                     : (suppressed: false, reason: "");
                 passTimer.MarkSpawn();
 
@@ -2061,7 +2062,7 @@ namespace Parsek
                         currentUT, rec.EndUT, continuationHoldLookahead))
                 {
                     GhostCommNetMath.ApplyContinuationHold(
-                        ref commNetInput, rec, committed, host.activeGhostChains,
+                        ref commNetInput, rec, committed, endDecisionChains,
                         endSpawnLeftToGhostChain,
                         RealVesselExistsForRecordingDelegate,
                         "FLIGHT", ghostCommNetClaimScratch, ghostCommNetCarrierScratch, timelineInactiveIds);

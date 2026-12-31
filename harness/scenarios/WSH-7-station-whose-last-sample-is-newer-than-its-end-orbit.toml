@@ -27,7 +27,8 @@ id = "WSH-7-station-whose-last-sample-is-newer-than-its-end-orbit"
 # =====================================================================================
 # STATUS: 2026-12-31_0006 PARSEK-FAIL(expectation), the save lacked the orbit inside the flight; 2026-12-31_0031
 # PARSEK-FAIL(expectation), the Tracking Station act reached the fault and the fix held, the flight act could
-# not (above). The station was drawn all the way in both. Act 2 added; to fly again.
+# not (above). The station was drawn all the way in both. 2026-12-31_0038 PARSEK-FAIL(expectation) with act 2: a
+# real station was put in at the load (todo WAITING-SHIP-REAL-AFTER-A-LOAD, fixed since); to fly again.
 tier = "operator"
 description = "A station that waits for a depot after a rewind keeps its icon and orbit line from the end of its own flight to the docking, on the flight map and in the Tracking Station, also when its last recorded sample is newer than its stored end orbit, as in the owner's save."
 instanceProfile = "stock-minimal"
@@ -68,6 +69,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   { cmd = "WarpToUT", args = { ut = "386", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { rec = "b8f3ad341e6b4215883cdc4fdaa356ae", resources = "ElectricCharge" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "wsh7-late-coasts" }, expect = "OK" },
   # ---- ACT 3: the Tracking Station, from the first clock ----
   { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh7-start", scene = "trackstation" }, expect = "OK", budget = 300 },
@@ -109,6 +111,8 @@ required = [
   # ---- act 2: the map vessel made after the end, on the orbit of the last samples, drawn whole ----
   "MISSIONMARK label=wsh7-map-after (?:(?!MISSIONMARK label=wsh7-late-coasts )[\\s\\S])*?Created ghost vessel 'Ghost: DKN Station' ghostPid=([0-9]+) [^\\r\\n]*\\(from endpoint-tail\\) (?:(?!MISSIONMARK label=wsh7-late-coasts )[\\s\\S])*?Map vessel past its recording's end draws its whole end orbit: pid=\\1 recIndex=[0-9]+ body=Kerbin segmentUT=[0-9.]+-37[1-3]\\.[0-9]+ ut=3[78][0-9]\\.[0-9]",
   "MISSIONMARK label=wsh7-map-after (?:(?!MISSIONMARK label=wsh7-late-coasts )[\\s\\S])*?phase=line\\.active surface=ProtoOrbitLine pid=([0-9]+) recId=b8f3ad341e6b4215883cdc4fdaa356ae [^\\r\\n]*currentUT=3[78][0-9]\\.[0-9]+ [^\\r\\n]*lineActive=True [^\\r\\n]*drawIcons=OBJ (?:(?!phase=line\\.active surface=ProtoOrbitLine pid=\\1 [^\\r\\n]*lineActive=False |phase=GhostDestroyed surface=ProtoIcon pid=\\1 )[\\s\\S])*?MISSIONMARK label=wsh7-late-coasts ",
+  # No real station: the docking is still ahead (todo WAITING-SHIP-REAL-AFTER-A-LOAD).
+  "MISSIONMARK label=wsh7-map-after (?:(?!MISSIONMARK label=wsh7-late-coasts )[\\s\\S])*?readvesselresources vessel index=0 rec=[0-9a-f]+ found=false\\b(?:(?!MISSIONMARK label=wsh7-late-coasts )[\\s\\S])*?MISSIONMARK label=wsh7-late-coasts ",
   # ---- act 3: the same in the Tracking Station ----
   "MISSIONMARK label=wsh7-late-coasts (?:(?!MISSIONMARK label=wsh7-ts-held )[\\s\\S])*?Held ship listed in the Tracking Station: pid=2710523000 name='DKN Station' ghostPid=[0-9]+ source=snapshot-orbit body=Kerbin firstClaimUT=36[5-7]\\.[0-9] ",
   "MISSIONMARK label=wsh7-ts-held (?:(?!MISSIONMARK label=wsh7-ts-coasts )[\\s\\S])*?phase=line\\.active surface=ProtoOrbitLine pid=([0-9]+) recId=b8f3ad341e6b4215883cdc4fdaa356ae [^\\r\\n]*currentUT=37[1-3]\\.[0-9]+ [^\\r\\n]*lineActive=True [^\\r\\n]*drawIcons=OBJ (?:(?!phase=line\\.active surface=ProtoOrbitLine pid=\\1 [^\\r\\n]*lineActive=False |phase=GhostDestroyed surface=ProtoIcon pid=\\1 )[\\s\\S])*?MISSIONMARK label=wsh7-ts-coasts ",

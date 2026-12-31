@@ -14,6 +14,8 @@ Not released yet.
   a ghost until the docking, when before it was gone. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
 - **A rewind no longer removes a ship for good** when its flights are all over and one of them was
   very short. (REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT)
+- **Loading a save while a ship waits for a later docking no longer adds a second, real copy of it.**
+  (WAITING-SHIP-REAL-AFTER-A-LOAD)
 - **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
   dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
 - **A ship that waits for its saved flight stays in sight through further rewinds and reverts,**

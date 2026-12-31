@@ -134,6 +134,68 @@ namespace Parsek
                     chains.Count, ghostedCount, exemptCount));
         }
 
+        private Dictionary<uint, GhostChain> chainsAheadBeforeEvaluation;
+        private bool chainsAheadBeforeEvaluationBuilt;
+        private int chainsAheadBeforeEvaluationStateVersion;
+
+        /// <summary>
+        /// The chains an end-of-recording decision reads. The playback pass runs from the scene's first frame,
+        /// OnFlightReady (and with it <see cref="EvaluateAndApplyGhostChains"/>) comes some frames later: until then
+        /// the chains are walked here for the decision alone, nothing is ghosted. Without it a save loaded between
+        /// the end of a ship's flight and the docking that takes it spawned the real ship for good, beside the ghost
+        /// that waits (todo WAITING-SHIP-REAL-AFTER-A-LOAD).
+        /// </summary>
+        internal Dictionary<uint, GhostChain> ChainsForEndDecisions(double currentUT)
+        {
+            if (host.activeGhostChains != null || host.ghostChainEvaluationCount > 0)
+                return host.activeGhostChains;
+            int stateVersion = RecordingStore.StateVersion;
+            if (chainsAheadBeforeEvaluationBuilt && chainsAheadBeforeEvaluationStateVersion == stateVersion)
+                return chainsAheadBeforeEvaluation;
+            chainsAheadBeforeEvaluationBuilt = true;
+            chainsAheadBeforeEvaluationStateVersion = stateVersion;
+            chainsAheadBeforeEvaluation = WalkChainsAhead(currentUT);
+            return chainsAheadBeforeEvaluation;
+        }
+
+        // Its own method: the lambda's capture must cost the per-frame read above nothing.
+        private static Dictionary<uint, GhostChain> WalkChainsAhead(double currentUT)
+        {
+            var trees = RecordingStore.CommittedTrees;
+            Dictionary<uint, GhostChain> ahead = trees == null || trees.Count == 0
+                ? null
+                : SelectChainsAhead(GhostChainWalker.ComputeAllGhostChains(trees, currentUT), currentUT, IsResolvedByLiveTipVessel);
+            ParsekLog.Verbose("Ghoster", string.Format(CultureInfo.InvariantCulture,
+                "Ghost chains read before flight ready: {0} ahead of ut={1:F1} (end decisions only, nothing ghosted)",
+                ahead != null ? ahead.Count : 0, currentUT));
+            return ahead;
+
+            bool IsResolvedByLiveTipVessel(uint pid, GhostChain chain) => ResolveChainResolvedByLiveTipVessel(
+                pid, chain,
+                string.IsNullOrEmpty(chain.TipRecordingId) ? null : ParsekFlightPlaybackHost.FindTipRecordingById(chain.TipRecordingId),
+                currentUT, VesselGhoster.ClaimedVesselInScene, LiveVesselGuidOrNull,
+                SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid) != null;
+        }
+
+        /// <summary>Pure: the chains <see cref="FilterAndGhostChains"/> keeps active, null when none is.</summary>
+        internal static Dictionary<uint, GhostChain> SelectChainsAhead(
+            Dictionary<uint, GhostChain> chains, double currentUT, Func<uint, GhostChain, bool> resolved)
+        {
+            Dictionary<uint, GhostChain> ahead = null;
+            if (chains == null)
+                return null;
+            foreach (var kvp in chains)
+            {
+                if (!GhostChainWalker.ShouldGhostChainAtUT(kvp.Value, currentUT) || kvp.Value.IsTerminated
+                    || resolved(kvp.Key, kvp.Value))
+                    continue;
+                if (ahead == null)
+                    ahead = new Dictionary<uint, GhostChain>();
+                ahead[kvp.Key] = kvp.Value;
+            }
+            return ahead;
+        }
+
         /// <summary>
         /// The vessel a live Re-Fly session flies: the session recording's pid, read from the
         /// live tree first (the provisional the recorder writes), else the committed list.

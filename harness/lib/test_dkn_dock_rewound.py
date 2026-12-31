@@ -84,7 +84,7 @@ class DknDockRewoundTests(unittest.TestCase):
             spec = tomllib.load(f)
         self.assertEqual("fixtures/saves/" + NAME, spec["fixture"]["saveTemplate"])
         self.assertIn(STATION, "\n".join(spec["expectations"]["logContracts"]["required"]))
-        self.assertEqual([STATION, JOINED], [s["args"]["rec"] for s in spec["driver"]["steps"]
+        self.assertEqual([STATION, JOINED, STATION], [s["args"]["rec"] for s in spec["driver"]["steps"]
                                              if s["cmd"] == "ReadVesselResources"])
 
 
