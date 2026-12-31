@@ -789,29 +789,48 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("No continuation coast for") && l.Contains("id=first"));
         }
 
-        [Fact]
-        public void HiddenEarlierCarrier_TheCoastEndsWhereTheHiddenFlightTakesTheShip()
+        // A hidden flight between two drawn ones. catches: the ship gone from the start of the hidden flight until the
+        // next drawn one (a hidden slot can draw no wait of its own), also when the hidden flight follows at once.
+        [Theory]
+        [InlineData(500.0, TerminalState.Orbiting, true)]
+        [InlineData(200.0, TerminalState.Orbiting, true)]
+        // It ends inside another ship, which may be drawn with this one in it: no second copy beside that.
+        [InlineData(500.0, TerminalState.Docked, false)]
+        public void HiddenFlightBetweenTwoDrawnOnes_TheShipWaitsForTheDrawnOne(
+            double hiddenStart, TerminalState hiddenEnd, bool looksPast)
         {
             Recording first = Ended("first", 100, 200);
-            Recording hidden = Ended("hidden", 500, 520);
+            Recording hidden = Ended("hidden", hiddenStart, 520);
             hidden.PlaybackEnabled = false;
+            hidden.TerminalStateValue = hiddenEnd;
             Recording later = Ended("later", 1082, 1102);
-            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            first.TerminalSpawnSupersededByRecordingId = "hidden";
+            hidden.TerminalSpawnSupersededByRecordingId = "later";
             RecordingStore.AddRecordingWithTreeForTesting(first);
             RecordingStore.AddRecordingWithTreeForTesting(hidden);
             RecordingStore.AddRecordingWithTreeForTesting(later);
-            int fi = IndexOf(first);
+            int fi = IndexOf(first), hi = IndexOf(hidden);
 
+            double ut = 201.0;
             var engine = MakeEngine();
-            var policy = MakePolicy(engine, () => 201.0, () => 10f, () => -1, new List<string>(), () => false);
+            var policy = MakePolicy(engine, () => ut, () => 10f, () => -1, new List<string>(), () => false);
             engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
-            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), 201.0, queueCompletion: true);
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
 
             Assert.True(policy.continuationCoasts.TryGetValue("first", out ContinuationCoast coast));
-            Assert.Equal("hidden", coast.TakeoverRecordingId);
-            Assert.Equal(500.0, coast.TakeoverUT);
-            Assert.Contains(logLines, l => l.Contains("Ghost coasts past its end for the later recording")
-                && l.Contains("until=500.0") && l.Contains("id=hidden"));
+            Assert.Equal(looksPast ? "later" : "hidden", coast.TakeoverRecordingId);
+            Assert.Equal(looksPast ? 1082.0 : 500.0, coast.TakeoverUT);
+            ut = 501.0;
+            policy.UpdateContinuationCoasts();
+            ut = 521.0;
+            TrajectoryPlaybackFlags f = Flags(hidden);
+            f.skipGhost = true;
+            f.skipReason = GhostPlaybackSkipReason.PlaybackDisabled;
+            engine.RunPastEndFrameTailForTesting(hi, hidden, f, ut, queueCompletion: true);
+            ut = 800.0;
+            policy.UpdateContinuationCoasts();
+            Assert.Equal(looksPast, engine.HasGhost(fi));
+            Assert.False(engine.HasGhost(hi));
         }
 
         // catches: an unwatched coast missing its takeover (and destroying its ghost through the

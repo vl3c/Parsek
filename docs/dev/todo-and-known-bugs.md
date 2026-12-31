@@ -34,8 +34,9 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Seen by a player: untick the playback box of a flight that uses a parked ship later. In flight the parked ship vanished at the end of its own replay, while the map, the Tracking Station and the relays still held it until that later flight.
 - Ruling: hiding a flight hides that flight's own ghost everywhere (GUI-P1, 2026-09-14) and nothing said what it does to other ships. The scenes disagreed, so the owner's rule of 2026-12-30 decides: a ship that is used later by a saved flight is there as a ghost until that flight takes it.
 - Fix: the wait in flight takes a hidden flight as the one that ends it (`IsCoastTakeoverCandidate` no longer asks `GhostVisible`). At that flight's start the ghost goes and nothing is drawn, as on the map; no ghost of the hidden flight is built (`ContinuationCoastStep.ReleaseTakeoverHidden`). A watch on the waiting ship ends there with the usual end hold. Hiding or showing the flight in the middle of the wait changes nothing before its start.
-- The same holds for a flight Parsek hides by itself because it never left the launch site: the wait ends where it begins, as map and relays had it. Before, the wait in flight looked past it to the next flight that is drawn.
-- Tests: `ContinuationCoastTests` (`TakeoverHiddenByThePlayer_...`, `HiddenEarlierCarrier_...`, `WatchedCoast_TakeoverHiddenMidGap_KeepsWaiting`), `LandedShipBetweenFlightsTests`. Three older cells pinned the old behaviour and were turned round.
+- A hidden flight between two drawn ones: the ship waits, where its last drawn flight left it, for the next drawn one (`TryLookPastHiddenFlight`), since a hidden slot can draw no wait of its own. Not when the hidden flight ends inside another ship, which may be drawn with this one in it. The same holds for a flight Parsek hides by itself because it never left the launch site.
+- Left, rare: the map and the relays end that wait at the hidden flight's start. A flight hidden or shown again during the wait keeps the wait as it was decided at its start.
+- Tests: `ContinuationCoastTests` (`TakeoverHiddenByThePlayer_...`, `HiddenFlightBetweenTwoDrawnOnes_...`, `WatchedCoast_TakeoverHiddenMidGap_KeepsWaiting`), `LandedShipBetweenFlightsTests`. Three older cells pinned the old behaviour and were turned round.
 
 ## MAP-STAND-IN-TAKEN-BY-ANOTHER-LAUNCH: the map icon of a waiting ship goes when another launch of the same craft ends its replay [FOUND 2026-12-30 by reading, proven by a test; map, low; plain ghosts FIXED 2026-12-30, unit test; loops open]
 
@@ -60,7 +61,7 @@ Suspects left over from the search for ships that vanish. None was flown. What r
 - **A claw on a background ship lets go of an asteroid.** Real by reading, not flown. The scan after a background split leaves out every space object (`ShouldIncludeVesselInDeferredBreakupScan`, "ignoring unrelated new vessel"), so the released rock gets no recording. In the foreground a released rock records as its own branch. The filter keeps out asteroids that stock spawns in that frame. A fix would let one through whose decouple origin is the parent ship.
 - ~~A crew transfer that empties one half before an undock.~~ Settled by reading, no loss: `ShouldRecordAsOwnBranch` is asked at the undock. A half with a command part is recorded with or without crew; a half without one and without crew gets its own recording since UNDOCKED-DEPOT-NOT-RECORDED.
 
-## ~~SECOND-REWIND-LOSES-HELD-SHIPS: a ship that waits for its saved flight is gone after another rewind~~ [FOUND 2026-12-30 by reading, after the owner's rule of that day; rewinds, high; FIXED 2026-12-30, unit tests; lane WSH-7 not flown yet]
+## ~~SECOND-REWIND-LOSES-HELD-SHIPS: a ship that waits for its saved flight is gone after another rewind~~ [FOUND 2026-12-30 by reading, after the owner's rule of that day; rewinds, high; FIXED 2026-12-30, unit tests; lane WSH-10 not flown yet]
 
 - Owner's rule: "both should be visible when they existed as ghosts before the merge". A ship that exists at a time and is used later by a saved flight is there as a ghost until that flight takes it over.
 - Seen by a player: rewind, and a station waits as a ghost for its saved flight. Launch a new ship while it waits, then rewind to that launch: the station was in no scene, neither a ship nor a ghost, until its flight began. The same after a Re-Fly started from a rewind point made while it waited, and after the discard of that Re-Fly.
@@ -74,7 +75,7 @@ Suspects left over from the search for ships that vanish. None was flown. What r
 - Left: two launches of one craft that both wait: one of them is drawn, because the ghosts of waiting ships are kept by the craft's own number. An older limit.
 - Left: a save that lost such a ship before this fix does not get it back.
 
-## ~~MERGED-REFLY-LOSES-HELD-SHIPS: a ship that waits for its saved flight is gone after a Re-Fly is merged~~ [FOUND 2026-12-30 by reading; Re-Fly, high; FIXED 2026-12-30, unit tests; lane WSH-8 not flown yet]
+## ~~MERGED-REFLY-LOSES-HELD-SHIPS: a ship that waits for its saved flight is gone after a Re-Fly is merged~~ [FOUND 2026-12-30 by reading; Re-Fly, high; FIXED 2026-12-30, unit tests; lane WSH-8 flew right, its check corrected, second flight owed]
 
 - Seen by a player: start a Re-Fly while a station of another mission is used later by a saved flight. During the Re-Fly the station is a ghost. Merge, go to the Space Center: the station was in no scene until its flight began.
 - Cause: a Re-Fly kept its waiting ships only in the flight scene and in the session's marker, and both end with the merge. The ships had left the world at the start, so no save had them either.

@@ -94,15 +94,28 @@ namespace Parsek.Tests
             return inventory;
         }
 
-        private static bool PlainRewindBringsItBackByItsRecording(params RewindVesselHold.Hold[] holds)
+        private static bool PlainRewindBringsItBackByItsRecording(params RewindVesselHold.Hold[] holds) =>
+            PlainRewindBringsItBackByItsRecording(null, holds);
+
+        private static bool PlainRewindBringsItBackByItsRecording(
+            RewindVesselHold.Hold savesOwnHold, RewindVesselHold.Hold[] holds)
         {
+            string savedHolds = "";
+            if (savesOwnHold != null)
+            {
+                var node = new ConfigNode("SCENARIO");
+                RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { savesOwnHold }, "test");
+                RewindVesselHold.SaveInto(node);
+                savedHolds = node.GetNode(RewindVesselHold.NodeName).ToString();
+            }
             RewindVesselHold.Replace(holds.ToList(), "test");
             string save = Path.Combine(Path.GetTempPath(), "parsek_held_return_" + Guid.NewGuid().ToString("N") + ".sfs");
             try
             {
                 File.WriteAllText(save,
                     "GAME\n{\n  SCENARIO\n  {\n    name = ParsekScenario\n    RECORDING_TREE\n    {\n      id = t9\n"
-                    + "      RECORDING\n      {\n        recordingId = another-flight\n      }\n    }\n  }\n"
+                    + "      RECORDING\n      {\n        recordingId = another-flight\n      }\n    }\n"
+                    + savedHolds + "\n  }\n"
                     + "  FLIGHTSTATE\n  {\n    UT = 3000\n  }\n}\n");
                 RewindLauncher.PreProcessRewindSave(
                     save, new HashSet<string>(), RewindSpawnScope.ResolveRewindStripSpawnedPids, 0);
@@ -119,6 +132,15 @@ namespace Parsek.Tests
         {
             CommitStation();
             Assert.False(PlainRewindBringsItBackByItsRecording(StationHold()));
+        }
+
+        // The save was written while the ship was held, and the session has no hold of it any more: the load takes
+        // the save's. catches: the hold and the ship's own recording both bringing it.
+        [Fact]
+        public void PlainRewind_AShipHeldInTheRewindSaveItself_IsNotSpawnedByItsRecordingToo()
+        {
+            CommitStation();
+            Assert.False(PlainRewindBringsItBackByItsRecording(StationHold(), new RewindVesselHold.Hold[0]));
         }
 
         [Fact]

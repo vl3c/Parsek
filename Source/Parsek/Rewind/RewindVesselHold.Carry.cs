@@ -79,11 +79,12 @@ namespace Parsek
         /// <summary>The ships a load brought over (<see cref="CarryHolds"/>) that no scan has checked yet.</summary>
         internal static List<(uint pid, string guid)> CarriedShips() => IdentitiesOf(holds.FindAll(h => h.Carried));
 
-        /// <summary>The ships only the session's holds have that a plain rewind to a world of
-        /// <paramref name="world"/> will bring over, asked before its load.</summary>
+        /// <summary>The held ships, the session's and those of <paramref name="landedParsekNode"/> (the rewind
+        /// save's own node), that a plain rewind to a world of <paramref name="world"/> will bring over, asked
+        /// before its load.</summary>
         internal static List<(uint pid, string guid)> ShipsComingOver(
-            double landingUT, IReadOnlyList<(uint pid, string guid)> world) =>
-            IdentitiesOf(CarryHolds(holds, null, savedIsLandedFile: false, landingUT, world));
+            double landingUT, IReadOnlyList<(uint pid, string guid)> world, ConfigNode landedParsekNode) =>
+            IdentitiesOf(CarryHolds(holds, ReadShipHolds(landedParsekNode), savedIsLandedFile: true, landingUT, world));
 
         private static List<(uint pid, string guid)> IdentitiesOf(List<Hold> ships) =>
             ships.ConvertAll(h => (h.Entry.Pid, VesselLaunchIdentity.NormalizeGuid(h.Entry.LaunchGuid)));

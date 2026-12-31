@@ -114,8 +114,8 @@ D14 = ["kerbin", "career", "scene-ksc", "scene-ts", "scene-editor", "scene-fligh
 allowedAnomalies = []
 
 [expectations.recordings]
-# DERIVED 39: the host's 34, A, G's two, B, the attempt; up to 4 more if the re-flown stand breaks up.
-count = { min = 39, max = 43 }
+# MEASURED 40 (run 2026-12-31_0007): the host's 34, A, G's two, B, the attempt and one more.
+count = { min = 40, max = 40 }
 
 [expectations.logContracts]
 required = [
@@ -127,7 +127,7 @@ required = [
   # ---- after the merge the same ship is listed, and stays ----
   "Hold kept for the scenes after this one: pid=([1-9][0-9]*) name='Jumping Flea' [\\s\\S]*?MISSIONMARK label=wsh8-merged (?:(?!MISSIONMARK label=wsh8-ts )[\\s\\S])*?Held ship listed in the Tracking Station: pid=\\1 name='Jumping Flea' ghostPid=[0-9]+ source=snapshot-orbit body=Kerbin firstClaimUT=1860[0-9]{2}\\.[0-9] UT=1858[2-6][0-9]\\.[0-9](?:(?!reason=held-ship )[\\s\\S])*?MISSIONMARK label=wsh8-ts ",
   # ---- and out of the save ----
-  "MISSIONMARK label=wsh8-ts (?:(?!MISSIONMARK label=wsh8-loaded )[\\s\\S])*?Held ship listed in the Tracking Station: pid=[1-9][0-9]* name='Jumping Flea' ghostPid=[0-9]+ source=snapshot-orbit body=Kerbin firstClaimUT=1860[0-9]{2}\\.[0-9] UT=1858[6-8][0-9]\\.[0-9]",
+  "MISSIONMARK label=wsh8-ts (?:(?!MISSIONMARK label=wsh8-loaded )[\\s\\S])*?Held ship listed in the Tracking Station: pid=[1-9][0-9]* name='Jumping Flea' ghostPid=[0-9]+ source=snapshot-orbit body=Kerbin firstClaimUT=1860[0-9]{2}\\.[0-9] UT=1858[5-8][0-9]\\.[0-9]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

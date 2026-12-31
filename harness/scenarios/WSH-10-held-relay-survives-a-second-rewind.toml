@@ -1,7 +1,7 @@
 schema = 1
-id = "WSH-7-held-relay-survives-a-second-rewind"
+id = "WSH-10-held-relay-survives-a-second-rewind"
 # =====================================================================================
-# WSH-7: A SHIP THAT WAITS FOR ITS SAVED FLIGHT IS STILL THERE AFTER A SECOND REWIND.
+# WSH-10: A SHIP THAT WAITS FOR ITS SAVED FLIGHT IS STILL THERE AFTER A SECOND REWIND.
 #
 # THE STORY. The player's relay waits as a ghost for its second flight, as in WSH-2. He launches
 # one more ship while it waits, then rewinds to that launch. The relay still waits: the Tracking
@@ -29,7 +29,7 @@ id = "WSH-7-held-relay-survives-a-second-rewind"
 tier = "operator"
 description = "A relay that waits for its next flight is still there after a second rewind: after WSH-2's flights and rewind one more ship is launched while the relay waits, and the player rewinds to that launch; the Tracking Station lists the relay and it is a relay node there and in a new flight."
 instanceProfile = "stock-minimal"
-tags = ["WSH-7", "waiting-ship", "tracking-station", "rewind-to-launch", "rewind-hold", "second-rewind", "ghost-commnet", "commnet-relay", "switch-segment", "kerbin", "sandbox"]
+tags = ["WSH-10", "waiting-ship", "tracking-station", "rewind-to-launch", "rewind-hold", "second-rewind", "ghost-commnet", "commnet-relay", "switch-segment", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/b17-duna-pad"
@@ -89,7 +89,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
-  { cmd = "MissionMark", args = { label = "wsh7-rewound" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh10-rewound" }, expect = "OK" },
   # ---- N: one more ship while the relay waits ----
   { cmd = "WarpToUT", args = { ut = "170", maxRate = "50" }, expect = "OK", budget = 120 },
   { cmd = "GoToEditor", args = { facility = "SPH", craft = "Settings Probe" }, expect = "OK", budget = 120 },
@@ -104,21 +104,21 @@ steps = [
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
   { cmd = "KscMarkerRecover", args = { pid = "${n.pid}" }, expect = "OK", budget = 60 },
-  { cmd = "MissionMark", args = { label = "wsh7-n-flown" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh10-n-flown" }, expect = "OK" },
   # ---- THE SUBJECT: back to N, whose save was made while the relay was held ----
   { cmd = "InvokeRewindToLaunch", args = { tree = "${nr.tree}" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
-  { cmd = "MissionMark", args = { label = "wsh7-again" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh10-again" }, expect = "OK" },
   { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "200", maxRate = "10" }, expect = "OK", budget = 120 },
-  { cmd = "MissionMark", args = { label = "wsh7-ts" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh10-ts" }, expect = "OK" },
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
   { cmd = "GoToEditor", args = { facility = "SPH", craft = "Settings Probe" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
   { cmd = "WarpToUT", args = { ut = "215", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "MissionMark", args = { label = "wsh7-flight" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh10-flight" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -139,16 +139,16 @@ committedTrees = { min = 3, max = 3 }
 [expectations.logContracts]
 required = [
   # ---- the first rewind takes the relay out of the world and holds it (WSH-2) ----
-  "Rewind held vessel for its committed future: pid=2200110044 name='DD1 Duna Direct Probe' [^\\r\\n]* firstClaimUT=40[0-9]\\.[0-9] evidence=flies [\\s\\S]*?MISSIONMARK label=wsh7-rewound ",
+  "Rewind held vessel for its committed future: pid=2200110044 name='DD1 Duna Direct Probe' [^\\r\\n]* firstClaimUT=40[0-9]\\.[0-9] evidence=flies [\\s\\S]*?MISSIONMARK label=wsh10-rewound ",
   # ---- the second lands in a save with the hold and without the ship: the hold comes over ----
-  "MISSIONMARK label=wsh7-n-flown (?:(?!MISSIONMARK label=wsh7-again )[\\s\\S])*?Load \\(PlainRewind\\): holds of ships the landed world lacks carried=1 landingUT=1[5-7][0-9]\\.[0-9]",
-  "MISSIONMARK label=wsh7-n-flown (?:(?!MISSIONMARK label=wsh7-again )[\\s\\S])*?Carried hold kept: pid=2200110044 name='DD1 Duna Direct Probe' [^\\r\\n]* firstClaimUT=40[0-9]\\.[0-9] was=40[0-9]\\.[0-9] evidence=flies ",
-  "MISSIONMARK label=wsh7-n-flown (?:(?!MISSIONMARK label=wsh7-again )[\\s\\S])*?Carried holds checked \\(plain-rewind\\): carried=1 kept=1 returnedToWorld=0 returnFailed=0 ",
+  "MISSIONMARK label=wsh10-n-flown (?:(?!MISSIONMARK label=wsh10-again )[\\s\\S])*?Load \\(PlainRewind\\): holds of ships the landed world lacks carried=1 landingUT=1[5-7][0-9]\\.[0-9]",
+  "MISSIONMARK label=wsh10-n-flown (?:(?!MISSIONMARK label=wsh10-again )[\\s\\S])*?Carried hold kept: pid=2200110044 name='DD1 Duna Direct Probe' [^\\r\\n]* firstClaimUT=40[0-9]\\.[0-9] was=40[0-9]\\.[0-9] evidence=flies ",
+  "MISSIONMARK label=wsh10-n-flown (?:(?!MISSIONMARK label=wsh10-again )[\\s\\S])*?Carried holds checked \\(plain-rewind\\): carried=1 kept=1 returnedToWorld=0 returnFailed=0 ",
   # ---- listed in the Tracking Station, on its orbit, and a relay there ----
-  "MISSIONMARK label=wsh7-again (?:(?!MISSIONMARK label=wsh7-ts )[\\s\\S])*?Held ship listed in the Tracking Station: pid=2200110044 name='DD1 Duna Direct Probe' ghostPid=[0-9]+ source=snapshot-orbit body=Kerbin firstClaimUT=40[0-9]\\.[0-9] UT=1[5-9][0-9]\\.[0-9](?:(?!reason=held-ship )[\\s\\S])*?MISSIONMARK label=wsh7-ts ",
-  "MISSIONMARK label=wsh7-again (?:(?!MISSIONMARK label=wsh7-ts )[\\s\\S])*?Registered ghost node: key=chain:2200110044 node=\\S+ vessel=\"DD1 Duna Direct Probe\" scene=TRACKSTATION reason=chain-pre-claim ut=1[5-9][0-9]\\.[0-9] window=\\[[^\\]\\r\\n]*,40[0-9]\\.[0-9]\\][^\\r\\n]* relay=[1-9]",
+  "MISSIONMARK label=wsh10-again (?:(?!MISSIONMARK label=wsh10-ts )[\\s\\S])*?Held ship listed in the Tracking Station: pid=2200110044 name='DD1 Duna Direct Probe' ghostPid=[0-9]+ source=snapshot-orbit body=Kerbin firstClaimUT=40[0-9]\\.[0-9] UT=1[5-9][0-9]\\.[0-9](?:(?!reason=held-ship )[\\s\\S])*?MISSIONMARK label=wsh10-ts ",
+  "MISSIONMARK label=wsh10-again (?:(?!MISSIONMARK label=wsh10-ts )[\\s\\S])*?Registered ghost node: key=chain:2200110044 node=\\S+ vessel=\"DD1 Duna Direct Probe\" scene=TRACKSTATION reason=chain-pre-claim ut=1[5-9][0-9]\\.[0-9] window=\\[[^\\]\\r\\n]*,40[0-9]\\.[0-9]\\][^\\r\\n]* relay=[1-9]",
   # ---- and in the next flight ----
-  "MISSIONMARK label=wsh7-ts (?:(?!MISSIONMARK label=wsh7-flight )[\\s\\S])*?Registered ghost node: key=chain:2200110044 node=\\S+ vessel=\"DD1 Duna Direct Probe\" scene=FLIGHT reason=chain-pre-claim ut=2[01][0-9]\\.[0-9] window=\\[[^\\]\\r\\n]*,40[0-9]\\.[0-9]\\][^\\r\\n]* relay=[1-9]",
+  "MISSIONMARK label=wsh10-ts (?:(?!MISSIONMARK label=wsh10-flight )[\\s\\S])*?Registered ghost node: key=chain:2200110044 node=\\S+ vessel=\"DD1 Duna Direct Probe\" scene=FLIGHT reason=chain-pre-claim ut=2[01][0-9]\\.[0-9] window=\\[[^\\]\\r\\n]*,40[0-9]\\.[0-9]\\][^\\r\\n]* relay=[1-9]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -159,7 +159,7 @@ forbidden = [
   "DriveGhostCommNet threw",
   "Held ship not listed in the Tracking Station",
   "Held ship not returned to the world",
-  "MISSIONMARK label=wsh7-rewound [\\s\\S]*essel spawn for #[0-9]+ \\(DD1 Duna Direct Probe\\)",
+  "MISSIONMARK label=wsh10-rewound [\\s\\S]*essel spawn for #[0-9]+ \\(DD1 Duna Direct Probe\\)",
 ]
 
 [runtime]
