@@ -5,6 +5,12 @@ Todo WILD-BLUE-LOOKS-ON-REPLAYS. Decals 0.5.3 joins the install `modded-wildblue
 PP-153's `EverySwitchedPartLooksLikeTheRealOne` also switches a decal in flight. Authored and first flown on 2026-12-31.
 RealChute's saved size (the same branch) has unit tests; PP-17 on `modded-realchute` is its regression lane.
 
+Both repeats are green on `34e49766cc`. PP-17 (`2026-12-31_1642`): 9 of 9 cases pass. PP-153 (`2026-12-31_1631`): the
+four cells pass, the decal's button included; of 114 cases 99 pass, 4 warn, 5 fail and 6 are set-up errors. None is new
+against `2026-12-29_1815`: the four window lamps pressed on a folded base, the two-axis panels, the booster's cover, the
+crew tower's long clip and the three wheels are the sweep's own or known, SPF-3's panels pass now, and the Corvette's
+cover is still wrong although a fix for it is in (todo).
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | PP-185-mk33-with-decals | operator by the calibration discipline (modded-wildblue) | **LIVE-PROVEN 2026-12-31** (`2026-12-31_1626` PASS attempt 1, 139 s, on `34e49766cc`; `total=2 passed=2`, 25 choices on the parts, none wrong). 61 of 62 cases pass; the one warn, the payload crane (59 px of shape, 180 px of colour), is its servo trolley, which settles a little on the real part, as in PP-154. The pictures were looked at: every decal stands where the real part has it, with its picture. They show the first tile set only; the other sets are compared object by object in the cell. Armed after this flight with the read list `pp185` (no fails). Mk-33's parts and the mod's own decals stowed beside their ghosts, with pictures (label `pp185`, report-only), then the two `WildBlueDecals` cells: every tile set, and a decal hidden and shown with another picture, draws on the ghost what the real part draws | D14 kerbin, sandbox, scene-flight |
