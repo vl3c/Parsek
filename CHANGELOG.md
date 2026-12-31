@@ -39,6 +39,10 @@ Not released yet.
   nothing there. (VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE)
 - **A kerbal in a cabin that left a ship stays away until the cabin's flight ends,** also when the
   ship itself stopped on the launch pad or runway.
+- **After a rewind, a wreck with two kerbals waits for both of its rescue missions,** not just the
+  first one. (RESCUE-POD-OF-TWO-RELEASED-EARLY)
+- **A ship that a later flight docks to no longer stops for a moment on replays** where its orbit
+  begins. (GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT)
 - **A modded engine with a cover for each size keeps the right one on replays,** not none.
 - **Real Spawn Control's Warp and the Tracking Station's Warp to Spawn name the ships you would lose
   on the way,** like "Probe 3 (hits Mun)", before you press. (DESIGN-REVIEW-2026-12-23)
@@ -134,6 +138,12 @@ Not released yet.
   jumps as it gets there; both arrive together. (REAIM-LANDING-ARRIVAL-TURN)
 - **The map icon of a looped ship no longer shows in a wrong place** for one frame when a launch
   starts. (GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN)
+- **A supply ship that circles right after it undocks** no longer hops up to 1.9 km away from the
+  station it left. (ROUTE-CIRCLING-DEPARTURE-STEPS)
+- **A looped probe let go far from any planet leaves its ship as slowly as you flew it,** not at up
+  to 250 m/s. (LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN)
+- **The map icon of a looped or supply ship leaving a station** no longer starts 11 km to the side
+  for a moment. (TILTED-MOON-STATION-FEW-LAUNCHES)
 - **A looped flight home past Minmus into a tilted orbit** no longer jumps as it brakes there.
   (LOOP-LANDING-PAST-MINMUS-JUMPS-AT-ITS-CAPTURE)
 - **A depot you moved is drawn at its recorded place between two visits** of a looped mission, no

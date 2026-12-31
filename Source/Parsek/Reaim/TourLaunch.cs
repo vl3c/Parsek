@@ -44,6 +44,10 @@ namespace Parsek.Reaim
         /// <summary>The ship's orbits, in recorded time and in the stored element frame.</summary>
         internal IReadOnlyList<OrbitSegment> Segments { get; private set; }
 
+        /// <summary>Of a ship that parts from another one: up to here its first arc is drawn as the few orbits of
+        /// <see cref="TourParting.LeaveAsFlown"/>, without a cut or a wait between them. NaN on every other launch.</summary>
+        internal double LeavesUntilUT { get; private set; } = double.NaN;
+
         /// <summary>
         /// Builds the launch of <paramref name="aim"/> over the plan's span. Pure.
         /// </summary>
@@ -77,6 +81,9 @@ namespace Parsek.Reaim
             if (plan.StartsAtThePoint && plan.Pieces[0].ExitUT > plan.StartUT)
                 drawn.Add(InRecordedTime(bodies.Find(TourParting.PointName).Orbit, plan.Root,
                     aim.AnchorUT[0] - plan.Pieces[0].AnchorUT, plan.StartUT, plan.Pieces[0].ExitUT));
+            double leavesUntilUT = double.NaN;
+            if (plan.StartsAtThePoint)
+                leavesUntilUT = TourParting.LeaveAsFlown(plan, bodies.Find(TourParting.PointName).Orbit, drawn);
             foreach (StationStretch stretch in beside)
                 AddBeside(plan, stretch, stretch.Visit.Coasts, stretch.Visit.Own, true, plan.StartUT, plan.EndUT, drawn);
             if (plan.FreeStart.Count > 0)
@@ -93,6 +100,7 @@ namespace Parsek.Reaim
                 Parts = parts,
                 beside = beside,
                 Segments = drawn,
+                LeavesUntilUT = leavesUntilUT,
                 Timing = new LaunchTimingEntry
                 {
                     WithinTolerance = TourSearch.Fits(aim),

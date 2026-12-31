@@ -394,6 +394,8 @@ namespace Parsek.Reaim
         internal bool Parted { get; private set; }
         /// <summary>True when it does so round the common parent: its first piece is then a point on that one's way.</summary>
         internal bool StartsAtThePoint => Parted && Pieces[0].Station != null;
+        /// <summary>How it moved away from the other ship there, for the drawing alone; null when that is not known.</summary>
+        internal TourParting.Drift? LeavesWith { get; set; }
         /// <summary>True when an arc is no closed orbit: the way between two planets the other methods aim is always one.</summary>
         internal bool FliesAnOpenArc
         {

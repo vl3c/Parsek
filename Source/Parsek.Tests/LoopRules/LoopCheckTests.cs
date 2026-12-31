@@ -169,6 +169,58 @@ namespace Parsek.Tests.LoopRules
             }), "A10", "goes through");
         }
 
+        // catches: a probe called hundreds of metres from the ship it leaves far round the Sun, though both are drawn at one place: the
+        // ship's stored orbit lies 2e-8 rad beside the samples of both, and the launch waits, or leaves laps out, from that moment on.
+        // The other way round, a probe that is drawn 50 m aside has to be found.
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(50.0)]
+        public void AProbeLetGoFarRoundTheSun_IsHeldToWhereItWasRecorded(double aside)
+        {
+            const double Beside = 2e-8;
+            ForgedFlight made = ForgedFlights.Make(world, "kerbin-past-eve-moho");
+            made.PutInStore();
+            Recording ship = made.Committed.First(r => r.OrbitSegments.Any(s => s.bodyName == "Sun"));
+            OrbitSegment coast = ship.OrbitSegments.First(s => s.bodyName == "Sun"), before = coast, after = coast;
+            double parts = 0.5 * (coast.startUT + coast.endUT);
+            Recording probe = ProbeLetGo.Add(world, made, parts, 0.0, ProbeLetGo.Faster(1.0), 2e6, 340.0).Recording;
+            made.Tree.BranchPoints.Last().ParentContinues = true;
+            // The ship is on its orbit when it lets the probe go and on its samples soon after; the probe has samples alone at first.
+            before.endUT = parts + 1.0;
+            after.startUT = parts + 340.0;
+            int at = ship.OrbitSegments.IndexOf(coast);
+            ship.OrbitSegments[at] = before;
+            ship.OrbitSegments.Insert(at + 1, after);
+            TrajectoryMath.BoundaryFrame.BodyRotation sun = ((IStationGeometrySource)world.Bodies).BodyRotationOf("Sun").Value;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(coast, sun.GravParameter, out BallisticExtrapolator.TwoBodyOrbit way));
+            void Sampled(Recording rec, double from)
+            {
+                var frames = new List<TrajectoryPoint>();
+                for (double ut = from; ut <= after.startUT; ut += 1.0)
+                {
+                    way.GetStateAtUT(ut, out Vector3d p, out Vector3d v);
+                    p = new Vector3d(p.x - Beside * p.y, p.y + Beside * p.x, p.z);
+                    Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(p, sun, ut, out double lat, out double lon, out double alt));
+                    frames.Add(new TrajectoryPoint { ut = ut, latitude = lat, longitude = lon, altitude = alt, bodyName = "Sun", rotation = UnityEngine.Quaternion.identity,
+                        velocity = new UnityEngine.Vector3((float)v.x, (float)v.z, (float)v.y) });
+                }
+                rec.TrackSections.Add(new TrackSection { referenceFrame = ReferenceFrame.Absolute, environment = SegmentEnvironment.ExoPropulsive, startUT = from, endUT = after.startUT, frames = frames });
+                rec.TrackSections.Sort((x, y) => x.startUT.CompareTo(y.startUT));
+                rec.Points.AddRange(frames);
+                rec.Points.Sort((x, y) => x.ut.CompareTo(y.ut));
+            }
+            Sampled(ship, before.endUT);
+            Sampled(probe, parts);
+            probe.ExplicitStartUT = parts;
+            LoopFlight f = LoopFlight.FromStore(world, "parts").Loop();
+            Assert.Single(f.Unit.Parted);
+            if (aside > 0.0)
+                f.Planted = (g, live) => f.Committed[g.Member].RecordingId == probe.RecordingId && g.Placed ? Moved(g, g.Pos + new Vector3d(0.0, aside, 0.0)) : g;
+            List<CheckFinding> places = LoopCheck.Run(f, 3).Of("A3").Where(x => x.What.Contains("place to each other")).ToList();
+            Assert.Equal(3, places.Count);
+            Assert.All(places, x => Assert.True(x.Verdict == (aside > 0.0 ? CheckVerdict.Fault : CheckVerdict.Ok), x.Verdict + " " + x.Value + " " + x.Why));
+        }
+
         // The ship is as far from the station as it was, but on the other side of it.
         [Fact]
         public void ADockOnTheWrongSide_IsCaught()
