@@ -142,7 +142,7 @@ Comprehensive redesign of the recording and playback systems. Multi-vessel sessi
 
 **Ghost world presence:** CommNet relay: the antenna-power math only; ghosts relay for real since v0.10.5. Ghost labels. ProtoVessel-based map presence - tracking station entries, orbit lines, navigation targeting, ghost icon click popup (Set Target / Watch / Focus). Harmony guard rails (27 checks across 9 files, 4+ patches). Orbit segment updates on SOI transitions. Tracking station NRE protection.
 
-**Real Spawn Control:** Proximity-based UI for warping to when nearby ghost craft become real vessels. Per-craft warp buttons, sortable columns, countdown display, screen notifications. Countdown column in Recordings Manager.
+**Real Spawn Control:** Proximity-based UI for warping to when nearby ghost craft become real vessels, in Basic and Advanced; it lists every ghost near you and says what Warp needs. Per-craft warp buttons, sortable columns, countdown display, screen notifications. Countdown column in Recordings Manager.
 
 **Per-phase looping:** Chain recordings split at atmosphere/altitude/SOI boundaries. Tree recordings split by optimizer at environment boundaries. Auto loop range trims boring bookends. Debris loop sync via LoopSyncParentIdx.
 

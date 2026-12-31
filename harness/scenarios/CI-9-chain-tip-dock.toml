@@ -28,11 +28,11 @@
 # RE-ARMED FOR THE READY MOVE (design docs/dev/design-realspawn-time-jump-move.md, plan
 # Step 2, todo REALSPAWN-TIME-JUMP-MOVE-PLAYER; spec changed, NOT re-flown). The Warp no
 # longer shifts the tip's ghost: with the Kerbal X in orbit it moves the player's group
-# (the Kerbal X and the 16 m Kerbal X Probe, both inside 250 m / 2 m/s) to the tip's
+# (the Kerbal X and the 16 m Kerbal X Probe, both inside 200 m / 1 m/s) to the tip's
 # RECORDED end state at UT 481.2, holding the group's local offset from the ghost at the
 # click, and the tip spawns on its own recorded orbit. The two jump-shift lines and the
 # jump-shifted collision check are gone; the placement lines replace them, the spawn
-# check pins the tip spawning 100-199 m from the Kerbal X on its recorded orbit
+# check pins the tip spawning 80-99 m from the Kerbal X on its recorded orbit
 # (`orbitGap` under 10 m), and the old shift lines and the freeze are forbidden. The
 # produced save carries no orbit facet (saveparse has none, and the dock absorbs the tip
 # before the save), so the spawn check is the one geometry witness.
@@ -53,7 +53,7 @@
 #                    small docking target (OKTO, Spark, Clamp-O-Tron with a Ready
 #                    ModuleDockingNode; pid 3156176881 and launch guid derived from its id,
 #                    absent from the save) with an engine ignite / shutdown, then a 60 s
-#                    orbit tail on the Kerbal X's OWN orbit led by 2.0e-4 rad (~140 m), to
+#                    orbit tail on the Kerbal X's OWN orbit led by 1.27e-4 rad (~90 m; 2.0e-4 and ~140 m until 2026-12-31), to
 #                    an Orbiting end at UT 481.2. The walker claims its pid via
 #                    BACKGROUND_EVENT (CI-5's production shape), so it is a live chain tip
 #                    beside the active vessel at zero relative speed, and Real Spawn
@@ -75,7 +75,7 @@ id = "CI-9-chain-tip-dock"
 # FLIGHT, the Space Center and the Tracking Station since TC-1. Spec changed, not
 # re-flown.
 tier = "nightly"
-description = "D18 player action, dock with a Real-Spawned chain tip: over eva2-lko-crewed plus the chain-tip-dock preset (a committed tree whose parentless background recording of a small docking target is an orbital ghost chain tip ~140 m ahead of the focused Kerbal X), RealSpawn the tip, start a recording on the Kerbal X, fly mission ci9_tip_dock to rendezvous with and dock to the spawned tip, commit the tree."
+description = "D18 player action, dock with a Real-Spawned chain tip: over eva2-lko-crewed plus the chain-tip-dock preset (a committed tree whose parentless background recording of a small docking target is an orbital ghost chain tip ~90 m ahead of the focused Kerbal X), RealSpawn the tip, start a recording on the Kerbal X, fly mission ci9_tip_dock to rendezvous with and dock to the spawned tip, commit the tree."
 instanceProfile = "stock-minimal"
 tags = ["CI-9", "D18", "chain-interaction", "ghost-chain", "real-spawn", "dock",
         "mechjeb", "injected-recordings", "R10", "runtime-handles", "kerbin", "sandbox"]
@@ -179,7 +179,7 @@ required  = [
   "(?m)listhandles chain index=0 pid=3156176881 links=1 trees=1 treeIds=tree-ctd-carrier-rec tip=ctd-tip-rec$",
   # Act 1: the ghost is a live Real Spawn Control row beside the Kerbal X, the press jumps
   # to the tip's EndUT, and the playback loop spawns the tip with its original pid.
-  "\\[Flight\\] Proximity notification: 'CTD Target' recording #1 distance=1[0-9]{2}m endUT=481\\.2",
+  "\\[Flight\\] Proximity notification: 'CTD Target' recording #1 distance=[89][0-9]m endUT=481\\.2",
   "realspawn pressed rec=ctd-tip-rec index=1 vessel=CTD Target endUT=481\\.2 ",
   "WarpToRecordingEnd: jumping to UT=481\\.2 for 'CTD Target' \\(delta=5[0-9]\\.[0-9]s, mode=placement\\)",
   # Frame F: the Ready gates pass at the click (no burn between the click and the end,
@@ -194,7 +194,7 @@ required  = [
   # The tip spawns on its recorded orbit (design rule 4), beside the Kerbal X where its
   # ghost stood at the click.
   "\\[Ghoster\\] Chain tip spawn: pid=3156176881 vessel=CTD Target preserveIdentity=true",
-  "\\[TimeJump\\] Placement spawn check: ref=ctd-tip-rec pid=3156176881 ut=48[1-9]\\.[0-9]{2} toActive=1[0-9]{2}\\.[0-9]m expected=1[0-9]{2}\\.[0-9]m drift=[0-9]{1,2}\\.[0-9]m orbitGap=[0-9]\\.[0-9]m spawnedBeforePlacement=false toActiveOrbit=1[0-9]{2}\\.[0-9]m",
+  "\\[TimeJump\\] Placement spawn check: ref=ctd-tip-rec pid=3156176881 ut=48[1-9]\\.[0-9]{2} toActive=[89][0-9]\\.[0-9]m expected=[89][0-9]\\.[0-9]m drift=[0-9]{1,2}\\.[0-9]m orbitGap=[0-9]\\.[0-9]m spawnedBeforePlacement=false toActiveOrbit=[89][0-9]\\.[0-9]m",
   "realspawn complete rec=ctd-tip-rec pid=3156176881 vessel=CTD Target ",
   "\\[Flight\\] StartRecording succeeded: pid=3620499050, tree=True",
   # Act 2: a docking-port couple onto the spawned tip. The Kerbal X survives as the merged

@@ -3,6 +3,17 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-31, Real Spawn Control beside any ghost (owner, 3.1, 3.9, todo
+WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION). The main window draws the `Real Spawn Control (N)` button only while a
+ghost is within 200 m at up to 20 m/s, in Basic mode too, and never greyed; with no ghost near there
+is no button. The window lists every such ghost, a ship that later flights still use included, and one
+that never becomes real with the new word `Never`; a new word `Too far` covers 100 to 200 m, and `Later` a ship that comes back only
+after another ship's flight reaches it. A player on the ground beside a ship that leaves has a greyed `Warp`
+with its reason. A line
+above the table says what a Warp needs (100 m, 1 m/s; before 250 m and 2 m/s), and every row with a
+greyed `Warp` has its reason in a grey line under it. `Settings > Advanced` no longer names the window. No new
+window.
+
 SURFACE CHANGE 2026-12-30, ships a Warp to Spawn will lose (3.12, the Tracking Station's `Ghost` popup, todo
 DESIGN-REVIEW-2026-12-23): wording only. When the press will jump and lose another ship, the text
 above the button gets one more line, `Lost on the way: Probe 3 (hits Mun)`: two ships by name, a crew
@@ -243,7 +254,7 @@ control, window or column.
 SURFACE CHANGE 2026-12-23, looped replays (owner, todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN): the
 Tracking Station ghost popup's `Warp to Spawn` is greyed on a looped mission's, supply route's or
 looped recording's replay, and its line reads `Recording: looped replay`; Real Spawn Control does not
-list one. No window, dialog, overlay, message or control joins.
+list one (since 2026-12-31 it does, as `Never` with the reason). No window, dialog, overlay, message or control joins.
 
 SURFACE CHANGE 2026-12-23, the countdown of a loop with no launch window (todo
 DESIGN-REVIEW-2026-12-23, S9-G6): the mission row's `Next launch T-` countdown now also shows for a
@@ -1139,7 +1150,7 @@ the rest.
 
 | launcher | hover | gate | action |
 |---|---|---|---|
-| `Real Spawn Control ({N})` | `Turn a recorded craft passing nearby into a real vessel.` | `InFlight && IsVisible(MainButtonSpawnControl)` | toggles the Real Spawn Control window; greyed when `NearbySpawnCandidates.Count == 0`, reason `No recorded craft is passing nearby` carried by `DisabledHoverEcho`; followed by its own gap |
+| `Real Spawn Control ({N})` | `Warp to when a craft near you becomes a real vessel.` | `InFlight && IsVisible(MainButtonSpawnControl) && NearbySpawnCandidates.Count > 0` | toggles the Real Spawn Control window; never greyed, not drawn while no ghost is near; followed by its own gap |
 | `Timeline` | `Every recorded flight and career event on one clock.` | `IsVisible(MainButtonTimeline)` | toggles the Timeline |
 | `Missions` | `Your missions, and the recordings they are built from.` | `IsVisible(MainButtonRecordings)` | `ToggleRecordingsWindow()` |
 | `Logistics` | `Supply routes that repeat a delivery you already flew.`; while the button is red `A supply route cannot deliver. Open to see which one.` (`LogisticsButtonState.Tooltip`, the same value as the tint) | `IsVisible(MainButtonLogistics)` | toggles the Logistics window; tinted red when `LogisticsButtonState.AnyRouteHardBroken` or `RouteLostEnd.Any`, else cyan while a Supply Route candidate banner is pending (broken outranks the hint) |
@@ -1153,14 +1164,13 @@ Logistics > Hidden missions.`; dismisses the candidate). A prompt dismissed else
 a Layout pass only, so Layout and Repaint draw the same controls.
 
 Basic vs Advanced: every launcher reads the frame-latched mode through its `UiSurface` key.
-Basic drops `Real Spawn Control`, so both modes draw five buttons at the Space Center
-(`Timeline`, `Missions`, `Logistics`, `Kerbals`, `Settings`), and in flight Advanced draws six
-and Basic five. Each separator lives inside the block it separates, so a hidden button never
+Both modes draw the same buttons: five (`Timeline`, `Missions`, `Logistics`, `Kerbals`,
+`Settings`), and in flight near a ghost `Real Spawn Control` above them. Each separator lives inside the block it separates, so a hidden button never
 leaves a double gap.
 
 Pictures: `ksc-main-basic` / `ksc-main-advanced` (GUI-1, `2026-10-01_1221`),
 `bd-main-basic` / `bd-main-advanced` (GUI-4). No picture: the Supply Route candidate banner,
-either Logistics tint, an enabled `Real Spawn Control`, a populated tooltip strip.
+either Logistics tint, a populated tooltip strip.
 
 ### 3.2 Parsek - Missions (chrome, Missions tab, Recordings tab)
 
@@ -2121,7 +2131,7 @@ Without an active game it draws `Settings unavailable (no active game).` and `Cl
 
 | # | section | gate | controls |
 |---|---|---|---|
-| 1 | Interface | always | `Basic` / `Advanced` pressed toggles of one fixed equal width (`SettingsWindowPresentation.OptionCellWidth`; `Advanced` hover `Adds loops, the Recordings tab (ghosts on/off) and Real Spawn Control.`) plus the hint `Basic hides power-user windows. Advanced is the full UI.`; neither option is ever greyed |
+| 1 | Interface | always | `Basic` / `Advanced` pressed toggles of one fixed equal width (`SettingsWindowPresentation.OptionCellWidth`; `Advanced` hover `Adds loops and the Recordings tab (ghosts on/off).`) plus the hint `Basic hides power-user windows. Advanced is the full UI.`; neither option is ever greyed |
 | 2 | Ghosts | always | `Ghost audio` label (85 px), a 0..1 slider and a 35 px percent label |
 | 3 | Looping | `SettingsSectionLooping` | `Auto-launch every` label, a 45 px value field, a 40 px unit button |
 | 4 | Recorder Sample Density | `SettingsSectionSampleDensity` | `Low` / `Medium` / `High` pressed toggles of one fixed equal width, plus a summary label |
@@ -2151,10 +2161,13 @@ null-settings fallback, a greyed `Basic`, a mid-edit auto-launch field.
 
 ### 3.9 Real Spawn Control
 
-Purpose: turn a recorded craft passing nearby into a real vessel. FLIGHT only, Basic-hidden
-(`MainButtonSpawnControl`). Title `Parsek - Real Spawn Control`; first opened 750 wide and as
-tall as its rows need (`SpawnControlPresentation.FirstOpenHeight`: 158 px of chrome plus 33 px
-a row, so 191 for one row, floored at the 150 minimum and capped at 400), minimum 350 x 150.
+Purpose: warp to the moment a craft near the player becomes real, and still be beside it ("Warp to
+Real"; rules: flight recorder design 14.6). FLIGHT only, both modes. Title `Parsek - Real Spawn Control`; first opened 750 wide and as
+tall as its rows need (`SpawnControlPresentation.FirstOpenHeight`: 184 px of chrome plus 57 px
+a row, so 241 for one row, capped at 400), minimum 350 x 150.
+
+Above the table one line says what a Warp needs (`SpawnControlPresentation.ConditionsText`): `To warp to a
+craft's spawn, come within 100 m of it and slow to under 1 m/s relative to it.`
 
 Columns (`UI/SpawnControlUI.cs`, header `DrawSpawnColumnHeader`): `Craft` expand, `Dist` 60
 (`129 m`), `Speed` 70 (`0.1 m/s`, `-` before a second sample), `Spawns` 90 (the house
@@ -2163,28 +2176,33 @@ with the time, e.g. `Y1, D06, 14:05`), `Status` 70 (one word, its reason on hove
 `Actions` 100 (one `Warp` button). Five headers sort, each on its own key: `Craft`, `Dist`,
 `Speed`, `Spawns` and `Status`; `Spawn date` shows the same moment as `Spawns` and is a plain
 header, and so is `Actions`. The default sort is `Dist` ascending; `Status` sorts the warpable
-rows first (Ready, Leaves, Too fast, Leaving, Passed) and soonest first within one word. ONE
+rows first (Ready, Leaves, Too fast, Leaving, Passed, Too far, Never) and soonest first within one word. ONE
 dark body box holds the pinned header row and the scroll view of rows
 (`DrawSpawnCandidateTable`), and the row labels use the shared table cell style
 (`ParsekUI.GetTableCellStyle`). The row model is one `NearbySpawnCandidate` wrapped by the pure
 `SpawnCandidateRowPresentation` (`UI/SpawnControlPresentation.cs`, `BuildRowPresentation`).
 
 Both time cells show the moment the row's `Warp` acts on (`SelectiveSpawnUI.EffectiveWarpUT`):
-the spawn for a craft that stays, the departure for a craft that leaves its orbit first. The
+the moment it becomes real for a craft that stays (for a station that later flights use, the end of
+the last of them), the departure for a craft that leaves its orbit first, `-` for one that never becomes
+real. The
 `Spawns` sort and `Warp to Next Spawn` read the same value, so a row sorts where its button goes.
 
 Status words (`SpawnCandidateStatus`), in priority order, with the hover each carries:
 
 | word | colour | Warp | hover |
 |---|---|---|---|
-| `Too fast` | plain | greyed | `Spawns only below 2 m/s relative speed; it is passing at 8.1 m/s` |
+| `Never` | plain | greyed | why it never becomes real (`NeverRealReasonText`), e.g. `It is recovered later, so it never becomes real` or `A replay of a looped mission or supply route never becomes real` |
+| `Too far` | plain | greyed | `Warp needs you within 100 m; it is 140 m away` |
+| `Too fast` | plain | greyed | `Warp needs less than 1 m/s relative speed; it is passing at 8.1 m/s` |
 | `Leaves` | countdown amber | live | `Leaves this orbit on <date> for Mun; it does not spawn here`; the Warp hover is `Warps to just before <craft> leaves orbit on <date>; it does not spawn here.` |
 | `Leaving` | orange | greyed | `Leaving this orbit now for Mun; it does not spawn here` |
-| `Ready` | green | live | `Close and slow enough to spawn; it is due to spawn here on <date>`; the Warp hover is `Warps to <date>, when <craft> is due to spawn here.` |
+| `Ready` | green | live | `Close and slow enough to warp; it becomes real on <date>`; the Warp hover is `Warps to <date>, when <craft> becomes real.` |
 | `Passed` | plain | greyed | `Its spawn time, <date>, has passed` |
 
-A greyed `Warp` carries its row's Status reason through `DisabledHoverEcho`. A `Ready` Warp
-can still end without a vessel: the list hides every refusal it can see ahead of time
+A greyed `Warp` carries its row's reason (the Status reason, or the refused move of a `Ready` or
+`Leaves` row) through `DisabledHoverEcho`, and the same words stand in a grey line under the row. A
+`Ready` Warp can still end without a vessel: a refusal seen ahead of time makes the row `Never`
 (`GhostPlaybackLogic.IsNearbySpawnCandidateEligible`, which includes a latched terminal-orbit
 refusal and an exhausted load), and a refusal found only at spawn time is told once, after the
 Warp, by `SpawnWarpOutcomeWatch` (`<craft> did not spawn: <reason>.` or `<craft> has not
@@ -2196,18 +2214,17 @@ destination is words, never a raw value (`SelectiveSpawnUI.FormatDepartureDestin
 terminal is decided before any orbit comparison, and its body is the one the flight ended on
 (`SelectiveSpawnUI.TerminalSurfaceBody`: terminal position, endpoint body, last point).
 
-Which craft are listed: a ghost inside the spawn radius `ParsekFlight.NearbySpawnRadius`
-(250 m) and under `MaxListRelativeSpeed` (50 m/s) (`SelectiveSpawnUI.IsListedCandidate`). A
-ghost farther than 250 m cannot be spawned from here, so it is not listed at all; a listed
-ghost faster than `MaxRelativeSpeed` (2 m/s) stays as a greyed `Too fast` row, because closing
-the speed is what fixes it. The proximity scan samples speed out to `NearbySpawnTrackRadius`
-(1000 m), so a ghost that closes inside 250 m is listed with its speed already known; the scan's
-verbose summary counts the ghosts it hid by distance (`hidden beyond spawn radius 250m`). The
-main window's `Real Spawn Control (N)` counts the same list.
+Which craft are listed: every ship's ghost drawn within `ParsekFlight.NearbySpawnRadius` (200 m) and at
+most `MaxListRelativeSpeed` (20 m/s) from the player (`SelectiveSpawnUI.IsListedCandidate`), stand-ins of
+waiting ships and further copies of a loop included, debris left out. A `Warp` needs `SpawnWarpRadius` (100 m)
+and `MaxRelativeSpeed` (1 m/s). The proximity scan samples speed out to `NearbySpawnTrackRadius` (1000 m), so a
+ghost that closes in is listed with its speed already known. Each row's outcome is one verbose line when it
+changes (`Nearby ghost: ...`: the drawn recording, the one that spawns, or the reason). The main window's
+`Real Spawn Control (N)` counts the same list.
 
 Footer: the single-line tooltip echo strip, then `Warp to Next Spawn` (expands; greyed when no
-listed craft can be warped to, with the hover `No craft here can be warped to right now; hover its
-Warp button for why.`, or the camera drone's reason; else its hover, `Warps to when <craft> is due to spawn here, in 56s.` or
+listed craft can be warped to, with the hover `No craft here can be warped to right now; its row says
+why.`, or the camera drone's reason; else its hover, `Warps to when <craft> becomes real, in 56s.` or
 `Warps to just before <craft> leaves orbit in 2m 0s; it does not spawn here.`, is handed to
 the strip explicitly, because the button draws below it; a jump that loses other ships names them in
 this hover and in a row's Warp hover, SURFACE CHANGE 2026-12-30) and `Close` (132 px), the resize
@@ -2219,7 +2236,7 @@ table shape (headers over one grey `No nearby craft to spawn.` row) is therefore
 (todo `GUI-STATE-COVERAGE-RESIDUE-2026-09-21`).
 
 Pictures: `rsc-spawncontrol-before-warp` (RSC-1, one `Ready` row at the first-open size). GUI-6's
-host lists no row (its rover is outside 250 m), and that lane asserts the window's self-close.
+host lists no row (it runs under a watch), and that lane asserts the window's self-close.
 
 ### 3.10 Gloops Flight Recorder
 
@@ -2496,7 +2513,7 @@ One has left (107, 2026-12-29): the dock line of a looped mission (`ParsekPlayba
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Route station hold | 2 (`Missions/StationLoopCancel.cs`: `ObserveRouteHold` 2) | `Supply route <route> paused: ...` / `resumed: ...` for a loop route held because its station left the recorded orbit, naming the cause, how far off the station or base is (`57 km off, the ship can follow it up to 13 km; recorded orbit 101.9 x 97.6 km`, `2.6 m/s off`, `340 m away`; 2026-12-29, how far the ship can follow it 2026-12-30) and the fix; one per transition, at most one per route every 10 s (a transition inside it is not posted, then or later), none on the first tick after a load or a pause (2026-12-12). A looped mission posts none (2026-12-24) |
 | Recordings table | 4 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09), the refused Stash's with its button (2026-12-26) |
-| Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
+| Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast says the same in both modes since 2026-12-31, when Basic got the window; the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
 | Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why) and the outcome of the teleport replayed after the entry reload |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
@@ -2542,7 +2559,7 @@ frame can never disagree about the control count. Every draw site reads
 
 | key | declared | Basic | enforcement | what Basic actually hides |
 |---|---|---|---|---|
-| `MainButtonSpawnControl` | `UiComplexityMode.cs` | HIDE | `ParsekUI.DrawWindow`, `ParsekUI.IsSpawnControlReachable` | the launcher, and the proximity toast's call to action |
+| `MainButtonSpawnControl` | `UiComplexityMode.cs` | KEEP (HIDE until 2026-12-31) | `ParsekUI.DrawWindow` | nothing |
 | `MainButtonTimeline` | `UiComplexityMode.cs` | KEEP | `ParsekUI.DrawWindow` | nothing |
 | `MainButtonRecordings` | `UiComplexityMode.cs` | KEEP | `ParsekUI.DrawWindow` | nothing (the `Missions` launcher) |
 | `MainButtonLogistics` | `UiComplexityMode.cs` | KEEP | `LogisticsWindowUI.DrawMainWindowSection` (drawn in `ParsekUI.DrawWindow`) | nothing |
@@ -2561,8 +2578,8 @@ and the `SettingsSectionLooping` gate is read twice in `SettingsWindowUI.DrawSet
 (the section and its click-away commit). `UiSurfaceVisibility.HiddenSurfaces` feeds only the
 mode-change log line (`ParsekUI.FormatHiddenSurfaces`) and is the subject of a doc comment at
 `ParsekUI.cs:471` explaining why the real close set is the hand-written
-`BuildGatedWindowCloseSet`. That set has three targets (GroupPicker left with the group
-picker, 2026-12-09) - SpawnControl,
+`BuildGatedWindowCloseSet`. That set has two targets (GroupPicker left with the group
+picker, 2026-12-09, SpawnControl when Basic got it, 2026-12-31) -
 TestRunner (maps to no `UiSurface`; its launcher lives in the hidden Diagnostics section)
 and LogisticsLinkPicker (its opener is the
 Advanced-only Link control; no lock) - and deliberately omits the Missions, Mission Log, Route
@@ -3059,7 +3076,7 @@ These need only a different `saveTemplate` and the existing `open` / `rect` / `t
 | Career Science-mode and Sandbox-mode banners and empty states | `fresh-science`, `fresh-sandbox` | none; the science lane alone buys four otherwise-dark code paths | Since 2026-09-24 the Career launcher is Career-only, so the Science form is unreachable and GUI-8 dropped its `fs-career-milestones-science-advanced` capture; its `fs-main-advanced` is the Science main window WITHOUT the launcher. GUI-6 `play-career-contracts-sandbox-flight-advanced` still photographs the seam-opened Sandbox banner in flight. A sandbox banner at the KSC is unclaimed |
 | Timeline `R` greyed | any recorded fixture | capture with a pending tree, or delete one `RewindPoints/<id>.sfs` from the staged save | UNCLAIMED. Wants a STAGED save edit (delete one `RewindPoints/<id>.sfs`), which no lane does today - the harness stages a fixture verbatim |
 | Timeline `FF` and the countdown time label | an `injectedRecordings` preset whose recording `StartUT` is ahead of the save UT | one capture buys both | UNCLAIMED. Wants a preset whose recording `StartUT` is ahead of the save clock; `part-showcase` starts at UT 50 and GUI-6 jumps PAST it to 55, so its Timeline is behind rather than ahead |
-| Real Spawn Control (a GUI-3 flight lane) | `bdock-recorded` / `bdock-station-craft` / `bdock-station-pad` - anything with a recorded craft inside 250 m at under 2 m/s | `op=open window=spawncontrol` now returns OK; then `op=rect` + capture + dump. Closes `GUI-CENSUS-SPAWN-CONTROL-NEEDS-A-CANDIDATE-HOST` | PAID by RSC-1 `rsc-spawncontrol-before-warp` (the `spawn-control-target` preset: one probe 129 m from the pad, a `Ready` row at the first-open size). GUI-6 `play-spawncontrol-advanced` paid it first on LT-5's showcase host, whose only nearby ghost is a rover about 450 m out; since the Model 1 redesign hides craft beyond the 250 m spawn radius, GUI-6 asserts the window's self-close there instead |
+| Real Spawn Control (a GUI-3 flight lane) | `bdock-recorded` / `bdock-station-craft` / `bdock-station-pad` - anything with a recorded craft inside 200 m at under 20 m/s | `op=open window=spawncontrol` now returns OK; then `op=rect` + capture + dump. Closes `GUI-CENSUS-SPAWN-CONTROL-NEEDS-A-CANDIDATE-HOST` | PAID by RSC-1 `rsc-spawncontrol-before-warp` (the `spawn-control-target` preset: one probe about 90 m from the pad, a `Ready` row at the first-open size). GUI-6 `play-spawncontrol-advanced` paid it first on LT-5's showcase host, whose only nearby ghost is a rover about 450 m out; since the Model 1 redesign hides craft beyond the 250 m spawn radius, GUI-6 asserts the window's self-close there instead |
 | In-world ghost labels, flight status non-`Idle`, `Active Ghosts > 0` | `mun-landing-recorded` / `b2-lko-craft` / `b1-pad-craft` | PNG only for the labels; the status block needs `StartRecording` before the dump | TWO OF THREE PAID, the third refuted. GUI-6 `play-main-ghosts-advanced` shows `Active Ghosts: 156` (and 243 in the later captures of the same run), and GUI-7 `b1-main-recording-advanced` / `b1-main-ready-advanced` show `State: RECORDING` + `Recorded Points: 1` + `Duration: 0.0s` and `State: Ready (has recording)` (`PREVIEWING` needs the still-RESERVED `StopPlayback`). The status block itself was removed on 2026-09-22 (section 3.1), so these are historical captures. THE IN-WORLD LABELS DID NOT DRAW: no `SpawnWarningUI` producer fired on either flight lane (zero `spawn abandoned` / `spawn blocked` / `chain terminated` lines), and no root-level label other than the watch overlay's two appears in any of the 20 flight dumps. That surface is never drawn (3.13), so it can have no picture |
 | Tracking Station scene (markers, the ghost popup) | any `*-recorded` fixture | `LoadGame` with `scene=TRACKSTATION` then capture; no `UiAction` is possible there, so the driver needs a branch that skips the `op=rect` it currently sequences before every label | UNCLAIMED AND BLOCKED. `ParsekTrackingStation.OnGUI` draws MARKERS ONLY and hosts no Parsek window, so every `UiAction` there answers `REJECTED ui-host-unavailable` - a TS lane could take a full-screen PNG and could not even open `main` to make the surface visible. The driver branch this row asks for is necessary and not sufficient |
 
@@ -3088,7 +3105,7 @@ actually bought, against what this table predicted:
 
 | op | first consumer | reading |
 |---|---|---|
-| `pointer` | GUI-7 `b1-main-disabledecho-spawncontrol-advanced` (no hover painted) and `b1-main-tooltip-timeline-advanced` (no hover painted); GUI-3 and GUI-5 take one main-window tooltip each (no hover painted) | MEASURED 2026-09-11: THE CURSOR LANDS AND THE HOVER DOES NOT PAINT. The addressing half is proven on all four captures - `op=find` resolved each control by text and `op=pointer` read its own move back within 1 px (`centre=133,109` -> `at=133,110`; `133,169` -> `133,170`; `133,161` -> `133,162`; `133,196` -> `133,197`) - and the painting half produced nothing: every hover dump's `roots` tree hashes IDENTICAL to its non-hover sibling, the `TooltipEchoBox` strip node is the same EMPTY label, and the PNG region covering the whole main window is pixel-identical. So NEITHER echo has a useful picture, and `DisabledHoverEcho`'s reason is unpainted for the same one cause rather than a second. THE CAUSE IS OPEN and the obvious guess is already in tension with the bytes: an unfocused game would not update `Input.mousePosition` at all by the op's own contract (`TestCommandUiPointer.cs:52-56`), and every move read back. What the evidence supports is POSITION vs EVENT - `SetCursorPos` warps the cursor without injecting input, Unity's frame sample follows a warp and the window's mouse EVENT stream does not, and IMGUI hover is computed while the event pump runs. The candidate fixes (an opt-in `focus=true` calling `SetForegroundWindow`, or a `SendInput` relative move that produces a real `WM_MOUSEMOVE`) both need a flight and both reach further outside the process; the second is the one the reasoning favours. Filed as GUI-CENSUS-POINTER-LANDS-BUT-HOVER-DOES-NOT-PAINT. **BOTH CANDIDATES FLEW ON 2026-09-15 AND BOTH ARE REFUTED - the finding now has a positive cause instead of two guesses.** `op=pointer` gained exactly those two opt-in flags (`focus=true`, a foreground ladder of already / plain `SetForegroundWindow` / documented `AttachThreadInput` retry; `nudge=true`, one relative `SendInput` (+1,0)/(-1,0) pair) plus five reported keys after `via=` (`focus= nudge= fgOutcome= fg= tooltip=`), both defaulting false, and GUI-7 flies both on both hover moves (run `2026-09-15_1539`, PASS on attempt 1, 63 s, 17 harvested files, same pinned DLL hash). EVERY MECHANISM CONFIRMED APPLIED AND THE HOVER STILL DID NOT PAINT: `fgOutcome=attached` on the first move (plain `SetForegroundWindow` refused, the `AttachThreadInput` retry took it) and `fgOutcome=already` on the second, `fg=true` after both, the relative pair accepted on both (`nudge=true sent a relative (+1,0)/(-1,0) SendInput pair`), and both answers read `tooltip=-`. THE DISCRIMINATOR the finding asked for is a new one-shot Verbose probe inside a Parsek `OnGUI` Repaint (`TooltipEchoStripLatch.SampleMousePositionProbe`, armed by every `op=pointer` and re-armed after the read-back lands): `Event.current.mousePosition` reads `eventLocal=-8.0,-8.0` -> `eventScreen=0.0,0.0` on EVERY probe of the flight, while `Input.mousePosition` in the SAME pass tracks the commanded point exactly (`input=133.0,558.0` -> `inputGuiY=162.0` against `133,161`; `input=133.0,523.0` -> `inputGuiY=197.0` against `133,196`). So the POLLED position follows a warped cursor and the position IMGUI computes its hit test from never moves - it stays pinned at the screen origin, outside every control. Mechanically confirmed twice on that run's own artefacts: the `roots` tree of `b1-main-tooltip-timeline-advanced.gui.json` and of `b1-main-disabledecho-spawncontrol-advanced.gui.json` both hash IDENTICAL to `b1-main-idle-advanced.gui.json` (sha256 of the canonicalised subtree, first 16 hex `dbf76cbc604a04a1` for all three), and a per-pixel comparison of the main-window region (8,8)-(258,708) against the idle capture differs ONLY at y >= 445 (2443 and 1703 pixels of 175000), which is the live flight status block BELOW both hovered rects - the hovered buttons themselves (`rect=18,150,230,21` for `Real Spawn Control (0)`, `rect=18,185,230,21` for `Timeline`) and the tooltip strip are pixel-identical, so there is no button highlight and no strip text. An earlier run `2026-09-15_1520` was PARSEK-FAIL on exactly the two `required` contracts that pinned a NON-EMPTY strip; those were removed as unsatisfiable and replaced by contracts pinning what the flags DID plus the probe measurement, which is what the amended lane passes on. THE FLAGS STAY IN as measured: the answer reports what they did, so the next candidate is compared against this reading rather than against a guess. A SECOND, NOT-AUTOMATION-ONLY piece of observability came with them: `TooltipEchoStripLatch` logs one `[Parsek][INFO][UI] tooltip echo strip text=<text> len= frame= distinct=` line per DISTINCT strip text, capped at 200 distinct texts per session with one line saying so - and ZERO such lines appeared in this flight, which is itself the reading. WHAT IT DID BUY: a HARNESS FIX - `validate_ui_action_step` parsed `x=` / `y=` as literals, so the documented `${stepN.cx}` chain (the whole reason `op=find` reports a centre) failed pre-launch validation and no census could hover anything. Fixed with `hlib.is_handle_ref`, pinned by `test_a_runtime_handle_is_a_legal_pointer_or_rect_coordinate` |
+| `pointer` | GUI-7 `b1-main-disabledecho-spawncontrol-advanced` (no hover painted; removed 2026-12-31 with the greyed button) and `b1-main-tooltip-timeline-advanced` (no hover painted); GUI-3 and GUI-5 take one main-window tooltip each (no hover painted) | MEASURED 2026-09-11: THE CURSOR LANDS AND THE HOVER DOES NOT PAINT. The addressing half is proven on all four captures - `op=find` resolved each control by text and `op=pointer` read its own move back within 1 px (`centre=133,109` -> `at=133,110`; `133,169` -> `133,170`; `133,161` -> `133,162`; `133,196` -> `133,197`) - and the painting half produced nothing: every hover dump's `roots` tree hashes IDENTICAL to its non-hover sibling, the `TooltipEchoBox` strip node is the same EMPTY label, and the PNG region covering the whole main window is pixel-identical. So NEITHER echo has a useful picture, and `DisabledHoverEcho`'s reason is unpainted for the same one cause rather than a second. THE CAUSE IS OPEN and the obvious guess is already in tension with the bytes: an unfocused game would not update `Input.mousePosition` at all by the op's own contract (`TestCommandUiPointer.cs:52-56`), and every move read back. What the evidence supports is POSITION vs EVENT - `SetCursorPos` warps the cursor without injecting input, Unity's frame sample follows a warp and the window's mouse EVENT stream does not, and IMGUI hover is computed while the event pump runs. The candidate fixes (an opt-in `focus=true` calling `SetForegroundWindow`, or a `SendInput` relative move that produces a real `WM_MOUSEMOVE`) both need a flight and both reach further outside the process; the second is the one the reasoning favours. Filed as GUI-CENSUS-POINTER-LANDS-BUT-HOVER-DOES-NOT-PAINT. **BOTH CANDIDATES FLEW ON 2026-09-15 AND BOTH ARE REFUTED - the finding now has a positive cause instead of two guesses.** `op=pointer` gained exactly those two opt-in flags (`focus=true`, a foreground ladder of already / plain `SetForegroundWindow` / documented `AttachThreadInput` retry; `nudge=true`, one relative `SendInput` (+1,0)/(-1,0) pair) plus five reported keys after `via=` (`focus= nudge= fgOutcome= fg= tooltip=`), both defaulting false, and GUI-7 flies both on both hover moves (run `2026-09-15_1539`, PASS on attempt 1, 63 s, 17 harvested files, same pinned DLL hash). EVERY MECHANISM CONFIRMED APPLIED AND THE HOVER STILL DID NOT PAINT: `fgOutcome=attached` on the first move (plain `SetForegroundWindow` refused, the `AttachThreadInput` retry took it) and `fgOutcome=already` on the second, `fg=true` after both, the relative pair accepted on both (`nudge=true sent a relative (+1,0)/(-1,0) SendInput pair`), and both answers read `tooltip=-`. THE DISCRIMINATOR the finding asked for is a new one-shot Verbose probe inside a Parsek `OnGUI` Repaint (`TooltipEchoStripLatch.SampleMousePositionProbe`, armed by every `op=pointer` and re-armed after the read-back lands): `Event.current.mousePosition` reads `eventLocal=-8.0,-8.0` -> `eventScreen=0.0,0.0` on EVERY probe of the flight, while `Input.mousePosition` in the SAME pass tracks the commanded point exactly (`input=133.0,558.0` -> `inputGuiY=162.0` against `133,161`; `input=133.0,523.0` -> `inputGuiY=197.0` against `133,196`). So the POLLED position follows a warped cursor and the position IMGUI computes its hit test from never moves - it stays pinned at the screen origin, outside every control. Mechanically confirmed twice on that run's own artefacts: the `roots` tree of `b1-main-tooltip-timeline-advanced.gui.json` and of `b1-main-disabledecho-spawncontrol-advanced.gui.json` both hash IDENTICAL to `b1-main-idle-advanced.gui.json` (sha256 of the canonicalised subtree, first 16 hex `dbf76cbc604a04a1` for all three), and a per-pixel comparison of the main-window region (8,8)-(258,708) against the idle capture differs ONLY at y >= 445 (2443 and 1703 pixels of 175000), which is the live flight status block BELOW both hovered rects - the hovered buttons themselves (`rect=18,150,230,21` for `Real Spawn Control (0)`, `rect=18,185,230,21` for `Timeline`) and the tooltip strip are pixel-identical, so there is no button highlight and no strip text. An earlier run `2026-09-15_1520` was PARSEK-FAIL on exactly the two `required` contracts that pinned a NON-EMPTY strip; those were removed as unsatisfiable and replaced by contracts pinning what the flags DID plus the probe measurement, which is what the amended lane passes on. THE FLAGS STAY IN as measured: the answer reports what they did, so the next candidate is compared against this reading rather than against a guess. A SECOND, NOT-AUTOMATION-ONLY piece of observability came with them: `TooltipEchoStripLatch` logs one `[Parsek][INFO][UI] tooltip echo strip text=<text> len= frame= distinct=` line per DISTINCT strip text, capped at 200 distinct texts per session with one line saying so - and ZERO such lines appeared in this flight, which is itself the reading. WHAT IT DID BUY: a HARNESS FIX - `validate_ui_action_step` parsed `x=` / `y=` as literals, so the documented `${stepN.cx}` chain (the whole reason `op=find` reports a centre) failed pre-launch validation and no census could hover anything. Fixed with `hlib.is_handle_ref`, pinned by `test_a_runtime_handle_is_a_legal_pointer_or_rect_coordinate` |
 | `find` | every `pointer` step above | CONFIRMED, and it is the half of the pair that worked. The match LADDER is what makes a spec readable: `text=Real Spawn Control` missed the exact rung and PREFIX-matched the live `Real Spawn Control (0)` (`match=prefix matches=1 searched=13`), so a spec never has to guess the count a label carries; the three exact matches read `matches=1 searched=8` / `8` / `13`. GUI-7 pins `match=prefix` so that stays true |
 | `expand` | GUI-3 `ib-logistics-expanded-advanced` and `ib-missions-missions-expanded-advanced`; GUI-4 adds the `key=none` mirror | CONFIRMED with numbers. `key=all` is the affordance that buys the pictures, exactly as predicted: one step over the Logistics window answered `changed=5 expanded=5 total=5` and one over the Missions window `changed=29 expanded=52 total=52` on GUI-3 (`changed=13 expanded=22 total=22` on GUI-4, mirrored by `key=none` -> `changed=22 expanded=0 total=22`). The dumps behind them are 190 and 767 nodes against 121 and 371 collapsed (GUI-4's Missions pair is 402 against 212, and its Recordings pair 513 against 111). The payload's `changed=` is what separates "already open" from "opened by this step" when the two look alike |
 | `target` | GUI-3 `ib-structure-route-advanced` / `ib-structure-mission-advanced`; GUI-4 `bd-structure-mission-advanced` | CONFIRMED and closes GUI-CENSUS-STRUCTURE-WINDOW-HAS-NO-DRIVEABLE-TARGET for the KSC half: the echoes read `steps=4` / `steps=38` / `steps=31` and each window is titled after its subject (`Parsek - Route: KSC -> Mun`, `Parsek - Duna Supply 1`, `Parsek - Kerbal X #2`) instead of "Nothing to show.". NARROWER THAN THIS ROW PROPOSED: it shipped with the two Structure openers only, so `ShowWipeRecordingsConfirmation` and the setter family (`showExpandedStats`, `TimeRangeFilterState`, `showCustomRange`, `sortColumn`, `foldedKerbals`) are still unreachable and every surface this row attributed to them is still dark |
@@ -3179,7 +3196,7 @@ instance and a 1920x1080 player screen. "First-open" rects are seeded only when
 | Mission Profile | 480 x 160 (`MissionProfileWindowUI.MinWindowWidth` / `MinWindowHeight`) | 1160 x 640, cut to the screen | yes | yes | yes |
 | Route Trim | 684 x 240 (`RouteTrimWindowUI.MinWindowWidth` / `MinWindowHeight`) | 980 x 400, cut to the screen | yes | yes | yes |
 | Settings | none | 280 x 600 (the 600 is replaced by a height fit on first open and on every mode change) | NO handle; height is fixed between fits | yes | yes |
-| Real Spawn Control | 350 x 150 (`SpawnControlUI.MinWindowWidth` / `MinWindowHeight`) | 750 x rows (`SpawnControlPresentation.FirstOpenHeight`, 191 for one row) | yes | yes | yes |
+| Real Spawn Control | 350 x 150 (`SpawnControlUI.MinWindowWidth` / `MinWindowHeight`) | 750 x rows (`SpawnControlPresentation.FirstOpenHeight`, 241 for one row) | yes | yes | yes |
 | Test Runner (Settings) | 320 x 600 (`TestRunnerUI.MinWindowWidth` / `MinWindowHeight`) | 440 x 600 | yes | yes, 600 of 720 | yes |
 | Test Runner (global) | 320 x 600 (`TestRunnerShortcut.MinWindowWidth` / `MinWindowHeight`) | 440 x 600 at a FIXED screen position (20, 60), not anchored to the main window | yes | yes | yes. GUI-12 commands it to 620x700 through `op=rect window=testrunnerglobal`, the same rect as its twin, so the two are comparable at a glance |
 | Logistics link picker | 260 x 200 (`LogisticsWindowUI.LinkPickerMinW` / `LinkPickerMinH`) | 360 x 320 (`LinkPickerDefaultW` / `LinkPickerDefaultH`), next to the click or centred over the Logistics window, clamped on screen (`PickerWindowLayout.PlaceOnOpen`) | yes | yes | yes |

@@ -6,8 +6,8 @@ tier = "nightly"
 # is a READING run. Every regex below matches a literal found in C# source (file:line cited
 # where the line is not one the sibling MINE lanes already pin).
 #
-# HOST: `miner-rover-watched` (harness/tools/build_miner_rover_watched.py), MINE-9's host:
-# V's "Mining Rover RC" (pid 110406740) and `Miner Watcher` (pid 3179797026) 120 m north,
+# HOST: `miner-rover-near` (harness/tools/build_miner_rover_near.py), MINE-9's host:
+# V's "Mining Rover RC" (pid 110406740) and `Miner Watcher` (pid 3179797026) 80 m north,
 # the FLIGHT host after the rewind.
 #
 # WHAT "MINE AGAIN" CAN MEAN AFTER A REWIND. Rewind-to-Launch strips the recorded rover out
@@ -63,7 +63,7 @@ instanceProfile = "stock-minimal"
 tags = ["mining", "isru", "rewind", "real-spawn-control", "committed-tree-restore", "MINE-13", "reading-run"]
 
 [fixture]
-saveTemplate = "fixtures/saves/miner-rover-watched"
+saveTemplate = "fixtures/saves/miner-rover-near"
 injectedRecordings = "none"
 craft = []
 

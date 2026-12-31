@@ -18,12 +18,15 @@ namespace Parsek
         Atmosphere,
         /// <summary>The reference's body differs between T0 and T1, or from the player's.</summary>
         BodyChange,
-        /// <summary>The reference's own burns between T0 and T1 exceed the 2 m/s limit.</summary>
-        Burns,
+        /// <summary>The reference is landed or splashed when it becomes real.</summary>
+        Lands,
         /// <summary>The reference's local frame cannot be built (no orbit to follow).</summary>
         Degenerate,
         /// <summary>A group member's placed spot overlaps a vessel outside the group.</summary>
         DestinationTaken,
+        /// <summary>The player stands on the ground, where a jump moves nobody, and the ship becomes
+        /// real somewhere else.</summary>
+        ElsewhereThen,
     }
 
     /// <summary>
@@ -73,7 +76,6 @@ namespace Parsek
         public string ActiveBody;
         public string ReferenceBodyT0;
         public string ReferenceBodyT1;
-        public double BurnDeltaV;
         public bool FrameDegenerate;
         public bool DestinationTaken;
         public string DestinationBlocker;
@@ -128,9 +130,6 @@ namespace Parsek
 
         /// <summary>Group relative-speed gate, from orbit states (ruling Q2).</summary>
         internal const double GroupMaxRelativeSpeed = ParsekFlight.MaxRelativeSpeed;
-
-        /// <summary>The reference's own burns between T0 and T1 the move may inherit (ruling Q6).</summary>
-        internal const double MaxReferenceBurnDeltaV = 2.0;
 
         internal const double SlideStepMeters = 1.0;
         internal const double SlideCapMeters = 250.0;
@@ -221,14 +220,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The reference's own manoeuvring between two of its states (ruling Q6), measured
+        /// The reference's own manoeuvring between two of its states, for the plan's log line
+        /// (it is no gate: owner, 2026-12-31), measured
         /// on the ORBIT, not on a state difference (along-track drift would grow a 0.8 m/s
         /// trim into about 12 m/s over 20 minutes). Small-change Gauss estimate:
         /// <c>max(v |da| / (2a), v |de| / 2) + v * dplane</c>, with de the eccentricity
         /// vector difference and dplane the angle between the orbit normals. A single
         /// prograde impulse on a circular orbit returns the impulse. Both states must be in
         /// the same frame (resolved at the same body rotation). Non-finite input returns
-        /// +infinity, which refuses.
+        /// +infinity.
         /// </summary>
         internal static double EstimateBurnDeltaV(
             Vector3d r0, Vector3d v0, Vector3d r1, Vector3d v1, double gravParameter)
@@ -277,7 +277,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The gates of design Section 4.3, in order: Atmosphere, BodyChange, Burns,
+        /// The gates of design Section 4.3, in order: Atmosphere, BodyChange,
         /// Degenerate, DestinationTaken. Returns the first failure with a short detail.
         /// Called only for an orbital player vessel.
         /// </summary>
@@ -297,11 +297,6 @@ namespace Parsek
                 return Refuse(MoveRefusal.BodyChange,
                     "active=" + (i.ActiveBody ?? "?") + " refT0=" + (i.ReferenceBodyT0 ?? "?")
                     + " refT1=" + (i.ReferenceBodyT1 ?? "?"));
-
-            if (!(i.BurnDeltaV <= MaxReferenceBurnDeltaV))
-                return Refuse(MoveRefusal.Burns,
-                    "dv=" + i.BurnDeltaV.ToString("F2", IC) + " max="
-                    + MaxReferenceBurnDeltaV.ToString("F1", IC));
 
             if (i.FrameDegenerate)
                 return Refuse(MoveRefusal.Degenerate, "frame=degenerate");

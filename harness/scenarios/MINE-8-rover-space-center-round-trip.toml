@@ -5,9 +5,9 @@ tier = "nightly"
 # `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`). NEVER FLOWN: its first
 # flight is a READING run, and the catch-up brackets below are tightened after it.
 #
-# HOST: `miner-rover-watched` (harness/tools/build_miner_rover_watched.py), MINE-9's host:
+# HOST: `miner-rover-near` (harness/tools/build_miner_rover_near.py), MINE-9's host:
 # V's "Mining Rover RC" (pid 110406740, four MiniDrill `Surface Harvester`s, a MiniISRU,
-# radiators on, RTG power, tanks empty) and `Miner Watcher` (pid 3179797026) parked 120 m
+# radiators on, RTG power, tanks empty) and `Miner Watcher` (pid 3179797026) parked 80 m
 # north.
 #
 # THE STORY. MINE-9's first half verbatim up to the Real Spawn (record half an hour of
@@ -29,7 +29,7 @@ tier = "nightly"
 #     clock (lastUpdateTime) waits for the next load.
 #   * SaveGame there, then LoadGame focused on the watcher (`focusPid=3179797026`, the Tracking
 #     Station Fly shape VN-6 / VN-12 use; a save written outside FLIGHT stores activeVessel
-#     0), so FLIGHT comes up 120 m from the miner, which loads and unpacks. 10 s at 1x lets
+#     0), so FLIGHT comes up 80 m from the miner, which loads and unpacks. 10 s at 1x lets
 #     stock's lastUpdateTime catch-up land on the loaded miner (a margin over the load
 #     settle; the exact delay before stock's first converter step is not pinned from source).
 #   * rf: stock background catch-up HAPPENED: LF and Ox above the snapshot. MINE-9's first
@@ -64,7 +64,7 @@ instanceProfile = "stock-minimal"
 tags = ["mining", "isru", "rewind", "real-spawn-control", "scene-ksc", "warp-rails", "MINE-8", "reading-run"]
 
 [fixture]
-saveTemplate = "fixtures/saves/miner-rover-watched"
+saveTemplate = "fixtures/saves/miner-rover-near"
 injectedRecordings = "none"
 craft = []
 
@@ -99,7 +99,7 @@ steps = [
   { cmd = "DiscardTree",                                                                  expect = "OK" },
   { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
-  # The recording starts near UT 31 (the proximity notice prints there); at UT 42 its ghost stands 120 m from the watcher.
+  # The recording starts near UT 31 (the proximity notice prints there); at UT 42 its ghost stands 80 m from the watcher.
   { cmd = "WarpToUT",            args = { ut = "42", maxRate = "1" },                     expect = "OK", budget = 120 },
   { cmd = "RealSpawn",           args = { rec = "${c0.rec0}" },                           expect = "OK", budget = 180 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c2",             expect = "OK" },
@@ -168,7 +168,7 @@ required = [
   # rk: the unloaded miner's proto tanks still equal the snapshot after the KSC warp.
   "(?s)MISSIONMARK label=mine8-ksc-warped (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true pid=[0-9]+ name='Mining Rover RC' loaded=false parts=27 ",
   "(?s)MISSIONMARK label=mine8-ksc-warped (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*snapshotMatch=true",
-  # The trip back: a save at the Space Center, FLIGHT on the watcher 120 m from the miner.
+  # The trip back: a save at the Space Center, FLIGHT on the watcher 80 m from the miner.
   "savegame name=mine8-ksc folder=\\S+ saved=true",
   "loadgame focus pid=3179797026 idx=[0-9]+ name='Miner Watcher' ",
   "MISSIONMARK label=mine8-back-in-flight-1-true ",

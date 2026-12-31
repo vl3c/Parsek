@@ -748,7 +748,7 @@ namespace Parsek
                 return true;
             }
             if (!DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
-                    trajectory.TrackSections, sectionIndex, targetUT,
+                    trajectory, sectionIndex, targetUT,
                     out int neighbourIndex, out bool neighbourCovers,
                     out TrajectoryPoint before, out TrajectoryPoint after))
             {

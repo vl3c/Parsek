@@ -54,10 +54,10 @@ namespace Parsek.Tests
         // Logistics round-trip link picker, whose opener is LogisticsRouteTuning; the
         // Recordings tab's folder picker left the set with the manual folders, owner
         // ruling 2026-12-09). Kerbals left the set with the 2026-09-22 owner
-        // re-ruling: it draws in Basic.
+        // re-ruling: it draws in Basic. Real Spawn Control left it with the 2026-12-31 one.
         private static readonly string[] ExpectedCloseSet =
         {
-            "SpawnControl", "TestRunner", "LogisticsLinkPicker"
+            "TestRunner", "LogisticsLinkPicker"
         };
 
         // ------------------------------------------------------------------
@@ -89,11 +89,11 @@ namespace Parsek.Tests
                     Assert.NotNull(target.CloseAndReleaseLock);
                 }
 
-                // The two windows own a distinct KSP input lock; the link picker owns none
+                // The test runner owns a KSP input lock; the link picker owns none
                 // (a reachability rule, not a lock rule).
                 string[] lockOwners = set.Where(t => t.OwnsInputLock).Select(t => t.Name).ToArray();
                 Assert.Equal(
-                    new[] { "SpawnControl", "TestRunner" },
+                    new[] { "TestRunner" },
                     lockOwners);
                 // The Kerbals window is visible in Basic, so nothing may close it on the switch.
                 Assert.DoesNotContain(KerbalsWindowUI.KerbalsInputLockId,
@@ -175,6 +175,7 @@ namespace Parsek.Tests
                 RecordingsTableUI table = ParsekWindowSet.Of(ui).GetRecordingsTableUI();
                 timeline.IsOpen = true;
                 table.IsOpen = true;
+                ParsekWindowSet.Of(ui).GetTestRunnerUI().IsOpen = true;
                 ParsekWindowSet.Of(ui).GetSpawnControlUI().IsOpen = true;
                 ParsekWindowSet.Of(ui).GetKerbalsUI().IsOpen = true;
 
@@ -182,7 +183,9 @@ namespace Parsek.Tests
                 ParsekUI.SetUiComplexityMode(UiComplexityMode.Basic);
                 ParsekUI.ApplyPendingUiComplexityModeIfAny();
 
-                Assert.False(ParsekWindowSet.Of(ui).GetSpawnControlUI().IsOpen);
+                Assert.False(ParsekWindowSet.Of(ui).GetTestRunnerUI().IsOpen);
+                Assert.True(ParsekWindowSet.Of(ui).GetSpawnControlUI().IsOpen,
+                    "Real Spawn Control draws in Basic (owner re-ruling 2026-12-31) and must survive the switch");
                 Assert.True(ParsekWindowSet.Of(ui).GetKerbalsUI().IsOpen,
                     "Kerbals draws in Basic (owner re-ruling 2026-09-22) and must survive the switch");
                 Assert.True(timeline.IsOpen, "Timeline is not gated and must survive the switch to Basic");
@@ -199,43 +202,6 @@ namespace Parsek.Tests
                 Assert.DoesNotContain(logLines, l => l.Contains("Window auto-closed on mode change"));
                 Assert.Contains(logLines, l =>
                     l.Contains("[UI]") && l.Contains("revealing surfaces, nothing to close"));
-            }
-            finally
-            {
-                CleanupIgnoringUnityTeardown(ui);
-            }
-        }
-
-        /// <summary>
-        /// Edge case 1 / philosophy 2: nothing is destroyed, only hidden. The window's own
-        /// transient state must survive the force-close so the next Advanced session finds
-        /// it where the player left it. (The in-game `ModeRoundTripPreservesWindowState`
-        /// asserts the same contract against the live window.)
-        /// </summary>
-        [Fact]
-        public void ForceCloseDoesNotResetTheWindowState()
-        {
-            var settings = new ParsekSettings { uiComplexityMode = (int)UiComplexityMode.Advanced };
-            ParsekSettings.CurrentOverrideForTesting = settings;
-            ParsekSettingsPersistence.SetStoredUiComplexityModeForTesting(null);
-
-            var ui = ParsekWindowSet.BuildUI(UIMode.KSC);
-            try
-            {
-                SpawnControlUI spawn = ParsekWindowSet.Of(ui).GetSpawnControlUI();
-                spawn.IsOpen = true;
-                spawn.SortColumnIndexForTesting = (int)SpawnControlSortColumn.SpawnTime;
-                int expectedSort = spawn.SortColumnIndexForTesting;
-
-                ParsekUI.SetUiComplexityMode(UiComplexityMode.Basic);
-                ParsekUI.ApplyPendingUiComplexityModeIfAny();
-                Assert.False(spawn.IsOpen);
-
-                ParsekUI.SetUiComplexityMode(UiComplexityMode.Advanced);
-                ParsekUI.ApplyPendingUiComplexityModeIfAny();
-                spawn.IsOpen = true;
-
-                Assert.Equal(expectedSort, spawn.SortColumnIndexForTesting);
             }
             finally
             {
@@ -533,7 +499,6 @@ namespace Parsek.Tests
 
         private static void OpenEveryGatedSurface(ParsekUI ui)
         {
-            ParsekWindowSet.Of(ui).GetSpawnControlUI().IsOpen = true;
             ParsekWindowSet.Of(ui).GetTestRunnerUI().IsOpen = true;
             // Opened through the production opener the detail block's Link control uses.
             Assert.True(ParsekWindowSet.Of(ui).GetLogisticsUI().OpenLinkPickerForTesting(

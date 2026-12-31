@@ -479,7 +479,7 @@ namespace Parsek
             if (!ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(
                     section, playbackUT, out _, out _)
                 && !DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
-                    traj.TrackSections, sectionIndex, playbackUT, out _, out _, out _, out _))
+                    traj, sectionIndex, playbackUT, out _, out _, out _, out _))
             {
                 return false;
             }

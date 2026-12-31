@@ -5,11 +5,11 @@ tier = "nightly"
 # `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`). NEVER FLOWN: its first
 # flight is a READING run.
 #
-# HOST: `miner-rover-watched` (harness/tools/build_miner_rover_watched.py): V's real
+# HOST: `miner-rover-near` (harness/tools/build_miner_rover_near.py): V's real
 # "Mining Rover RC" (index 0, active, radiators on, tanks empty, every converter clock at
-# UT 30) and `Miner Watcher`, a crewless rover parked 120 m north (index 1). After the
+# UT 30) and `Miner Watcher`, a crewless rover parked 80 m north (index 1). After the
 # rewind strips the miner, a reload of the rewound save lands FLIGHT on the watcher, close
-# enough to the miner's ghost for Real Spawn Control's row (250 m) and for the spawned
+# enough to the miner's ghost for Real Spawn Control's Warp (100 m) and for the spawned
 # miner to load into physics.
 #
 # THE STORY. Record half an hour of V's mining shape (deploy all four drills, start all
@@ -36,7 +36,7 @@ instanceProfile = "stock-minimal"
 tags = ["mining", "isru", "rewind", "real-spawn-control", "time-jump", "MINE-9"]
 
 [fixture]
-saveTemplate = "fixtures/saves/miner-rover-watched"
+saveTemplate = "fixtures/saves/miner-rover-near"
 injectedRecordings = "none"
 craft = []
 
@@ -71,7 +71,7 @@ steps = [
   { cmd = "DiscardTree",                                                                  expect = "OK" },
   { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
-  # The recording starts near UT 31 (the proximity notice prints there); at UT 42 its ghost stands 120 m from the watcher.
+  # The recording starts near UT 31 (the proximity notice prints there); at UT 42 its ghost stands 80 m from the watcher.
   { cmd = "WarpToUT",            args = { ut = "42", maxRate = "1" },                     expect = "OK", budget = 120 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c1",             expect = "OK" },
   { cmd = "MissionMark",         args = { label = "mine9-ghost-live-spawned-${c1.rec0spawned}" }, expect = "OK" },

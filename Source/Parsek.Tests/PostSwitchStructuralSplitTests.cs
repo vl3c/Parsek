@@ -121,6 +121,85 @@ namespace Parsek.Tests
                 ParsekFlightPostSwitchAutoRecord.StepClockJump(false, none, 400, jumpStillSettling: false));
         }
 
+        // ---- SAS steadying the ship after a jump (todo WARP-STARTS-A-RECORDING-WITH-RCS-ON) ----
+
+        // catches: SAS's own firing after a jump read as the player flying; the player's first push
+        // ignored; a pause between two SAS pulses read as the end.
+        [Fact]
+        public void SteadyingAfterAJump_LastsWhileSasFires_AndEndsWhenThePlayerSteers()
+        {
+            Assert.Equal(446.5, ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(446.5, 442.0, false, true));
+            Assert.Equal(446.5, ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(446.5, 446.5, false, false));
+            Assert.Equal(447.2, ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(446.5, 446.2, false, true), 6);
+            Assert.True(double.IsNaN(ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(446.5, 446.6, false, false)));
+            Assert.True(double.IsNaN(ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(446.5, 442.0, true, true)));
+            Assert.True(double.IsNaN(ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(double.NaN, 442.0, false, true)));
+        }
+
+        // catches: a jetpack push or a hop off the ground right after a jump taken for SAS's work.
+        [Fact]
+        public void SteadyingAfterAJump_IsOnlyForAShipOffTheGroundThatNoFlightFollows()
+        {
+            Assert.True(ParsekFlightPostSwitchAutoRecord.CanSasSteadyAfterJump(false, false, false));
+            Assert.False(ParsekFlightPostSwitchAutoRecord.CanSasSteadyAfterJump(true, false, false));
+            Assert.False(ParsekFlightPostSwitchAutoRecord.CanSasSteadyAfterJump(false, true, false));
+            Assert.False(ParsekFlightPostSwitchAutoRecord.CanSasSteadyAfterJump(false, false, true));
+        }
+
+        [Theory]
+        [InlineData(0f, 0f, 0f, 0f, false)]
+        [InlineData(0.005f, 0f, -0.005f, 0f, false)]
+        [InlineData(0f, 0f, -1f, 0f, true)]
+        [InlineData(0.2f, 0f, 0f, 0f, true)]
+        [InlineData(0f, 0f, 0f, 0.5f, true)]
+        public void TranslationCommand_IsAPushOrAnOpenThrottle(float x, float y, float z, float throttle, bool expected)
+            => Assert.Equal(expected, ParsekFlightPostSwitchAutoRecord.IsTranslationCommand(x, y, z, throttle));
+
+        // catches: the monopropellant SAS burned starting the recording a moment later as a resource
+        // change; a pickup or another resource hidden with it.
+        [Fact]
+        public void SteadyingAfterAJump_TakesOnlyTheBurnedPropellantIntoTheBaseline()
+        {
+            var baseline = new Dictionary<string, ResourceAmount>
+            {
+                ["MonoPropellant"] = new ResourceAmount { amount = 230, maxAmount = 750 },
+                ["LiquidFuel"] = new ResourceAmount { amount = 100, maxAmount = 100 },
+                ["Oxidizer"] = new ResourceAmount { amount = 50, maxAmount = 100 },
+            };
+            var current = new Dictionary<string, ResourceAmount>
+            {
+                ["MonoPropellant"] = new ResourceAmount { amount = 229.75, maxAmount = 750 },
+                ["LiquidFuel"] = new ResourceAmount { amount = 90, maxAmount = 100 },
+                ["Oxidizer"] = new ResourceAmount { amount = 60, maxAmount = 100 },
+            };
+            ParsekFlightPostSwitchAutoRecord.TakeBurnedRcsPropellant(
+                baseline, current, new[] { "MonoPropellant", "Oxidizer", "XenonGas" });
+            Assert.Equal(229.75, baseline["MonoPropellant"].amount);
+            Assert.Equal(100, baseline["LiquidFuel"].amount);
+            Assert.Equal(50, baseline["Oxidizer"].amount);
+            Assert.False(baseline.ContainsKey("XenonGas"));
+            ParsekFlightPostSwitchAutoRecord.TakeBurnedRcsPropellant(null, current, new[] { "MonoPropellant" });
+        }
+
+        // catches: the steadying not asked, asked for a ship the flight already follows, or its
+        // thruster picture left behind, so the last pulse's stop starts the recording.
+        [Fact]
+        public void SteadyingAfterAJump_IsWired()
+        {
+            const string file = "ParsekFlightPostSwitchAutoRecord.cs";
+            Assert.Contains("!steadying && EvaluatePostSwitchRcsActivity(",
+                MethodBody(file, "PostSwitchAutoRecordTrigger EvaluatePostSwitchAutoRecordTrigger("));
+            string frame = MethodBody(file, "void OnPostSwitchAutoRecordPhysicsFrame(Vessel v)");
+            Assert.Contains("state.JumpSteadyingUntilUt = CanSasSteadyAfterJump(", frame);
+            Assert.True(frame.IndexOf("TakeSteeringPicture(state, v)", StringComparison.Ordinal) > 0);
+            string step = MethodBody(file, "bool StepJumpSteadying(");
+            Assert.Contains("state.ActiveRcsKeys.Clear();", step);
+            Assert.Contains("state.RcsFrameCountMap.Clear();", step);
+            int burned = MethodBody(file, "void EvaluatePostSwitchManifestChanges(").IndexOf("TakeBurnedRcsPropellant(", StringComparison.Ordinal);
+            int delta = MethodBody(file, "void EvaluatePostSwitchManifestChanges(").IndexOf("ComputeResourceDelta(", StringComparison.Ordinal);
+            Assert.True(burned > 0 && delta > burned);
+        }
+
         [Fact]
         public void WatchFrame_AsksAboutAJump_AfterASeparationAndBeforeTheSettleWait()
         {

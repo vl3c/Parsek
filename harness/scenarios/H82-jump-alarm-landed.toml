@@ -5,7 +5,7 @@ id = "H82-jump-alarm-landed"
 # LIVE-PROVEN 2026-12-29 (2026-12-29_1928 PASS, its first flight; design review 2026-12-23, X1-G4; flight recorder design 14.6.1).
 #
 # THE HOST. RSC-1's: `gloops-airshow` plus `spawn-control-target`, a ship on the pad and one landed
-# replay 130 m away whose recording ends at UT 82.2; the save is at UT 21.5.
+# replay 90 m away whose recording ends at UT 82.2; the save is at UT 21.5.
 #
 # THE CELL, category `JumpAlarmLanded`, three jumps in one flight:
 #   1. Real Spawn Control's Warp with an alarm set to do nothing 8 s ahead and one that stops warp 18 s

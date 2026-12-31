@@ -51,6 +51,13 @@ namespace Parsek
 
         internal const int PostSwitchManifestDeltaSkipped = -1;
 
+        // SAS brings a ship to rest after a jump put it down in physics again: 2 s of RCS on a
+        // Kerbal X (lane SPW-11, 2026-12-31_1505), the rest is margin.
+        internal const double JumpSteadyingSeconds = 5.0;
+
+        // SAS fires in pulses, so the steadying is over only once RCS was silent this long.
+        internal const double JumpSteadyingQuietSeconds = 1.0;
+
         internal void ClearPendingEvaAutoRecordState()
         {
             host.pendingAutoRecord = false;
@@ -657,10 +664,8 @@ namespace Parsek
             state.BaselineCaptured = true;
             state.NextManifestEvaluationUt = currentUT;
             TakePostSwitchPose(state, v, currentUT, keepPlaceOnTheGround: false);
-            state.BaselineSasEnabled = ReadSasEnabled(v);
-            state.BaselineSasMode = ReadSasMode(v);
-            state.RotationCommandSeen = false;
-            state.PassiveAttitudeDriftDegrees = 0f;
+            TakeSteeringPicture(state, v);
+            state.JumpSteadyingUntilUt = double.NaN;
             state.RouteCargoMassFrames = 0;
             state.BaselineResources = VesselSnapshotOps.ExtractResourceManifest(vesselSnapshot);
             state.BaselineInventory = VesselSnapshotOps.ExtractInventoryManifest(vesselSnapshot, out _);
@@ -696,6 +701,14 @@ namespace Parsek
             state.AttitudeThresholdExceededAtUt = double.NaN;
             state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
             state.BaselineClockSetFrame = TimeJumpManager.LastClockSetFrame;
+        }
+
+        private static void TakeSteeringPicture(ParsekFlight.PostSwitchAutoRecordState state, Vessel v)
+        {
+            state.BaselineSasEnabled = ReadSasEnabled(v);
+            state.BaselineSasMode = ReadSasMode(v);
+            state.RotationCommandSeen = false;
+            state.PassiveAttitudeDriftDegrees = 0f;
         }
 
         internal enum ClockJumpStep { None, Wait, TakeAgain }
@@ -929,7 +942,8 @@ namespace Parsek
             RefreshPostSwitchAutoRecordModuleCachesIfNeeded(state, v, needsCacheRefresh);
 
             bool engineTriggered = EvaluatePostSwitchEngineActivity(state, currentUT);
-            bool rcsTriggered = EvaluatePostSwitchRcsActivity(state, currentUT);
+            bool steadying = StepJumpSteadying(v, state, currentUT);
+            bool rcsTriggered = !steadying && EvaluatePostSwitchRcsActivity(state, currentUT);
             bool attitudeChanged = EvaluatePostSwitchAttitudeChange(v, state, currentUT);
 
             bool crewChanged = false;
@@ -940,6 +954,7 @@ namespace Parsek
                 state,
                 currentUT,
                 evaluateManifestDiff,
+                steadying,
                 out crewChanged,
                 out resourceChanged,
                 out partStateChanged);
@@ -1012,6 +1027,124 @@ namespace Parsek
             }
 
             return engineTriggered;
+        }
+
+        /// <summary>
+        /// True while SAS alone steadies the watched ship after a time jump (todo
+        /// WARP-STARTS-A-RECORDING-WITH-RCS-ON). The jump sets the ship down in physics again, it
+        /// sways a little, and with RCS on SAS fires the thrusters until it is still. The player did
+        /// nothing, so the firing, its propellant and the orbit it moves are no change. The first
+        /// steering of the player ends it at once. A ship the recorded flight already follows is
+        /// never in it: any change promotes that one (design 5.4, row 3). Nor is a kerbal or a ship
+        /// on the ground (<see cref="CanSasSteadyAfterJump"/>).
+        /// </summary>
+        private static bool StepJumpSteadying(
+            Vessel v, ParsekFlight.PostSwitchAutoRecordState state, double currentUT)
+        {
+            if (double.IsNaN(state.JumpSteadyingUntilUt))
+                return false;
+
+            bool firing = IsAnyRcsFiring(state);
+            bool steers = IsPlayerSteering(v, state);
+            state.JumpSteadyingUntilUt = NextJumpSteadyingUntil(
+                state.JumpSteadyingUntilUt, currentUT, steers, firing);
+            if (double.IsNaN(state.JumpSteadyingUntilUt))
+            {
+                ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                    "Post-switch steadying after the jump is over: pid={0} ut={1:F1} playerSteers={2} rcsFired={3}",
+                    state.VesselPid, currentUT, steers, state.JumpSteadyingRcsFired));
+                state.JumpSteadyingRcsFired = false;
+                return false;
+            }
+
+            if (firing && !state.JumpSteadyingRcsFired)
+            {
+                state.JumpSteadyingRcsFired = true;
+                ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                    "Post-switch RCS ignored: pid={0} ut={1:F1} - SAS steadies the ship after a time jump, the player does not steer",
+                    state.VesselPid, currentUT));
+            }
+            state.RcsFrameCountMap.Clear();
+            state.ActiveRcsKeys.Clear();
+            state.RcsThrottleMap.Clear();
+            state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: whether the watched ship can be in that steadying at all. A kerbal's jetpack is
+        /// steered past the ship controls read here (decompiled <c>KerbalEVA</c>), and on the ground
+        /// nothing is compared for 5 s, so what the player does then would be read as SAS's work.
+        /// </summary>
+        internal static bool CanSasSteadyAfterJump(bool trackedInActiveTree, bool isEva, bool onTheGround)
+            => !trackedInActiveTree && !isEva && !onTheGround;
+
+        /// <summary>Pure: until when the ship counts as steadied by SAS alone; NaN when it is over.</summary>
+        internal static double NextJumpSteadyingUntil(
+            double untilUt, double currentUT, bool playerSteers, bool rcsFiring)
+        {
+            if (double.IsNaN(untilUt) || playerSteers || currentUT > untilUt)
+                return double.NaN;
+            return rcsFiring ? Math.Max(untilUt, currentUT + JumpSteadyingQuietSeconds) : untilUt;
+        }
+
+        private static bool IsPlayerSteering(Vessel v, ParsekFlight.PostSwitchAutoRecordState state)
+        {
+            FlightCtrlState ctrl = v.ctrlState;
+            return IsRotationCommandedNow(v, state)
+                || (ctrl != null && IsTranslationCommand(ctrl.X, ctrl.Y, ctrl.Z, ctrl.mainThrottle));
+        }
+
+        /// <summary>
+        /// Pure: the ship is told to move, not only to turn. SAS writes pitch, yaw and roll alone
+        /// (decompiled <c>VesselAutopilot.VesselSAS</c>), so these come from the player or an autopilot
+        /// flying for them. An open throttle counts too: thrusters can be set to follow it.
+        /// </summary>
+        internal static bool IsTranslationCommand(float x, float y, float z, float mainThrottle)
+            => IsRotationAxisCommanded(x, y, z) || mainThrottle > PostSwitchRotationCommandEpsilon;
+
+        private static bool IsAnyRcsFiring(ParsekFlight.PostSwitchAutoRecordState state)
+        {
+            for (int i = 0; i < state.CachedRcsModules.Count; i++)
+            {
+                var (part, rcs, _) = state.CachedRcsModules[i];
+                if (part != null && rcs != null
+                    && FlightRecorder.IsRcsFiring(
+                        rcs.rcs_active && rcs.rcsEnabled,
+                        FlightRecorder.ComputeRcsPower(rcs.thrustForces, rcs.thrusterPower)))
+                    return true;
+            }
+            return false;
+        }
+
+        private static HashSet<string> RcsPropellantNames(ParsekFlight.PostSwitchAutoRecordState state)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < state.CachedRcsModules.Count; i++)
+            {
+                List<Propellant> propellants = state.CachedRcsModules[i].rcs?.propellants;
+                for (int p = 0; propellants != null && p < propellants.Count; p++)
+                    names.Add(propellants[p].name);
+            }
+            return names;
+        }
+
+        /// <summary>Pure: the baseline follows what the thrusters burned. More of it than before is
+        /// no burn, so it stays a change.</summary>
+        internal static void TakeBurnedRcsPropellant(
+            Dictionary<string, ResourceAmount> baseline, Dictionary<string, ResourceAmount> current,
+            ICollection<string> propellantNames)
+        {
+            if (baseline == null || current == null)
+                return;
+            foreach (string name in propellantNames)
+            {
+                if (!baseline.TryGetValue(name, out ResourceAmount held)
+                    || !current.TryGetValue(name, out ResourceAmount now) || now.amount >= held.amount)
+                    continue;
+                held.amount = now.amount;
+                baseline[name] = held;
+            }
         }
 
         private static bool EvaluatePostSwitchRcsActivity(
@@ -1112,12 +1245,7 @@ namespace Parsek
         {
             bool sasEnabled = ReadSasEnabled(v);
             int sasMode = ReadSasMode(v);
-            FlightCtrlState input = FlightInputHandler.state;
-            FlightCtrlState ctrl = v.ctrlState;
-            bool command = IsPlayerRotationCommand(
-                state.BaselineSasEnabled, state.BaselineSasMode, sasEnabled, sasMode,
-                input != null ? input.pitch : 0f, input != null ? input.yaw : 0f, input != null ? input.roll : 0f,
-                ctrl != null ? ctrl.pitch : 0f, ctrl != null ? ctrl.yaw : 0f, ctrl != null ? ctrl.roll : 0f);
+            bool command = IsRotationCommandedNow(v, state);
             PostSwitchAttitudeBaselineStep step = DecidePostSwitchAttitudeBaselineStep(
                 state.TrackedInActiveTree, state.RotationCommandSeen, command);
             if (step == PostSwitchAttitudeBaselineStep.Measure)
@@ -1151,6 +1279,16 @@ namespace Parsek
                 state.VesselPid, state.BaselineSasEnabled, sasEnabled,
                 state.BaselineSasMode, sasMode, state.PassiveAttitudeDriftDegrees));
             return true;
+        }
+
+        private static bool IsRotationCommandedNow(Vessel v, ParsekFlight.PostSwitchAutoRecordState state)
+        {
+            FlightCtrlState input = FlightInputHandler.state;
+            FlightCtrlState ctrl = v.ctrlState;
+            return IsPlayerRotationCommand(
+                state.BaselineSasEnabled, state.BaselineSasMode, ReadSasEnabled(v), ReadSasMode(v),
+                input != null ? input.pitch : 0f, input != null ? input.yaw : 0f, input != null ? input.roll : 0f,
+                ctrl != null ? ctrl.pitch : 0f, ctrl != null ? ctrl.yaw : 0f, ctrl != null ? ctrl.roll : 0f);
         }
 
         /// <summary>What the attitude baseline does on one evaluated frame.</summary>
@@ -1193,6 +1331,7 @@ namespace Parsek
             ParsekFlight.PostSwitchAutoRecordState state,
             double currentUT,
             bool evaluateManifestDiff,
+            bool steadying,
             out bool crewChanged,
             out bool resourceChanged,
             out bool partStateChanged)
@@ -1213,6 +1352,9 @@ namespace Parsek
                 if (!crewChanged)
                 {
                     var currentResources = VesselSnapshotOps.ExtractResourceManifest(currentSnapshot);
+                    if (steadying)
+                        TakeBurnedRcsPropellant(
+                            state.BaselineResources, currentResources, RcsPropellantNames(state));
                     var resourceDelta = ResourceManifest.ComputeResourceDelta(
                         state.BaselineResources,
                         currentResources);
@@ -1919,6 +2061,11 @@ namespace Parsek
                     return;
                 case ClockJumpStep.TakeAgain:
                     TakePostSwitchPose(state, v, currentUT, keepPlaceOnTheGround: true);
+                    TakeSteeringPicture(state, v);
+                    state.JumpSteadyingUntilUt = CanSasSteadyAfterJump(
+                            state.TrackedInActiveTree, v.isEVA, MovesOverGround(v.situation, v.isEVA))
+                        ? currentUT + JumpSteadyingSeconds
+                        : double.NaN;
                     ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
                         "Post-switch pose taken again: pid={0} settleUntil={1:F1} - a time jump moved the clock, not the player the ship",
                         state.VesselPid, state.ComparisonsReadyUt));

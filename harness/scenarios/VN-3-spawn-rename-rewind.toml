@@ -13,7 +13,7 @@ id = "VN-3-spawn-rename-rewind"
 #
 # THE HOST is CI-8's / RSC-1's: gloops-airshow (a pod on the pad, FLIGHT) plus the
 # spawn-control-target preset, one committed recording `rsc-target-0001` of a landed probe
-# "Spawn Control Target" (launch guid set, a vessel snapshot) ~130 m from the pad, so Real
+# "Spawn Control Target" (launch guid set, a vessel snapshot) ~90 m from the pad, so Real
 # Spawn Control offers its row. On load TrimBoringTail cuts it to startUT 22.16 / EndUT
 # 82.16 (the preset authors 622.16; the stationary tail is trimmed), so RealSpawn's warp
 # lands near UT 82.
