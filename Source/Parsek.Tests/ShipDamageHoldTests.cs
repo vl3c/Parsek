@@ -598,7 +598,7 @@ namespace Parsek.Tests
             string source = FarWatchMunFixTests.Read("Controllers/ParsekScenario.RewindVesselHold.cs");
             Assert.Contains("BuildReleasedCopy(hold, currentUT), leftOut, preserveIdentity: true)", source);
             Assert.Contains("hold => DamagedShipOf(hold) != null,", source);
-            Assert.Contains("NoteDamagedShipStands);", source);
+            Assert.Contains("NoteDamagedShipStands,", source);
             Assert.Contains("+ ApplyStaleDamage(", source);
             Assert.Contains("ExtendDamageHoldsToTheLastHit()",
                 FarWatchMunFixTests.Read("Controllers/ParsekFlightPlaybackHost.cs"));
