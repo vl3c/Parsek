@@ -19,6 +19,9 @@ namespace Parsek.Tests.LoopRules
             // Home by way of a low orbit, where the ship waits for the landing place or the last station.
             Add("kerbin-two-mun-stations-low-orbit-kerbin", "planet-to-own-moon next-station", () => S(Pad(), Low("Kerbin", 100e3), M(), O(), Low("Kerbin", 100e3, 2.5), Stop.Ground("Kerbin", 0.0, 60.0, 600.0)));
             Add("kerbin-two-mun-stations-low-orbit-kerbin-station", "planet-to-own-moon next-station", () => S(Pad(), Low("Kerbin", 100e3), M(), O(), Low("Kerbin", 100e3), Stop.Station("K", "Kerbin", 200e3)));
+            // To both moons, straight from the one to the other.
+            Add("kerbin-mun-minmus-mun-stations-home", "planet-to-own-moon moon-to-moon", () => S(Pad(), Stop.Station("M", "Mun", 50e3), N(), Stop.Station("V", "Mun", 90e3), Down("Kerbin")));
+            Add("kerbin-station-minmus-ground-mun-station-home", "planet-to-tilted-moon moon-to-moon", () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Down("Minmus"), Stop.Station("M", "Mun", 50e3), Down("Kerbin")));
             // The two go round in different planes.
             Add("kerbin-two-mun-stations-tilted", "planet-to-own-moon next-station", () => S(Pad(), Low("Kerbin", 100e3), Stop.Station("M", "Mun", 30e3, 0), Stop.Station("O", "Mun", 60e3, 3)));
         }

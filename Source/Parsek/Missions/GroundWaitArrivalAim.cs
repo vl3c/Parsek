@@ -175,6 +175,8 @@ namespace Parsek
 
             public double SharpestEdgeStep(double pathDeg) => 0.0;
 
+            public double OverTheLimit(double pathDeg) => Meets(pathDeg) ? 0.0 : double.PositiveInfinity;
+
             public double WayOnExtraDegrees(double pathDeg, out double fromUT)
             {
                 fromUT = double.NaN;
