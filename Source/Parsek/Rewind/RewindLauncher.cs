@@ -1299,6 +1299,9 @@ namespace Parsek
             RewindSpawnScope.RewindSaveInventory inventory =
                 RewindSpawnScope.RewindSaveInventory.Read(gameNode, flightState);
             inventory.ClockUT = saveOwnUT;
+            // The session's holds the load after this brings over (ParsekScenario.LoadRewindVesselHolds):
+            // a ship this save never knew comes back through its hold alone.
+            inventory.NoteHeldShips(RewindVesselHold.ShipsComingOver(adjustedUT, inventory.Vessels), adjustedUT);
             RewindContext.SetRewindSaveInventory(inventory);
 
             // Remove vessels matching name OR persistentId

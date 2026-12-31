@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Xunit;
 
@@ -96,8 +97,17 @@ namespace Parsek.Tests
         private static bool PlainRewindBringsItBackByItsRecording(params RewindVesselHold.Hold[] holds)
         {
             RewindVesselHold.Replace(holds.ToList(), "test");
-            RewindContext.SetRewindSaveInventory(SaveWithoutTheStation());
-            RewindSpawnScope.ResolveRewindStripSpawnedPids(3000);
+            string save = Path.Combine(Path.GetTempPath(), "parsek_held_return_" + Guid.NewGuid().ToString("N") + ".sfs");
+            try
+            {
+                File.WriteAllText(save,
+                    "GAME\n{\n  SCENARIO\n  {\n    name = ParsekScenario\n    RECORDING_TREE\n    {\n      id = t9\n"
+                    + "      RECORDING\n      {\n        recordingId = another-flight\n      }\n    }\n  }\n"
+                    + "  FLIGHTSTATE\n  {\n    UT = 3000\n  }\n}\n");
+                RewindLauncher.PreProcessRewindSave(
+                    save, new HashSet<string>(), RewindSpawnScope.ResolveRewindStripSpawnedPids, 0);
+            }
+            finally { File.Delete(save); }
             bool latched = RewindContext.RewindMaterializeRecordingIds?.Contains("R1") == true;
             bool kept = RewindContext.RewindHistoricalSpawnKeepRecordingIds?.Contains("R1") == true;
             Assert.NotEqual(latched, kept);
@@ -132,7 +142,7 @@ namespace Parsek.Tests
             hold.Carried = true;
             RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { hold }, "test");
             RewindSpawnScope.RewindSaveInventory inventory = SaveWithoutTheStation();
-            inventory.NoteHeldShips(RewindVesselHold.CarriedHolds(), 3000);
+            inventory.NoteHeldShips(RewindVesselHold.CarriedShips(), 3000);
             RewindSpawnScope.RewindMaterializePlan plan = RewindSpawnScope.ResolveRestoredWorldPlan(
                 RecordingStore.CollectAllCommittedRecordings(), 3000, inventory, null, null, null, null, "test");
             Assert.Equal(replays, plan.LatchRecordingIds.Contains("R1"));

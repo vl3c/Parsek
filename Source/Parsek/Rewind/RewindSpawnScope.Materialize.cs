@@ -29,12 +29,11 @@ namespace Parsek
             /// <summary>The clock of the landing <see cref="HeldShips"/> was read for (NaN: none noted).</summary>
             internal double HeldShipsLandingUT = double.NaN;
 
-            internal void NoteHeldShips(IReadOnlyList<RewindVesselHold.Hold> holds, double landingUT)
+            internal void NoteHeldShips(IEnumerable<(uint pid, string guid)> ships, double landingUT)
             {
                 HeldShips.Clear();
+                HeldShips.AddRange(ships);
                 HeldShipsLandingUT = landingUT;
-                for (int i = 0; holds != null && i < holds.Count; i++)
-                    HeldShips.Add((holds[i].Entry.Pid, VesselLaunchIdentity.NormalizeGuid(holds[i].Entry.LaunchGuid)));
             }
 
             /// <summary>The recording ids the save's Parsek scenario holds.</summary>
@@ -268,7 +267,7 @@ namespace Parsek
 
         /// <summary>
         /// True when an earlier hold brings the end vessel of <paramref name="rec"/> over this load
-        /// (<see cref="RewindSaveInventory.HeldShips"/>, <see cref="RewindVesselHold.CarryHolds"/>):
+        /// (<see cref="RewindSaveInventory.HeldShips"/>):
         /// the landed world lacks it, but its end spawn must not bring it back as well. The hold keeps
         /// the ship until its later flight, or puts it back itself when no flight uses it any more. A
         /// recording still under way at the landing is not answered for: its ghost plays on.

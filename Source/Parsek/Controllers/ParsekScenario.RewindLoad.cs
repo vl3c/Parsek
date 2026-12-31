@@ -316,7 +316,7 @@ namespace Parsek
                     new List<Recording>(), null, null, null, landingUT, exemptTreeId, context, null, null, null);
             List<Recording> recordings = RecordingStore.CollectAllCommittedRecordings();
             // The holds the load brought over and has not checked yet (RewindVesselHold.CarryHolds).
-            inventory.NoteHeldShips(RewindVesselHold.CarriedHolds(), landingUT);
+            inventory.NoteHeldShips(RewindVesselHold.CarriedShips(), landingUT);
             return ReconcileRestoredWorld(
                 recordings, inventory, saveVessels, worldVessels, landingUT, exemptTreeId, context,
                 EffectiveState.ComputeLiveTimelineInactiveRecordingIds(recordings).Keys,
