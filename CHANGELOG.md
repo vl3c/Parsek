@@ -34,6 +34,10 @@ Not released yet.
   (JUMP-STARTS-A-RECORDING)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
   popup now opens from its icon on the map. (TS-LIST-CLICK-OPENS-GHOST-POPUP)
+- **Loops and supply routes to stations round several moons, like Laythe, Vall and Tylo, meet all:**
+  the ship waits docked at each until the next is in place. (SEVERAL-MOON-STATIONS-DOCKED-WAIT)
+- **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
+  dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when

@@ -252,6 +252,17 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>The same for the coasts <paramref name="only"/> alone, each at its place among all: the flight between two
+        /// docked waits. Pure.</summary>
+        internal MoonBend.Aim[] AimSome(MoonBends bends, IReadOnlyList<int> only, double offsetSeconds, double pathTurn, int price)
+        {
+            var result = new MoonBend.Aim[bends.All.Count];
+            for (int i = 0; i < only.Count; i++)
+                if (!TryAim(bends.All[only[i]], offsetSeconds, pathTurn, price, default, out result[only[i]]))
+                    return null;
+            return result;
+        }
+
         private bool TryAim(MoonBend bend, double offsetSeconds, double pathTurn, int price, MoonLaunch.Way way, out MoonBend.Aim aim)
         {
             VisitedMoon moon = Find(bend.Moon);

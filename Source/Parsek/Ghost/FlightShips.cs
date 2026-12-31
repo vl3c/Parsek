@@ -90,6 +90,62 @@ namespace Parsek
                 return false;
             }
 
+            // Two ships that reach a station in one lap of it come within this.
+            private const double TogetherSeconds = 60.0;
+            private readonly Dictionary<long, bool> overtaken = new Dictionary<long, bool>();
+
+            /// <summary>Whether a ship that leaves later comes to one of the stations before launch <paramref name="launch"/>
+            /// does, where ships wait docked for the next moon and its station: a wait of years for one is a day's for the
+            /// next. The launch that arrives first is flown (docs/dev/route-and-loop-rules.md, G4), so a supply route, whose
+            /// cargo is handed over in the order of its launches, does not send the other. Pure.</summary>
+            internal bool IsOvertaken(long launch) => IsOvertaken(launch, 0);
+
+            private bool IsOvertaken(long launch, int asked)
+            {
+                if (!TryGetDocks(launch, out double[] docks))
+                    return false;
+                if (overtaken.TryGetValue(launch, out bool known))
+                    return known;
+                bool found = false;
+                // Its own ship's next launch comes after its run. A later ship that is not sent itself overtakes nobody.
+                for (long later = launch + 1; later < launch + Count && !found; later++)
+                    found = TryGetDocks(later, out double[] others) && IsAnywhereFirst(others, docks) && !LeavesOut(later)
+                        && (asked >= MostAsked || !IsOvertaken(later, asked + 1));
+                return overtaken[launch] = found;
+
+                bool LeavesOut(long other) => TryGetShip(other, out int s, out long own) && units[s].Launches.LeavesOut(own);
+            }
+
+            private const int MostAsked = 100;
+
+            private static bool IsAnywhereFirst(double[] later, double[] docks)
+            {
+                for (int i = 0; i < docks.Length; i++)
+                    if (later[i] < docks[i] - TogetherSeconds)
+                        return true;
+                return false;
+            }
+
+            private readonly Dictionary<long, double[]> docksOf = new Dictionary<long, double[]>();
+
+            // When that launch comes to each of those stations. None for a ship from before a hand-over: it is under way.
+            private bool TryGetDocks(long launch, out double[] liveUTs)
+            {
+                liveUTs = null;
+                if (launch < 0L || !TryGetShip(launch, out int ship, out long own) || ship >= Count
+                    || units[ship].ReaimPlan?.SkipsMissedStations != true
+                    || !((units[ship].ReaimPlan?.MoonAim as Parsek.Reaim.IMoonDocksInOrder)?.DockUTsAfterWaits is IReadOnlyList<double> docks))
+                    return false;
+                if (docksOf.TryGetValue(launch, out liveUTs))
+                    return liveUTs != null;
+                liveUTs = new double[docks.Count];
+                for (int i = 0; i < docks.Count && liveUTs != null; i++)
+                    if (!TryResolveLiveUTOfLaunch(units[ship], own, docks[i], out liveUTs[i]))
+                        liveUTs = null;
+                docksOf[launch] = liveUTs;
+                return liveUTs != null;
+            }
+
             /// <summary>The first launch of any ship at or after <paramref name="nowUT"/>.</summary>
             internal double NextLaunchUT(double nowUT)
             {
