@@ -95,8 +95,11 @@ namespace Parsek
                 => laterDock <= meeting.laterDocks.Length ? meeting.laterDocks[laterDock - 1] : MoonDock.AtTheMoon;
 
             // After whole laps alone the second station on the way home is off by up to its own limit, and the last coast is aimed at it.
+            // So is the second on the way out, where the ship waits there.
             internal override bool MeetsLaterDock(int laterDock, double leftoverSeconds, double toleranceSeconds)
-                => DockAt(laterDock) == MoonDock.LastOnTheWayHome && meeting.homeWay?.Tie.Hop?.InWholeLaps == true
+                => DockAt(laterDock) == MoonDock.WayOut && meeting.OutWay?.Tie.Hop?.AtTheSecond != null
+                    ? meeting.OutWay.Tie.Hop.Passes.IsInTime(leftoverSeconds)
+                    : DockAt(laterDock) == MoonDock.LastOnTheWayHome && meeting.homeWay?.Tie.Hop?.InWholeLaps == true
                     ? meeting.homeWay.Tie.Hop.Passes.IsInTime(leftoverSeconds)
                     : base.MeetsLaterDock(laterDock, leftoverSeconds, toleranceSeconds);
 
@@ -182,7 +185,7 @@ namespace Parsek
         private MoonMeeting(
             MoonTurn moon, ITurnedLaunchGrid met, in MoonTrip trip, MoonWay outWay, MoonWay homeWay, LowOrbitCompanions companions,
             GroundVisit ground)
-            : base(outWay?.Tie.Hop?.Beside ?? outWay?.LowOrbit, companions)
+            : base(outWay?.Tie.Hop?.Beside ?? outWay?.Tie.Hop?.AtTheSecond?.Docked ?? outWay?.LowOrbit, companions)
         {
             this.moon = moon;
             this.met = met;
@@ -294,7 +297,8 @@ namespace Parsek
         // Up to a station on the way out the path is turned with the ground, or with the station it starts at. From then on it goes round with the moon,
         // and so does what is flown round that.
         internal override double TurnedSecondsAtStation(Launch launch)
-            => DocksAt == MoonDock.WayOut || DocksAt == MoonDock.FirstOnTheWayOut
+            => OutWay?.Tie.Hop?.AtTheSecond != null && DocksAt == MoonDock.WayOut ? 0.0
+                : DocksAt == MoonDock.WayOut || DocksAt == MoonDock.FirstOnTheWayOut
                     ? OutWay.Tie.Hop?.Beside != null || OutWay.Tie.Hop == null ? launch.LeavesAfterSeconds
                         : OutWay.Tie.PathTurnAt(trip.PlanetName).SecondsAt(trip.PlanetName, launch.LeavesAfterSeconds)
                             + OutWay.Tie.Hop.TurnedFurtherSeconds(launch.LeavesAfterSeconds, (launch as MetLaunch)?.Out.MovedSeconds ?? 0.0)
@@ -307,7 +311,7 @@ namespace Parsek
         // The last one first.
         internal override IEnumerable<LowOrbitWait> LowOrbitWaits => new[]
         {
-            homeWay?.Tie.Hop?.Beside, homeWay?.LowOrbit, ground?.Up?.LowOrbit, ground?.Down?.LowOrbit, OutWay?.LowOrbit, OutWay?.Tie.Hop?.Beside,
+            homeWay?.Tie.Hop?.Beside, homeWay?.LowOrbit, ground?.Up?.LowOrbit, ground?.Down?.LowOrbit, OutWay?.LowOrbit, OutWay?.Tie.Hop?.AtTheSecond?.Docked, OutWay?.Tie.Hop?.Beside,
         };
 
         internal override double LastWaitBefore(double ut)
@@ -377,7 +381,7 @@ namespace Parsek
                 outDocked = outWait;
                 outWait = 0.0;
             }
-            long homeLaps = 1;
+            long homeLaps = 1, outLaps = circling?.Laps ?? 1;
             for (int i = 0; i < (later?.Count ?? 0); i++)
             {
                 double seconds = later[i].Steps * later[i].StepSeconds;
@@ -389,7 +393,10 @@ namespace Parsek
                     homeLaps = later[i].Steps;
                 }
                 else if (later[i].Kind == WaitKind.LowOrbit && outDocked > 0.0 && OutWay.WaitsAt(later[i].AtUT))
+                {
                     outWait = seconds;
+                    outLaps = later[i].Steps;
+                }
                 else if (later[i].Kind == WaitKind.LowOrbit && ground?.Down?.WaitsAt(later[i].AtUT) == true)
                     downWait = seconds;
                 else if (later[i].Kind == WaitKind.LowOrbit && ground?.Up?.WaitsAt(later[i].AtUT) == true)
@@ -406,7 +413,7 @@ namespace Parsek
             }
             double arrives = leavesAfterSeconds + outDocked + outWait + outExtra, leaves = arrives + downWait + upWait;
             MoonWay.FlownWay way = default, down = default, up = default, home = default;
-            if (OutWay != null ? !OutWay.TryRestore(arrives, outWait, outExtra, out way, outDocked) : outWait != 0.0)
+            if (OutWay != null ? !OutWay.TryRestore(arrives, outWait, outExtra, out way, outDocked, 1, outLaps) : outWait != 0.0)
                 problem = "the low orbit is gone";
             else if ((downWait != 0.0 && !ground.Down.TryRestore(arrives, downWait, 0.0, out down)) || (upWait != 0.0 && !ground.Up.TryRestore(leaves, upWait, 0.0, out up)))
                 problem = "a low orbit it waited in at the moon is gone";

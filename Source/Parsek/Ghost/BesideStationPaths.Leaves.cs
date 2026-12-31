@@ -325,6 +325,7 @@ namespace Parsek
                 && !(unit.DrawsEachLaunch && unit.LaunchCutAt(stand.AtUT + 0.5 * (offset + stand.Offset))?.TurnAt(stand.AtUT) != null))
             {
                 ask.CirclesOn = circles.Orbit;
+                ask.CirclesAside = circles.BeginsAside;
                 ask.StandsAtUT = stand.AtUT;
                 ask.StandsSeconds = stand.EndLeadSeconds;
                 ask.LeftOn = unit.Launches.AimsItsWaysDown ? aim?.OrbitLeftOn(rec.RecordingId, stand.AtUT) : null;

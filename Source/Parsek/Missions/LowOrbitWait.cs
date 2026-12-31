@@ -506,6 +506,58 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The wait beside a station that ends at the ship's place turned by <paramref name="turnRadians"/> as the station then goes there,
+        /// whatever its orbit: it begins where that orbit is nearest to the ship's place, no farther off than the station was as the ship came.
+        /// In the <paramref name="laps"/> of the station a launch left with; with one or none known, in as many of
+        /// <paramref name="lapSeconds"/> as fit. Pure.
+        /// </summary>
+        internal bool TryMakeUpToThePlace(long laps, double seconds, double turnRadians, double lapSeconds, out LadderCircling wait)
+        {
+            wait = null;
+            double turn = turnRadians % TwoPi;
+            Vector3d there = Turned(place, turn), goes = Turned(velocity, turn);
+            double part = (MeanAnomalyAt(there, there, goes) - MeanAnomalyAt(place, there, goes)) / TwoPi;
+            part -= Math.Round(part);
+            laps = laps > 1 ? laps : (long)Math.Max(0.0, Math.Round(seconds / lapSeconds - part));
+            // A wait of less than a lap is a part of the station's own.
+            double lap = laps > 0 ? seconds / (laps + part) : lapSeconds, a = Math.Pow(gravParameter * lap * lap / (TwoPi * TwoPi), 1.0 / 3.0);
+            Vector3d arrives = goes.normalized * Math.Sqrt(gravParameter * (2.0 / there.magnitude - 1.0 / a));
+            if (!((arrives - goes).magnitude <= MaxSpeedStep * goes.magnitude)
+                || !TwoBodyOrbit.TryCreate(there, arrives, gravParameter, LeaveUT + seconds, out TwoBodyOrbit orbit))
+                return false;
+            laps = Math.Max(1L, laps);
+            orbit.GetStateAtUT(LeaveUT, out Vector3d begins, out Vector3d along);
+            wait = new LadderCircling(LeaveUT, laps, seconds / laps, 0.0,
+                BallisticExtrapolator.CreateSegmentStoredFrame(orbit, BodyName, LeaveUT, LeaveUT + seconds))
+            {
+                BeginsAside = OrbitPointJoin.ToAxes(place - begins, begins, along),
+            };
+            return true;
+        }
+
+        // Where on the orbit through `on`, flown there at `velocity`, the direction to `at` is: its mean anomaly.
+        private double MeanAnomalyAt(in Vector3d at, in Vector3d on, in Vector3d velocity)
+        {
+            Vector3d up = Vector3d.Cross(on, velocity).normalized;
+            Vector3d low = Vector3d.Cross(velocity, Vector3d.Cross(on, velocity)) / gravParameter - on.normalized;
+            double e = low.magnitude;
+            low = e > 1e-9 ? low / e : on.normalized;
+            double angle = Math.Atan2(Vector3d.Dot(at, Vector3d.Cross(up, low)), Vector3d.Dot(at, low));
+            double eccentric = 2.0 * Math.Atan2(Math.Sqrt(1.0 - e) * Math.Sin(0.5 * angle), Math.Sqrt(1.0 + e) * Math.Cos(0.5 * angle));
+            return eccentric - e * Math.Sin(eccentric);
+        }
+
+        /// <summary>The wait of <see cref="TryMakeBeside"/> in so many laps, to the nearest one. Pure.</summary>
+        internal bool TryMakeBesideForLaps(long laps, double seconds, double turnRadians, out LadderCircling wait)
+        {
+            if (!TryMakeBeside(seconds, turnRadians, TwoPi * laps / seconds, out wait, out bool exact) || !exact)
+                return false;
+            laps = Math.Max(1L, laps);
+            wait = new LadderCircling(wait.AtUT, laps, seconds / laps, wait.DeltaV, wait.Orbit);
+            return true;
+        }
+
         // How stretched the orbit is that goes from half of `swept` before its low point to as far after it in that time, both at the
         // place's height; below zero where that is its high point.
         private bool TryStretch(double swept, double seconds, out double e)

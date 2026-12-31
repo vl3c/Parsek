@@ -21,6 +21,8 @@ namespace Parsek
         /// <summary>In the recording's stored element frame, from P for all the laps. Unset (no
         /// body) on one read from a save: the build finds it again from the recording.</summary>
         public readonly OrbitSegment Orbit;
+        /// <summary><see cref="LoopInsert.BeginsAside"/>.</summary>
+        internal Vector3d BeginsAside { get; set; }
 
         internal LadderCircling(double atUT, long laps, double lapSeconds, double deltaV, in OrbitSegment orbit = default)
         {
@@ -37,6 +39,7 @@ namespace Parsek
         internal LoopInsert ToInsert() => new LoopInsert
         {
             AtUT = AtUT, Seconds = Seconds, LapSeconds = LapSeconds, Holds = true, Circling = Orbit.bodyName != null, Orbit = Orbit,
+            BeginsAside = BeginsAside,
         };
 
         /// <summary>True for numbers a launch can have.</summary>

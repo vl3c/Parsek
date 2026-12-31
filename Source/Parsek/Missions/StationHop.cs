@@ -64,6 +64,49 @@ namespace Parsek
             });
         }
 
+        /// <summary>For a ship on its way out past a first station it does not turn with: it leaves that one on a lap that has the second in
+        /// place, and waits there until it goes on as recorded.</summary>
+        internal sealed class WaitAtTheSecond
+        {
+            /// <summary>The docked wait at the second station, for whole laps of it; null where the ship waits in a low orbit beside it.</summary>
+            public LowOrbitWait Docked;
+            /// <summary>How far the first station is ahead of its recorded place, and how long the second takes for a lap.</summary>
+            public double FirstBiasSeconds, LapSeconds;
+        }
+
+        /// <summary>Null for every other hop.</summary>
+        internal WaitAtTheSecond AtTheSecond { get; set; }
+
+        /// <summary>The waits of a ship that leaves the second station <paramref name="offsetSeconds"/> later than recorded, at its recorded place:
+        /// there, since the last lap of the first that has both in place, and docked at the first, where it comes from the ground. From
+        /// <paramref name="lowOrbit"/> it goes on <paramref name="seconds"/> later and <paramref name="turnRadians"/> further round. False when
+        /// that lap is too long ago. Pure.</summary>
+        internal bool TryComeToTheSecondBefore(
+            double offsetSeconds, LowOrbitWait lowOrbit, double seconds, double turnRadians, out LadderCircling atTheSecond, out LadderCircling atTheFirst)
+        {
+            atTheSecond = atTheFirst = null;
+            double leaves = PhaseGrid.Floor(offsetSeconds + SameTimeSeconds, -AtTheSecond.FirstBiasSeconds, Turn.PeriodSeconds) * Turn.PeriodSeconds - AtTheSecond.FirstBiasSeconds;
+            for (; offsetSeconds - leaves < (LadderCircling.MaxLaps - 1) * AtTheSecond.LapSeconds; leaves -= Turn.PeriodSeconds)
+            {
+                double all = offsetSeconds - leaves + seconds;
+                atTheSecond = null;
+                if (IsInTimeAfter(leaves) && (!(all > SameTimeSeconds) || TryWaitAtTheSecond(lowOrbit, all, turnRadians, 1, out atTheSecond))
+                    && TryComeUpBefore(leaves, out atTheFirst))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The wait of <paramref name="seconds"/> at the second station in the <paramref name="laps"/> a launch left with, whatever that
+        /// station's lap is by now; with one or none known, as many as fit. Pure.</summary>
+        internal bool TryWaitAtTheSecond(LowOrbitWait lowOrbit, double seconds, double turnRadians, long laps, out LadderCircling wait)
+        {
+            wait = null;
+            laps = laps > 1 ? laps : (long)Math.Round(seconds / AtTheSecond.LapSeconds);
+            return AtTheSecond.Docked == null ? lowOrbit != null && lowOrbit.TryMakeBesideForLaps(laps, seconds, turnRadians, out wait)
+                : laps > 0 && AtTheSecond.Docked.TryMakeLaps(laps, seconds, out wait);
+        }
+
         /// <summary>True where the ship leaves the first station after whole laps of it alone, on a path that is not turned.</summary>
         internal bool InWholeLaps => Turn is NoTurn;
 
@@ -85,7 +128,7 @@ namespace Parsek
         /// <summary>How the path is turned up to the second station, where it was turned by <paramref name="before"/> up to the
         /// first. Pure.</summary>
         internal LoopPathTurn PathTurnAfter(LoopPathTurn before)
-            => InWholeLaps ? before : Beside == null ? pathTurn : before.Between(double.NaN, null, Beside.LeaveUT, pathTurn);
+            => InWholeLaps && overGround == null ? before : Beside == null ? pathTurn : before.Between(double.NaN, null, Beside.LeaveUT, pathTurn);
 
         /// <summary>How late a ship that leaves the ground so much later than recorded is at the first station. Pure.</summary>
         internal double LateAtFirst(double offsetSeconds) => overGround?.LeftoverOrNaN(offsetSeconds) ?? 0.0;
@@ -173,12 +216,24 @@ namespace Parsek
         /// now. Of a hop <see cref="InWholeLaps"/> it is the <paramref name="laps"/> it left with, whatever the station's lap is by now; with
         /// one or none known, as many as fit. Pure.</summary>
         internal bool TryWaitAgain(double seconds, double leavesSeconds, double movedSeconds, long laps, out LadderCircling wait)
-            => InWholeLaps && laps > 1 ? Beside.TryMakeLaps(laps, seconds, out wait) : TryWait(seconds, leavesSeconds, movedSeconds, out wait, out _);
+            => !InWholeLaps ? TryWait(seconds, leavesSeconds, movedSeconds, out wait, out _)
+                : overGround != null ? TryWaitForItsPlace(seconds, leavesSeconds, laps, out wait)
+                : laps > 1 ? Beside.TryMakeLaps(laps, seconds, out wait) : TryWait(seconds, leavesSeconds, movedSeconds, out wait, out _);
+
+        // Up from the ground the path is turned with that, and the ship leaves the first station at its recorded place.
+        private bool TryWaitForItsPlace(double seconds, double leavesSeconds, long laps, out LadderCircling wait)
+        {
+            wait = null;
+            return !(seconds > SameTimeSeconds)
+                || Beside.TryMakeUpToThePlace(laps, seconds, -groundTurnRate * (leavesSeconds - seconds), Turn.PeriodSeconds, out wait);
+        }
 
         private bool TryWait(double seconds, double leavesSeconds, double movedSeconds, out LadderCircling wait, out bool exact)
         {
             wait = null;
             exact = true;
+            if (InWholeLaps && overGround != null)
+                return TryWaitForItsPlace(seconds, leavesSeconds, 1, out wait);
             if (InWholeLaps)
                 return !(seconds > SameTimeSeconds) || Beside.TryMakeLaps(Math.Max(1L, (long)Math.Round(seconds / Turn.PeriodSeconds)), seconds, out wait);
             double comes = leavesSeconds - seconds;
@@ -189,6 +244,6 @@ namespace Parsek
 
         public override string ToString()
             => "second=[" + Passes + "] first over the ground=[" + (overGround?.ToString() ?? "no") + "] docked=[" + (Beside?.ToString() ?? "starts there")
-                + "] on from " + OnTheWayUT.ToString("F2", CultureInfo.InvariantCulture) + (InWholeLaps ? " after whole laps of the first" : "");
+                + "] on from " + OnTheWayUT.ToString("F2", CultureInfo.InvariantCulture) + (InWholeLaps ? " after whole laps of the first" : "") + (AtTheSecond == null ? "" : ", waits at the second");
     }
 }

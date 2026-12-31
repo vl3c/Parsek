@@ -43,7 +43,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 TrajectorySidecarSaveRoundTripTests.OrbitSegmentSpec(),
                 new FieldSpec(typeof(LadderCircling))
                     .Fill("Laps", () => 5L + circles++)
-                    .NotPersisted("the build finds it again from the recording", "Orbit"),
+                    .NotPersisted("the build finds it again from the recording", "Orbit", "BeginsAside"),
                 new FieldSpec(typeof(LadderWait)).Fill("Kind", () => WaitKind.CoastLaps),
                 new FieldSpec(typeof(StationLadderBase)).Fill("Set", () => true),
                 new FieldSpec(typeof(StationLiveOrbit))
