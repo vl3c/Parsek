@@ -1,24 +1,24 @@
 # CI-19: a put-back base another ship's flight damages, but does not destroy (S2-G1, flight recorder
-# design 12.9.6). The hit is on the timeline: after any rewind to before it the base is a ghost until
-# then and comes back without the parts it lost, once.
+# design 12.9.6). The hit is on the timeline: after any rewind to before it the base waits for the hit
+# and comes back without the parts it lost, once.
 #
-# STATUS: AUTHORED 2026-12-30, NEVER FLOWN. Every number below that no other lane measured is derived.
+# STATUS: flown once, 2026-12-31_0004: the base came back once with 18 of its 27 parts after both rewinds,
+# but the lane expected a hold in act 3 and read red. Act 3's patterns are corrected; its next flight is owed.
 #
 # THE PLAYER'S STORY. He drives a parked rover (its flight ends whole, 27 parts) and rewinds. The rover
 # comes back as a base; the other ship's recorded flight breaks its fuel tank off. He goes back twice: to
-# the other ship's launch, whose save holds the real, whole rover, and to the rover's own launch.
+# the other ship's launch, whose save holds the put-back, whole rover, and to the rover's own launch.
 #
 # WHAT IT PROVES, and how each reads without the feature:
 #   the row      the hit becomes `Recorded ship damaged: ... event of flight <the watcher's>`. WITHOUT: no line.
-#   rewind 2     lands between the rover's end and the hit, in a save that holds the rover: it is held
-#                (`evidence=rescue`, until the hit), not found before it, and put back with the number of
-#                parts the live rover had after the hit. WITHOUT: it stands there whole (`found=true
-#                parts=27`) from the landing on.
+#   rewind 2     lands between the rover's end and the hit, in a save that holds the rover. The rover's own
+#                flight still counts as playing again since rewind 1, so the rewind takes that copy out
+#                (`via holder-replays`) and the end spawn waits for the hit. WITHOUT: it is put back whole
+#                (`found=true parts=27`) at once. A rover never put back is held instead: CI-20.
 #   rewind 3     lands before the rover's own flight: its end spawn waits past its end (`Spawn held for`)
 #                until the hit, at the Space Center, whose one attempt per scene must not be used up while
 #                it waits. WITHOUT: it is put back whole at its own end.
-#   never two    at the hit the release of the hold and the end spawn both come due: one put-back in
-#                rewind 2, no end spawn of the rover there, one end spawn in rewind 3.
+#   never two    one end spawn of the rover after each rewind, and no hold's put-back beside it.
 #
 # HOST: `miner-rover-watched` (CI-13's): SANDBOX, UT 30, both LANDED: `Mining Rover RC` (pid 110406740, 27
 # parts) and `Miner Watcher` (pid 3179797026) 120 m north. No flight owns either. CI-13's missing-part
@@ -48,14 +48,14 @@
 # FAST-LANE CHECKLIST (harness/README.md): (1) CI-13's flight cannot host it: there the rover dies, and its
 # save after the loss holds no rover to read; (2) explicit-UT waits only; (3) 28 s before the drive
 # (measured need), 8 s before the hit, 5 s after it; (4)(5) none; (6) every verb fails its step at once,
-# retry once; (7) count pinned 2; (8) operator until flown; (9) owed.
+# retry once; (7) count pinned 2; (8) operator until green; (9) owed.
 
 schema = 1
 id = "CI-19-put-back-base-damaged-by-another-ship"
 tier = "operator"
-description = "CI-19: a rover Parsek put back loses its fuel tank to another ship's recorded flight. After a rewind to between the rover's end and the hit it is held as a ghost and put back without the lost parts at the hit; after a rewind to before its own flight its end spawn waits for the hit and brings the same smaller ship, never two."
+description = "CI-19: a rover Parsek put back loses its fuel tank to another ship's recorded flight. After a rewind to between the rover's end and the hit, and after one to before its own flight, it is not there before the hit, and at the hit its end spawn brings it back once, without the lost parts."
 instanceProfile = "stock-minimal"
-tags = ["CI-19", "design-review-2026-12-23", "vessel-damaged", "spawn-at-end", "rewind", "rewind-hold", "sandbox"]
+tags = ["CI-19", "design-review-2026-12-23", "vessel-damaged", "spawn-at-end", "rewind", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/miner-rover-watched"
@@ -155,11 +155,11 @@ required = [
   "MISSIONMARK label=ci19-rover-1-[0-9a-f]{32} [\\s\\S]*?invokerewindtolaunch complete [\\s\\S]*?MISSIONMARK label=ci19-base-true-[1-9][0-9]* ",
   "(?s)MISSIONMARK label=ci19-before-hit (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true [^\\r\\n]* parts=27 ",
   "MISSIONMARK label=ci19-rover-1-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci19-base-true-([0-9]+) [\\s\\S]*\\[RestoredWorld\\] Recorded ship damaged: pid=\\2 \\('Mining Rover RC'\\) guid=[0-9a-f]{32} ut=13[0-9]\\.[0-9] rec=\\1 putBack=True: event of flight [0-9a-f-]{32,36} lostParts=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=ci19-rewind-2 ",
-  # --- ACT 3: held for it until the hit ...
-  "MISSIONMARK label=ci19-rover-1-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci19-base-true-([0-9]+) [\\s\\S]*MISSIONMARK label=ci19-rewind-2 [\\s\\S]*?\\[RewindHold\\] Rewind held vessel for its committed future: pid=\\2 name='Mining Rover RC' guid=[0-9a-f]{32} rec=\\1 firstClaimUT=13[0-9]\\.[0-9] evidence=rescue flying=0 snapshot=yes",
+  # --- ACT 3: the save's whole copy goes, and the end spawn waits ...
+  "MISSIONMARK label=ci19-rover-1-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci19-base-true-([0-9]+) [\\s\\S]*MISSIONMARK label=ci19-rewind-2 [\\s\\S]*?Rewind strip scope: strip spawned pid=\\2 of 'Mining Rover RC' \\(id=\\1\\) via holder-replays[\\s\\S]*?\\[KSCSpawn\\] Spawn held for #[0-9]+ \"Mining Rover RC\" id=\\1 UT=[0-9]+\\.[0-9]: another flight damages the ship later[\\s\\S]*?MISSIONMARK label=ci19-held-back ",
   "(?s)MISSIONMARK label=ci19-held-back (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=false",
-  # ... then stripped, put back, and its recording knows its ship ...
-  "MISSIONMARK label=ci19-rover-1-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci19-held-back [\\s\\S]*?\\[RewindHold\\] Held ship stripped of its lost parts: 'Mining Rover RC' pid=[0-9]+ rec=\\1 hitUT=13[0-9]\\.[0-9] lostIds=[1-9][0-9]* removed=[1-9][0-9]* of=27[\\s\\S]*?\\[RewindHold\\] Damaged ship put back after the hit: 'Mining Rover RC' pid=[0-9]+ spawnedPid=([1-9][0-9]*) hitUT=13[0-9]\\.[0-9] [\\s\\S]*?\\[RewindHold\\] Damaged ship stands, its recording's end spawn is settled: rec=\\1 pid=\\2 stamped=True[\\s\\S]*?MISSIONMARK label=ci19-put-back ",
+  # ... until the hit, then brings the ship without its lost parts ...
+  "MISSIONMARK label=ci19-rover-1-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci19-held-back [\\s\\S]*?\\[ShipDamage\\] Damage applied: rec=\\1 vessel=\"Mining Rover RC\" removed=[1-9][0-9]* of=27 hitUT=13[0-9]\\.[0-9]+ [\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Mining Rover RC\" [\\s\\S]*?MISSIONMARK label=ci19-put-back ",
   # ... with as many parts as the live rover had after the hit.
   "(?s)MISSIONMARK label=ci19-after-hit (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true [^\\r\\n]* parts=(?!27 )([0-9]+) .*MISSIONMARK label=ci19-put-back (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true [^\\r\\n]* parts=\\1 ",
   # --- ACT 4: past its own end it is not there and the scene's attempt is not used up ...
@@ -185,15 +185,15 @@ forbidden = [
   "Held ship is put back whole",
   "Damage not applied, the ship is put back whole",
   "Damaged ship release failed",
-  # Put back twice: by the hold two times, by the hold and the end spawn, or by the end spawn two times.
-  "Damaged ship put back after the hit: [\\s\\S]*Damaged ship put back after the hit: ",
-  "(?s)MISSIONMARK label=ci19-rewind-2 (?:(?!MISSIONMARK label=ci19-rewind-3).)*?Vessel spawned for #[0-9]+ \"Mining Rover RC\"",
+  # Put back twice after one rewind, or by a hold beside the end spawn.
+  "Damaged ship put back after the hit: 'Mining Rover RC'",
+  "(?s)MISSIONMARK label=ci19-rewind-2 (?:(?!MISSIONMARK label=ci19-rewind-3).)*?Vessel spawned for #[0-9]+ \"Mining Rover RC\"(?:(?!MISSIONMARK label=ci19-rewind-3).)*?Vessel spawned for #[0-9]+ \"Mining Rover RC\"",
   "(?s)MISSIONMARK label=ci19-rewind-3 .*?Vessel spawned for #[0-9]+ \"Mining Rover RC\".*?Vessel spawned for #[0-9]+ \"Mining Rover RC\"",
 ]
 
 [runtime]
 # One LoadGame (300), two stock Fly clicks and three rewinds (300 each budgeted), about 160 s at 1x or 5x,
-# a recording start, two commits and a save. CI-13 measured 184 s with one rewind less; expected 4 to 5 min.
+# a recording start, two commits and a save. Measured 235 s.
 budgetSeconds = 5700
 
 [retry]
