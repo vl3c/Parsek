@@ -591,7 +591,8 @@ namespace Parsek
         /// <summary>
         /// Pure: adds to <paramref name="parsekNode"/>'s <see cref="NodeName"/> every
         /// <paramref name="landedRescueHolds"/> hold whose pid the node does not hold yet, or holds
-        /// only for a later pickup (<see cref="HoldForLaterUses"/>), and
+        /// only for a later pickup or use (<see cref="HoldForLaterUses"/>: that copy has lost the kerbals
+        /// the landed world still has aboard), and
         /// returns how many it added. A plain rewind's and a Discard Re-fly's OnLoad node is the
         /// session's node spliced around the landed world
         /// (<c>RevertInterceptor.SpliceLiveParsekScenarioNode</c>); a rescue pod released in the
@@ -624,7 +625,7 @@ namespace Parsek
             {
                 Hold h = landedRescueHolds[i];
                 if (!IsRescueHold(h) || h.Entry.Pid == 0u || present.Exists(p => p.Entry.Pid == h.Entry.Pid
-                        && (!IsRescueHold(p) || p.Entry.FirstClaimUT <= h.Entry.FirstClaimUT)))
+                        && p.Entry.FirstClaimUT <= h.Entry.FirstClaimUT))
                     continue;
                 present.Add(h);
                 if (root == null)

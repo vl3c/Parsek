@@ -483,6 +483,21 @@ namespace Parsek.Tests
             Assert.Equal(1, Pass(800, null));
         }
 
+        // The same after the hold moved on to a flight that docks to the wreck: the session's copy has lost
+        // the kerbal the landed world still has aboard, so the landed save's own hold comes back beside it.
+        [Fact]
+        public void AddLandedRescueHolds_TheSessionWaitsForALaterDock_TheEarlierPickupIsAdded()
+        {
+            ConfigNode node = ParsekNodeWithHolds(Hold(ReFlyInvokeHold.EvidenceChanges, 800, PodSnapshot()));
+            var landed = new List<RewindVesselHold.Hold> { Hold(ReFlyInvokeHold.EvidenceRescue, 500, PodSnapshot()) };
+            Assert.Equal(1, RewindVesselHold.AddLandedRescueHolds(node, landed));
+            Assert.Equal(500, Assert.Single(RewindVesselHold.CarryRescueHolds(
+                new List<RewindVesselHold.Hold>(), RewindVesselHold.LoadFrom(node), 200)).Entry.FirstClaimUT);
+
+            node = ParsekNodeWithHolds(Hold(ReFlyInvokeHold.EvidenceChanges, 400, PodSnapshot()));
+            Assert.Equal(0, RewindVesselHold.AddLandedRescueHolds(node, landed));
+        }
+
         // A launch made while the pod waited for its first pickup, rewound after the hold moved on to the second:
         // that world owes the first pickup, with both kerbals aboard.
         [Fact]
