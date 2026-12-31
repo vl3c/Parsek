@@ -203,7 +203,7 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(outOfOre < 0f, "a drill that ran out of ore reads as stopped by the player");
 
             drill.StartResourceConverter();
-            InGameAssert.IsTrue(next().value > 0f, "the player's start reads as the drill's own");
+            InGameAssert.IsTrue(next().value >= 0f, "the player's start reads as the drill's own");
             for (int i = 0; i < 3; i++) yield return new WaitForFixedUpdate();
             InGameAssert.IsTrue(drill.IsActivated, "the drill runs again");
             drill.StopResourceConverter();

@@ -108,8 +108,7 @@ namespace Parsek.Tests
             // The player starts both, then stops them one by one.
             a.IsActivated = b.IsActivated = true;
             evt = Assert.Single(Poll());
-            Assert.Equal(PartEventType.ConverterActivated, evt.eventType);
-            Assert.False(ConverterSet.SwitchedThemselves(evt));
+            Assert.Equal((PartEventType.ConverterActivated, 0f), (evt.eventType, evt.value));
             OwnStep(a, true);
             OwnStep(b, true);
             a.IsActivated = false;
