@@ -23,8 +23,10 @@ namespace Parsek.Reaim
         // The station or the ground at the moon this side leads to or from, where a station round the planet is at its other end: a pass of
         // that one has it in place too now and then.
         private TourTie? atTheMoon;
+        // Where the two go round different axes, a turn has both in place only as long as it is this small, degrees.
+        private double mostTurnDeg = double.PositiveInfinity;
         /// <summary>True when it has more in place than a flight whose stops before the last one are no waits.</summary>
-        internal bool FitsTwoStops => !double.IsNaN(meetSeconds) || atTheMoon.HasValue;
+        internal bool FitsTwoStops => !double.IsNaN(meetSeconds) || atTheMoon.HasValue || !double.IsInfinity(mostTurnDeg);
 
         // What says when comes round in at most this share of the time the other one takes: each pass of TryAim then halves what is left.
         private const double MostPaceShare = 0.5;
@@ -37,7 +39,13 @@ namespace Parsek.Reaim
         // What is flown at a moon is turned by at most this much more or less than the way there, degrees, which the station or the ground there
         // then lacks on one pass in some 450 of a station round the planet. At the edge of the moon's space it is up to some 15 km.
         private const double MostTurnedApartDeg = 0.4;
+        // Some stations round the planet keep step with the one at the moon. Past so long a wait the time that lacks least of all looked at is flown, once
+        // that is at most as many times this angle as such waits have gone.
+        private const double WaitsForTheStationSeconds = 45.0 * 21600.0;
         private const int MostTriesForBoth = 2000;
+        // How far the station the ship comes to may be from where the turned path leads: the last coast before the dock takes it up.
+        // One it leaves is that far from it at once.
+        private const double MostApartMeters = 1000.0, MostApartAtAnUndockMeters = 300.0;
 
         private TourSide(TourPlan plan, double stopsAtUT)
         {
@@ -57,11 +65,11 @@ namespace Parsek.Reaim
                 if (tie.IsExact && !exacts.Exists(known => known.Body == tie.Body && known.Station?.Pid == tie.Station?.Pid))
                     exacts.Add(tie);
             if (exacts.Count == 2 && exacts.Count(tie => tie.Station != null) == 2 && ties.TrueForAll(tie => tie.IsExact))
-                return side.TryTakeTwoStations(exacts[0], exacts[1]) ? side : null;
+                return side.TryTakeTwoStations(exacts[0], exacts[1], bodies) ? side : null;
             int there = exacts.FindIndex(tie => tie.Body != side.Piece.Planet);
             if (plan.WaitsBetweenStations && exacts.Count == 2 && exacts[0].Body != exacts[1].Body)
             {
-                if (exacts[1 - there].Body != side.Piece.Planet || exacts[1 - there].Station == null)
+                if (exacts[1 - there].Body != side.Piece.Planet)
                     return null;
                 side.atTheMoon = exacts[there];
                 exacts.RemoveAt(there);
@@ -76,7 +84,14 @@ namespace Parsek.Reaim
                 exacts.RemoveAt(at);
             }
             // Ground comes round about the pole, which does not bring a tilted station back.
-            if (exacts.Count > 1 || moon < 0 && exacts.Count == 1 && (ground < 0 || exacts[0].Station?.Axis != null))
+            if (exacts.Count > 1 || moon < 0 && exacts.Count == 1 && ground < 0)
+                return null;
+            if (moon < 0 && exacts.Count == 1 && exacts[0].Station?.Axis != null
+                && !(plan.MayTurnALittle && side.TryTurnALittle(null, exacts[0], bodies)))
+                return null;
+            // From a tilted station down to ground that comes round with its moon: turned with the moon, about the pole.
+            if (moon >= 0 && exacts.Count == 1 && exacts[0].Station != null && plan.MayTurnALittle && side.Piece.MoonAxis == null
+                && plan.Recorded.All(s => s.bodyName == ties[moon].Body || s.endUT <= side.Piece.FromUT) && !side.TryTurnALittle(null, exacts[0], bodies))
                 return null;
             if (exacts.Count == 1)
                 side.exact = exacts[0];
@@ -89,15 +104,32 @@ namespace Parsek.Reaim
         }
 
         // The turn follows the slower one, and the time is when the faster one has caught up with it.
-        private bool TryTakeTwoStations(TourTie one, TourTie other)
+        private bool TryTakeTwoStations(TourTie one, TourTie other, ITourBodies bodies)
         {
             bool isSlower = one.Station.LapSeconds >= other.Station.LapSeconds;
             turner = isSlower ? one : other;
             exact = isSlower ? other : one;
             if (GoesWithTheTurn(one) != GoesWithTheTurn(other))
                 return false;
+            if (!TryTurnALittle(one, other, bodies))
+                return false;
             meetSeconds = 1.0 / (1.0 / exact.Value.Station.LapSeconds - 1.0 / turner.Value.Station.LapSeconds);
             return meetSeconds < MostMeetSeconds;
+        }
+
+        // By how much the path may be turned about the axis of `one` (null: the pole, with the ground) while it still leads to the station `other`.
+        private bool TryTurnALittle(TourTie? one, TourTie other, ITourBodies bodies)
+        {
+            if (one.HasValue && !one.Value.Station.Axis.HasValue && !other.Station.Axis.HasValue)
+                return true;
+            double mu = bodies.Find(other.Body).Mu, lap = other.Station.LapSeconds;
+            if (!(other.Station.NormalOf(mu) is Vector3d to) || !((one.HasValue ? one.Value.Station.NormalOf(mu) : new Vector3d(0.0, 0.0, 1.0)) is Vector3d about))
+                return false;
+            if (TourStation.IsSameAxis(about, to))
+                return true;
+            double apart = Vector3d.Cross(about, to).magnitude * Math.Pow(mu * lap * lap / (4.0 * Math.PI * Math.PI), 1.0 / 3.0);
+            mostTurnDeg = (other.Undocks ? MostApartAtAnUndockMeters : MostApartMeters) / apart * 180.0 / Math.PI;
+            return Vector3d.Dot(about, to) > 0.0;
         }
 
         private static bool GoesWithTheTurn(TourTie tie) => TourAimer.Wrap180(tie.Station.SecondsTo(1.0) / tie.Station.LapSeconds * 360.0) > 0.0;
@@ -105,20 +137,37 @@ namespace Parsek.Reaim
         /// <summary>True when it may be flown at any time, only turned otherwise.</summary>
         internal bool AnyTimeWillDo => !exact.HasValue;
 
+        /// <summary>True when nothing has to be in place in it.</summary>
+        internal bool TurnsWithNothing => !turner.HasValue;
+
         /// <summary>The next time all is in place again, or some step where any time will do.</summary>
         internal double StepSeconds(ITourBodies bodies)
             => !double.IsNaN(meetSeconds) ? meetSeconds : exact.HasValue ? Math.Abs(exact.Value.ComesBackSeconds(bodies.Find(exact.Value.Body))) : AnyTimeStepSeconds;
 
         /// <summary>How long a ship that goes round once in <paramref name="lapSeconds"/> may have to go round until this side, flown at any time,
         /// begins or ends where the ship then is: the ground turns meanwhile, and a station goes round itself.</summary>
-        internal double MeetsLapsWithinSeconds(double lapSeconds, ITourBodies bodies)
-            => turner.HasValue ? 1.0 / Math.Abs(1.0 / lapSeconds - 1.0 / Math.Abs(turner.Value.ComesBackSeconds(bodies.Find(turner.Value.Body)))) : lapSeconds;
+        /// <param name="asRecorded">By the orbit the ship was on as it met the station, which no push changes.</param>
+        internal double MeetsLapsWithinSeconds(double lapSeconds, ITourBodies bodies, bool asRecorded = false)
+        {
+            if (!turner.HasValue)
+                return lapSeconds;
+            TourTie to = turner.Value;
+            TourBody body = bodies.Find(to.Body);
+            OrbitSegment met = asRecorded && to.Station != null ? Plan.Recorded.LastOrDefault(s => s.bodyName == to.Body && s.startUT < to.RecordedUT && !s.isPredicted) : default;
+            double round = met.semiMajorAxis > 0.0 ? ReaimLoiterCompressor.OrbitalPeriod(met.semiMajorAxis, body.Mu) : Math.Abs(to.ComesBackSeconds(body));
+            return 1.0 / Math.Abs(1.0 / lapSeconds - 1.0 / round);
+        }
+
+        /// <summary>The lap of the station this side is turned to, in which the turn goes faster and slower; <paramref name="lapSeconds"/> for all that
+        /// comes round evenly.</summary>
+        internal double TurnsRoundInSeconds(double lapSeconds) => turner?.Station?.LapSeconds ?? lapSeconds;
 
         /// <summary>The live time of the stop, by a launch of this side.</summary>
-        internal double StopUT(TourAim aim)
-            => aim.AnchorUT[0] + Piece.PlayedSinceAnchor(stopsAtUT) - (LeavesTheLowOrbitAfterTheStop ? aim.LowOrbit?.Seconds ?? 0.0 : 0.0);
+        internal double StopUT(TourAim aim) => StopUT(aim, stopsAtUT);
 
-        private bool LeavesTheLowOrbitAfterTheStop => Plan.LowOrbit != null && Plan.LowOrbit.LeaveUT > stopsAtUT;
+        /// <summary>The same of the stop at <paramref name="recordedUT"/>, at either end of this side.</summary>
+        internal double StopUT(TourAim aim, double recordedUT)
+            => aim.AnchorUT[0] + Piece.PlayedSinceAnchor(recordedUT) - (Plan.LowOrbit != null && Plan.LowOrbit.LeaveUT > recordedUT ? aim.LowOrbit?.Seconds ?? 0.0 : 0.0);
 
         /// <summary>When the flight begins, for the side that begins it.</summary>
         internal double LaunchUT(TourAim aim) => aim.AnchorUT[0] + Piece.PlayedSinceAnchor(Plan.StartUT) - (aim.LowOrbit?.Seconds ?? 0.0);
@@ -143,7 +192,7 @@ namespace Parsek.Reaim
                     continue;
                 if (LaunchUT(aim) < notBeforeUT)
                     return last;
-                if (!IsInPlaceAtTheMoon(aimer, aim))
+                if (!IsInPlace(aimer, aim))
                     continue;
                 if (aimer.ReachesItsMoons(aim))
                     return aim;
@@ -154,35 +203,108 @@ namespace Parsek.Reaim
         }
 
         /// <summary>The first flight of this side that launches, or with <paramref name="fromTheStop"/> leaves the stop, no sooner than
-        /// <paramref name="notBeforeUT"/>; one that hardly reaches a moon only when there is no better one soon after. Pure.</summary>
-        internal TourAim First(TourAimer aimer, double notBeforeUT, bool fromTheStop)
+        /// <paramref name="notBeforeUT"/>; one that hardly reaches a moon only when there is no better one soon after. Of two stations on other tilts
+        /// the one that brings them nearest where none has both in place until <paramref name="untilUT"/>. Pure.</summary>
+        internal TourAim First(TourAimer aimer, double notBeforeUT, double untilUT, bool fromTheStop)
         {
-            TourAim first = null;
-            double at = notBeforeUT - Piece.PlayedSinceAnchor(fromTheStop ? stopsAtUT : Plan.StartUT), step = StepSeconds(aimer.Bodies);
-            for (int tried = 0, tries = Tries(aimer, step, 2 * MostTries); tried < tries; tried++, at += step)
+            TourAim first = null, leastStep = null, nearest = null;
+            double fromAnchorUT = notBeforeUT - Piece.PlayedSinceAnchor(fromTheStop ? stopsAtUT : Plan.StartUT), untilAnchorUT = fromAnchorUT + untilUT - notBeforeUT;
+            double at = fromAnchorUT, step = StepSeconds(aimer.Bodies), nearestShare = double.PositiveInfinity, leastStepShare = double.PositiveInfinity;
+            bool isRare = !double.IsInfinity(mostTurnDeg);
+            int tries = Tries(aimer, step, 2 * MostTries), looksAhead = isRare && !atTheMoon.HasValue ? tries : 0;
+            var rhythm = new Rhythm();
+            long steps = 1;
+            for (int tried = 0; tried < tries + looksAhead && (tried < 2 * MostTries || !isRare || at <= untilAnchorUT); tried++, at += steps * step, rhythm.Steps += steps)
             {
-                if (!TryAim(aimer, at, out TourAim aim) || !aimer.TryWaitInLowOrbit(aim)
-                    || (fromTheStop ? StopUT(aim) : LaunchUT(aim)) < notBeforeUT - TourAimer.StayRoundsSeconds || !IsInPlaceAtTheMoon(aimer, aim))
+                steps = 1;
+                if (!TryAim(aimer, at, out TourAim aim) || !aimer.TryWaitInLowOrbit(aim))
                     continue;
-                if (aimer.ReachesItsMoons(aim))
-                    return aim;
-                aim.CornerDeg = TourSearch.OutOfReachDeg;
-                first = first ?? aim;
+                rhythm.Note(aim.TurnDeg[0]);
+                // Past the tries that are looked at one by one it goes from each time that should do to the next.
+                if (tried >= tries)
+                    steps = rhythm.StepsToWithin(mostTurnDeg, (long)((untilAnchorUT - at) / step));
+                if ((fromTheStop ? StopUT(aim) : LaunchUT(aim)) < notBeforeUT - TourAimer.StayRoundsSeconds)
+                    continue;
+                double docks = ShareOfTheRoom(aimer, aim, out double edge);
+                if (docks <= 1.0 && edge <= 1.0)
+                {
+                    if (aimer.ReachesItsMoons(aim))
+                        return aim;
+                    aim.CornerDeg = TourSearch.OutOfReachDeg;
+                    first = first ?? aim;
+                }
+                else if (!(docks <= 1.0))
+                {
+                    if (docks < nearestShare)
+                        (nearest, nearestShare) = (aim, docks);
+                }
+                else if (edge < leastStepShare && aimer.ReachesItsMoons(aim))
+                    (leastStep, leastStepShare) = (aim, edge);
+                // Of all the times gone by it is the best one, not the one the wait has come to.
+                if (leastStepShare <= (at - fromAnchorUT) / WaitsForTheStationSeconds)
+                    return leastStep;
             }
-            return first;
+            return first ?? leastStep ?? nearest;
         }
 
-        private bool IsInPlaceAtTheMoon(TourAimer aimer, TourAim aim)
+        // How the angle that says whether all is in place goes on from one time to the next: by the same step where the orbits are round.
+        private sealed class Rhythm
         {
-            if (!atTheMoon.HasValue)
-                return true;
-            aim.TurnedMoreAtTheMoonDeg = -aimer.ExactLagDeg(0, atTheMoon.Value, aim.AnchorUT[0], aim.TurnDeg[0]);
-            return Math.Abs(aim.TurnedMoreAtTheMoonDeg) <= MostTurnedApartDeg;
+            // What a step is known to.
+            private const double StepExactDeg = 2e-6;
+            internal long Steps;
+            private long notedAt = -1;
+            private double lastDeg, stepDeg = double.NaN;
+
+            internal void Note(double deg)
+            {
+                if (notedAt >= 0)
+                {
+                    double by = Steps - notedAt;
+                    stepDeg = double.IsNaN(stepDeg) || by == 1 ? TourAimer.Wrap180(deg - lastDeg) : stepDeg + TourAimer.Wrap180(deg - lastDeg - by * stepDeg) / by;
+                }
+                lastDeg = deg;
+                notedAt = Steps;
+            }
+
+            // To the next time the angle is within `mostDeg`, or where none of the next `most` is, to the one it is smallest at.
+            internal long StepsToWithin(double mostDeg, long most)
+            {
+                long nearest = most + 1;
+                double nearestDeg = Math.Abs(lastDeg);
+                for (long by = 1; by <= most; by++)
+                {
+                    double deg = Math.Abs(TourAimer.Wrap180(lastDeg + by * stepDeg));
+                    if (deg <= mostDeg + by * StepExactDeg)
+                        return by;
+                    if (deg < nearestDeg)
+                    {
+                        nearestDeg = deg;
+                        nearest = by;
+                    }
+                }
+                return nearest;
+            }
+        }
+
+        private bool IsInPlace(TourAimer aimer, TourAim aim) => ShareOfTheRoom(aimer, aim, out double edge) <= 1.0 && edge <= 1.0;
+
+        // How far it is from docking with both stations, as a share of what may be missing. The same for what is flown at the moon, which steps at
+        // the edge of that moon's space instead (`edge`): the ship docks with both either way.
+        private double ShareOfTheRoom(TourAimer aimer, TourAim aim, out double edge)
+        {
+            edge = 0.0;
+            if (atTheMoon.HasValue)
+            {
+                aim.TurnedMoreAtTheMoonDeg = -aimer.ExactLagDeg(0, atTheMoon.Value, aim.AnchorUT[0], aim.TurnDeg[0]);
+                edge = Math.Abs(aim.TurnedMoreAtTheMoonDeg) / MostTurnedApartDeg;
+            }
+            return Math.Abs(aim.TurnDeg[0]) / mostTurnDeg;
         }
 
         // A moon on a stretched orbit (Gilly) is out of reach for days: it is in reach somewhere on its lap.
         private int Tries(TourAimer aimer, double step, int least)
-            => atTheMoon.HasValue ? MostTriesForBoth : Plan.MoonAims[0] == null ? least : (int)Math.Max(least, Math.Min(MostTriesForAMoon, Math.Ceiling(Math.Abs(turner.Value.ComesBackSeconds(aimer.Bodies.Find(turner.Value.Body))) / step) + 1.0));
+            => atTheMoon.HasValue || !double.IsInfinity(mostTurnDeg) ? MostTriesForBoth : Plan.MoonAims[0] == null ? least : (int)Math.Max(least, Math.Min(MostTriesForAMoon, Math.Ceiling(Math.Abs(turner.Value.ComesBackSeconds(aimer.Bodies.Find(turner.Value.Body))) / step) + 1.0));
 
         /// <summary>The flight of this side at the time nearest to <paramref name="nearUT"/> (of its anchor) at which all is in place, and
         /// the turn that has all in place then. Pure.</summary>

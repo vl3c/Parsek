@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek.Reaim
 {
@@ -7,6 +8,7 @@ namespace Parsek.Reaim
     internal sealed partial class TourPlan
     {
         internal const string ReasonNoLongStop = "no-long-wait";
+        internal const string ReasonNoStop = "no-stop-to-wait-at";
         internal const string ReasonTooMuchInPlace = "more-in-place-than-a-turn-and-a-time-can-do";
         internal const string ReasonTiltsTheLaps = "a-tilted-station-tilts-the-laps";
 
@@ -21,12 +23,14 @@ namespace Parsek.Reaim
         /// <summary>
         /// Reads a flight that never leaves the planet it starts at, and stands on the ground, is docked or goes round one round, level orbit
         /// for longer than a launch needs: the longest such wait that both sides of it can do without. The inputs are those of <see cref="Read"/>. Null with
-        /// the reason when it has none. Pure.
+        /// the reason when it has none. With <paramref name="atEachStop"/> instead one that has more in place than one turn and one time can do: it waits at each
+        /// stop until the next is in place. Pure.
         /// </summary>
         internal static TourPlan ReadAtHome(
             IReadOnlyList<OrbitSegment> recorded, IReadOnlyList<KeyValuePair<string, double>> groundTouches, ITourBodies bodies, double spanStartUT, double spanEndUT,
             out string reason, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands,
-            Func<double, double, bool, bool> alone, IReadOnlyList<TourTie> stations, bool lapsAsFlown, SpeedLimits limits, Func<string, double, Vector3d?> placeAt)
+            Func<double, double, bool, bool> alone, IReadOnlyList<TourTie> stations, bool lapsAsFlown, SpeedLimits limits, Func<string, double, Vector3d?> placeAt,
+            bool atEachStop)
         {
             List<OrbitSegment> segments = FlownIn(recorded, spanStartUT, spanEndUT, false);
             if (segments.Count == 0)
@@ -43,7 +47,30 @@ namespace Parsek.Reaim
                 FreeStart = new List<OrbitSegment>(), FreeEnd = new List<OrbitSegment>(), moonAims = new TourMoonAim[1], PassesAMoonAtHome = true,
             };
             List<TourWayThere> waits = TourWayThere.StopsAtHome(whole, segments, spanStartUT, spanEndUT, groundTouches, stations, stands, alone, bodies, placeAt);
-            foreach (TourStay laps in LongLapsIn(Side(whole), segments, groundTouches, stations, alone, bodies))
+            if (atEachStop)
+            {
+                // With no station to be in place the whole turns of the ground are as good, and every part is flown as it was.
+                reason = waits.Count == 0 || stations == null || stations.Count == 0 ? ReasonNoStop : ReasonTooMuchInPlace;
+                if (reason == ReasonNoStop)
+                    return null;
+                TourPlan flight = Side(whole);
+                flight.MayTurnALittle = true;
+                // Back from a moon the ship may also wait for a landing or a dock in a low orbit it flew.
+                foreach (TourStay laps in LongLapsIn(flight, segments, groundTouches, stations, alone, bodies, true)
+                    .Concat(PartsOfALapIn(segments, groundTouches, stations, alone, bodies)).ToList())
+                {
+                    int moon = segments.FindLastIndex(s => s.bodyName != home && s.startUT < laps.FromUT);
+                    if (moon >= 0 && laps.Round.Value.bodyName == home && !waits.Exists(w => !w.Stay.IsLaps && w.Stay.AtUT > segments[moon].startUT && w.Moon == null && w.Stay.AtUT < laps.FromUT))
+                        waits.Add(TourWayThere.In(laps));
+                }
+                waits.Sort((a, b) => b.Stay.AtUT.CompareTo(a.Stay.AtUT));
+                TourWayThere last = TourWayThere.SplitAtHome(flight, whole, segments, waits, groundTouches, moonsMetByOthers, stations, alone, bodies, out TourPlan onward);
+                if (last == null)
+                    return null;
+                reason = null;
+                return onward;
+            }
+            foreach (TourStay laps in LongLapsIn(Side(whole), segments, groundTouches, stations, alone, bodies, false))
                 waits.Add(TourWayThere.In(laps));
             waits.Sort((a, b) => b.Stay.MostCutSeconds.CompareTo(a.Stay.MostCutSeconds));
             reason = ReasonNoLongStop;
@@ -78,6 +105,20 @@ namespace Parsek.Reaim
             return null;
         }
 
+        /// <summary>Makes this the way on from <paramref name="last"/>, the last stop <paramref name="flight"/> waits at. False when a turn and a time cannot
+        /// have all of it in place.</summary>
+        internal bool GoesOnFrom(TourWayThere last, TourPlan flight, ITourBodies bodies)
+        {
+            Pieces[0].UntilUT = new TourPiece().UntilUT;
+            Pieces[0].CountedFromUT = last.Stay.AtUT;
+            StartUT = flight.StartUT;
+            EndUT = flight.EndUT;
+            Recorded = flight.Recorded;
+            WayThere = last;
+            Pieces[0].Cuts.RemoveAll(cut => cut.StartUT < last.Stay.UntilUT);
+            return (WayOn = TourSide.Read(this, last.Stay.AtUT, bodies)) != null && last.GoesOnAsRoundAs(WayOn, bodies);
+        }
+
         private bool TiltsWhatGoesRound(string body) => body == Pieces[0].Planet ? Pieces[0].Axis.HasValue : Pieces[0].MoonAxis.HasValue && Pieces[0].MoonOfTheAxis == body;
 
         // What a launch may still have to wait at the stop counts too. A wait less than this longer than that is left to the methods that leave
@@ -86,18 +127,20 @@ namespace Parsek.Reaim
 
         // The laps in one round, level orbit while nothing else of the mission is flown: the ship may leave such an orbit anywhere.
         private static IEnumerable<TourStay> LongLapsIn(TourPlan plan, List<OrbitSegment> segments, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
-            IReadOnlyList<TourTie> stations, Func<double, double, bool, bool> alone, ITourBodies bodies)
+            IReadOnlyList<TourTie> stations, Func<double, double, bool, bool> alone, ITourBodies bodies, bool onTheWayHome)
         {
             var partings = new TourPartings();
             foreach (ReaimLoiterCompressor.LoiterRun laps in plan.LapsIn(segments, bodies))
-                foreach (KeyValuePair<double, double> part in BetweenDocks(laps, stations, partings))
+                foreach (KeyValuePair<double, double> part in BetweenDocks(laps, stations, partings).SelectMany(stay => InOnePlane(stay, segments)))
                 {
                     long whole = (long)Math.Floor((part.Value - part.Key) / laps.PeriodSeconds);
                     double end = part.Key + whole * laps.PeriodSeconds;
+                    // Home from a moon the ship waits for less than a lap: with a part of one flown besides, all the whole ones may be left out.
+                    double over = onTheWayHome && part.Value - end > LeastPartOfALap * laps.PeriodSeconds ? 0.5 * Math.Min(part.Value - end, laps.PeriodSeconds) : 0.0;
                     int on = segments.FindIndex(s => part.Key >= s.startUT && part.Key < s.endUT);
-                    if (whole < 2 || on < 0 || EndsRoundIt(segments, laps.BodyName, part.Value, groundTouches, stations) || DockedWith(stations, part.Key, part.Value, out _, out _) != null || !alone(part.Key, end, true)
+                    if (whole < (onTheWayHome ? 1 : 2) || on < 0 || EndsRoundIt(segments, laps.BodyName, part.Value, groundTouches, stations) || DockedWith(stations, part.Key, part.Value, out _, out _) != null || !alone(part.Key, end + over, true)
                         // A burn into another plane may come among laps that are as long before it as after it.
-                        || segments.Exists(s => s.endUT > part.Key && s.startUT < end && !LowOrbitWait.IsLevel(s))
+                        || segments.Exists(s => s.endUT > part.Key && s.startUT < end + over && !LowOrbitWait.IsLevel(s))
                         || !TryCircleAt(segments, part.Key, bodies.Find(laps.BodyName).Mu, out OrbitSegment circle))
                         continue;
                     OrbitSegment untilTheWait = segments[on];
@@ -105,10 +148,58 @@ namespace Parsek.Reaim
                     if (LowOrbitWait.AtTheEndOf(untilTheWait, 0u, bodies.Find(laps.BodyName).Mu) is LowOrbitWait leaves)
                         yield return new TourStay
                         {
-                            FromUT = part.Key, UntilUT = end, LapSeconds = laps.PeriodSeconds, MostCutSeconds = (whole - 1) * laps.PeriodSeconds, Round = circle,
+                            FromUT = part.Key, UntilUT = end, LapSeconds = laps.PeriodSeconds, MostCutSeconds = (over > 0.0 ? whole : whole - 1) * laps.PeriodSeconds, CutsAfterSeconds = over, Round = circle,
                             Leaves = leaves,
                         };
                 }
+        }
+
+        // A stay in an orbit cut where a burn moves its plane: laps left out over that burn would end in another plane than they began in.
+        private static IEnumerable<KeyValuePair<double, double>> InOnePlane(KeyValuePair<double, double> stay, List<OrbitSegment> segments)
+        {
+            double from = stay.Key, until = stay.Value;
+            OrbitSegment? first = null;
+            foreach (OrbitSegment s in segments)
+            {
+                if (s.endUT <= stay.Key || s.startUT >= stay.Value)
+                    continue;
+                if (first.HasValue && !IsInThePlaneOf(first.Value, s))
+                {
+                    yield return new KeyValuePair<double, double>(from, until);
+                    from = s.startUT;
+                    first = s;
+                }
+                first = first ?? s;
+                until = Math.Min(s.endUT, stay.Value);
+            }
+            yield return new KeyValuePair<double, double>(from, stay.Value);
+        }
+
+        private static bool IsInThePlaneOf(OrbitSegment one, OrbitSegment other)
+            => (TrajectoryMath.AxisTurn.OrbitNormal(one.inclination, one.longitudeOfAscendingNode) - TrajectoryMath.AxisTurn.OrbitNormal(other.inclination, other.longitudeOfAscendingNode)).magnitude
+                * one.semiMajorAxis <= ReaimLoiterCompressor.KeptLapMissMeters;
+
+        // The same of an orbit the ship was in for less than a lap: it waits where it comes into it, on a circle, and flies all of what was recorded.
+        private static IEnumerable<TourStay> PartsOfALapIn(List<OrbitSegment> segments, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
+            IReadOnlyList<TourTie> stations, Func<double, double, bool, bool> alone, ITourBodies bodies)
+        {
+            for (int i = 0, next; i < segments.Count; i = next)
+            {
+                OrbitSegment first = segments[i];
+                double endUT = first.endUT;
+                for (next = i + 1; next < segments.Count && segments[next].bodyName == first.bodyName && !segments[next].isPredicted
+                    && IsInThePlaneOf(first, segments[next]) && Math.Abs(segments[next].semiMajorAxis - first.semiMajorAxis) <= SameOrbitShare * first.semiMajorAxis; next++)
+                    endUT = segments[next].endUT;
+                double mu = bodies.Find(first.bodyName)?.Mu ?? double.NaN;
+                if (first.isPredicted || !LowOrbitWait.IsRound(first) || !LowOrbitWait.IsLevel(first) || !TryCircleAt(segments, first.startUT, mu, out OrbitSegment circle)
+                    || endUT - first.startUT >= ReaimLoiterCompressor.OrbitalPeriod(first.semiMajorAxis, mu) || EndsRoundIt(segments, first.bodyName, endUT, groundTouches, stations)
+                    || DockedWith(stations, first.startUT, endUT, out _, out _) != null || !alone(first.startUT - ClearOfADockSeconds, first.startUT + ClearOfADockSeconds, true))
+                    continue;
+                OrbitSegment untilTheWait = first;
+                untilTheWait.endUT = first.startUT;
+                if (LowOrbitWait.AtTheEndOf(untilTheWait, 0u, mu) is LowOrbitWait leaves)
+                    yield return new TourStay { FromUT = first.startUT, UntilUT = first.startUT, LapSeconds = circle.endUT - circle.startUT, Round = circle, Leaves = leaves };
+            }
         }
 
         // The orbit a flight ends in is its end, not a wait: nothing it lands on or docks with comes after, and no other orbit.
@@ -126,7 +217,7 @@ namespace Parsek.Reaim
                 && (s.bodyName != round || !(Math.Abs(s.semiMajorAxis - size) <= SameOrbitShare * size)));
         }
 
-        private const double SameOrbitShare = 0.01;
+        private const double SameOrbitShare = 0.01, LeastPartOfALap = 0.05;
 
         // What has to be in place in the one piece of this plan, before or after the wait. False when no turn and time can do.
         private bool TryReadSide(TourStay stay, IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers,
@@ -186,6 +277,8 @@ namespace Parsek.Reaim
         private bool waitsBetweenGroundAndStation;
         // The same of two stations, on the way from the one to the other.
         internal bool WaitsBetweenStations { get; private set; }
+        /// <summary>A flight that nothing else can time is flown where a turn has a station on another tilt nearly in place (<see cref="TourSide"/>).</summary>
+        internal bool MayTurnALittle { get; private set; }
         internal bool LandsTurnedWithAStation { get; private set; }
     }
 }

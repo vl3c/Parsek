@@ -155,6 +155,7 @@ namespace Parsek.Tests
             { "positionedThisFrame", Decision.Derive },
             { "cameraPivot", Decision.Carry },
             { "cameraPivotCentre", Decision.Derive },
+            { "hullCentre", Decision.Derive },
             { "horizonProxy", Decision.Carry },
             { "seamGhostTakenBy", Decision.Reset },
             { "pendingVisualBuild", Decision.Reset },

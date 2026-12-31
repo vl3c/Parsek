@@ -5,17 +5,23 @@ using UnityEngine;
 namespace Parsek
 {
     /// <summary>
-    /// Lightweight data for a nearby ghost craft eligible for real spawn.
-    /// Built by the proximity scan in ParsekFlight, consumed by the Real Spawn Control window.
+    /// A ghost craft drawn near the player: one row of the Real Spawn Control window.
+    /// Built by the proximity scan (<c>ParsekFlightSpawnHost.CollectNearbySpawnCandidates</c>).
+    /// The recording that is drawn is often not the one at whose end the craft becomes real: a
+    /// station that later flights use is a ghost until the last of them ends.
     /// </summary>
     internal struct NearbySpawnCandidate
     {
-        public int recordingIndex;
+        public int recordingIndex;     // the recording whose end makes the craft real
         public string vesselName;
-        public double endUT;
+        public double endUT;           // when the craft becomes real
         public double distance;
         public double relativeSpeed;   // m/s; double.PositiveInfinity when no valid second sample yet
         public string recordingId;
+        public string drawnKey;        // the ghost beside the player (a recording's id, or a stand-in's key)
+        public int drawnRecordingIndex; // the recording that ghost plays
+        public Vector3d relativeVelocity; // world velocity of the ghost against the player (zero when unmeasured)
+        public NeverRealReason neverReal; // why it never becomes real (None = it does); then endUT means nothing
         public bool willDepart;        // ghost will leave current orbit before EndUT
         public double departureUT;     // UT when ghost departs (0 if !willDepart)
         public DepartureKind departureKind; // where it goes when it leaves (None if !willDepart)
@@ -100,10 +106,13 @@ namespace Parsek
         /// Pure: the moment a candidate's Warp acts on. A craft that leaves its orbit before
         /// it would spawn is warped to its departure (<c>departureUT</c>; it does not spawn
         /// here); any other craft to its spawn (<c>endUT</c>). The window's time cells and
-        /// its Spawns sort read this same value, so a row sorts where its button goes.
+        /// its Spawns sort read this same value, so a row sorts where its button goes. A craft
+        /// that never becomes real has no such moment: +infinity, after every other row.
         /// </summary>
         internal static double EffectiveWarpUT(NearbySpawnCandidate c)
         {
+            if (c.neverReal != NeverRealReason.None)
+                return double.PositiveInfinity;
             return c.willDepart ? c.departureUT : c.endUT;
         }
 
@@ -112,8 +121,8 @@ namespace Parsek
         /// For departing candidates, the effective UT is departureUT (when the ghost leaves).
         /// For non-departing candidates, the effective UT is endUT (when it spawns).
         /// Skips candidates whose distance exceeds proximityRadius or whose relative speed
-        /// exceeds maxRelativeSpeed - the list keeps too-fast ghosts (greyed "Too fast"
-        /// rows), but only candidates inside both spawn gates are warp-eligible.
+        /// exceeds maxRelativeSpeed, and those that never become real - the list keeps them as
+        /// greyed rows with their reason.
         /// Returns null if no candidates qualify.
         /// </summary>
         internal static NearbySpawnCandidate? FindNextSpawnCandidate(
@@ -134,7 +143,7 @@ namespace Parsek
                     continue;
                 // A Leaves or Ready row whose move is refused has a greyed Warp; skip it
                 // (design 4.3).
-                if (c.moveRefusal != MoveRefusal.None)
+                if (c.moveRefusal != MoveRefusal.None || c.neverReal != NeverRealReason.None)
                     continue;
                 // The > currentUT filter also skips departing candidates whose departure is
                 // already in the past.
@@ -150,17 +159,15 @@ namespace Parsek
 
         /// <summary>
         /// Pure: whether a ghost the proximity scan sampled belongs in the Real Spawn
-        /// Control list. Distance is the spawn gate itself: a ghost farther than
-        /// <paramref name="spawnRadius"/> cannot be spawned from here, so it is not listed
-        /// at all. A ghost inside the radius but passing faster than the spawn gate is
-        /// listed (its row reads "Too fast", which closing the speed fixes), up to
-        /// <paramref name="maxListRelativeSpeed"/>.
+        /// Control list, and so whether the main window shows the button (owner, 2026-12-31:
+        /// within 200 m of any ghost and under 20 m/s). The Warp needs less of both; until then
+        /// the row is greyed and says what is missing.
         /// </summary>
         internal static bool IsListedCandidate(
             double distance, double relativeSpeed,
-            double spawnRadius, double maxListRelativeSpeed)
+            double listRadius, double maxListRelativeSpeed)
         {
-            return distance <= spawnRadius && relativeSpeed <= maxListRelativeSpeed;
+            return distance <= listRadius && relativeSpeed <= maxListRelativeSpeed;
         }
 
         /// <summary>
@@ -189,34 +196,27 @@ namespace Parsek
         /// <summary>
         /// Pure: format the one-shot proximity screen message for a newly discovered nearby
         /// ghost craft.
-        /// <para><paramref name="spawnControlReachable"/> decides only whether the message
-        /// ends with the "open Real Spawn Control" instruction. Basic UI mode hides that
-        /// window's launcher, and a 10-second on-screen instruction to open a window with no
-        /// button is worse than saying nothing - so Basic gets the observation without the
-        /// dead-end call to action. The caller supplies the flag as a plain bool (the UI
-        /// coordinator owns the reachability question) so this stays pure and mode-blind - which
-        /// the complexity-mode grep gate enforces: this file may not name that vocabulary.</para>
         /// </summary>
-        internal static string FormatProximityNotification(
-            NearbySpawnCandidate candidate, double currentUT, bool spawnControlReachable)
+        internal static string FormatProximityNotification(NearbySpawnCandidate candidate, double currentUT)
         {
             if (candidate.willDepart)
-            {
-                string departure = string.Format(IC,
-                    "Nearby craft: {0} (leaves orbit {1} in {2}).",
+                return string.Format(IC,
+                    "Nearby craft: {0} (leaves orbit {1} in {2}). Open Real Spawn Control.",
                     candidate.vesselName,
                     FormatDepartureDestination(candidate.departureKind, candidate.destination),
                     ParsekTimeFormat.FormatDuration(candidate.departureUT - currentUT));
-                return spawnControlReachable
-                    ? departure + " Open Real Spawn Control."
-                    : departure;
-            }
 
-            return spawnControlReachable
-                ? string.Format(IC,
-                    "Nearby craft: {0}. Open the Real Spawn Control window to fast forward and interact.",
-                    candidate.vesselName)
-                : string.Format(IC, "Nearby craft: {0}.", candidate.vesselName);
+            return string.Format(IC,
+                "Nearby craft: {0}. Open the Real Spawn Control window to fast forward and interact.",
+                candidate.vesselName);
+        }
+
+        /// <summary>Pure: the craft is round another body or on the ground when it becomes real, so its Warp
+        /// goes to just before it leaves. A burn to another orbit round the same body is no reason: the
+        /// player is placed beside it on that orbit (owner, 2026-12-31).</summary>
+        internal static bool LeavesBeforeItIsReal(DepartureInfo departure)
+        {
+            return departure.willDepart && departure.kind != DepartureKind.NewOrbit;
         }
 
         /// <summary>
@@ -230,7 +230,7 @@ namespace Parsek
             NearbySpawnCandidate? candidate, double currentUT, string losses = null)
         {
             if (candidate == null)
-                return "No craft here can be warped to right now; hover its Warp button for why.";
+                return "No craft here can be warped to right now; its row says why.";
 
             var c = candidate.Value;
             if (!string.IsNullOrEmpty(losses))
@@ -249,7 +249,7 @@ namespace Parsek
 
             double delta = c.endUT - currentUT;
             return string.Format(IC,
-                "Warps to when {0} is due to spawn here, in {1}.",
+                "Warps to when {0} becomes real, in {1}.",
                 c.vesselName, ParsekTimeFormat.FormatDuration(delta));
         }
 

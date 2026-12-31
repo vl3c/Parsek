@@ -29,7 +29,7 @@ tier = "nightly"
 # (forbidden) appear, the spawn spot inside the Kerbal X then blocking the spawn.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) no existing flight is a prefix of this one
-# (CI-9 RealSpawns a chain tip 140 m away, RSC-2 presses a Leaves row); (2) both waits are
+# (CI-9 RealSpawns a chain tip 90 m away, RSC-2 presses a Leaves row); (2) both waits are
 # explicit-UT 1x `WarpToUT` (428: two proximity sightings; 492: past the spawn at 481.19 and a
 # held-ghost retry); (3) the second wait is the minimum that sees the spawn and its check;
 # (4) no burn; (5) no SOI coast; (6) no mission, nothing to fail fast on; (7) the count window
@@ -52,7 +52,6 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
-  # Real Spawn Control's launcher is Advanced-only.
   { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
   # 1x to UT 428 (~6.8 s after the save UT 421.19): two proximity sightings 1.5 s apart.

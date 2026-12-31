@@ -22,9 +22,10 @@ namespace Parsek
             public double Lat, Lon, Alt;
         }
 
-        // The held ships shown now, or refused: their pid (the key of vesselsByChainPid), and, by ghost pid,
+        // The held ships shown now, or refused, by their key in vesselsByChainPid: the ship's own pid, or a free number
+        // when another launch of the same craft has that (HeldShipKeyFor). And, by ghost pid,
         // the place of those on the ground. Lifetime: the map vessels' own (cleared beside them).
-        private static readonly HashSet<uint> heldShipPids = new HashSet<uint>();
+        private static readonly Dictionary<uint, ReFlyHoldEntry> heldShipPids = new Dictionary<uint, ReFlyHoldEntry>();
         private static readonly Dictionary<uint, HeldShipPlace> heldShipPlaces = new Dictionary<uint, HeldShipPlace>();
         // Ghost pid -> the hold of the listed ship (its own pid and launch). Lifetime: beside heldShipPlaces.
         private static readonly Dictionary<uint, ReFlyHoldEntry> heldShipByGhostPid = new Dictionary<uint, ReFlyHoldEntry>();
@@ -49,7 +50,7 @@ namespace Parsek
         /// </summary>
         internal static bool IsHeldShipListed(uint pid)
         {
-            return heldShipPids.Contains(pid)
+            return heldShipPids.ContainsKey(pid)
                 && vesselsByChainPid.TryGetValue(pid, out Vessel vessel) && !ReferenceEquals(vessel, null)
                 && heldShipByGhostPid.ContainsKey(vessel.persistentId);
         }
@@ -57,8 +58,38 @@ namespace Parsek
         /// <summary>Was the held ship <paramref name="pid"/> refused a map vessel, so nothing of the hold shows it on the map?</summary>
         internal static bool IsHeldShipRefused(uint pid)
         {
-            return heldShipPids.Contains(pid) && !IsHeldShipListed(pid);
+            return heldShipPids.ContainsKey(pid) && !IsHeldShipListed(pid);
         }
+
+        /// <summary>
+        /// The key of a held ship's map vessel: the one it has, else its pid when that is free, else, when another launch
+        /// of the same craft has the pid (they share the number of the craft file), a number no ship uses. Zero while
+        /// the pid is taken by the ghost chain of this very ship, which shows it: the hold waits for that one.
+        /// <paramref name="takenLaunch"/>: the launch behind a map vessel that is no held ship's, or null when unknown. Pure.
+        /// </summary>
+        internal static uint HeldShipKeyFor(ReFlyHoldEntry entry, IReadOnlyDictionary<uint, ReFlyHoldEntry> listed,
+            Func<uint, bool> isTaken, Func<uint, string> takenLaunch)
+        {
+            foreach (KeyValuePair<uint, ReFlyHoldEntry> kv in listed)
+                if (kv.Value.Pid == entry.Pid
+                    && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(kv.Value.LaunchGuid, entry.LaunchGuid))
+                    return kv.Key;
+            if (!listed.ContainsKey(entry.Pid))
+            {
+                if (!isTaken(entry.Pid))
+                    return entry.Pid;
+                if (!VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(takenLaunch(entry.Pid), entry.LaunchGuid))
+                    return 0u;
+            }
+            uint key = uint.MaxValue;
+            while (listed.ContainsKey(key) || isTaken(key))
+                key--;
+            return key;
+        }
+
+        private static readonly Func<uint, bool> IsChainKeyTaken = key => vesselsByChainPid.ContainsKey(key);
+        private static readonly Func<uint, string> LaunchOfChainStandIn = key =>
+            lastKnownByChainPid.TryGetValue(key, out LastKnownGhostFrame last) ? last.LaunchGuid : null;
 
         /// <summary>
         /// Why the map does not show the held ship of <paramref name="hold"/> now, or null when it
@@ -172,23 +203,25 @@ namespace Parsek
             Func<uint, string, bool> drawn, string where)
         {
             heldShipScratch.Clear();
-            heldShipScratch.AddRange(heldShipPids);
+            heldShipScratch.AddRange(heldShipPids.Keys);
             for (int i = 0; i < holds.Count; i++)
             {
                 RewindVesselHold.Hold hold = holds[i];
+                if (hold?.Entry == null || hold.Entry.Pid == 0u)
+                    continue;
+                uint key = HeldShipKeyFor(hold.Entry, heldShipPids, IsChainKeyTaken, LaunchOfChainStandIn);
                 string hide = DecideHeldShipHideReason(
                     hold, currentUT, GhostPlaybackLogic.RealVesselOfLaunchExists, drawn);
                 if (hide == null)
                 {
-                    uint pid = hold.Entry.Pid;
-                    heldShipScratch.Remove(pid);
-                    if (!vesselsByChainPid.ContainsKey(pid))
-                        CreateHeldShipVessel(hold, currentUT, where);
+                    heldShipScratch.Remove(key);
+                    if (key != 0u && !vesselsByChainPid.ContainsKey(key))
+                        CreateHeldShipVessel(hold, key, currentUT, where);
                 }
-                else if (hold?.Entry != null && heldShipPids.Contains(hold.Entry.Pid))
+                else if (heldShipPids.ContainsKey(key))
                 {
-                    heldShipScratch.Remove(hold.Entry.Pid);
-                    RemoveHeldShipVessel(hold.Entry.Pid, hide);
+                    heldShipScratch.Remove(key);
+                    RemoveHeldShipVessel(key, hide);
                 }
             }
             for (int i = 0; i < heldShipScratch.Count; i++)
@@ -216,23 +249,24 @@ namespace Parsek
             return false;
         }
 
-        private static void RemoveHeldShipVessel(uint pid, string reason)
+        private static void RemoveHeldShipVessel(uint key, string reason)
         {
             // A refused ship has none of its own: the map vessel under its key is then a ghost chain's.
-            bool listed = IsHeldShipListed(pid);
-            heldShipPids.Remove(pid);
+            bool listed = IsHeldShipListed(key);
+            heldShipPids.Remove(key);
             if (listed)
-                RemoveGhostVessel(pid, "held-ship " + reason);
+                RemoveGhostVessel(key, "held-ship " + reason);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void CreateHeldShipVessel(RewindVesselHold.Hold hold, double currentUT, string where)
+        private static void CreateHeldShipVessel(RewindVesselHold.Hold hold, uint key, double currentUT, string where)
         {
             uint pid = hold.Entry.Pid;
             // A copy that cannot be drawn is refused once, not on every tick: a listed ship leaves this set with
             // its vessel (RemoveGhostVessel), a refused one stays in it until its hold goes.
-            if (!heldShipPids.Add(pid))
+            if (heldShipPids.ContainsKey(key))
                 return;
+            heldShipPids[key] = hold.Entry;
             string refusal = null;
             Vessel vessel = null;
             CelestialBody body = null;
@@ -272,7 +306,7 @@ namespace Parsek
                 return;
             }
 
-            vesselsByChainPid[pid] = vessel;
+            vesselsByChainPid[key] = vessel;
             heldShipByGhostPid[vessel.persistentId] = hold.Entry;
             lifecycleCreatedThisTick++;
             if (pose.Landed)
@@ -283,7 +317,8 @@ namespace Parsek
             }
             EnsureGhostOrbitRenderers();
             ParsekLog.Info(Tag, string.Format(ic,
-                "Held ship listed {7}: pid={0} name='{1}' ghostPid={2} source={3} body={4} firstClaimUT={5:F1} UT={6:F1}",
+                "Held ship listed {7}: pid={0} name='{1}' ghostPid={2} source={3} body={4} firstClaimUT={5:F1} UT={6:F1}" +
+                (key != pid ? " (beside another launch of its craft)" : ""),
                 pid, hold.VesselName ?? "(unnamed)", vessel.persistentId,
                 pose.Landed ? "snapshot-surface" : "snapshot-orbit", body.name, hold.Entry.FirstClaimUT, currentUT, where));
         }

@@ -238,7 +238,7 @@ namespace Parsek
         internal static MissionTour ReadAtHome(
             MissionThroughLineView view, IReadOnlyList<Recording> committed, IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
             ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations,
-            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations, bool lapsAsFlown, SpeedLimits limits)
+            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations, bool lapsAsFlown, SpeedLimits limits, bool waitsAtEachStop)
         {
             reason = ReasonNoShip;
             if (view == null || committed == null || windows == null || bodies == null)
@@ -265,7 +265,7 @@ namespace Parsek
                 }
             }
             return line == null ? null : ReadShip(line, null, double.NaN, committed, windows, new List<int>(windows.Keys), known, spanStartUT, spanEndUT, out reason,
-                stations, of => null, null, null, false, false, lapsAsFlown, limits, rotations: rotations, staysAtHome: true);
+                stations, of => null, null, null, false, false, lapsAsFlown, limits, rotations: rotations, staysAtHome: true, waitsAtEachStop: waitsAtEachStop);
         }
 
         // One ship's tour, over its own part of the mission: from where it parts from another one on, or from the start. The places the
@@ -275,7 +275,7 @@ namespace Parsek
             double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations, Func<List<Leg>, TourShipPlaces> places,
             TourPartings partings, Func<string, double, bool> aShipThatPartsGoes, bool keepsFarBurns, bool meetsMoonsBesideTheGround, bool lapsAsFlown, in SpeedLimits limits,
             bool waitsAtAMoonOfHome = false, Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations = null, bool staysAtHome = false,
-            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> partsWith = null)
+            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> partsWith = null, bool waitsAtEachStop = false)
         {
             List<OrbitSegment> orbits = OrbitsOf(line, committed, windows);
             TourParting.Drift? leavesWith = null;
@@ -295,7 +295,7 @@ namespace Parsek
             bool Alone(double start, double until, bool maySomethingStand) => IsAlone(line, committed, windows, start, until, maySomethingStand);
             Vector3d? At(string body, double ut) => rotations == null ? null : PlaceAt(line, committed, body, ut, rotations);
             TourPlan plan = staysAtHome
-                ? TourPlan.ReadAtHome(orbits, ground, known, spanStartUT, spanEndUT, out reason, moons, stands, Alone, stations, lapsAsFlown, limits, At)
+                ? TourPlan.ReadAtHome(orbits, ground, known, spanStartUT, spanEndUT, out reason, moons, stands, Alone, stations, lapsAsFlown, limits, At, waitsAtEachStop)
                 : TourPlan.Read(orbits, ground, known, spanStartUT, spanEndUT, out reason, moons, stands, Alone,
                 (planet, since) => StaysAt(planet, since, others, committed, windows, known) || (aShipThatPartsGoes?.Invoke(planet, since) ?? false),
                 stations, places(line), from != null, partings, keepsFarBurns, lapsAsFlown, limits, waitsAtAMoonOfHome, At);
@@ -348,7 +348,7 @@ namespace Parsek
             TourBodyMemo known = tour.Bodies;
             if (plan.WayOn != null)
             {
-                foreach (TourPlan side in new[] { plan.WayThere.Plan, plan })
+                foreach (TourPlan side in plan.WaysThere.Select(way => way.Plan).Append(plan))
                     if (side.MoonOfTheSideToAimAt(known) is string moon && !(known.Source is IBodyInfo toAimAt && AimAt(side, 0, moon, false, tour, committed, toAimAt)
                         && side.MoonAims[0].ShareInReach(side.Pieces[0]) >= LeastShareInReach))
                     {

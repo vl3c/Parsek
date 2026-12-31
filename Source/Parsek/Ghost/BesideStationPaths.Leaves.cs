@@ -570,10 +570,20 @@ namespace Parsek
             return TwoBodyOrbit.TryCreate(p[1], speed, mu, t[1], out orbit);
         }
 
+        // Another kind of outcome for the same launch is written at once: a push of the station within the minute changes it. The
+        // numbers in it are no part of that.
+        internal static string LeaveLogKey(string recordingId, double launchUT, string outcome)
+        {
+            int kind = 0;
+            while (kind < outcome.Length && !char.IsDigit(outcome[kind]))
+                kind++;
+            return "leave|" + recordingId + "|" + launchUT.ToString("F0", CultureInfo.InvariantCulture) + "|" + outcome.Substring(0, kind);
+        }
+
         private static void Log(AimedLeave leave, double launchUT, string outcome)
         {
             var ic = CultureInfo.InvariantCulture;
-            ParsekLog.InfoRateLimited(LoopStationAnchor.Tag, "leave|" + leave.RecordingId + "|" + launchUT.ToString("F0", ic),
+            ParsekLog.InfoRateLimited(LoopStationAnchor.Tag, LeaveLogKey(leave.RecordingId, launchUT, outcome),
                 $"coast from the station: rec={leave.RecordingId} launch={launchUT.ToString("F1", ic)} undock={leave.UndockUT.ToString("F1", ic)} " +
                 $"stationPid={leave.StationPid.ToString(ic)} " +
                 (leave.Coast == null ? "" : $"gap={leave.Coast.GapMeters.ToString("F0", ic)}m ") + outcome, 60.0);

@@ -18,7 +18,7 @@
 #                    spawns nothing, claims nothing, keeps one live leaf in the tree);
 #   ctr-tip-rec      `CTR Lander`, a PARENTLESS background recording (no branch point) with
 #                    an engine ignite / shutdown, in progress at the save UT on
-#                    spawn-control-target's spot ~130 m from the pad, Landed. The walker
+#                    spawn-control-target's spot ~90 m from the pad, Landed. The walker
 #                    claims its pid via BACKGROUND_EVENT (CI-5's production shape), so it is
 #                    a chain tip, and Real Spawn Control lists it as a Ready row, its Warp live.
 #
@@ -47,7 +47,7 @@ id = "CI-6-chain-tip-recover-no-respawn"
 # nothing bound (`boundRec=(none)`, then `In-flight recovery request dropped unapplied`).
 # 2.7 s of 1x time covers the retry with margin. Spec changed, not re-flown.
 tier = "nightly"
-description = "D18 chain-terminated-destruction-recovery, the RECOVERY half: over gloops-airshow plus the chain-tip-recovery preset (a committed tree whose parentless background recording of a landed lander is a ghost chain tip ~130 m from the pad), RealSpawn the tip, switch to it, Recover it through stock, then re-enter flight through the SPH and require that the recovered lander does not spawn again."
+description = "D18 chain-terminated-destruction-recovery, the RECOVERY half: over gloops-airshow plus the chain-tip-recovery preset (a committed tree whose parentless background recording of a landed lander is a ghost chain tip ~90 m from the pad), RealSpawn the tip, switch to it, Recover it through stock, then re-enter flight through the SPH and require that the recovered lander does not spawn again."
 instanceProfile = "stock-minimal"
 tags = ["CI-6", "D18", "chain-interaction", "ghost-chain", "real-spawn", "recover",
         "injected-recordings", "R10", "runtime-handles", "kerbin", "sandbox"]

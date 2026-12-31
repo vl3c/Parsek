@@ -16,14 +16,17 @@ tier = "nightly"
 # recording (one seed per running converter part, no non-engine seeds) and once over a
 # recording that already carries a converter edge (no seeds).
 #
+# THE SECOND CELL (2026-12-31, todo VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE) makes one running drill
+# stop itself through stock's own checks, too little ore and a heat core over its limit, and reads the
+# recorder's events: below zero for both, zero or more for a stop pressed by the player. Green
+# 2026-12-31 (`2026-12-31_1520`).
+#
 # THE SETUP is MINE-2's own: `miner-rover-landed`'s `Mining Rover RC` (four MiniDrills
 # and a MiniISRU, Ore 0), drills deployed, the deploy animation waited out at 1x, then
 # the Surface Harvester started on every drill and the ISRU's Lf+Ox converter. No
 # recording is started: the cell builds its own recorder and trees in memory.
 #
-# NEVER FLOWN: the batch line pins total=1 exactly and regexes the rest until the first
-# flight measures it.
-description = "Run the in-game PromotionConverterSeed category over miner-rover-landed's rover with its drills and ISRU running: a promotion into a fresh recording seeds one ConverterActivated per running converter part, and a recording that already has a converter edge gets none."
+description = "Run the in-game PromotionConverterSeed category over miner-rover-landed's rover with its drills and ISRU running: a promotion into a fresh recording seeds one ConverterActivated per running converter part, and a recording that already has a converter edge gets none; a drill that stops itself is told from one the player stops."
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "converter", "tail-trim", "MINE-15"]
 
@@ -74,9 +77,12 @@ count = { min = 0, max = 0 }
 # and four drills) and got five `Seed event: ConverterActivated ... (promotion)` lines, so
 # the counts are pinned exact. The PASSED witness requires the one cell by name; a Skip (no
 # running converter) is the lane failing its own premise.
+# total=2 since 2026-12-31 (the cell about a drill that stops itself), measured by `2026-12-31_1520`.
 required = [
-  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=PromotionConverterSeed scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=PromotionConverterSeed scene=FLIGHT",
   "PASSED: PromotionConverterSeedInGameTest\\.PromotionSeedsRunningConverters \\(",
+  "PASSED: PromotionConverterSeedInGameTest\\.AConverterThatStopsItself_IsToldFromAPlayersStop \\(",
+  "AConverterThatStopsItself: part='MiniDrill' outOfOre=-1 tooHot=-1",
   "PromotionSeedsRunningConverters: vessel='Mining Rover RC' runningConverterParts=5 freshSeeds=5 edgedSeeds=0 switched=2",
   "\\[Recorder\\] Seed event: ConverterActivated pid=[0-9]+ part='MiniISRU' \\(promotion\\)",
   "\\[Recorder\\] ResetPartEventTrackingState: emitted 5 converter seed event\\(s\\) for chain promotion \\(activeRec='promo-seed-fresh' had 0 converter events",
@@ -86,6 +92,8 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "FAILED: PromotionConverterSeedInGameTest\\.PromotionSeedsRunningConverters",
   "SKIPPED: PromotionConverterSeedInGameTest\\.PromotionSeedsRunningConverters",
+  "FAILED: PromotionConverterSeedInGameTest\\.AConverterThatStopsItself",
+  "SKIPPED: PromotionConverterSeedInGameTest\\.AConverterThatStopsItself",
 ]
 
 [runtime]

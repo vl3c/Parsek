@@ -482,20 +482,25 @@ namespace Parsek
 
                 int running = ConverterSet.Read(p);
                 string partName = p.partInfo?.name ?? "unknown";
+                runningConverters.TryGetValue(p.persistentId, out int ranBefore);
+                bool byItself = ranBefore != running && ConverterSet.AllSwitchedThemselves(
+                    ranBefore, running, ConverterSet.ReadSwitchedByThemselves(p));
                 PartEvent? changed = ConverterSet.CheckChange(p.persistentId, partName, running, runningConverters, ut);
                 if (changed.HasValue)
                 {
-                    sink.Events.Add(changed.Value);
+                    sink.Events.Add(byItself
+                        ? ConverterSet.MarkSwitchedThemselves(changed.Value, running) : changed.Value);
                     ParsekLog.Verbose(sink.Tag, $"Part event: ConvertersChanged '{partName}' " +
-                        $"pid={p.persistentId} running={running}{sink.VesselFirstLabelSuffix("converter")}");
+                        $"pid={p.persistentId} running={running}{(byItself ? " by-itself" : "")}{sink.VesselFirstLabelSuffix("converter")}");
                 }
                 var evt = FlightRecorder.CheckConverterTransition(
                     p.persistentId, partName, running != 0, activeConverterParts, ut);
                 if (evt.HasValue)
                 {
-                    sink.Events.Add(evt.Value);
+                    sink.Events.Add(byItself
+                        ? ConverterSet.MarkSwitchedThemselves(evt.Value, running) : evt.Value);
                     ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                        $"pid={evt.Value.partPersistentId}{sink.VesselFirstLabelSuffix("converter")}");
+                        $"pid={evt.Value.partPersistentId}{(byItself ? " by-itself" : "")}{sink.VesselFirstLabelSuffix("converter")}");
                 }
                 if (activeConverterParts.Contains(p.persistentId))
                     presentActive++;

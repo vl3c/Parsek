@@ -19,9 +19,11 @@ id = "SGH-4-stage-beside-its-probe"
 # 2. The same two stages, round the Sun 286,875 s later and round the Mun 6 h later, are where their next
 #    recording begins (2 m and 100 m). The stored orbit alone is off by kilometres for the pushed one.
 #
-# 3. (added 2026-12-27, todo REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT; NOT FLOWN YET) A ship whose root part lies 11 m
-#    from its centre of mass flies in points, on a recorded orbit near the body and in points again: its ghost is
-#    within 1 m of the root part in every frame. Before the fix it stepped 11 m where the two meet.
+# 3. (added 2026-12-27, todo REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT) A ship whose root part lies 11 m from its centre
+#    of mass flies in points, on a recorded orbit near the body and in points again: its ghost is within 1 m of the
+#    root part in the points before the coast. Before that fix it stepped 11 m where the two meet.
+#    CHANGED 2026-12-31 (todo HULL-ASIDE-IN-MID-COAST; FLOWN GREEN 2026-12-31_1502): on the orbit the ghost is turned along its
+#    path, and it is the centre of mass that must stay within 1 m of where it was, in every frame of all three parts.
 #
 # NOT COVERED: the hand-over of a watch between two recordings (ContinuationCoastTests), and the far watch's camera.
 #
@@ -65,7 +67,7 @@ required = [
   "\\[TestRunner\\] StageAfterPause: body=Sun push=0\\.12 orbit=recorded-end-frames pauseS=286875 offAtEndM=[01]\\.[0-9]+ offAtNextM=[01]\\.[0-9]+ storedOffAtEndM=[23][0-9][0-9] storedOffAtNextM=[1-9][0-9]{4,}",
   "\\[TestRunner\\] StageAfterPause: body=Mun push=0\\.00 orbit=recorded-last-segment pauseS=21600 ",
   "\\[TestRunner\\] StageAfterPause: body=Mun push=0\\.12 orbit=recorded-end-frames pauseS=21600 ",
-  "\\[TestRunner\\] CoastAtTheRootPart: body=Mun pointFrames=[0-9]+ coastFrames=[0-9]+ worstInPointsM=0\\.[0-9]+ worstCoastM=0\\.[0-9]+ centreOfMassOffM=11\\.[0-9]",
+  "\\[TestRunner\\] CoastAboutItsCentre: body=Mun pointFrames=[0-9]+ coastFrames=[0-9]+ rootInPointsM=0\\.[0-9]+ centreInPointsM=0\\.[0-9]+ centreInCoastM=0\\.[0-9]+ turnedDeg=[1-9][0-9]+ centreOfMassOffM=11\\.[0-9]",
   "\\[Playback\\] Orbit joined to its recorded points: rec=ingame-stage-0 .* pastEnd=True ",
 ]
 forbidden = [

@@ -28,7 +28,11 @@ namespace Parsek
 
         private void RunPendingSplitChecks()
         {
-            if (pendingBackgroundSplitChecks.Count == 0) return;
+            if (pendingBackgroundSplitChecks.Count == 0)
+            {
+                undockOriginByNewPid.Clear();
+                return;
+            }
 
             // Copy keys to avoid modifying dict during iteration
             var pending = new List<KeyValuePair<uint, (double branchUT, string recordingId, TrajectoryPoint? parentBoundaryPoint, string splitCause, uint undockedPortPid)>>(
@@ -50,6 +54,7 @@ namespace Parsek
                     parentPid, branchUT, parentRecordingId, preBreakPids, parentBoundaryPoint,
                     pending[i].Value.splitCause, pending[i].Value.undockedPortPid);
             }
+            undockOriginByNewPid.Clear();
         }
 
         /// <summary>
@@ -522,7 +527,8 @@ namespace Parsek
                         continue;
                     }
 
-                    if (!ParsekFlight.ShouldIncludeVesselInDeferredBreakupScan(v, out string rejectReason))
+                    if (!ParsekFlight.ShouldIncludeVesselInDeferredBreakupScan(v, out string rejectReason)
+                        && !IsKnownToHaveLeft(v.persistentId, parentPid, undockOriginByNewPid, decoupleOrigins))
                     {
                         ParsekLog.Verbose("BgRecorder",
                             $"Background split scan: ignoring unrelated new vessel pid={v.persistentId} " +
@@ -544,6 +550,27 @@ namespace Parsek
                     $"parentPid={parentPid})");
 
             return newVesselInfos;
+        }
+
+        /// <summary>
+        /// Pure: whether stock itself named <paramref name="parentPid"/> as the vessel this one left,
+        /// by an undock (a claw's release) or by a decouple (a claw torn off). Such a vessel is a
+        /// piece of the parent also when it is a rock or carries one (recorder design 12.9.11: a
+        /// rock the player lets go of gets its own recording); any other new rock is one stock
+        /// spawned in the same instant and stays out.
+        /// </summary>
+        internal static bool IsKnownToHaveLeft(
+            uint pid, uint parentPid,
+            IReadOnlyDictionary<uint, uint> undockOrigins,
+            IReadOnlyDictionary<uint, uint> decoupleOrigins)
+        {
+            uint origin;
+            if (parentPid == 0u)
+                return false;
+            if (undockOrigins != null && undockOrigins.TryGetValue(pid, out origin) && origin == parentPid)
+                return true;
+            return decoupleOrigins != null && decoupleOrigins.TryGetValue(pid, out origin) && origin != 0u
+                && !SegmentBoundaryLogic.IsForeignDecoupleOrigin(pid, parentPid, decoupleOrigins);
         }
 
         /// <summary>How the background split scan treats one live vessel.</summary>

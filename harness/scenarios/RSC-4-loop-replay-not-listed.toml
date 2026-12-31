@@ -1,11 +1,12 @@
 schema = 1
 id = "RSC-4-loop-replay-not-listed"
 tier = "nightly"
-# A looped replay never becomes a real vessel, so Real Spawn Control lists a looped recording for
-# its first run only (design 12.7 and 14.6, todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN).
+# A looped replay never becomes a real vessel, so Real Spawn Control lists it with that reason and a
+# greyed Warp, while the recording's first run keeps its live row (design 12.7 and 14.6, todo
+# LOOP-REPLAY-OFFERS-WARP-TO-SPAWN). Until 2026-12-31 a replay had no row at all, hence the id.
 #
 # THE HOST. RSC-1's: `gloops-airshow` (a pod on the Launch Pad, UT 21.16) and, from the
-# `spawn-control-loop` preset, two stationary Landed probes ~130 m and ~150 m away, each 60 s long
+# `spawn-control-loop` preset, two stationary Landed probes ~90 m away, north and south of the pad, each 60 s long
 # (UT 22.2 to 82.2) with the Recordings tab's Loop on every 20 s:
 #   - "Spawn Control Loop" is trimmed to its first 15 s. Its second copy flies from UT 42.2 to 57.2,
 #     while the recording's own end is still ahead and no first run is out.
@@ -13,18 +14,18 @@ tier = "nightly"
 #     launch at UT 42.2 and 62.2.
 #
 # THE FOUR READINGS. (1) UT 27, first runs: both listed. (2) UT 48, second copies: the trimmed one
-# is not listed and `RealSpawn` (the row's own list and button) is refused
-# `realspawn-not-a-candidate`, with candidates=1: the other keeps its row for its first run.
+# is listed as a replay and `RealSpawn` (the row's own list and button) is refused
+# `realspawn-button-disabled` with the replay's reason; the other keeps its row for its first run.
 # (3) UT 82.2: both FIRST runs become a real vessel, once. (4) UT 100: later copies fly on and make
-# no other one. Negative controls: on a DLL without the rule (2) presses the row and warps, so the
-# step reads OK; on one that reads only the newest copy (2) says candidates=0.
+# no other one. Negative control: on a DLL without the rule (2) presses the row and warps, so the
+# step reads OK.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) RSC-1's host and boot, but its Warp ends the first
 # run, so it cannot carry this; (2) explicit-UT 1x waits; (3) the shortest that see two proximity
 # scans (1.5 s apart) after each launch; (4) no burn; (5) no coast; (6) nothing to fail fast on;
 # (7) the count window is exact; (8) tier by measured time after the first flights; (9)
 # `flight_efficiency.py` after the first green flight.
-description = "A looped recording is offered in Real Spawn Control on its first run only: over gloops-airshow plus the spawn-control-loop preset (two landed probes near the pad, 60 s long, looped every 20 s, one of them trimmed to 15 s), require both rows on the first run, no row and a refused RealSpawn on the trimmed one's second copy while the other keeps its first run's row, and exactly one real vessel each at the first run's end."
+description = "A looped recording can be warped to in Real Spawn Control on its first run only: over gloops-airshow plus the spawn-control-loop preset (two landed probes near the pad, 60 s long, looped every 20 s, one of them trimmed to 15 s), require both rows on the first run, a replay row and a refused RealSpawn on the trimmed one's second copy while the other keeps its first run's row, and exactly one real vessel each at the first run's end."
 instanceProfile = "stock-minimal"
 tags = ["real-spawn-control", "spawn", "loop-playback", "ui-seam", "injected-recordings", "RSC-4"]
 
@@ -39,7 +40,6 @@ steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
-  # Real Spawn Control's launcher is Advanced-only.
   { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
   # (1) The first run: two proximity sightings after the ghost appears at UT 22.2.
@@ -72,8 +72,9 @@ required = [
   "Proximity notification: 'Spawn Control Loop' recording #0 distance=[0-9]+m endUT=82\\.2",
   "Proximity notification: 'Spawn Control Overlap' recording #1 distance=[0-9]+m endUT=82\\.2",
   "uiaction open window=spawncontrol open=true[\\s\\S]*?MISSIONMARK label=rsc4-first-run ",
-  "MISSIONMARK label=rsc4-first-run [\\s\\S]*?Proximity check: [^\\r\\n]*\\+ 1 looped replays not listed[\\s\\S]*?MISSIONMARK label=rsc4-second-copy ",
-  "realspawn rejected reason=realspawn-not-a-candidate rec=rsc-loop-0001 vessel=Spawn Control Loop endUT=82\\.2 currentUT=4[789]\\.[0-9] candidates=1",
+  "Nearby ghost: 'Spawn Control Loop' drawn=rsc-loop-0001 waits=False -> becomes-real rec=rsc-loop-0001 endUT=82\\.2 hops=0[\\s\\S]*?MISSIONMARK label=rsc4-first-run ",
+  "MISSIONMARK label=rsc4-first-run [\\s\\S]*?Nearby ghost: 'Spawn Control Loop' drawn=rsc-loop-0001[^ ]* waits=False -> never-real:Replay rec=rsc-loop-0001 [\\s\\S]*?MISSIONMARK label=rsc4-second-copy ",
+  "realspawn rejected reason=realspawn-button-disabled rec=rsc-loop-0001 vessel=Spawn Control Loop endUT=82\\.2 currentUT=4[789]\\.[0-9] disabledReason=A replay of a looped mission or supply route never becomes real",
   "Loop first-run spawn: #0 \"Spawn Control Loop\" id=rsc-loop-0001 UT=8[2-4]\\.[0-9]+ endUT=82\\.1[0-9]",
   "Loop first-run spawn: #1 \"Spawn Control Overlap\" id=rsc-loop-0002 UT=8[2-4]\\.[0-9]+ endUT=82\\.1[0-9]",
   "\\[Parsek\\]\\[INFO\\]\\[Spawner\\] Vessel spawn for #1 \\(Spawn Control Overlap\\) pid=[0-9]+ sit=LANDED",

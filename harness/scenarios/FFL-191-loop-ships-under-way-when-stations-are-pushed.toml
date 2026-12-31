@@ -1,0 +1,170 @@
+schema = 1
+id = "FFL-191-loop-ships-under-way-when-stations-are-pushed"
+tier = "operator"
+# =====================================================================================
+# A LOOPED FLIGHT TO STATIONS ROUND LAYTHE, VALL AND TYLO HAS THREE SHIPS UNDER WAY WHEN THE STATION ROUND VALL IS PUSHED A LITTLE:
+# ALSO AFTER A SAVE AND A LOAD EACH OF THEM GOES ON AS IT LEFT.
+# AUTHORED 2026-12-31. FLOWN GREEN 2026-12-31_0909 at a3e82303 (294 s, first flight).
+#
+# RULES (docs/dev/route-and-loop-rules.md, section 11): the ship waits docked until the next moon and its station are in place. What
+# a ship under way has flown stays, and it keeps its waits while they lead to its stations.
+#
+# THE FLIGHT IS MADE UP, the one of FFL-180: from the pad to stations 70 km over Laythe, 20 km over Vall and 50 km over Tylo, tilted
+# by 3 to 5 degrees. The preset (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` with its stations, pids 2710512000
+# (Laythe), 2710513000 (Vall) and 2710514000 (Tylo).
+#
+# THE DRIVE: everything is jumped over from the pad. While the first ship waits docked at Laythe and the next ones are on their way
+# to Jool, `SetVesselOrbit op=shift` raises the station round Vall by 3 m (about 1 mm/s), then the game is saved and loaded.
+#
+# WHAT IT PROVES: 1. The first ship leaves Laythe at its own time and crosses the edges to Jool and to Vall cleanly. 2. The second
+# and the third ship come to Laythe at the times they had before the push. A stop is 60 s before an edge and one 180 s after it: a
+# ship that comes at another time is read there `unmeasured` or not at all. The second has two ways in to Jool and the
+# third three that are equally good to the last digits of gravity (1e-7 decides), so all these times are visited. WHAT IT DOES NOT:
+# a supply route and a dock with a pushed station (FFL-190); the later docks (`StationsAtFarMoonsTests.Pushed.cs`).
+# A RED MEANS: no `taken up`, or fewer than three: the save forgot ships under way. At an edge: the ship was given other waits, or
+# another way in to Jool.
+#
+# STOPS: seconds after the loop's first launch (`${s0.relaunchUt}`). `ReplayLaneSpecTests` flies these steps dry over the unit the
+# real builder makes, runs every log pattern below over the lines the code writes, and prints the new stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-180's flight; its lane must not have a station moved. 2 explicit-UT waits only.
+#   3 dwells at 1x: 12 s a stop at an edge. 4 the rest is jumped. 5 no burn, no coast.
+#   6 fail fast: retry "none", deterministic.  7 windows: exact recording count.
+#   8 tier operator; expected wall about 350 s. 9 flight_efficiency.py owed.
+# =====================================================================================
+description = "A made-up flight (preset forged-kerbin-ground-laythe-vall-tylo-stations) from the pad to stations round Laythe, Vall and Tylo, looped: with one ship docked at Laythe and more on their way the station round Vall is pushed by about 1 mm/s; after a save and a load the first ship goes on to Vall, and the next two come to Laythe, each at its own time."
+instanceProfile = "stock-minimal"
+tags = ["FFL-191", "FFL-180", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "station", "time-jump", "kerbin", "jool", "laythe", "vall", "tylo", "pushed-station", "save-load", "map-render"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-ground-laythe-vall-tylo-stations"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "e4491e56dbfaf16c02502f776a184bc0", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from which every stop below counts.
+  { cmd = "StartLoopPlayback", args = { tree = "e4491e56dbfaf16c02502f776a184bc0" }, label = "s0", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The first ship waits docked at Laythe, the next two are on their way to Jool.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+30000000}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+30000012}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl191-push" }, expect = "OK" },
+  { cmd = "SetVesselOrbit", args = { pid = "2710513000", op = "shift", dSma = "3" }, label = "p", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+30000027}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "ffl191-pushed" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl191-docked" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl191-docked", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl191-loaded" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # The first ship leaves Laythe when it was to leave: the edge Laythe to Jool, 60 s before it, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+30296854}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+30296866}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+30297094}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+30297106}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Out of Jool to Vall, the same way.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+30312984}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+30312996}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+30313224}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+30313236}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl191-first-out" }, expect = "OK" },
+  # The second ship comes to Laythe when it was to come: the edge Jool to Laythe, 60 s before it, then 180 s after it. Two ways in to
+  # Jool are equally good to the last digits of gravity, so the lane stops at the times of both.
+  { cmd = "MissionMark", args = { label = "ffl191-second" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39654632}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+39654644}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39654872}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+39654884}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39704822}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+39704834}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39705062}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+39705074}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl191-second-in" }, expect = "OK" },
+  # And the third, at the times of its three ways.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+49752356}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+49752368}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+49752596}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+49752608}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+49760146}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+49760158}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+49760386}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+49760398}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+49767803}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+49767815}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+49768043}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+49768055}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl191-third-in" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["reaim-lambert", "station-phase-lock"]
+D14 = ["kerbin", "jool", "laythe", "vall", "tylo", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 18, max = 18 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=e4491e56dbfaf16c02502f776a184bc0 loop=True [^\\r\\n]*unitBuilt=True ",
+  "startloopplayback initiated:",
+  "waits docked at the stations round Laythe,Vall until the next one is in place: up to [0-9]+s in all",
+  # THE PUSH.
+  "setvesselorbit applied: op=shift pid=2710513000 [^\\r\\n]*dSma=3\\.0 ",
+  # THE SAVE AND THE LOAD: every ship under way is in the save and taken up from it.
+  "(?s)MISSIONMARK label=ffl191-pushed (?:(?!MISSIONMARK label=ffl191-loaded ).)*?loop runs saved: finished=[3-9] [^\\r\\n]* dockedFlights=[1-9]",
+  "(?s)MISSIONMARK label=ffl191-pushed (?:(?!MISSIONMARK label=ffl191-first-out ).)*?(?:saved run \\(Loop\\) taken up, its ship launched at (?:(?!MISSIONMARK label=ffl191-first-out ).)*?){3}",
+  # The first ship.
+  "(?s)MISSIONMARK label=ffl191-loaded (?:(?!MISSIONMARK label=ffl191-first-out ).)*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Laythe to=Jool verdict=clean ",
+  "(?s)MISSIONMARK label=ffl191-loaded (?:(?!MISSIONMARK label=ffl191-first-out ).)*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Jool to=Vall verdict=clean ",
+  # The second and the third.
+  "(?s)MISSIONMARK label=ffl191-second (?:(?!MISSIONMARK label=ffl191-second-in ).)*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36}#ship1 cycle=[uo]0 from=Jool to=Laythe verdict=clean ",
+  "(?s)MISSIONMARK label=ffl191-second-in (?:(?!MISSIONMARK label=ffl191-third-in ).)*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36}#ship2 cycle=[uo]0 from=Jool to=Laythe verdict=clean ",
+]
+forbidden = [
+  "setvesselorbit rejected",
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "warptout refused",
+  "FORCED FAITHFUL",
+  "keeps today's look: reason=",
+  "does not wait docked at its stations round several moons: ",
+  "from=(?:Jool|Laythe|Vall) to=(?:Jool|Laythe|Vall|Tylo) verdict=(?:jump|unmeasured)",
+  "reaim window fell back faithful",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

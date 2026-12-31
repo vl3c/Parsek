@@ -124,7 +124,7 @@ LAYOUT_EPOCHS = {
     "timeline": {"utc": "2026-10-04T17:56:09Z", "pr": 2002},
     # PR #2000: the Model 1 table (Craft | Dist | Speed | Spawns | Spawn date | Status |
     # Actions), one Warp button, a first-open height that fits the rows. GUI-6's host no
-    # longer lists a row (its rover is beyond the 250 m spawn radius), so the first capture
+    # longer lists a row (its rover is beyond the list radius, 200 m since 2026-12-31), so the first capture
     # on it is RSC-1-real-spawn-control-warp 2026-10-04_1742 (rsc-spawncontrol-before-warp).
     "spawncontrol": {"utc": "2026-10-04T17:43:01Z", "pr": 2000},
     # PR #1999: an empty Log keeps its column headers over one grey sentence row,

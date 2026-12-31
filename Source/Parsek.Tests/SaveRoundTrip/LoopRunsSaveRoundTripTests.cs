@@ -54,7 +54,6 @@ namespace Parsek.Tests.SaveRoundTrip
                         longitudeOfAscendingNode = 33.25, argumentOfPeriapsis = 44.75, meanAnomalyAtEpoch = 0.375, epoch = 10.25, bodyName = "Kerbin",
                     })
                     .NotPersisted("the name is only for messages about the live station", "VesselName")
-                    .NotPersisted("a source never answers as recorded; StationsAsFlown marks that after it", "AsRecorded")
                     .Derived("the size of a body is the game's", "BodyGravParameter", "BodyRadius", "BodyHasAtmosphere", "BodyAtmosphereDepth"),
             });
         }
@@ -64,6 +63,22 @@ namespace Parsek.Tests.SaveRoundTrip
             List<string> problems = rt.Diff(written, read, what);
             Assert.True(problems.Count == 0, FieldRoundTrip.Report(what, problems));
         }
+
+        [Fact]
+        public void DockedShips_EveryFieldRoundTrips() => FieldRoundTrip.UnderCommaCulture(() =>
+        {
+            FieldRoundTrip rt = Filler();
+            var flights = new List<MoonsArrivalAim.DockedFlight> { rt.Build<MoonsArrivalAim.DockedFlight>(), rt.Build<MoonsArrivalAim.DockedFlight>() };
+            foreach (bool? overtaken in new bool?[] { true, false, null })
+            {
+                flights[0].Overtaken = overtaken;
+                var parent = new ConfigNode("RUNS");
+                StationLaunchCommitment.WriteDockedShips(parent, flights, 12.5);
+                StationLaunchCommitment.DockedShips read = StationLaunchCommitment.ReadDockedShips(parent.GetNode("DOCKED_SHIPS"));
+                AssertSame(rt, flights, read.Known, "the docked ships");
+                Assert.Equal(12.5, read.RoomSeconds);
+            }
+        });
 
         [Fact]
         public void KeptLaunches_EveryFieldRoundTrips() => FieldRoundTrip.UnderCommaCulture(() =>

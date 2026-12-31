@@ -205,6 +205,8 @@ namespace Parsek.Reaim
         internal double LapSeconds;
         /// <summary>The most a launch may leave out.</summary>
         internal double MostCutSeconds;
+        /// <summary>For laps, how long after <see cref="FromUT"/> those are left out: half a lap, or less where not even one is kept whole.</summary>
+        internal double CutsAfterSeconds;
         /// <summary>Docked with a station: the laps are that one's, as long as it takes now and not as recorded.</summary>
         internal bool IsDocked;
         /// <summary>What a docked stay is longer by, besides whole laps, for the ship to leave a pushed station where it left it
@@ -219,6 +221,9 @@ namespace Parsek.Reaim
         /// <summary>Docked with a station that goes round the common parent: the ship goes on with it for as long as the way on
         /// needs, and the pieces before and after are flown beside it wherever it is then (<see cref="TourStationVisit"/>).</summary>
         internal bool IsBesideAStation;
+
+        /// <summary>Less than a lap was flown there, so none can be shown again: the ship goes round on a circle for all of the wait.</summary>
+        internal bool HasNoWholeLap => IsLaps && UntilUT == FromUT;
 
         /// <summary>True for laps in an orbit, false where the ship stands with something that goes on for any time.</summary>
         internal bool IsLaps => !OnTheGround && !IsBesideAStation;
@@ -863,7 +868,7 @@ namespace Parsek.Reaim
                 piece.FromUT = before.Stay.AtUT;
             var plan = new TourPlan
             {
-                waitsBetweenGroundAndStation = moon == null || betweenStations, WaitsBetweenStations = betweenStations, WayThere = before,
+                waitsBetweenGroundAndStation = moon == null || betweenStations, WaitsBetweenStations = betweenStations, MayTurnALittle = flight.MayTurnALittle, WayThere = before,
                 LeftOut = new List<string>(), Limits = flight.Limits, Root = flight.Root, RootMu = flight.RootMu, StartUT = before != null ? piece.FromUT : flight.StartUT, EndUT = untilUT,
                 lapsAsFlown = flight.lapsAsFlown, Recorded = Between(flown, piece), Pieces = new[] { piece }, Arcs = new TourArc[0],
                 FreeStart = new List<OrbitSegment>(), FreeEnd = new List<OrbitSegment>(), moonAims = new TourMoonAim[1], PassesAMoonAtHome = moon != null,
@@ -886,23 +891,36 @@ namespace Parsek.Reaim
                 || !piece.Ties.TrueForAll(tie => tie.IsExact || tie.Body == moon) || moon != null && !piece.Ties.Exists(tie => !tie.IsExact))
                 return null;
             // From stop to stop at one moon the ship goes along with it, and only what it leaves and comes to there has to be in place.
-            bool staysThere = before != null && moon != null && run.TrueForAll(s => s.bodyName == moon);
+            bool staysThere = moon != null && run.Count > 0 && run.TrueForAll(s => s.bodyName == moon);
             if (staysThere && !(groundComesWithTheMoon && there.Count > 0))
                 piece.Ties.RemoveAll(tie => !tie.IsExact);
             plan.LandsTurnedWithAStation = there.Count > 0 && piece.MoonAxis.HasValue;
             if (plan.LandsTurnedWithAStation && before == null && betweenStations)
                 return null;
+            if (!TurnAboutWhatItLeaves(piece, before, moon, there.Count > 0, staysThere, bodies))
+                return null;
+            // Laps before a landing are kept: the ground goes on under them. And the clock cannot stand at a time a launch leaves out.
+            double comesUT = run.Find(s => s.bodyName == moon).startUT;
+            piece.Cuts.RemoveAll(cut => there.Count > 0 && cut.StartUT + cut.LengthSeconds > comesUT
+                || plan.LowOrbit != null && plan.LowOrbit.LeaveUT > cut.StartUT && plan.LowOrbit.LeaveUT <= cut.StartUT + cut.LengthSeconds);
+            flight.CountsLapsAnew |= plan.CountsLapsAnew;
+            return plan;
+        }
+
+        // The axis the way to a stop near home is turned about, by what it leaves. False: none does.
+        private static bool TurnAboutWhatItLeaves(TourPiece piece, TourWayThere before, string moon, bool landsThere, bool staysThere, ITourBodies bodies)
+        {
             // From a tilted station down to the ground of its moon: the landing is exact, and that comes round about the pole.
-            if (before != null && there.Count > 0)
+            if (before != null && landsThere)
             {
                 // One that goes round against the pole about an axis of its own is not where that turn has it.
                 if (piece.Ties.Exists(tie => tie.Station != null && tie.Station.Axis.HasValue && tie.Station.Axis.Value.z < 0.0))
-                    return null;
+                    return false;
                 piece.MoonAxis = null;
                 piece.MoonOfTheAxis = null;
             }
             // Turned about the axis of the station it leaves, it leaves right beside that one, however little the pole is off it.
-            if (before != null && piece.Ties.TrueForAll(tie => tie.Station != null && tie.Body == piece.Ties[0].Body))
+            if ((before != null && !before.Stay.IsLaps || staysThere && piece.Ties.Count > 0) && piece.Ties.TrueForAll(tie => tie.Station != null && tie.Body == piece.Ties[0].Body))
             {
                 Vector3d? axis = piece.Ties[0].Station.NormalOf(bodies.Find(piece.Ties[0].Body).Mu);
                 // One the pole carries is timed about the pole, also where it goes round against the turn.
@@ -916,12 +934,14 @@ namespace Parsek.Reaim
                     piece.MoonOfTheAxis = moon;
                 }
             }
-            // Laps before a landing are kept: the ground goes on under them. And the clock cannot stand at a time a launch leaves out.
-            double comesUT = run.Find(s => s.bodyName == moon).startUT;
-            piece.Cuts.RemoveAll(cut => there.Count > 0 && cut.StartUT + cut.LengthSeconds > comesUT
-                || plan.LowOrbit != null && plan.LowOrbit.LeaveUT > cut.StartUT && plan.LowOrbit.LeaveUT <= cut.StartUT + cut.LengthSeconds);
-            flight.CountsLapsAnew |= plan.CountsLapsAnew;
-            return plan;
+            // The same on its way back to the planet: what is flown at the moon is turned about that axis.
+            else if (before?.Moon != null && !landsThere && !piece.MoonAxis.HasValue && piece.Ties.Find(tie => tie.Undocks && tie.Body == moon).Station is TourStation left
+                && left.NormalOf(bodies.Find(moon).Mu) is Vector3d about)
+            {
+                piece.MoonAxis = about.z < 0.0 ? -about : about;
+                piece.MoonOfTheAxis = moon;
+            }
+            return true;
         }
 
         /// <summary>The recorded times piece <paramref name="piece"/> is flown between. A recorded time before the span
@@ -1465,7 +1485,7 @@ namespace Parsek.Reaim
                 if (!(stations[i].RecordedUT >= from && stations[i].RecordedUT <= until))
                     continue;
                 // Two things that each want their own time: a wait in between is not built, but for the wait of a flight that stays at home.
-                if (ground != null && !plan.waitsBetweenGroundAndStation || station != 0 && station != stations[i].Station.Pid && !(plan.WaitsBetweenStations && MayBothBeInPlace(piece, stations[i]))
+                if (ground != null && !plan.waitsBetweenGroundAndStation || station != 0 && station != stations[i].Station.Pid && !(plan.WaitsBetweenStations && MayBothBeInPlace(piece, stations[i], plan.MayTurnALittle))
                     || stations[i].Body != piece.Planet && bodies.Find(stations[i].Body)?.Parent != piece.Planet)
                     return ReasonStationAndMore;
                 station = stations[i].Station.Pid;
@@ -1497,10 +1517,10 @@ namespace Parsek.Reaim
             return null;
         }
 
-        // Two stations round one axis: a turn about it has the one in place, and a time the other. Or one of them is at the moon the ship comes to or from.
-        private static bool MayBothBeInPlace(TourPiece piece, TourTie dock)
+        // Two stations round one body: a turn about the axis of the one has it in place, and a time the other (TourSide). Or one of them is at the moon the ship comes to or from.
+        private static bool MayBothBeInPlace(TourPiece piece, TourTie dock, bool onAnotherTilt)
             => piece.Ties.TrueForAll(tie => tie.Station != null && (tie.Body != dock.Body ? tie.Body == piece.Planet || dock.Body == piece.Planet
-                : tie.Station.Pid == dock.Station.Pid || TourStation.IsSameAxis(tie.Station.Axis, dock.Station.Axis)));
+                : onAnotherTilt || tie.Station.Pid == dock.Station.Pid || TourStation.IsSameAxis(tie.Station.Axis, dock.Station.Axis)));
 
         // The times the ship stands on the ground in this piece. The ships it meets there are tied at once.
         private static List<KeyValuePair<string, double>> GroundsAndMeetings(

@@ -19,7 +19,7 @@ namespace Parsek
         /// flight had it, and the readings its last stretch is drawn by. Returns why not, when it meets one a launch cannot be
         /// timed to: moved (a supply route holds then), or on an orbit no turn of the way in follows. Null when all is well.
         /// </summary>
-        private static string ReadTourStations(in LaunchPlanRequest request, out List<TourTie> ties, out List<StationLockResult> docks)
+        private static string ReadTourStations(in LaunchPlanRequest request, out List<TourTie> ties, out List<StationLockResult> docks, bool holdsTheRoute = true)
         {
             ties = new List<TourTie>();
             docks = new List<StationLockResult>();
@@ -38,7 +38,7 @@ namespace Parsek
                 read.Add(StationOriginLock.ReadDock(
                     dock, "the dock did not resolve", request.Tree, request.MemberWindowByIndex, request.Committed, source));
             }
-            if (!request.Settings.ReadsStationsAsFlown)
+            if (!request.Settings.ReadsStationsAsFlown && holdsTheRoute)
                 HoldByEveryDock(request, read);
             if (source != null && TryReadStartStation(request, source, out StationLockResult start))
                 why = AddTie(request, source, start, start.Candidate.UT, true, ties);

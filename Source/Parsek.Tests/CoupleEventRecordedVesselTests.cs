@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -189,6 +190,155 @@ namespace Parsek.Tests
 
             Assert.True(host.pendingTreeDockMerge);
             Assert.Equal(StationPid, host.pendingDockMergedPid);
+        }
+
+        // ---------------------------------------------------------------
+        // Another event inside the one frame a split waits (todo SHIPS-LOST-UNPROVEN-SHAPES):
+        // the split is finished first, so the event finds the recorder the split had parked.
+        // ---------------------------------------------------------------
+
+        // Bob's ship just lost a piece: its recorder is parked until the next frame.
+        private static ParsekFlight SplitWaitsHost(bool halfThrows = false)
+        {
+            ParsekFlight host = StoppedKerbalHost();
+            host.pendingSplitRecorder = host.recorder;
+            host.recorder = null;
+            host.pendingSplitInProgress = true;
+            IEnumerator half = SplitHalf(host, halfThrows);
+            Assert.True(half.MoveNext()); // what StartCoroutine runs in the split's own frame
+            host.SplitBrancher.deferredSplitStep = half;
+            return host;
+        }
+
+        private static IEnumerator SplitHalf(ParsekFlight host, bool halfThrows)
+        {
+            yield return null;
+            if (halfThrows) throw new InvalidOperationException("half");
+            host.recorder = host.pendingSplitRecorder;
+            host.pendingSplitRecorder = null;
+            host.pendingSplitInProgress = false;
+        }
+
+        [UnityEntryFact]
+        public void DockWhileASplitWaits_FinishesTheSplitAndArmsTheMerge()
+        {
+            ParsekFlight host = SplitWaitsHost();
+
+            host.SplitBrancher.OnPartCouple(Couple(KerbalPid, StationPid));
+
+            Assert.False(host.pendingSplitInProgress);
+            Assert.True(host.pendingTreeDockMerge, "the dock was dropped");
+            Assert.Equal(StationPid, host.pendingDockMergedPid);
+            Assert.Equal(KerbalPid, host.pendingDockAbsorbedPid);
+            Assert.Contains(logLines, l => l.Contains("[INFO][Flight]")
+                && l.Contains("Another event inside a split's one-frame deferral (OnPartCouple)"));
+        }
+
+        // catches: a dock that cannot be recorded is dropped with no line saying so.
+        [UnityEntryFact]
+        public void DockWhileASplitCannotFinish_SaysTheDockIsLost()
+        {
+            ParsekFlight host = SplitWaitsHost(halfThrows: true);
+
+            host.SplitBrancher.OnPartCouple(Couple(KerbalPid, StationPid));
+
+            Assert.False(host.pendingTreeDockMerge);
+            Assert.Contains(logLines, l => l.Contains("[WARN][Flight]")
+                && l.Contains("OnPartCouple: the split before it could not be finished first"));
+        }
+
+        // The claw moves the focus before it couples, so the split is finished before the grab.
+        [UnityEntryFact]
+        public void ClawGrabWhileASplitWaits_FinishesTheSplitBeforeTheFocusMoves()
+        {
+            ParsekFlight host = SplitWaitsHost();
+            PropertyInfo instance = typeof(ParsekFlight).GetProperty("Instance",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            instance.SetValue(null, host);
+            try
+            {
+                Part claw = Port(1u, Vessel(KerbalPid, true, null));
+                Parsek.Patches.ClawGrabScopePatch.OpenFor(claw, Port(2u, Vessel(StationPid, true, null)), claw);
+            }
+            finally
+            {
+                instance.SetValue(null, null);
+            }
+
+            Assert.False(host.pendingSplitInProgress);
+            Assert.NotNull(host.recorder);
+            int split = logLines.FindIndex(l => l.Contains("one-frame deferral (claw grab)"));
+            Assert.True(split >= 0 && split < logLines.FindIndex(l => l.Contains("Claw grab opened")));
+        }
+
+        [UnityEntryFact]
+        public void EvaWhileASplitWaits_FinishesTheSplitAndBranchesTheKerbal()
+        {
+            const uint EvaPid = 6010u;
+            ParsekFlight host = SplitWaitsHost();
+            host.pendingSplitRecorder = null; // the ship the kerbal leaves is a background one
+            host.preBreakVesselPids = new HashSet<uint> { KerbalPid };
+            CelestialBody body = Body("Kerbin", true, 70000.0);
+            Vessel kerbal = Vessel(EvaPid, true, body);
+            kerbal.vesselName = "Jebediah Kerman";
+
+            // Unity's StartCoroutine at the tail needs a live game.
+            Record.Exception(() => host.SplitBrancher.OnCrewOnEva(new GameEvents.FromToAction<Part, Part>(
+                Port(1u, Vessel(TugPid, true, body)), Port(2u, kerbal))));
+
+            Assert.Contains(logLines, l => l.Contains("one-frame deferral (OnCrewOnEva)"));
+            Assert.Contains(logLines, l => l.Contains("Background-parent EVA detected: 'Jebediah Kerman'"));
+            // The waiting break check scans for new vessels: the kerbal is not a piece of it.
+            Assert.Contains(EvaPid, host.preBreakVesselPids);
+        }
+
+        [UnityEntryFact]
+        public void BoardingWhileASplitWaits_FinishesTheSplitAndNotesTheTarget()
+        {
+            ParsekFlight host = SplitWaitsHost();
+
+            // The promotion at the tail reads the live flown vessel.
+            Record.Exception(() => host.SplitBrancher.OnCrewBoardVessel(Couple(KerbalPid, StationPid)));
+
+            Assert.False(host.pendingSplitInProgress);
+            Assert.Equal(StationPid, host.pendingBoardingTargetPid);
+        }
+
+        // Todo SHIPS-LOST-UNPROVEN-SHAPES: two ships nobody recorded drift together while the
+        // first-change watch is on one of them.
+        [UnityEntryFact]
+        public void DockOfAWatchedUnrecordedShip_IsOfferedToTheWatchBeforeAnythingElse()
+        {
+            ParsekFlight host = Host();
+            host.postSwitchAutoRecord = new ParsekFlight.PostSwitchAutoRecordState { VesselPid = TugPid };
+
+            // Whether the ship is the flown one is asked of the live game, so the start itself
+            // throws here; the lane DKN-15 proves it.
+            Exception tail = Record.Exception(() => host.SplitBrancher.OnPartCouple(TugDocksIntoStation()));
+            Assert.NotNull(tail);
+            Assert.Contains(tail.StackTrace.Split('\n'), l => l.Contains("TryStartAtDockOfWatchedVessel"));
+
+            // A dock of two other ships is not the watch's.
+            host.postSwitchAutoRecord.VesselPid = KerbalPid;
+            host.SplitBrancher.OnPartCouple(TugDocksIntoStation());
+            Assert.Contains(logLines, l => l.Contains("dock does not start a recording: decision=NotWatchedVessel"));
+            Assert.Contains(logLines, l => l.Contains("onPartCouple: no dock merge armed"));
+        }
+
+        // The mirror: something leaves the merged ship before the Update that writes the dock down.
+        [UnityEntryFact]
+        public void UndockBeforeTheDockIsWritten_WritesTheDockFirst()
+        {
+            ParsekFlight host = StoppedKerbalHost();
+            RecordingTree tree = host.activeTree;
+            host.SplitBrancher.OnPartCouple(Couple(KerbalPid, StationPid));
+            Assert.Null(tree.Recordings["kerbal"].TerminalStateValue);
+
+            // The recorder restart at the merge's tail needs a live game.
+            Record.Exception(() => host.SplitBrancher.OnPartUndock(
+                Port(3u, Vessel(StationPid, true, Body("Kerbin", true, 70000.0)))));
+
+            Assert.Equal(TerminalState.Docked, tree.Recordings["kerbal"].TerminalStateValue);
         }
 
         [Theory]

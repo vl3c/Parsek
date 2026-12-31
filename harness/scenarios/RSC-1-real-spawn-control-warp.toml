@@ -4,15 +4,15 @@ tier = "nightly"
 # D13 `real-spawn-control`: the player presses a Real Spawn Control row's "Warp" and the
 # ghost they warped to becomes a real vessel.
 #
-# WHY A PURPOSE-BUILT CANDIDATE. The warp gates are 250 m and 2 m/s
-# (`ParsekFlight.NearbySpawnRadius` / `MaxRelativeSpeed`), and the only other committed host
+# WHY A PURPOSE-BUILT CANDIDATE. The warp gates are 100 m and 1 m/s
+# (`ParsekFlight.SpawnWarpRadius` / `MaxRelativeSpeed`), and the only other committed host
 # with a ghost near the active vessel is GUI-6's (`gloops-airshow` + `part-showcase`), whose
-# showcase rover drives at a constant 8 m/s about 450 m out: outside the spawn radius, so
+# showcase rover drives at a constant 8 m/s about 450 m out: outside the 200 m list radius, so
 # the window does not even list it.
 # The `spawn-control-target` preset injects ONE committed recording, a stationary Landed
-# probe ~130 m from the Launch Pad (outside the 50 m pad exclusion circle), in progress at
+# probe ~90 m from the Launch Pad (outside the 50 m pad exclusion circle), in progress at
 # the save's UT. From the fixture's pad vessel that is a candidate inside both gates
-# (measured `Proximity notification: ... distance=129m`), so its row reads Ready and its
+# (its `Proximity notification` prints the distance), so its row reads Ready and its
 # "Warp" is ENABLED. The authored EndUT is 601 s out, but the load-time optimizer's TrimBoringTail
 # cuts the stationary tail to 60 s (measured `from endUT=622.2 to 82.2`), so the jump
 # target is UT 82.2 and the lane must press within ~60 s of load, which it does.
@@ -25,10 +25,14 @@ tier = "nightly"
 # mouse: the claim is "the button's action warps and spawns", not "IMGUI hit-testing of the
 # button works" (that half is Unity's).
 #
-# THE ROW, since the Model 1 redesign: `Spawn Control Target / 129 m / 0.1 m/s / T- ... /
+# THE ROW, since the Model 1 redesign: `Spawn Control Target / 90 m / 0.1 m/s / T- ... /
 # <date> / Ready / [Warp]`, the Ready word green and the Warp button live. The before-warp
 # capture is the window's census picture (GUI-6's host lists no row: its only nearby ghost
-# is outside the 250 m spawn radius, which hides it).
+# is outside the 200 m list radius, which hides it).
+#
+# BASIC MODE (owner, 2026-12-31): the window is there in Basic too, so the whole lane runs in
+# Basic. The main window's button is there while the ghost is near (`rsc-main-near`), and not in
+# the capture taken before the ghost appears.
 #
 # ORDER: the window must be OPEN for op=warp (a shut window has no button), and it
 # auto-closes on a draw with zero candidates, so the open step is itself the precondition
@@ -37,7 +41,7 @@ tier = "nightly"
 # inert describe steps that used to buy it cost one frame each), and `Proximity
 # notification` - which fires only for a candidate already INSIDE the warp gates - is
 # required below.
-description = "D13 real-spawn-control: over gloops-airshow plus the spawn-control-target preset (one stationary Landed probe ~130 m from the pad, in progress at load), open Real Spawn Control, press the first row's enabled Warp through the button's own click body (UiAction op=warp), and require the warp line, the time jump to the recording's EndUT and the spawn that follows."
+description = "D13 real-spawn-control: over gloops-airshow plus the spawn-control-target preset (one stationary Landed probe ~90 m from the pad, in progress at load), in Basic mode, open Real Spawn Control, press the first row's enabled Warp through the button's own click body (UiAction op=warp), and require the warp line, the time jump to the recording's EndUT and the spawn that follows."
 instanceProfile = "stock-minimal"
 tags = ["real-spawn-control", "spawn", "ui-seam", "RSC-1"]
 
@@ -52,8 +56,7 @@ steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
-  # Real Spawn Control's launcher is Advanced-only.
-  { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "complexity", mode = "basic" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "rect", window = "main", x = "8", y = "8", w = "250", h = "700" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
@@ -70,6 +73,9 @@ steps = [
   # run (`2026-09-25_2233`, wall 2.0 s after the ghost), so UT 26 is past the second
   # sighting with ~1.8 s to spare and ~56 s before the warp target (EndUT 82.2).
   { cmd = "WarpToUT", args = { ut = "26", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The main window's button, there because the ghost is near.
+  { cmd = "UiAction", args = { op = "find", window = "main", text = "Real Spawn Control" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc-main-near" }, expect = "OK" },
   # NO `op=rect`: the window keeps its own first-open rect (beside the main window, 750
   # wide, as tall as its one row needs), so the capture shows the size a player gets.
   { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
@@ -100,15 +106,17 @@ count = { min = 1, max = 1 }
 [expectations.logContracts]
 required = [
   "Proximity notification: 'Spawn Control Target' recording #0 distance=[0-9]+m",
+  "uiaction describe scene=FLIGHT complexity=basic ",
+  "uiaction find window=main text=Real Spawn Control \\(1\\) ctrl=",
   "uiaction open window=spawncontrol open=true",
   # The first-open height fits the one row (SpawnControlPresentation.FirstOpenHeight).
-  "Real Spawn Control window initial position: x=[0-9]+ y=[0-9]+ h=191 rows=1",
+  "Real Spawn Control window initial position: x=[0-9]+ y=[0-9]+ h=241 rows=1",
   "\\[Parsek\\]\\[INFO\\]\\[UI\\] Real Spawn Control: warp to 'Spawn Control Target' recording #0",
   "uiaction warp window=spawncontrol vessel=Spawn Control Target recording=0 departure=false",
   "WarpToRecordingEnd: jumping to UT=82\\.2 for 'Spawn Control Target'",
   # THE SPAWN, measured on the reading run `2026-09-25_2125`: the jump lands past the
   # recording's effective end, the playback loop completes it with needsSpawn=True, and
-  # the spawner materializes the probe at its recorded spot 129 m from the pad vessel.
+  # the spawner materializes the probe at its recorded spot ~90 m from the pad vessel.
   "PlaybackCompleted index=0 vessel=Spawn Control Target ghostWasActive=True pastEffectiveEnd=True needsSpawn=True",
   "\\[Parsek\\]\\[INFO\\]\\[Spawner\\] Spawning vessel: \"Spawn Control Target\" sit=LANDED",
   "\\[Parsek\\]\\[INFO\\]\\[Spawner\\] Vessel spawn for #0 \\(Spawn Control Target\\) pid=[0-9]+ sit=LANDED",

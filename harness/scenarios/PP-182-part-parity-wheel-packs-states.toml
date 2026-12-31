@@ -27,8 +27,8 @@ tier = "operator"
 # Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod install. (9)
 # flight_efficiency.py after the first green flight.
 #
-# AUTHORED 2026-12-31, NEVER FLOWN.
-description = "AUTHORED 2026-12-31, NEVER FLOWN (todo KSPWHEEL-PACKS): part ghost parity of REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler on modded-wheels: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over 3 resumable source-filtered PartParitySweep steps (instrument gates gating, part verdicts report-only), then the UsiParts cells over every KSPWheel part."
+# FLOWN 2026-12-31 (PASS, `2026-12-31_1249`).
+description = "FLOWN 2026-12-31 (todo KSPWHEEL-PACKS): part ghost parity of REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler on modded-wheels: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over 3 resumable source-filtered PartParitySweep steps (instrument gates gating, part verdicts report-only), then the UsiParts cells over every KSPWheel part."
 instanceProfile = "modded-wheels"
 tags = ["ingame-batch", "part-parity", "ghost-visual", "modded-wheels", "PP-182"]
 
@@ -80,7 +80,7 @@ required = [
   # Proof that the step planned a run of this kind.
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
   # Three cells run over the wheels; the inflatables and the pulse engines are USI's and skip here.
-  "BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=UsiParts scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=5 passed=3 failed=0 skipped=2 category=UsiParts scene=FLIGHT",
   # The walking legs of the one part with KSPWheelAnimation move with the ground.
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] UsiParts drive clip '[^']+': moving=[1-9][0-9]* of [1-9][0-9]* ",
   "PASSED: UsiPartGhostTests\\.EveryFoldingWheelFoldsOut ",

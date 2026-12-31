@@ -90,6 +90,7 @@ DiscardReFlyLoadIntent                  core
 DiscardSidecarReap                      cut 3
 DockEventGraph                          core
 DockEventGraphCache                     core
+DockedShips                             cut 2
 DockedStay                              core
 DrawnBy                                 core
 DrawnTail                               with DrawnTail
@@ -121,6 +122,7 @@ FlightGlobalsVesselSet                  core
 FlightRecorder                          core
 FlightShips                             core
 Flown                                   core
+FlownTour                               core
 ForeignInventoryTransfer                core
 FourWays                                core
 FrameContext                            core
@@ -141,6 +143,8 @@ GhostChainWalker                        core
 GhostCommNetDerivation                  core
 GhostCommNetManager                     core
 GhostCommNetMath                        core
+GhostHullCentre                         cut 2
+GhostHullMarkerPass                     cut 1
 GhostIconClickPatch                     cut 1
 GhostMapPlacementResolver               core
 GhostMapPresence                        core
@@ -162,6 +166,7 @@ GhostTiledShip                          with GhostTileShieldTag
 GhostTrackingStationSelection           core
 GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
+GhostingTriggerClassifier               core
 GreyLedger                              with ButtonEntry
 GroundPartPlacement                     core
 GroundTurn                              cut 4
@@ -171,6 +176,7 @@ GroundWaitArrivalAim                    core
 GroundWaitLaunch                        core
 GroupHierarchyStore                     core
 HeldLaunch                              core
+HiddenFlightLookPast                    core
 IGhostMapScene                          core
 IMergeFlowHost                          cut 1
 IParsekUIWindows                        cut 1
@@ -221,6 +227,7 @@ LedgerRecoveryFundsPairing              core
 LedgerRolloutAdoption                   core
 LevelOrbit                              cut 2
 LevelOrbitLaps                          core
+LightOnlyClips                          core
 ListedLaunches                          core
 LiveClaimedVesselRemovalTarget          core
 LiveDeliveryCapacityProbe               core
@@ -462,6 +469,7 @@ RewindPointReaper                       core
 RewindSlotClaims                        core
 RewindSpawnScope                        core
 RewindVesselHold                        core
+Rhythm                                  core
 RosterRow                               core
 RosterRowSet                            core
 RoundLaunch                             core

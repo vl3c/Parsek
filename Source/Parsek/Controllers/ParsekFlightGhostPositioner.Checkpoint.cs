@@ -458,7 +458,17 @@ namespace Parsek
                 spinning);
             Quaternion ghostRot = planetTurn.ApplyRotation(unturnedRot);
 
-            ghost.transform.position = cp.PlacedPos;
+            // As PositionGhostFromOrbit: the centre of mass stays on the orbit whichever way the ship is turned.
+            Vector3 massCentre = Vector3.zero, massArm = Vector3.zero, massShift = Vector3.zero;
+            bool hasMassCentre = !cp.TerrainClamped && TryOrbitMassCentre(OrbitJoinOf(traj), segment, cp.CacheKey, cp.Orbit,
+                orbitBody, cp.RawOrbitPos, playbackUT, activeLoopTurnBack.OrbitUT(playbackUT), out massCentre, out massArm);
+            if (hasMassCentre)
+            {
+                massArm = planetTurn.ApplyVector(massArm);
+                massShift = GhostMassCentre.Shift(massCentre, massArm, ghostRot, ghostRot);
+            }
+            Vector3d drawnPos = cp.PlacedPos + massShift;
+            ghost.transform.position = drawnPos;
             NoteGhostPositioned(ghost);
             ghost.transform.rotation = ghostRot;
             double traceCurrentUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : playbackUT;
@@ -488,8 +498,8 @@ namespace Parsek
             LogCoastExtraLap(recordingId, playbackUT, cp.Orbit, cp.Alt, cp.PlacedPos);
             if (planetTurn.Active)
             {
-                RegisterBodyFixedPoseEntry(ghost, orbitBody, cp.PlacedPos, recordingId, playbackUT,
-                    attitudeAligned, coast);
+                RegisterBodyFixedPoseEntry(ghost, orbitBody, drawnPos, recordingId, playbackUT,
+                    attitudeAligned, coast, hasMassCentre, massCentre, massShift);
             }
             else
             {
@@ -527,6 +537,10 @@ namespace Parsek
                     orbitSegmentStartUT = segment.startUT,
                     attitudeAligned = attitudeAligned,
                     coast = coast,
+                    hasMassCentre = hasMassCentre,
+                    massCentre = massCentre,
+                    massArm = massArm,
+                    placedMassShift = massShift,
                     // Section 7.7 anchor lookup keys for the LateUpdate re-apply,
                     // so a FloatingOrigin shift keeps the anchor correction.
                     anchorRecordingId = recordingId,

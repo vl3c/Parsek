@@ -166,15 +166,20 @@ namespace Parsek
             PositionInRangeGhost(i, traj, state, beforeUT, true, out _);
             if (state.anchorRetiredThisFrame)
                 baselineSeconds = 0;
-            return ReadGhostWorldPosition(state);
+            return ReadUnturnedPosition(state);
         }
+
+        /// <summary>The placed root less what it was moved by because the ship is turned another way on an orbit. Such a move
+        /// is not motion: with one reading on an orbit and one on a point it would carry the ghost off by it, many times.</summary>
+        private Vector3d ReadUnturnedPosition(GhostPlaybackState state)
+            => (Vector3d)ReadGhostWorldPosition(state) - ((positioner as ISeamCarryPositioner)?.MassShiftOf(state) ?? Vector3d.zero);
 
         /// <summary>Moves the ghost, placed at its last sample, on by its own motion.</summary>
         private void CarryGhostAcrossSeam(
             int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f, GhostPlaybackState state,
             Vector3d before, double baselineSeconds, double carrySeconds)
         {
-            Vector3d offset = SeamCarry.Offset(before, ReadGhostWorldPosition(state), baselineSeconds, carrySeconds);
+            Vector3d offset = SeamCarry.Offset(before, ReadUnturnedPosition(state), baselineSeconds, carrySeconds);
             (positioner as ISeamCarryPositioner)?.CarryOn(state, offset);
             if (f.seamWaitsForBuild)
                 seamCarriedRows.Add(i);

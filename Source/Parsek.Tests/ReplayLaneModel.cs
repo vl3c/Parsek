@@ -114,14 +114,37 @@ namespace Parsek.Tests
         /// the run that is finished first, then its own launches: <see cref="FollowBuild"/>.</summary>
         internal void BuildAgain(double ut)
         {
-            Assert.True(FurtherShips.Count == 0, "a rebuild on the way is written for one ship");
             World.BuildUT = World.ClockUT = ut;
             // As the scene builds it, which also says how a ship on its way goes over to a path that moved.
             GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(new[] { Mission }, RecordingStore.CommittedTrees.ToList(), Committed, 30.0, World.Bodies,
                 TransitedBodyRotationMode.Loose);
+            LastBuild = all;
             besideStations = all.BesideStations;
-            built = all.UnitsByOwner.Values.Single();
-            Show(built.At(ut));
+            if (FurtherShips.Count == 0 && all.Ships == null)
+            {
+                built = all.UnitsByOwner.Values.Single();
+                Show(built.At(ut));
+                return;
+            }
+            Assert.True(all.Ships != null && all.Ships.TryGet(Unit.OwnerIndex, out _), "the flight has no ships any more");
+            all.Ships.TryGet(Unit.OwnerIndex, out GhostPlaybackLogic.FlightShips ships);
+            PlaybackRows.Publish(all.Ships.Rows);
+            LoopTails.Show(all);
+            FurtherShips.Clear();
+            built = ships[0];
+            for (int i = 1; i < ships.Count; i++)
+                FurtherShips.Add(new ReplayLaneModel(this, i, ships[i].At(ut)) { built = ships[i] });
+            Unit = built.At(ut);
+            ShowEveryShip();
+        }
+
+        // Every ship by the unit that plays it now: the run it finishes, or its own launches.
+        private void ShowEveryShip()
+        {
+            GhostPlaybackLogic.LoopUnit[] play = new[] { this }.Concat(FurtherShips).Select(s => s.Unit).ToArray();
+            Units = new GhostPlaybackLogic.LoopUnitSet(play.ToDictionary(u => u.OwnerIndex),
+                play.SelectMany(u => u.MemberIndices.Select(i => (Row: i, u.OwnerIndex))).ToDictionary(x => x.Row, x => x.OwnerIndex)).WithBesideStations(besideStations);
+            GhostMapPresence.NoteMapLoopUnits(Units);
         }
 
         /// <summary>The loop after a load at <paramref name="ut"/> of what <paramref name="save"/> holds of its ships on their way.</summary>
@@ -135,14 +158,32 @@ namespace Parsek.Tests
         private GhostPlaybackLogic.LoopUnit built;
         private BesideStationPaths besideStations;
 
+        /// <summary>What <see cref="BuildAgain"/> built last; null while the first build is played.</summary>
+        internal GhostPlaybackLogic.LoopUnitSet LastBuild { get; private set; }
+
         /// <summary>The unit that plays is over with the run under way.</summary>
         internal bool FinishesARun => built.MemberIndices != null && !ReferenceEquals(built.RelaunchSchedule, Unit.RelaunchSchedule);
 
         /// <summary>True when another unit's clock runs from <paramref name="ut"/> on.</summary>
         internal bool FollowBuild(double ut)
         {
+            bool further = false;
+            foreach (ReplayLaneModel s in FurtherShips)
+                further |= s.TakeUp(ut);
+            bool first = TakeUp(ut);
+            if (FurtherShips.Count == 0)
+            {
+                if (first) Show(Unit);
+            }
+            else if (first || further)
+                ShowEveryShip();
+            return first;
+        }
+
+        private bool TakeUp(double ut)
+        {
             if (built.MemberIndices == null || ReferenceEquals(built.At(ut).RelaunchSchedule, Unit.RelaunchSchedule)) return false;
-            Show(built.At(ut));
+            Unit = built.At(ut);
             return true;
         }
 

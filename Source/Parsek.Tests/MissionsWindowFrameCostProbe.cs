@@ -159,7 +159,7 @@ namespace Parsek.Tests
                 {
                     facts.Reset();
                     watch.Restart();
-                    facts.ReadWhole(root, 0f);
+                    facts.ForStart(root, 0f);
                     output.WriteLine(string.Format(IC, "one pass, whole folder: {0:F2} ms, {1} bytes",
                         watch.Elapsed.TotalMilliseconds, facts.FolderBytes));
                 }
