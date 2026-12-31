@@ -661,7 +661,8 @@ namespace Parsek
                 return look;
             LoopTurnBack turn = GhostPlaybackLogic.ResolveSampleLoopTurnBack(index, ut, at, rows, units, turnBodies, CoastLeadClock.Flight);
             IPlaybackTrajectory flown = unit.FliesAimedOrbits ? OfTheWindow(index, rec) : GhostPlaybackLogic.AimedCopyTrajectory(unit, rec, ut, GhostPlaybackLogic.PrimaryCopyCycle);
-            IPlaybackTrajectory drawn = ReaimedTrajectory.DrawnSourceAt(LeaveOf(index).Coast?.TrajectoryOf(flown) ?? flown, at);
+            IPlaybackTrajectory leaving = LeaveOf(index).Coast?.TrajectoryOf(flown) ?? flown;
+            IPlaybackTrajectory drawn = ReaimedTrajectory.DrawnSourceAt(CrossOverOf(index)?.TrajectoryOf(leaving) ?? leaving, at);
             turn.TurnedConicBodies = ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn);
             string body;
             BodyFixedTurn shift;
@@ -717,6 +718,7 @@ namespace Parsek
                 LookWhereItIsAimed(index, ut, at, ref look);
                 LookOnItsWayDown(index, ut, at, ref look);
                 LookPastAMoon(index, ut, at, ref look);
+                LookWhereItGoesOver(index, leaving, at, ref look);
             }
             // Round an orbit while the clock stands, the ship comes past the end of it or of the recording.
             look.OnItsOwn = look.On.HasValue && !(turn.Circling == null && ReferenceEquals(drawn, rec) && turn.CoastLeadSeconds == 0.0 && at <= rec.Flown.EndUT + SameSeconds)

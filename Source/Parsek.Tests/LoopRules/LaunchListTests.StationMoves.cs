@@ -89,6 +89,8 @@ namespace Parsek.Tests.LoopRules
                 Assert.All(rows.SelectMany(r => r.Launches).Where(l => l.UT > now + 5.0), l => Assert.Contains(System.Math.Round(l.UT, 2), planned));
                 StandingLoop loop = ThroughAFile(out _).Single(r => !r.UntilUT.HasValue);
                 loop.Launches.RemoveAll(l => l.UT < left - 1.0);
+                // While it goes over to its new path.
+                alsoAt.AddRange(Enumerable.Range(0, 60).Select(k => now + 5.1 + 20.0 * k));
                 Assert.InRange(System.Math.Abs(loop.Launches[0].UT - left), 0.0, 1.0);
                 var drawn = new Drawn();
                 FlyBeside(name, loop, new Dictionary<string, RivalFlight>(), drawn);
@@ -153,6 +155,76 @@ namespace Parsek.Tests.LoopRules
                 Assert.Equal(was, rows.Single(r => !r.UntilUT.HasValue).Launches.Select(l => l.UT).Take(was.Count));
             });
 
+        // catches: a rival told only the new path of a ship on its way: it is there at once, up to thousands of kilometres from where its
+        // owner, whose ship goes over to it bit by bit (PathCrossOver), sees it. Also a supply ship that is gone while it finishes the
+        // run whose launch the push took from its route.
+        [Theory]
+        [InlineData("kerbin-ground-station", false, 0.5, "goes over in")]
+        [InlineData("kerbin-ground-duna-station", true, 0.5, "goes over in")]
+        [InlineData("kerbin-ground-duna-station-base", true, 3890232.0, "goes over in")]
+        // It waits at the edge of Duna's reach meanwhile.
+        [InlineData("kerbin-ground-duna-station-base", true, 5557473.0, "goes over in")]
+        [InlineData("kerbin-ground-mun-station", true, 0.5, "ends its run")]
+        [InlineData("kerbin-ground-synchronous-station", true, 0.5, "ends its run")]
+        [InlineData("kerbin-ground-minmus-station-base", true, 0.5, "ends its run")]
+        [InlineData("kerbin-ground-mun-station-base-station-kerbin-station", true, 0.5, "ends its run")]
+        // Its path stays, or the push asks nothing of it.
+        [InlineData("mun-minmus-stations-and-home", true, 0.85, null)]
+        [InlineData("kerbin-ground-station-mun-station", false, 0.85, null)]
+        [InlineData("minmus-base-duna-station", true, 220.0, null)]
+        public void WhenItsStationsArePushed_ARivalSeesTheShipGoOver_AsItsOwnerDoes(string name, bool route, double part, string says)
+            => InASave(name, () =>
+            {
+                asRoute = route;
+                if (route)
+                    FlyRoute(name);
+                else
+                    Fly(name);
+                Share(flight.NowUT);
+                double left = rows.Single().Launches[1].UT;
+                Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(UnitOf(0), left + 1.0, out _, out double endUT));
+                double now = left + (part > 1.0 ? part : part * (endUT - left));
+                Build(now);
+                Share(now);
+                foreach (uint pid in world.StationPids.Where(p => !world.StationOnSurface(p)).ToList())
+                {
+                    OrbitSegment o = world.StationOrbit(pid);
+                    world.BurnStation(pid, now, System.Math.Min(4.5, 0.045 * System.Math.Sqrt(world[o.bodyName].gravParameter / o.semiMajorAxis)), 0.0, 0.0);
+                }
+                Build(now);
+                Share(now + 1.0);
+                if (says != null)
+                    Assert.Contains(log, l => l.Contains(says));
+                Assert.DoesNotContain(log, l => l.Contains("launch left out") || l.Contains("loop not shared"));
+                StandingLoop loop = ThroughAFile(out _).Single(r => !r.UntilUT.HasValue);
+                // Between planets the push may move the launch by seconds.
+                loop.Launches.RemoveAll(l => l.UT < left - 60.0);
+                alsoAt.AddRange(Enumerable.Range(0, 100).Select(k => now + 1.3 + 10.0 * k));
+                alsoAt.AddRange(Enumerable.Range(0, 60).Select(k => now + 1001.3 + 200.0 * k));
+                var drawn = new Drawn();
+                FlyBeside(name, loop, new Dictionary<string, RivalFlight>(), drawn);
+                output.WriteLine(name + " " + route + " " + part + " places=" + drawn.Places + " worst=" + drawn.Worst + " onMap=" + drawn.WorstOnMap + " (" + drawn.WhereOnMap + ") " + drawn.Where);
+                Assert.True(drawn.Worst <= 2.5 && drawn.WorstOnMap <= WithinOnMap(name), drawn.Worst + " m, on the map " + drawn.WorstOnMap);
+
+                // Built again on the way over, it is told the same.
+                double launched = loop.Launches[0].UT;
+                List<string> was = PartsOf(launched);
+                Build(now + 20.0);
+                Share(now + 21.0);
+                Assert.Equal(was, PartsOf(launched));
+
+                void Build(double ut)
+                {
+                    if (route)
+                        BuildAt(ut);
+                    else
+                    {
+                        world.ClockUT = ut;
+                        At(Set(), ut);
+                    }
+                }
+            });
+
         // Its orbit is as much wider from ut on, and it is where it was then.
         private void PushStation(uint pid, double metres, double ut)
         {
@@ -167,6 +239,7 @@ namespace Parsek.Tests.LoopRules
 
         private void BuildAt(double ut)
         {
+            world.ClockUT = ut;
             flight.Mission = RouteBackingMission.BuildMission(flight.Route, ut);
             At(Set(), ut);
         }

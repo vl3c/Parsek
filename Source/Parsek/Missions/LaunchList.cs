@@ -45,8 +45,9 @@ namespace Parsek
         private readonly IReadOnlyList<Recording> rows;
         private readonly IBodyInfo bodies;
         private readonly ReaimPlaybackResolver beside = ReaimPlaybackResolver.Beside();
-        // The run that a loop finishes on the path and by the dates it left with, when its launches became others: a station of it was
-        // pushed (LoopUnit.EarlierRun). Its ship is told first, then the launches of the loop as it is now.
+        // The run that a loop or route finishes on the path and by the dates it left with, when its launches became others: a station of it
+        // was pushed (LoopUnit.EarlierRun). Its ship is told first, then the launches as they are now. The two count them apart, so
+        // which launches of a route stay home is asked by their dates (LoopDepartures).
         private readonly GhostPlaybackLogic.EarlierLoopRun finishes;
         private readonly IReadOnlyList<Recording> finishingRows;
         private bool readsFinishing;
@@ -107,8 +108,7 @@ namespace Parsek
             for (int s = 0; s < (ships?.Count ?? 1) && why == null; s++)
             {
                 GhostPlaybackLogic.LoopUnit of = ships != null ? ships[s] : unit;
-                // A route tells which of its launches stay home by their numbers, and those of the two runs are not of one count.
-                GhostPlaybackLogic.EarlierLoopRun finishes = mission.IsRouteOwned || of.EarlierRun == null || !ReferenceEquals(of.EarlierRunAt(nowUT), of.EarlierRun)
+                GhostPlaybackLogic.EarlierLoopRun finishes = of.EarlierRun == null || !ReferenceEquals(of.EarlierRunAt(nowUT), of.EarlierRun)
                     ? null : of.EarlierRun;
                 why = LaunchStretchReader.WhyNoLaunchIsSaid(mission, of, PlaybackRows.WithoutTails, finishes?.UntilUT ?? nowUT);
                 // That ends by itself, and then the loop is asked for again.

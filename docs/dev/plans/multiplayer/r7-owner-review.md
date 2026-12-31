@@ -843,6 +843,10 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   samples. Untold, a rival saw the ship jump by 57 to 63 m at the undock. On the rival's map the ship is on the orbit itself, off by as much. A launch to come is read with the stations as they are now, apart from what the scenes
   draw (`BesideStationPaths.ReadAhead`). A row stays the same for up to 100 m of difference: a loaded station shakes and turns.
   `RACE-63` is made to show it in the game (made-up flight of `FFL-187`, 327 m); not flown yet.
+- *A ship on its way when its station is pushed* (main's PR 4176, 2026-12-31): the own ship goes over to its new path bit by bit (`PathCrossOver`), or a supply ship whose launch the push took from its route ends its run as it left.
+  A rival sees both. The way over is told as orbits of that one launch, the arcs its owner's ship is on (`LaunchStretches.CrossOver.cs`), so the files have no new key; the run that ends is told as a loop's is (`LaunchList`), and which launches of a route
+  stayed home is asked by their dates. A way over of up to 200 m is not told: visits shake a station by as much, and each would write the loop anew. Also mended: a long tour whose comparison with what is told took 5 ms stopped being read (`ReadLaunches` times the reading alone). *Left:* where the ship goes over while it climbs or burns, no orbit has it: a rival's ship is on the new path at once, a minute or two early (todo MP-RIVAL-GOES-OVER-IN-A-CLIMB). Tests
+  `WhenItsStationsArePushed_ARivalSeesTheShipGoOver_AsItsOwnerDoes`, `WhenAStationIsPushed_AFriendIsToldWhatItsOwnerSees`.
 - *Proof:* the routes of `LoopRules/LaunchListTests` (several stations), and its rows with a station pushed by 10 to 28 km.
 
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)

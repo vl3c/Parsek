@@ -30,8 +30,10 @@ namespace Parsek
             List<double> changes = RecordedChanges(rows[index]);
             AddApproach(index, changes);
             AddLeave(index, changes);
+            AddCrossOver(index, changes);
             left?.AddApproach(index, changes);
             left?.AddLeave(index, changes);
+            left?.AddCrossOver(index, changes);
             return changes;
         }
 

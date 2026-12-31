@@ -51,6 +51,13 @@ namespace Parsek
             return over.Both;
         }
 
+        /// <summary>The way over that <see cref="ChangeOf"/> has for the ship of row <paramref name="index"/> on the launch that left
+        /// at <paramref name="launchUT"/>, for whoever tells that launch on. Null for none.</summary>
+        internal PathCrossOver CrossOverOf(int index, double launchUT)
+            => crossOvers.Count > 0 && rows != null && index >= 0 && index < rows.Count
+                && crossOvers.TryGetValue(rows[index]?.RecordingId ?? "", out CrossOver over) && Math.Abs(over.LaunchUT - launchUT) <= SameClockSeconds
+                    ? over.Path : null;
+
         /// <summary>Whether a ship of row <paramref name="index"/> goes over to another path.</summary>
         internal bool GoesOver(int index)
             => crossOvers.Count > 0 && rows != null && index >= 0 && index < rows.Count && crossOvers.ContainsKey(rows[index]?.RecordingId ?? "");

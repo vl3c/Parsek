@@ -282,6 +282,18 @@ namespace Parsek
 
         protected override List<OrbitSegment> OwnCoasts(List<OrbitSegment> drawn) => arcs;
 
+        /// <summary>The recorded times at which the ship comes to another orbit on its way over. Pure.</summary>
+        internal IEnumerable<double> Changes()
+            => new[] { startUT, asked.StandsAtUT > 0.0 ? asked.StandsAtUT : ask.FromUT, ask.UntilUT }.Concat(arcs.SelectMany(a => new[] { a.startUT, a.endUT }));
+
+        /// <summary>The orbit the ship is on at recorded time <paramref name="ut"/> of its way over, in the frame of
+        /// <paramref name="drawn"/>, the orbits of the launch without this. Null for another time, or on none. Pure.</summary>
+        internal OrbitSegment? OrbitAt(List<OrbitSegment> drawn, double ut)
+        {
+            int i = ut >= startUT && ut <= ask.UntilUT ? arcs.FindLastIndex(a => ut >= a.startUT && ut <= a.endUT) : -1;
+            return i >= 0 && TryTurnOf(drawn, out TrajectoryMath.AxisTurn turn) ? turn.Turn(arcs[i]) : (OrbitSegment?)null;
+        }
+
         protected override long PathKey
         {
             get

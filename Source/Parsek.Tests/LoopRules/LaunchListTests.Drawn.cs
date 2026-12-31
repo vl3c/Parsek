@@ -161,6 +161,7 @@ namespace Parsek.Tests.LoopRules
                 }
                 if (stationSeen.Count > 0)
                     dates.AddRange(DockedDates(loop, n));
+                dates.AddRange(alsoAt.Where(d => d > from && d < until));
                 // Before that date an earlier row has its launches.
                 foreach (double ut in dates.Where(d => !(d < loop.FromUT)).OrderBy(d => d))
                     for (int i = 0; i < all.Count; i++)
@@ -272,6 +273,9 @@ namespace Parsek.Tests.LoopRules
                     }
             }
         }
+
+        /// <summary>Further dates to compare at.</summary>
+        private readonly List<double> alsoAt = new List<double>();
 
         private static bool Hangs(RivalLoopShip ship, double ut)
         {
