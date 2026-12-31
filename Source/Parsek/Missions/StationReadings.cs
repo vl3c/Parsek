@@ -110,6 +110,7 @@ namespace Parsek
                 {
                     n.AddValue("lat", at.Latitude.ToString("R", ic));
                     n.AddValue("lon", at.Longitude.ToString("R", ic));
+                    n.AddValue("alt", at.Altitude.ToString("R", ic));
                 }
                 Quaternion q = at.SurfaceAttitude;
                 n.AddValue("attitude", string.Join(",", q.x.ToString("R", ic), q.y.ToString("R", ic), q.z.ToString("R", ic), q.w.ToString("R", ic)));
@@ -147,6 +148,7 @@ namespace Parsek
                     at.LaunchGuid = string.IsNullOrEmpty(n.GetValue("launch")) ? null : n.GetValue("launch");
                     at.Packed = n.GetValue("packed") == "True";
                     at.OnSurface = double.TryParse(n.GetValue("lat"), ns, ic, out at.Latitude) & double.TryParse(n.GetValue("lon"), ns, ic, out at.Longitude);
+                    double.TryParse(n.GetValue("alt"), ns, ic, out at.Altitude);
                     string[] q = (n.GetValue("attitude") ?? "").Split(',');
                     if (q.Length == 4 && float.TryParse(q[0], ns, ic, out float x) && float.TryParse(q[1], ns, ic, out float y)
                         && float.TryParse(q[2], ns, ic, out float z) && float.TryParse(q[3], ns, ic, out float w))

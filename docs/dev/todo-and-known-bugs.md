@@ -3926,6 +3926,8 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
   The same on a short hop that was recorded without any orbit (`bdock-redock-transfer-recorded`: 1 km off for two minutes). So too, by reading, where the push comes while the ship is recorded beside a station that is not there.
 - MP-RIVAL-COAST-WITHOUT-WARP, FIXED 2026-12-31: where a coast to or from a moon was flown without time warp, a rival's ship jumped 30 to 5,000 km aside for that stretch, and back. It was told where it was recorded, not on
   the coast that launch is aimed on (`LaunchStretchReader.TryLookOnItsCoast`; `r7-owner-review.md`, "A coast flown without time warp").
+- A run under way that a save keeps (main's #4176) forgot how high a base on the ground stands, so rivals would have been told the ship docks with it at sea level after a load. FIXED in the merge of main of 2026-12-31, before any
+  player had it (`StationReadings`, key `alt`; test `TheReadStations_EveryFieldRoundTrips`).
 - MP-RIVAL-HURRIES-AFTER-A-PUSH, OPEN (low): of the made-up route `kerbin-two-stations-tilted` one launch is left out (`hurries-too-much`) after a push halfway: rivals do not see that ship. Found 2026-12-31.
 - OPEN (low): a loop turned off and on again between two syncs, whose next launches fall on the same dates, stays the same loop: rivals see its ship under way to the end, its owner no longer does. Syncs look about
   once a second, so it takes two very fast clicks.
