@@ -7,6 +7,10 @@ namespace Parsek
     /// the part's n-th <c>BaseConverter</c>. Carried by <see cref="PartEventType.ConvertersChanged"/> and
     /// by the ConverterActivated that a recording starts with, where 0 means it was written by a build
     /// that did not record the changes.
+    ///
+    /// <para>A converter event below zero says that nobody switched the converter: it stopped, or came
+    /// on, in its own step (<see cref="ConverterOwnSwitch"/>). Zero or more says only that Parsek did not
+    /// see that, so the event counts as the player's; every event of an older build reads so.</para>
     /// </summary>
     internal static class ConverterSet
     {
@@ -26,6 +30,43 @@ namespace Parsek
             }
             return running;
         }
+
+        /// <summary>The converters of the part that stand as they do because they switched themselves,
+        /// numbered as in <see cref="Read"/>.</summary>
+        internal static int ReadSwitchedByThemselves(Part p)
+        {
+            if (p?.Modules == null) return 0;
+            int own = 0, index = 0;
+            for (int m = 0; m < p.Modules.Count && index < MaxConverters; m++)
+            {
+                if (!(p.Modules[m] is BaseConverter converter)) continue;
+                if (converter != null && ConverterOwnSwitch.StandsByItself(converter)) own |= 1 << index;
+                index++;
+            }
+            return own;
+        }
+
+        /// <summary>Pure: every converter that differs between the two sets switched itself.</summary>
+        internal static bool AllSwitchedThemselves(int before, int running, int byThemselves)
+        {
+            int changed = before ^ running;
+            return changed != 0 && (changed & ~byThemselves) == 0;
+        }
+
+        /// <summary>Pure: the same event, marked as nobody's doing. A stop has no set to carry, so 1 stands
+        /// for it.</summary>
+        internal static PartEvent MarkSwitchedThemselves(PartEvent evt, int running)
+        {
+            evt.value = -(running != 0 ? running : 1);
+            return evt;
+        }
+
+        /// <summary>Pure: a converter event that says nobody switched the converter.</summary>
+        internal static bool SwitchedThemselves(PartEvent evt)
+            => evt.value < 0f
+                && (evt.eventType == PartEventType.ConverterActivated
+                    || evt.eventType == PartEventType.ConverterDeactivated
+                    || evt.eventType == PartEventType.ConvertersChanged);
 
         /// <summary>
         /// Pure: the event for a part that ran before this poll and still runs, or null when the same

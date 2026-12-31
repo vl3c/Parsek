@@ -321,6 +321,8 @@ namespace Parsek
         /// </summary>
         private static void SeedConverters(Part p, PartTrackingSets sets, string logTag)
         {
+            int byThemselves = ConverterSet.ReadSwitchedByThemselves(p);
+            if (byThemselves != 0) sets.convertersSwitchedByThemselves[p.persistentId] = byThemselves;
             if (!FlightRecorder.IsAnyConverterActiveOnPart(p)) return;
 
             sets.activeConverterParts.Add(p.persistentId);
@@ -1330,6 +1332,10 @@ namespace Parsek
         public HashSet<uint> activeConverterParts = new HashSet<uint>();
         /// <summary>Which converters of those parts run (<see cref="ConverterSet"/>).</summary>
         public Dictionary<uint, int> runningConverters = new Dictionary<uint, int>();
+        /// <summary>Converters that stand as they do by their own doing
+        /// (<see cref="ConverterSet.ReadSwitchedByThemselves"/>). Read from the live part each time, kept by
+        /// no recorder.</summary>
+        public Dictionary<uint, int> convertersSwitchedByThemselves = new Dictionary<uint, int>();
         /// <summary>Pids with a broken ModuleWheelDamage (stock isDamaged).</summary>
         public HashSet<uint> damagedWheelParts = new HashSet<uint>();
         /// <summary>S4: pids whose KerbalEVA has its jetpack extended.</summary>

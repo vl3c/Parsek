@@ -166,6 +166,7 @@ GhostTiledShip                          with GhostTileShieldTag
 GhostTrackingStationSelection           core
 GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
+GhostingTriggerClassifier               core
 GreyLedger                              with ButtonEntry
 GroundPartPlacement                     core
 GroundTurn                              cut 4
@@ -226,6 +227,7 @@ LedgerRecoveryFundsPairing              core
 LedgerRolloutAdoption                   core
 LevelOrbit                              cut 2
 LevelOrbitLaps                          core
+LightOnlyClips                          core
 ListedLaunches                          core
 LiveClaimedVesselRemovalTarget          core
 LiveDeliveryCapacityProbe               core

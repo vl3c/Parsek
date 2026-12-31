@@ -57,8 +57,10 @@ Not released yet.
 - **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when
   that came off. (KERBAL-HELMET-OFF-ON-REPLAYS)
 - **The Tracking Station popup of a replay no longer says Destroyed for a ship that flew on.**
-- **A look at a base with a running drill or ISRU no longer stays as a flight** when you changed
-  nothing there. (VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE)
+- **A look at a base with running drills or ISRUs no longer stays as a flight** when you changed
+  nothing, even if one stopped by itself. (VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE)
+- **Switching the lights of any mod part no longer keeps a look at a ship as a flight,** also where
+  the light is an animation of the part. (ANIMATED-LIGHT-COUNTS-AS-AN-ACTION)
 - **A kerbal in a cabin that left a ship stays away until the cabin's flight ends,** also when the
   ship itself stopped on the launch pad or runway.
 - **After a rewind, a wreck with two kerbals waits for both of its rescue missions,** not just the
