@@ -1,0 +1,237 @@
+schema = 1
+id = "WSH-12-two-launches-of-one-craft-wait"
+# =====================================================================================
+# WSH-12: TWO SHIPS LAUNCHED FROM THE SAME CRAFT FILE WAIT, AND BOTH ARE SEEN.
+#
+# THE STORY. The player puts a probe (A) into orbit, flies another mission, and flies A on later. He
+# rewinds to the mission in between and launches the same craft again (B). A waits for its next flight, so it
+# is a ghost, 23 km ahead of B. Then he flies B on as well, rewinds once more, and now both wait: two
+# ghosts, two icons, two rows, until each one's own flight takes it.
+#
+# WHY THE SAME CRAFT MATTERS. KSP bakes the vessel number into the craft file, so B gets A's number as long
+# as A is not in the world, and Parsek held a ship back under that number alone (todo
+# SECOND-REWIND-LOSES-HELD-SHIPS). ACT 1 before the fix: `otherLaunch=1` and A is not drawn in flight
+# at all. ACT 2 before the fix: the second of the two has no ghost and no map icon.
+#
+# HOST AND NUMBERS are RW-30's (`cs-career-mun4`, UT 185734; a 750 km circle, period 2171.6 s, so A is
+# back at its start point at 187977.6 and B is put there at 187988, about 23 km behind). Both are `CS Flea
+# Probe`, number 3615170000 in the craft file, no crew. The other missions are a Jumping Flea on the pad.
+#   185806-185850 A into orbit.   187896-187910 M.   188400-188450 A flown on.
+#   rewind to M:  187998-188020 B, in orbit.   188052-188065 N.   188200-188230 B flown on.
+#   rewind to N (lands about 188037): B waits until 188200, A until 188400.
+# B is flown on BEFORE A's turn, so that only one real ship has the number when the lane clicks on it.
+# RW-30 counts 37 recordings and 7 trees with three flights; this lane flies B, N and B again: 40 and 9.
+#
+# READ ON THE FIRST FLIGHT: (1) the premise, B's `launchfromeditor complete ... pid=3615170000`: another
+# number means KSP gave it a new one and act 1 shows nothing (lane side). (2) `saved=2 restored=1
+# alreadyHeld=1` at the last launch: which of the two is held under the number does not matter. (3) the
+# counts.
+#
+# FAST-LANE CHECKLIST: (1) RW-30's host and orbit; it uses another craft on purpose. (2) explicit-UT waits.
+# (3) 1x only round the teleports, the starts and the ends. (4)(5) none. (6) retry none. (7) one either way
+# until read. (8) operator until measured. (9) owed. No mouse, no focus.
+# =====================================================================================
+# STATUS: not flown yet.
+tier = "operator"
+description = "Two ships launched from one craft file that wait for their next flights after a rewind are both drawn: beside a new launch of the same craft the first one is a ghost in flight and on the map, and after a second rewind both are listed in the Tracking Station and on the flight map until each one's own flight takes it; at the end two real ships are there."
+instanceProfile = "stock-tree"
+tags = ["WSH-12", "waiting-ship", "rewind-to-launch", "rewind-hold", "hold-ghost", "same-craft-relaunch", "craft-baked-pid", "tracking-station", "switch-segment", "kerbin", "career"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185800", maxRate = "100" }, expect = "OK", budget = 300 },
+  # ---- A, the first launch: into orbit ----
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "CS Flea Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "a", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "185806", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "185850", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- M: another mission, on the pad ----
+  { cmd = "WarpToUT", args = { ut = "187895", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "m", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "mr", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "187910", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${m.pid}" }, expect = "OK", budget = 60 },
+  # ---- A is flown on from the Tracking Station ----
+  { cmd = "WarpToUT", args = { ut = "188400", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "${a.pid}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "188410", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "188450", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh12-before-rewind" }, expect = "OK" },
+  # ---- ACT 1: back to M, and the same craft is launched again while A waits ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${mr.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "wsh12-rewound" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "CS Flea Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "b", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "187988", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh12-to-orbit" }, expect = "OK" },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "187996", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh12-beside" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "188000", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh12-map-one" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "188020", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- N: one more mission on the pad, to come back to ----
+  { cmd = "WarpToUT", args = { ut = "188050", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "n", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "nr", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "188065", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${n.pid}" }, expect = "OK", budget = 60 },
+  # ---- B is flown on too, before A's turn ----
+  { cmd = "WarpToUT", args = { ut = "188200", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "${b.pid}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "188210", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "188230", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh12-b-flown" }, expect = "OK" },
+  # ---- ACT 2: back to N, both wait ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${nr.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "wsh12-again" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "188060", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh12-ts-both" }, expect = "OK" },
+  { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "188110", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh12-map-both" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "188195", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "188215", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh12-b-flies" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "188225", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "188245", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh12-b-real" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "188395", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh12-a-waits" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "188410", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh12-a-flies" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "188445", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "188465", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh12-real" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["switch-segment"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-ts", "scene-editor", "scene-flight", "scene-map"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 39, max = 41 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 9, max = 9 }
+
+[expectations.logContracts]
+required = [
+  # ---- act 1: A waits for 188400, B has its number in this scene ----
+  "MISSIONMARK label=wsh12-before-rewind (?:(?!MISSIONMARK label=wsh12-rewound )[\\s\\S])*?Rewind held vessel for its committed future: pid=3615170000 name='CS Flea Probe' guid=[0-9a-f]{32} rec=[0-9a-f-]{32,36} firstClaimUT=1884[0-9]{2}\\.[0-9] evidence=flies flying=1 snapshot=yes",
+  "MISSIONMARK label=wsh12-rewound (?:(?!MISSIONMARK label=wsh12-to-orbit )[\\s\\S])*?launchfromeditor complete scene=FLIGHT vessel=CS Flea Probe pid=3615170000 ",
+  "MISSIONMARK label=wsh12-rewound (?:(?!MISSIONMARK label=wsh12-to-orbit )[\\s\\S])*?Rewind vessel holds restored on flight load: saved=1 restored=0 heldLive=0 alreadyHeld=0 claimPassed=0 otherLaunch=1 ",
+  "Rewind held vessel for its committed future: pid=3615170000 name='CS Flea Probe' guid=([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh12-rewound (?:(?!MISSIONMARK label=wsh12-to-orbit )[\\s\\S])*?Waiting ship drawn beside another launch of its craft: pid=3615170000 launch=\\1 name='CS Flea Probe' firstClaimUT=1884[0-9]{2}\\.[0-9]",
+  "MISSIONMARK label=wsh12-rewound (?:(?!MISSIONMARK label=wsh12-to-orbit )[\\s\\S])*?Claimed vessel hold ghost shown: pid=3615170000 name='CS Flea Probe' chain=0 source=snapshot-orbit body=Kerbin parts=[1-9][0-9]* firstClaimUT=1884[0-9]{2}\\.[0-9]{2} UT=187[89][0-9]{2}\\.[0-9]{2} from=rewind-save",
+  "MISSIONMARK label=wsh12-to-orbit (?:(?!MISSIONMARK label=wsh12-beside )[\\s\\S])*?Claimed vessel hold ghost in visual range: pid=3615170000 UT=1879[89][0-9]\\.",
+  "MISSIONMARK label=wsh12-rewound (?:(?!MISSIONMARK label=wsh12-map-one )[\\s\\S])*?Held ship listed on the flight map: pid=3615170000 name='CS Flea Probe' ghostPid=[0-9]+ source=snapshot-orbit body=Kerbin firstClaimUT=1884[0-9]{2}\\.[0-9] UT=18[78][0-9]{3}\\.[0-9](?:(?!reason=held-ship )[\\s\\S])*?MISSIONMARK label=wsh12-map-one ",
+  # ---- act 2: both wait, each once, in the Tracking Station ----
+  "MISSIONMARK label=wsh12-again (?:(?!MISSIONMARK label=wsh12-ts-both )[\\s\\S])*?Held ship listed in the Tracking Station: pid=3615170000 name='CS Flea Probe' ghostPid=[0-9]+ source=snapshot-orbit body=Kerbin firstClaimUT=1884[0-9]{2}\\.[0-9] UT=18[78][0-9]{3}\\.[0-9]",
+  "MISSIONMARK label=wsh12-again (?:(?!MISSIONMARK label=wsh12-ts-both )[\\s\\S])*?Held ship listed in the Tracking Station: pid=3615170000 name='CS Flea Probe' ghostPid=[0-9]+ source=snapshot-orbit body=Kerbin firstClaimUT=1882[0-9]{2}\\.[0-9] UT=18[78][0-9]{3}\\.[0-9]",
+  "MISSIONMARK label=wsh12-again (?:(?!MISSIONMARK label=wsh12-ts-both )[\\s\\S])*?Held ship listed in the Tracking Station: pid=3615170000 [^\\r\\n]* \\(beside another launch of its craft\\)",
+  "MISSIONMARK label=wsh12-again (?:(?!reason=held-ship |MISSIONMARK label=wsh12-ts-both )[\\s\\S])*?MISSIONMARK label=wsh12-ts-both ",
+  # ---- and in flight: both held, one of them beside the other ----
+  "MISSIONMARK label=wsh12-ts-both (?:(?!MISSIONMARK label=wsh12-map-both )[\\s\\S])*?Rewind vessel holds restored on flight load: saved=2 restored=1 heldLive=0 alreadyHeld=1 claimPassed=0 otherLaunch=0 ",
+  "MISSIONMARK label=wsh12-ts-both (?:(?!MISSIONMARK label=wsh12-map-both )[\\s\\S])*?Waiting ship drawn beside another launch of its craft: pid=3615170000 ",
+  "MISSIONMARK label=wsh12-ts-both (?:(?!MISSIONMARK label=wsh12-map-both )[\\s\\S])*?Held ship listed on the flight map: pid=3615170000 name='CS Flea Probe' ghostPid=[0-9]+ source=snapshot-orbit body=Kerbin firstClaimUT=1884[0-9]{2}\\.[0-9] UT=18[78][0-9]{3}\\.[0-9]",
+  "MISSIONMARK label=wsh12-ts-both (?:(?!MISSIONMARK label=wsh12-map-both )[\\s\\S])*?Held ship listed on the flight map: pid=3615170000 name='CS Flea Probe' ghostPid=[0-9]+ source=snapshot-orbit body=Kerbin firstClaimUT=1882[0-9]{2}\\.[0-9] UT=18[78][0-9]{3}\\.[0-9]",
+  "MISSIONMARK label=wsh12-ts-both (?:(?!MISSIONMARK label=wsh12-map-both )[\\s\\S])*?Held ship listed on the flight map: pid=3615170000 [^\\r\\n]* \\(beside another launch of its craft\\)",
+  # ---- B's own flight takes B, A waits on ----
+  "MISSIONMARK label=wsh12-map-both (?:(?!MISSIONMARK label=wsh12-b-flies )[\\s\\S])*?Claimed vessel hold ghost released: pid=3615170000 name='CS Flea Probe' reason=(?:claimed|covered-by-recording|wait-over) shownSinceUT=18[78][0-9]{3}\\.[0-9]{2} UT=1882[0-9]{2}\\.[0-9]{2}",
+  "MISSIONMARK label=wsh12-b-flies (?:(?!MISSIONMARK label=wsh12-b-real )[\\s\\S])*?essel spawn for #[0-9]+ \\(CS Flea Probe\\) ",
+  "MISSIONMARK label=wsh12-b-flies (?:(?!Claimed vessel hold ghost released: |MISSIONMARK label=wsh12-a-waits )[\\s\\S])*?MISSIONMARK label=wsh12-a-waits ",
+  # ---- then A's ----
+  "MISSIONMARK label=wsh12-a-waits (?:(?!MISSIONMARK label=wsh12-a-flies )[\\s\\S])*?Claimed vessel hold ghost released: pid=3615170000 name='CS Flea Probe' reason=(?:claimed|covered-by-recording|wait-over) shownSinceUT=18[78][0-9]{3}\\.[0-9]{2} UT=1884[0-9]{2}\\.[0-9]{2}",
+  "MISSIONMARK label=wsh12-a-flies (?:(?!MISSIONMARK label=wsh12-real )[\\s\\S])*?essel spawn for #[0-9]+ \\(CS Flea Probe\\) ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "invokerewindtolaunch (?:refused|failed)",
+  "switchclick (?:rejected|refused|failed)",
+  "cheatteleport (?:refused|rejected)",
+  "Held ship not listed ",
+  "Claimed vessel hold ghost not drawn",
+  "Claimed vessel hold ghost orbit unreadable",
+  "DriveGhostCommNet threw",
+  # ---- a waiting ship is not taken out of the scene before its own flight ----
+  "MISSIONMARK label=wsh12-to-orbit (?:(?!MISSIONMARK label=wsh12-map-one )[\\s\\S])*?Claimed vessel hold ghost released: ",
+  "MISSIONMARK label=wsh12-map-both (?:(?!MISSIONMARK label=wsh12-b-flies )[\\s\\S])*?Claimed vessel hold ghost released: (?:(?!MISSIONMARK label=wsh12-b-flies )[\\s\\S])*?Claimed vessel hold ghost released: ",
+  # ---- two real ships in the end, neither before its flight is over ----
+  "MISSIONMARK label=wsh12-again (?:(?!MISSIONMARK label=wsh12-b-flies )[\\s\\S])*?essel spawn for #[0-9]+ \\(CS Flea Probe\\) ",
+  "MISSIONMARK label=wsh12-again [\\s\\S]*?essel spawn for #[0-9]+ \\(CS Flea Probe\\) [\\s\\S]*?essel spawn for #[0-9]+ \\(CS Flea Probe\\) [\\s\\S]*?essel spawn for #[0-9]+ \\(CS Flea Probe\\) ",
+]
+
+[runtime]
+budgetSeconds = 5600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
