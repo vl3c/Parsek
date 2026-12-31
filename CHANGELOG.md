@@ -25,6 +25,8 @@ Not released yet.
 - **Real Spawn Control's Warp and the Tracking Station's Warp to Spawn name the ships you would lose
   on the way,** like "Probe 3 (hits Mun)", before you press. (DESIGN-REVIEW-2026-12-23)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**
+- **A replayed ship that breaks up piece by piece stays in sight between the steps,** also for the
+  camera that watches it. (BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP)
 - **A depot with no command part stays in the replay after you undock from it,** and comes back
   as a real vessel after a rewind. (UNDOCKED-DEPOT-NOT-RECORDED)
 - **A spent stage or depot that a later flight docks with stays in sight until that dock** after a

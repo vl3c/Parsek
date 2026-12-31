@@ -140,6 +140,7 @@ namespace Parsek.Tests
             { "reentryFxPendingBuild", Decision.Derive },
             { "reentryMpb", Decision.Carry },
             { "explosionFired", Decision.Reset },
+            { "breakupSeam", Decision.Reset },
             { "pauseHidden", Decision.Reset },
             { "rcsSuppressed", Decision.Carry },
             { "visualFxSuppressed", Decision.Carry },

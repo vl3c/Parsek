@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.Serialization;
+using UnityEngine;
 using Xunit;
 
 namespace Parsek.Tests
@@ -224,6 +227,127 @@ namespace Parsek.Tests
         {
             Assert.Equal("Ending for ghost #2 \"Poll 1\": nothing drawn (every part left flies on in a piece of the breakup)"
                 + " vesselLength=3.0m", GhostPlaybackLogic.FormatKscEndingLine(2, "Poll 1", 3.0f, true, allCarriedOn: true));
+        }
+
+        // ---- the ship stays drawn until its next recording's ghost is (SeamCarry) ----
+
+        private static Recording Ends(string split, Recording rec)
+        {
+            rec.ChildBranchPointId = split;
+            return rec;
+        }
+
+        [Fact]
+        public void EachStepIsASeam_TheLastOneIsNot()
+        {
+            Recording nine = Ends("bp1", Rec("nine", 0, 100, TerminalState.Destroyed, 1, 2, 3, 4));
+            Recording eight = Ends("bp2", From("bp1", Rec("eight", 100.02, 101.2, TerminalState.Destroyed, 2, 3, 4)));
+            Recording six = From("bp2", Rec("six", 101.2, 102.6, TerminalState.Destroyed, 3, 4));
+            List<SeamCarryLink> links = SeamCarry.BuildLinks(new[] { nine, eight, six });
+            Assert.Equal(new[] { 0, 1 }, links.Select(l => l.From));
+            Assert.Equal(new[] { 1 }, links[0].Successors);
+            Assert.Equal(100.02, links[0].UntilUT, 6);
+            Assert.All(links, l => Assert.True(l.WaitsForBuild));
+        }
+
+        // catches: a ghost kept where no ship goes on: only debris, a kerbal who got out, a piece gone at once.
+        [Fact]
+        public void NoSeam_WhereTheShipIsReallyGone()
+        {
+            Recording Ship() => Ends("bp", Rec("ship", 0, 100, TerminalState.Destroyed, 1, 2));
+            Recording debris = From("bp", Rec("debris", 100.02, 130, TerminalState.Destroyed, 2));
+            debris.IsDebris = true;
+            Recording kerbal = From("bp", Rec("kerbal", 100.02, 130, TerminalState.Landed, 7));
+            kerbal.EvaCrewName = "Bob Kerman";
+            Recording gone = From("bp", Rec("gone", 100.02, 100.05, TerminalState.Destroyed, 2));
+            Assert.Empty(SeamCarry.BuildLinks(new[] { Ship() }));
+            Assert.Empty(SeamCarry.BuildLinks(new[] { Ship(), debris, kerbal, gone }));
+            Assert.Null(BreakupCarriedParts.Find(
+                Ship(), Tree(new[] { Split("bp", 100, "ship") }, debris, kerbal, gone), out _, shipsOnly: true));
+        }
+
+        [Fact]
+        public void TheOldGhostKeepsThePartsOfTheShipAlone_DebrisIsDrawnByItsOwn()
+        {
+            Recording ship = Ends("bp", Rec("ship", 0, 100, TerminalState.Destroyed, 1, 2, 3, 4));
+            Recording rest = From("bp", Rec("rest", 100.02, 160, TerminalState.Landed, 3, 4));
+            Recording debris = From("bp", Rec("debris", 100.02, 130, TerminalState.Destroyed, 2));
+            debris.IsDebris = true;
+            RecordingStore.AddCommittedTreeForTesting(Tree(new[] { Split("bp", 100, "ship") }, ship, rest, debris));
+
+            HashSet<uint> kept = BreakupCarriedParts.OfNextShips(ship);
+            Assert.Equal(new uint[] { 3, 4 }, Sorted(kept));
+            Assert.Equal(new uint[] { 2, 3, 4 }, Sorted(BreakupCarriedParts.OfEnding(ship)));
+            Assert.Null(BreakupCarriedParts.OfNextShips(rest));
+
+            var state = new GhostPlaybackState { logicalPartIds = new HashSet<uint> { 1, 2, 3, 4 } };
+            Assert.Equal(new uint[] { 1, 2 }, GhostPlaybackLogic.TakePartsExcept(state, kept).OrderBy(p => p));
+            Assert.Equal(new uint[] { 3, 4 }, Sorted(state.logicalPartIds));
+            Assert.Empty(GhostPlaybackLogic.TakePartsExcept(state, kept));
+        }
+
+        private static GhostPlaybackState DrawnGhost()
+        {
+            // Alive to Unity's null check without native code.
+            var ghost = (GameObject)FormatterServices.GetUninitializedObject(typeof(GameObject));
+            typeof(UnityEngine.Object).GetField("m_CachedPtr", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(ghost, new IntPtr(1));
+            return new GhostPlaybackState { ghost = ghost };
+        }
+
+        [Theory]
+        // clock, a ship goes on, carried (it ends at 100, the next one starts at 100.02 and is never built)
+        [InlineData(100.01, true, true)]
+        [InlineData(100.3, true, true)]
+        [InlineData(100.6, true, false)]
+        [InlineData(100.01, false, false)]
+        public void TheEngineCarriesTheBrokenShip_OnlyWhileAShipGoesOn_AndNotForLong(double ut, bool goesOn, bool carried)
+        {
+            Recording ship = Ends("bp", Rec("ship", 0, 100, TerminalState.Destroyed, 1, 2));
+            Recording rest = From("bp", Rec("rest", 100.02, 160, TerminalState.Landed, 2));
+            var flags = new TrajectoryPlaybackFlags[2];
+            new SeamCarryTable().Stamp(flags, new List<Recording> { ship, rest }, 1);
+            int asked = 0;
+            var engine = new GhostPlaybackEngine(null)
+            {
+                ResolvePartsOfNextShips = t => { asked++; return goesOn ? new HashSet<uint> { 2 } : null; },
+            };
+            GhostPlaybackState state = DrawnGhost();
+            Assert.False(engine.IsCarriedAcrossSeam(0, ship, flags[0], 99.9, state, out _));
+            Assert.Equal(0, asked);
+            Assert.Equal(carried, engine.IsCarriedAcrossSeam(0, ship, flags[0], ut, state, out _));
+            Assert.Equal(carried, engine.IsCarriedAcrossSeam(0, ship, flags[0], ut, state, out _));
+            // The recordings are asked once a ghost, and not at all once the wait is over.
+            Assert.Equal(ut > 100.52 ? 0 : 1, asked);
+        }
+
+        [Fact]
+        public void ThePartEventsOfTheLastTickAreNotAppliedToTheCarriedShip()
+        {
+            Assert.Equal(99.97, GhostPlaybackEngine.PartsUTOfABreakup(new GhostPlaybackState { drawnUT = 99.97 }, 100), 6);
+            Assert.Equal(100, GhostPlaybackEngine.PartsUTOfABreakup(new GhostPlaybackState(), 100), 6);
+        }
+
+        [Fact]
+        public void TheLostPartsExplodeAtTheEnd_NotWhenTheGhostGoes_AndOnlyOnce()
+        {
+            string render = Code("Ghost", "GhostPlaybackEngine.InRangeRender.cs");
+            Assert.Contains("if (brokeUp && seamBaseUT + carrySeconds > traj.EndUT)", render);
+            Assert.Contains("LosePartsAtSeam(i, traj, state, ctx.warpRate);", render);
+            string end = Code("Ghost", "GhostPlaybackEngine.SpawnDestroy.cs");
+            int spent = end.IndexOf("if (EndCarriedBreakup(state, traj, recIdx))", StringComparison.Ordinal);
+            Assert.InRange(spent, 1, end.IndexOf("PlayDestroyedExplosion(state, traj, recIdx);", StringComparison.Ordinal));
+            Assert.Contains("engine.ResolvePartsOfNextShips = BreakupCarriedParts.OfNextShips;", Code("Controllers", "ParsekFlight.cs"));
+        }
+
+        // The Space Center builds a ghost in the frame it starts, so it has nothing to wait for: the explosion is not held back.
+        [Fact]
+        public void TheSpaceCenterDoesNotHoldABrokenShip()
+        {
+            string ksc = Code("Controllers", "ParsekKSC.cs");
+            Assert.Contains("out double heldUT) && !BreaksUpAtItsEnd(rec)", ksc);
+            Assert.Contains("if (!BreaksUpAtItsEnd(rec)) GhostPlaybackLogic.HoldAtSeam(",
+                System.Text.RegularExpressions.Regex.Replace(ksc, "\\s+", " "));
         }
 
         private static string Code(string folder, string file) => SourceScanText.ReadCode(Path.Combine(

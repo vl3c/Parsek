@@ -1474,6 +1474,7 @@ namespace Parsek
             engine.ResolveSeamHandoverPair = idx => PlaybackHost.ResolveSeamHandoverPair(idx);
             // A breakup's ending explodes only the parts no piece carries on.
             engine.ResolvePartsCarriedOn = BreakupCarriedParts.OfEnding;
+            engine.ResolvePartsOfNextShips = BreakupCarriedParts.OfNextShips;
             policy = new ParsekPlaybackPolicy(engine, this);
             // Phase 8d.0: route the per-frame map-presence tick through the scene adapter. The seam
             // delegates verbatim to policy.CheckPendingMapVessels; relocating the body is Phase 8d.1.
