@@ -2734,8 +2734,12 @@ namespace Parsek
                     sectionIndex = original.TrackSections.Count;
             }
 
-            // A cut with nothing recorded before it would leave an empty first half.
-            if (!HoldsAnythingBefore(original, sectionIndex, splitUT))
+            // A cut with nothing recorded before it would leave an empty first half. A section that
+            // starts within epsilon before splitUT goes to the second half whole.
+            double headEndUT = sectionIndex < original.TrackSections.Count
+                ? Math.Min(splitUT, original.TrackSections[sectionIndex].startUT)
+                : splitUT;
+            if (!HoldsAnythingBefore(original, headEndUT))
             {
                 ParsekLog.Warn("Optimizer",
                     $"SplitAtUT: nothing recorded in {original.RecordingId} before splitUT=" +
@@ -2787,20 +2791,41 @@ namespace Parsek
             return tip;
         }
 
-        // Whether the first half of a cut at cutUT would hold anything: a section before
-        // sectionIndex with a sample or an orbit in it, a flat sample or an orbit segment.
-        private static bool HoldsAnythingBefore(Recording rec, int sectionIndex, double cutUT)
+        /// <summary>
+        /// Whether <paramref name="rec"/> holds a sample or an orbit from before
+        /// <paramref name="cutUT"/>. Reads the payload, never a section's own start: a section can
+        /// start before its first sample. The Re-Fly splitter asks the same question when a cut was
+        /// refused, so the two never disagree on whether older history is at stake.
+        /// </summary>
+        internal static bool HoldsAnythingBefore(Recording rec, double cutUT)
         {
-            for (int i = 0; i < sectionIndex && i < rec.TrackSections.Count; i++)
-                if (HasAnyPayload(rec.TrackSections[i]))
-                    return true;
-            if (rec.Points != null)
-                for (int i = 0; i < rec.Points.Count; i++)
-                    if (rec.Points[i].ut < cutUT)
+            if (AnyPointBefore(rec.Points, cutUT) || AnySegmentBefore(rec.OrbitSegments, cutUT))
+                return true;
+            if (rec.TrackSections != null)
+                for (int i = 0; i < rec.TrackSections.Count; i++)
+                {
+                    TrackSection section = rec.TrackSections[i];
+                    if (AnyPointBefore(section.frames, cutUT) || AnyPointBefore(section.bodyFixedFrames, cutUT)
+                        || AnySegmentBefore(section.checkpoints, cutUT))
                         return true;
-            if (rec.OrbitSegments != null)
-                for (int i = 0; i < rec.OrbitSegments.Count; i++)
-                    if (rec.OrbitSegments[i].startUT < cutUT)
+                }
+            return false;
+        }
+
+        private static bool AnyPointBefore(List<TrajectoryPoint> points, double cutUT)
+        {
+            if (points != null)
+                for (int i = 0; i < points.Count; i++)
+                    if (points[i].ut < cutUT)
+                        return true;
+            return false;
+        }
+
+        private static bool AnySegmentBefore(List<OrbitSegment> segments, double cutUT)
+        {
+            if (segments != null)
+                for (int i = 0; i < segments.Count; i++)
+                    if (segments[i].startUT < cutUT)
                         return true;
             return false;
         }

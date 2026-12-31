@@ -1573,8 +1573,7 @@ namespace Parsek
         private static bool HoldsNothingBefore(Recording rec, double cutUT)
         {
             return !double.IsNaN(cutUT)
-                && rec.TryGetActualTrajectoryBounds(out double startUT, out _)
-                && startUT >= cutUT - EffectiveState.PidPeerStartUtEpsilonSeconds;
+                && !RecordingOptimizer.HoldsAnythingBefore(rec, cutUT - EffectiveState.PidPeerStartUtEpsilonSeconds);
         }
 
         /// <summary>

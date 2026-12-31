@@ -503,7 +503,7 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[INFO][Rewind]") && l.Contains("No game from before the Re-Fly kept"));
         }
 
-        // The kept file lives as long as its session does, across a restart of KSP too.
+        // The kept file lives as long as its session does.
         [Theory]
         [InlineData("sess_x", true)]
         [InlineData("sess_other", false)]

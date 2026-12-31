@@ -20,9 +20,9 @@ namespace Parsek
     /// <para>Once the Re-Fly has started it moves to <c>Parsek/ReFlyReturn/&lt;session&gt;.sfs</c>
     /// (<see cref="KeepForRestart"/>), out of stock's Load list, for as long as that session lives:
     /// the running game of a Restart is the cancelled attempt's, so a Restart takes this file back
-    /// (<see cref="TakeBackForRestart"/>) and goes to it when it fails. The name is the only link,
-    /// so it outlives a restart of KSP; <see cref="SweepKept"/> deletes it at the first load without
-    /// that session.</para>
+    /// (<see cref="TakeBackForRestart"/>) and goes to it when it fails. The name is the only link.
+    /// <see cref="SweepKept"/> deletes it at the first load without that session, or outside flight,
+    /// where the player can change the career in ways the kept game does not know.</para>
     /// </summary>
     internal static class ReFlyReturnSave
     {

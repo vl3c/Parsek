@@ -281,6 +281,42 @@ namespace Parsek.Tests
                 Replaced(scenario));
         }
 
+        // The section of the piece starts before the cut, its first sample lies after it, so there is
+        // no older flight to keep and nothing to cut. catches: the cut refused because nothing lies
+        // before it, and the piece then kept because its section starts before it.
+        [Theory]
+        [InlineData("bp_later_separation", ReferenceFrame.Absolute)]
+        [InlineData("bp_later_separation", ReferenceFrame.Relative)]
+        [InlineData(SplitBp, ReferenceFrame.Absolute)]
+        [InlineData(SplitBp, ReferenceFrame.Relative)]
+        public void APieceWhoseFirstSampleLiesAfterTheCut_IsReplacedWhole(string rewindPointBp, ReferenceFrame frame)
+        {
+            Recording rec = Rec("tender", TenderPid, 100.6, 105.0, 115.0);
+            TrackSection section = rec.TrackSections[0];
+            section.startUT = SeparationUT;
+            section.referenceFrame = frame;
+            if (frame == ReferenceFrame.Relative)
+            {
+                section.anchorRecordingId = "lab";
+                section.bodyFixedFrames = section.frames.ToList();
+                rec.ParentAnchorRecordingId = "lab";
+            }
+            rec.TrackSections[0] = section;
+            rec.ParentBranchPointId = SplitBp;
+            rec.ChildBranchPointId = SwitchBp;
+            rec.TerminalStateValue = TerminalState.Orbiting;
+            ReFlySessionMarker marker = InstallFlight(rec, out ParsekScenario scenario, rewindPointBp);
+
+            var split = RecordingTreeSplitter.SplitOriginAtRewindUT(marker, scenario);
+
+            Assert.True(split.Skipped);
+            Assert.Equal("SplitAtUT_Guarded", split.SkipReason);
+            Assert.Equal("tender", marker.SupersedeTargetId);
+            Assert.Equal(SeparationUT, Assert.Single(Committed("tender").TrackSections).startUT);
+            SupersedeCommit.AppendRelations(marker, Committed("attempt"), scenario);
+            Assert.Equal(new[] { "tender", "tender-last", "tender-on" }, Replaced(scenario));
+        }
+
         [Theory]
         [InlineData(100.0, true)]        // all of the piece lies after the cut
         [InlineData(100.4, false)]       // 0.4 s of it lies before
