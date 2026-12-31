@@ -63,6 +63,9 @@ namespace Parsek.Tests
         /// <summary>The world of a flight made from one save, whose stations SetVesselOrbit moves.</summary>
         internal LoopWorld World;
 
+        /// <summary>A station was pushed, or a save with a ship on its way loaded, while the route runs: what is drawn is built again.</summary>
+        internal Action<double> Anew;
+
         /// <summary>The flight a lane makes its route of when its save is no committed fixture.</summary>
         internal RecordingTree Source;
 
@@ -77,7 +80,7 @@ namespace Parsek.Tests
         private uint loaded;
         // A far watch has handed back to the loaded ship, so Parsek waits there for the player's first change.
         private bool waitsForAChange;
-        private bool tracing, mapTracing, inMap;
+        private bool tracing, mapTracing, inMap, pushedOnTheWay;
         private string scene = "Flight";
 
         /// <summary>A save: its routes and route rows, and what the stations held.</summary>
@@ -103,6 +106,7 @@ namespace Parsek.Tests
         {
             var s = new Save { UT = ut, Tanks = new Dictionary<uint, double>(env.Amount) };
             RouteStore.SaveRoutesTo(s.Node);
+            MissionLoopUnitBuilder.SaveRuns(s.Node, ut);
             return s;
         }
 
@@ -286,6 +290,12 @@ namespace Parsek.Tests
                             RouteStore.LoadRoutesFrom(quick.Node);
                             NewScene(quick, Env);
                             Now = quick.UT;
+                            if (pushedOnTheWay)
+                            {
+                                LoopFlight.ForgetBuilds();
+                                MissionLoopUnitBuilder.LoadRuns(quick.Node);
+                                Anew(Now);
+                            }
                             SceneLoaded(Arg("scene"));
                             To(Now + SceneSeconds, 1.0);
                             break;
@@ -349,7 +359,7 @@ namespace Parsek.Tests
                         break;
                     case "SetVesselOrbit":
                         if (Arg("op") == "shift")
-                            Pushed(uint.Parse(Arg("pid"), IC), double.Parse(Arg("dSma"), IC));
+                            Pushed(uint.Parse(Arg("pid"), IC), Number(s, "dSma"), Number(s, "dInc"));
                         else
                             MoveStation(uint.Parse(Arg("pid"), IC), Arg("op"), Arg("dDeg"));
                         break;
@@ -396,21 +406,35 @@ namespace Parsek.Tests
         }
 
         // A push from before the route is made (RouteTimelineLaneTests.FlyFromCreate): the world has the station there already.
-        private void Pushed(uint pid, double metres)
+        private void Pushed(uint pid, double metres, double degrees)
         {
-            Assert.True(World != null && RouteStore.CommittedRoutes.Count == 0);
+            Assert.True(World != null && pid != loaded);
+            if (RouteStore.CommittedRoutes.Count > 0)
+            {
+                OrbitSegment before = World.StationOrbit(pid);
+                World.ShiftStation(pid, Now, metres, degrees);
+                Info(PushLine(World, pid, Names[pid], Now, before, metres, degrees));
+                pushedOnTheWay = true;
+                Anew(Now);
+                return;
+            }
             OrbitSegment was = World.StationOrbit(pid);
             was.semiMajorAxis -= metres;
-            Info(PushLine(World, pid, Names[pid], Now, was, metres));
+            was.inclination -= degrees;
+            Info(PushLine(World, pid, Names[pid], Now, was, metres, degrees));
         }
 
-        /// <summary>What the seam's op=shift writes of a station it raised by so many metres from <paramref name="was"/>.</summary>
-        internal static string PushLine(LoopWorld world, uint pid, string name, double ut, OrbitSegment was, double metres)
+        internal static double Number(ReplayLaneSpecTests.Step step, string name)
+            => step.Args.TryGetValue(name, out string v) ? double.Parse(v, IC) : 0.0;
+
+        /// <summary>What the seam's op=shift writes of a station it raised and tilted from <paramref name="was"/>.</summary>
+        internal static string PushLine(LoopWorld world, uint pid, string name, double ut, OrbitSegment was, double metres, double degrees)
         {
             var before = new TestCommandSetVesselOrbit.OrbitElements { SemiMajorAxis = was.semiMajorAxis, Eccentricity = was.eccentricity, Inclination = was.inclination };
             TestCommandSetVesselOrbit.OrbitElements after = before;
             after.SemiMajorAxis += metres;
-            return TestCommandSetVesselOrbit.FormatAppliedLine("shift", pid, name, was.bodyName, ut, false, true, metres, 0.0, before, after,
+            after.Inclination += degrees;
+            return TestCommandSetVesselOrbit.FormatAppliedLine("shift", pid, name, was.bodyName, ut, false, true, metres, degrees, before, after,
                 world[was.bodyName].Radius, Math.Abs(metres), "new");
         }
 

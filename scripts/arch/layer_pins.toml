@@ -133,18 +133,20 @@ pairs = [
 [[backward]]
 edge = "Ghost -> Controllers"
 layers = "features -> entry"
-count = 40
+count = 42
 pairs = [
     "ClaimedVesselForGhosting -> IClaimedVesselRemovalTarget",
     "GhostChainWalker -> ParsekScenario",
     "GhostChainWalker -> SessionSuppressionState",
     "GhostCommNetManager -> VesselSpawner",
     "GhostMapPresence -> DebrisRelativePlaybackPolicy",
+    "GhostMapPresence -> GhostMapPlacementResolver",
     "GhostMapPresence -> IndexShift",
     "GhostMapPresence -> ParentAnchoredDebrisCoverageDiagnostic",
     "GhostMapPresence -> ParsekFlight",
     "GhostMapPresence -> ParsekPlaybackPolicy",
     "GhostMapPresence -> ParsekScenario",
+    "GhostMapPresence -> PlacementPlan",
     "GhostMapPresence -> SessionSuppressionState",
     "GhostMapPresence -> VesselSpawner",
     "GhostPlaybackEngine -> DebrisRelativePlaybackPolicy",

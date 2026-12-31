@@ -214,6 +214,17 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Hands the loop builder what the loaded save has of the ships on their way
+        /// (<see cref="LoadStateCategory.LoopRuns"/>): the first build of each mission takes it up.
+        /// </summary>
+        private static void LoadLoopRuns(ConfigNode node, EarlyLoadKind earlyLoadKind)
+        {
+            LoadReconcileDecision decision = LoadReconcilePolicy.DecideEarly(
+                earlyLoadKind, LoadStateCategory.LoopRuns);
+            MissionLoopUnitBuilder.LoadRuns(decision.Action == LoadReconcileAction.Save ? node : null);
+        }
+
+        /// <summary>
         /// Loads crew replacement mappings, kerbal slots, and group hierarchy from the save node.
         /// Skipped during rewind since in-memory state is the source of truth.
         /// </summary>

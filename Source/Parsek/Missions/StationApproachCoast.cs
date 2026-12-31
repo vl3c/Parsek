@@ -48,7 +48,7 @@ namespace Parsek
         private const double SlideSteepness = 1.5;
         // An orbit the ship slides off is drawn as so many arcs: its speed changes at every joint, most on a slide of seconds.
         private const int SlideArcCount = 40;
-        private const double SlideArcMetersPerSecond = 5000.0;
+        internal const double SlideArcMetersPerSecond = 5000.0;
         // The longest of them, as a share of a lap: near a whole one no arc joins its ends.
         private const double SlideArcLap = 0.125;
         // A ship that circles on while the clock waits is drawn on the orbit it is on at that very instant.
@@ -230,13 +230,13 @@ namespace Parsek
         internal static Vector3d SlidOver(Vector3d place, Vector3d then, Vector3d now, double share) => StationSlide.SlidOver(place, then, now, share);
 
         /// <summary>What <paramref name="orbits"/>, sorted by time, are between the two times on a path that
-        /// <paramref name="moved"/> makes of each place and its time: arcs between places of that path. Empty where
+        /// <paramref name="moved"/> makes of each place and its time: <paramref name="count"/> arcs or a few more between places of that path. Empty where
         /// it has no orbits, null when one cannot be drawn. Pure.</summary>
         internal static List<OrbitSegment> SlideArcs(
             List<OrbitSegment> orbits, double fromUT, double toUT, string bodyName, double mu,
-            Func<Vector3d, double, Vector3d> moved)
+            Func<Vector3d, double, Vector3d> moved, int count = SlideArcCount)
         {
-            double longest = (toUT - fromUT) / SlideArcCount;
+            double longest = (toUT - fromUT) / count;
             var arcs = new List<OrbitSegment>();
             for (int i = 0; i < orbits.Count; i++)
             {

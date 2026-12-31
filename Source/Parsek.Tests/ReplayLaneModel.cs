@@ -115,9 +115,18 @@ namespace Parsek.Tests
         {
             Assert.True(FurtherShips.Count == 0, "a rebuild on the way is written for one ship");
             World.BuildUT = World.ClockUT = ut;
-            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, RecordingStore.CommittedTrees.ToList(), Committed, 30.0, World.Bodies,
-                TransitedBodyRotationMode.Loose, false, out built));
+            // As the scene builds it, which also says how a ship on its way goes over to a path that moved.
+            built = MissionLoopUnitBuilder.Build(new[] { Mission }, RecordingStore.CommittedTrees.ToList(), Committed, 30.0, World.Bodies,
+                TransitedBodyRotationMode.Loose).UnitsByOwner.Values.Single();
             Show(built.At(ut));
+        }
+
+        /// <summary>The loop after a load at <paramref name="ut"/> of what <paramref name="save"/> holds of its ships on their way.</summary>
+        internal void LoadAgain(ConfigNode save, double ut)
+        {
+            LoopFlight.ForgetBuilds();
+            MissionLoopUnitBuilder.LoadRuns(save);
+            BuildAgain(ut);
         }
 
         private GhostPlaybackLogic.LoopUnit built;

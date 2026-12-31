@@ -295,8 +295,12 @@ namespace Parsek
             var units = new GhostPlaybackLogic.LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, ships);
             if (bodyInfo is Parsek.Reaim.ITourBodies known)
                 units = units.WithWaysOut(new Parsek.Reaim.PredictedWaysOut(known));
-            return bodyInfo is IStationGeometrySource stations
-                ? units.WithBesideStations(new BesideStationPaths(stations, trees, RowsOf(committed, ships))) : units;
+            if (!(bodyInfo is IStationGeometrySource stations))
+                return units;
+            IReadOnlyList<Recording> rows = RowsOf(committed, ships);
+            units = units.WithBesideStations(new BesideStationPaths(stations, trees, rows));
+            LetShipsGoOver(units, built, rows, bodyInfo is ILaunchClock clock ? clock.NowUT : double.NaN);
+            return units;
         }
 
         /// <summary>

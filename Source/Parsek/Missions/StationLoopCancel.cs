@@ -682,6 +682,20 @@ namespace Parsek
                 && byRouteBackingFirst.TryGetValue(backingMissionId, out reading);
         }
 
+        /// <summary>Whether a station of the route's backing mission is out of the ship's reach by its last build, so the route
+        /// sends none and draws none (<c>RouteStationOrbitGate</c>).</summary>
+        internal static bool RouteBackingMissesAStation(string backingMissionId)
+        {
+            if (TryGetRouteBackingReading(backingMissionId, out StationLoopReading reading) && reading.NotMatched
+                || TryGetRouteBackingOriginReading(backingMissionId, out reading) && reading.NotMatched
+                || TryGetRouteBackingFirstReading(backingMissionId, out reading) && reading.NotMatched)
+                return true;
+            for (int n = 0; TryGetRouteBackingNextReading(backingMissionId, out reading, n); n++)
+                if (reading.NotMatched)
+                    return true;
+            return false;
+        }
+
         /// <summary>Clears the transition memory: called by every scenario load, so the first
         /// reading after it seeds instead of posting a message. Bumps
         /// <see cref="ReadingsEpoch"/>, so a route's loop clock reads its station again at its

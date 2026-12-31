@@ -87,9 +87,11 @@ namespace Parsek.Tests.LoopRules
             Assert.True(audit.WorstJump < 5.0, audit.Table());
         }
 
-        // Every ship of launch `cycle` that is drawn at that moment, by its row.
+        // Every ship of launch `cycle` that is drawn at that moment, by its row, on the clock that flies it then.
         private static Dictionary<string, Vector3d> ShipsOf(LoopFlight l, double liveUT, long cycle)
         {
+            GhostPlaybackLogic.LoopUnit built = l.Unit;
+            l.SetUnit(built.At(liveUT));
             var probe = new ReplayProbe(l);
             var at = new Dictionary<string, Vector3d>();
             var drawn = new List<ProbeGhost>();
@@ -100,6 +102,7 @@ namespace Parsek.Tests.LoopRules
                 foreach (ProbeGhost ghost in drawn.Where(g => g.Cycle == cycle && g.Placed))
                     at[l.Committed[i].RecordingId + " round " + ghost.Body + " beside " + ghost.Beside] = ghost.Pos;
             }
+            l.SetUnit(built);
             return at;
         }
 

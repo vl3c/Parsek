@@ -151,6 +151,12 @@ default = "process"
 reason = "the cables of all mods as last read: read again after 0.1 s of game time or a step back in it, so a load never sees the ones before it for longer"
 
 [[type]]
+name = "Parsek.GhostPlaybackEngine"
+reason = "draws the ghosts; its state is per instance"
+[type.fields]
+launchDustParticles = "scoped: the particles of one push of one dust system; GetParticles fills it, and nothing reads it after that push"
+
+[[type]]
 name = "Parsek.GhostKerbalAnimator"
 reason = "moves the kerbals of a ghost"
 [type.fields]
@@ -988,8 +994,8 @@ readingsEpoch = "process: change counter bumped by every clear of the readings (
 name = "Parsek.StationLaunchCommitment"
 reason = "the looped station dock's launch commitment: the launches each mission's last station-locked schedule resolved, kept by the next build while still admissible"
 [type.fields]
-byMission = "save: runtime only, never saved; every OnLoad clears it through ResetForLoad, since a load starts another timeline"
-runs = "save: runtime only, never saved; what each station loop flew at its last build, so a run under way is finished when its stations change its launches; every OnLoad clears it through ResetForLoad with byMission"
+byMission = "save: every OnLoad clears it through ResetForLoad, since a load starts another timeline, and the first build takes up what the save has of it"
+runs = "save: what each station loop flew at its last build, so a run under way is finished when its stations change its launches; every OnLoad clears it through ResetForLoad with byMission"
 
 [[type]]
 name = "Parsek.MissionLoopUnitBuilder"
@@ -998,6 +1004,10 @@ reason = "the builder's logging switch, and the tour launches and their stations
 tourLaunches = "process: keyed by a digest of the flight, its start and its interval; dropped as a whole past 64"
 toursFlown = "process: the launches of each flight whatever its stations do since, keyed by a digest of the flight alone; dropped as a whole past 64"
 tourStations = "process: the last reading of each dock, keyed by mission and recorded time and replaced when the station moves; dropped as a whole past 64"
+drawnBy = "save: the units each mission was last drawn by, for the way over to a new path; every OnLoad clears it through ForgetDrawnUnits"
+savedRuns = "save: the ships on their way of the loaded save, taken up by the first build of their mission; LoadRuns clears it on every OnLoad"
+savedCrossOvers = "save: the ships on their way over to a new path of the loaded save, taken up and cleared like savedRuns"
+savedLaunches = "save: the kept launches of the loaded save, taken up and cleared like savedRuns"
 SuppressLogging = "scoped: the Missions window and RouteOrchestrator.ResolveLoopUnit set and restore it around one build"
 
 [[type]]

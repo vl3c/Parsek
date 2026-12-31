@@ -139,10 +139,10 @@ namespace Parsek.Tests.LoopRules
             AuditResult audit = RuleAudit.Run(f, 1);
             AuditRow undock = audit.Of(LoopEventKind.Undock).First();
             double live = undock.LiveUT + 1.0;
-            int member = f.Unit.MemberIndices.First(i => GhostPlaybackLogic.LeaveOf(f.Units, i, live) != null);
+            int member = f.Unit.MemberIndices.First(i => GhostPlaybackLogic.PathChangeOf(f.Units, i, live) != null);
             Recording rec = f.Committed[member];
-            StationLeaveCoast leave = GhostPlaybackLogic.LeaveOf(f.Units, member, live);
-            Assert.Same(leave, GhostPlaybackLogic.LeaveOf(f.Units, member, live + 200.0));
+            var leave = Assert.IsType<StationLeaveCoast>(GhostPlaybackLogic.PathChangeOf(f.Units, member, live));
+            Assert.Same(leave, GhostPlaybackLogic.PathChangeOf(f.Units, member, live + 200.0));
 
             List<OrbitSegment> drawn = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
                 member, rec.RecordingId, rec.OrbitSegments, live, f.Units, out long window);

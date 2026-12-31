@@ -1447,13 +1447,33 @@ namespace Parsek
                         return true;
                     if (UnitMemberOverlaps(unit))
                         continue;
-                    for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
-                        if (!plan.AsRecorded
-                            && MissionPeriodicity.IsSameAnchorIdentity(plan.StationPid, plan.StationGuid, stationPid, stationGuid)
-                            && LaunchMeetsStation(unit, plan, currentUT))
-                            return true;
+                    LoopStationApproachPlan dock = DockOfStretch(unit.StationApproach, stationPid, stationGuid, stretchStartUT);
+                    if (dock != null && !dock.AsRecorded && LaunchMeetsStation(unit, dock, currentUT))
+                        return true;
                 }
                 return visits;
+            }
+
+            /// <summary>The dock with a station that a stretch beside it belongs to: the one its approach run ends at, else
+            /// the last one before the stretch, which the ship leaves in it, else its first. A flight that docks with one
+            /// station twice may meet the real one at one dock and a recorded ghost of it at the other. Null without a
+            /// dock there. Pure.</summary>
+            internal static LoopStationApproachPlan DockOfStretch(
+                LoopStationApproachPlan plans, uint stationPid, string stationGuid, double stretchStartUT)
+            {
+                LoopStationApproachPlan before = null, first = null;
+                for (LoopStationApproachPlan plan = plans; plan != null; plan = plan.Next)
+                {
+                    if (!MissionPeriodicity.IsSameAnchorIdentity(plan.StationPid, plan.StationGuid, stationPid, stationGuid))
+                        continue;
+                    if (stretchStartUT >= plan.SectionStartUT - LoopStationAnchor.RunGapToleranceSeconds && stretchStartUT < plan.DockUT)
+                        return plan;
+                    if (plan.DockUT <= stretchStartUT + LoopStationAnchor.RunGapToleranceSeconds && !(plan.DockUT < before?.DockUT))
+                        before = plan;
+                    if (first == null || plan.DockUT < first.DockUT)
+                        first = plan;
+                }
+                return before ?? first;
             }
 
             /// <summary>True if the given committed index is a member of any unit.</summary>

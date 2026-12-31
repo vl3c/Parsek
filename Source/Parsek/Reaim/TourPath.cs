@@ -94,6 +94,9 @@ namespace Parsek.Reaim
         public bool FliesAnArcAt(string recordingId, double recordedUT)
             => !IsTurned(recordedUT) && recordedUT <= tour.LineUntilUT(recordingId);
 
+        public bool IsAimedAtStation(string bodyName, double recordedUT)
+            => string.Equals(bodyName, plan.Root, System.StringComparison.Ordinal) && !IsTurned(recordedUT);
+
         // Drawn every frame, so each is made once.
         private readonly Dictionary<int, KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory>> drawn =
             new Dictionary<int, KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory>>();
