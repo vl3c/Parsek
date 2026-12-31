@@ -237,6 +237,7 @@ namespace Parsek.Tests
         [InlineData("USIAnimation", "isDeployed=True|partialDeployCostPaid=0", "On")]
         [InlineData("Spectrometer", "deployed=True", "On")]
         [InlineData("Spectrometer", "deployed=False", "Off")]
+        [InlineData("AnimatedRCS", "isEnabled=True", "Unreadable")]
         [InlineData("KSPWheelBase", "persistentState=DEPLOYING", "On")]
         [InlineData("KSPWheelBase", "persistentState=RETRACTED", "Off")]
         [InlineData("KSPWheelBase", "persistentState=BROKEN", "On")]
@@ -782,6 +783,38 @@ namespace Parsek.Tests
             // (the bars and the bell of the IUS nozzle).
             Assert.True(ModPartModuleTable.TryGetEngineClipRow("AnimatedEngine", out row));
             Assert.True(row.everyAnimation);
+            Assert.Null(row.speedField);
+            // Read in DeployableEngines: the module names its clip (PLANA's NozzleExtend) and its speed.
+            Assert.True(ModPartModuleTable.TryGetEngineClipRow("ModuleMultiStateEngine", out row));
+            Assert.Equal("EngineAnimationName", row.clipField);
+            Assert.Equal("SpeedMultiplier", row.speedField);
+            Assert.Equal(new[] { "OpenJet", "ReverseThrust" }, row.clipNames);
+            Assert.True(row.secondMode && row.everyAnimation);
+            List<string> members = ModPartModuleTable.MembersOf("ModuleMultiStateEngine");
+            Assert.Contains("EngineAnimationName", members);
+            Assert.Contains("SpeedMultiplier", members);
+        }
+
+        private class PopUpThrusters
+        {
+            private bool rcsIsOn;
+            public string AnimationName = "Deploy";
+            internal PopUpThrusters(bool on) { rcsIsOn = on; }
+            internal bool On => rcsIsOn;
+        }
+
+        // Critter Crawler's RetRCSBlock: out while the vessel's RCS is on, nothing saved.
+        [Theory]
+        [InlineData(true, "On")]
+        [InlineData(false, "Off")]
+        public void APopUpThrusterBlock_IsOutWhileTheRcsIsOn(bool on, string state)
+        {
+            ModPartModuleRow row = Assert.Single(ModPartModuleTable.RowsOf("AnimatedRCS"));
+            Assert.Equal(ModPartStateFamily.Deploy, row.family);
+            Assert.True(row.startMarked && row.ownClip && row.everyAnimation);
+            var module = new PopUpThrusters(on);
+            Assert.Equal(state, row.Classify(ModPartMember.ReadText(module, row.stateField)).ToString());
+            Assert.Equal("Deploy", GhostVisualBuilder.ResolveModPartClipName(row, module));
         }
 
         [Fact]

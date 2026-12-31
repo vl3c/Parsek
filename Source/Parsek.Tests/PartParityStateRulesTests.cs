@@ -165,6 +165,13 @@ namespace Parsek.Tests
             Assert.Empty(r.Cases);
             Assert.Equal(new[] { "fairing-bay", "fairing-no-context" }, r.Exclusions.Select(e => e.Reason));
 
+            // A bay that names no door: the part's animation is its case (PLANA's shuttle).
+            r = Enumerate(Part("PROXI-SC-body", "", Mod(0, "ModuleRCSFX"),
+                Mod(1, "ModuleAnimateGeneric", null, "animationName", "Doors"),
+                Mod(2, "ModuleCargoBay", null, "DeployModuleIndex", "0", "closedPosition", "1")));
+            Assert.Contains("open/", string.Join(" ", r.Cases.Select(Pair)));
+            Assert.Empty(r.Exclusions);
+
             // DeployModuleIndex absent reads stock's default 0.
             r = Enumerate(Part("ServiceModule18", "top,bottom", Mod(0, "ModuleServiceModule"), Mod(1, "ModuleCargoBay")));
             Assert.Equal(new[] { "bay-deploy-not-animated" }, r.Exclusions.Select(e => e.Reason));
@@ -190,6 +197,11 @@ namespace Parsek.Tests
             r = Enumerate(Part("ladderdoor", "", Mod(0, "RetractableLadder"),
                 Mod(1, "ModuleAnimateGeneric", null, "animationName", "a")));
             Assert.Equal(new[] { "not-polled" }, r.Exclusions.Select(e => e.Reason));
+
+            // A control surface plays no clip, so the fold of a wing with an elevon is a case of its own.
+            r = Enumerate(Part("foldingWing", "", Mod(0, "ModuleControlSurface"),
+                Mod(1, "ModuleAnimateGeneric", null, "animationName", "Fold")));
+            Assert.Equal(new[] { ("deployed", 1) }, r.Cases.Select(c => (c.StateOption.State, c.StateOption.ModuleIndex)));
 
             // An explicitly empty animationName is not polled either.
             r = Enumerate(Part("blank", "", Mod(0, "ModuleAnimateGeneric", null, "animationName", "")));
@@ -947,7 +959,7 @@ namespace Parsek.Tests
             yield return new object[] { "PollAnimationGroups", new[] {
                 "string.Equals(module.moduleName, \"ModuleAnimationGroup\", StringComparison.Ordinal)" }, false };
             yield return new object[] { "PollCargoBays", new[] { "p.FindModuleImplementing<ModuleCargoBay>()",
-                "int deployIdx = cargo.DeployModuleIndex;", "p.Modules[deployIdx] as ModuleAnimateGeneric" }, null };
+                "int deployIdx = FlightRecorder.BayDoorIndex(p, cargo);", "p.Modules[deployIdx] as ModuleAnimateGeneric" }, null };
             yield return new object[] { "PollAnimateGeneric", new[] { "if (FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bayModuleIndex)) continue;",
                 "m == bayModuleIndex) continue;",
                 "p.Modules[m] as ModuleAnimateGeneric", "if (string.IsNullOrEmpty(animateModule.animationName)) continue;" }, false };
