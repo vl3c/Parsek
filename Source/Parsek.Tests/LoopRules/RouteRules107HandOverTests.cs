@@ -366,6 +366,39 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // A loop over this flight has one ship at a time since 1.0.7 (LoopRules.ShipsThatPartTests); a supply route is one ship's and never timed with those that part.
+        // catches: the rule for loops taken for a route too, whose second ship and whose count of launches would be gone at the update.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ARouteToABaseAndBackThatLetsAProbeGo_LaunchesAsBefore(bool onTheWayOut)
+        {
+            ForgedFlight f = ForgedFlights.Make(world, "kerbin-duna-base-and-back");
+            f.PutInStore();
+            OrbitSegment[] coasts = f.Committed.SelectMany(r => r.OrbitSegments).Where(s => s.bodyName == "Sun").OrderBy(s => s.startUT).ToArray();
+            OrbitSegment coast = onTheWayOut ? coasts.First() : coasts.Last();
+            ProbeLetGo.Add(world, f, 0.5 * (coast.startUT + coast.endUT), 0.0, ProbeLetGo.Faster(100.0), 2e6);
+            Route route = Of(LoopFlight.FromStore(world, "parts"));
+            route.ShipsFromUT = route.LoopAnchorUT;
+            route.CachedLoopUnit = null;
+            GhostPlaybackLogic.LoopUnit oldFlight = RouteOrchestrator.ResolveLoopUnit(route, 1.0).Value;
+            GhostPlaybackLogic.FlightShips old = oldFlight.Ships;
+            Assert.Equal(2, old.Count);
+            double loadUT = LaunchUT(old, 5, out _) + 1e6;
+            route = SaveAt106AndLoad(route, oldFlight, loadUT);
+
+            GhostPlaybackLogic.LoopUnit flight = RouteOrchestrator.ResolveLoopUnit(route, loadUT).Value;
+            Assert.True(flight.Ships?.Count == 2, "ships: " + (flight.Ships?.Count ?? 1));
+            for (long launch = 0; launch < 12; launch++)
+                Assert.Equal(LaunchUT(old, launch, out _), LaunchUT(flight.Ships, launch, out _));
+            GhostPlaybackLogic.LoopUnitSet drawn = MissionLoopUnitBuilder.Build(new[] { RouteBackingMission.BuildMission(route, loadUT) }, RecordingStore.CommittedTrees,
+                RecordingStore.CommittedRecordings, 30.0, world.Bodies, ParsekSettings.LandingBodyAlignmentMode).LiveAt(loadUT);
+            Assert.Equal(new[] { LaunchUT(old, 4, out _), LaunchUT(old, 5, out _) },
+                drawn.UnitsByOwner.Values.Select(u => GhostPlaybackLogic.LastLoopLaunchUT(u, loadUT)).Distinct().OrderBy(ut => ut));
+            // Every recording of the flight, on each of its two ships.
+            Assert.Equal(2 * (f.Tree.Recordings.Count), drawn.OwnerByIndex.Count);
+        }
+
         // catches: a time jump over the update's last old run, an F9, a pause or a restart that loses a dock of a route with several
         // ships, pays one twice, or puts a ship on the other path.
         [Theory]

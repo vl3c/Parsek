@@ -263,6 +263,10 @@ namespace Parsek
         /// one this is. Empty on every other mission. Never stored.</summary>
         internal (Reaim.TourLaunches Flight, int Ship) FurtherShipOf;
 
+        /// <summary>The launches of the loop as 1.0.6 flew it, while a build waits for them, and the date it needs them up to: known,
+        /// they change the signature the loop is built again by. Never stored.</summary>
+        internal (MissionRelaunchSchedule Launches, double UntilUT) AwaitsRunOf106;
+
         /// <summary>This mission over the rows of its ship <paramref name="ship"/>
         /// (<see cref="PlaybackRows"/>), for one unit build: the same tree, clock and selection. Never
         /// stored.</summary>
