@@ -60,6 +60,11 @@ namespace Parsek
             => startsAside == Vector3d.zero || !(waitSeconds > 0.0) ? Vector3d.zero
                 : OrbitPointJoin.ToFrame(startsAside * (1.0 - LoopStationAnchor.Smoothstep((orbitUT - HoldUT) / waitSeconds)), position, velocity);
 
+        /// <summary>The same, for whoever is told of it: the wait begins at <paramref name="fromUT"/>. Null for a ship that is on its orbit.</summary>
+        internal ShipAside? AsideFrom(double fromUT)
+            => startsAside == Vector3d.zero || !(waitSeconds > 0.0) ? (ShipAside?)null
+                : new ShipAside { FromUT = fromUT, UntilUT = fromUT + waitSeconds, Offset = startsAside };
+
         /// <summary>The log line of a ghost drawn while it circles, one form for every scene.
         /// <paramref name="radiusMeters"/> is its distance from the body's centre. Pure.</summary>
         internal static string FormatDrawn(

@@ -60,6 +60,8 @@ namespace Parsek
         internal readonly List<LaunchStretch> Stretches = new List<LaunchStretch>();
         /// <summary>Where it flies faster or slower to meet a station: its clock is the game's and <see cref="StationHurry.At"/>.</summary>
         internal readonly List<StationHurry> Hurries = new List<StationHurry>();
+        /// <summary>Where it begins to go round an orbit beside it, still at the station it left; null for nowhere.</summary>
+        internal ShipAside? BeginsAside;
 
         /// <param name="clockUT">What the clock of the ship says, which its stretches go by.</param>
         internal bool TryAt(double clockUT, out LaunchStretch stretch)
@@ -161,6 +163,7 @@ namespace Parsek
         private double nowUT;
         private string refusal;
         private bool betweenBodies;
+        private ShipAside? beginsAside;
         private BodyFixedTurn anchoredShift;
 
         private LaunchStretchReader(in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units,
@@ -196,7 +199,8 @@ namespace Parsek
                 return false;
             var reader = new LaunchStretchReader(unit, units, rows, bodies) { launch = launch, tree = tree, nowUT = nowUT, fliesOn = finishes, path = unit.PathOf(launch)?.Beside() };
             reader.ReadTheWayItLeftOn();
-            drawn = reader.Read(from);
+            using (units.BesideStations?.ReadAhead(nowUT))
+                drawn = reader.Read(from);
             why = reader.refusal ?? (drawn.Ships.Count == 0 ? NothingShown : null);
             if (why != null)
                 drawn = null;
@@ -240,8 +244,12 @@ namespace Parsek
                 // A further ship of the flight has rows of its own for the same recordings.
                 var ship = new LaunchShip { RecordingId = ShipRowId.Recorded(rows[index].RecordingId) };
                 hurries = ship.Hurries;
+                beginsAside = null;
                 if (left != null)
+                {
                     left.hurries = hurries;
+                    left.beginsAside = null;
+                }
                 List<ShownPart> parts = ReadParts(index, clock);
                 PutOnItsClock(parts);
                 if (refusal != null)
@@ -261,6 +269,7 @@ namespace Parsek
                 }
                 if (ship.Stretches.Count == 0)
                     continue;
+                ship.BeginsAside = left?.beginsAside ?? beginsAside;
                 drawn.EndUT = Math.Max(drawn.EndUT, StationHurry.WhenAt(ship.Hurries, ship.Stretches[ship.Stretches.Count - 1].UntilUT));
                 drawn.Ships.Add(ship);
             }
@@ -667,6 +676,8 @@ namespace Parsek
             if (body == null)
                 return look;
             look.Body = body;
+            if (turn.Circling != null && !beginsAside.HasValue)
+                beginsAside = turn.Circling.AsideFrom(ut - turn.Circling.LeadSeconds);
             if (!TryReadTilt(turn, shift, body, at, look.On.HasValue, out look.Tilt))
                 return Refuse(look, Tilted, rec, at);
             if (look.On.HasValue && look.Tilt.HasValue)

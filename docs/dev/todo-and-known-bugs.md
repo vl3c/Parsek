@@ -4247,7 +4247,7 @@ the parts it had at the end of its recording. Next: a `HIDES`-like list of parts
 With `station-direct-recorded`, a station 0.002 degrees (about 25 m) back on its orbit, or with an orbit wider by 1e-8 of
 itself, ends the loop's row in the shared file and writes another one when the loop was not planned anew in between
 (`AStationThatShookALittle_LeavesTheLoopTheSame_WithNoNewPlan` holds the cases that stay one row). Rivals see the same
-ship either way; the file grows by a row a visit. Next: find which part of `LoopLaunches.IsSameWay` differs there.
+ship either way; the file grows by a row a visit. The route `kerbin-three-stations` does the same for each 0.002 degrees. Next: find which part of `LoopLaunches.IsSameWay` differs there.
 
 ---
 

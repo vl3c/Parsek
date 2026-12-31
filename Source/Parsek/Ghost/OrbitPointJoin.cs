@@ -75,6 +75,9 @@ namespace Parsek
         /// <summary>What each side measured, or why it was left alone. For the log.</summary>
         internal string StartNote, EndNote;
 
+        /// <summary>It goes over to the end slowly at first and at the end, not evenly.</summary>
+        internal bool Eases;
+
         internal bool Active => HasStart || HasEnd;
 
         /// <summary>The larger of the two offsets, in metres; 0 when nothing is joined.</summary>
@@ -89,7 +92,7 @@ namespace Parsek
                 return StartOffset;
             double span = EndUT - StartUT;
             double t = span > 0.0 ? (ut - StartUT) / span : 1.0;
-            t = t < 0.0 ? 0.0 : t > 1.0 ? 1.0 : t;
+            t = Eases ? LoopStationAnchor.Smoothstep(t) : t < 0.0 ? 0.0 : t > 1.0 ? 1.0 : t;
             return StartOffset * (1.0 - t) + EndOffset * t;
         }
 
@@ -132,6 +135,8 @@ namespace Parsek
             Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, out OrbitPointJoin join)
         {
             join = default(OrbitPointJoin);
+            if (TryBuildAside(segment, request.Rec?.BeginsAside, out join))
+                return true;
             List<TrackSection> sections = request.Rec?.TrackSections;
             if (sections == null || sections.Count == 0)
             {
@@ -175,6 +180,21 @@ namespace Parsek
                     out OrbitSegment toOrbit, out join.EndNote)
                 && TryMeasure(to, toOrbit, body, reach, false, out join.EndOffset, out join.EndNote);
             join.EndUT = to.ut;
+            return true;
+        }
+
+        // From beside a station onto the orbit, to its very place on it.
+        private static bool TryBuildAside(in OrbitSegment segment, ShipAside? aside, out OrbitPointJoin join)
+        {
+            join = default(OrbitPointJoin);
+            if (!aside.HasValue || !(segment.startUT >= aside.Value.FromUT - TouchSeconds && segment.startUT < aside.Value.UntilUT - TouchSeconds))
+                return false;
+            join.HasStart = join.HasEnd = join.Eases = true;
+            join.StartUT = aside.Value.FromUT;
+            join.EndUT = aside.Value.UntilUT;
+            join.StartOffset = aside.Value.Offset;
+            join.StartNote = string.Format(CultureInfo.InvariantCulture, "aside:{0:F2}m@{1:F3}", join.StartOffset.magnitude, join.StartUT);
+            join.EndNote = string.Format(CultureInfo.InvariantCulture, "on-it@{0:F3}", join.EndUT);
             return true;
         }
 

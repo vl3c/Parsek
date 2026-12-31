@@ -151,6 +151,29 @@ namespace Parsek.Tests
             Assert.Equal(loops, rows.Count);
         }
 
+        /// <summary>How far beside its orbit a ship begins to circle follows its station, which shakes and turns a little.</summary>
+        [Theory]
+        [InlineData(60.0, 0.0, 1)]
+        [InlineData(140.0, 0.4, 1)]
+        [InlineData(180.0, 0.0, 2)]
+        [InlineData(60.0, 30.0, 2)]
+        // None at all is one of no metres.
+        [InlineData(null, 0.0, 1)]
+        public void AShipThatBeginsToCircleElsewhere_IsAnotherLoop(double? meters, double later, int loops)
+        {
+            Func<StandingLoop, double?, double, StandingLoop> aside = (loop, by, on) =>
+            {
+                foreach (StandingLoopLaunch launch in loop.Launches)
+                    if (by.HasValue)
+                        launch.Asides.Add("a", new ShipAside { FromUT = launch.UT + 100, UntilUT = launch.UT + 5000 + on, Offset = new Vector3d(0.0, by.Value, 0.0) });
+                return loop;
+            };
+            Share(40000, aside(Plan(40000), 60.0, 0.0));
+            Share(50001, aside(Plan(50001), meters, later));
+            Assert.Equal(loops, rows.Count);
+            Assert.All(rows[0].Launches, l => Assert.Equal(60.0, l.AsideOf("a").Value.Offset.y));
+        }
+
         /// <summary>Another way in along the station's orbit is another loop. One that moved with a shake of the station is not, also
         /// where it has one row more: 0.1 degrees seen from 9 km are 16 m.</summary>
         [Theory]

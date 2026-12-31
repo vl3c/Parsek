@@ -241,6 +241,19 @@ namespace Parsek.Tests.LoopRules
                 Assert.DoesNotContain(log, l => l.Contains("launch left out"));
             });
 
+        /// <summary>A launch to come that circles beside its station is read past that wait, with the station where it is now. The scenes
+        /// know nothing of it: they aim each ship when it leaves.</summary>
+        // catches: the station of today kept as the one a ship of tomorrow left (StationsLeft), so that it circles beside the wrong place.
+        [Fact]
+        public void ReadingAhead_LeavesNoShipUnderWay()
+        {
+            FlyRoute("station-direct-recorded");
+            StationsLeft.Forget();
+            Share(flight.NowUT);
+            Assert.Contains(rows.Single().Launches, l => l.Asides.Count > 0);
+            Assert.Equal(0, StationsLeft.CountForTesting);
+        }
+
         // A route of a forged flight, with a folder for its files.
         private void InASave(string name, Action test)
         {

@@ -121,6 +121,8 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Looks once a second until nothing is left to read, and shares.</summary>
         private void Share(double nowUT)
         {
+            // As in the game: what a station's attitude over the ground was read at.
+            world.ClockUT = nowUT;
             At(PlannedLoops.Units, nowUT);
             source.LoopsToken(rows);
             for (int looks = 0; source.Loops().NotRead.Count > 0; looks++)

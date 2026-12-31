@@ -184,7 +184,9 @@ namespace Parsek.Tests.LoopRules
             : fixture.StartsWith("duna-station-", StringComparison.Ordinal) || fixture == "duna-two-stations-recorded" || fixture == "ike-station-recorded" || fixture == "duna-depot-undocked" ? 1.5
             : fixture == "kerbin-ground-duna-station-base" || fixture == "kerbin-ground-station-duna-station-base" ? 2.0 : 1.0;
         // The map moves a ship that hurries in steps of a quarter of a second, as its owner's does.
-        private double WithinOnMap(string fixture) => fixture == "minmus-station-recorded" ? 8.0 : rows.Any(r => r.Launches.Any(l => l.Hurries.Count > 0)) ? 300.0 : 1.0;
+        // One that begins to circle beside its station is on its orbit there.
+        private double WithinOnMap(string fixture) => Math.Max(fixture == "minmus-station-recorded" ? 8.0 : rows.Any(r => r.Launches.Any(l => l.Hurries.Count > 0)) ? 300.0 : 1.0,
+            1.0 + rows.SelectMany(r => r.Launches).SelectMany(l => l.Asides.Values).Select(a => a.Offset.magnitude).DefaultIfEmpty(0.0).Max());
 
         /// <summary>The station where the row has it, for a viewer whose game shows no such station.</summary>
         [Theory]
@@ -269,7 +271,9 @@ namespace Parsek.Tests.LoopRules
             Drawn drawn = FlyBeside("station-direct-recorded", null, () => world.DriftStation(2710512000u, degreesOn));
             Assert.Equal(LaunchList.MostAhead, rows.Single().Launches.Count);
             Assert.True(drawn.Places >= DrawnLaunches * DrawnDates / 2, "only " + drawn.Places + " places compared");
-            Assert.True(drawn.Worst <= 1.0 && drawn.WorstOnMap <= 1.0, drawn.Worst + " m: " + drawn.Where);
+            Assert.True(drawn.Worst <= 1.0 && drawn.WorstOnMap <= WithinOnMap("station-direct-recorded"), drawn.Worst + " m: " + drawn.Where);
+            // The route circles beside the station it leaves, up to 60 m off its orbit.
+            Assert.Equal(route, rows.Single().Launches.Any(l => l.Asides.Count > 0));
         }
 
         /// <summary>The way in along a station's orbit is read off that orbit, which is never quite the same again once the station was loaded.

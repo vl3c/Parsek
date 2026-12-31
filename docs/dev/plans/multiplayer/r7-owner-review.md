@@ -838,6 +838,10 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   *A station pushed while the ship is on its way there* (2026-12-31): the ship flies on to where the station was, and comes over to the real one in its last minutes. That is told as two `BESIDE`: the orbit the ship is aimed at, which nobody
   sees, and the real station with `from` = that one. With only the real one told, `ahead` counted laps of two different orbits, and a rival saw the ship 30 to 500 km off (`LaunchStretchReader.AimedAt`).
   Only for a ship that flies on by the plan it left on (`fliesOn`): a station that shook a few metres makes no new plan, and its loop stays the row that was told.
+- *A ship that circles right after its undock* (main's PR 4166, 2026-12-31): the own game keeps it beside the real station up to the wait, and moves it over to its orbit during the wait. That is told as `aside` in the `LAUNCH`
+  (`Core/ShipAside.cs`): how far off its orbit the ship begins, and from when until when it moves over. The rival's game keeps the orbit and draws the ship joined to it (`OrbitPointJoin.TryBuildAside`), so nothing is written out as
+  samples. Untold, a rival saw the ship jump by 57 to 63 m at the undock. On the rival's map the ship is on the orbit itself, off by as much. A launch to come is read with the stations as they are now, apart from what the scenes
+  draw (`BesideStationPaths.ReadAhead`). A row stays the same for up to 100 m of difference: a loaded station shakes and turns.
 - *Proof:* the routes of `LoopRules/LaunchListTests` (several stations), and its rows with a station pushed by 10 to 28 km.
 
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)

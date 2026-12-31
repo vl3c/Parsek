@@ -1782,6 +1782,8 @@ namespace Parsek
         bool IOrbitsJoinPoints.IsPastItsEnd(in OrbitSegment segment)
             => Tail != null && segment.isPredicted && segment.startUT >= Tail.FromUT - 1e-6;
 
+        ShipAside? IOrbitsJoinPoints.BeginsAside => null;
+
         /// <summary>
         /// The row ship <paramref name="ship"/> of this flight is drawn by: this recording's own data under
         /// the ship's ids. Its anchors keep the recorded ids, because an anchor's recorded path is the same

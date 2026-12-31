@@ -39,6 +39,8 @@ namespace Parsek
             return found;
         }
 
+        internal static int CountForTesting => orbits.Count;
+
         /// <summary>The ship is yet to undock: a loaded save can have gone back to before it.</summary>
         internal static void Drop(string recordingId, double undockUT) => orbits.Remove(Key(recordingId, undockUT));
 

@@ -166,6 +166,8 @@ namespace Parsek
             added.Tilts.AddRange(launch.Tilts);
             foreach (KeyValuePair<string, List<StationHurry>> of in launch.Hurries)
                 added.Hurries.Add(of.Key, of.Value);
+            foreach (KeyValuePair<string, ShipAside> of in launch.Asides)
+                added.Asides.Add(of.Key, of.Value);
             row.Launches.Add(added);
         }
 
@@ -199,7 +201,7 @@ namespace Parsek
                 || !IsSameWay(row.LoopWays[a.Way], plan.LoopWays[b.Way], seconds, seconds, NoiseDegrees, StationDegrees, toAStation ? StationHandOverSeconds : BesideSeconds, FliesTheSame))
                 return false;
             foreach (StandingLoopWayShip ship in row.LoopWays[a.Way].Ships)
-                if (!HurriesTheSame(a.HurriesOf(ship.RecordingId), b.HurriesOf(ship.RecordingId)))
+                if (!HurriesTheSame(a.HurriesOf(ship.RecordingId), b.HurriesOf(ship.RecordingId)) || !BeginsTheSame(a.AsideOf(ship.RecordingId), b.AsideOf(ship.RecordingId)))
                     return false;
             // Those of one body are told apart by their place among them.
             return a.Tilts.Count == b.Tilts.Count && a.Tilts.TrueForAll(t =>
@@ -222,6 +224,14 @@ namespace Parsek
         private const double StationSeconds = 1.0;
         // A late ship is given its hand-over so much earlier for each second (LoopStationAnchor.EarlierHandOverEndUT).
         private const double StationHandOverSeconds = 2.7 * StationSeconds;
+
+        // How far beside its orbit a ship begins to go round it follows the place of the station and how that is turned. From beside
+        // the real one a rival's ship steps by what this is off.
+        private const double AsideMeters = 100.0;
+
+        private static bool BeginsTheSame(ShipAside? a, ShipAside? b)
+            => ((a?.Offset ?? Vector3d.zero) - (b?.Offset ?? Vector3d.zero)).magnitude <= AsideMeters
+                && (!a.HasValue || !b.HasValue || (Math.Abs(a.Value.FromUT - b.Value.FromUT) <= StationSeconds && Math.Abs(a.Value.UntilUT - b.Value.UntilUT) <= StationSeconds));
 
         // By where it is, not hurry by hurry: a hair of one may be told at one share and not at the next.
         private static bool HurriesTheSame(List<StationHurry> a, List<StationHurry> b)

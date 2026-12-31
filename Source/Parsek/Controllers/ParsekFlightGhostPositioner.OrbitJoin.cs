@@ -13,6 +13,7 @@ namespace Parsek
             internal object Sections, NextSections;
             internal bool PastItsEnd;
             internal double LastFlownUT;
+            internal ShipAside? BeginsAside;
             internal OrbitSegment Segment;
             internal OrbitPointJoin Join;
             // The Re-Fly anchor map the join was made beside.
@@ -49,10 +50,11 @@ namespace Parsek
             int anchorCount = Rendering.RenderSessionState.Count;
             bool pastItsEnd = request.Rec.IsPastItsEnd(segment);
             double lastFlownUT = request.Rec.LastFlownUT;
+            ShipAside? beginsAside = request.Rec.BeginsAside;
             if (orbitJoins.TryGetValue(cacheKey, out OrbitJoinEntry entry)
                 && entry.AnchorCount == anchorCount && string.Equals(entry.AnchorSession, anchorSession, StringComparison.Ordinal)
                 && entry.Request.PastEnd == request.PastEnd
-                && entry.PastItsEnd == pastItsEnd && entry.LastFlownUT == lastFlownUT
+                && entry.PastItsEnd == pastItsEnd && entry.LastFlownUT == lastFlownUT && ShipAside.IsSame(entry.BeginsAside, beginsAside)
                 && ReferenceEquals(entry.Request.Next, request.Next)
                 && ReferenceEquals(entry.Sections, request.Rec.TrackSections)
                 && ReferenceEquals(entry.NextSections, request.Next?.TrackSections)
@@ -74,7 +76,7 @@ namespace Parsek
             orbitJoins[cacheKey] = new OrbitJoinEntry
             {
                 Request = request, Sections = request.Rec.TrackSections, NextSections = request.Next?.TrackSections,
-                PastItsEnd = pastItsEnd, LastFlownUT = lastFlownUT, Segment = segment, Join = join, AnchorSession = anchorSession, AnchorCount = anchorCount,
+                PastItsEnd = pastItsEnd, LastFlownUT = lastFlownUT, BeginsAside = beginsAside, Segment = segment, Join = join, AnchorSession = anchorSession, AnchorCount = anchorCount,
             };
             string line = string.Format(CultureInfo.InvariantCulture,
                 "Orbit {0} its recorded points: rec={1} vessel=\"{2}\" body={3} segmentUT=[{4:F3},{5:F3}] pastEnd={6} next={7} before={8} after={9}{10}",

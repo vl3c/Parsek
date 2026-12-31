@@ -21,6 +21,10 @@ namespace Parsek
     // A ship that flies faster or slower to meet a station has a clock of its own, which the seconds of its parts are read on. From
     // one date to another it gains some seconds on the game's, or loses them, slowly at first and at the end (StationHurry):
     //   hurry = <number of the SHIP in the WAY, from 1> <seconds> <seconds after the launch, of the game> <and until when>
+    // A ship that begins to go round an orbit of its own while it is still beside the station it left is off that orbit then, along
+    // the orbit's axes (radial, forward, normal), and moves over to it slowly at first and at the end (ShipAside). One a ship:
+    //   aside = <number of the SHIP in the WAY, from 1> <seconds after the launch, of the game> <and until when> <x> <y> <z>
+    // A build that does not know it draws the ship on the orbit.
     // Parts of a recording that no launch shows, by their numbers in the shared craft:
     //   HIDES { recordingId = <one of the ships>, any number of times; parts = <number> <number> ... }
     // A build that does not know "hangs" leaves out the row. The ships that fly one loop at the same time have a row each; a
@@ -36,6 +40,7 @@ namespace Parsek
         internal const string KeyOrbit = "orbit";
         internal const string KeyTilt = "tilt";
         internal const string KeyHurry = "hurry";
+        internal const string KeyAside = "aside";
         /// <summary>A ship has two for each station it flies to.</summary>
         internal const int MaxLoopHurries = 40;
         internal const string KeyHiddenParts = "parts";
@@ -93,6 +98,9 @@ namespace Parsek
                 for (int i = 0; i < ships.Count && launch.Hurries.Count > 0; i++)
                     foreach (StationHurry h in launch.HurriesOf(ships[i].RecordingId) ?? new List<StationHurry>())
                         node.AddValue(KeyHurry, string.Join(" ", Number(i + 1), Number(h.Seconds), Number(h.FromUT - launch.UT), Number(h.UntilUT - launch.UT)));
+                for (int i = 0; i < ships.Count; i++)
+                    if (launch.AsideOf(ships[i].RecordingId) is ShipAside a)
+                        node.AddValue(KeyAside, string.Join(" ", Number(i + 1), Number(a.FromUT - launch.UT), Number(a.UntilUT - launch.UT), Number(a.Offset.x), Number(a.Offset.y), Number(a.Offset.z)));
             }
         }
 
@@ -173,10 +181,30 @@ namespace Parsek
                     if (!TryReadHurry(text, loop.LoopWays[launch.Way], launch, out reason))
                         return false;
                 }
+                foreach (string text in node.GetValues(KeyAside))
+                {
+                    if (!TryReadAside(text, loop.LoopWays[launch.Way], launch, out reason))
+                        return false;
+                }
                 before = launch;
                 loop.Launches.Add(launch);
             }
             return loop.Launches.Count > 0 || Refuse(RaceLinkCodec.MissingPrefix + NodeLoopLaunch, out reason);
+        }
+
+        private static bool TryReadAside(string text, StandingLoopWay way, StandingLoopLaunch launch, out string reason)
+        {
+            string[] words = text.Split(' ');
+            if (words.Length != 6 || !int.TryParse(words[0], NumberStyles.None, CultureInfo.InvariantCulture, out int ship) || ship < 1 || ship > way.Ships.Count
+                || launch.Asides.ContainsKey(way.Ships[ship - 1].RecordingId))
+                return Bad(KeyAside, out reason);
+            if (!TryReadNumbers(KeyAside, words, 1, 5, out double[] n, out reason))
+                return false;
+            var aside = new ShipAside { FromUT = launch.UT + n[0], UntilUT = launch.UT + n[1], Offset = new Vector3d(n[2], n[3], n[4]) };
+            if (n[0] < -LoopPartSlack || RacePayloadLimits.IsBad(n[0]) || RacePayloadLimits.IsBad(n[1]) || !(aside.UntilUT > aside.FromUT) || !(aside.Offset.magnitude <= MaxLoopPlaceMeters))
+                return Bad(KeyAside, out reason);
+            launch.Asides.Add(way.Ships[ship - 1].RecordingId, aside);
+            return true;
         }
 
         private static bool TryReadHurry(string text, StandingLoopWay way, StandingLoopLaunch launch, out string reason)

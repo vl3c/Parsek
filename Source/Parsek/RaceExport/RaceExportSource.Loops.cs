@@ -240,6 +240,8 @@ namespace Parsek
                     way.Ships.Add(of);
                     if (ship.Hurries.Count > 0)
                         launch.Hurries.Add(ship.RecordingId, ship.Hurries);
+                    if (ship.BeginsAside.HasValue)
+                        launch.Asides.Add(ship.RecordingId, ship.BeginsAside.Value);
                 }
                 way.Ships.Sort((a, b) => string.CompareOrdinal(a.RecordingId, b.RecordingId));
                 LoopLaunches.Add(row, way, launch);

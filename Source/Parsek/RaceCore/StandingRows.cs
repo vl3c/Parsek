@@ -223,6 +223,11 @@ namespace Parsek
         /// its own clock then.</summary>
         internal readonly Dictionary<string, List<StationHurry>> Hurries = new Dictionary<string, List<StationHurry>>(System.StringComparer.Ordinal);
 
+        /// <summary>By recording: where the ship begins to go round an orbit beside it, in dates of the game.</summary>
+        internal readonly Dictionary<string, ShipAside> Asides = new Dictionary<string, ShipAside>(System.StringComparer.Ordinal);
+
+        internal ShipAside? AsideOf(string recordingId) => Asides.TryGetValue(recordingId, out ShipAside of) ? of : (ShipAside?)null;
+
         internal List<StationHurry> HurriesOf(string recordingId) => Hurries.TryGetValue(recordingId, out List<StationHurry> of) ? of : null;
 
         /// <summary>The date at which the clock of a ship has run so many seconds from the launch on.</summary>

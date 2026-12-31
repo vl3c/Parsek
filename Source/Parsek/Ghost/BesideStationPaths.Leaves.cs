@@ -52,6 +52,10 @@ namespace Parsek
         private readonly Dictionary<string, LeaveStretch> leaveStretches = new Dictionary<string, LeaveStretch>(StringComparer.Ordinal);
         private readonly Dictionary<(string id, double launchUT), AimedLeave> leaves = new Dictionary<(string id, double launchUT), AimedLeave>();
         private bool aiming;
+        // While a list of launches to come is read (ReadAhead): how each leaves its station as that is now, apart from what the
+        // scenes draw, and when that is.
+        private Dictionary<(string id, double launchUT, object launches), AimedLeave> ahead;
+        private double aheadNowUT;
 
         /// <summary>Whether row <paramref name="index"/> starts with a stretch beside a station, so that a launch may have
         /// its first coast after it aimed (<see cref="LeaveOf"/>).</summary>
@@ -117,6 +121,8 @@ namespace Parsek
             Recording rec = rows[index];
             if (double.IsNaN(launchUT))
                 return null;
+            if (ahead != null)
+                return AheadOf(units, index, unit, rec, cycle, launchUT);
             (string, double) key = (rec.RecordingId, launchUT);
             if (leaves.TryGetValue(key, out AimedLeave leave) && !IsDue(leave, liveUT))
                 return leave;
@@ -142,6 +148,54 @@ namespace Parsek
             return leave;
         }
 
+        /// <summary>Up to its end every launch is asked for with the stations as they are at <paramref name="nowUT"/>, whatever the
+        /// date, and nothing the scenes ask for is changed by it.</summary>
+        internal ReadingAhead ReadAhead(double nowUT)
+        {
+            var before = new ReadingAhead(this, ahead, aheadNowUT);
+            ahead = new Dictionary<(string id, double launchUT, object launches), AimedLeave>();
+            aheadNowUT = nowUT;
+            return before;
+        }
+
+        internal struct ReadingAhead : IDisposable
+        {
+            private readonly BesideStationPaths of;
+            private readonly object before;
+            private readonly double beforeUT;
+
+            internal ReadingAhead(BesideStationPaths of, object before, double beforeUT)
+            {
+                this.of = of;
+                this.before = before;
+                this.beforeUT = beforeUT;
+            }
+
+            public void Dispose()
+            {
+                of.ahead = (Dictionary<(string id, double launchUT, object launches), AimedLeave>)before;
+                of.aheadNowUT = beforeUT;
+            }
+        }
+
+        private AimedLeave AheadOf(
+            GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, Recording rec, long cycle, double launchUT)
+        {
+            // The run a loop finishes has launches of its own at the same dates.
+            (string, double, object) key = (rec.RecordingId, launchUT, unit.Launches);
+            if (ahead.TryGetValue(key, out AimedLeave leave))
+                return leave;
+            aiming = true;
+            try
+            {
+                return ahead[key] = Aim(units, index, unit, rec, cycle, launchUT, aheadNowUT, isAhead: true);
+            }
+            finally
+            {
+                aiming = false;
+            }
+        }
+
         /// <summary>How a launch leaves its station (<see cref="LeaveOf"/>), said before it does.</summary>
         internal struct ToldLeave
         {
@@ -151,35 +205,29 @@ namespace Parsek
             /// <summary>The station's orbit it was aimed with, and how far ahead on it the launch has the station.</summary>
             internal OrbitSegment StationOrbit;
             internal double AheadSeconds;
+            /// <summary>For a launch that begins to circle beside the station, up to which it stays there: the recorded time of that,
+            /// and the live time less the recorded one up to there. Not a number for any other.</summary>
+            internal double WaitUT, OffsetSeconds;
+
+            internal bool StaysAt(double recordedUT, double liveUT)
+                => recordedUT <= WaitUT + 1e-6 && Math.Abs(liveUT - recordedUT - OffsetSeconds) <= SameClockSeconds;
         }
 
         /// <summary>
-        /// What <see cref="LeaveOf"/> will answer for launch <paramref name="cycle"/> with the station where it is at
-        /// <paramref name="nowUT"/>, for a list of launches to come. Nothing the scenes ask for is changed by it. False for none.
+        /// What <see cref="LeaveOf"/> will answer for launch <paramref name="cycle"/>, within <see cref="ReadAhead"/>. False for none.
         /// </summary>
         internal bool TryTellLeave(
-            GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, long cycle, double nowUT, out ToldLeave told)
+            GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, long cycle, out ToldLeave told)
         {
-            told = default(ToldLeave);
-            double launchUT = unit.Launches.LaunchUT(cycle);
-            if (aiming || double.IsNaN(launchUT) || !LeavesAStation(index) || unit.DrawsEachLaunch || GhostPlaybackLogic.UnitMemberOverlaps(unit))
-                return false;
-            AimedLeave leave;
-            aiming = true;
-            try
-            {
-                leave = Aim(units, index, unit, rows[index], cycle, launchUT, nowUT, isAhead: true);
-            }
-            finally
-            {
-                aiming = false;
-            }
-            if (leave.Coast == null)
+            told = new ToldLeave { WaitUT = double.NaN, OffsetSeconds = double.NaN };
+            AimedLeave leave = ahead == null ? null : AimedLeaveOf(units, index, unit, aheadNowUT, cycle);
+            if (leave == null || (leave.Coast == null && !leave.Circles))
                 return false;
             told = new ToldLeave
             {
                 Coast = leave.Coast, StationPid = leave.StationPid, StationGuid = leave.StationGuid, StationOrbit = leave.Station.Elements,
-                AheadSeconds = leave.Station.Start.IsSet ? leave.Station.Start.LeadSeconds(leave.Coast.EndUT, leave.LeaveUT) : 0.0,
+                WaitUT = leave.WaitUT, OffsetSeconds = leave.OffsetSeconds,
+                AheadSeconds = leave.Coast != null && leave.Station.Start.IsSet ? leave.Station.Start.LeadSeconds(leave.Coast.EndUT, leave.LeaveUT) : 0.0,
             };
             return true;
         }
