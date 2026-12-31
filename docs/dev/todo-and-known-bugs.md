@@ -21,6 +21,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~SUN-LEG-DRAWN-757M-ASIDE: on some coasts round the Sun a replayed ship is drawn up to 757 m beside its orbit~~ [FOUND 2026-12-31 by the position comparison on mission 48 of the career loops; replays and recorder, low, too small to see; FIXED 2026-12-31, unit tests; mission 48 is to be compared again]
+
+- Found: both Sun legs of a Mission Rewatch, 1216 samples, 5 m allowed. Height and latitude were exact, the longitude was too large by 1.17e-8 of itself on every sample: nothing at 0 degrees, 0.0000021 degrees at 180. The loop launches of the same mission and seven other missions were clean.
+- Cause: stock `CelestialBody.GetLatitude` and `GetLongitude` multiply by `57.295780181884766`, the float nearest to 180/pi (decompiled, 1.12.5); `GetLatLonAlt` multiplies by the double. An orbit piece of a recording that also holds a recorded point is drawn by way of latitude and longitude (`TryComputeCheckpointOrbitPoint`), so its ghost moved by that much. A piece without a point is drawn straight from its orbit, which is why only this mission showed it.
+- The same functions gave the recorder every point of a flown ship. That is the gap between points and orbits round the Sun whose source PROBE-JUMPS-300M-FROM-ITS-STAGE did not find: 1.17e-8 of the longitude is 2.1e-8 rad at 103 degrees.
+- Fix: every place that is recorded, drawn, kept for later or spawned at is read with `GetLatLonAlt`. Reads of the height of the ground and log lines stay as they were (2 cm on Kerbin's surface).
+- Old recordings are not changed. Their points stay up to 757 m aside at Duna's distance and the orbit is joined to them (`OrbitPointJoin`), so nothing jumps.
+- The comparison keeps its 5 m: it was right.
+- Tests: `FarPlaceReadTests` (the place on such a piece, 223 m off before; a gate on the two functions).
+
 ## ~~CUT-HELD-FLIGHT-SPAWNS-SECOND-SHIP: a flight from before a rewind, cut in two at its commit, puts a second ship beside the flight that continued it~~ [FOUND 2026-12-30 by reading, proven by a test; rewinds and commit, medium; FIXED 2026-12-30, unit tests]
 
 - Seen by a player: rewind with a flight not saved yet, fly its ship on, merge. When the older flight crosses from air to space (or any other phase change) its end could spawn a second copy of the ship beside the newer flight's.

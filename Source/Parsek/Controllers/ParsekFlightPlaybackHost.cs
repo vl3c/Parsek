@@ -719,8 +719,7 @@ namespace Parsek
                     && alt > DistanceThresholds.GhostFlight.ResolveTerrainClampCeiling(
                         OrbitClearance.ResolveMaxTerrainAltitude(body))) continue;
 
-                double lat = body.GetLatitude(pos);
-                double lon = body.GetLongitude(pos);
+                body.GetLatLonAlt(pos, out double lat, out double lon, out _);
                 double terrainHeight = body.TerrainAltitude(lat, lon, true);
 
                 // Outside the physics bubble, the rendered terrain mesh uses lower
@@ -4036,9 +4035,7 @@ namespace Parsek
                 if (double.IsNaN(pos.x) || double.IsNaN(pos.y) || double.IsNaN(pos.z)
                     || double.IsInfinity(pos.x) || double.IsInfinity(pos.y) || double.IsInfinity(pos.z))
                     return;
-                lat = s.body.GetLatitude(pos);
-                lon = s.body.GetLongitude(pos);
-                alt = s.body.GetAltitude(pos);
+                s.body.GetLatLonAlt(pos, out lat, out lon, out alt);
             }
             else
             {
@@ -4554,9 +4551,7 @@ namespace Parsek
             WatchedHoldGhost h = watchedHoldGhost;
             bool first = !h.HasPose;
             h.Body = body;
-            h.Lat = body.GetLatitude(pos);
-            h.Lon = body.GetLongitude(pos);
-            h.Alt = body.GetAltitude(pos);
+            body.GetLatLonAlt(pos, out h.Lat, out h.Lon, out h.Alt);
             h.SurfaceRelativeRotation = Quaternion.Inverse(body.bodyTransform.rotation) * ghost.transform.rotation;
             h.HasPose = true;
             if (first)
@@ -4766,9 +4761,7 @@ namespace Parsek
             if (body != null)
             {
                 Vector3d endPos = ghost.transform.position;
-                s.holdLat = body.GetLatitude(endPos);
-                s.holdLon = body.GetLongitude(endPos);
-                s.holdAlt = body.GetAltitude(endPos);
+                body.GetLatLonAlt(endPos, out s.holdLat, out s.holdLon, out s.holdAlt);
                 s.surfaceRelativeRotation =
                     Quaternion.Inverse(body.bodyTransform.rotation) * ghost.transform.rotation;
             }
@@ -4836,9 +4829,7 @@ namespace Parsek
                 if (double.IsNaN(pos.x) || double.IsNaN(pos.y) || double.IsNaN(pos.z)
                     || double.IsInfinity(pos.x) || double.IsInfinity(pos.y) || double.IsInfinity(pos.z))
                     return;
-                lat = s.body.GetLatitude(pos);
-                lon = s.body.GetLongitude(pos);
-                alt = s.body.GetAltitude(pos);
+                s.body.GetLatLonAlt(pos, out lat, out lon, out alt);
             }
             else
             {

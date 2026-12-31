@@ -626,9 +626,7 @@ namespace Parsek
 
                     if (propagatedPos.sqrMagnitude > 0.0 && !double.IsNaN(propagatedPos.x))
                     {
-                        spawnLat = spawnBody.GetLatitude(propagatedPos);
-                        spawnLon = spawnBody.GetLongitude(propagatedPos);
-                        spawnAlt = spawnBody.GetAltitude(propagatedPos);
+                        spawnBody.GetLatLonAlt(propagatedPos, out spawnLat, out spawnLon, out spawnAlt);
                         haveResolvedSpawnPosition = true;
                     }
                     else if (tipPoint.HasValue)
@@ -818,9 +816,7 @@ namespace Parsek
 
             orbit = clearance.Orbit;
             velocity = clearance.VelocityZup;
-            lat = body.GetLatitude(clearance.WorldPos);
-            lon = body.GetLongitude(clearance.WorldPos);
-            alt = body.GetAltitude(clearance.WorldPos);
+            body.GetLatLonAlt(clearance.WorldPos, out lat, out lon, out alt);
             ParsekLog.Info("SpawnCollision",
                 string.Format(ic,
                     "Chain tip orbit spawn moved: site={0} {1} outcome={2} shift={3}m pushOut={4}m lat={5} lon={6} alt={7}",
