@@ -15,6 +15,9 @@ namespace Parsek
         internal const string KeyFromUT = "fromUT";
         internal const string KeyUntilUT = "untilUT";
         internal const string KeyVesselType = "vtype";
+        // One a hit: lost = <date> <number of a part in the shared craft> ...
+        internal const string KeyLost = "lost";
+        internal const int MaxLosses = 100;
         internal const string KeySite = "site";
         internal const string KeyPlacedBy = "placedBy";
         internal const string KeyPlaque = "plaque";
@@ -38,6 +41,7 @@ namespace Parsek
                     row.AddValue(KeyFromUT, Number(leftover.FromUT));
                     row.AddValue(KeyUntilUT, NumberOrEmpty(leftover.UntilUT));
                     row.AddValue(KeyVesselType, leftover.TypeName ?? "");
+                    leftover.Lost?.ForEach(loss => row.AddValue(KeyLost, Number(loss.UT) + " " + string.Join(" ", loss.Parts)));
                 }
             }
             if (s.Flags.Count == 0)
@@ -86,11 +90,38 @@ namespace Parsek
                 var leftover = new StandingLeftover { TypeName = Optional(row, KeyVesselType) };
                 if (!TryReadId(row, KeyRecordingId, out leftover.RecordingId, out reason)
                     || !TryReadNumber(row, KeyFromUT, out leftover.FromUT, out reason)
-                    || !TryReadEnd(row, KeyUntilUT, leftover.FromUT, out leftover.UntilUT, out reason))
+                    || !TryReadEnd(row, KeyUntilUT, leftover.FromUT, out leftover.UntilUT, out reason)
+                    || !TryReadLosses(row, leftover.FromUT, out leftover.Lost, out reason))
                     return false;
                 if (!flights.Add(leftover.RecordingId))
                     return Refuse(DuplicatePrefix + NodeLeftover, out reason);
                 s.Leftovers.Add(leftover);
+            }
+            return true;
+        }
+
+        private static bool TryReadLosses(ConfigNode row, double from, out List<StandingLoss> lost, out string reason)
+        {
+            lost = null;
+            reason = null;
+            string[] hits = row.GetValues(KeyLost);
+            if (hits.Length > MaxLosses)
+                return Bad(KeyLost, out reason);
+            foreach (string hit in hits)
+            {
+                string[] words = hit.Split(' ');
+                var loss = new StandingLoss { Parts = new List<uint>() };
+                if (words.Length < 2 || words.Length > 1 + MaxLoopHiddenParts || !double.TryParse(words[0], NumberStyles.Float, CultureInfo.InvariantCulture, out loss.UT)
+                    || double.IsInfinity(loss.UT) || !(loss.UT >= from))
+                    return Bad(KeyLost, out reason);
+                for (int i = 1; i < words.Length; i++)
+                {
+                    if (!uint.TryParse(words[i], NumberStyles.None, CultureInfo.InvariantCulture, out uint part))
+                        return Bad(KeyLost, out reason);
+                    loss.Parts.Add(part);
+                }
+                from = loss.UT;
+                (lost = lost ?? new List<StandingLoss>()).Add(loss);
             }
             return true;
         }

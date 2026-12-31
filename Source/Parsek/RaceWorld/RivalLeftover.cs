@@ -61,6 +61,7 @@ namespace Parsek
             if (dropped != null)
                 return false;
             header.LeftoverUntilUT = until;
+            header.LeftoverLost = row.Lost;
             VesselType type;
             // A name alone: the parser takes numbers and lists too.
             if (!string.IsNullOrEmpty(row.TypeName) && char.IsLetter(row.TypeName[0]) && Enum.TryParse(row.TypeName, out type)

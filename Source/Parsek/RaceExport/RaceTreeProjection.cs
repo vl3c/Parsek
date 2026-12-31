@@ -68,6 +68,7 @@ namespace Parsek
                 TerminalStateValue = rec.TerminalStateValue,
                 TerminalPredicted = rec.TerminalPredicted,
                 QuietDestroyedEnd = rec.QuietDestroyedEnd,
+                MergedAwayUT = PredictedTouchdownStockFate.IsMergedAwayCrash(rec) ? rec.MergedAwayUT : double.NaN,
                 EndpointPhase = rec.EndpointPhase,
                 EndpointBodyName = rec.EndpointBodyName,
                 TerminalPosition = rec.TerminalPosition,

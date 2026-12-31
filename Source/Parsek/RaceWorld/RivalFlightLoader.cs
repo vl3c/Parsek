@@ -433,6 +433,7 @@ namespace Parsek
             header.ParentAnchored = !string.IsNullOrEmpty(rec.ParentAnchorRecordingId);
             header.TerminalStateValue = rec.TerminalStateValue;
             header.QuietDestroyedEnd = rec.QuietDestroyedEnd;
+            header.CaughtUT = PredictedTouchdownStockFate.IsMergedAwayCrash(rec) ? rec.MergedAwayUT : (double?)null;
             header.EndIsLinkedOldTip = LinkedOldTip.Is(rec, tree);
             header.TerminalPosition = rec.TerminalPosition;
             header.SurfacePos = rec.SurfacePos;

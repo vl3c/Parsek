@@ -4343,11 +4343,15 @@ Known limits, each minor:
 
 ---
 
-## MP-RIVAL-DAMAGED-SHIP-WHOLE: a rival sees a base or ship whole after another ship broke parts off it [OPEN, minor; read in the code by the review of PR 4174, 2026-12-31, not seen in game]
+## ~~MP-RIVAL-DAMAGED-SHIP-WHOLE: a rival sees a base or ship whole after another ship broke parts off it~~ [read in the code by the review of PR 4174; FIXED 2026-12-31 (1.1.0), unit tests only]
 
-Main keeps the parts a standing ship lost to another flight in a `VesselDamaged` row and takes them off after a rewind. A
-standing tells rivals only when a ship is gone (`VesselDestroyed`, `VesselEnded`), so in their games the ship stands with
-the parts it had at the end of its recording. Next: a `HIDES`-like list of parts and a date in the ship's `L` row.
+Main keeps the parts a standing ship lost to another flight in a `VesselDamaged` row. The ship's `L` row in the standing now
+says them, one `lost = <date> <part> ...` for each hit while it stands, by the `persistentId` its shared craft has
+(`RaceExportSource.LostOf`; the ledger names flightIDs, which stay private). In a rival's game the parts are gone from that
+date on, with no explosion (`RivalFlight.AddLosses`); a loop or route of that flight begins whole. A hit whose parts are not in
+the ship's saved craft is not shared and says so in the log (`loss of a standing ship not shared`).
+Tests: `RaceExportStandsTests.WhatOtherShipsBrokeOffIt_...`, `StandingCodecTests.WhatAStandingShipLost`,
+`RivalLeftoverTests.WhatOthersBrokeOffIt_...`.
 
 ---
 
@@ -4360,13 +4364,13 @@ ship either way; the file grows by a row a visit. The route `kerbin-three-statio
 
 ---
 
-## MP-RIVAL-CALLED-OFF-CRASH: a rival still sees a ship crash that another ship caught in time [OPEN, minor; read in the code 2026-12-31 while merging main's PR 4170, not seen in game]
+## ~~MP-RIVAL-CALLED-OFF-CRASH: a rival still sees a ship crash that another ship caught in time~~ [read in the code while merging main's PR 4170; FIXED 2026-12-31 (1.1.0), unit tests only]
 
 Main calls off a predicted crash when another ship takes the craft along in a flight nothing recorded
-(`Recording.MergedAwayUT`, `PredictedTouchdownStockFate.IsMergedAwayCrash`): the owner's rows, crew and replay show no
-ending. The shared mission file is written from the committed ending (`RaceTreeProjection`, `TerminalStateValue`) and
-`mergedAwayUT` stays private, so in the rivals' games the replay runs its predicted tail and explodes. No points hang on it.
-Next: tell the date in the shared file and end the rival's replay there.
+(`Recording.MergedAwayUT`, `PredictedTouchdownStockFate.IsMergedAwayCrash`). The shared mission file now holds that date
+(`mergedAwayUT`, for such a crash only), and in the rivals' games the replay ends there with no explosion
+(`RivalFlightHeader.CaughtUT`). A loop of the mission still crashes, as the owner's own does.
+Tests: `RivalFlightLoaderHeaderTests.ACrashThatWasCalledOff_...`, `RaceExportSourceTests.TheToken_...`.
 
 ---
 

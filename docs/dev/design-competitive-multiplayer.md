@@ -1022,11 +1022,13 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               on and, in REACHED, the orbit and the sphere of
                               influence of the body, the proof of a date after the
                               end of the flight (7.8)
-  LEFTOVERS { L recordingId fromUT untilUT vtype ... }
+  LEFTOVERS { L recordingId fromUT untilUT vtype lost lost ... }
                             - what the player's flights left in the world and for
                               how long (7.7); untilUT empty = still there; vtype =
                               the leftover's vessel type, so its map icon is right
-                              from scene load (empty when unknown)
+                              from scene load (empty when unknown); one lost for
+                              each date at which another ship broke parts off it:
+                              the date and the parts' numbers in the shared craft
   FLAGS { F recordingId site placedBy plaque flagUrl body lat lon alt rot ut pickupUT ... }
                             - every flag planted in an effective recording, read
                               from its flag events: where, by whom, the plaque
@@ -2630,6 +2632,8 @@ Rival ghosts play at the game dates they were recorded, against the local player
   goes at that date, also while the owner's clock is before it after a rewind. A vessel that stood
   for less than a second between two flights is no leftover. The type is the one the owner sees,
   so a type they chose for the vessel is shared too.
+  Parts that another ship broke off it while it stood are gone in the rivals' games from that date on, without an explosion.
+  A ship that was falling when another ship took it along does not crash in the rivals' games: its replay ends at that date.
 
   What a leftover looks like is the flight's own ghost held at its last moment (the staged,
   deployed look the flight ended with), not a second snapshot. It is an ordinary entry of

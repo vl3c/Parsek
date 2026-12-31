@@ -277,7 +277,7 @@ STANDING = _allowed(STANDING=_allowed(
         "id ut recordingId since inOrbit",
         COAST=_allowed("gravParameter body sma ecc inc lan argPe mna epoch",
                        REACHED=_allowed("sphereRadius body sma ecc inc lan argPe mna epoch")))),
-    LEFTOVERS=_allowed(L=_allowed("recordingId fromUT untilUT vtype")),
+    LEFTOVERS=_allowed(L=_allowed("recordingId fromUT untilUT vtype lost")),
     FLAGS=_allowed(F=_allowed(
         "recordingId site placedBy plaque flagUrl body lat lon alt rot ut pickupUT")),
     # When and how often a looped mission leaves; never what it carries or why it waits.
@@ -308,7 +308,7 @@ TREE = _allowed(
         "id treeName rootRecordingId treeFormatVersion recordingSchemaGeneration",
         RECORDING=_allowed(
             "recordingId vesselName treeId explicitStartUT explicitEndUT terminalState "
-            "terminalPredicted quietEnd endpointPhase endpointBodyName tOrbInc tOrbEcc tOrbSma "
+            "terminalPredicted quietEnd mergedAwayUT endpointPhase endpointBodyName tOrbInc tOrbEcc tOrbSma "
             "tOrbLan tOrbArgPe tOrbMna tOrbEpoch tOrbBody terrainHeightAtEnd "
             "recordingFormatVersion recordingSchemaGeneration chainId chainIndex chainBranch "
             "isDebris parentAnchorRecordingId splitRuleVersion parentBranchPointId "

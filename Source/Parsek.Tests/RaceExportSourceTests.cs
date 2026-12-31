@@ -1707,6 +1707,20 @@ namespace Parsek.Tests
             turned.Reverse();
             Assert.Equal(before, EffectiveState.ContentToken(turned, EffectiveState.ComputeELS()));
 
+            // A crash that another ship called off.
+            Recording caught = RecordingStore.CommittedRecordings[0];
+            caught.MergedAwayUT = 15;
+            Assert.Equal(before, source.ChangeToken());
+            TerminalState? ending = caught.TerminalStateValue;
+            caught.TerminalStateValue = TerminalState.Destroyed;
+            caught.TerminalPredicted = true;
+            ulong called = EffectiveState.ContentToken(EffectiveState.ComputeERS(), EffectiveState.ComputeELS());
+            caught.MergedAwayUT = double.NaN;
+            Assert.NotEqual(called, EffectiveState.ContentToken(EffectiveState.ComputeERS(), EffectiveState.ComputeELS()));
+            caught.TerminalStateValue = ending;
+            caught.TerminalPredicted = false;
+            Assert.Equal(before, source.ChangeToken());
+
             // Rows a load books by itself.
             foreach (GameActionType type in new[] { GameActionType.FundsInitial, GameActionType.ScienceInitial, GameActionType.ReputationInitial,
                 GameActionType.StockPoolAdjustment, GameActionType.KerbalAssignment, GameActionType.KerbalStandIn })

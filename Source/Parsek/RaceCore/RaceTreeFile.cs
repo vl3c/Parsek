@@ -36,7 +36,7 @@ namespace Parsek
             },
             {
                 NodeRecording, Names("recordingId", "vesselName", "treeId", "explicitStartUT", "explicitEndUT",
-                    "terminalState", "terminalPredicted", "quietEnd", "endpointPhase", "endpointBodyName",
+                    "terminalState", "terminalPredicted", "quietEnd", "mergedAwayUT", "endpointPhase", "endpointBodyName",
                     "tOrbInc", "tOrbEcc", "tOrbSma", "tOrbLan", "tOrbArgPe", "tOrbMna", "tOrbEpoch", "tOrbBody",
                     "terrainHeightAtEnd", "recordingFormatVersion", "recordingSchemaGeneration",
                     "chainId", "chainIndex", "chainBranch", "isDebris", "parentAnchorRecordingId", "recordedVesselGuid",

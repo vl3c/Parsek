@@ -41,6 +41,9 @@ namespace Parsek
         public TerminalState? TerminalStateValue;
         /// <summary>A Destroyed ending that is drawn without the explosion.</summary>
         public bool QuietDestroyedEnd;
+        /// <summary>The date another ship took the craft along, before the crash its recording predicts: the flight is over
+        /// then and nothing crashes. A loop of it flies as recorded, crash and all, as its owner's does. Null for none.</summary>
+        public double? CaughtUT;
         /// <summary>The rival flew the craft on in a later recording, so the ending this row keeps
         /// (often a predicted crash) never happened and must not be played. The rows of the whole
         /// tree decide it (<see cref="LinkedOldTip.Is(Recording, IReadOnlyList{Recording})"/>), so
@@ -68,6 +71,8 @@ namespace Parsek
         /// <summary>The date the craft goes that the flight left behind (<see cref="RivalLeftover"/>), after
         /// <see cref="EndUT"/> and finite; null when it leaves none that is shown.</summary>
         public double? LeftoverUntilUT;
+        /// <summary>What other ships broke off that craft, in the order of the dates; null for nothing.</summary>
+        internal List<StandingLoss> LeftoverLost;
         /// <summary>When the next piece of the same flight begins, where nobody recorded the time between the two
         /// (<see cref="RivalPauses"/>); null for no such pause.</summary>
         public double? GoesOnUT;
@@ -175,6 +180,8 @@ namespace Parsek
         private int flownNotDrawn;
         private List<TrackSection> trackSections = new List<TrackSection>();
         private List<PartEvent> partEvents = new List<PartEvent>();
+        // Without what happened to the craft after the flight: a copy at another date begins whole.
+        private List<PartEvent> flownEvents;
         private readonly List<FlagEvent> flagEvents = new List<FlagEvent>();
         // In order of time, no two of them overlapping.
         private List<RivalUtWindow> notDrawnWindows = new List<RivalUtWindow>();
@@ -191,6 +198,7 @@ namespace Parsek
             playbackId = header.RecordingId + "/" + header.PlayerId;
             LaunchUT = startUT = header.StartUT;
             flightEndUT = header.EndUT;
+            shownUntilUT = header.CaughtUT ?? double.PositiveInfinity;
             // How it gets through a pause its files say: until they are open the date alone, so that they are opened.
             endUT = Math.Max(flightEndUT, header.LeftoverUntilUT ?? header.GoesOnUT ?? flightEndUT);
         }
@@ -252,7 +260,7 @@ namespace Parsek
 
             points = Moved(flown.points, over?.points, by, MovedPoint);
             orbitSegments = Moved(flown.flownOrbits, over?.orbitSegments, by, MovedOrbit);
-            partEvents = Moved(flown.partEvents, over?.partEvents, by, MovedEvent);
+            partEvents = Moved(flown.flownEvents, over?.partEvents, by, MovedEvent);
             notDrawnWindows = Moved(flown.notDrawnWindows, over?.notDrawnWindows, by, MovedWindow);
             notDrawnWindows.RemoveRange(flown.flownNotDrawn, notDrawnWindows.Count - flown.flownNotDrawn);
             var sections = new List<TrackSection>(flown.trackSections.Count);
@@ -422,7 +430,7 @@ namespace Parsek
 
             points = newPoints;
             trackSections = newSections;
-            partEvents = payload.PartEvents ?? partEvents;
+            partEvents = flownEvents = payload.PartEvents ?? partEvents;
             ghostVisualSnapshot = payload.GhostVisualSnapshot;
             missingParts = payload.MissingParts ?? missingParts;
             orbitSegments = UnrecordedCoastBridge.MergeForPlayback(recorded, coast.Bridges);
@@ -445,7 +453,10 @@ namespace Parsek
                 endUT = Math.Max(endUT, payloadEndUT);
             }
             if (header.LeftoverUntilUT.HasValue && endUT > flightEndUT)
+            {
                 AddLeftover(bodies);
+                AddLosses();
+            }
             else if (header.GoesOnUT > flightEndUT)
                 GetThroughThePause(header.GoesOnUT.Value, bodies);
 
@@ -481,6 +492,17 @@ namespace Parsek
             standsOnTheGround = isThere;
             if (!isThere)
                 notDrawnWindows.Add(new RivalUtWindow { StartUT = flightEndUT, EndUT = endUT });
+        }
+
+        // They are gone from the date on, with no explosion: nothing says how the ship that hit it came.
+        private void AddLosses()
+        {
+            if (header.LeftoverLost == null)
+                return;
+            partEvents = new List<PartEvent>(flownEvents);
+            foreach (StandingLoss loss in header.LeftoverLost)
+                partEvents.AddRange(loss.Parts.ConvertAll(pid => new PartEvent
+                    { ut = Math.Max(loss.UT, flightEndUT), partPersistentId = pid, eventType = PartEventType.InventoryPartRemoved, partName = "" }));
         }
 
         // From the last sample on, with the attitude it had there.
@@ -581,7 +603,7 @@ namespace Parsek
         public double EndUT => endUT;
         public int RecordingFormatVersion => header.RecordingFormatVersion;
         public string VesselName => header.VesselName;
-        public TerminalState? TerminalStateValue => header.TerminalStateValue;
+        public TerminalState? TerminalStateValue => copyOf == null && header.CaughtUT.HasValue ? null : header.TerminalStateValue;
         // Read from the rival's tree file, not defaulted: a fixed false would blow up a chuted
         // stage that landed quietly. Meaningless without a Destroyed ending, as on a Recording.
         public bool QuietDestroyedEnd =>
