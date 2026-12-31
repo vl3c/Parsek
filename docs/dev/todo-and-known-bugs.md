@@ -2829,7 +2829,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ~~SEVERAL-MOON-STATIONS-DOCKED-WAIT~~: a flight that docked with tilted stations round several moons of another planet seldom met them all [FILED 2026-12-25; FIXED 2026-12-30, lanes FFL-45 (route) and FFL-180 (loop) not flown yet; loops and supply routes; OPEN: the limits below, small]
+## ~~SEVERAL-MOON-STATIONS-DOCKED-WAIT~~: a flight that docked with tilted stations round several moons of another planet seldom met them all [FILED 2026-12-25; FIXED 2026-12-30, lanes FFL-45 (route) and FFL-180 (loop) green; loops and supply routes; OPEN: the limits below, small]
 
 A flight from Kerbin that docks with stations round Laythe, Vall and Tylo, each tilted by 3 degrees, met all three on 1 of 8 launches, because all of them had to be in place at one moment. Now the ship arrives when the first is, and waits docked at each station for whole laps until the next moon and its station can be flown to (owner, 2026-12-20 14:43): 24 of 24, also at 20, 60 and 90 degrees, round Tylo, Bop and Pol, with four stations, and from a station round Kerbin. The shortest wait there is gets flown, with 3 to 7 ships under way (16 at 60 degrees). The rule with its numbers: `route-and-loop-rules.md` section 11; how it works: `parsek-missions-design.md` 7.5. Tests: `StationsAtFarMoonsTests`.
 

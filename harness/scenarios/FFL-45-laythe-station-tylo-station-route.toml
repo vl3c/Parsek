@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE TO A STATION ROUND LAYTHE AND ONE ROUND TYLO DOCKS WITH BOTH AT EVERY WINDOW: IT WAITS DOCKED AT THE FIRST.
 # AUTHORED 2026-12-25, LIVE-PROVEN the same day (2026-12-25_1542 at 1cb38f1f65, 399 s) with the second launch left out.
-# RE-TIMED 2026-12-31 (todo SEVERAL-MOON-STATIONS-DOCKED-WAIT), NOT FLOWN SINCE.
+# RE-TIMED 2026-12-31 (todo SEVERAL-MOON-STATIONS-DOCKED-WAIT), FLOWN GREEN the same day (2026-12-31_0337 at 6ab54d34, 383 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 11; docs/dev/supply-routes-index.md, 5.4): the ship leaves at the window,
 # docks with the first station and waits docked until the next moon and its station are where the way there meets them.
