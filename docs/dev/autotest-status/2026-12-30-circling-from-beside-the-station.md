@@ -11,7 +11,8 @@ with the station it leaves and no longer circles there. 9 of 44 made-up routes f
 LSD-24 (`2026-12-31_0223`) and LSD-25 (`2026-12-31_0229`) flew once more, green, for the same change: their map marker of the leaving ship was made 10.9 km to the side and put right 0.1 s later.
 LSD-7 (`2026-12-31_0234`) and LSD-11 (`2026-12-31_0236`), whose ships leave a station too, are green as well.
 
-FFL-97 (`2026-12-31_0202`, 930 s) is green with the probes that leave their ship as flown (todo LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN).
+FFL-97 (`2026-12-31_0202`, 930 s) is green with the probes that leave their ship as flown (todo LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN), and
+once more (`2026-12-31_0355`, 917 s) with the carrier that stays behind (todo LOOP-SHIP-LEFT-ON-THE-WAY-STAYS-INSIDE).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

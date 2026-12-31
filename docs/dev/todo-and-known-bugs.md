@@ -2245,13 +2245,14 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~LOOP-SHIP-LEFT-ON-THE-WAY-STAYS-INSIDE: the empty ship the last looped probe leaves round the Sun stays inside it, and jumps later~~ [FOUND 2026-12-31 by the career loop sweep, computed, not seen in the game; FIXED 2026-12-31]
+## ~~LOOP-SHIP-LEFT-ON-THE-WAY-STAYS-INSIDE: the empty ship the last looped probe leaves round the Sun stays inside it, and jumps later~~ [FOUND 2026-12-31 by the career loop sweep, computed, not seen in the game; FIXED 2026-12-31, lane FFL-97 green (`2026-12-31_0355`)]
 
 - Mission 51, fourth separation, and its made-up copy `carrier-four-probes-jool-moons`: a launch is timed for the last probe, and the carrier it leaves was drawn on along the probe's own aimed arc, 0.0 m from it for weeks. Recorded they are 61 m apart after a minute and 608 m after ten.
 - It kept the clock of that moment too. Where the launch leaves laps of the way to Jool out, 100 days later, the carrier jumped by some 7 million km.
 - Fix, drawing alone: `MissionTour.ReadLeft` reads how the two parted, `TourParting.StayBehind` draws the carrier moving away with that and then on one orbit, on the launch's clock up to the next planet. No launch, cut or wait moves.
 - Tests: `ShipsThatPartTests.TheShipLeftByTheOneOfTheLaunch_StaysBehindAsFlown`, `..._IsPushedBackAsRecorded`.
 - Where the launch leaves out the time they part, both begin beside each other where it goes on. A big burn the launch keeps is not taken from the carrier (review).
+- Checked on mission 51 at 26bb2130: the two are drawn 1.22 m apart at the split in all three launches, recorded 1.23 m (0.00 before).
 - Tests for these: `TheShipLeftInTheLapsALaunchLeavesOut_...`, `TheShipLeftBeforeABigBurnInTwoParts_KeepsItsOrbit`.
 - Left: past the next planet the clock of the last arc before it is kept, so a wait or a cut there still moves the carrier, far from the probe by then. A launch that leaves out everything from the split to that planet still jumps the carrier, by some 3 million km.
 

@@ -260,7 +260,7 @@ namespace Parsek.Reaim
             foreach (OrbitSegment s in arcs)
                 if (s.bodyName == plan.Root && s.endUT > partsUT && s.startUT < nextUT)
                     on.Add(s);
-            on.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            on.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             // A launch that leaves out the time they part shows both first where it goes on, on another arc and by another clock.
             double from = partsUT;
             if (on.Count > 0 && on[0].startUT > partsUT && on[0].startUT < until && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(on[0], plan.RootMu, out TwoBodyOrbit goesOn))
