@@ -23894,7 +23894,7 @@ class WildBlueLanesShapeTests(unittest.TestCase):
         self.assertEqual({"Mk33*,*Decal,wbiMiniFlag"},
                          {s["args"]["filter"] for s in spec["driver"]["steps"]
                           if s["cmd"] == hlib.PARTPARITY_VERB and s["args"]["op"] == "run"})
-        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        self.assertTrue(partparity.gating_armed(spec["expectations"]))
 
     def test_the_dish_lines_match_their_pins(self):
         required = load_spec(self.DISHES)["expectations"]["logContracts"]["required"]

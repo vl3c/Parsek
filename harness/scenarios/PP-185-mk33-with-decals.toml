@@ -13,16 +13,16 @@ tier = "operator"
 # SIZING. About 30 parts at 1 to 2 s a case; the second run step is slack and answers at once. If it answers
 # `done=false` the run reads INVALID(parity-incomplete): add a run step, never a longer one.
 #
-# GATES. The instrument gates and the cells gate. The part verdicts are REPORT-ONLY: there is no baseline, and a
-# difference is a finding to file in docs/dev/todo-and-known-bugs.md.
+# GATES. The instrument gates, the cells and the read list gate (harness/partparity/read-modded-wildblue.json: no
+# case fails). The crane warns by a few pixels: the real trolley of its servo settles, the ghost's does not.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-152's host and steps on the parts the mod
 # changes. (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the
 # measurement. (4)/(5) No burns, no coasts. (6) No retry, whose `op=reset` would clear the files. (7) Recording
 # count pinned at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
 #
-# NOT FLOWN YET (authored 2026-12-31).
-description = "NOT FLOWN YET (todo WILD-BLUE-LOOKS-ON-REPLAYS): Mk-33 with the mod Decals on modded-wildblue in LKO: its parts and the mod's decals stowed beside their Parsek ghosts, then the two WildBlueDecals cells: every tile set and decal draws what the real part draws."
+# FLOWN: 2026-12-31_1626 PASS attempt 1, 139 s, 34e49766cc: 61 of 62 cases pass, 1 warn (the crane). Armed after it.
+description = "LIVE-PROVEN 2026-12-31 (todo WILD-BLUE-LOOKS-ON-REPLAYS): Mk-33 with the mod Decals on modded-wildblue in LKO: its parts and the mod's decals stowed beside their Parsek ghosts, then the two WildBlueDecals cells: every tile set and decal draws what the real part draws."
 instanceProfile = "modded-wildblue"
 tags = ["ingame-batch", "part-parity", "ghost-visual", "wild-blue", "modded-wildblue", "PP-185"]
 
@@ -65,8 +65,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# The read list of the flight that was looked at. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

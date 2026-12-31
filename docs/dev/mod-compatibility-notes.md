@@ -222,7 +222,7 @@ Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their publ
 - A lamp's colour or brightness that changes in flight is not recorded; the replay keeps the one at the start of the recording. An older recording has no events of these modules and shows the part as it was at its start.
 - Known gaps: the pictures on logo panels are the default ones; the lamps of Pathfinder's sample arm (`WBILightController`) are not followed; a decal's picture changed in flight is not recorded. DockRotate would be a job of its own.
 
-**Status:** xUnit-proven (`WildBlueLookTests`, over stand-in modules). PP-152 (every part in every skin), PP-153 (the deployed states and the in-game cells `WildBlueParts`, 4, FLIGHT), PP-154 (Mk-33 alone) and PP-155 (the renamed drills) flew green on 2026-12-29. Dishes and Decals (2026-12-31): xUnit-proven (`TrackingDishTests`, `WildBlueMotionTests`), lanes PP-186 and PP-185 not flown yet.
+**Status:** xUnit-proven (`WildBlueLookTests`, over stand-in modules). PP-152 (every part in every skin), PP-153 (the deployed states and the in-game cells `WildBlueParts`, 4, FLIGHT), PP-154 (Mk-33 alone) and PP-155 (the renamed drills) flew green on 2026-12-29. Dishes and Decals (2026-12-31): xUnit-proven (`TrackingDishTests`, `WildBlueMotionTests`), lanes PP-186 and PP-185 flown green the same day.
 
 ## Buffalo 2, DSEV and Airships (read on 2026-12-28)
 
