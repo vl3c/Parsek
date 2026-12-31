@@ -175,6 +175,28 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(stations > 0.0, said.Any(r => Number(r, "beside") > 0.0));
         }
 
+        // catches: a run that only replays the flight whose expectations do not say which recordings are one ship. The comparison then
+        // takes each recording for a ship of its own, and calls the one that hands over to the next missing.
+        [Theory]
+        [InlineData(MunLanding, 1)]
+        [InlineData(Docks, 2)]
+        public void AReplayAlone_NamesTheShipsOfTheFlight_AsALoopDoes(string fixture, int recordings)
+        {
+            List<Dictionary<string, object>> Ships(List<Dictionary<string, object>> said) => said.Where(r => Text(r, "kind") == "ship").OrderBy(r => Text(r, "ship"), StringComparer.Ordinal).ToList();
+            List<Dictionary<string, object>> looped = Ships(Both(fixture).Said);
+            LoopFlight.ResetProduct();
+            List<Dictionary<string, object>> alone = Both(fixture, rows =>
+            {
+                int loop = rows.FindLastIndex(r => Text(r, "k") == "meta");
+                rows.RemoveRange(loop, rows.Count - loop);
+            }).Said;
+            Assert.Equal("replay", Text(Assert.Single(alone, r => Text(r, "k") == "flight"), "mode"));
+            string Of(Dictionary<string, object> r) => Text(r, "shipName") + " " + r["droppedStage"] + " " + r["kerbal"] + " " + Number(r, "recordedFrom") + " " + Number(r, "recordedTo") + " "
+                + ((System.Collections.IEnumerable)r["recordings"]).Cast<object>().Count();
+            Assert.Equal(looped.Select(Of).OrderBy(s => s, StringComparer.Ordinal), Ships(alone).Select(Of).OrderBy(s => s, StringComparer.Ordinal));
+            Assert.Contains(looped, r => ((System.Collections.IEnumerable)r["recordings"]).Cast<object>().Count() >= recordings);
+        }
+
         // catches: a place expected on the bare orbit, the way of the ship's centre of mass, where the game draws the ghost at the place
         // of its root part (OrbitPointJoin): metres off on every coast of a ship that is longer on one side of its root.
         [Theory]

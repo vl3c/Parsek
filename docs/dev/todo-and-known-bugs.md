@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~SUN-LEG-DRAWN-757M-ASIDE: on some coasts round the Sun a replayed ship is drawn up to 757 m beside its orbit~~ [FOUND 2026-12-31 by the position comparison on mission 48 of the career loops; replays and recorder, low, too small to see; FIXED 2026-12-31, unit tests; mission 48 is to be compared again]
+## ~~SUN-LEG-DRAWN-757M-ASIDE: on some coasts round the Sun a replayed ship is drawn up to 757 m beside its orbit~~ [FOUND 2026-12-31 by the position comparison on mission 48 of the career loops; replays and recorder, low, too small to see; FIXED 2026-12-31, unit tests; mission 48 compared again clean, run `2026-12-31_1732_CLG-LOCAL-48-short`]
 
 - Found: both Sun legs of a Mission Rewatch, 1216 samples, 5 m allowed. Height and latitude were exact, the longitude was too large by 1.17e-8 of itself on every sample: nothing at 0 degrees, 0.0000021 degrees at 180. The loop launches of the same mission and seven other missions were clean.
 - Cause: stock `CelestialBody.GetLatitude` and `GetLongitude` multiply by `57.295780181884766`, the float nearest to 180/pi (decompiled, 1.12.5); `GetLatLonAlt` multiplies by the double. An orbit piece of a recording that also holds a recorded point is drawn by way of latitude and longitude (`TryComputeCheckpointOrbitPoint`), so its ghost moved by that much. A piece without a point is drawn straight from its orbit, which is why only this mission showed it.
@@ -29,7 +29,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: every place that is recorded, drawn, kept for later or spawned at is read with `GetLatLonAlt`. Reads of the height of the ground and log lines stay as they were (2 cm on Kerbin's surface).
 - Old recordings are not changed. Their points stay up to 757 m aside at Duna's distance and the orbit is joined to them (`OrbitPointJoin`), so nothing jumps.
 - The comparison keeps its 5 m: it was right.
+- Flown again with the fix: at most 0.36 m off on both Sun legs in 3264 samples, and nothing new anywhere else.
 - Tests: `FarPlaceReadTests` (the place on such a piece, 223 m off before; a gate on the two functions).
+
+## ~~COMPARISON-OF-A-LONE-REWATCH-BLAMES-A-TAKE-OVER: after a run that only rewatched a flight, the position comparison calls a ship missing where its next recording takes over~~ [FOUND 2026-12-31 on run `2026-12-31_1732_CLG-LOCAL-48-short`; test tooling, low; FIXED 2026-12-31, unit test]
+
+- Which recordings are one ship was written for a loop or a route only (`LoopCheckReport`). With no loop in the samples the comparison took each recording for a ship of its own and answered `fault`, "no ghost" for 2.1 s at a take-over. With the ship list of an earlier run of the same mission it found none.
+- Fix: the expectations of a flight that was only replayed name its ships too (`LoopCheck.ShipsOf`, written by `GhostExpectations`). Test: `AReplayAlone_NamesTheShipsOfTheFlight_AsALoopDoes`.
 
 ## ~~JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING: a time jump in the first seconds of a miner that has just become real gives it no ore for the skipped time~~ [FOUND 2026-12-31 by lane MINE-9, run `2026-12-31_1558`, on PR 4205, which did not cause it; time jumps, low; FIXED 2026-12-31, proven by MINE-9 `2026-12-31_1654`]
 
