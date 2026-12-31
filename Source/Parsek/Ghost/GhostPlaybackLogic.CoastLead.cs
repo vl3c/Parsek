@@ -168,7 +168,7 @@ namespace Parsek
             => leadSeconds != 0.0
                 && (unit.DrawsEachLaunch ? FliesAnArcAt(unit, currentUT, traj, loopUT)
                     : StandsForSecondWait(unit, loopUT)
-                    ? traj.RecordingId == unit.ArrivalTurnSource.SecondWait.ShipId
+                    ? traj.RecordingId == unit.ArrivalTurnSource.SecondWait.StandingAt(loopUT).ShipId
                     : StandsForAimedArrival(unit, loopUT)
                     ? traj.RecordingId == unit.ShipThatFliesOnAt(loopUT)
                     : TryFindFlownOrbitAt(traj, loopUT, out _, unit.Launches.AimsItsCoasts) || unit.MoonLaunch?.Climb?.PutsOnTheStayOrbit(traj, loopUT) == true)
@@ -256,10 +256,7 @@ namespace Parsek
                 || TryGetHoldFlownOnIn(unit, unit.OrbitWaitUT, segment, currentUT, recordingId, out arrival))
                 return WidenBoundsByHolds(
                     new[] { arrival }, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
-            if (recordingId != null && recordingId == unit.ArrivalTurnSource?.SecondWait?.ShipId
-                && unit.ArrivalTurnSource.SecondWait.StandUT <= segment.endUT
-                && unit.ArrivalTurnSource.SecondWait.StandUT >= segment.startUT
-                && TryGetSecondWait(unit, currentUT, out LoopInsert docked))
+            if (TryGetSecondWait(unit, currentUT, segment, recordingId, out LoopInsert docked))
                 return WidenBoundsByHolds(
                     new[] { docked }, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
             if (TryGetClimbBounds(unit, segment, currentUT, loopUT, ref startUT, ref endUT))

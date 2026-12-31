@@ -461,13 +461,13 @@ namespace Parsek.Tests
         {
             RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { ShipHold(200, mark: "old") }, "test");
             Assert.True(RewindVesselHold.KeepShipTakenFromTheWorld(
-                ShipHold(900).Entry, "Relay", ShipCopy("new"), 300, "test"));
+                ShipHold(900).Entry, "Relay", ShipCopy("new"), 300, "test", VesselSpawner.SeatWhoFlewInAHold));
             Assert.Equal("new", Assert.Single(RewindVesselHold.Holds).Snapshot.GetValue("mark"));
             Assert.False(RewindVesselHold.KeepShipTakenFromTheWorld(
-                ShipHold(900).Entry, "Relay", ShipCopy("newer"), 400, "test"));
+                ShipHold(900).Entry, "Relay", ShipCopy("newer"), 400, "test", VesselSpawner.SeatWhoFlewInAHold));
             Assert.Equal("new", Assert.Single(RewindVesselHold.Holds).Snapshot.GetValue("mark"));
             Assert.False(RewindVesselHold.KeepShipTakenFromTheWorld(
-                ShipHold(900, pid: 5u).Entry, "Relay", ShipCopy(), 900, "test"));
+                ShipHold(900, pid: 5u).Entry, "Relay", ShipCopy(), 900, "test", VesselSpawner.SeatWhoFlewInAHold));
             Assert.Single(RewindVesselHold.Holds);
         }
 

@@ -433,6 +433,10 @@ namespace Parsek
                 EffectiveState.ComputeELS(), rewindUT, retired, out lossesSkipped,
                 RecordingStore.FindRecordingById);
             changeClaims.AddRange(lossClaims);
+            int rescueClaims, damageClaims;
+            changeClaims.AddRange(CollectPutBackClaims(
+                ParsekScenario.ReadVesselCrews(flightState.protoVessels), EffectiveState.ComputeELS(), rewindUT,
+                retired, RecordingStore.FindRecordingById, out rescueClaims, out damageClaims));
             int spaceObjectClaims = ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(
                 changeClaims, ParsekScenario.CollectSpaceObjectGuids(flightState.protoVessels));
             int partWitnessRefused;
@@ -471,7 +475,29 @@ namespace Parsek
                 $"partWitnessClaims={partWitnessClaims.ToString(ic)} " +
                 $"partWitnessRefused={partWitnessRefused.ToString(ic)} " +
                 $"lossClaims={lossClaims.Count.ToString(ic)} lossesSkipped={lossesSkipped.ToString(ic)} " +
+                $"rescueClaims={rescueClaims.ToString(ic)} damageClaims={damageClaims.ToString(ic)} " +
                 $"savedOnMarker={(marker != null)}");
+        }
+
+        /// <summary>
+        /// Pure: the uses a kept flight makes of a ship it does not take along: it picks a kerbal up out
+        /// of it, or breaks parts off it. The ship is held until then, and its hold puts it back
+        /// (<see cref="RewindVesselHold.ReleaseDueRescuePods"/>), during the attempt or after it. A
+        /// pickup or a hit by a flight <paramref name="retired"/> names (the replaced one) is no use: the
+        /// attempt can do it again or not, on the real ship.
+        /// </summary>
+        internal static List<ReFlyInvokeHold.ChangeClaim> CollectPutBackClaims(
+            IReadOnlyList<(uint pid, string guid, IList<string> crew)> world,
+            IReadOnlyList<GameAction> ledgerActions, double rewindUT, Func<string, bool> retired,
+            Func<string, Recording> recordingOf, out int rescues, out int hits)
+        {
+            List<ReFlyInvokeHold.ChangeClaim> claims = ParsekScenario.CollectRescueClaimsForWorld(
+                world, ledgerActions, rewindUT, id => !retired(id), out _);
+            rescues = claims.Count;
+            claims.AddRange(ReFlyInvokeHold.CollectDamageClaims(
+                ledgerActions, rewindUT, retired, out _, recordingOf));
+            hits = claims.Count - rescues;
+            return claims;
         }
 
         /// <summary>Pure: the pids the invoke hold never takes (the re-flown vessel, the stripped vessels).</summary>

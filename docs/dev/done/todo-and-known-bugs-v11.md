@@ -19819,6 +19819,9 @@ headless fix above.
 
 ## ~~V23M-FORWARD-JUMP-PACKS-LANDED-WHEELS: does the loop forward jump pack a landed wheeled vessel in a state stock never packs it in?~~ [FILED 2026-09-22 off UNITY-PARSEK-FRAME-CALLER-SHAPE. CLOSED 2026-11-07 (owner ruling: fix or close): the jump packs through the same stock entry point stock's own rails warp uses, and the throw is stock wheel noise]
 
+**Corrected 2026-12-31:** the closing below was wrong. The jump packs and unpacks in one frame, which stock
+never does, and that breaks the wheels: JUMP-BREAKS-ROVER-WHEELS in `todo-and-known-bugs.md`, fixed there.
+
 **Closed 2026-11-07 (branch `cleanup-2`, decompile reading, no code change).** Decompiled KSP
 1.12.5 `Assembly-CSharp` (ilspycmd): `OrbitPhysicsManager` packs the ACTIVE vessel, landed or
 not, with `activeVessel.GoOnRails()` whenever rails warp engages, and every other loaded vessel

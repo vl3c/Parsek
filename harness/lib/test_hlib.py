@@ -4382,6 +4382,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # for a save without the lane's recording, so the tally is pinned whole.
         "H81-jump-alarm-orbit":      ("JumpAlarmOrbit", 1, "FLIGHT"),
         "H82-jump-alarm-landed":     ("JumpAlarmLanded", 1, "FLIGHT"),
+        # A time jump with a rover in focus leaves its wheels whole. Green 2026-12-31.
+        "H91-jump-with-a-parked-rover": ("JumpWheels", 1, "FLIGHT"),
         "H83-jump-alarm-tracking-station": ("JumpAlarmTrackingStation", 1, "TRACKSTATION"),
         "H84-jump-alarm-space-center": ("JumpAlarmSpaceCenter", 1, "SPACECENTER"),
         # The ships a jump without a question will lose (design 14.6). Authored 2026-12-30, never
@@ -5408,8 +5410,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # cell below cannot catch either, because it compares two sets that shrink
         # together. Same shape as CommittedBatchTallySourceSyncTests's
         # test_the_source_tree_is_actually_readable.
-        self.assertEqual(57, len(self.GROUP),
-                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H90 group is 57 "
+        self.assertEqual(58, len(self.GROUP),
+                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H91 group is 58 "
                          "specs; if it genuinely changed size, update this floor AND the "
                          "counts in docs/dev/autotest-ingame-category-inventory.md and "
                          "docs/dev/autotest-status.md in the same commit")
@@ -7359,6 +7361,7 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # reads where the flown ship stands.
         "JumpAlarmOrbit": "orbiting",
         "JumpAlarmLanded": "loaded-vessel",
+        "JumpWheels": "loaded-vessel",
         "JumpLossSpawnControl": "loaded-vessel",
     }
 

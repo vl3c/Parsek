@@ -7057,6 +7057,7 @@ PLACEBESIDE_REASONS: Tuple[str, ...] = (
     "placebeside-distance-arg-invalid", "placebeside-no-active-vessel",
     "placebeside-target-not-found", "placebeside-target-ambiguous",
     "placebeside-target-is-active", "placebeside-target-not-in-flight",
+    "placebeside-still-packed-on-the-ground",
 )
 
 
@@ -18230,6 +18231,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "placebeside-target-ambiguous": "driver-gate",
     "placebeside-target-is-active": "driver-gate",
     "placebeside-target-not-in-flight": "driver-gate",
+    "placebeside-still-packed-on-the-ground": "driver-gate",
     # CleanVessel: a malformed arg is the SPEC's fault; a vessel the world does not hold
     # (or holds as another launch, a ghost, the drone, the active or a loaded vessel, or
     # away from the home world) is a live state the clean would not act in

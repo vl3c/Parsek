@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Parsek.Reaim;
 
 namespace Parsek
@@ -311,6 +312,7 @@ namespace Parsek
             OrbitArrivalTurn.LandingRiderOutcome outcome, ref ReaimMissionPlan plan, out ClockOfTheTurn clock)
         {
             MoonsArrivalAim aimed = null;
+            LaunchPlanRequest asked = request;
             SpeedLimits limits = request.Limits;
             OrbitArrivalTurn.LandingEligibilityInputs at = unit;
             StationsAtMoons stations = request.StationsAtMoons;
@@ -349,7 +351,9 @@ namespace Parsek
                         stations?.Stops, sendsEveryShip, out why);
                     if (aimed == null)
                         return why;
-                    if (sendsEveryShip || aimed.FindsAllStationsWithin(LongestSearchSeconds, windowSeconds))
+                    if (DecideDockedWaits(asked, at, aimed, trip, pieces, bodies, windowSeconds, out bool waitsDocked) is string again)
+                        return again;
+                    if (waitsDocked || sendsEveryShip || aimed.FindsAllStationsWithin(LongestSearchSeconds, windowSeconds))
                         return null;
                     stations.AreNeverTogether = true;
                     return "stations-never-in-place-together";
@@ -365,6 +369,10 @@ namespace Parsek
                 clock.WaitSecondsOf = aimed.WaitSeconds;
                 plan.MoonStations = MetAtTheMoons(request, aimed);
                 plan.SkipsMissedStations = !sendsEveryShip && plan.MoonStations != null;
+                // A stay recorded in samples alone holds no orbit to turn until the station's is put there.
+                foreach (MoonsArrivalAim.Stay stay in aimed.DockedStays ?? Array.Empty<MoonsArrivalAim.Stay>())
+                    if (stay.StayOrbit != null && !outcome.TurnedCompanions.Exists(r => r.RecordingId == stay.RecordingId))
+                        outcome.TurnedCompanions.Add(committed.First(r => r?.RecordingId == stay.RecordingId));
             }
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim", "MissionLoopUnit: " + (decline == null

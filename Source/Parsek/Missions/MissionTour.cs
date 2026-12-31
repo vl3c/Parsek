@@ -321,6 +321,9 @@ namespace Parsek
                 DigestWithoutStations = DigestOf(plan, orbits, ground, moons, line, spanStartUT, spanEndUT),
                 drawn = drawn, placesOf = index => places(new List<Leg> { new Leg { Index = index, FromUT = double.NegativeInfinity, UntilUT = double.PositiveInfinity } }),
             };
+            foreach (Leg left in line)
+                if (!double.IsPositiveInfinity(left.UntilUT) && plan.PieceAt(left.UntilUT) < 0)
+                    tour.ReadLeft(left, committed, partsWith ?? rotations);
             foreach (TourArc arc in plan.Arcs)
                 tour.StandsBetweenFlights |= arc.Stay != null && unrecorded.Exists(gap => arc.Stay.FromUT <= gap.StartUT && arc.Stay.UntilUT >= gap.EndUT);
             for (int i = 0; stations != null && i < stations.Count; i++)
@@ -389,6 +392,30 @@ namespace Parsek
             }
             return true;
         }
+
+        // How a ship that goes nowhere moved away from the one of the tour, which left it between two planets. The one of the tour burns, if
+        // any does, so it is read against the orbit of the other one.
+        private void ReadLeft(Leg left, IReadOnlyList<Recording> committed, Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations)
+        {
+            string root = Plan.Root;
+            double partsUT = left.UntilUT;
+            var own = new List<OrbitSegment>();
+            foreach (OrbitSegment s in Plan.Recorded)
+                if (s.endUT > partsUT + TrajectoryMath.EdgeHoleSeconds)
+                    own.Add(s);
+            Vector3d? Left(double ut) => ut <= committed[left.Index].EndUT && StationMeetingPointMath.TryShipAt(committed[left.Index], ut, rotations, out StationMeetingPoint at)
+                && at.BodyName == root ? at.Inertial : (Vector3d?)null;
+            if (own.Count > 0 && TourParting.DriftOf(TourParting.AlongWith(Plan.Recorded, root, partsUT, own[0]), own, root, Plan.RootMu, partsUT,
+                    ut => rotations == null ? null : PlaceAt(legs, committed, root, ut, rotations) - Left(ut)) is TourParting.Drift drift)
+                staysBehind[left.Id] = TourParting.OfTheOther(drift, partsUT);
+        }
+
+        private readonly Dictionary<string, TourParting.Drift> staysBehind = new Dictionary<string, TourParting.Drift>(StringComparer.Ordinal);
+
+        /// <summary>How recording <paramref name="recordingId"/> moves away from the ship of the tour, which leaves it between two planets. Null
+        /// for every other one.</summary>
+        internal TourParting.Drift? StaysBehind(string recordingId)
+            => recordingId != null && staysBehind.TryGetValue(recordingId, out TourParting.Drift drift) ? drift : (TourParting.Drift?)null;
 
         // Where the ship was by its samples, from the centre of the body.
         private static Vector3d? PlaceAt(List<Leg> line, IReadOnlyList<Recording> committed, string body, double ut, Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations)

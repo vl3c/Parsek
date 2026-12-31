@@ -105,7 +105,7 @@ namespace Parsek
             double span = unit.SpanEndUT - unit.SpanStartUT;
             if (!(span > 0.0) || launch < 0)
                 return double.NaN;
-            return LiveUTAtTarget(launch, span) + (unit.ArrivalTurnSource?.SecondWait?.Seconds(launch) ?? 0.0);
+            return LiveUTAtTarget(launch, span) + (unit.ArrivalTurnSource?.SecondWait?.AllSeconds(launch) ?? 0.0);
         }
 
         /// <summary>When launch <paramref name="launch"/> has played <paramref name="playedSeconds"/> of its span (cuts

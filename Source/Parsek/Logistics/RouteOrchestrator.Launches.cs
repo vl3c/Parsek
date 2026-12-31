@@ -258,7 +258,7 @@ namespace Parsek.Logistics
             {
                 HoldLaunch(run, new HeldLaunch { LaunchUT = launchUT, WaitSeconds = run.Unit.Launches.WaitSeconds(cycle), NotSent = true }, lastStayedHome);
                 ParsekLog.Info(Tag, $"LaunchCheck: route {ShortIdForLog(route)} loopCycle={cycle.ToString(IC)} not sent: " +
-                    (missesAStation ? "it would miss a station round one of the moons" : "the route pauses after a run on its way") +
+                    (missesAStation ? "it would miss a station round one of the moons, or a later one is there first" : "the route pauses after a run on its way") +
                     $" launchUT={launchUT.ToString("R", IC)} " +
                     $"at ut={currentUT.ToString("R", IC)}");
                 return;

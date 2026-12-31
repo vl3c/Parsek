@@ -40,3 +40,8 @@ Parsek.Tests.LoopRules.ForgedSaveTests.TheSave_ReadBack_PlaysAsTheFlightInMemory
 # 2026-12-26: one example flown one way (KSC, Nissee station and back, as a route). Two of its first six launches take about 3.5 s each to
 # search for, and the page shows all six, so it cannot be split. Three pins from 2026-12-24 went: 4 to 8 s each on their own.
 Parsek.Tests.LoopRules.SimulatorGameTests.TheSimulator_ShowsWhatTheGameDoes(part: 133)	15.76
+# 2026-12-31: one loop taken over from 1.0.6 whose ship is looked for after the load. The flight is read at once, then read again with the
+# search spread over frames, found, and built once more: four builds of the same tour in one order, about 2 s each, so it cannot be split.
+# On GitHub 11.5 s in the suite and 10.8 s on its own, 9.4 to 11.8 s on the cloud box; green or red by the machine since PR 4159.
+Parsek.Tests.LoopRules.ShipsThatPartTests.TheRunUnderWay_IsStillFinished_WhereItsLaunchesAreFoundAfterTheLoad(share: 0.34999999999999998)	11.8
+Parsek.Tests.LoopRules.ShipsThatPartTests.TheRunUnderWay_IsStillFinished_WhereItsLaunchesAreFoundAfterTheLoad(share: 0.59999999999999998)	11.5

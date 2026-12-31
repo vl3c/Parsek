@@ -315,6 +315,12 @@ namespace Parsek
                     $"{string.Join(", ", seated.ToArray())} (standIns={standIns})");
         }
 
+        /// <summary>The same for the copy of a live ship a hold keeps until its later flight.</summary>
+        internal static void SeatWhoFlewInAHold(ConfigNode copy)
+        {
+            KerbalsModule.SeatStandInsWhoFlew(copy, "hold of a ship taken from the world");
+        }
+
         internal static bool ShouldBlockSpawnForDeadCrewInSnapshot(
             ConfigNode snapshot,
             out List<string> snapshotCrew)

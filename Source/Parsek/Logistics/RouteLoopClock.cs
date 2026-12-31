@@ -392,6 +392,9 @@ namespace Parsek.Logistics
             for (int s = 0; s < ships.Clocks; s++)
             {
                 long next = ships.LaunchOf(s, Math.Max(0L, DockCycleIndexAt(ships[s], recordedDockUT, ut) + 1L));
+                // One that was not sent, for a later one is there before it, keeps nobody waiting.
+                while (ships.Flies(s, next) && ships.IsOvertaken(next) && ships[s].Launches.LaunchUT((next - ships.LaunchOf(s, 0L)) / ships.Count) <= ut)
+                    next += ships.Count;
                 if (ships.Flies(s, next))
                     ahead = Math.Min(ahead, next);
             }

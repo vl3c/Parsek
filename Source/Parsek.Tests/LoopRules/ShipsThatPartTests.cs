@@ -182,6 +182,150 @@ namespace Parsek.Tests.LoopRules
             Assert.DoesNotContain(report.Of("A6"), x => x.Verdict == CheckVerdict.Fault);
         }
 
+        // Samples on an orbit round the Sun, or so many metres farther out and moving on outwards.
+        private TrackSection Sampled(in OrbitSegment on, double aside, double faster)
+        {
+            var frames = new List<TrajectoryPoint>();
+            TrajectoryMath.BoundaryFrame.BodyRotation sun = ((IStationGeometrySource)world.Bodies).BodyRotationOf("Sun").Value;
+            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(on, sun.GravParameter, out TwoBodyOrbit way));
+            for (double ut = on.startUT; ut <= on.endUT; ut += 0.5)
+            {
+                way.GetStateAtUT(ut, out Vector3d p, out _);
+                Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(p + p.normalized * (aside + faster * (ut - on.startUT)), sun, ut, out double lat, out double lon, out double alt));
+                frames.Add(new TrajectoryPoint { ut = ut, latitude = lat, longitude = lon, altitude = alt, bodyName = "Sun", rotation = UnityEngine.Quaternion.identity });
+            }
+            return new TrackSection { referenceFrame = ReferenceFrame.Absolute, environment = SegmentEnvironment.ExoBallistic, startUT = on.startUT, endUT = on.endUT,
+                frames = frames, checkpoints = new List<OrbitSegment>() };
+        }
+
+        // catches: the empty carrier inside the last probe for weeks, for both are drawn on one arc, and then thrown on by millions of km where
+        // the launch leaves laps of the probe's way out: it was drawn on the clock from before that.
+        [Theory]
+        [InlineData("carrier-probe-vall")]
+        [InlineData(ProbesToJool.All)]
+        public void TheShipLeftByTheOneOfTheLaunch_StaysBehindAsFlown(string name)
+        {
+            const double Step = 50000.0;
+            ProbesToJool.Make(world, name).PutInStore();
+            LoopFlight f = LoopFlight.FromStore(world, "parts").Loop();
+            Recording first = f.Committed.First(r => r.VesselName == "Vall Probe"), carrier = f.Committed.Last(r => r.VesselName == f.Committed[0].VesselName);
+            double partsUT = first.StartUT, burnUT = first.EndUT, mu = world["Sun"].gravParameter;
+            OrbitSegment after = f.Committed.Where(r => r.VesselName == "Vall Probe").SelectMany(r => r.OrbitSegments).First(s => s.startUT >= burnUT);
+            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(after, mu, out TwoBodyOrbit flies));
+            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(carrier.OrbitSegments[0], mu, out TwoBodyOrbit stays));
+            int left = f.Committed.IndexOf(carrier), probe = f.Committed.IndexOf(first), on = f.Committed.FindIndex(r => r.VesselName == "Vall Probe" && r.StartUT >= burnUT);
+            var draws = new ReplayProbe(f);
+            foreach (LaunchTable.Launch launch in LaunchTable.First(f.Unit, 3))
+            {
+                ProbeGhost? Drawn(int member, double live)
+                {
+                    var now = new List<ProbeGhost>();
+                    draws.Member(member, live, now);
+                    return now.Where(g => g.Cycle == launch.Cycle && g.Placed).Cast<ProbeGhost?>().FirstOrDefault();
+                }
+                double parted = double.NaN;
+                for (double live = launch.UT; double.IsNaN(parted); live += 5000.0)
+                    if (Drawn(left, live) is ProbeGhost g && g.ReplayUT >= partsUT)
+                        parted = live - (g.ReplayUT - partsUT);
+                Assert.InRange((Drawn(left, parted + 600.0).Value.Pos - Drawn(probe, parted + 600.0).Value.Pos).magnitude, 0.0, 0.5);
+                foreach (double later in new[] { 2000.0, 5000.0 })
+                {
+                    flies.GetStateAtUT(partsUT + later, out Vector3d p, out _);
+                    stays.GetStateAtUT(partsUT + later, out Vector3d q, out _);
+                    double apart = (p - q).magnitude;
+                    Assert.InRange((Drawn(left, parted + later).Value.Pos - Drawn(on, parted + later).Value.Pos).magnitude, 0.9 * apart, 1.1 * apart);
+                }
+                // Nothing round the Sun out there is faster than this.
+                Vector3d was = Drawn(left, parted).Value.Pos;
+                for (double live = parted + Step; live < parted + 2e7; live += Step)
+                {
+                    Vector3d now = Drawn(left, live).Value.Pos;
+                    Assert.InRange((now - was).magnitude / Step, 0.0, 12500.0);
+                    was = now;
+                }
+            }
+        }
+
+        // catches: a carrier on the clock from before the laps a launch leaves out, when the probe left it in just those: it stood 10 million km
+        // off as both came on screen again, and jumped there at the next bend of the way.
+        [Theory]
+        [InlineData(190.2e6)]
+        [InlineData(205e6)]
+        public void TheShipLeftInTheLapsALaunchLeavesOut_StandsWithTheOtherWhenBothAreBack(double releaseUT)
+        {
+            const double Step = 50000.0;
+            ProbesToJool.LetGoOnTheWay(world, releaseUT, 1.0, (2000.0, 1.0)).PutInStore();
+            LoopFlight f = LoopFlight.FromStore(world, "parts").Loop();
+            int left = f.Committed.FindLastIndex(r => r.VesselName == "Carrier");
+            int[] probes = Enumerable.Range(0, f.Committed.Count).Where(i => f.Committed[i].VesselName == "Probe").ToArray();
+            var draws = new ReplayProbe(f);
+            foreach (LaunchTable.Launch launch in LaunchTable.First(f.Unit, 3))
+            {
+                ProbeGhost? Drawn(int member, double live)
+                {
+                    var now = new List<ProbeGhost>();
+                    draws.Member(member, live, now);
+                    return now.Where(g => g.Cycle == launch.Cycle && g.Placed).Cast<ProbeGhost?>().FirstOrDefault();
+                }
+                ProbeGhost? Probe(double live) => probes.Select(i => Drawn(i, live)).FirstOrDefault(g => g != null);
+                double seen = launch.UT;
+                while (Probe(seen) == null)
+                    seen += 5000.0;
+                Assert.True(Probe(seen).Value.ReplayUT > releaseUT + 1e6, "the launch shows them part");
+                Assert.InRange((Drawn(left, seen).Value.Pos - Probe(seen).Value.Pos).magnitude, 0.0, 20000.0);
+                Vector3d was = Drawn(left, seen).Value.Pos;
+                for (double live = seen + Step; live < seen + 1e7 && Drawn(left, live) is ProbeGhost now; live += Step)
+                {
+                    Assert.InRange((now.Pos - was).magnitude / Step, 0.0, 12500.0);
+                    was = now.Pos;
+                }
+            }
+        }
+
+        // catches: the first part of a big burn taken from the carrier for good, though the arc it is on until the burn has none of it.
+        [Fact]
+        public void TheShipLeftBeforeABigBurnInTwoParts_KeepsItsOrbit()
+        {
+            ProbesToJool.LetGoOnTheWay(world, 205e6, 0.93, (100.0, 0.8), (20000.0, 1.0)).PutInStore();
+            MissionTour tour = Read(out _);
+            Recording carrier = LoopFlight.FromStore(world, "parts").Committed.Last(r => r.VesselName == "Carrier");
+            Assert.Single(tour.Plan.FarBurns);
+            TourParting.Drift drift = tour.StaysBehind(carrier.RecordingId).Value;
+            Assert.True(drift.Later.Exists(burn => burn.Value.magnitude > 500.0));
+            var all = new TourLaunches(tour, tour.Plan.EndUT, 0.0);
+            while (all.Count < 2)
+                all.Step();
+            for (int i = 0; i < 2; i++)
+            {
+                OrbitSegment arc = all[i].Segments.Where(s => s.bodyName == "Sun" && s.startUT <= 205e6 && s.endUT > 205e6).OrderBy(s => s.startUT).First();
+                arc.endUT = 205e6 + 1e7;
+                var drawn = new List<OrbitSegment> { arc };
+                TourParting.StayBehind(tour.Plan, all[i].Segments, drift, 205e6, drawn);
+                Assert.True(drawn.Count > 1);
+                Assert.InRange(drawn.Last().eccentricity, arc.eccentricity - 0.002, arc.eccentricity + 0.002);
+                Assert.Equal(arc.endUT, drawn.Last().endUT, 1);
+            }
+        }
+
+        // The drift of the ship that is left, from the samples of the first seconds of both.
+        [Fact]
+        public void TheShipLeftByTheOneOfTheLaunch_IsPushedBackAsRecorded()
+        {
+            ForgedFlight made = ProbesToJool.Make(world, "carrier-probe-vall");
+            made.PutInStore();
+            Recording probe = made.Committed.First(r => r.VesselName == "Vall Probe"), carrier = made.Committed.Last(r => r.VesselName == made.Committed[0].VesselName);
+            OrbitSegment on = probe.OrbitSegments[0];
+            on.endUT = on.startUT + 5.0;
+            probe.TrackSections.Insert(0, Sampled(on, 2.0, 0.5));
+            carrier.TrackSections.Add(Sampled(on, 0.0, 0.0));
+            TrackSection beside = probe.TrackSections[1];
+            beside.startUT = on.endUT;
+            probe.TrackSections[1] = beside;
+            TourParting.Drift drift = Read(out _, ((IStationGeometrySource)world.Bodies).BodyRotationOf).StaysBehind(carrier.RecordingId).Value;
+            Assert.InRange((drift.Place - new Vector3d(-2.0, 0.0, 0.0)).magnitude, 0.0, 0.01);
+            Assert.InRange((drift.Speed - new Vector3d(-0.5, 0.0, 0.0)).magnitude, 0.0, 0.01);
+        }
+
         // catches: a probe that has its own orbit on record only from its first burn on and leaves with the speed after that burn at once. The
         // samples of its first seconds say how it left.
         [Fact]
@@ -191,25 +335,11 @@ namespace Parsek.Tests.LoopRules
             Recording probe = made.Committed.First(r => r.VesselName == "Probe");
             OrbitSegment first = probe.OrbitSegments[0];
             var rotations = (IStationGeometrySource)world.Bodies;
-            TrajectoryMath.BoundaryFrame.BodyRotation sun = rotations.BodyRotationOf("Sun").Value;
-            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(first, sun.GravParameter, out TwoBodyOrbit way));
             // The probe is two metres outside and moves away at half a metre a second.
-            TrackSection Sampled(double aside, double faster)
-            {
-                var frames = new List<TrajectoryPoint>();
-                for (double ut = first.startUT; ut <= first.endUT; ut += 0.5)
-                {
-                    way.GetStateAtUT(ut, out Vector3d p, out _);
-                    Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(p + p.normalized * (aside + faster * (ut - first.startUT)), sun, ut, out double lat, out double lon, out double alt));
-                    frames.Add(new TrajectoryPoint { ut = ut, latitude = lat, longitude = lon, altitude = alt, bodyName = "Sun", rotation = UnityEngine.Quaternion.identity });
-                }
-                return new TrackSection { referenceFrame = ReferenceFrame.Absolute, environment = SegmentEnvironment.ExoBallistic, startUT = first.startUT, endUT = first.endUT,
-                    frames = frames, checkpoints = new List<OrbitSegment>() };
-            }
             probe.OrbitSegments.RemoveAt(0);
-            probe.TrackSections[0] = Sampled(2.0, 0.5);
+            probe.TrackSections[0] = Sampled(first, 2.0, 0.5);
             foreach (Recording carrier in made.Committed.Where(r => r.VesselName == "Carrier"))
-                carrier.TrackSections.Add(Sampled(0.0, 0.0));
+                carrier.TrackSections.Add(Sampled(first, 0.0, 0.0));
             made.PutInStore();
             TourParting.Drift drift = Read(out _, rotations.BodyRotationOf).Parted.Single().Plan.LeavesWith.Value;
             Assert.InRange((drift.Place - new Vector3d(2.0, 0.0, 0.0)).magnitude, 0.0, 0.01);

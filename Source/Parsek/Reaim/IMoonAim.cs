@@ -26,6 +26,27 @@ namespace Parsek.Reaim
         bool MeetsStation(uint pid);
     }
 
+    /// <summary>An aim whose launches may wait docked at several stations, so that a later one can come to a station first.</summary>
+    internal interface IMoonDocksInOrder
+    {
+        /// <summary>The recorded instants of those docks; null for launches that do not wait so.</summary>
+        IReadOnlyList<double> DockUTsAfterWaits { get; }
+    }
+
+    /// <summary>Everything flown round the planet from <see cref="FromUT"/> on is turned so many degrees further than the
+    /// way in.</summary>
+    internal struct WayOn
+    {
+        public double FromUT, ExtraDegrees;
+    }
+
+    /// <summary>A window whose ship waits docked at several stations one after the other: its path is turned anew after each.</summary>
+    internal interface IMoonWaysOn
+    {
+        /// <summary>In the order flown; empty where nothing waits so.</summary>
+        IReadOnlyList<WayOn> WaysOn(double pathDeg);
+    }
+
     /// <summary>The same in one window. All angles are the turn of the path about the planet's axis, in degrees from
     /// the recorded flight.</summary>
     internal interface IMoonWindowAim

@@ -96,6 +96,44 @@ namespace Parsek.Tests
                 "the structural-split start must run ahead of the settle wait and the trigger evaluation");
         }
 
+        // ---- a time jump under the armed watch (todo JUMP-STARTS-A-RECORDING) ----
+
+        // catches: a jump that is over the settle wait at once, so the ship still settling after a
+        // load reads as moved; a pose taken in the frames that mix both clocks; one jump that keeps
+        // the watch waiting for good.
+        [Fact]
+        public void AJump_WaitsOutItsFrames_ThenTakesThePoseAgainOnce()
+        {
+            const int none = int.MinValue;
+            Assert.Equal(ParsekFlightPostSwitchAutoRecord.ClockJumpStep.None,
+                ParsekFlightPostSwitchAutoRecord.StepClockJump(true, none, none, jumpStillSettling: false));
+            Assert.Equal(ParsekFlightPostSwitchAutoRecord.ClockJumpStep.Wait,
+                ParsekFlightPostSwitchAutoRecord.StepClockJump(true, none, 400, jumpStillSettling: true));
+            Assert.Equal(ParsekFlightPostSwitchAutoRecord.ClockJumpStep.Wait,
+                ParsekFlightPostSwitchAutoRecord.StepClockJump(false, none, 400, jumpStillSettling: true));
+            Assert.Equal(ParsekFlightPostSwitchAutoRecord.ClockJumpStep.TakeAgain,
+                ParsekFlightPostSwitchAutoRecord.StepClockJump(true, none, 400, jumpStillSettling: false));
+            Assert.Equal(ParsekFlightPostSwitchAutoRecord.ClockJumpStep.None,
+                ParsekFlightPostSwitchAutoRecord.StepClockJump(true, 400, 400, jumpStillSettling: false));
+            Assert.Equal(ParsekFlightPostSwitchAutoRecord.ClockJumpStep.TakeAgain,
+                ParsekFlightPostSwitchAutoRecord.StepClockJump(true, 400, 900, jumpStillSettling: false));
+            Assert.Equal(ParsekFlightPostSwitchAutoRecord.ClockJumpStep.None,
+                ParsekFlightPostSwitchAutoRecord.StepClockJump(false, none, 400, jumpStillSettling: false));
+        }
+
+        [Fact]
+        public void WatchFrame_AsksAboutAJump_AfterASeparationAndBeforeTheSettleWait()
+        {
+            string body = MethodBody("ParsekFlightPostSwitchAutoRecord.cs", "void OnPostSwitchAutoRecordPhysicsFrame(Vessel v)");
+            int start = body.IndexOf("PostSwitchAutoRecordTrigger.StructuralSplit, currentUT)", StringComparison.Ordinal);
+            int jump = body.IndexOf("switch (StepClockJump(", StringComparison.Ordinal);
+            int baseline = body.IndexOf("if (!state.BaselineCaptured)", StringComparison.Ordinal);
+            int settle = body.IndexOf("currentUT < state.ComparisonsReadyUt", StringComparison.Ordinal);
+            Assert.True(start >= 0 && jump > start && baseline > jump && settle > baseline);
+            Assert.Contains("state.BaselineClockSetFrame = TimeJumpManager.LastClockSetFrame;",
+                MethodBody("ParsekFlightPostSwitchAutoRecord.cs", "void TakePostSwitchPose("));
+        }
+
         [Fact]
         public void GraftGuard_DoesNotRefuseAnUntrackedUncommittedVessel()
         {
