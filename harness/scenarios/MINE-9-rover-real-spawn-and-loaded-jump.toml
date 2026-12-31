@@ -24,9 +24,9 @@ tier = "nightly"
 #     time for a ship that is there, as stock time warp is (owner ruling 2026-12-29), so a few
 #     seconds of 1x after it stock has worked the 3670 s off: about 4.27 Ore, as this lane's first
 #     flight measured for a catch-up of the same length. A few seconds of live play alone make
-#     under 0.01. Until 2026-12-29 the lane proved the opposite rule here. The jump comes about a
-#     second after the spawn, when stock has the drills off for want of ground contact (todo
-#     JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING; run 2026-12-31_1558 lost the hour).
+#     under 0.01. Until 2026-12-29 the lane proved the opposite rule here. The jump comes right
+#     after the spawn, with the drills off, as stock leaves them now and then for want of ground
+#     contact (todo JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING; run 2026-12-31_1558 lost the hour).
 #   * THE SPAWN AFTER A JUMP: reload the rewound save and TimeJump straight past the
 #     recording's end with the ghost beside the watcher, so the miner does not exist during
 #     the jump and spawns after it, loaded. It must arrive with its end snapshot (owner ruling
@@ -82,11 +82,12 @@ steps = [
   { cmd = "MissionMark",         args = { label = "mine9-rsc-spawned-${c2.rec0spawned}-${c2.rec0spawnedPid}" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore,LiquidFuel,Oxidizer,MonoPropellant", expectSnapshot = "true", tolerance = "0.01" }, label = "rs", expect = "OK" },
   { cmd = "PartAction",          args = { button = "inspect", part = "MiniISRU", pid = "${c2.rec0spawnedPid}" }, expect = "OK" },
-  # THE LOADED JUMP: about an hour past the spawn, the miner loaded with its converters on. A second
-  # at 1x first: stock has the drills off by then (no ground contact yet), and Parsek's own restart
-  # comes only after 2 s off rails and landed. `restored=` in the `when=time jump` line says how many
-  # were off.
-  { cmd = "WarpToUT",            args = { ut = "1831", maxRate = "1" },                   expect = "OK", budget = 120 },
+  # THE LOADED JUMP: about an hour past the spawn, the miner loaded. Stock switches its drills off for
+  # want of ground contact in some flights and not in others (off within 0.2 s in 2026-12-31_1558, still
+  # on after 0.8 s in 2026-12-31_1635), so the lane presses Stop: the same flag, off for certain.
+  # okWhenOff takes the refusal when stock was first. Parsek's own restart comes later, after 2 s
+  # off rails and landed.
+  { cmd = "PartAction",          args = { button = "stopconverter", part = "MiniDrill", converter = "Surface Harvester", all = "true", pid = "${c2.rec0spawnedPid}" }, okWhenOff = true, expect = "OK" },
   { cmd = "TimeJump",            args = { ut = "5500" },                                  expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "mine9-after-loaded-jump" },            expect = "OK" },
   # A few seconds of 1x: stock works the jump off on the miner's next physics steps.
@@ -137,8 +138,8 @@ required = [
   # ISRU made of it since (0 Ore and 0.22 LiquidFuel before the jump).
   "Converter jump policy \\([^)]*\\): pre=18[0-9][0-9]\\.[0-9] post=55[0-9][0-9]\\.[0-9] working time for every ship here, ",
   "(?s)MISSIONMARK label=mine9-after-loaded-jump(?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources total vessels=1 (?:Ore=[1-9]|Ore=0\\.[0-9]+/[0-9.]+ LiquidFuel=(?:0\\.[5-9]|[1-9]))",
-  # The jump itself starts the drills that stock switched off while the miner waited for ground contact.
-  "Spawned harvester restore: vessel=Mining Rover RC pid=[0-9]+ restored=(?:4 alreadyOn=0|3 alreadyOn=1|2 alreadyOn=2|1 alreadyOn=3|0 alreadyOn=4) missing=0 when=time jump",
+  # The jump itself starts the drills that are off while the miner waits for ground contact.
+  "Spawned harvester restore: vessel=Mining Rover RC pid=[0-9]+ restored=4 alreadyOn=0 missing=0 when=time jump",
   # The miner spawned after the jump had the jumped span (5500 - 1829.9 = 3670 s) removed
   # from its converter clocks (ConverterJumpPolicy.ApplyToSpawnSnapshot), and its tanks match.
   "Converter jump policy \\(spawn\\): (?:RespawnVessel|SpawnAtPosition) vessel=Mining Rover RC modules=[1-9][0-9]* removed=36[67][0-9]\\.[0-9] ",
@@ -147,7 +148,7 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "partaction rejected",
+  "partaction rejected (?!reason=partaction-event-unavailable button=stopconverter )",
   "invokerewindtolaunch refused",
   "realspawn rejected",
   "Spawn RETIRED",
