@@ -995,6 +995,18 @@ trimmed to a mining start whose delivery is smaller than the flown one. Host of
 `MINE-17-launched-miner-mining-start-clamp`. Built and drift-gated by
 `harness/tools/build_miner_rover_pad.py` (`--check`) and `harness/lib/test_miner_rover_pad.py`.
 
+## miner-pad-neighbour (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from rover-crash-watched)
+
+`rover-crash-watched` for a miner that is LAUNCHED: no miner stands in the save, it comes from
+`Ships/VAB/Pad Miner.craft` (V's mining rover with every cargo tank empty and a Clamp-O-Tron Jr on
+its front). `Ore Depot` stands on the launch pad 1.5 m ahead of where that craft appears, ports
+facing, with `landedAt` empty (stock recovers what stands on a pad by that key when a craft is
+launched there). `Miner Watcher`, index 0 and active, stands on the start of the runway, 1.8 km off:
+loaded but packed as seen from the pad. The builder's header has the stock code behind each
+placement. Host of `MINE-20-launched-miner-looks-at-another-ship`. Built and drift-gated by
+`harness/tools/build_miner_pad_neighbour.py` (`--check`) and
+`harness/lib/test_miner_pad_neighbour.py`.
+
 ## miner-rover-watched (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from miner-rover-landed)
 
 `miner-rover-landed` with its index-1 `Observer Probe` swapped for `Miner Watcher`, a crewless

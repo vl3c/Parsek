@@ -1,0 +1,182 @@
+# =====================================================================================
+# MINE-20: A MINER LAUNCHED FROM THE EDITOR IS OFFERED AS A ROUTE ALTHOUGH THE PLAYER FLEW
+# ANOTHER SHIP IN BETWEEN (todo MINER-ROUTE-NOT-OFFERED).
+#
+# AUTHORED 2026-12-31, NEVER FLOWN.
+#
+# THE TWO FAULTS IT GUARDS, each enough to lose the route:
+#   (1) inside the flight scene a ship was launched in, the switch away saves its flight and the
+#       switch back did not continue it: the committed-tree restore stands back for a fresh
+#       rollout. One miner became several missions, and the one that docks had no launch.
+#   (2) a recorder that ends by a switch dropped its harvest windows and never completed its
+#       run manifest, so the ore aboard at the dock had no source.
+# Both need a REAL rollout (KSP starting the flight from the craft file), which no save with the
+# miner already standing in it gives; hence the editor road.
+#
+# THE HOST, `miner-pad-neighbour` (harness/tools/build_miner_pad_neighbour.py, whose header has
+# the stock code behind every placement): `Miner Watcher` on the start of the runway (active),
+# `Ore Depot` on the pad ahead of the spawn point, and the craft `Pad Miner`.
+#
+# THE STEPS.
+#   (a) The watcher gets a saved flight of its own, so the later switch to it is pre-switch
+#       Case C (a loaded target of another saved flight), which saves the miner's flight.
+#   (b) The miner is launched on the pad, recorded from PRELAUNCH, and mines for 20 minutes.
+#   (c) Switch To the watcher (1.8 km away, loaded). Ten minutes pass there: the miner is loaded
+#       and packed, so its drills work on without any recorder.
+#   (d) Switch To the miner. It must go on with its own mission: the tree of the live recording
+#       is the one the route is made of at the end.
+#   (e) MINE-5b's dock with the depot, the transfer, the undock, the commit.
+#   (f) RouteCommand create on that one mission: eligible, from the space center, with the ore
+#       from before the switch, from the time away and from after it.
+#
+# WHAT THE FIRST FLIGHT READS: the ports couple on the pad (the pose is computed, never seen);
+# a drill finds ore through the pad (the same biome, Shores, as MINE-17's place, and stock asks
+# for scenery only); whether the restore goes on in place or in a new segment (both accepted).
+#
+# FAST-LANE CHECKLIST: (1) no host: no lane launches a miner from the editor; (2) explicit-UT
+# waits only; (3) minimal dwells; (4-5) no burns; (6) a missed dock, an empty transfer and a
+# refused route are driver INVALIDs; (7-9) counts and tier after the first green flight.
+# Expected wall about 5 min.
+#
+# DRY-CHECKED: every new pattern against a line built from its C# format string
+# (harness/lib/test_miner_pad_neighbour.py).
+# =====================================================================================
+schema = 1
+id = "MINE-20-launched-miner-looks-at-another-ship"
+tier = "operator"
+description = "MINE-20: a mining rover is launched on the pad, mines, the player switches to another ship for ten minutes and back, then the rover docks with an ore depot, unloads and undocks. It stays one mission, its mining is on record, and the flight is offered as a supply route from the space center."
+instanceProfile = "stock-minimal"
+tags = ["mining", "logistics", "harvest", "route", "switch", "case-c", "editor-route", "dock", "pending-flight", "MINE-20"]
+
+[fixture]
+saveTemplate = "fixtures/saves/miner-pad-neighbour"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # (a) The watcher's own saved flight.
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",            args = { ut = "45", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine20-watcher-committed-${c0.count}" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                            expect = "OK", budget = 120 },
+  # (b) The launch.
+  { cmd = "GoToEditor",          args = { facility = "VAB", craft = "Pad Miner" },        expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",    label = "m",                                             expect = "OK", budget = 180 },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # The depot survived the launch (stock clears a pad of ships that carry its name).
+  { cmd = "ReadVesselResources", args = { pid = "3950359723", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "100", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "RecordingState",      label = "born",                                          expect = "OK" },
+  { cmd = "PartAction",          args = { button = "deploy", part = "MiniDrill", all = "true" },   expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "130", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "startconverter", part = "MiniDrill", converter = "Surface Harvester", all = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "145", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "1300", maxRate = "100" },                 expect = "OK", budget = 300 },
+  { cmd = "ReadVesselResources", args = { pid = "${m.pid}", resources = "Ore" }, label = "r1", expect = "OK" },
+  # (c) Away to the watcher; the miner's flight is saved.
+  { cmd = "MissionMark",         args = { label = "mine20-switch-away" },                 expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "3179797026" },                      expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "1312", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "1900", maxRate = "100" },                 expect = "OK", budget = 300 },
+  # (d) Back to the miner: the same mission goes on.
+  { cmd = "MissionMark",         args = { label = "mine20-switch-back" },                 expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${m.pid}" },                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "1915", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "RecordingState",      label = "back",                                          expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine20-trees-${born.tree}-${back.tree}" }, expect = "OK" },
+  { cmd = "PartAction",          args = { button = "stopconverter", part = "MiniDrill", converter = "Surface Harvester", all = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${m.pid}", resources = "Ore,ElectricCharge" }, label = "rm", expect = "OK" },
+  { cmd = "PartAction",          args = { button = "retract", part = "MiniDrill", all = "true" },  expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "1935", maxRate = "1" },                   expect = "OK", budget = 120 },
+  # (e) The dock, the transfer, the undock.
+  { cmd = "MissionMark",         args = { label = "mine20-dock" },                        expect = "OK" },
+  { cmd = "DriveVessel",         args = { wheelThrottle = "0.5", seconds = "20", untilDocked = "true", maxSpeed = "0.25" }, label = "dk", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "1965", maxRate = "1" },                   expect = "OK", budget = 120 },
+  # The depot's first ore tank (build_miner_rover_depot.py prints it).
+  { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "864846284", resource = "Ore" }, label = "tr", expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine20-undock" },                      expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "1980", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "Ore", expect = "Ore:${tr.destAfter}", tolerance = "0.01" }, label = "rdep", expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  # (f) The route, of the mission the launch began.
+  { cmd = "SealSlot",            args = { tree = "${born.tree}" },                        expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${born.tree}", name = "MINE20 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "sections", route = "MINE20 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only (CLAIM-IS-NOT-GATE): no D10 value is claimed before the first flight.
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-editor", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings.structure]
+# Report-only until a reading run: the watcher's mission and ONE of the miner's.
+trees          = { min = 2, max = 2 }
+committedTrees = { min = 2, max = 2 }
+branchPoints   = { Dock = { min = 1, max = 1 }, Undock = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "launchfromeditor complete scene=FLIGHT vessel=Pad Miner pid=[1-9][0-9]* site=LaunchPad situation=PRELAUNCH ",
+  "FreshRollout: captured scene-entry vessel pid=[1-9][0-9]* \\('Pad Miner', StartupBehaviour=NEW_FROM_[A-Z_]+\\)",
+  "Start location captured: body=Kerbin, [^\\r\\n]*situation=Prelaunch, launchSite=Launch Pad, ",
+  "Harvest window opened: window=[^ \\r\\n]+ ut=1(?:3[0-9]|4[0-9])\\.[0-9]+ converters=\\[[^\\]\\r\\n]+\\] res=[0-9]+ atStart=0 trigger=(?:toggle|rails-exit)",
+  # (c) The switch away saves the flight, with its mining and its cargo.
+  "MISSIONMARK label=mine20-switch-away [\\s\\S]*?pre-switch auto-resolve: resolution=Merge case=C-loaded-separate-committed autoMerge=True ",
+  "MISSIONMARK label=mine20-switch-away [\\s\\S]*?Route bookkeeping kept at [a-z-]+: pid=[1-9][0-9]* harvestWindows=[1-9][0-9]* runManifest=complete",
+  # (d) The switch back goes on with it.
+  "MISSIONMARK label=mine20-switch-back [\\s\\S]*?FreshRollout: switched back to 'Pad Miner' pid=[1-9][0-9]* whose flight is saved",
+  "MISSIONMARK label=mine20-switch-back [\\s\\S]*?TryRestoreCommittedTreeForSpawnedActiveVessel: restored tree '[^'\\r\\n]*' for vessel 'Pad Miner' ",
+  "MISSIONMARK label=mine20-trees-([0-9a-f]{32})-\\1 ",
+  "MISSIONMARK label=mine20-switch-back [\\s\\S]*?Harvest window opened: window=[^ \\r\\n]+ ut=19[0-9]{2}(?:\\.[0-9]+)? [^\\r\\n]*atStart=1 ",
+  # (e) MINE-17's dock and transfer.
+  "drivevessel dock end: outcome=docked vessel=Pad Miner pid=[1-9][0-9]* [^\\r\\n]*activeName='Pad Miner' activeParts=52",
+  "partaction applied button=transfer pid=[1-9][0-9]* part='RadialOreTank' [^\\r\\n]* resource=Ore moved=[2-9]\\.[0-9]{4} sources=[12] destBefore=0\\.0000 destAfter=[2-9]\\.[0-9]{4} ",
+  # (f) One mission, eligible, from the space center, its ore witnessed.
+  "routecommand create gate tree=[0-9a-f]{32} treeFound=True dismissed=False sealed=True eligible=True status=Eligible alreadyPromoted=False refusal=None",
+  "RouteAnalysis eligible: source=[0-9a-f]{32} window=[^ \\r\\n]+ stops=1 resources=1 [^\\r\\n]*harvestData=1 harvestOrigin=0 midTreeOrigin=0",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='MINE20 Ore Run' status=Paused ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "routecommand rejected",
+  "launchfromeditor refused",
+  "switchclick refused",
+  "pre-switch-dialog opening",
+  "MISSIONMARK label=mine20-switch-back [\\s\\S]*?skipping fresh-rollout vessel 'Pad Miner'",
+]
+
+[runtime]
+# MINE-17's budget plus the editor road and the two switches.
+budgetSeconds = 2700
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
