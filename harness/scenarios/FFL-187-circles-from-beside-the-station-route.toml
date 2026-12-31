@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-187-circles-from-beside-the-station-route"
 # =====================================================================================
 # A ROUTE'S SHIP THAT BEGINS TO CIRCLE TWO SECONDS AFTER IT UNDOCKED STAYS BESIDE THE STATION AND MOVES OVER TO ITS ORBIT, WITH NO STEP.
-# AUTHORED 2026-12-30, never flown. Flown dry by `RouteTimelineLaneTests` (todo ROUTE-CIRCLING-DEPARTURE-STEPS).
+# FLOWN GREEN 2026-12-31 (`2026-12-31_0217`). Flown dry by `RouteTimelineLaneTests` (todo ROUTE-CIRCLING-DEPARTURE-STEPS).
 #
 # In gameplay terms: on some of its runs a route's ship goes round its orbit for a while before it flies on to the next station.
 # When that wait began right after the undock, the ship stepped 1.7 km away from the station it had just left.
@@ -26,7 +26,7 @@ id = "FFL-187-circles-from-beside-the-station-route"
 #   1 reuse: FFL-171 flies this as a loop, whose waits begin 50 s after an undock.   2 explicit-UT waits only.
 #   3 dwells at 1x: 26 s round the undock, 24 s at the end of the wait.   4 the rest at 1000x: 18,600 game s.   5 no burn.
 #   6 fail fast: retry "none", deterministic.   7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 200 s.   9 flight_efficiency.py owed after the first green flight.
+#   8 tier operator; wall 321 s.   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
 description = "The made-up flight of FFL-171 (preset forged-kerbin-ground-two-stations-ground) as a supply route: on run 1 the ship circles from two seconds after its undock from the live Station K. It stays beside the station and moves over to its own orbit during the wait, where it stepped 1.7 km aside (todo ROUTE-CIRCLING-DEPARTURE-STEPS)."
