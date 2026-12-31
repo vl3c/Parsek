@@ -2,9 +2,9 @@ schema = 1
 id = "FFL-187-circles-from-beside-the-station-route"
 # =====================================================================================
 # A ROUTE'S SHIP THAT BEGINS TO CIRCLE TWO SECONDS AFTER IT UNDOCKED STARTS BESIDE THE STATION AND MOVES OVER TO ITS ORBIT, WITH NO STEP.
-# Flown green 2026-12-31 (`2026-12-31_0217`) on another flight, that of FFL-171, which leaves without circling since its launches
-# changed (todo ROUTE-BACK-AT-ITS-FIRST-STATION-LEAVES-RARELY). On this flight dry only, by `RouteTimelineLaneTests` (todo
-# ROUTE-CIRCLING-DEPARTURE-STEPS).
+# GREEN 2026-12-31 (`2026-12-31_0337`), flown dry by `RouteTimelineLaneTests` (todo ROUTE-CIRCLING-DEPARTURE-STEPS). Before that green
+# (`2026-12-31_0217`) on the flight of FFL-171, which leaves without circling since its launches changed (todo
+# ROUTE-BACK-AT-ITS-FIRST-STATION-LEAVES-RARELY).
 #
 # In gameplay terms: on some of its runs a route's ship goes round its orbit for a while before it flies on to the next station.
 # When that wait began right after the undock, the ship stepped up to 2 km away from the station it had just left.
@@ -29,7 +29,7 @@ id = "FFL-187-circles-from-beside-the-station-route"
 #   1 reuse: no lane flies a route that circles right after an undock.   2 explicit-UT waits only.
 #   3 dwells at 1x: 18 s round the undock, 24 s at the end of the wait.   4 the rest at 1000x: 26,000 game s.   5 no burn.
 #   6 fail fast: retry "none", deterministic.   7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 300 s (321 s on the flight before).   9 flight_efficiency.py owed after the first green flight.
+#   8 tier operator; wall 402 s.   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
 description = "A made-up flight to two stations 40 km apart (preset forged-kerbin-ground-two-near-stations) as a supply route: the ship circles from two seconds after its undock from the live Station K. It starts beside the station and moves over to its own orbit during the wait, where it stepped 327 m aside (todo ROUTE-CIRCLING-DEPARTURE-STEPS)."

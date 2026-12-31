@@ -316,13 +316,13 @@ namespace Parsek.Tests.LoopRules
                 NotMeasured("the launch does not show that moment");
                 return;
             }
-            ProbeGhost? Drawn(int m)
+            ProbeGhost? Drawn(int m, double when)
             {
                 var now = new List<ProbeGhost>();
-                probe.Member(m, live, now, cycle);
+                probe.Member(m, when, now, cycle);
                 return now.Where(g => g.Cycle == cycle && g.Placed).Cast<ProbeGhost?>().FirstOrDefault();
             }
-            ProbeGhost? p = Drawn(a), q = Drawn(b);
+            ProbeGhost? p = Drawn(a, live), q = Drawn(b, live);
             if (p == null || q == null)
             {
                 NotMeasured((p == null ? one : other).Said.Name + " is not drawn then");
@@ -344,6 +344,16 @@ namespace Parsek.Tests.LoopRules
             Vector3d then = AlongTheWay(r, s, ut, FlownSpeed(a, ut));
             if (PartingsText != null)
                 WriteParting(launch, at, live, ut, p.Value, q.Value, r, s, now2, then);
+            // The first sample of a recording can be stamped a physics frame beside its place, 240 m at 12 km/s. No push moves a ship as far
+            // in half a second as that is at the next sample, so both are read there.
+            const double Next = 0.5, FastestPush = 10.0;
+            if (!beside && parts && probe.Recorded(a, ut + Next, out ProbeGhost r2) && probe.Recorded(b, ut + Next, out ProbeGhost s2)
+                && AlongTheWay(r2, s2, ut + Next, FlownSpeed(a, ut + Next)) is Vector3d soon && (soon - then).magnitude > FastestPush * Next + SideLimit(then.magnitude)
+                && Drawn(a, live + Next) is ProbeGhost p2 && Drawn(b, live + Next) is ProbeGhost q2)
+            {
+                then = soon;
+                now2 = AlongTheWay(p2, q2, live + Next, Speed(a, live + Next, cycle));
+            }
             double off = beside ? Math.Abs(now2.magnitude - (s.Pos - r.Pos).magnitude) : (now2 - then).magnitude;
             double limit = beside ? Situations.ExactMeters : SideLimit(then.magnitude);
             Say("A3", double.IsNaN(off) ? CheckVerdict.NotMeasured : off > limit ? CheckVerdict.Fault : CheckVerdict.Ok, launch, other, what,

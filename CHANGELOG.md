@@ -154,6 +154,8 @@ Not released yet.
   station it left. (ROUTE-CIRCLING-DEPARTURE-STEPS)
 - **A looped probe let go far from any planet leaves its ship as slowly as you flew it,** not at up
   to 250 m/s. (LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN)
+- **The empty ship a looped probe leaves on its way** drifts off as you flew it, no longer staying
+  inside the probe and jumping far ahead later. (LOOP-SHIP-LEFT-ON-THE-WAY-STAYS-INSIDE)
 - **The map icon of a looped or supply ship leaving a station** no longer starts 11 km to the side
   for a moment. (TILTED-MOON-STATION-FEW-LAUNCHES)
 - **A looped flight home past Minmus into a tilted orbit** no longer jumps as it brakes there.
