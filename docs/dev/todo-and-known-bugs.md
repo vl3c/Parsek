@@ -2344,6 +2344,12 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
+## ~~LOOP-LANE-ASKS-FOR-A-PART-FLOWN-BEFORE: a lane started the watch of a waiting ship on the recording of its liftoff~~ [FOUND and FIXED 2026-12-31; test tooling, no fault of the game]
+
+- First flight of career mission 55: a launch waits a lap longer for its burn than recorded. The look at the middle of that coast counted its recorded time back from the burn, so it asked for a recording that was over; the game refused the watch (`ghost-not-resolvable`), rightly.
+- Fix: such a ship's recorded time runs on from its last event and stands still shortly before the next one (`looplanes._recorded_at`). The dry check reads it the same way; before, it made the same mistake and said nothing.
+- Of the 56 career missions only this lane changed. Test: `test_looplanes.py`.
+
 ## ~~LOOP-LANE-REFUSED-AT-THE-END-OF-A-PASS: no lane could be written for three of the 56 career missions~~ [FOUND 2026-12-29 writing the lanes of the other career missions; test tooling, no fault of the game; FIXED 2026-12-29]
 
 - `make_loop_lane.py --estimate` does not run the dry check, so the plan counted missions 6, 28 and 54 and nobody saw that their lanes were refused.

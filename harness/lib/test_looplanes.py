@@ -245,6 +245,20 @@ class LoopLaneTests(unittest.TestCase):
         self.assertEqual(SHIP, steps[at + 1]["args"]["rec"])
         self.assertEqual(new, [s for s in steps if s["cmd"] == "FarWatch" and s["args"]["op"] == "start"][-1]["args"]["rec"])
 
+    def test_a_look_at_the_middle_of_a_longer_wait_asks_for_the_recording_flown_by_then(self):
+        # First flight of mission 55: a ship waited a lap longer for its burn, and the watch asked for its liftoff's recording.
+        own, new = rows(wait=20000.0), "d" * 32
+        for r in own:
+            if r["kind"] == "ship" and r["ship"] == SHIP:
+                r["recordings"] = [SHIP, new]
+            elif r["kind"] == "part" and r["recording"] == SHIP:
+                r["recordedTo"] = T0 + 300
+        own.append({"kind": "part", "mission": 3, "recording": new, "recordedFrom": T0 + 300, "recordedTo": T0 + 60000})
+        mission = ll.Mission(own, 3)
+        steps = ll.pass_steps(mission, "b", "x", "p", mission.launches[1], ll.JUMPED, TREE)[0]
+        first = next(i for i, s in enumerate(steps) if s["cmd"] == "TimeJump")
+        self.assertEqual(new, next(s for s in steps[first:] if s["cmd"] == "FarWatch" and s["args"]["op"] == "start")["args"]["rec"])
+
     def test_the_dry_check_finds_a_watch_of_a_ship_that_is_not_there_yet(self):
         ln = lane(self.ends_beside_a_new_recording()[0], plan="short", launches=2)
         had = ll._Watch.after_jump
