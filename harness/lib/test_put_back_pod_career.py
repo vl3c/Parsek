@@ -55,7 +55,8 @@ class PutBackPodCareerFixtureTests(unittest.TestCase):
         recovers = [s for s in spec["driver"]["steps"] if s.get("cmd") == "TrackingStationRecover"]
         self.assertEqual([b.COPY_PID] * 2, [s["args"]["pid"] for s in recovers])
         required = "\n".join(spec["expectations"]["logContracts"]["required"])
-        for literal in (b.COPY_GUID, b.RECORDING_ID):
+        # The load cuts the flight; the lane reads the last piece's new id and only rules the first out.
+        for literal in (b.COPY_GUID, b.RECORDING_ID[:8]):
             self.assertIn(literal, required)
 
 

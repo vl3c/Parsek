@@ -14,7 +14,7 @@ id = "RLH-11-put-back-ship-recovered-once"
 # it could be recovered and paid again.
 #
 # HOST `put-back-pod-career` (CAREER, built by tools/build_put_back_pod_career.py, which says
-# why the shape is authored): the capsule is pid 3414213562, its flight recording 28b6e543 ended
+# why the shape is authored): the capsule is pid 3414213562, its flight 28b6e543 ended
 # at UT 1274.7, the save clock is 1276.6.
 #   1300 to 1320  the Flea W on the pad, recorded, committed; recovered from its marker.
 #   1400          the capsule is recovered in the Tracking Station (ACT 1).
@@ -32,7 +32,10 @@ id = "RLH-11-put-back-ship-recovered-once"
 # recording; no other 1x time. (4)(5) none. (6) retry none. (7) exact counts. (8) operator until
 # measured. (9) owed. Takes no mouse and no focus.
 # =====================================================================================
-# STATUS: authored 2026-12-31, never flown.
+# STATUS: flown 2026-12-31 at 75406c2bf3 (run 2026-12-31_1611). The game did what the story asks;
+# six patterns were wrong and are corrected: the load cuts the flight in three, so the owner is its
+# last piece under a new id, and stock's sale of a nearby stage is a third recovery payment. The
+# corrected patterns pass on that run's log.
 tier = "operator"
 description = "A put-back ship is recovered on the record of its flight and only once: on a career save whose capsule Parsek put back and whose recording lost the spawn pid, a Tracking Station recovery books the ship, its crew and its money on that flight; after a Rewind to Launch of a later Flea the capsule waits as a ghost, cannot be recovered, and goes at its recovery."
 instanceProfile = "stock-minimal"
@@ -102,17 +105,18 @@ committedTrees = { min = 2, max = 2 }
 required = [
   # ---- the host: one link row and no spawn pid ----
   "Loaded VESSEL_NAMES: decisions=[0-9]+ skipped=0 nextSeq=[0-9]+ links=1 ",
-  # ---- act 1: the money, the ship and the kerbal are booked on the capsule's flight ----
-  "MISSIONMARK label=rlh11-w-recovered (?:(?!MISSIONMARK label=rlh11-pod-recovered )[\\s\\S])*?PickRecoveryRecordingId path: [^\\r\\n]* path=spawn-link identityMatches=1 spawnPid=3414213562 ",
-  "MISSIONMARK label=rlh11-w-recovered (?:(?!MISSIONMARK label=rlh11-pod-recovered )[\\s\\S])*?VesselRecovery funds patched: [^\\r\\n]* amount=[1-9][0-9]* ut=14[0-3][0-9]\\.[0-9] recordingId=28b6e543d67c4d1c9e4763b451c01df5 ",
-  "MISSIONMARK label=rlh11-w-recovered (?:(?!MISSIONMARK label=rlh11-pod-recovered )[\\s\\S])*?Vessel recovered recorded: vessel='[^'\\r\\n]*' pid=3414213562 recoveryUT=14[0-3][0-9]\\.[0-9] recordingId=28b6e543d67c4d1c9e4763b451c01df5 terminal=Landed spawnedPid=0",
-  "MISSIONMARK label=rlh11-w-recovered (?:(?!MISSIONMARK label=rlh11-pod-recovered )[\\s\\S])*?Crew reservation closed by recovery: 'Jebediah Kerman' recoveryUT=14[0-3][0-9]\\.[0-9] recordingId=28b6e543d67c4d1c9e4763b451c01df5 ",
+  # The load cuts the flight in three (ascent, space, landing) and gives the last piece a new id.
+  # Captured here: the capsule stands where that piece ends, so all of act 1 is booked on it.
+  "\\A[\\s\\S]*?active recording moved from the head '(?!28b6e543)[0-9a-f]{32}' to the split tail '([0-9a-f]{32})'[\\s\\S]*?MISSIONMARK label=rlh11-w-recovered (?:(?!MISSIONMARK label=rlh11-pod-recovered )[\\s\\S])*?PickRecoveryRecordingId: vessel='Kerbal X' [^\\r\\n]* path=spawn-link [^\\r\\n]* tier=most-recent-ended [^\\r\\n]*pick=\\1(?:(?!MISSIONMARK label=rlh11-pod-recovered )[\\s\\S])*?Crew reservation closed by recovery: 'Jebediah Kerman' recoveryUT=14[0-3][0-9]\\.[0-9] recordingId=\\1 (?:(?!MISSIONMARK label=rlh11-pod-recovered )[\\s\\S])*?Vessel recovered recorded: vessel='Kerbal X' pid=3414213562 recoveryUT=14[0-3][0-9]\\.[0-9] recordingId=\\1 terminal=Landed spawnedPid=0(?:(?!MISSIONMARK label=rlh11-pod-recovered )[\\s\\S])*?VesselRecovery funds patched: vessel='Kerbal X' amount=[1-9][0-9]* ut=14[0-3][0-9]\\.[0-9] recordingId=\\1 ",
+  "MISSIONMARK label=rlh11-w-recovered (?:(?!MISSIONMARK label=rlh11-pod-recovered )[\\s\\S])*?PickRecoveryRecordingId path: vessel='Kerbal X' [^\\r\\n]* path=spawn-link identityMatches=3 spawnPid=3414213562 ",
   # ---- act 2: held until exactly that recovery ----
-  "Vessel recovered recorded: vessel='[^'\\r\\n]*' pid=3414213562 recoveryUT=([0-9.]+) recordingId=28b6e543d67c4d1c9e4763b451c01df5 [\\s\\S]*?MISSIONMARK label=rlh11-pod-recovered [\\s\\S]*?Rewind held vessel for its committed future: pid=3414213562 name='[^'\\r\\n]*' guid=b7c41f0e6d2a4c5f9a3e81d05c7f2b64 rec=28b6e543d67c4d1c9e4763b451c01df5 firstClaimUT=\\1 evidence=recovery flying=0 snapshot=yes[\\s\\S]*?MISSIONMARK label=rlh11-rewound ",
+  "Vessel recovered recorded: vessel='[^'\\r\\n]*' pid=3414213562 recoveryUT=([0-9.]+) recordingId=([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=rlh11-pod-recovered [\\s\\S]*?Rewind held vessel for its committed future: pid=3414213562 name='[^'\\r\\n]*' guid=b7c41f0e6d2a4c5f9a3e81d05c7f2b64 rec=\\2 firstClaimUT=\\1 evidence=recovery flying=0 snapshot=yes[\\s\\S]*?MISSIONMARK label=rlh11-rewound ",
   "MISSIONMARK label=rlh11-rewound [\\s\\S]*?tsrecover rejected reason=tsrecover-vessel-not-found pid=3414213562 [\\s\\S]*?MISSIONMARK label=rlh11-refused ",
   # ---- seen as a ghost all the time until then, and then gone ----
   "MISSIONMARK label=rlh11-refused (?:(?!MISSIONMARK label=rlh11-waits )[\\s\\S])*?Held ship listed in the Tracking Station: pid=3414213562 name='[^'\\r\\n]*' ghostPid=[0-9]+ source=snapshot-surface body=Kerbin firstClaimUT=14[0-3][0-9]\\.[0-9] UT=1(?:2[89]|3[0-2])[0-9]\\.[0-9](?:(?!reason=held-ship )[\\s\\S])*?MISSIONMARK label=rlh11-waits ",
   "MISSIONMARK label=rlh11-waits (?:(?!MISSIONMARK label=rlh11-gone )[\\s\\S])*?destroy-chain: [^\\r\\n]* reason=held-ship claimed chainPid=3414213562 ",
+  # ---- the money at the end is the money before the rewind, to the fund ----
+  "MISSIONMARK label=rlh11-pod-recovered (?:(?!Rewind held vessel for )[\\s\\S])*?Saved: pools=[0-9]+ [^\\r\\n]* funds=lastWritten=([0-9]+)[./][\\s\\S]*?MISSIONMARK label=rlh11-gone (?:(?!Saved: pools=)[\\s\\S])*?Saved: pools=[0-9]+ [^\\r\\n]* funds=lastWritten=\\1[./]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -124,9 +128,13 @@ forbidden = [
   "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
   "Held ship not listed ",
   # Two recoveries in the lane, W and the capsule, each paid and booked once; none after the rewind.
+  # Stock also sells a stage of the Kerbal X that lies near the KSC ('Kerbal X Debris'), once on
+  # each side of the rewind, and Parsek counts it once (`[LiveOnlyIncome] Counted once`): the
+  # patterns name the ship, and the money pattern above reads the sum.
   "\\A(?:[\\s\\S]*?Vessel recovered recorded: ){3}",
-  "\\A(?:[\\s\\S]*?Game state: FundsChanged \\+[0-9.]+ \\(VesselRecovery\\)){3}",
-  "MISSIONMARK label=rlh11-rewound [\\s\\S]*(?:Vessel recovered recorded: |VesselRecovery funds patched: |Game state: FundsChanged \\+[0-9.]+ \\(VesselRecovery\\))",
+  "\\A(?:[\\s\\S]*?VesselRecovery funds patched: vessel='(?!Kerbal X Debris')){3}",
+  "\\A(?:[\\s\\S]*?\\[VesselRecovery\\]: [^\\r\\n]* recovered ){3}",
+  "MISSIONMARK label=rlh11-rewound [\\s\\S]*(?:Vessel recovered recorded: |VesselRecovery funds patched: vessel='(?!Kerbal X Debris')|\\[VesselRecovery\\]: [^\\r\\n]* recovered )",
   # It was recovered: no second capsule comes, before or after.
   "essel spawn(?:ed)? for #[0-9]+ (?:\"Kerbal X\"|\\(Kerbal X\\))",
 ]

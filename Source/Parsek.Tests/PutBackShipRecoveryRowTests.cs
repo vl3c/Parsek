@@ -198,6 +198,31 @@ namespace Parsek.Tests
             Assert.Equal("rec-on", Assert.Single(Rows(GameActionType.VesselRecovered)).RecordingId);
         }
 
+        // The load cuts a flight in pieces, and every piece carries its launch guid: the ship stands
+        // where the last one ends, so the row, the money and the hold are that piece's, in any order.
+        [Theory]
+        [InlineData(0, 1, 2)]
+        [InlineData(2, 1, 0)]
+        [InlineData(1, 2, 0)]
+        public void FlightCutInPieces_TheLastPieceOwnsTheRecovery(int first, int second, int third)
+        {
+            string tree = null;
+            foreach (int i in new[] { first, second, third })
+                tree = Landed("piece-" + i, LaunchGuid, 100.0 + 60 * i, 160.0 + 60 * i, tree).TreeId;
+            Assert.True(VesselNameStore.AddLink(CopyGuid, LaunchGuid, VesselIdentityLinkKind.Spawn, "test"));
+
+            PayRecovery(RecoveryUT, 982.0);
+            Assert.Equal(1, LedgerOrchestrator.OnRealVesselRecovered(RecoveryUT, CopyPid, CopyGuid, Name));
+
+            Assert.Equal("piece-2", Assert.Single(Rows(GameActionType.VesselRecovered)).RecordingId);
+            Assert.Equal("piece-2", Assert.Single(Rows(GameActionType.FundsEarning),
+                a => a.FundsSource == FundsEarningSource.Recovery).RecordingId);
+            ReFlyHoldEntry hold = Assert.Single(ReFlyInvokeHold.Classify(
+                new List<(uint pid, string guid)> { (CopyPid, CopyGuid) }, null,
+                RecordingStore.CommittedRecordings, Ledger.Actions, 350.0, out _));
+            Assert.Equal("piece-2", hold.RecordingId);
+        }
+
         // ---- Who the money, the science and the experience belong to ----
 
         [Fact]
