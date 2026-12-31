@@ -10,7 +10,10 @@ first 0.04 s of its flight stored as an orbit, the shape of the owner's lab.
 
 WSH-7's first flight, `2026-12-31_0006`, was a PARSEK-FAIL on the line that proves it reaches the fault: the station was
 drawn all the way, but the save had only the re-dated end orbit then, so the map took the stored one. The save has both
-now, and a unit test holds that the map source is the right one, on this save and on the lab's own recorded numbers.
+now, and a unit test holds that the map source is the right one, on this save and on the lab's own recorded numbers. The
+second flight, `2026-12-31_0031`, reached the fault in the Tracking Station, where the fix held, and not in flight: a map
+vessel that is there while the station flies is parked on its end orbit before the end. The owner's lab got its map vessel
+14 s after its recording's end, when he entered flight with the depot, so the lane has an act that does the same.
 
 WSH-5's first flight, `2026-12-30_2325`, was a PARSEK-FAIL and found one more fault: the station's ghost was dropped at the
 end of its own flight, because the joined ship's first sample comes 0.06 s after the docking that claims it (cause 4 in the
@@ -22,4 +25,4 @@ ghost fail on it.
 | --- | --- | --- | --- |
 | WSH-5-station-drawn-until-the-depot-docks | operator by the calibration discipline (stock-minimal, `dkn-drift-dock-lko`) | live-proven `2026-12-31_0002` (PASS), `2026-12-30_2325` red before the fix. After a rewind to before the tug's launch the station has its icon and orbit line without a gap: held, replayed, coasting to the docking; on the flight map and in the Tracking Station; then the joined ship once | D5 cross-tree-foreign-dock; D9 rewind-to-launch |
 | WSH-6-probe-flown-on-survives-a-rewind | operator by the calibration discipline (stock-minimal, `b17-duna-pad`) | live-proven `2026-12-30_2330` (PASS). A probe with a recording of one second and a later one is still in the world after a rewind to a later mission, and the player flies to it from the Tracking Station | D1 switch-segment; D9 rewind-to-launch |
-| WSH-7-station-whose-last-sample-is-newer-than-its-end-orbit | operator by the calibration discipline (stock-minimal, `dkn-dock-rewound`) | `2026-12-31_0006` red, did not reach its subject (above); TO FLY AGAIN on the corrected save. The coast stretch of WSH-5 for a station whose map orbit is made from its last samples, as in the owner's save: icon and orbit line from the end of its flight to the docking, on the flight map and in the Tracking Station | boot facts only |
+| WSH-7-station-whose-last-sample-is-newer-than-its-end-orbit | operator by the calibration discipline (stock-minimal, `dkn-dock-rewound`) | `2026-12-31_0006` and `2026-12-31_0031` red, did not reach their whole subject (above); TO FLY AGAIN with act 2. The coast stretch of WSH-5 for a station whose map orbit is made from its last samples, as in the owner's save: icon and orbit line from the end of its flight to the docking, on the flight map and in the Tracking Station | boot facts only |
