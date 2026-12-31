@@ -383,12 +383,32 @@ namespace Parsek
             if (memory != null)
                 for (int i = 0; i < memory.Count; i++)
                     if (IsCarriedRescueHold(memory[i], landingUT, world) && pids.Add(memory[i].Entry.Pid))
+                    {
+                        KeepTheEarlierHeldAt(memory[i], saved);
                         result.Add(memory[i]);
+                    }
             if (saved != null)
                 for (int i = 0; i < saved.Count; i++)
                     if (IsCarriedRescueHold(saved[i], landingUT, world) && pids.Add(saved[i].Entry.Pid))
                         result.Add(saved[i]);
             return result;
+        }
+
+        /// <summary>
+        /// The session's hold of a pod can be newer than the landed save's own of the same pod, which
+        /// proves that the pod existed earlier (<see cref="Hold.HeldAtUT"/>). Returns whether it moved.
+        /// </summary>
+        private static bool KeepTheEarlierHeldAt(Hold hold, IList<Hold> landed)
+        {
+            bool moved = false;
+            for (int i = 0; landed != null && i < landed.Count; i++)
+                if (IsRescueHold(hold) && IsRescueHold(landed[i]) && IsSameShip(hold, landed[i])
+                    && landed[i].HeldAtUT < hold.HeldAtUT)
+                {
+                    hold.HeldAtUT = landed[i].HeldAtUT;
+                    moved = true;
+                }
+            return moved;
         }
 
         /// <summary>
@@ -454,9 +474,22 @@ namespace Parsek
                 return 0;
             var pids = new HashSet<uint>();
             List<Hold> present = LoadFrom(parsekNode);
+            bool earlier = false;
             for (int i = 0; i < present.Count; i++)
+            {
                 pids.Add(present[i].Entry.Pid);
+                earlier |= KeepTheEarlierHeldAt(present[i], landedRescueHolds);
+            }
             ConfigNode root = parsekNode.GetNode(NodeName);
+            if (earlier)
+            {
+                root.RemoveNodes(HoldNodeName);
+                for (int i = 0; i < present.Count; i++)
+                {
+                    ConfigNode written = WriteHoldNode(root, present[i]);
+                    if (present[i].InLandedSave) written.AddValue(LandedSaveHoldKey, "True");
+                }
+            }
             int added = 0;
             for (int i = 0; i < landedRescueHolds.Count; i++)
             {

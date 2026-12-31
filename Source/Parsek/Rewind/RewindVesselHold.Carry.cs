@@ -104,7 +104,8 @@ namespace Parsek
         /// Pure: the carried rescue pods whose first use now is a flight of their own (a dock, a
         /// recovery, a flight; <paramref name="podUses"/>), which
         /// <see cref="DropRescueHoldsTheFutureUses"/> drops as pods to release at the pickup. They are
-        /// ships like any other then: held, and drawn, until that flight.
+        /// ships like any other then: held, and drawn, until that flight. One held only after the landing
+        /// (<see cref="Hold.HeldAtUT"/>) is left out: its flight can be the one that launches it.
         /// </summary>
         internal static List<Hold> SelectPodsHeldForTheirOwnUse(
             IReadOnlyList<Hold> carried, IReadOnlyList<ReFlyHoldEntry> podUses, double landingUT,
@@ -114,7 +115,8 @@ namespace Parsek
             for (int i = 0; carried != null && i < carried.Count; i++)
             {
                 Hold h = carried[i];
-                if (h?.Snapshot == null || !IsCarriedRescueHold(h, landingUT, world)) continue;
+                if (h?.Snapshot == null || h.HeldAtUT > landingUT
+                    || !IsCarriedRescueHold(h, landingUT, world)) continue;
                 for (int u = 0; podUses != null && u < podUses.Count; u++)
                     if (podUses[u] != null
                         && IsSameHeldVessel(podUses[u].Pid, podUses[u].LaunchGuid, h.Entry.Pid, h.Entry.LaunchGuid)

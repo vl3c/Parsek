@@ -340,6 +340,31 @@ namespace Parsek.Tests
                 pods, new[] { dock }, 300, World((ShipPid, ShipGuid))));
         }
 
+        // Rewound to before the ship was launched: its own launch is the use ahead, so a hold taken later
+        // must not draw it. The landed save's own hold of the same ship proves that it was there.
+        [Fact]
+        public void ACarriedPodHeldOnlyAfterTheLanding_IsNotDrawnBeforeItsLaunch()
+        {
+            RewindVesselHold.Hold Pod(double heldAtUT)
+            {
+                RewindVesselHold.Hold h = ShipHold(900, ReFlyInvokeHold.EvidenceRescue);
+                h.HeldAtUT = heldAtUT;
+                return h;
+            }
+            ReFlyHoldEntry flies = ShipHold(800).Entry;
+            Assert.Empty(RewindVesselHold.SelectPodsHeldForTheirOwnUse(
+                new[] { Pod(500) }, new[] { flies }, 300, World()));
+            Assert.Single(RewindVesselHold.SelectPodsHeldForTheirOwnUse(
+                RewindVesselHold.CarryRescueHolds(new[] { Pod(500) }, new[] { Pod(200) }, 300, World()),
+                new[] { flies }, 300, World()));
+
+            var node = new ConfigNode("SCENARIO");
+            RewindVesselHold.Replace(new[] { Pod(500) }, "test");
+            RewindVesselHold.SaveInto(node);
+            Assert.Equal(0, RewindVesselHold.AddLandedRescueHolds(node, new[] { Pod(200) }));
+            Assert.Equal(200, Assert.Single(RewindVesselHold.LoadFrom(node)).HeldAtUT);
+        }
+
         // The live halves run in OnLoad and in a loaded flight; this pins that they call the cores above.
         [Fact]
         public void Wiring_TheRewindPassAndTheReFlyStartCheckTheCarriedShips()

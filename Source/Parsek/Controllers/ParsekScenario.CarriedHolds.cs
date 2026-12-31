@@ -38,11 +38,18 @@ namespace Parsek
             }
             int claimsReleased = 0;
             for (int i = 0; i < held.Count; i++)
+            {
+                // Held for later damage now: its own recording brings it back (HoldWorldVessels does the same).
+                Recording damagedShip = DamagedShipOf(held[i]);
+                if (damagedShip != null && VesselGhoster.ReleaseTipSpawnClaimOnGhostedVessel(
+                        damagedShip, held[i].Entry.Pid, "carried-hold " + source))
+                    claimsReleased++;
                 for (int r = 0; r < held[i].Entry.FlyingRecordingIds.Count; r++)
                     if (VesselGhoster.ReleaseTipSpawnClaimOnGhostedVessel(
                             FindEffectiveRecordingById(held[i].Entry.FlyingRecordingIds[r]), held[i].Entry.Pid,
                             "carried-hold " + source))
                         claimsReleased++;
+            }
             int kept = held.Count, returned = 0;
             for (int i = 0; i < unused.Count; i++)
             {
