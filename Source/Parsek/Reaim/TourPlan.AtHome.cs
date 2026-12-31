@@ -184,5 +184,8 @@ namespace Parsek.Reaim
 
         // A station and the ground of its planet may both have to be in place: a launch waits until they are.
         private bool waitsBetweenGroundAndStation;
+        // The same of two stations, on the way from the one to the other.
+        internal bool WaitsBetweenStations { get; private set; }
+        internal bool LandsTurnedWithAStation { get; private set; }
     }
 }

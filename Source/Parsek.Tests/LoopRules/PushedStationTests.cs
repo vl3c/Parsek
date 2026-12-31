@@ -168,6 +168,10 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-ground-sun-station", false, 0.3)]
         [InlineData("kerbin-minmus-base-duna-station", false, 0.6)]
         [InlineData("kerbin-ground-jool-station-eeloo-station", true, 0.6)]
+        // Docked at its first stop near home, at its second, and on the way between the two.
+        [InlineData("kerbin-station-minmus-station-duna-orbit", false, 0.05)]
+        [InlineData("kerbin-two-stations-duna-station", true, 0.001)]
+        [InlineData("kerbin-two-stations-duna-station", true, 0.02)]
         public void AShipOnItsWay_DoesNotJumpUpToTheEndOfItsRun(string name, bool route, double part)
         {
             LoopFlight f = ForgedFlights.Play(world, name, route);
@@ -379,6 +383,27 @@ namespace Parsek.Tests.LoopRules
                     + " ships " + ShipsDrawn(f, back).Count;
             }
             Assert.Equal(Loaded(new ConfigNode("PARSEK")), Loaded(later));
+        }
+
+        // catches: whether the way to the Mun is aimed read off the present orbit of the station there, in what says that a flight is
+        // the same one: a push then took the launches that had left for those of another flight, and the ship jumped 250 km.
+        [Theory]
+        [InlineData(0.002)]
+        [InlineData(0.05)]
+        [InlineData(0.6)]
+        public void APushOfTheMunStationAcross_MovesNoShipOnItsWayToAnotherPlanet(double part)
+        {
+            LoopFlight f = ForgedFlights.Play(world, "kerbin-station-mun-station-duna-orbit", false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            LaunchTable.Launch second = LaunchTable.First(f.Unit, 2)[1];
+            Assert.True(f.Unit.RelaunchSchedule.TryGetLaunchTiming(second.Cycle, out LaunchTimingEntry timing));
+            double now = world.ClockUT = second.UT + part * timing.EffectiveSpanSeconds;
+            Vector3d was = ShipAt(f, now);
+            uint pid = world.StationPids.Single(p => world.StationBody(p) == "Mun");
+            world.BurnStation(pid, now, 0.0, 0.0, Most(pid, 5.0));
+            Assert.InRange((ShipAt(f, now) - was).magnitude, 0.0, 5.0);
+            // The run under way is one of the launches still, or finished by those it left by.
+            Assert.Equal(second.UT, LaunchTable.First(f.Unit.At(now), 2)[1].UT, 0);
         }
 
         // A ship docked for some laps when its station is pushed stays on that station, leaves with it, and docks with the next

@@ -15,6 +15,10 @@ namespace Parsek.Reaim
         /// <summary>The way as a plan of one piece, which is counted from the stop.</summary>
         internal TourPlan Plan => side.Plan;
         internal TourPiece Piece => side.Piece;
+        /// <summary>The way to the stop this one begins at; null when it begins with the flight.</summary>
+        internal TourWayThere Before => side.Plan.WayThere;
+        /// <summary>True when it waits at more than this stop, or has two things to find in place at its stops.</summary>
+        internal bool WaitsAtEachStop => Before != null || side.FitsTwoStops;
         internal TourSide Side => side;
         internal bool AnyTimeWillDo => side.AnyTimeWillDo;
         /// <summary>How long a ship may have to wait until it can be flown.</summary>
@@ -22,6 +26,8 @@ namespace Parsek.Reaim
         internal TourStay Stay { get; private set; }
         /// <summary>The moon it stops at; null for a stop at the planet itself (<see cref="TourPlan.WayOn"/>).</summary>
         internal string Moon { get; private set; }
+        /// <summary>The moon it leads to, or from: the one the stop before it is at, for a stop at the planet.</summary>
+        internal string MoonOnTheWay => Moon ?? Before?.Moon;
         /// <summary>The orbit of the station the ship is docked with in the stop, through its place at the middle of it.</summary>
         internal OrbitSegment? Docked { get; private set; }
 
@@ -46,7 +52,8 @@ namespace Parsek.Reaim
         /// </summary>
         /// <param name="placeAt">Where the ship was at a recorded time, from the centre of the body it was at; null when not known.</param>
         /// <param name="atHome">The stop is one docked round the planet itself, after a launch from its ground.</param>
-        internal static TourWayThere Split(TourPlan plan, TourPiece whole, List<OrbitSegment> run, bool atHome, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
+        /// <param name="atEachStop">The ship may wait at the stops before that one too, where the way there needs more in place.</param>
+        internal static TourWayThere Split(TourPlan plan, TourPiece whole, List<OrbitSegment> run, bool atHome, bool atEachStop, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
             IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, IReadOnlyList<TourTie> stations,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands, Func<double, double, bool, bool> alone, ITourBodies bodies,
             Func<string, double, Vector3d?> placeAt, out TourPiece onward)
@@ -57,23 +64,45 @@ namespace Parsek.Reaim
                 return null;
             foreach (TourWayThere way in StopsIn(whole, run, atHome ? plan.StartUT : run[first].startUT, whole.ExitUT, atHome, groundTouches, stations, stands, alone, bodies, placeAt))
             {
-                List<OrbitSegment> flown = run.FindAll(s => s.startUT < way.Stay.AtUT);
-                // Past another moon first, or back at one: only one of them would be in place.
-                if (flown.Exists(s => s.bodyName != whole.Planet && s.bodyName != way.Moon) || (atHome ? way.Moon != null || way.Stay.OnTheGround
-                    : flown[flown.Count - 1].bodyName != way.Moon || flown.FindLastIndex(s => s.bodyName == whole.Planet) > first))
+                if (atHome && (way.Moon != null || way.Stay.OnTheGround) || !(atEachStop
+                    ? ComesThere(way, StopsIn(whole, run, plan.StartUT, way.Stay.FromUT, true, groundTouches, stations, stands, alone, bodies, placeAt))
+                    : IsRead(way, null)))
                     continue;
-                TourPlan there = TourPlan.OfAWayThere(plan, whole, flown, way.Stay.AtUT, way.Moon, way.Moon != null && KeepsItsSide(bodies.Find(way.Moon)), groundTouches,
-                    moonsMetByOthers, stations, alone, bodies);
-                way.side = there != null ? TourSide.Read(there, way.Stay.AtUT, bodies) : null;
-                if (way.side == null)
-                    continue;
-                // The stop is made shorter as a whole: laps left out of the first half of it would go twice.
-                way.Piece.Cuts.RemoveAll(cut => cut.StartUT + cut.LengthSeconds > way.Stay.FromUT);
                 onward = new TourPiece { Planet = whole.Planet, FromUT = way.Stay.AtUT, UntilUT = whole.UntilUT, ExitUT = whole.ExitUT,
                     ExitPos = whole.ExitPos, ExitVel = whole.ExitVel, LeadOut = whole.LeadOut };
                 return way;
             }
             return null;
+
+            // From the start, or else from the last stop before it from which it does.
+            bool ComesThere(TourWayThere way, List<TourWayThere> stops)
+            {
+                if (IsRead(way, null))
+                    return true;
+                foreach (TourWayThere before in stops)
+                    if (before.Stay.UntilUT < way.Stay.FromUT && !(before.Moon == null && before.Stay.OnTheGround) && IsRead(way, before) && ComesThere(before, stops))
+                        return true;
+                return false;
+            }
+
+            bool IsRead(TourWayThere way, TourWayThere before)
+            {
+                way.side = null;
+                List<OrbitSegment> flown = run.FindAll(s => s.startUT < way.Stay.AtUT && !(before != null && s.endUT <= before.Stay.AtUT));
+                // Past another moon first, or back at one: only one of them would be in place.
+                int comes = flown.FindIndex(s => s.bodyName != whole.Planet);
+                string moon = way.Moon ?? before?.Moon;
+                if (flown.Exists(s => s.bodyName != whole.Planet && s.bodyName != moon)
+                    || way.Moon == null && moon != null && (comes != 0 || flown.FindLastIndex(s => s.bodyName == moon) > flown.FindIndex(s => s.bodyName == whole.Planet))
+                    || way.Moon != null && (flown.Count == 0 || flown[flown.Count - 1].bodyName != way.Moon || flown.FindLastIndex(s => s.bodyName == whole.Planet) > comes))
+                    return false;
+                TourPlan there = TourPlan.OfAWayThere(plan, whole, flown, way.Stay.AtUT, moon, moon != null && KeepsItsSide(bodies.Find(moon)), groundTouches,
+                    moonsMetByOthers, stations, alone, bodies, before, atEachStop);
+                way.side = there != null ? TourSide.Read(there, way.Stay.AtUT, bodies) : null;
+                // The stop is made shorter as a whole: laps left out of the first half of it would go twice.
+                way.side?.Piece.Cuts.RemoveAll(cut => cut.StartUT + cut.LengthSeconds > way.Stay.FromUT);
+                return way.side != null;
+            }
         }
 
         internal static bool KeepsItsSide(TourBody moon) => Math.Abs(moon.DaySeconds - moon.LapSeconds) < LockedShare * moon.LapSeconds;
@@ -157,14 +186,28 @@ namespace Parsek.Reaim
         // ------------------------------------------------------------------ one launch
 
         /// <summary>How much sooner than the stop ends a ship has to be able to launch, at the most.</summary>
-        internal double MostLeadSeconds(TourAimer aimer) => -Piece.PlayedSinceAnchor(Plan.StartUT) + aimer.MostInLowOrbitSeconds + side.StepSeconds(aimer.Bodies);
+        internal double MostLeadSeconds(TourAimer aimer)
+            => -Piece.PlayedSinceAnchor(Plan.StartUT) + aimer.MostInLowOrbitSeconds + side.StepSeconds(aimer.Bodies)
+                + (Before != null ? Before.MostLeadSeconds(new TourAimer(Before.Plan, aimer.Bodies)) - Before.Stay.MostCutSeconds : 0.0);
 
         /// <summary>The last way there that comes to the stop no later than <paramref name="latestUT"/> and launches no sooner than
         /// <paramref name="notBeforeUT"/>; null when there is none (<see cref="TourSide.Last"/>). Pure.</summary>
         internal FlownWay Find(TourAimer aimer, double latestUT, double notBeforeUT)
-            => side.Last(aimer, latestUT, notBeforeUT) is TourAim aim ? new FlownWay { Aim = aim, StopUT = side.StopUT(aim) } : null;
+        {
+            TourAim aim = side.Last(aimer, latestUT, notBeforeUT);
+            if (aim == null)
+                return null;
+            if (Before != null)
+            {
+                aim.WayThere = Before.Find(new TourAimer(Before.Plan, aimer.Bodies), side.LaunchUT(aim) + Before.Stay.MostCutSeconds, notBeforeUT);
+                if (aim.WayThere == null)
+                    return null;
+                aim.CornerDeg = Math.Max(aim.CornerDeg, aim.WayThere.Aim.CornerDeg);
+            }
+            return new FlownWay { Aim = aim, StopUT = side.StopUT(aim) };
+        }
 
-        internal double LaunchUT(TourAim aim) => side.LaunchUT(aim);
+        internal double LaunchUT(TourAim aim) => Before != null ? Before.LaunchUT(aim.WayThere.Aim) : side.LaunchUT(aim);
 
         // ------------------------------------------------------------------ one launch of a flight that never leaves its planet
 
@@ -304,6 +347,9 @@ namespace Parsek.Reaim
         private const double SettledSeconds = 1e-5;
 
         internal ulong Mix(ulong digest)
-            => side.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(digest, Moon), Stay.FromUT), Stay.UntilUT));
+        {
+            digest = side.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(digest, Moon), Stay.FromUT), Stay.UntilUT));
+            return Before != null ? Before.Mix(digest) : digest;
+        }
     }
 }
