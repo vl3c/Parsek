@@ -18,14 +18,16 @@ id = "WSH-13-ship-waits-through-a-hidden-flight"
 # line of a map vessel goes on or off. A's has to go on at A's end and stay on until the mark before C.
 # BEFORE THE FIX it goes off at 140 (B's start) and `looks past` is only in the flight scene's log.
 #
-# READ ON THE FIRST FLIGHT: when A's line goes on (`currentUT=7[3-9]`, WSH-5's was within a second of
-# the end), and that the switch segments B and C are committed though they only coast (WSH-6's B is).
+# READ ON THE FIRST FLIGHT: A's line goes on at its end, 75.0, in both acts and never off before C (210.4).
+# In the Tracking Station A's map ghost is made anew at 75.16 (todo MAP-GHOST-MADE-ANEW-AT-THE-END), its line on
+# as well. A flight begun by a switch (B, C) has an id with dashes, one begun by StartRecording (A) has none.
 #
 # FAST-LANE CHECKLIST: (1) WSH-6's host and its second flight. (2) explicit-UT waits. (3) 1x: 50 s for A,
 # then 20 s and 14 s in each act. (4)(5) none. (6) retry none. (7) exact counts. (8) operator until
 # measured. (9) owed. No mouse, no focus.
 # =====================================================================================
-# STATUS: not flown yet.
+# STATUS: flown 2026-12-31_1453. Red only by this lane's id patterns (no dashes allowed for B and C); corrected,
+# every pattern passes on that flight's log with the harness's own check.
 tier = "operator"
 description = "A ship with three flights whose second one has its playback box unticked: after a rewind to the first, its map ghost waits from the first flight's end through the hidden flight until the third takes it, in the Tracking Station and on the flight map as in the flight scene, and after the third the real ship is there once."
 instanceProfile = "stock-minimal"
@@ -154,15 +156,15 @@ committedTrees = { min = 1, max = 1 }
 [expectations.logContracts]
 required = [
   # ---- three flights of one ship, each handing it to the next ----
-  "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-b-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-c-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-rewound ",
+  "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-b-([0-9a-f-]{32,36}) [\\s\\S]*?MISSIONMARK label=wsh13-c-([0-9a-f-]{32,36}) [\\s\\S]*?MISSIONMARK label=wsh13-rewound ",
   "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?CommitTree: terminal spawn for recording '\\1' vessel='DD1 Duna Direct Probe' superseded by continuation ",
-  "MISSIONMARK label=wsh13-b-([0-9a-f]{32}) [\\s\\S]*?uiaction playback recording=\\1 state=false changed=1 total=1",
+  "MISSIONMARK label=wsh13-b-([0-9a-f-]{32,36}) [\\s\\S]*?uiaction playback recording=\\1 state=false changed=1 total=1",
   # ---- the Tracking Station: A's map ghost stays through the hidden flight, until C ----
-  "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-b-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-c-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-ts-flies (?:(?!MISSIONMARK label=wsh13-ts-before-c )[\\s\\S])*?Waiting ship on the map looks past a hidden flight: \"DD1 Duna Direct Probe\" id=\\1 endUT=7[4-6]\\.[0-9] hidden id=\\2 startUT=1[34][0-9]\\.[0-9] next drawn id=\\3 startUT=2(?:0[89]|1[0-2])\\.[0-9]",
+  "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-b-([0-9a-f-]{32,36}) [\\s\\S]*?MISSIONMARK label=wsh13-c-([0-9a-f-]{32,36}) [\\s\\S]*?MISSIONMARK label=wsh13-ts-flies (?:(?!MISSIONMARK label=wsh13-ts-before-c )[\\s\\S])*?Waiting ship on the map looks past a hidden flight: \"DD1 Duna Direct Probe\" id=\\1 endUT=7[4-6]\\.[0-9] hidden id=\\2 startUT=1[34][0-9]\\.[0-9] next drawn id=\\3 startUT=2(?:0[89]|1[0-2])\\.[0-9]",
   "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-ts-flies (?:(?!MISSIONMARK label=wsh13-ts-before-c )[\\s\\S])*?phase=line\\.active surface=ProtoOrbitLine pid=([0-9]+) recId=\\1 [^\\r\\n]*currentUT=7[3-9]\\.[0-9]+ [^\\r\\n]*lineActive=True [^\\r\\n]*drawIcons=OBJ (?:(?!phase=line\\.active surface=ProtoOrbitLine pid=\\2 [^\\r\\n]*lineActive=False |phase=GhostDestroyed surface=ProtoIcon pid=\\2 )[\\s\\S])*?MISSIONMARK label=wsh13-ts-before-c ",
   "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-ts-before-c (?:(?!MISSIONMARK label=wsh13-ts-c )[\\s\\S])*?destroy: rec=\\1 ",
   # ---- the same in flight, where the ghost itself waits too ----
-  "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-b-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-c-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-map-flies (?:(?!MISSIONMARK label=wsh13-map-before-c )[\\s\\S])*?\\[Policy\\] Waiting ship looks past a hidden flight: \"DD1 Duna Direct Probe\" id=\\1 endUT=7[4-6]\\.[0-9] hidden id=\\2 startUT=1[34][0-9]\\.[0-9] next drawn id=\\3 startUT=2(?:0[89]|1[0-2])\\.[0-9]",
+  "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-b-([0-9a-f-]{32,36}) [\\s\\S]*?MISSIONMARK label=wsh13-c-([0-9a-f-]{32,36}) [\\s\\S]*?MISSIONMARK label=wsh13-map-flies (?:(?!MISSIONMARK label=wsh13-map-before-c )[\\s\\S])*?\\[Policy\\] Waiting ship looks past a hidden flight: \"DD1 Duna Direct Probe\" id=\\1 endUT=7[4-6]\\.[0-9] hidden id=\\2 startUT=1[34][0-9]\\.[0-9] next drawn id=\\3 startUT=2(?:0[89]|1[0-2])\\.[0-9]",
   "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-map-flies (?:(?!MISSIONMARK label=wsh13-map-before-c )[\\s\\S])*?Ghost coasts past its end for the later recording: #[0-9]+ \"DD1 Duna Direct Probe\" id=\\1 endUT=7[4-6]\\.[0-9] until=2(?:0[89]|1[0-2])\\.[0-9] ",
   "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-map-flies (?:(?!MISSIONMARK label=wsh13-map-before-c )[\\s\\S])*?phase=line\\.active surface=ProtoOrbitLine pid=([0-9]+) recId=\\1 [^\\r\\n]*currentUT=7[3-9]\\.[0-9]+ [^\\r\\n]*lineActive=True [^\\r\\n]*drawIcons=OBJ (?:(?!phase=line\\.active surface=ProtoOrbitLine pid=\\2 [^\\r\\n]*lineActive=False |phase=GhostDestroyed surface=ProtoIcon pid=\\2 )[\\s\\S])*?MISSIONMARK label=wsh13-map-before-c ",
   # ---- after C the ship is real, once ----
