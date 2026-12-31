@@ -185,5 +185,39 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(3, got.Count);
             Assert.Equal(0, (int)f.Route.SkippedCycles);
         }
+
+        // catches: a clock that is another launch method's while the first of two stations round one moon is away: the cargo for the second one
+        // is then handed over at another time, or the run is left out.
+        [Theory]
+        [InlineData("kerbin-two-mun-stations", true)]
+        [InlineData("kerbin-two-mun-stations", false)]
+        [InlineData("kerbin-mun-station-ground-station", true)]
+        public void AwayAfterItsDock_TheNextStationOfTheMoonGetsItsCargoInTime(string name, bool backSoon)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, true);
+            Assert.True(f.Refusal == null, f.Refusal);
+            var got = new List<(int Stop, double UT)>();
+            HandOver(got);
+            LaunchTable.Launch launch = LaunchTable.First(f.Unit, 1)[0];
+            Assert.True(f.Unit.RelaunchSchedule.TryGetLaunchTiming(launch.Cycle, out LaunchTimingEntry timing));
+            double takes = timing.EffectiveSpanSeconds, step = takes / 1000.0, at = f.NowUT;
+            while (got.Count == 0 && at < launch.UT + takes)
+                Ticks(at += step, at, step);
+            Assert.Single(got);
+            uint pid = world.StationPids.First(p => world.StationBody(p) == "Mun");
+            OrbitSegment there = world.StationOrbit(pid), higher = there;
+            higher.semiMajorAxis *= 1.5;
+            world.AddStation(pid, null, "moved", higher);
+            double back = at + 0.5 * (launch.UT + takes - at);
+            Ticks(at + 1.0, back, step);
+            Assert.True(RouteStationOrbitGate.TryGetHold(f.Route, out _, out _, out _));
+            if (backSoon)
+                world.AddStation(pid, null, "back", there);
+            Ticks(back + 1.0, launch.UT + takes - 2.0 * step, step);
+            Assert.Single(got);
+            Ticks(launch.UT + takes - 2.0 * step, launch.UT + takes + 2.0 * step, step);
+            Assert.Equal(2, got.Count);
+            Assert.Equal(0, (int)f.Route.SkippedCycles);
+        }
     }
 }

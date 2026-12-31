@@ -48,6 +48,14 @@ namespace Parsek.Reaim
         /// <see cref="TourParting.LeaveAsFlown"/>, without a cut or a wait between them. NaN on every other launch.</summary>
         internal double LeavesUntilUT { get; private set; } = double.NaN;
 
+        /// <summary>One that is over, of which a save kept no more than when it was.</summary>
+        internal static TourLaunch Over(double launchUT, double runSeconds)
+            => new TourLaunch
+            {
+                LaunchUT = launchUT, Parts = new List<TurnedPart>(), Segments = new List<OrbitSegment>(), beside = new List<StationStretch>(),
+                Timing = new LaunchTimingEntry { WithinTolerance = true, Cuts = new List<LoopCut>(), EffectiveSpanSeconds = runSeconds },
+            };
+
         /// <summary>
         /// Builds the launch of <paramref name="aim"/> over the plan's span. Pure.
         /// </summary>

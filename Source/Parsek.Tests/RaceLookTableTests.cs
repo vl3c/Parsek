@@ -149,5 +149,30 @@ namespace Parsek.Tests
             Assert.Contains("[WARN][RaceLooks]", line);
             Assert.Contains("look=" + look, line);
         }
+
+        /// <summary>A ship of his own that the flight or the Space Center scene draws by itself wears the player's look too
+        /// (design 7.4): each such build passes <see cref="RaceLooks.OwnGhosts"/>.</summary>
+        [Fact]
+        public void EveryShipTheControllersDraw_WearsThePlayersLook()
+        {
+            string dir = System.IO.Path.GetFullPath(System.IO.Path.Combine(AppContext.BaseDirectory,
+                "..", "..", "..", "..", "Parsek", "Controllers"));
+            const string build = "GhostVisualBuilder.BuildTimelineGhostFromSnapshot(";
+            int builds = 0;
+            foreach (string file in System.IO.Directory.GetFiles(dir, "*.cs"))
+            {
+                string code = SourceScanText.ReadCode(file);
+                for (int at = code.IndexOf(build, StringComparison.Ordinal); at >= 0;
+                     at = code.IndexOf(build, at + 1, StringComparison.Ordinal))
+                {
+                    builds++;
+                    string call = code.Substring(at, code.IndexOf(");", at, StringComparison.Ordinal) - at);
+                    while (call.Count(c => c == '(') > call.Count(c => c == ')') + 1)
+                        call = code.Substring(at, code.IndexOf(");", at + call.Length + 1, StringComparison.Ordinal) - at);
+                    Assert.True(call.Contains("RaceLooks.OwnGhosts"), System.IO.Path.GetFileName(file) + ": " + call);
+                }
+            }
+            Assert.True(builds >= 3, "builds=" + builds);
+        }
     }
 }

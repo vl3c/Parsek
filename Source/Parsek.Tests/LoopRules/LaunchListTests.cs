@@ -108,7 +108,10 @@ namespace Parsek.Tests.LoopRules
             world.BuildUT = world.ClockUT > 0.0 ? world.ClockUT : double.NaN;
             try
             {
-                return MissionLoopUnitBuilder.Build(new List<Mission> { flight.Mission }, flight.Trees, flight.Committed, 30.0, world.Bodies, flight.Mode);
+                GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(new List<Mission> { flight.Mission }, flight.Trees, flight.Committed, 30.0, world.Bodies, flight.Mode);
+                // As every scene: there may be more ships than before.
+                PlaybackRows.Publish(all.Ships?.Rows);
+                return all;
             }
             finally
             {

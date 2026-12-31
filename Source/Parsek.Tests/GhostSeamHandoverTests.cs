@@ -236,16 +236,19 @@ namespace Parsek.Tests
         }
 
         /// <summary>The pieces of every committed fixture save: how many seams hand over, and what
-        /// refuses the rest.</summary>
-        [Fact]
-        public void Fixtures_TheRefusalsOfEveryPair()
+        /// refuses the rest. In two halves: one walk over all of them took over 10 s on a busy PC runner.
+        /// A pair that is in saves of both halves counts in each.</summary>
+        [Theory]
+        [InlineData(0, "none=55 predecessor-has-ending=1 time-gap=2")]
+        [InlineData(1, "none=53 predecessor-has-ending=8 time-gap=1 time-overlap=2")]
+        public void Fixtures_TheRefusalsOfEveryPair(int half, string expected)
         {
             var done = new HashSet<string>();
             var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
             try
             {
                 ParsekLog.SuppressLogging = true;
-                foreach (string dir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
+                foreach (string dir in OptimizerRepeatPassSweepTests.FixtureSaveDirs().Where(d => Path.GetFileName(d).Sum(c => c) % 2 == half))
                 {
                     if (!SplitRuleV4Phase0Tests.Load(dir, 0, snapshots: false)) continue;
                     foreach (Recording rec in RecordingStore.CommittedRecordings)
@@ -275,7 +278,7 @@ namespace Parsek.Tests
             // duna-station-landing-recorded three (one lap, the way down, the ground);
             // sun-orbit-dres-recorded two (the burn round the Sun, the edge of Dres);
             // ike-station-recorded one ending (the ship docked at the Ike station).
-            Assert.True(found == "none=92 predecessor-has-ending=8 time-gap=2 time-overlap=2", found);
+            Assert.True(found == expected, found);
         }
 
         // ---- the transfer in the engine ----

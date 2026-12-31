@@ -224,9 +224,10 @@ namespace Parsek.Tests
                     if (dry.Drawn == null && RouteStore.CommittedRoutes.Count > 0 && RouteStatusPolicy.GhostDriving(RouteStore.CommittedRoutes[0].Status))
                         live = MissionLoopUnitBuilder.ResolveLiveUnits("Flight", drawn.Units, live, ut);
                 };
+                var leaves = new List<string>();
                 dry.Anew = ut =>
                 {
-                    Assert.Equal(1, drawn.Ships);
+                    if (drawn.Ships > 1) return; // RouteShipsLaneScene builds every ship again itself, by the changed signature
                     drawn.Route = RouteStore.CommittedRoutes.Single();
                     drawn.Mission = RouteBackingMission.BuildMission(drawn.Route, ut);
                     drawn.BuildAgain(ut);
@@ -234,8 +235,17 @@ namespace Parsek.Tests
                     // The run under way, by the clock that flies it, is what this lane still sees.
                     drawn.SetUnit(drawn.Unit.At(ut));
                     int said = lines.Count;
+                    ParsekLog.ResetRateLimitsForTesting();
+                    drawn.BuildAgain(ut); // what a build says each minute is said already
+                    drawn.SetUnit(drawn.Unit.At(ut));
+                    StationsLeft.Forget(); // the audit before it flew on past undocks that are still to come
                     seen = RuleAudit.Run(drawn, 2);
+                    // How its ships leave the stations where they are now is said once, for the last push before they do.
+                    List<string> before = leaves;
+                    leaves = lines.Skip(said).Where(l => l.Contains("] coast from the station: ")).ToList();
                     lines.RemoveRange(said, lines.Count - said);
+                    lines.RemoveAll(before.Contains);
+                    lines.AddRange(leaves);
                     docks = seen.Of(LoopEventKind.Dock).ToList();
                     events = seen.Rows.Select(r => r.LiveUT).Where(at => !double.IsNaN(at)).ToList();
                     probe = new ReplayProbe(drawn);
@@ -379,6 +389,8 @@ namespace Parsek.Tests
         [InlineData("FFL-174-lands-between-two-stations-route.toml", true)]
         [InlineData("FFL-175-ground-two-stations-back-route.toml", false)]
         [InlineData("FFL-175-ground-two-stations-back-route.toml", true)]
+        [InlineData("FFL-189-two-mun-stations-pushed-under-way-route.toml", false)]
+        [InlineData("FFL-189-two-mun-stations-pushed-under-way-route.toml", true)]
         [InlineData("FFL-164-route-to-pushed-stations.toml", false)]
         [InlineData("FFL-164-route-to-pushed-stations.toml", true)]
         [InlineData("FFL-166-route-follows-stations-farther-than-a-push.toml", false)]
@@ -395,6 +407,8 @@ namespace Parsek.Tests
         [InlineData("FFL-52-jool-route-two-stops-five-runs.toml", true)]
         [InlineData("FFL-45-laythe-station-tylo-station-route.toml", false)]
         [InlineData("FFL-45-laythe-station-tylo-station-route.toml", true)]
+        [InlineData("FFL-190-docked-supply-ship-when-a-station-is-pushed.toml", false)]
+        [InlineData("FFL-190-docked-supply-ship-when-a-station-is-pushed.toml", true)]
         [InlineData("OPM-3-kerbin-ground-sarnus-station-supply-route.toml", false)]
         [InlineData("OPM-3-kerbin-ground-sarnus-station-supply-route.toml", true)]
         [InlineData("OPM-4-jool-station-sarnus-station-supply-route.toml", false)]

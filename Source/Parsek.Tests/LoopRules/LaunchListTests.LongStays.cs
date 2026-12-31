@@ -19,6 +19,11 @@ namespace Parsek.Tests.LoopRules
         [InlineData("mun-station-base-station-home", false, -5.0)]
         [InlineData("kerbin-ground-two-stations-mun-station", false, 5.0)]
         [InlineData("kerbin-ground-minmus-station-base-station-home", true, -5.0)]
+        [InlineData("kerbin-two-mun-stations", false, 5.0)]
+        [InlineData("kerbin-two-mun-stations", true, -5.0)]
+        [InlineData("kerbin-two-minmus-stations", true, 5.0)]
+        [InlineData("kerbin-two-mun-stations-tilted", false, -5.0)]
+        [InlineData("kerbin-mun-station-ground-station", true, 5.0)]
         public void AfterALongStayAtAPushedStation_ARivalSeesTheShipLeave_AsItsOwnerDoes(string name, bool route, double metersPerSecond)
             => InASave(name, () =>
             {

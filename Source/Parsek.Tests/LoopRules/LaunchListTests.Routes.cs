@@ -85,6 +85,9 @@ namespace Parsek.Tests.LoopRules
             "kerbin-station-mun-ground-same-station", "kerbin-station-mun-ground-same-station-and-another",
             "low-orbit-kerbin-station-mun-ground-same-station-and-another", "kerbin-station-mun-station-low-orbit-same-station",
             "mun-station-low-orbit-same-station-kerbin-station", "kerbin-station-duna-ground-and-back", "kerbin-station-duna-ground-kerbin-second-station",
+            // Waiting at each stop round one moon until the next one is in place.
+            "kerbin-two-mun-stations", "kerbin-two-minmus-stations", "kerbin-mun-station-ground-station", "kerbin-minmus-ground-station",
+            "kerbin-two-mun-stations-mun-ground", "kerbin-two-mun-stations-kerbin-station", "mun-station-mun-station-kerbin-station", "kerbin-two-mun-stations-tilted",
         };
 
         public static IEnumerable<object[]> EveryToldRoute() => ToldRoutes.Select(n => new object[] { n });
@@ -137,6 +140,14 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-station-mun-ground-same-station", 12)]
         [InlineData("kerbin-station-minmus-station-duna-orbit", 3)]
         [InlineData("kerbin-two-stations-duna-station", 3)]
+        [InlineData("kerbin-two-mun-stations", 3)]
+        [InlineData("kerbin-two-minmus-stations", 3)]
+        [InlineData("kerbin-mun-station-ground-station", 3)]
+        [InlineData("kerbin-minmus-ground-station", 3)]
+        [InlineData("kerbin-two-mun-stations-mun-ground", 3)]
+        [InlineData("kerbin-two-mun-stations-kerbin-station", 3)]
+        [InlineData("mun-station-mun-station-kerbin-station", 3)]
+        [InlineData("kerbin-two-mun-stations-tilted", 3)]
         [InlineData("mun-orbit-landing", 0)]
         public void AFriendSeesTheShipsOfAMadeUpLoop_WhereItsOwnerDoes(string name, int launches)
             => InASave(name, () =>

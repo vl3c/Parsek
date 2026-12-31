@@ -172,6 +172,12 @@ namespace Parsek.Tests.LoopRules
         [InlineData("mun-minmus-stations-and-home", true, 0.85, null)]
         [InlineData("kerbin-ground-station-mun-station", false, 0.85, null)]
         [InlineData("minmus-base-duna-station", true, 220.0, null)]
+        // Past several stops, each with a time of its own.
+        [InlineData("kerbin-two-mun-stations", false, 0.5, null)]
+        [InlineData("kerbin-two-mun-stations", true, 0.5, null)]
+        [InlineData("kerbin-two-minmus-stations", true, 0.3, null)]
+        [InlineData("kerbin-two-mun-stations-tilted", true, 0.8, null)]
+        [InlineData("kerbin-mun-station-ground-station", false, 0.6, null)]
         public void WhenItsStationsArePushed_ARivalSeesTheShipGoOver_AsItsOwnerDoes(string name, bool route, double part, string says)
             => InASave(name, () =>
             {
@@ -212,6 +218,70 @@ namespace Parsek.Tests.LoopRules
                 Build(now + 20.0);
                 Share(now + 21.0);
                 Assert.Equal(was, PartsOf(launched));
+
+                void Build(double ut)
+                {
+                    if (route)
+                        BuildAt(ut);
+                    else
+                    {
+                        world.ClockUT = ut;
+                        At(Set(), ut);
+                    }
+                }
+            });
+
+        // catches: a loop or route with several ships under way at once told with one of them on its new waits or path while its owner
+        // sees it keep the waits it left with (main's PR 4194), or gone from the list with the push.
+        [Theory]
+        [InlineData("kerbin-ground-laythe-tylo-stations", true, 0.5, 0.5)]
+        [InlineData("kerbin-ground-laythe-tylo-stations", false, 0.7, 0.5)]
+        // It has one ship more from then on.
+        [InlineData("kerbin-ground-laythe-tylo-stations", true, 0.7, 2.0)]
+        [InlineData("kerbin-ground-laythe-vall-tylo-stations", true, 0.7, 0.5)]
+        public void WhenItsStationsArePushed_ARivalSeesEveryShipUnderWay_WhereItsOwnerDoes(string name, bool route, double part, double metersPerSecond)
+            => InASave(name, () =>
+            {
+                // Each launch of these takes long to work out.
+                LaunchList.BetweenPlanetsForTesting = 1;
+                asRoute = route;
+                if (route)
+                    FlyRoute(name);
+                else
+                    Fly(name);
+                // Late enough that each ship of it has left.
+                Assert.True(PlannedLoops.Units.Ships.TryGet(UnitOf(0).OwnerIndex, out GhostPlaybackLogic.FlightShips before));
+                double left = Enumerable.Range(0, before.Count).Max(n => before[n].Launches.NextLaunchUT(flight.NowUT)), endUT = double.NaN;
+                Assert.True(Enumerable.Range(0, before.Count).Any(n => GhostPlaybackLogic.TryGetRunUnderWay(before[n], left + 1.0, out double at, out endUT) && System.Math.Abs(at - left) < 1.0));
+                double now = left + part * (endUT - left);
+                Build(now);
+                Share(now);
+                foreach (uint pid in world.StationPids.Where(p => !world.StationOnSurface(p)).ToList())
+                    world.BurnStation(pid, now, metersPerSecond, 0.0, 0.0);
+                Build(now);
+                Share(now + 1.0);
+                Assert.DoesNotContain(log, l => l.Contains("launch left out") || l.Contains("loop not shared"));
+                List<StandingLoop> loops = ThroughAFile(out _).Where(r => !r.UntilUT.HasValue).ToList();
+                PlannedLoops.Units.Ships.TryGet(UnitOf(0).OwnerIndex, out GhostPlaybackLogic.FlightShips several);
+                Assert.Equal(Enumerable.Range(0, several.Count), loops.Select(l => l.Number).OrderBy(n => n));
+                alsoAt.AddRange(Enumerable.Range(0, 20).Select(k => now + 1.3 + 50.0 * k));
+                var flown = new Dictionary<string, RivalFlight>();
+                int underWay = 0;
+                foreach (StandingLoop loop in loops)
+                {
+                    if (GhostPlaybackLogic.TryGetRunUnderWay(UnitOf(loop.Number).At(now + 1.0), now + 1.0, out double at, out _))
+                    {
+                        underWay++;
+                        Assert.Contains(loop.Launches, l => System.Math.Abs(l.UT - at) < 60.0);
+                        loop.Launches.RemoveAll(l => l.UT < at - 60.0);
+                    }
+                    var drawn = new Drawn();
+                    FlyBeside(name, loop, flown, drawn);
+                    output.WriteLine(name + " " + route + " " + metersPerSecond + " ship " + loop.Number + " launches=" + loop.Launches.Count + " places=" + drawn.Places + " worst=" + drawn.Worst + " onMap=" + drawn.WorstOnMap + " (" + drawn.WhereOnMap + ") " + drawn.Where);
+                    // Its owner's ship is on the straight line between two samples 2 s apart, round Tylo 2.5 m inside its orbit.
+                    Assert.True(drawn.Worst <= 5.0 && drawn.WorstOnMap <= WithinOnMap(name), "ship " + loop.Number + ": " + drawn.Worst + " m at " + drawn.Where + ", on the map " + drawn.WorstOnMap);
+                }
+                Assert.True(underWay > 1, "only " + underWay + " under way");
 
                 void Build(double ut)
                 {

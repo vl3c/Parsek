@@ -48,3 +48,8 @@ Parsek.Tests.LoopRules.ShipsThatPartTests.TheRunUnderWay_IsStillFinished_WhereIt
 # 2026-12-31: one route between stations round two moons of Jool, flown through one lane's steps in one order, so it cannot be split. 15.8 s
 # in the suite on GitHub and 10.2 s on its own, 8.7 s on the cloud box, on main too (since PR 4171).
 Parsek.Tests.RouteTimelineLaneTests.ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(lane: "FFL-45-laythe-station-tylo-station-route.toml", late: True)	15.8
+# The same lane loaded in time: 14.3 s in the suite on GitHub and 10.7 s on its own.
+Parsek.Tests.RouteTimelineLaneTests.ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(lane: "FFL-45-laythe-station-tylo-station-route.toml", late: False)	14.33
+# 2026-12-31: one loop taken over from 1.0.6, flown through one lane's steps in one order, so it cannot be split. 13.7 s in the suite on
+# GitHub and 11.1 s on its own; green or red by the machine.
+Parsek.Tests.OldLoopLaneTests.ALaneFliesTheLoopThatRanAtTheUpdate_AndItsPatternsReadTheCodesOwnLines(lane: "FFL-186-loop-of-1-0-6-past-eve-to-a-base-and-back."...)	13.7

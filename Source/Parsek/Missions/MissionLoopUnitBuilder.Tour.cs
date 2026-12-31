@@ -15,7 +15,7 @@ namespace Parsek
         private static readonly Dictionary<ulong, TourLaunches> tourLaunches = new Dictionary<ulong, TourLaunches>();
         private const int MaxToursKept = 64;
         // The same by the flight without its stations: what a loop or a route has flown so far.
-        private static readonly Dictionary<ulong, KeyValuePair<ulong, TourLaunches>> toursFlown = new Dictionary<ulong, KeyValuePair<ulong, TourLaunches>>();
+        private static readonly Dictionary<ulong, FlownTour> toursFlown = new Dictionary<ulong, FlownTour>();
 
         /// <summary>
         /// Times and draws the launches of a tour: every part near a planet turned as a whole, the arcs round the Sun aimed
@@ -34,12 +34,21 @@ namespace Parsek
         /// themselves (route-and-loop-rules.md, "long-wait").</summary>
         internal static string TimeByLongWait(in LaunchPlanRequest request, LaunchPlan launch)
             => !request.Settings.ShortensLongWaits ? LaunchRefusals.NoLongWait
-                // The player asked for several ships at a time: a long wait makes none of them come later.
-                : !request.Mission.IsRouteOwned && !IsUntouchedInterval(request.Mission) && request.Mission.LoopIntervalSeconds < request.SpanEndUT - request.SpanStartUT
-                    ? LaunchRefusals.LaunchesWhileOneIsUnderWay
+                : IsForSeveralShips(request) ? LaunchRefusals.LaunchesWhileOneIsUnderWay
                 : TimeByTour(request, launch, TourKind.LongWait);
 
-        private enum TourKind { PastPlanets, Direct, LongWait }
+        /// <summary>The same for a flight near one planet that has more in place than one turn at one time can do, as two stations round one moon: the ship waits
+        /// at each stop until the next one is in place (route-and-loop-rules.md, "Where a wait goes").</summary>
+        internal static string TimeByWaitsAtEachStop(in LaunchPlanRequest request, LaunchPlan launch)
+            => !request.Settings.WaitsAtEachStop ? LaunchRefusals.WaitsAtOneStopOnly
+                : IsForSeveralShips(request) ? LaunchRefusals.LaunchesWhileOneIsUnderWay
+                : TimeByTour(request, launch, TourKind.EachStop);
+
+        // The player asked for several ships at a time: a wait makes none of them come later.
+        private static bool IsForSeveralShips(in LaunchPlanRequest request)
+            => !request.Mission.IsRouteOwned && !IsUntouchedInterval(request.Mission) && request.Mission.LoopIntervalSeconds < request.SpanEndUT - request.SpanStartUT;
+
+        private enum TourKind { PastPlanets, Direct, LongWait, EachStop }
 
         // A pushed station that no turn of the way follows leaves the flight to a method that knows nothing of its docks, or to none.
         // Whether it is a tour with its stations as recorded.
@@ -70,17 +79,17 @@ namespace Parsek
                 return LaunchRefusals.MeetsAStation;
             }
             MissionThroughLineView ships = MissionThroughLineBuilder.Build(request.Structure);
-            MissionTour Read(in LaunchPlanRequest of, bool keepsFarBurns, bool meetsMoonsBesideTheGround, bool lapsAsFlown, SpeedLimits limits, bool waitsAtAMoonOfHome, out string why)
-                => kind == TourKind.LongWait ? MissionTour.ReadAtHome(ships, of.Committed, of.MemberWindowByIndex, of.Bodies as ITourBodies, of.SpanStartUT, of.SpanEndUT, out why, stations,
-                        RotationsOf(of), lapsAsFlown, limits)
-                : MissionTour.Read(ships, of.Committed, of.MemberWindowByIndex, of.Bodies as ITourBodies, of.SpanStartUT, of.SpanEndUT, out why, stations,
+            MissionTour Read(in LaunchPlanRequest of, List<TourTie> meets, bool keepsFarBurns, bool meetsMoonsBesideTheGround, bool lapsAsFlown, SpeedLimits limits, bool waitsAtAMoonOfHome, out string why)
+                => kind >= TourKind.LongWait ? MissionTour.ReadAtHome(ships, of.Committed, of.MemberWindowByIndex, of.Bodies as ITourBodies, of.SpanStartUT, of.SpanEndUT, out why, meets,
+                        RotationsOf(of), lapsAsFlown, limits, kind == TourKind.EachStop)
+                : MissionTour.Read(ships, of.Committed, of.MemberWindowByIndex, of.Bodies as ITourBodies, of.SpanStartUT, of.SpanEndUT, out why, meets,
                     RotationsOf(of),
                     keepsFarBurns, meetsMoonsBesideTheGround, lapsAsFlown, limits, waitsAtAMoonOfHome, of.Settings.FliesWithTheShipThatGoesOn);
-            MissionTour tour = Read(request, request.Settings.KeepsFarBurns, request.Settings.MeetsMoonsBesideTheGround, request.Settings.CountsLapsAsFlown, request.Limits, request.Settings.WaitsAtAMoonOfHome, out string reason);
+            MissionTour tour = Read(request, stations, request.Settings.KeepsFarBurns, request.Settings.MeetsMoonsBesideTheGround, request.Settings.CountsLapsAsFlown, request.Limits, request.Settings.WaitsAtAMoonOfHome, out string reason);
             if (tour == null)
                 return reason;
-            if (kind != TourKind.LongWait && (tour.ChangedSince106 || tour.Parted.Any(ship => ship.ChangedSince106)) && request.Mission.LoopRules107FromUT > request.ReferenceUT)
-                tour.AsOf106 = Read(request, false, false, false, default, false, out _);
+            if (kind < TourKind.LongWait && (tour.ChangedSince106 || tour.Parted.Any(ship => ship.ChangedSince106)) && request.Mission.LoopRules107FromUT > request.ReferenceUT)
+                tour.AsOf106 = Read(request, stations, false, false, false, default, false, out _);
             if (tour.Parted.Count > 0 && request.Settings.OneShipAtATime)
                 // A supply route is one ship's; its other readers know no more than that one.
                 return MissionTour.ReasonTwoShips;
@@ -94,11 +103,34 @@ namespace Parsek
                 if (TimeBetweenPlanets(request, between) == null && between.ReaimSchedule?.MoonLaunch?.Climb?.Moon != null)
                     return LaunchRefusals.Direct;
             }
+            LaunchPlanRequest asNow = request;
+            // The flight as it was read when a ship of a loaded save left.
+            MissionTour ReadBy(StationReadings by)
+            {
+                LaunchPlanRequest then = asNow;
+                then.Bodies = by;
+                if (then.OriginRead)
+                    then.OriginLock = StationOriginLock.Read(then.Trip, then.Tree, then.MemberWindowByIndex, by);
+                var steady = new Dictionary<string, TourStation>(tourStations, StringComparer.Ordinal);
+                try
+                {
+                    return ReadTourStations(then, out List<TourTie> met, out _, holdsTheRoute: false) != null ? null
+                        : Read(then, met, then.Settings.KeepsFarBurns, then.Settings.MeetsMoonsBesideTheGround, then.Settings.CountsLapsAsFlown, then.Limits, then.Settings.WaitsAtAMoonOfHome, out _);
+                }
+                finally
+                {
+                    tourStations.Clear();
+                    foreach (KeyValuePair<string, TourStation> one in steady)
+                        tourStations[one.Key] = one.Value;
+                }
+            }
             TourLaunches launches = request.Mission.FurtherShipOf.Flight ?? LaunchesOf(
-                tour, request.Mission, request.ReferenceUT, request.Bodies is ILaunchClock clock ? clock.NowUT : double.NaN, !request.Settings.CountsFromItsAnchor,
+                tour, AnswersOf(request, docks), ReadBy, request.Mission, request.ReferenceUT, request.Bodies is ILaunchClock clock ? clock.NowUT : double.NaN, !request.Settings.CountsFromItsAnchor,
                 request.Settings.UntouchedFliesOneShip, request.Settings.FinishesOneShip);
             // Its next launch is no search. A flight that has none, or none that reaches its moon, is left to the other methods.
-            if (kind == TourKind.LongWait && (launches.Count > 0 || launches.Step()) && (launches.Count == 0 || launches[0].Aim.CornerDeg == TourSearch.OutOfReachDeg))
+            if (kind >= TourKind.LongWait)
+                launches.FindThoseInTheAir();
+            if (kind >= TourKind.LongWait && (launches.Count > 0 || launches.Step()) && (launches.Count == 0 || launches.StartsOutOfReach))
                 return LaunchRefusals.NoLaunchPastTheWait;
             launch.RelaunchSchedule = new MissionRelaunchSchedule(
                 launches.Ships > 1 ? new TourShipLaunches(tour, launches, request.Mission.FurtherShipOf.Ship) : (ISearchedLaunches)launches,
@@ -174,7 +206,7 @@ namespace Parsek
         // An interval nobody set asks for nothing: a ship leaves in every window, also while one is under way. 1.0.6 read the seconds a
         // mission is made with as asked for, which is one ship at a time; a loop that ran so then finishes that ship's run first
         // (`finishesOneShip`). A flight of one ship either way keeps those seconds, and with them the search 1.0.6 had.
-        private static TourLaunches LaunchesOf(MissionTour tour, Mission mission, double referenceUT, double nowUT, bool oneShip, bool untouchedAsksForNothing,
+        private static TourLaunches LaunchesOf(MissionTour tour, StationReadings by, Func<StationReadings, MissionTour> readBy, Mission mission, double referenceUT, double nowUT, bool oneShip, bool untouchedAsksForNothing,
             bool finishesOneShip)
         {
             double asked = mission.LoopTimeUnit == LoopTimeUnit.Auto ? 0.0 : mission.LoopIntervalSeconds;
@@ -191,20 +223,54 @@ namespace Parsek
             ulong digest = Of(tour.Digest);
             // Launches searched from the start are the same for every loop and route of this flight.
             TourLaunches Fresh() => tourLaunches.TryGetValue(digest, out TourLaunches known) ? known : Keep(tourLaunches, digest,
-                !handsOver ? new TourLaunches(tour, referenceUT, spacing, oneShip)
+                !handsOver ? new TourLaunches(tour, referenceUT, spacing, oneShip) { By = by }
                     // Its run under way is finished as it left.
-                    : TourLaunches.HandedOver(tour, referenceUT, spacing, oneShip, new TourLaunches(tour.AsOf106 ?? tour, referenceUT, asked, oneShip), mission.LoopRules107FromUT));
+                    : TourLaunches.HandedOver(tour, referenceUT, spacing, oneShip, new TourLaunches(tour.AsOf106 ?? tour, referenceUT, asked, oneShip), mission.LoopRules107FromUT, by));
             if (tour.StationsDigest == 0UL)
                 return Fresh();
             // A station that was pushed moves the launches to come, and none that has left.
             ulong flown = ReaimWindowDigest.Mix(Of(tour.DigestWithoutStations), mission.Id);
-            if (!toursFlown.TryGetValue(flown, out KeyValuePair<ulong, TourLaunches> last))
-                last = new KeyValuePair<ulong, TourLaunches>(digest, Fresh());
-            else if (last.Key == digest)
-                return last.Value;
-            else
-                last = new KeyValuePair<ulong, TourLaunches>(digest, new TourLaunches(tour, referenceUT, spacing, oneShip, last.Value, nowUT));
-            return Keep(toursFlown, flown, last).Value;
+            if (!toursFlown.TryGetValue(flown, out FlownTour last))
+            {
+                ulong saved = Of(HashOf(tour));
+                ConfigNode loaded = null;
+                TourLaunches resumed = by == null ? null : TakeUpSavedTour(mission, saved, nowUT, by, (handedOver, changedUT, left)
+                    => TourLaunches.Resumed(tour, referenceUT, spacing, oneShip, handedOver, changedUT, left, readBy), out loaded);
+                last = new FlownTour { MissionId = mission.Id, Saved = saved, Launches = resumed ?? Fresh(), Loaded = loaded };
+            }
+            else if (last.Digest == digest)
+                return last.Launches;
+            if (last.Digest != 0UL || last.Launches.HasMoved)
+                last = new FlownTour { MissionId = mission.Id, Saved = last.Saved, Loaded = last.Loaded, Launches = new TourLaunches(tour, referenceUT, spacing, oneShip, last.Launches, nowUT) { By = by } };
+            last.Digest = digest;
+            return Keep(toursFlown, flown, last).Launches;
+        }
+
+        // What the stations of the flight answer now, as this build has them: a loop's may stand where they were recorded.
+        private static StationReadings AnswersOf(in LaunchPlanRequest request, List<StationLockResult> docks)
+        {
+            if (!(StationReadings.Noting(request.Bodies) is StationReadings asked))
+                return null;
+            foreach (StationLockResult dock in docks)
+                asked.ReadStationOrbit(dock.Candidate.StationPid, dock.Candidate.StationGuid);
+            if (TryReadStartStation(request, asked, out StationLockResult start))
+                asked.ReadStationOrbit(start.Candidate.StationPid, start.Candidate.StationGuid);
+            return asked;
+        }
+
+        // The launches of one loop or route as its stations are now, with those that left before.
+        private sealed class FlownTour
+        {
+            public string MissionId;
+            // Of the launches as the stations are now; 0 before they are read so.
+            public ulong Digest;
+            // The flight and its settings as a save names them.
+            public ulong Saved;
+            public TourLaunches Launches;
+            // What it was taken up from, while its ships in the air are still searched for.
+            public ConfigNode Loaded;
+            // What a save calls it that cannot keep its launches.
+            public string InMemory;
         }
 
         private static T Keep<T>(Dictionary<ulong, T> all, ulong key, T one)

@@ -129,8 +129,9 @@ namespace Parsek.Tests.SaveRoundTrip
                             "FurtherShipOf")
                         .Fill("FurtherShipOf", () => ((Parsek.Reaim.TourLaunches)null, 1))
                         .NotPersisted("the search a loop-unit build waits for, asked for again by the first build after a load",
-                            "AwaitsRunOf106")
+                            "AwaitsRunOf106", "AwaitsSavedRun")
                         .Fill("AwaitsRunOf106", () => ((Parsek.MissionRelaunchSchedule)null, 1.0))
+                        .Fill("AwaitsSavedRun", () => ((Parsek.MissionRelaunchSchedule)null, 1.0))
                         .NotPersisted("cache of the docked time a looped mission leaves out, planned again by the next loop-unit build",
                             "StayCutPlan")
                         .NotPersisted("supply route docked wait and way back, set only on a route-owned Mission that is never stored",

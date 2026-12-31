@@ -174,6 +174,10 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-station-minmus-station-duna-orbit", false, 0.05)]
         [InlineData("kerbin-two-stations-duna-station", true, 0.001)]
         [InlineData("kerbin-two-stations-duna-station", true, 0.02)]
+        // On its way to the first of two stations round one moon, and docked there.
+        [InlineData("kerbin-two-mun-stations", false, 0.3)]
+        [InlineData("kerbin-two-mun-stations", true, 0.8)]
+        [InlineData("kerbin-minmus-ground-station", true, 0.6)]
         public void AShipOnItsWay_DoesNotJumpUpToTheEndOfItsRun(string name, bool route, double part)
         {
             LoopFlight f = ForgedFlights.Play(world, name, route);
@@ -265,6 +269,15 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-ground-synchronous-station", true)]
         [InlineData("kerbin-two-stations-base", false)]
         [InlineData("kerbin-ground-duna-station", true)]
+        [InlineData("kerbin-two-mun-stations", false)]
+        [InlineData("kerbin-two-mun-stations", true)]
+        [InlineData("kerbin-two-minmus-stations", true)]
+        [InlineData("mun-station-mun-station-kerbin-station", true)]
+        [InlineData("kerbin-mun-station-duna-orbit", false)]
+        [InlineData("kerbin-minmus-station-duna-orbit", false)]
+        [InlineData("kerbin-two-stations-duna-station", true)]
+        // Past a dock with a station that had left its place: the ship is beside where that was.
+        [InlineData("kerbin-two-mun-stations-kerbin-station", false)]
         public void ASaveOnTheWay_KeepsTheShipAndTheNextLaunches(string name, bool route)
         {
             LoopFlight f = ForgedFlights.Play(world, name, route);
@@ -284,6 +297,166 @@ namespace Parsek.Tests.LoopRules
             AssertSamePlace(was, ShipsDrawn(after, saved), 1.0);
             foreach ((LaunchTable.Launch kept, LaunchTable.Launch found) in due.Zip(LaunchTable.First(after.Unit, 3, saved), (a, b) => (a, b)))
                 Assert.InRange(Math.Abs(found.UT - kept.UT), 0.0, 1.0);
+        }
+
+        // catches: launches that are kept over one save and lost over the next, or counted from the last push alone.
+        [Theory]
+        [InlineData("kerbin-two-mun-stations", false)]
+        [InlineData("kerbin-two-mun-stations", true)]
+        [InlineData("kerbin-two-minmus-stations", true)]
+        public void TwoPushesAndTwoSaves_KeepTheShipAndTheNumberOfItsLaunch(string name, bool route)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, route);
+            double first = OnItsWay(f, 0.3, out double takes);
+            long Flying(LoopFlight l, double ut) => LaunchTable.First(l.Unit, 40).Last(x => x.UT <= ut).Cycle;
+            PushAll(first, 3.0);
+            Build(f, first + 1.0);
+            double second = world.ClockUT = GhostPlaybackLogic.NextLoopLaunchUT(f.Unit, first + 1.0) + 0.3 * takes;
+            Build(f, second);
+            PushAll(second, 3.0);
+            Build(f, second + 1.0);
+            double saved = world.ClockUT = second + 0.05 * takes;
+            Build(f, saved);
+            Dictionary<int, Vector3d> was = ShipsDrawn(f, saved);
+            // The launches of a loop are listed from its last change on.
+            long number = route ? Flying(f, saved) : -1;
+            for (int load = 0; load < 2; load++)
+            {
+                f = f.Reload(saved, routeTicked: true);
+                Assert.True(f.Refusal == null, f.Refusal);
+                AssertSamePlace(was, ShipsDrawn(f, saved), 1.0);
+                if (route)
+                    Assert.Equal(number, Flying(f, saved));
+            }
+        }
+
+        // catches: launches that are read by the clock of the push before the last, not that of the load, and thrown away.
+        [Theory]
+        [InlineData("kerbin-two-mun-stations", false)]
+        [InlineData("kerbin-two-mun-stations", true)]
+        [InlineData("kerbin-mun-station-ground-station", false)]
+        [InlineData("kerbin-mun-station-ground-station", true)]
+        [InlineData("kerbin-orbit-long-wait-station", false)]
+        public void ManyPushesAndASave_KeepTheShipAndTheNextLaunches(string name, bool route)
+        {
+            var random = new Random(4);
+            for (int round = 0; round < 6; round++)
+            {
+                LoopFlight.ResetProduct();
+                LoopFlight.ForgetSearches();
+                LoopFlight f = ForgedFlights.Play(world, name, route);
+                double now = OnItsWay(f, 0.2 + 0.3 * random.NextDouble(), out double takes);
+                foreach (double push in new[] { -8.0, 5.0, 1.0 }.Skip(round % 2))
+                {
+                    PushAll(now, push);
+                    LookAt(f, now + 1.0);
+                    now = LookAt(f, now + (0.05 + 0.6 * random.NextDouble()) * takes);
+                }
+                AssertTheSameAfterALoad(f, now, route, () => f.Reload(now, routeTicked: true));
+            }
+        }
+
+        // catches: the ship on its way of a flight whose launches take a search given up at a load, as nothing is found yet at the first look.
+        [Theory]
+        [InlineData("kerbin-two-stations-duna-station", false)]
+        [InlineData("kerbin-two-stations-duna-station", true)]
+        [InlineData("kerbin-mun-station-duna-orbit", false)]
+        public void ALoadWhileTheLaunchesAreSearchedFor_KeepsTheShip(string name, bool route)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, route);
+            double pushed = OnItsWay(f, 0.35, out double takes);
+            PushAll(pushed, 5.0);
+            Build(f, pushed + 1.0);
+            double saved = LookAt(f, pushed + 0.15 * takes);
+            AssertTheSameAfterALoad(f, saved, route, () =>
+            {
+                MissionRelaunchSchedule.SearchesAtOnceForTesting = false;
+                LoopFlight after = f.Reload(saved, routeTicked: true);
+                MissionRelaunchSchedule waits = after.Mission.AwaitsSavedRun.Launches;
+                Assert.Equal(!route && name == "kerbin-two-stations-duna-station", waits != null);
+                MissionRelaunchSchedule.SearchesAtOnceForTesting = true;
+                Assert.NotEqual(false, waits?.KnowsWhatFollows(saved));
+                return after;
+            });
+        }
+
+        // catches: a loop with several ships that waits for good, as the launches it asks about were found by another window's look at it.
+        [Fact]
+        public void ALoopOfSeveralShipsThatWaitsAfterALoad_SeesWhatAnotherLookFound()
+        {
+            LoopFlight f = ForgedFlights.Play(world, "kerbin-station-duna-ground-kerbin-second-station", false);
+            double pushed = OnItsWay(f, 0.35, out double takes);
+            PushAll(pushed, 5.0);
+            Build(f, pushed + 1.0);
+            double saved = LookAt(f, pushed + 0.15 * takes);
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = false;
+            LoopFlight after = f.Reload(saved, routeTicked: true);
+            MissionRelaunchSchedule scene = after.Mission.AwaitsSavedRun.Launches;
+            Build(after, saved);
+            MissionRelaunchSchedule window = after.Mission.AwaitsSavedRun.Launches;
+            Assert.NotNull(scene?.FlightOfSeveralShips);
+            Assert.NotSame(scene, window);
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = true;
+            Assert.True(scene.KnowsWhatFollows(saved));
+            Assert.False(window.IsWorkingOutAfter(saved));
+        }
+
+        // catches: the first of two runs that pushes ended timed by launches a save has only counted, and a route that numbers its runs anew.
+        [Fact]
+        public void PushesTwoLaunchesApart_KeepTheNumbersOfARoutesRuns()
+        {
+            LoopFlight f = ForgedFlights.Play(world, "kerbin-mun-station-ground-station", true);
+            double now = f.NowUT;
+            foreach (double push in new[] { 4.0, -3.0 })
+            {
+                for (int i = 0; i < 2; i++)
+                    now = GhostPlaybackLogic.NextLoopLaunchUT(f.Unit, now) + 1.0;
+                LookAt(f, now += 3000.0);
+                PushAll(now, push);
+                LookAt(f, now + 1.0);
+                now += 2000.0;
+            }
+            LookAt(f, now);
+            AssertTheSameAfterALoad(f, now, true, () => f.Reload(now, routeTicked: true));
+        }
+
+        private void AssertTheSameAfterALoad(LoopFlight f, double now, bool route, Func<LoopFlight> load)
+        {
+            Dictionary<int, Vector3d> was = ShipsDrawn(f, now);
+            List<LaunchTable.Launch> due = LaunchTable.First(f.Unit, 3, now);
+            LoopFlight after = load();
+            Assert.True(after.Refusal == null, after.Refusal);
+            Build(after, now);
+            Dictionary<int, Vector3d> ships = ShipsDrawn(after, now);
+            Assert.Equal(was.Keys.OrderBy(k => k), ships.Keys.OrderBy(k => k));
+            foreach (KeyValuePair<int, Vector3d> ship in was)
+                Assert.InRange((ships[ship.Key] - ship.Value).magnitude, 0.0, 1.0);
+            foreach ((LaunchTable.Launch kept, LaunchTable.Launch found) in due.Zip(LaunchTable.First(after.Unit, 3, now), (a, b) => (a, b)))
+            {
+                Assert.InRange(Math.Abs(found.UT - kept.UT), 0.0, 1.0);
+                if (route)
+                    Assert.Equal(kept.Cycle, found.Cycle);
+            }
+        }
+
+        // catches: the launches of a loop with a run of 1.0.6 in the air, which no save can keep, forgotten at every change of scene.
+        [Fact]
+        public void ALoopWithARunOf106InTheAir_KeepsItsShipsOverAChangeOfScene()
+        {
+            LoopFlight f = ForgedFlights.Play(world, "kerbin-mun-station-duna-orbit", false);
+            double now = OnItsWay(f, 0.3, out double takes);
+            f.Mission.LoopRules107FromUT = now;
+            Build(f, now + 1.0);
+            PushAll(now + 1.0, 5.0);
+            now = LookAt(f, now + 0.2 * takes);
+            Dictionary<int, Vector3d> was = ShipsDrawn(f, now);
+            var node = new ConfigNode("PARSEK");
+            MissionLoopUnitBuilder.SaveRuns(node, now);
+            Assert.Contains("inMemory", node.ToString());
+            LoopFlight.ForgetBuilds();
+            MissionLoopUnitBuilder.LoadRuns(node);
+            Build(f, now);
+            AssertSamePlace(was, ShipsDrawn(f, now), 1.0);
         }
 
         // catches: a ship of a later time put into the game when the clock is further back, as after a rewind.

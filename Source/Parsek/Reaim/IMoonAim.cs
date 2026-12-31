@@ -31,6 +31,13 @@ namespace Parsek.Reaim
     {
         /// <summary>The recorded instants of those docks; null for launches that do not wait so.</summary>
         IReadOnlyList<double> DockUTsAfterWaits { get; }
+
+        /// <summary>For a launch that was under way when this was built: whether a later one came to a station first, as it was
+        /// decided then. Null for every other. Its argument is that of <see cref="IMoonAim.InWindow"/>.</summary>
+        bool? WasOvertaken(double arrivalShiftSeconds);
+
+        /// <summary>Says so for a launch, so that the next build keeps to it.</summary>
+        void NoteOvertaken(double arrivalShiftSeconds, bool isOvertaken);
     }
 
     /// <summary>Everything flown round the planet from <see cref="FromUT"/> on is turned so many degrees further than the

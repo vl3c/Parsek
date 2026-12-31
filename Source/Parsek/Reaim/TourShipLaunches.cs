@@ -48,7 +48,8 @@ namespace Parsek.Reaim
             return last < ship ? -1 : Math.Min((last - ship) / Flight.Ships, Count - 1);
         }
 
-        public bool IsKnownAfter(double liveUT) => IsKnownAfter(liveUT, Count);
+        // Also of what another schedule of the same flight has found since.
+        public bool IsKnownAfter(double liveUT) => IsKnownAfter(liveUT, CountFound());
 
         private bool IsKnownAfter(double liveUT, int count) => Flight.Ended || (count > 0 && LaunchUTOf(count - 1) > liveUT);
 

@@ -52,7 +52,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheTable_IsInThisOrder()
         {
-            Assert.Equal(new[] { "long-wait", "ground-on-the-way", "both-stations", "ground-between-stations", "longer-low-orbit", "turned-ground-launch", "station-to-ground", "moon-station", "turned-to-moon", "tour", "whole-periods", "between-planets", "direct-tour" },
+            Assert.Equal(new[] { "long-wait", "ground-on-the-way", "both-stations", "ground-between-stations", "longer-low-orbit", "turned-ground-launch", "station-to-ground", "moon-station", "turned-to-moon", "tour", "each-stop", "whole-periods", "between-planets", "direct-tour" },
                 MissionLoopUnitBuilder.LaunchMethods.Select(m => m.Name));
         }
 
@@ -157,7 +157,7 @@ namespace Parsek.Tests
             StationLadder.GroundLaunchesTurnForTesting = false;
             BuildPadRoute();
             Assert.Contains("method=whole-periods refused=[long-wait: no-long-wait; ground-on-the-way: no-ground-between-its-stations; both-stations: starts-at-no-station; ground-between-stations: starts-at-no-station; longer-low-orbit: ground-launch-not-turned; "
-                + "turned-ground-launch: ground-launch-not-turned; station-to-ground: starts-at-no-station; moon-station: no-destination-station; turned-to-moon: not-a-planet-and-its-moon; tour: no-ship-flies-round-the-sun]", Line());
+                + "turned-ground-launch: ground-launch-not-turned; station-to-ground: starts-at-no-station; moon-station: no-destination-station; turned-to-moon: not-a-planet-and-its-moon; tour: no-ship-flies-round-the-sun; each-stop: waits-at-one-stop-only]", Line());
             lines.Clear();
             BuildMunLoop();
             Assert.Contains("method=turned-to-moon refused=[long-wait: no-common-parent; ground-on-the-way: no-ground-between-its-stations; both-stations: no-destination-station; ground-between-stations: starts-at-no-station; longer-low-orbit: ground-launch-not-turned; "
@@ -166,7 +166,7 @@ namespace Parsek.Tests
             StationLadder.GroundLaunchesTurnForTesting = true;
             BuildPlanetLoop();
             Assert.Contains("method=between-planets refused=[long-wait: no-ship-flies-round-the-sun; ground-on-the-way: no-ground-between-its-stations; both-stations: no-destination-station; ground-between-stations: starts-at-no-station; longer-low-orbit: not-ground-to-one-station; "
-                + "turned-ground-launch: not-ground-to-one-station; station-to-ground: starts-at-no-station; moon-station: no-destination-station; turned-to-moon: not-a-planet-and-its-moon; tour: no-ship-flies-round-the-sun; whole-periods: to-another-planet]", Line());
+                + "turned-ground-launch: not-ground-to-one-station; station-to-ground: starts-at-no-station; moon-station: no-destination-station; turned-to-moon: not-a-planet-and-its-moon; tour: no-ship-flies-round-the-sun; each-stop: no-ship-flies-round-the-sun; whole-periods: to-another-planet]", Line());
             lines.Clear();
             MissionLoopUnitBuilderTests.BuildFlownDunaDirectUnit(forceFaithful: true);
             Assert.Contains("method=none", Line());
@@ -290,6 +290,29 @@ namespace Parsek.Tests
                 Refuses(method, Of("kerbin-duna-orbit"), "direct", (ref LaunchPlanRequest r) => { });
                 Refuses(method, Of("sun-orbit-duna"), "starts-round-the-sun", (ref LaunchPlanRequest r) => { });
                 Refuses(method, Of("kerbin-mun-and-back"), "no-ship-flies-round-the-sun", (ref LaunchPlanRequest r) => { });
+            }
+        }
+
+        // A flight with nothing to wait for between its launch and its end goes on to the rows after it.
+        [Fact]
+        public void EachStop_Refuses()
+        {
+            LaunchMethod method = Method("each-stop");
+            using (LoopRules.LoopWorld world = LoopRules.LoopWorld.Stock())
+            {
+                LaunchPlanRequest Of(string flight) => RequestOf(() =>
+                {
+                    LoopRules.LoopFlight.ResetProduct();
+                    LoopRules.ForgedFlights.Play(world, flight, false);
+                });
+                LaunchPlanRequest taken = Of("kerbin-two-mun-stations");
+                LaunchPlan plan = LaunchPlan.AsRecorded(1.0, 2.0, 3.0);
+                Assert.Null(method.Apply(taken, plan));
+                Assert.True(plan.RelaunchSchedule.DrawsEachLaunch);
+                Refuses(method, taken, "forced-faithful", (ref LaunchPlanRequest r) => r.ForceFaithful = true);
+                Refuses(method, taken, "waits-at-one-stop-only",
+                    (ref LaunchPlanRequest r) => r.Settings = LaunchSettings.For(r.Mission, default(UnitTiming).AsOf106()));
+                Refuses(method, Of("kerbin-orbit"), "no-stop-to-wait-at", (ref LaunchPlanRequest r) => { });
             }
         }
 
