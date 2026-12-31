@@ -141,6 +141,8 @@ namespace Parsek.Tests.LoopRules
             Add("mun-base-station-duna-station", "moon-to-planet", () => S(Base("Mun", 0.0, 30.0), At("M", "Mun", 30e3), At("D", "Duna", 60e3)));
             Add("mun-station-kerbin-station-duna-station", "moon-to-planet", () => S(At("M", "Mun", 30e3), At("K", "Kerbin", 200e3), At("D", "Duna", 60e3)));
             Add("duna-station-ike-station-kerbin-station", "station-to-planet", () => S(At("D", "Duna", 100e3), At("I", "Ike", 59.5e3), At("K", "Kerbin", 150e3)));
+            Add("minmus-station-kerbin-station-duna-station", "moon-to-planet", () => S(At("M", "Minmus", 20e3), At("K", "Kerbin", 200e3), At("D", "Duna", 60e3)));
+            Add("eve-station-gilly-station-kerbin-station", "long-wait", () => S(At("E", "Eve", 150e3), At("G", "Gilly", 10e3), At("K", "Kerbin", 150e3)));
 
             // From home to a station round a moon of another planet and home again.
             Add("kerbin-ike-tilted-station-and-back", "fits-no-rule planet-to-far-moon", () => S(Pad(), Stop.Station("I", "Ike", 100e3, 12.0), Down("Kerbin")));
