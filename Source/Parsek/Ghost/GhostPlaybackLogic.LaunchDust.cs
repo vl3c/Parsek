@@ -208,6 +208,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The share of a push added up over several frames that a particle gets: stock pushes it on the
+        /// frames it lives through, the one it is born in included, so one born half way gets about half.
+        /// Without this the particles of one push at a low frame rate would start off in a bunch.
+        /// </summary>
+        internal static float ComputeSurfaceFxPushShare(float livedSeconds, float overSeconds, float oneFrame)
+        {
+            if (!(overSeconds > 0f)) return 1f;
+            float share = (livedSeconds + 0.5f * oneFrame) / overSeconds;
+            return share >= 1f ? 1f : share > 0f ? share : 0f;
+        }
+
+        /// <summary>
         /// The effect's forward axis: stock's <c>LookRotation(Vsrf, upAxis)</c> looks along the push.
         /// A push along the normal or of zero length (a nozzle straight over flat ground) gives Unity
         /// no forward, so any axis on the surface serves; the effect is round about its up axis.

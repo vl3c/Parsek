@@ -115,7 +115,7 @@ namespace Parsek.InGameTests
                 Vector3 at = ship.transform.position + up * 60f;
                 // North is Unity's Y, east lies in X and Z: the push goes along all three.
                 Vector3 north = Vector3.ProjectOnPlane(ship.mainBody.bodyTransform.up, up).normalized;
-                Vector3 push = (Vector3.Cross(up, north) - north).normalized * 0.05f;
+                Vector3 push = (Vector3.Cross(up, north) - north).normalized * 0.2f;
                 root.transform.position = at;
                 // Per surface: pushed as a ghost's, on every frame as stock's, never. The same random seed, so particle for particle.
                 int[] every = { LaunchDustPush.DefaultEveryFrames, 1, int.MaxValue };

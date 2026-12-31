@@ -841,14 +841,24 @@ namespace Parsek
         /// <summary>Frames added up so far; starts apart from ghost to ghost, so they do not all push on one frame.</summary>
         public int frames;
         public Vector3 sum;
+        /// <summary>The time and the number of the frames in <see cref="sum"/>.</summary>
+        private float seconds;
+        private int summed;
 
-        /// <summary>Adds this frame's push; true, with the whole sum, on the frame that pushes.</summary>
-        public bool TryTake(Vector3 push, out Vector3 due)
+        /// <summary>
+        /// Adds this frame's push; true on the frame that pushes, with the whole sum, the time it was
+        /// added up over and the length of one frame in it (0 for a push of one frame, all of it due to every particle).
+        /// </summary>
+        public bool TryTake(Vector3 push, float frameSeconds, out Vector3 due, out float overSeconds, out float oneFrame)
         {
             sum += push;
+            seconds += frameSeconds;
+            summed++;
             due = Vector3.zero;
+            overSeconds = oneFrame = 0f;
             if (++frames < everyFrames) return false;
             due = sum;
+            if (summed > 1) { overSeconds = seconds; oneFrame = seconds / summed; }
             frames = 0;
             Clear();
             return due.sqrMagnitude > 0f;
@@ -858,6 +868,8 @@ namespace Parsek
         public void Clear()
         {
             sum = Vector3.zero;
+            seconds = 0f;
+            summed = 0;
         }
     }
 

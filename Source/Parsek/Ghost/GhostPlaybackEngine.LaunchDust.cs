@@ -274,7 +274,7 @@ namespace Parsek
             if (!emission.enabled) emission.enabled = true;
             var main = ps.main;
             main.startColor = new Color(rgb.r, rgb.g, rgb.b, alpha);
-            if (owed == null || !owed.TryTake(push, out Vector3 due)) return;
+            if (owed == null || !owed.TryTake(push, Time.deltaTime * main.simulationSpeed, out Vector3 due, out float over, out float frame)) return;
             float lifetime = main.startLifetime.constant;
             int live = ps.particleCount;
             if (live == 0) return;
@@ -285,7 +285,9 @@ namespace Parsek
             for (int i = 0; i < n; i++)
             {
                 // Written out: the game's Mono calls every Vector3 operator, and there are thousands of particles.
-                float weight = GhostPlaybackLogic.ComputeSurfaceFxPushWeight(particles[i].remainingLifetime, lifetime);
+                float left = particles[i].remainingLifetime;
+                float weight = GhostPlaybackLogic.ComputeSurfaceFxPushWeight(left, lifetime)
+                    * GhostPlaybackLogic.ComputeSurfaceFxPushShare(particles[i].startLifetime - left, over, frame);
                 Vector3 v = particles[i].velocity;
                 v.x += due.x * weight;
                 v.y += due.y * weight;

@@ -754,26 +754,50 @@ namespace Parsek.Tests
             {
                 var push = new Vector3(f, 1f, -f);
                 stock += push;
-                if (!owed.TryTake(push, out Vector3 due)) { Assert.Equal(Vector3.zero, due); continue; }
+                if (!owed.TryTake(push, 0.02f, out Vector3 due, out float over, out float frame)) { Assert.Equal(Vector3.zero, due); continue; }
                 Assert.Equal(3, f % 4);
                 given += due;
                 times++;
+                AssertClose(0.08f, over, 5);
+                AssertClose(0.02f, frame, 5);
             }
             Assert.Equal(3, times);
             Assert.Equal(stock, given);
         }
 
         [Fact]
+        public void DustPushShare_GivesANewParticleOnlyTheFramesItLived()
+        {
+            const float dt = 0.03f;
+            for (int every = 1; every <= 6; every++)
+            {
+                // Many particles born evenly over the frames of one push: the mean of the frames stock pushes each on.
+                double stock = 0.0, share = 0.0;
+                const int n = 6000;
+                for (int i = 0; i < n; i++)
+                {
+                    float lived = every * dt * (i + 0.5f) / n;
+                    stock += Math.Ceiling(lived / dt) / every;
+                    share += GhostPlaybackLogic.ComputeSurfaceFxPushShare(lived, every > 1 ? every * dt : 0f, dt);
+                }
+                Assert.InRange(share / stock, 0.94, 1.001);
+            }
+            Assert.Equal(1f, GhostPlaybackLogic.ComputeSurfaceFxPushShare(5f, 4 * dt, dt));
+            Assert.Equal(0f, GhostPlaybackLogic.ComputeSurfaceFxPushShare(float.NaN, 4 * dt, dt));
+        }
+
+        [Fact]
         public void DustPush_StoppedDropsWhatItOwesAndNoPushIsNoWork()
         {
             var owed = new LaunchDustPush { frames = 1 };
-            Assert.False(owed.TryTake(Vector3.right, out _));
+            Assert.False(owed.TryTake(Vector3.right, 0.02f, out _, out _, out _));
             owed.Clear();
-            Assert.False(owed.TryTake(Vector3.up, out _));
-            Assert.True(owed.TryTake(Vector3.up, out Vector3 due));
+            Assert.False(owed.TryTake(Vector3.up, 0.02f, out _, out _, out _));
+            Assert.True(owed.TryTake(Vector3.up, 0.02f, out Vector3 due, out float over, out _));
+            AssertClose(0.04f, over, 5);
             Assert.Equal(new Vector3(0f, 2f, 0f), due);
             // A nozzle straight over flat ground pushes nothing: the particles are not even read.
-            for (int f = 0; f < 8; f++) Assert.False(owed.TryTake(Vector3.zero, out _));
+            for (int f = 0; f < 8; f++) Assert.False(owed.TryTake(Vector3.zero, 0.02f, out _, out _, out _));
         }
 
         [Fact]
