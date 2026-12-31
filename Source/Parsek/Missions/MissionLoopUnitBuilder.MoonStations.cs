@@ -64,6 +64,7 @@ namespace Parsek
                 if (!(room >= stations.RoomToWaitDocked))
                     return "no-room-to-wait-docked";
                 aimed.DockedRoomSeconds = room;
+                aimed.RoomAskedForSeconds = stations.RoomToWaitDocked;
             }
             else
             {

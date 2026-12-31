@@ -207,7 +207,8 @@ namespace Parsek
                 ? ships[ship].Launches.WaitSeconds(own) : 0.0;
 
         internal override bool LeavesOut(long launch)
-            => ships.TryGetShip(launch, out int ship, out long own) && ships[ship].Launches.LeavesOut(own);
+            => ships.TryGetShip(launch, out int ship, out long own)
+                && (ships[ship].Launches.LeavesOut(own) || ships.IsOvertaken(launch));
 
         internal override double EndUT(long launch)
             => launch >= 0L && ships.TryGetShip(launch, out int ship, out long own)

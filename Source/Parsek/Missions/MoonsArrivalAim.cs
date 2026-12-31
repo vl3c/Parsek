@@ -16,7 +16,7 @@ namespace Parsek
     /// moment. Nothing here names a body. Pure but for its log lines, and the same numbers give the same answer:
     /// a window is asked again by its turn alone.
     /// </summary>
-    internal sealed partial class MoonsArrivalAim : IMoonAim
+    internal sealed partial class MoonsArrivalAim : IMoonAim, IMoonDocksInOrder
     {
         private const double Degree = Math.PI / 180.0;
         // How far off a moon's own way round the path is expected to be turned (MoonTour.Targets).

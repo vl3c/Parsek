@@ -38,6 +38,26 @@ namespace Parsek
             internal Stay From;
             internal double ClosingRate;
             internal double[] Round;
+            // What one question found out about it so far, for every way in and every window it is asked for: many ways in
+            // reach a station at the same instants of its laps, some laps apart. A lap here is counted from the recorded
+            // flight on, and Phase is where in it the ship would leave.
+            internal readonly Dictionary<long, LapsInPlace> InPlace = new Dictionary<long, LapsInPlace>();
+            internal readonly Dictionary<(long Phase, long Lap, int Price), Onward> Onwards = new Dictionary<(long Phase, long Lap, int Price), Onward>();
+        }
+
+        // The laps from Low on, up to but without High, after which a leg finds its station in place and its moon near.
+        private sealed class LapsInPlace
+        {
+            internal long Low, High;
+            internal readonly List<long> Laps = new List<long>();
+        }
+
+        // The least burn after one lap; Aims null for none.
+        private sealed class Onward
+        {
+            internal bool NoTurn;
+            internal double PathDeg;
+            internal MoonBend.Aim[] Aims;
         }
 
         // How one leg is flown: so long after the recorded flight, on a path turned by so much, after so long a wait.
@@ -54,6 +74,8 @@ namespace Parsek
         /// <summary>The stations a launch waits docked at, in the order flown; null for a flight that does not.</summary>
         internal IReadOnlyList<Stay> DockedStays { get; private set; }
 
+        public IReadOnlyList<double> DockUTsAfterWaits => DockedStays == null ? null : stops.Select(s => s.Meeting.UT).ToList();
+
         /// <summary>The most a launch may wait at the planet's edge and docked at its stations together; NaN for a flight that
         /// does not wait docked.</summary>
         internal double DockedRoomSeconds
@@ -67,6 +89,9 @@ namespace Parsek
             }
         }
 
+        /// <summary>The room that was asked for between two launches of a ship for those waits; 0 where there was enough.</summary>
+        internal double RoomAskedForSeconds;
+
         // The name of the flight cut at its waits; the room for them comes on top (digestOfAll).
         private ulong digestOfLegs, digestOfTheWhole;
 
@@ -77,6 +102,28 @@ namespace Parsek
         // One window looks at so many laps, and an aim costs as much as several: more would halt the game.
         private const int MostLapsAsked = 40000, LapsOfAnAim = 12;
         private int lapsLeft;
+        // The parts of a second two departures count as one within: less than a metre of any moon's way.
+        private const double PhasesASecond = 1e4;
+
+        // A question starts with nothing known, so that its answer does not hang on what was asked before it.
+        private void BeginToLook()
+        {
+            lapsLeft = MostLapsAsked;
+            foreach (DockedLeg leg in dockedLegs)
+            {
+                leg.InPlace.Clear();
+                leg.Onwards.Clear();
+            }
+        }
+
+        // Every way in is asked with a little room first, and with twice as much while none finds a wait in it: asked with all
+        // of it, the first ways would use up all the laps there are to look at, and a short wait of a later one is not found.
+        private IEnumerable<double> Rooms(double first, double most)
+        {
+            for (double room = Math.Max(first, lapSeconds); room < most; room *= 2.0)
+                yield return room;
+            yield return most;
+        }
 
         /// <summary>
         /// Has each launch wait docked at the stations of <paramref name="stays"/>. False with <paramref name="reason"/>, and
@@ -145,6 +192,7 @@ namespace Parsek
             {
                 double needs = roomSeconds;
                 int asked = 0, found = 0;
+                BeginToLook();
                 for (double shift = windowSeconds; shift <= seconds; shift += windowSeconds, asked++)
                 {
                     double shortest = ShortestWaits(shift, needs, roomSeconds + most * windowSeconds);
@@ -166,16 +214,22 @@ namespace Parsek
         // do. Infinite for none up to `most`, as far as the time to look for it goes.
         private double ShortestWaits(double arrives, double enough, double most)
         {
-            double shortest = double.PositiveInfinity;
             lapsLeft = MostLapsAsked;
-            foreach (Meeting way in SoonestFirst(MeetingsIn(dockedLegs[0].Way, arrives)))
+            List<Meeting> waysIn = SoonestFirst(MeetingsIn(dockedLegs[0].Way, arrives));
+            foreach (double room in Rooms(enough, most))
             {
-                if (shortest <= enough)
-                    break;
-                if (TryGoOn(way, arrives, Math.Min(most, shortest), MoonTour.Prices - 1))
-                    shortest = Math.Min(shortest, AllWaits(way));
+                double shortest = double.PositiveInfinity;
+                foreach (Meeting way in waysIn)
+                {
+                    if (shortest <= enough)
+                        break;
+                    if (TryGoOn(way, arrives, Math.Min(room, shortest), MoonTour.Prices - 1))
+                        shortest = Math.Min(shortest, AllWaits(way));
+                }
+                if (!double.IsInfinity(shortest))
+                    return shortest;
             }
-            return shortest;
+            return double.PositiveInfinity;
         }
 
         /// <summary>Whether every window within <paramref name="seconds"/> finds every station in place by itself, so that no
@@ -195,26 +249,29 @@ namespace Parsek
             return all;
         }
 
-        // The ways in to the first station, each with the ways on from there, the shortest wait first.
+        // The ways in to the first station, each with the ways on from there, the shortest wait first: the launch that arrives
+        // first is flown (rules file, G4). A dearer burn only where those that do without wait longer than the room asked with.
         private List<Meeting> MeetingsDocked(double arrives)
         {
             var found = new List<Meeting>();
-            double most = dockedRoomSeconds;
-            lapsLeft = MostLapsAsked;
+            BeginToLook();
             List<Meeting> waysIn = SoonestFirst(MeetingsIn(dockedLegs[0].Way, arrives));
-            foreach (Meeting way in waysIn)
-            {
-                if (!TryGoOn(way, arrives, most, 0))
-                    continue;
-                found.Add(way);
-                // The others are for a way in that cannot be flown.
-                most = Math.Min(most, LongerWaitsOfOthers * AllWaits(way));
-            }
-            // Looking for a cheap one may have taken all there was to look at.
-            lapsLeft = MostLapsAsked;
-            if (found.Count == 0)
-                found.AddRange(waysIn.Where(m => TryGoOn(m, arrives, dockedRoomSeconds, MoonTour.Prices - 1)));
-            return SoonestFirst(found);
+            foreach (double room in Rooms(LongestWaitSecondsForStations, dockedRoomSeconds))
+                for (int price = 0; price < MoonTour.Prices; price++)
+                {
+                    double most = room;
+                    foreach (Meeting way in waysIn)
+                    {
+                        if (!TryGoOn(way, arrives, most, price))
+                            continue;
+                        found.Add(way);
+                        // The others are for a way in that cannot be flown.
+                        most = Math.Min(most, LongerWaitsOfOthers * AllWaits(way));
+                    }
+                    if (found.Count > 0)
+                        return SoonestFirst(found);
+                }
+            return found;
         }
 
         private const double LongerWaitsOfOthers = 2.0;
@@ -224,15 +281,14 @@ namespace Parsek
         // By whole seconds: two turns at one moment wait alike, and a rounding error is not to choose between them.
         private static List<Meeting> SoonestFirst(List<Meeting> ways) => ways.OrderBy(m => Math.Round(AllWaits(m))).ToList();
 
-        // `cheapest`: the first price asked for.
-        private bool TryGoOn(Meeting meeting, double arrives, double roomSeconds, int cheapest)
+        private bool TryGoOn(Meeting meeting, double arrives, double roomSeconds, int price)
         {
             int tries = MostWaysOnTried;
             var legs = new LegFlown[dockedLegs.Count];
             legs[0] = new LegFlown { OffsetSeconds = arrives + meeting.WaitSeconds, PathDeg = meeting.PathDeg };
             // Those of the way in are kept for every window that asks (MomentAt).
             var aims = (MoonBend.Aim[])meeting.Aims.Clone();
-            if (!TryGoOnFrom(1, legs, aims, roomSeconds - meeting.WaitSeconds, cheapest, ref tries))
+            if (!TryGoOnFrom(1, legs, aims, roomSeconds - meeting.WaitSeconds, price, ref tries))
                 return false;
             meeting.Aims = aims;
             meeting.Legs = legs;
@@ -240,59 +296,102 @@ namespace Parsek
         }
 
         // The first whole lap of the station it is docked at after which the next moon is in reach, with its station in place,
-        // and the one after that from there. A dearer burn only where no wait there is room for does without.
-        private bool TryGoOnFrom(int l, LegFlown[] legs, MoonBend.Aim[] aims, double roomSeconds, int cheapest, ref int tries)
+        // and the one after that from there.
+        private bool TryGoOnFrom(int l, LegFlown[] legs, MoonBend.Aim[] aims, double roomSeconds, int price, ref int tries)
         {
             if (l == dockedLegs.Count)
                 return true;
             DockedLeg leg = dockedLegs[l];
-            double lap = leg.From.LapSeconds, start = legs[l - 1].OffsetSeconds;
-            double[] farthest = leg.Way.Reach(bends, MoonTour.Prices - 1);
-            // The laps after which the station is in place and the moon may be in reach for some burn, as far as looked for.
-            var inPlace = new List<long>();
-            long next = 0;
-            for (int price = cheapest; price < MoonTour.Prices; price++)
+            double lap = leg.From.LapSeconds, start = legs[l - 1].OffsetSeconds, notBefore = double.NegativeInfinity;
+            if (!(roomSeconds >= 0.0))
+                return false;
+            long first = (long)Math.Floor(start / lap), phase = (long)Math.Round((start - first * lap) * PhasesASecond);
+            long last = first + (long)(roomSeconds / lap);
+            for (long at = first; TryFindNext(leg, phase, ref at, last); at++)
             {
-                double notBefore = double.NegativeInfinity;
-                for (int i = 0; i < inPlace.Count || TryFindNext(); i++)
+                double wait = (at - first) * lap, offset = start + wait;
+                if (offset < notBefore)
+                    continue;
+                Onward onward = After(leg, phase, at, price);
+                if (onward.Aims == null)
                 {
-                    double wait = inPlace[i] * lap, offset = start + wait;
-                    if (offset < notBefore || !TryTurnsNearAll(offset, leg.Way.Reach(bends, price), leg.Way.Only, out double from, out double to)
-                        || !leg.Way.Tour.TryKeepTurnsForStations(offset, price, ref from, ref to))
-                        continue;
-                    lapsLeft -= LapsOfAnAim;
-                    if (!TryLeastBurn(leg.Way, offset, price, from, to, out double degrees, out MoonBend.Aim[] flown))
-                    {
+                    if (!onward.NoTurn)
                         notBefore = offset + TryAgainRadians / leg.ClosingRate;
-                        continue;
-                    }
-                    if (tries-- <= 0)
-                        return false;
-                    legs[l] = new LegFlown { OffsetSeconds = offset, PathDeg = degrees, WaitSeconds = wait };
-                    if (!TryGoOnFrom(l + 1, legs, aims, roomSeconds - wait, cheapest, ref tries))
-                        continue;
-                    foreach (int b in leg.Way.Only)
-                        aims[b] = flown[b];
-                    return true;
+                    continue;
                 }
+                if (tries-- <= 0)
+                    return false;
+                legs[l] = new LegFlown { OffsetSeconds = offset, PathDeg = onward.PathDeg, WaitSeconds = wait };
+                if (!TryGoOnFrom(l + 1, legs, aims, roomSeconds - wait, price, ref tries))
+                    continue;
+                foreach (int b in leg.Way.Only)
+                    aims[b] = onward.Aims[b];
+                return true;
             }
             return false;
+        }
 
-            bool TryFindNext()
+        private static double OffsetAt(DockedLeg leg, long phase, long lap) => lap * leg.From.LapSeconds + phase / PhasesASecond;
+
+        // How the ship flies on after that lap.
+        private Onward After(DockedLeg leg, long phase, long lap, int price)
+        {
+            if (leg.Onwards.TryGetValue((phase, lap, price), out Onward known))
+                return known;
+            double offset = OffsetAt(leg, phase, lap);
+            var onward = new Onward
             {
-                while (next * lap <= roomSeconds && lapsLeft > 0)
-                {
-                    long laps = next;
-                    lapsLeft--;
-                    double apart = SecondsApart(leg, start + laps * lap, farthest);
-                    next += Math.Max(1, (long)(apart / lap));
-                    if (apart > 0.0 || !leg.Way.Tour.StationsAreInPlace(start + laps * lap, leg.Way.LeftFrom))
-                        continue;
-                    inPlace.Add(laps);
-                    return true;
-                }
-                return false;
+                NoTurn = !TryTurnsNearAll(offset, leg.Way.Reach(bends, price), leg.Way.Only, out double from, out double to)
+                    || !leg.Way.Tour.TryKeepTurnsForStations(offset, price, ref from, ref to),
+            };
+            if (!onward.NoTurn)
+            {
+                lapsLeft -= LapsOfAnAim;
+                TryLeastBurn(leg.Way, offset, price, from, to, out onward.PathDeg, out onward.Aims);
             }
+            return leg.Onwards[(phase, lap, price)] = onward;
+        }
+
+        // Moves `at` on to the next lap, up to `last`, after which the station is in place and the moon may be in reach for some
+        // burn. False for none, or when there is no more to look at.
+        private bool TryFindNext(DockedLeg leg, long phase, ref long at, long last)
+        {
+            if (!leg.InPlace.TryGetValue(phase, out LapsInPlace seen))
+                leg.InPlace[phase] = seen = new LapsInPlace { Low = at, High = at };
+            if (at < seen.Low)
+            {
+                var before = new List<long>();
+                for (long lap = at; lap < seen.Low; )
+                {
+                    if (lapsLeft <= 0)
+                        return false;
+                    Look(leg, phase, ref lap, before);
+                }
+                seen.Laps.InsertRange(0, before.Where(lap => lap < seen.Low));
+                seen.Low = at;
+            }
+            int next = seen.Laps.BinarySearch(at);
+            next = next < 0 ? ~next : next;
+            while (next == seen.Laps.Count && seen.High <= last && lapsLeft > 0)
+            {
+                Look(leg, phase, ref seen.High, seen.Laps);
+                if (next < seen.Laps.Count && seen.Laps[next] < at)
+                    next++;
+            }
+            if (next == seen.Laps.Count || seen.Laps[next] > last)
+                return false;
+            at = seen.Laps[next];
+            return true;
+        }
+
+        // Looks at one lap, puts it into `found` when it will do, and goes on to the next that might.
+        private void Look(DockedLeg leg, long phase, ref long lap, List<long> found)
+        {
+            lapsLeft--;
+            double offset = OffsetAt(leg, phase, lap), apart = SecondsApart(leg, offset, leg.Way.Reach(bends, MoonTour.Prices - 1));
+            if (!(apart > 0.0) && leg.Way.Tour.StationsAreInPlace(offset, leg.Way.LeftFrom))
+                found.Add(lap);
+            lap += Math.Max(1, (long)(apart / leg.From.LapSeconds));
         }
 
         // For at least so long no one turn of the path suits every moon of `leg`: two of them have still so far to come round.

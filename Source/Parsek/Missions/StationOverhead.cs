@@ -25,6 +25,13 @@ namespace Parsek
         /// the station on its way to it: the owner's 2% rule for extra fuel, read as a speed.</summary>
         internal const double MaxCorrectionShare = 0.02;
 
+        /// <summary>How far a pushed station stands off its orbit (<see cref="StationOrbitMatch.DriftOf"/>), once it is known.</summary>
+        internal sealed class Drift
+        {
+            internal bool Known;
+            internal double Meters, MetersPerSecond;
+        }
+
         // Finding the pass is a search from the grid's own guess, which is off by the orbit's
         // stretch alone (seconds): a handful of steps settles it.
         private const int PassSteps = 12;
@@ -117,13 +124,14 @@ namespace Parsek
         /// (<paramref name="lateLimitSeconds"/>: how late, when that is less), and
         /// <paramref name="leadSeconds"/> the stretch before the meeting the ship has to move
         /// across to it. <paramref name="turnRadians"/>: how far the path has turned after an offset, where
-        /// it does not turn evenly with <paramref name="body"/>. Pure.
+        /// it does not turn evenly with <paramref name="body"/>. <paramref name="drift"/>: read once for
+        /// all passes of one station over one meeting point. Pure.
         /// </summary>
         internal static StationOverhead TryBuild(
             in StationMeetingPoint meeting, in StationLiveOrbit live,
             in TrajectoryMath.BoundaryFrame.BodyRotation body,
             double biasSeconds, double toleranceSeconds, double leadSeconds, out string reason,
-            double lateLimitSeconds = double.NaN, Func<double, double> turnRadians = null)
+            double lateLimitSeconds = double.NaN, Func<double, double> turnRadians = null, Drift drift = null)
         {
             reason = null;
             if (!live.Found || live.OnSurface || !string.Equals(live.Elements.bodyName, meeting.BodyName, StringComparison.Ordinal))
@@ -162,7 +170,13 @@ namespace Parsek
             double correction = MaxCorrectionShare * Length(velocity) * leadSeconds / LoopStationAnchor.SmoothstepPeakSlope;
             if (correction > overhead.MissLimitMeters)
                 overhead.MissLimitMeters = correction;
-            StationOrbitMatch.DriftOf(meeting, live, orbit, out double pushed, out double pushedSpeed);
+            double pushed, pushedSpeed;
+            if (drift?.Known == true)
+                (pushed, pushedSpeed) = (drift.Meters, drift.MetersPerSecond);
+            else
+                StationOrbitMatch.DriftOf(meeting, live, orbit, out pushed, out pushedSpeed);
+            if (drift != null)
+                (drift.Known, drift.Meters, drift.MetersPerSecond) = (true, pushed, pushedSpeed);
             overhead.MissLimitMeters += pushed;
             overhead.slantLimit += pushedSpeed / Length(velocity);
             return overhead;

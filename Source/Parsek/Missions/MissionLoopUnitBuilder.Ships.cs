@@ -506,7 +506,8 @@ namespace Parsek
                 built = default;
                 UnitTiming From(double ut)
                 {
-                    UnitTiming timing = UnitTiming.From(ut, finishing).AsTrial();
+                    UnitTiming timing = UnitTiming.From(ut, finishing).AsTrial()
+                        .WithRoomToWaitDocked((recorded.ReaimPlan?.MoonAim as MoonsArrivalAim)?.RoomAskedForSeconds ?? 0.0);
                     return plan.IsOf106 ? timing.AsOf106() : timing;
                 }
                 for (int attempt = 0; attempt < 4; attempt++)

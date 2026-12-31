@@ -758,7 +758,13 @@ namespace Parsek
                 request.StationsAtMoons = ReadStationsAtMoons(request);
                 LaunchPlanRequest read = request;
                 LaunchPlan asRecorded = launch;
-                ChooseLaunches(ref request, mission, asRecorded, out launch);
+                if (request.StationsAtMoons != null && timing.RoomToWaitDocked > 0.0)
+                {
+                    request.StationsAtMoons.RoomToWaitDocked = timing.RoomToWaitDocked;
+                    request.StationsAtMoons.AskAgain = true;
+                }
+                else
+                    ChooseLaunches(ref request, mission, asRecorded, out launch);
                 if (request.StationsAtMoons?.AskAgain == true)
                     ChooseLaunchesWithDockedWaits(ref request, read, mission, asRecorded, out launch);
                 if (request.StationsAtMoons?.AreNeverTogether == true)
