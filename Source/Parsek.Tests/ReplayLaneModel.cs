@@ -103,9 +103,10 @@ namespace Parsek.Tests
         internal void Show(GhostPlaybackLogic.LoopUnit unit)
         {
             Unit = unit;
+            // With the way a ship leaves its station, as the scenes have it.
             Units = new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [Unit.OwnerIndex] = Unit },
-                Unit.MemberIndices.ToDictionary(i => i, i => Unit.OwnerIndex));
+                Unit.MemberIndices.ToDictionary(i => i, i => Unit.OwnerIndex)).WithBesideStations(besideStations);
             GhostMapPresence.NoteMapLoopUnits(Units);
         }
 
@@ -116,8 +117,10 @@ namespace Parsek.Tests
             Assert.True(FurtherShips.Count == 0, "a rebuild on the way is written for one ship");
             World.BuildUT = World.ClockUT = ut;
             // As the scene builds it, which also says how a ship on its way goes over to a path that moved.
-            built = MissionLoopUnitBuilder.Build(new[] { Mission }, RecordingStore.CommittedTrees.ToList(), Committed, 30.0, World.Bodies,
-                TransitedBodyRotationMode.Loose).UnitsByOwner.Values.Single();
+            GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(new[] { Mission }, RecordingStore.CommittedTrees.ToList(), Committed, 30.0, World.Bodies,
+                TransitedBodyRotationMode.Loose);
+            besideStations = all.BesideStations;
+            built = all.UnitsByOwner.Values.Single();
             Show(built.At(ut));
         }
 
@@ -130,6 +133,7 @@ namespace Parsek.Tests
         }
 
         private GhostPlaybackLogic.LoopUnit built;
+        private BesideStationPaths besideStations;
 
         /// <summary>The unit that plays is over with the run under way.</summary>
         internal bool FinishesARun => built.MemberIndices != null && !ReferenceEquals(built.RelaunchSchedule, Unit.RelaunchSchedule);

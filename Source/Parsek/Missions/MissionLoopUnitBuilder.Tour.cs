@@ -41,6 +41,20 @@ namespace Parsek
 
         private enum TourKind { PastPlanets, Direct, LongWait }
 
+        // A pushed station that no turn of the way follows leaves the flight to a method that knows nothing of its docks, or to none.
+        // Whether it is a tour with its stations as recorded.
+        private static bool IsATourByItsRecordedStations(
+            in LaunchPlanRequest request, LaunchPlan launch, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows)
+        {
+            if (launch.TourDocks != null || launch.Method != null && launch.Method != WholePeriods && launch.Method != BetweenPlanets
+                || !(request.Bodies is StationsAsFlown pushed) || !pushed.MeetsAPushedOne)
+                return false;
+            LaunchPlanRequest recorded = request;
+            recorded.Bodies = StationsAsFlown.AllAsLeft(
+                request.Mission, request.Tree, request.Trip, request.ReadTrip, windows, request.Committed, request.Bodies);
+            return TimeByTour(recorded, new LaunchPlan { CadenceSeconds = request.CadenceSeconds }) == null;
+        }
+
         private static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch, TourKind kind)
         {
             if (request.Settings.FollowsEarlierRules)

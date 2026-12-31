@@ -30,20 +30,27 @@ namespace Parsek
         /// <see cref="Orbit"/> all through the wait.</summary>
         internal readonly OrbitSegment DrawnFrom;
 
+        /// <summary>The orbit of the wait as it was planned: another one than <see cref="Orbit"/> where the ship waits beside it
+        /// (<see cref="LaunchPathChange.TryCircleAside"/>).</summary>
+        internal readonly OrbitSegment PlannedOrbit;
+
         // Where the ship is when the wait begins, less its place on Orbit, along that orbit's axes there
         // (OrbitPointJoin.ToFrame), and how long the wait is.
         private readonly Vector3d startsAside;
         private readonly double waitSeconds;
 
+        /// <param name="beside">Not null for a ship that waits beside the planned orbit all through the wait.</param>
         /// <param name="startsAside">Not zero for a ship that is still drawn beside the real station it left when the wait
         /// begins (<see cref="BesideStationPaths.AsideAtWait"/>).</param>
         internal LoopCircling(in LoopInsert insert, double leadSeconds, LaunchSideTurn inSpace = null, OrbitSegment? drawnFrom = null,
-            Vector3d startsAside = default(Vector3d))
+            OrbitSegment? beside = null, Vector3d startsAside = default(Vector3d))
         {
             this.startsAside = startsAside;
             waitSeconds = insert.Seconds;
             InSpace = inSpace != null;
-            Orbit = InSpace ? inSpace.WholeOn(insert.Orbit.bodyName).Turn(insert.Orbit) : insert.Orbit;
+            OrbitSegment Turned(in OrbitSegment orbit) => InSpace ? inSpace.WholeOn(orbit.bodyName).Turn(orbit) : orbit;
+            PlannedOrbit = Turned(insert.Orbit);
+            Orbit = beside.HasValue ? Turned(beside.Value) : PlannedOrbit;
             DrawnFrom = drawnFrom ?? Orbit;
             HoldUT = insert.AtUT;
             LeadSeconds = leadSeconds;
