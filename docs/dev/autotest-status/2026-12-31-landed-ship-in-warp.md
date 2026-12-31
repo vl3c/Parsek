@@ -2,7 +2,8 @@
 
 Written 2026-12-31 (todos WARP-FLICKER-FLOODS-RECORDING and WARP-STANDING-SHIP-POINT-PER-STEP, PR #4228). MINE-2 (its row is in
 `../autotest-status.md`) now pins the points and snapshots of its hour at 1000x. MINE-19 is new: the owner's own miner, where
-SystemHeat's coolant loop makes the radiators swing at every step. Frame times are read by hand. Neither has flown on this change yet.
+SystemHeat's coolant loop makes the radiators swing at every step; its commit cuts a flooded recording (todo
+WARP-FLICKER-SPLIT-FREEZE). Frame times are read by hand, that commit's above all. Neither has flown on this change yet.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

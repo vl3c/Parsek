@@ -18,7 +18,8 @@ id = "MINE-19-hot-radiators-high-warp-steam"
 # walked from the start in one go.
 #
 # READ BY HAND, never gated: `Frame gap:` lines in the warp, the commit and the jump, the OnSave
-# times, and what the `[Rewatch]` status watches.
+# times, and what the `[Rewatch]` status watches. The commit cuts the flooded recording
+# (`SplitAtSection: split`): that must not stall (todo WARP-FLICKER-SPLIT-FREEZE).
 #
 # Fast-lane checklist: 1 reuse: no committed host has SystemHeat; 2 waits: explicit-UT WarpToUT;
 # 3 dwells: 10 and 15 s at 1x, for the unpack; 4-5 no burns, no coast; 6 retry none; 7 counts: the
