@@ -1692,6 +1692,7 @@ namespace Parsek
 
             PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.LateUpdate);
             ghostLateUpdateReapplyFrame = Time.frameCount;
+            GhostHullMarkerPass.Run(engine, activeGhostChains, vesselGhoster, PlaybackHost.claimedVesselHoldGhosts);
             // After the ghosts are placed for this frame: the far watch's drone-to-ghost check.
             farWatch?.SampleGhostDeviation();
             PlaybackHost.SampleGhostsNearVessels();

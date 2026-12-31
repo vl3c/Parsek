@@ -94,6 +94,10 @@
 # stays pinned whole; the Watch line and the aggregate are pinned whole off the first flight
 # here, 2026-11-29_1344 (PASS attempt 1, Watch 3 of 3, multi:2 6 of 6). A skip of the new
 # cell cannot read green: its two cell tokens below print only after its assertions pass.
+#
+# 2026-12-31: THE TARGET MARKER CONSTITUENT (todo TARGET-MARKER-BESIDE-THE-HULL). One cell, category
+# `TargetMarker`: it sets one of the preset's drawn ghosts as the target and requires that the map vessel's
+# transform, which stock's marker, distance and navball read, stands on the hull's middle for 60 frames.
 
 schema = 1
 id = "CN-2-ghost-commnet-live-probe"
@@ -136,7 +140,7 @@ steps = [
   { cmd = "RecordingState", expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },
-  { cmd = "RunTests",   args = { category = "GhostCommNetLive,Watch" }, expect = "OK", budget = 540 },
+  { cmd = "RunTests",   args = { category = "GhostCommNetLive,Watch,TargetMarker" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -148,11 +152,12 @@ count = { min = 3, max = 3 }
 
 [expectations.logContracts]
 required  = [
-  "runtests start category=GhostCommNetLive,Watch isolated=false strict=false multi=2",
+  "runtests start category=GhostCommNetLive,Watch,TargetMarker isolated=false strict=false multi=3",
   "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=GhostCommNetLive scene=FLIGHT",
   # Watch and the aggregate pinned whole off the first flight here, 2026-11-29_1344 (PASS, 3 of 3).
   "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=Watch scene=FLIGHT",
-  "BATCH_COMPLETE v1 total=6 passed=6 failed=0 skipped=0 category=multi:2 scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=TargetMarker scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=multi:3 scene=FLIGHT",
   "\\[GhostCommNet\\] Stock CommNet available in scene FLIGHT: ghost CommNet nodes enabled",
   # The control point: a crewed RC-L01 with a Pilot the roster knows, and no relay antenna.
   "\\[GhostCommNet\\] Derived antennas: key=cn2-control-point vessel=\"CN Control Point\" source=vessel-snapshot type=Probe parts=2 relayAntennas=0 otherAntennas=2 deployGated=0 controlPoints=1 relayEnablers=0 crew=1 knownCrew=1 pilots=1 unknownCrew=0 partsMissingPrefab=0 moduleSnapshotsMissing=0 timelineStates=1 capable=True",
@@ -175,6 +180,9 @@ required  = [
   # Docking mode picked on the map clears stock's whole control lock stack; the watch goes
   # on, so its lock is back within a few frames (project review STA-2).
   "\\[WatchTest\\] WatchMapFocusRestore: docking mode on the map: mode=DOCKING watchLockRightAfter=False watchLockAfterFrames=True",
+  # The target marker of a replayed ship (todo TARGET-MARKER-BESIDE-THE-HULL): on the middle of its hull,
+  # set 12 m from its root for the cell, where stock reads it too, with the map icon still on the orbit.
+  "\\[TestRunner\\] TargetMarkerOnHull: ghost='Ghost: CN [A-Za-z ]+' frames=60 worstOffHullM=0\\.[0-4][0-9] worstStockOffHullM=[0-3]\\.[0-9]+ iconOffOrbitM=0\\.[0-4][0-9] markerOffOrbitM=1[0-9]\\.[0-9]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

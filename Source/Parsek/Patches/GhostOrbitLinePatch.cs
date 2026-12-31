@@ -631,8 +631,7 @@ namespace Parsek.Patches
             CelestialBody refBody = __instance.referenceBody;
             if (v != null && refBody != null && __instance.driverTransform != null)
             {
-                Vector3d off = (QuaternionD)__instance.driverTransform.rotation * (Vector3d)v.localCoM;
-                v.SetPosition(refBody.position + pos - off);
+                GhostHullMarker.PlaceTransform(v, __instance, refBody.position + pos);
 
                 // Bug A director-path CoMD re-snap: GetWorldPos3D - and the map icon - read the cached
                 // Vessel.CoMD, which VesselPrecalculate refreshes (CalculatePhysicsStats) on a different
@@ -646,9 +645,9 @@ namespace Parsek.Patches
                 // as the empirically load-bearing fix (playtest: refreshed=5683, icon-off-orbit 26->8
                 // with the two persistent offenders gone), not a claim that every frame lags - on a path
                 // where CalculatePhysicsStats already re-runs after the drive it writes the same value
-                // and this is a harmless no-op. SetPosition just placed the CoM at exactly
-                // refBody.position + pos (the -off term is the CoM offset the root is shifted by, which
-                // cancels), so write CoMD to that same point - identical to what CalculatePhysicsStats
+                // and this is a harmless no-op. The CoM belongs at exactly refBody.position + pos,
+                // wherever the transform stands (GhostHullMarker puts it on the drawn hull), so write
+                // CoMD to that point - identical to what CalculatePhysicsStats
                 // writes for a packed orbiting ghost (CoMD = mainBody.position + orbitDriver.pos) - and
                 // the icon rides its line THIS frame instead of next Update. One assignment, hot-path
                 // cheap. Ghost-only (IsGhostMapVessel-guarded at the top), so it never touches a live
@@ -737,8 +736,7 @@ namespace Parsek.Patches
             CelestialBody refBody = driver.referenceBody;
             if (v != null && refBody != null && driver.driverTransform != null)
             {
-                Vector3d off = (QuaternionD)driver.driverTransform.rotation * (Vector3d)v.localCoM;
-                v.SetPosition(refBody.position + pos - off);
+                GhostHullMarker.PlaceTransform(v, driver, refBody.position + pos);
                 v.CoMD = refBody.position + pos;
                 v.CoM = v.CoMD;
             }
