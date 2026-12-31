@@ -339,7 +339,7 @@ namespace Parsek.Tests
             var kept = new List<string>();
             int Pass(double ut) => RewindVesselHold.RunRescuePodReleasePass(ut, false, rows, null, null,
                 (h, l) => { spawns++; leftOut = l; return PodPid; }, null,
-                (h, gone) => kept.Add(h.Entry.FirstClaimUT + ":" + string.Join(",", gone)));
+                heldForNextPickup: (h, gone) => kept.Add(h.Entry.FirstClaimUT + ":" + string.Join(",", gone)));
 
             Assert.Equal(0, Pass(600));
             Assert.Equal(0, spawns);
@@ -360,6 +360,20 @@ namespace Parsek.Tests
             Assert.Equal(1, spawns);
             Assert.Equal(new[] { "Ride Kerman" }, leftOut.ToArray());
             Assert.Empty(RewindVesselHold.Holds);
+        }
+
+        // A hold that also waits for later damage names the ship's own recording, which tells what it is: that stays.
+        [Fact]
+        public void ReleasePass_ADamagedShipWithALaterPickup_WaitsAndKeepsItsOwnRecording()
+        {
+            RewindVesselHold.Hold hold = Hold(ReFlyInvokeHold.EvidenceRescue, 500, PodSnapshot());
+            hold.Entry.RecordingId = "rec-the-ship";
+            RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { hold }, "test");
+            var rows = new List<GameAction> { RescueRow(800, "Ride Kerman", "rec-second") };
+            Assert.Equal(0, RewindVesselHold.RunRescuePodReleasePass(
+                600, false, rows, null, null, (h, l) => PodPid, null, isDamagedShip: h => true));
+            Assert.Equal(800, Assert.Single(RewindVesselHold.Holds).Entry.FirstClaimUT);
+            Assert.Equal("rec-the-ship", RewindVesselHold.Holds[0].Entry.RecordingId);
         }
 
         // A launch made while the pod waited for its first pickup, rewound after the hold moved on to the second:
