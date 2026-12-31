@@ -19,11 +19,16 @@ CI-9 `2026-12-31_1411`, H89 `2026-12-31_1416`. On the
 same commit in the second round: GUI-6 `2026-12-31_1407`, MINE-7 `2026-12-31_1409`, MINE-8 `2026-12-31_1413`,
 MINE-9 `2026-12-31_1418`, H82 `2026-12-31_1433`, VN-3 `2026-12-31_1435`, VN-4 `2026-12-31_1437`,
 CI-6 `2026-12-31_1443`, CI-8 `2026-12-31_1445`, GC-4 `2026-12-31_1447`, PP-155 `2026-12-31_1450`,
-MINE-13 `2026-12-31_1459`, H81 `2026-12-31_1509`.
+MINE-13 `2026-12-31_1459`, H81 `2026-12-31_1509`, GUI-7 `2026-12-31_1511`.
 
-Red: SPW-11 `2026-12-31_1505`, `recordings.count 2 > max 1`. Everything it checks of Real Spawn Control
-matched. After the jump SAS steadied the player's ship with RCS for 2 seconds, and the watch that starts a
-recording at the player's first change took that for the player (todo WARP-STARTS-A-RECORDING-WITH-RCS-ON).
+SPW-11 was red there (`2026-12-31_1505`, `recordings.count 2 > max 1`). Everything it checks of Real Spawn
+Control matched. After the jump SAS steadied the player's ship with RCS for 2 seconds, and the watch that
+starts a recording at the player's first change took that for the player (todo
+WARP-STARTS-A-RECORDING-WITH-RCS-ON). With the fix, on d86ee9b0, it is green: `2026-12-31_1530`. The
+thrusters fired after the jump (`rcsFired=True`) and no recording started.
+
+Flown again on d86ee9b0, which also measures to the middle of the hull, each green on its first attempt:
+RSC-5 `2026-12-31_1532`, RSC-1 `2026-12-31_1541`, RSC-2 `2026-12-31_1543`, RSC-3 `2026-12-31_1545`. LANES2
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
