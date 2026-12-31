@@ -552,7 +552,7 @@ namespace Parsek
                 if (cargo == null) continue;
 
                 // Resolve the linked ModuleAnimateGeneric via DeployModuleIndex
-                int deployIdx = cargo.DeployModuleIndex;
+                int deployIdx = FlightRecorder.BayDoorIndex(p, cargo);
                 if (deployIdx < 0 || deployIdx >= p.Modules.Count)
                 {
                     if (loggedDeployIndexIssues.Add(p.persistentId))

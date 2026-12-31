@@ -14,3 +14,7 @@ the packs, whose wheel cell now walks Critter Crawler's legs as well.
 
 PP-67 (Kerbal Foundries and the USI packs) flew again on the same build: **PASS** (`2026-12-31_1629`), its six known fails unchanged,
 `UsiParts` 5 of 5. What the pictures show wrong is listed in the todo entry.
+
+Six faults they showed are fixed in a second pull request (folds beside control surfaces, PLANA's shuttle doors and vacuum
+nozzle, Retro Future's thruster blocks and nozzle petals, Critter Crawler's engine hatch). PP-182 to PP-184 and SXT's PP-59
+fly again on it; the picture sweeps now press each fold and the shuttle doors as cases of their own.
