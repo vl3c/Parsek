@@ -69,6 +69,7 @@ namespace Parsek.Tests.LoopRules
             "kerbin-two-stations", "kerbin-three-stations", "kerbin-ground-mun-base", "kerbin-ground-mun-station", "kerbin-ground-station-mun-station",
             "kerbin-ground-minmus-base", "kerbin-station-mun-base-and-back", "mun-station-minmus-station", "minmus-station-kerbin-base",
             "kerbin-two-stations-base", "kerbin-ground-two-stations-base",
+            "kerbin-two-stations-ground-station", "kerbin-ground-station-ground-station",
         }.Select(n => new object[] { n });
 
         // catches: a route that sends a ship while the last one still flies, or takes the last one away to send it.

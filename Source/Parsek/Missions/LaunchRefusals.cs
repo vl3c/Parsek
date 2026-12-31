@@ -28,6 +28,9 @@ namespace Parsek
         internal const string NoPassOverTheSite = "no-pass-over-the-site";
         internal const string RarerThanWaiting = "rarer-than-waiting";
 
+        // From station to station with the ground on the way.
+        internal const string NoGroundOnTheWay = "no-ground-between-its-stations";
+
         // From a station down to the ground.
         internal const string MeetsAStationLater = "meets-a-station-later";
 
