@@ -1340,7 +1340,7 @@ orbit, which moves C up to about 3.3 km by the end of STY-1's three laps at Stat
 first two docks. The builder's module comment has the bounds. Never loaded in the game yet.
 Drift-gated by `--check` and `harness/lib/test_station_pair_lko.py`.
 
-## The dkn-* hosts: dkn-claw-lko, dkn-drift-dock-lko, dkn-drift-dock-descent, dkn-drift-dock-depot, dkn-dead-base-lko (GAME Mode = SANDBOX, derived from lab-lko-sandbox)
+## The dkn-* hosts: dkn-claw-lko, dkn-drift-dock-lko, dkn-drift-dock-descent, dkn-drift-dock-depot, dkn-dead-base-lko, dkn-drift-dock-tug-keeps (GAME Mode = SANDBOX, derived from lab-lko-sandbox)
 
 `harness/tools/build_dock_neighbours_fixtures.py`, over the Klaw hosts' writer (same base, same
 save edits, UT 355.83). Ships about to join, for three docking cases no recorded flight holds:
@@ -1360,6 +1360,9 @@ save edits, UT 355.83). Ships about to join, for three docking cases no recorded
 - `dkn-dead-base-lko` (DKN-11): `DKN Lander` (active, type Lander, pid 2710526000) alone on the
   station's orbit: that depot as root with the tug built onto its port (a PreAttached pair), so an
   undock leaves the half with no command the old vessel id. Never loaded in the game yet.
+- `dkn-drift-dock-tug-keeps` (DKN-14): the depot of `dkn-drift-dock-depot` with type Probe, the tug (active)
+  and the watcher of `dkn-drift-dock-lko`. Equal types go by mass in stock, so the tug absorbs the depot and
+  an undock lets the DEPOT go as the new vessel. Never loaded in the game yet.
 
 The tug's elements come from the station's state vector with the offset and the speed added
 along world up, so the approach is a straight line on the port axis. Part bodies are donor text

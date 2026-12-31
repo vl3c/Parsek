@@ -908,7 +908,8 @@ namespace Parsek
                 recordingId: previewRecording?.RecordingId,
                 pointFrameSource: "preview-flat-points",
                 flatPointSections: previewRecording?.TrackSections,
-                coastTrajectory: previewRecording);
+                coastTrajectory: previewRecording,
+                overShortHoles: true);
 
             if (previewGhostState != null && previewRecording != null)
             {
@@ -1236,7 +1237,8 @@ namespace Parsek
                         pointFrameSource: "chain-flat-points",
                         flatPointSections: bgRec.TrackSections,
                         coastTrajectory: bgRec,
-                        coastScope: CoastArcScope.ForFlatPoints(bgRec.TrackSections, currentUT));
+                        coastScope: CoastArcScope.ForFlatPoints(bgRec.TrackSections, currentUT),
+                        overShortHoles: true);
 
                     // Update ghost map ProtoVessel orbit if segment changed
                     UpdateChainGhostOrbitIfNeeded(chain, bgRec.OrbitSegments, currentUT);
@@ -3365,7 +3367,7 @@ namespace Parsek
         /// the entries actually held.
         /// </summary>
         internal List<ReFlyHoldEntry> HoldReFlyInvokeVessels(
-            IList<ReFlyHoldEntry> entries, out int notLive, out int alreadyHeld)
+            IList<ReFlyHoldEntry> entries, out int notLive, out int alreadyHeld, double nowUT = double.NaN)
         {
             notLive = 0;
             alreadyHeld = 0;
@@ -3384,13 +3386,13 @@ namespace Parsek
                     alreadyHeld++;
                     continue;
                 }
-                if (FlightRecorder.FindVesselByPid(entry.Pid) == null
+                if (!VesselGhoster.ClaimedVesselInScene(entry.Pid)
                     || !host.vesselGhoster.GhostVessel(entry.Pid, host.SpawnHost.ResolveReFlyVesselPid()))
                 {
                     notLive++;
                     continue;
                 }
-                AddReFlyInvokeHold(entry, "refly-invoke-hold");
+                AddReFlyInvokeHold(entry, "refly-invoke-hold", nowUT);
                 held.Add(entry);
             }
 
@@ -3401,9 +3403,13 @@ namespace Parsek
             return held;
         }
 
-        private void AddReFlyInvokeHold(ReFlyHoldEntry entry, string logContext)
+        private void AddReFlyInvokeHold(ReFlyHoldEntry entry, string logContext, double nowUT)
         {
             host.reFlyInvokeHolds[entry.Pid] = entry.ToClaim();
+            // This map ends with the scene and the session marker's list with the merge; the ship is
+            // out of the world until its later flight (todo MERGED-REFLY-LOSES-HELD-SHIPS).
+            VesselGhoster.GhostedVesselInfo info = host.vesselGhoster.GetGhostedInfo(entry.Pid);
+            RewindVesselHold.KeepShipTakenFromTheWorld(entry, info?.vesselName, info?.snapshot, nowUT, logContext);
             for (int r = 0; r < entry.FlyingRecordingIds.Count; r++)
             {
                 Recording rec = FindTipRecordingById(entry.FlyingRecordingIds[r]);
@@ -3487,7 +3493,7 @@ namespace Parsek
                     default:
                         continue;
                 }
-                AddReFlyInvokeHold(entry, "refly-invoke-hold-reload");
+                AddReFlyInvokeHold(entry, "refly-invoke-hold-reload", currentUT);
             }
 
             if (restored + heldLive > 0)
@@ -3503,6 +3509,14 @@ namespace Parsek
                 $"claimPassed={claimPassed.ToString(ic)} otherLaunch={otherLaunch.ToString(ic)} " +
                 $"noSnapshot={noSnapshot.ToString(ic)} UT={currentUT.ToString("F1", ic)} " +
                 $"marker={(marker.LoadedFromSave ? "save" : "memory")} keptLive={keptLive.ToString(ic)}");
+        }
+
+        /// <summary>A hold this flight already draws got a new first claim (a carried hold checked
+        /// again at a Re-Fly start).</summary>
+        internal void RefreshHoldClaim(ReFlyHoldEntry entry)
+        {
+            if (host.reFlyInvokeHolds.ContainsKey(entry.Pid))
+                host.reFlyInvokeHolds[entry.Pid] = entry.ToClaim();
         }
 
         /// <summary>The live vessel on a held pid is the one that rolled out fresh from the editor in this scene.</summary>
@@ -3566,7 +3580,7 @@ namespace Parsek
                     default:
                         continue;
                 }
-                AddReFlyInvokeHold(entry, "rewind-hold");
+                AddReFlyInvokeHold(entry, "rewind-hold", currentUT);
             }
 
             if (restored + heldLive > 0)
@@ -3882,6 +3896,21 @@ namespace Parsek
                 System.Globalization.CultureInfo.InvariantCulture,
                 "Rescue pod hold let go before its derelict spawns: pid={0} invokeHold={1} holdGhost={2} ghosterTracked={3}",
                 pid, invokeHold, ghost, tracked));
+        }
+
+        /// <summary>
+        /// A rescue pod waits for the pickup of another kerbal: this flight's hold and its ghost go on
+        /// until then, without the kerbals already <paramref name="takenOut"/>.
+        /// </summary>
+        internal void KeepRescuePodHold(ChainClaimedVessel claim, HashSet<string> takenOut)
+        {
+            if (!host.reFlyInvokeHolds.ContainsKey(claim.Pid)) return;
+            host.reFlyInvokeHolds[claim.Pid] = claim;
+            VesselSnapshotOps.RemoveSpecificCrewFromSnapshot(
+                host.vesselGhoster?.GetGhostedInfo(claim.Pid)?.snapshot, takenOut);
+            ParsekLog.Verbose(ClaimedVesselHoldGhost.Tag, string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                "Rescue pod hold goes on until its next use: pid={0} useUT={1:F1}", claim.Pid, claim.FirstClaimUT));
         }
 
         /// <summary>Destroys every hold ghost (scene teardown, chain reset).</summary>

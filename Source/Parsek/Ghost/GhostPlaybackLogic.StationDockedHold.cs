@@ -42,7 +42,21 @@ namespace Parsek
             in LoopUnit unit, int memberIndex, LoopStationApproachPlan plan, double currentUT)
             => !UnitMemberOverlaps(unit)
                 && !(unit.HasDescentTrigger && unit.IsDescentMember(memberIndex))
-                && unit.Launches.TryGetActiveStationLeftover(currentUT, plan.LaterDock, out _, out _);
+                && TryGetStationLeftover(unit, plan, currentUT, out _, out _);
+
+        /// <summary>The time error of the launch active at <paramref name="currentUT"/> at <paramref name="plan"/>'s station
+        /// (<see cref="LaunchTimings.TryGetActiveStationLeftover"/>). A launch of a list that always meets it has
+        /// none once it has docked: with the station pushed since, its orbit of today says nothing about where it was then,
+        /// and the ship is docked to it. Pure over the unit.</summary>
+        internal static bool TryGetStationLeftover(
+            in LoopUnit unit, LoopStationApproachPlan plan, double currentUT, out long launch, out double leftoverSeconds)
+        {
+            if (unit.Launches.TryGetActiveStationLeftover(currentUT, plan.LaterDock, out launch, out leftoverSeconds))
+                return true;
+            leftoverSeconds = 0.0;
+            return unit.Launches.MeetsAlways(plan.LaterDock) && unit.Launches.TryGetActive(currentUT, out launch)
+                && unit.Launches.TryGetEventUT(launch, plan.DockUT, out double docksUT) && currentUT >= docksUT;
+        }
 
         /// <summary>Whether member <paramref name="memberIndex"/>'s docked hold reaches the ship's own next
         /// piece on the launch active now, so a watch on it goes on past the dock. Pure over the unit.</summary>

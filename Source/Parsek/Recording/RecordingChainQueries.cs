@@ -109,15 +109,17 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A linked old tip whose kept ending never happened: a predicted crash or touchdown the
-        /// player flew on from. Its row shows no ending; a flown one (in orbit, landed) is still
-        /// where the ship stood at the row's end.
+        /// A row whose kept ending never happened: the predicted crash or touchdown of a linked old
+        /// tip the player flew on from, or a predicted crash another ship called off by taking the
+        /// craft along in a flight nothing recorded
+        /// (<see cref="PredictedTouchdownStockFate.IsMergedAwayCrash"/>). It shows no ending; a flown
+        /// one (in orbit, landed) is still where the ship stood at the row's end.
         /// </summary>
         internal static bool EndingWasFlownPast(Recording rec)
         {
             return rec != null && rec.TerminalStateValue.HasValue
                 && (rec.TerminalPredicted || rec.TerminalStateValue == TerminalState.Destroyed)
-                && IsLinkedOldTip(rec);
+                && (PredictedTouchdownStockFate.IsMergedAwayCrash(rec) || IsLinkedOldTip(rec));
         }
 
         /// <summary>

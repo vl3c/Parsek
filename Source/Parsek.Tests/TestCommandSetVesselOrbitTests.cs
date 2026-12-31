@@ -87,8 +87,8 @@ namespace Parsek.Tests
         public void ParseArgs_Phase_ReadsDDegOnly(string dDeg, double expected)
         {
             // op=phase reads dDeg and ignores the shift deltas, as op=restore does.
-            Assert.Null(TestCommandSetVesselOrbit.ParseArgs("2710513000", "phase", "junk", "junk", dDeg,
-                out uint pid, out string op, out double dSma, out double dInc, out double parsed));
+            Assert.Null(TestCommandSetVesselOrbit.ParseArgs("2710513000", "phase", "junk", "junk", dDeg, "junk",
+                out uint pid, out string op, out double dSma, out double dInc, out double parsed, out _));
             Assert.Equal(2710513000u, pid);
             Assert.Equal("phase", op);
             Assert.Equal(0.0, dSma);
@@ -107,8 +107,8 @@ namespace Parsek.Tests
         [InlineData("1,5", "setvesselorbit-ddeg-arg-invalid")]
         public void ParseArgs_Phase_Refuses(string dDeg, string reason)
         {
-            Assert.Equal(reason, TestCommandSetVesselOrbit.ParseArgs("42", "phase", null, null, dDeg,
-                out uint pid, out string op, out _, out _, out double parsed));
+            Assert.Equal(reason, TestCommandSetVesselOrbit.ParseArgs("42", "phase", null, null, dDeg, null,
+                out uint pid, out string op, out _, out _, out double parsed, out _));
             Assert.Equal(0u, pid);
             Assert.Null(op);
             Assert.Equal(0.0, parsed);
@@ -116,10 +116,71 @@ namespace Parsek.Tests
             // shift ignores a dDeg it was given.
             Assert.Equal("setvesselorbit-phase-arg-missing", TestCommandSetVesselOrbit.ParseArgs(
                 "42", "phase", null, null, out _, out _, out _, out _));
-            Assert.Null(TestCommandSetVesselOrbit.ParseArgs("42", "shift", "5", null, "junk",
-                out _, out _, out double dSma, out _, out double ignored));
+            Assert.Null(TestCommandSetVesselOrbit.ParseArgs("42", "shift", "5", null, "junk", "junk",
+                out _, out _, out double dSma, out _, out double ignored, out _));
             Assert.Equal(5.0, dSma);
             Assert.Equal(0.0, ignored);
+        }
+
+        [Fact]
+        public void ParseArgs_Lift_ReadsAltOnly()
+        {
+            Assert.Null(TestCommandSetVesselOrbit.ParseArgs("110406740", "lift", "junk", "junk", "junk", "100000.5",
+                out uint pid, out string op, out double dSma, out double dInc, out double dDeg, out double alt));
+            Assert.Equal(110406740u, pid);
+            Assert.Equal("lift", op);
+            Assert.Equal(100000.5, alt);
+            Assert.Equal(0.0, dSma);
+            Assert.Equal(0.0, dInc);
+            Assert.Equal(0.0, dDeg);
+        }
+
+        [Theory]
+        [InlineData(null, "setvesselorbit-alt-arg-missing")]
+        [InlineData("", "setvesselorbit-alt-arg-missing")]
+        [InlineData("0", "setvesselorbit-alt-arg-invalid")]
+        [InlineData("-100000", "setvesselorbit-alt-arg-invalid")]
+        [InlineData("10000001", "setvesselorbit-alt-arg-invalid")]
+        [InlineData("high", "setvesselorbit-alt-arg-invalid")]
+        public void ParseArgs_Lift_Refuses(string raw, string reason)
+        {
+            Assert.Equal(reason, TestCommandSetVesselOrbit.ParseArgs("42", "lift", null, null, null, raw,
+                out uint pid, out string op, out _, out _, out _, out double alt));
+            Assert.Equal(0u, pid);
+            Assert.Null(op);
+            Assert.Equal(0.0, alt);
+        }
+
+        [Theory]
+        [InlineData(77u, 2710511000u, null, 2)]
+        [InlineData(77u, 77u, "setvesselorbit-vessel-is-active", 2)]
+        [InlineData(2710512000u, 2710511000u, "setvesselorbit-vessel-not-landed", 1)]
+        [InlineData(88u, 2710511000u, "setvesselorbit-vessel-not-landed", 3)]
+        [InlineData(99u, 2710511000u, "setvesselorbit-vessel-not-found", -1)]
+        public void PickTarget_Lift_TakesOnlyAShipOnTheGround(uint pid, uint activePid, string reason, int index)
+        {
+            Assert.Equal(reason, TestCommandSetVesselOrbit.PickTarget(World(), pid, activePid, out int got,
+                wantGrounded: true));
+            Assert.Equal(index, got);
+        }
+
+        [Theory]
+        [InlineData(100000.0, null)]
+        [InlineData(70500.0, "setvesselorbit-periapsis-too-low")]
+        [InlineData(9000000.0, null)]
+        public void ComputeLift_IsACircleThatHigh(double alt, string reason)
+        {
+            var kerbin = new TestCommandSetVesselOrbit.BodyLimits
+            {
+                Radius = 600000.0, AtmosphereDepth = 70000.0, SphereOfInfluence = 84159286.0,
+            };
+            Assert.Equal(reason, TestCommandSetVesselOrbit.ComputeLift("Kerbin", 41.5, alt, kerbin,
+                out TestCommandSetVesselOrbit.OrbitElements lifted));
+            Assert.Equal(600000.0 + alt, lifted.SemiMajorAxis);
+            Assert.Equal(0.0, lifted.Eccentricity);
+            Assert.Equal(0.0, lifted.Inclination);
+            Assert.Equal(41.5, lifted.Epoch);
+            Assert.Equal("Kerbin", lifted.BodyName);
         }
 
         [Fact]
@@ -365,7 +426,8 @@ namespace Parsek.Tests
                 TestCommandSetVesselOrbit.InclinationOutOfRangeReason,
                 TestCommandSetVesselOrbit.NoSavedOrbitReason, TestCommandSetVesselOrbit.RestoreBodyChangedReason,
                 TestCommandSetVesselOrbit.PackFailedReason, TestCommandSetVesselOrbit.DDegArgInvalidReason,
-                TestCommandSetVesselOrbit.PhaseArgMissingReason,
+                TestCommandSetVesselOrbit.PhaseArgMissingReason, TestCommandSetVesselOrbit.AltArgMissingReason,
+                TestCommandSetVesselOrbit.AltArgInvalidReason, TestCommandSetVesselOrbit.VesselNotLandedReason,
             };
             Assert.Equal(constants, TestCommandSetVesselOrbit.Reasons);
         }

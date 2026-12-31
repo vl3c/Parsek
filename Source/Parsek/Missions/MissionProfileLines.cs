@@ -25,6 +25,8 @@ namespace Parsek
         public readonly List<string> CrewNames = new List<string>();
         // MissionStructure.SeatOwners of the tree: whose name finds a stand-in's end state.
         public Dictionary<string, Dictionary<string, string>> SeatOwners;
+        // The request's CrewEndStateNow.
+        public Func<Recording, string, KerbalEndState, KerbalEndState> CrewEndStateNow;
         public readonly List<MissionProfileLine> Children = new List<MissionProfileLine>();
         // Docks (and their undocks) another mission recorded onto this line's vessel, in UT
         // order (section 3.2): named, never expanded.
@@ -152,6 +154,7 @@ namespace Parsek
             MissionVesselRow row, MissionProfileLine line, ref MissionProfileLineTally tally)
         {
             line.SeatOwners = structure.SeatOwners;
+            line.CrewEndStateNow = req.CrewEndStateNow;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var owners = new List<string>();
             foreach (MissionCompositionNode iv in row.Intervals)
@@ -437,7 +440,7 @@ namespace Parsek
             foreach (Recording d in debris)
             {
                 Recording tip = DebrisLineTip(d, treeRecordings);
-                parts.Add(EscapingEnding.Is(tip) ? "escaping" : DebrisEnding(tip?.TerminalStateValue));
+                parts.Add(EscapingEnding.Is(tip) ? "escaping" : DebrisEnding(EndingOf(tip)));
             }
             return string.Join(", ", parts.ToArray());
         }
@@ -448,7 +451,11 @@ namespace Parsek
         /// there the last piece of its chain in the tree ends the piece. Pure.
         /// </summary>
         internal static TerminalState? DebrisLineTerminal(Recording d, Dictionary<string, Recording> treeRecordings)
-            => DebrisLineTip(d, treeRecordings)?.TerminalStateValue;
+            => EndingOf(DebrisLineTip(d, treeRecordings));
+
+        // None for a predicted crash another ship called off.
+        private static TerminalState? EndingOf(Recording tip)
+            => PredictedTouchdownStockFate.IsMergedAwayCrash(tip) ? null : tip?.TerminalStateValue;
 
         private static Recording DebrisLineTip(Recording d, Dictionary<string, Recording> treeRecordings)
         {
@@ -646,7 +653,8 @@ namespace Parsek
             => new ProfileAnchorInput { Kind = kind, UT = bp.UT, Ref = reference, RefName = name, Cause = cause };
 
         // The line's end: Recovered, or End with the terminal state; none for a leg that ends
-        // Docked / Boarded (the line it joined goes on, or a board names the vessel).
+        // Docked / Boarded (the line it joined goes on, or a board names the vessel), or in a predicted
+        // crash another ship called off.
         private static void AddEndAnchor(MissionProfileRequest req, MissionProfileLine line)
         {
             Recording last = line.Pieces[line.Pieces.Count - 1];
@@ -667,7 +675,7 @@ namespace Parsek
                 line.Anchors.Add(new ProfileAnchorInput { Kind = ProfileEventKind.Board, UT = ut, RefName = vessel, Terminal = t });
                 return;
             }
-            if (t == TerminalState.Docked || !t.HasValue) return;
+            if (t == TerminalState.Docked || !t.HasValue || PredictedTouchdownStockFate.IsMergedAwayCrash(last)) return;
             line.Anchors.Add(new ProfileAnchorInput { Kind = ProfileEventKind.End, UT = ut, Terminal = t, Biome = last.EndBiome,
                 Escaping = EscapingEnding.Is(last) });
         }

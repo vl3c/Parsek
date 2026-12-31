@@ -2157,6 +2157,7 @@ namespace Parsek
             second.Controllers = original.Controllers != null
                 ? new List<ControllerInfo>(original.Controllers) : null;
             second.IsDebris = original.IsDebris;
+            second.UndockedHalf = original.UndockedHalf;
             // PR 3b: propagate the debris parent-anchor contract to both halves of
             // a SplitAtSection split. The `original` half retains its field by virtue of
             // in-place mutation; the `second` (newly-allocated) half needs the explicit copy.

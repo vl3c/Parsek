@@ -43,10 +43,10 @@ namespace Parsek
             internal readonly HashSet<uint> SaveStampStripPids = new HashSet<uint>();
 
             /// <summary>
-            /// Ships that wait between two committed flights at the landing, by pid: neither
+            /// Ships that wait for a saved flight at the landing, by pid: neither
             /// stripped nor kept as history. They stay in the save, their holders' spawn state
             /// resets, and the vessel hold takes them out of the world and draws them until the
-            /// later flight starts (<see cref="TryFindShipWaitingForLaterFlight"/>).
+            /// later flight starts or joins them (<see cref="TryFindShipWaitingForLaterFlight"/>).
             /// </summary>
             internal readonly Dictionary<uint, WaitingShip> WaitingShips = new Dictionary<uint, WaitingShip>();
         }
@@ -318,6 +318,9 @@ namespace Parsek
                 && string.Equals(other.RecordingId, holder.RecordingId, StringComparison.Ordinal);
         }
 
+        /// <summary>The route of a ship a later flight took over: that flight replays.</summary>
+        internal const string SupersedingContinuationRoute = "superseding-continuation-replays";
+
         /// <summary>
         /// The route by which <paramref name="other"/>, if it replays, would re-produce the
         /// vessel <paramref name="holder"/> spawned (pid <paramref name="pid"/>): the holder's
@@ -341,7 +344,7 @@ namespace Parsek
                     adoptedContinuation = true;
                     return null;
                 }
-                return "superseding-continuation-replays";
+                return SupersedingContinuationRoute;
             }
             if (!string.IsNullOrEmpty(holder.ChainId)
                 && string.Equals(other.ChainId, holder.ChainId, StringComparison.Ordinal)
@@ -370,14 +373,16 @@ namespace Parsek
         /// (<see cref="ForeignInventoryTransfer.FindAdoptedForeignVesselMember"/>) neither strips nor keeps its pid: that vessel existed before the tree, so the rewind
         /// save holds its pre-adoption self, which the chain walker claims and ghosts, and the
         /// holder's spawn state resets so the chain tip spawns again at its end. A ship that would be
-        /// stripped but waits between two flights of <paramref name="effectiveRecordings"/> (null = not
-        /// asked) is left to the vessel hold (<see cref="RewindSpawnStripScope.WaitingShips"/>).
+        /// stripped but waits for a flight of <paramref name="effectiveRecordings"/> (null = not
+        /// asked), its own or one that joins it (<paramref name="changeClaims"/>), is left to the vessel
+        /// hold (<see cref="RewindSpawnStripScope.WaitingShips"/>).
         /// </summary>
         internal static RewindSpawnStripScope ResolveRewindSpawnStripScope(
             IReadOnlyList<Recording> recordings, double adjustedUT,
             ICollection<string> transferMemberIds = null,
             RewindSaveInventory saveInventory = null,
-            IReadOnlyList<Recording> effectiveRecordings = null)
+            IReadOnlyList<Recording> effectiveRecordings = null,
+            IReadOnlyList<ReFlyInvokeHold.ChangeClaim> changeClaims = null)
         {
             var scope = new RewindSpawnStripScope();
             if (recordings == null)
@@ -418,7 +423,8 @@ namespace Parsek
                 if (IsSpawnedVesselReproducedByRewindReplay(
                         holder, recordings, adjustedUT, out string via, transferMemberIds))
                 {
-                    if (TryLeaveForVesselHold(scope, holder, pid, via, saveInventory, effectiveRecordings, adjustedUT))
+                    if (TryLeaveForVesselHold(
+                            scope, holder, pid, via, saveInventory, effectiveRecordings, adjustedUT, changeClaims))
                         continue;
                     if (scope.StripPids.Add(pid) && !RecordingStore.SuppressLogging)
                         ParsekLog.Verbose("Rewind",
@@ -440,7 +446,7 @@ namespace Parsek
             }
 
             ScopeSaveStampedEarlierSpawns(
-                scope, recordings, adjustedUT, transferMemberIds, saveInventory, effectiveRecordings);
+                scope, recordings, adjustedUT, transferMemberIds, saveInventory, effectiveRecordings, changeClaims);
 
             RecordKeptHolders(scope, keptHolders, adjustedUT);
 
@@ -475,7 +481,8 @@ namespace Parsek
             double adjustedUT,
             ICollection<string> transferMemberIds,
             RewindSaveInventory saveInventory,
-            IReadOnlyList<Recording> effectiveRecordings = null)
+            IReadOnlyList<Recording> effectiveRecordings = null,
+            IReadOnlyList<ReFlyInvokeHold.ChangeClaim> changeClaims = null)
         {
             if (scope == null || recordings == null || saveInventory == null
                 || saveInventory.SavedSpawnStamps.Count == 0)
@@ -533,7 +540,7 @@ namespace Parsek
                         holder, savedPid, recordings, adjustedUT, out string via, transferMemberIds))
                 {
                     if (TryLeaveForVesselHold(
-                            scope, holder, savedPid, via, saveInventory, effectiveRecordings, adjustedUT))
+                            scope, holder, savedPid, via, saveInventory, effectiveRecordings, adjustedUT, changeClaims))
                     {
                         leftForHold++;
                         continue;
@@ -678,11 +685,14 @@ namespace Parsek
         internal static HashSet<uint> ResolveRewindStripSpawnedPids(double adjustedUT)
         {
             var recordings = RecordingStore.CollectAllCommittedRecordings();
+            IReadOnlyList<Recording> effective = EffectiveState.ComputeERS();
             RewindSpawnStripScope scope = ResolveRewindSpawnStripScope(
                 recordings, adjustedUT,
                 ForeignInventoryTransfer.CollectForeignAdoptedVesselMemberRecordingIds(RecordingStore.CommittedTrees),
                 RewindContext.RewindSaveInventory,
-                EffectiveState.ComputeERS());
+                effective,
+                CollectWaitingShipClaims(
+                    RecordingStore.CommittedTrees, RewindContext.RewindSaveInventory, effective, adjustedUT));
             RewindContext.RewindSaveInventory?.NoteLeftForHold(scope.WaitingShips.Values);
             // A kept holder whose vessel the rewind save lacks (the save predates that flight in
             // real time) is not kept: the plan drops it from the keep set and names what the

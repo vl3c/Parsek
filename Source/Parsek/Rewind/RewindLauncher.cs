@@ -1292,13 +1292,18 @@ namespace Parsek
 
             double saveOwnUT;
             double adjustedUT = WindBackFlightStateUT(flightState, leadTime, out saveOwnUT);
-            SavedAtUTStamp.Restamp(SavedAtUTStamp.FindParsekScenarioNode(gameNode), adjustedUT, "rewind-wind-back");
+            ConfigNode landedParsekNode = SavedAtUTStamp.FindParsekScenarioNode(gameNode);
+            SavedAtUTStamp.Restamp(landedParsekNode, adjustedUT, "rewind-wind-back");
 
             // What the save holds before anything is stripped from it: the strip resolver keeps
             // committed history only where the save really holds it, and brings back the rest.
             RewindSpawnScope.RewindSaveInventory inventory =
                 RewindSpawnScope.RewindSaveInventory.Read(gameNode, flightState);
             inventory.ClockUT = saveOwnUT;
+            // The holds, this save's own and the session's, that the load after this brings over
+            // (ParsekScenario.LoadRewindVesselHolds): such a ship comes back through its hold alone.
+            inventory.NoteHeldShips(
+                RewindVesselHold.ShipsComingOver(adjustedUT, inventory.Vessels, landedParsekNode), adjustedUT);
             RewindContext.SetRewindSaveInventory(inventory);
 
             // Remove vessels matching name OR persistentId

@@ -147,6 +147,72 @@ namespace Parsek.InGameTests
             }
         }
 
+        [InGameTest(Category = "SectionTailHole", Scene = GameScenes.FLIGHT,
+            Description = "A ship of a chain and the preview of a recording fly on along the orbit where its samples end 0.2 s before it")]
+        public void ChainAndPreview_FlyOnOverAShortHoleBesideAnOrbit()
+        {
+            const double HoleEnd = ShortHole + 0.2;
+            ParsekFlight flight = ParsekFlight.Instance;
+            CelestialBody body = FlightGlobals.ActiveVessel?.mainBody;
+            if (flight == null || body == null)
+                InGameAssert.Skip("needs a FLIGHT scene with a ParsekFlight instance and an active vessel");
+            var segment = new OrbitSegment
+            {
+                startUT = HoleEnd, endUT = HoleEnd + 600.0, bodyName = body.bodyName, inclination = 5.0, eccentricity = 0.01,
+                semiMajorAxis = body.Radius + 100000.0, epoch = HoleEnd,
+            };
+            var orbit = new Orbit(segment.inclination, segment.eccentricity, segment.semiMajorAxis, 0.0, 0.0, 0.0, HoleEnd, body);
+            TrajectoryPoint Sample(double ut)
+            {
+                Vector3d at = orbit.getPositionAtUT(ut);
+                return new TrajectoryPoint
+                {
+                    ut = ut, latitude = body.GetLatitude(at), longitude = body.GetLongitude(at), altitude = body.GetAltitude(at),
+                    bodyName = body.bodyName, rotation = Quaternion.identity, recordedGroundClearance = double.NaN,
+                };
+            }
+            var rec = new Recording { RecordingId = "ingame-hole-beside-orbit", VesselName = "Hole beside an orbit" };
+            for (double ut = Start; ut <= ShortHole; ut += 0.5) rec.Points.Add(Sample(ut));
+            rec.OrbitSegments.Add(segment);
+            rec.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Absolute, environment = SegmentEnvironment.ExoBallistic,
+                startUT = Start, endUT = ShortHole, frames = new List<TrajectoryPoint>(rec.Points),
+            });
+            rec.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint, environment = SegmentEnvironment.ExoBallistic,
+                startUT = HoleEnd, endUT = segment.endUT, checkpoints = new List<OrbitSegment> { segment },
+            });
+            var ghost = new GameObject("ParsekTest_HoleBesideOrbit");
+            int cached = 0;
+            double Off(double ut, bool over)
+            {
+                flight.Positioner.InterpolateAndPosition(ghost, rec.Points, rec.OrbitSegments, ref cached, ut, 999003 * 100, out _,
+                    recordingId: rec.RecordingId, pointFrameSource: "test-flat-points", flatPointSections: rec.TrackSections,
+                    coastTrajectory: rec, overShortHoles: over);
+                return ((Vector3d)ghost.transform.position - orbit.getPositionAtUT(ut)).magnitude;
+            }
+            try
+            {
+                double worst = 0.0;
+                int inHole = 0;
+                for (double ut = ShortHole + 0.02; ut < HoleEnd; ut += 0.02, inHole++)
+                    worst = Math.Max(worst, Off(ut, over: true));
+                double after = Off(HoleEnd + 0.02, over: true), held = Off(HoleEnd - 0.01, over: false);
+                ParsekLog.Info("TestRunner", string.Format(CultureInfo.InvariantCulture,
+                    "HoleBesideOrbit: inHole={0} worstOffOrbitM={1:F3} afterM={2:F3} heldOnSampleM={3:F1}", inHole, worst, after, held));
+                InGameAssert.IsLessThan(worst, PathLimitMeters, "the ghost left the orbit in the hole");
+                InGameAssert.IsLessThan(after, PathLimitMeters, "the ghost left the orbit after the hole");
+                InGameAssert.IsTrue(held > 50.0, "without the rule the ghost is held on its last sample: " + held.ToString("F1", CultureInfo.InvariantCulture));
+            }
+            finally
+            {
+                flight.ghostPosEntries.RemoveAll(e => e.ghost == ghost);
+                UnityEngine.Object.Destroy(ghost);
+            }
+        }
+
         // Close together in and around the holes, a second apart elsewhere.
         private static IEnumerable<double> FrameTimes()
         {

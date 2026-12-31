@@ -60,6 +60,12 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-two-stations", 0.5)]
         [InlineData("kerbin-two-stations-base", 0.5)]
         [InlineData("kerbin-ground-two-stations-base", 0.85)]
+        [InlineData("kerbin-ground-two-stations", 0.3)]
+        [InlineData("kerbin-ground-two-stations", 0.5)]
+        [InlineData("kerbin-ground-two-stations", 0.85)]
+        [InlineData("kerbin-ground-two-stations-back", 0.3)]
+        [InlineData("kerbin-ground-two-stations-back", 0.5)]
+        [InlineData("kerbin-ground-two-stations-back", 0.85)]
         [InlineData("kerbin-two-stations-ground-station", 0.5)]
         [InlineData("kerbin-two-stations-ground-station", 0.85)]
         [InlineData("kerbin-ground-station-ground-station", 0.6)]
@@ -71,19 +77,114 @@ namespace Parsek.Tests.LoopRules
             double takes = f.Unit.RelaunchSchedule.TryGetLaunchTiming(second.Cycle, out LaunchTimingEntry timing)
                 ? timing.EffectiveSpanSeconds : f.Unit.SpanEndUT - f.Unit.SpanStartUT;
             double now = world.ClockUT = second.UT + part * takes;
-            Vector3d ShipNow()
-            {
-                f.BuildAgain(now);
-                GhostPlaybackLogic.LoopUnit built = f.Unit;
-                f.SetUnit(built.At(now));
-                ProbeGhost ship = new ReplayProbe(f).Flight(now).First(g => g.Placed);
-                f.SetUnit(built);
-                return ship.Pos;
-            }
-            Vector3d was = ShipNow();
+            Vector3d was = ShipAt(f, now);
             foreach (uint pid in world.StationPids.Where(p => !world.StationOnSurface(p)).ToList())
                 world.BurnStation(pid, now, Most(pid, 5.0), 0.0, 0.0);
-            Assert.InRange((ShipNow() - was).magnitude, 0.0, 5.0);
+            Assert.InRange((ShipAt(f, now) - was).magnitude, 0.0, 5.0);
+        }
+
+        // A ship docked for some laps when its station is pushed stays on that station, leaves with it, and docks with the next
+        // one, though neither station's orbit of today says that the ship met it when it docked.
+        [Fact]
+        public void AShipDockedWhenItsStationIsPushed_LeavesWithItAndDocksWithTheNextOne()
+        {
+            LoopFlight f = ForgedFlights.Play(world, "kerbin-ground-two-stations", false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            LoopStationApproachPlan first = f.Unit.StationApproach, next = first.Next;
+            double UTOf(long launch, double recordedUT)
+            {
+                Assert.True(f.Unit.Launches.TryGetEventUT(launch, recordedUT, out double liveUT));
+                return liveUT;
+            }
+            double DockedSeconds(long launch) => UTOf(launch, first.DockedHoldEndUT) - UTOf(launch, first.DockUT);
+            long docked = LaunchTable.First(f.Unit, 12).Select(l => l.Cycle).OrderByDescending(DockedSeconds).First();
+            double UT(double recordedUT) => UTOf(docked, recordedUT);
+            double now = world.ClockUT = UT(first.DockedHoldEndUT) - 120.0;
+            f.BuildAgain(now);
+            foreach (uint pid in world.StationPids.ToList())
+                world.BurnStation(pid, now, 5.0, 0.0, 0.0);
+            f.BuildAgain(now);
+            Assert.False(f.Unit.Launches.TryGetActiveStationLeftover(now, first.LaterDock, out _, out _), "docked for " + DockedSeconds(docked) + " s");
+            Assert.Null(f.Unit.EarlierRun);
+            void Beside(uint pid, double ut)
+            {
+                ProbeGhost ship = new ReplayProbe(f).Flight(ut).First(g => g.Placed && g.Cycle == docked);
+                Assert.Equal(pid, ship.Beside);
+                Assert.InRange((ship.Pos - world.StationPos(pid, ut)).magnitude, 0.0, 100.0);
+            }
+            Beside(first.StationPid, now);
+            Beside(first.StationPid, now + 100.0);
+            Beside(next.StationPid, UT(next.DockUT) + 30.0);
+        }
+
+        // catches: a ship docked at its last station that goes to a ghost of it on the recorded orbit, hundreds of km from the station
+        // that was nudged before, when that one is moved out of reach. It goes on with a ghost from where it is.
+        [Theory]
+        [InlineData("kerbin-two-stations", 30.0)]
+        [InlineData("kerbin-three-stations", 30.0)]
+        [InlineData("kerbin-two-stations-ground", 100.0)]
+        [InlineData("kerbin-ground-two-stations", 30.0)]
+        [InlineData("kerbin-ground-two-stations-back", 30.0)]
+        public void AShipDockedWhenItsLastStationIsMovedAway_StaysAboutWhereItIs(string name, double metersPerSecond)
+        {
+            LoopFlight f = Pushed(name, false, 3.0, across: false);
+            LoopStationApproachPlan last = f.Unit.StationApproach;
+            while (last.Next != null)
+                last = last.Next;
+            long launch = LaunchTable.First(f.Unit, 4)[3].Cycle;
+            Assert.True(f.Unit.Launches.TryGetEventUT(launch, last.DockUT, out double docksUT));
+            Assert.True(f.Unit.Launches.TryGetEventUT(launch, last.DockedHoldEndUT, out double leavesUT));
+            double now = world.ClockUT = docksUT + 0.6 * (leavesUT - docksUT);
+            Vector3d was = ShipAt(f, now);
+            foreach (uint pid in world.StationPids.ToList())
+                world.BurnStation(pid, now, metersPerSecond, 0.0, 0.0);
+            Assert.InRange((ShipAt(f, now) - was).magnitude, 0.0, 10e3);
+        }
+
+        // catches: a ship docked at a ghost of its last station that jumps, by up to 550 km, to the real one when that comes back to
+        // its orbit at another place of its lap.
+        [Theory]
+        [InlineData("kerbin-two-stations")]
+        [InlineData("kerbin-three-stations")]
+        [InlineData("kerbin-two-stations-ground")]
+        [InlineData("kerbin-ground-two-stations")]
+        [InlineData("kerbin-ground-two-stations-back")]
+        public void AShipDockedAtAGhostOfItsStation_StaysThere_WhenTheRealOneComesBack(string name)
+        {
+            LoopFlight f = Pushed(name, false, 0.0, across: false);
+            LoopStationApproachPlan last = f.Unit.StationApproach;
+            while (last.Next != null)
+                last = last.Next;
+            uint station = last.StationPid;
+            OrbitSegment was = world.StationOrbit(station);
+            world.PushStation(station, 1.3);
+            f.BuildAgain(f.NowUT);
+            long launch = LaunchTable.First(f.Unit, 4)[3].Cycle;
+            Assert.True(f.Unit.Launches.TryGetEventUT(launch, last.DockUT, out double docksUT));
+            Assert.True(f.Unit.Launches.TryGetEventUT(launch, last.DockedHoldEndUT, out double leavesUT));
+            double now = world.ClockUT = docksUT + 0.6 * (leavesUT - docksUT);
+            foreach (double degrees in new[] { 1.0, 10.0, 60.0 })
+            {
+                world.AddStation(station, null, "moved", was);
+                world.PushStation(station, 1.3);
+                LoopFlight.ForgetBuilds();
+                Vector3d at = ShipAt(f, now);
+                world.AddStation(station, null, "back", was);
+                world.DriftStation(station, degrees);
+                double steps = (ShipAt(f, now) - at).magnitude;
+                output.WriteLine(degrees + ": " + steps);
+                Assert.InRange(steps, 0.0, 10.0);
+            }
+        }
+
+        private static Vector3d ShipAt(LoopFlight f, double now)
+        {
+            f.BuildAgain(now);
+            GhostPlaybackLogic.LoopUnit built = f.Unit;
+            f.SetUnit(built.At(now));
+            ProbeGhost ship = new ReplayProbe(f).Flight(now).First(g => g.Placed);
+            f.SetUnit(built);
+            return ship.Pos;
         }
 
         // The whole rule for the player: it goes on, docks with the real station and leaves from it, and nothing jumps.
@@ -92,6 +193,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-two-stations-base", false)]
         [InlineData("kerbin-two-stations-base", true)]
         [InlineData("kerbin-ground-two-stations-base", true)]
+        [InlineData("kerbin-ground-two-stations-back", false)]
+        [InlineData("kerbin-ground-two-stations-back", true)]
         [InlineData("kerbin-two-stations-ground-station", false)]
         [InlineData("kerbin-two-stations-ground-station", true)]
         [InlineData("kerbin-ground-station-ground-station", false)]

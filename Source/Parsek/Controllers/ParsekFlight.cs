@@ -550,6 +550,10 @@ namespace Parsek
         }
 
         internal readonly List<GhostPosEntry> ghostPosEntries = new List<GhostPosEntry>();
+
+        // Every ghost in ghostPosEntries, perhaps more (an entry taken off the list stays here until the list
+        // is empty), so placing a ghost for the first time in a frame searches no list of large structs.
+        private readonly HashSet<GameObject> ghostsWithPosEntry = new HashSet<GameObject>();
         private int ghostPreCullReapplyFrame = -1;
         private int ghostLateUpdateReapplyFrame = -1;
 
@@ -558,8 +562,12 @@ namespace Parsek
             if (entry.ghost == null)
                 return;
 
+            if (ghostPosEntries.Count == 0)
+                ghostsWithPosEntry.Clear();
+            bool mayBeListed = !ghostsWithPosEntry.Add(entry.ghost);
+
             int removed = 0;
-            for (int i = ghostPosEntries.Count - 1; i >= 0; i--)
+            for (int i = mayBeListed ? ghostPosEntries.Count - 1 : -1; i >= 0; i--)
             {
                 if (ghostPosEntries[i].ghost != entry.ghost)
                     continue;
@@ -1105,6 +1113,10 @@ namespace Parsek
         {
             PlaybackHost.ReleaseRescuePodHold(pid, currentUT);
         }
+        internal void KeepRescuePodHold(ChainClaimedVessel claim, HashSet<string> takenOut)
+        {
+            PlaybackHost.KeepRescuePodHold(claim, takenOut);
+        }
         private ParsekFlightSpawnHost spawnHost;
         internal ParsekFlightSpawnHost SpawnHost =>
             spawnHost ?? (spawnHost = new ParsekFlightSpawnHost(this));
@@ -1242,8 +1254,8 @@ namespace Parsek
         internal static string SceneChangeGhostCleanupReason(GameScenes destination)
             => "scene-change-" + destination.ToString();
         internal List<ReFlyHoldEntry> HoldReFlyInvokeVessels(
-            IList<ReFlyHoldEntry> entries, out int notLive, out int alreadyHeld) =>
-            PlaybackHost.HoldReFlyInvokeVessels(entries, out notLive, out alreadyHeld);
+            IList<ReFlyHoldEntry> entries, out int notLive, out int alreadyHeld, double nowUT) =>
+            PlaybackHost.HoldReFlyInvokeVessels(entries, out notLive, out alreadyHeld, nowUT);
         internal IEnumerable<RecordingAnchorCandidate> BuildGhostRecordingAnchorCandidatesForRecorder(
             RecordingTree focusTree, string focusedRecordingId, uint focusedVesselPid, double ut) =>
             PlaybackHost.BuildGhostRecordingAnchorCandidatesForRecorder(focusTree, focusedRecordingId, focusedVesselPid, ut);
@@ -1481,6 +1493,7 @@ namespace Parsek
             engine.ResolveSeamHandoverPair = idx => PlaybackHost.ResolveSeamHandoverPair(idx);
             // A breakup's ending explodes only the parts no piece carries on.
             engine.ResolvePartsCarriedOn = BreakupCarriedParts.OfEnding;
+            engine.ResolvePartsOfNextShips = BreakupCarriedParts.OfNextShips;
             policy = new ParsekPlaybackPolicy(engine, this);
             // Phase 8d.0: route the per-frame map-presence tick through the scene adapter. The seam
             // delegates verbatim to policy.CheckPendingMapVessels; relocating the body is Phase 8d.1.

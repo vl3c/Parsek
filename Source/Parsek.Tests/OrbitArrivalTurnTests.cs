@@ -307,12 +307,14 @@ namespace Parsek.Tests
             var otherDebris = new Recording { RecordingId = "other", TreeId = "t9", IsDebris = true };
             var memberDebris = new Recording { RecordingId = "md", TreeId = "t1", IsDebris = true };
             var unrelated = new Recording { RecordingId = "u", TreeId = "t1", LoopSyncParentIdx = 3 };
-            var committed = new List<Recording> { member, linked, treeDebris, otherDebris, memberDebris, unrelated };
+            // The half a port let go is on no loop's clock, so it holds back no turn of the arrival.
+            var undocked = new Recording { RecordingId = "undocked", TreeId = "t1", IsDebris = true, UndockedHalf = true };
+            var committed = new List<Recording> { member, linked, treeDebris, otherDebris, memberDebris, unrelated, undocked };
             var tree = new RecordingTree { Id = "t1" };
-            foreach (Recording r in new[] { member, treeDebris, memberDebris, unrelated })
+            foreach (Recording r in new[] { member, treeDebris, memberDebris, unrelated, undocked })
                 tree.Recordings[r.RecordingId] = r;
             List<Recording> riders = MissionLoopUnitBuilder.CollectLoopRiders(
-                committed, new List<int> { 0, 4 }, tree);
+                committed, new List<int> { 0, 4 }, tree.WithoutUndockedHalves());
             Assert.Equal(new[] { "linked", "debris" }, riders.ConvertAll(r => r.RecordingId).ToArray());
         }
 

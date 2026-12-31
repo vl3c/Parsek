@@ -380,6 +380,31 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("next piece #1 pending, no map source yet, the vessel goes"));
         }
 
+        // A vessel number is saved in the craft file, so every launch of a craft has it. catches: the end of another
+        // launch's ghost taking the icon and orbit of the ship that waits for a later flight; nothing builds it again.
+        [UnityEntryFact]
+        public void EndedGhost_OfAnotherLaunchOfTheCraft_LeavesTheWaitingShipsStandIn()
+        {
+            const string waiting = "aaaaaaaa00000000000000000000000a", other = "bbbbbbbb00000000000000000000000b";
+            Recording otherLaunch = PlainChainMember("other-launch", 0, 100.0, 200.0);
+            otherLaunch.VesselPersistentId = 77u;
+            otherLaunch.RecordedVesselGuid = other;
+            RecordingStore.AddCommittedInternal(otherLaunch);
+            GhostMapPresence.CurrentUTNow = () => 200.1;
+            GhostMapPresence.TrackChainStandInForTesting(77u, waiting, MakeVessel(4343u));
+
+            GhostMapPresence.HandleFlightGhostDestroyedMapPresence(
+                0, LoopGhostHide.None, GhostPlaybackLogic.LoopUnitSet.Empty);
+            Assert.True(!ReferenceEquals(GhostMapPresence.GetGhostVessel(77u), null));
+            Assert.Contains(logLines, l => l.Contains("Map stand-in kept: chain=77") && l.Contains("other-launch"));
+
+            // The ship's own recording, or one whose launch is not known, takes it along as before.
+            otherLaunch.RecordedVesselGuid = waiting;
+            Assert.Equal(77u, GhostMapPresence.ChainStandInPidOf(otherLaunch));
+            otherLaunch.RecordedVesselGuid = null;
+            Assert.Equal(77u, GhostMapPresence.ChainStandInPidOf(otherLaunch));
+        }
+
         [Fact]
         public void FindPendingChainSuccessor_TakesTheNearestLaterPieceOfTheSameChain()
         {

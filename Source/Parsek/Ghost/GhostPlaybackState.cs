@@ -288,6 +288,9 @@ namespace Parsek
         public bool reentryFxPendingBuild;
         public MaterialPropertyBlock reentryMpb; // per-ghost to avoid shared-state bugs with overlapping ghosts
         public bool explosionFired;
+        /// <summary>The ghost of a ship that broke up, on its way to the ships it broke into; null on any other.
+        /// Never persisted.</summary>
+        internal BreakupSeam breakupSeam;
         public bool pauseHidden;
         public bool rcsSuppressed;
         public bool visualFxSuppressed;  // true when ApplyFrameVisuals stopped engine FX via suppressVisualFx; drives the symmetric engine-FX restart on un-suppress
@@ -395,6 +398,8 @@ namespace Parsek
         // The ghost's scorch, soot and dust (GhostMarks), found the same way.
         internal GhostMarks[] marks;
         public bool hadVisibleRenderersLastFrame; // true after the ghost produced visible mesh on the previous frame
+        // The renderer that proved it: while this one is drawn, no walk over every part of the ghost.
+        internal Renderer shownRenderer;
         public int appearanceCount;              // increments every time the ghost becomes visibly rendered again
         public bool initialRelativeActivationHiddenPrimed;
         public int initialRelativeActivationHiddenFramesRemaining;
@@ -526,6 +531,7 @@ namespace Parsek
             pendingSpawnLifecycle = PendingSpawnLifecycle.None;
             pendingSpawnFlags = default;
             hadVisibleRenderersLastFrame = false;
+            shownRenderer = null;
             initialRelativeActivationHiddenPrimed = false;
             initialRelativeActivationHiddenFramesRemaining = 0;
             // The chain-seam fast-path applies to "this spawn was a seam", not "this state

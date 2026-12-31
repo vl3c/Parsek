@@ -419,7 +419,7 @@ namespace Parsek
             // structure (its keys are the ones the mission stores); a replaced attempt's docks and
             // legs would lend a station lock or a vessel line the loop never plays.
             MissionCountingFlight counting = MissionCountingFlight.Of(tree, structure, supersedes);
-            tree = counting.Tree;
+            tree = counting.TimedTree;
             structure = counting.Structure;
             if (counting.AnyReplaced)
                 ParsekLog.Verbose("Mission",

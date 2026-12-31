@@ -445,9 +445,12 @@ namespace Parsek
             }
             else
             {
+                bool brokeUp = carrySeconds > 0 && EndsInABreakup(traj, f);
                 ApplyNonRetiredPostPosition(
-                    i, traj, ctx, state, visiblePlaybackUT, suppressVisualFx, zoneResult,
-                    ref ghostActive);
+                    i, traj, ctx, state, brokeUp ? PartsUTOfABreakup(state, visiblePlaybackUT) : visiblePlaybackUT,
+                    suppressVisualFx, zoneResult, ref ghostActive);
+                if (brokeUp && seamBaseUT + carrySeconds > traj.EndUT)
+                    LosePartsAtSeam(i, traj, state, ctx.warpRate);
                 LogParentAnchoredPredictedTailDrawn(i, traj, state, visiblePlaybackUT);
             }
 

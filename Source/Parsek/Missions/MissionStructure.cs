@@ -209,7 +209,8 @@ namespace Parsek
                     StartUT = rec.StartUT,
                     EndUT = rec.EndUT,
                     RecordedEndUT = PredictedEndingTakeover.ResolveRecordedEndUT(rec),
-                    TerminalStateValue = rec.TerminalStateValue,
+                    // A predicted crash another ship called off is no ending.
+                    TerminalStateValue = PredictedTouchdownStockFate.IsMergedAwayCrash(rec) ? null : rec.TerminalStateValue,
                     EndsEscaping = EscapingEnding.Is(rec),
                     EvaCrewName = rec.EvaCrewName,
                     IsAnchoredOffshoot = !string.IsNullOrEmpty(rec.ParentAnchorRecordingId)

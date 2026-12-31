@@ -75,7 +75,7 @@ namespace Parsek.Tests.LoopRules
             Assert.NotEmpty(audit.Of(LoopEventKind.Landing));
             Assert.All(audit.Of(LoopEventKind.Dock).Concat(audit.Of(LoopEventKind.Landing)), r => Assert.InRange(r.MissMeters, 0.0, 5.0));
             Assert.InRange(audit.WorstJump, 0.0, 20.0);
-            Assert.Contains(log, x => x.Contains("[Mission]") && x.Contains("landing after its stations: [landingWait="));
+            Assert.Contains(log, x => x.Contains("[Mission]") && (x.Contains("landing after its stations: [landingWait=") || x.Contains(" on landing=[at=")));
         }
 
         // catches: the wait for the landing read as one before the first dock: the coast to that station was no longer aimed, and the

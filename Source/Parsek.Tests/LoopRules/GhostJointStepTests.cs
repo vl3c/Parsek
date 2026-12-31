@@ -500,6 +500,15 @@ namespace Parsek.Tests.LoopRules
                 root, "Controllers", "ParsekFlightGhostPositioner.Orbit.cs")));
             int own = orbits.IndexOf("GhostPlaybackEngine.TryFindOrbitAcrossShortHole(traj, ut,", StringComparison.Ordinal);
             Assert.InRange(own, 0, orbits.IndexOf("if (!TryPositionRecordedLaunch(", StringComparison.Ordinal));
+
+            // The preview of a recording in flight and the ships of a chain do not go through the engine: they ask the positioner.
+            string host = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                root, "Controllers", "ParsekFlightPlaybackHost.cs")));
+            MatchCollection flat = Regex.Matches(host, @"Positioner\.InterpolateAndPosition\([^;]*;");
+            Assert.Equal(2, flat.Count);
+            Assert.All(flat.Cast<Match>(), call => Assert.Contains("overShortHoles: true", call.Value));
+            Assert.InRange(orbits.IndexOf("overShortHoles && OrbitAcrossShortHole.TryFind(", StringComparison.Ordinal), 0,
+                orbits.IndexOf("InterpolateAndPosition(ghost, points, ref cachedIndex", StringComparison.Ordinal));
         }
 
         // catches: the icon of a turned launch on the orbit of the recorded flight over the hole.

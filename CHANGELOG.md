@@ -10,12 +10,22 @@ Not released yet.
 
 - **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**
   with icon and orbit line, in flight and in the Tracking Station. (WAITING-SHIP-DARK-ON-THE-MAP)
+- **A ship that a bigger one docks with later stays in sight after a rewind to that launch:**
+  a ghost until the docking, when before it was gone. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
 - **A rewind no longer removes a ship for good** when its flights are all over and one of them was
   very short. (REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT)
 - **Loading a save while a ship waits for a later docking** no longer adds a second, real copy
   of it. (WAITING-SHIP-REAL-AFTER-A-LOAD)
 - **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
   dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
+- **A ship that waits for its saved flight stays in sight through further rewinds and reverts,**
+  and after you merge a Re-Fly: a ghost until that flight takes it. (SECOND-REWIND-LOSES-HELD-SHIPS)
+- **No second copy of a ship appears where its older flight ends** when you rewound, flew the ship
+  on and then merged both flights. (CUT-HELD-FLIGHT-SPAWNS-SECOND-SHIP)
+- **Hiding a flight no longer hides the ship that waits for it:** the ship stays as a ghost until
+  that flight begins. (HIDDEN-FLIGHT-HIDES-THE-WAITING-SHIP)
+- **A waiting ship keeps its map icon and orbit when another launch of the same craft ends** its
+  replay in the same flight. (MAP-STAND-IN-TAKEN-BY-ANOTHER-LAUNCH)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
   part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
@@ -33,10 +43,26 @@ Not released yet.
   nothing there. (VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE)
 - **A kerbal in a cabin that left a ship stays away until the cabin's flight ends,** also when the
   ship itself stopped on the launch pad or runway.
+- **After a rewind, a wreck with two kerbals waits for both of its rescue missions,** not just the
+  first one. (RESCUE-POD-OF-TWO-RELEASED-EARLY)
+- **A ship that a later flight docks to no longer stops for a moment on replays** where its orbit
+  begins. (GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT)
 - **A modded engine with a cover for each size keeps the right one on replays,** not none.
 - **Real Spawn Control's Warp and the Tracking Station's Warp to Spawn name the ships you would lose
   on the way,** like "Probe 3 (hits Mun)", before you press. (DESIGN-REVIEW-2026-12-23)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**
+- **A replayed ship that breaks up piece by piece stays in sight between the steps,** also for the
+  camera that watches it. (BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP)
+- **A depot with no command part stays in the replay after you undock from it,** and comes back
+  as a real vessel after a rewind. (UNDOCKED-DEPOT-NOT-RECORDED)
+- **A spent stage or depot that a later flight docks with stays in sight until that dock** after a
+  rewind, not only for its first minute. (DEBRIS-GONE-UNTIL-ITS-DOCK)
+- **A parked ship that a mod puts into orbit while you fly another one replays that too:** it stands
+  until the move, then orbits. A ship put back on the ground as well. (UNFOCUSED-SHIP-MOVED)
+- **A falling ship you catch by docking no longer counts as crashed, nor its crew as dead,** when
+  you then discard the flight that caught it. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT)
+- **Replayed ships near you take about half the time per frame,** so scenes with many of them run
+  smoother. (MP-GHOST-STEP-GROWS)
 - **The time warp keys (, . /) work with the mouse over a Parsek window;** while you type in a
   text field they still type. (WARP-KEYS-OVER-PARSEK-WINDOWS)
 - **A click anywhere on a supply route's row opens or closes its details,** except on its buttons.
@@ -270,6 +296,12 @@ Not released yet.
   meets every stop and no longer jumps. (ROUTE-ENDS-AT-A-BASE-AFTER-TWO-STATIONS)
 - **A looped flight or supply route that lands between two of its stations** meets each station and
   lands on its place, not up to 2,370 km off. (LOOP-STATIONS-GROUND-STATION)
+- **Loops and supply routes from the ground over several stations leave far more often,** above all
+  those that go back to the first. (ROUTE-BACK-AT-ITS-FIRST-STATION-LEAVES-RARELY)
+- **A looped flight that lands after several stations no longer jumps up to 20 km** as it starts its
+  way down, but for a rare launch. (LOOP-WAY-DOWN-STEPS-BEHIND-SEVERAL-STATIONS)
+- **A looped ship docked to your station stays on it when you push that station a little,** where it
+  often hopped 1 to 2.5 km off or vanished. (SHIP-UNDER-WAY-STEPS-WHEN-ITS-STATION-IS-PUSHED)
 - **A supply route that delivers to the ship you sit in, or picks up from it,** no longer starts a
   recording of that ship. (ROUTE-CARGO-STARTS-A-RECORDING)
 - **A looped ship no longer jumps 50 to 145 km after it undocks from a second station** on a
