@@ -99,8 +99,9 @@ namespace Parsek
         private const int MostWaysOnTried = 24;
         // Moons a coast does not reach are not much nearer until the fastest has come so much farther round.
         private const double TryAgainRadians = 2.0 * Degree;
-        // One window looks at so many laps, and an aim costs as much as several: more would halt the game.
-        private const int MostLapsAsked = 40000, LapsOfAnAim = 12;
+        // One window looks at so many laps, and an aim costs as much as several: more would halt the game. Three slow moons
+        // with stations tilted by 20 degrees ask for more than 120,000.
+        private const int MostLapsAsked = 300000, LapsOfAnAim = 12;
         private int lapsLeft;
         // The parts of a second two departures count as one within: less than a metre of any moon's way.
         private const double PhasesASecond = 1e4;

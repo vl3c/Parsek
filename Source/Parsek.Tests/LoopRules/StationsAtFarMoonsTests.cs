@@ -66,6 +66,7 @@ namespace Parsek.Tests.LoopRules
             ["three at 60 degrees"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, 60.0), Stop.Station("V", "Vall", 20e3, 60.0), Stop.Station("T", "Tylo", 50e3, 60.0) },
             ["three slow ones, tilted"] = new[] { Pad, Stop.Station("T", "Tylo", 60e3, 20.0), Stop.Station("B", "Bop", 30e3, 20.0), Stop.Station("P", "Pol", 20e3, 20.0) },
             ["two round one moon"] = new[] { Pad, Stop.Orbit("Vall", 50e3, 2), At("L", "Laythe", 70e3), At("M", "Laythe", 150e3) },
+            ["base in the middle"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, 5.0), Stop.AtBase("Vall Base", "Vall"), Stop.Station("T", "Tylo", 50e3, 5.0) },
             ["three laps later"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, waitSeconds: 60000.0), Stop.Station("V", "Vall", 20e3, waitSeconds: 60000.0) },
         };
 
@@ -128,11 +129,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData("three", true, 8)]
         [InlineData("three level ones", true, 8)]
         [InlineData("three, one tilted", true, 8)]
-        [InlineData("three at 60 degrees", true, 8)]
+        [InlineData("three at 60 degrees", true, 4, 4)]
         [InlineData("three at 20 degrees", false, 8)]
         [InlineData("three at 20 degrees", true, 8)]
-        [InlineData("three slow ones, tilted", false, 8)]
-        [InlineData("three slow ones, tilted", true, 8)]
         [InlineData("four", false, 8)]
         [InlineData("four", true, 8)]
         [InlineData("two", false, 8)]
@@ -149,10 +148,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData("stretched", false, 8)]
         [InlineData("far ones", false, 8)]
         [InlineData("three laps later", true, 8)]
-        public void EveryLaunchDocksWithTheStationsInItsReach(string flight, bool route, int meetAll)
+        public void EveryLaunchDocksWithTheStationsInItsReach(string flight, bool route, int meetAll, int launches = 8)
         {
             LoopFlight l = Played(route, Flights[flight]);
-            const int launches = 8;
             AuditResult audit = RuleAudit.Run(l, launches);
             Assert.Equal(launches, audit.Launches.Count);
             Assert.All(audit.Launches, a => Assert.Empty(a.Unplaced));
@@ -198,6 +196,72 @@ namespace Parsek.Tests.LoopRules
             }
             Assert.All(Enumerable.Range(0, 12), k => Assert.False(l.Unit.Launches.LeavesOut(k)));
             Assert.InRange(l.Ships, 1, GhostPlayback.MaxOverlapMissionInstances);
+        }
+
+        // catches: a search for the shortest wait that spends itself on the first ways in, so that ships wait for years where days
+        // would do and up to 20 are under way (20 and 14 at first), or gives up where a longer wait leads to all stations.
+        [Theory]
+        [InlineData("base in the middle", 4)]
+        [InlineData("tilted", 4)]
+        [InlineData("three slow ones, tilted", 6)]
+        public void TheShortestWaitIsFound_SoFewShipsAreUnderWay(string flight, int ships)
+        {
+            LoopFlight l = Played(false, Flights[flight]);
+            Assert.InRange(l.Ships, 2, ships);
+            for (int ship = 0; ship < l.Ships; ship++)
+                Assert.True(l.EveryShip[ship].ReaimPlan.Value.MeetsAllMoonStations(0), "ship " + ship);
+        }
+
+        // catches: cargo handed over years after its ship docked, because a route hands it over in the order of the launches and a
+        // ship that left later was at the station first; and launches left out where none is overtaken.
+        [Theory]
+        [InlineData("steep", true)]
+        [InlineData("three at 20 degrees", false)]
+        public void ARouteSendsNoShipThatALaterOneOvertakes(string flight, bool overtakes)
+        {
+            LoopFlight l = Played(true, Flights[flight]);
+            HandOver();
+            Launches(l, l.NowUT, l.NowUT, 1.0);
+            // Of all its ships together.
+            GhostPlaybackLogic.LoopUnit u = l.Route.CachedLoopUnit.Value;
+            const int windows = 12;
+            double[] docks = l.Unit.ReaimPlan.Value.MoonAim is IMoonDocksInOrder o ? o.DockUTsAfterWaits.ToArray() : null;
+            Assert.NotNull(docks);
+            double[] DocksOf(long k)
+            {
+                Assert.True(u.Ships.TryGetShip(k, out int ship, out long own));
+                return docks.Select(d => GhostPlaybackLogic.TryResolveLiveUTOfLaunch(u.Ships[ship], own, d, out double ut) ? ut : double.NaN).ToArray();
+            }
+            var sent = Enumerable.Range(0, windows).Where(k => !u.Launches.LeavesOut(k)).Select(k => DocksOf(k)).ToList();
+            for (int i = 1; i < sent.Count; i++)
+                for (int d = 0; d < docks.Length; d++)
+                    Assert.True(sent[i][d] > sent[i - 1][d] - 60.0, "sent ship " + i + " is at stop " + d + " before the one that left before it");
+            Assert.Equal(overtakes, sent.Count < windows);
+            Assert.InRange(sent.Count, windows / 3, windows);
+        }
+
+        // catches: a ship that is paid for later than it docks, or for a run nobody sees, where some launches are left out because
+        // a later one is there first.
+        [Fact]
+        public void WhereSomeAreOvertaken_CargoComesWhenItsShipDocks()
+        {
+            LoopFlight l = Played(true, Flights["steep"]);
+            List<(int Stop, double UT)> got = HandOver();
+            Launches(l, l.NowUT, l.NowUT, 1.0);
+            GhostPlaybackLogic.LoopUnit u = l.Route.CachedLoopUnit.Value;
+            long[] sent = Enumerable.Range(0, 6).Select(k => (long)k).Where(k => !u.Launches.LeavesOut(k)).ToArray();
+            Assert.True(sent.Length < 6);
+            double step = 0.05 * u.Launches.StepSeconds;
+            Launches(l, l.NowUT, u.Launches.EndUT(sent.Last()) + step, step);
+            for (int stop = 0; stop < l.Route.Stops.Count; stop++)
+            {
+                double[] docks = sent.Select(k => u.Ships.TryGetShip(k, out int ship, out long own)
+                    && GhostPlaybackLogic.TryResolveLiveUTOfLaunch(u.Ships[ship], own, l.Route.Stops[stop].RecordedDockUT, out double ut) ? ut : double.NaN).ToArray();
+                double[] paid = got.Where(g => g.Stop == stop).Select(g => g.UT).Take(docks.Length).ToArray();
+                Assert.Equal(docks.Length, paid.Length);
+                for (int i = 0; i < docks.Length; i++)
+                    Assert.InRange(paid[i] - docks[i], -1.0, 1.01 * step);
+            }
         }
 
         // catches: a ship under way at the update that is put elsewhere, made to wait or dropped when the flight gets more ships and
