@@ -8,4 +8,4 @@
   RACE-21 `_1817`. The second Create page has no ticks and says that all parts score, and so does Join. Pictures looked at.
 - The merge of main 86dc6f597 (#4138), on 771a57f93c: RACE-10 `_1743`, RACE-44 `_1746`, RACE-46 `_1752`, RACE-47 `_1800`, RACE-59 `_1806`.
 
-**Owed:** the second flight of the pair RACE-13a / RACE-13b, whose folder counts are report-only until then.
+The pair RACE-13a / RACE-13b flew its second time green (`2026-12-31_0150`), and its folder counts gate since then.

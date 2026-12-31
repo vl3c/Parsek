@@ -11560,8 +11560,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         # THE FIRST PAIRED LANES (multiplayer T-54), 2026-11-17.
         "PAIR-1a-shared-folder-handshake.toml": "tier=operator by MECHANISM, NOT debt: half A of the pair PAIR-1, which needs two stock-minimal install copies started together by the parallel runner (`provision.py --profile stock-minimal --copy 2`), which no scheduled tier assumes. AUTHORED 2026-11-17, NEVER FLOWN; owed: its first paired flight (with PAIR-1b), then the ordinary promotion call",
         "PAIR-1b-shared-folder-handshake.toml": "tier=operator by MECHANISM, NOT debt: half B of the pair PAIR-1 (see PAIR-1a). AUTHORED 2026-11-17, NEVER FLOWN; owed: its first paired flight (with PAIR-1a), then the ordinary promotion call",
-        "RACE-13a-paired-copies.toml": "tier=operator by MECHANISM, NOT debt: half A of the pair RACE-13 (multiplayer T-34), which needs two stock-tree install copies started together by the parallel runner with no copy lease live: two games fly and share on one race folder at the same time. LIVE-PROVEN on its first flight, 2026-12-24_0555",
-        "RACE-13b-paired-copies.toml": "tier=operator by MECHANISM, NOT debt: half B of the pair RACE-13 (see RACE-13a). LIVE-PROVEN on its first flight, 2026-12-24_0555",
+        "RACE-13a-paired-copies.toml": "tier=operator by MECHANISM, NOT debt: half A of the pair RACE-13 (multiplayer T-34), which needs two stock-tree install copies started together by the parallel runner with no copy lease live: two games fly and share on one race folder at the same time. LIVE-PROVEN on its first flight, 2026-12-24_0555, the structure facets armed since its second, 2026-12-31_0150",
+        "RACE-13b-paired-copies.toml": "tier=operator by MECHANISM, NOT debt: half B of the pair RACE-13 (see RACE-13a). LIVE-PROVEN on its first flight, 2026-12-24_0555, the structure facets armed since its second, 2026-12-31_0150",
         # FLIGHTS NOBODY RECORDED (presets `forged-*`), 2026-12-24.
         "EVA-26-quicksave-with-part-in-hand.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 `2026-12-25_2008`, tag `flown`), NOT debt; todo PROJECT-REVIEW-2026-12-22, FLT-2: F5 while a kerbal holds a part, then F9; owed: the ordinary promotion call",
         "COL-1-two-ships-shed-in-one-collision.toml": "tier=operator by the calibration discipline (authored 2026-12-24, flown once 2026-12-25 `2026-12-25_2010`, red on a line since dropped, tag `flown`), NOT debt; todo PROJECT-REVIEW-2026-12-22, REC2-5: two ships of one flight hit each other, each big piece recorded once and the nose cones not at all; owed: a green flight, with the next run of its tier",
@@ -37135,7 +37135,9 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # RACE-8 (T-25): so did 2026-12-24_0309 and 2026-12-24_0412.
     # RACE-27 (T-56): 2026-12-24_0452 and _0454.
     # RCA-1 (T-53): 2026-12-24_0324 and _0558; RCB-1: _0340 and _0613; RCA-2: _0356 and _0641_a2.
-    RACE_STRUCTURE_ARMED_SPECS = {"RCA-1-first-orbit.toml", "RCB-1-earlier-orbit.toml",
+    # RACE-13a and RACE-13b (T-34): 2026-12-24_0555 and 2026-12-31_0150, flown together both times.
+    RACE_STRUCTURE_ARMED_SPECS = {"RACE-13a-paired-copies.toml", "RACE-13b-paired-copies.toml",
+                                  "RCA-1-first-orbit.toml", "RCB-1-earlier-orbit.toml",
                                   "RCA-2-mun-flyby.toml",
                                   "RACE-6-two-saves-in-turn.toml",
                                   "RACE-8-export-self-heal-offline.toml",
