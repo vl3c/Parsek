@@ -28,7 +28,9 @@ WARP-STARTS-A-RECORDING-WITH-RCS-ON). With the fix, on d86ee9b0, it is green: `2
 thrusters fired after the jump (`rcsFired=True`) and no recording started.
 
 Flown again on d86ee9b0, which also measures to the middle of the hull, each green on its first attempt:
-RSC-5 `2026-12-31_1532`, RSC-1 `2026-12-31_1541`, RSC-2 `2026-12-31_1543`, RSC-3 `2026-12-31_1545`. LANES2
+RSC-5 `2026-12-31_1532`, RSC-1 `2026-12-31_1541`, RSC-2 `2026-12-31_1543`, RSC-3 `2026-12-31_1545`,
+RSC-4 `2026-12-31_1549`, CI-9 `2026-12-31_1554`; RSC-6 on the last code commit 5371e92e: `2026-12-31_1556`.
+MINE-9, H91 and CN-2 fly last; their runs are named in PR 4205.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
