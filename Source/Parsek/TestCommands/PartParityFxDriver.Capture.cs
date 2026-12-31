@@ -909,6 +909,9 @@ namespace Parsek.TestCommands
                 else if (GhostB9ClipDrive.IsModule(m.moduleName)
                     && ModPartMember.TryReadFloat(m, GhostB9ClipDrive.StateField, out float b9State))
                     sb.Append(" real[").Append(ModPartMember.ReadText(m, "animationName")).Append("]=").Append(b9State.ToString("0.000", Ic));
+                else if (GhostFirespitterThrottle.IsModule(m.moduleName)
+                    && ModPartMember.TryReadFloat(m, GhostFirespitterThrottle.StateField, out float petals))
+                    sb.Append(" real[").Append(ModPartMember.ReadText(m, "animationName")).Append("]=").Append(petals.ToString("0.000", Ic));
             AppendGlows(sb, "event", wc.Ghost?.State, ut);
             AppendGlows(sb, "start", wc.State?.StartGhost?.State, ut);
             ParsekLog.Info(Tag, $"case {wc.CaseId}: glow burnS={(Time.realtimeSinceStartup - wc.State.PressRealtime).ToString("0.0", Ic)} " +
