@@ -28,6 +28,8 @@ namespace Parsek.Reaim
         private readonly Func<double, double> lastPassBefore;
         private readonly Func<double, string> lineUp;
         private readonly MoonCarriedTurn carried;
+        private readonly Func<double, AimedMoonExit> aimed;
+        private readonly IReadOnlyList<double> aimedFrom;
         private readonly bool stationAsRecorded;
         private readonly Dictionary<double, double> launchShifts = new Dictionary<double, double>();
         private readonly Dictionary<double, OrbitSegment> goneStays = new Dictionary<double, OrbitSegment>();
@@ -41,6 +43,13 @@ namespace Parsek.Reaim
         internal string Moon => carried?.Moon.BodyName;
         /// <summary>How the way up is turned with <see cref="Moon"/>; null without one.</summary>
         internal MoonCarriedTurn Carried => carried;
+        /// <summary>Set where the way between the two stations is aimed instead: each side of it has a turn of its own then
+        /// (<see cref="WayOf"/>).</summary>
+        internal bool IsAimed => aimed != null;
+        /// <summary>The same way up aimed, for one whose line-ups are too rare to wait for; null where it is aimed already or
+        /// cannot be. Worked out when asked for.</summary>
+        internal ClimbToStation AimedInstead => aimedInstead?.Invoke();
+        private readonly Func<ClimbToStation> aimedInstead;
         /// <summary>The bodies whose orbits are turned before the wait.</summary>
         internal TurnedBodies TurnedBodies => carried != null ? new TurnedBodies(carried.Planet.BodyName, Moon) : new TurnedBodies(Body, null);
         /// <summary>The real station the flight begins at; null for one that begins on the ground.</summary>
@@ -76,7 +85,10 @@ namespace Parsek.Reaim
                 stay.epoch += undockShiftSeconds;
             }
             stay.epoch -= LaunchShiftSeconds(undockShiftSeconds);
-            stay.longitudeOfAscendingNode -= TurnDegrees(undockShiftSeconds);
+            if (aimed == null)
+                stay.longitudeOfAscendingNode -= TurnDegrees(undockShiftSeconds);
+            else if (WayOf(undockShiftSeconds)?.WholeTurnOn(Body) is TrajectoryMath.AxisTurn there)
+                stay = there.Inverse().Turn(stay);
             if (!NeedsTheWayOn)
                 return stay;
             if (goneStays.Count >= MaxKnown)
@@ -99,11 +111,17 @@ namespace Parsek.Reaim
         /// <param name="carried">How a way up that goes with a moon is turned.</param>
         /// <param name="stationAsRecorded">The station it waits at is no longer where the flight left it.</param>
         /// <param name="lineUp">How well a launch lines up, for the log.</param>
+        /// <param name="aimed">What one between two stations flies that is aimed (<c>AimedLeg.WayOf</c>).</param>
+        /// <param name="aimedFrom">Everything that is worked out from.</param>
         internal ClimbToStation(in TrajectoryMath.BoundaryFrame.BodyRotation bodyTurn, double dockUT, double holdUT, double undockUT, double stayCutSeconds,
             double longestWaitSeconds, double passEverySeconds, double passLateSeconds, Func<double, double> lastPassBefore,
             OrbitSegment? stayOrbit = null, ICollection<string> stayRecordings = null, LaunchStation first = null,
-            bool waitsOnTheGround = false, MoonCarriedTurn carried = null, bool stationAsRecorded = false, Func<double, string> lineUp = null)
+            bool waitsOnTheGround = false, MoonCarriedTurn carried = null, bool stationAsRecorded = false, Func<double, string> lineUp = null,
+            Func<double, AimedMoonExit> aimed = null, IReadOnlyList<double> aimedFrom = null, Func<ClimbToStation> aimedInstead = null)
         {
+            this.aimed = aimed;
+            this.aimedFrom = aimedFrom;
+            this.aimedInstead = aimedInstead;
             Body = bodyTurn.BodyName;
             BodyTurn = bodyTurn;
             this.carried = carried;
@@ -137,10 +155,27 @@ namespace Parsek.Reaim
         internal double WaitSeconds(double undockShiftSeconds)
             => undockShiftSeconds + StayCutSeconds - LaunchShiftSeconds(undockShiftSeconds);
 
+        /// <summary>What a launch flies of an <see cref="IsAimed"/> way, with its turns; null on every other.</summary>
+        internal AimedMoonExit WayOf(double undockShiftSeconds) => aimed?.Invoke(LaunchShiftSeconds(undockShiftSeconds));
+
+        /// <summary>Everything this first leg is worked out from, for the digest of a window.</summary>
+        internal IEnumerable<double> DigestValues
+        {
+            get
+            {
+                foreach (double number in new[] { DaySeconds, DockUT, HoldUT, StayCutSeconds, PassEverySeconds, PassLateSeconds, First?.UndockUT ?? 0.0 })
+                    yield return number;
+                for (int i = 0; i < (aimedFrom?.Count ?? 0); i++)
+                    yield return aimedFrom[i];
+            }
+        }
+
         /// <summary>How far the ground, or the moon, and with it everything drawn before the wait, has turned about the
-        /// pole: degrees in (-180, 180].</summary>
+        /// pole: degrees in (-180, 180]; 0 on an <see cref="IsAimed"/> way, whose turns are not about it.</summary>
         internal double TurnDegrees(double undockShiftSeconds)
         {
+            if (aimed != null)
+                return 0.0;
             double launchShift = LaunchShiftSeconds(undockShiftSeconds);
             return OrbitArrivalTurn.Wrap180(carried?.Degrees(launchShift) ?? launchShift / DaySeconds % 1.0 * 360.0);
         }
@@ -163,7 +198,7 @@ namespace Parsek.Reaim
         {
             var ic = CultureInfo.InvariantCulture;
             return (First == null ? "climb from the ground of " + Body
-                    : "first leg from " + First.Name + (WaitsOnTheGround ? " to the ground of " + Body : " with " + Moon)) + ": passes every " + PassEverySeconds.ToString("F1", ic)
+                    : "first leg from " + First.Name + (WaitsOnTheGround ? " to the ground of " + Body : (aimed != null ? " aimed with " : " with ") + Moon)) + ": passes every " + PassEverySeconds.ToString("F1", ic)
                 + (WaitsOnTheGround ? "s, waits landed up to " : "s, waits docked up to ") + LongestWaitSeconds.ToString("F1", ic) + "s, leaves out "
                 + StayCutSeconds.ToString("F1", ic) + "s of the stay";
         }
