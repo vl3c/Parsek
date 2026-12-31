@@ -142,11 +142,11 @@ namespace Parsek
         /// the lead a station approach draws its carrier with, NaN without one.
         /// </summary>
         private void SetCirclingScope(
-            GhostPlaybackState primary, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit,
+            int index, GhostPlaybackState primary, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit,
             double liveUT, double loopUT, double approachLeadSeconds = double.NaN)
         {
             GhostPlaybackLogic.TryGetCirclingOrbit(
-                unit, traj, liveUT, loopUT, out circlingScope, approachLeadSeconds);
+                unit, traj, liveUT, loopUT, currentLoopUnits, index, out circlingScope, approachLeadSeconds);
             shadowSectionsScope = GhostPlaybackLogic.DrawsFromOwnSamples(unit, traj, liveUT, loopUT, currentLoopUnits);
             if (primary != null)
             {

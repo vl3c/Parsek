@@ -119,15 +119,18 @@ namespace Parsek.Tests.SaveRoundTrip
         {
             FieldRoundTrip rt = Filler();
             OrbitSegment orbit = rt.Build<OrbitSegment>();
-            StationsLeft.Note("a ship", 100.5, orbit);
+            StationsLeft.Note("a ship", 100.5, orbit, new Vector3d(1.5, -2.25, 1028.125));
             StationsLeft.Note("another", 101.5, null);
             var parent = new ConfigNode("RUNS");
             Assert.Equal(2, StationsLeft.SaveInto(parent, 200.0));
             StationsLeft.Forget();
             Assert.Equal(2, StationsLeft.LoadFrom(parent));
-            Assert.True(StationsLeft.TryGet("a ship", 100.5, out OrbitSegment? read) && read.HasValue);
+            Assert.True(StationsLeft.TryGet("a ship", 100.5, out OrbitSegment? read, out Vector3d? aside) && read.HasValue);
+            Assert.True(aside.HasValue);
+            AssertSame(rt, new Vector3d(1.5, -2.25, 1028.125), aside.Value, "how far aside it circles from");
             AssertSame(rt, orbit, read.Value, "the orbit left");
-            Assert.True(StationsLeft.TryGet("another", 101.5, out read));
+            Assert.True(StationsLeft.TryGet("another", 101.5, out read, out aside));
+            Assert.Null(aside);
             Assert.Null(read);
         });
 

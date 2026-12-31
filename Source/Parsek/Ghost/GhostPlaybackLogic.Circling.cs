@@ -40,33 +40,36 @@ namespace Parsek
                 return false;
             if (!TryGetApproachCarrierCoastLead(unit, committedIndex, currentUT, loopUT, clock, out double lead))
                 lead = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT);
-            return TryCircle(unit, traj, insert, currentUT, loopUT, lead, out circling);
+            return TryCircle(unit, traj, insert, currentUT, loopUT, lead, units, committedIndex, out circling);
         }
 
-        /// <summary>The same for a member drawn on the unit's plain clock, or with the lead
-        /// <paramref name="approachLeadSeconds"/> its station approach gives it.</summary>
+        /// <summary>The same for member <paramref name="memberIndex"/> of <paramref name="unit"/> drawn on its plain clock, or with
+        /// the lead <paramref name="approachLeadSeconds"/> its station approach gives it.</summary>
         internal static bool TryGetCirclingOrbit(
-            in LoopUnit unit, IPlaybackTrajectory traj, double currentUT, double loopUT,
+            in LoopUnit unit, IPlaybackTrajectory traj, double currentUT, double loopUT, LoopUnitSet units, int memberIndex,
             out LoopCircling circling, double approachLeadSeconds = double.NaN)
         {
             circling = null;
             return TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert insert)
                 && RidesCirclingOrbit(unit, traj, insert)
                 && TryCircle(unit, traj, insert, currentUT, loopUT, double.IsNaN(approachLeadSeconds)
-                    ? ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT) : approachLeadSeconds, out circling);
+                    ? ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT) : approachLeadSeconds, units, memberIndex, out circling);
         }
 
         // A clock that stands a rounding step before the wait still reads the orbit flown up to it, not the way down.
         private static bool TryCircle(
             in LoopUnit unit, IPlaybackTrajectory traj, in LoopInsert insert, double currentUT, double loopUT, double leadSeconds,
-            out LoopCircling circling)
+            LoopUnitSet units, int memberIndex, out LoopCircling circling)
         {
             circling = leadSeconds != 0.0
                 ? new LoopCircling(insert, leadSeconds,
                     unit.DrawsEachLaunch ? unit.LaunchCutAt(currentUT)?.TurnAt(insert.AtUT) : null,
                     unit.Launches.AimsItsWaysDown && loopUT >= insert.AtUT
                         && TryGetAimedLaunch(unit, currentUT, PrimaryCopyCycle, out IAimedLaunch aim, out _, out _)
-                        ? aim.OrbitLeftOn(traj.RecordingId, insert.AtUT) : null)
+                        ? aim.OrbitLeftOn(traj.RecordingId, insert.AtUT) : null,
+                    // Debris goes round beside the ship it came off.
+                    units?.BesideStations?.AsideAtWait(units, traj.LoopSyncParentIdx >= 0 ? traj.LoopSyncParentIdx : memberIndex, unit,
+                        currentUT, insert.AtUT) ?? Vector3d.zero)
                 : null;
             return circling != null;
         }
@@ -340,12 +343,16 @@ namespace Parsek
             bool drawsTheRecording = false)
         {
             carry = default(LoopCirclingCarry);
-            return circling != null
-                && TryComputeTailWorldOffset(
+            if (circling == null
+                || !TryComputeTailWorldOffset(
                     drawsTheRecording ? circling.Orbit : circling.DrawnFrom, gravParameter, circling.HoldUT, out Vector3d from, out Vector3d along)
-                && TryComputeTailWorldOffset(
-                    circling.Orbit, gravParameter, circling.OrbitUT, out Vector3d to, out Vector3d velocity)
-                && LoopCirclingCarry.TryCreate(
+                || !TryComputeTailWorldOffset(
+                    circling.Orbit, gravParameter, circling.OrbitUT, out Vector3d to, out Vector3d velocity))
+                return false;
+            // Such a scene draws no ship beside the real station.
+            if (!drawsTheRecording)
+                to += circling.AsideAt(circling.OrbitUT, to.xzy, velocity.xzy).xzy;
+            return LoopCirclingCarry.TryCreate(
                     turn.Apply(Vector3d.zero, from), turn.Apply(Vector3d.zero, along),
                     turn.Apply(Vector3d.zero, to), turn.Apply(Vector3d.zero, velocity), out carry);
         }

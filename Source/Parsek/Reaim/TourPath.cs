@@ -176,10 +176,10 @@ namespace Parsek.Reaim
                 way = plan.Recorded.Where(IsRoundTheRoot).OrderBy(s => Math.Max(s.startUT - from, from - s.endUT)).ToList();
             if (arcs.Count == 0 || way.Count == 0)
                 return null;
-            double until = Math.Min(stage.EndUT, arcs[0].endUT);
+            double endUT = Math.Max(arcs[0].endUT, launch.LeavesUntilUT > from ? launch.LeavesUntilUT : 0.0), until = Math.Min(stage.EndUT, endUT);
             ReaimedTrajectory there = AtTheNextPlanet(member, stage, out double arrivesUT, out double thereFromUT);
             // It may cross the edge a while after the ship.
-            if (there != null && arcs[0].endUT >= arrivesUT - TrajectoryMath.EdgeHoleSeconds)
+            if (there != null && endUT >= arrivesUT - TrajectoryMath.EdgeHoleSeconds)
                 until = Math.Max(until, thereFromUT);
             foreach (LoopInsert wait in launch.Timing.Inserts ?? new List<LoopInsert>())
                 if (wait.AtUT >= from)

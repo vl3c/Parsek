@@ -821,7 +821,8 @@ make the best of a bad situation".
 9. A ship that splits up: every ship gets its own pieces, and the shared part leaves at the launch that is best for all of them.
    Proposed; built 2026-12-25 for loops, on the owner's flight of four probes to four moons of Jool. As built:
    - A ship that goes its own way round the Sun leaves the other one from where that one is in this launch, with the burn it made, and
-     is then aimed at its own planet and moon. Near a planet both are turned and timed together until the ship has left it.
+     is then aimed at its own planet and moon. Until it is out of sight of that ship, 20 km away, it flies as recorded, small burns
+     included, and only there bends onto the aimed path (2026-12-31, drawing alone; before, it left at up to 250 m/s, for the bend was at the parting). Near a planet both are turned and timed together until the ship has left it.
    - The launches are timed for the ship that flies on, not for one that stays: a flight to a base and back that lets a probe go is timed
      for the way home too (2026-12-30, loops only). A mother ship and its lander that dock again count as one here: a probe they let go is
      never the one that is timed. Where the ship that stays burns again later and no launch fits both, the launches are timed for the one

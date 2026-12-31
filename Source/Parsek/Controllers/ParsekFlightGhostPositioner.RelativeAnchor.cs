@@ -323,9 +323,17 @@ namespace Parsek
             List<TrackSection> sections, int sectionIndex, double targetUT, LoopTurnBack turnBack,
             ref Vector3d worldPos, ref Quaternion worldRotation, out double liveWeight)
         {
-            double weight = StationLeaveBlend.TryFindHandOver(sections, sectionIndex, recordings,
-                    out double startUT, out double endUT, PlaybackRows.FliesOnPastItsEnd(recordingId))
-                ? StationLeaveBlend.LiveWeight(targetUT, startUT, endUT) : 1.0;
+            bool handsOver = StationLeaveBlend.TryFindHandOver(sections, sectionIndex, recordings,
+                out double startUT, out double endUT, PlaybackRows.FliesOnPastItsEnd(recordingId));
+            // A launch that circles before the stretch ends stays beside the station as it stands and is turned, and moves over
+            // during the wait. That way knows the station as one body, so a turned port is let go of before it.
+            if (TryGetWaitBeside(recordingId, station, targetUT, out double undockUT, out double waitUT))
+            {
+                liveWeight = StationLeaveBlend.LiveWeight(targetUT,
+                    System.Math.Max(undockUT, System.Math.Min(handsOver ? startUT : waitUT, waitUT - LoopStationAnchor.MinHandOverSeconds)), waitUT);
+                return true;
+            }
+            double weight = handsOver ? StationLeaveBlend.LiveWeight(targetUT, startUT, endUT) : 1.0;
             liveWeight = weight;
             double gap = double.NaN;
             bool beside = true;
@@ -378,6 +386,14 @@ namespace Parsek
                 return false;
             worldPos = body.GetWorldSurfacePosition(lat, lon, alt);
             return ParsekFlight.IsFiniteVector3d(worldPos);
+        }
+
+        private bool TryGetWaitBeside(string recordingId, Recording station, double targetUT, out double undockUT, out double waitUT)
+        {
+            undockUT = waitUT = double.NaN;
+            BesideStationPaths paths = host?.cachedLoopUnits?.BesideStations;
+            return paths != null && station != null && paths.TryGetWaitBeside(recordingId, station.VesselPersistentId, targetUT,
+                LiveUTForTesting ?? Planetarium.GetUniversalTime(), out undockUT, out waitUT);
         }
 
         private bool? VisitsLiveStation(string recordingId, Recording station, double stretchStartUT)
