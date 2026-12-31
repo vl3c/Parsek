@@ -242,9 +242,7 @@ namespace Parsek
             }
             Vector3d orbitPos = planetTurn.Apply(orbitBody.position, rawOrbitPos);
 
-            double pointLat = orbitBody.GetLatitude(orbitPos);
-            double pointLon = orbitBody.GetLongitude(orbitPos);
-            double pointAlt = orbitBody.GetAltitude(orbitPos);
+            orbitBody.GetLatLonAlt(orbitPos, out double pointLat, out double pointLon, out double pointAlt);
             if (!ParsekFlight.IsFinite(pointLat) || !ParsekFlight.IsFinite(pointLon) || !ParsekFlight.IsFinite(pointAlt))
                 return false;
             bool terrainClamped = pointAlt < 0.0;

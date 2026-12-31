@@ -153,9 +153,7 @@ namespace Parsek
                 return false;
 
             Vector3d worldPos = v.rootPart.transform.position;
-            latitude = v.mainBody.GetLatitude(worldPos);
-            longitude = v.mainBody.GetLongitude(worldPos);
-            altitude = v.mainBody.GetAltitude(worldPos);
+            v.mainBody.GetLatLonAlt(worldPos, out latitude, out longitude, out altitude);
             rotation = Quaternion.Inverse(v.mainBody.bodyTransform.rotation) * v.rootPart.transform.rotation;
             return true;
         }
@@ -412,9 +410,7 @@ namespace Parsek
                 // Vessel.latitude/longitude/altitude can lag transform.position
                 // by one physics tick, which is visible right after separation.
                 Vector3d freshWorldPos = v.transform.position;
-                latitude = v.mainBody.GetLatitude(freshWorldPos);
-                longitude = v.mainBody.GetLongitude(freshWorldPos);
-                altitude = v.mainBody.GetAltitude(freshWorldPos);
+                v.mainBody.GetLatLonAlt(freshWorldPos, out latitude, out longitude, out altitude);
                 llaSource = "transform";
             }
 
