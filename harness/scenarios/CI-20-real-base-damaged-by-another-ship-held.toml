@@ -2,7 +2,7 @@
 # CI-19 has the base Parsek had put back; here the real, first ship stands there, and nothing was rewound
 # before the hit. That is the ordinary case, and the one where the rewind HOLDS the ship.
 #
-# STATUS: AUTHORED 2026-12-31, NEVER FLOWN. Every number below that no other lane measured is derived.
+# STATUS: flown green, 2026-12-31_0029.
 #
 # THE PLAYER'S STORY. He records the parked rover, the later base, and leaves it. The other ship's recorded
 # flight breaks its fuel tank off. He rewinds to that ship's launch: the rover is there whole in that save.
@@ -27,8 +27,8 @@
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) CI-19 cannot host it: its first rewind makes the rover's flight
 # play again, which is the other path; (2) explicit-UT waits only; (3) 8 s before the hit, 5 s after it;
-# (4)(5) none; (6) every verb fails its step at once, retry once; (7) count pinned 2; (8) operator until
-# flown; (9) owed.
+# (4)(5) none; (6) every verb fails its step at once, retry once; (7) count pinned 2; (8) operator;
+# (9) owed.
 
 schema = 1
 id = "CI-20-real-base-damaged-by-another-ship-held"
@@ -142,7 +142,7 @@ forbidden = [
 
 [runtime]
 # One LoadGame, one stock Fly click and one rewind (300 each budgeted), about 85 s at 1x or 5x, two commits
-# and a save. CI-18 measured 172 s with one rewind and 65 s of waits more; expected about 2.5 min.
+# and a save. Measured 172 s.
 budgetSeconds = 2700
 
 [retry]

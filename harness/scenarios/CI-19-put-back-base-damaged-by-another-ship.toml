@@ -2,8 +2,7 @@
 # design 12.9.6). The hit is on the timeline: after any rewind to before it the base waits for the hit
 # and comes back without the parts it lost, once.
 #
-# STATUS: flown once, 2026-12-31_0004: the base came back once with 18 of its 27 parts after both rewinds,
-# but the lane expected a hold in act 3 and read red. Act 3's patterns are corrected; its next flight is owed.
+# STATUS: flown green, 2026-12-31_0019: the base came back once with 18 of its 27 parts after both rewinds.
 #
 # THE PLAYER'S STORY. He drives a parked rover (its flight ends whole, 27 parts) and rewinds. The rover
 # comes back as a base; the other ship's recorded flight breaks its fuel tank off. He goes back twice: to
@@ -48,7 +47,7 @@
 # FAST-LANE CHECKLIST (harness/README.md): (1) CI-13's flight cannot host it: there the rover dies, and its
 # save after the loss holds no rover to read; (2) explicit-UT waits only; (3) 28 s before the drive
 # (measured need), 8 s before the hit, 5 s after it; (4)(5) none; (6) every verb fails its step at once,
-# retry once; (7) count pinned 2; (8) operator until green; (9) owed.
+# retry once; (7) count pinned 2; (8) operator; (9) owed.
 
 schema = 1
 id = "CI-19-put-back-base-damaged-by-another-ship"
@@ -193,7 +192,7 @@ forbidden = [
 
 [runtime]
 # One LoadGame (300), two stock Fly clicks and three rewinds (300 each budgeted), about 160 s at 1x or 5x,
-# a recording start, two commits and a save. Measured 235 s.
+# a recording start, two commits and a save. Measured 230 s.
 budgetSeconds = 5700
 
 [retry]
