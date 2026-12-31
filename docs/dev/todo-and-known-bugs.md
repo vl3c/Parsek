@@ -52,12 +52,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Rule (owner, 2026-11-01): only real player movement counts as a change.
 - Fix: after any time jump the watch compares nothing for the 8 frames the launch trigger already waits, then takes the ship's attitude and orbit again, and off the ground its place, and waits its 5 s from there (`ParsekFlightPostSwitchAutoRecord.StepClockJump`, `TakePostSwitchPose`). A ship on the ground keeps its place in the picture: the jump does not move it, and a drive made under warp just before still counts. The recording's first point is no longer one from before the jump either. Crew, resources, parts and engines keep their picture: what the player changes still starts it. A separation starts it at once, as before.
 
-## ~~REWATCH-PRESS-READS-THE-SAVE-SIZE: a pressed Rewatch adds up the whole save folder in one frame before its message shows~~ [FOUND 2026-12-31 by reading, left open by LIST-WINDOW-HITCH-EVERY-5-S; Mission Rewatch, performance, low; FIXED 2026-12-31]
+## ~~REWATCH-PRESS-READS-THE-SAVE-SIZE: a pressed Rewatch adds up the whole save folder in one frame before its message shows~~ [FOUND 2026-12-31 by reading, left open by LIST-WINDOW-HITCH-EVERY-5-S; Mission Rewatch, performance, low; FIXED 2026-12-31, flown in MRW-1]
 
 - Seen: the first tick after the press asks the entry gate, which read the size of every file when the last whole size was over 5 s old. The open Missions window reads it in steps (217 ms in 153 steps on 4,427 files, `2026-12-27_0551`) and begins again 5 s after the last one, so most presses fell on an older size, and the game stood still before "Preparing the rewatch..." came up.
 - Fix: the press takes one step of at most 1 ms, as the button does. The start, two ticks later and behind the message, goes by the window's last whole size while it is under 60 s old and reads the free space anew (`RewatchDiskFacts.ForStart`). With no such size (the seam's start with no window open) it reads the folder then. A save grows by far less in a minute than the 200 MB the gate keeps spare.
 - Not changed: the entry save and the copy of the folder, which hold the game for some seconds behind the message (design 5.2, 11.19).
-- Tests: `RewatchDiskFactsTests`.
+- Tests: `RewatchDiskFactsTests`. Flown in MRW-1 (`2026-12-31_1423`): `Save folder size read in steps: files=23`, then `known at the start: ... age=0.1s`.
+
+---
+
+## CAREER-COMPARE-FLOORS-COUNT-A-STAND-IN: lanes that compare two saves still expect a stand-in kerbal that is no longer made [FOUND 2026-12-31 by lane MRW-1, run `2026-12-31_1423`; test lanes only, low; seven lanes FIXED, eleven to be read]
+
+- MRW-1 was red with one line: `minCompared kerbals: compared 4 < 5`. The two saves agree in everything. The fifth kerbal was Jebediah's stand-in. The reference save is made while he still sits in the landed pod (`InferCrewEndState: ... -> Aboard`, then `reservations=1 ... slots=0`), and since PR 4106 nobody stands in for a kerbal who is away (game actions design 9.4.1). The stand-in now comes inside the rewatch, after its rewind, and leaving puts the save back without it.
+- Fixed: the floor is 4 in MRW-1, 2, 3, 4, 19, 33 and 34, which fly the same hop from the same start save. The saves of that run, read again with the new floor, pass (4 kerbals, 1 vessel, 6 milestones, nothing different).
+- Left: MRW-25, MRW-26, MRW-27, RWL-1, RWL-2, RWL-3, LBR-1, RF-31, RF-48, SOAK-1 and SWS-2 ask for 5 or 6 kerbals from other start saves. Those that last flew before PR 4106 (2026-12-29) may be red the same way: if that line is the only one, look for the stand-in before looking for a fault.
 
 ## ~~JUMP-BREAKS-ROVER-WHEELS: after a jump of the clock with a rover active, its wheels throw errors on every step and only physics warp is left~~ [FOUND 2026-12-31 by lane FFL-182, run `2026-12-31_0223`; time jumps, medium; FIXED 2026-12-31, lane H91 green `2026-12-31_0351`]
 
