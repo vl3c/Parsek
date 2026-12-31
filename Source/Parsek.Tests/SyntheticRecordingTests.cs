@@ -13895,7 +13895,7 @@ namespace Parsek.Tests
         internal static string ChainStationGuid =>
             ScenarioWriter.DeriveVesselLaunchGuid(ChainStationFirstRecordingId);
 
-        private static RecordingBuilder ChainStationCarrier(string recordingId, double baseUT)
+        internal static RecordingBuilder ChainStationCarrier(string recordingId, double baseUT)
         {
             var b = new RecordingBuilder("RSC Carrier").WithRecordingId(recordingId);
             b.AddPoint(baseUT - 40.0, ChainTipDockKerbalXLat, ChainTipDockKerbalXLon, ChainTipDockKerbalXAlt);
@@ -13916,6 +13916,10 @@ namespace Parsek.Tests
         /// <summary>A flight of a chain ship over these coasts, a two-second engine burn between each two.</summary>
         private static RecordingBuilder ChainStationFlight(
             string name, string recordingId, uint pid, string guid, params OrbitSegment[] coasts)
+            => ChainStationFlight(name, recordingId, pid, guid, 1, coasts);
+
+        internal static RecordingBuilder ChainStationFlight(
+            string name, string recordingId, uint pid, string guid, int bodyIndex, OrbitSegment[] coasts)
         {
             double startUT = coasts[0].startUT;
             OrbitSegment last = coasts[coasts.Length - 1];
@@ -13923,7 +13927,7 @@ namespace Parsek.Tests
                 .WithRecordingId(recordingId)
                 .WithVesselPersistentId(pid)
                 .WithRecordedVesselGuid(guid);
-            b.AddPoint(startUT, ChainTipDockKerbalXLat, ChainTipDockKerbalXLon, ChainTipDockKerbalXAlt);
+            b.AddPoint(startUT, ChainTipDockKerbalXLat, ChainTipDockKerbalXLon, ChainTipDockKerbalXAlt, last.bodyName);
             b.AddPartEvent(startUT + 2.0, ChainTipDockEnginePartPid, (int)PartEventType.EngineIgnited,
                 "liquidEngineMini.v2", value: 1f);
             b.AddPartEvent(startUT + 4.0, ChainTipDockEnginePartPid, (int)PartEventType.EngineShutdown,
@@ -13933,7 +13937,7 @@ namespace Parsek.Tests
                 OrbitSegment c = coasts[i];
                 b.AddOrbitSegment(c.startUT, c.endUT, inc: c.inclination, ecc: c.eccentricity,
                     sma: c.semiMajorAxis, lan: c.longitudeOfAscendingNode, argPe: c.argumentOfPeriapsis,
-                    mna: c.meanAnomalyAtEpoch, epoch: c.epoch);
+                    mna: c.meanAnomalyAtEpoch, epoch: c.epoch, body: c.bodyName);
                 if (i == 0) continue;
                 b.AddPartEvent(c.startUT, ChainTipDockEnginePartPid, (int)PartEventType.EngineIgnited,
                     "liquidEngineMini.v2", value: 1f);
@@ -13941,7 +13945,7 @@ namespace Parsek.Tests
                     "liquidEngineMini.v2");
             }
             b.WithTerminalState((int)TerminalState.Orbiting);
-            b.WithTerminalOrbit("Kerbin", last.semiMajorAxis, last.eccentricity,
+            b.WithTerminalOrbit(last.bodyName, last.semiMajorAxis, last.eccentricity,
                 last.inclination, last.longitudeOfAscendingNode, last.argumentOfPeriapsis,
                 last.meanAnomalyAtEpoch, last.epoch);
             ConfigNode Snapshot() => VesselSnapshotBuilder.FlatProbeLander(name, pid)
@@ -13950,7 +13954,7 @@ namespace Parsek.Tests
                 .WithSurfaceRelativeRotation(ChainTipDockTargetSurfaceRotation())
                 .AsOrbiting(last.semiMajorAxis, last.eccentricity,
                     last.inclination, lan: last.longitudeOfAscendingNode,
-                    argPe: last.argumentOfPeriapsis, mna: last.meanAnomalyAtEpoch, epoch: last.epoch)
+                    argPe: last.argumentOfPeriapsis, mna: last.meanAnomalyAtEpoch, epoch: last.epoch, refBody: bodyIndex)
                 .Build();
             b.WithGhostVisualSnapshot(Snapshot());
             b.WithVesselSnapshot(Snapshot());
@@ -13998,6 +14002,136 @@ namespace Parsek.Tests
             Assert.Same(second.Recordings[ChainStationTipRecordingId], target.Recording);
             Assert.Equal(1, target.Hops);
         }
+
+        // ---------- the Warp to Real stress lanes: ships from WarpToRealStressFixture ----------
+
+        public static IEnumerable<object[]> StressPresets()
+        {
+            double baseUT = SinglePointHoldSaveUT;
+            yield return new object[] { "long-life", WarpToRealStressFixture.LongLife(baseUT) };
+            yield return new object[] { "in-a-row", WarpToRealStressFixture.InARow(baseUT) };
+            yield return new object[] { "orbits", WarpToRealStressFixture.Places(WarpToRealStressFixture.OtherOrbits, baseUT) };
+            yield return new object[] { "bodies", WarpToRealStressFixture.Places(WarpToRealStressFixture.OtherBodies, baseUT) };
+        }
+
+        // Each ship is one ghost chain that becomes real once, at the end of its last flight, and only the tug
+        // leaves before that.
+        [Theory]
+        [MemberData(nameof(StressPresets))]
+        public void WarpToRealStress_EachShipIsOneChain_AndOnlyTheTugLeaves(string preset, object shipList)
+        {
+            var ships = (List<WarpToRealStressFixture.Ship>)shipList;
+            double baseUT = SinglePointHoldSaveUT;
+            var trees = WarpToRealStressFixture.Trees(ships, baseUT).Select(MaterializeBackgroundClaimTree).ToList();
+            var chains = GhostChainWalker.ComputeAllGhostChains(trees, baseUT);
+            Assert.Equal(ships.Count, chains.Count);
+            Assert.Equal(ships.Count, ships.Select(x => x.Pid).Distinct().Count());
+            foreach (WarpToRealStressFixture.Ship ship in ships)
+            {
+                GhostChain chain = chains[ship.Pid];
+                Assert.Equal(ship.Flights.Count, chain.Links.Count);
+                Assert.Equal(ship.Last.Id, chain.TipRecordingId);
+                Assert.Equal(ship.RealUT, chain.SpawnUT, 6);
+                Assert.False(chain.IsTerminated);
+                Recording tip = trees.Select(x => x.Recordings.TryGetValue(ship.Last.Id, out Recording r) ? r : null)
+                    .First(r => r != null);
+                Assert.True(GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(tip, false).needsSpawn, preset + ": " + ship.Name);
+                Assert.Equal(ship.Last.Coasts[0].bodyName, tip.TerminalOrbitBody);
+
+                bool leaves = ShipDepartureFinder.TryFind(WarpToRealStressFixture.Coasts(ship), null,
+                    ship.Flights[0].Coasts[0], baseUT + 7.0, double.NaN, ship.Mu, out ShipDeparture d);
+                Assert.Equal(ship.Name == "Old Tug", leaves);
+                if (leaves)
+                    Assert.Equal(baseUT + WarpToRealStressFixture.DaySeconds + 300.0, d.DepartureUT, 6);
+            }
+        }
+
+        // Where the player stands when a lane presses: under 100 m from the ship, the nearest one first, and in
+        // the other orbits 80 m behind the station at under 1 m/s.
+        [Fact]
+        public void WarpToRealStress_ThePlayerIsNearEnough()
+        {
+            double baseUT = SinglePointHoldSaveUT;
+            OrbitSegment kerbalX = LeavesDepartureCoast(baseUT);
+            kerbalX.meanAnomalyAtEpoch = ChainTipDockKerbalXMna;
+            foreach (List<WarpToRealStressFixture.Ship> ships in new[]
+                { WarpToRealStressFixture.LongLife(baseUT), WarpToRealStressFixture.InARow(baseUT) })
+            {
+                double nearer = 40.0;
+                foreach (WarpToRealStressFixture.Ship ship in ships)
+                {
+                    double apart = Apart(ship.Flights[0].Coasts[0], kerbalX, KerbinGravParameter, baseUT + 7.0, out double speed);
+                    Assert.InRange(apart, nearer + 3.0, 97.0);
+                    Assert.True(speed < 0.5);
+                    nearer = apart;
+                }
+            }
+            foreach (WarpToRealStressFixture.Place[] places in new[]
+                { WarpToRealStressFixture.OtherOrbits, WarpToRealStressFixture.OtherBodies })
+            {
+                List<WarpToRealStressFixture.Ship> ships = WarpToRealStressFixture.Places(places, baseUT);
+                double before = 0.0;
+                for (int i = 0; i < places.Length; i++)
+                {
+                    double apart = Apart(ships[2 * i].Flights[0].Coasts[0], ships[2 * i + 1].Flights[0].Coasts[0], places[i].Mu,
+                        baseUT + places[i].ArriveSeconds, out double speed);
+                    Assert.InRange(apart, 135.0, 145.0);
+                    Assert.True(speed < 0.9, places[i].Key + " " + speed);
+                    Assert.True(places[i].ArriveSeconds >= before + 30.0);
+                    before = places[i].RealSeconds;
+                }
+            }
+        }
+
+        private static double Apart(OrbitSegment a, OrbitSegment b, double mu, double ut, out double speed)
+        {
+            Assert.True(BallisticExtrapolator.TryPropagate(a, mu, ut, out Vector3d ra, out Vector3d va));
+            Assert.True(BallisticExtrapolator.TryPropagate(b, mu, ut, out Vector3d rb, out Vector3d vb));
+            speed = (va - vb).magnitude;
+            return (ra - rb).magnitude;
+        }
+
+        private void InjectStressShips(string preset, Func<double, List<WarpToRealStressFixture.Ship>> build)
+        {
+            InjectSingleSubjectPreset(preset + "-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - SinglePointHoldSaveUT) < 1e-3,
+                        preset + " is authored against eva2-lko-crewed; target save UT is "
+                        + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    foreach (RecordingBuilder[] tree in WarpToRealStressFixture.Trees(build(baseUT), baseUT))
+                        writer.AddRecordingsAsTree(tree);
+                },
+                content =>
+                {
+                    foreach (WarpToRealStressFixture.Ship ship in build(SinglePointHoldSaveUT))
+                        Assert.Contains(ship.Last.Id, content);
+                });
+        }
+
+        /// <summary>The <c>station-long-life</c> preset (RSC-9 and RSC-15).</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("station-long-life-fixture")]
+        public void InjectStationLongLife()
+            => InjectStressShips("station-long-life", baseUT => WarpToRealStressFixture.LongLife(baseUT));
+
+        /// <summary>The <c>stations-in-a-row</c> preset (RSC-10).</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("stations-in-a-row-fixture")]
+        public void InjectStationsInARow()
+            => InjectStressShips("stations-in-a-row", baseUT => WarpToRealStressFixture.InARow(baseUT));
+
+        /// <summary>The <c>stations-other-orbits</c> preset (RSC-11).</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("stations-other-orbits-fixture")]
+        public void InjectStationsOtherOrbits()
+            => InjectStressShips("stations-other-orbits", baseUT => WarpToRealStressFixture.Places(WarpToRealStressFixture.OtherOrbits, baseUT));
+
+        /// <summary>The <c>stations-other-bodies</c> preset (RSC-12).</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("stations-other-bodies-fixture")]
+        public void InjectStationsOtherBodies()
+            => InjectStressShips("stations-other-bodies", baseUT => WarpToRealStressFixture.Places(WarpToRealStressFixture.OtherBodies, baseUT));
 
         /// <summary>
         /// Injects ONLY the two chain-station trees (the <c>chain-station</c> preset behind RSC-5), no
@@ -14332,15 +14466,16 @@ namespace Parsek.Tests
         /// I/O with the same (headless) element-frame angle, so the result is in the coast's
         /// own element frame.
         /// </summary>
-        internal static OrbitSegment AfterBurn(OrbitSegment coast, double prograde, double endUT)
+        internal static OrbitSegment AfterBurn(OrbitSegment coast, double prograde, double endUT,
+            double mu = KerbinGravParameter)
         {
             double burnUT = coast.endUT;
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegment(
-                coast, KerbinGravParameter, out BallisticExtrapolator.TwoBodyOrbit before));
+                coast, mu, out BallisticExtrapolator.TwoBodyOrbit before));
             before.GetStateAtUT(burnUT, out Vector3d r, out Vector3d v);
             Vector3d v1 = v + v.normalized * prograde;
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(
-                r, v1, KerbinGravParameter, burnUT, out BallisticExtrapolator.TwoBodyOrbit after));
+                r, v1, mu, burnUT, out BallisticExtrapolator.TwoBodyOrbit after));
             double zup = BallisticExtrapolator.GetStockElementFrameZupAngleRadians();
             double lanRad = after.LongitudeOfAscendingNode + zup;
             lanRad %= 2.0 * Math.PI;
@@ -14356,7 +14491,7 @@ namespace Parsek.Tests
                 argumentOfPeriapsis = after.ArgumentOfPeriapsis * 180.0 / Math.PI,
                 meanAnomalyAtEpoch = after.MeanAnomalyAtEpoch,
                 epoch = after.Epoch,
-                bodyName = "Kerbin",
+                bodyName = coast.bodyName,
             };
         }
 

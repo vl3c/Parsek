@@ -589,6 +589,14 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # and stands there. No RP. Consumer:
                                         # RSC-8-parked-ship-that-leaves.
                                         "parked-hopper",
+                                        # The Warp to Real stress ships of
+                                        # WarpToRealStressFixture.cs, all authored
+                                        # against eva2-lko-crewed. No RP.
+                                        # Consumers: RSC-9 to RSC-12 and RSC-15.
+                                        "station-long-life",
+                                        "stations-in-a-row",
+                                        "stations-other-orbits",
+                                        "stations-other-bodies",
                                         # chain-born-later: chain-tip-dock's
                                         # shape on the same host, with the
                                         # claimed vessel (its own derived pid
