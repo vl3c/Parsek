@@ -41,6 +41,8 @@ namespace Parsek.TestCommands
         // True once THIS command called PauseMenu.Display; only then is the menu the
         // verb's to close on exit.
         private bool reFlyRevertOpenedMenu;
+        // reflyFault=ship-missing: armed right before the Retry button is pressed.
+        private bool reFlyRevertShipMissing;
 
         private void ReFlyRevertImpl(ParsedCommand cmd)
         {
@@ -53,6 +55,15 @@ namespace Parsek.TestCommands
             {
                 RejectReFlyRevert(argReason,
                     $"choice={choiceArg ?? string.Empty} target={targetArg ?? string.Empty}");
+                return;
+            }
+
+            string faultArg = ArgOrNull(cmd, TestCommandInvokeRewind.FaultKey);
+            if (!TestCommandReFlyRevert.TryParseFault(faultArg, choice, out bool shipMissing)
+                || (shipMissing && !armed))
+            {
+                RejectReFlyRevert(TestCommandInvokeRewind.FaultArgInvalidReason,
+                    $"choice={choiceArg} reflyFault={faultArg}");
                 return;
             }
 
@@ -75,6 +86,7 @@ namespace Parsek.TestCommands
             reFlyRevertOriginId = marker.OriginChildRecordingId;
             reFlyRevertSettledPolls = 0;
             reFlyRevertOpenedMenu = false;
+            reFlyRevertShipMissing = shipMissing;
             SetReFlyRevertPhase(ReFlyRevertPhase.AwaitingResume);
             ParsekLog.Info(Tag, TestCommandReFlyRevert.FormatStartLine(
                 choice, target, reFlyRevertSessionId, reFlyRevertRpId, reFlyRevertOriginId));
@@ -258,7 +270,11 @@ namespace Parsek.TestCommands
                     // The button's own callback runs the RevertInterceptor handler
                     // synchronously (Discard: prune, promote, LoadGame, arm the intent,
                     // LoadScene; Retry: StartInvoke; Cancel: one log line).
+                    if (reFlyRevertShipMissing)
+                        RewindInvoker.ArmAutomationShipMissingFault(armed);
                     DialogGuiButtonOptionSelectedMethod.Invoke(choiceButton, null);
+                    if (reFlyRevertShipMissing && !RewindInvokeContext.Pending)
+                        RewindInvoker.TakeAutomationShipMissingFault();
                     if (reFlyRevertChoice == ReFlyRevertChoice.Discard && !DiscardReFlyLoadIntent.IsArmed)
                     {
                         FinishReFlyRevert("ERROR", null, TestCommandReFlyRevert.DiscardNotDispatchedReason,

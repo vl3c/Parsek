@@ -39,14 +39,16 @@ namespace Parsek.TestCommands
                 ArgOrNull(cmd, TestCommandEvaMove.ModeKey), ArgOrNull(cmd, TestCommandEvaMove.DirKey),
                 ArgOrNull(cmd, TestCommandEvaMove.SecondsKey), ArgOrNull(cmd, TestCommandEvaMove.StowKey),
                 out TestCommandEvaMove.Args args)
-                ?? TestCommandEvaMove.TryParseLamp(ArgOrNull(cmd, TestCommandEvaMove.LampKey), out args.Lamp);
+                ?? TestCommandEvaMove.TryParseLamp(ArgOrNull(cmd, TestCommandEvaMove.LampKey), out args.Lamp)
+                ?? TestCommandEvaMove.TryParseHelmet(ArgOrNull(cmd, TestCommandEvaMove.HelmetKey), out args.Helmet);
             if (argReason != null)
             {
                 RejectEvaMove(argReason, $"mode={ArgOrNull(cmd, TestCommandEvaMove.ModeKey) ?? string.Empty} "
                     + $"dir={ArgOrNull(cmd, TestCommandEvaMove.DirKey) ?? string.Empty} "
                     + $"seconds={ArgOrNull(cmd, TestCommandEvaMove.SecondsKey) ?? string.Empty} "
                     + $"stow={ArgOrNull(cmd, TestCommandEvaMove.StowKey) ?? string.Empty} "
-                    + $"lamp={ArgOrNull(cmd, TestCommandEvaMove.LampKey) ?? string.Empty}");
+                    + $"lamp={ArgOrNull(cmd, TestCommandEvaMove.LampKey) ?? string.Empty} "
+                    + $"helmet={ArgOrNull(cmd, TestCommandEvaMove.HelmetKey) ?? string.Empty}");
                 return;
             }
 
@@ -65,6 +67,21 @@ namespace Parsek.TestCommands
                     + $"isEva={Bool(isEva)} ragdoll={Bool(ragdoll)} hasJetpack={Bool(hasJetpack)} "
                     + $"fuel={fuel.ToString("F3", CultureInfo.InvariantCulture)} onGround={Bool(onGround)}");
                 return;
+            }
+
+            // Before the pack: stock may refuse it, and a refused step leaves the kerbal as he was.
+            EvaMotionPoll.ReadHelmet(evaCtl, out bool helmetOn, out _);
+            if (args.Helmet.HasValue && helmetOn != args.Helmet.Value)
+            {
+                evaCtl.ToggleHelmet(args.Helmet.Value);
+                EvaMotionPoll.ReadHelmet(evaCtl, out helmetOn, out _);
+                ParsekLog.Info(Tag, $"evamove helmet on={Bool(helmetOn)}");
+                if (helmetOn != args.Helmet.Value)
+                {
+                    RejectEvaMove(TestCommandEvaMove.HelmetRefusedReason,
+                        $"kerbal={active.vesselName} why={evaCtl.HelmetUnsafeReason ?? string.Empty}");
+                    return;
+                }
             }
 
             bool packBefore = evaCtl.JetpackDeployed;

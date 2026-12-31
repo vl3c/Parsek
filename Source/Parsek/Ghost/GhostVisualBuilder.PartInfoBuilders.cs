@@ -1666,6 +1666,7 @@ namespace Parsek
             int carrierAttachIndex = -1;
             List<ConfigNode> snapshotJettisons = SnapshotModulesNamed(partNode, "ModuleJettison");
             int jettisonOrdinal = 0;
+            HashSet<Transform> switchedOff = SwitchedOffObjects(prefab.partInfo?.partConfig, partNode, FindModelRoot(prefab));
             for (int moduleIndex = 0; moduleIndex < prefab.Modules.Count; moduleIndex++)
             {
                 var jettison = prefab.Modules[moduleIndex] as ModuleJettison;
@@ -1720,6 +1721,13 @@ namespace Parsek
                     Transform srcJettison = prefab.FindModelTransform(jettisonName);
                     if (srcJettison == null)
                     {
+                        continue;
+                    }
+                    // The cover for another size, which the part's mesh switch hides: never forced on.
+                    if (switchedOff != null && switchedOff.Contains(srcJettison))
+                    {
+                        ParsekLog.VerboseRateLimited("GhostVisual", $"jettison_switched_off_{partName}_{jettisonName}",
+                            $"    Jettison '{jettisonName}' is hidden by a mesh switch of the part", 60.0);
                         continue;
                     }
 

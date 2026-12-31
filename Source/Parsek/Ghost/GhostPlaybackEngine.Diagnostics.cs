@@ -611,9 +611,15 @@ namespace Parsek
                 return;
             }
 
+            // Every drawn ghost comes here every frame, so a ghost already shown is asked about one
+            // renderer; the walk over all of them runs when that one is no longer drawn.
+            if (state.hadVisibleRenderersLastFrame && ShouldUseRendererForAppearance(state.shownRenderer))
+                return;
+
             Bounds visibleBounds;
             int rendererCount;
-            if (!TryGetCombinedVisibleRendererBounds(state.ghost, out visibleBounds, out rendererCount))
+            if (!TryGetCombinedVisibleRendererBounds(
+                    state.ghost, out visibleBounds, out rendererCount, out state.shownRenderer))
             {
                 state.hadVisibleRenderersLastFrame = false;
                 return;
@@ -845,8 +851,9 @@ namespace Parsek
         }
 
         private static bool TryGetCombinedVisibleRendererBounds(
-            GameObject ghost, out Bounds combinedBounds, out int rendererCount)
+            GameObject ghost, out Bounds combinedBounds, out int rendererCount, out Renderer firstVisible)
         {
+            firstVisible = null;
             combinedBounds = new Bounds();
             rendererCount = 0;
             if (ghost == null)
@@ -864,7 +871,10 @@ namespace Parsek
                     continue;
 
                 if (rendererCount == 0)
+                {
+                    firstVisible = renderer;
                     combinedBounds = renderer.bounds;
+                }
                 else
                     combinedBounds.Encapsulate(renderer.bounds);
                 rendererCount++;

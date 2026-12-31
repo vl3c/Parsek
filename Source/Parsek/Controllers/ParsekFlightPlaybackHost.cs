@@ -1925,6 +1925,7 @@ namespace Parsek
             // added to the histogram when the reason changes.
             string tallyReason = null;
             int tallyRun = 0;
+            Dictionary<uint, GhostChain> endDecisionChains = host.SpawnHost.ChainsForEndDecisions(currentUT);
             passTimer.MarkLoopStart();
             for (int i = 0; i < committed.Count; i++)
             {
@@ -2041,8 +2042,8 @@ namespace Parsek
                     liveSameLaunchVesselPresent, nowUT: currentUT);
                 passTimer.MarkEndSpawn();
 
-                var chainSuppressed = host.activeGhostChains != null
-                    ? GhostPlaybackLogic.ShouldSuppressSpawnForChain(host.activeGhostChains, rec)
+                var chainSuppressed = endDecisionChains != null
+                    ? GhostPlaybackLogic.ShouldSuppressSpawnForChain(endDecisionChains, rec)
                     : (suppressed: false, reason: "");
                 passTimer.MarkSpawn();
 
@@ -2129,7 +2130,7 @@ namespace Parsek
                         currentUT, rec.EndUT, continuationHoldLookahead))
                 {
                     GhostCommNetMath.ApplyContinuationHold(
-                        ref commNetInput, rec, committed, host.activeGhostChains,
+                        ref commNetInput, rec, committed, endDecisionChains,
                         endSpawnLeftToGhostChain,
                         RealVesselExistsForRecordingDelegate,
                         "FLIGHT", ghostCommNetClaimScratch, ghostCommNetCarrierScratch, timelineInactiveIds);
@@ -3683,7 +3684,10 @@ namespace Parsek
             if (claimedVesselHoldGhosts.Count == 0
                 && host.reFlyInvokeHolds.Count == 0
                 && (host.activeGhostChains == null || host.activeGhostChains.Count == 0 || host.vesselGhoster == null))
+            {
+                UpdateFlightMapOfHeldShips(currentUT);
                 return;
+            }
 
             claimedVesselHoldDesiredScratch.Clear();
             IReadOnlyList<Recording> ers = null;
@@ -3696,7 +3700,7 @@ namespace Parsek
                     List<ChainClaimedVessel> held = chain.HeldBackVessels();
                     for (int h = 0; h < held.Count; h++)
                     {
-                        ChainClaimedVessel claim = held[h];
+                        ChainClaimedVessel claim = WithFirstUseOfTheHold(held[h]);
                         if (claim.Pid == 0 || claimedVesselHoldDesiredScratch.ContainsKey(claim.Pid))
                             continue;
                         var info = host.vesselGhoster.GetGhostedInfo(claim.Pid);
@@ -3747,6 +3751,79 @@ namespace Parsek
                 PositionClaimedVesselHoldGhost(s, currentUT);
             }
             claimedVesselHoldDesiredScratch.Clear();
+            UpdateFlightMapOfHeldShips(currentUT);
+        }
+
+        /// <summary>
+        /// A chain's claim on a held ship, moved forward to the first use the ship's rewind or Re-Fly hold
+        /// knows. The chain names only its own claim (a docking), but the ship may fly before it: from that
+        /// flight on the copy the hold keeps is out of date, and the ship is where its flight left it.
+        /// </summary>
+        internal ChainClaimedVessel WithFirstUseOfTheHold(ChainClaimedVessel claim)
+        {
+            if (claim.Pid == 0)
+                return claim;
+            if (host.reFlyInvokeHolds.TryGetValue(claim.Pid, out ChainClaimedVessel invoke))
+                claim.FirstClaimUT = EarlierUse(claim, invoke);
+            IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
+            for (int i = 0; i < holds.Count; i++)
+                if (holds[i]?.Entry != null && holds[i].Entry.Pid == claim.Pid)
+                    claim.FirstClaimUT = EarlierUse(claim, holds[i].Entry.ToClaim());
+            return claim;
+        }
+
+        /// <summary>Pure: the earlier first use of two claims on one ship; the first claim's own when the other is another launch's.</summary>
+        internal static double EarlierUse(ChainClaimedVessel claim, ChainClaimedVessel other)
+        {
+            return other.Pid == claim.Pid && other.FirstClaimUT < claim.FirstClaimUT
+                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(other.LaunchGuid, claim.LaunchGuid)
+                ? other.FirstClaimUT : claim.FirstClaimUT;
+        }
+
+        private readonly List<RewindVesselHold.Hold> heldShipsOnMapScratch = new List<RewindVesselHold.Hold>();
+        private double heldShipsOnMapUT;
+        private Func<uint, string, bool> heldShipDrawnOnMap;
+
+        /// <summary>
+        /// The flight map's side of the stand-in ghosts: each ship they draw gets its icon and orbit line
+        /// (<see cref="GhostMapPresence.UpdateFlightMapHeldShips"/>), except one a recording's ghost shows on the map.
+        /// </summary>
+        private void UpdateFlightMapOfHeldShips(double currentUT)
+        {
+            heldShipsOnMapScratch.Clear();
+            foreach (var kv in claimedVesselHoldGhosts)
+                if (kv.Value.mapHold != null)
+                    heldShipsOnMapScratch.Add(kv.Value.mapHold);
+            heldShipsOnMapUT = currentUT;
+            if (heldShipDrawnOnMap == null)
+                heldShipDrawnOnMap = (pid, guid) => GhostMapPresence.HasRecordingMapVesselOfShip(pid, guid)
+                    || (host.policy != null && host.policy.DrawsShipPastItsEnd(pid, guid, heldShipsOnMapUT, onMap: true));
+            GhostMapPresence.UpdateFlightMapHeldShips(heldShipsOnMapScratch, currentUT, heldShipDrawnOnMap);
+            heldShipsOnMapScratch.Clear();
+        }
+
+        /// <summary>
+        /// Does a stand-in ghost of a held ship show the ship of <paramref name="chain"/> on the map now, so the
+        /// chain's own stand-in, on the orbit its last flight ends in, must not? Before the chain's first claim
+        /// any ship it holds back counts (none of them is on that orbit yet), after it only the chain's own.
+        /// </summary>
+        internal bool ShowsHeldShipOfChainOnMap(GhostChain chain, double currentUT)
+        {
+            if (chain == null || claimedVesselHoldGhosts.Count == 0)
+                return false;
+            if (ShowsHeldShipOnMap(chain.OriginalVesselPid))
+                return true;
+            if (currentUT >= chain.GhostStartUT || chain.ClaimedVessels == null)
+                return false;
+            for (int i = 0; i < chain.ClaimedVessels.Count; i++)
+                if (ShowsHeldShipOnMap(chain.ClaimedVessels[i].Pid))
+                    return true;
+            return false;
+        }
+
+        private bool ShowsHeldShipOnMap(uint pid)
+        {
+            return pid != 0 && claimedVesselHoldGhosts.ContainsKey(pid) && !GhostMapPresence.IsHeldShipRefused(pid);
         }
 
         private void ReleaseClaimedVesselHoldGhosts(double currentUT)
@@ -3785,7 +3862,7 @@ namespace Parsek
                         if (held[h].Pid != pid) continue;
                         return ClaimedVesselHoldGhost.DecideHideReason(
                             hasSnapshot: true, chainActive: true, currentUT: currentUT,
-                            firstClaimUT: held[h].FirstClaimUT,
+                            firstClaimUT: WithFirstUseOfTheHold(held[h]).FirstClaimUT,
                             coveredByRecording: IsHeldShipDrawn(held[h], EffectiveState.ComputeERS(), currentUT))
                             ?? "unknown";
                     }
@@ -3888,6 +3965,16 @@ namespace Parsek
             ConfigNode rewindCopy = ClaimedVesselHoldGhost.TryGetRewindSaveVessel(claim.Pid, claim.LaunchGuid);
             s.fromRewindSave = rewindCopy != null;
             s.visual = rewindCopy ?? info.snapshot;
+            s.mapHold = new RewindVesselHold.Hold
+            {
+                Entry = new ReFlyHoldEntry
+                {
+                    Pid = claim.Pid, LaunchGuid = claim.LaunchGuid, FirstClaimUT = claim.FirstClaimUT,
+                    Evidence = chain != null ? RewindVesselHold.EvidenceChain : "hold",
+                },
+                VesselName = info.vesselName,
+                Snapshot = s.visual,
+            };
 
             if (!ClaimedVesselHoldGhost.TryReadPose(s.visual, out s.pose)
                 || FlightGlobals.Bodies == null || s.pose.BodyIndex >= FlightGlobals.Bodies.Count)

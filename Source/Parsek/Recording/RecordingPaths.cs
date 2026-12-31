@@ -198,6 +198,19 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: where the game as it was before a running Re-Fly is kept (<c>ReFlyReturnSave</c>),
+        /// for <paramref name="saveDir"/>; null for a null or empty save folder. Under <c>Parsek/</c>
+        /// so stock's Load list does not show it; <see cref="ParsekFileCollector"/> still reads it
+        /// as a referrer, because the game can go back to it.
+        /// </summary>
+        internal static string ReFlyReturnDirectory(string saveDir)
+        {
+            if (string.IsNullOrEmpty(saveDir))
+                return null;
+            return Path.Combine(Path.Combine(saveDir, "Parsek"), "ReFlyReturn");
+        }
+
+        /// <summary>
         /// The stored quicksave of a Re-Fly point (design-recorder-format-step.md 8.6.2): the
         /// record keeps the logical <c>Parsek/RewindPoints/&lt;rpId&gt;.sfs</c> name, and the
         /// file on disk is <c>&lt;rpId&gt;.sfs.gz</c> when it exists, else <c>&lt;rpId&gt;.sfs</c>

@@ -5,11 +5,13 @@ tier = "operator"
 # SWL-4: SWL-3 plus the Re-Fly that its open slot offers. A ship dropped in a committed
 # flight is flown on from the Tracking Station and committed again, and then the player
 # re-flies it from the separation and merges.
-# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0435`, 194 s).
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0435`, 194 s), again 2026-12-31_0043 (193 s, on d2911bf0). 2026-12-31_0032 PARSEK-FAIL(expectation) on the count and
+# the id of the first replaced piece: since 2026-12-31 the tender's own recording is cut at the rewind point (its
+# only sample before the cut is 0.5 s older, and the section ends 0.04 s after it), where the merge replaced it whole.
 #
 # WHAT COULD BREAK. The replaced history of the slot is now TWO recordings: the ship's own
 # one (from the split) and its continuation (from the Tracking Station Fly). The merge must
-# retire both. Read from the code: the marker's supersede target is the slot's latest tip
+# retire both, the first from the rewind point on. Read from the code: the marker's supersede target is the slot's latest tip
 # (RewindInvoker.MarkerWrite) and the closure walks back over the same ship's earlier
 # stretch (EffectiveState, SeedOwnVesselStretch). If only the tip went, the first stretch
 # would still replay beside the new flight; if only the origin went, the continuation would
@@ -27,8 +29,8 @@ tier = "operator"
 # continuation never does. 500 (not SWL-3's 415) so that the lab, which comes back beside the
 # tender, has drifted clear of it.
 #
-# NUMBERS. The UTs are SWL-3's (measured) or later than them. Count 5 = SWL-3's measured 4
-# (lab and tender, a second flight of each) plus the attempt.
+# NUMBERS. The UTs are SWL-3's (measured) or later than them. Count 6 = SWL-3's measured 4
+# (lab and tender, a second flight of each), the attempt, and the kept first half second of the tender.
 #
 # FAST-LANE CHECKLIST: (1) no committed lane re-flies a slot after its ship was flown on.
 # (2) explicit-UT waits only. (3) no other dwell. (6) seam steps, each budgeted. (8) operator.
@@ -127,7 +129,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # DERIVED (see NUMBERS); read on the first flight.
-count = { min = 5, max = 5 }
+count = { min = 6, max = 6 }
 
 # Report-only until the first green flight: both slots are closed, so the point is gone; the
 # tender's two recordings are replaced; a science-mode tender has no action to tombstone.
@@ -149,8 +151,8 @@ required = [
   "(?s)MISSIONMARK label=swl4-dropped-1-(rp_[0-9a-f]{32})-true .*?MISSIONMARK label=swl4-flown-on-1-\\1-true ",
   # --- C: the slot is not sealed by the ship's own later flight: the Re-Fly starts ---
   "(?s)MISSIONMARK label=swl4-refly .*?Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=\\S+ rp=rp_[0-9a-f]{32} slot=1\\..*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=1 activePid=[1-9][0-9]*.*?recordingstate recording=true [^\\r\\n]*awaitRecorderLive=refly reFlyMarker=true.*?MISSIONMARK label=swl4-merge ",
-  # THE SUBJECT: the first stretch and the continuation are both replaced by the attempt.
-  "(?s)CommitTree promoted rec=([0-9a-f]{32}) vessel='LABX Orbital Lab Probe' slot=1 .*?MISSIONMARK label=swl4-merge (?:(?!MISSIONMARK label=swl4-merged ).)*?rel=rsr_[0-9a-f]{32} old=\\1 new=rec_[0-9a-f]{32}",
+  # THE SUBJECT: the first stretch, from the cut on, and the continuation are both replaced by the attempt.
+  "(?s)CommitTree promoted rec=([0-9a-f]{32}) vessel='LABX Orbital Lab Probe' slot=1 .*?MISSIONMARK label=swl4-merge (?:(?!MISSIONMARK label=swl4-merged ).)*?Split origin \\1 at UT=[^\\r\\n]*\\(kept, id unchanged\\), TIP=([0-9a-f]{32}) (?:(?!MISSIONMARK label=swl4-merged ).)*?rel=rsr_[0-9a-f]{32} old=\\2 new=rec_[0-9a-f]{32}",
   "(?s)MISSIONMARK label=swl4-fly .*?\\[SwitchSegment\\] created [^\\r\\n]*segmentRecId=([0-9a-f-]{32,36}) .*?MISSIONMARK label=swl4-merge (?:(?!MISSIONMARK label=swl4-merged ).)*?rel=rsr_[0-9a-f]{32} old=\\1 new=rec_[0-9a-f]{32}",
   "(?s)MISSIONMARK label=swl4-merge .*?Added 2 supersede relations for subtree rooted at \\S+ .*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=swl4-merged ",
   "(?s)MISSIONMARK label=swl4-merge .*?provisional=rec_[0-9a-f]{32} mergeState=Immutable terminalKind=\\S+ [^\\r\\n]*slot=1 rp=rp_",

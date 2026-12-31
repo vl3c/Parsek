@@ -119,7 +119,7 @@ namespace Parsek
             ghostOrbitEpochShift.Remove(pid);
             ghostOrbitLiveClockEpoch.Remove(pid);
             ghostIconDrivePropagation.Remove(pid);
-            Parsek.MapRender.ShadowRenderDriver.DropStockConicSeedOfEarlierFrame(pid, Time.frameCount);
+            Parsek.MapRender.ShadowRenderDriver.DropStockConicSeedOfEarlierFrame(pid, MapRenderTrace.CurrentFrameCount());
         }
     }
 }

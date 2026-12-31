@@ -324,6 +324,7 @@ namespace Parsek
             if (!FlightRecorder.IsAnyConverterActiveOnPart(p)) return;
 
             sets.activeConverterParts.Add(p.persistentId);
+            sets.runningConverters[p.persistentId] = ConverterSet.Read(p);
             ParsekLog.Verbose(logTag,
                 $"Seeded already-running converter: '{p.partInfo?.name}' pid={p.persistentId}");
         }
@@ -755,7 +756,7 @@ namespace Parsek
             }
 
             // Helper to emit a seed event for each pid in a uint-keyed set (value=0, moduleIndex=0)
-            void EmitFromUintSet(HashSet<uint> set, PartEventType evtType)
+            void EmitFromUintSet(HashSet<uint> set, PartEventType evtType, Dictionary<uint, int> running = null)
             {
                 if (set == null) return;
                 foreach (uint pid in set)
@@ -766,7 +767,7 @@ namespace Parsek
                         partPersistentId = pid,
                         eventType = evtType,
                         partName = NameFor(pid),
-                        value = 0f,
+                        value = ConverterSet.SeedValue(running, pid),
                         moduleIndex = 0
                     });
                     ParsekLog.Verbose(logTag, $"Seed event: {evtType} pid={pid} part='{NameFor(pid)}'");
@@ -781,7 +782,7 @@ namespace Parsek
             EmitFromUintSet(sets.brokenDeployables, PartEventType.DeployableBroken);
             // S7: a recording that starts with the drill already turning needs the running loop
             // started at UT0 rather than at the recording's first toggle (which may never come).
-            EmitFromUintSet(sets.activeConverterParts, PartEventType.ConverterActivated);
+            EmitFromUintSet(sets.activeConverterParts, PartEventType.ConverterActivated, sets.runningConverters);
             // A recording that starts with a wheel already broken. The snapshot baseline shows the
             // busted mesh at spawn too; the seed keeps the split reducer and the loop-cycle replay
             // honest, exactly like the broken-deployable seed above.
@@ -1007,7 +1008,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Emits one ConverterActivated seed per part in <c>activeConverterParts</c> (value 0,
+        /// Emits one ConverterActivated seed per part in <c>activeConverterParts</c> (value = which run,
         /// moduleIndex 0, the same shape <see cref="EmitSeedEvents"/> writes). Used by the
         /// chain-promotion path, which skips the full seed set. Returns the count emitted.
         /// </summary>
@@ -1027,7 +1028,7 @@ namespace Parsek
                     partPersistentId = pid,
                     eventType = PartEventType.ConverterActivated,
                     partName = name,
-                    value = 0f,
+                    value = ConverterSet.SeedValue(sets.runningConverters, pid),
                     moduleIndex = 0
                 });
                 emitted++;
@@ -1327,6 +1328,8 @@ namespace Parsek
         public HashSet<uint> brokenDeployables = new HashSet<uint>();
         /// <summary>S7: pids with at least one running BaseConverter (ISRU / drill / harvester).</summary>
         public HashSet<uint> activeConverterParts = new HashSet<uint>();
+        /// <summary>Which converters of those parts run (<see cref="ConverterSet"/>).</summary>
+        public Dictionary<uint, int> runningConverters = new Dictionary<uint, int>();
         /// <summary>Pids with a broken ModuleWheelDamage (stock isDamaged).</summary>
         public HashSet<uint> damagedWheelParts = new HashSet<uint>();
         /// <summary>S4: pids whose KerbalEVA has its jetpack extended.</summary>

@@ -70,7 +70,8 @@ namespace Parsek
                 // created (write-once map staleness); keep the reverse map on
                 // the recording that drives the ghost NOW.
                 Vessel existingChainGhost = vesselsByChainPid[chain.OriginalVesselPid];
-                if (existingChainGhost != null && traj != null)
+                // A held ship's own map vessel under this key is no ghost of the tip.
+                if (existingChainGhost != null && traj != null && !IsHeldShipListed(chain.OriginalVesselPid))
                     RebindGhostRecordingId(existingChainGhost.persistentId, traj.RecordingId);
                 return existingChainGhost;
             }
@@ -254,7 +255,7 @@ namespace Parsek
             vesselPidToRecordingId.Remove(ghostPid);
             heldShipPids.Remove(chainPid);
             heldShipPlaces.Remove(ghostPid);
-            heldShipPidByGhostPid.Remove(ghostPid);
+            heldShipByGhostPid.Remove(ghostPid);
             vesselsByChainPid.Remove(chainPid);
             lastKnownByChainPid.Remove(chainPid);
             lifecycleDestroyedThisTick++;
@@ -1045,8 +1046,8 @@ namespace Parsek
 
         /// <summary>
         /// Adds the recording id of every recording that has its own ghost map vessel now (the
-        /// recording-index map vessels; chain stand-ins and loop overlap copies are not
-        /// included). Read by the flight chain feed, which hides a chain's map stand-in while a
+        /// recording-index map vessels; chain stand-ins, loop overlap copies and the ghosts of a
+        /// loop or a looped mission, which show an old flight and not the ship, are not included). Read by the flight chain feed, which hides a chain's map stand-in while a
         /// recording of the chain's vessel shows it (todo CHAIN-STAND-IN-BESIDE-RECORDING-GHOST).
         /// </summary>
         internal static void CollectRecordingIdsWithMapVessel(HashSet<string> into)
@@ -1061,7 +1062,8 @@ namespace Parsek
                 if (object.ReferenceEquals(kv.Value, null))
                     continue;
                 int index = kv.Key;
-                if (index < 0 || index >= committed.Count || committed[index] == null)
+                if (index < 0 || index >= committed.Count || committed[index] == null
+                    || committed[index].LoopPlayback || IsMapLoopMember(index))
                     continue;
                 string recordingId = committed[index].RecordingId;
                 if (!string.IsNullOrEmpty(recordingId))
@@ -1080,8 +1082,9 @@ namespace Parsek
             // 1. Remove recording-index-based ghost (if any)
             RemoveGhostVesselForRecording(recordingIndex, reason);
 
-            // 2. Remove chain-based ghost (if any) — keyed by vessel PID
-            if (vesselPersistentId != 0 && vesselsByChainPid.ContainsKey(vesselPersistentId))
+            // 2. Remove chain-based ghost (if any) — keyed by vessel PID. A held ship's goes with its hold.
+            if (vesselPersistentId != 0 && vesselsByChainPid.ContainsKey(vesselPersistentId)
+                && !IsHeldShipListed(vesselPersistentId))
                 RemoveGhostVessel(vesselPersistentId, reason);
         }
 
@@ -1291,7 +1294,8 @@ namespace Parsek
 
         /// <summary>
         /// A segment-created map vessel for the recording with no bounds left: parked by
-        /// <see cref="ParkRetainedGhostOnTerminalOrbit"/> (a state-vector one never had bounds).
+        /// <see cref="ParkRetainedGhostOnTerminalOrbit"/>, or put on its end orbit past its end
+        /// (<see cref="CoastsPastEndOnEndpointTail"/>). A state-vector one never had bounds.
         /// </summary>
         internal static bool IsParkedOnTerminalOrbit(int recordingIndex)
         {
@@ -1301,7 +1305,8 @@ namespace Parsek
             if (ghostOrbitBounds.ContainsKey(pid) || ghostBodyFrameOrbitBounds.ContainsKey(pid))
                 return false;
             return lastKnownByRecordingIndex.TryGetValue(recordingIndex, out LastKnownGhostFrame last)
-                && string.Equals(last.Source, "Segment", StringComparison.Ordinal);
+                && (string.Equals(last.Source, "Segment", StringComparison.Ordinal)
+                    || string.Equals(last.Source, "EndpointTail", StringComparison.Ordinal));
         }
 
         /// <summary>Park context: held through a continuation gap until a later recording takes over.</summary>
@@ -1330,6 +1335,21 @@ namespace Parsek
                 terminalSegment.semiMajorAxis, terminalSegment.eccentricity, effUT,
                 rec != null ? rec.EndUT : double.NaN, takeoverUT, carrierId ?? "(null)", orbitSource ?? "(none)",
                 context ?? ParkContextContinuationGap));
+        }
+
+        /// <summary>
+        /// PURE: the orbit just applied is the end orbit of a recording that is over: its ship coasts on it
+        /// until a later flight takes it (or it is there again), so the orbit has no end to clip at. With
+        /// the recorded stretch kept as its window, the line patch hides both line and icon, because the
+        /// clock is past that window from the first frame on (todo WAITING-SHIP-DARK-ON-THE-MAP). A looped
+        /// replay (a shifted clock) has its own window and keeps it.
+        /// </summary>
+        internal static bool CoastsPastEndOnEndpointTail(
+            TrackingStationGhostSource source, double loopEpochShiftSeconds, double segmentEndUT, double currentUT)
+        {
+            return source == TrackingStationGhostSource.EndpointTail
+                && loopEpochShiftSeconds == 0.0
+                && currentUT > segmentEndUT;
         }
 
         internal static void UpdateGhostOrbitForRecording(
@@ -1425,6 +1445,19 @@ namespace Parsek
                         segment.startUT,
                         segment.endUT,
                         loopEpochShiftSeconds));
+            }
+
+            double nowUT = CurrentUTNow();
+            if (CoastsPastEndOnEndpointTail(source, loopEpochShiftSeconds, segment.endUT, nowUT))
+            {
+                DropStoredOrbitWindow(vessel.persistentId);
+                ParsekLog.VerboseOnChange(Tag,
+                    string.Format(ic, "end-orbit-whole|{0}", vessel.persistentId),
+                    string.Format(ic, "{0:R}|{1:R}", segment.startUT, segment.endUT),
+                    string.Format(ic,
+                        "Map vessel past its recording's end draws its whole end orbit: pid={0} recIndex={1} body={2} " +
+                        "segmentUT={3:F2}-{4:F2} ut={5:F2}",
+                        vessel.persistentId, recordingIndex, segment.bodyName ?? "(none)", segment.startUT, segment.endUT, nowUT));
             }
 
             Vector3d worldPos = vessel.GetWorldPos3D();
