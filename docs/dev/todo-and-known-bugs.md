@@ -21,6 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION: beside a station's ghost at 14 m and 0 m/s there is no way to warp to the real station~~ [FOUND 2026-12-31 by the owner in his game; Real Spawn Control, high; FIXED 2026-12-31, lane RSC-5]
+
+- Seen by a player: he flew to 40 m, then 14 m, from a station's ghost, at rest beside it, and the Real Spawn Control button never came.
+- Cause, two parts. (1) Basic mode hid the window. (2) The station is used by later committed flights, so the flight whose ghost was drawn is an intermediate link of a ghost chain and spawns nothing itself; the proximity scan looked only for ghosts that spawn at their OWN end and dropped this one without a log line. The station becomes real when the last flight that uses it ends.
+- Rules (owner, 2026-12-31; design 14.6): the button is there in both modes within 200 m of any ghost at up to 20 m/s and can then be pressed; the window says in plain text what Warp needs; Warp needs under 100 m and under 1 m/s, at a station later flights use too; a ghost that never becomes real is listed with its reason.
+- Fix: `ParsekFlightSpawnHost.NearbyScan.cs` collects every drawn ship (flights, further copies of loops, stand-ins of waiting ships), and `NearbySpawnTargetResolver` goes from the drawn flight to the one whose end puts the ship into the world. The jump goes to that end; where the ship is at an alarm stop in between comes from the flight that covers the moment (`PlacementReferencePath`). One log line per ghost says what it turns into.
+- Tests: `NearbySpawnTargetTests`, `ChainStation_TheDrawnFlightSpawnsNothingAndTheRowOffersTheTip`, `SpawnControlPresentationTests`, lane RSC-5; RSC-4 now requires a loop's replay to be listed with its reason.
+- Left: an alarm that stops the jump at a moment the ship's flights recorded only relative to another ship refuses the move (`Degenerate`). A station that docks to another ship later becomes real as part of the joined ship, and the row warps to that. Debris stays out of the list (owner, 2026-12-05).
+
 ## ~~CUT-HELD-FLIGHT-SPAWNS-SECOND-SHIP: a flight from before a rewind, cut in two at its commit, puts a second ship beside the flight that continued it~~ [FOUND 2026-12-30 by reading, proven by a test; rewinds and commit, medium; FIXED 2026-12-30, unit tests]
 
 - Seen by a player: rewind with a flight not saved yet, fly its ship on, merge. When the older flight crosses from air to space (or any other phase change) its end could spawn a second copy of the ship beside the newer flight's.

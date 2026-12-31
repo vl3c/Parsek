@@ -1,0 +1,484 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+// [ERS-exempt] A drawn ghost is found by its index in the raw committed list, the space of the
+// engine's index-keyed ghost slots, and the ship it shows is followed through committed recordings by
+// id; no visibility is decided here (as in ParsekFlightSpawnHost.cs).
+namespace Parsek
+{
+    // Real Spawn Control's proximity scan (flight recorder design 14.6): every ghost drawn beside the
+    // player, what each turns into, and the measured start of the jump to it.
+    internal sealed partial class ParsekFlightSpawnHost
+    {
+        private const string HoldKeyPrefix = "hold:";
+
+        /// <summary>One ghost drawn in the flight scene, as the scan reads it.</summary>
+        private struct DrawnShipGhost
+        {
+            /// <summary>The recording's id; the id with the loop cycle for a further copy; or
+            /// <c>hold:&lt;pid&gt;</c> for the stand-in of a ship held back for a later flight.</summary>
+            public string Key;
+            public Vector3d Position;
+            public string VesselName;
+            /// <summary>The recording the ghost plays; for a stand-in the first flight that uses the ship.</summary>
+            public Recording Recording;
+            public int RecordingIndex;
+            /// <summary>A loop's replay: never real.</summary>
+            public bool Replay;
+            /// <summary>The orbit of a ghost that only waits (past its recording's end, or a stand-in).</summary>
+            public OrbitSegment? WaitsOn;
+            public double WaitsUntilUT;
+            /// <summary>A stand-in's chain and pid; null and 0 for a recording's ghost.</summary>
+            public GhostChain HoldChain;
+            public uint HoldPid;
+        }
+
+        private readonly List<DrawnShipGhost> drawnShipGhostScratch = new List<DrawnShipGhost>();
+
+        /// <summary>
+        /// The ghost Real Spawn Control reads for a recording: its first run while that is out
+        /// (<see cref="GhostPlaybackLogic.ResolveFirstRunGhost"/>), else the drawn one.
+        /// </summary>
+        private GhostPlaybackState ResolveSpawnGhost(int index, GhostPlaybackState primary)
+        {
+            List<GhostPlaybackState> copies = null;
+            host.engine?.overlapGhosts.TryGetValue(index, out copies);
+            return GhostPlaybackLogic.ResolveFirstRunGhost(primary, copies);
+        }
+
+        private static bool IsDrawn(GhostPlaybackState state)
+            => state != null && state.ghost != null && state.ghost.activeSelf;
+
+        /// <summary>
+        /// Every ship ghost drawn now: each recording's ghost with its further loop copies, and the
+        /// stand-ins of ships held back for a later flight. Debris is left out (owner, 2026-12-05,
+        /// DEBRIS-APPEAR-NO-TOAST: the window is for ships the player can control).
+        /// </summary>
+        private void CollectDrawnShipGhosts(double currentUT, List<DrawnShipGhost> into)
+        {
+            into.Clear();
+            var committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> rows = PlaybackRows.All;
+            double loopIntervalSeconds = GhostPlaybackLogic.ResolveGlobalAutoLoopIntervalSeconds();
+            foreach (var kvp in host.ghostStates)
+            {
+                int i = kvp.Key;
+                if (i < 0 || i >= rows.Count || rows[i] == null || rows[i].IsDebris)
+                    continue;
+                bool shipRow = i >= committed.Count;
+                Recording rec = shipRow ? rows[i] : committed[i];
+                GhostPlaybackState chosen = ResolveSpawnGhost(i, kvp.Value);
+                if (IsDrawn(chosen))
+                {
+                    var ghost = new DrawnShipGhost
+                    {
+                        Key = rec.RecordingId,
+                        Position = chosen.ghost.transform.position,
+                        VesselName = rec.VesselName,
+                        Recording = rec,
+                        RecordingIndex = i,
+                        Replay = shipRow || GhostPlaybackLogic.IsLoopReplay(
+                            i, committed, host.cachedLoopUnits, loopIntervalSeconds, currentUT,
+                            chosen.loopCycleIndex),
+                        WaitsUntilUT = double.NaN,
+                    };
+                    if (host.policy != null && !string.IsNullOrEmpty(rec.RecordingId)
+                        && host.policy.continuationCoasts.TryGetValue(rec.RecordingId, out ContinuationCoast coast)
+                        && !coast.Stands)
+                    {
+                        ghost.WaitsOn = coast.Segment;
+                        ghost.WaitsUntilUT = coast.TakeoverUT;
+                    }
+                    into.Add(ghost);
+                }
+                AddFurtherCopy(i, rec, kvp.Value, chosen, into);
+                if (host.engine != null
+                    && host.engine.overlapGhosts.TryGetValue(i, out List<GhostPlaybackState> copies))
+                    for (int c = 0; c < copies.Count; c++)
+                        AddFurtherCopy(i, rec, copies[c], chosen, into);
+            }
+
+            foreach (var kvp in host.PlaybackHost.claimedVesselHoldGhosts)
+            {
+                ParsekFlight.ClaimedVesselHoldGhostState s = kvp.Value;
+                if (s == null || s.ghost == null || !s.ghost.activeSelf || s.body == null)
+                    continue;
+                ConfigNode[] parts = s.visual?.GetNodes("PART");
+                if (parts == null || parts.Length == 0)
+                    continue;
+                GhostChain chain = GhostChainWalker.FindChainForVessel(host.activeGhostChains, s.chainPid);
+                Recording firstUse = NearbySpawnTargetResolver.FindFirstFlightOf(
+                    committed, s.pid, s.mapHold?.Entry?.LaunchGuid, currentUT, out int firstUseIndex);
+                into.Add(new DrawnShipGhost
+                {
+                    Key = HoldKeyPrefix + s.pid.ToString(CultureInfo.InvariantCulture),
+                    Position = s.ghost.transform.position,
+                    VesselName = s.vesselName,
+                    Recording = firstUse,
+                    RecordingIndex = firstUseIndex,
+                    WaitsOn = s.orbit != null
+                        ? (OrbitSegment?)TimeJumpReference.SegmentFromOrbit(
+                            s.orbit, s.body.bodyName, 0.0, currentUT, double.PositiveInfinity)
+                        : null,
+                    WaitsUntilUT = firstUse != null ? firstUse.StartUT : double.PositiveInfinity,
+                    HoldChain = chain,
+                    HoldPid = s.pid,
+                });
+            }
+        }
+
+        private static void AddFurtherCopy(
+            int index, Recording rec, GhostPlaybackState copy, GhostPlaybackState chosen, List<DrawnShipGhost> into)
+        {
+            if (ReferenceEquals(copy, chosen) || !IsDrawn(copy))
+                return;
+            into.Add(new DrawnShipGhost
+            {
+                Key = rec.RecordingId + "#" + copy.loopCycleIndex.ToString(CultureInfo.InvariantCulture),
+                Position = copy.ghost.transform.position,
+                VesselName = rec.VesselName,
+                Recording = rec,
+                RecordingIndex = index,
+                Replay = true,
+                WaitsUntilUT = double.NaN,
+            });
+        }
+
+        /// <summary>
+        /// World position of the ghost named by <paramref name="key"/> this frame (its transform), or
+        /// null when it is not drawn. The key is a recording id, or a stand-in's
+        /// (<see cref="NearbySpawnCandidate.drawnKey"/>). The same read the scan measures distance with.
+        /// </summary>
+        internal Vector3d? TryGetDrawnGhostWorldPosition(string key)
+        {
+            if (string.IsNullOrEmpty(key) || host.engine == null)
+                return null;
+            if (key.StartsWith(HoldKeyPrefix, StringComparison.Ordinal))
+            {
+                foreach (var kvp in host.PlaybackHost.claimedVesselHoldGhosts)
+                    if (kvp.Value?.ghost != null && kvp.Value.ghost.activeSelf
+                        && key == HoldKeyPrefix + kvp.Value.pid.ToString(CultureInfo.InvariantCulture))
+                        return kvp.Value.ghost.transform.position;
+                return null;
+            }
+            var committed = RecordingStore.CommittedRecordings;
+            foreach (var kvp in host.ghostStates)
+            {
+                int i = kvp.Key;
+                GhostPlaybackState state = ResolveSpawnGhost(i, kvp.Value);
+                if (!IsDrawn(state) || i < 0 || i >= committed.Count || committed[i] == null)
+                    continue;
+                if (committed[i].RecordingId == key)
+                    return state.ghost.transform.position;
+            }
+            return null;
+        }
+
+        /// <summary>The drawn ghost the placement measures against: the ship's own when it is drawn (after the
+        /// jump), else the earlier flight's or stand-in the Warp was pressed for.</summary>
+        private Func<Vector3d?> DrawnReferenceOf(Recording target, PlacementReferencePath path)
+        {
+            string targetId = target.RecordingId;
+            string drawnKey = path?.DrawnKey;
+            return () => TryGetDrawnGhostWorldPosition(targetId) ?? TryGetDrawnGhostWorldPosition(drawnKey);
+        }
+
+        /// <summary>
+        /// Lists every ghost drawn within the list bounds, each with the moment it becomes real or the
+        /// reason it never does (flight recorder design 14.6). Populates nearbySpawnCandidates.
+        /// </summary>
+        private void CollectNearbySpawnCandidates(Vector3d activePos, double currentUT)
+        {
+            int seeding = 0, beyondRadius = 0, tooFastToList = 0, alreadyReal = 0, neverReal = 0;
+            float now = Time.time;
+            var seenKeys = new HashSet<string>();
+            CollectDrawnShipGhosts(currentUT, drawnShipGhostScratch);
+
+            for (int g = 0; g < drawnShipGhostScratch.Count; g++)
+            {
+                DrawnShipGhost ghost = drawnShipGhostScratch[g];
+                if (string.IsNullOrEmpty(ghost.Key))
+                    continue;
+                double dist = Vector3d.Distance(activePos, ghost.Position);
+                // Speed tracking radius: ghosts beyond it are neither sampled nor listed.
+                if (dist > ParsekFlight.NearbySpawnTrackRadius)
+                    continue;
+
+                // Frame-agnostic relative speed: d(active_pos - ghost_pos)/dt across consecutive
+                // scans, not a difference of KSP's and playback's velocity vectors, which are in no
+                // guaranteed common frame. Both positions are read in the same Update tick, so
+                // floating-origin and krakensbane shifts cancel in the per-sample relative vector.
+                seenKeys.Add(ghost.Key);
+                bool hasPrev = host.proximityVelocitySamples.TryGetValue(ghost.Key, out var prev);
+                host.proximityVelocitySamples[ghost.Key] = new ParsekFlight.ProximityVelocitySample
+                {
+                    activePos = activePos,
+                    ghostPos = ghost.Position,
+                    time = now
+                };
+                if (!hasPrev)
+                {
+                    // First sighting in range: no speed until the next scan.
+                    seeding++;
+                    continue;
+                }
+                float dt = now - prev.time;
+                double relSpeed = SelectiveSpawnUI.ComputeRelativeSpeed(
+                    activePos, ghost.Position, prev.activePos, prev.ghostPos, dt,
+                    ProximityVelocitySampleMinDt, ProximityVelocitySampleMaxDt);
+                if (!SelectiveSpawnUI.IsListedCandidate(
+                        dist, relSpeed, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxListRelativeSpeed))
+                {
+                    if (dist > ParsekFlight.NearbySpawnRadius) beyondRadius++;
+                    else tooFastToList++;
+                    continue;
+                }
+
+                NearbySpawnTarget target = ResolveSpawnTarget(ghost, currentUT);
+                if (target.NeverReal != NeverRealReason.Replay && IsAlreadyReal(target.Recording))
+                {
+                    alreadyReal++;
+                    LogSpawnTargetOnChange(ghost, target, "already-real");
+                    continue;
+                }
+                LogSpawnTargetOnChange(ghost, target, null);
+                if (target.NeverReal != NeverRealReason.None)
+                    neverReal++;
+                Vector3d relativeVelocity = double.IsInfinity(relSpeed)
+                    ? Vector3d.zero
+                    : ((ghost.Position - activePos) - (prev.ghostPos - prev.activePos)) / dt;
+                host.nearbySpawnCandidates.Add(
+                    BuildCandidate(ghost, target, dist, relSpeed, relativeVelocity, currentUT));
+            }
+            drawnShipGhostScratch.Clear();
+
+            // Drop samples of ghosts that are no longer in range, so the cache doesn't grow
+            // unboundedly across a long session.
+            PruneStaleProximitySamples(host.proximityVelocitySamples, seenKeys);
+
+            // Printed when the counts change, not every 1.5 s scan.
+            if (ParsekLog.IsVerboseEnabled && seenKeys.Count > 0)
+                ParsekLog.VerboseOnChange("Flight",
+                    "proximity-scan-summary",
+                    string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}|{4}|{5}",
+                        host.nearbySpawnCandidates.Count, seeding, beyondRadius, tooFastToList, alreadyReal, neverReal),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Proximity check: listed {0} ({1} never real) + {2} seeding first sample + {3} beyond list radius {4:F0}m + {5} faster than {6:F0} m/s + {7} already real",
+                        host.nearbySpawnCandidates.Count, neverReal, seeding, beyondRadius,
+                        ParsekFlight.NearbySpawnRadius, tooFastToList, ParsekFlight.MaxListRelativeSpeed, alreadyReal));
+        }
+
+        private NearbySpawnCandidate BuildCandidate(
+            DrawnShipGhost ghost, NearbySpawnTarget target, double dist, double relSpeed,
+            Vector3d relativeVelocity, double currentUT)
+        {
+            Recording rec = target.Recording;
+            var cand = new NearbySpawnCandidate
+            {
+                vesselName = ghost.VesselName,
+                distance = dist,
+                relativeSpeed = relSpeed,
+                relativeVelocity = relativeVelocity,
+                drawnKey = ghost.Key,
+                drawnRecordingIndex = ghost.RecordingIndex,
+                recordingId = rec != null ? rec.RecordingId : ghost.Key,
+                recordingIndex = rec != null
+                    ? IndexOfCommittedRecordingId(RecordingStore.CommittedRecordings, rec.RecordingId)
+                    : -1,
+                endUT = rec != null ? rec.EndUT : double.NaN,
+                neverReal = target.NeverReal,
+            };
+            if (target.NeverReal != NeverRealReason.None || rec == null)
+                return cand;
+
+            // The drawn flight leaves for another body or the ground, so its ship is not here when it
+            // becomes real: the row takes the player to just before it leaves. A burn to another orbit
+            // round this body is no reason: the group is placed beside the ship's end orbit.
+            DepartureInfo departure = ghost.WaitsOn.HasValue || ghost.HoldPid != 0
+                ? default(DepartureInfo)
+                : SelectiveSpawnUI.ComputeDepartureInfo(ghost.Recording, currentUT);
+            bool leaves = SelectiveSpawnUI.LeavesBeforeItIsReal(departure);
+            MoveGateVerdict gate = rec.EndUT > currentUT && !(leaves && ReferenceEquals(rec, ghost.Recording))
+                ? EvaluateReadyMoveGateForScan(rec, BuildReferencePath(ghost, relSpeed, relativeVelocity), currentUT)
+                : MoveGateVerdict.Pass;
+            if (leaves && (ReferenceEquals(rec, ghost.Recording)
+                || gate.Refusal == MoveRefusal.BodyChange || gate.Refusal == MoveRefusal.Lands))
+            {
+                cand.willDepart = true;
+                cand.departureUT = departure.departureUT;
+                cand.departureKind = departure.kind;
+                cand.destination = departure.destination;
+                gate = departure.departureUT > currentUT
+                    ? EvaluateLeavesMoveGateForScan(ghost.Recording, currentUT, departure.departureUT)
+                    : MoveGateVerdict.Pass;
+            }
+            cand.moveRefusal = gate.Refusal;
+            cand.moveRefusalDetail = gate.Detail;
+            return cand;
+        }
+
+        // ---------- what a ghost turns into ----------
+
+        private NearbySpawnTarget ResolveSpawnTarget(DrawnShipGhost ghost, double currentUT)
+        {
+            if (ghost.Replay)
+                return new NearbySpawnTarget { Recording = ghost.Recording, NeverReal = NeverRealReason.Replay };
+            Recording start = ghost.Recording;
+            // A stand-in's chain names the ship's last flight; without one the search starts at the
+            // first flight that uses the ship.
+            if (ghost.HoldChain != null)
+                start = RecordingStore.TryFindCommittedRecordingById(ghost.HoldChain.TipRecordingId) ?? start;
+            return NearbySpawnTargetResolver.Resolve(
+                start, ChainHoldingTheEnd, RecordingStore.TryFindCommittedRecordingById,
+                r => GhostPlaybackLogic.IsNearbySpawnCandidateEligible(r, currentUT, host.activeGhostChains),
+                FindSuccessor, r => ClassifyEndLive(r, currentUT));
+        }
+
+        private GhostChain ChainHoldingTheEnd(Recording rec)
+            => GhostChainWalker.FindIntermediateLinkChain(host.activeGhostChains, rec);
+
+        /// <summary>The recording that flies the ship of <paramref name="rec"/> on: the next piece of the same
+        /// flight or branch, else the later flight that takes the ship over.</summary>
+        private static Recording FindSuccessor(Recording rec, GhostChain chain)
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            ParsekScenario scenario = ParsekScenario.Instance;
+            int next = GhostPlaybackLogic.FindNextWatchTarget(rec, committed, RecordingStore.CommittedTrees, _ => true,
+                object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes);
+            if (next >= 0 && next < committed.Count)
+                return committed[next];
+            GhostCommNetMath.ResolveContinuationTakeover(rec, committed, chain, out Recording carrier);
+            return carrier;
+        }
+
+        private static NeverRealReason ClassifyEndLive(Recording rec, double currentUT)
+        {
+            return NearbySpawnTargetResolver.ClassifyEnd(rec, currentUT,
+                EffectiveState.IsRecoveredByLedgerRowLive(rec),
+                EffectiveState.IsTerminatedByLedgerRowLive(rec),
+                !double.IsNaN(GhostPlaybackLogic.DamagedLaterAtUT(rec)),
+                RewindInvoker.PartLoaderPrecondition.TryFindMissingParts(rec.VesselSnapshot, out _),
+                GhostPlaybackLogic.HasSpawnableTerminal(rec));
+        }
+
+        /// <summary>The ship is already in the world, so its ghost offers nothing: it spawned, or it is the
+        /// ship the player rewound to and flies.</summary>
+        private static bool IsAlreadyReal(Recording rec)
+        {
+            return rec != null
+                && (rec.VesselSpawned || rec.SpawnedVesselPersistentId != 0
+                    || (rec.SpawnSuppressedByRewind && GhostPlaybackLogic.AnyLiveRealVesselIsRecordedShip(rec, out _)));
+        }
+
+        private static void LogSpawnTargetOnChange(DrawnShipGhost ghost, NearbySpawnTarget target, string note)
+        {
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            string targetId = target.Recording != null ? target.Recording.RecordingId : "(none)";
+            string outcome = note ?? (target.NeverReal == NeverRealReason.None ? "becomes-real" : "never-real:" + target.NeverReal);
+            ParsekLog.VerboseOnChange("Flight",
+                "spawn-target|" + ghost.Key,
+                targetId + "|" + outcome,
+                string.Format(CultureInfo.InvariantCulture,
+                    "Nearby ghost: '{0}' drawn={1} waits={2} -> {3} rec={4} endUT={5:F1} hops={6}",
+                    ghost.VesselName, ghost.Key, ghost.WaitsOn.HasValue, outcome, targetId,
+                    target.Recording != null ? target.Recording.EndUT : double.NaN, target.Hops));
+        }
+
+        // ---------- where the jump starts from ----------
+
+        private PlacementReferencePath BuildReferencePath(
+            DrawnShipGhost ghost, double relSpeed, Vector3d relativeVelocity)
+        {
+            Recording drawn = ghost.Recording;
+            return new PlacementReferencePath
+            {
+                DrawnKey = ghost.Key,
+                WaitsOn = ghost.WaitsOn,
+                WaitsUntilUT = ghost.WaitsUntilUT,
+                HasMeasuredState = !double.IsInfinity(relSpeed),
+                MeasuredPosition = ghost.Position,
+                MeasuredRelativeVelocity = relativeVelocity,
+                RecordingAt = ut => new PathRecording
+                {
+                    Recording = NearbySpawnTargetResolver.FindRecordingAt(
+                        drawn, ut, ChainHoldingTheEnd, FindSuccessor, out bool past),
+                    PastItsEnd = past,
+                },
+            };
+        }
+
+        /// <summary>The path of the ghost a pressed row stands for, or null when the recording's own ghost is
+        /// all there is (a caller with no row).</summary>
+        private PlacementReferencePath BuildReferencePathFor(int recordingIndex, string drawnKey)
+        {
+            for (int c = 0; c < host.nearbySpawnCandidates.Count; c++)
+            {
+                NearbySpawnCandidate cand = host.nearbySpawnCandidates[c];
+                if (cand.recordingIndex != recordingIndex || (drawnKey != null && cand.drawnKey != drawnKey))
+                    continue;
+                CollectDrawnShipGhosts(Planetarium.GetUniversalTime(), drawnShipGhostScratch);
+                PlacementReferencePath path = null;
+                for (int g = 0; g < drawnShipGhostScratch.Count && path == null; g++)
+                    if (drawnShipGhostScratch[g].Key == cand.drawnKey)
+                        path = BuildReferencePath(drawnShipGhostScratch[g], cand.relativeSpeed, cand.relativeVelocity);
+                drawnShipGhostScratch.Clear();
+                return path;
+            }
+            return null;
+        }
+
+        // ---------- the move gates ----------
+
+        /// <summary>
+        /// Scan side of the move gates (plan 1.4): the refusal for a Leaves row, logged only
+        /// when it changes for that recording.
+        /// </summary>
+        private MoveGateVerdict EvaluateLeavesMoveGateForScan(
+            Recording rec, double currentUT, double departureUT)
+        {
+            return LogMoveGateOnChange(rec, TimeJumpManager.EvaluateLeavesMoveGate(
+                rec, currentUT, departureUT, BorrowedFocus.FlownVessel()));
+        }
+
+        /// <summary>
+        /// Scan side of the Ready move gates (plan Step 2 item 3), logged only when the
+        /// refusal changes for that recording.
+        /// </summary>
+        private MoveGateVerdict EvaluateReadyMoveGateForScan(
+            Recording rec, PlacementReferencePath path, double currentUT)
+        {
+            return LogMoveGateOnChange(rec, TimeJumpManager.EvaluateReadyMoveGate(
+                rec, path, currentUT, BorrowedFocus.FlownVessel()));
+        }
+
+        /// <summary>
+        /// Drops the velocity samples of ghosts the scan no longer saw. Skipped when the
+        /// cache holds no more entries than the scan saw.
+        /// </summary>
+        internal static void PruneStaleProximitySamples(
+            Dictionary<string, ParsekFlight.ProximityVelocitySample> samples,
+            HashSet<string> seenKeys)
+        {
+            if (samples.Count > seenKeys.Count)
+            {
+                var stale = new List<string>();
+                foreach (var key in samples.Keys)
+                    if (!seenKeys.Contains(key)) stale.Add(key);
+                for (int s = 0; s < stale.Count; s++)
+                    samples.Remove(stale[s]);
+            }
+        }
+
+        /// <summary>
+        /// A candidate outside either warp gate (the Warp distance, the Warp relative speed).
+        /// The list keeps such a row greyed; the screen alert waits for both gates.
+        /// </summary>
+        internal static bool IsOutsideProximityWarpGates(NearbySpawnCandidate cand)
+        {
+            return cand.distance > ParsekFlight.SpawnWarpRadius || cand.relativeSpeed > ParsekFlight.MaxRelativeSpeed;
+        }
+    }
+}

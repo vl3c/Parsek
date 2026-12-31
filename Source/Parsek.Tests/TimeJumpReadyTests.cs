@@ -448,7 +448,7 @@ namespace Parsek.Tests
         [Fact]
         public void EvaluateReadyMoveGate_NoActiveVessel_Passes()
         {
-            Assert.True(TimeJumpManager.EvaluateReadyMoveGate(new Recording(), 10.0, null).Passed);
+            Assert.True(TimeJumpManager.EvaluateReadyMoveGate(new Recording(), null, 10.0, null).Passed);
         }
 
         // ---------------- the Ready row ----------------
@@ -458,6 +458,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData((int)MoveRefusal.Atmosphere, "Can't warp here: inside the atmosphere")]
         [InlineData((int)MoveRefusal.BodyChange, "Can't warp: CTD Target changes orbit body first")]
+        [InlineData((int)MoveRefusal.Lands, "Can't warp: CTD Target lands before it becomes real")]
         [InlineData((int)MoveRefusal.Burns, "Can't warp: CTD Target burns before it spawns here")]
         [InlineData((int)MoveRefusal.Degenerate, "Can't warp: CTD Target is not on an orbit you can follow")]
         [InlineData((int)MoveRefusal.DestinationTaken, "Can't warp: the spot beside CTD Target is taken then")]
@@ -466,10 +467,10 @@ namespace Parsek.Tests
             SpawnCandidateRowPresentation row = SpawnControlPresentation.BuildRowPresentation(
                 new NearbySpawnCandidate
                 {
-                    vesselName = "CTD Target", endUT = 481.2, distance = 140, relativeSpeed = 0.1,
+                    vesselName = "CTD Target", endUT = 481.2, distance = 40, relativeSpeed = 0.1,
                     moveRefusal = (MoveRefusal)refusal
                 },
-                428.0, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxRelativeSpeed, null);
+                428.0, ParsekFlight.SpawnWarpRadius, ParsekFlight.MaxRelativeSpeed, null);
 
             Assert.Equal(SpawnCandidateStatus.Ready, row.Status);
             Assert.False(row.WarpButtonEnabled);
@@ -482,8 +483,8 @@ namespace Parsek.Tests
         public void Ready_MoveAllowed_KeepsTheWarpLive()
         {
             SpawnCandidateRowPresentation row = SpawnControlPresentation.BuildRowPresentation(
-                new NearbySpawnCandidate { vesselName = "CTD Target", endUT = 481.2, distance = 140, relativeSpeed = 0.1 },
-                428.0, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxRelativeSpeed, null);
+                new NearbySpawnCandidate { vesselName = "CTD Target", endUT = 481.2, distance = 40, relativeSpeed = 0.1 },
+                428.0, ParsekFlight.SpawnWarpRadius, ParsekFlight.MaxRelativeSpeed, null);
             Assert.Equal(SpawnCandidateStatus.Ready, row.Status);
             Assert.True(row.WarpButtonEnabled);
             Assert.Equal(string.Empty, row.WarpButtonDisabledReason);
@@ -499,7 +500,7 @@ namespace Parsek.Tests
                 new NearbySpawnCandidate { vesselName = "Moves", endUT = 250 },
             };
             var result = SelectiveSpawnUI.FindNextSpawnCandidate(
-                candidates, 100, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxRelativeSpeed);
+                candidates, 100, ParsekFlight.SpawnWarpRadius, ParsekFlight.MaxRelativeSpeed);
             Assert.NotNull(result);
             Assert.Equal("Moves", result.Value.vesselName);
         }

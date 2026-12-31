@@ -63,17 +63,7 @@ Source/Parsek/UI/ParsekUI.cs
 # ParsekUI.ApplyPendingUiComplexityModeIfAny first thing, ahead of their
 # early-outs, so the latch runs before OnGUI. They name the apply method only;
 # neither reads the mode to decide any recording or playback behavior.
-# ParsekFlight also CONSUMES the mode, through ParsekUI.IsSpawnControlReachable,
-# to decide whether its proximity screen message names a window Basic has hidden
-# the launcher for (design 9.1). That accessor is itself one of the scanned
-# patterns, precisely so this consumption is a real hit that has to be
-# allowlisted rather than an invisible back door: it changes the message WORDING
-# only, never whether the message fires, what is detected, or what spawning
-# does.
 Source/Parsek/Controllers/ParsekFlight.cs
-# The proximity message moved verbatim with the spawning members into the flight
-# spawn host (ARCH-PARSEKFLIGHT-CHANGE-HUB PF5); same consumption as above.
-Source/Parsek/Controllers/ParsekFlightSpawnHost.cs
 Source/Parsek/Controllers/ParsekKSC.cs
 
 # --- Settings layer ---

@@ -231,7 +231,7 @@ namespace Parsek.Tests
 
             string result = SelectiveSpawnUI.FormatNextSpawnTooltip(cand, 100);
 
-            Assert.Equal("Warps to when Station is due to spawn here, in 1m 40s.", result);
+            Assert.Equal("Warps to when Station becomes real, in 1m 40s.", result);
         }
 
         [Fact]
@@ -257,7 +257,7 @@ namespace Parsek.Tests
         public void FormatNextSpawnTooltip_NullCandidate()
         {
             string result = SelectiveSpawnUI.FormatNextSpawnTooltip(null, 100);
-            Assert.Equal("No craft here can be warped to right now; hover its Warp button for why.", result);
+            Assert.Equal("No craft here can be warped to right now; its row says why.", result);
             Assert.True(result.Length <= TooltipEchoBox.BudgetChars(
                 SpawnControlUI.DefaultWindowWidth, TooltipEchoBox.SingleLine), result);
         }
@@ -307,85 +307,36 @@ namespace Parsek.Tests
         }
 
         // --- Proximity screen message ---
-        // The message must not tell the player to open Real Spawn Control when Basic UI mode
-        // has removed its launcher: a 10-second on-screen instruction to open a window with
-        // no button is a dead end. The observation itself is still worth showing, so only the
-        // call to action drops.
 
         [Fact]
-        public void FormatProximityNotification_Reachable_NamesTheWindow()
+        public void FormatProximityNotification_NamesTheWindow()
         {
             var cand = new NearbySpawnCandidate { vesselName = "Kerbal X" };
-
-            string result = SelectiveSpawnUI.FormatProximityNotification(cand, 100, true);
 
             Assert.Equal(
                 "Nearby craft: Kerbal X. Open the Real Spawn Control window to fast forward and interact.",
-                result);
+                SelectiveSpawnUI.FormatProximityNotification(cand, 100));
         }
 
-        [Fact]
-        public void FormatProximityNotification_Unreachable_DropsTheInstruction()
-        {
-            var cand = new NearbySpawnCandidate { vesselName = "Kerbal X" };
-
-            string result = SelectiveSpawnUI.FormatProximityNotification(cand, 100, false);
-
-            Assert.Equal("Nearby craft: Kerbal X.", result);
-            Assert.DoesNotContain("Spawn Control", result);
-        }
-
-        [Fact]
-        public void FormatProximityNotification_Departing_KeepsTheDepartureFactsInBothModes()
+        // Bugs: a same-body orbit change read "departs to maneuver", and a craft orbiting Kerbin that
+        // will land read "departs to Kerbin".
+        [Theory]
+        [InlineData((int)DepartureKind.OtherBody, "Mun", "for Mun")]
+        [InlineData((int)DepartureKind.NewOrbit, "Kerbin", "for a new orbit")]
+        [InlineData((int)DepartureKind.Landing, "Kerbin", "to land on Kerbin")]
+        public void FormatProximityNotification_Departing_SaysWhereTo(int kind, string body, string words)
         {
             var cand = new NearbySpawnCandidate
             {
                 vesselName = "Kerbal X",
                 willDepart = true,
                 departureUT = 220,
-                departureKind = DepartureKind.OtherBody,
-                destination = "Mun"
+                departureKind = (DepartureKind)kind,
+                destination = body
             };
 
-            string reachable = SelectiveSpawnUI.FormatProximityNotification(cand, 100, true);
-            string basicMode = SelectiveSpawnUI.FormatProximityNotification(cand, 100, false);
-
-            Assert.Equal("Nearby craft: Kerbal X (leaves orbit for Mun in 2m 0s). Open Real Spawn Control.",
-                reachable);
-            Assert.Equal("Nearby craft: Kerbal X (leaves orbit for Mun in 2m 0s).", basicMode);
-            Assert.DoesNotContain("Spawn Control", basicMode);
-        }
-
-        [Fact]
-        public void FormatProximityNotification_SameBodyOrbitChange_NeverPrintsTheRawWord()
-        {
-            // Bug: a same-body orbit change read "departs to maneuver", in both modes.
-            var cand = new NearbySpawnCandidate
-            {
-                vesselName = "Tug", willDepart = true, departureUT = 220,
-                departureKind = DepartureKind.NewOrbit, destination = "Kerbin"
-            };
-
-            string basicMode = SelectiveSpawnUI.FormatProximityNotification(cand, 100, false);
-
-            Assert.Equal("Nearby craft: Tug (leaves orbit for a new orbit in 2m 0s).", basicMode);
-            Assert.DoesNotContain("maneuver", basicMode);
-        }
-
-        [Fact]
-        public void FormatProximityNotification_Landing_DoesNotSayItDepartsToTheBodyItOrbits()
-        {
-            // Bug: a craft orbiting Kerbin that will land read "departs to Kerbin".
-            var cand = new NearbySpawnCandidate
-            {
-                vesselName = "Pod", willDepart = true, departureUT = 220,
-                departureKind = DepartureKind.Landing, destination = "Kerbin"
-            };
-
-            string msg = SelectiveSpawnUI.FormatProximityNotification(cand, 100, false);
-
-            Assert.Equal("Nearby craft: Pod (leaves orbit to land on Kerbin in 2m 0s).", msg);
-            Assert.DoesNotContain("to Kerbin", msg.Replace("land on Kerbin", ""));
+            Assert.Equal("Nearby craft: Kerbal X (leaves orbit " + words + " in 2m 0s). Open Real Spawn Control.",
+                SelectiveSpawnUI.FormatProximityNotification(cand, 100));
         }
 
         // --- Departure destination wording ---
@@ -405,18 +356,18 @@ namespace Parsek.Tests
             Assert.Equal(expected, SelectiveSpawnUI.FormatDepartureDestination((DepartureKind)kind, body));
         }
 
-        // --- List filter (S2: distance hides, speed greys) ---
+        // --- What the button and the list show (owner, 2026-12-31) ---
 
         [Theory]
-        [InlineData(100.0, 0.5, true)]     // inside both warp gates
-        [InlineData(250.0, 0.5, true)]     // exactly on the spawn radius
-        [InlineData(250.5, 0.5, false)]    // just past it: cannot spawn, not listed
-        [InlineData(470.0, 0.5, false)]    // the old "Too far" band is hidden
-        [InlineData(100.0, 8.1, true)]     // too fast: kept, greyed "Too fast"
-        [InlineData(100.0, 50.0, true)]    // up to the list speed bound
-        [InlineData(100.0, 50.1, false)]   // past it
+        [InlineData(40.0, 0.0, true)]      // V beside the station
+        [InlineData(150.0, 0.5, true)]     // too far to warp: listed, greyed
+        [InlineData(200.0, 0.5, true)]     // exactly on the list radius
+        [InlineData(200.5, 0.5, false)]
+        [InlineData(100.0, 8.1, true)]     // too fast to warp: listed, greyed
+        [InlineData(100.0, 20.0, true)]    // up to the list speed bound
+        [InlineData(100.0, 20.1, false)]   // flying past
         [InlineData(100.0, double.PositiveInfinity, false)]
-        public void IsListedCandidate_HidesByDistance_KeepsTooFast(
+        public void IsListedCandidate_Within200MetresAnd20MetresPerSecond(
             double distance, double speed, bool listed)
         {
             Assert.Equal(listed, SelectiveSpawnUI.IsListedCandidate(
@@ -424,14 +375,21 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void IsListedCandidate_UsesTheSpawnRadiusAsTheListBound()
+        public void TheOwnersLimits()
         {
-            // The documented spawn radius (250 m) is the list bound: a ghost the warp gate
-            // refuses by distance is never listed, whatever its speed.
-            Assert.Equal(250.0, ParsekFlight.NearbySpawnRadius);
-            Assert.False(SelectiveSpawnUI.IsListedCandidate(
-                ParsekFlight.NearbySpawnRadius + 0.01, 0.0,
-                ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxListRelativeSpeed));
+            Assert.Equal(200.0, ParsekFlight.NearbySpawnRadius);
+            Assert.Equal(20.0, ParsekFlight.MaxListRelativeSpeed);
+            Assert.Equal(100.0, ParsekFlight.SpawnWarpRadius);
+            Assert.Equal(1.0, ParsekFlight.MaxRelativeSpeed);
+        }
+
+        [Fact]
+        public void NeverReal_HasNoWarpMoment_AndIsNeverTheNextSpawn()
+        {
+            var never = new NearbySpawnCandidate { vesselName = "Tanker", endUT = 200, neverReal = NeverRealReason.Recovered };
+            Assert.Equal(double.PositiveInfinity, SelectiveSpawnUI.EffectiveWarpUT(never));
+            Assert.Null(SelectiveSpawnUI.FindNextSpawnCandidate(
+                new List<NearbySpawnCandidate> { never }, 100, Radius, MaxRelSpeed));
         }
 
         [Fact]

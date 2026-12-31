@@ -290,9 +290,9 @@ namespace Parsek.Tests
         [Fact]
         public void ProximityWarpGates_DistanceOrSpeedOutside()
         {
-            var inside = new NearbySpawnCandidate { distance = ParsekFlight.NearbySpawnRadius, relativeSpeed = ParsekFlight.MaxRelativeSpeed };
+            var inside = new NearbySpawnCandidate { distance = ParsekFlight.SpawnWarpRadius, relativeSpeed = ParsekFlight.MaxRelativeSpeed };
             Assert.False(ParsekFlightSpawnHost.IsOutsideProximityWarpGates(inside));
-            var far = inside; far.distance = ParsekFlight.NearbySpawnRadius + 1;
+            var far = inside; far.distance = ParsekFlight.SpawnWarpRadius + 1;
             Assert.True(ParsekFlightSpawnHost.IsOutsideProximityWarpGates(far));
             var fast = inside; fast.relativeSpeed = ParsekFlight.MaxRelativeSpeed + 0.01;
             Assert.True(ParsekFlightSpawnHost.IsOutsideProximityWarpGates(fast));

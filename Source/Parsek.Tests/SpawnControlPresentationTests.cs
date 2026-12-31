@@ -12,8 +12,8 @@ namespace Parsek.Tests
     [Collection("Sequential")]
     public class SpawnControlPresentationTests : System.IDisposable
     {
-        private const double Radius = 250.0;
-        private const double MaxRelSpeed = 2.0;
+        private const double Radius = 100.0;
+        private const double MaxRelSpeed = 1.0;
 
         // A stand-in for KSPUtil.PrintDateCompact: the presentation only passes the UT through.
         private static readonly System.Func<double, string> Date = ut =>
@@ -33,12 +33,13 @@ namespace Parsek.Tests
             => SpawnControlPresentation.BuildRowPresentation(c, now, Radius, MaxRelSpeed, Date);
 
         [Fact]
-        public void RealSpawnControl_SpeedTrackingReachesPastTheSpawnRadius()
+        public void RealSpawnControl_SpeedTrackingReachesPastTheListRadius()
         {
             // The scan samples speed out past the spawn radius so a ghost that closes inside
             // it is listed with its speed already measured; the list keeps too-fast ghosts up
             // to a looser speed bound than the warp gate.
             Assert.True(ParsekFlight.NearbySpawnTrackRadius >= ParsekFlight.NearbySpawnRadius);
+            Assert.True(ParsekFlight.NearbySpawnRadius >= ParsekFlight.SpawnWarpRadius);
             Assert.True(ParsekFlight.MaxListRelativeSpeed >= ParsekFlight.MaxRelativeSpeed);
         }
 
@@ -153,10 +154,10 @@ namespace Parsek.Tests
 
             Assert.Equal(SpawnCandidateStatus.Ready, row.Status);
             Assert.Equal("Ready", row.StatusText);
-            Assert.Equal("Close and slow enough to spawn; it is due to spawn here on D500", row.StatusHover);
+            Assert.Equal("Close and slow enough to warp; it becomes real on D500", row.StatusHover);
             Assert.Equal("Warp", row.WarpButtonLabel);
             Assert.True(row.WarpButtonEnabled);
-            Assert.Equal("Warps to D500, when Station is due to spawn here.", row.WarpButtonHover);
+            Assert.Equal("Warps to D500, when Station becomes real.", row.WarpButtonHover);
             Assert.Equal(string.Empty, row.WarpButtonDisabledReason);
             Assert.True(row.ConditionsMet);
             Assert.False(row.UsesDepartureWarp);
@@ -276,7 +277,7 @@ namespace Parsek.Tests
             Assert.Equal("Too fast", row.StatusText);
             Assert.False(row.WarpButtonEnabled);
             Assert.False(row.ConditionsMet);
-            Assert.Equal("Spawns only below 2 m/s relative speed; it is passing at 8.1 m/s",
+            Assert.Equal("Warp needs less than 1 m/s relative speed; it is passing at 8.1 m/s",
                 row.WarpButtonDisabledReason);
             Assert.Equal(row.StatusHover, row.WarpButtonDisabledReason);
         }
@@ -304,23 +305,67 @@ namespace Parsek.Tests
             Assert.Equal(SpawnCandidateStatus.TooFast, row.Status);
             Assert.False(row.ConditionsMet);
             Assert.False(row.WarpButtonEnabled);
-            Assert.Equal("Spawns only below 2 m/s relative speed; its speed is not measured yet",
+            Assert.Equal("Warp needs less than 1 m/s relative speed; its speed is not measured yet",
                 row.StatusHover);
         }
 
         [Fact]
-        public void TooFar_IsTheBuildersAnswerForAnUnlistedRow()
+        public void TooFar_IsListedGreyed_WithTheDistanceStillMissing()
         {
-            // The list never holds such a row (SelectiveSpawnUI.IsListedCandidate); the
-            // builder stays total so a stale scan cannot crash or light a button.
             var row = Row(new NearbySpawnCandidate
             {
-                endUT = 500, distance = 470, relativeSpeed = 0.5
+                endUT = 500, distance = 150, relativeSpeed = 0.5
             });
 
             Assert.Equal(SpawnCandidateStatus.TooFar, row.Status);
             Assert.False(row.WarpButtonEnabled);
-            Assert.Equal("Spawns only within 250 m; it is 470 m away", row.WarpButtonDisabledReason);
+            Assert.Equal("Warp needs you within 100 m; it is 150 m away", row.WarpButtonDisabledReason);
+        }
+
+        // catches: "needs within 100 m; it is 100 m away" and the same for the speed.
+        [Fact]
+        public void JustOutsideAGate_NeverReadsAsTheLimitItself()
+        {
+            Assert.Equal("Warp needs you within 100 m; it is 101 m away",
+                Row(new NearbySpawnCandidate { endUT = 500, distance = 100.3, relativeSpeed = 0.5 }).WarpButtonDisabledReason);
+            Assert.Equal("Warp needs less than 1 m/s relative speed; it is passing at 1.04 m/s",
+                Row(new NearbySpawnCandidate { endUT = 500, distance = 40, relativeSpeed = 1.04 }).WarpButtonDisabledReason);
+        }
+
+        [Fact]
+        public void Conditions_AreWrittenOut()
+        {
+            Assert.Equal("To warp to a craft's spawn, come within 100 m of it and slow to under 1 m/s relative to it.",
+                SpawnControlPresentation.ConditionsText(ParsekFlight.SpawnWarpRadius, ParsekFlight.MaxRelativeSpeed));
+        }
+
+        // catches: a ship that never becomes real offering a Warp, or reading Too far first and sending
+        // the player closer for nothing.
+        [Fact]
+        public void Never_WhateverTheDistance_SaysWhy_WithNoTimes()
+        {
+            var row = Row(new NearbySpawnCandidate
+            {
+                vesselName = "Tanker", endUT = 500, distance = 190, relativeSpeed = 9, neverReal = NeverRealReason.Recovered
+            });
+            Assert.Equal(SpawnCandidateStatus.Never, row.Status);
+            Assert.Equal("Never", row.StatusText);
+            Assert.False(row.WarpButtonEnabled);
+            Assert.Equal("It is recovered later, so it never becomes real", row.WarpButtonDisabledReason);
+            Assert.Equal("-", row.DateText);
+        }
+
+        [Fact]
+        public void Never_SortsAfterEveryOtherRow_ByTimeAndByStatus()
+        {
+            var list = new List<NearbySpawnCandidate>
+            {
+                new NearbySpawnCandidate { vesselName = "never", endUT = 50, distance = 10, neverReal = NeverRealReason.Replay },
+                new NearbySpawnCandidate { vesselName = "far", endUT = 900, distance = 150 },
+                new NearbySpawnCandidate { vesselName = "ready", endUT = 500, distance = 10 },
+            };
+            Assert.Equal("never", Sort(list, SpawnControlSortColumn.SpawnTime, true)[2].vesselName);
+            Assert.Equal("never", Sort(list, SpawnControlSortColumn.Status, true)[2].vesselName);
         }
 
         [Fact]
@@ -334,6 +379,7 @@ namespace Parsek.Tests
                 { SpawnCandidateStatus.Passed, "Passed" },
                 { SpawnCandidateStatus.TooFast, "Too fast" },
                 { SpawnCandidateStatus.TooFar, "Too far" },
+                { SpawnCandidateStatus.Never, "Never" },
             };
             foreach (SpawnCandidateStatus st in System.Enum.GetValues(typeof(SpawnCandidateStatus)))
                 Assert.Equal(expected[st], SpawnControlPresentation.StatusText(st));
@@ -559,8 +605,8 @@ namespace Parsek.Tests
         {
             float one = SpawnControlPresentation.FirstOpenHeight(1);
             float two = SpawnControlPresentation.FirstOpenHeight(2);
-            Assert.Equal(191f, one);
-            Assert.Equal(33f, two - one);
+            Assert.Equal(241f, one);
+            Assert.Equal(57f, two - one);
             Assert.Equal(one, SpawnControlPresentation.FirstOpenHeight(0));
             Assert.True(one >= SpawnControlUI.MinWindowHeight);
             Assert.Equal(400f, SpawnControlPresentation.FirstOpenHeight(50));

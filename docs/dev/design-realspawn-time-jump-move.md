@@ -8,16 +8,21 @@ Real Spawn Control Warp in orbit. Owner rulings: interview of 2026-10-25, thread
 jump to move the player". Source analysis (code trace, numbers, alternatives):
 `time-jump-move-player-2026-10-25.md` in the project files.*
 
+*Changed 2026-12-31 (owner; flight recorder design 14.6, todo WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION):
+the button appears within 200 m of any ghost at up to 20 m/s, a `Warp` needs 100 m and 1 m/s (was
+250 m and 2 m/s for both), the group is what is within 200 m and 1 m/s, and a ship that later flights
+still use can be warped to: the reference is then a path over several recordings (Section 4.1a).*
+
 ---
 
 ## 1. Introduction
 
-The Real Spawn Control window lists the ghosts within 250 m and 2 m/s of the player's vessel.
-Each row's `Warp` skips the clock: a `Ready` row to the moment its ghost becomes a real vessel,
+The Real Spawn Control window lists the ghosts within 200 m of the player's vessel. With the player
+under 100 m and 1 m/s from one, its row's `Warp` skips the clock: a `Ready` row to the moment its ghost becomes a real vessel,
 a `Leaves` row to just before its ghost burns away from the orbit.
 
-Today the skip freezes the player's bubble in place while the clock jumps (design rule 13,
-Section 14.5 of the flight recorder design). Ghosts are not frozen: they keep playing their
+Before this design the skip froze the player's bubble in place while the clock jumped (rule 13 of
+the flight recorder design as it was then). Ghosts were not frozen: they kept playing their
 recordings. So:
 
 - A `Leaves` Warp in orbit always loses its ghost. After a 10 minute skip in low Kerbin orbit
@@ -84,8 +89,9 @@ These replace rule 13 of the flight recorder design (Section 2.3) and Section 14
 
 - **A**: the player's active vessel.
 - **Reference ghost**: the ghost of the row whose `Warp` was pressed (for `Warp to Next Spawn`,
-  the row it picks).
-- **T0 / T1**: the click UT / the jump target UT. `Ready`: the recording's end. `Leaves`: the
+  the row it picks). The recording it is drawn from need not be the one that spawns (4.1a).
+- **T0 / T1**: the click UT / the jump target UT. `Ready`: the end of the recording at which the
+  ship becomes real. `Leaves`: the
   departure minus the 15 s jump lead (unchanged).
 - **Group**: the real vessels that move with A (Section 4.2).
 - **Local frame**: the reference ghost's local directions (up, along-track, sideways), turning
@@ -118,10 +124,25 @@ These replace rule 13 of the flight recorder design (Section 2.3) and Section 14
 9. A `Ready` reference then spawns on its recorded end state through the ordinary spawn path;
    other crossed ghosts spawn as in Section 4.5.
 
+### 4.1a A ship that later flights still use (2026-12-31)
+
+A station with later flights is a ghost until the last of them ends. Beside the player it is drawn from
+an earlier flight, or it waits on a kept orbit for its next one, while the flight that puts it into
+the world comes much later. `PlacementReferencePath` gives its orbit at any moment on the way:
+
+1. while the drawn ghost waits, the orbit it is kept on;
+2. else the recording that covers the moment, and past that recording's end its end orbit;
+3. at the click only, when neither gives an orbit, the place and speed measured on the drawn ghost.
+
+T1 still comes from the spawner's own resolver for the recording that spawns, so "spawns beside you"
+holds. The gates below read this path too. What happens to the ship between T0 and T1 (dockings, a tug
+that moves it) is all in the past at T1: the player arrives beside the ship as it is then, at the
+offset the click measured.
+
 ### 4.2 Which vessels move (ruling Q2)
 
-Only loaded orbital vessels that are close to A and on nearly the same orbit: within the
-window's gates, 250 m and 2 m/s of A, measured from orbit states (not from transform
+Only loaded orbital vessels that are close to A and on nearly the same orbit: within 200 m
+(the button's distance) and 1 m/s (the Warp's speed) of A, measured from orbit states (not from transform
 differences, which pick up the planet's rotation). Vessels docked to A are part of A. A
 kerbal on EVA 50 m away moves; a station 2 km away does not. Loaded vessels outside the group
 follow their own orbits through the jump; landed and splashed vessels stay with the body.
@@ -130,13 +151,14 @@ follow their own orbits through the jump; landed and splashed vessels stay with 
 
 Evaluated on the window's 1.5 s scan for each row, and again at the click.
 
-| Gate | Fails when | Hover text (existing hover, appended) |
+| Gate | Fails when | Reason (under the row, and on the greyed button's hover) |
 |---|---|---|
-| Space | A, a group vessel, or the reference at T0 or T1 is inside an atmosphere | `Can't warp here: inside the atmosphere.` |
-| Same body | the reference's recording changes body between T0 and T1 | `Can't warp: {name} changes orbit body first.` |
-| Coasting (ruling Q6) | the reference's own burns between T0 and T1 add up to more than 2 m/s, measured as the change of its orbit (size, shape, plane), not as a position difference at T1, which along-track drift would inflate | `Can't warp: {name} burns before it spawns here.` |
-| Destination | a group vessel's new spot overlaps a real vessel outside the group at T1 (B itself is handled by 4.4) | `Can't warp: the spot beside {name} is taken then.` |
-| Orbit | the reference has no orbit to follow at T0 or T1 | `Can't warp: {name} is not on an orbit you can follow` |
+| Space | A, a group vessel, or the reference at T0 or T1 is inside an atmosphere | `Can't warp here: inside the atmosphere` |
+| Same body | the reference changes body between T0 and T1 | `Can't warp: {name} changes orbit body first` |
+| Lands (2026-12-31) | the player is in orbit and the reference stands on the ground when it becomes real | `Can't warp: {name} lands before it becomes real` |
+| Coasting (ruling Q6) | the reference's own burns between T0 and T1 add up to more than 2 m/s, measured as the change of its orbit (size, shape, plane), not as a position difference at T1, which along-track drift would inflate | `Can't warp: {name} burns before it spawns here` |
+| Destination | a group vessel's new spot overlaps a real vessel outside the group at T1 (B itself is handled by 4.4) | `Can't warp: the spot beside {name} is taken then` |
+| Orbit | the reference has no orbit to follow at T0 or T1, by any source of 4.1a | `Can't warp: {name} is not on an orbit you can follow` |
 
 A `Leaves` reference always passes the coasting gate: T1 lies on the one orbit it coasts until
 its departure. `Warp to Next Spawn` skips refused rows. Wording goes through
@@ -179,7 +201,7 @@ the one call).
 
 ### 4.7 What does not change
 
-The jump target times, the 15 s `Leaves` lead, the row statuses and gates, surface jumps, the
+The jump target times, the 15 s `Leaves` lead, surface jumps, the
 ledger recalculation, converter handling, the spawn path and its collision check, and the
 automation-only `TimeJump` seam verb (keeps today's freeze; it has no reference ghost).
 
@@ -199,7 +221,7 @@ after spawn within 1 m of the T0 separation; relative velocity within 0.01 m/s.
 VERIFY: ghost-to-A distance after the jump within 1 m of the T0 distance (today about
 1,100 km, the negative control); no spawn.
 
-**(c) Group with a station.** Station D 200 m from A, EVA kerbal 30 m from A, debris 1.5 km
+**(c) Group with a station.** Station D 150 m from A, EVA kerbal 30 m from A, debris 1.5 km
 away. D and the kerbal move with A; the debris follows its own orbit.
 VERIFY: D-A and kerbal-A offsets unchanged to 1 m; the debris at its natural T1 position.
 
@@ -216,6 +238,11 @@ VERIFY: the pure gate passes the first and refuses the second (unit tests).
 **(f) Two Ready ghosts.** B1 ends in 5 min, B2 in 20 min; Warp on B2. A placed by B2; B1
 spawns on its own recorded state, near B2 by its recorded drift.
 VERIFY: B1's saved orbit equals its recorded terminal orbit at its spawn UT.
+
+**(f2) A station that later flights use.** S is drawn from flight 1; flight 2 docks to it on day 80 and
+ends there. A 40 m from S on day 57: the row reads `Ready` with a countdown of 23 days, and Warp goes
+to flight 2's end.
+VERIFY: A 40 m from S (with flight 2's ship docked) after the jump; S is real, once (lane `RSC-5`).
 
 **(g) Replay after docking.** Warp to B, dock, commit, rewind before T0, replay. A's ghost docks
 with B's ghost where B's recording ends.
@@ -239,7 +266,7 @@ retries B on its recorded spot, not 1,000 km away.
 | Ledger never reduced | No ledger rows are written; the recalculation at T1 is today's. No change of body and no atmosphere (gates), so no flyby, SOI or altitude milestone can be earned by the move. |
 | No paradox | Forward only. Every spawned vessel is on its own record, so later flights that meet it agree on replay. One residual: a group member that a committed future flight meets (a real station the player parked beside) is moved by the cancelled drift, so it sits up to that drift away from where the future flight's ghost meets it. Today's freeze displaces it by the whole skip's orbit instead. |
 | Append-only | No committed data changes. |
-| Exploit bound | The move cancels drift between orbits inside the 250 m / 2 m/s gate, plus at most 2 m/s of the reference's own burns. The free phasing of today's freeze is gone. |
+| Exploit bound | The move cancels drift between orbits inside the 100 m / 1 m/s gate, plus at most 2 m/s of the reference's own burns. The free phasing of today's freeze is gone. |
 
 ---
 

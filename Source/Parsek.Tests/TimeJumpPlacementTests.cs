@@ -161,10 +161,10 @@ namespace Parsek.Tests
         // ---------------- group ----------------
 
         [Theory]
-        [InlineData(249.0, 1.9, false, false, true, true)]
-        [InlineData(250.0, 2.0, false, false, true, true)]
-        [InlineData(251.0, 1.9, false, false, true, false)]
-        [InlineData(249.0, 2.1, false, false, true, false)]
+        [InlineData(199.0, 0.9, false, false, true, true)]
+        [InlineData(200.0, 1.0, false, false, true, true)]
+        [InlineData(201.0, 0.9, false, false, true, false)]
+        [InlineData(199.0, 1.1, false, false, true, false)]
         [InlineData(20.0, 0.1, true, false, true, false)]   // landed never joins
         [InlineData(20.0, 0.1, false, true, true, false)]   // ghost map vessel never joins
         [InlineData(20.0, 0.1, false, false, false, false)] // other body

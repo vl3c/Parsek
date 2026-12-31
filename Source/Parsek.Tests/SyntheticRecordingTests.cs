@@ -8392,11 +8392,11 @@ namespace Parsek.Tests
 
         internal const string SpawnControlTargetVesselName = "Spawn Control Target";
         internal const string SpawnControlTargetRecordingId = "rsc-target-0001";
-        // ~75 m north and ~105 m east of the Launch Pad (-0.0972078, -74.5576834): inside
-        // Real Spawn Control's 250 m warp radius from a vessel on the pad, outside the 50 m
+        // ~52 m north and ~72 m east of the Launch Pad (-0.0972078, -74.5576834), 89 m in all: inside
+        // Real Spawn Control's 100 m Warp limit from a vessel on the pad, outside the 50 m
         // KSC pad exclusion circle, and clear of the part-showcase lines.
-        internal const double SpawnControlTargetLat = -0.0900;
-        internal const double SpawnControlTargetLon = -74.5477;
+        internal const double SpawnControlTargetLat = -0.0922;
+        internal const double SpawnControlTargetLon = -74.5508;
         internal const double SpawnControlTargetAlt = 70.0;
         internal const double SpawnControlTargetStartOffsetSeconds = 1.0;
         internal const double SpawnControlTargetDurationSeconds = 600.0;
@@ -8408,7 +8408,7 @@ namespace Parsek.Tests
         /// save's UT: it starts <see cref="SpawnControlTargetStartOffsetSeconds"/> after the
         /// save's clock and ends <see cref="SpawnControlTargetDurationSeconds"/> later, so its
         /// ghost is active, sits still (relative speed ~0) inside Real Spawn Control's
-        /// 250 m / 2 m/s warp gates from a vessel on the Launch Pad, and has a future EndUT -
+        /// 100 m / 1 m/s warp gates from a vessel on the Launch Pad, and has a future EndUT -
         /// the shape <c>ParsekFlight.CollectNearbySpawnCandidates</c> admits with the row's
         /// "Warp to Spawn" button ENABLED. Not a loop, not debris, Landed terminal with a
         /// vessel snapshot, so the warp ends in a real spawn. Consumer:
@@ -8425,15 +8425,15 @@ namespace Parsek.Tests
         internal const double SpawnControlLoopTrimSeconds = 15.0;
         internal const string SpawnControlOverlapVesselName = "Spawn Control Overlap";
         internal const string SpawnControlOverlapRecordingId = "rsc-loop-0002";
-        internal const double SpawnControlOverlapLat = -0.0871;
+        internal const double SpawnControlOverlapLat = -0.1022;
 
         /// <summary>
         /// The same probe with the Recordings-tab Loop on and trimmed: a
         /// <see cref="SpawnControlLoopDurationSeconds"/> flight whose first
         /// <see cref="SpawnControlLoopTrimSeconds"/> repeat every
         /// <see cref="SpawnControlLoopPeriodSeconds"/>. Its second copy flies while the recording's
-        /// own end is still ahead and no first run is out, so Real Spawn Control must not list it.
-        /// Consumer: <c>RSC-4-loop-replay-not-listed</c> (the <c>spawn-control-loop</c> preset). The
+        /// own end is still ahead and no first run is out, so Real Spawn Control must list it as a replay
+        /// that never becomes real. Consumer: <c>RSC-4-loop-replay-not-listed</c> (the <c>spawn-control-loop</c> preset). The
         /// surface phase is what <c>Recording.IsLoopableRecording</c> admits.
         /// </summary>
         internal static RecordingBuilder SpawnControlLoopRecording(double baseUT)
@@ -8444,7 +8444,7 @@ namespace Parsek.Tests
                 .WithLoopEndUT(baseUT + SpawnControlTargetStartOffsetSeconds + SpawnControlLoopTrimSeconds);
 
         /// <summary>
-        /// Its untrimmed neighbour, ~30 m north: the whole flight relaunched every
+        /// Its untrimmed neighbour, as far from the pad on its south side (~105 m from it): the whole flight relaunched every
         /// <see cref="SpawnControlLoopPeriodSeconds"/>, so the first run is still out when the
         /// second and third copies launch, and Real Spawn Control must keep its row.
         /// </summary>
@@ -8492,14 +8492,16 @@ namespace Parsek.Tests
             return b;
         }
 
-        [Fact]
-        public void SpawnControlTarget_SitsInsideTheWarpRadiusAndOutsideThePadExclusion()
+        [Theory]
+        [InlineData(SpawnControlTargetLat)]
+        [InlineData(SpawnControlOverlapLat)]
+        public void SpawnControlTarget_SitsInsideTheWarpRadiusAndOutsideThePadExclusion(double lat)
         {
             double dist = SpawnCollisionDetector.SurfaceDistance(
                 LaunchPadLat, LaunchPadLon,
-                SpawnControlTargetLat, SpawnControlTargetLon, 600000.0);
-            Assert.InRange(dist, SpawnCollisionDetector.DefaultKscExclusionRadiusMeters + 50.0,
-                ParsekFlight.NearbySpawnRadius - 50.0);
+                lat, SpawnControlTargetLon, 600000.0);
+            Assert.InRange(dist, SpawnCollisionDetector.DefaultKscExclusionRadiusMeters + 30.0,
+                ParsekFlight.SpawnWarpRadius - 8.0);
         }
 
         [Fact]
@@ -9483,14 +9485,17 @@ namespace Parsek.Tests
         internal const string KscOrdinaryLoopRecordingId = "ksc-missing-part-loop-b";
         internal const double KscMissingPartLoopDurationSeconds = 8.0;
         internal const double KscMissingPartLoopPeriodSeconds = 10.0;
+        internal const double KscMissingPartLoopLat = -0.0900;
+        internal const double KscOrdinaryLoopLat = -0.0871;
+        internal const double KscMissingPartLoopLon = -74.5477;
 
         internal static RecordingBuilder KscMissingPartLoopRecording(double baseUT)
             => KscLoopedProbe(baseUT, KscMissingPartLoopRecordingId, KscMissingPartLoopVesselName,
-                SpawnControlTargetLat, ship => ship.AddPart(SpawnMissingPartPartName));
+                KscMissingPartLoopLat, ship => ship.AddPart(SpawnMissingPartPartName));
 
         internal static RecordingBuilder KscOrdinaryLoopRecording(double baseUT)
             => KscLoopedProbe(baseUT, KscOrdinaryLoopRecordingId, KscOrdinaryLoopVesselName,
-                SpawnControlOverlapLat, null);
+                KscOrdinaryLoopLat, null);
 
         private static RecordingBuilder KscLoopedProbe(
             double baseUT, string id, string vesselName, double lat, Action<VesselSnapshotBuilder> onlyParts)
@@ -9506,7 +9511,7 @@ namespace Parsek.Tests
                 .WithRecordingGroup("Synthetic");
             for (int i = 0; i <= 8; i++)
                 b.AddPoint(t0 + i * (KscMissingPartLoopDurationSeconds / 8), lat,
-                    SpawnControlTargetLon, SpawnControlTargetAlt);
+                    KscMissingPartLoopLon, SpawnControlTargetAlt);
             b.AddTrackSection(
                 SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute,
                 TrackSectionSource.Active, t0, tEnd, sampleRateHz: 1.0f);
@@ -9519,7 +9524,7 @@ namespace Parsek.Tests
             onlyParts?.Invoke(ship);
             b.WithGhostVisualSnapshot(ship
                 .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
-                .AsLanded(lat, SpawnControlTargetLon, SpawnControlTargetAlt));
+                .AsLanded(lat, KscMissingPartLoopLon, SpawnControlTargetAlt));
             return b;
         }
 
@@ -12647,7 +12652,7 @@ namespace Parsek.Tests
         // Control candidate. Same production shape as background-claim (a PARENTLESS
         // background recording carrying a ghosting-trigger part event, claimed by
         // GhostChainWalker.ScanBackgroundEventClaims), but the claimed lander is LANDED next to
-        // the pad vessel (spawn-control-target's spot, ~130 m) and in progress at the save's
+        // the pad vessel (spawn-control-target's spot, ~90 m) and in progress at the save's
         // UT, so the lane can RealSpawn it, switch to it and Recover it through stock. The
         // claimed vessel is absent from the save, exactly as in the save CI-5 produces after
         // its ghoster despawned the real probe. The root ends SubOrbital (not Destroyed) so a
@@ -12780,8 +12785,8 @@ namespace Parsek.Tests
             double dist = SpawnCollisionDetector.SurfaceDistance(
                 LaunchPadLat, LaunchPadLon,
                 SpawnControlTargetLat, SpawnControlTargetLon, 600000.0);
-            Assert.InRange(dist, SpawnCollisionDetector.DefaultKscExclusionRadiusMeters + 50.0,
-                ParsekFlight.NearbySpawnRadius - 50.0);
+            Assert.InRange(dist, SpawnCollisionDetector.DefaultKscExclusionRadiusMeters + 30.0,
+                ParsekFlight.SpawnWarpRadius - 8.0);
         }
 
         [Fact]
@@ -13472,7 +13477,7 @@ namespace Parsek.Tests
         // PARENTLESS background recording carrying a ghosting-trigger part event, claimed by
         // GhostChainWalker.ScanBackgroundEventClaims), but the claimed vessel is a small
         // docking target absent from the save (its own derived pid and launch guid), on the
-        // focused Kerbal X's OWN orbit a little ahead of it, so its ghost sits ~140 m from the
+        // focused Kerbal X's OWN orbit a little ahead of it, so its ghost sits ~90 m from the
         // active vessel at zero relative speed and the lane can RealSpawn it and dock to it.
         // The root ends Destroyed 20 s before the save (CI-5's carrier): it plays nothing and
         // claims nothing.
@@ -13496,11 +13501,11 @@ namespace Parsek.Tests
         internal const string ChainTipDockTipRecordingId = "ctd-tip-rec";
 
         /// <summary>
-        /// Mean-anomaly lead (radians) of the target's orbit over the Kerbal X's: about 140 m
-        /// along track at this radius. Inside Real Spawn Control's 250 m button radius with a
+        /// Mean-anomaly lead (radians) of the target's orbit over the Kerbal X's: about 90 m
+        /// along track at this radius. Inside Real Spawn Control's 100 m Warp limit with a
         /// margin, and well clear of the 16 m Kerbal X Probe.
         /// </summary>
-        internal const double ChainTipDockMnaLead = 2.0e-4;
+        internal const double ChainTipDockMnaLead = 1.27e-4;
 
         /// <summary>
         /// Seconds of orbit tail after the save UT; the chain's spawn UT is the tip's EndUT.
@@ -13712,14 +13717,14 @@ namespace Parsek.Tests
         public void ChainTipDock_TargetGhostSitsInsideTheSpawnButtonRadius()
         {
             // Along-track distance of the lead at the save's radius: r = a(1 - e cos E) and
-            // dtheta = dM (a/r)^2 sqrt(1 - e^2). Must sit inside Real Spawn Control's button
-            // radius with a margin and clear of the 16 m neighbour.
+            // dtheta = dM (a/r)^2 sqrt(1 - e^2). Must sit inside Real Spawn Control's Warp
+            // limit with a margin and clear of the 16 m neighbour.
             double a = ChainTipDockKerbalXSma, e = ChainTipDockKerbalXEcc, m = ChainTipDockKerbalXMna;
             double ecc = m;
             for (int i = 0; i < 20; i++) ecc = m + e * Math.Sin(ecc);
             double r = a * (1.0 - e * Math.Cos(ecc));
             double along = r * ChainTipDockMnaLead * (a / r) * (a / r) * Math.Sqrt(1.0 - e * e);
-            Assert.InRange(along, 50.0, ParsekFlight.NearbySpawnRadius - 50.0);
+            Assert.InRange(along, 50.0, ParsekFlight.SpawnWarpRadius - 8.0);
         }
 
         /// <summary>
@@ -13748,6 +13753,145 @@ namespace Parsek.Tests
                         + ChainTipDockKerbalXPid.ToString(CultureInfo.InvariantCulture), content);
                     Assert.Contains("vesselName = " + ChainTipDockCarrierName, content);
                     Assert.Contains(ChainTipDockTipRecordingId, content);
+                });
+        }
+
+        // ---------------------------------------------------------------------------------
+        // chain-station preset (RSC-5-warp-to-a-station-later-flights-use, todo
+        // WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION): chain-tip-dock's target on the same host, used
+        // by TWO committed flights one after the other, as a station with a history is. Each tree
+        // has a Destroyed root ended before the save and a parentless background recording of the
+        // SAME vessel (one pid, one launch guid). The first covers the save's clock and ends 30 s
+        // later, so it is the ghost drawn beside the Kerbal X; the second starts 15 s after that
+        // and is the chain's tip. The drawn recording spawns nothing (an intermediate link), and
+        // Real Spawn Control must offer the tip.
+        // ---------------------------------------------------------------------------------
+
+        internal const string ChainStationName = "RSC Station";
+        internal const string ChainStationFirstRootRecordingId = "rsc5-carrier-a";
+        internal const string ChainStationSecondRootRecordingId = "rsc5-carrier-b";
+        internal const string ChainStationFirstRecordingId = "rsc5-station-first";
+        internal const string ChainStationTipRecordingId = "rsc5-station-tip";
+        internal const double ChainStationFirstEndSeconds = 30.0;
+        internal const double ChainStationTipStartSeconds = 45.0;
+        internal const double ChainStationTipEndSeconds = 90.0;
+
+        internal static uint ChainStationPid =>
+            ScenarioWriter.DeriveVesselPersistentId(ChainStationFirstRecordingId);
+        internal static string ChainStationGuid =>
+            ScenarioWriter.DeriveVesselLaunchGuid(ChainStationFirstRecordingId);
+
+        private static RecordingBuilder ChainStationCarrier(string recordingId, double baseUT)
+        {
+            var b = new RecordingBuilder("RSC Carrier").WithRecordingId(recordingId);
+            b.AddPoint(baseUT - 40.0, ChainTipDockKerbalXLat, ChainTipDockKerbalXLon, ChainTipDockKerbalXAlt);
+            b.AddPoint(baseUT - 20.0, ChainTipDockKerbalXLat, ChainTipDockKerbalXLon, ChainTipDockKerbalXAlt);
+            b.WithTerminalState((int)TerminalState.Destroyed);
+            b.WithVesselSnapshot(VesselSnapshotBuilder.ProbeShip("RSC Carrier", pid: 71000402));
+            return b;
+        }
+
+        private static RecordingBuilder ChainStationFlight(string recordingId, double startUT, double endUT)
+        {
+            double mna = ChainTipDockKerbalXMna + ChainTipDockMnaLead;
+            var b = new RecordingBuilder(ChainStationName)
+                .WithRecordingId(recordingId)
+                .WithVesselPersistentId(ChainStationPid)
+                .WithRecordedVesselGuid(ChainStationGuid);
+            b.AddPoint(startUT, ChainTipDockKerbalXLat, ChainTipDockKerbalXLon, ChainTipDockKerbalXAlt);
+            b.AddPartEvent(startUT + 2.0, ChainTipDockEnginePartPid, (int)PartEventType.EngineIgnited,
+                "liquidEngineMini.v2", value: 1f);
+            b.AddPartEvent(startUT + 4.0, ChainTipDockEnginePartPid, (int)PartEventType.EngineShutdown,
+                "liquidEngineMini.v2");
+            b.AddOrbitSegment(startUT, endUT,
+                inc: ChainTipDockKerbalXInc, ecc: ChainTipDockKerbalXEcc,
+                sma: ChainTipDockKerbalXSma, lan: ChainTipDockKerbalXLan,
+                argPe: ChainTipDockKerbalXLpe, mna: mna, epoch: SinglePointHoldSaveUT);
+            b.WithTerminalState((int)TerminalState.Orbiting);
+            b.WithTerminalOrbit("Kerbin", ChainTipDockKerbalXSma, ChainTipDockKerbalXEcc,
+                ChainTipDockKerbalXInc, ChainTipDockKerbalXLan, ChainTipDockKerbalXLpe,
+                mna, SinglePointHoldSaveUT);
+            ConfigNode Snapshot() => VesselSnapshotBuilder.FlatProbeLander(ChainStationName, ChainStationPid)
+                .WithType("Station")
+                .WithLaunchGuid(ChainStationGuid)
+                .WithSurfaceRelativeRotation(ChainTipDockTargetSurfaceRotation())
+                .AsOrbiting(ChainTipDockKerbalXSma, ChainTipDockKerbalXEcc,
+                    ChainTipDockKerbalXInc, lan: ChainTipDockKerbalXLan,
+                    argPe: ChainTipDockKerbalXLpe, mna: mna, epoch: SinglePointHoldSaveUT)
+                .Build();
+            b.WithGhostVisualSnapshot(Snapshot());
+            b.WithVesselSnapshot(Snapshot());
+            return b;
+        }
+
+        internal static RecordingBuilder[] ChainStationFirstTree(double baseUT) => new[]
+        {
+            ChainStationCarrier(ChainStationFirstRootRecordingId, baseUT),
+            ChainStationFlight(ChainStationFirstRecordingId, baseUT, baseUT + ChainStationFirstEndSeconds),
+        };
+
+        internal static RecordingBuilder[] ChainStationSecondTree(double baseUT) => new[]
+        {
+            ChainStationCarrier(ChainStationSecondRootRecordingId, baseUT),
+            ChainStationFlight(ChainStationTipRecordingId,
+                baseUT + ChainStationTipStartSeconds, baseUT + ChainStationTipEndSeconds),
+        };
+
+        [Fact]
+        public void ChainStation_TheDrawnFlightSpawnsNothingAndTheRowOffersTheTip()
+        {
+            double now = SinglePointHoldSaveUT + 7.0;
+            RecordingTree first = MaterializeBackgroundClaimTree(ChainStationFirstTree(SinglePointHoldSaveUT));
+            RecordingTree second = MaterializeBackgroundClaimTree(ChainStationSecondTree(SinglePointHoldSaveUT));
+            var trees = new List<RecordingTree> { first, second };
+            var chains = GhostChainWalker.ComputeAllGhostChains(trees, SinglePointHoldSaveUT);
+
+            GhostChain chain = Assert.Single(chains).Value;
+            Assert.Equal(ChainStationPid, chain.OriginalVesselPid);
+            Assert.Equal(2, chain.Links.Count);
+            Assert.Equal(ChainStationTipRecordingId, chain.TipRecordingId);
+            Assert.Equal(SinglePointHoldSaveUT + ChainStationTipEndSeconds, chain.SpawnUT, 6);
+            Assert.False(chain.IsTerminated);
+
+            Recording drawn = first.Recordings[ChainStationFirstRecordingId];
+            Assert.True(GhostChainWalker.IsIntermediateChainLink(chains, drawn));
+            NearbySpawnTarget target = NearbySpawnTargetResolver.Resolve(drawn,
+                rec => GhostChainWalker.FindIntermediateLinkChain(chains, rec),
+                id => second.Recordings.TryGetValue(id, out Recording r) ? r : null,
+                rec => rec.EndUT > now && GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(rec, false).needsSpawn,
+                (rec, c) => null,
+                rec => NeverRealReason.NothingLeft);
+            Assert.Equal(NeverRealReason.None, target.NeverReal);
+            Assert.Same(second.Recordings[ChainStationTipRecordingId], target.Recording);
+            Assert.Equal(1, target.Hops);
+        }
+
+        /// <summary>
+        /// Injects ONLY the two chain-station trees (the <c>chain-station</c> preset behind RSC-5), no
+        /// RewindPoint sidecar. The orbit is authored against <c>eva2-lko-crewed</c>'s focused Kerbal X,
+        /// so a target save at any other UT is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("chain-station-fixture")]
+        public void InjectChainStation()
+        {
+            InjectSingleSubjectPreset("chain-station-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - SinglePointHoldSaveUT) < 1e-3,
+                        "chain-station is authored against eva2-lko-crewed (UT="
+                        + SinglePointHoldSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                        + "); target save UT is "
+                        + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    writer.AddRecordingsAsTree(ChainStationFirstTree(baseUT));
+                    writer.AddRecordingsAsTree(ChainStationSecondTree(baseUT));
+                },
+                content =>
+                {
+                    Assert.Contains("persistentId = "
+                        + ChainTipDockKerbalXPid.ToString(CultureInfo.InvariantCulture), content);
+                    Assert.Contains(ChainStationFirstRecordingId, content);
+                    Assert.Contains(ChainStationTipRecordingId, content);
                 });
         }
 
@@ -14016,7 +14160,7 @@ namespace Parsek.Tests
             Assert.Equal(dep.departureUT - RecordingStore.RewindToLaunchLeadTimeSeconds, t1, 6);
             Assert.True(TrajectoryMath.FindOrbitSegment(rec.OrbitSegments, t1).HasValue);
 
-            // Same along-track lead as CI-9's target: inside the button radius, clear of the
+            // Same along-track lead as CI-9's target: inside the Warp limit, clear of the
             // 16 m Kerbal X Probe.
             OrbitSegment coast = LeavesDepartureCoast(SinglePointHoldSaveUT);
             OrbitSegment kerbalX = coast;
@@ -14025,7 +14169,7 @@ namespace Parsek.Tests
                 out Vector3d rGhost, out _));
             Assert.True(BallisticExtrapolator.TryPropagate(kerbalX, KerbinGravParameter, pressUT,
                 out Vector3d rKerbalX, out _));
-            Assert.InRange((rGhost - rKerbalX).magnitude, 50.0, ParsekFlight.NearbySpawnRadius - 50.0);
+            Assert.InRange((rGhost - rKerbalX).magnitude, 50.0, ParsekFlight.SpawnWarpRadius - 8.0);
         }
 
         /// <summary>

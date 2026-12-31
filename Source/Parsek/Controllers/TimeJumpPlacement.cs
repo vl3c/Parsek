@@ -18,6 +18,8 @@ namespace Parsek
         Atmosphere,
         /// <summary>The reference's body differs between T0 and T1, or from the player's.</summary>
         BodyChange,
+        /// <summary>The reference is landed or splashed when it becomes real.</summary>
+        Lands,
         /// <summary>The reference's own burns between T0 and T1 exceed the 2 m/s limit.</summary>
         Burns,
         /// <summary>The reference's local frame cannot be built (no orbit to follow).</summary>

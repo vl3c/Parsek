@@ -9,7 +9,7 @@ tier = "nightly"
 # THE HOST. CI-9's `eva2-lko-crewed` (focused Kerbal X pid 3620499050 at ~101.7 km, the
 # Kerbal X Probe pid 2614652043 ~16 m away at ~0.2 m/s, so itself a group member) plus the
 # `leaves-departure` preset: ONE committed single-recording tree whose probe rides the
-# Kerbal X's own orbit ~140 m ahead, burns 20 m/s prograde 300 s after load (UT 721.19)
+# Kerbal X's own orbit ~90 m ahead, burns 20 m/s prograde 300 s after load (UT 721.19)
 # and ends 900 s after load (UT 1321.19). Its row reads Leaves; the Warp jumps to 15 s
 # before the burn (UT 706.19) and must place the Kerbal X and the Probe at the same spot
 # beside the ghost they held at the press.
@@ -37,7 +37,7 @@ tier = "nightly"
 # on; (7) count windows are the derived minimum and get tightened after the first flight;
 # (8) tier by measured p50 after the first flights; (9) `flight_efficiency.py` after the
 # first green flight.
-description = "Real Spawn Control Leaves Warp in orbit: over eva2-lko-crewed plus the leaves-departure preset (a committed recording on the Kerbal X's orbit ~140 m ahead that burns away 300 s after load), start a recording, press the Leaves row's Warp, and require the group placement beside the ghost (Kerbal X and Probe), the recorder's time-jump re-capture, the distances kept through stock's unpack, and the ghost's departure burn seen from beside it."
+description = "Real Spawn Control Leaves Warp in orbit: over eva2-lko-crewed plus the leaves-departure preset (a committed recording on the Kerbal X's orbit ~90 m ahead that burns away 300 s after load), start a recording, press the Leaves row's Warp, and require the group placement beside the ghost (Kerbal X and Probe), the recorder's time-jump re-capture, the distances kept through stock's unpack, and the ghost's departure burn seen from beside it."
 instanceProfile = "stock-minimal"
 tags = ["RSC-2", "real-spawn-control", "time-jump", "ui-seam", "injected-recordings",
         "kerbin", "sandbox"]
@@ -54,7 +54,6 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
-  # Real Spawn Control's launcher is Advanced-only.
   { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
   # 1x to UT 428 (~6.8 s after the save UT 421.19): two proximity sightings 1.5 s apart.

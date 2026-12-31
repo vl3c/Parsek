@@ -17,7 +17,7 @@ id = "SPW-11-rsc-warp-orbital-held-target"
 # one-point recording `Single Point Holder` with an orbit tail, in progress at load (save UT
 # 421.19, EndUT 441.19), ending on the co-orbiting Kerbal X Probe in LKO, so its end spawn
 # is collision-blocked on the single-point branch (no walkback). The active vessel is the
-# orbiting Kerbal X, well inside Real Spawn Control's 250 m / 2 m/s gates.
+# orbiting Kerbal X, well inside Real Spawn Control's 100 m / 1 m/s gates.
 #
 # THE FLIGHT: LoadGame; Advanced complexity (the launcher is Advanced-only, RSC-1); a 1x
 # wait to UT 426 so the proximity scan's second sighting admits the row (RSC-1's settle);

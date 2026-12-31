@@ -67,6 +67,10 @@ tier = "operator"
 # Info line at every move naming both points, so a run whose captures look wrong is
 # readable back against "someone was using the mouse".
 #
+# SINCE 2026-12-31 the Real Spawn Control button is drawn only near a ghost and never greyed, so the
+# disabled-hover half has no host here: its find, hover and capture are gone, and the lane reads the
+# `Timeline` strip alone.
+#
 # WHY THIS FIXTURE. `fixtures/saves/b1-pad-craft` is the suite's plainest flyable host - a
 # Jumping Flea on the pad, two vessels, nothing recorded - which is what makes both
 # subjects clean: a recorder started on it produces a tree of exactly one recording whose
@@ -136,7 +140,7 @@ tier = "operator"
 # `CrewHatchController.OnDestroy` -> `DespawnUIs` -> `HideTooltip` ->
 # `DialogCanvasUtil.get_DialogCanvasRect`, thrown while the FLIGHT scene is being destroyed by
 # `FlushAndQuit`. Report-only, benign, and at shutdown.
-description = "GUI census wave 2, the flight main window through the recorder state machine: Idle, RECORDING and Ready (has recording) captures (the flight status block they were built to photograph was removed 2026-09-22, so they now show the launcher column), plus two attempts at the hover echoes - a tooltip strip and the disabled Real Spawn Control reason - resolved by control text and hovered with the real cursor, which lands without painting a hover."
+description = "GUI census wave 2, the flight main window through the recorder state machine: Idle, RECORDING and Ready (has recording) captures (the flight status block they were built to photograph was removed 2026-09-22, so they now show the launcher column), plus an attempt at the tooltip strip, its control resolved by text and hovered with the real cursor, which lands without painting a hover."
 instanceProfile = "stock-minimal"
 tags = ["gui-census", "screenshots", "ui", "recording", "GUI-7", "pending-operator"]
 
@@ -163,12 +167,11 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "b1-main-idle-advanced" }, expect = "OK" },
   { cmd = "DumpGuiTree", args = { label = "b1-main-idle-advanced" }, expect = "OK" },
 
-  # --- THE DISABLED-HOVER ECHO ---
-  # `Real Spawn Control (0)` is greyed because this craft has no recorded ghost passing
-  # nearby, and `DisabledHoverEcho` publishes the reason only while the cursor is over it.
-  # `text=Real Spawn Control` misses the exact rung and PREFIX-matches the live label, so
-  # the spec never has to guess the count in the parentheses.
-  { cmd = "UiAction", args = { op = "find", window = "main", text = "Real Spawn Control" }, label = "findspawn", expect = "OK" },
+  # --- THE TOOLTIP ECHO STRIP ---
+  # A control that is ENABLED, so what fills the strip is `GUI.tooltip` rather than the
+  # disabled reason. `Timeline` has no gate in either mode and its tooltip is a fixed
+  # literal, so the capture is about the strip's layout and not about the host.
+  { cmd = "UiAction", args = { op = "find", window = "main", text = "Timeline" }, label = "findtl", expect = "OK" },
   # `focus=true nudge=true` is the GUI-10 answer to
   # GUI-CENSUS-POINTER-LANDS-BUT-HOVER-DOES-NOT-PAINT, which measured this exact capture
   # photographing an un-hovered window: the cursor read back within 1 px and IMGUI painted
@@ -181,16 +184,6 @@ steps = [
   # not. Both default false, so every other lane in the suite is byte-identical; the
   # answer reports which was applied (`fgOutcome=`, `fg=`) and what the strip then read
   # (`tooltip=`).
-  { cmd = "UiAction", args = { op = "pointer", x = "${findspawn.cx}", y = "${findspawn.cy}", focus = "true", nudge = "true" }, expect = "OK" },
-  { cmd = "CaptureScreenshot", args = { label = "b1-main-disabledecho-spawncontrol-advanced" }, expect = "OK" },
-  { cmd = "DumpGuiTree", args = { label = "b1-main-disabledecho-spawncontrol-advanced" }, expect = "OK" },
-  { cmd = "UiAction", args = { op = "pointer", park = "true" }, expect = "OK" },
-
-  # --- THE ORDINARY TOOLTIP ECHO STRIP, the other half of the pair ---
-  # A control that is ENABLED, so what fills the strip is `GUI.tooltip` rather than the
-  # disabled reason. `Timeline` has no gate in either mode and its tooltip is a fixed
-  # literal, so the capture is about the strip's layout and not about the host.
-  { cmd = "UiAction", args = { op = "find", window = "main", text = "Timeline" }, label = "findtl", expect = "OK" },
   { cmd = "UiAction", args = { op = "pointer", x = "${findtl.cx}", y = "${findtl.cy}", focus = "true", nudge = "true" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "b1-main-tooltip-timeline-advanced" }, expect = "OK" },
   { cmd = "DumpGuiTree", args = { label = "b1-main-tooltip-timeline-advanced" }, expect = "OK" },
@@ -207,8 +200,8 @@ steps = [
   # unexpected modal would be most likely and would sit over every capture after it.
   { cmd = "UiAction", args = { op = "dialog" }, expect = "OK" },
 
-  # The Basic form of the same live state. Basic drops the Real Spawn Control, Kerbals and
-  # Career launchers, so the pair side by side is the mode diff with the status block above
+  # The Basic form of the same live state. Basic drops loops and the
+  # Recordings tab, so the pair side by side is the mode diff with the status block above
   # it reading the same thing.
   { cmd = "UiAction", args = { op = "complexity", mode = "basic" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
@@ -279,12 +272,9 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=FLIGHT complexity=basic windows=13 open=1 openWindows=main",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=FLIGHT complexity=advanced windows=13 open=2 openWindows=main,missions",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=FLIGHT complexity=advanced windows=13 open=2 openWindows=main,timeline",
-  # --- THE TWO HOVER TARGETS, each proved to have been RESOLVED BY TEXT rather than
-  # guessed at. The Real Spawn Control line additionally proves the prefix rung fired: an
-  # exact match on that text is impossible, because the live label carries a count.
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction find window=main text=Real Spawn Control \\(\\d+\\) ctrl=\\w+ match=prefix matches=[0-9]+ rect=",
+  # --- THE HOVER TARGET, proved to have been RESOLVED BY TEXT rather than guessed at.
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction find window=main text=Timeline ctrl=\\w+ match=\\w+ matches=[0-9]+ rect=",
-  # --- and that the cursor actually landed, twice, with two parks after them ---
+  # --- and that the cursor actually landed, with a park after it ---
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction pointer at=[0-9.-]+,[0-9.-]+ park=false via=",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction pointer at=[0-9.-]+,[0-9.-]+ park=true via=",
   # --- BOTH FLAGS WERE APPLIED, and this line is where a reader sees which rung answered
@@ -335,7 +325,6 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=b1-main-idle-advanced",
   # --- every dump, each pinning the arm-time funnel reading for its own frame ---
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=b1-main-idle-advanced .*patched=17/17",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=b1-main-disabledecho-spawncontrol-advanced .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=b1-main-tooltip-timeline-advanced .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=b1-main-recording-advanced .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=b1-main-recording-basic .*patched=17/17",

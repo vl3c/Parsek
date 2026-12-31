@@ -77,7 +77,7 @@ class MinerRoverWatchedFixtureTests(unittest.TestCase):
         self.assertEqual("30", _top(self.watcher, "lastUT"))
         self.assertIn("\t\t\t\tEPH = 30", self.watcher)
 
-    def test_watcher_is_within_real_spawn_controls_250_m_of_the_miner(self):
+    def test_watcher_is_about_120_m_from_the_miner(self):
         r = 600000.0
         lat1, lon1 = (float(_top(self.miner, "lat")), float(_top(self.miner, "lon")))
         lat2, lon2 = (float(_top(self.watcher, "lat")), float(_top(self.watcher, "lon")))

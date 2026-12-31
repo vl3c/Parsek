@@ -269,6 +269,67 @@ namespace Parsek
                 && TimeJumpPlacement.IsFinite(r.z) && TimeJumpPlacement.IsFinite(v.x)
                 && TimeJumpPlacement.IsFinite(v.y) && TimeJumpPlacement.IsFinite(v.z);
         }
+
+        /// <summary>The ship's orbit at <paramref name="ut"/>. <paramref name="active"/>, for the click
+        /// alone (null otherwise), lets the drawn ghost's measured state stand in.</summary>
+        internal static bool TryResolveOnPath(
+            PlacementReferencePath path, double ut, double nowUT, bool quiet, Vessel active,
+            out OrbitSegment segment, out CelestialBody body, out string source, out string reason)
+        {
+            if (path.WaitsOn.HasValue && !(ut >= path.WaitsUntilUT))
+            {
+                segment = path.WaitsOn.Value;
+                body = MapRenderProbe.ResolveBodyByName(segment.bodyName);
+                source = PlacementReferencePath.SourceKeptOrbit;
+                reason = body == null ? "no-body" : null;
+                if (body != null)
+                    return true;
+            }
+
+            PathRecording at = path.RecordingAt != null ? path.RecordingAt(ut) : default(PathRecording);
+            if (at.PastItsEnd && at.Recording != null)
+            {
+                source = PlacementReferencePath.SourceEndOrbit;
+                if (TryResolveReadyEnd(
+                        at.Recording, at.Recording.EndUT, out segment, out body, out _, out reason))
+                    return true;
+            }
+            else if (TryResolveReadyT0(
+                    at.Recording, ut, nowUT, quiet, out segment, out body, out source, out reason))
+            {
+                return true;
+            }
+
+            return active != null && TryResolveMeasured(path, active, nowUT, out segment, out body, out source);
+        }
+
+        private static bool TryResolveMeasured(
+            PlacementReferencePath path, Vessel active, double nowUT, out OrbitSegment segment, out CelestialBody body, out string source)
+        {
+            segment = default(OrbitSegment);
+            body = active.mainBody;
+            source = PlacementReferencePath.SourceDrawn;
+            if (!path.HasMeasuredState || active.orbit == null || body == null)
+                return false;
+            MeasuredBodyState(
+                active.orbit.pos, active.orbit.vel, active.GetWorldPos3D(),
+                path.MeasuredPosition, path.MeasuredRelativeVelocity, out Vector3d r, out Vector3d v);
+            var orbit = new Orbit();
+            orbit.UpdateFromStateVectors(r, v, body, nowUT);
+            segment = SegmentFromOrbit(orbit, body.bodyName, 0.0, nowUT, nowUT);
+            return true;
+        }
+
+        /// <summary>Pure: the ghost's Zup body-relative state from the player's own and the world offset and
+        /// speed measured between them.</summary>
+        internal static void MeasuredBodyState(
+            Vector3d activePos, Vector3d activeVel, Vector3d activeWorld,
+            Vector3d ghostWorld, Vector3d ghostRelativeVelocity, out Vector3d r, out Vector3d v)
+        {
+            // The swizzle is its own inverse: here it takes world offsets into the Zup frame.
+            r = activePos + TrajectoryMath.SwizzleZupBodyRelativeToWorld(ghostWorld - activeWorld);
+            v = activeVel + TrajectoryMath.SwizzleZupBodyRelativeToWorld(ghostRelativeVelocity);
+        }
     }
 
     internal static partial class TimeJumpManager
@@ -391,7 +452,7 @@ namespace Parsek
             double t1 = ResolveJumpLeadTarget(departureUT, currentUT);
             JumpEnd end = JumpAlarmStop.Preview(currentUT, t1);
             if (end.StopsAtAlarm)
-                return EvaluateAlarmStopMoveGate(rec, currentUT, end.UT, active);
+                return EvaluateAlarmStopMoveGate(rec, null, currentUT, end.UT, active);
             TryBuildLeavesPlacementPlan(rec, currentUT, t1, departureUT, active,
                 captureAttitude: false, drawnRefWorldT0: null, out _, out MoveGateVerdict verdict);
             return verdict;
@@ -400,22 +461,43 @@ namespace Parsek
         /// <summary>The scan's gate for a Warp that an alarm at <paramref name="stopUT"/> will
         /// end early: the move the click will make, not the one to the row's own moment.</summary>
         private static MoveGateVerdict EvaluateAlarmStopMoveGate(
-            Recording rec, double currentUT, double stopUT, Vessel active)
+            Recording rec, PlacementReferencePath path, double currentUT, double stopUT, Vessel active)
         {
-            TryBuildAlarmStopPlacementPlan(rec, currentUT, stopUT, active,
+            TryBuildAlarmStopPlacementPlan(rec, path, currentUT, stopUT, active,
                 forClick: false, drawnRefWorldT0: null, out _, out MoveGateVerdict verdict);
             return verdict;
         }
 
         /// <summary>
+        /// The ship's orbit at <paramref name="ut"/>: along <paramref name="path"/>, from the ghost
+        /// beside the player, or the recording's own when it is the one drawn (null path).
+        /// </summary>
+        private static bool TryResolveReferenceAt(
+            Recording rec, PlacementReferencePath path, double ut, double nowUT, bool quiet, Vessel active,
+            out OrbitSegment segment, out CelestialBody body, out string source, out string reason)
+        {
+            return path != null
+                ? TimeJumpReference.TryResolveOnPath(path, ut, nowUT, quiet, active, out segment, out body, out source, out reason)
+                : TimeJumpReference.TryResolveReadyT0(
+                    rec, ut, nowUT, quiet, out segment, out body, out source, out reason);
+        }
+
+        /// <summary>Pure: the ship is on the ground or in the water when it becomes real.</summary>
+        internal static bool EndsOnTheSurface(Recording rec)
+        {
+            return rec != null && (rec.TerminalStateValue == TerminalState.Landed
+                || rec.TerminalStateValue == TerminalState.Splashed);
+        }
+
+        /// <summary>
         /// Builds the group and the gate verdict for a Warp that ends at an alarm (flight
         /// recorder design 14.6.1): the Leaves operation and gates with T1 = just before the
-        /// alarm. The ghost only coasts there, so both its states come from its own recorded
-        /// coast (<see cref="TimeJumpReference.TryResolveReadyT0"/>); a Ready row's recording may
+        /// alarm. The ghost only coasts there, so both its states come from its recorded coast
+        /// (<see cref="TryResolveReferenceAt"/>); a Ready row's recording may
         /// be on another segment by then, with up to 2 m/s of its own burns between.
         /// </summary>
         internal static bool TryBuildAlarmStopPlacementPlan(
-            Recording rec, double t0, double stopUT, Vessel active, bool forClick,
+            Recording rec, PlacementReferencePath path, double t0, double stopUT, Vessel active, bool forClick,
             Vector3d? drawnRefWorldT0, out PlacementPlan plan, out MoveGateVerdict verdict)
         {
             plan = null;
@@ -424,13 +506,13 @@ namespace Parsek
                 verdict = new MoveGateVerdict { Refusal = MoveRefusal.Degenerate, Detail = "frame=no-active" };
                 return false;
             }
-            if (!TimeJumpReference.TryResolveReadyT0(rec, t0, t0, quiet: !forClick,
+            if (!TryResolveReferenceAt(rec, path, t0, t0, quiet: !forClick, active: active,
                     out OrbitSegment seg0, out CelestialBody body0, out _, out string reason0))
             {
                 verdict = new MoveGateVerdict { Refusal = MoveRefusal.Degenerate, Detail = "frame=" + reason0 };
                 return false;
             }
-            if (!TimeJumpReference.TryResolveReadyT0(rec, stopUT, t0, quiet: !forClick,
+            if (!TryResolveReferenceAt(rec, path, stopUT, t0, quiet: !forClick, active: null,
                     out OrbitSegment seg1, out CelestialBody body1, out _, out string reason1))
             {
                 verdict = new MoveGateVerdict { Refusal = MoveRefusal.Degenerate, Detail = "frame=alarm-" + reason1 };
@@ -586,14 +668,15 @@ namespace Parsek
         /// 3): the T1 orbit comes from the per-recording cache. Pass for a landed, splashed or
         /// prelaunch player vessel, which keeps today's jump.
         /// </summary>
-        internal static MoveGateVerdict EvaluateReadyMoveGate(Recording rec, double currentUT, Vessel active)
+        internal static MoveGateVerdict EvaluateReadyMoveGate(
+            Recording rec, PlacementReferencePath path, double currentUT, Vessel active)
         {
             if (active == null || !TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation))
                 return MoveGateVerdict.Pass;
             JumpEnd end = rec != null ? JumpAlarmStop.Preview(currentUT, rec.EndUT) : default(JumpEnd);
             if (end.StopsAtAlarm)
-                return EvaluateAlarmStopMoveGate(rec, currentUT, end.UT, active);
-            TryBuildReadyPlacementPlan(rec, currentUT, active, forClick: false,
+                return EvaluateAlarmStopMoveGate(rec, path, currentUT, end.UT, active);
+            TryBuildReadyPlacementPlan(rec, path, currentUT, active, forClick: false,
                 drawnRefWorldT0: null, out _, out MoveGateVerdict verdict);
             return verdict;
         }
@@ -601,14 +684,14 @@ namespace Parsek
         /// <summary>
         /// Builds the group and the gate verdict for a Ready move at <paramref name="t0"/> (the
         /// current UT), T1 being the recording's end (plan Step 2 items 1-2): the reference at
-        /// T0 (<see cref="TimeJumpReference.TryResolveReadyT0"/>), its T1 orbit as the spawner
+        /// T0 (<see cref="TryResolveReferenceAt"/>), its T1 orbit as the spawner
         /// will build it (<see cref="TimeJumpReference.TryResolveReadyEnd"/>; the scan's
         /// cached copy, or a fresh resolve at the click), the gates with the burn estimate
         /// between the two, and the spawn-room slide. Quiet unless <paramref name="forClick"/>.
         /// The plan is non-null only when the gates pass.
         /// </summary>
         internal static bool TryBuildReadyPlacementPlan(
-            Recording rec, double t0, Vessel active, bool forClick, Vector3d? drawnRefWorldT0,
+            Recording rec, PlacementReferencePath path, double t0, Vessel active, bool forClick, Vector3d? drawnRefWorldT0,
             out PlacementPlan plan, out MoveGateVerdict verdict)
         {
             plan = null;
@@ -618,7 +701,7 @@ namespace Parsek
                 return false;
             }
             double t1 = rec.EndUT;
-            if (!TimeJumpReference.TryResolveReadyT0(rec, t0, t0, quiet: !forClick,
+            if (!TryResolveReferenceAt(rec, path, t0, t0, quiet: !forClick, active: active,
                     out OrbitSegment seg0, out CelestialBody body0, out string t0Source, out string t0Reason))
             {
                 verdict = new MoveGateVerdict { Refusal = MoveRefusal.Degenerate, Detail = "frame=" + t0Reason };
@@ -632,7 +715,7 @@ namespace Parsek
             {
                 verdict = new MoveGateVerdict
                 {
-                    Refusal = MoveRefusal.Degenerate,
+                    Refusal = !end.Ok && EndsOnTheSurface(rec) ? MoveRefusal.Lands : MoveRefusal.Degenerate,
                     Detail = "frame=" + (end.Ok ? "no-spawn-body" : end.Reason),
                 };
                 return false;
@@ -893,13 +976,13 @@ namespace Parsek
         /// spawn spot. Same contract as <see cref="TryStartLeavesPlacementJump"/>.
         /// </summary>
         internal static bool TryStartReadyPlacementJump(
-            Recording rec, Vessel active, FlightRecorder recorder, Func<Vector3d?> drawnReference,
+            Recording rec, PlacementReferencePath path, Vessel active, FlightRecorder recorder, Func<Vector3d?> drawnReference,
             out MoveGateVerdict verdict)
         {
             double t1 = rec != null ? rec.EndUT : double.NaN;
             return TryStartPlacementJumpCore(rec, t1, recorder, drawnReference, out verdict,
                 (double t0, Vector3d? drawn, out PlacementPlan p, out MoveGateVerdict v) =>
-                    TryBuildReadyPlacementPlan(rec, t0, active, forClick: true,
+                    TryBuildReadyPlacementPlan(rec, path, t0, active, forClick: true,
                         drawnRefWorldT0: drawn, out p, out v));
         }
 
@@ -909,12 +992,12 @@ namespace Parsek
         /// Same contract as <see cref="TryStartLeavesPlacementJump"/>.
         /// </summary>
         internal static bool TryStartAlarmStopPlacementJump(
-            Recording rec, double stopUT, Vessel active, FlightRecorder recorder,
+            Recording rec, PlacementReferencePath path, double stopUT, Vessel active, FlightRecorder recorder,
             Func<Vector3d?> drawnReference, out MoveGateVerdict verdict)
         {
             return TryStartPlacementJumpCore(rec, stopUT, recorder, drawnReference, out verdict,
                 (double t0, Vector3d? drawn, out PlacementPlan p, out MoveGateVerdict v) =>
-                    TryBuildAlarmStopPlacementPlan(rec, t0, stopUT, active, forClick: true,
+                    TryBuildAlarmStopPlacementPlan(rec, path, t0, stopUT, active, forClick: true,
                         drawnRefWorldT0: drawn, out p, out v));
         }
 

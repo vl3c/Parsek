@@ -8,6 +8,10 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Real Spawn Control works at a station that later flights still use, and in Basic mode too:** its
+  button is there within 200 m of any ghost. (WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION)
+- **Real Spawn Control says what Warp needs:** under 100 m and 1 m/s. A ship that never becomes
+  real is listed with the reason.
 - **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**
   with icon and orbit line, in flight and in the Tracking Station. (WAITING-SHIP-DARK-ON-THE-MAP)
 - **The Space Center view shows ships and bases near the KSC that wait for their next flight,**

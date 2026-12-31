@@ -60,7 +60,7 @@ These principles govern every design decision in the flight recorder. They are l
 
 7. **Physical state is the trigger.** Only events that change a vessel's orbit, part configuration, resources, or crew force ghosting. Observation and cosmetic changes do not.
 
-8. **Time warp is the workaround.** Players time-warp past ghost windows. In stock KSP with no time-dependent consumables, this has zero gameplay cost. The relative-state time jump (Section 14.5) eliminates the rendezvous-drift cost.
+8. **Warp past ghost windows.** Players time-warp past ghost windows. In stock KSP with no time-dependent consumables, this has zero gameplay cost, except for a player who is already beside the ghost: the drift would carry them apart. For them there is the time jump, Warp to Real (Sections 14.5 and 14.6), offered beside every ghost that becomes real later.
 
 9. **First loop is real, rest are visual.** Looped recordings only spawn real vessels on the first iteration. Subsequent loops are ghost-only scenery. This prevents a looped docking recording from permanently ghosting a station.
 
@@ -72,13 +72,13 @@ These principles govern every design decision in the flight recorder. They are l
 
 ### 2.3 Time Jump
 
-The time jump is a specialized mechanism for **multi-vessel rendezvous configurations** where the player has set up an approach to a ghosted vessel and needs to skip past its chain tip without losing the alignment. Normal time warp (Section 14.4) remains the default way to advance time — the timeline plays out, ghosts appear and despawn, vessels spawn at their endpoints. The time jump exists only because normal warp destroys carefully aligned approach geometry through differential Keplerian drift.
+The time jump is a specialized mechanism for **multi-vessel rendezvous configurations** where the player has set up an approach to a ghosted vessel and needs to skip past its chain tip without losing the alignment. Normal time warp (Section 14.4) remains the default way to advance time — the timeline plays out, ghosts appear and despawn, vessels spawn at their endpoints. The time jump exists because normal warp cannot do that: any small drift between two ships grows over the warped time, so a player who has reached a ship and warps until it is real is no longer beside it (owner, 2026-12-31).
 
 13. **The clock jumps, and the group keeps its place beside the chosen ghost.** In orbit, the player's vessel and the loaded vessels close to it on nearly the same orbit are placed so their position, velocity and attitude relative to the chosen ghost's recording are the same as at the click. Everything else, ghosts included, follows the timeline. On the surface nothing moves. A jump that cannot be done this way is refused (owner rulings 2026-10-25, `docs/dev/design-realspawn-time-jump-move.md`).
 
 14. **Selective spawning, chronological constraint.** The player picks which chain tip to jump to. Earlier independent tips are auto-spawned (ghosts cannot exist past their tip). Later tips stay ghost.
 
-15. **Time jump complements warp, does not replace it.** Fast-forward via normal time warp is always available and plays out the timeline naturally. The time jump is an additional tool specifically for preserving bubble geometry when the player needs to interact with a vessel that is currently ghost.
+15. **Time jump complements warp, does not replace it.** Fast-forward via normal time warp is always available and plays out the timeline naturally. It is no substitute for the jump: whenever the player is beside a ghost that becomes real later, near and slow enough, the jump is offered (Section 14.6). No design may leave a ship out of it because "the player can warp instead".
 
 16. **Visual honesty.** Planet rotation, sun angle, and star field change to reflect the new UT. The player sees that time passed. Only the local bubble geometry is preserved.
 
@@ -1955,7 +1955,7 @@ This works. S is untouchable as a ghost.
 | 1200 | ghost, bare | ghost | real, wants to dock | **B cannot dock — S is a ghost** |
 | 1600 | real, combined S+A | part of S+A | real | R1 completes, real S+A spawns. B can now dock. |
 
-B cannot interact with S before UT 1600. After UT 1600, S+A exists as real and B can dock to it. The player simply time-warps past the ghost window — zero gameplay cost in stock KSP (no time-dependent consumables). Alternatively, the player uses the relative-state time jump (Section 14.5) to skip past the ghost window while preserving rendezvous alignment.
+B cannot interact with S before UT 1600. After UT 1600, S+A exists as real and B can dock to it. A player who is elsewhere simply time-warps past the ghost window — zero gameplay cost in stock KSP (no time-dependent consumables). A player who already waits beside S uses the time jump (Warp to Real, Section 14.6) and is still beside it when it is real; under a normal warp the two would drift apart.
 
 ### 12.5 The Ghost Chain Rule
 
@@ -2094,7 +2094,7 @@ Looped recordings that include interactions with pre-existing vessels follow a d
 - The **first run** of a looped recording is the real run — it follows the ghost chain logic described above. The vessel spawns as real at completion of the first run.
 - **All subsequent loops** are purely visual. Ghosts appear and disappear on the loop cycle. They do not affect gameplay, do not spawn real vessels, and do not extend the ghost chain. In a mission that overlaps itself the cycle is each copy's own: a copy ends at its own recorded (or trimmed) end, exploding there once when the recording ended Destroyed and just going otherwise, and the next row's copy carries on (owner ruling 2026-11-24, PR #2827; `parsek-missions-design.md` section 7.2, with the watch camera at an end).
 
-**A looped replay never offers to become real** (owner, 2026-12-23). The player-level rule: *only the original flight turns into a real ship; a looped mission's copy, a supply route's ship and a looped recording's later runs are replays, and nothing in the game offers to spawn them. They can still be set as target, focused and watched.* The Tracking Station popup's Warp to Spawn is greyed on such a ghost and its text reads `Recording: looped replay`; Real Spawn Control, its nearby notice and Warp to Next Spawn leave it out, also when the recording's own end is still ahead. One predicate answers for both, `GhostPlaybackLogic.IsLoopReplay`: a member of a live loop unit, or a Recordings-tab loop past its first run. The first run keeps both offers until it ends, also while later copies already fly beside it: each copy is judged by its own cycle.
+**A looped replay never offers to become real** (owner, 2026-12-23). The player-level rule: *only the original flight turns into a real ship; a looped mission's copy, a supply route's ship and a looped recording's later runs are replays, and nothing in the game offers to spawn them. They can still be set as target, focused and watched.* The Tracking Station popup's Warp to Spawn is greyed on such a ghost and its text reads `Recording: looped replay`; Real Spawn Control lists it like any ghost beside the player, with the word `Never` and this reason (owner, 2026-12-31), its Warp is never live, and the nearby notice and Warp to Next Spawn pass it over, also when the recording's own end is still ahead. One predicate answers for both, `GhostPlaybackLogic.IsLoopReplay`: a member of a live loop unit, or a Recordings-tab loop past its first run. The first run keeps both offers until it ends, also while later copies already fly beside it: each copy is judged by its own cycle.
 
 **Definition of "first run":** The first chronological playback of the recording after its commit point. If the recording was committed at UT=1000, the first playback spanning UT=1000 to 1600 is the real run. If the player rewinds to before UT=1000 and fast-forwards again, the playback starting at UT=1000 is still the first run — "first" is defined by the recording's timeline position, not by how many times the player has rewound. The real run always corresponds to the recording's original UT span. Every subsequent loop iteration is visual only.
 
@@ -2502,11 +2502,11 @@ The time jump is a specialized mechanism for a specific scenario: **the player h
 
 **The Operation:**
 
-1. **Read the chosen ghost.** Its RECORDED state at the click (T0) and at the target (T1); for a Ready row T1 is its spawn state from the spawner's own resolver. No ghost or recording is modified.
+1. **Read the chosen ghost.** Its RECORDED state at the click (T0) and at the target (T1); for a Ready row T1 is its spawn state from the spawner's own resolver. The recording that spawns is often not the one drawn beside the player: a station that later flights use is drawn from an earlier flight, or waits on a kept orbit, so T0 is read from what is drawn now and T1 from the flight at whose end it becomes real. No ghost or recording is modified.
 
-2. **Gate.** Refused (greyed `Warp`, reason in its existing hover) when the player's vessel, a group vessel or the ghost is inside an atmosphere, the ghost changes body before T1, the ghost's own burns between T0 and T1 change its orbit by more than 2 m/s, or a group vessel's new spot is taken by a real vessel outside the group.
+2. **Gate.** Refused (greyed `Warp`, reason in its existing hover) when the player's vessel, a group vessel or the ghost is inside an atmosphere, the ghost changes body or lands before T1, the ghost's own burns between T0 and T1 change its orbit by more than 2 m/s, or a group vessel's new spot is taken by a real vessel outside the group.
 
-3. **Capture the group.** The loaded orbital vessels within 250 m and 2 m/s of the player's vessel (the window's own gates), each with its offset, relative velocity and attitude in the ghost's local frame (up, along-track, sideways).
+3. **Capture the group.** The loaded orbital vessels within 200 m and 1 m/s of the player's vessel, each with its offset, relative velocity and attitude in the ghost's local frame (up, along-track, sideways).
 
 4. **Make room.** For a Ready row, the existing spawn collision guard tests the ghost's spawn box against the group at its placed spots; on an overlap the whole group slides back along the orbit, away from the ghost, until clear. The ghost always spawns on its recorded spot.
 
@@ -2530,21 +2530,36 @@ The time jump is a specialized mechanism for a specific scenario: **the player h
 
 **Automation seam:** the automation-only `TimeJump` verb has no chosen ghost and keeps the plain epoch-shift freeze.
 
-### 14.6 Selective Spawning UI (Real Spawn Control)
+### 14.6 Selective Spawning UI (Real Spawn Control, "Warp to Real")
 
-The player does not need to jump to the furthest chain tip. The Real Spawn Control window (flight scene, Advanced mode; the main window's `Real Spawn Control (N)` button) lists the ghosts the player can turn into real vessels from where they are, each with a one-word status and a `Warp` button that performs the time jump of Section 14.5:
+The player's rule (owner, 2026-12-31): *when I reach a ghost and am under 100 m from it and under 1 m/s, I can warp to the moment it becomes real and am still beside it. That is the whole point of the function.* Normal time warp cannot do this, because any small drift grows over the warped time.
+
+| What | When | Limits |
+|---|---|---|
+| The main window's `Real Spawn Control (N)` button appears | a ghost is near, any ghost | within `ParsekFlight.NearbySpawnRadius` = 200 m and at most `MaxListRelativeSpeed` = 20 m/s ("if we're flying past it there's no point in showing it") |
+| A row's `Warp` can be pressed | the player has reached that ghost | within `SpawnWarpRadius` = 100 m and at most `MaxRelativeSpeed` = 1 m/s |
+
+The button is not drawn at all while no ghost is that near, and it is never greyed: when it is there, it can be pressed. It is there in Basic mode as in Advanced (owner, 2026-12-31). The window opens with the condition in words, above the list, and every row that cannot be warped to says why in a line under it:
 
 ```
+To warp to a craft's spawn, come within 100 m of it and slow to under 1 m/s relative to it.
+
 Craft                 Dist    Speed     Spawns     Spawn date        Status    Actions
-Station Alpha         80 m    0.1 m/s   T- 18m 20s Y1, D01, 00:18    Ready     [ Warp ]
-Fuel Depot + Cargo    140 m   0.3 m/s   T- 41m 40s Y1, D01, 00:41    Ready     [ Warp ]
-Mun Lander            190 m   0.2 m/s   T- 3m 0s   Y1, D01, 00:03    Leaves    [ Warp ]
-Rover                 210 m   8.1 m/s   T- 1h 5m   Y1, D01, 01:05    Too fast  [ Warp ]  (greyed)
+Station Alpha         40 m    0.0 m/s   T- 18m 20s Y1, D01, 00:18    Ready     [ Warp ]
+Mun Lander            90 m    0.2 m/s   T- 3m 0s   Y1, D01, 00:03    Leaves    [ Warp ]
+Fuel Depot + Cargo    140 m   0.3 m/s   T- 41m 40s Y1, D01, 00:41    Too far   [ Warp ]  (greyed)
+    Warp needs you within 100 m; it is 140 m away
+Old Tug               60 m    0.1 m/s   -          -                 Never     [ Warp ]  (greyed)
+    It is recovered later, so it never becomes real
 ```
 
-**Which ghosts are listed (the spawn distance rule).** A ghost is a candidate when it is active at the current UT, its recording ends in the future and spawns a vessel there (`GhostPlaybackLogic.ShouldSpawnAtRecordingEnd`), it is not an intermediate chain link (`ShouldSuppressSpawnForChain`, Section 12.9.5), it is not a looped replay (Section 12.7), and it is within the spawn radius, `ParsekFlight.NearbySpawnRadius` = 250 m, of the active vessel. The radius is the spawn gate itself: a time jump spawns a vessel where its ghost stands, so the window offers only ghosts the player has actually rendezvoused with, and a ghost farther away cannot be spawned from here and is not listed. Relative speed (derived frame-agnostically from the change in the active-vessel-to-ghost separation between two 1.5 s scans) gates the warp at `MaxRelativeSpeed` = 2 m/s; a listed ghost passing faster (up to `MaxListRelativeSpeed` = 50 m/s) stays in the list as a greyed `Too fast` row, because matching speed is what the player can still do. The scan samples ghosts out to 1000 m so a ghost that closes inside the radius is listed with its speed already measured.
+**Which ghosts are listed.** Every ship's ghost that is drawn within the two limits of the button, whatever its future: a ship with an ordinary end, a station that later flights still use, a ship that waits for its next flight, a looped copy, a ship that is recovered or lost later. A ghost beside the player with no row, and no word why, is a fault. Two kinds are left out: debris (owner, 2026-12-05), and a ghost whose real vessel is already in the world. Distance and speed are measured to the ghost that is drawn (the speed frame-agnostically, from the change in separation between two 1.5 s scans; the scan samples out to `NearbySpawnTrackRadius` = 1000 m, so a ghost that comes near is listed with its speed known).
 
-**Status and Warp.** `Ready`: inside both gates, Warp jumps to the recording's end, when the vessel is due to spawn here; a refusal found only at spawn time (a blocked spot, an unsafe orbit, no living crew, a launch-site retirement, a failed load) is told once after the Warp (`SpawnWarpOutcomeWatch`), and a recording the spawner always refuses (a latched terminal-orbit refusal, an exhausted load) is not listed. `Leaves`: the ghost leaves its current orbit (into another body's SOI, onto a new orbit around the same body, or down to the surface) before its recording ends; Warp jumps to just before it leaves (the jump lead), and the hover says it does not spawn here, because the spawn happens later and elsewhere. `Leaving`: that departure is due now (Warp greyed). `Passed`: the spawn time is behind the clock (Warp greyed). `Too fast`: as above. The `Spawns` countdown and `Spawn date` cells show the moment the Warp acts on, and `Warp to Next Spawn` picks the earliest such moment among the rows inside both gates.
+**When the ship becomes real.** A ship that later committed flights use stays a ghost until the last of them ends (Section 12.9.5), so the recording drawn beside the player is often an earlier link of its chain, or the ship is a stand-in waiting for its next flight. The row is still that ship's row, and its Warp goes to the end of the flight that puts it into the world: `NearbySpawnTargetResolver.Resolve` goes from the drawn recording to the tip of its ghost chain, or along the pieces of its own flight, until it finds the recording whose end spawns. Until 2026-12-31 an intermediate link was left out of the list, because "T1 is not offered"; that kept every station with a later flight out of it (todo WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION).
+
+**Why a row says `Never`.** The search ends at a flight that puts no ship into the world: a replay of a loop or route (Section 12.7), recovered later, lost later, joins another ship whose flight is not there to become real, still hit by another flight later (it becomes real after that), built of parts this game does not have, or a flight that leaves nothing behind. The words are `SpawnControlPresentation.NeverRealReasonText`.
+
+**Status and Warp.** `Ready`: inside both limits, Warp jumps to the moment the ship becomes real; a refusal found only at spawn time (a blocked spot, an unsafe orbit, no living crew, a launch-site retirement, a failed load) is told once after the Warp (`SpawnWarpOutcomeWatch`). `Leaves`: the ghost leaves its current orbit (into another body's SOI, onto a new orbit around the same body, or down to the surface) before it becomes real; Warp jumps to just before it leaves (the jump lead), and the hover says it does not spawn here, because the spawn happens later and elsewhere. `Leaving`: that departure is due now. `Passed`: the spawn time is behind the clock. `Too fast` and `Too far`: outside a limit, with the measured value. `Never`: as above. All but the first two have a greyed Warp, and so has a `Ready` or `Leaves` row whose move is not safe (Section 14.5, step 2). The `Spawns` countdown and `Spawn date` cells show the moment the Warp acts on, and `Warp to Next Spawn` picks the earliest such moment among the rows with a live Warp.
 
 **Ships the jump will lose.** The window asks nothing before a jump, so the hover of a live `Warp`, and of `Warp to Next Spawn`, names every ship that ends in air or ground on the way: `Warps to Y1, D01, 00:18. Lost on the way: Probe 3 (hits Mun).` It names two, those with a crew first, then `and 2 more`; empty debris is left out. With nothing to lose the hover is the usual one. Only ships that are not loaded count, as the loaded ones are the jump's own business, and only up to the alarm that stops the jump (Section 14.6.1). It is worked out when the pointer reaches the button, when the end of the jump moves, and every 5 s while the pointer stays (`JumpLossHover`, `TimeJumpManager.LossHoverBeforeJump`), by the same walk as the jump and the dialogs. No question was added: that would be a new popup.
 
@@ -2595,9 +2610,9 @@ Player docks to S2. Later, if needed, presses Warp on S3's row for another jump.
 
 **Linked chain - player must wait for full chain:**
 
-R1 docks X to S at T1. R2 docks Y to S+X at T2. Chain: bare-S -> S+X -> S+X+Y. Real Spawn Control lists only the chain tip, the combined vessel spawning at UT=2000.
+R1 docks X to S at T1. R2 docks Y to S+X at T2. Chain: bare-S -> S+X -> S+X+Y. The player is beside bare S's ghost at UT 500, long before T1. Real Spawn Control lists it, and its Warp goes to UT=2000, when the combined vessel S+X+Y becomes real: the player arrives beside it, at the same offset from S as at the click.
 
-T1 is NOT offered as a spawn option - intermediate spawn suppression prevents it.
+T1 is NOT offered as a spawn option, because S+X is not real then - intermediate spawn suppression prevents it. The row is offered all the same: the ship beside the player does become real, only later.
 
 **Surface base approach:**
 
