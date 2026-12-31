@@ -42,7 +42,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~WARP-STANDING-SHIP-POINT-PER-STEP: a ship standing in time warp records a point and a whole-ship snapshot at every physics step~~ [FOUND 2026-12-31 in the same log; recorder, high, the stutter in high warp; FIXED 2026-12-31, unit tests; lanes MINE-2 and MINE-19 carry the counts, to be flown]
+## ~~WARP-STANDING-SHIP-POINT-PER-STEP: a ship standing in time warp records a point and a whole-ship snapshot at every physics step~~ [FOUND 2026-12-31 in the same log; recorder, high, the stutter in high warp; FIXED 2026-12-31, proven by MINE-2 `2026-12-31_2312` (an hour at 1000x: 22 points, 4 periodic snapshots); lane MINE-19 is to be flown]
 
 - Should: a landed ship in warp that does nothing costs next to nothing.
 - Today: 64,998 points for one miner, in warp nearly all of them equal digit for digit but for the time, and a snapshot of the whole ship (108 ms on average, 246 ms at worst) every 10 s of game time, which at 1000x is every step. 89 of the gaps were counted as outside rails warp.
