@@ -50,7 +50,7 @@ namespace Parsek.Tests
             RecordingStore.ResetForTesting();
         }
 
-        private WatchModeController Hold(int row, double atUT, long cycle, bool crash = false)
+        private WatchModeController Hold(int row, double atUT, long cycle, bool crash = false, bool fall = false)
         {
             ut = atUT;
             foreach (var r in new[] { ("ship", 0.0, 100.0), ("booster", 20.0, 40.0) })
@@ -61,7 +61,8 @@ namespace Parsek.Tests
                 RecordingStore.AddRecordingWithTreeForTesting(rec);
             }
             Assert.Equal("booster", RecordingStore.CommittedRecordings[Booster].RecordingId);
-            var unit = new GhostPlaybackLogic.LoopUnit(0, new[] { Ship, Booster }, 0, 100, 300, 1000);
+            var unit = new GhostPlaybackLogic.LoopUnit(0, new[] { Ship, Booster }, 0, fall ? 80 : 100, 300, 1000, 300,
+                null, null, null, null, renderSpanEndUT: fall ? 100 : double.NaN);
             var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
             host.engine = new GhostPlaybackEngine(positioner: null);
             host.engine.SetLoopUnits(new GhostPlaybackLogic.LoopUnitSet(
@@ -118,6 +119,16 @@ namespace Parsek.Tests
             messages.Clear();
             Assert.Equal(0f, SecondsHeld(Hold(Booster, 1040.1, 0, crash: true)));
             Assert.Empty(messages);
+        }
+
+        // Recorded to 80 s, its predicted fall ends in the ground at 100 s: the engine draws it as one copy per launch,
+        // and between its crash and the next launch it has no playback time at all.
+        [Fact]
+        public void LoopEnd_TheFirstShipCrashesOnItsPredictedFall_Counts()
+        {
+            Assert.InRange(SecondsHeld(Hold(Ship, 1100.1, 0, crash: true, fall: true)), 4.9f, 5.2f);
+            Assert.Equal(5, messages.Count);
+            Assert.Contains(logLines, l => l.Contains("counts=True missionKnown=True firstShipFlies=False"));
         }
 
         [Fact]

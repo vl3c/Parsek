@@ -50,10 +50,11 @@ namespace Parsek
             cycle = -1;
             flies = false;
             if (!currentLoopUnits.TryGetUnitForMember(memberIndex, out GhostPlaybackLogic.LoopUnit unit)
-                || !GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out _, out cycle)
-                || !TryResolveUnitMemberPlaybackUT(memberIndex, ut, startUT, endUT, out double loopUT, out bool betweenLaunches))
+                || !GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out _, out cycle))
                 return false;
-            flies = !betweenLaunches && GhostPlaybackLogic.IsLoopUTInMemberWindow(
+            // No playback time: a fall drawn as one copy per launch is over until the next launch. It does not fly.
+            flies = TryResolveUnitMemberPlaybackUT(memberIndex, ut, startUT, endUT, out double loopUT, out bool betweenLaunches)
+                && !betweenLaunches && GhostPlaybackLogic.IsLoopUTInMemberWindow(
                 loopUT, unit.MemberStartUT(memberIndex, startUT), unit.MemberEndUT(memberIndex, endUT));
             return true;
         }
