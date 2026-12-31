@@ -24,6 +24,9 @@ namespace Parsek
         Degenerate,
         /// <summary>A group member's placed spot overlaps a vessel outside the group.</summary>
         DestinationTaken,
+        /// <summary>The player stands on the ground, where a jump moves nobody, and the ship becomes
+        /// real somewhere else.</summary>
+        ElsewhereThen,
     }
 
     /// <summary>

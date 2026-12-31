@@ -40,7 +40,7 @@ The player presses `Warp`. The clock jumps, and the player's vessel is beside th
 same distance, in the same direction and with the same relative speed and attitude as at the
 click. Planet rotation and the sun angle show that time passed. The ghost is where its
 recording says it is at the new time, and so is the player's vessel, within the small drift the
-jump cancels. A `Ready` ghost then becomes real on its recorded spot; a `Leaves` ghost lights
+jump cancels. (When the ship's own flights moved it before it becomes real, both are on its new orbit.) A `Ready` ghost then becomes real on its recorded spot; a `Leaves` ghost lights
 its engine beside the player 15 seconds later and flies away.
 
 When the move cannot be done safely the `Warp` is greyed and its hover says why.
@@ -156,6 +156,7 @@ Evaluated on the window's 1.5 s scan for each row, and again at the click.
 | Space | A, a group vessel, or the reference at T0 or T1 is inside an atmosphere | `Can't warp here: inside the atmosphere` |
 | Same body | the reference changes body between T0 and T1 | `Can't warp: {name} changes orbit body first` |
 | Lands (2026-12-31) | the player is in orbit and the reference stands on the ground when it becomes real | `Can't warp: {name} lands before it becomes real` |
+| Ground (2026-12-31) | the player stands on the ground, where the jump moves nobody, and the reference becomes real in orbit, on another body or more than 2 km away | `Can't warp: {name} is somewhere else when it becomes real` |
 | Destination | a group vessel's new spot overlaps a real vessel outside the group at T1 (B itself is handled by 4.4) | `Can't warp: the spot beside {name} is taken then` |
 | Orbit | the reference has no orbit to follow at T0 or T1, by any source of 4.1a | `Can't warp: {name} is not on an orbit you can follow` |
 
@@ -197,7 +198,8 @@ placement at T1 the jump calls the same bookkeeping as an on-rails same-body tel
 (`CheatTeleportAction.OnRailsRecapture`): the T0 segment closes at T1, so the skipped span is a
 natural coast, and a fresh segment opens on the placed orbit. On a later replay the vessel
 coasts on its own orbit through the skipped span and then steps to its placed spot at T1, a
-step of at most the drift the jump cancelled. Today's TIME_JUMP event stays. The log line names
+step of the drift the jump cancelled, plus, when the reference burned to another orbit in between,
+the way from the old orbit to that one. Today's TIME_JUMP event stays. The log line names
 the cause (`cause=time-jump`), not a cheat. A group vessel recorded by the background recorder
 gets the same re-capture (the background recorder has no teleport handling today; Step 1 adds
 the one call).
@@ -266,10 +268,10 @@ retries B on its recorded spot, not 1,000 km away.
 | Rule | Check |
 |---|---|
 | Ghosts never change game state | No ghost or recording is touched. The reference's recording is read to place the player's own vessels only (ruling Q4). |
-| Ledger never reduced | No ledger rows are written; the recalculation at T1 is today's. No change of body and no atmosphere (gates), so no flyby, SOI or altitude milestone can be earned by the move. |
-| No paradox | Forward only. Every spawned vessel is on its own record, so later flights that meet it agree on replay. One residual: a group member that a committed future flight meets (a real station the player parked beside) is moved by the cancelled drift, so it sits up to that drift away from where the future flight's ghost meets it. Today's freeze displaces it by the whole skip's orbit instead. |
+| Ledger never reduced | No ledger rows are written; the recalculation at T1 is today's. No change of body and no atmosphere (gates), so the move itself crosses no SOI and no atmosphere. A reference that ends on another orbit round the same body can put the player higher than they flew: what stock then awards for being there is stock's, as after any arrival. |
+| No paradox | Forward only. Every spawned vessel is on its own record, so later flights that meet it agree on replay. One residual: a group member that a committed future flight meets (a real station the player parked beside) is moved with the player, by the cancelled drift and by any change of orbit of the reference, so it sits that far from where the future flight's ghost meets it. Today's freeze displaces it by the whole skip's orbit instead. |
 | Append-only | No committed data changes. |
-| Exploit bound | The move cancels drift between orbits inside the 100 m / 1 m/s gate, and since 2026-12-31 it also carries the group along with the reference's own burns round the same body: beside a station a later flight moves, the player arrives on the station's new orbit without spending fuel (accepted by the owner's rule that Warp is always there within the two limits). The free phasing of the old freeze is gone. |
+| Exploit bound | The move cancels drift between orbits inside the 100 m / 1 m/s gate, and since 2026-12-31 it also carries the group along with the reference's own burns, as long as the ship ends in orbit round the body it is at (a round trip to a moon included): beside a station a later flight moves, the player arrives on the station's new orbit without spending fuel (accepted by the owner's rule that Warp is always there within the two limits). The free phasing of the old freeze is gone. |
 
 ---
 

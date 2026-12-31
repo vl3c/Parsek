@@ -133,6 +133,8 @@ namespace Parsek.Tests
                 SpawnControlBudget, "Spawn row warp - Ready move no orbit to follow");
             yield return Row(ReadyMoveReason(MoveRefusal.DestinationTaken),
                 SpawnControlBudget, "Spawn row warp - Ready move destination taken");
+            yield return Row(ReadyMoveReason(MoveRefusal.ElsewhereThen),
+                SpawnControlBudget, "Spawn row warp - Ready move somewhere else then");
 
             yield return Row(TimelineWindowUI.WarpToTimeDisabledReason(false, null, false, false),
                 TimelineBudget, "Timeline warp - no plan reason");

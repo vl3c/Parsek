@@ -637,6 +637,47 @@ namespace Parsek
 
         /// <summary>The click-time measurements both kinds keep: the reference-to-drawn gap,
         /// each member's distances, and (at the click) its orbital-frame attitude.</summary>
+        /// <summary>How far from a player on the ground a ship may become real for its Warp to be of use:
+        /// inside the distance at which KSP loads a landed vessel (2.25 km).</summary>
+        internal const double SurfaceSpawnReachMeters = 2000.0;
+
+        /// <summary>
+        /// Pure: the Ready gate of a player on the ground or in the water. The jump moves nobody there,
+        /// so the ship must become real where the player still is: on the ground or in the water of the
+        /// same body, within <see cref="SurfaceSpawnReachMeters"/>. A later flight may take the ship to
+        /// orbit or to another place first. An end on the ground with no recorded place passes.
+        /// </summary>
+        internal static MoveGateVerdict EvaluateSurfaceReadyGate(
+            Recording rec, string activeBody, double bodyRadius, double activeLat, double activeLon)
+        {
+            if (rec == null)
+                return MoveGateVerdict.Pass;
+            if (rec.TerminalStateValue.HasValue && !EndsOnTheSurface(rec))
+                return Elsewhere("terminal=" + rec.TerminalStateValue.Value);
+            string body;
+            double lat, lon;
+            if (rec.TerminalPosition.HasValue && !string.IsNullOrEmpty(rec.TerminalPosition.Value.body))
+            {
+                body = rec.TerminalPosition.Value.body;
+                lat = rec.TerminalPosition.Value.latitude;
+                lon = rec.TerminalPosition.Value.longitude;
+            }
+            else if (!RecordingEndpointResolver.TryGetRecordingEndpointCoordinates(
+                         rec, out body, out lat, out lon, out _))
+            {
+                return MoveGateVerdict.Pass;
+            }
+            if (!string.Equals(body, activeBody, StringComparison.Ordinal))
+                return Elsewhere("body=" + body);
+            double apart = LaunchAreaGeometry.SurfaceDistanceMeters(activeLat, activeLon, lat, lon, bodyRadius);
+            return apart <= SurfaceSpawnReachMeters
+                ? MoveGateVerdict.Pass
+                : Elsewhere("apart=" + apart.ToString("F0", CultureInfo.InvariantCulture) + "m");
+        }
+
+        private static MoveGateVerdict Elsewhere(string detail)
+            => new MoveGateVerdict { Refusal = MoveRefusal.ElsewhereThen, Detail = detail };
+
         private static void CompletePlanAtClick(
             PlacementPlan plan, Vessel active, CelestialBody body, Vector3d rRef0, Vector3d vRef0,
             bool captureAttitude, Vector3d? drawnRefWorldT0)
@@ -662,14 +703,19 @@ namespace Parsek
 
         /// <summary>
         /// The scan's quiet gate for a Ready row of an orbital player vessel (plan Step 2 item
-        /// 3): the T1 orbit comes from the per-recording cache. Pass for a landed, splashed or
-        /// prelaunch player vessel, which keeps today's jump.
+        /// 3): the T1 orbit comes from the per-recording cache. A landed, splashed or prelaunch
+        /// player vessel is not moved by the jump: <see cref="EvaluateSurfaceReadyGate"/>.
         /// </summary>
         internal static MoveGateVerdict EvaluateReadyMoveGate(
             Recording rec, PlacementReferencePath path, double currentUT, Vessel active)
         {
-            if (active == null || !TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation))
+            if (active == null)
                 return MoveGateVerdict.Pass;
+            if (!TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation))
+                return active.mainBody == null
+                    ? MoveGateVerdict.Pass
+                    : EvaluateSurfaceReadyGate(rec, active.mainBody.name, active.mainBody.Radius,
+                        active.latitude, active.longitude);
             JumpEnd end = rec != null ? JumpAlarmStop.Preview(currentUT, rec.EndUT) : default(JumpEnd);
             if (end.StopsAtAlarm)
                 return EvaluateAlarmStopMoveGate(rec, path, currentUT, end.UT, active);

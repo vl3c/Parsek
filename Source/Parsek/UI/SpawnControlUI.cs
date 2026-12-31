@@ -408,7 +408,7 @@ namespace Parsek
                 Color savedCountdownColor = GUI.contentColor;
                 GUI.contentColor = ParsekUI.CountdownTextColor;
                 GUILayout.Label(
-                    row.Status == SpawnCandidateStatus.Never
+                    SpawnControlPresentation.HasNoWarpMoment(row.Status)
                         ? SpawnControlPresentation.NoTimeText
                         : ParsekTimeFormat.FormatCountdown(delta),
                     cellStyle, GUILayout.Width(SpawnColW_Spawns));

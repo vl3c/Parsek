@@ -122,7 +122,10 @@ namespace Parsek
                         ? (OrbitSegment?)TimeJumpReference.SegmentFromOrbit(
                             s.orbit, s.body.bodyName, 0.0, currentUT, double.PositiveInfinity)
                         : null,
-                    WaitsUntilUT = firstUse != null ? firstUse.StartUT : double.PositiveInfinity,
+                    // The hold's own first use: also a docking or a pickup by another ship's flight.
+                    WaitsUntilUT = Math.Min(
+                        firstUse != null ? firstUse.StartUT : double.PositiveInfinity,
+                        s.mapHold?.Entry != null ? s.mapHold.Entry.FirstClaimUT : double.PositiveInfinity),
                     HoldChain = chain,
                     HoldPid = s.pid,
                 });
@@ -195,6 +198,10 @@ namespace Parsek
             float now = Time.time;
             var seenKeys = new HashSet<string>();
             CollectDrawnShipGhosts(currentUT, drawnShipGhostScratch);
+            var drawnKeys = new HashSet<string>();
+            for (int g = 0; g < drawnShipGhostScratch.Count; g++)
+                if (!string.IsNullOrEmpty(drawnShipGhostScratch[g].Key))
+                    drawnKeys.Add(drawnShipGhostScratch[g].Key);
 
             for (int g = 0; g < drawnShipGhostScratch.Count; g++)
             {
@@ -211,12 +218,15 @@ namespace Parsek
                 // guaranteed common frame. Both positions are read in the same Update tick, so
                 // floating-origin and krakensbane shifts cancel in the per-sample relative vector.
                 seenKeys.Add(ghost.Key);
-                bool hasPrev = host.proximityVelocitySamples.TryGetValue(ghost.Key, out var prev);
+                uint shipPid = ghost.HoldPid != 0 ? ghost.HoldPid : ghost.Recording?.VesselPersistentId ?? 0;
+                bool hasPrev = host.proximityVelocitySamples.TryGetValue(ghost.Key, out var prev)
+                    || TryTakeOverSample(host.proximityVelocitySamples, shipPid, drawnKeys, out prev);
                 host.proximityVelocitySamples[ghost.Key] = new ParsekFlight.ProximityVelocitySample
                 {
                     activePos = activePos,
                     ghostPos = ghost.Position,
-                    time = now
+                    time = now,
+                    shipPid = shipPid,
                 };
                 if (!hasPrev)
                 {
@@ -332,10 +342,31 @@ namespace Parsek
             // first flight that uses the ship.
             if (ghost.HoldChain != null)
                 start = RecordingStore.TryFindCommittedRecordingById(ghost.HoldChain.TipRecordingId) ?? start;
-            return NearbySpawnTargetResolver.Resolve(
+            NearbySpawnTarget target = NearbySpawnTargetResolver.Resolve(
                 start, ChainHoldingTheEnd, RecordingStore.TryFindCommittedRecordingById,
                 r => GhostPlaybackLogic.IsNearbySpawnCandidateEligible(r, currentUT, host.activeGhostChains),
                 FindSuccessor, r => ClassifyEndLive(r, currentUT));
+            if (ghost.HoldPid != 0 && ghost.HoldChain == null)
+                target.NeverReal = NearbySpawnTargetResolver.WithHoldEvidence(
+                    target.NeverReal, FindHoldEvidence(ghost.HoldPid));
+            return target;
+        }
+
+        /// <summary>Why the ship of <paramref name="pid"/> is held back, from the rewind's holds or the
+        /// Re-Fly session's; null for neither.</summary>
+        private static string FindHoldEvidence(uint pid)
+        {
+            IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
+            for (int i = 0; i < holds.Count; i++)
+                if (holds[i]?.Entry != null && holds[i].Entry.Pid == pid)
+                    return holds[i].Entry.Evidence;
+            ParsekScenario scenario = ParsekScenario.Instance;
+            List<ReFlyHoldEntry> invoke = object.ReferenceEquals(null, scenario)
+                ? null : scenario.ActiveReFlySessionMarker?.InvokeHolds;
+            for (int i = 0; invoke != null && i < invoke.Count; i++)
+                if (invoke[i] != null && invoke[i].Pid == pid)
+                    return invoke[i].Evidence;
+            return null;
         }
 
         private GhostChain ChainHoldingTheEnd(Recording rec)
@@ -382,7 +413,7 @@ namespace Parsek
             string outcome = note ?? (target.NeverReal == NeverRealReason.None ? "becomes-real" : "never-real:" + target.NeverReal);
             ParsekLog.VerboseOnChange("Flight",
                 "spawn-target|" + ghost.Key,
-                targetId + "|" + outcome,
+                targetId + "|" + outcome + (ghost.WaitsOn.HasValue ? "|waits" : string.Empty),
                 string.Format(CultureInfo.InvariantCulture,
                     "Nearby ghost: '{0}' drawn={1} waits={2} -> {3} rec={4} endUT={5:F1} hops={6}",
                     ghost.VesselName, ghost.Key, ghost.WaitsOn.HasValue, outcome, targetId,
@@ -454,6 +485,27 @@ namespace Parsek
         {
             return LogMoveGateOnChange(rec, TimeJumpManager.EvaluateReadyMoveGate(
                 rec, path, currentUT, BorrowedFocus.FlownVessel()));
+        }
+
+        /// <summary>
+        /// Pure: the last sample of the same ship under a key that is no longer drawn. The ghost beside the
+        /// player goes from one flight of a ship to the next, and its row must not go for a scan with it.
+        /// </summary>
+        internal static bool TryTakeOverSample(
+            Dictionary<string, ParsekFlight.ProximityVelocitySample> samples, uint shipPid,
+            HashSet<string> drawnKeys, out ParsekFlight.ProximityVelocitySample sample)
+        {
+            sample = default(ParsekFlight.ProximityVelocitySample);
+            if (shipPid == 0)
+                return false;
+            foreach (var kvp in samples)
+            {
+                if (kvp.Value.shipPid != shipPid || drawnKeys.Contains(kvp.Key))
+                    continue;
+                sample = kvp.Value;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>

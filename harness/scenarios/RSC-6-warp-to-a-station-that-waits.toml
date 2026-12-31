@@ -1,0 +1,101 @@
+# RSC-6-warp-to-a-station-that-waits
+#
+# Todo WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION. RSC-5 presses Warp while the station's first flight is
+# still drawn. Here that flight is over and the next has not begun: the station only waits, a coast ghost
+# on the orbit the first flight left it on, and the jump starts from that orbit
+# (`PlacementReferencePath.WaitsOn`).
+#
+# Host and preset are RSC-5's (`eva2-lko-crewed` at UT 421.19, `chain-station`). The first flight ends at
+# UT 451.2, the second runs from UT 466.2 to 511.2 and is the chain's tip. The press comes between UT 455
+# and 466.
+#
+# Negative control: a DLL that lists only ghosts that spawn at their own end has no row to press.
+
+schema = 1
+id = "RSC-6-warp-to-a-station-that-waits"
+tier = "operator"
+description = "Real Spawn Control beside a station that waits between two committed flights: over eva2-lko-crewed plus the chain-station preset, wait until the first flight is over and the second has not begun, require one Ready row for the waiting station, press its Warp, and require the placement jump to the end of the second flight, one spawn under the station's own pid and the Kerbal X beside it."
+instanceProfile = "stock-minimal"
+tags = ["RSC-6", "real-spawn-control", "ghost-chain", "time-jump", "ui-seam", "injected-recordings",
+        "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "chain-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "complexity", mode = "basic" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
+  # 1x past the first flight's end (UT 451.2), 11 s before the second begins (UT 466.2).
+  { cmd = "WarpToUT", args = { ut = "455", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "find", window = "main", text = "Real Spawn Control" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc6-before-warp" }, expect = "OK" },
+  # THE PRESS.
+  { cmd = "UiAction", args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  # 1x past the spawn at UT 511.19 (the jump lands there) and one held-ghost retry.
+  { cmd = "WarpToUT", args = { ut = "522", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "rsc6-after-spawn" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# A further witness of D13 real-spawn-control: the row of a ship that waits between two flights.
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# The four injected recordings: nothing records (auto-record off, no StartRecording).
+[expectations.recordings]
+count = { min = 4, max = 4 }
+
+[expectations.logContracts]
+required = [
+  "\\[ChainWalker\\] Chain built: vessel=3177716664 links=2 tip=rsc5-station-tip spawnUT=511\\.2 terminated=False",
+  # The first flight's ghost waits on its end orbit, the row's end is the tip's.
+  "Nearby ghost: 'RSC Station' drawn=rsc5-station-first waits=True -> becomes-real rec=rsc5-station-tip endUT=511\\.2 hops=1",
+  "\\[Flight\\] Proximity notification: 'RSC Station' recording #3 distance=[89][0-9]m endUT=511\\.2",
+  "uiaction find window=main text=Real Spawn Control \\(1\\) ctrl=",
+  "uiaction open window=spawncontrol open=true",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Real Spawn Control: warp to 'RSC Station' recording #3 drawn=rsc5-station-first",
+  "uiaction warp window=spawncontrol vessel=RSC Station recording=3 departure=false",
+  "WarpToRecordingEnd: jumping to UT=511\\.2 for 'RSC Station' \\(delta=(?:4[5-9]|5[0-6])\\.[0-9]s, mode=placement\\)",
+  "\\[TimeJump\\] Placement jump armed: ref=rsc5-station-tip kind=Ready T0=4(?:5[5-9]|6[0-5])\\.[0-9] T1=511\\.2 group=2 hold=60 frame=[0-9]+",
+  "\\[TimeJump\\] Placement jump: ref=rsc5-station-tip kind=Ready T0=4(?:5[5-9]|6[0-5])\\.[0-9] T1=511\\.2 placeUT=511\\.[0-9]{2} group=2 moved=3620499050,2614652043 refGapToDrawn=[0-9]{1,2}\\.[0-9]m slide=0\\.0m ",
+  # One spawn, by the chain, under the station's own pid, beside the Kerbal X.
+  "\\[Ghoster\\] Chain tip spawn: pid=3177716664 vessel=RSC Station preserveIdentity=true",
+  "\\[TimeJump\\] Placement spawn check: ref=rsc5-station-tip pid=3177716664 ut=51[1-9]\\.[0-9]{2} toActive=[89][0-9]\\.[0-9]m expected=[89][0-9]\\.[0-9]m drift=[0-9]{1,2}\\.[0-9]m orbitGap=[0-9]\\.[0-9]m spawnedBeforePlacement=false ",
+  "(?m)listhandles kind=committed count=4 truncated=false$",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warp-button-disabled",
+  "warp-no-candidate-row",
+  "window-self-closed",
+  "Placement jump refused",
+  "Placement jump dropped",
+  # The drawn flight's own end puts no second station there.
+  "\\[Spawner\\] (?:Orbital vessel|Vessel) spawn for #[0-9]+ \\(RSC Station\\)",
+  "Chain tip spawn: pid=3177716664[\\s\\S]*Chain tip spawn: pid=3177716664",
+]
+
+[runtime]
+# The deferred worst case run.py waits: LoadGame max(300,600)+60 = 660, two WarpToUT
+# max(120,600)+60 = 660 each, plus 240 for the non-deferred steps -> 2220.
+budgetSeconds = 2220
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

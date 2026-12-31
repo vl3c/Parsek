@@ -134,7 +134,7 @@ namespace Parsek.Tests
             Recording rec = Rec("a", 0, 500);
             Assert.Equal(NeverRealReason.Recovered, NearbySpawnTargetResolver.ClassifyEnd(rec, Now, true, true, true, true, GhostPlaybackLogic.HasSpawnableTerminal(rec)));
             Assert.Equal(NeverRealReason.Lost, NearbySpawnTargetResolver.ClassifyEnd(rec, Now, false, true, true, true, GhostPlaybackLogic.HasSpawnableTerminal(rec)));
-            Assert.Equal(NeverRealReason.HitLater, NearbySpawnTargetResolver.ClassifyEnd(rec, Now, false, false, true, true, GhostPlaybackLogic.HasSpawnableTerminal(rec)));
+            Assert.Equal(NeverRealReason.AfterAnotherFlight, NearbySpawnTargetResolver.ClassifyEnd(rec, Now, false, false, true, true, GhostPlaybackLogic.HasSpawnableTerminal(rec)));
             Assert.Equal(NeverRealReason.MissingParts, NearbySpawnTargetResolver.ClassifyEnd(rec, Now, false, false, false, true, GhostPlaybackLogic.HasSpawnableTerminal(rec)));
             Assert.Equal(NeverRealReason.NothingLeft, NearbySpawnTargetResolver.ClassifyEnd(null, Now, false, false, false, false, GhostPlaybackLogic.HasSpawnableTerminal(null)));
         }
@@ -145,6 +145,71 @@ namespace Parsek.Tests
         {
             Assert.Equal(NeverRealReason.None,
                 NearbySpawnTargetResolver.ClassifyEnd(Rec("a", 0, 90), Now, false, false, false, false, GhostPlaybackLogic.HasSpawnableTerminal(Rec("a", 0, 90))));
+        }
+
+        // catches: a waiting ship that is recovered later reading "leaves no ship", and a rescue pod or a
+        // damaged ship, which do come back, reading Never.
+        [Theory]
+        [InlineData((int)NeverRealReason.NothingLeft, "recovery", (int)NeverRealReason.Recovered)]
+        [InlineData((int)NeverRealReason.None, "recovery", (int)NeverRealReason.Recovered)]
+        [InlineData((int)NeverRealReason.NothingLeft, "terminated", (int)NeverRealReason.Lost)]
+        [InlineData((int)NeverRealReason.NothingLeft, "rescue", (int)NeverRealReason.AfterAnotherFlight)]
+        [InlineData((int)NeverRealReason.None, "rescue", (int)NeverRealReason.None)]
+        [InlineData((int)NeverRealReason.NothingLeft, "flies", (int)NeverRealReason.NothingLeft)]
+        [InlineData((int)NeverRealReason.None, null, (int)NeverRealReason.None)]
+        public void WithHoldEvidence_TheHoldsReasonSpeaks(int found, string evidence, int expected)
+        {
+            Assert.Equal((NeverRealReason)expected,
+                NearbySpawnTargetResolver.WithHoldEvidence((NeverRealReason)found, evidence));
+        }
+
+        // ---------- a player on the ground ----------
+
+        // catches: a green Warp beside a parked ship that a later flight takes to orbit or drives away: the
+        // jump leaves the player on the ground alone.
+        [Theory]
+        [InlineData((int)TerminalState.Landed, "Kerbin", 0.0, true)]
+        [InlineData((int)TerminalState.Splashed, "Kerbin", 0.0, true)]
+        [InlineData((int)TerminalState.Landed, "Kerbin", 0.15, true)]     // about 1.6 km
+        [InlineData((int)TerminalState.Landed, "Kerbin", 0.25, false)]    // about 2.6 km
+        [InlineData((int)TerminalState.Landed, "Mun", 0.0, false)]
+        [InlineData((int)TerminalState.Orbiting, "Kerbin", 0.0, false)]
+        [InlineData((int)TerminalState.SubOrbital, "Kerbin", 0.0, false)]
+        public void SurfaceGate_TheShipMustBecomeRealWhereThePlayerStands(
+            int terminal, string body, double longitude, bool passes)
+        {
+            Recording rec = Rec("rover", 0, 500, (TerminalState)terminal);
+            rec.TerminalPosition = new SurfacePosition { body = body, latitude = 0, longitude = 180 + longitude };
+            MoveGateVerdict v = TimeJumpManager.EvaluateSurfaceReadyGate(rec, "Kerbin", 600000, 0, -180);
+            Assert.Equal(passes ? MoveRefusal.None : MoveRefusal.ElsewhereThen, v.Refusal);
+        }
+
+        [Fact]
+        public void SurfaceGate_WithNoTerminalPosition_ReadsTheRecordingsEndpoint()
+        {
+            Recording rec = Rec("rover", 0, 500, TerminalState.Landed);
+            Assert.True(TimeJumpManager.EvaluateSurfaceReadyGate(rec, "Kerbin", 600000, 0, 0).Passed);
+            Assert.Equal(MoveRefusal.ElsewhereThen,
+                TimeJumpManager.EvaluateSurfaceReadyGate(rec, "Kerbin", 600000, 10, 0).Refusal);
+        }
+
+        // ---------- the row over a change of flights ----------
+
+        // catches: the row and the main window's button gone for a scan when the station's ghost goes from
+        // one flight to the next.
+        [Fact]
+        public void TakeOverSample_OnlyOfTheSameShip_AndOnlyFromAGhostThatIsGone()
+        {
+            var samples = new Dictionary<string, ParsekFlight.ProximityVelocitySample>
+            {
+                ["first"] = new ParsekFlight.ProximityVelocitySample { shipPid = 7, time = 3f },
+                ["other"] = new ParsekFlight.ProximityVelocitySample { shipPid = 8, time = 4f },
+            };
+            var drawn = new HashSet<string> { "second", "other" };
+            Assert.True(ParsekFlightSpawnHost.TryTakeOverSample(samples, 7, drawn, out var s));
+            Assert.Equal(3f, s.time);
+            Assert.False(ParsekFlightSpawnHost.TryTakeOverSample(samples, 8, drawn, out _));
+            Assert.False(ParsekFlightSpawnHost.TryTakeOverSample(samples, 0, drawn, out _));
         }
 
         // ---------- where the ship is on the way ----------

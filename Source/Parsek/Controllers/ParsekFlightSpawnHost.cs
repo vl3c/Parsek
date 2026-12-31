@@ -1738,6 +1738,19 @@ namespace Parsek
             PlacementReferencePath path = BuildReferencePathFor(recordingIndex, drawnKey);
             Vessel active = BorrowedFocus.FlownVessel();
             bool moveGroup = active != null && TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation);
+            // On the ground the jump moves nobody: the row's gate again at the click. A caller with no row
+            // (null path) asked for the recording's end itself.
+            if (path != null && active != null && !moveGroup)
+            {
+                MoveGateVerdict ground = TimeJumpManager.EvaluateReadyMoveGate(rec, path, currentUT, active);
+                if (!ground.Passed)
+                {
+                    ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                        "WarpToRecordingEnd: refused for '{0}' reason={1} detail={2}",
+                        rec.VesselName, ground.Refusal, ground.Detail));
+                    return;
+                }
+            }
             if (end.StopsAtAlarm)
             {
                 WarpToAlarmStop("WarpToRecordingEnd", rec, currentUT, end, active, moveGroup, path);

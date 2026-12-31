@@ -360,6 +360,8 @@ namespace Parsek
             public Vector3d activePos;
             public Vector3d ghostPos;
             public float time;
+            /// <summary>The ship the ghost shows: its next flight's ghost goes on from this sample.</summary>
+            public uint shipPid;
         }
 
         internal struct RelativeAnchorPose

@@ -569,7 +569,7 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # `--filter InjectChainStation`; the
                                         # injector refuses a target save at
                                         # another UT. No RP. Consumer:
-                                        # RSC-5-warp-to-a-station-later-flights-use.
+                                        # RSC-5-warp-to-a-station-later-flights-use and RSC-6.
                                         "chain-station",
                                         # chain-born-later: chain-tip-dock's
                                         # shape on the same host, with the

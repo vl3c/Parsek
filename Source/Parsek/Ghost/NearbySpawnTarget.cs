@@ -19,8 +19,9 @@ namespace Parsek
         Lost,
         /// <summary>It docks to or boards a ship whose recording is not there to become real.</summary>
         JoinsAnotherShip,
-        /// <summary>Another flight still hits it: it becomes real after the last hit.</summary>
-        HitLater,
+        /// <summary>Another ship's flight still damages it or takes a kerbal out of it: it becomes real
+        /// after that, a moment no recording of its own ends at. The row reads Later, not Never.</summary>
+        AfterAnotherFlight,
         /// <summary>It is built from parts this install does not have.</summary>
         MissingParts,
         /// <summary>Its recorded flight ends with nothing the spawner can put back.</summary>
@@ -149,6 +150,24 @@ namespace Parsek
         }
 
         /// <summary>
+        /// What the hold that keeps a waiting ship out of the world says about it
+        /// (<see cref="ReFlyHoldEntry.Evidence"/>), over <paramref name="found"/>, what its flights say. A
+        /// recovery or a loss is the ship's end whatever flights it had. A rescue pickup or a hit puts the
+        /// ship back at that date, which only matters when no flight of its own does.
+        /// </summary>
+        internal static NeverRealReason WithHoldEvidence(NeverRealReason found, string evidence)
+        {
+            switch (evidence)
+            {
+                case ReFlyInvokeHold.EvidenceRecovery: return NeverRealReason.Recovered;
+                case ReFlyInvokeHold.EvidenceTerminated: return NeverRealReason.Lost;
+                case ReFlyInvokeHold.EvidenceRescue:
+                    return found == NeverRealReason.None ? found : NeverRealReason.AfterAnotherFlight;
+                default: return found;
+            }
+        }
+
+        /// <summary>
         /// Why the end of <paramref name="rec"/> puts no ship into the world. <paramref name="recovered"/>,
         /// <paramref name="terminated"/> and <paramref name="hitLater"/> are the timeline's rows about the
         /// ship after its end, <paramref name="spawnableTerminal"/> is
@@ -173,7 +192,7 @@ namespace Parsek
                 case TerminalState.Boarded: return NeverRealReason.JoinsAnotherShip;
             }
             if (hitLater)
-                return NeverRealReason.HitLater;
+                return NeverRealReason.AfterAnotherFlight;
             if (missingParts)
                 return NeverRealReason.MissingParts;
             return rec.EndUT <= currentUT && spawnableTerminal

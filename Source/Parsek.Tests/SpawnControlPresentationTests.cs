@@ -196,6 +196,7 @@ namespace Parsek.Tests
         [InlineData((int)MoveRefusal.BodyChange, "Can't warp: Mun Lander changes orbit body first")]
         [InlineData((int)MoveRefusal.Degenerate, "Can't warp: Mun Lander is not on an orbit you can follow")]
         [InlineData((int)MoveRefusal.DestinationTaken, "Can't warp: the spot beside Mun Lander is taken then")]
+        [InlineData((int)MoveRefusal.ElsewhereThen, "Can't warp: Mun Lander is somewhere else when it becomes real")]
         public void Leaves_RefusedMove_GreysTheWarpWithTheGateReason(int refusal, string reason)
         {
             var row = Row(new NearbySpawnCandidate
@@ -354,6 +355,20 @@ namespace Parsek.Tests
             Assert.Equal("-", row.DateText);
         }
 
+        // catches: a ship that does come back reading Never.
+        [Fact]
+        public void AfterAnotherFlight_ReadsLater_WithItsReason()
+        {
+            var row = Row(new NearbySpawnCandidate
+            {
+                vesselName = "Pod", distance = 10, neverReal = NeverRealReason.AfterAnotherFlight
+            });
+            Assert.Equal("Later", row.StatusText);
+            Assert.False(row.WarpButtonEnabled);
+            Assert.Equal("Another ship's flight reaches it first; it becomes real after that", row.WarpButtonDisabledReason);
+            Assert.Equal("-", row.DateText);
+        }
+
         [Fact]
         public void Never_SortsAfterEveryOtherRow_ByTimeAndByStatus()
         {
@@ -378,6 +393,7 @@ namespace Parsek.Tests
                 { SpawnCandidateStatus.Passed, "Passed" },
                 { SpawnCandidateStatus.TooFast, "Too fast" },
                 { SpawnCandidateStatus.TooFar, "Too far" },
+                { SpawnCandidateStatus.Later, "Later" },
                 { SpawnCandidateStatus.Never, "Never" },
             };
             foreach (SpawnCandidateStatus st in System.Enum.GetValues(typeof(SpawnCandidateStatus)))

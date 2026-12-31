@@ -363,7 +363,7 @@ This is how you make a replayed craft real without losing your place beside it. 
 
 The **Real Spawn Control (N)** button appears in the main Parsek window, in Basic and Advanced alike, when any ghost craft is within 200 m of you and passing at no more than 20 m/s. N is how many there are. Press it to open the window.
 
-The window says at the top what a Warp needs: come within **100 m** of the craft and slow to under **1 m/s** relative to it. It works for every craft that becomes real later, also a station that your later flights still visit: the Warp then goes to the end of the last of those flights, when the station is really there. If one of them moved it to another orbit round the same planet or moon, you arrive beside it there. Below is one row for each craft near you. A craft you cannot warp to has a line under its row that says why. Debris is not listed. Each row shows:
+The window says at the top what a Warp needs: come within **100 m** of the craft and slow to under **1 m/s** relative to it. It works for every craft that becomes real later, also a station that your later flights still visit: the Warp then goes to the end of the last of those flights, when the station is really there. If one of them moved it to another orbit round the same planet or moon, you arrive beside it there. Below is one row for each craft near you. A craft you cannot warp to has a line under its row that says why. Debris is not listed. When you stand on the ground the Warp moves only the clock, so it is there only for a craft that becomes real within 2 km of you. Each row shows:
 
 - **Craft** - vessel name
 - **Dist** - distance from your active vessel
@@ -377,6 +377,7 @@ The window says at the top what a Warp needs: come within **100 m** of the craft
   - **Too far** - farther than 100 m; come closer.
   - **Too fast** - passing faster than 1 m/s relative to you; match its speed first.
   - **Passed** - its spawn time is already behind the clock.
+  - **Later** - it becomes real only after another ship's flight has reached it (to take a kerbal off, or to hit it); Warp cannot go there yet.
   - **Never** - it does not become real: it is recovered or lost later, it is a looped mission's or supply route's replay, or it needs parts you do not have.
 - **Actions** - the **Warp** button; its hover says where it goes. If another of your ships would crash on the way, the hover names it ("Lost on the way: Probe 3 (hits Mun)"), because this window asks no question before it warps. The hover of Warp to Next Spawn does the same.
 

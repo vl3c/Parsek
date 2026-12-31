@@ -129,7 +129,7 @@ namespace Parsek.Tests
         {
             Assert.Equal(ParsekUI.CountdownTextColor, MissionsWindowUI.LoopPeriodClampColor);
             string spawn = Dense(ReadSource("UI", "SpawnControlUI.cs"));
-            Assert.Contains("GUI.contentColor=ParsekUI.CountdownTextColor;GUILayout.Label(ParsekTimeFormat.FormatCountdown(delta)", spawn);
+            Assert.Contains("GUI.contentColor=ParsekUI.CountdownTextColor;GUILayout.Label(SpawnControlPresentation.HasNoWarpMoment(row.Status)?SpawnControlPresentation.NoTimeText:ParsekTimeFormat.FormatCountdown(delta)", spawn);
             // The Status word "Leaves" names a departure still ahead: amber, not the palette yellow.
             Assert.Contains("caseSpawnCandidateStatus.Leaves:returnParsekUI.CountdownTextColor;", spawn);
             Assert.DoesNotContain("StatusColorKind.Yellow", spawn);

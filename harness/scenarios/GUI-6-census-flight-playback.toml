@@ -101,7 +101,7 @@ tier = "operator"
 # `[expectations.recordings]` instead, where it belongs).
 #
 # THE ROVER READING: before the Model 1 redesign the window opened here with ONE row,
-# `Surface Rover Drive / 435m / 7.9 m/s` and a greyed warp button, outside the 250 m spawn
+# `Surface Rover Drive / 435m / 7.9 m/s` and a greyed warp button, outside the then 250 m (now 200 m) spawn
 # gate. That distance is what the redesign now hides.
 #
 # THE OTHER MEASURED FACTS: `EnterWatchMode` picked its own ghost

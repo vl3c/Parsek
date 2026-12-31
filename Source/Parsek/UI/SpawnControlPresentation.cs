@@ -38,6 +38,9 @@ namespace Parsek
         Passed,
         /// <summary>Near enough to be listed, but farther than the Warp distance. "Too far".</summary>
         TooFar,
+        /// <summary>It becomes real only after another ship's flight is done with it
+        /// (<see cref="NeverRealReason.AfterAnotherFlight"/>), a moment Warp does not go to. "Later".</summary>
+        Later,
         /// <summary>It never becomes a real vessel (<see cref="NeverRealReason"/>). "Never".</summary>
         Never
     }
@@ -99,6 +102,7 @@ namespace Parsek
         internal const string StatusPassedText = "Passed";
         internal const string StatusTooFastText = "Too fast";
         internal const string StatusTooFarText = "Too far";
+        internal const string StatusLaterText = "Later";
         internal const string StatusNeverText = "Never";
 
         /// <summary>The Spawns and Spawn date cells of a craft that never becomes real.</summary>
@@ -171,6 +175,8 @@ namespace Parsek
             double proximityRadius,
             double maxRelativeSpeed)
         {
+            if (candidate.neverReal == NeverRealReason.AfterAnotherFlight)
+                return SpawnCandidateStatus.Later;
             if (candidate.neverReal != NeverRealReason.None)
                 return SpawnCandidateStatus.Never;
             if (candidate.distance > proximityRadius)
@@ -186,6 +192,11 @@ namespace Parsek
                 : SpawnCandidateStatus.Passed;
         }
 
+        /// <summary>Pure: a row with no moment to warp to, so its two time cells read
+        /// <see cref="NoTimeText"/>.</summary>
+        internal static bool HasNoWarpMoment(SpawnCandidateStatus status)
+            => status == SpawnCandidateStatus.Never || status == SpawnCandidateStatus.Later;
+
         internal static string StatusText(SpawnCandidateStatus status)
         {
             switch (status)
@@ -195,6 +206,7 @@ namespace Parsek
                 case SpawnCandidateStatus.Leaving: return StatusLeavingText;
                 case SpawnCandidateStatus.Passed: return StatusPassedText;
                 case SpawnCandidateStatus.TooFast: return StatusTooFastText;
+                case SpawnCandidateStatus.Later: return StatusLaterText;
                 case SpawnCandidateStatus.Never: return StatusNeverText;
                 default: return StatusTooFarText;
             }
@@ -215,7 +227,7 @@ namespace Parsek
             SpawnCandidateStatus status = ClassifyStatus(
                 candidate, currentUT, proximityRadius, maxRelativeSpeed);
             double effectiveUT = SelectiveSpawnUI.EffectiveWarpUT(candidate);
-            string date = status == SpawnCandidateStatus.Never
+            string date = HasNoWarpMoment(status)
                 ? NoTimeText
                 : FormatDate(effectiveUT, formatDate);
             string name = candidate.vesselName ?? string.Empty;
@@ -258,6 +270,7 @@ namespace Parsek
                         "Its spawn time, {0}, has passed", date);
                     enabled = false;
                     break;
+                case SpawnCandidateStatus.Later:
                 case SpawnCandidateStatus.Never:
                     statusHover = NeverRealReasonText(candidate.neverReal);
                     enabled = false;
@@ -335,6 +348,8 @@ namespace Parsek
                     return string.Format(IC, "Can't warp: {0} lands before it becomes real", name);
                 case MoveRefusal.DestinationTaken:
                     return string.Format(IC, "Can't warp: the spot beside {0} is taken then", name);
+                case MoveRefusal.ElsewhereThen:
+                    return string.Format(IC, "Can't warp: {0} is somewhere else when it becomes real", name);
                 default:
                     return string.Format(IC, "Can't warp: {0} is not on an orbit you can follow", name);
             }
@@ -358,8 +373,8 @@ namespace Parsek
                     return "It is lost later, so it never becomes real";
                 case NeverRealReason.JoinsAnotherShip:
                     return "It joins another ship later, so it never becomes real on its own";
-                case NeverRealReason.HitLater:
-                    return "Another flight still hits it later; it becomes real after that";
+                case NeverRealReason.AfterAnotherFlight:
+                    return "Another ship's flight reaches it first; it becomes real after that";
                 case NeverRealReason.MissingParts:
                     return "It needs parts this game does not have";
                 default:
