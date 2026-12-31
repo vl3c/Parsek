@@ -14010,15 +14010,16 @@ namespace Parsek.Tests
             double baseUT = SinglePointHoldSaveUT;
             yield return new object[] { "long-life", WarpToRealStressFixture.LongLife(baseUT) };
             yield return new object[] { "in-a-row", WarpToRealStressFixture.InARow(baseUT) };
+            yield return new object[] { "limits", WarpToRealStressFixture.AtTheLimits(baseUT) };
             yield return new object[] { "orbits", WarpToRealStressFixture.Places(WarpToRealStressFixture.OtherOrbits, baseUT) };
             yield return new object[] { "bodies", WarpToRealStressFixture.Places(WarpToRealStressFixture.OtherBodies, baseUT) };
         }
 
-        // Each ship is one ghost chain that becomes real once, at the end of its last flight, and only the tug
-        // leaves before that.
+        // Each ship is one ghost chain that becomes real once, at the end of its last flight, and only the
+        // tug and the hard pushed ship leave before that.
         [Theory]
         [MemberData(nameof(StressPresets))]
-        public void WarpToRealStress_EachShipIsOneChain_AndOnlyTheTugLeaves(string preset, object shipList)
+        public void WarpToRealStress_EachShipIsOneChain_AndOnlyTheHardPushedLeave(string preset, object shipList)
         {
             var ships = (List<WarpToRealStressFixture.Ship>)shipList;
             double baseUT = SinglePointHoldSaveUT;
@@ -14040,9 +14041,10 @@ namespace Parsek.Tests
 
                 bool leaves = ShipDepartureFinder.TryFind(WarpToRealStressFixture.Coasts(ship), null,
                     ship.Flights[0].Coasts[0], baseUT + 7.0, double.NaN, ship.Mu, out ShipDeparture d);
-                Assert.Equal(ship.Name == "Old Tug", leaves);
+                Assert.Equal(ship.Name == "Old Tug" || ship.Name == "Hard Push", leaves);
                 if (leaves)
-                    Assert.Equal(baseUT + WarpToRealStressFixture.DaySeconds + 300.0, d.DepartureUT, 6);
+                    Assert.Equal(baseUT + WarpToRealStressFixture.DaySeconds + (ship.Name == "Old Tug" ? 300.0 : 0.0),
+                        d.DepartureUT, 6);
             }
         }
 
@@ -14120,6 +14122,12 @@ namespace Parsek.Tests
         [InjectTargetFact("stations-in-a-row-fixture")]
         public void InjectStationsInARow()
             => InjectStressShips("stations-in-a-row", baseUT => WarpToRealStressFixture.InARow(baseUT));
+
+        /// <summary>The <c>stations-at-the-limits</c> preset (RSC-14).</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("stations-at-the-limits-fixture")]
+        public void InjectStationsAtTheLimits()
+            => InjectStressShips("stations-at-the-limits", baseUT => WarpToRealStressFixture.AtTheLimits(baseUT));
 
         /// <summary>The <c>stations-other-orbits</c> preset (RSC-11).</summary>
         [Trait("Category", "Manual")]

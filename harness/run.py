@@ -217,9 +217,10 @@ RP_SIDECAR_BY_PRESET = {
     "station-raised": None,
     # RSC-8's parked-hopper tree: one committed recording, no RP.
     "parked-hopper": None,
-    # The Warp to Real stress ships (RSC-9 to RSC-12, RSC-15): two-recording trees, no RP.
+    # The Warp to Real stress ships (RSC-9 to RSC-12, RSC-14, RSC-15): two-recording trees, no RP.
     "station-long-life": None,
     "stations-in-a-row": None,
+    "stations-at-the-limits": None,
     "stations-other-orbits": None,
     "stations-other-bodies": None,
     # CI-16's depot and the docking mission: two committed trees, no RP.

@@ -5,7 +5,7 @@ using Parsek.Tests.Generators;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The replayed ships of the Warp to Real stress lanes (RSC-9 to RSC-12, RSC-15), all authored against
+    /// The replayed ships of the Warp to Real stress lanes (RSC-9 to RSC-12, RSC-14, RSC-15), all authored against
     /// <c>eva2-lko-crewed</c>'s focused Kerbal X at UT 421.19. Every ship is a ghost chain: per flight one
     /// committed tree with a Destroyed root ended before the save and a parentless background recording of the
     /// ship, as the <c>chain-station</c> preset has them.
@@ -115,6 +115,39 @@ namespace Parsek.Tests
                 ships.Add(ship);
             }
             return ships;
+        }
+
+        // ---------- stations-at-the-limits: RSC-14 ----------
+
+        internal const double LimitShipRealSeconds = 3600.0;
+        internal const double LimitSoftPush = 4.0, LimitHardPush = 6.0;
+
+        /// <summary>
+        /// Three ships kilometres apart, so only one is ever near the player, whom the in-game test
+        /// <c>WarpToRealLimits</c> puts beside each. The first becomes real after an hour; the other two are pushed
+        /// after a day, one under the limit of 5 m/s and one over it. One flight each, so its replay has one key.
+        /// </summary>
+        internal static List<Ship> AtTheLimits(double baseUT)
+        {
+            Ship Build(string name, string id, double ahead, double push)
+            {
+                var ship = new Ship { Name = name, Mu = SyntheticRecordingTests.KerbinGravParameter, BodyIndex = 1 };
+                OrbitSegment orbit = From(BesideKerbalX(baseUT, ahead), baseUT, baseUT + LimitShipRealSeconds);
+                OrbitSegment[] coasts = { orbit };
+                if (push > 0.0)
+                {
+                    orbit.endUT = baseUT + DaySeconds;
+                    coasts = new[] { orbit, SyntheticRecordingTests.AfterBurn(orbit, push, baseUT + 2.0 * DaySeconds) };
+                }
+                ship.Flights.Add(new Flight { Id = id, Coasts = coasts });
+                return ship;
+            }
+            return new List<Ship>
+            {
+                Build("Limit Ship", "rsc14-limit", 2000.0, 0.0),
+                Build("Soft Push", "rsc14-soft", 5000.0, LimitSoftPush),
+                Build("Hard Push", "rsc14-hard", -3000.0, LimitHardPush),
+            };
         }
 
         // ---------- stations-other-orbits: RSC-11; stations-other-bodies: RSC-12 ----------
