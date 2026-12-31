@@ -121,7 +121,7 @@ namespace Parsek
         {
             if (moduleIndex == BayClip)
             {
-                int door = prefab.FindModuleImplementing<ModuleCargoBay>()?.DeployModuleIndex ?? -1;
+                int door = FlightRecorder.BayDoorIndex(prefab, prefab.FindModuleImplementing<ModuleCargoBay>());
                 return door >= 0 && door < prefab.Modules.Count ? prefab.Modules[door] as ModuleAnimateGeneric : null;
             }
             if (moduleIndex >= prefab.Modules.Count

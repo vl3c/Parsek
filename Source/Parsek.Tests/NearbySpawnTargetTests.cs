@@ -308,10 +308,10 @@ namespace Parsek.Tests
         [Fact]
         public void EndsOnTheSurface_LandedAndSplashedOnly()
         {
-            Assert.True(TimeJumpManager.EndsOnTheSurface(Rec("a", 0, 1, TerminalState.Landed)));
-            Assert.True(TimeJumpManager.EndsOnTheSurface(Rec("b", 0, 1, TerminalState.Splashed)));
-            Assert.False(TimeJumpManager.EndsOnTheSurface(Rec("c", 0, 1)));
-            Assert.False(TimeJumpManager.EndsOnTheSurface(null));
+            Assert.True(ShipDepartureFinder.EndsOnTheSurface(Rec("a", 0, 1, TerminalState.Landed)));
+            Assert.True(ShipDepartureFinder.EndsOnTheSurface(Rec("b", 0, 1, TerminalState.Splashed)));
+            Assert.False(ShipDepartureFinder.EndsOnTheSurface(Rec("c", 0, 1)));
+            Assert.False(ShipDepartureFinder.EndsOnTheSurface(null));
         }
     }
 }

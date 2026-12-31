@@ -74,7 +74,8 @@ namespace Parsek
             List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
             if (several != null)
             {
-                DeployableGhostInfo grouped = BuildDeployClips(prefab, partNode, several, modelNode, persistentId, partName);
+                DeployableGhostInfo grouped = BuildDeployClips(
+                    prefab, partNode, several, FindModelRoot(prefab), modelNode, cloneMap, persistentId, partName);
                 if (grouped == null)
                     LogModPartMiss(partName, persistentId, row.moduleName, "none of its deploy clips moves anything");
                 return grouped;
@@ -130,17 +131,24 @@ namespace Parsek
         private static DeployableGhostInfo TryBuildModEngineClip(
             Part prefab, ConfigNode partNode, Transform modelRoot, Transform modelNode, uint persistentId,
             string partName)
+            => TryBuildModEngineClip(prefab, partNode, modelRoot, modelNode, persistentId, partName, out _);
+
+        private static DeployableGhostInfo TryBuildModEngineClip(
+            Part prefab, ConfigNode partNode, Transform modelRoot, Transform modelNode, uint persistentId,
+            string partName, out PartModule module)
         {
+            module = null;
             List<B9ModuleSelection> subtypes = null;
             for (int m = 0; prefab.Modules != null && m < prefab.Modules.Count; m++)
             {
-                PartModule module = prefab.Modules[m];
-                string name = module != null ? module.moduleName : null;
+                PartModule candidate = prefab.Modules[m];
+                string name = candidate != null ? candidate.moduleName : null;
                 if (!ModPartModuleTable.TryGetEngineClipRow(name, out ModEngineClipRow row)) continue;
                 // An engine with a nozzle per subtype has a module for each, and B9 switches off the others.
                 if (subtypes == null) subtypes = GhostB9Subtypes.Resolve(prefab.partInfo?.partConfig, partNode);
-                if (GhostB9Subtypes.ModuleRulesFor(subtypes, name, field => ModPartMember.ReadText(module, field))
+                if (GhostB9Subtypes.ModuleRulesFor(subtypes, name, field => ModPartMember.ReadText(candidate, field))
                     .Exists(rule => !rule.Active)) continue;
+                module = candidate;
                 string clip = row.clipField != null ? ModPartMember.ReadText(module, row.clipField)?.Trim() : null;
                 if (string.IsNullOrEmpty(clip) || !ModelHoldsClip(modelRoot, clip)) clip = null;
                 for (int c = 0; clip == null && c < row.clipNames.Length; c++)
@@ -158,6 +166,7 @@ namespace Parsek
                         $"no engine clip (clip='{clip ?? "<none>"}' secondEngine={engine})");
                     return null;
                 }
+                info.clipLengthSeconds = ResolveModPartClipSeconds(info.clipLengthSeconds, row.speedField, 1f, module);
                 info.engineClip = row.secondMode ? EngineClipLink.EngineModule : EngineClipLink.AnyEngine;
                 info.engineClipModuleIndex = engine;
                 ParsekLog.VerboseRateLimited("GhostVisual", $"mod-engine-clip-{partName}",
@@ -166,6 +175,29 @@ namespace Parsek
                 return info;
             }
             return null;
+        }
+
+        /// <summary>
+        /// Adds the part's engine clip to its one own deploy clip (Critter Crawler: the walker folds, and
+        /// its engine hatch opens with the engine), each under its own module, so the deploy events move the
+        /// first and the engine events the second. The deploy clip stays the part's first.
+        /// </summary>
+        private static DeployableGhostInfo JoinModEngineClip(
+            DeployableGhostInfo deploy, Part prefab, ConfigNode partNode, Transform modelRoot, Transform modelNode,
+            uint persistentId, string partName)
+        {
+            if (deploy.clips != null
+                || !TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule deployModule, out _)) return deploy;
+            DeployableGhostInfo engine = TryBuildModEngineClip(
+                prefab, partNode, modelRoot, modelNode, persistentId, partName, out PartModule engineModule);
+            if (engine == null) return deploy;
+            GhostPlaybackLogic.JoinClips(deploy, prefab.Modules.IndexOf(deployModule),
+                engine, prefab.Modules.IndexOf(engineModule));
+            ParsekLog.VerboseRateLimited("GhostVisual", $"mod-engine-clip-joined-{partName}",
+                $"    Engine clip '{partName}' pid={persistentId}: beside {deployModule.moduleName} " +
+                $"deployMidx={deploy.moduleIndex} engineMidx={engine.moduleIndex} " +
+                $"sharedTransforms={deploy.sharedPoses?.Count ?? 0}", 60.0);
+            return deploy;
         }
 
         private static int ResolveSecondEngineIndex(Part prefab)

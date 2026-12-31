@@ -311,6 +311,7 @@ namespace Parsek
             }, () =>
             {
                 ghostMarkerMenu.ForgetDismissedByButton();
+                MapMenuPairPatch.CloseStockMapMenu("Watch");
                 // The press is keyed by the index the menu was opened on: a committed-list
                 // shift between the last dismissal tick and this press would watch another
                 // ghost, so the menu closes instead.

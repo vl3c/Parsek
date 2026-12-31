@@ -247,7 +247,7 @@ namespace Parsek.TestCommands
             {
                 PartModule m = prefab.Modules[i];
                 if (m == null) { sp.Modules.Add(null); continue; }
-                var module = new PartParityStateModule { Index = i, Name = m.moduleName };
+                var module = new PartParityStateModule { Index = i, Name = m.moduleName, Scalar = m is IScalarModule };
                 for (Type t = m.GetType(); t != null; t = t.BaseType)
                 {
                     module.TypeChain.Add(t.Name);

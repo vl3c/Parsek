@@ -23,6 +23,8 @@ namespace Parsek
         internal double RefDistanceT0 = double.NaN;
         /// <summary>Distance to the player's vessel at the click.</summary>
         internal double ToActiveT0 = double.NaN;
+        /// <summary>How far (s) the clock was ahead of the ship's last measured orbit at the click.</summary>
+        internal double OrbitBehindT0;
         internal bool UnpackChecked;
     }
 
@@ -87,46 +89,11 @@ namespace Parsek
     }
 
     /// <summary>
-    /// The reference ghost's states for a Leaves move (plan 1.2): the OrbitSegment covering
-    /// T0, the one <see cref="SelectiveSpawnUI.ComputeDepartureInfo"/> reads, so T1 (at most
-    /// its endUT) lies on the same conic. The Orbit is rebuilt on every call: its frame is
-    /// tied to the tick's <c>Planetarium.Zup</c>, so it is never kept across frames.
+    /// The reference ghost's orbit at a moment, and its state there. The Orbit is rebuilt on every
+    /// call: its frame is tied to the tick's <c>Planetarium.Zup</c>, so it is never kept across frames.
     /// </summary>
     internal static class TimeJumpReference
     {
-        internal static bool TryFindLeavesSegment(
-            Recording rec, double t0, double t1, out OrbitSegment segment, out CelestialBody body,
-            out string reason)
-        {
-            segment = default(OrbitSegment);
-            body = null;
-            reason = null;
-            if (rec == null)
-            {
-                reason = "no-recording";
-                return false;
-            }
-            OrbitSegment? found = TrajectoryMath.FindOrbitSegment(rec.OrbitSegments, t0);
-            if (!found.HasValue)
-            {
-                reason = "no-segment-at-t0";
-                return false;
-            }
-            segment = found.Value;
-            if (t1 > segment.endUT + 1e-6)
-            {
-                reason = "t1-past-segment";
-                return false;
-            }
-            body = MapRenderProbe.ResolveBodyByName(segment.bodyName);
-            if (body == null)
-            {
-                reason = "no-body";
-                return false;
-            }
-            return true;
-        }
-
         internal const string ReadyT0SourceSegment = "segment";
         internal const string ReadyT0SourcePair = "recorded-pair";
 
@@ -174,6 +141,19 @@ namespace Parsek
                 reason = "no-body";
                 return false;
             }
+            if (!TryFitPair(body, previous, next, nowUT, quiet, out segment, out reason))
+                return false;
+            source = ReadyT0SourcePair;
+            return true;
+        }
+
+        /// <summary>The orbit through two samples of a recorded coast, as elements.</summary>
+        internal static bool TryFitPair(
+            CelestialBody body, TrajectoryPoint previous, TrajectoryPoint next, double nowUT, bool quiet,
+            out OrbitSegment segment, out string reason)
+        {
+            segment = default(OrbitSegment);
+            reason = null;
             var fitted = new Orbit();
             if (!OrbitReseed.TryFromRecordedTailPair(fitted, body, previous, next,
                     out RecordedTailVelocityResolution resolution, logResult: !quiet))
@@ -184,7 +164,6 @@ namespace Parsek
             double lanCorrection = TimeJumpPlacement.TailSeedLanCorrectionDegrees(
                 true, body.rotates, body.rotationPeriod, nowUT, next.ut);
             segment = SegmentFromOrbit(fitted, body.bodyName, lanCorrection, previous.ut, next.ut);
-            source = ReadyT0SourcePair;
             return true;
         }
 
@@ -311,8 +290,9 @@ namespace Parsek
             source = PlacementReferencePath.SourceDrawn;
             if (!path.HasMeasuredState || active.orbit == null || body == null)
                 return false;
+            TimeJumpManager.ReadStateAt(active, nowUT, out Vector3d activePos, out Vector3d activeVel);
             MeasuredBodyState(
-                active.orbit.pos, active.orbit.vel, active.GetWorldPos3D(),
+                activePos, activeVel, active.GetWorldPos3D(),
                 path.MeasuredPosition, path.MeasuredRelativeVelocity, out Vector3d r, out Vector3d v);
             var orbit = new Orbit();
             orbit.UpdateFromStateVectors(r, v, body, nowUT);
@@ -397,6 +377,7 @@ namespace Parsek
             pendingPlacement = null;
             watchedPlacement = null;
             readyEndCache.Clear();
+            recordedCoastsCache.Clear();
         }
 
         /// <summary>
@@ -445,15 +426,14 @@ namespace Parsek
         /// today's jump.
         /// </summary>
         internal static MoveGateVerdict EvaluateLeavesMoveGate(
-            Recording rec, double currentUT, double departureUT, Vessel active)
+            Recording rec, PlacementReferencePath path, double currentUT, double t1, double departureUT, Vessel active)
         {
             if (active == null || !TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation))
                 return MoveGateVerdict.Pass;
-            double t1 = ResolveJumpLeadTarget(departureUT, currentUT);
             JumpEnd end = JumpAlarmStop.Preview(currentUT, t1);
             if (end.StopsAtAlarm)
-                return EvaluateAlarmStopMoveGate(rec, null, currentUT, end.UT, active);
-            TryBuildLeavesPlacementPlan(rec, currentUT, t1, departureUT, active,
+                return EvaluateAlarmStopMoveGate(rec, path, currentUT, end.UT, active);
+            TryBuildLeavesPlacementPlan(rec, path, currentUT, t1, departureUT, active,
                 captureAttitude: false, drawnRefWorldT0: null, out _, out MoveGateVerdict verdict);
             return verdict;
         }
@@ -480,13 +460,6 @@ namespace Parsek
                 ? TimeJumpReference.TryResolveOnPath(path, ut, nowUT, quiet, active, out segment, out body, out source, out reason)
                 : TimeJumpReference.TryResolveReadyT0(
                     rec, ut, nowUT, quiet, out segment, out body, out source, out reason);
-        }
-
-        /// <summary>Pure: the ship is on the ground or in the water when it becomes real.</summary>
-        internal static bool EndsOnTheSurface(Recording rec)
-        {
-            return rec != null && (rec.TerminalStateValue == TerminalState.Landed
-                || rec.TerminalStateValue == TerminalState.Splashed);
         }
 
         /// <summary>
@@ -522,13 +495,16 @@ namespace Parsek
                 forClick, drawnRefWorldT0, seg0, body0, seg1, body1, out plan, out verdict);
         }
 
+        private const double DepartureEdgeSeconds = 0.05;
+
         /// <summary>
         /// Builds the group and the gate verdict for a Leaves move, in one synchronous pass
         /// at <paramref name="t0"/> (the current UT). Quiet. The plan is non-null only when
-        /// the gates pass.
+        /// the gates pass. The ship still coasts at <paramref name="t1"/>, before
+        /// <paramref name="departureUT"/>, though perhaps on a later recording than the drawn one.
         /// </summary>
         internal static bool TryBuildLeavesPlacementPlan(
-            Recording rec, double t0, double t1, double departureUT, Vessel active,
+            Recording rec, PlacementReferencePath path, double t0, double t1, double departureUT, Vessel active,
             bool captureAttitude, Vector3d? drawnRefWorldT0,
             out PlacementPlan plan, out MoveGateVerdict verdict)
         {
@@ -538,18 +514,23 @@ namespace Parsek
                 verdict = new MoveGateVerdict { Refusal = MoveRefusal.Degenerate, Detail = "frame=no-active" };
                 return false;
             }
-            if (!TimeJumpReference.TryFindLeavesSegment(rec, t0, t1, out OrbitSegment seg,
-                    out CelestialBody body, out string segReason))
+            if (!TryResolveReferenceAt(rec, path, t0, t0, quiet: true, active: active,
+                    out OrbitSegment seg0, out CelestialBody body0, out _, out string reason0))
             {
-                verdict = new MoveGateVerdict
-                {
-                    Refusal = MoveRefusal.Degenerate,
-                    Detail = "frame=" + segReason,
-                };
+                verdict = new MoveGateVerdict { Refusal = MoveRefusal.Degenerate, Detail = "frame=" + reason0 };
                 return false;
             }
-            return TryBuildCoastPlacementPlan(rec, PlacementKindLeaves, t0, t1, departureUT, active,
-                captureAttitude, drawnRefWorldT0, seg, body, seg, body, out plan, out verdict);
+            // The departure itself belongs to what comes after the coast.
+            double coastUT = Math.Min(t1, departureUT - DepartureEdgeSeconds);
+            if (!TryResolveReferenceAt(rec, path, coastUT, t0, quiet: true, active: null,
+                    out OrbitSegment seg1, out CelestialBody body1, out _, out string reason1))
+            {
+                verdict = new MoveGateVerdict { Refusal = MoveRefusal.Degenerate, Detail = "frame=departure-" + reason1 };
+                return false;
+            }
+            Recording then = path?.RecordingAt != null ? path.RecordingAt(coastUT).Recording : null;
+            return TryBuildCoastPlacementPlan(then ?? rec, PlacementKindLeaves, t0, t1, departureUT, active,
+                captureAttitude, drawnRefWorldT0, seg0, body0, seg1, body1, out plan, out verdict);
         }
 
         /// <summary>The shared body of a Leaves move and of a stop at an alarm: the reference
@@ -570,10 +551,16 @@ namespace Parsek
                 && TimeJumpPlacement.TryBuildFrame(rRef0, vRef0, out f0)
                 && TimeJumpPlacement.TryBuildFrame(rRef1, vRef1, out f1);
 
+            // Both states are built on this tick, and the T1 orbit's node line carries the rotation of its own
+            // moment, so the two orbits compare directly.
+            double burnDv = refT0Ok && refT1Ok && sameBody
+                ? TimeJumpPlacement.EstimateBurnDeltaV(rRef0, vRef0, rRef1, vRef1, body0.gravParameter)
+                : 0.0;
+
             var members = new List<PlacementMember>();
             bool memberInAtmo = false;
             string memberInAtmoName = null;
-            CollectGroup(active, rec, members, ref memberInAtmo, ref memberInAtmoName);
+            CollectGroup(active, rec, t0, members, ref memberInAtmo, ref memberInAtmoName);
 
             var inputs = new MoveGateInputs
             {
@@ -587,6 +574,8 @@ namespace Parsek
                 ActiveBody = active.mainBody.name,
                 ReferenceBodyT0 = body0.name,
                 ReferenceBodyT1 = body1.name,
+                BurnDeltaV = burnDv,
+                BurnLimit = refT0Ok && refT1Ok ? ShipDepartureFinder.MostPush(seg0, body0.gravParameter) : double.PositiveInfinity,
                 FrameDegenerate = !frameOk,
             };
 
@@ -596,7 +585,8 @@ namespace Parsek
                 for (int i = 0; i < members.Count; i++)
                 {
                     PlacementMember m = members[i];
-                    m.Relative = TimeJumpPlacement.Capture(f0, rRef0, vRef0, m.Vessel.orbit.pos, m.Vessel.orbit.vel);
+                    ReadStateAt(m.Vessel, t0, out Vector3d rShip, out Vector3d vShip);
+                    m.Relative = TimeJumpPlacement.Capture(f0, rRef0, vRef0, rShip, vShip);
                     m.CapturedRelative = m.Relative;
                     TimeJumpPlacement.Place(f1, rRef1, vRef1, m.Relative, out Vector3d rPlaced, out _);
                     placed.Add(new PlacedBody
@@ -652,7 +642,7 @@ namespace Parsek
         {
             if (rec == null)
                 return MoveGateVerdict.Pass;
-            if (rec.TerminalStateValue.HasValue && !EndsOnTheSurface(rec))
+            if (rec.TerminalStateValue.HasValue && !ShipDepartureFinder.EndsOnTheSurface(rec))
                 return Elsewhere("terminal=" + rec.TerminalStateValue.Value);
             string body;
             double lat, lon;
@@ -678,6 +668,25 @@ namespace Parsek
         private static MoveGateVerdict Elsewhere(string detail)
             => new MoveGateVerdict { Refusal = MoveRefusal.ElsewhereThen, Detail = detail };
 
+        /// <summary>
+        /// A ship's Zup body-relative state at <paramref name="ut"/>, the clock now, on its own orbit.
+        /// <c>Orbit.pos</c> and <c>Orbit.vel</c> are of the moment stock last measured the ship. Stock does
+        /// that in <c>VesselPrecalculate.Update</c>, and a window gets its clicks before it: the clock is a
+        /// physics step ahead then, 43 m in low orbit, while the reference is read at the clock.
+        /// </summary>
+        internal static void ReadStateAt(Vessel v, double ut, out Vector3d pos, out Vector3d vel)
+        {
+            pos = v.orbit.getRelativePositionAtUT(ut);
+            vel = v.orbit.getOrbitalVelocityAtUT(ut);
+            if (IsFiniteVector(pos) && IsFiniteVector(vel))
+                return;
+            pos = v.orbit.pos;
+            vel = v.orbit.vel;
+        }
+
+        private static bool IsFiniteVector(Vector3d v)
+            => TimeJumpPlacement.IsFinite(v.x) && TimeJumpPlacement.IsFinite(v.y) && TimeJumpPlacement.IsFinite(v.z);
+
         private static void CompletePlanAtClick(
             PlacementPlan plan, Vessel active, CelestialBody body, Vector3d rRef0, Vector3d vRef0,
             bool captureAttitude, Vector3d? drawnRefWorldT0)
@@ -695,10 +704,25 @@ namespace Parsek
                 m.ToActiveT0 = (world - activeWorld).magnitude;
                 if (drawnRefWorldT0.HasValue)
                     m.RefDistanceT0 = (world - drawnRefWorldT0.Value).magnitude;
+                m.OrbitBehindT0 = m.Vessel.packed ? 0.0 : plan.T0 - m.Vessel.orbit.epoch;
                 if (captureAttitude)
                     m.OrbitalFrameAttitude = TimeJumpPlacement.EncodeAttitude(
                         m.Vessel.transform.rotation, rRef0, vRef0);
+                if (captureAttitude)
+                    LogCapture(plan, m, rRef0);
             }
+        }
+
+        /// <summary>The place the jump will give the ship against what the player saw at the click.</summary>
+        private static void LogCapture(PlacementPlan plan, PlacementMember m, Vector3d rRef0)
+        {
+            double captured = m.CapturedRelative.Offset.magnitude;
+            string line = TimeJumpPlacement.FormatCaptureLine(m.Pid, m.Name, captured, m.RefDistanceT0,
+                plan.RefGapToDrawn, m.OrbitBehindT0, (m.Vessel.orbit.pos - rRef0).magnitude);
+            if (TimeJumpPlacement.IsCaptureOff(captured, m.RefDistanceT0, plan.RefGapToDrawn))
+                ParsekLog.Warn(PlacementTag, line + " - the jump changes this distance");
+            else
+                ParsekLog.Info(PlacementTag, line);
         }
 
         /// <summary>
@@ -758,7 +782,7 @@ namespace Parsek
             {
                 verdict = new MoveGateVerdict
                 {
-                    Refusal = !end.Ok && EndsOnTheSurface(rec) ? MoveRefusal.Lands : MoveRefusal.Degenerate,
+                    Refusal = !end.Ok && ShipDepartureFinder.EndsOnTheSurface(rec) ? MoveRefusal.Lands : MoveRefusal.Degenerate,
                     Detail = "frame=" + (end.Ok ? "no-spawn-body" : end.Reason),
                 };
                 return false;
@@ -773,10 +797,16 @@ namespace Parsek
                 && TimeJumpPlacement.TryBuildFrame(rRef1, vRef1, out f1);
             bool sameBody = ReferenceEquals(body0, body1);
 
+            // Both states are built on this tick, and the T1 orbit's node line carries the rotation of its own
+            // moment, so the two orbits compare directly.
+            double burnDv = refT0Ok && refT1Ok && sameBody
+                ? TimeJumpPlacement.EstimateBurnDeltaV(rRef0, vRef0, rRef1, vRef1, body0.gravParameter)
+                : 0.0;
+
             var members = new List<PlacementMember>();
             bool memberInAtmo = false;
             string memberInAtmoName = null;
-            CollectGroup(active, rec, members, ref memberInAtmo, ref memberInAtmoName);
+            CollectGroup(active, rec, t0, members, ref memberInAtmo, ref memberInAtmoName);
 
             var inputs = new MoveGateInputs
             {
@@ -790,6 +820,8 @@ namespace Parsek
                 ActiveBody = active.mainBody.name,
                 ReferenceBodyT0 = body0.name,
                 ReferenceBodyT1 = body1.name,
+                BurnDeltaV = burnDv,
+                BurnLimit = refT0Ok && refT1Ok ? ShipDepartureFinder.MostPush(seg0, body0.gravParameter) : double.PositiveInfinity,
                 FrameDegenerate = !frameOk,
             };
 
@@ -801,7 +833,8 @@ namespace Parsek
                 for (int i = 0; i < members.Count; i++)
                 {
                     PlacementMember m = members[i];
-                    m.CapturedRelative = TimeJumpPlacement.Capture(f0, rRef0, vRef0, m.Vessel.orbit.pos, m.Vessel.orbit.vel);
+                    ReadStateAt(m.Vessel, t0, out Vector3d rShip, out Vector3d vShip);
+                    m.CapturedRelative = TimeJumpPlacement.Capture(f0, rRef0, vRef0, rShip, vShip);
                     m.Relative = m.CapturedRelative;
                     room.Add(new SpawnRoomMember
                     {
@@ -879,25 +912,19 @@ namespace Parsek
                     string.Format(ic,
                         "Placement plan: ref={0} kind=Ready T0={1:F1} T1={2:F1} t0Source={3} endSource={4} burnDv={5:F3} group={6} expectedSpawnDistance={7:F1}m",
                         rec.RecordingId ?? "(null)", t0, t1, t0Source ?? "?", end.SeedSource ?? "?",
-                        // Both states built on this tick; the T1 orbit's node line already carries the
-                        // spawn UT's rotation, so the two orbits compare directly.
-                        frameOk && sameBody
-                            ? TimeJumpPlacement.EstimateBurnDeltaV(rRef0, vRef0, rRef1, vRef1, body0.gravParameter)
-                            : double.NaN,
-                        members.Count, plan.ExpectedSpawnDistance));
+                        burnDv, members.Count, plan.ExpectedSpawnDistance));
             return true;
         }
 
         private static void CollectGroup(
-            Vessel active, Recording rec, List<PlacementMember> members,
+            Vessel active, Recording rec, double t0, List<PlacementMember> members,
             ref bool memberInAtmo, ref string memberInAtmoName)
         {
             members.Add(NewMember(active, isActive: true));
             List<Vessel> loaded = FlightGlobals.VesselsLoaded;
             if (loaded == null)
                 return;
-            Vector3d aPos = active.orbit.pos;
-            Vector3d aVel = active.orbit.vel;
+            ReadStateAt(active, t0, out Vector3d aPos, out Vector3d aVel);
             for (int i = 0; i < loaded.Count; i++)
             {
                 Vessel v = loaded[i];
@@ -906,8 +933,9 @@ namespace Parsek
                 bool ghostMap = GhostMapPresence.IsGhostMapVessel(v.persistentId);
                 bool surface = !TimeJumpPlacement.IsOrbitalPlayerVessel(v.situation);
                 bool sameBody = ReferenceEquals(v.mainBody, active.mainBody);
-                double distance = sameBody ? (v.orbit.pos - aPos).magnitude : double.PositiveInfinity;
-                double relSpeed = sameBody ? (v.orbit.vel - aVel).magnitude : double.PositiveInfinity;
+                ReadStateAt(v, t0, out Vector3d vPos, out Vector3d vVel);
+                double distance = sameBody ? (vPos - aPos).magnitude : double.PositiveInfinity;
+                double relSpeed = sameBody ? (vVel - aVel).magnitude : double.PositiveInfinity;
                 if (!TimeJumpPlacement.IsGroupMember(distance, relSpeed, surface, ghostMap, sameBody))
                     continue;
                 members.Add(NewMember(v, isActive: false));
@@ -1004,12 +1032,12 @@ namespace Parsek
         /// clock has not moved.
         /// </summary>
         internal static bool TryStartLeavesPlacementJump(
-            Recording rec, double t1, double departureUT, Vessel active,
+            Recording rec, PlacementReferencePath path, double t1, double departureUT, Vessel active,
             FlightRecorder recorder, Func<Vector3d?> drawnReference, out MoveGateVerdict verdict)
         {
             return TryStartPlacementJumpCore(rec, t1, recorder, drawnReference, out verdict,
                 (double t0, Vector3d? drawn, out PlacementPlan p, out MoveGateVerdict v) =>
-                    TryBuildLeavesPlacementPlan(rec, t0, t1, departureUT, active,
+                    TryBuildLeavesPlacementPlan(rec, path, t0, t1, departureUT, active,
                         captureAttitude: true, drawnRefWorldT0: drawn, out p, out v));
         }
 
@@ -1503,6 +1531,7 @@ namespace Parsek
         {
             // The scene's Ready estimates go with it (their bodies and store version do).
             readyEndCache.Clear();
+            recordedCoastsCache.Clear();
             PlacementPlan plan = pendingPlacement;
             pendingPlacement = null;
             if (plan != null)

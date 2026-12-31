@@ -362,6 +362,8 @@ namespace Parsek
             public float time;
             /// <summary>The ship the ghost shows: its next flight's ghost goes on from this sample.</summary>
             public uint shipPid;
+            /// <summary>The player's ship was on rails (<see cref="JumpedRows.CanCompare"/>).</summary>
+            public bool onRails;
         }
 
         internal struct RelativeAnchorPose
@@ -420,6 +422,8 @@ namespace Parsek
         internal int proximityCheckGeneration;
         internal int ProximityCheckGeneration => proximityCheckGeneration;
         internal List<NearbySpawnCandidate> NearbySpawnCandidates => nearbySpawnCandidates;
+        /// <summary>Rows of before a time jump have no speed again yet: Real Spawn Control stays open.</summary>
+        internal bool nearbySpawnRowsSettling;
 
         // --- Floating-origin correction ---
         // Ghosts are plain GameObjects not registered with KSP's FloatingOrigin.
@@ -1244,8 +1248,8 @@ namespace Parsek
         // UI and test-command entry points; the bodies live on SpawnHost.
         internal void WarpToRecordingEnd(int recordingIndex, string drawnKey = null) =>
             SpawnHost.WarpToRecordingEnd(recordingIndex, drawnKey);
-        internal void WarpToDeparture(int recordingIndex, double departureUT) =>
-            SpawnHost.WarpToDeparture(recordingIndex, departureUT);
+        internal void WarpToDeparture(int recordingIndex, double departureUT, string drawnKey = null) =>
+            SpawnHost.WarpToDeparture(recordingIndex, departureUT, drawnKey);
         internal void FastForwardToRecording(Recording rec) => SpawnHost.FastForwardToRecording(rec);
         internal void FastForwardToEventUT(double eventUT, string label) => SpawnHost.FastForwardToEventUT(eventUT, label);
         internal void WarpToNextCraftSpawn() => SpawnHost.WarpToNextCraftSpawn();

@@ -84,26 +84,90 @@ namespace Parsek.Tests
             Part one = MakeVessel("bay", Door("Left"), Bay(0)).parts[0];
             Assert.Equal(skipped, FlightRecorder.SkipsStandaloneAnimateGeneric(one, out int bay));
             Assert.Equal(-1, bay);
-            // A bay whose index names no animation keeps the part's animations out of the poll.
+            // A bay whose index names no door opens by the first animation; the other one is its own.
             Part unnamed = MakeVessel("bay", Bay(0), Door("Left"), Door("Right")).parts[0];
-            Assert.True(FlightRecorder.SkipsStandaloneAnimateGeneric(unnamed, out _));
+            Assert.False(FlightRecorder.SkipsStandaloneAnimateGeneric(unnamed, out int first));
+            Assert.Equal(1, first);
             if (handler == null) return;
             Part both = MakeVessel("bay", Door("Left"), Door("Right"), Bay(0),
                 Module<PlanetaryBasePartTests.BaseStub>(handler)).parts[0];
             Assert.True(FlightRecorder.SkipsStandaloneAnimateGeneric(both, out _));
         }
 
-        [Fact]
-        public void AnAnimationBesideAControlSurface_IsNeitherRecordedNorOnTheGhost()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ABayThatNamesNoDoor_IsRecordedByThePartsAnimation(bool background)
         {
-            // SXT's folding wing: the part's deploy events are its flap's.
-            Part wing = MakeVessel("wing", Door("Fold"), Module<ModuleControlSurface>("ModuleControlSurface")).parts[0];
-            Assert.True(FlightRecorder.SkipsStandaloneAnimateGeneric(wing, out _));
-            Assert.False(GhostVisualBuilder.TryGetStandaloneAnimateGenericDeployAnimation(wing, false, out _));
+            // PLANA's shuttle: DeployModuleIndex 0 is its thruster module. Open at the clip's start.
+            ModuleAnimateGeneric doors = Door("Doors");
+            ModuleCargoBay bay = Bay(0);
+            bay.closedPosition = 1f;
+            doors.animTime = 1f;
+            Vessel v = MakeVessel("PROXI-SC-body", Module<ModuleRCSFX>("ModuleRCSFX"), doors, bay);
+            Assert.Equal((1f, 1), BayOf(v.parts[0], null));
+            string[] checks = { "CheckAnimateGenericState", "CheckCargoBayState" };
+            Side side = background ? BackgroundSide(v, checks) : ActiveSide(v, checks);
+            side.Poll(1010.0);
+            doors.animTime = 0f;
+            side.Poll(1020.0);
+            doors.animTime = 1f;
+            side.Poll(1030.0);
+            Assert.Equal(new[] { (PartEventType.CargoBayOpened, 1020.0), (PartEventType.CargoBayClosed, 1030.0) },
+                side.Events().Select(e => (e.eventType, e.ut)));
+        }
+
+        [Fact]
+        public void ABaysDoor_IsTheModuleItNames_WhereStockTakesThatOne()
+        {
+            Part p = MakeVessel("bay", Door(null), Module<ModuleJettison>("ModuleJettison"), Door("Doors"), Bay(1)).parts[0];
+            Assert.Equal(1, FlightRecorder.BayDoorIndex(p, Bay(1)));
+            Assert.Equal(2, FlightRecorder.BayDoorIndex(p, Bay(3)));
+            Assert.Equal(9, FlightRecorder.BayDoorIndex(p, Bay(9)));
+            Assert.Equal(-1, FlightRecorder.BayDoorIndex(p, null));
+            Part none = MakeVessel("shroud", Module<ModuleDecouple>("ModuleDecouple"), Bay(0)).parts[0];
+            Assert.Equal(0, FlightRecorder.BayDoorIndex(none, Bay(0)));
+        }
+
+        [Theory]
+        [InlineData("ModuleControlSurface")]
+        [InlineData("ModuleAeroSurface")]
+        public void AnAnimationBesideASurface_IsTheWingsOwnFold(string surface)
+        {
+            // SXT's, PLANA's and REKT's folding wings: the fold has a button and events of its own.
+            Part wing = MakeVessel("wing", Door("Fold"), Module<ModuleControlSurface>(surface)).parts[0];
+            Assert.False(FlightRecorder.SkipsStandaloneAnimateGeneric(wing, out int bay));
+            Assert.Equal(-1, bay);
+            Assert.True(GhostVisualBuilder.TryGetStandaloneAnimateGenericDeployAnimation(wing, false, out string fold));
+            Assert.Equal("Fold", fold);
+            // A mod's own deploy module beside a surface still gives way to it.
+            Assert.True(FlightRecorder.StockPosesDeploy(wing));
+            // A second door beside a bay and a surface is recorded too.
+            Part belly = MakeVessel("belly", Door("Bay"), Door("Other"), Bay(0), Module<ModuleControlSurface>(surface)).parts[0];
+            Assert.False(FlightRecorder.SkipsStandaloneAnimateGeneric(belly, out bay));
+            Assert.Equal(0, bay);
             Part door = MakeVessel("door", Door("Fold")).parts[0];
             Assert.True(GhostVisualBuilder.TryGetStandaloneAnimateGenericDeployAnimation(door, false, out string clip));
             Assert.Equal("Fold", clip);
             Assert.False(GhostVisualBuilder.TryGetStandaloneAnimateGenericDeployAnimation(door, true, out _));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheFoldOfAWingWithAnElevon_IsRecordedUnderItsOwnModule(bool background)
+        {
+            ModuleAnimateGeneric fold = Door("Fold");
+            Vessel v = MakeVessel("wing", Module<ModuleControlSurface>("ModuleControlSurface"), fold);
+            string[] checks = { "CheckAnimateGenericState" };
+            Side side = background ? BackgroundSide(v, checks) : ActiveSide(v, checks);
+            side.Poll(1010.0);
+            fold.animTime = 1f;
+            side.Poll(1020.0);
+            fold.animTime = 0f;
+            side.Poll(1030.0);
+            Assert.Equal(new[] { (PartEventType.DeployableExtended, 1020.0, 1), (PartEventType.DeployableRetracted, 1030.0, 1) },
+                side.Events().Select(e => (e.eventType, e.ut, e.moduleIndex)));
         }
 
         // Ferram takes ModuleCargoBay off every part, and a Mk2 or Mk3 bay is shut at its clip's far end.

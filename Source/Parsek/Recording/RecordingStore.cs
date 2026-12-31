@@ -81,7 +81,7 @@ namespace Parsek
         /// <summary>
         /// Amount of pre-launch setup time rewind-to-launch restores before the launch UT.
         /// </summary>
-        internal const double RewindToLaunchLeadTimeSeconds = 15.0;
+        internal const double RewindToLaunchLeadTimeSeconds = JumpLead.Seconds;
 
         internal static bool IsRecordingSchemaCompatible(
             int recordingFormatVersion,

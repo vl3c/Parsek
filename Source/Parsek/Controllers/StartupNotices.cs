@@ -35,7 +35,7 @@ namespace Parsek
         {
             (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump", "AlarmAppSwitchTo", "ConsoleSwitch", "KerbalEngineerSwitch", "KerbalAlarmClock", "EasyVesselSwitchClick", "Haystack" }, "vessel switch recording"),
             (new[] { "KerbalEngineerWatch" }, "Kerbal Engineer's numbers while watching"),
-            (new[] { "Ghost", "MapNodeRefreshHide", "FlightStateGhostBudget", "SunLateUpdateGuard", "ClaimedVesselDisposal", "ClaimedVesselLaunchSite", "CheatRendezvousTarget", "CheatCometKill" }, "ghost vessels"),
+            (new[] { "Ghost", "MapNodeRefreshHide", "MapMenuPair", "FlightStateGhostBudget", "SunLateUpdateGuard", "ClaimedVesselDisposal", "ClaimedVesselLaunchSite", "CheatRendezvousTarget", "CheatCometKill" }, "ghost vessels"),
             (new[] { "Tech", "RnD", "RDTech", "PartListTooltip" }, "tech tree reservations"),
             (new[] { "Facility" }, "facility upgrade reservations"),
             (new[] { "MilestoneConversionCause", "ContractCompleteConversionCause", "ContractFailConversionCause",

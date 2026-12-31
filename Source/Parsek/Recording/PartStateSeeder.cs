@@ -459,7 +459,7 @@ namespace Parsek
         {
             if (cargo == null) return;
 
-            int deployIdx = cargo.DeployModuleIndex;
+            int deployIdx = FlightRecorder.BayDoorIndex(p, cargo);
             if (deployIdx >= 0 && deployIdx < p.Modules.Count)
             {
                 var anim = p.Modules[deployIdx] as ModuleAnimateGeneric;
@@ -557,7 +557,7 @@ namespace Parsek
         /// Seeds AnimateGeneric modules, using the same exclusion logic as
         /// FlightRecorder.CheckAnimateGenericState / SkipsStandaloneAnimateGeneric.
         /// Parts with dedicated handlers (deployables, gear, cargo bays, ladders,
-        /// animation groups, aero/control surfaces, robot arm scanners) are skipped to
+        /// animation groups, robot arm scanners) are skipped to
         /// avoid duplicate state tracking; a ModuleAnimateHeat part (a jet engine's thrust
         /// reverser) is seeded like any other, as the poll reads it.
         /// </summary>
