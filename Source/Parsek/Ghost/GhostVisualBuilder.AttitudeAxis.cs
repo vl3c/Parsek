@@ -68,6 +68,7 @@ namespace Parsek
             tag.source = source;
             tag.noseLocal = nose;
             tag.alignedFrameRotation = GhostAttitudeAxes.ComputeAlignedFrameRotation(nose);
+            tag.rootPart = TryGetSnapshotRootPartInfo(build.snapshotNode, out _, out uint rootPart, out _, out _) ? rootPart : 0u;
 
             ParsekLog.Verbose("GhostAttitude", GhostAttitudeAxes.FormatAxisChosenLine(
                 rec?.RecordingId, source, controllable, nose, sums.engineCount, sums.commandCount));

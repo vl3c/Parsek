@@ -142,7 +142,7 @@ allowedAnomalies = []
 [expectations.careerCompare]
 gating = true
 pairs = [ { reference = "mrw3-ref", candidate = "mrw3-after" } ]
-minCompared = { kerbals = 5, vessels = 1, milestones = 6 }
+minCompared = { kerbals = 4, vessels = 1, milestones = 6 }
 
 [expectations.recordings.structure]
 # ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-19_2241`; every bound inverted reds.

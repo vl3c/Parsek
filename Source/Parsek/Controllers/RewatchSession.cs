@@ -150,7 +150,7 @@ namespace Parsek
         internal static void InstallHooks()
         {
             RewatchHooks.Install(RequestEnd, RequestEnd, RequestStart,
-                treeId => EvaluateEntryForTree(treeId, out Recording _, eachFrame: true), IsWatchingMission,
+                treeId => EvaluateEntryForTree(treeId, out Recording _, isStart: false), IsWatchingMission,
                 AllowSceneLoad, () => IsActive,
                 () => RewatchDecisions.IsMainMenuExitOpen(state, restoreHeld, failedLeaves),
                 () => RewatchDecisions.BlocksRealSpawns(state, restoreQueued),
@@ -429,11 +429,12 @@ namespace Parsek
 
         /// <summary>
         /// The entry gate for a mission's tree (5.1), read live: the button's enabled state and
-        /// hover, and the start's refusal. <paramref name="eachFrame"/>: a button asks on every
-        /// draw, so the save folder's size is read in steps; a start needs the whole size now.
+        /// hover, and the start's refusal. <paramref name="isStart"/>: the start needs the save
+        /// folder's whole size and may read it at once; a button, which asks on every draw, and a
+        /// press, whose preparing message is not up yet, take one step of the reading.
         /// </summary>
         internal static RewatchEntryVerdict EvaluateEntryForTree(string treeId, out Recording root,
-            bool eachFrame = false)
+            bool isStart)
         {
             root = null;
             var inputs = new RewatchEntryInputs();
@@ -473,10 +474,10 @@ namespace Parsek
             if (inputs.SceneIsSpaceCenter && !string.IsNullOrEmpty(folder))
             {
                 inputs.MarkerPresent = RewatchReturnPoint.MarkerExists(RewatchReturnPoint.ReturnPointsRoot(), folder);
-                if (eachFrame)
-                    diskFacts.Step(folder, RealNow(), tickCount);
+                if (isStart)
+                    diskFacts.ForStart(folder, RealNow());
                 else
-                    diskFacts.ReadWhole(folder, RealNow());
+                    diskFacts.Step(folder, RealNow(), tickCount);
                 inputs.FreeDiskBytes = diskFacts.FreeBytes;
                 inputs.FolderBytes = diskFacts.FolderBytes;
             }
@@ -538,7 +539,7 @@ namespace Parsek
         {
             startAttempts++;
             Recording root;
-            RewatchEntryVerdict verdict = EvaluateEntryForTree(treeId, out root);
+            RewatchEntryVerdict verdict = EvaluateEntryForTree(treeId, out root, isStart: true);
             if (!verdict.Allowed)
             {
                 refusal = verdict.Token;
@@ -875,7 +876,7 @@ namespace Parsek
                 else
                 {
                     RewatchEntryVerdict verdict = EntryVerdictForTesting != null
-                        ? EntryVerdictForTesting(treeId) : EvaluateEntryForTree(treeId, out Recording _);
+                        ? EntryVerdictForTesting(treeId) : EvaluateEntryForTree(treeId, out Recording _, isStart: false);
                     if (!verdict.Allowed)
                         why = verdict.Token;
                 }

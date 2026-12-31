@@ -99,6 +99,7 @@
 # `TargetMarker`: it commits a made-up 23 m station 300 m ahead of DD1 (the preset's ghosts are too far off to be
 # drawn: the first flight, 2026-12-31_1318, skipped the cell), sets it as the target and requires that the map
 # vessel's transform, which stock's marker, distance and navball read, stays inside the drawn hull for 60 frames.
+# The hull itself must lie on its orbit, after 1.25 laps (todo HULL-ASIDE-IN-MID-COAST).
 
 schema = 1
 id = "CN-2-ghost-commnet-live-probe"
@@ -183,7 +184,7 @@ required  = [
   "\\[WatchTest\\] WatchMapFocusRestore: docking mode on the map: mode=DOCKING watchLockRightAfter=False watchLockAfterFrames=True",
   # The target marker of a replayed ship (todo TARGET-MARKER-BESIDE-THE-HULL): inside the hull of the cell's own
   # 23 m station, away from its root part, where stock reads it too, with the map icon still on the orbit.
-  "\\[TestRunner\\] TargetMarkerOnHull: ghost='Ghost: ParsekTestStation-marker' frames=60 insideHull=60 worstOffHullM=0\\.[0-4][0-9] worstStockOffHullM=[0-3]\\.[0-9]+ iconOffOrbitM=0\\.[0-4][0-9] markerFromRootM=([7-9]|1[0-9])\\.[0-9] markerOffOrbitM=[0-9]+\\.[0-9]",
+  "\\[TestRunner\\] TargetMarkerOnHull: ghost='Ghost: ParsekTestStation-marker' frames=60 insideHull=60 worstOffHullM=0\\.[0-4][0-9] worstStockOffHullM=[0-3]\\.[0-9]+ iconOffOrbitM=0\\.[0-4][0-9] markerFromRootM=([7-9]|1[0-9])\\.[0-9] markerOffOrbitM=[0-3]\\.[0-9]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

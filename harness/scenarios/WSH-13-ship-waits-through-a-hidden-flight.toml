@@ -1,0 +1,192 @@
+schema = 1
+id = "WSH-13-ship-waits-through-a-hidden-flight"
+# =====================================================================================
+# WSH-13: A SHIP THAT WAITS STAYS ON THE MAP THROUGH A FLIGHT WHOSE PLAYBACK BOX IS UNTICKED.
+#
+# THE STORY. A probe has three flights: A, B and C. The player unticks B in the Recordings tab and goes
+# back to A's start. B is not drawn, but the probe is still somewhere: A's ghost waits where A left it until
+# C, the next drawn flight, takes it. The flight scene did that already; the map, the Tracking
+# Station and the Space Center view dropped the ghost at B's start (todo HIDDEN-FLIGHT-HIDES-THE-WAITING-SHIP).
+#
+# HOST AND ORBIT are WSH-6's (`b17-duna-pad`, `DD1 Duna Direct Probe`, pid 2200110044, UT 25.4; a 3000 km circle).
+#   53-75   A, in orbit.   140-155  B and   210-225  C, each flown on from the Tracking Station.
+# The rewind lands about 15 s before A's start. ACT 1 the Tracking Station, ACT 2 the flight map beside
+# a `Settings Probe` on the pad, both from the same save. No relay is read: CommNet keeps a hidden flight's
+# relay where it really flew, on purpose (flight recorder design 15.6).
+#
+# THE PICTURE IS READ FROM THE MAP TRACE, as in WSH-5: `phase=line.active` is written when stock's orbit
+# line of a map vessel goes on or off. A's has to go on at A's end and stay on until the mark before C.
+# BEFORE THE FIX it goes off at 140 (B's start) and `looks past` is only in the flight scene's log.
+#
+# READ ON THE FIRST FLIGHT: A's line goes on at its end, 75.0, in both acts and never off before C (210.4).
+# In the Tracking Station A's map ghost is made anew at 75.16 (todo MAP-GHOST-MADE-ANEW-AT-THE-END), its line on
+# as well. A flight begun by a switch (B, C) has an id with dashes, one begun by StartRecording (A) has none.
+#
+# FAST-LANE CHECKLIST: (1) WSH-6's host and its second flight. (2) explicit-UT waits. (3) 1x: 50 s for A,
+# then 20 s and 14 s in each act. (4)(5) none. (6) retry none. (7) exact counts. (8) operator until
+# measured. (9) owed. No mouse, no focus.
+# =====================================================================================
+# STATUS: flown 2026-12-31_1453. Red only by this lane's id patterns (no dashes allowed for B and C); corrected,
+# every pattern passes on that flight's log with the harness's own check.
+tier = "operator"
+description = "A ship with three flights whose second one has its playback box unticked: after a rewind to the first, its map ghost waits from the first flight's end through the hidden flight until the third takes it, in the Tracking Station and on the flight map as in the flight scene, and after the third the real ship is there once."
+instanceProfile = "stock-minimal"
+tags = ["WSH-13", "waiting-ship", "playback-toggle", "tracking-station", "map-render", "rewind-to-launch", "switch-segment", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b17-duna-pad"
+injectedRecordings = "none"
+craft              = []
+# Stock's first Tracking Station visit would hold TIMEWARP (CI-16).
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- A: the probe goes into orbit ----
+  # Not sooner: a teleport within 5 s of the scene's load left it PRELAUNCH for good (WSH-2).
+  { cmd = "WarpToUT", args = { ut = "45", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "3000000" }, expect = "OK" },
+  # Stock holds a teleported ship on rails for some 3 s.
+  { cmd = "WarpToUT", args = { ut = "53", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "a", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh13-a-${a.activeRec}" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "75", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- B: flown on from the Tracking Station ----
+  { cmd = "WarpToUT", args = { ut = "140", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "2200110044" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "b", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh13-b-${b.activeRec}" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "145", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "155", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- C: and once more ----
+  { cmd = "WarpToUT", args = { ut = "210", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "2200110044" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "c", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh13-c-${c.activeRec}" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "215", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "225", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- back to A's start, and B's playback box is unticked ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${a.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "UiAction", args = { op = "playback", recording = "${b.activeRec}", state = "false" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "wsh13-rewound" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh13-rewound" }, expect = "OK" },
+  # ---- ACT 1: the Tracking Station ----
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "72", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh13-ts-flies" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "80", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "135", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh13-ts-waits" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "138", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "165", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh13-ts-hidden" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "205", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh13-ts-before-c" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "216", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh13-ts-c" }, expect = "OK" },
+  # ---- ACT 2: the flight map, from the same clock ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh13-rewound", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Settings Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "72", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh13-map-flies" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "80", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "135", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh13-map-waits" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "138", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "165", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh13-map-hidden" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "205", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh13-map-before-c" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "216", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh13-map-c" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "221", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "235", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh13-real" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["switch-segment"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-ts", "scene-editor", "scene-flight", "scene-map"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 3 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # ---- three flights of one ship, each handing it to the next ----
+  "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-b-([0-9a-f-]{32,36}) [\\s\\S]*?MISSIONMARK label=wsh13-c-([0-9a-f-]{32,36}) [\\s\\S]*?MISSIONMARK label=wsh13-rewound ",
+  "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?CommitTree: terminal spawn for recording '\\1' vessel='DD1 Duna Direct Probe' superseded by continuation ",
+  "MISSIONMARK label=wsh13-b-([0-9a-f-]{32,36}) [\\s\\S]*?uiaction playback recording=\\1 state=false changed=1 total=1",
+  # ---- the Tracking Station: A's map ghost stays through the hidden flight, until C ----
+  "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-b-([0-9a-f-]{32,36}) [\\s\\S]*?MISSIONMARK label=wsh13-c-([0-9a-f-]{32,36}) [\\s\\S]*?MISSIONMARK label=wsh13-ts-flies (?:(?!MISSIONMARK label=wsh13-ts-before-c )[\\s\\S])*?Waiting ship on the map looks past a hidden flight: \"DD1 Duna Direct Probe\" id=\\1 endUT=7[4-6]\\.[0-9] hidden id=\\2 startUT=1[34][0-9]\\.[0-9] next drawn id=\\3 startUT=2(?:0[89]|1[0-2])\\.[0-9]",
+  "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-ts-flies (?:(?!MISSIONMARK label=wsh13-ts-before-c )[\\s\\S])*?phase=line\\.active surface=ProtoOrbitLine pid=([0-9]+) recId=\\1 [^\\r\\n]*currentUT=7[3-9]\\.[0-9]+ [^\\r\\n]*lineActive=True [^\\r\\n]*drawIcons=OBJ (?:(?!phase=line\\.active surface=ProtoOrbitLine pid=\\2 [^\\r\\n]*lineActive=False |phase=GhostDestroyed surface=ProtoIcon pid=\\2 )[\\s\\S])*?MISSIONMARK label=wsh13-ts-before-c ",
+  "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-ts-before-c (?:(?!MISSIONMARK label=wsh13-ts-c )[\\s\\S])*?destroy: rec=\\1 ",
+  # ---- the same in flight, where the ghost itself waits too ----
+  "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-b-([0-9a-f-]{32,36}) [\\s\\S]*?MISSIONMARK label=wsh13-c-([0-9a-f-]{32,36}) [\\s\\S]*?MISSIONMARK label=wsh13-map-flies (?:(?!MISSIONMARK label=wsh13-map-before-c )[\\s\\S])*?\\[Policy\\] Waiting ship looks past a hidden flight: \"DD1 Duna Direct Probe\" id=\\1 endUT=7[4-6]\\.[0-9] hidden id=\\2 startUT=1[34][0-9]\\.[0-9] next drawn id=\\3 startUT=2(?:0[89]|1[0-2])\\.[0-9]",
+  "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-map-flies (?:(?!MISSIONMARK label=wsh13-map-before-c )[\\s\\S])*?Ghost coasts past its end for the later recording: #[0-9]+ \"DD1 Duna Direct Probe\" id=\\1 endUT=7[4-6]\\.[0-9] until=2(?:0[89]|1[0-2])\\.[0-9] ",
+  "MISSIONMARK label=wsh13-a-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh13-map-flies (?:(?!MISSIONMARK label=wsh13-map-before-c )[\\s\\S])*?phase=line\\.active surface=ProtoOrbitLine pid=([0-9]+) recId=\\1 [^\\r\\n]*currentUT=7[3-9]\\.[0-9]+ [^\\r\\n]*lineActive=True [^\\r\\n]*drawIcons=OBJ (?:(?!phase=line\\.active surface=ProtoOrbitLine pid=\\2 [^\\r\\n]*lineActive=False |phase=GhostDestroyed surface=ProtoIcon pid=\\2 )[\\s\\S])*?MISSIONMARK label=wsh13-map-before-c ",
+  # ---- after C the ship is real, once ----
+  "MISSIONMARK label=wsh13-map-c (?:(?!MISSIONMARK label=wsh13-real )[\\s\\S])*?essel spawn for #[0-9]+ \\(DD1 Duna Direct Probe\\) ",
+  "MISSIONMARK label=wsh13-real [\\s\\S]*?readvesselresources vessel index=0 rec=[0-9a-f-]{32,36} found=true pid=[1-9][0-9]* name='DD1 Duna Direct Probe' ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "invokerewindtolaunch (?:refused|failed)",
+  "switchclick (?:rejected|refused|failed)",
+  "cheatteleport (?:refused|rejected)",
+  # ---- not real while it waits, and only once after C ----
+  "MISSIONMARK label=wsh13-rewound (?:(?!MISSIONMARK label=wsh13-map-c )[\\s\\S])*?essel spawn for #[0-9]+ \\(DD1 Duna Direct Probe\\) ",
+  "MISSIONMARK label=wsh13-rewound [\\s\\S]*?essel spawn for #[0-9]+ \\(DD1 Duna Direct Probe\\) [\\s\\S]*?essel spawn for #[0-9]+ \\(DD1 Duna Direct Probe\\) ",
+  "Continuation coast ReleaseTakeover(?:Missed|Lost): #[0-9]+ \"DD1 Duna Direct Probe\"",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

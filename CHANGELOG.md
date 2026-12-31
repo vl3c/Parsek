@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A long replayed station is drawn on its orbit whichever way it is turned:** it could lie up to
+  20 m beside its true place. (HULL-ASIDE-IN-MID-COAST)
 - **The target marker of a replayed ship sits in the middle of its hull,** where it floated up to a
   ship's length beside it; its distance and the navball follow. (TARGET-MARKER-BESIDE-THE-HULL)
 - **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**
@@ -28,14 +30,18 @@ Not released yet.
   on and then merged both flights. (CUT-HELD-FLIGHT-SPAWNS-SECOND-SHIP)
 - **A ship Parsek put back is recovered on the record of its flight, and only once:** after a rewind
   to before the recovery it waits as a ghost until then. (DESIGN-REVIEW-2026-12-23)
-- **Hiding a flight no longer hides the ship that waits for it:** the ship stays as a ghost until
-  that flight begins. (HIDDEN-FLIGHT-HIDES-THE-WAITING-SHIP)
+- **Hiding a flight no longer hides the ship that waits for it:** it stays in view, on the map too,
+  until the next flight that is shown begins. (HIDDEN-FLIGHT-HIDES-THE-WAITING-SHIP)
+- **A ship that waits for its next flight stays in view when you launch the same craft again,** and
+  two waiting ships of one craft are both shown.
 - **A waiting ship keeps its map icon and orbit when another launch of the same craft ends** its
   replay in the same flight. (MAP-STAND-IN-TAKEN-BY-ANOTHER-LAUNCH)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
   part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
 - **A parked rover keeps working wheels and time warp after a time jump:** before, its wheels broke
   and only physics warp was left. (JUMP-BREAKS-ROVER-WHEELS)
+- **Rewatch shows its message at once in a big career:** before, the game stood still for a moment
+  first to add up the size of the save. (REWATCH-PRESS-READS-THE-SAVE-SIZE)
 - **A time jump right after a load no longer starts a recording** of the parked ship you sit in.
   (JUMP-STARTS-A-RECORDING)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
@@ -44,6 +50,8 @@ Not released yet.
   the ship waits docked at each until the next is in place. (SEVERAL-MOON-STATIONS-DOCKED-WAIT)
 - **Loops and supply routes to two stations round one moon, or to one, the ground and another,**
   meet them all and leave every few days, not once a year. (TWO-STATIONS-OF-ONE-MOON)
+- **Loops and routes from a station to the Mun or Minmus, back and on to a second one** dock with it
+  without a jump; loops missed it by up to 1,900 km before. (LOOP-BACK-AT-ITS-START-AND-ON)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **A watched looped ship stays in view when it leaves a station that was moved meanwhile:** the
@@ -51,8 +59,10 @@ Not released yet.
 - **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when
   that came off. (KERBAL-HELMET-OFF-ON-REPLAYS)
 - **The Tracking Station popup of a replay no longer says Destroyed for a ship that flew on.**
-- **A look at a base with a running drill or ISRU no longer stays as a flight** when you changed
-  nothing there. (VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE)
+- **A look at a base with running drills or ISRUs no longer stays as a flight** when you changed
+  nothing, even if one stopped by itself. (VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE)
+- **Switching the lights of any mod part no longer keeps a look at a ship as a flight,** also where
+  the light is an animation of the part. (ANIMATED-LIGHT-COUNTS-AS-AN-ACTION)
 - **A kerbal in a cabin that left a ship stays away until the cabin's flight ends,** also when the
   ship itself stopped on the launch pad or runway.
 - **After a rewind, a wreck with two kerbals waits for both of its rescue missions,** not just the
