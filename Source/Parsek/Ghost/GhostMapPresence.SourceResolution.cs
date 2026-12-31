@@ -2042,7 +2042,8 @@ namespace Parsek
         /// <paramref name="chain"/> that refuses its end spawn: a docking recorded in another mission, or a flight of
         /// it flown before the marks. The ship waits where the recording left it until the first moment the chain
         /// claims it or a later recording carries it, and from then on that flight draws it (todo
-        /// MAP-VESSEL-STAYS-WHEN-ONLY-A-GHOST-CHAIN-HOLDS-THE-END). Pure.
+        /// MAP-VESSEL-STAYS-WHEN-ONLY-A-GHOST-CHAIN-HOLDS-THE-END). A hidden flight is looked past
+        /// (<see cref="HiddenFlightLookPast"/>). Pure.
         /// </summary>
         internal static bool TryDecideGhostChainTookOverPastEnd(Recording rec, double sampleUT,
             IReadOnlyList<Recording> committed, GhostChain chain, out string reason, out string detail)
@@ -2053,6 +2054,7 @@ namespace Parsek
                 return false;
             ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
                 rec, committed, chain, out Recording carrier);
+            LookPastAHiddenFlight(rec, committed, chain, ref takeover, ref carrier, out _);
             if (takeover.Kind != ContinuationTakeoverKind.CarriedAtEnd
                 && !(takeover.Kind == ContinuationTakeoverKind.HoldUntil && sampleUT >= takeover.TakeoverUT))
                 return false;
@@ -2091,7 +2093,9 @@ namespace Parsek
         /// that the vessel really sits where the recording left it (a craft left in orbit and
         /// flown again later), so the recording keeps it. No known takeover never refuses.
         /// Reason <c>terminal-spawn-superseded</c> when the carrier is the recording named by
-        /// <c>TerminalSpawnSupersededByRecordingId</c>, else <c>chain-continued</c>. Pure.
+        /// <c>TerminalSpawnSupersededByRecordingId</c>, else <c>chain-continued</c>. A carrier or successor the
+        /// player hides is looked past to the next drawn flight of a waiting ship
+        /// (<see cref="HiddenFlightLookPast"/>), as the flight scene's wait does. Pure.
         /// </summary>
         internal static bool TryDecideSuccessorTookOverPastEnd(
             Recording rec,
@@ -2109,11 +2113,13 @@ namespace Parsek
             // CommNet's gap hold scopes it (ContinuationOwnsTerminalSpawn). Any other same-launch
             // recording (a toggled-off, superseded or rewind-retired one) is no proof the vessel
             // moved on, so an unspawned tip keeps its map vessel.
+            List<Recording> lookedPast = null;
             if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
                 || IsChainMidSegmentIn(rec, committed))
             {
                 ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
                     rec, committed, chain: null, out Recording carrier);
+                LookPastAHiddenFlight(rec, committed, null, ref takeover, ref carrier, out lookedPast);
                 if (carrier != null
                     && (takeover.Kind == ContinuationTakeoverKind.CarriedAtEnd
                         || (takeover.Kind == ContinuationTakeoverKind.HoldUntil
@@ -2132,9 +2138,18 @@ namespace Parsek
                 }
             }
 
-            if (!TryResolveStructuralSuccessor(rec, committed, out Recording successor, out double startUT)
+            if (!TryResolveStructuralSuccessor(rec, committed, out Recording successor, out double startUT, lookedPast)
                 || sampleUT < startUT)
                 return false;
+            if (lookedPast == null
+                && HiddenFlightLookPast.TryResolveForMap(rec, successor, committed, null,
+                    out ContinuationTakeover drawn, out Recording next, out lookedPast))
+            {
+                if (sampleUT < drawn.TakeoverUT)
+                    return false;
+                successor = next;
+                startUT = drawn.TakeoverUT;
+            }
             bool branch = !string.IsNullOrEmpty(rec.ChildBranchPointId)
                 && string.Equals(successor.ParentBranchPointId, rec.ChildBranchPointId, StringComparison.Ordinal);
             reason = branch
@@ -2147,6 +2162,24 @@ namespace Parsek
         }
 
         /// <summary>
+        /// When the player hides the flight that takes the waiting ship, the takeover is the next drawn flight's
+        /// (<see cref="HiddenFlightLookPast.TryResolveForMap"/>); else nothing changes and
+        /// <paramref name="lookedPast"/> is null.
+        /// </summary>
+        private static void LookPastAHiddenFlight(Recording rec, IReadOnlyList<Recording> committed, GhostChain chain,
+            ref ContinuationTakeover takeover, ref Recording carrier, out List<Recording> lookedPast)
+        {
+            if (!HiddenFlightLookPast.TryResolveForMap(rec, carrier, committed, chain,
+                    out ContinuationTakeover drawn, out Recording next, out lookedPast))
+            {
+                lookedPast = null;
+                return;
+            }
+            takeover = drawn;
+            carrier = next;
+        }
+
+        /// <summary>
         /// The recording the flight's own structure names as the next one of
         /// <paramref name="rec"/>'s vessel, whatever its vessel PID: a later branch-0 member of
         /// the same chain (a ship Parsek put back has a new PID), or a child of the branch point
@@ -2154,13 +2187,15 @@ namespace Parsek
         /// (<see cref="RecordingTree.ChildFliesVesselOn(Recording, Recording)"/>: an undock, an
         /// EVA, a switch), or any child of it when the recording ended Docked or Boarded (the
         /// merged ship, which may carry the partner's PID). A recording that is not on the
-        /// timeline (superseded, rewind-retired) is no successor. The earliest activation wins.
+        /// timeline (superseded, rewind-retired) is no successor, nor is one in <paramref name="except"/>.
+        /// The earliest activation wins.
         /// </summary>
         internal static bool TryResolveStructuralSuccessor(
             Recording rec,
             IReadOnlyList<Recording> committed,
             out Recording successor,
-            out double startUT)
+            out double startUT,
+            ICollection<Recording> except = null)
         {
             successor = null;
             startUT = double.PositiveInfinity;
@@ -2176,7 +2211,7 @@ namespace Parsek
             for (int i = 0; i < committed.Count; i++)
             {
                 Recording other = committed[i];
-                if (other == null || ReferenceEquals(other, rec))
+                if (other == null || ReferenceEquals(other, rec) || (except != null && except.Contains(other)))
                     continue;
                 bool next = chained && other.ChainBranch == 0 && other.ChainIndex > rec.ChainIndex
                     && string.Equals(other.ChainId, rec.ChainId, StringComparison.Ordinal);
