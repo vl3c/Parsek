@@ -2,7 +2,7 @@ schema = 1
 id = "PRB-2-standing-ship-put-into-orbit-by-a-mod"
 # =====================================================================================
 # PRB-2: A ROVER LEFT STANDING BESIDE THE FLOWN ONE IS PUT INTO ORBIT BY A MOD, AND ITS REPLAY
-# GOES THERE TOO. AUTHORED 2026-12-31, not green yet.
+# GOES THERE TOO. AUTHORED 2026-12-31.
 # =====================================================================================
 #
 # WHAT IT PROVES (todo UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT). Stock never moves a ship on
@@ -28,6 +28,7 @@ id = "PRB-2-standing-ship-put-into-orbit-by-a-mod"
 # recorded, but the commit wrote SubOrbital: stock keeps an unloaded ship's air pressure from the
 # ground, so it calls the rover FLYING on a 100 km circle, and the commit believed it. Now the
 # orbit decides for FLYING as it did for SUB_ORBITAL. REC-003 was not due (see [expectations]).
+# GREEN 2026-12-31 on 8ad4af4c (`2026-12-31_0109`, 136 s).
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) MINE-12 mines that rover on the ground to its end;
 # (2) explicit-UT waits; (3) 8 s at 1x cover the 30 frame look, the coast is at 50x; (4)(5) no
