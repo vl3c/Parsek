@@ -3411,12 +3411,18 @@ namespace Parsek
             VesselGhoster.GhostedVesselInfo info = host.vesselGhoster.GetGhostedInfo(entry.Pid);
             RewindVesselHold.KeepShipTakenFromTheWorld(entry, info?.vesselName, info?.snapshot, nowUT, logContext);
             for (int r = 0; r < entry.FlyingRecordingIds.Count; r++)
+                ReleaseClaim(FindTipRecordingById(entry.FlyingRecordingIds[r]), entry.FlyingRecordingIds[r]);
+            // Held for later damage: the hold puts the ship back and stamps this claim again
+            // (ParsekScenario.HoldWorldVessels does the same for the ships of a rewind).
+            Recording damaged = ParsekScenario.DamagedShipOf(new RewindVesselHold.Hold { Entry = entry });
+            if (damaged != null)
+                ReleaseClaim(damaged, damaged.RecordingId);
+
+            void ReleaseClaim(Recording rec, string recordingId)
             {
-                Recording rec = FindTipRecordingById(entry.FlyingRecordingIds[r]);
                 VesselGhoster.ReleaseTipSpawnClaimOnGhostedVessel(rec, entry.Pid, logContext);
                 VesselGhoster.ReleaseSpawnClaimOnSessionTreeCopies(
-                    entry.FlyingRecordingIds[r], rec, entry.Pid, logContext,
-                    PendingTreeSlot.PendingTree, host.activeTree);
+                    recordingId, rec, entry.Pid, logContext, PendingTreeSlot.PendingTree, host.activeTree);
             }
         }
 

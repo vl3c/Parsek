@@ -128,6 +128,70 @@ namespace Parsek.Tests
 
         private static int Parts(ConfigNode ship) => ship.GetNodes("PART").Length;
 
+        // ---------- a Re-Fly start ----------
+
+        [Theory]
+        [InlineData(null, true)]
+        [InlineData(HitterRec, false)] // the replaced flight's own hit: the attempt can hit it again or miss it
+        [InlineData(ShipRec, false)]   // the ship's own flight is replaced
+        public void AReFlyStart_HoldsAShipAKeptFlightHitsLater(string replaced, bool held)
+        {
+            Commit();
+            Hit(HitUT, Tank);
+            var world = new List<(uint pid, string guid, IList<string> crew)> { (ShipPid, ShipGuid, null) };
+
+            List<ReFlyInvokeHold.ChangeClaim> claims = RewindInvoker.CollectPutBackClaims(
+                world, EffectiveState.ComputeELS(), RewindUT, id => id == replaced,
+                RecordingStore.FindRecordingById, out int rescues, out int hits);
+            List<ReFlyHoldEntry> entries = ReFlyInvokeHold.Classify(
+                new List<(uint pid, string guid)> { (ShipPid, ShipGuid) }, null,
+                RecordingStore.CommittedRecordings, Ledger.Actions, claims, RewindUT, out _);
+
+            Assert.Equal(0, rescues);
+            Assert.Equal(held ? 1 : 0, hits);
+            if (!held)
+            {
+                Assert.Empty(entries);
+                return;
+            }
+            Hold(Assert.Single(entries));
+            var putBack = new List<ConfigNode>();
+            Release(HitUT - 1, ShipPid, putBack);
+            Assert.Empty(putBack);
+            Release(HitUT, ShipPid, putBack);
+            Assert.True(Parts(Assert.Single(putBack)) < Whole);
+            Assert.Empty(RewindVesselHold.Holds);
+        }
+
+        [Theory]
+        [InlineData(null, 1)]
+        [InlineData(HitterRec, 0)]
+        public void AReFlyStart_HoldsAWreckAKeptFlightPicksAKerbalUpFrom(string replaced, int expected)
+        {
+            Commit();
+            Ledger.AddAction(new GameAction
+            {
+                UT = HitUT, Type = GameActionType.KerbalRescue, RecordingId = HitterRec, KerbalName = "Rayvan Kerman",
+            });
+            var world = new List<(uint pid, string guid, IList<string> crew)>
+                { (PutBackPid, PutBackGuid, new List<string> { "Rayvan Kerman" }), (ShipPid, ShipGuid, null) };
+
+            List<ReFlyInvokeHold.ChangeClaim> claims = RewindInvoker.CollectPutBackClaims(
+                world, EffectiveState.ComputeELS(), RewindUT, id => id == replaced,
+                RecordingStore.FindRecordingById, out int rescues, out int hits);
+            List<ReFlyHoldEntry> entries = ReFlyInvokeHold.Classify(
+                world.Select(v => (v.pid, v.guid)).ToList(), null,
+                RecordingStore.CommittedRecordings, Ledger.Actions, claims, RewindUT, out _);
+
+            Assert.Equal(expected, rescues);
+            Assert.Equal(0, hits);
+            Assert.Equal(expected, entries.Count);
+            if (expected == 0) return;
+            Assert.Equal(PutBackPid, entries[0].Pid);
+            Assert.Equal(HitUT, entries[0].FirstClaimUT);
+            Assert.Equal(ReFlyInvokeHold.EvidenceRescue, entries[0].Evidence);
+        }
+
         // ---------- the claim ----------
 
         [Fact]

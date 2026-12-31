@@ -1,0 +1,184 @@
+schema = 1
+id = "CI-21-refly-holds-a-ship-hit-later"
+# =====================================================================================
+# CI-21: A RE-FLY BEGUN BEFORE A KEPT FLIGHT DAMAGES A SHIP HOLDS THAT SHIP UNTIL THE HIT.
+#
+# THE STORY. The player has a ship S in orbit. A pad flight splits. Later another ship W, parked beside S,
+# breaks S's parachute off in a recorded flight. He then re-flies one half of the split from before that.
+# CI-20 is the same hit with a plain rewind, which held the ship already (todo REFLY-START-MISSES-A-LATER-HIT).
+#
+# WHAT IT PROVES, and how each reads without the fix:
+#   the hold     S leaves the world at the start and waits for the hit (`evidence=rescue`, the hold that puts
+#                its ship back). WITHOUT: `found=true parts=8` before the hit, a ship to fly and to dock with.
+#   the hit      during the Re-Fly, S is put back without its parachute. WITHOUT: 8 parts, for good.
+#   the merge    one S, seven parts, in the world and in a save made then.
+#
+# HOST `cs-career-mun4` and THE SPLIT: WSH-8's (career, UT 185734; the CS Flea Probe's stand is slot 1 of its
+# rewind point). S is WSH-8's Jumping Flea in orbit, 8 parts (RF-41 logs them). W is the CS Flea Probe Antenna,
+# put 30 m from S with RSQ-5's PlaceBeside; never recorded before its flight, so the Re-Fly holds it too.
+#   185775-185790  S's flight.     ~185795 W beside S.     185850-185862  the split on the pad.
+#   186010-186025  W's flight from the Tracking Station, the hit at 186020.
+#   Re-Fly of slot 1 (~185850): read at 186000 and 186030, merge.
+# PlaceBeside's offset lets W drift some 30 m in the 200 s, well inside the 300 m a hit is told by.
+#
+# THE PATTERNS: from the C# format strings and CI-20's and WSH-8's flown lines.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) CI-20's host has no rewind point, WSH-8's story no second ship;
+# (2) explicit-UT waits; (3) 1x only up to the teleport and around the recordings; (4)(5) none; (6) retry none;
+# (7) the count is WSH-8's (host 34, S, the split's two, W, the attempt and one more), a window until flown;
+# (8) operator until measured; (9) owed. No mouse, no focus.
+# =====================================================================================
+# STATUS: NOT FLOWN YET.
+tier = "operator"
+description = "On cs-career-mun4 a ship in orbit loses its parachute to another ship's recorded flight; one half of an earlier pad split is then re-flown from before that: the ship is held until the hit, put back once without the parachute during the Re-Fly, and still stands so after the merge."
+instanceProfile = "stock-tree"
+tags = ["CI-21", "vessel-damaged", "refly", "refly-merge", "rewind-to-separation", "rewind-hold", "career", "kerbin", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft              = []
+# Stock's first Tracking Station visit would hold TIMEWARP (CI-16).
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- S goes into orbit and is recorded ----
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "s", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "185765", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185775", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "c0", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185790", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ci21-ship-${c0.activeRec}" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- W is parked beside it, unrecorded ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "CS Flea Probe Antenna" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "w", expect = "OK", budget = 180 },
+  { cmd = "PlaceBeside", args = { targetPid = "${s.pid}", distance = "30" }, label = "pb", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "${pb.settleUT}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- the pad split ----
+  { cmd = "WarpToUT", args = { ut = "185845", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "CS Flea Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "PartAction", args = { button = "decouple", part = "radialDecoupler" }, expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185862", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "rewindpoints" }, label = "h", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ci21-split-${h.count}-${h.rp0slot1open}" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- W's flight breaks S's parachute off ----
+  { cmd = "WarpToUT", args = { ut = "186000", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "${w.pid}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "186010", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "186020", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ci21-before-hit" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "PartAction", args = { button = "explode", pid = "${s.pid}", part = "parachuteSingle" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "186025", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ci21-after-hit" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ci21-refly" }, expect = "OK" },
+  # ---- THE SUBJECT: the stand re-flown from before the hit ----
+  { cmd = "InvokeRewind", args = { rp = "${h.rp0}", slot = "1" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "186000", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ci21-held" }, expect = "OK" },
+  # By recording id: a ship that is not there is `missing=1` on an OK answer.
+  { cmd = "ReadVesselResources", args = { rec = "${c0.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "186030", maxRate = "5" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ci21-put-back" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "186060", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ci21-merged" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-separation"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-ts", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 39, max = 41 }
+
+# REPORT-ONLY until a reading run: one S in the save.
+[expectations.recordings.structure]
+gating      = false
+vesselNames = { "Jumping Flea" = 1 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=ci21-split-1-true ",
+  # ---- whole before the hit, one row for it ----
+  "MISSIONMARK label=ci21-before-hit (?:(?!MISSIONMARK)[\\s\\S])*?readvesselresources vessel index=0 rec=\\S+ found=true [^\\r\\n]* parts=8 ",
+  "MISSIONMARK label=ci21-before-hit (?:(?!MISSIONMARK label=ci21-refly )[\\s\\S])*?\\[RestoredWorld\\] Recorded ship damaged: pid=[1-9][0-9]* \\('Jumping Flea'\\) [^\\r\\n]*lostParts=1 ",
+  "MISSIONMARK label=ci21-after-hit (?:(?!MISSIONMARK)[\\s\\S])*?readvesselresources vessel index=0 rec=\\S+ found=true [^\\r\\n]* parts=7 ",
+  # ---- the start holds S until the hit ----
+  "MISSIONMARK label=ci21-refly (?:(?!MISSIONMARK label=ci21-held )[\\s\\S])*?Hold kept for the scenes after this one: pid=[1-9][0-9]* name='Jumping Flea' [^\\r\\n]* firstClaimUT=1860(?:19|2[0-1])\\.[0-9] evidence=rescue ",
+  "MISSIONMARK label=ci21-refly (?:(?!MISSIONMARK label=ci21-held )[\\s\\S])*?Resurrected vessel hold: survivors=[0-9]+ held=[2-9] [^\\r\\n]* damageClaims=1 savedOnMarker=True",
+  "MISSIONMARK label=ci21-held (?:(?!MISSIONMARK)[\\s\\S])*?readvesselresources vessel index=0 rec=\\S+ found=false",
+  # ---- the hit: put back without the parachute, and its recording knows its ship ----
+  "MISSIONMARK label=ci21-held (?:(?!MISSIONMARK)[\\s\\S])*?Held ship stripped of its lost parts: 'Jumping Flea' pid=[1-9][0-9]* [^\\r\\n]* removed=1 of=8[\\s\\S]*?Damaged ship put back after the hit: 'Jumping Flea' [^\\r\\n]*[\\s\\S]*?Damaged ship stands, its recording's end spawn is settled: rec=\\S+ pid=[1-9][0-9]* stamped=True",
+  "MISSIONMARK label=ci21-put-back (?:(?!MISSIONMARK)[\\s\\S])*?readvesselresources vessel index=0 rec=\\S+ found=true [^\\r\\n]* parts=7 ",
+  # ---- the merge ----
+  "MISSIONMARK label=ci21-put-back [\\s\\S]*?answermergedialog choice=merge result=committed",
+  "MISSIONMARK label=ci21-merged (?:(?!MISSIONMARK)[\\s\\S])*?readvesselresources vessel index=0 rec=\\S+ found=true [^\\r\\n]* parts=7 ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "goeditor rejected",
+  "launchfromeditor refused",
+  "placebeside rejected",
+  "partaction (?:rejected|error )",
+  "switchclick (?:rejected|refused|failed)",
+  "invokerewind refused",
+  "cheatteleport (?:refused|rejected)",
+  "warptout refused",
+  # The hit read as the loss of the whole ship.
+  "Recorded ship destroyed: pid=[0-9]+ \\('Jumping Flea'\\)",
+  "Held ship is put back whole",
+  "Damaged ship release (?:failed|skipped)",
+  # A second S: by the hold again, or by its own end spawn.
+  "Damaged ship put back after the hit: [\\s\\S]*Damaged ship put back after the hit: ",
+  "MISSIONMARK label=ci21-refly [\\s\\S]*essel spawn(?:ed)? for #[0-9]+ [\\(\"]Jumping Flea",
+]
+
+[runtime]
+budgetSeconds = 5400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

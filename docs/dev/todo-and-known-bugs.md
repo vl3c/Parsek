@@ -1725,6 +1725,17 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ---
 
+## ~~REFLY-START-MISSES-A-LATER-HIT~~: a ship that a kept flight damages later, or takes a kerbal out of, stands there whole during a Re-Fly begun before that [LISTED as an open gap in the recorder design 12.9.6 and the rewind design (rescue pickup); Re-Fly, medium; FIXED 2026-12-31, unit tested, lane CI-21 owed]
+
+- **What happened:** a saved flight breaks a solar panel off a base, or picks a kerbal up out of a wreck. A Re-Fly begun before that puts the base or the wreck back as it was, as a real ship: it could be flown and docked to, it never lost the panel, and the kerbal could be picked up from it once more. A plain rewind held both already.
+- **Cause:** `RewindInvoker.HoldResurrectedVesselsWithCommittedFuture` read later flights, docks, boards, recoveries and losses, but not the pickup rows and the damage rows.
+- **Fix:** it reads them too (`RewindInvoker.CollectPutBackClaims`). The ship leaves the world at the start with the hold that puts it back when the moment comes, during the attempt or after its merge (`RewindVesselHold.ReleaseDueRescuePods`), without the lost parts or the kerbal. What the replaced flight did holds nothing: the attempt can do it again or not. The end spawn claim of a damaged ship is freed at the start, as a rewind does.
+- **Log:** `Resurrected vessel hold: ... rescueClaims= damageClaims=`.
+- **How often:** the damage half is ordinary play. The pickup half is rare: a rescue made by switching to the wreck records the wreck, and such a ship was held already.
+- **Tests:** `ShipDamageHoldTests.AReFlyStart_HoldsAShipAKeptFlightHitsLater`, `AReFlyStart_HoldsAWreckAKeptFlightPicksAKerbalUpFrom`; lane CI-21-refly-holds-a-ship-hit-later, not flown yet.
+
+---
+
 ## ~~VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE~~: a look at a base whose drill or ISRU is running is kept as a flight [FILED 2026-12-27 as the limit of VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE; switch segments, low; FIXED 2026-12-31, unit tests, MINE-15 green `2026-12-31_0119`]
 
 - Cause: the recorders wrote one on / off pair per part, so on a part with several converters (a drill has three, an ISRU four) another one switched while one ran left no event. The no-change check could not tell, so a visit was always kept, and a resume in place in which one was switched could be dropped.

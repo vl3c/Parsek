@@ -41,6 +41,8 @@ Not released yet.
   ship itself stopped on the launch pad or runway.
 - **After a rewind, a wreck with two kerbals waits for both of its rescue missions,** not just the
   first one. (RESCUE-POD-OF-TWO-RELEASED-EARLY)
+- **During a Re-Fly, a ship that another saved flight damages later is a ghost until then,**
+  and comes back with that damage, not whole. (REFLY-START-MISSES-A-LATER-HIT)
 - **A ship that a later flight docks to no longer stops for a moment on replays** where its orbit
   begins. (GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT)
 - **A modded engine with a cover for each size keeps the right one on replays,** not none.
