@@ -381,6 +381,26 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(Loaded(new ConfigNode("PARSEK")), Loaded(later));
         }
 
+        // catches: whether the way to the Mun is aimed read off the present orbit of the station there, in what says that a flight is
+        // the same one: a push then took the launches that had left for those of another flight, and the ship jumped 250 km.
+        [Theory]
+        [InlineData(0.002)]
+        [InlineData(0.05)]
+        [InlineData(0.6)]
+        public void APushOfTheMunStationAcross_MovesNoShipOnItsWayToAnotherPlanet(double part)
+        {
+            LoopFlight f = ForgedFlights.Play(world, "kerbin-station-mun-station-duna-orbit", false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            LaunchTable.Launch second = LaunchTable.First(f.Unit, 2)[1];
+            Assert.True(f.Unit.RelaunchSchedule.TryGetLaunchTiming(second.Cycle, out LaunchTimingEntry timing));
+            double now = world.ClockUT = second.UT + part * timing.EffectiveSpanSeconds;
+            Vector3d was = ShipAt(f, now);
+            uint pid = world.StationPids.Single(p => world.StationBody(p) == "Mun");
+            world.BurnStation(pid, now, 0.0, 0.0, Most(pid, 5.0));
+            Assert.InRange((ShipAt(f, now) - was).magnitude, 0.0, 5.0);
+            Assert.Equal(second.UT, LaunchTable.First(f.Unit, 2)[1].UT, 0);
+        }
+
         // A ship docked for some laps when its station is pushed stays on that station, leaves with it, and docks with the next
         // one, though neither station's orbit of today says that the ship met it when it docked.
         [Fact]

@@ -19,8 +19,16 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-mun-ground-duna-ground-and-back", Way, () => S(Pad(), Low("Kerbin", 100e3), Down("Mun"), Down("Duna"), Down("Kerbin")));
             // The ground of Duna turns with Ike: no time brings the two together.
             Add("duna-ground-ike-ground-kerbin-orbit", Way, () => S(Stop.Ground("Duna", 10.0, 0.0), Down("Ike"), Low("Kerbin", 100e3)));
-            // The station waits for its own time and so does Minmus: the way there is not split.
+            // It waits docked at the station until Minmus is in place, and on its ground until the window.
             Add("kerbin-station-minmus-ground-duna-orbit", Way, () => S(Pad(), Low("Kerbin", 100e3), Stop.Station("K", "Kerbin", 200e3), Down("Minmus"), Low("Duna", 100e3)));
+            Add("kerbin-two-stations-duna-orbit", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 150e3), Stop.Station("L", "Kerbin", 400e3), Low("Duna", 100e3)));
+            Add("kerbin-two-stations-duna-station", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 150e3), Stop.Station("L", "Kerbin", 400e3), Stop.Station("D", "Duna", 100e3)));
+            Add("kerbin-station-mun-station-duna-orbit", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("M", "Mun", 50e3), Low("Duna", 100e3)));
+            Add("kerbin-station-minmus-station-duna-orbit", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("N", "Minmus", 30e3), Low("Duna", 100e3)));
+            Add("kerbin-station-minmus-base-duna-station", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Low("Minmus", 20e3), Stop.AtBase("G", "Minmus"), Stop.Station("D", "Duna", 100e3)));
+            Add("kerbin-mun-station-mun-ground-duna-orbit", Way, () => S(Pad(), Low("Kerbin", 100e3), Stop.Station("M", "Mun", 50e3), Down("Mun"), Low("Mun", 30e3), Low("Duna", 100e3)));
+            // The station goes round against the turn of the Mun: its own turn and that of the ground go opposite ways.
+            Add("kerbin-mun-backward-station-mun-ground-duna-orbit", Way, () => S(Pad(), Low("Kerbin", 100e3), Stop.Station("M", "Mun", 50e3, 175.0), Down("Mun"), Low("Duna", 100e3)));
         }
     }
 }
