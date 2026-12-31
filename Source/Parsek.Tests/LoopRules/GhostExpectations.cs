@@ -366,7 +366,11 @@ namespace Parsek.Tests.LoopRules
         private List<(Recording Rec, double Until)> leaving;
 
         internal static List<(Recording Rec, double Until)> LeavingOf(IEnumerable<Recording> all)
-            => all.Select(r => (r, GhostPlaybackLogic.LeavesTheWorldLaterAtUT(r))).Where(l => !double.IsNaN(l.Item2)).ToList();
+            => all.Where(EndsStandingOrInOrbit).Select(r => (r, GhostPlaybackLogic.LeavesTheWorldLaterAtUT(r))).Where(l => !double.IsNaN(l.Item2)).ToList();
+
+        // The game keeps no other ending in sight: a stage that fell on is gone, not held in the air where its recording ended.
+        private static bool EndsStandingOrInOrbit(Recording r)
+            => r.TerminalStateValue == TerminalState.Landed || r.TerminalStateValue == TerminalState.Splashed || r.TerminalStateValue == TerminalState.Orbiting;
 
         // Between two flights a ship is drawn where it was left (route-and-loop-rules.md, "The ship is always drawn"): the recordings that
         // end with the ship standing or in orbit, each with the one that takes the same ship on, which may be of another mission.
@@ -382,7 +386,7 @@ namespace Parsek.Tests.LoopRules
                 && !VesselLaunchIdentity.GuidsConclusivelyDiffer(b.TargetVesselGuid, ship.RecordedVesselGuid));
             List<Recording> flown = all.Where(r => !r.IsDebris).ToList();
             var found = new List<(Recording, Recording)>();
-            foreach (Recording rec in flown.Where(r => r.TerminalStateValue == TerminalState.Landed || r.TerminalStateValue == TerminalState.Splashed || r.TerminalStateValue == TerminalState.Orbiting))
+            foreach (Recording rec in flown.Where(EndsStandingOrInOrbit))
             {
                 List<Recording> same = flown.Where(r => r != rec && (VesselLaunchIdentity.RecordingsShareLaunch(rec, r) || r.RecordingId == rec.TerminalSpawnSupersededByRecordingId || Joins(rec, r))).ToList();
                 // Two recordings of one ship at one time: one of them was flown again, and nothing here says which one counts.
