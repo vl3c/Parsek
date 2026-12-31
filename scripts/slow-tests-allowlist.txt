@@ -40,3 +40,6 @@ Parsek.Tests.LoopRules.SimulatorGameTests.TheSimulator_ShowsWhatTheGameDoes(part
 # On GitHub 11.5 s in the suite and 10.8 s on its own, 9.4 to 11.8 s on the cloud box; green or red by the machine since PR 4159.
 Parsek.Tests.LoopRules.ShipsThatPartTests.TheRunUnderWay_IsStillFinished_WhereItsLaunchesAreFoundAfterTheLoad(share: 0.34999999999999998)	11.8
 Parsek.Tests.LoopRules.ShipsThatPartTests.TheRunUnderWay_IsStillFinished_WhereItsLaunchesAreFoundAfterTheLoad(share: 0.59999999999999998)	11.5
+# 2026-12-31: one route between stations round two moons of Jool, flown through one lane's steps in one order, so it cannot be split. 15.8 s
+# in the suite on GitHub and 10.2 s on its own, 8.7 s on the cloud box, on main too (since PR 4171).
+Parsek.Tests.RouteTimelineLaneTests.ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(lane: "FFL-45-laythe-station-tylo-station-route.toml", late: True)	15.8

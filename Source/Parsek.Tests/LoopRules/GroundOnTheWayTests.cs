@@ -314,14 +314,21 @@ namespace Parsek.Tests.LoopRules
         // catches: a station that is moved away while a ship of the route is in the air, which had the route timed another way: the
         // run ended thousands of seconds early, and a stop was paid too soon or never.
         [Theory]
-        [InlineData("pad, K, L")]
-        [InlineData("pad, K, L, C")]
-        [InlineData("pad, K, ground, L")]
-        [InlineData("K, L, ground, C")]
-        [InlineData("K, ground, L, C")]
-        [InlineData("pad, K, L, ground, C")]
-        [InlineData("pad, K, L, K")]
-        public void ARunInTheAir_EndsWhenItWould_WhenAStationIsMovedAway(string flight)
+        [InlineData("pad, K, L", 0.35)]
+        [InlineData("pad, K, L", 0.85)]
+        [InlineData("pad, K, L, C", 0.35)]
+        [InlineData("pad, K, L, C", 0.85)]
+        [InlineData("pad, K, ground, L", 0.35)]
+        [InlineData("pad, K, ground, L", 0.85)]
+        [InlineData("K, L, ground, C", 0.35)]
+        [InlineData("K, L, ground, C", 0.85)]
+        [InlineData("K, ground, L, C", 0.35)]
+        [InlineData("K, ground, L, C", 0.85)]
+        [InlineData("pad, K, L, ground, C", 0.35)]
+        [InlineData("pad, K, L, ground, C", 0.85)]
+        [InlineData("pad, K, L, K", 0.35)]
+        [InlineData("pad, K, L, K", 0.85)]
+        public void ARunInTheAir_EndsWhenItWould_WhenAStationIsMovedAway(string flight, double part)
         {
             LoopFlight l = Play(flight, true);
             LaunchTable.Launch second = LaunchTable.First(l.Unit, 2)[1];
@@ -338,37 +345,34 @@ namespace Parsek.Tests.LoopRules
                 Assert.Equal(second.UT, flown.LaunchUT(launch), 3);
                 Assert.Equal(endUT, flown.EndUT(launch), 1);
             }
-            foreach (double part in new[] { 0.35, 0.85 })
-            {
-                double now = world.ClockUT = second.UT + part * (endUT - second.UT);
-                EndsAsItLeft(now);
-                foreach (uint pid in stations)
-                    foreach (string how in new[] { "burn", "another orbit", "gone" })
+            double now = world.ClockUT = second.UT + part * (endUT - second.UT);
+            EndsAsItLeft(now);
+            foreach (uint pid in stations)
+                foreach (string how in new[] { "burn", "another orbit", "gone" })
+                {
+                    // A route whose first station is gone is timed to none (todo GROUND-ON-THE-WAY-LEFTOVERS).
+                    if (how == "gone" && pid == first)
+                        continue;
+                    OrbitSegment was = world.StationOrbit(pid);
+                    if (how == "burn")
+                        world.BurnStation(pid, now, 30.0, 0.0, 0.0);
+                    else if (how == "another orbit")
+                        world.PushStation(pid, 1.2);
+                    else
+                        world.RemoveStation(pid);
+                    BuildAsTheRouteDoes(l, now);
+                    // A burn can leave it in reach of the place it is met at.
+                    if (RouteStationOrbitGate.TryGetHold(l.Route, out _, out _, out _))
                     {
-                        // A route whose first station is gone is timed to none (todo GROUND-ON-THE-WAY-LEFTOVERS).
-                        if (how == "gone" && pid == first)
-                            continue;
-                        OrbitSegment was = world.StationOrbit(pid);
-                        if (how == "burn")
-                            world.BurnStation(pid, now, 30.0, 0.0, 0.0);
-                        else if (how == "another orbit")
-                            world.PushStation(pid, 1.2);
-                        else
-                            world.RemoveStation(pid);
-                        BuildAsTheRouteDoes(l, now);
-                        // A burn can leave it in reach of the place it is met at.
-                        if (RouteStationOrbitGate.TryGetHold(l.Route, out _, out _, out _))
-                        {
-                            held++;
-                            EndsAsItLeft(now);
-                        }
-                        else
-                            Assert.Equal("burn", how);
-                        world.AddStation(pid, null, "S", was);
+                        held++;
                         EndsAsItLeft(now);
                     }
-            }
-            Assert.InRange(held, 2 * (2 * stations.Count - 1), int.MaxValue);
+                    else
+                        Assert.Equal("burn", how);
+                    world.AddStation(pid, null, "S", was);
+                    EndsAsItLeft(now);
+                }
+            Assert.InRange(held, 2 * stations.Count - 1, int.MaxValue);
         }
 
         // catches: a real dock, which pushes a station by some cm/s, that has a route timed the other way: its run in the air ended
