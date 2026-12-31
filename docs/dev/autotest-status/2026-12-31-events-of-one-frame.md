@@ -3,12 +3,14 @@
 The lanes for todo SHIPS-LOST-UNPROVEN-SHAPES. DKN-15 is a new in-game category, `SplitMoments`, seven
 cells on the host `dkn-dead-base-lko`: stock's `Part.Couple` and `Part.Undock` called in one frame on
 spawned parts. DKN-16 lets a tug nobody recorded drift into a station nobody recorded
-(`dkn-drift-dock-lko`) under 2x physics warp, commits and rewinds. The warp is what makes it a proof: at
-1x the pull of the magnets is a change of its own and starts the recording before the dock.
-Both passed on 2026-12-31 in an earlier shape (`2026-12-31_1427`, five cells; `2026-12-31_1429`, a dock at
-1x that indeed started by OrbitChange 0.33 s early); the shapes here have not flown.
+(`dkn-drift-dock-lko`), commits and rewinds. Both are green.
+
+DKN-15's cell `watched-dock` is the proof that a dock starts the recording by itself (`trigger=Dock`).
+DKN-16 is not: at 1x the pull of the magnets starts it 0.33 s before the dock. A shape with the dock under
+2x physics warp, where the watch waits, flew once (`2026-12-31_1619`, INVALID): the ships met and never
+docked, so the lane is back at 1x. That flight is evidence for todo MAGNET-PULL-KEEPS-A-VISIT.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| DKN-15-events-of-one-frame | operator by the calibration discipline (stock-minimal) | **AUTHORED 2026-12-31, this shape not flown.** A dock in the frame of an undock and the mirror, two halves with no command part let go together, an asteroid let go by a claw on a background ship, and a dock of a ship the first-change watch follows, alone, beside an undock and back into the ship that left: every ship gets its recording | D1 auto-record-first-mod-switch; D5 cross-tree-foreign-dock, undock-split, bg-recording |
-| DKN-16-two-unrecorded-ships-dock | operator by the calibration discipline (stock-minimal) | **AUTHORED 2026-12-31, this shape not flown.** The dock branch names both ships, the rewind holds the absorbed tug for the replay instead of leaving it as a real ship, and the joined ship comes back once | D1 auto-record-first-mod-switch; D5 cross-tree-foreign-dock; D9 rewind-to-launch |
+| DKN-15-events-of-one-frame | operator by the calibration discipline (stock-minimal) | **GREEN `2026-12-31_1617`** (7 of 7). A dock in the frame of an undock and the mirror, two halves with no command part let go together, an asteroid let go by a claw on a background ship, and a dock of a ship the first-change watch follows, alone, beside an undock and back into the ship that left: every ship gets its recording | D1 auto-record-first-mod-switch; D5 cross-tree-foreign-dock, undock-split, bg-recording |
+| DKN-16-two-unrecorded-ships-dock | operator by the calibration discipline (stock-minimal) | **GREEN `2026-12-31_1429`.** The dock branch names both ships, the rewind holds the absorbed tug for the replay instead of leaving it as a real ship, and the joined ship comes back once | D1 auto-record-first-mod-switch; D5 cross-tree-foreign-dock; D9 rewind-to-launch |

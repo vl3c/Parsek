@@ -6542,9 +6542,9 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
     # check cell (ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL) moved its total 5 -> 6.
     # EMPTY AGAIN 2026-12-24: the reading run (`2026-12-24_1508`) measured 6/6/0/0; the spec
     # pins it whole and the id left this set.
-    # NON-EMPTY AGAIN 2026-12-31 for `DKN-15-events-of-one-frame`, its two newest cells never flown: `total=7` is
-    # attribute-exact, the split waits for its first flight.
-    INTERIM_PIN_IDS: set = {"DKN-15-events-of-one-frame"}
+    # `DKN-15-events-of-one-frame` was here on 2026-12-31 until its reading run
+    # (`2026-12-31_1617`) measured 7/7/0/0; the spec pins it whole.
+    INTERIM_PIN_IDS: set = set()
 
     # id -> measured `skipped=` for members whose RUN-TIME InGameAssert.Skip guards
     # push the split above the attribute-derived floor. The attributes give a FLOOR

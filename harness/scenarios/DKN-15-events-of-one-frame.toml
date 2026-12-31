@@ -25,7 +25,7 @@
 # an older DLL: the category is new, so `total=0`.
 #
 # FAST-LANE CHECKLIST (harness/README.md): one boot, no flight, no warp, seven baseline restores.
-# STATUS: AUTHORED 2026-12-31. Green with its first five cells (`2026-12-31_1427`); not flown since.
+# STATUS: AUTHORED 2026-12-31. Green with all seven cells (`2026-12-31_1617`).
 # =============================================================================
 schema = 1
 id = "DKN-15-events-of-one-frame"
@@ -70,7 +70,7 @@ required = [
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
   "runtests start category=SplitMoments isolated=true",
   "Using batch baseline slot .* for 7 restore-after-run test\\(s\\)",
-  "BATCH_COMPLETE v1 total=7 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=SplitMoments scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=SplitMoments scene=FLIGHT",
   "Another event inside a split's one-frame deferral \\(OnPartCouple\\): finishing the split now [\\s\\S]*?SplitMoments PASS: cell=dock-after-undock ",
   "OnPartUndock: a dock of this frame is not written yet \\(mergedPid=[1-9][0-9]*\\) - writing it first[\\s\\S]*?SplitMoments PASS: cell=undock-after-dock ",
   "OnVesselsUndocking: second undock while a split is pending - feeding the leaving vessel to the coalescer: childPid=[1-9][0-9]* [^\\r\\n]*hasController=False [\\s\\S]*?SplitMoments PASS: cell=two-dead-halves ",
