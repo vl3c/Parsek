@@ -44,6 +44,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-mun-station-ground-station", true, 14.0)]
         [InlineData("kerbin-minmus-ground-station", false, 14.0)]
         [InlineData("kerbin-two-mun-stations-mun-ground", false, 14.0)]
+        [InlineData("kerbin-two-mun-stations-low-orbit-kerbin", false, 5.0)]
+        [InlineData("kerbin-two-mun-stations-low-orbit-kerbin-station", false, 6.0)]
+        [InlineData("kerbin-two-mun-stations-low-orbit-kerbin-station", true, 6.0)]
         public void EveryStopIsMet_AndAShipLeavesOften(string name, bool route, double mostDays)
         {
             LoopFlight f = Play(name, route);
@@ -56,6 +59,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         private static Stop Pad => Stop.Ground("Kerbin", -0.0972, -74.5577);
+        private static Stop Low(double altitude, double laps = 1.0) => Stop.Orbit("Kerbin", altitude, laps);
         private static Stop Station(string name, string body, double altitude) => Stop.Station(name, body, altitude);
 
         private static readonly Dictionary<string, Func<Stop[]>> Flights = new Dictionary<string, Func<Stop[]>>
@@ -63,6 +67,12 @@ namespace Parsek.Tests.LoopRules
             ["back at the first station, then a second one and back"] = () => new[] { Pad, Station("K", "Kerbin", 200e3), Stop.Ground("Mun"), Stop.Again("K"), Station("L", "Kerbin", 350e3), Stop.Again("K") },
             ["back at the first station, then a second one and home"] = () => new[] { Pad, Station("K", "Kerbin", 200e3), Stop.Ground("Mun"), Stop.Again("K"), Station("L", "Kerbin", 350e3), Pad },
             ["to the Mun twice, then a second station"] = () => new[] { Pad, Station("K", "Kerbin", 200e3), Stop.Ground("Mun"), Stop.Again("K"), Stop.Ground("Mun"), Stop.Again("K"), Station("L", "Kerbin", 350e3) },
+            ["two Mun stations, a part of a lap and home"] = () => new[] { Pad, Low(100e3, 1.3), Station("M", "Mun", 30e3), Station("O", "Mun", 60e3), Low(100e3, 0.2), Stop.Ground("Kerbin", 0.0, -30.0, 600.0) },
+            // Laps near the next station's own orbit: a ship that waits there for a turned path to it comes no nearer for weeks.
+            ["two Mun stations, then laps beside the next one"] = () => new[] { Pad, Low(100e3), Station("M", "Mun", 30e3), Station("O", "Mun", 60e3), Low(199e3, 2.5), Station("K", "Kerbin", 200e3) },
+            ["two Mun stations, a low orbit, then laps beside the next one"] = () => new[] { Pad, Low(100e3), Station("M", "Mun", 30e3), Station("O", "Mun", 60e3), Low(100e3, 2.5), Low(200e3, 1.5), Station("K", "Kerbin", 200e3) },
+            // The station goes round nearly as the ship does, now faster and now slower: at the wrong moment the laps to it take weeks.
+            ["two Mun stations, laps, then a stretched station near them"] = () => new[] { Pad, Low(100e3), Station("M", "Mun", 30e3), Station("O", "Mun", 60e3), Low(215e3, 1.5), Stop.Station("K", "Kerbin", 200e3, double.NaN, 0.005) },
             // The first of these stations keeps step with the other two: they hardly ever all stand as recorded.
             ["two Mun stations, then one at 400 km"] = () => new[] { Pad, Stop.Orbit("Kerbin", 100e3), Station("M", "Mun", 30e3), Station("O", "Mun", 60e3), Station("K", "Kerbin", 400e3) },
             ["one at 1500 km, then two Mun stations"] = () => new[] { Pad, Stop.Orbit("Kerbin", 100e3), Station("K", "Kerbin", 1500e3), Station("M", "Mun", 30e3), Station("O", "Mun", 60e3) },
@@ -79,19 +89,74 @@ namespace Parsek.Tests.LoopRules
             return f;
         }
 
-        // catches: a flight that no one time suits as a whole flown past its second station.
+        // catches: a flight that no one time suits as a whole flown past its second station; one that comes home by a low orbit and still waits for
+        // months, or is not timed at all because of the laps in it.
         [Theory]
-        [InlineData("back at the first station, then a second one and back", false)]
-        [InlineData("back at the first station, then a second one and back", true)]
-        [InlineData("back at the first station, then a second one and home", false)]
-        [InlineData("to the Mun twice, then a second station", false)]
-        public void AFlightBackAtItsFirstStation_MeetsEveryDockAndLaunchesOften(string flight, bool route)
+        [InlineData("back at the first station, then a second one and back", false, 10.0)]
+        [InlineData("back at the first station, then a second one and back", true, 10.0)]
+        [InlineData("back at the first station, then a second one and home", false, 10.0)]
+        [InlineData("to the Mun twice, then a second station", false, 10.0)]
+        [InlineData("two Mun stations, a part of a lap and home", false, 5.0)]
+        [InlineData("two Mun stations, then laps beside the next one", false, 100.0)]
+        [InlineData("two Mun stations, a low orbit, then laps beside the next one", false, 6.0)]
+        [InlineData("two Mun stations, a low orbit, then laps beside the next one", true, 6.0)]
+        [InlineData("two Mun stations, laps, then a stretched station near them", false, 10.0)]
+        [InlineData("two Mun stations, laps, then a stretched station near them", true, 10.0)]
+        public void AFlightWithStopsAtHome_MeetsEveryDockAndLaunchesOften(string flight, bool route, double mostDays)
         {
             LoopFlight f = Fly(flight, route);
             AuditResult audit = RuleAudit.Run(f, 4, f.NowUT);
             List<RuleBreak> broken = Situations.Judge(f, audit);
             Assert.True(broken.Count == 0, string.Join("; ", broken) + "\n" + audit.Table());
-            Assert.InRange(audit.LongestSpacing / DaySeconds, 0.0, 10.0);
+            Assert.InRange(audit.LongestSpacing / DaySeconds, 0.0, mostDays);
+            Assert.Equal(40, LaunchTable.First(f.Unit, 40).Count);
+        }
+
+        // catches: a probe let go on the way down from the moon that stands still in space while the ship waits in its low orbit.
+        [Fact]
+        public void AProbeThatFliesOnBesideTheLowOrbit_NeverStandsStill()
+        {
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, Flights["two Mun stations, a part of a lap and home"]());
+            made.Name = "each-stop";
+            OrbitSegment low = made.Committed.SelectMany(r => r.OrbitSegments).Where(s => s.bodyName == "Kerbin" && s.eccentricity < 0.01).OrderBy(s => s.startUT).Last();
+            double partUT = low.startUT - 600.0;
+            Recording ship = made.Committed.First(r => r.OrbitSegments.Any(s => s.bodyName == "Kerbin" && s.startUT <= partUT && s.endUT > partUT));
+            OrbitSegment away = ship.OrbitSegments.First(s => s.startUT <= partUT && s.endUT > partUT);
+            away.semiMajorAxis *= 1.001;
+            (away.startUT, away.endUT) = (partUT, low.startUT + 300.0);
+            var probe = new Recording
+            {
+                RecordingId = "probe", TreeId = made.Tree.Id, VesselName = "Probe", VesselPersistentId = 777u, RecordedVesselGuid = Guid.NewGuid().ToString("N"),
+                ParentAnchorRecordingId = ship.RecordingId, StartBodyName = "Kerbin", StartSituation = "Orbiting", ParentBranchPointId = "parts",
+                ExplicitStartUT = away.startUT, ExplicitEndUT = away.endUT,
+            };
+            probe.OrbitSegments.Add(away);
+            var parts = new BranchPoint { Id = "parts", UT = partUT, Type = BranchPointType.JointBreak };
+            parts.ParentRecordingIds.Add(ship.RecordingId);
+            parts.ChildRecordingIds.Add(probe.RecordingId);
+            made.Tree.BranchPoints.Add(parts);
+            made.Tree.Recordings[probe.RecordingId] = probe;
+            made.Committed.Add(probe);
+
+            LoopFlight f = ForgedFlights.Play(world, made, false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            foreach (LaunchTable.Launch launch in LaunchTable.First(f.Unit, 3))
+                Assert.InRange(ShownUT(f, launch, low.startUT + 1.0) - ShownUT(f, launch, low.startUT - 1.0), 0.0, 3.0);
+        }
+
+        // When a launch shows what was recorded at a time.
+        private static double ShownUT(LoopFlight f, LaunchTable.Launch launch, double recordedUT)
+        {
+            double before = launch.UT + 1.0, after = launch.EndUT;
+            while (after - before > 0.01)
+            {
+                double middle = 0.5 * (before + after);
+                if (GhostPlaybackLogic.TryComputeUnitLoopUT(f.Unit, middle, out double shows, out _) && shows < recordedUT)
+                    before = middle;
+                else
+                    after = middle;
+            }
+            return after;
         }
 
         // catches: a loop or route that never launches again once its stations have not come into line for some hundred days, or that
@@ -114,6 +179,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-two-mun-stations", 0.4)]
         [InlineData("kerbin-two-mun-stations", 0.7)]
         [InlineData("kerbin-two-mun-stations-kerbin-station", 0.7)]
+        [InlineData("kerbin-two-mun-stations-low-orbit-kerbin", 0.9)]
         public void TheShipUnderWayAtTheUpdate_FinishesAsItStarted(string name, double part)
         {
             LoopFlight l = Play(name);

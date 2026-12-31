@@ -143,14 +143,28 @@ namespace Parsek.Reaim
 
         /// <summary>How long a ship that goes round once in <paramref name="lapSeconds"/> may have to go round until this side, flown at any time,
         /// begins or ends where the ship then is: the ground turns meanwhile, and a station goes round itself.</summary>
-        internal double MeetsLapsWithinSeconds(double lapSeconds, ITourBodies bodies)
-            => turner.HasValue ? 1.0 / Math.Abs(1.0 / lapSeconds - 1.0 / Math.Abs(turner.Value.ComesBackSeconds(bodies.Find(turner.Value.Body)))) : lapSeconds;
+        /// <param name="asRecorded">By the orbit the ship was on as it met the station, which no push changes.</param>
+        internal double MeetsLapsWithinSeconds(double lapSeconds, ITourBodies bodies, bool asRecorded = false)
+        {
+            if (!turner.HasValue)
+                return lapSeconds;
+            TourTie to = turner.Value;
+            TourBody body = bodies.Find(to.Body);
+            OrbitSegment met = asRecorded && to.Station != null ? Plan.Recorded.LastOrDefault(s => s.bodyName == to.Body && s.startUT < to.RecordedUT && !s.isPredicted) : default;
+            double round = met.semiMajorAxis > 0.0 ? ReaimLoiterCompressor.OrbitalPeriod(met.semiMajorAxis, body.Mu) : Math.Abs(to.ComesBackSeconds(body));
+            return 1.0 / Math.Abs(1.0 / lapSeconds - 1.0 / round);
+        }
+
+        /// <summary>The lap of the station this side is turned to, in which the turn goes faster and slower; <paramref name="lapSeconds"/> for all that
+        /// comes round evenly.</summary>
+        internal double TurnsRoundInSeconds(double lapSeconds) => turner?.Station?.LapSeconds ?? lapSeconds;
 
         /// <summary>The live time of the stop, by a launch of this side.</summary>
-        internal double StopUT(TourAim aim)
-            => aim.AnchorUT[0] + Piece.PlayedSinceAnchor(stopsAtUT) - (LeavesTheLowOrbitAfterTheStop ? aim.LowOrbit?.Seconds ?? 0.0 : 0.0);
+        internal double StopUT(TourAim aim) => StopUT(aim, stopsAtUT);
 
-        private bool LeavesTheLowOrbitAfterTheStop => Plan.LowOrbit != null && Plan.LowOrbit.LeaveUT > stopsAtUT;
+        /// <summary>The same of the stop at <paramref name="recordedUT"/>, at either end of this side.</summary>
+        internal double StopUT(TourAim aim, double recordedUT)
+            => aim.AnchorUT[0] + Piece.PlayedSinceAnchor(recordedUT) - (Plan.LowOrbit != null && Plan.LowOrbit.LeaveUT > recordedUT ? aim.LowOrbit?.Seconds ?? 0.0 : 0.0);
 
         /// <summary>When the flight begins, for the side that begins it.</summary>
         internal double LaunchUT(TourAim aim) => aim.AnchorUT[0] + Piece.PlayedSinceAnchor(Plan.StartUT) - (aim.LowOrbit?.Seconds ?? 0.0);

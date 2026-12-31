@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek.Reaim
 {
@@ -54,13 +55,22 @@ namespace Parsek.Reaim
                     return null;
                 TourPlan flight = Side(whole);
                 flight.MayTurnALittle = true;
+                // Back from a moon the ship may also wait for a landing or a dock in a low orbit it flew.
+                foreach (TourStay laps in LongLapsIn(flight, segments, groundTouches, stations, alone, bodies, true)
+                    .Concat(PartsOfALapIn(segments, groundTouches, stations, alone, bodies)).ToList())
+                {
+                    int moon = segments.FindLastIndex(s => s.bodyName != home && s.startUT < laps.FromUT);
+                    if (moon >= 0 && laps.Round.Value.bodyName == home && !waits.Exists(w => !w.Stay.IsLaps && w.Stay.AtUT > segments[moon].startUT && w.Moon == null && w.Stay.AtUT < laps.FromUT))
+                        waits.Add(TourWayThere.In(laps));
+                }
+                waits.Sort((a, b) => b.Stay.AtUT.CompareTo(a.Stay.AtUT));
                 TourWayThere last = TourWayThere.SplitAtHome(flight, whole, segments, waits, groundTouches, moonsMetByOthers, stations, alone, bodies, out TourPlan onward);
                 if (last == null)
                     return null;
                 reason = null;
                 return onward;
             }
-            foreach (TourStay laps in LongLapsIn(Side(whole), segments, groundTouches, stations, alone, bodies))
+            foreach (TourStay laps in LongLapsIn(Side(whole), segments, groundTouches, stations, alone, bodies, false))
                 waits.Add(TourWayThere.In(laps));
             waits.Sort((a, b) => b.Stay.MostCutSeconds.CompareTo(a.Stay.MostCutSeconds));
             reason = ReasonNoLongStop;
@@ -106,7 +116,7 @@ namespace Parsek.Reaim
             Recorded = flight.Recorded;
             WayThere = last;
             Pieces[0].Cuts.RemoveAll(cut => cut.StartUT < last.Stay.UntilUT);
-            return (WayOn = TourSide.Read(this, last.Stay.AtUT, bodies)) != null;
+            return (WayOn = TourSide.Read(this, last.Stay.AtUT, bodies)) != null && last.GoesOnAsRoundAs(WayOn, bodies);
         }
 
         private bool TiltsWhatGoesRound(string body) => body == Pieces[0].Planet ? Pieces[0].Axis.HasValue : Pieces[0].MoonAxis.HasValue && Pieces[0].MoonOfTheAxis == body;
@@ -117,7 +127,7 @@ namespace Parsek.Reaim
 
         // The laps in one round, level orbit while nothing else of the mission is flown: the ship may leave such an orbit anywhere.
         private static IEnumerable<TourStay> LongLapsIn(TourPlan plan, List<OrbitSegment> segments, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
-            IReadOnlyList<TourTie> stations, Func<double, double, bool, bool> alone, ITourBodies bodies)
+            IReadOnlyList<TourTie> stations, Func<double, double, bool, bool> alone, ITourBodies bodies, bool onTheWayHome)
         {
             var partings = new TourPartings();
             foreach (ReaimLoiterCompressor.LoiterRun laps in plan.LapsIn(segments, bodies))
@@ -125,10 +135,12 @@ namespace Parsek.Reaim
                 {
                     long whole = (long)Math.Floor((part.Value - part.Key) / laps.PeriodSeconds);
                     double end = part.Key + whole * laps.PeriodSeconds;
+                    // Home from a moon the ship waits for less than a lap: with a part of one flown besides, all the whole ones may be left out.
+                    double over = onTheWayHome && part.Value - end > LeastPartOfALap * laps.PeriodSeconds ? 0.5 * Math.Min(part.Value - end, laps.PeriodSeconds) : 0.0;
                     int on = segments.FindIndex(s => part.Key >= s.startUT && part.Key < s.endUT);
-                    if (whole < 2 || on < 0 || EndsRoundIt(segments, laps.BodyName, part.Value, groundTouches, stations) || DockedWith(stations, part.Key, part.Value, out _, out _) != null || !alone(part.Key, end, true)
+                    if (whole < (onTheWayHome ? 1 : 2) || on < 0 || EndsRoundIt(segments, laps.BodyName, part.Value, groundTouches, stations) || DockedWith(stations, part.Key, part.Value, out _, out _) != null || !alone(part.Key, end + over, true)
                         // A burn into another plane may come among laps that are as long before it as after it.
-                        || segments.Exists(s => s.endUT > part.Key && s.startUT < end && !LowOrbitWait.IsLevel(s))
+                        || segments.Exists(s => s.endUT > part.Key && s.startUT < end + over && !LowOrbitWait.IsLevel(s))
                         || !TryCircleAt(segments, part.Key, bodies.Find(laps.BodyName).Mu, out OrbitSegment circle))
                         continue;
                     OrbitSegment untilTheWait = segments[on];
@@ -136,10 +148,33 @@ namespace Parsek.Reaim
                     if (LowOrbitWait.AtTheEndOf(untilTheWait, 0u, bodies.Find(laps.BodyName).Mu) is LowOrbitWait leaves)
                         yield return new TourStay
                         {
-                            FromUT = part.Key, UntilUT = end, LapSeconds = laps.PeriodSeconds, MostCutSeconds = (whole - 1) * laps.PeriodSeconds, Round = circle,
+                            FromUT = part.Key, UntilUT = end, LapSeconds = laps.PeriodSeconds, MostCutSeconds = (over > 0.0 ? whole : whole - 1) * laps.PeriodSeconds, CutsAfterSeconds = over, Round = circle,
                             Leaves = leaves,
                         };
                 }
+        }
+
+        // The same of an orbit the ship was in for less than a lap: it waits where it comes into it, on a circle, and flies all of what was recorded.
+        private static IEnumerable<TourStay> PartsOfALapIn(List<OrbitSegment> segments, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
+            IReadOnlyList<TourTie> stations, Func<double, double, bool, bool> alone, ITourBodies bodies)
+        {
+            for (int i = 0, next; i < segments.Count; i = next)
+            {
+                OrbitSegment first = segments[i];
+                double endUT = first.endUT;
+                for (next = i + 1; next < segments.Count && segments[next].bodyName == first.bodyName && !segments[next].isPredicted
+                    && Math.Abs(segments[next].semiMajorAxis - first.semiMajorAxis) <= SameOrbitShare * first.semiMajorAxis; next++)
+                    endUT = segments[next].endUT;
+                double mu = bodies.Find(first.bodyName)?.Mu ?? double.NaN;
+                if (first.isPredicted || !LowOrbitWait.IsRound(first) || !LowOrbitWait.IsLevel(first) || !TryCircleAt(segments, first.startUT, mu, out OrbitSegment circle)
+                    || endUT - first.startUT >= ReaimLoiterCompressor.OrbitalPeriod(first.semiMajorAxis, mu) || EndsRoundIt(segments, first.bodyName, endUT, groundTouches, stations)
+                    || DockedWith(stations, first.startUT, endUT, out _, out _) != null || !alone(first.startUT - ClearOfADockSeconds, first.startUT + ClearOfADockSeconds, true))
+                    continue;
+                OrbitSegment untilTheWait = first;
+                untilTheWait.endUT = first.startUT;
+                if (LowOrbitWait.AtTheEndOf(untilTheWait, 0u, mu) is LowOrbitWait leaves)
+                    yield return new TourStay { FromUT = first.startUT, UntilUT = first.startUT, LapSeconds = circle.endUT - circle.startUT, Round = circle, Leaves = leaves };
+            }
         }
 
         // The orbit a flight ends in is its end, not a wait: nothing it lands on or docks with comes after, and no other orbit.
@@ -157,7 +192,7 @@ namespace Parsek.Reaim
                 && (s.bodyName != round || !(Math.Abs(s.semiMajorAxis - size) <= SameOrbitShare * size)));
         }
 
-        private const double SameOrbitShare = 0.01;
+        private const double SameOrbitShare = 0.01, LeastPartOfALap = 0.05;
 
         // What has to be in place in the one piece of this plan, before or after the wait. False when no turn and time can do.
         private bool TryReadSide(TourStay stay, IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers,

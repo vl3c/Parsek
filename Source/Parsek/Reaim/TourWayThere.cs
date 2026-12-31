@@ -145,7 +145,7 @@ namespace Parsek.Reaim
                 way.side = there != null ? TourSide.Read(there, way.Stay.AtUT, bodies) : null;
                 // The stop is made shorter as a whole: laps left out of the first half of it would go twice.
                 way.side?.Piece.Cuts.RemoveAll(cut => cut.StartUT + cut.LengthSeconds > way.Stay.FromUT);
-                return way.side != null;
+                return way.side != null && (before == null || before.GoesOnAsRoundAs(way.side, bodies)) && !(way.Stay.IsLaps && way.Piece.Axis.HasValue);
             }
 
             // What is flown after the last stop to wait at; null when one turn at one time cannot do.
@@ -170,6 +170,12 @@ namespace Parsek.Reaim
 
         /// <summary>A wait in laps round an orbit, of a flight that never leaves its planet.</summary>
         internal static TourWayThere In(TourStay laps) => new TourWayThere { Stay = laps };
+
+        /// <summary>False where the wait here is laps and they could not end where <paramref name="wayOn"/> begins: that has to come at any time, turned
+        /// about the pole, as a level orbit looks the same after such a turn alone. In an orbit that all but keeps step with what comes next (the last
+        /// laps before a dock) the ship would go round for weeks.</summary>
+        internal bool GoesOnAsRoundAs(TourSide wayOn, ITourBodies bodies)
+            => !Stay.IsLaps || wayOn.AnyTimeWillDo && !wayOn.Piece.Axis.HasValue && wayOn.MeetsLapsWithinSeconds(Stay.LapSeconds, bodies, asRecorded: true) * LeastShareOfALap < Stay.LapSeconds;
 
         internal bool TryTakeSide(TourPlan before, ITourBodies bodies) => (side = TourSide.Read(before, Stay.AtUT, bodies)) != null;
 
@@ -258,6 +264,8 @@ namespace Parsek.Reaim
             TourAim aim = side.Last(aimer, latestUT, notBeforeUT);
             if (aim == null)
                 return null;
+            if (Before?.Stay.IsLaps == true)
+                return FindOverLaps(aimer, aim, latestUT, notBeforeUT);
             if (Before != null)
             {
                 aim.WayThere = Before.Find(new TourAimer(Before.Plan, aimer.Bodies), side.LaunchUT(aim) + Before.Stay.MostCutSeconds, notBeforeUT);
@@ -266,6 +274,42 @@ namespace Parsek.Reaim
                 aim.CornerDeg = Math.Max(aim.CornerDeg, aim.WayThere.Aim.CornerDeg);
             }
             return new FlownWay { Aim = aim, StopUT = side.StopUT(aim) };
+        }
+
+        // The same from laps in an orbit, which end where they end: the way here moves to where they do.
+        private FlownWay FindOverLaps(TourAimer aimer, TourAim latest, double latestUT, double notBeforeUT)
+        {
+            var before = new TourAimer(Before.Plan, aimer.Bodies);
+            double comesUT = side.LaunchUT(latest) + Before.Stay.MostCutSeconds;
+            for (int tried = 0; tried < MostTriesRound; tried++)
+            {
+                FlownWay there = Before.Find(before, comesUT, notBeforeUT);
+                if (there == null)
+                    return null;
+                TourAim from = there.Aim;
+                if (TryGoOnFrom(aimer, ref from, out TourAim aim) && side.StopUT(aim) <= latestUT + TourAimer.StayRoundsSeconds)
+                    return new FlownWay { Aim = aim, StopUT = side.StopUT(aim) };
+                comesUT = there.StopUT - TourAimer.StayRoundsSeconds - 1.0;
+            }
+            return null;
+        }
+
+        // The first way here once the ship, there by `before`, has gone round its laps.
+        private bool TryGoOnFrom(TourAimer aimer, ref TourAim before, out TourAim aim)
+        {
+            double comesUT = Before.side.StopUT(before);
+            aim = side.First(aimer, comesUT - Before.Stay.MostCutSeconds, comesUT + StationLadder.LoopLongestWaitSeconds, false);
+            if (aim == null || Before.Stay.IsLaps && !Before.TryEndTheLap(side, true, aimer, ref before, ref aim))
+                return false;
+            After(before, aim);
+            return true;
+        }
+
+        private TourAim After(TourAim before, TourAim aim)
+        {
+            aim.WayThere = new FlownWay { Aim = before, StopUT = Before.side.StopUT(before) };
+            aim.CornerDeg = Math.Max(aim.CornerDeg, before.CornerDeg);
+            return aim;
         }
 
         internal double LaunchUT(TourAim aim) => Before != null ? Before.LaunchUT(aim.WayThere.Aim) : side.LaunchUT(aim);
@@ -287,6 +331,9 @@ namespace Parsek.Reaim
             TourAim first = FirstThere(thereAimer, notBeforeUT, untilUT);
             if (first == null)
                 return null;
+            // The ship waits no longer at the stops before this one than it has to.
+            if (Stay.IsLaps && Before != null)
+                first = Find(thereAimer, side.StopUT(first), notBeforeUT)?.Aim ?? first;
             double leavesFromUT = side.StopUT(first) - Stay.MostCutSeconds;
             TourAim pastItsMoon = null;
             for (int tried = 0; tried < (pastItsMoon != null ? MostTriesPastAMoon : MostTries); tried++)
@@ -297,12 +344,17 @@ namespace Parsek.Reaim
                 TourAim there;
                 if (!Stay.IsLaps)
                     // The last way to this stop may begin before the ship can be at the one before it.
+                {
                     there = Find(thereAimer, wayOn.StopUT(on) + Stay.MostCutSeconds, notBeforeUT)?.Aim ?? first;
+                    // That one may be here sooner than the first: with other laps before it.
+                    if (wayOn.AnyTimeWillDo && wayOn.First(onAimer, side.StopUT(there) - Stay.MostCutSeconds, untilUT, true) is TourAim sooner && wayOn.StopUT(sooner) < wayOn.StopUT(on))
+                        on = sooner;
+                }
                 else if (wayOn.AnyTimeWillDo)
                 {
                     there = first;
-                    if (!TryEndTheLap(wayOn, true, onAimer, ref there, ref on))
-                        there = null;
+                    if (!TryGoRound(wayOn, thereAimer, onAimer, notBeforeUT, untilUT, true, ref there, ref on))
+                        return pastItsMoon;
                 }
                 else
                 {
@@ -334,13 +386,13 @@ namespace Parsek.Reaim
             if (Before == null)
                 return side.First(aimer, notBeforeUT, untilUT, false);
             TourAim before = Before.FirstThere(new TourAimer(Before.Plan, aimer.Bodies), notBeforeUT, untilUT);
-            TourAim first = before == null ? null : side.First(aimer, Before.side.StopUT(before) - Before.Stay.MostCutSeconds, untilUT, false);
-            if (first != null)
+            if (before != null && Before.Stay.IsLaps)
             {
-                first.WayThere = new FlownWay { Aim = before, StopUT = Before.side.StopUT(before) };
-                first.CornerDeg = Math.Max(first.CornerDeg, before.CornerDeg);
+                TourAim on = side.First(aimer, Before.side.StopUT(before) - Before.Stay.MostCutSeconds, untilUT, false);
+                return on != null && Before.TryGoRound(side, new TourAimer(Before.Plan, aimer.Bodies), aimer, notBeforeUT, untilUT, false, ref before, ref on) ? After(before, on) : null;
             }
-            return first;
+            TourAim first = before == null ? null : side.First(aimer, Before.side.StopUT(before) - Before.Stay.MostCutSeconds, untilUT, false);
+            return first == null ? null : After(before, first);
         }
 
         /// <summary>For a wait in laps: the part of a lap the ship goes on round that orbit from where the way there ends to where the way on begins, for
@@ -351,6 +403,10 @@ namespace Parsek.Reaim
             return Stay.Leaves.TryMake(seconds, turn, out LadderCircling wait) ? wait : null;
         }
 
+        /// <summary>The same for all of a wait of <paramref name="seconds"/> (<see cref="TourStay.HasNoWholeLap"/>).</summary>
+        internal LadderCircling AllOfTheWait(TourAim there, TourAim on, double seconds)
+            => Stay.Leaves.TryMake(seconds, TurnBetween(there, on), out LadderCircling wait) ? wait : null;
+
         internal double PartOfALapSeconds(TourAim there, TourAim on) => Stay.Leaves.SecondsFor(TurnBetween(there, on), 0.0);
 
         private static double TurnBetween(TourAim there, TourAim on) => (on.TurnDeg[0] - there.TurnDeg[0]) * Math.PI / 180.0;
@@ -360,10 +416,11 @@ namespace Parsek.Reaim
         private bool TryEndTheLap(TourSide wayOn, bool movesTheWayOn, TourAimer aimer, ref TourAim there, ref TourAim on)
         {
             TourAim nearThere = null, nearOn = null;
-            for (int more = 0; more <= MostTries; more++)
+            double pace = PaceOf(wayOn, movesTheWayOn, aimer, there, on);
+            for (int more = 0; more <= MostTries && Math.Abs(pace) > 0.0; more++)
             {
                 TourAim before = there, after = on;
-                if (!TryEndTheLap(wayOn, movesTheWayOn, aimer, more, ref before, ref after))
+                if (!TryEndTheLap(wayOn, movesTheWayOn, aimer, pace, more, ref before, ref after))
                     continue;
                 nearThere = nearThere ?? before;
                 nearOn = nearOn ?? after;
@@ -381,33 +438,107 @@ namespace Parsek.Reaim
             return true;
         }
 
-        private bool TryEndTheLap(TourSide wayOn, bool movesTheWayOn, TourAimer aimer, int more, ref TourAim there, ref TourAim on)
+        private bool TryEndTheLap(TourSide wayOn, bool movesTheWayOn, TourAimer aimer, double pace, int more, ref TourAim there, ref TourAim on)
         {
-            double begins = LapsLonger(wayOn, there, on);
-            if (!TryMove(wayOn, movesTheWayOn, aimer, 1.0, ref there, ref on))
-                return false;
-            // What the way on is turned to may go round as well (a station), and then a second of waiting is not a second of a lap.
-            double gained = LapsLonger(wayOn, there, on) - begins;
-            gained -= Math.Round(gained);
-            for (int pass = 0; pass < MostPasses; pass++)
+            TourAim fromThere = there, fromOn = on;
+            double laps = LapsLonger(wayOn, there, on), to = pace > 0.0 ? Math.Max(Math.Ceiling(laps), -MostLapsLess) + more : Math.Floor(laps) - more;
+            double at = (to - laps) / pace, off = 0.0;
+            // How far from whole laps it is so many seconds on, in laps.
+            bool TryAt(double seconds, ref TourAim movedThere, ref TourAim movedOn)
             {
-                double laps = LapsLonger(wayOn, there, on);
-                double to = pass > 0 ? Math.Round(laps) : gained > 0.0 ? Math.Max(Math.Ceiling(laps), -MostLapsLess) + more : Math.Floor(laps) - more;
-                if (Math.Abs(to - laps) * Stay.LapSeconds <= SettledSeconds)
-                    return to >= -MostLapsLess;
-                if (!(Math.Abs(gained) * Stay.LapSeconds > LeastShareOfALap) || !TryMove(wayOn, movesTheWayOn, aimer, (to - laps) / gained, ref there, ref on))
+                (movedThere, movedOn) = (fromThere, fromOn);
+                if (seconds != 0.0 && !TryMove(wayOn, movesTheWayOn, aimer, seconds, ref movedThere, ref movedOn))
+                    return false;
+                off = LapsLonger(wayOn, movedThere, movedOn);
+                off -= Math.Round(off);
+                return true;
+            }
+            bool isSettled = false;
+            double near = at, nearOff = double.PositiveInfinity;
+            for (int pass = 0; pass < MostPassesAtOnePace && !isSettled; pass++)
+            {
+                if (!TryAt(at, ref there, ref on))
+                    return false;
+                if (Math.Abs(off) < Math.Abs(nearOff))
+                    (near, nearOff) = (at, off);
+                isSettled = Math.Abs(off) * Stay.LapSeconds <= SettledSeconds;
+                at -= isSettled ? 0.0 : off / pace;
+            }
+            // A station on a stretched orbit goes faster and slower than that: from the nearest time on until it is past, and then between the two.
+            double step = -Math.Sign(nearOff) * Math.Sign(pace) * (movesTheWayOn ? wayOn : side).TurnsRoundInSeconds(Stay.LapSeconds) / StepsOfALap;
+            for (int pass = 0; pass < 2 * MostPasses && !isSettled; pass++)
+            {
+                if (!TryAt(near + step, ref there, ref on))
+                    return false;
+                if (Math.Sign(off) != Math.Sign(nearOff) && Math.Abs(off - nearOff) < 0.5)
+                    step *= 0.5;
+                else
+                    (near, nearOff) = (near + step, off);
+                at = near;
+                isSettled = Math.Abs(off) * Stay.LapSeconds <= SettledSeconds;
+            }
+            if (!isSettled)
+                return false;
+            double longer = movesTheWayOn ? on.AnchorUT[0] - fromOn.AnchorUT[0] : fromThere.AnchorUT[0] - there.AnchorUT[0];
+            return longer >= -TourAimer.StayRoundsSeconds && longer <= (1 + more) * MostLapsRound * Stay.LapSeconds
+                && Math.Round(LapsLonger(wayOn, there, on)) >= -MostLapsLess;
+        }
+
+        // How many laps the ship gains in a second of waiting, as the mean of a lap of what it is turned to: that may go round as well (a
+        // station), and then a second of waiting is not a second of a lap.
+        private double PaceOf(TourSide wayOn, bool movesTheWayOn, TourAimer aimer, TourAim there, TourAim on)
+        {
+            double sum = 0.0, round = (movesTheWayOn ? wayOn : side).TurnsRoundInSeconds(Stay.LapSeconds);
+            for (int i = 0; i < PlacesOfALap; i++)
+            {
+                TourAim fromThere = there, fromOn = on;
+                if (!TryMove(wayOn, movesTheWayOn, aimer, round * i / PlacesOfALap, ref fromThere, ref fromOn))
+                    return double.NaN;
+                double begins = LapsLonger(wayOn, fromThere, fromOn);
+                if (!TryMove(wayOn, movesTheWayOn, aimer, 1.0, ref fromThere, ref fromOn))
+                    return double.NaN;
+                double gained = LapsLonger(wayOn, fromThere, fromOn) - begins;
+                sum += gained - Math.Round(gained);
+            }
+            return sum / PlacesOfALap;
+        }
+
+        private const int MostPassesAtOnePace = 6, StepsOfALap = 16, PlacesOfALap = 8;
+
+        // The way on after laps, and where a station on nearly the same orbit would let the ship go round for too long, one after a later way there.
+        private bool TryGoRound(TourSide wayOn, TourAimer thereAimer, TourAimer onAimer, double notBeforeUT, double untilUT, bool fromTheStop, ref TourAim there, ref TourAim on)
+        {
+            double latestUT = side.StopUT(there);
+            for (int tried = 0; tried < MostTriesRound; tried++)
+            {
+                TourAim before = there, after = on;
+                if (TryEndTheLap(wayOn, true, onAimer, ref before, ref after))
+                {
+                    there = before;
+                    on = after;
+                    return true;
+                }
+                TourAim later = null;
+                for (int steps = 0; steps < MostTries && !(later != null && side.StopUT(later) > side.StopUT(there) + 1.0); steps++)
+                {
+                    latestUT += side.StepSeconds(thereAimer.Bodies);
+                    later = Find(thereAimer, latestUT, notBeforeUT)?.Aim;
+                }
+                if (later == null || (on = wayOn.First(onAimer, side.StopUT(there = later) - Stay.MostCutSeconds, untilUT, fromTheStop)) == null)
                     return false;
             }
             return false;
         }
 
-        // Below this a station is so near the orbit of the wait that the ship would go round for days to meet it.
-        private const double LeastShareOfALap = 0.01;
+        private const int MostTriesRound = 120;
+
+        // An orbit whose laps come by the next station no oftener is no stop, nor does a ship go round for longer than that takes.
+        private const double LeastShareOfALap = 0.01, MostLapsRound = 1.1 / LeastShareOfALap;
 
         private double MostLapsLess => Math.Round(Stay.MostCutSeconds / Stay.LapSeconds);
 
         // How many laps more than recorded the ship goes round, the part of one left aside.
-        private double LapsLonger(TourSide wayOn, TourAim there, TourAim on) => (wayOn.StopUT(on) - side.StopUT(there) - PartOfALapSeconds(there, on)) / Stay.LapSeconds;
+        private double LapsLonger(TourSide wayOn, TourAim there, TourAim on) => (wayOn.StopUT(on, Stay.AtUT) - side.StopUT(there) - PartOfALapSeconds(there, on)) / Stay.LapSeconds;
 
         private bool TryMove(TourSide wayOn, bool movesTheWayOn, TourAimer aimer, double seconds, ref TourAim there, ref TourAim on)
         {

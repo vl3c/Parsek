@@ -205,6 +205,8 @@ namespace Parsek.Reaim
         internal double LapSeconds;
         /// <summary>The most a launch may leave out.</summary>
         internal double MostCutSeconds;
+        /// <summary>For laps, how long after <see cref="FromUT"/> those are left out: half a lap, or less where not even one is kept whole.</summary>
+        internal double CutsAfterSeconds;
         /// <summary>Docked with a station: the laps are that one's, as long as it takes now and not as recorded.</summary>
         internal bool IsDocked;
         /// <summary>What a docked stay is longer by, besides whole laps, for the ship to leave a pushed station where it left it
@@ -219,6 +221,9 @@ namespace Parsek.Reaim
         /// <summary>Docked with a station that goes round the common parent: the ship goes on with it for as long as the way on
         /// needs, and the pieces before and after are flown beside it wherever it is then (<see cref="TourStationVisit"/>).</summary>
         internal bool IsBesideAStation;
+
+        /// <summary>Less than a lap was flown there, so none can be shown again: the ship goes round on a circle for all of the wait.</summary>
+        internal bool HasNoWholeLap => IsLaps && UntilUT == FromUT;
 
         /// <summary>True for laps in an orbit, false where the ship stands with something that goes on for any time.</summary>
         internal bool IsLaps => !OnTheGround && !IsBesideAStation;
@@ -915,7 +920,7 @@ namespace Parsek.Reaim
                 piece.MoonOfTheAxis = null;
             }
             // Turned about the axis of the station it leaves, it leaves right beside that one, however little the pole is off it.
-            if ((before != null || staysThere && piece.Ties.Count > 0) && piece.Ties.TrueForAll(tie => tie.Station != null && tie.Body == piece.Ties[0].Body))
+            if ((before != null && !before.Stay.IsLaps || staysThere && piece.Ties.Count > 0) && piece.Ties.TrueForAll(tie => tie.Station != null && tie.Body == piece.Ties[0].Body))
             {
                 Vector3d? axis = piece.Ties[0].Station.NormalOf(bodies.Find(piece.Ties[0].Body).Mu);
                 // One the pole carries is timed about the pole, also where it goes round against the turn.
