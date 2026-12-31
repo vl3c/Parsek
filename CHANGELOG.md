@@ -12,6 +12,12 @@ Not released yet.
   a flight already saved in several missions because of it. (MINER-ROUTE-NOT-OFFERED)
 - **A ship that waits over half an hour on the pad before launch is no longer listed as "cancelled
   rollout"** in the Timeline.
+- **Smooth time warp with a landed base or miner while recording:** no more stutter, and recordings
+  of a parked ship stay small. (WARP-STANDING-SHIP-POINT-PER-STEP)
+- **Radiators and lamps that switch back and forth nonstop no longer swell a recording:** the replay
+  shows a steady glow until they settle. (WARP-FLICKER-FLOODS-RECORDING)
+- **No more long freeze when a very busy recording is saved to the timeline:** one with 137,000
+  part changes stopped the game for a minute. (WARP-FLICKER-SPLIT-FREEZE)
 - **A replayed ship's map menu works when stock's "Add Maneuver" menu opens with it:** both stand
   side by side and take clicks. (GHOST-MENU-DEAD-UNDER-ADD-MANEUVER)
 - **REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler are supported:** wheels, walking

@@ -814,6 +814,8 @@ namespace Parsek
             // recorder.TrackSections into the tree. Without this, mid-flight saves drop the
             // active sparse trajectory chunk, and quickload playback can freeze or drift
             // across the missing interval (#327).
+            // A held part state goes first: it can date back into the section this closes.
+            recorder.SettlePartStateFlickerForSave();
             recorder.CheckpointOpenTrackSectionForSerialization(Planetarium.GetUniversalTime());
 
             int prevPointCount = treeRec.Points.Count;

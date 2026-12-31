@@ -21,6 +21,7 @@ namespace Parsek.TestCommands
         private readonly List<PartEvent> events = new List<PartEvent>();
         internal override string Tag => PartParitySweepRunner.Tag;
         internal override List<PartEvent> Events => events;
+        internal override PartStateFlickerGate Flicker { get; } = new PartStateFlickerGate();
         internal override string EventSuffix() => " (part parity state poll)";
         internal override string DeployableBrokenSuffix(ModuleDeployablePart.DeployState ds) =>
             $" (deployable-broken edge, deployState={ds})";
