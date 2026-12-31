@@ -111,6 +111,11 @@ namespace Parsek
         /// the recording had it (<see cref="StartStationPhase"/>).</summary>
         internal bool StartStationAsItStands { get; set; }
 
+        /// <summary>The same for a ship that docks at this recorded time or later: from the flight's return to that station on its path
+        /// turns with it, and how early or late it was at the first undock says nothing any more. Not a number for a flight that does
+        /// not come back to it.</summary>
+        internal double StartStationAsItStandsFromUT { get; set; } = double.NaN;
+
         /// <summary>What the flight is, for the log.</summary>
         internal virtual string Name => "longer low orbit";
 

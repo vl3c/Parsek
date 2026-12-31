@@ -21,5 +21,7 @@ namespace Parsek
                 return;
             }
         }
+
+        Vector3d ISeamCarryPositioner.MassShiftOf(GhostPlaybackState state) => PlacedMassShift(state?.ghost);
     }
 }

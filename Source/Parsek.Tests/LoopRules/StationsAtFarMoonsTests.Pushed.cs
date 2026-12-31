@@ -49,7 +49,8 @@ namespace Parsek.Tests.LoopRules
         // A moment at which a ship waits docked at stop `stop` for the next one (`part` of that wait done), or is on its way to it (1.x).
         private double WhileItWaits(LoopFlight l, int stop, double part)
         {
-            LookAt(l, l.NowUT);
+            if (l.Route != null)
+                LookAt(l, l.NowUT);
             var aim = (MoonsArrivalAim)l.Unit.ReaimPlan.Value.MoonAim;
             for (long launch = 1; ; launch++)
             {

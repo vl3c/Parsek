@@ -79,7 +79,8 @@ namespace Parsek
             if (LadderMeeting?.StartStation is PhaseConstraint start)
             {
                 pid = start.AnchorVesselPid;
-                biasSeconds = LadderMeeting.StartStationAsItStands ? double.NaN : start.LivePhaseBiasSeconds;
+                bool asItStands = LadderMeeting.StartStationAsItStands || dockUT >= LadderMeeting.StartStationAsItStandsFromUT - 1.0;
+                biasSeconds = asItStands ? double.NaN : start.LivePhaseBiasSeconds;
                 periodSeconds = start.PeriodSeconds;
                 return true;
             }
