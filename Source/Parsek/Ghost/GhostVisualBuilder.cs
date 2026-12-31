@@ -1566,7 +1566,7 @@ namespace Parsek
                     $"jettison-hidden-{partName}-{persistentId}",
                     $"    Part '{partName}' pid={persistentId}: {jettisonHidden} jettison transform(s) hidden at build " +
                     (wholePartJettisoned
-                        ? "(isJettisoned=True in snapshot MODULE data)"
+                        ? "(the snapshot has no cover on it)"
                         : "(stock flight-start rule: empty bottom node or hide override)"),
                     5.0);
             }

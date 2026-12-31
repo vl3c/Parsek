@@ -411,6 +411,40 @@ namespace Parsek.Tests
                 "jettisonedShrouds", "jettisonNameRawCache", "parsedJettisonNamesCache");
         }
 
+        // catches: the cover for the other size, left off in the editor (stock sets its isJettisoned at the
+        // start), recorded as a thrown cover; and the real throw then missed. The cover in use has no object
+        // under its own part, like one stock hangs under the part below; a blank name reads the same headless.
+        [Fact]
+        public void Jettison_ACoverLeftOffBesideAnother()
+        {
+            var inUse = Module<ModuleJettison>();
+            inUse.jettisonName = "";
+            var otherSize = Module<ModuleJettison>();
+            otherSize.shroudHideOverride = otherSize.isJettisoned = true;
+            var alone = Module<ModuleJettison>();
+            alone.shroudHideOverride = alone.isJettisoned = true;
+            Vessel v = MakeVessel(LiveVesselPid,
+                MakePart(321, "twoCovers", inUse, otherSize), MakePart(322, "leftOff", alone));
+            Assert.Equal(new uint[] { 322 }, Seeded(v));
+            string polled = RunSide(FlightSide("CheckJettisonState"), () => v, new[]
+            {
+                Step("initial", null),
+                Step("thrown", _ => inUse.isJettisoned = true),
+            }, new[] { "jettisonedShrouds" });
+            int thrown = polled.IndexOf("thrown", StringComparison.Ordinal);
+            Assert.Contains("322", polled.Substring(0, thrown));
+            Assert.DoesNotContain("321", polled.Substring(0, thrown));
+            Assert.Contains("321", polled.Substring(thrown));
+            Assert.Equal(new uint[] { 321, 322 }, Seeded(v));
+
+            uint[] Seeded(Vessel vessel)
+            {
+                var sets = new PartTrackingSets();
+                foreach (Part p in vessel.parts) PartStateSeeder.SeedJettisons(p, vessel, sets, "Test");
+                return sets.jettisonedShrouds.OrderBy(pid => pid).ToArray();
+            }
+        }
+
         [Fact]
         public void Jettison_NameCacheKeysAndRefresh()
         {
