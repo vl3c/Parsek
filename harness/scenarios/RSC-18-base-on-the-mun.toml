@@ -1,0 +1,79 @@
+schema = 1
+id = "RSC-18-base-on-the-mun"
+# =====================================================================================
+# RSC-18: WARP TO REAL BESIDE A BASE ON A MOON (flight recorder design 14.5, "Surface case", and 14.6).
+# Not flown yet (authored 2026-12-31). RSC-1 and RSC-8 have the launch pad: flat, on Kerbin, one part. No lane
+# has a ship of several parts, a slope, another body or a jump of a day on the ground.
+#
+# THE HOST. H88's: `mun-landing-recorded`, a Kerbal X landed on ground of about 7.6 degrees. Nothing is
+# injected: a replay on a slope needs the terrain's height, which only the running game knows.
+#
+# THE CELL, category `WarpToRealGround`: a base of four parts and a low rover are stood 60 m from the lander on
+# the flattest ground, settle, their places are taken and they are removed as a rewind does. Then each gets a flight
+# ahead: the base stands there for a Kerbin day, the rover stands 90 s, drives 2.6 km and ends at +300 s. The base
+# must read `Ready` and the rover `Leaves`; the rover's Warp ends 15 s before it leaves, it reads `Leaving` and drives
+# off; the base's Warp then makes it real where its replay stood, whole, once; the rover is real where its drive
+# ended; the lander has not moved.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: an existing host. 2 no WarpToUT.
+# 3 dwells: 6 s for each ship to settle, about 30 s for the rover to leave, 8 s to watch the base. 4/5 no burns, no
+# coasts. 6 the cell fails at once. 7 exact count 1. 8 tier operator until its first green flights.
+# 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "Real Spawn Control on the ground of the Mun: beside a base of four parts and a rover that drives off, the rover offers its departure only, the base becomes real a day later where its replay stood, whole and once, and the player's lander stays where it is."
+instanceProfile = "stock-minimal"
+tags = ["RSC-18", "ingame-batch", "time-jump", "real-spawn-control", "surface", "mun", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mun-landing-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", focusPid = "2708531065" }, expect = "OK", budget = 540 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "WarpToRealGround" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D13 = ["real-spawn-control"]
+D14 = ["mun", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# H88's count: the host's Mun landing after the boot's pass; the cell takes its own two out again.
+count = { min = 11, max = 11 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=WarpToRealGround scene=FLIGHT",
+  "\\[WarpToRealGround\\] departure warpTo=[0-9.]+ leaves=[0-9.]+ row='Leaving' driven=[0-9]+m playerMoved=0\\.[0-9]+m real=False",
+  "\\[WarpToRealGround\\] base warpTo=[0-9.]+ end=[0-9.]+ fromItsPlace=0\\.[0-4][0-9]m apartBefore=[0-9.]+m apart=[0-9.]+m parts=4/4 situation=LANDED copies=1 ",
+  "WarpToDeparture: jumping to UT=[0-9.]+ for 'ParsekTestRover' ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Placement jump refused",
+  "Placement jump dropped",
+  "Spawn ABANDONED",
+]
+
+[runtime]
+# LoadGame 600 + 60, RunTests 300 + 60, the other six steps at 60.
+budgetSeconds = 1380
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

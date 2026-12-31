@@ -18,7 +18,7 @@ namespace Parsek.InGameTests
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         /// <summary>A 2.5 m wide flat tank with a probe core on it: low, and hard to tip over.</summary>
-        private static readonly string[] ModuleParts = { "Rockomax8BW", "probeCoreOcto2.v2" };
+        internal static readonly string[] ModuleParts = { "Rockomax8BW", "probeCoreOcto2.v2" };
 
         /// <summary>The two rows of the <c>base-modules</c> preset, 6 m apart (H86).</summary>
         internal const string BaseModulePrefix = "Base Module ";
@@ -269,7 +269,7 @@ namespace Parsek.InGameTests
             return host;
         }
 
-        private static GroundLie Lie(CelestialBody body, double lat, double lon) => VesselSpawner.ReadGroundLie(
+        internal static GroundLie Lie(CelestialBody body, double lat, double lon) => VesselSpawner.ReadGroundLie(
             (la, lo) => LiveGround.ReadAltitude(body, la, lo), lat, lon, 2.0, body.Radius);
 
         // The nearest ground of the wanted steepness, clear of the player's own ship. A level spot is
@@ -302,12 +302,12 @@ namespace Parsek.InGameTests
         }
 
         // Square on the ground, a little above it, and off rails.
-        private static IEnumerator StandOn(
-            Vessel host, double lat, double lon, GroundLie ground, string name, Action<Vessel> onLive)
+        internal static IEnumerator StandOn(
+            Vessel host, double lat, double lon, GroundLie ground, string name, Action<Vessel> onLive, string[] parts = null)
         {
             CelestialBody body = host.mainBody;
             Quaternion square = Quaternion.FromToRotation(Vector3.up, VesselSpawner.GroundNormal(lat, lon, ground));
-            uint pid = VesselSpawner.SpawnAtPosition(ShipOnShipInGameTests.Author(host, name, ModuleParts), body,
+            uint pid = VesselSpawner.SpawnAtPosition(ShipOnShipInGameTests.Author(host, name, parts ?? ModuleParts), body,
                 lat, lon, LiveGround.ReadAltitude(body, lat, lon) + 1.0, Vector3d.zero, Planetarium.GetUniversalTime(),
                 terminalState: TerminalState.Landed, surfaceRelativeRotation: square);
             InGameAssert.IsTrue(pid != 0, name + " could not be spawned");
@@ -354,7 +354,7 @@ namespace Parsek.InGameTests
             return rec;
         }
 
-        private static void Commit(Recording rec)
+        internal static void Commit(Recording rec)
         {
             var tree = new RecordingTree { Id = rec.TreeId, TreeName = rec.VesselName, RootRecordingId = rec.RecordingId };
             tree.Recordings[rec.RecordingId] = rec;
@@ -407,7 +407,7 @@ namespace Parsek.InGameTests
             ship.srfRelRotation * Vector3.up,
             VesselSpawner.GroundNormal(ship.latitude, ship.longitude, Lie(body, ship.latitude, ship.longitude)));
 
-        private static void CleanUp(IEnumerable<Recording> recs, IEnumerable<Vessel> ships)
+        internal static void CleanUp(IEnumerable<Recording> recs, IEnumerable<Vessel> ships)
         {
             foreach (Recording rec in recs)
                 if (rec != null) RecordingStore.RemoveCommittedTreeById(rec.TreeId, "ShipPlace cleanup");
