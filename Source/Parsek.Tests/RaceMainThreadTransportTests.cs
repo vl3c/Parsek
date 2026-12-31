@@ -66,7 +66,8 @@ namespace Parsek.Tests
             }
         }
 
-        private readonly string top = Path.Combine(Path.GetTempPath(), "parsek-transport-" + Guid.NewGuid().ToString("N"));
+        // In memory where there is such a folder: each arriving file is flushed to its disk, and 2000 of them took 24 s on a busy one.
+        private readonly string top = Path.Combine(Directory.Exists("/dev/shm") ? "/dev/shm" : Path.GetTempPath(), "parsek-transport-" + Guid.NewGuid().ToString("N"));
         private readonly string shared, local;
         private readonly List<string> logLines = new List<string>();
         private readonly SlowFiles files;
