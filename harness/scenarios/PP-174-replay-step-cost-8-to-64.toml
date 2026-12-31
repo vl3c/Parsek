@@ -14,7 +14,7 @@ tier = "operator"
 #   [GhostStepCost] Ghost step cost: arm=<name> stepped=<n> standing=<n> drawn=<n> perGhostUpdateMs=(p50 p10 mean)
 #     perGhostLateMs=(..) perGhostScanMs= perGhostMoveMs= renderersPerGhost= stepMs= frameMs=(..) collections=
 # Arms: one-engine at 8, 16, 32, 64; eight-engines (the same 64 as 8 engines of 8); eight-of-64 (8
-# stepped, 56 standing); eight-again (the machine's noise: it should read as one-engine at 8).
+# stepped, 56 standing); eight-again (the first 8 once more: above one-engine at 8 = the cost grew with time, not number).
 # HOW TO READ IT. one-engine at 64 above eight-engines = work inside an engine that loops over its ghosts for
 # each ghost. The scene's list of placed ghosts is one for all engines, so a search of it shows only between
 # 8 and 64, or between two builds.
@@ -32,11 +32,14 @@ tier = "operator"
 # about 2 min. 6 every step expects OK, retry "none". 7 one line per arm. 8 tier operator (a measurement a
 # person reads). 9 flight_efficiency.py after the first green flight. Takes no mouse and no focus.
 #
-# NEVER FLOWN.
+# LIVE-PROVEN 2026-12-31: `2026-12-31_0141` at a45449fd69 (before the fixes, 1 of 1, 101 s) and
+# `2026-12-31_0143` at ff0fd966fd (after, 2 of 2, 88 s). Per ghost 0.206 to 0.385 ms before and 0.076 to
+# 0.200 after; eight-again did NOT come back to one-engine at 8 in either (0.321, 0.200): the cost grows with
+# the time in the flight, not with the number of ghosts (the todo).
 # =====================================================================================
-description = "NEVER FLOWN (todo MP-GHOST-STEP-GROWS): Parsek's own time per frame for each replayed ship with 8, 16, 32 and 64 copies of a stock Kerbal X beside the player, stepped by one playback engine and by eight."
+description = "LIVE-PROVEN 2026-12-31 (todo MP-GHOST-STEP-GROWS): Parsek's own time per frame for each replayed ship with 8, 16, 32 and 64 copies of a stock Kerbal X beside the player, stepped by one playback engine and by eight."
 instanceProfile = "stock-minimal"
-tags = ["ingame-batch", "performance", "editor-route", "sandbox", "kerbin"]
+tags = ["ingame-batch", "performance", "editor-route", "sandbox", "kerbin", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-sandbox"
