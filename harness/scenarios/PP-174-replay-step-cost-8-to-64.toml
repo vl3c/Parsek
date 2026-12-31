@@ -25,8 +25,8 @@ tier = "operator"
 # ghost counts as shown once, whichever of its parts goes dark, and again only after all of it was gone.
 #
 # THE THIRD CELL holds the look of the launch dust: the push stock gives each particle in a loop comes from
-# Unity's particle force. Copies of stock's dust and spray with one random seed run for 10 s, pushed by the
-# force, by the loop and by nothing; the mean speed and place of the first two may differ by a tenth of the push.
+# Unity's particle force. Copies of stock's dust and spray with one random seed run for 12 s, pushed by the
+# force, by the loop and by nothing, first one way, then the other, then stopped; the mean speed and place of the first two may differ by a tenth of the push.
 #
 # GATES. Every ghost built and still drawn, one line per arm, and the other two cells. No millisecond gates: they are the
 # machine's. Read it only from a flight with no other game or build running.

@@ -98,7 +98,8 @@ namespace Parsek.InGameTests
             }
         }
 
-        private const float DustSeconds = 10f;
+        // Pushed one way, then harder the other way (each axis with both signs), then stopped and left to drift.
+        private const float DustTurnSeconds = 4f, DustStopSeconds = 10f, DustEndSeconds = 12f;
         private const float DustTolerance = 0.1f;
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
@@ -112,7 +113,9 @@ namespace Parsek.InGameTests
             {
                 Vector3 up = ship.upAxis;
                 Vector3 at = ship.transform.position + up * 60f;
-                Vector3 push = Vector3.ProjectOnPlane(ship.mainBody.bodyTransform.up, up).normalized * 0.05f;
+                // North is Unity's Y, east lies in X and Z: the push goes along all three.
+                Vector3 north = Vector3.ProjectOnPlane(ship.mainBody.bodyTransform.up, up).normalized;
+                Vector3 push = (Vector3.Cross(up, north) - north).normalized * 0.05f;
                 root.transform.position = at;
                 // Per surface: pushed by the force, by the loop, by nothing. The same random seed, so particle for particle.
                 LaunchDustEmitter[][] sets = { new LaunchDustEmitter[3], new LaunchDustEmitter[3] };
@@ -152,16 +155,23 @@ namespace Parsek.InGameTests
                         sets[w][k] = e;
                     }
 
-                float until = UnityEngine.Time.time + DustSeconds;
+                float from = UnityEngine.Time.time;
                 int frames = 0;
-                while (UnityEngine.Time.time < until)
+                while (UnityEngine.Time.time < from + DustEndSeconds)
                 {
                     frames++;
+                    float age = UnityEngine.Time.time - from;
+                    Vector3 now = age < DustTurnSeconds ? push : push * -2f;
                     for (int w = 0; w < 2; w++)
                         for (int k = 0; k < 3; k++)
                         {
+                            if (age >= DustStopSeconds)
+                            {
+                                GhostPlaybackEngine.StopLaunchDustEmitter(sets[w][k]);
+                                continue;
+                            }
                             long start = Stopwatch.GetTimestamp();
-                            GhostPlaybackEngine.DriveLaunchDustEmitter(sets[w][k], 1f, at, up, push, true);
+                            GhostPlaybackEngine.DriveLaunchDustEmitter(sets[w][k], 1f, at, up, now, true);
                             ms[w, k] = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
                         }
                     yield return null;
@@ -178,9 +188,9 @@ namespace Parsek.InGameTests
                         float placeOff = (place - loopPlace).magnitude / Mathf.Max(1e-4f, (loopPlace - freePlace).magnitude);
                         string what = sets[w][0].source + (c == 0 ? " dust" : " cloud");
                         ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                            "Dust push: {0} frames={1} particles={2}/{3} pushedSpeed={4:F2} pushedMeters={5:F2} speedOff={6:F3} placeOff={7:F3} forceMs={8:F4} loopMs={9:F4} noneMs={10:F4}",
+                            "Dust push: {0} push={11:F3},{12:F3},{13:F3} frames={1} particles={2}/{3} pushedSpeed={4:F2} pushedMeters={5:F2} speedOff={6:F3} placeOff={7:F3} forceMs={8:F4} loopMs={9:F4} noneMs={10:F4}",
                             what, frames, n, nLoop, (loopSpeed - freeSpeed).magnitude, (loopPlace - freePlace).magnitude,
-                            speedOff, placeOff, ms[w, 0], ms[w, 1], ms[w, 2]));
+                            speedOff, placeOff, ms[w, 0], ms[w, 1], ms[w, 2], push.x, push.y, push.z));
                         InGameAssert.IsTrue(n > 0 && n == nLoop, what + ": both hold the same number of particles");
                         InGameAssert.IsTrue((loopPlace - freePlace).magnitude > 0.5f, what + ": the push moves the particles at all");
                         InGameAssert.IsTrue(speedOff < DustTolerance && placeOff < DustTolerance,

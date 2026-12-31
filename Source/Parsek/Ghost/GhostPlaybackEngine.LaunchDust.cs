@@ -356,7 +356,7 @@ namespace Parsek
         /// loop-cycle clear reset.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void StopLaunchDustEmitter(LaunchDustEmitter e)
+        internal static void StopLaunchDustEmitter(LaunchDustEmitter e)
         {
             e.fxScale = 0f;
             if (!e.emitting) return;
