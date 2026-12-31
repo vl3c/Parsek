@@ -477,6 +477,14 @@ namespace Parsek
             internal double OrbitDrawUT => orbitUT + orbitLeadSeconds;
             // What the orbit was drawn moved by to meet its recorded points (OrbitPointJoin), a world vector.
             public Vector3d orbitJoinOffset;
+            // An orbit placement that knows the ship's centre of mass (OrbitPointJoin.TryMassCentre): the centre in the
+            // root part's axes, and the world vector to it from the place this entry gives. The final writer turns the
+            // ship about it (GhostMassCentre). False: this entry's place is the root part's for its own attitude.
+            public bool hasMassCentre;
+            public Vector3 massCentre;
+            public Vector3 massArm;
+            // What the placement itself already moved the root by for it.
+            public Vector3 placedMassShift;
             public Vector3d orbitContinuityOffset;
             public bool hasOrbitContinuityOffset;
             public double orbitContinuityAnchorUT;
@@ -1692,6 +1700,7 @@ namespace Parsek
 
             PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.LateUpdate);
             ghostLateUpdateReapplyFrame = Time.frameCount;
+            GhostHullMarkerPass.Run(engine, activeGhostChains, vesselGhoster, PlaybackHost.claimedVesselHoldGhosts);
             // After the ghosts are placed for this frame: the far watch's drone-to-ghost check.
             farWatch?.SampleGhostDeviation();
             PlaybackHost.SampleGhostsNearVessels();

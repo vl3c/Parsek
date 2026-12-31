@@ -2336,27 +2336,9 @@ namespace Parsek
         internal static void RecalculateCameraPivot(GhostPlaybackState state)
         {
             if (state.ghost == null || state.cameraPivot == null) return;
-            var ghostTransform = state.ghost.transform;
-            var partContainer = GhostVisualBuilder.GetGhostPartContainer(ghostTransform);
-            if (partContainer == null)
-            {
-                state.cameraPivotCentre = Vector3.zero;
-                state.cameraPivot.localPosition = Vector3.zero;
-                return;
-            }
-            int count = 0;
-            Vector3 min = Vector3.zero, max = Vector3.zero;
-            for (int i = 0; i < partContainer.childCount; i++)
-            {
-                var child = partContainer.GetChild(i);
-                if (!child.gameObject.activeSelf || !child.name.StartsWith("ghost_part_"))
-                    continue;
-                var pos = ghostTransform.InverseTransformPoint(child.position);
-                if (count == 0) { min = max = pos; }
-                else { min = Vector3.Min(min, pos); max = Vector3.Max(max, pos); }
-                count++;
-            }
-            state.cameraPivotCentre = count > 0 ? (min + max) * 0.5f : Vector3.zero;
+            int count = GhostHullCentre.Measure(state.ghost.transform, out Vector3 middle, out Vector3 hullCentre);
+            state.cameraPivotCentre = middle;
+            state.hullCentre = hullCentre;
             // The watch camera eases the pivot of the ghost on screen to it (WatchPivotEase).
             state.cameraPivot.localPosition = state.cameraPivotCentre;
             ParsekLog.VerboseRateLimited("CameraFollow", $"pivot-{state.ghost.name}",

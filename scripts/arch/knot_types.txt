@@ -143,6 +143,8 @@ GhostChainWalker                        core
 GhostCommNetDerivation                  core
 GhostCommNetManager                     core
 GhostCommNetMath                        core
+GhostHullCentre                         cut 2
+GhostHullMarkerPass                     cut 1
 GhostIconClickPatch                     cut 1
 GhostMapPlacementResolver               core
 GhostMapPresence                        core
