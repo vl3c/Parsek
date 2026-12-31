@@ -88,8 +88,17 @@ namespace Parsek
             }
 
             internal override double LeftoverAtLaterDock(int laterDock)
-                => meeting.LateAt(laterDock <= meeting.laterDocks.Length ? meeting.laterDocks[laterDock - 1] : MoonDock.AtTheMoon, ArrivesAfterSeconds,
+                => meeting.LateAt(DockAt(laterDock), ArrivesAfterSeconds,
                     ArrivesAfterSeconds + Down.Seconds + Up.Seconds, Out, Home, leftoverAtTheMoon);
+
+            private MoonDock DockAt(int laterDock)
+                => laterDock <= meeting.laterDocks.Length ? meeting.laterDocks[laterDock - 1] : MoonDock.AtTheMoon;
+
+            // After whole laps alone the second station on the way home is off by up to its own limit, and the last coast is aimed at it.
+            internal override bool MeetsLaterDock(int laterDock, double leftoverSeconds, double toleranceSeconds)
+                => DockAt(laterDock) == MoonDock.LastOnTheWayHome && meeting.homeWay?.Tie.Hop?.InWholeLaps == true
+                    ? meeting.homeWay.Tie.Hop.Passes.IsInTime(leftoverSeconds)
+                    : base.MeetsLaterDock(laterDock, leftoverSeconds, toleranceSeconds);
 
             internal override bool LeavesStagesOut => Out.Changes || Home.Changes || Down.Changes || Up.Changes;
 

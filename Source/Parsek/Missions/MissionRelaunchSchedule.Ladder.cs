@@ -1256,7 +1256,7 @@ namespace Parsek
             if (laterDock > 1 && l.Meeting != null && ladder.FurtherLegs.Length == 0)
             {
                 double late = l.Meeting.LeftoverAtLaterDock(laterDock);
-                leftoverSeconds = Math.Abs(late) <= ladder.Strict[0].ToleranceSeconds + LaterDockMetSlackSeconds ? late : double.NaN;
+                leftoverSeconds = l.Meeting.MeetsLaterDock(laterDock, late, ladder.Strict[0].ToleranceSeconds + LaterDockMetSlackSeconds) ? late : double.NaN;
                 return !double.IsNaN(leftoverSeconds);
             }
             if (laterDock > 1)
@@ -1268,7 +1268,8 @@ namespace Parsek
             {
                 if (ladder.Strict[j].Role != role)
                     continue;
-                if (!(Math.Abs(error) <= ladder.Strict[j].ToleranceSeconds + LaterDockMetSlackSeconds))
+                double tolerance = ladder.Strict[j].ToleranceSeconds + LaterDockMetSlackSeconds;
+                if (!(l.Meeting?.MeetsLaterDock(laterDock, error, tolerance) ?? Math.Abs(error) <= tolerance))
                     return false;
                 leftoverSeconds = error;
                 return true;

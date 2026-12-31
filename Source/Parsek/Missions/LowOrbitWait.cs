@@ -494,6 +494,15 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>The wait of so many whole laps beside a station that takes <paramref name="seconds"/> for them: the orbit goes through the
+        /// ship's place the way it went there, with a lap as long as the station's. Pure.</summary>
+        internal bool TryMakeLaps(long laps, double seconds, out LadderCircling wait)
+        {
+            double lap = seconds / laps, a = Math.Pow(gravParameter * lap * lap / (TwoPi * TwoPi), 1.0 / 3.0);
+            Vector3d leaves = velocity.normalized * Math.Sqrt(gravParameter * (2.0 / place.magnitude - 1.0 / a));
+            return TryFly(seconds, 0.0, leaves, leaves, out wait);
+        }
+
         // How stretched the orbit is that goes from half of `swept` before its low point to as far after it in that time, both at the
         // place's height; below zero where that is its high point.
         private bool TryStretch(double swept, double seconds, out double e)

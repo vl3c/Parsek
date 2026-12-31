@@ -149,8 +149,11 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-ground-station", true, 0.9)]
         [InlineData("minmus-base-duna-station", true, 220.0)]
         [InlineData("docked-kerbin-station-mun-station-same-station-and-another", false, 0.3)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", false, 0.3)]
         [InlineData("docked-kerbin-station-mun-station-same-station-and-another", false, 0.75)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", false, 0.75)]
         [InlineData("docked-kerbin-station-mun-station-same-station-and-another", true, 0.95)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", true, 0.95)]
         public void AShipOnItsWay_FliesOnWhenItsStationsArePushed(string name, bool route, double part)
         {
             LoopFlight f = ForgedFlights.Play(world, name, route);
@@ -184,9 +187,13 @@ namespace Parsek.Tests.LoopRules
         // In the low orbit on its way home, where it waits for the last station.
         [InlineData("kerbin-two-mun-stations-low-orbit-kerbin-station", true, 0.8)]
         [InlineData("docked-kerbin-station-mun-station-same-station-and-another", false, 0.3)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", false, 0.3)]
         [InlineData("docked-kerbin-station-mun-station-same-station-and-another", false, 0.75)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", false, 0.75)]
         [InlineData("docked-kerbin-station-mun-station-same-station-and-another", true, 0.6)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", true, 0.6)]
         [InlineData("docked-kerbin-station-mun-station-same-station-and-another", true, 0.82)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", true, 0.82)]
         public void AShipOnItsWay_DoesNotJumpUpToTheEndOfItsRun(string name, bool route, double part)
         {
             LoopFlight f = ForgedFlights.Play(world, name, route);
@@ -293,7 +300,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData(HomeBesideAStation, false)]
         [InlineData(HomeBesideAStation, true)]
         [InlineData("docked-kerbin-station-mun-station-same-station-and-another", false)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", false)]
         [InlineData("docked-kerbin-station-mun-station-same-station-and-another", true)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", true)]
         public void ASaveOnTheWay_KeepsTheShipAndTheNextLaunches(string name, bool route)
         {
             LoopFlight f = name == HomeBesideAStation
@@ -881,7 +890,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-station-duna-ground-kerbin-second-station", false)]
         // Its second undock from the pushed station it started at.
         [InlineData("docked-kerbin-station-mun-station-same-station-and-another", false)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", false)]
         [InlineData("docked-kerbin-station-mun-station-same-station-and-another", true)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", true)]
         public void APushOf5MetersPerSecond_StopsNothingAndIsFollowed(string name, bool route)
         {
             AssertFollowed(Pushed(name, route, 5.0, across: false), name, route);

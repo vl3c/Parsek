@@ -12,6 +12,9 @@ namespace Parsek
     // first has gone round since (StationTurn), and the second passes the turned place of the dock once each time it has
     // gained a lap (StationOverhead). A ship that comes to the first station waits for that docked there.
     //
+    // A first station on a tilted or stretched orbit is not turned with (NoTurn): the ship waits docked for whole laps of it, until the
+    // second one stands where it was recorded, and flies on as recorded.
+    //
     // On the way out what comes before is the ground, when the flight starts there: it leaves on the last pass of the first
     // station over the launch site. Nothing here names a body or knows a route. Pure.
     internal sealed class StationHop
@@ -20,6 +23,8 @@ namespace Parsek
         private const int MostPasses = 64;
         // The passes over the ground tried before a time it leaves the first one.
         private const int MostPassesUp = 4;
+        // The most laps of a first station that is not turned with, and how many are looked at for how seldom the second is in place.
+        private const long MostLaps = 1200, LapsLookedAt = 3 * MostLaps;
         // Shorter than this the ship does not wait.
         private const double SameTimeSeconds = 1e-3;
         // The steps a stretched orbit's place is settled in.
@@ -59,10 +64,28 @@ namespace Parsek
             });
         }
 
+        /// <summary>True where the ship leaves the first station after whole laps of it alone, on a path that is not turned.</summary>
+        internal bool InWholeLaps => Turn is NoTurn;
+
+        /// <summary>Of a hop <see cref="InWholeLaps"/>: whether the second station is in place at least once in <see cref="MostLaps"/> laps of the
+        /// first, whenever the ship comes there. Pure.</summary>
+        internal bool ComesOftenEnough()
+        {
+            long last = -1;
+            for (long lap = 0; lap < LapsLookedAt; lap++)
+                if (IsInTimeAfter(lap * Turn.PeriodSeconds))
+                    last = lap;
+                else if (lap - last > MostLaps)
+                    return false;
+            return true;
+        }
+
+        private bool IsInTimeAfter(double leavesSeconds) => Passes.IsInTime(Passes.LeftoverOrNaN(leavesSeconds, 0.0));
+
         /// <summary>How the path is turned up to the second station, where it was turned by <paramref name="before"/> up to the
         /// first. Pure.</summary>
         internal LoopPathTurn PathTurnAfter(LoopPathTurn before)
-            => Beside == null ? pathTurn : before.Between(double.NaN, null, Beside.LeaveUT, pathTurn);
+            => InWholeLaps ? before : Beside == null ? pathTurn : before.Between(double.NaN, null, Beside.LeaveUT, pathTurn);
 
         /// <summary>How late a ship that leaves the ground so much later than recorded is at the first station. Pure.</summary>
         internal double LateAtFirst(double offsetSeconds) => overGround?.LeftoverOrNaN(offsetSeconds) ?? 0.0;
@@ -124,6 +147,14 @@ namespace Parsek
         internal bool TryFlyOn(double offsetSeconds, out LadderCircling wait)
         {
             wait = null;
+            if (InWholeLaps)
+            {
+                long laps = 0;
+                while (laps <= MostLaps && !IsInTimeAfter(offsetSeconds + laps * Turn.PeriodSeconds))
+                    laps++;
+                double leavesAt = offsetSeconds + laps * Turn.PeriodSeconds;
+                return laps <= MostLaps && Turn.TakesTheShipAlong(leavesAt) && TryWait(leavesAt - offsetSeconds, leavesAt, out wait);
+            }
             long next = (long)Math.Floor((offsetSeconds + Passes.BiasSeconds) / Passes.PeriodSeconds);
             for (int i = 0; i <= MostPasses; i++)
                 if (Passes.TryReadExactPass(next + i, out double leaves) && leaves > offsetSeconds - SameTimeSeconds && Turn.TakesTheShipAlong(leaves)
@@ -147,6 +178,8 @@ namespace Parsek
         {
             wait = null;
             exact = true;
+            if (InWholeLaps)
+                return !(seconds > SameTimeSeconds) || Beside.TryMakeLaps(Math.Max(1L, (long)Math.Round(seconds / Turn.PeriodSeconds)), seconds, out wait);
             double comes = leavesSeconds - seconds;
             double cameTurned = overGround == null ? Turn.Radians(comes - movedSeconds) : groundTurnRate * comes;
             return !(seconds > SameTimeSeconds) || (Beside != null
@@ -155,6 +188,6 @@ namespace Parsek
 
         public override string ToString()
             => "second=[" + Passes + "] first over the ground=[" + (overGround?.ToString() ?? "no") + "] docked=[" + (Beside?.ToString() ?? "starts there")
-                + "] on from " + OnTheWayUT.ToString("F2", CultureInfo.InvariantCulture);
+                + "] on from " + OnTheWayUT.ToString("F2", CultureInfo.InvariantCulture) + (InWholeLaps ? " after whole laps of the first" : "");
     }
 }
