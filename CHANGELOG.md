@@ -574,8 +574,8 @@ Not released yet.
 - **The Parsek toolbar icon is redrawn** in a painted look, with a brighter blue planet.
 - **Replays follow a cargo bay's Deploy Limit slider** when you move it during the flight.
   (DEPLOY-SLIDER-MOVED-IN-FLIGHT)
-- **Looped flights and routes no longer freeze the game for half a second** each time their station
-  loads or unloads. (LOOPED-FLIGHTS-LONG-FRAMES)
+- **Looped flights and routes no longer freeze the game for half a second** when their station loads
+  or unloads, and a very long loop starts with a much shorter stop. (LOOPED-FLIGHTS-LONG-FRAMES)
 - **A looped ship that waits in orbit right after its climb has its orbit line on the flight map.**
   (LOOP-WAIT-ON-A-ROW-WITHOUT-ORBIT-NO-LINE)
 - **A replayed ship's mission time counts from its launch,** in the Tracking Station and on the map,
