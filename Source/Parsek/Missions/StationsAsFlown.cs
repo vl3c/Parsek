@@ -57,15 +57,16 @@ namespace Parsek
         private readonly Mission mission;
         private readonly MissionTrip read;
         private readonly bool betweenStations;
-        private readonly bool asLeft;
+        private readonly bool asLeft, asRecorded;
         private double readUT;
 
         private StationsAsFlown(
             Mission mission, RecordingTree tree, MissionTrip trip, MissionTrip read,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
-            IReadOnlyList<Recording> committed, IBodyInfo bodies, IStationGeometrySource live, bool asLeft = false)
+            IReadOnlyList<Recording> committed, IBodyInfo bodies, IStationGeometrySource live, bool asLeft = false, bool asRecorded = false)
         {
             this.asLeft = asLeft;
+            this.asRecorded = asRecorded;
             this.mission = mission;
             this.tree = tree;
             this.windows = windows;
@@ -118,12 +119,12 @@ namespace Parsek
         internal static IBodyInfo For(
             Mission mission, in LaunchSettings settings, RecordingTree tree, MissionTrip trip, MissionTrip read,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
-            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo)
+            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, bool asRecorded = false)
         {
             if (!settings.ReadsStationsAsFlown || !(bodyInfo is IStationGeometrySource live)
                 || tree == null || windows == null || committed == null)
                 return bodyInfo;
-            return new StationsAsFlown(mission, tree, trip, read, windows, committed, bodyInfo, live);
+            return new StationsAsFlown(mission, tree, trip, read, windows, committed, bodyInfo, live, asRecorded: asRecorded);
         }
 
         /// <summary>The stations of <paramref name="read"/> as a loop has them, for a build that reads the live ones: the
@@ -142,6 +143,12 @@ namespace Parsek
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
             IReadOnlyList<Recording> committed, IBodyInfo bodies)
             => new StationsAsFlown(mission, tree, trip, read, windows, committed, bodies, (IStationGeometrySource)bodies);
+
+        // One left alone differs by rounding.
+        private const double PushedMeters = 1.0;
+
+        /// <summary>Whether a real station the flight meets is off the orbit it was recorded on.</summary>
+        internal bool MeetsAPushedOne => stations.Exists(s => !s.Answer.AsRecorded && s.Match.MissDistanceMeters > PushedMeters);
 
         internal bool ReadsAnyAsRecorded => stations.Exists(s => s.Answer.AsRecorded);
 
@@ -318,6 +325,7 @@ namespace Parsek
                 station.Match = StationOrbitMatch.Classify(station.JudgedBy, station.Guid, now);
                 inPlace = station.Match.Class == StationOrbitClass.Match;
             }
+            inPlace &= !asRecorded;
             station.From = null;
             station.Answer = inPlace ? now : AsRecorded(station, out station.From);
         }

@@ -589,7 +589,7 @@ namespace Parsek
                 var timingWindows = MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed);
                 // From here on a loop has its stations as its flight knows them, a route the live ones.
                 IBodyInfo realBodies = bodyInfo;
-                bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, readTrip, timingWindows, committed, realBodies);
+                bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, readTrip, timingWindows, committed, realBodies, timing.MeetsRecordedStations);
                 OwnShips ownShips = settings.LeavesOutOwnShips ? counting.OwnShips : null;
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
@@ -644,7 +644,7 @@ namespace Parsek
                         trip = null;
                     }
                     routeFocus = StationLockFocus.None;
-                    bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, readTrip, timingWindows, committed, realBodies);
+                    bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, readTrip, timingWindows, committed, realBodies, timing.MeetsRecordedStations);
                     extraction = departureExtraction = ExtractPeriodicityConstraints(
                         view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
                         spanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds,
@@ -778,6 +778,16 @@ namespace Parsek
                     request = read;
                     request.StationsAtMoons = null;
                     ChooseLaunches(ref request, mission, asRecorded, out launch);
+                }
+                if (settings.ReadsStationsAsFlown && !timing.MeetsRecordedStations && IsATourByItsRecordedStations(read, launch, timingWindows))
+                {
+                    if (!SuppressLogging)
+                        ParsekLog.InfoRateLimited("Mission", "stations-as-recorded|" + mission.Id,
+                            $"MissionLoopUnit: mission='{mission.Name}' no launch meets its pushed station (method={launch.Method ?? "none"}): " +
+                            "the loop flies to it as recorded", 60.0);
+                    return TryBuildMissionUnit(
+                        mission, trees, committed, indexById, autoLoopIntervalSeconds, realBodies, transitedBodyRotationMode,
+                        forceFaithful, dockGraph, allMissions, supersedes, timing.WithStationsAsRecorded(), out unit, out memberArray);
                 }
                 if (TimesNoDockBack(readTrip, launch))
                 {

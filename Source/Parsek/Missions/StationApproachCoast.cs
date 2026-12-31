@@ -230,16 +230,16 @@ namespace Parsek
         /// <summary>Where a ship recorded at <paramref name="place"/>, beside a station at <paramref name="then"/>, is when it has
         /// slid <paramref name="share"/> of the way to the station's place <paramref name="now"/>, from 0 (its own place) to 1 (moved
         /// as far as the station). It goes round the body and keeps its height: straight across, a long slide would lead through
-        /// the ground. Pure.</summary>
-        internal static Vector3d SlidOver(Vector3d place, Vector3d then, Vector3d now, double share, in WayRound? round = null)
+        /// the ground. With <paramref name="round"/> it keeps the way round it began, <paramref name="ut"/> being the time. Pure.</summary>
+        internal static Vector3d SlidOver(Vector3d place, Vector3d then, Vector3d now, double share, WayRound round = null, double ut = double.NaN)
         {
             Vector3d axis = Vector3d.Cross(then, now);
             double degrees = Math.Atan2(axis.magnitude, Vector3d.Dot(then, now)) * (180.0 / Math.PI);
             axis = axis.magnitude > 0.0 ? axis.normalized : new Vector3d(0.0, 0.0, 1.0);
-            if (round.HasValue)
+            if (round != null)
             {
-                axis = round.Value.Axis;
-                degrees = round.Value.DegreesBetween(then, now);
+                axis = round.Axis;
+                degrees = round.DegreesAt(ut, then, now);
             }
             TrajectoryMath.AxisTurn whole = TrajectoryMath.AxisTurn.About(axis, degrees);
             // Turned with the station, a ship beside it would stand on another side of it: made good there, and only there.
@@ -247,43 +247,52 @@ namespace Parsek
             return TrajectoryMath.AxisTurn.About(axis, share * degrees).Rotate(place) + (now - whole.Rotate(then)) * share + (whole.Rotate(beside) - beside) * (share * NearShare(beside, then));
         }
 
-        /// <summary>The side a ship slides round a body on where its station stands about half a lap from its recorded place: the short
-        /// way round changes sides there, and the ship would be on the other side of the body at once.</summary>
-        internal readonly struct WayRound
+        /// <summary>How far round a body a pushed station is from its recorded place, followed from the undock on: the shorter way
+        /// round changes sides where the two stand half a lap apart, and the ship would be on the other side of the body at once.</summary>
+        internal sealed class WayRound
         {
-            private const double NearHalfALapDegrees = 170.0;
-            private const int Samples = 16;
+            private readonly TwoBodyOrbit then, now;
+            private readonly double fromUT, startDegrees;
+            private readonly Vector3d thenFrom, nowFrom;
 
             internal readonly Vector3d Axis;
-            private readonly double startDegrees;
 
-            private WayRound(in TwoBodyOrbit then, in TwoBodyOrbit now, double fromUT)
+            internal WayRound(in TwoBodyOrbit then, in TwoBodyOrbit now, double fromUT)
             {
-                then.GetStateAtUT(fromUT, out Vector3d place, out Vector3d speed);
-                Axis = Vector3d.Cross(place, speed).normalized;
-                startDegrees = 0.0;
-                startDegrees = DegreesBetween(place, now.GetPositionAtUT(fromUT));
+                this.then = then;
+                this.now = now;
+                this.fromUT = fromUT;
+                then.GetStateAtUT(fromUT, out thenFrom, out Vector3d speed);
+                nowFrom = now.GetPositionAtUT(fromUT);
+                Axis = Vector3d.Cross(thenFrom, speed).normalized;
+                startDegrees = Round(thenFrom, nowFrom);
             }
 
-            /// <summary>Null where the short way does not come near half a lap between the two times. Pure.</summary>
-            internal static WayRound? PastHalfALap(in TwoBodyOrbit then, in TwoBodyOrbit now, double fromUT, double untilUT)
+            // About Axis, from -180 to 180.
+            private double Round(Vector3d from, Vector3d to)
+                => Math.Atan2(Vector3d.Dot(Axis, Vector3d.Cross(from, to)), Vector3d.Dot(from, to) - Vector3d.Dot(Axis, from) * Vector3d.Dot(Axis, to))
+                    * (180.0 / Math.PI);
+
+            // How far a station has gone round since the undock. A lap brings it back to the very place, whatever its orbit.
+            private double Flown(in TwoBodyOrbit orbit, Vector3d from, Vector3d at, double ut)
             {
-                for (int k = 0; k <= Samples; k++)
-                {
-                    double ut = fromUT + (untilUT - fromUT) * k / Samples;
-                    if (Vector3d.Angle(then.GetPositionAtUT(ut), now.GetPositionAtUT(ut)) > NearHalfALapDegrees)
-                        return new WayRound(then, now, fromUT);
-                }
-                return null;
+                double laps = (ut - fromUT) / orbit.Period, whole = Math.Floor(laps), degrees = Round(from, at);
+                if (degrees < 0.0)
+                    degrees += 360.0;
+                double part = laps - whole;
+                if (part < AtTheLap && degrees > 180.0)
+                    degrees -= 360.0;
+                else if (part > 1.0 - AtTheLap && degrees < 180.0)
+                    degrees += 360.0;
+                return degrees + 360.0 * whole;
             }
 
-            /// <summary>How far round the axis it is from one place to the other, on the side it began on.</summary>
-            internal double DegreesBetween(Vector3d then, Vector3d now)
-            {
-                double degrees = Math.Atan2(Vector3d.Dot(Axis, Vector3d.Cross(then, now)),
-                    Vector3d.Dot(then, now) - Vector3d.Dot(Axis, then) * Vector3d.Dot(Axis, now)) * (180.0 / Math.PI);
-                return degrees + 360.0 * Math.Round((startDegrees - degrees) / 360.0);
-            }
+            // Rounding puts a place at the end of a lap on either side of it.
+            private const double AtTheLap = 1e-6;
+
+            /// <summary>From the one place to the other then, with every whole lap gained or lost since.</summary>
+            internal double DegreesAt(double ut, Vector3d thenPlace, Vector3d nowPlace)
+                => startDegrees + Flown(now, nowFrom, nowPlace, ut) - Flown(then, thenFrom, thenPlace, ut);
         }
 
         /// <summary>1 beside the station, going to 0 away from it. Pure.</summary>

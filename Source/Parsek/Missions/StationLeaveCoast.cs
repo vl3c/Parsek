@@ -81,8 +81,6 @@ namespace Parsek
                 stretch = to.magnitude / from.magnitude - 1.0;
             }
 
-            internal Vector3d Turn(Vector3d v) => TrajectoryMath.AxisTurn.About(axis, degrees).Rotate(v);
-
             internal Vector3d Move(Vector3d place, double share)
                 => TrajectoryMath.AxisTurn.About(axis, degrees * share).Rotate(place) * (1.0 + stretch * share);
         }
@@ -111,8 +109,8 @@ namespace Parsek
         private readonly double slidesUntilUT;
         // How far it is from its own path up to where it circles, and from there on; it slides after the wait.
         private Aside beforeWait, afterWait;
-        // The way round it slides, where the short one changes sides on the way.
-        private StationApproachCoast.WayRound? wayRound;
+        // The way round it slides; null where a coast brings it there or it waits aside.
+        private StationApproachCoast.WayRound wayRound;
 
         /// <summary>Whether the ship slides over to its own path: no coast brings it there.</summary>
         internal bool Slides => !double.IsNaN(slidesUntilUT);
@@ -142,10 +140,10 @@ namespace Parsek
 
         // A place of the ship's own path then, moved with the station or as far as the ship has not slid back yet.
         private static Vector3d Moved(
-            in LeaveAsk ask, double slidesUntilUT, in StationApproachCoast.WayRound? round, Vector3d place, double ut)
+            in LeaveAsk ask, double slidesUntilUT, StationApproachCoast.WayRound round, Vector3d place, double ut)
             => double.IsNaN(slidesUntilUT) ? place + Shift(ask, ut)
                 : StationApproachCoast.SlidOver(place, ask.Then.GetPositionAtUT(ut), ask.Now.GetPositionAtUT(ut),
-                    1.0 - StationApproachCoast.Eased((ut - ask.EndUT) / (slidesUntilUT - ask.EndUT)), round);
+                    1.0 - StationApproachCoast.Eased((ut - ask.EndUT) / (slidesUntilUT - ask.EndUT)), round, ut);
 
         /// <summary>
         /// The leave of a ship that begins to circle too soon after the undock to slide back before: it stays as far round the body
@@ -289,7 +287,7 @@ namespace Parsek
                 return false;
             LeaveAsk of = ask;
             TrajectoryMath.AxisTurn turn = back;
-            StationApproachCoast.WayRound? round = StationApproachCoast.WayRound.PastHalfALap(ask.Then, ask.Now, ask.EndUT, until);
+            var round = new StationApproachCoast.WayRound(ask.Then, ask.Now, ask.EndUT);
             List<OrbitSegment> arcs = StationApproachCoast.SlideArcs(
                 ask.Orbits, ask.EndUT, until, ask.Body.BodyName, ask.Body.GravParameter,
                 (place, ut) => Moved(of, until, round, turn.Rotate(place), ut));
