@@ -4,7 +4,7 @@ id = "FFL-184-ship-circles-beside-its-orbit-after-a-long-stay"
 # A LOOPED SHIP LEAVES A PUSHED STATION 11 KM FROM ITS OWN PATH AND BEGINS TO CIRCLE 50 SECONDS LATER: IT CIRCLES BESIDE ITS PLANNED
 # ORBIT AND GOES BACK TO ITS OWN PATH AFTERWARDS, WITH NO JUMP.
 # AUTHORED 2026-12-31. Flown dry by `ReplayLaneSpecTests`. Its first flight `2026-12-31_0623` drew all of it right and was red on the spec's
-# own number: it asked for 20 km at the undock, that of another push.
+# own number: it asked for 20 km at the undock, that of another push. PASS `2026-12-31_0812`, 261 s (gap 10752 m).
 #
 # RULES (docs/dev/route-and-loop-rules.md, "The limit"): a push of up to 5 m/s stops no loop, and the ship docks with the real station.
 # A pushed station gains on every lap, so after the docked stay the ship leaves it far from its own path. One that has to wait before
