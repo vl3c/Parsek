@@ -2967,6 +2967,14 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
+## TOUR-SHIP-FORGETS-A-PUSH-AFTER-A-LOAD: a looped ship on its way past a stop near home to another planet is drawn elsewhere after a push of its station, a save and a load [FOUND 2026-12-31 joining PRs #4176 and #4184, no game; mission loops and supply routes, visual, low; OPEN]
+
+- What the player sees: a loop by way of a Mun or Minmus station to another planet has a ship under way. The player pushes that station by 5 m/s, saves and loads: the ship is up to 1,900 km from where it was (`kerbin-minmus-station-duna-orbit` 1,910, `kerbin-station-mun-station-duna-orbit` 1,180, `kerbin-mun-station-duna-orbit` 19; as a route `kerbin-two-stations-duna-station` 461). Without a load it stays in place.
+- Cause: the launches of a tour (`method=tour`) that have left stay by the station's orbit of then (`MissionLoopUnitBuilder.LaunchesOf`, kept for the session), so the hand-over of #4176 sees no change and saves the new orbit alone (`MissionLoopUnitBuilder.SaveRuns`). After the load the launches are counted from the new one.
+- Fix: save the orbits the run in the air left by for a tour too. Test: more rows in `PushedStationTests.ASaveOnTheWay_KeepsTheShipAndTheNextLaunches`.
+
+---
+
 ## LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED: a looped flight with a long wait in it launches only once in that time [FILED and mostly FIXED 2026-12-29 (1.0.7), lanes FFL-157 and FFL-158 green; mission loops and supply routes, medium; OPEN: the shapes below]
 
 - What the player saw: fly to the Mun, leave the ship at the base for 200 days, fly it home. Looped, a ship stood at the base for the whole 200 days, and since one ship flies at a time a launch came every 200 days. The same for a ship left in a parking orbit or docked at a station.
