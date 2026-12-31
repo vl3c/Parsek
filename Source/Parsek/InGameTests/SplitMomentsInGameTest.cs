@@ -1,0 +1,494 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+namespace Parsek.InGameTests
+{
+    /// <summary>
+    /// Ships that dock, split or let go in one and the same frame (todo
+    /// SHIPS-LOST-UNPROVEN-SHAPES): every event of the frame must reach the flight's recordings.
+    ///
+    /// <para>The cells spawn single-part vessels beside the active one, join them to it, record, and
+    /// call stock's own <c>Part.Couple</c> and <c>Part.Undock</c>, the calls docking ports and the
+    /// claw end in (docs/dev/research/claw-grapple-coupling-internals.md 1.2 / 2.1), so KSP raises
+    /// its real events in its real order. What a player's keys do is timed over several frames, so
+    /// only this makes the same-frame case certain.</para>
+    ///
+    /// <para>Not covered: the claw's own capture, which moves the focus before it couples
+    /// (<c>ClawGrabScopePatch.SettleWaitingSplit</c>, unit tested).</para>
+    ///
+    /// <para>Isolated tier only: the cells change the active vessel; the baseline quickload after
+    /// each restores it.</para>
+    /// </summary>
+    public sealed class SplitMomentsInGameTest
+    {
+        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+
+        private const string ProbePartName = "probeCoreOcto2.v2";
+        // No command part and no resource: a half made of it has nothing to command it.
+        private const string DeadPartName = "strutOcto";
+        private const string ClawPartName = "GrapplingDevice";
+        private const string RockPartName = "PotatoRoid";
+
+        private const float RecordingStartTimeoutSeconds = 5f;
+        private const float EventTimeoutSeconds = 15f;
+        private const int SettleFrames = 5;
+
+        private const string IsolatedOnlyBatchSkipReason =
+            "Isolated-run only - spawns vessels, couples them into the ACTIVE vessel and drives a live " +
+            "recording. Use Run All + Isolated or the row play button in a disposable FLIGHT session; " +
+            "the baseline quickload restores the active vessel afterwards.";
+
+        [InGameTest(Category = "SplitMoments", Scene = GameScenes.FLIGHT,
+            AllowBatchExecution = false,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            BatchSkipReason = IsolatedOnlyBatchSkipReason,
+            Description = "A ship undocks from the recorded ship and another docks with it in the same frame: " +
+                "the undock branch is written first, the dock branch second, and the ship that left, the " +
+                "ship that came and the joined ship are all in the tree")]
+        public IEnumerator DockInTheFrameOfAnUndock_RecordsBoth()
+        {
+            var cell = new Cell("dock-after-undock");
+            try
+            {
+                IEnumerator step = cell.Begin();
+                while (step.MoveNext()) yield return step.Current;
+
+                step = cell.Spawn(ProbePartName, VesselType.Probe, 30.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part leaving = cell.LastPart;
+                step = cell.Spawn(ProbePartName, VesselType.Probe, 45.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part coming = cell.LastPart;
+                uint comingPid = coming.vessel.persistentId;
+
+                leaving.Couple(cell.Active.rootPart);
+                step = cell.StartRecording();
+                while (step.MoveNext()) yield return step.Current;
+
+                Undock(leaving, VesselType.Probe);
+                coming.Couple(cell.Active.rootPart);
+                uint leftPid = leaving.vessel.persistentId;
+
+                yield return cell.WaitFor(
+                    () => cell.CountBranches(BranchPointType.Dock) > 0 && cell.Flight.IsRecording);
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+
+                BranchPoint undock = cell.OnlyBranch(BranchPointType.Undock);
+                BranchPoint dock = cell.OnlyBranch(BranchPointType.Dock);
+                InGameAssert.IsTrue(
+                    dock.ParentRecordingIds.Exists(id => undock.ChildRecordingIds.Contains(id)),
+                    "the dock must join a recording the undock started");
+                cell.AssertRecorded(leftPid, "the ship that undocked");
+                InGameAssert.AreEqual(comingPid, dock.TargetVesselPersistentId,
+                    "the dock must name the ship that came");
+                InGameAssert.IsTrue(cell.Flight.IsRecording, "the joined ship must still be recorded");
+                cell.Pass($"leftPid={leftPid.ToString(IC)} dockedPid={comingPid.ToString(IC)}");
+            }
+            finally
+            {
+                cell.Teardown();
+            }
+        }
+
+        [InGameTest(Category = "SplitMoments", Scene = GameScenes.FLIGHT,
+            AllowBatchExecution = false,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            BatchSkipReason = IsolatedOnlyBatchSkipReason,
+            Description = "A ship docks with the recorded ship and another undocks from it in the same frame: " +
+                "the dock branch is written first and the ship that left gets its own recording")]
+        public IEnumerator UndockInTheFrameOfADock_RecordsBoth()
+        {
+            var cell = new Cell("undock-after-dock");
+            try
+            {
+                IEnumerator step = cell.Begin();
+                while (step.MoveNext()) yield return step.Current;
+
+                step = cell.Spawn(ProbePartName, VesselType.Probe, 30.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part leaving = cell.LastPart;
+                step = cell.Spawn(ProbePartName, VesselType.Probe, 45.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part coming = cell.LastPart;
+                uint comingPid = coming.vessel.persistentId;
+
+                leaving.Couple(cell.Active.rootPart);
+                step = cell.StartRecording();
+                while (step.MoveNext()) yield return step.Current;
+
+                coming.Couple(cell.Active.rootPart);
+                Undock(leaving, VesselType.Probe);
+                uint leftPid = leaving.vessel.persistentId;
+
+                yield return cell.WaitFor(
+                    () => cell.CountBranches(BranchPointType.Undock) > 0 && cell.Flight.IsRecording);
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+
+                BranchPoint dock = cell.OnlyBranch(BranchPointType.Dock);
+                BranchPoint undock = cell.OnlyBranch(BranchPointType.Undock);
+                InGameAssert.IsTrue(
+                    undock.ParentRecordingIds.Exists(id => dock.ChildRecordingIds.Contains(id)),
+                    "the undock must split the recording the dock started");
+                cell.AssertRecorded(leftPid, "the ship that undocked");
+                InGameAssert.AreEqual(comingPid, dock.TargetVesselPersistentId,
+                    "the dock must name the ship that came");
+                cell.Pass($"leftPid={leftPid.ToString(IC)} dockedPid={comingPid.ToString(IC)}");
+            }
+            finally
+            {
+                cell.Teardown();
+            }
+        }
+
+        [InGameTest(Category = "SplitMoments", Scene = GameScenes.FLIGHT,
+            AllowBatchExecution = false,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            BatchSkipReason = IsolatedOnlyBatchSkipReason,
+            Description = "The recorded ship lets go of two halves with no command part in the same frame: " +
+                "each gets one debris recording marked as an undocked half, and the ship's own goes on")]
+        public IEnumerator TwoDeadHalvesLetGoInOneFrame_AreBothRecordedAndMarked()
+        {
+            var cell = new Cell("two-dead-halves");
+            try
+            {
+                IEnumerator step = cell.Begin();
+                while (step.MoveNext()) yield return step.Current;
+
+                step = cell.Spawn(DeadPartName, VesselType.Debris, 30.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part first = cell.LastPart;
+                step = cell.Spawn(DeadPartName, VesselType.Debris, 45.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part second = cell.LastPart;
+
+                first.Couple(cell.Active.rootPart);
+                second.Couple(cell.Active.rootPart);
+                step = cell.StartRecording();
+                while (step.MoveNext()) yield return step.Current;
+
+                Undock(first, VesselType.Debris);
+                Undock(second, VesselType.Debris);
+                uint firstPid = first.vessel.persistentId;
+                uint secondPid = second.vessel.persistentId;
+
+                yield return cell.WaitFor(
+                    () => cell.FindRecording(firstPid) != null && cell.FindRecording(secondPid) != null);
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+
+                foreach (uint pid in new[] { firstPid, secondPid })
+                {
+                    Recording half = cell.AssertRecorded(pid, "a half with no command part");
+                    InGameAssert.IsTrue(half.IsDebris, $"half pid={pid.ToString(IC)} must be a debris recording");
+                    InGameAssert.IsTrue(half.UndockedHalf, $"half pid={pid.ToString(IC)} must be marked");
+                }
+                InGameAssert.IsTrue(cell.Flight.IsRecording, "the ship's own recording must go on");
+                cell.Pass($"firstPid={firstPid.ToString(IC)} secondPid={secondPid.ToString(IC)}");
+            }
+            finally
+            {
+                cell.Teardown();
+            }
+        }
+
+        [InGameTest(Category = "SplitMoments", Scene = GameScenes.FLIGHT,
+            AllowBatchExecution = false,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            BatchSkipReason = IsolatedOnlyBatchSkipReason,
+            Description = "A ship with a claw that holds an asteroid is recorded in the background and lets it " +
+                "go: the rock gets one recording of its own that is not debris")]
+        public IEnumerator RockLetGoByABackgroundShip_GetsItsOwnRecording()
+        {
+            var cell = new Cell("background-rock");
+            try
+            {
+                IEnumerator step = cell.Begin();
+                while (step.MoveNext()) yield return step.Current;
+
+                step = cell.Spawn(ProbePartName, VesselType.Probe, 30.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part probe = cell.LastPart;
+                step = cell.Spawn(ClawPartName, VesselType.Probe, 45.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part claw = cell.LastPart;
+                step = cell.Spawn(RockPartName, VesselType.SpaceObject, 60.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part rock = cell.LastPart;
+
+                // Part.Couple hangs the calling part under the other: probe, claw and rock end up one
+                // branch below the active vessel's root and leave together.
+                probe.Couple(cell.Active.rootPart);
+                claw.Couple(probe);
+                rock.Couple(claw);
+                step = cell.StartRecording();
+                while (step.MoveNext()) yield return step.Current;
+
+                Undock(probe, VesselType.Probe);
+                uint shipPid = probe.vessel.persistentId;
+                yield return cell.WaitFor(() => cell.InBackground(shipPid) && cell.Flight.IsRecording);
+                InGameAssert.IsTrue(cell.InBackground(shipPid),
+                    "the ship with the claw must be recorded in the background before it lets go");
+                InGameAssert.AreEqual(shipPid, rock.vessel.persistentId, "the rock must still hang on the claw");
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+
+                Undock(rock, VesselType.SpaceObject);
+                uint rockPid = rock.vessel.persistentId;
+                InGameAssert.AreNotEqual(shipPid, rockPid, "the rock must be a vessel of its own");
+                yield return cell.WaitFor(() => cell.FindRecording(rockPid) != null);
+
+                Recording rec = cell.AssertRecorded(rockPid, "the released rock");
+                InGameAssert.IsFalse(rec.IsDebris, "a released rock is a branch of its own, never debris");
+                cell.Pass($"shipPid={shipPid.ToString(IC)} rockPid={rockPid.ToString(IC)}");
+            }
+            finally
+            {
+                cell.Teardown();
+            }
+        }
+
+        [InGameTest(Category = "SplitMoments", Scene = GameScenes.FLIGHT,
+            AllowBatchExecution = false,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            BatchSkipReason = IsolatedOnlyBatchSkipReason,
+            Description = "Nothing records and the first-change watch follows the active ship when another ship " +
+                "docks with it: the recording starts with the two still apart and the dock branch names both")]
+        public IEnumerator DockOfAWatchedUnrecordedShip_StartsItsRecordingBeforeTheDock()
+        {
+            var cell = new Cell("watched-dock");
+            try
+            {
+                IEnumerator step = cell.Begin();
+                while (step.MoveNext()) yield return step.Current;
+
+                step = cell.Spawn(ProbePartName, VesselType.Probe, 30.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part coming = cell.LastPart;
+                uint comingPid = coming.vessel.persistentId;
+                uint activePid = cell.Active.persistentId;
+
+                cell.SetFirstChangeWatch(true);
+                cell.Flight.PostSwitchAutoRecorder.ArmPostSwitchAutoRecord(
+                    cell.Active, "SplitMoments", trackedInActiveTree: false, freshStartParentRecordingId: null);
+                // No frame passes between the arming and the dock: nothing else can be the first change.
+                coming.Couple(cell.Active.rootPart);
+
+                yield return cell.WaitFor(
+                    () => cell.CountBranches(BranchPointType.Dock) > 0 && cell.Flight.IsRecording);
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+
+                BranchPoint dock = cell.OnlyBranch(BranchPointType.Dock);
+                InGameAssert.AreEqual(comingPid, dock.TargetVesselPersistentId,
+                    "the dock must name the ship that came");
+                InGameAssert.AreEqual(1, dock.ParentRecordingIds.Count, "the dock ends the watched ship's own leg");
+                Recording before = cell.RecordingById(dock.ParentRecordingIds[0]);
+                InGameAssert.IsNotNull(before, "the watched ship's leg before the dock must be kept");
+                InGameAssert.AreEqual(activePid, before.VesselPersistentId, "the leg before the dock is the watched ship's");
+                InGameAssert.IsTrue(cell.Flight.IsRecording, "the joined ship must be recorded");
+                cell.Pass($"watchedPid={activePid.ToString(IC)} dockedPid={comingPid.ToString(IC)}");
+            }
+            finally
+            {
+                cell.Teardown();
+            }
+        }
+
+        private static void Undock(Part part, VesselType type)
+        {
+            part.Undock(new DockedVesselInfo
+            {
+                name = "SplitMoments " + part.partInfo.name,
+                vesselType = type,
+                rootPartUId = part.flightID
+            });
+        }
+
+        /// <summary>One cell's flight, its spawned parts and its reads of the tree.</summary>
+        private sealed class Cell
+        {
+            private readonly string name;
+            private readonly List<Part> spawned = new List<Part>();
+
+            private bool? firstChangeWatchBefore;
+
+            internal ParsekFlight Flight;
+            internal Vessel Active;
+            internal Part LastPart;
+
+            internal Cell(string name)
+            {
+                this.name = name;
+            }
+
+            private RecordingTree Tree => Flight.ActiveTreeForSerialization;
+
+            internal IEnumerator Begin()
+            {
+                IEnumerator unpack = LogisticsOriginDebitRuntimeTests.WaitForActiveVesselUnpack();
+                while (unpack.MoveNext()) yield return unpack.Current;
+
+                Flight = ParsekFlight.Instance;
+                if (Flight == null)
+                    InGameAssert.Skip("ParsekFlight.Instance is null; FLIGHT scene controller required");
+                Active = FlightGlobals.ActiveVessel;
+                if (Active == null || !Active.loaded || Active.packed || Active.isEVA)
+                    InGameAssert.Skip("needs a loaded, unpacked active vessel that is not a kerbal");
+                if (Active.LandedOrSplashed)
+                    InGameAssert.Skip("needs an active vessel in space: a part let go over ground falls");
+                // The watch would start a recording at the couples that build the cell's ship.
+                SetFirstChangeWatch(false);
+                StopAndDiscard("setup");
+                InGameAssert.IsTrue(!Flight.IsRecording && Tree == null,
+                    "setup: no recording may run before the cell starts its own");
+            }
+
+            internal void SetFirstChangeWatch(bool on)
+            {
+                ParsekSettings settings = ParsekSettings.Current;
+                if (settings == null)
+                    InGameAssert.Skip("ParsekSettings.Current is null");
+                if (!firstChangeWatchBefore.HasValue)
+                    firstChangeWatchBefore = settings.autoRecordOnFirstModificationAfterSwitch;
+                settings.autoRecordOnFirstModificationAfterSwitch = on;
+            }
+
+            internal Recording RecordingById(string id)
+            {
+                Recording rec = null;
+                return Tree != null && Tree.Recordings.TryGetValue(id, out rec) ? rec : null;
+            }
+
+            internal IEnumerator Spawn(string partName, VesselType type, double offsetMeters)
+            {
+                LastPart = null;
+                uint pid = GrappleCaptureInGameTest.SpawnSinglePartVessel(
+                    partName, $"SplitMoments {name} {partName} {offsetMeters.ToString("F0", IC)}",
+                    type, Active, offsetMeters);
+                if (pid == 0u)
+                    InGameAssert.Fail($"spawn of '{partName}' failed; see the Spawner lines");
+                Vessel live = null;
+                IEnumerator wait = GrappleCaptureInGameTest.WaitForSpawnedVesselLive(pid, partName, v => live = v);
+                while (wait.MoveNext()) yield return wait.Current;
+                if (live == null)
+                    InGameAssert.Fail($"spawned '{partName}' pid={pid.ToString(IC)} never became loaded and unpacked");
+                LastPart = live.rootPart;
+                spawned.Add(LastPart);
+            }
+
+            internal IEnumerator StartRecording()
+            {
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+                Flight.StartRecording(suppressStartScreenMessage: true);
+                yield return WaitUntil(() => Flight.IsRecording, RecordingStartTimeoutSeconds, name + " recording start");
+                InGameAssert.IsTrue(Flight.IsRecording, "the cell's recording did not start");
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+            }
+
+            internal IEnumerator WaitFor(Func<bool> condition)
+            {
+                return WaitUntil(condition, EventTimeoutSeconds, name + " recordings");
+            }
+
+            internal int CountBranches(BranchPointType type)
+            {
+                int n = 0;
+                if (Tree != null)
+                    foreach (BranchPoint bp in Tree.BranchPoints)
+                        if (bp.Type == type) n++;
+                return n;
+            }
+
+            internal BranchPoint OnlyBranch(BranchPointType type)
+            {
+                InGameAssert.AreEqual(1, CountBranches(type), $"the flight must have exactly one {type} branch");
+                return Tree.BranchPoints.Find(bp => bp.Type == type);
+            }
+
+            internal bool InBackground(uint pid)
+            {
+                return Tree != null && Tree.BackgroundMap.ContainsKey(pid);
+            }
+
+            internal Recording FindRecording(uint pid)
+            {
+                if (Tree != null)
+                    foreach (Recording rec in Tree.Recordings.Values)
+                        if (rec.VesselPersistentId == pid) return rec;
+                return null;
+            }
+
+            internal Recording AssertRecorded(uint pid, string what)
+            {
+                int n = 0;
+                if (Tree != null)
+                    foreach (Recording rec in Tree.Recordings.Values)
+                        if (rec.VesselPersistentId == pid) n++;
+                InGameAssert.AreEqual(1, n, $"{what} (pid={pid.ToString(IC)}) must have exactly one recording");
+                return FindRecording(pid);
+            }
+
+            internal void Pass(string detail)
+            {
+                ParsekLog.Info("TestRunner",
+                    $"SplitMoments PASS: cell={name} recordings={Tree.Recordings.Count.ToString(IC)} " +
+                    $"branches={Tree.BranchPoints.Count.ToString(IC)} {detail}");
+            }
+
+            internal void Teardown()
+            {
+                if (firstChangeWatchBefore.HasValue && ParsekSettings.Current != null)
+                    ParsekSettings.Current.autoRecordOnFirstModificationAfterSwitch = firstChangeWatchBefore.Value;
+                try
+                {
+                    StopAndDiscard("cleanup");
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("TestRunner",
+                        $"SplitMoments cleanup: recording teardown failed ({ex.GetType().Name}: {ex.Message})");
+                }
+                int destroyed = 0;
+                foreach (Part part in spawned)
+                {
+                    try
+                    {
+                        // A part still joined to the active vessel goes with the baseline quickload.
+                        if (part == null || part.vessel == null || part.vessel == Active) continue;
+                        part.vessel.Die();
+                        destroyed++;
+                    }
+                    catch (Exception ex)
+                    {
+                        ParsekLog.Warn("TestRunner",
+                            $"SplitMoments cleanup: destroying a spawned vessel failed ({ex.GetType().Name}: {ex.Message})");
+                    }
+                }
+                ParsekLog.Verbose("TestRunner",
+                    $"SplitMoments cleanup: cell={name} destroyed={destroyed.ToString(IC)} of {spawned.Count.ToString(IC)}");
+            }
+
+            private void StopAndDiscard(string when)
+            {
+                if (Flight == null) return;
+                if (Flight.IsRecording)
+                    Flight.StopRecording();
+                if (Tree != null)
+                    Flight.AutoDiscardIdleActiveTree("SplitMoments test " + when);
+            }
+
+            private static IEnumerator WaitUntil(Func<bool> condition, float timeoutSeconds, string what)
+            {
+                float deadline = Time.realtimeSinceStartup + timeoutSeconds;
+                while (Time.realtimeSinceStartup < deadline)
+                {
+                    if (condition())
+                        yield break;
+                    yield return null;
+                }
+                ParsekLog.Verbose("TestRunner",
+                    $"SplitMoments wait timed out after {timeoutSeconds.ToString("R", IC)}s: {what}");
+            }
+        }
+    }
+}

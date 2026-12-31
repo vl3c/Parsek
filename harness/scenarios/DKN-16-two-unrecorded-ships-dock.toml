@@ -1,0 +1,151 @@
+# =============================================================================
+# DKN-16: TWO SHIPS NOBODY RECORDED DOCK BY THEMSELVES, AND THE MISSION IS REWOUND.
+#
+# THE STORY. The player opens the flight on a station that no saved flight owns and touches
+# nothing. A tug drifts in and docks by its magnets. The mission is saved and rewound to its start.
+# The tug must not stand there as a real ship beside the replay that takes it over, and past the
+# end the joined ship must come back once.
+#
+# WHAT WAS BROKEN (todo SHIPS-LOST-UNPROVEN-SHAPES, by code reading). With no recorder running a
+# dock armed nothing, and the first change after it started a recording that knew only the joined
+# ship, under the station's id. Nothing named the tug, so the rewind left it standing as a real
+# ship. A dock of the ship the first-change watch follows starts its recording now, while the two
+# are still apart.
+#
+# HOST: `dkn-drift-dock-lko`, UT 355.83, a 94 km orbit: `DKN Station` (2710523000, 3 parts), `DKN
+# Tug` (2710524000, 3 parts) closing at 0.15 m/s, `DKN Watcher` (2710522000) 100 m off. The ports
+# meet at about UT 406 (DKN-2, RLH-10) and the station absorbs the tug.
+#
+# THE FLIGHT. The save is loaded a second time with the first-change setting on, as a player's game
+# opens. 1x to UT 425 with no input, commit, Rewind to Launch, save, load on the watcher, 1x to UT
+# 440.
+#
+# WHICH CHANGE STARTS IT. The magnets pull for a moment before the ports close, and an orbit change
+# of 1 mm/s is a change too. So the trigger may read OrbitChange just before the dock instead of
+# Dock; both keep the two ships apart in the recording. DKN-15's cell `watched-dock` proves the
+# Dock trigger. Pin the one that is read on the first flight.
+#
+# READING A RED. No `Tree merge created` before `dkn16-docked`: the drift, or no recording at all.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) no lane docks two unrecorded ships and rewinds; (2)
+# explicit-UT waits; (3) the drift is the subject; (4)(5) no burn, no coast; (6) no retry, the
+# drift is deterministic; (7) counts to be read on the first flight; (8) operator until flown;
+# (9) owed.
+#
+# STATUS: AUTHORED 2026-12-31, not flown.
+# =============================================================================
+schema = 1
+id = "DKN-16-two-unrecorded-ships-dock"
+tier = "operator"
+description = "DKN-16 (todo SHIPS-LOST-UNPROVEN-SHAPES): the flight opens on a station nobody recorded and a tug nobody recorded drifts in and docks by its magnets. The recording must know both ships, so after a Rewind to Launch the tug is held for the replay instead of standing there as a real ship, and the joined ship comes back once at the end."
+instanceProfile = "stock-minimal"
+tags = ["DKN-16", "dock", "auto-record", "rewind", "end-spawn", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- 1: the flight opens on the station, nothing records ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "dkn16-start" },                               expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "dkn16-start", focusPid = "2710523000" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "dkn16-open" },                               expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "425", maxRate = "1" },                          expect = "OK", budget = 240 },
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "a",                       expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "dkn16-docked" },                             expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # ---- 2: rewind the mission ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "dkn16-rewound" },                            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
+  # ---- 3: watch it again from the third ship ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", focusPid = "2710522000" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "dkn16-watching" },                           expect = "OK" },
+  # THE SUBJECT: before the dock there is no real tug and no real station.
+  { cmd = "ReadVesselResources", args = { pid = "2710524000", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "ReadVesselResources", args = { pid = "2710523000", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "WarpToUT",       args = { ut = "440", maxRate = "1" },                          expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "dkn16-after" },                              expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710524000", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# auto-record-first-mod-switch <- `Post-switch trigger accepted: ...`
+# cross-tree-foreign-dock      <- `Tree merge created: type=Dock, ...`
+D1  = ["auto-record-first-mod-switch"]
+D5  = ["cross-tree-foreign-dock"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The station before the dock and the joined ship. 3 if a recorder CommitTree re-takes got two
+# frames in (ASR-9). To be read on the first flight.
+count = { min = 2, max = 3 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+branchPoints   = { Dock = { min = 1, max = 1 } }
+spawnedVessels = { min = 1, max = 1 }
+vesselNames    = { "DKN Station" = { min = 1, max = 1 }, "DKN Tug" = { min = 0, max = 0 }, "DKN Watcher" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "Post-switch auto-record armed: vessel='DKN Station' pid=2710523000 tracked=False ",
+  # 1: the recording starts with the two apart, and the dock joins the station's own leg.
+  "MISSIONMARK label=dkn16-open [\\s\\S]*?Post-switch trigger accepted: vessel='DKN Station' pid=2710523000 trigger=(?:Dock|OrbitChange) [\\s\\S]*?Tree merge created: type=Dock, bp=[^,\\r\\n]+, parents=\\[[0-9a-f]+\\], child=[0-9a-f]+ \\(pid=2710523000\\)[\\s\\S]*?MISSIONMARK label=dkn16-docked ",
+  "MISSIONMARK label=dkn16-open [\\s\\S]*?partnerPidStamped=2710524000 [\\s\\S]*?MISSIONMARK label=dkn16-docked ",
+  "MISSIONMARK label=dkn16-docked [\\s\\S]*?committree committed=true",
+  # 2: the rewind keeps the tug for the replay instead of leaving it as a real ship.
+  "MISSIONMARK label=dkn16-docked [\\s\\S]*?Rewind-to-Launch initiated to UT [\\s\\S]*?\\[RewindHold\\] Rewind held vessel for its committed future: pid=2710524000 name='DKN Tug' ",
+  "Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=dkn16-rewound ",
+  "MISSIONMARK label=dkn16-watching [\\s\\S]*?readvesselresources rejected reason=readvesselresources-vessel-not-found [\\s\\S]*?readvesselresources rejected reason=readvesselresources-vessel-not-found [\\s\\S]*?MISSIONMARK label=dkn16-after ",
+  # 3: the joined ship comes back once, all six parts.
+  "MISSIONMARK label=dkn16-after [\\s\\S]*?readvesselresources vessel index=0 rec=[0-9a-f]+ found=true pid=[1-9][0-9]* name='DKN Station' loaded=true parts=6[^0-9][\\s\\S]*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [\\s\\S]*?readvesselresources rejected reason=readvesselresources-vessel-not-found ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "onPartCouple: no dock merge armed",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[expectations.rewind]
+gating        = false
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+# Three loads and the rewind 300 each, the two waits 240, the commit and the three saves 120 each;
+# about 120 s of 1x game time.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
