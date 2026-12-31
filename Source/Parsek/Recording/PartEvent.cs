@@ -237,7 +237,8 @@ namespace Parsek
         /// <summary>
         /// On a part with several converters (a drill, an ISRU) another one was started or stopped while
         /// at least one ran before and after, so there is no ConverterActivated / ConverterDeactivated:
-        /// <c>value</c> is which of them run from here on (<see cref="ConverterSet"/>). Nothing on the
+        /// <c>value</c> is which of them run from here on (<see cref="ConverterSet"/>), below zero when they
+        /// switched themselves. Nothing on the
         /// ghost changes; it tells a visit that touched the part from one that did not.
         /// </summary>
         ConvertersChanged = 59

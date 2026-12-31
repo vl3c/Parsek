@@ -953,7 +953,7 @@ namespace Parsek
         /// (<see cref="IsCoastTakeoverCandidate"/>), so a watch never waits on a superseded,
         /// rewind-retired, uncommitted or Re-Fly-suppressed recording. It does wait for a hidden one:
         /// hiding a flight hides that flight's ghost, not the ship that waits for it. When a drawn flight of the
-        /// ship follows the hidden one, the ship waits for that (<see cref="TryLookPastHiddenFlight"/>).
+        /// ship follows the hidden one, the ship waits for that (<see cref="HiddenFlightLookPast"/>).
         /// A ship that leaves the world before any such recording waits until that day:
         /// <paramref name="takeoverIndex"/> is then -1.
         /// </summary>
@@ -1020,8 +1020,8 @@ namespace Parsek
                 return true;
             }
             if (carrier != null && !carrier.GhostVisible
-                && TryLookPastHiddenFlight(rec, chain, inactive, out ContinuationTakeover drawn, out Recording next,
-                    out List<Recording> skipped))
+                && HiddenFlightLookPast.TryResolve(rec, coastCandidateScratch, chain, inactive, out ContinuationTakeover drawn,
+                    out Recording next, out List<Recording> skipped))
             {
                 looksPast = skipped;
                 ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
@@ -1051,44 +1051,6 @@ namespace Parsek
             }
             takeoverUT = takeover.TakeoverUT;
             reason = null;
-            return true;
-        }
-
-        /// <summary>
-        /// The hidden flight that takes <paramref name="rec"/>'s ship is not drawn, and neither is a wait after it
-        /// (a hidden slot draws nothing), so the ship would be gone from that flight's start until its next drawn
-        /// one. The ghost of the last drawn flight waits for that one instead. False, and the wait ends where the
-        /// hidden flight takes the ship, when no drawn flight follows, or when a hidden one ends inside another
-        /// ship or is itself the flight of another ship that took this one in: that ship may be drawn with this one
-        /// in it. <paramref name="skipped"/>: the hidden flights looked past. Reads the candidates in
-        /// <see cref="coastCandidateScratch"/> and takes the hidden ones out.
-        /// </summary>
-        private bool TryLookPastHiddenFlight(Recording rec, GhostChain chain,
-            IReadOnlyDictionary<string, TimelineInactiveReason> inactive,
-            out ContinuationTakeover drawn, out Recording next, out List<Recording> skipped)
-        {
-            skipped = new List<Recording>();
-            var hidden = new List<Recording>();
-            for (int i = 0; i < coastCandidateScratch.Count; i++)
-            {
-                Recording other = coastCandidateScratch[i];
-                if (!ReferenceEquals(other, rec) && !other.GhostVisible)
-                    hidden.Add(other);
-            }
-            coastCandidateScratch.RemoveAll(r => !ReferenceEquals(r, rec) && !r.GhostVisible);
-            drawn = GhostCommNetMath.ResolveContinuationTakeover(rec, coastCandidateScratch, chain, inactive, out next);
-            if (drawn.Kind != ContinuationTakeoverKind.HoldUntil || next == null)
-                return false;
-            for (int i = 0; i < hidden.Count; i++)
-            {
-                Recording h = hidden[i];
-                if (!(h.EndUT > rec.EndUT && h.StartUT < drawn.TakeoverUT) || !IsPotentialCoastCarrier(rec, h, chain))
-                    continue;
-                bool sameShip = VesselLaunchIdentity.RecordingsShareLaunch(rec, h) || RecordingTree.ChildFliesVesselOn(rec, h);
-                if (!sameShip || h.TerminalStateValue == TerminalState.Docked || h.TerminalStateValue == TerminalState.Boarded)
-                    return false;
-                skipped.Add(h);
-            }
             return true;
         }
 

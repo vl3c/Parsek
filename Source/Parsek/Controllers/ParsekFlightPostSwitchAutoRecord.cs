@@ -852,7 +852,7 @@ namespace Parsek
                                     animate, cargoBay.closedPosition),
                                 out bool isOpen,
                                 out bool isClosed);
-                            if (isOpen && !isClosed)
+                            if (isOpen && !isClosed && !LightOnlyClips.IsLampBay(p.partInfo?.name))
                                 tokens.Add($"cargo:{p.persistentId}:{m}");
                         }
                         continue;
