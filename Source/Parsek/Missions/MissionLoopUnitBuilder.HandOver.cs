@@ -848,7 +848,25 @@ namespace Parsek
                         && HasLeftItsPlace(was, source.ReadStationOrbit(plan.StationPid, plan.StationGuid), LeavesStationUT(run, plan))));
             if (ReferenceEquals(marked, run.Unit.StationApproach))
                 return run;
-            return new GhostPlaybackLogic.EarlierLoopRun(run.Unit.WithStationApproach(marked), run.UntilUT, run.LaunchesFromUT);
+            GhostPlaybackLogic.LoopUnit unit = run.Unit.WithStationApproach(marked);
+            // The ship of a route is at the real station from the dock on, wherever that is.
+            if (!mission.IsRouteOwned)
+                unit = unit.WithVesselsAsRecorded(StationsMetAsRecorded(marked, run.Unit.StationsAsRecorded), run.Unit.OwnShips);
+            return new GhostPlaybackLogic.EarlierLoopRun(unit, run.UntilUT, run.LaunchesFromUT);
+        }
+
+        // The stations a run meets only as recorded: no ghost of it is drawn beside the real one. One it had so before, that it can
+        // dock with again, is not; nor is one that it docks with twice and only once as recorded, as the list says nothing of docks.
+        private static uint[] StationsMetAsRecorded(LoopStationApproachPlan plans, uint[] had)
+        {
+            var pids = new SortedSet<uint>(had ?? Array.Empty<uint>());
+            for (LoopStationApproachPlan plan = plans; plan != null; plan = plan.Next)
+                if (plan.AsRecorded)
+                    pids.Add(plan.StationPid);
+            for (LoopStationApproachPlan plan = plans; plan != null; plan = plan.Next)
+                if (!plan.AsRecorded)
+                    pids.Remove(plan.StationPid);
+            return pids.Count == 0 ? null : pids.ToArray();
         }
 
         // When the ship of the run undocks from the station of `plan` again, or the run is over.

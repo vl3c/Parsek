@@ -312,11 +312,19 @@ Whole step at 64 ghosts 25.2, 13.3, then 3.9 ms; the frame 37.6, 24.6, then 13.6
 - Cost, low: while a route's run is finished as it left (`FinishesItsLostRun`), every new build of that route works out its launches twice, as a loop's does: 0.15 s more on the cloud box for a route over three stations, only when it is built anew.
 - A loop whose stations are pushed beyond the limit twice in one run may jump once: the run being finished is forgotten when neither its new nor its kept launches are timed by a station (`FinishesItsRun`). Seen on `mun-orbit-duna-station-landing`, 46,715 km.
 
-## FAR-WATCH-ENDS-AT-A-GHOST-STATIONS-UNDOCK: the watch of a looped ship that docked with a ghost of its station ends by itself at the undock [FOUND 2026-12-31 by lane FFL-182 (`2026-12-31_0252`); on main too, by reading; loops, watch, low; OPEN, fix written, its own PR after SHIP-UNDER-WAY-STEPS-WHEN-ITS-STATION-IS-PUSHED]
+## FAR-WATCH-ENDS-AT-A-SECOND-UNDOCK: the watch of a looped ship ends by itself where it leaves a station the second time [FOUND 2026-12-31 on a computed flight, `kerbin-ground-two-stations-back`; loops, watch, low, rare; OPEN]
+
+- When: the ship docks twice at one station on one run. The first dock is with the real station, which is then pushed out of reach on the way, so the second dock is with its ghost.
+- Why: the list of stations a run meets only as recorded (`MissionLoopUnitBuilder.StationsMetAsRecorded`) is one for the whole run and says nothing of docks. A station met once as the real one is not on it.
+- Fix: tell the list by dock. Size: S to M.
+
+## ~~FAR-WATCH-ENDS-AT-A-GHOST-STATIONS-UNDOCK: the watch of a looped ship that docked with a ghost of its station ends by itself at the undock~~ [FOUND 2026-12-31 by lane FFL-182 (`2026-12-31_0252`); loops, watch, low; FIXED 2026-12-31, 1.0.7, unit tests; lane FFL-182 now watches past the undock, that flight is owed]
 
 - When: a looped ship is on its way while its station is moved out of reach, so that run docks with a ghost of the station. At the undock the watch goes to the station's half, whose ghost is hidden in the same frame as the double of the real station ("live-anchor double"), and it ends.
-- Why: only the docks of the run being finished are marked as recorded. The ship's row that starts at the undock asks today's unit instead (`LoopUnitSet.StationsAsRecordedFor`), takes the real station as its anchor and hides the ghost. And the camera goes on with the ship only where the dock was with the real station (`ResolveWatchedBranchMember`).
-- Fix: the run says which stations it meets only as recorded, the question is asked for the run of that moment, and the camera goes on with the ship that leaves, unless the player watched the station.
+- Why: only the docks of the run being finished are marked as recorded. The ship's row that starts at the undock asks which stations its run has as recorded (`LoopUnitSet.StationsAsRecordedFor`), is told none, takes the real station as its anchor and hides the ghost. And the camera goes on with the ship only where the dock was with the real station (`ResolveWatchedBranchMember`).
+- Fix: a run that is being finished says itself which stations it meets only as recorded (`MissionLoopUnitBuilder.StationsMetAsRecorded`; a route never does). At the undock the camera goes on with the ship that leaves, unless the player began the watch on the station (`GhostPlaybackEngine.WatchesVessel`).
+- Tests: `StationApproachPlanTests.DockedWithARecordedStation_WatchGoesOnWithTheShipThatLeaves`, `PushedStationTests.AStationPushedAndPutBack_IsTheRealOneAgain`, `PushedStationTests.AWatchedShipThatDocksTwiceAtAReplayedStation_IsFollowedAtEveryUndock`.
+- Left: FAR-WATCH-ENDS-AT-A-SECOND-UNDOCK.
 
 ## ~~TYPED-PERIOD-NOT-FINITE: a loop period box takes "NaN" and "Infinity" and stores them~~ [FOUND 2026-12-29 by reading; windows, loops and supply routes, low; FIXED 2026-12-29, unit tests]
 
@@ -421,6 +429,12 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - A route draws its flight from the launch to the last dock (`RouteBackingMission`), so its ship never flies on after it. A launch before the newest one is still drawn only where a row has a predicted orbit past that dock (`GhostPlaybackLogic.DrawsOlderLaunches`).
 - Tried 2026-12-29 on every made-up flight that makes a route (151) and on the 29 recorded saves whose longest flight does: none has such a row.
 - What is left by reading: a stage dropped on the way, on an orbit predicted past the last dock, would go while the next launch is held. The flight it belongs to is over by then.
+
+## ~~GHOST-COMPARE-STAGE-IN-ORBIT: the comparison of a flown mission called a dropped stage in orbit a fault~~ [FOUND and FIXED 2026-12-31; test tooling, no fault of the game]
+
+- Seen in a rewatch of a career mission: a stage left in orbit was drawn there after its recording ended, "drawn when nothing of it may be". The game does that since 2026-12-30: a ship waits in sight until it is recovered, terminated or destroyed.
+- Fix: the expectations read the ledger of the save and give such a ship its place until that day (`GhostExpectations.LeavingOf`, a `rest` line with `until`). Drawn there it is a note, drawn elsewhere or after that day a fault. That one is missing is not called a fault: the game keeps none whose orbit runs into the ground or the air.
+- With it: a waiting ship is expected where the game draws it, its root part and not its centre of mass on the orbit (`OrbitPointJoin`, as inside a recording). A stage of nine parts was 6.7 m beside its expected place, past the limit of 5 m.
 
 ## ~~GHOST-COMPARE-FAR-SHIPS-AND-NEW-GHOSTS: the comparison of a flown loop called two right things a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
 

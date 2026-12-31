@@ -4649,6 +4649,8 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
         if stay_after_flush and verb == "FlushAndQuit":
             args[sharedboot.STAY_ARG] = sharedboot.STAY_FLUSH
         record_step = {"id": step_id, "cmd": verb, "expect": step.get("expect", "OK")}
+        if hlib.OK_WHEN_WATCHED_KEY in step:
+            record_step[hlib.OK_WHEN_WATCHED_KEY] = step[hlib.OK_WHEN_WATCHED_KEY]
         result.steps_with_ids.append(record_step)
 
         # R10 substitution, AFTER ${runSave} (which keeps its own meaning and is the
@@ -4751,8 +4753,8 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
             terminal = response_tail.first_terminal(step_id)
             verdict = terminal.get("verdict") if terminal is not None else None
             if verdict is not None:
-                logger.info("Drive", "drive resp id=%s verdict=%s met=%s"
-                            % (step_id, verdict, verdict == record_step["expect"]))
+                met = hlib.step_answer_met(record_step, verdict, (terminal or {}).get("msg", ""))
+                logger.info("Drive", "drive resp id=%s verdict=%s met=%s" % (step_id, verdict, met))
                 # R10 capture. Only a verdict=OK step captures: a refusal's payload is
                 # diagnostic, not a handle source, and a reference to it is unresolvable
                 # by definition. Stored under BOTH keys a ${ref} may use, and stored
@@ -4769,7 +4771,7 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                         logger.info("Drive", "captured id=%s label=%s fields=%s"
                                     % (step_id, label if label else "-",
                                        ",".join(captured)))
-                if hold_plan is not None and verdict != record_step["expect"]:
+                if hold_plan is not None and not met:
                     result.hold_unmet_step = {
                         "id": step_id, "cmd": verb, "verdict": verdict,
                         "reason": (terminal or {}).get("msg", "") or ""}
@@ -4778,7 +4780,7 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                                         "holding now with the setup incomplete"
                                 % (step_id, verb, verdict, record_step["expect"]))
                     return result
-                if tail_plan is None and verdict != record_step["expect"]:
+                if tail_plan is None and not met:
                     _maybe_stop_after_unmet_step(result, step_id, verb, verdict, terminal,
                                                  logger)
                     if result.stopped_at_step is not None:

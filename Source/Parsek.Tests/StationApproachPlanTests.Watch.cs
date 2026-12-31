@@ -318,6 +318,44 @@ namespace Parsek.Tests
             Assert.False(w2.Engine.IsUnitLineEndHeld(0));
         }
 
+        // Fails if: a watched ship that docked with a replay of its station is lost at the undock, and the camera stays with the
+        // station. A player who watched the station stays with it.
+        [Theory]
+        [InlineData(false, 2)]
+        [InlineData(true, 3)]
+        public void DockedWithARecordedStation_WatchGoesOnWithTheShipThatLeaves(bool watchedTheStation, int goesTo)
+        {
+            LoopStationApproachPlan plan = EnginePlan();
+            plan.AsRecorded = true;
+            plan.HiddenAfterDockMembers = new[] { 1, 3 };
+            plan.DockedHoldNextIndex = 2;
+            plan.DockedHoldEndUT = 1250.0;
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>
+            {
+                { 0, new GhostPlaybackLogic.LoopUnit.MemberWindow(1000.0, 1200.0) },
+                { 1, new GhostPlaybackLogic.LoopUnit.MemberWindow(1200.0, 1250.0) },
+                { 2, new GhostPlaybackLogic.LoopUnit.MemberWindow(1250.0, 1300.0) },
+                { 3, new GhostPlaybackLogic.LoopUnit.MemberWindow(1250.0, 1300.0) },
+            };
+            var unit = new GhostPlaybackLogic.LoopUnit(
+                0, new[] { 0, 1, 2, 3 }, 1000.0, 1300.0, 1.0e5, 1000.0, 1.0e5, windows, BiasedSchedule(), null, null, stationApproach: plan);
+            GhostPlaybackEngine engine = NewEngine(new FakeStationPositioner { StationLive = true }, new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, unit } },
+                new Dictionary<int, int> { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 0 } }));
+            // The host goes on with the station: after an undock its guid is the one of the docked pair.
+            engine.ResolveWatchedBranchContinuation = (index, isLive) => index == 1 && isLive(3) ? 3 : -1;
+            engine.WatchesVessel = guid => watchedTheStation && guid == plan.StationGuid;
+            var trajs = new List<IPlaybackTrajectory>
+            {
+                Traj("carrier", 1000.0, 1200.0), Traj("merged", 1200.0, 1250.0), Traj("ship-on", 1250.0, 1300.0), Traj("station-on", 1250.0, 1300.0),
+            };
+            int watched = 1;
+            engine.OnLoopCameraAction += e => watched = e.Action == CameraActionType.UnitHandoffRetarget ? e.Index : watched;
+            foreach (double ut in new[] { 1240.0, 1251.0 })
+                engine.LogUnitTransitionIfChanged(unit, "unit-0", trajs, ut, 0, DockWatch.UT(ut), false, watched, false);
+            Assert.Equal(goesTo, watched);
+        }
+
         // Fails if: a timing-only ship that docked early (hidden inside its window) leaves the
         // camera on its hidden ghost until the window end, or the hand-off moves it to the hidden
         // merged member afterwards.

@@ -106,6 +106,7 @@ class LoopLaneTests(unittest.TestCase):
         steps = ll.pass_steps(lane().mission, "b", "x", "p")[0]
         self.assertEqual([LANDER, SHIP], [s["args"]["rec"] for s in steps if s["cmd"] == "FarWatch"])
         self.assertEqual({"recordings"}, {s["args"]["via"] for s in steps if s["cmd"] == "FarWatch"})
+        self.assertEqual({True}, {s.get("okWhenWatched") for s in steps if s["cmd"] == "FarWatch"})
 
     def test_no_button_is_pressed_for_a_ship_that_is_docked_to_the_watched_one(self):
         own = [r for r in rows()]
@@ -595,6 +596,10 @@ class LoopLaneTests(unittest.TestCase):
         self.assertEqual([True] * len(required), [bool(re.search(p, log)) for p in required])
         self.assertEqual([], [p for p in forbidden if re.search(p, log)])
         self.assertTrue(any(re.search(p, "[Parsek][WARN][TestCommands] farwatch rejected reason=unsafe:DockingCapture index=138") for p in forbidden))
+        pressed = "[Parsek][WARN][TestCommands] farwatch rejected reason=button-entry-refused:%s via=recordings index=251"
+        self.assertFalse(any(re.search(p, pressed % "already-watching") for p in forbidden))
+        self.assertTrue(any(re.search(p, pressed % "disabled") for p in forbidden))
+        self.assertTrue(any(re.search(p, pressed % "already-watching") for p in ll.log_contracts(lane(rewatch=False))[1]))
         self.assertIn(TREE, tomllib.loads(ll.build(ln))["runtime"]["ghostSamples"])
 
     def test_a_route_is_followed_at_its_calculated_launches(self):

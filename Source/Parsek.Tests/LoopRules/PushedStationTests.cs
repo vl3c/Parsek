@@ -500,6 +500,58 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // catches: a run that keeps a station as recorded after it was pushed out of reach and put back on its orbit: the ship
+        // docks with the real one and its rows after the dock were placed by the recorded one, 731 to 1,397 m from it.
+        [Theory]
+        [InlineData("kerbin-ground-two-stations", 0.3)]
+        [InlineData("kerbin-orbit-long-wait-station", 0.6)]
+        public void AStationPushedAndPutBack_IsTheRealOneAgain(string name, double part)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(f.Unit, LaunchTable.First(f.Unit, 2)[1].UT + 1.0, out double leftUT, out double endUT));
+            double now = LookAt(f, leftUT + part * (endUT - leftUT));
+            Dictionary<uint, OrbitSegment> was = world.StationPids.Where(p => !world.StationOnSurface(p)).ToDictionary(p => p, p => world.StationOrbit(p));
+            PushAll(now, 5.0);
+            Build(f, now);
+            Assert.NotNull(f.Unit.At(now).StationsAsRecorded);
+            now += 60.0;
+            foreach (KeyValuePair<uint, OrbitSegment> station in was)
+                world.AddStation(station.Key, null, "back", station.Value);
+            LookAt(f, now);
+            Assert.Null(f.Unit.At(now).StationsAsRecorded);
+            var jumps = new ShipJumps(f, now, endUT - 2.0);
+            Assert.True(jumps.Meters < 100.0, jumps.Where);
+        }
+
+        // catches: a watched ship that is lost at its second undock from the replay of one station: the rows after that dock are
+        // hidden for the first one too.
+        [Theory]
+        [InlineData("kerbin-station-ground-station")]
+        [InlineData("kerbin-ground-two-stations-back")]
+        [InlineData("kerbin-station-and-back")]
+        [InlineData("kerbin-station-mun-ground-same-station")]
+        public void AWatchedShipThatDocksTwiceAtAReplayedStation_IsFollowedAtEveryUndock(string name)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, false);
+            foreach (uint pid in world.StationPids.Where(p => !world.StationOnSurface(p)).ToList())
+                world.PushStation(pid, 1.3);
+            LoopFlight.ForgetBuilds();
+            f.Rebuild();
+            int undocks = 0;
+            for (LoopStationApproachPlan plan = f.Unit.StationApproach; plan != null; plan = plan.Next)
+            {
+                if (!plan.AsRecorded || plan.DockedHoldNextIndex < 0)
+                    continue;
+                int docked = f.Unit.MemberIndices.First(i => i != plan.CarrierIndex && Array.IndexOf(plan.HiddenAfterDockMembers, i) >= 0
+                    && Math.Abs(f.Unit.MemberEndUT(i, f.Committed[i].EndUT) - plan.DockedHoldEndUT) <= 1.0);
+                Assert.Equal(plan.DockedHoldNextIndex,
+                    GhostPlaybackEngine.StationTheWatchedShipLeaves(f.Unit, f.Committed, docked, guid => false)?.DockedHoldNextIndex);
+                undocks++;
+            }
+            Assert.True(undocks >= 1);
+        }
+
         private static Vector3d ShipAt(LoopFlight f, double now)
         {
             f.BuildAgain(now);

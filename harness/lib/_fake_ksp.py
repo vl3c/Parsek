@@ -446,6 +446,12 @@ def main(argv=None):
                             % (category, landing_scene))
                 if category is not None:
                     _write_results(os.path.join(root, RESULTS), category)
+            if cmd == "FarWatch" and " via=" in line:
+                # A press of a table's Watch button, for the ship that is watched already.
+                _append(responses_path,
+                        "id=%s cmd=%s verdict=REJECTED seq=%d msg=button-entry-refused:already-watching\n"
+                        % (cid, cmd, seq))
+                continue
             if eva_refused:
                 _append(responses_path,
                         "id=%s cmd=%s verdict=REJECTED seq=%d msg=kerbal-not-aboard\n"

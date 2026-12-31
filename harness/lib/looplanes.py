@@ -305,9 +305,10 @@ def pass_steps(mission, base, short, tag, launch=None, style=WARPED, tree=""):
 
     def to_ship(rec):
         watch.began = rec
-        # A rewatch has only the button of the Recordings table; a launch is left and watched again, as after a jump.
+        # A rewatch has only the button of the Recordings table, dead for a ship the watch went on to by itself (first flight of
+        # mission 29); a launch is left and watched again, as after a jump.
         if not loop:
-            return [step("FarWatch", {"op": "start", "rec": rec, "via": "recordings"}, budget=120)]
+            return [dict(step("FarWatch", {"op": "start", "rec": rec, "via": "recordings"}, budget=120), okWhenWatched=True)]
         return [step("FarWatch", {"op": "stop"}, budget=120), _wait(base, now + SETTLE, 1, slow_budget(SETTLE)),
                 step("FarWatch", {"op": "start", "mode": "follow", "rec": rec}, budget=120)]
 
@@ -501,7 +502,9 @@ def log_contracts(lane):
     """(required, forbidden) patterns of KSP.log: that every pass was flown and sampled, never what was drawn."""
     every = (lane,) + tuple(lane.others)
     required = [r"\[GhostSamples\] sampling follow=%s file=parsek-ghost-samples\.jsonl" % ",".join(one.tree for one in every)]
-    forbidden = [r"\[Parsek\]\[ERROR\]", r"\[GhostSamples\] stopped: ", "timejump refused reason=", "farwatch rejected reason=", "Auto-record started",
+    forbidden = [r"\[Parsek\]\[ERROR\]", r"\[GhostSamples\] stopped: ", "timejump refused reason=",
+                 # A rewatch lane may press the button of the ship that is watched already (okWhenWatched).
+                 "farwatch rejected reason=" + (r"(?!button-entry-refused:already-watching )" if lane.rewatch else ""), "Auto-record started",
                  # The watch ended by itself: a ghost came within 150 km of the ship in focus.
                  r"\[FarWatch\] FarWatch transition [^\n]*reason=GhostNearShip"]
     if lane.rewatch:
