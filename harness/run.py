@@ -215,6 +215,8 @@ RP_SIDECAR_BY_PRESET = {
     "chain-station": None,
     # RSC-7's station-raised trees: that station, raised by its second flight, and a buoy. No RP.
     "station-raised": None,
+    # RSC-8's parked-hopper tree: one committed recording, no RP.
+    "parked-hopper": None,
     # CI-16's depot and the docking mission: two committed trees, no RP.
     "depot-docked-elsewhere": None,
     # CSB-1's chain-born-later tree: one committed two-recording tree, no RP.

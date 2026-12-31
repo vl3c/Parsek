@@ -583,6 +583,12 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # a target save at another UT. No RP.
                                         # Consumer: RSC-7-follow-a-station-to-its-new-orbit.
                                         "station-raised",
+                                        # parked-hopper: spawn-control-target's
+                                        # probe and spot (gloops-airshow), which
+                                        # stands 100 s, hops to a place 4 km west
+                                        # and stands there. No RP. Consumer:
+                                        # RSC-8-parked-ship-that-leaves.
+                                        "parked-hopper",
                                         # chain-born-later: chain-tip-dock's
                                         # shape on the same host, with the
                                         # claimed vessel (its own derived pid

@@ -8595,6 +8595,121 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- parked-hopper: the same spot, and a ship that flies away from it (RSC-8) -----
+
+        internal const string ParkedHopperVesselName = "Parked Hopper";
+        internal const string ParkedHopperRecordingId = "rsc8-hopper";
+        internal const double ParkedHopperLiftOffSeconds = 101.0;
+        internal const double ParkedHopperTouchDownSeconds = 151.0;
+        internal const double ParkedHopperEndSeconds = 211.0;
+        // 4 km west of the spot, beyond the 2 km a player on the ground reaches.
+        internal const double ParkedHopperEndLon = SpawnControlTargetLon - 0.382;
+
+        /// <summary>
+        /// One flight that stands on spawn-control-target's spot until +101 s, hops 4 km west and stands there
+        /// from +151 s to its end.
+        /// </summary>
+        internal static RecordingBuilder ParkedHopperRecording(double baseUT)
+        {
+            string id = ParkedHopperRecordingId;
+            var b = new RecordingBuilder(ParkedHopperVesselName)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithDefaultRotation(KscRotX, KscRotY, KscRotZ, KscRotW)
+                .WithSplitRuleVersion(SplitRuleV4.Version)
+                .WithRecordingGroup("Synthetic");
+            void Stretch(SegmentEnvironment environment, double from, double to, double step)
+            {
+                var frames = new List<TrajectoryPoint>();
+                int steps = (int)Math.Round((to - from) / step);
+                for (int i = 0; i <= steps; i++)
+                {
+                    double at = from + i * step;
+                    double way = Math.Min(1.0, Math.Max(0.0, (at - ParkedHopperLiftOffSeconds)
+                        / (ParkedHopperTouchDownSeconds - ParkedHopperLiftOffSeconds)));
+                    var p = new TrajectoryPoint
+                    {
+                        ut = baseUT + at,
+                        latitude = SpawnControlTargetLat,
+                        longitude = SpawnControlTargetLon
+                            + (ParkedHopperEndLon - SpawnControlTargetLon) * way * way * (3.0 - 2.0 * way),
+                        altitude = SpawnControlTargetAlt + 900.0 * Math.Pow(Math.Sin(Math.PI * way), 2.0),
+                        rotation = new UnityEngine.Quaternion(KscRotX, KscRotY, KscRotZ, KscRotW),
+                        bodyName = "Kerbin",
+                    };
+                    frames.Add(p);
+                    if (i > 0 || environment == SegmentEnvironment.SurfaceStationary && way <= 0.0)
+                        b.AddPoint(p.ut, p.latitude, p.longitude, p.altitude);
+                }
+                b.AddTrackSection(environment, ReferenceFrame.Absolute, TrackSectionSource.Active,
+                    baseUT + from, baseUT + to, frames, sampleRateHz: (float)(1.0 / step));
+            }
+            Stretch(SegmentEnvironment.SurfaceStationary, SpawnControlTargetStartOffsetSeconds, ParkedHopperLiftOffSeconds, 10.0);
+            Stretch(SegmentEnvironment.Atmospheric, ParkedHopperLiftOffSeconds, ParkedHopperTouchDownSeconds, 1.0);
+            Stretch(SegmentEnvironment.SurfaceStationary, ParkedHopperTouchDownSeconds, ParkedHopperEndSeconds, 10.0);
+            b.WithTerminalState((int)TerminalState.Landed);
+            b.WithTerrainHeightAtEnd(SpawnControlTargetAlt - 2.0);
+            VesselSnapshotBuilder Ship(double lon) => VesselSnapshotBuilder.ProbeShip(ParkedHopperVesselName,
+                    pid: ScenarioWriter.DeriveVesselPersistentId(id))
+                .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .AsLanded(SpawnControlTargetLat, lon, SpawnControlTargetAlt);
+            b.WithGhostVisualSnapshot(Ship(SpawnControlTargetLon));
+            b.WithVesselSnapshot(Ship(ParkedHopperEndLon));
+            return b;
+        }
+
+        // The player on the pad: it becomes real out of their reach, so its lift-off is what Warp goes to. The
+        // load keeps the flight in one piece and its end where it is.
+        [Fact]
+        public void ParkedHopper_LeavesAtItsLiftOff_BeforeAndAfterTheLoadsPass()
+        {
+            const double baseUT = 21.16;
+            Recording rec = MaterializeSpawnSafetyRecording(ParkedHopperRecording(baseUT), ParkedHopperRecordingId);
+            rec.SplitRuleVersion = SplitRuleV4.Version;
+            Assert.Equal(3, rec.TrackSections.Count);
+            Assert.All(rec.TrackSections, s => Assert.True(s.frames.Count > 2));
+
+            void LeavesAtLiftOff(IReadOnlyList<Recording> flights)
+            {
+                Assert.Equal(MoveRefusal.ElsewhereThen, TimeJumpManager.EvaluateSurfaceReadyGate(
+                    flights[flights.Count - 1], "Kerbin", 600000.0, LaunchPadLat, LaunchPadLon).Refusal);
+                Assert.True(GroundDepartureFinder.TryFind(flights, 26.0, "Kerbin", 600000.0, out ShipDeparture d));
+                Assert.Equal(baseUT + ParkedHopperLiftOffSeconds, d.DepartureUT, 6);
+                Assert.Equal(DepartureKind.OtherPlace, d.Kind);
+            }
+            LeavesAtLiftOff(new[] { rec });
+
+            RecordingStore.SuppressLogging = true;
+            RecordingStore.ResetForTesting();
+            try
+            {
+                OptimizerSplitShapes.CommitAlone(rec);
+                CommittedListOptimizer.RunOptimizationPass();
+                Recording loaded = Assert.Single(RecordingStore.CommittedRecordings);
+                Assert.Equal(baseUT + ParkedHopperEndSeconds, loaded.EndUT, 6);
+                LeavesAtLiftOff(new[] { loaded });
+            }
+            finally
+            {
+                RecordingStore.ResetForTesting();
+            }
+        }
+
+        /// <summary>Injects ONLY <see cref="ParkedHopperRecording"/> (the <c>parked-hopper</c> preset behind
+        /// <c>RSC-8-parked-ship-that-leaves</c>), as <see cref="InjectSpawnControlTarget"/> does.</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("parked-hopper-fixture")]
+        public void InjectParkedHopper()
+        {
+            InjectSingleSubjectPreset("parked-hopper-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(ParkedHopperRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + ParkedHopperVesselName, content);
+                    Assert.Contains(ParkedHopperRecordingId, content);
+                });
+        }
+
         [Fact]
         public void SpawnControlLoop_OnlyTheTrimmedLoopIsWithoutAFirstRunAtItsSecondCopy()
         {
