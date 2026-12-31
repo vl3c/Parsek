@@ -70,11 +70,15 @@ namespace Parsek
             if (was.EarlierRun != null || WindowsPerLaunch(was) > 1 || WindowsPerLaunch(unit) > 1
                 || !TryGetRunUnderWay(was, nowUT, out launchUT, out untilUT, out double recordedUT))
                 return false;
-            double near = was.IsReaim && unit.IsReaim && IsBetweenPlanets(was, recordedUT) ? SameWindowSeconds(unit, was) : SameShipSeconds;
+            double near = was.IsReaim && unit.IsReaim && (IsBetweenPlanets(was, recordedUT) || OnlyItsStartMoved(was, unit)) ? SameWindowSeconds(unit, was) : SameShipSeconds;
             return !TryGetRunUnderWay(unit, nowUT, out double readUT, out _, out double readAtUT) || Math.Abs(readUT - launchUT) > near
                 || (!StaysOnItsWay(unit, nowUT) && MissesADock(was, recordedUT, unit, readAtUT, nowUT))
                 || (GhostPlaybackLogic.CirclesNow(was, nowUT, recordedUT) && WaitsAnotherTime(was, unit, recordedUT, nowUT));
         }
+
+        // It comes to the same stations and only its start was timed by the pushed one: it flies on as it left (KeepsTheWayOut).
+        private static bool OnlyItsStartMoved(in GhostPlaybackLogic.LoopUnit was, in GhostPlaybackLogic.LoopUnit unit)
+            => was.MoonLaunch?.Station != null && SameArrivalStation(was, unit);
 
         private static bool IsBetweenPlanets(in GhostPlaybackLogic.LoopUnit unit, double recordedUT)
             => unit.ReaimPlan is ReaimMissionPlan plan && recordedUT >= plan.RecordedSoiExitUT && recordedUT < plan.RecordedArrivalUT;

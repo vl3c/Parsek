@@ -157,6 +157,10 @@ namespace Parsek
                 out podMatched, out podFliesNotReplayed);
             carriedRescueHolds = RewindVesselHold.DropRescueHoldsTheFutureUses(
                 carriedRescueHolds, carriedPodUses, chains != null ? chains.Keys : null, out rescueDropped);
+            RewindVesselHold.RefreshCarriedDates(carriedRescueHolds, carriedPodUses);
+            carriedRescueHolds = RewindVesselHold.DropDamageHoldsTheirFlightBringsBack(
+                carriedRescueHolds, rewindUT, DamagedShipOf,
+                rec => RewindSpawnScope.WillReplayAfterRewind(rec, rewindUT));
 
             int rescueCarried;
             List<RewindVesselHold.Hold> withCarried = RewindVesselHold.MergeCarriedRescueHolds(
@@ -346,6 +350,16 @@ namespace Parsek
                     CultureInfo.InvariantCulture,
                     "Destroyed ships ahead of the cutoff: claims={0} skipped={1} (superseded) cutoffUT={2:F1}",
                     lossClaims.Count, lossesSkipped, cutoffUT));
+            // A ship a committed flight damages after the cutoff is there, whole, until its last hit.
+            List<ReFlyInvokeHold.ChangeClaim> damageClaims = ReFlyInvokeHold.CollectDamageClaims(
+                els, cutoffUT, id => !byId.ContainsKey(id), out int damagesSkipped,
+                id => byId.TryGetValue(id, out Recording hit) ? hit : null);
+            changeClaims.AddRange(damageClaims);
+            if (damageClaims.Count + damagesSkipped > 0)
+                ParsekLog.VerboseRateLimited(RewindVesselHold.Tag, "damage-claims", string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Damaged ships ahead of the cutoff: claims={0} skipped={1} (superseded) cutoffUT={2:F1}",
+                    damageClaims.Count, damagesSkipped, cutoffUT));
             scan.ChangeClaimCount = changeClaims.Count;
 
             Func<uint, string, string, bool> claimExempt = null;
@@ -516,6 +530,12 @@ namespace Parsek
                     VesselName = pv.vesselName,
                     Snapshot = snapshot,
                 };
+                // A damaged ship is put back by the hold, which then stamps this claim again: one left
+                // on the vessel taken out here would read as that vessel's death.
+                Recording damagedShip = DamagedShipOf(hold);
+                if (damagedShip != null
+                    && VesselGhoster.ReleaseTipSpawnClaimOnGhostedVessel(damagedShip, entry.Pid, logContext))
+                    claimsReleased++;
                 held.Add(hold);
                 ParsekLog.Info(RewindVesselHold.Tag, RewindVesselHold.FormatHeldLine(hold));
             }
@@ -691,7 +711,9 @@ namespace Parsek
         /// derelict the committed timeline left (<see cref="RewindVesselHold.ReleaseDueRescuePods"/>), in every scene
         /// this scenario runs in. Waits while a rewind's UT adjustment is pending (the clock is
         /// not yet the landing world's), before the game's vessel list exists, and in FLIGHT
-        /// until the flight globals are ready. Cheap when nothing is due.
+        /// until the flight globals are ready. Cheap when nothing is due. A ship held for later damage
+        /// comes back the same way, without the parts it lost up to now, and its recording then knows
+        /// its ship stands (<see cref="NoteDamagedShipStands"/>).
         /// </summary>
         private static void ReleaseDueRescuePods(double currentUT)
         {
@@ -701,6 +723,7 @@ namespace Parsek
             if (HighLogic.LoadedSceneIsFlight && !ReadFlightGlobalsReadyCore()) return;
             try
             {
+                ExtendDamageHoldsToTheLastHit();
                 RewindVesselHold.RunRescuePodReleasePass(
                     currentUT,
                     RecordingStore.RewindUTAdjustmentPending,
@@ -708,14 +731,59 @@ namespace Parsek
                     CollectSurvivingVesselIdentities(protoVessels),
                     pid => ParsekFlight.Instance?.ReleaseRescuePodHold(pid, currentUT),
                     (hold, leftOut) => VesselSpawner.RespawnVessel(
-                        hold.Snapshot, leftOut, preserveIdentity: true),
-                    VesselSpawner.HoldsRescuePodForMissingParts);
+                        BuildReleasedCopy(hold, currentUT), leftOut, preserveIdentity: true),
+                    VesselSpawner.HoldsRescuePodForMissingParts,
+                    hold => DamagedShipOf(hold) != null,
+                    NoteDamagedShipStands);
             }
             catch (Exception ex)
             {
                 ParsekLog.Warn(RewindVesselHold.Tag,
                     $"Rescue pod release threw {ex.GetType().Name}: {ex.Message}");
             }
+        }
+
+        /// <summary>The recording whose damaged ship <paramref name="hold"/> puts back; null for any other hold.</summary>
+        internal static Recording DamagedShipOf(RewindVesselHold.Hold hold)
+        {
+            if (!RewindVesselHold.IsRescueHold(hold)) return null;
+            Recording ship = FindEffectiveRecordingById(hold.Entry.RecordingId);
+            return RewindVesselHold.IsDamageHoldOf(hold, ship) ? ship : null;
+        }
+
+        /// <summary>
+        /// <see cref="RewindVesselHold.ExtendDamageHolds"/> over the live ledger. Run before a hold is read
+        /// as due and before the flight scene builds the stand-in ghosts, which end at that date.
+        /// </summary>
+        internal static void ExtendDamageHoldsToTheLastHit()
+        {
+            RewindVesselHold.ExtendDamageHolds(FindEffectiveRecordingById, GhostPlaybackLogic.DamagedLaterAtUT);
+        }
+
+        // The rows name parts by the ids of the copy that was hit and by their first ones, and the held
+        // copy can be from before any hit, so every hit up to now counts, not only those after its end.
+        internal static ConfigNode BuildReleasedCopy(RewindVesselHold.Hold hold, double currentUT)
+        {
+            Recording ship = DamagedShipOf(hold);
+            if (ship == null) return hold.Snapshot;
+            return RewindVesselHold.BuildDamagedCopy(hold,
+                EffectiveState.LostPartUidsLive(ship, double.NegativeInfinity, currentUT),
+                SpawnIdentityMap.OriginalPartUid, out _);
+        }
+
+        /// <summary>
+        /// The damaged ship of <paramref name="hold"/> stands in the world as <paramref name="pid"/>: its
+        /// recording takes that as its spawn. The end spawn of the same recording comes due at the same
+        /// moment, and its search for the ship by pid misses one that carries another pid than the
+        /// recorded (a ship Parsek had put back before).
+        /// </summary>
+        internal static void NoteDamagedShipStands(RewindVesselHold.Hold hold, uint pid)
+        {
+            Recording ship = DamagedShipOf(hold);
+            bool stamped = VesselGhoster.MarkChainTipRecordingSpawned(ship, pid, "damaged ship release");
+            ParsekLog.Info(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
+                "Damaged ship stands, its recording's end spawn is settled: rec={0} pid={1} stamped={2}",
+                ship?.RecordingId ?? "(none)", pid, stamped));
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -843,7 +911,7 @@ namespace Parsek
         /// state entry, which is what a Space Center or editor landing reads. The kerbals of a
         /// removed vessel go back to the roster as Available (<see cref="ClaimedVesselRemoval"/>);
         /// callers run the orphaned-crew rescue and the ledger recalc after this. Returns the
-        /// number of vessels removed or emptied of a rescued kerbal. Never throws.
+        /// number of vessels removed, emptied of a rescued kerbal or stripped of lost parts. Never throws.
         /// </summary>
         internal static int ApplyRestoredWorldStaleVessels(
             RewindSpawnScope.RewindSaveInventory inventory,
@@ -887,6 +955,8 @@ namespace Parsek
                     StaleWorldReplaceEndSpawnRefusal);
                 int removed = ApplyStaleWorldPlan(plan, protoVessels, recordings, landingUT, liveWorld, context);
                 return removed + ApplyStaleRescues(
+                    protoVessels, recordings, inventory, landingUT, exemptTreeId, excludedPids, liveWorld, context)
+                    + ApplyStaleDamage(
                     protoVessels, recordings, inventory, landingUT, exemptTreeId, excludedPids, liveWorld, context);
             }
             catch (Exception ex)
@@ -941,6 +1011,84 @@ namespace Parsek
                 }
             }
             return changed;
+        }
+
+        /// <summary>
+        /// The damage half of the stale-vessel pass (flight recorder design 12.9.6): a ship the restored
+        /// save still holds whole although a flight that save does not know took parts off it at or before
+        /// the landing (<see cref="RewindSpawnScope.ResolveStaleDamage"/>). The saved ship is rebuilt
+        /// without them at the same place in the vessel list, which stock indexes for the focus. In a live
+        /// world (a Re-Fly start) the vessel is taken out and put back with its own identity instead. A
+        /// ship that lacks the parts already is left alone, so a second pass changes nothing. Returns the
+        /// vessels changed.
+        /// </summary>
+        private static int ApplyStaleDamage(
+            List<ProtoVessel> protoVessels, IReadOnlyList<Recording> recordings,
+            RewindSpawnScope.RewindSaveInventory inventory, double landingUT, string exemptTreeId,
+            ICollection<uint> excludedPids, bool liveWorld, string context)
+        {
+            var scenario = Instance;
+            Func<string, bool> skip = BuildStaleWorldDockClaimantFilter(
+                object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes);
+            List<RewindSpawnScope.StaleDamage> hits = RewindSpawnScope.ResolveStaleDamage(
+                CollectSurvivingVesselIdentities(protoVessels), EffectiveState.ComputeELS(), recordings,
+                landingUT, inventory, EffectiveState.ComputeLiveTimelineInactiveRecordingIds(recordings).Keys,
+                skip, exemptTreeId, excludedPids, context);
+            int changed = 0;
+            for (int i = 0; i < hits.Count; i++)
+            {
+                // One ship that cannot be rebuilt must not cost the caller the count of the others.
+                try
+                {
+                    if (StripStaleDamagedShip(protoVessels, hits[i], liveWorld, context))
+                        changed++;
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("Rewind", string.Format(CultureInfo.InvariantCulture,
+                        "Restored-world damaged ship ({0}) stays as saved: pid={1} rec={2} {3}: {4}",
+                        context, hits[i].Pid, hits[i].RecordingId, ex.GetType().Name, ex.Message));
+                }
+            }
+            return changed;
+        }
+
+        private static bool StripStaleDamagedShip(
+            List<ProtoVessel> protoVessels, RewindSpawnScope.StaleDamage damage, bool liveWorld, string context)
+        {
+            int index = FindHeldProtoVesselIndex(protoVessels, damage.Pid, damage.Guid);
+            if (index < 0)
+                return false;
+            ProtoVessel proto = protoVessels[index];
+            var whole = new ConfigNode("VESSEL");
+            proto.Save(whole);
+            ConfigNode stripped = RewindSpawnScope.StripStaleDamage(
+                whole, damage, SpawnIdentityMap.OriginalPartUid, context, out int removed);
+            if (removed == 0)
+                return false;
+            Vessel live = liveWorld ? FindLiveStaleWorldVessel(damage.Pid, damage.Guid) : null;
+            if (live == null)
+            {
+                protoVessels[index] = new ProtoVessel(stripped, HighLogic.CurrentGame);
+                return true;
+            }
+            // Frozen kerbals of an unloaded copy are kept outside its seats.
+            FrozenCrewReader.Capture(whole, context);
+            FrozenCrewReader.Capture(stripped, context);
+            ClaimedVesselRemoval.Remove(
+                new LiveClaimedVesselRemovalTarget(live, proto, protoVessels), "restored-world-damaged " + context);
+            uint pid = VesselSpawner.RespawnVessel(stripped, null, preserveIdentity: true, stayedInWorld: true);
+            bool backWhole = pid == 0u;
+            if (backWhole)
+                pid = VesselSpawner.RespawnVessel(whole, null, preserveIdentity: true, stayedInWorld: true);
+            string line = string.Format(CultureInfo.InvariantCulture,
+                "Restored-world damaged ship ({0}) put back in the live world: pid={1} spawnedPid={2} whole={3}",
+                context, damage.Pid, pid, backWhole);
+            if (backWhole)
+                ParsekLog.Warn("Rewind", line);
+            else
+                ParsekLog.Info("Rewind", line);
+            return true;
         }
 
         /// <summary>

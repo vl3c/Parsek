@@ -34,7 +34,13 @@ namespace Parsek.Tests.LoopRules
         /// before is still on it when the next one gets there.</summary>
         internal const double GoesOnToTheNextSeconds = 3.2e7;
 
-        internal static readonly string[] Names = { LongWait, DepotAgain, DepotMoved, OutOfMoho, OutOfEve };
+        /// <summary>To a base on Duna and back, with a probe let go half way out round the Sun; and the same past Eve.</summary>
+        internal const string DunaBaseAndBackProbe = "kerbin-duna-base-and-back-probe";
+        internal const string PastEveDunaBaseAndBackProbe = "kerbin-past-eve-duna-base-and-back-probe";
+
+        internal static readonly string[] Names = { LongWait, DepotAgain, DepotMoved, OutOfMoho, OutOfEve, DunaBaseAndBackProbe, PastEveDunaBaseAndBackProbe };
+
+        private static bool LetsAProbeGo(string name) => name == DunaBaseAndBackProbe || name == PastEveDunaBaseAndBackProbe;
 
         internal static ForgedFlights.Entry Get(string name) => new ForgedFlights.Entry
         {
@@ -44,6 +50,8 @@ namespace Parsek.Tests.LoopRules
                 : name == DepotMoved ? (Func<Stop[]>)(() => new[] { Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.AtBase("Depot", "Mun"), Stop.Orbit("Mun", 50e3, 3) })
                 : name == OutOfMoho ? ForgedFlights.Get("kerbin-past-eve-moho").Stops
                 : name == OutOfEve ? ForgedFlights.Get("kerbin-eve-orbit").Stops
+                : name == DunaBaseAndBackProbe ? ForgedFlights.Get("kerbin-duna-base-and-back").Stops
+                : name == PastEveDunaBaseAndBackProbe ? (Func<Stop[]>)(() => new[] { Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.FlyBy("Eve", 120e3), Stop.AtBase("Duna Base", "Duna"), Stop.Ground("Kerbin") })
                 : throw new ArgumentException("no such flight: " + name),
         };
 
@@ -56,6 +64,11 @@ namespace Parsek.Tests.LoopRules
             finally { ForgeWriter.StationAgainAfter = 0.0; }
             f.Name = name;
             if (name == LongWait) LeaveTheFirstOrbitAtOnce(f);
+            else if (LetsAProbeGo(name))
+            {
+                OrbitSegment outward = f.Committed.SelectMany(r => r.OrbitSegments).Where(s => s.bodyName == "Sun").OrderBy(s => s.startUT).First();
+                ProbeLetGo.AddAsRecorded(world, f, 0.5 * (outward.startUT + outward.endUT), ProbeLetGo.Faster(100.0), 2e6);
+            }
             else if (name == OutOfMoho || name == OutOfEve) f.OtherShipsEndUT = LeaveTheLastPlanet(f.Committed, (ITourBodies)world.Bodies, name == OutOfEve ? "Eve" : "Moho", out _, name == OutOfEve ? GoesOnSeconds : GoesOnToTheNextSeconds).ExplicitEndUT;
             else foreach (ForgedStation s in f.Stations)
                     if (name == DepotMoved) s.Lon += MovedByDegrees;
