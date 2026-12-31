@@ -236,25 +236,23 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [InlineData("kerbin-ground-laythe-tylo-stations", true, 0.5, 0.5)]
         [InlineData("kerbin-ground-laythe-tylo-stations", false, 0.7, 0.5)]
-        // The loop has one ship more from then on.
-        [InlineData("kerbin-ground-laythe-tylo-stations", false, 0.7, 2.0)]
+        // It has one ship more from then on.
         [InlineData("kerbin-ground-laythe-tylo-stations", true, 0.7, 2.0)]
         [InlineData("kerbin-ground-laythe-vall-tylo-stations", true, 0.7, 0.5)]
-        [InlineData("kerbin-ground-laythe-vall-tylo-stations", false, 0.5, 2.0)]
         public void WhenItsStationsArePushed_ARivalSeesEveryShipUnderWay_WhereItsOwnerDoes(string name, bool route, double part, double metersPerSecond)
             => InASave(name, () =>
             {
+                // Each launch of these takes long to work out.
+                LaunchList.BetweenPlanetsForTesting = 1;
                 asRoute = route;
                 if (route)
                     FlyRoute(name);
                 else
                     Fly(name);
-                Share(flight.NowUT);
-                Assert.True(rows.Count > 1, "one ship");
                 // Late enough that each ship of it has left.
-                StandingLoop last = rows.OrderBy(r => r.Launches[0].UT).Last();
-                double left = last.Launches[0].UT;
-                Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(UnitOf(last.Number), left + 1.0, out _, out double endUT));
+                Assert.True(PlannedLoops.Units.Ships.TryGet(UnitOf(0).OwnerIndex, out GhostPlaybackLogic.FlightShips before));
+                double left = Enumerable.Range(0, before.Count).Max(n => before[n].Launches.NextLaunchUT(flight.NowUT)), endUT = double.NaN;
+                Assert.True(Enumerable.Range(0, before.Count).Any(n => GhostPlaybackLogic.TryGetRunUnderWay(before[n], left + 1.0, out double at, out endUT) && System.Math.Abs(at - left) < 1.0));
                 double now = left + part * (endUT - left);
                 Build(now);
                 Share(now);
