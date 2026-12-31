@@ -58,6 +58,7 @@ Not released yet.
 - **A ship that a later flight docks to no longer stops for a moment on replays** where its orbit
   begins. (GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT)
 - **A modded engine with a cover for each size keeps the right one on replays,** not none.
+- **RealChute parachutes keep their size on replays** when the saved size is not the usual one.
 - **Real Spawn Control's Warp and the Tracking Station's Warp to Spawn name the ships you would lose
   on the way,** like "Probe 3 (hits Mun)", before you press. (DESIGN-REVIEW-2026-12-23)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**
