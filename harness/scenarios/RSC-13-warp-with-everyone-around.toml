@@ -1,0 +1,110 @@
+# RSC-13-warp-with-everyone-around
+#
+# WHO GOES ALONG with a Warp to Real (design-realspawn-time-jump-move.md, the group: within 200 m and 1 m/s of
+# the player). RSC-1 to RSC-12 have at most the Kerbal X and its probe. Here the player is a KERBAL ON EVA, once
+# hanging on the ladder, where stock itself allows no time warp, and once floating free; the Kerbal X, the Kerbal
+# X Probe and a spent stage (a ship of type Debris) go along, and a ship 230 m ahead stays behind.
+#
+# HOST: `eva2-lko-crewed` plus the preset `group-around-the-player`: "Group First" 65 m ahead, real at UT 1021.19;
+# "Group Second" 85 m behind, real at UT 22021.19; "Spent Stage" 150 m behind and "Far Ship" 230 m ahead, both
+# real from UT 426.19 on, ordinary ships when the lane presses.
+#
+# THE FLIGHT: a kerbal out on the ladder; Warp to "Group First"; the kerbal boards again, which it can only do
+# when it still hangs at the hatch; a kerbal out and let go; Warp to "Group Second", which takes "Group First",
+# real by now, along as the fifth ship.
+#
+# NOT FLOWN YET (authored 2026-12-31).
+#
+# FAST LANE: explicit-UT waits; 430 four seconds past the two early ships and two proximity sightings, 1026 and
+# 22026 five seconds past a spawn.
+
+schema = 1
+id = "RSC-13-warp-with-everyone-around"
+tier = "operator"
+description = "Real Spawn Control with a kerbal on EVA as the player: over eva2-lko-crewed plus the group-around-the-player preset, warp once with the kerbal on the ladder and once with it floating free; the Kerbal X, its probe, a spent stage and the ship made real before go along, a ship 230 m away stays."
+instanceProfile = "stock-minimal"
+tags = ["RSC-13", "real-spawn-control", "ghost-chain", "time-jump", "eva", "ui-seam", "injected-recordings",
+        "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "group-around-the-player"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "430", maxRate = "1" }, expect = "OK", budget = 120 },
+  # ---- on the ladder ----
+  { cmd = "EvaExit",    args = { settleSeconds = "5" }, label = "out1", expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rsc13-ladder" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc13-ladder" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "1026", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "rsc13-ladder-after" }, expect = "OK" },
+  { cmd = "EvaBoard",   args = { targetPid = "3620499050" }, expect = "OK", budget = 120 },
+  # ---- floating free ----
+  { cmd = "EvaExit",    args = { release = "true", settleSeconds = "5" }, label = "out2", expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rsc13-free" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "22026", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "rsc13-free-after" }, expect = "OK" },
+  { cmd = "SaveGame",   expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# A further witness of D13 real-spawn-control: the whole group, and a kerbal on EVA as the player.
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# The injected recordings alone: nothing records (auto-record off, no StartRecording).
+[expectations.recordings]
+count = { min = 8, max = 8 }
+
+[expectations.logContracts]
+required = [
+  "\\[Ghoster\\] Chain tip spawn: pid=506686160 vessel=Spent Stage preserveIdentity=true",
+  "\\[Ghoster\\] Chain tip spawn: pid=4150884803 vessel=Far Ship preserveIdentity=true",
+  # On the ladder: the kerbal, the Kerbal X, the probe, the stage.
+  "MISSIONMARK label=rsc13-ladder [\\s\\S]*?\\[TimeJump\\] Placement jump: ref=rsc13-first kind=Ready T0=4[34][0-9]\\.[0-9] T1=1021\\.2 placeUT=[0-9.]+ group=4 moved=(?=[0-9,]*3620499050)(?=[0-9,]*2614652043)(?=[0-9,]*506686160)[0-9,]+ refGapToDrawn=[0-9]{1,2}\\.[0-9]m slide=0\\.0m ",
+  "\\[TimeJump\\] Placement spawn check: ref=rsc13-first pid=1791732020 ut=[0-9.]+ toActive=[5-7][0-9]\\.[0-9]m expected=[5-7][0-9]\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+  "Placement spawn check: ref=rsc13-first [\\s\\S]*?evaboard complete [\\s\\S]*?MISSIONMARK label=rsc13-free ",
+  # Floating free: and the first ship, real by now.
+  "MISSIONMARK label=rsc13-free [\\s\\S]*?\\[TimeJump\\] Placement jump: ref=rsc13-second kind=Ready T0=10[0-9]{2}\\.[0-9] T1=22021\\.2 placeUT=[0-9.]+ group=5 moved=(?=[0-9,]*3620499050)(?=[0-9,]*2614652043)(?=[0-9,]*506686160)(?=[0-9,]*1791732020)[0-9,]+ refGapToDrawn=[0-9]{1,2}\\.[0-9]m slide=0\\.0m ",
+  "\\[TimeJump\\] Placement spawn check: ref=rsc13-second pid=2314944834 ut=[0-9.]+ toActive=[6-9][0-9]\\.[0-9]m expected=[6-9][0-9]\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+  "savegame name=persistent folder=\\S+ saved=true",
+  "(?m)listhandles kind=committed count=8 truncated=false$",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warp-button-disabled",
+  "warp-no-candidate-row",
+  "Placement jump refused",
+  "Placement jump dropped",
+  "outcome=no-spawn",
+  "Spawn ABANDONED",
+  # The ship out of reach never goes along.
+  "moved=[0-9,]*4150884803",
+]
+
+[runtime]
+# LoadGame 660, three WarpToUT at 660, four EVA steps and two presses at 180, the rest at 60 to 120.
+budgetSeconds = 4800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

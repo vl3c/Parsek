@@ -592,10 +592,11 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # The Warp to Real stress ships of
                                         # WarpToRealStressFixture.cs, all authored
                                         # against eva2-lko-crewed. No RP.
-                                        # Consumers: RSC-9 to RSC-12, RSC-14, RSC-15.
+                                        # Consumers: RSC-9 to RSC-15.
                                         "station-long-life",
                                         "stations-in-a-row",
                                         "stations-at-the-limits",
+                                        "group-around-the-player",
                                         "stations-other-orbits",
                                         "stations-other-bodies",
                                         # chain-born-later: chain-tip-dock's

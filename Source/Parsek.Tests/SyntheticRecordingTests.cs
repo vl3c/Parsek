@@ -13954,7 +13954,7 @@ namespace Parsek.Tests
         /// end (<see cref="WestwardPortAttitude"/>); null leaves it without one.</param>
         internal static RecordingBuilder ChainStationFlight(
             string name, string recordingId, uint pid, string guid, int bodyIndex, OrbitSegment[] coasts,
-            Quaternion? portAttitude = null)
+            Quaternion? portAttitude = null, string type = "Station")
         {
             double startUT = coasts[0].startUT;
             OrbitSegment last = coasts[coasts.Length - 1];
@@ -13986,7 +13986,7 @@ namespace Parsek.Tests
             ConfigNode Snapshot()
             {
                 VesselSnapshotBuilder ship = VesselSnapshotBuilder.FlatProbeLander(name, pid)
-                    .WithType("Station")
+                    .WithType(type)
                     .WithLaunchGuid(guid)
                     .WithSurfaceRelativeRotation(portAttitude ?? ChainTipDockTargetSurfaceRotation());
                 if (portAttitude.HasValue)
@@ -14050,6 +14050,7 @@ namespace Parsek.Tests
             double baseUT = SinglePointHoldSaveUT;
             yield return new object[] { "long-life", WarpToRealStressFixture.LongLife(baseUT) };
             yield return new object[] { "in-a-row", WarpToRealStressFixture.InARow(baseUT) };
+            yield return new object[] { "group", WarpToRealStressFixture.GroupAroundThePlayer(baseUT) };
             yield return new object[] { "limits", WarpToRealStressFixture.AtTheLimits(baseUT) };
             yield return new object[] { "orbits", WarpToRealStressFixture.Places(WarpToRealStressFixture.OtherOrbits, baseUT) };
             yield return new object[] { "bodies", WarpToRealStressFixture.Places(WarpToRealStressFixture.OtherBodies, baseUT) };
@@ -14187,6 +14188,12 @@ namespace Parsek.Tests
         [InjectTargetFact("stations-in-a-row-fixture")]
         public void InjectStationsInARow()
             => InjectStressShips("stations-in-a-row", baseUT => WarpToRealStressFixture.InARow(baseUT));
+
+        /// <summary>The <c>group-around-the-player</c> preset (RSC-13).</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("group-around-the-player-fixture")]
+        public void InjectGroupAroundThePlayer()
+            => InjectStressShips("group-around-the-player", baseUT => WarpToRealStressFixture.GroupAroundThePlayer(baseUT));
 
         /// <summary>The <c>stations-at-the-limits</c> preset (RSC-14).</summary>
         [Trait("Category", "Manual")]

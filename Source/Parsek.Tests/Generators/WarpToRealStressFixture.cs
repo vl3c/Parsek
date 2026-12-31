@@ -5,7 +5,7 @@ using Parsek.Tests.Generators;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The replayed ships of the Warp to Real stress lanes (RSC-9 to RSC-12, RSC-14, RSC-15), all authored against
+    /// The replayed ships of the Warp to Real stress lanes (RSC-9 to RSC-15), all authored against
     /// <c>eva2-lko-crewed</c>'s focused Kerbal X at UT 421.19. Every ship is a ghost chain: per flight one
     /// committed tree with a Destroyed root ended before the save and a parentless background recording of the
     /// ship, as the <c>chain-station</c> preset has them.
@@ -29,6 +29,7 @@ namespace Parsek.Tests
             internal int BodyIndex;
             /// <summary>Carries a docking port that faces back along the orbit where the ship becomes real.</summary>
             internal bool Port;
+            internal string Type = "Station";
             internal List<Flight> Flights = new List<Flight>();
             internal uint Pid => ScenarioWriter.DeriveVesselPersistentId(Flights[0].Id);
             internal string Guid => ScenarioWriter.DeriveVesselLaunchGuid(Flights[0].Id);
@@ -117,6 +118,35 @@ namespace Parsek.Tests
                 ships.Add(ship);
             }
             return ships;
+        }
+
+        // ---------- group-around-the-player: RSC-13 ----------
+
+        /// <summary>Real five seconds after the save, so a lane has it as a ship of the world.</summary>
+        internal const double WorldShipRealSeconds = 5.0;
+
+        /// <summary>
+        /// Two ships to warp to, real after ten minutes and after a day; a spent stage 150 m behind the Kerbal X
+        /// that goes along with it; and a ship 230 m ahead, out of the group's reach of 200 m, that must not.
+        /// </summary>
+        internal static List<Ship> GroupAroundThePlayer(double baseUT)
+        {
+            Ship Build(string name, string id, string type, double ahead, double realSeconds)
+            {
+                var ship = new Ship { Name = name, Mu = SyntheticRecordingTests.KerbinGravParameter, BodyIndex = 1, Type = type };
+                ship.Flights.Add(new Flight
+                {
+                    Id = id, Coasts = new[] { From(BesideKerbalX(baseUT, ahead), baseUT, baseUT + realSeconds) },
+                });
+                return ship;
+            }
+            return new List<Ship>
+            {
+                Build("Group First", "rsc13-first", "Station", 65.0, 600.0),
+                Build("Group Second", "rsc13-second", "Station", -85.0, DaySeconds),
+                Build("Spent Stage", "rsc13-stage", "Debris", -150.0, WorldShipRealSeconds),
+                Build("Far Ship", "rsc13-far", "Ship", 230.0, WorldShipRealSeconds),
+            };
         }
 
         // ---------- stations-at-the-limits: RSC-14 ----------
@@ -252,7 +282,8 @@ namespace Parsek.Tests
                     {
                         SyntheticRecordingTests.ChainStationCarrier(flight.Id + "-root", baseUT),
                         SyntheticRecordingTests.ChainStationFlight(ship.Name, flight.Id, ship.Pid, ship.Guid, ship.BodyIndex, flight.Coasts,
-                            ship.Port ? SyntheticRecordingTests.WestwardPortAttitude(flight.Coasts[flight.Coasts.Length - 1]) : (UnityEngine.Quaternion?)null),
+                            ship.Port ? SyntheticRecordingTests.WestwardPortAttitude(flight.Coasts[flight.Coasts.Length - 1]) : (UnityEngine.Quaternion?)null,
+                            ship.Type),
                     });
             return trees;
         }
