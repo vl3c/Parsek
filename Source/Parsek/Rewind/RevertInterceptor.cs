@@ -327,6 +327,10 @@ namespace Parsek
             VesselNameStore.UndoCurrentFlightEpoch("refly-retry sess=" + oldSessionId);
             ModProgressHooks.RaiseReFlyAttemptUndone(marker.SessionId, "retry");
 
+            // While the marker still names the session: the game before its Re-Fly is what this
+            // Restart goes back to when it fails.
+            ReFlyReturnSave.TakeBackForRestart(marker.SessionId);
+
             // Clear the active marker so the new StartInvoke precondition
             // (§7.5) sees no active session. The provisional recording stays
             // in the committed list and will be swept as a zombie.
@@ -359,11 +363,14 @@ namespace Parsek
                 return;
             }
 
-            RewindInvoker.StartInvoke(rp, slot, keepReturnSave: false);
-            // A started invocation stays pending until its loaded scene consumes it; one that was
-            // refused or failed leaves the player in this flight.
-            if (!RewindInvokeContext.Pending)
+            RewindInvoker.StartInvoke(rp, slot, saveRunningGame: false);
+            // A started invocation stays pending until its loaded scene consumes it. One that was
+            // refused or failed has already ended the session this flight belongs to, so the game
+            // goes back to the one before the Re-Fly; without that file the player stays here.
+            if (!RewindInvokeContext.Pending
+                && !(ReFlyReturnSave.AskForReturn() && RewindInvoker.ReturnToGameBeforeReFly()))
             {
+                ReFlyReturnSave.Drop("the Restart did not start");
                 ParsekScenario.KeepSessionTreeReplaying(marker, null, duringLoad: false, sessionEnd: "retry-did-not-start");
                 CloseLeftoverPauseMenu("Retry did not start", oldSessionId);
             }

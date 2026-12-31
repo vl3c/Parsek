@@ -2124,12 +2124,12 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~REFLY-CUT-REFUSED-JUST-AFTER-THE-SEPARATION: a re-flown ship can lose the first half second of its old flight~~ [FOUND 2026-12-27 in two flights of lane RVT-1; older than 1.0.7; Re-Fly, visual, low; FIXED 2026-12-29, unit tests; lane RVT-1 to be flown again]
+## ~~REFLY-CUT-REFUSED-JUST-AFTER-THE-SEPARATION: a re-flown ship can lose the first half second of its old flight~~ [FOUND 2026-12-27 in two flights of lane RVT-1; older than 1.0.7; Re-Fly, visual, low; FIXED 2026-12-29, unit tests; lane RVT-1 green again `2026-12-31_0027`]
 
 - A Re-Fly merge keeps the old recording up to the rewind point and replaces the rest. The rewind point is saved about 0.5 s after the separation, so that kept piece is very short. Inside a section, `RecordingOptimizer.SplitAtUT` refuses the cut when fewer than two body-fixed samples lie before it, and `RecordingTreeSplitter` then replaces the whole recording ("falling back to whole-recording supersede"). A later replay shows nothing of the dropped ship for that half second.
 - At a section's edge the same cut is allowed and keeps a piece with one sample. Which of the two happens depends on one physics frame. Evidence on the PC: `automation\results-archive\2026-12-27_0845_RVT-1-revert-then-fly-it-again` (refused) and `2026-12-27_0940_...` (cut).
 - Why the check is there: a piece with one body-fixed sample cannot be drawn by the parent-anchored path, which needs two. An idea is to give the head a second sample at the cut, interpolated from its neighbours, and to do the same at a section's edge.
-- Fix: a half with one body-fixed sample gets a second one at the cut, blended from the samples on both sides of it, inside a section (`RecordingOptimizer.TryAddSampleAtCut`) and at a section's edge (`CloseHeadAtSectionEdge`). Only a half with none is still refused. Recordings already merged keep what they have. Tests: `RecordingOptimizerSplitAtUTTests`, "Two body-fixed samples per half". RVT-1 now demands the 38 rows of a cut that worked.
+- Fix: a half with one body-fixed sample gets a second one at the cut, blended from the samples on both sides of it, inside a section (`RecordingOptimizer.TryAddSampleAtCut`) and at a section's edge (`CloseHeadAtSectionEdge`). A half with none was still refused until 2026-12-31; it is cut now and keeps what it has (REFLY-FIRST-PIECE-STAYS). Recordings already merged keep what they have. Tests: `RecordingOptimizerSplitAtUTTests`, "Two body-fixed samples per half". RVT-1 now demands the 38 rows of a cut that worked.
 
 ---
 
@@ -2221,13 +2221,14 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~REFLY-FIRST-PIECE-STAYS: a Re-Fly of a ship that was flown on from the Tracking Station leaves the first piece of its old flight in the timeline~~ [FOUND 2026-12-27 by lane SWL-4; older than 1.0.7; Re-Fly merge, medium; FIXED 2026-12-27]
+## ~~REFLY-FIRST-PIECE-STAYS: a Re-Fly of a ship that was flown on from the Tracking Station leaves the first piece of its old flight in the timeline~~ [FOUND 2026-12-27 by lane SWL-4; older than 1.0.7; Re-Fly merge, medium; FIXED 2026-12-27, what it left 2026-12-31]
 
 - Seen: the tender's old flight is two recordings, 332522f4 (357.27 to 371.99) and, after a Fly from the Tracking Station, 927f4f48. The merge of its Re-Fly wrote one supersede row, for 927f4f48; 332522f4 stayed beside the new flight. Same run as REFLY-MERGE-LOSES-A-SHIP.
 - Cause: the merge roots its closure at the last piece. The rewind point is written after the coalesce window (357.79), so the first piece starts 0.5 s before it and is left to `RecordingTreeSplitter`. That found it, but `SplitAtUT` refused the cut (one body-fixed sample before it, two are needed), and the fallback "whole-recording supersede" then took the unchanged root, the last piece.
 - Rule: every piece of the slot's vessel after the separation is replaced; a piece with history from before the separation is not, and no other vessel's ever is.
 - Fix: when the cut is refused or skipped, the first piece becomes the closure root if it starts at the rewind point's own separation (`RecordingTreeSplitter.RerootWholeSupersedeAtSeparationPiece`), also in the journal finisher's whole-recording stage. Contract: `docs/parsek-rewind-to-separation-design.md` section 6.12 step 3.
-- Left: a refused cut of a piece WITH older history (a later separation the ship flew through) still keeps that piece whole, its part after the rewind point included; logged as `stretch ancestor ... keeps its place`. Not seen in a flight. Saves already merged keep the extra piece.
+- ~~Left: a refused cut of a piece WITH older history (a later separation the ship flew through) kept that piece whole, its part after the rewind point included, so the ship showed twice from there on.~~ FIXED 2026-12-31: such a cut is made. `RecordingOptimizer.SplitAtUT` refused a half with no body-fixed sample and a cut past the last section; now each half keeps the samples it has, and only a recording with nothing before the cut is refused. A cut just before a section's edge closes the kept piece from the next section, or its one sample would never be drawn (found by SWL-4, `2026-12-31_0032`). One with nothing before a cut that was moved out of a time jump is replaced whole. Tests: `RecordingOptimizerSplitAtUTTests`, `ReFlySwitchedOnSlotMergeTests`. Never seen in a flight, so there is no lane of its own; SWL-4 and RVT-1 fly the split.
+- Left: when the split throws twice (a fault in the program), the merge journal's finisher skips it and a piece with older history stays whole, logged as `stretch ancestor ... keeps its place`. Saves already merged keep the extra piece.
 
 ---
 
@@ -2267,13 +2268,13 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~REFLY-FAILED-KEEPS-THE-OLD-WORLD: a Re-Fly that fails after its load leaves the save in the rewind point's world~~ DONE 2026-12-27, flown green 2026-12-28: RF-31 [FILED 2026-12-27 with the entry above; Re-Fly, medium, rare]
+## ~~REFLY-FAILED-KEEPS-THE-OLD-WORLD: a Re-Fly that fails after its load leaves the save in the rewind point's world~~ DONE 2026-12-27, flown green 2026-12-28: RF-31; its Restart 2026-12-31: RF-48 [FILED 2026-12-27 with the entry above; Re-Fly, medium, rare]
 
 - What stayed: the clock at the separation, without the two ships of the split and without ships and changes that came after the point and that no recording holds. The committed missions, the career ledger and the rewind points stayed. The flight's own first save writes that world to persistent.sfs before the failure is known (MRW-26: 1.7 s after the load, the failure at 10 s).
 - Fix: `StartInvoke` saves the running game to a file of its own before it loads the point (`ReFlyReturnSave`). After a failure `RewindInvoker.ReturnToGameBeforeReFly` writes that file over persistent.sfs and leaves for the Space Center like stock's quit without saving: a Cold save-file load, nothing of the failed flight committed or saved, one message there. No load kind of its own was needed. Contract: `docs/parsek-rewind-to-separation-design.md` 6.9.
-- A flight under way at the click is in that file as it was, so at the Space Center it is committed as after any other way out of a flight; its ship can be flown on. Its pilot is then reserved, so the career may get a stand-in.
+- A flight under way at the click is in that file as it was, so at the Space Center it is committed as after any other way out of a flight; its ship can be flown on. Its pilot is then reserved; since 2026-12-29 no stand-in comes for them, because they sit in the ship.
 - Found by RF-31 (`2026-12-27_2337`): the failure recalculated the career in the world it was about to drop, which booked the ships launched since the separation as a loss of funds. That recalculation now runs only when the kept game cannot be put back.
-- Left as it was: a Restart of a running Re-Fly keeps no such file, because its running game belongs to the attempt it cancels. If that Restart fails after its load, the player stays at the separation (or, without a ship, goes to the Space Center there).
+- ~~Left as it was: a Restart of a running Re-Fly kept no such file, because its running game belongs to the attempt it cancels. If that Restart failed after its load, the player stayed at the separation.~~ FIXED 2026-12-31: the file of the first click is kept in `Parsek/ReFlyReturn` while the Re-Fly runs, and a Restart that fails, or does not start, goes back to it. Without it (a session begun by an older build or resumed through the Space Center after a quit, or F9 to an earlier attempt's quicksave) the old exit stands. Lane RF-48 (`ReFlyRevert choice=retry reflyFault=ship-missing`), green in `2026-12-31_0023`.
 - Cost: one more save of the game at each Re-Fly, beside a scene load.
 - Tests: `RewindFailureExitTests`. Lane RF-31 forces the failure (`InvokeRewind reflyFault=ship-missing`, armed seam only); green in `2026-12-28_0029`.
 

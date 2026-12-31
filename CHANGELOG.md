@@ -322,12 +322,12 @@ Not released yet.
   record.** (PUT-BACK-SHIP-COUNTS-AS-ANOTHER-LAUNCH)
 - **A ship that waits between two of its flights is seen there after a rewind** to the time between
   them. (REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING)
-- **A Re-Fly of a ship you had later flown on replaces its whole old flight,** not only the last
-  part of it. (REFLY-FIRST-PIECE-STAYS)
+- **A Re-Fly of a ship you had later flown on replaces its whole old flight,** so the ship never
+  shows twice. (REFLY-FIRST-PIECE-STAYS)
 - **Fly also works on a part you let go while its ship stood on the pad.** The game used to open a
   flight without a ship. (REFLY-PAD-SPLIT-NAN-ORBIT)
-- **A Re-Fly that fails while it loads puts the game back as it was** and takes you to the Space
-  Center. (REFLY-FAILED-KEEPS-THE-OLD-WORLD)
+- **A Re-Fly, or its restart, that fails while it loads puts the game back as it was** and takes you
+  to the Space Center. (REFLY-FAILED-KEEPS-THE-OLD-WORLD)
 - **A ship you docked with no longer reads as destroyed with its crew dead** when you then discard
   the flight that docked. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED)
 - **A Re-Fly you merge before it recorded anything leaves no empty second row of the ship;** Fly
