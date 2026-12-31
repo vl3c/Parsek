@@ -395,6 +395,8 @@ namespace Parsek
         // The ghost's scorch, soot and dust (GhostMarks), found the same way.
         internal GhostMarks[] marks;
         public bool hadVisibleRenderersLastFrame; // true after the ghost produced visible mesh on the previous frame
+        // The renderer that proved it: while this one is drawn, no walk over every part of the ghost.
+        internal Renderer shownRenderer;
         public int appearanceCount;              // increments every time the ghost becomes visibly rendered again
         public bool initialRelativeActivationHiddenPrimed;
         public int initialRelativeActivationHiddenFramesRemaining;
@@ -526,6 +528,7 @@ namespace Parsek
             pendingSpawnLifecycle = PendingSpawnLifecycle.None;
             pendingSpawnFlags = default;
             hadVisibleRenderersLastFrame = false;
+            shownRenderer = null;
             initialRelativeActivationHiddenPrimed = false;
             initialRelativeActivationHiddenFramesRemaining = 0;
             // The chain-seam fast-path applies to "this spawn was a seam", not "this state

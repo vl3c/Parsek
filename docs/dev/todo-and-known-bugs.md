@@ -21,6 +21,29 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## MP-GHOST-STEP-GROWS: a ghost costs more later in a flight than at its start [FOUND 2026-12-23 by multiplayer spike S11 as "each ghost costs more when there are many", in single player too; ghosts, frame time, low; HALVED 2026-12-31, lane PP-174 green before and after; the rest OPEN]
+
+S11 read 0.26 ms a ghost at 8 ghosts and 0.44 at 64, with other games running. PP-174 times copies of a 73-part ship on a
+quiet PC, one flight on each build (`2026-12-31_0141` at a45449fd69, `2026-12-31_0143` at ff0fd966fd). Median ms per ghost in
+`UpdatePlayback`, in the order they were timed:
+
+| | 8 | 16 | 32 | 64 | 64 in eight engines | 8 of 64 standing | 8 again, alone |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| before | 0.206 | 0.272 | 0.337 | 0.385 | 0.380 | 0.355 | 0.321 |
+| after | 0.076 | 0.120 | 0.163 | 0.200 | 0.195 | 0.206 | 0.200 |
+
+Whole step at 64 ghosts 25.2 to 13.3 ms, the frame 37.6 to 24.6 ms.
+
+- Removed: `TrackGhostAppearance` walked every renderer of every drawn ghost each frame, read its bounds and threw the
+  answer away once the ghost had been shown. It keeps the renderer that proved the ghost visible
+  (`GhostPlaybackState.shownRenderer`) and walks again only when that one is no longer drawn.
+- Removed: `AddOrReplaceGhostPosEntry` searched the frame's list of placed ghosts for each ghost placed. A set answers it
+  for a ghost placed the first time.
+- The growth is real, but it does not come from the number of ghosts: one engine of 64 costs what eight engines of 8 cost,
+  and the same 8 ghosts alone at the end of the flight cost what each of the 64 did, 2.6 times their first reading.
+  Walking all their renderers (0.110 and 0.118 ms) and moving them cost the same both times, so the PC had not slowed down.
+- Left: what in the step costs more after the first seconds. Not looked for yet.
+
 ## ~~WAITING-SHIP-DARK-ON-THE-MAP: after a rewind a station has no icon and no orbit line until a depot docks with it~~ [FOUND 2026-12-30 by the owner; map, Tracking Station and ghosts, medium; FIXED 2026-12-30, unit tests, lanes WSH-5 green `2026-12-31_0002`, WSH-7 green `2026-12-31_0131`]
 
 - The owner: "first i launched the science lab, then the depot which docked to it and became a new larger vessel; the ghost of the depot I saw as it launched, but the lab was not in orbit.. both should be visible when they existed as ghosts before the merge". The log is on the PC, `logs\2026-12-30_2330_missing-ships-after-rewind\`.
