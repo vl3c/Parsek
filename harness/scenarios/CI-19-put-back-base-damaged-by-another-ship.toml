@@ -3,6 +3,7 @@
 # and comes back without the parts it lost, once.
 #
 # STATUS: flown green, 2026-12-31_0019: the base came back once with 18 of its 27 parts after both rewinds.
+# The Space Center patterns ([KSCWaiting]) are newer: green, 2026-12-31_0953.
 #
 # THE PLAYER'S STORY. He drives a parked rover (its flight ends whole, 27 parts) and rewinds. The rover
 # comes back as a base; the other ship's recorded flight breaks its fuel tank off. He goes back twice: to
@@ -17,6 +18,10 @@
 #   rewind 3     lands before the rover's own flight: its end spawn waits past its end (`Spawn held for`)
 #                until the hit, at the Space Center, whose one attempt per scene must not be used up while
 #                it waits. WITHOUT: it is put back whole at its own end.
+#   it is seen   while it waits it stands at the Space Center as a replay, about 870 m from the runway's start
+#                (owner ruling 2026-12-31): in rewind 2 from the first frame, its own replay being over; in
+#                rewind 3 it stands on at the end of its replay. The watcher, which rewind 3 holds back for its
+#                own flight, stands there too, drawn from the held copy. WITHOUT: `exited range at UT 74.4`.
 #   never two    one end spawn of the rover after each rewind, and no hold's put-back beside it.
 #
 # HOST: `miner-rover-watched` (CI-13's): SANDBOX, UT 30, both LANDED: `Mining Rover RC` (pid 110406740, 27
@@ -157,6 +162,8 @@ required = [
   # --- ACT 3: the save's whole copy goes, and the end spawn waits ...
   "MISSIONMARK label=ci19-rover-1-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci19-base-true-([0-9]+) [\\s\\S]*MISSIONMARK label=ci19-rewind-2 [\\s\\S]*?Rewind strip scope: strip spawned pid=\\2 of 'Mining Rover RC' \\(id=\\1\\) via holder-replays[\\s\\S]*?\\[KSCSpawn\\] Spawn held for #[0-9]+ \"Mining Rover RC\" id=\\1 UT=[0-9]+\\.[0-9]: another flight damages the ship later[\\s\\S]*?MISSIONMARK label=ci19-held-back ",
   "(?s)MISSIONMARK label=ci19-held-back (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=false",
+  # ... and it stands at the Space Center from the start of the scene until the ship is back ...
+  "MISSIONMARK label=ci19-rover-1-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci19-rewind-2 (?:(?!MISSIONMARK label=ci19-held-back )[\\s\\S])*?\\[KSCWaiting\\] Waiting ship stands at the Space Center: #([0-9]+) \"Mining Rover RC\" id=\\1 endUT=[0-9]+\\.[0-9] UT=1[01][0-9]\\.[0-9](?:(?!MISSIONMARK label=ci19-held-back )[\\s\\S])*?\\[KSCGhost\\] Ghost #\\2 \"Mining Rover RC\" spawned (?:(?!\"Mining Rover RC\" exited range )[\\s\\S])*?MISSIONMARK label=ci19-held-back (?:(?!\"Mining Rover RC\" exited range )[\\s\\S])*?Waiting ship no longer waits at the Space Center: #\\2 \"Mining Rover RC\" id=\\1 UT=13[0-9]\\.[0-9]",
   # ... until the hit, then brings the ship without its lost parts ...
   "MISSIONMARK label=ci19-rover-1-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci19-held-back [\\s\\S]*?\\[ShipDamage\\] Damage applied: rec=\\1 vessel=\"Mining Rover RC\" removed=[1-9][0-9]* of=27 hitUT=13[0-9]\\.[0-9]+ [\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Mining Rover RC\" [\\s\\S]*?MISSIONMARK label=ci19-put-back ",
   # ... with as many parts as the live rover had after the hit.
@@ -164,6 +171,9 @@ required = [
   # --- ACT 4: past its own end it is not there and the scene's attempt is not used up ...
   "MISSIONMARK label=ci19-rover-1-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci19-rewind-3 [\\s\\S]*?\\[KSCSpawn\\] Spawn held for #[0-9]+ \"Mining Rover RC\" id=\\1 UT=[0-9]+\\.[0-9]: another flight damages the ship later[\\s\\S]*?MISSIONMARK label=ci19-waits ",
   "(?s)MISSIONMARK label=ci19-waits (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=false",
+  # ... it stands on where its replay ended, and the watcher where the rewind held it back, each until its time ...
+  "MISSIONMARK label=ci19-rover-1-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci19-rewind-3 (?:(?!\"Mining Rover RC\" exited range )[\\s\\S])*?\\[KSCWaiting\\] Waiting ship stands at the Space Center: #[0-9]+ \"Mining Rover RC\" id=\\1 endUT=[0-9]+\\.[0-9] UT=(?:[789][0-9])\\.[0-9](?:(?!\"Mining Rover RC\" exited range )[\\s\\S])*?MISSIONMARK label=ci19-waits (?:(?!\"Mining Rover RC\" exited range )[\\s\\S])*?Waiting ship no longer waits at the Space Center: #[0-9]+ \"Mining Rover RC\" id=\\1 UT=13[0-9]\\.[0-9]",
+  "MISSIONMARK label=ci19-rewind-3 (?:(?!MISSIONMARK label=ci19-waits )[\\s\\S])*?\\[KSCWaiting\\] Held ship stands at the Space Center: pid=3179797026 name='Miner Watcher' lat=[^\\r\\n]* evidence=flies(?:(?!Held ship no longer stands at the Space Center: pid=3179797026 )[\\s\\S])*?MISSIONMARK label=ci19-waits (?:(?!MISSIONMARK label=ci19-spawned )[\\s\\S])*?Held ship no longer stands at the Space Center: pid=3179797026 name='Miner Watcher' reason=(?:claimed|covered-by-recording) UT=12[0-9]\\.[0-9]",
   # ... and at the hit the end spawn brings the same smaller ship.
   "MISSIONMARK label=ci19-rover-1-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci19-waits [\\s\\S]*?\\[ShipDamage\\] Damage applied: rec=\\1 vessel=\"Mining Rover RC\" removed=[1-9][0-9]* of=27 [\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Mining Rover RC\" [\\s\\S]*?MISSIONMARK label=ci19-spawned ",
   "(?s)MISSIONMARK label=ci19-after-hit (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true [^\\r\\n]* parts=(?!27 )([0-9]+) .*MISSIONMARK label=ci19-spawned (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true [^\\r\\n]* parts=\\1 ",

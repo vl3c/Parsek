@@ -228,6 +228,22 @@ namespace Parsek
         }
 
         /// <summary>
+        /// <paramref name="circles"/> plus the start spots of the KSC Runway's lower levels, whatever level stands now:
+        /// for a question about what may stand in sight at the start of the runway, not about where a flight ended.
+        /// They lie within 150 m of the full runway's own spot, and a plane that starts there rolls over them. Only while the KSC stands
+        /// at its stock position, as in <see cref="WithOwnRunwayStart"/>.
+        /// </summary>
+        internal static IList<LaunchSiteCircle> WithEveryRunwayStart(IList<LaunchSiteCircle> circles)
+        {
+            if (LiveHomeSpaceCenter.Current.Version != 0)
+                return circles;
+            var extended = new List<LaunchSiteCircle>(LowerLevelRunwayStarts);
+            if (circles != null)
+                extended.AddRange(circles);
+            return extended;
+        }
+
+        /// <summary>
         /// The recording <paramref name="rec"/>'s flight began with, its committed tree's root.
         /// Without a tree it is <paramref name="rec"/> itself, or null when that one continues
         /// another recording.

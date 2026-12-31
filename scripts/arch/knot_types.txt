@@ -196,6 +196,7 @@ KerbalsViewModel                        core
 KerbalsWindowUI                         core
 KscActionExpectationClassifier          core
 KscActionReconciler                     core
+KscHeldShip                             core
 KspStatePatcher                         core
 LadderLaunch                            core
 LandingAim                              cut 2
