@@ -22,7 +22,7 @@ id = "SGH-4-stage-beside-its-probe"
 # 3. (added 2026-12-27, todo REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT) A ship whose root part lies 11 m from its centre
 #    of mass flies in points, on a recorded orbit near the body and in points again: its ghost is within 1 m of the
 #    root part in the points before the coast. Before that fix it stepped 11 m where the two meet.
-#    CHANGED 2026-12-31 (todo HULL-ASIDE-IN-MID-COAST; NOT FLOWN SINCE): on the orbit the ghost is turned along its
+#    CHANGED 2026-12-31 (todo HULL-ASIDE-IN-MID-COAST; FLOWN GREEN 2026-12-31_1502): on the orbit the ghost is turned along its
 #    path, and it is the centre of mass that must stay within 1 m of where it was, in every frame of all three parts.
 #
 # NOT COVERED: the hand-over of a watch between two recordings (ContinuationCoastTests), and the far watch's camera.
