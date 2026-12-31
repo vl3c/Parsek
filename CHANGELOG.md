@@ -40,6 +40,8 @@ Not released yet.
   the ship waits docked at each until the next is in place. (SEVERAL-MOON-STATIONS-DOCKED-WAIT)
 - **Loops and supply routes to two stations round one moon, or to one, the ground and another,**
   meet them all and leave every few days, not once a year. (TWO-STATIONS-OF-ONE-MOON)
+- **A loop from a station to the Mun or Minmus, back to it and on to a second one meets that one:**
+  before, it was up to 1,900 km away. (LOOP-BACK-AT-ITS-START-AND-ON)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **A watched looped ship stays in view when it leaves a station that was moved meanwhile:** the

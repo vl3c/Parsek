@@ -326,7 +326,10 @@ namespace Parsek
                 || !reading.HaveMeeting || !StationLadder.TryBuildOriginConstraint(reading, request.Extraction.UT0, out PhaseConstraint timing))
                 return;
             next = reading;
-            stations.Add(new StationEnd { Lock = reading, Timing = timing });
+            // A loop goes on from its first station also back to the one it left, which was read with the start. 1.0.6 took that
+            // one twice and had no count left for the station after it.
+            if (request.Settings.FollowsTimingOf106 || !stations.Exists(e => e.Lock.Meeting.UT == reading.Meeting.UT))
+                stations.Add(new StationEnd { Lock = reading, Timing = timing });
         }
 
         // The one station of the planet a flight from its moon and back docks with, and the ones round the moon it starts at

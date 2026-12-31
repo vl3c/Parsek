@@ -3024,13 +3024,23 @@ Not timed, or not good:
 - Two Mun stations and then straight to a Kerbin station, with no low orbit on the way, as a loop leave every 4 to 84 days: nothing can wait on the way home. The rules let that coast take up to 5% longer or shorter (`route-and-loop-rules.md` section 6, "Home from the moon"); not built for these flights. Size: M.
 - Two Mun stations, low orbit, and then a Kerbin station tilted by 10 degrees, both Mun stations again, or a Minmus station: still at the recorded places. Two Minmus stations, low orbit, home: every 29 to 234 days, one launch with 57 km at the edge.
 - Two Mun stations and then one round Minmus (519 km beside it), and a second station stretched by 5%: still at the recorded places.
-- From the ground of Duna to two Ike stations, and Kerbin station, moon orbit, second moon, home, as loops; a flight docked at the start to two Mun stations and back (1,971 km); two stations of a moon and then another planet.
+- From the ground of Duna to two Ike stations, and Kerbin station, moon orbit, second moon, home, as loops; two stations of a moon and then another planet.
 - One launch in nine from a Kerbin station to two Mun stations steps by 2.3 km at the undock: the coast aimed at the moon begins there.
 - A low orbit tilted by half a degree or more that lies within some 6 km of the station's own (374 km up, station at 380): where the ship would have to go on for half a lap no circle leads there, and the next time it may go on is 50 to 109 laps later. One launch of 20 then comes 205 days after the one before (1 of 720 random made-up flights).
 - A long stay in a low orbit with a burn into another plane in it (30 laps on each side): laps are left out on one side of the burn only, so a launch comes every 3 days instead of twice a day and the ship still flies the other 30. Before, laps were left out over the burn and the ship jumped by 2 to 8 km (`TourPlan.InOnePlane`).
 - For 0.00001 s at the end of such a wait in an orbit the clock is past the wait and still in the piece before it: a frame that falls into it draws the ship where the wait began (100 km back in one made-up flight). One launch in some 2,000 at 50 frames a second (`TourLaunch.InThePieceBefore`; not new).
 - 13.5 km as the ship leaves the second Mun station after weeks of waiting docked, with the stations pushed meanwhile (to a Kerbin station at 200 km by way of a low orbit at 195).
 - 13.5 km at the edge of the Mun's space as the ship leaves for a Kerbin station (`kerbin-two-mun-stations-kerbin-station`, `mun-station-mun-station-kerbin-station`), under the measure the rules allow.
+
+---
+
+## LOOP-BACK-AT-ITS-START-AND-ON: a loop that starts docked at a station, visits a moon, comes back to that station and goes on to a second one misses the second by up to 1,900 km [FOUND 2026-12-31 with made-up flights, no game; FIXED 2026-12-31 (1.0.7), lane FFL-193 owed; mission loops, medium]
+
+- What the player sees: undock from a Kerbin station, dock with one round the Mun or Minmus, come back to the first and go up to a second one round Kerbin, looped. At every launch the ship comes up to an empty place: the second station is 1,232 to 1,900 km away. The same flight as a supply route met it.
+- Cause: a loop goes on from its first station to the next stop, which here is the dock back at the start (a route is told the station it delivers to). That dock had been read with the start already and was added once more (`MissionLoopUnitBuilder.AddNextStation`), so the stops read were as many as the flight has and the last one was never looked for.
+- Fix: a dock that was read with the start is not added again; the further stops are then read as for a route (`AddFurtherStations`). The ship waits beside the orbit of the first station after its second visit until the other is in place ("Where a wait goes" of `route-and-loop-rules.md`): 1.5 hours to 3 hours in FFL-193.
+- Measured, loops, 20 launches each: every dock and undock in place; from the Mun every 4.0 days (before 3.8), from Minmus every 18.2, a second station tilted by 5 degrees every 4.8, one on a stretched orbit (0.02) every 5.3 and once after 28. A loop of 1.0.6 that is under way at the update finishes its flight as it began it (`TwoStationsOnTheWayTests.TheShipUnderWayAtTheUpdate_FinishesAsItStarted`).
+- Open: with a first station tilted by 5 degrees some launches still miss the second by 1,778 km, as loop and as route alike; and Mun station, Kerbin station, the same Mun station, a second Mun station is timed by nothing (1,590 km, and steps at the edge of the Mun's space).
 
 ---
 
