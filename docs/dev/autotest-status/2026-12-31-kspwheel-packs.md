@@ -17,14 +17,13 @@ PP-67 (Kerbal Foundries and the USI packs) flew again on the same build: **PASS*
 
 Six faults they showed are fixed in PR 4220 (folds beside control surfaces, PLANA's shuttle doors and vacuum nozzle, Retro
 Future's thruster blocks and nozzle petals, Critter Crawler's engine hatch). The sweeps press each fold and the shuttle doors as
-cases of their own since. All four lanes flew again on it, 2026-12-31, commit 51449b9f2e, attempt 1:
+cases of their own since. All four lanes flew again on it, 2026-12-31, commit 51449b9f2e, attempt 1, all **PASS** (cases pass /
+warn / fail / not measured, then the same for the first flight):
 
-| Test case | Run | Cases: pass / warn / fail / not measured | Before |
-| --- | --- | --- | --- |
-| PP-182 | **PASS** `2026-12-31_1823` | 121 / 0 / 4 / 11 | 116 / 0 / 2 / 9 of 127 |
-| PP-184 | **PASS** `2026-12-31_1829` | 167 / 7 / 6 / 12 | 155 / 9 / 16 / 12 |
-| PP-183 | **PASS** `2026-12-31_1849` | 84 / 4 / 0 / 15 | 79 / 3 / 0 / 13 of 95 |
-| PP-181 | **PASS** `2026-12-31_1900` | 497 / 0 / 1 / 52 | 495 / 0 / 3 / 52 |
+- PP-182 `2026-12-31_1823`: 121 / 0 / 4 / 11, before 116 / 0 / 2 / 9 (127 cases)
+- PP-184 `2026-12-31_1829`: 167 / 7 / 6 / 12, before 155 / 9 / 16 / 12
+- PP-183 `2026-12-31_1849`: 84 / 4 / 0 / 15, before 79 / 3 / 0 / 13 (95 cases)
+- PP-181 `2026-12-31_1900`: 497 / 0 / 1 / 52, before 495 / 0 / 3 / 52
 
 Of the new cases REKT's airbrake pressed while its fins are folded and its two winglets fail; both are limits in the todo entry.
 SXT's PP-59 (`modded-b9aero`) is still to fly on it.
