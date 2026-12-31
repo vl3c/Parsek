@@ -115,41 +115,59 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AStartReadsTheWholeFolderNow_AlsoInTheMiddleOfTheSteps()
+        public void AStartReadsTheWholeFolderNow_WhenNoWholeSizeIsKnown()
         {
             RewatchDiskFacts facts = OneThingAStep();
             facts.Step(Folder, 0f, 1);
-            facts.ReadWhole(Folder, 1f);
+            facts.ForStart(Folder, 1f);
             Assert.Equal(1234, facts.FolderBytes);
             Assert.Contains(logLines, l => l.Contains("in one go") && l.Contains("steps=1 "));
+        }
 
-            // The gate asks twice within a press: one read answers both.
+        // catches: a pressed Rewatch adding up the whole folder in one frame though the window's buttons did it seconds ago.
+        [Fact]
+        public void AStartGoesByTheSizeTheButtonsRead_WhileItIsYoungerThanAMinute()
+        {
+            clockMs = 0;
+            RewatchDiskFacts facts = OneThingAStep();
+            int frame = 0;
+            StepToTheEnd(facts, 0f, ref frame);
             Write("quicksave.sfs", 5000);
-            facts.ReadWhole(Folder, 1f + RewatchDiskFacts.RefreshSeconds - 0.1f);
+            // The next read has begun; it does not count as whole, and the start does not end it.
+            facts.Step(Folder, RewatchDiskFacts.RefreshSeconds, ++frame);
+            double before = clockMs;
+            facts.ForStart(Folder, RewatchDiskFacts.StartSeconds - 0.1f);
+            Assert.Equal(before, clockMs);
             Assert.Equal(1234, facts.FolderBytes);
-            facts.ReadWhole(Folder, 1f + RewatchDiskFacts.RefreshSeconds);
+            Assert.True(facts.FreeBytes > 0);
+            Assert.Contains(logLines, l => l.Contains("size known at the start: bytes=1234") && l.Contains("age=59.9s"));
+            Assert.DoesNotContain(logLines, l => l.Contains("in one go"));
+
+            facts.ForStart(Folder, RewatchDiskFacts.StartSeconds);
             Assert.Equal(6234, facts.FolderBytes);
+            Assert.Contains(logLines, l => l.Contains("in one go"));
         }
 
         [Fact]
         public void AnotherSaveStartsOver_AndAMissingOneIsEmpty()
         {
             RewatchDiskFacts facts = OneThingAStep();
-            facts.ReadWhole(Folder, 0f);
+            facts.ForStart(Folder, 0f);
             facts.Step("none", 0f, 1);
             Assert.Equal(0, facts.FolderBytes);
-            facts.ReadWhole("none", 0f);
+            facts.ForStart("none", 0f);
             Assert.Equal(0, facts.FolderBytes);
         }
 
+        // The press asks before its message is up, so it must not stand on the whole folder either.
         [Fact]
-        public void TheWindowsButtonsAskInSteps_AndAStartDoesNot()
+        public void TheButtonsAndThePressAskInSteps_AndOnlyTheStartMayReadAllAtOnce()
         {
             string code = SourceScanText.ReadCode(Path.GetFullPath(Path.Combine(
                 AppContext.BaseDirectory, "..", "..", "..", "..", "Parsek", "Controllers", "RewatchSession.cs")));
-            Assert.Contains("treeId => EvaluateEntryForTree(treeId, out Recording _, eachFrame: true), IsWatchingMission", code);
-            Assert.Contains("RewatchEntryVerdict verdict = EvaluateEntryForTree(treeId, out root);", code);
-            Assert.Contains("EntryVerdictForTesting(treeId) : EvaluateEntryForTree(treeId, out Recording _);", code);
+            Assert.Contains("treeId => EvaluateEntryForTree(treeId, out Recording _, isStart: false), IsWatchingMission", code);
+            Assert.Contains("EntryVerdictForTesting(treeId) : EvaluateEntryForTree(treeId, out Recording _, isStart: false);", code);
+            Assert.Contains("RewatchEntryVerdict verdict = EvaluateEntryForTree(treeId, out root, isStart: true);", code);
         }
     }
 }

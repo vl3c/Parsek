@@ -767,7 +767,7 @@ namespace Parsek.Tests
             Assert.False(PartStateSeeder.IsPromotionStateEvent(PartEventType.ConverterActivated));
         }
 
-        // The recording cannot say whether the player stopped it or a tank was full, so it is kept.
+        // Parsek did not see it stop by itself, or an older build wrote it: it counts as the player's.
         [Fact]
         public void AVisitInWhichARunningConverterStops_IsKept()
         {
@@ -785,6 +785,26 @@ namespace Parsek.Tests
             Assert.False(SwitchSegmentNoOpClassifier.IsNoOpResumeTail(stopped, 140.0, out reason));
             Assert.Equal("part-event:ConverterDeactivated", reason);
             Assert.True(SwitchSegmentNoOpClassifier.IsNoOpResumeTail(stopped, 160.0, out _));
+        }
+
+        // catches: a look at a base kept as a flight because the ore ran out under a drill, or an ISRU
+        // got too hot, while the player watched.
+        [Theory]
+        [InlineData(PartEventType.ConverterDeactivated, -1f)]
+        [InlineData(PartEventType.ConvertersChanged, -4f)]
+        [InlineData(PartEventType.ConverterActivated, -2f)]
+        public void AVisitInWhichAConverterSwitchedItself_IsNoFlight(PartEventType type, float value)
+        {
+            Recording visit = ConverterVisit(2,
+                Ev(100.0, PartEventType.ConverterActivated, value: 5f), Ev(150.0, type, value: value));
+            Assert.True(SwitchSegmentNoOpClassifier.IsNoOpSegment(visit, false, out string reason), reason);
+            Assert.Contains(logLines, l => l.Contains("[SwitchSegment]") && l.Contains(" converterSelfSwitches=1 "));
+            Assert.True(SwitchSegmentNoOpClassifier.IsNoOpResumeTail(visit, 140.0, out reason), reason);
+
+            // The player's own switch after it still counts.
+            visit.PartEvents.Add(Ev(160.0, PartEventType.ConverterActivated, value: 1f));
+            Assert.False(SwitchSegmentNoOpClassifier.IsNoOpSegment(visit, false, out reason));
+            Assert.Equal("part-event:ConverterActivated", reason);
         }
 
         // The events are per part, so while one converter of an ISRU runs, starting or stopping
@@ -936,6 +956,23 @@ namespace Parsek.Tests
                 PartNode(Pid, ModuleNode("ModuleJettison", key, value)), out bool shroud, out bool fairing);
             Assert.Equal(expected, shroud);
             Assert.False(fairing);
+        }
+
+        // Stock's OnStart writes shroudHideOverride into isJettisoned, so an engine with a cover for each of two
+        // sizes, one left off (MOLE's Corvette), carries both flags on a cover nobody threw.
+        [Theory]
+        [InlineData("False", "True", "True", false)]
+        [InlineData("True", "True", "True", true)]
+        [InlineData("False", "True", "False", true)]
+        [InlineData("False", "False", "True", false)]
+        public void ReadSnapshotShroud_ACoverLeftOffBesideAnother(string first, string second, string secondLeftOff, bool expected)
+        {
+            ConfigNode part = PartNode(Pid,
+                ModuleNode("ModuleJettison", "isJettisoned", first, "shroudHideOverride", "False"),
+                ModuleNode("ModuleJettison", "isJettisoned", second, "shroudHideOverride", secondLeftOff));
+            PartStateSeeder.ReadSnapshotShroudAndFairing(part, out bool shroud, out _);
+            Assert.Equal(expected, shroud);
+            Assert.Equal(expected, GhostVisualBuilder.IsJettisonedInSnapshot(part));
         }
 
         [Theory]

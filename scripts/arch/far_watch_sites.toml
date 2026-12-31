@@ -161,6 +161,7 @@ members = [
 "Parsek.UncountedPartsWarning::Read(Vessel)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "multiplayer R1-22: the warning that a flight will not score reads the vessel the player flies, and nothing while a camera drone exists" }
 
 [sites.IsGhostMapVessel]
+"Parsek.GhostHullMarkerPass::PutRival(uint32,Parsek.GhostPlaybackState)" = { count = 1, codes = ["DRONE-NA"], audit = "todo TARGET-MARKER-BESIDE-THE-HULL: the target marker of a rival's ghost is put on its map vessel, named by the rivals' own list; the drone is in no such list" }
 "Parsek.GhostMapPresence::IsGhostMapVessel(uint32)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Ghost/GhostMapPresence.cs:733, 735: the forwarder to the service; the guard set moved to its owning service (GhostMapVessels, multiplayer P3-02 to P3-04)" }
 "Parsek.GhostMapPresence::RefillVesselIdTableCore()" = { count = 1, codes = ["DRONE-NA"], audit = "todo TS-GHOST-MISSING-FROM-ID-TABLE: puts ghost map vessels back into the id table in the Tracking Station, where no drone exists" }
 "Parsek.WatchModeController::DescribeScreenMarker(UnityEngine.UI.Graphic,UnityEngine.Canvas,float32,float32,float32,float32)" = { count = 1, codes = ["DRONE-NA"], audit = "todo REWATCH-MARKER-OVER-KERBAL: the same log line says whether the labelled vessel is a ghost map vessel; the drone is named by its own vessel name" }
@@ -367,13 +368,14 @@ members = [
 "Parsek.ParsekFlightRivalLane::TickPlaques(float64)" = { count = 1, codes = ["CAMERA-OK"], audit = "multiplayer R3W-24: a rival's flag is drawn within 2.5 km of the active vessel, which is the drone during a far watch" }
 "Parsek.ParsekFlightRivalLane::Tick(float64)" = { count = 2, codes = ["CAMERA-OK"], audit = "multiplayer R3W-09: the rival engine's frame places the viewer where the own engine's frame does (UpdateTimelinePlaybackViaEngine), at the active vessel, which is the drone during a far watch" }
 "Parsek.ParsekFlightPostSwitchAutoRecord::HandleDeferredAutoRecordEva()" = { count = 4, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightPostSwitchAutoRecord.cs:1649,1654,1657" }
+"Parsek.ParsekFlightPostSwitchAutoRecord::ReadActiveVesselPid()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "todo SHIPS-LOST-UNPROVEN-SHAPES: compared with the watched ship's pid, which the drone never has, so while the drone is active a dock starts no recording, as every other first change" }
 "Parsek.ParsekFlightSpawnHost::CleanupOrphanedSpawnedVessels(System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSpawnHost.cs:319" }
 "Parsek.ParsekFlightSpawnHost::DetermineRecordingBlockReason()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSpawnHost.cs:686" }
 "Parsek.ParsekFlightSpawnHost::EvaluateLeavesMoveGateForScan(Parsek.Recording,float64,float64)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1396" }
-"Parsek.ParsekFlightSpawnHost::EvaluateReadyMoveGateForScan(Parsek.Recording,float64)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1406" }
+"Parsek.ParsekFlightSpawnHost::EvaluateReadyMoveGateForScan(Parsek.Recording,Parsek.PlacementReferencePath,float64)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1406" }
 "Parsek.ParsekFlightSpawnHost::UpdateProximityCheck()" = { count = 3, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:772,774,775" }
 "Parsek.ParsekFlightSpawnHost::WarpToDeparture(int32,float64)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1161" }
-"Parsek.ParsekFlightSpawnHost::WarpToRecordingEnd(int32)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1020" }
+"Parsek.ParsekFlightSpawnHost::WarpToRecordingEnd(int32,string)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1020" }
 "Parsek.ParsekFlightSplitBrancher::CreateSplitBranchFromBackgroundParent(string,uint32,Vessel,Vessel,float64,string,uint32,string)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSplitBrancher.cs:665,669" }
 "Parsek.ParsekFlightSplitBrancher::HandleTreeBoardMerge()" = { count = 4, codes = ["UNREACHABLE"], audit = "A ParsekFlightSplitBrancher.cs:3492,3493,3506,3515" }
 "Parsek.ParsekFlightSplitBrancher::TryPromoteEvaRecordingForBoardMerge(Vessel)" = { count = 2, codes = ["UNREACHABLE"], audit = "A ParsekFlightSplitBrancher.cs:2374,2375" }
@@ -429,6 +431,7 @@ guards = [
 "Parsek.ParsekFlight::OnVesselWasModified(Vessel)" = { events = ["onVesselWasModified"], status = "guard" }
 "Parsek.ParsekFlight::OnVesselWillDestroy(Vessel)" = { events = ["onVesselWillDestroy"], status = "exempt", reason = "real branch H8b: the drone's own destroy goes to OnDroneLost" }
 "Parsek.ParsekFlight::OnVesselsUndocking(Vessel,Vessel)" = { events = ["onVesselsUndocking"], status = "exempt", reason = "the drone has no docking port and never docks (audit C, adjacent subscribers)" }
+"Parsek.BackgroundRecorder::OnBackgroundVesselsUndocking(Vessel,Vessel)" = { events = ["onVesselsUndocking"], status = "exempt", reason = "the drone has no docking port and is no member of a recording's background map, the only vessels noted" }
 "Parsek.ParsekScenario::OnVesselRecovered(ProtoVessel,bool)" = { events = ["onVesselRecovered"], status = "guard" }
 "Parsek.ParsekScenario::OnVesselRecoveryProcessing(ProtoVessel,KSP.UI.Screens.MissionRecoveryDialog,float32)" = { events = ["onVesselRecoveryProcessing"], status = "guard" }
 "Parsek.ParsekScenario::OnVesselRecoveryProcessingComplete(ProtoVessel,KSP.UI.Screens.MissionRecoveryDialog,float32)" = { events = ["onVesselRecoveryProcessingComplete"], status = "guard" }

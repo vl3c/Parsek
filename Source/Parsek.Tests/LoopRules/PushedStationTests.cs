@@ -148,6 +148,12 @@ namespace Parsek.Tests.LoopRules
         // In its last minutes before a dock, and soon after a launch that its pushed station moves by hours.
         [InlineData("kerbin-ground-station", true, 0.9)]
         [InlineData("minmus-base-duna-station", true, 220.0)]
+        [InlineData("docked-kerbin-station-mun-station-same-station-and-another", false, 0.3)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", false, 0.3)]
+        [InlineData("docked-kerbin-station-mun-station-same-station-and-another", false, 0.75)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", false, 0.75)]
+        [InlineData("docked-kerbin-station-mun-station-same-station-and-another", true, 0.95)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", true, 0.95)]
         public void AShipOnItsWay_FliesOnWhenItsStationsArePushed(string name, bool route, double part)
         {
             LoopFlight f = ForgedFlights.Play(world, name, route);
@@ -178,6 +184,16 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-two-mun-stations", false, 0.3)]
         [InlineData("kerbin-two-mun-stations", true, 0.8)]
         [InlineData("kerbin-minmus-ground-station", true, 0.6)]
+        // In the low orbit on its way home, where it waits for the last station.
+        [InlineData("kerbin-two-mun-stations-low-orbit-kerbin-station", true, 0.8)]
+        [InlineData("docked-kerbin-station-mun-station-same-station-and-another", false, 0.3)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", false, 0.3)]
+        [InlineData("docked-kerbin-station-mun-station-same-station-and-another", false, 0.75)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", false, 0.75)]
+        [InlineData("docked-kerbin-station-mun-station-same-station-and-another", true, 0.6)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", true, 0.6)]
+        [InlineData("docked-kerbin-station-mun-station-same-station-and-another", true, 0.82)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", true, 0.82)]
         public void AShipOnItsWay_DoesNotJumpUpToTheEndOfItsRun(string name, bool route, double part)
         {
             LoopFlight f = ForgedFlights.Play(world, name, route);
@@ -278,9 +294,21 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-two-stations-duna-station", true)]
         // Past a dock with a station that had left its place: the ship is beside where that was.
         [InlineData("kerbin-two-mun-stations-kerbin-station", false)]
+        [InlineData("kerbin-two-mun-stations-low-orbit-kerbin-station", false)]
+        [InlineData("kerbin-two-mun-stations-low-orbit-kerbin-station", true)]
+        // Pushed, that last station goes round so nearly as the ship does in its low orbit that no ship would wait there for it.
+        [InlineData(HomeBesideAStation, false)]
+        [InlineData(HomeBesideAStation, true)]
+        [InlineData("docked-kerbin-station-mun-station-same-station-and-another", false)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", false)]
+        [InlineData("docked-kerbin-station-mun-station-same-station-and-another", true)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", true)]
         public void ASaveOnTheWay_KeepsTheShipAndTheNextLaunches(string name, bool route)
         {
-            LoopFlight f = ForgedFlights.Play(world, name, route);
+            LoopFlight f = name == HomeBesideAStation
+                ? ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit("Kerbin", 100e3),
+                    Stop.Station("M", "Mun", 30e3), Stop.Station("O", "Mun", 60e3), Stop.Orbit("Kerbin", 195e3, 1.5), Stop.Station("K", "Kerbin", 200e3)), route)
+                : ForgedFlights.Play(world, name, route);
             double pushed = OnItsWay(f, 0.35, out double takes);
             PushAll(pushed, 5.0);
             Build(f, pushed + 1.0);
@@ -297,6 +325,71 @@ namespace Parsek.Tests.LoopRules
             AssertSamePlace(was, ShipsDrawn(after, saved), 1.0);
             foreach ((LaunchTable.Launch kept, LaunchTable.Launch found) in due.Zip(LaunchTable.First(after.Unit, 3, saved), (a, b) => (a, b)))
                 Assert.InRange(Math.Abs(found.UT - kept.UT), 0.0, 1.0);
+        }
+
+        private const string HomeBesideAStation = "two Mun stations, then laps beside a Kerbin station";
+
+        // catches: a ship docked for days, until whole laps of its station bring the second one round, whose laps are counted again by the
+        // lap the station has since a push of that one alone: its wait is then flown on another orbit, up to thousands of km away.
+        [Theory]
+        [InlineData(150e3, 300e3, 5.0, false, false)]
+        [InlineData(150e3, 300e3, 5.0, true, false)]
+        [InlineData(150e3, 300e3, 5.0, false, true)]
+        [InlineData(1000e3, 100e3, 5.0, true, false)]
+        [InlineData(200e3, 350e3, 1.0, false, false)]
+        public void AShipDockedForWholeLaps_StaysWhereItIsWhenThatStationAloneIsPushed(double firstMeters, double secondMeters, double push, bool route, bool startsDocked)
+        {
+            var stops = new List<Stop> { Stop.Station("M", "Mun", 50e3), Stop.Station("A", "Kerbin", firstMeters, 5.0), Stop.Station("B", "Kerbin", secondMeters, 5.0) };
+            if (startsDocked)
+                stops.Insert(0, Stop.Station("A", "Kerbin", firstMeters, 5.0));
+            LoopFlight f = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, stops.ToArray()), route);
+            Assert.True(f.Refusal == null, f.Refusal);
+            uint pid = world.StationPids.Single(p => Math.Abs(world.StationOrbit(p).semiMajorAxis - 600e3 - firstMeters) < 1e3 && world.StationOrbit(p).bodyName == "Kerbin");
+            double now = double.NaN, endUT = double.NaN, waits = 0.0;
+            foreach (LaunchTable.Launch launch in LaunchTable.First(f.Unit, 12).Skip(1).TakeWhile(_ => waits < 71.0 * LapOf(pid)))
+            {
+                Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(f.Unit, launch.UT + 1.0, out double leftUT, out endUT));
+                waits = LongestWait(f, leftUT, endUT, out now);
+            }
+            Assert.True(waits > 71.0 * LapOf(pid), "the longest wait is one of " + waits / LapOf(pid) + " laps");
+            LookAt(f, now);
+            Dictionary<int, Vector3d> was = ShipsDrawn(f, now);
+            world.BurnStation(pid, now, push, 0.0, 0.0);
+            Build(f, now);
+            AssertSamePlace(was, ShipsDrawn(f, now), 5.0);
+
+            double saved = world.ClockUT = now + 1000.0;
+            Build(f, saved);
+            was = ShipsDrawn(f, saved);
+            LoopFlight after = f.Reload(saved, routeTicked: true);
+            Assert.True(after.Refusal == null, after.Refusal);
+            AssertSamePlace(was, ShipsDrawn(after, saved), 1.0);
+            Build(after, saved + 1.0);
+            var jumps = new ShipJumps(after, saved + 1.0, endUT - 2.0);
+            output.WriteLine(jumps.Where);
+            Assert.True(jumps.Meters < 100.0, jumps.Where);
+        }
+
+        private double LapOf(uint pid)
+        {
+            OrbitSegment o = world.StationOrbit(pid);
+            return 2.0 * Math.PI * Math.Sqrt(Math.Pow(o.semiMajorAxis, 3.0) / world[o.bodyName].gravParameter);
+        }
+
+        // The longest time a run's recorded clock stands still, and the middle of it.
+        private static double LongestWait(LoopFlight f, double fromUT, double untilUT, out double middle)
+        {
+            double Recorded(double ut) => GhostPlaybackLogic.TryComputeUnitLoopUT(f.Unit, ut, out double at, out _) ? at : double.NaN;
+            double step = (untilUT - fromUT) / 2000.0, longest = 0.0;
+            middle = double.NaN;
+            for (double ut = fromUT + step, since = ut; ut < untilUT; ut += step)
+            {
+                if (!(Math.Abs(Recorded(ut) - Recorded(since)) < 1e-3))
+                    since = ut;
+                else if (ut - since > longest)
+                    (longest, middle) = (ut - since, 0.5 * (since + ut));
+            }
+            return longest;
         }
 
         // catches: launches that are kept over one save and lost over the next, or counted from the last push alone.
@@ -689,14 +782,112 @@ namespace Parsek.Tests.LoopRules
             Dictionary<uint, OrbitSegment> was = world.StationPids.Where(p => !world.StationOnSurface(p)).ToDictionary(p => p, p => world.StationOrbit(p));
             PushAll(now, 5.0);
             Build(f, now);
-            Assert.NotNull(f.Unit.At(now).StationsAsRecorded);
+            // Its own ship is on the list too, all the time.
+            bool AStationIsAsRecorded() => f.Unit.At(now).StationsAsRecorded?.Any(was.ContainsKey) == true;
+            Assert.True(AStationIsAsRecorded());
             now += 60.0;
             foreach (KeyValuePair<uint, OrbitSegment> station in was)
                 world.AddStation(station.Key, null, "back", station.Value);
             LookAt(f, now);
-            Assert.Null(f.Unit.At(now).StationsAsRecorded);
+            Assert.False(AStationIsAsRecorded());
             var jumps = new ShipJumps(f, now, endUT - 2.0);
             Assert.True(jumps.Meters < 100.0, jumps.Where);
+        }
+
+        // catches: a watch that ends by itself where a ship leaves the replay of a station it docked with before, when that was still
+        // in its place: its rows after the second dock were placed by the real one, now far away, and hidden as its double.
+        [Theory]
+        [InlineData("kerbin-ground-two-stations-back")]
+        [InlineData("kerbin-station-mun-ground-same-station")]
+        public void AStationPushedBetweenTwoDocks_IsTheRealOneAtTheFirstAlone(string name)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            LoopStationApproachPlan first = f.Unit.StationApproach, again = first.Next;
+            while (again.StationPid != first.StationPid)
+                again = again.Next;
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(f.Unit, LaunchTable.First(f.Unit, 2)[1].UT + 1.0, out double leftUT, out double endUT));
+            double UT(double recordedUT)
+            {
+                GhostPlaybackLogic.LoopUnit flying = f.Unit.At(leftUT + 1.0);
+                Assert.True(flying.Launches.TryGetActive(leftUT + 1.0, out long launch) & flying.Launches.TryGetEventUT(launch, recordedUT, out double at));
+                return at;
+            }
+            double now = LookAt(f, 0.5 * (UT(first.DockedHoldEndUT) + UT(first.Next.DockUT)));
+            PushAll(now, 5.0);
+            Build(f, now);
+
+            bool AsRecorded(double ut)
+            {
+                GhostPlaybackLogic.LoopUnit unit = f.Unit;
+                var set = new GhostPlaybackLogic.LoopUnitSet(
+                    new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit }, unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
+                uint[] pids = set.StationsAsRecordedFor(f.Committed[again.CarrierIndex].RecordingId, f.Committed, ut);
+                return pids != null && pids.Contains(first.StationPid);
+            }
+            Assert.False(AsRecorded(now), "leaving the real one");
+            Assert.True(AsRecorded(UT(again.DockUT) + 1.0), "docked with its replay");
+            Assert.True(AsRecorded(UT(again.DockedHoldEndUT) + 5.0), "leaving its replay");
+
+            // The rows of the station: those of the first dock hide for the real one, those of the second are drawn.
+            bool Drawn(double recordedUT)
+            {
+                double ut = UT(recordedUT);
+                world.ClockUT = ut;
+                return Enumerable.Range(0, f.Committed.Count).Any(i => again.CarrierIndex != i
+                    && f.Committed[i].VesselPersistentId == first.StationPid
+                    && f.Committed[i].StartUT <= recordedUT && recordedUT < f.Unit.MemberEndUT(i, f.Committed[i].EndUT)
+                    && !GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
+                        f.Unit.At(ut), i, ut, recordedUT, GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting));
+            }
+            Assert.False(Drawn(first.DockedHoldEndUT - 5.0), "docked with the real one");
+            Assert.False(Drawn(first.DockedHoldEndUT + 5.0), "the real one it has left");
+            Assert.True(Drawn(again.DockUT + 1.0), "the replay it is docked with");
+            Assert.True(Drawn(again.DockedHoldEndUT + 5.0), "the replay it leaves");
+        }
+
+        // catches: a ship at the real station that is drawn beside the recorded one, because the ship that left before it docked with
+        // its replay the second time and is still on its trip: every ship was given the answer of the first.
+        [Fact]
+        public void AStationPushedBetweenTwoDocksOfOneShip_IsTheRealOneForTheNextShip()
+        {
+            LoopFlight f = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, new[]
+            {
+                Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Station("D", "Duna", 100e3), Stop.Station("E", "Duna", 200e3), Stop.Again("D"),
+                Stop.Ground("Duna", waitSeconds: 2e7), Stop.Ground("Kerbin"),
+            }), false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            LoopStationApproachPlan first = f.Unit.StationApproach, again = first.Next;
+            while (again.StationPid != first.StationPid)
+                again = again.Next;
+            double leaves = LaunchTable.First(f.Unit, 2)[1].UT + 10.0;
+            Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(f.Unit, leaves, first.DockedHoldEndUT, out double from)
+                & GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(f.Unit, leaves, again.SectionStartUT - 10.0, out double to));
+            double now = LookAt(f, 0.5 * (from + to));
+            PushAll(now, 4.9);
+
+            GhostPlaybackLogic.LoopUnitSet BuiltAt(double ut)
+            {
+                world.ClockUT = f.NowUT = world.BuildUT = ut;
+                return MissionLoopUnitBuilder.Build(new List<Mission> { f.Mission }, f.Trees, f.Committed, 30.0, world.Bodies);
+            }
+            bool AsRecorded(GhostPlaybackLogic.LoopUnitSet units, int owner, double ut)
+                => ParsekFlight.StationsAsRecordedFor(units, PlaybackRows.All[units.UnitsByOwner[owner].MemberIndices.Last()].RecordingId, ut)
+                    ?.Contains(first.StationPid) == true;
+
+            GhostPlaybackLogic.LoopUnitSet set = BuiltAt(now);
+            int next = 0;
+            foreach (int owner in set.UnitsByOwner.Keys.Where(o => o != f.Unit.OwnerIndex).ToList())
+                foreach (double undock in new[] { first.DockedHoldEndUT, again.DockedHoldEndUT })
+                    for (double look = now; look < now + 4e7; look += 1e6)
+                        if (GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(set.UnitsByOwner[owner].At(look), look, undock + 5.0, out double at) && at > to
+                            && AsRecorded(BuiltAt(at), f.Unit.OwnerIndex, at))
+                        {
+                            Assert.False(AsRecorded(BuiltAt(at), owner, at), "ship " + owner + " at " + at.ToString("F0"));
+                            next++;
+                            break;
+                        }
+            Assert.True(next >= 2, "no other ship at the station while the first is still on its trip");
         }
 
         // catches: a watched ship that is lost at its second undock from the replay of one station: the rows after that dock are
@@ -760,6 +951,11 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-station-minmus-station-ground-and-back", false)]
         [InlineData("kerbin-station-mun-station-low-orbit-same-station", true)]
         [InlineData("kerbin-station-duna-ground-kerbin-second-station", false)]
+        // Its second undock from the pushed station it started at.
+        [InlineData("docked-kerbin-station-mun-station-same-station-and-another", false)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", false)]
+        [InlineData("docked-kerbin-station-mun-station-same-station-and-another", true)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", true)]
         public void APushOf5MetersPerSecond_StopsNothingAndIsFollowed(string name, bool route)
         {
             AssertFollowed(Pushed(name, route, 5.0, across: false), name, route);

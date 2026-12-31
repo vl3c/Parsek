@@ -16,7 +16,7 @@ namespace Parsek.Tests.LoopRules
         // The save folder of a forged flight, which has none of its own; null for a committed one.
         private string forgedSave;
 
-        /// <summary>The routes that are told, of the 166 that the committed and the forged flights offer.</summary>
+        /// <summary>The routes that are told, of those that the committed and the forged flights offer.</summary>
         public static readonly string[] ToldRoutes =
         {
             "bdock-relative-recorded", "depot-route-recorded", "minmus-station-recorded", "miner-launch-recorded", "rover-route-recorded",
@@ -58,6 +58,9 @@ namespace Parsek.Tests.LoopRules
             "gilly-base-three-laps-kerbin-station", "minmus-base-duna-station", "minmus-base-part-lap-eve-station", "minmus-base-one-lap-bop-station",
             "minmus-base-three-laps-duna-station", "mun-base-duna-station", "duna-base-kerbin-station", "mun-base-station-duna-station", "rover-relay-c-recorded",
             "rover-relay-recorded",
+            "kerbin-two-mun-stations-low-orbit-kerbin", "kerbin-two-mun-stations-low-orbit-kerbin-station",
+            "docked-kerbin-station-mun-station-same-station-and-another",
+            "docked-tilted-kerbin-station-mun-station-same-station-and-another",
             // Docked for longer than a lap, up to months.
             "mun-minmus-stations-and-home", "kerbin-duna-station-ike-station", "kerbin-ground-laythe-tylo-stations", "mun-station-kerbin-station-duna-station",
             // Faster or slower on its way at every launch, to meet its station.
@@ -148,6 +151,10 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-two-mun-stations-kerbin-station", 3)]
         [InlineData("mun-station-mun-station-kerbin-station", 3)]
         [InlineData("kerbin-two-mun-stations-tilted", 3)]
+        [InlineData("kerbin-two-mun-stations-low-orbit-kerbin", 3)]
+        [InlineData("kerbin-two-mun-stations-low-orbit-kerbin-station", 3)]
+        [InlineData("docked-kerbin-station-mun-station-same-station-and-another", 12)]
+        [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", 12)]
         [InlineData("mun-orbit-landing", 0)]
         public void AFriendSeesTheShipsOfAMadeUpLoop_WhereItsOwnerDoes(string name, int launches)
             => InASave(name, () =>
@@ -157,6 +164,7 @@ namespace Parsek.Tests.LoopRules
                 Assert.Equal(launches, rows.Sum(r => r.Launches.Count));
                 Assert.True(drawn.Places >= 40, "only " + drawn.Places + " places compared");
                 Assert.True(drawn.Worst <= Within(name), drawn.Worst + " m: " + drawn.Where);
+                Assert.True(drawn.WorstHull <= HullWithin, drawn.WorstHull + " m between the hulls: " + drawn.WhereHull);
                 Assert.True(drawn.WorstOnMap <= WithinOnMap(name), drawn.WorstOnMap + " m on the map: " + drawn.WhereOnMap);
                 Assert.True(drawn.WorstHanging < 1000.0, drawn.WorstHanging + " m where it hangs in space");
                 Assert.DoesNotContain(log, l => l.Contains("launch left out") || l.Contains("loop not shared"));
@@ -225,6 +233,7 @@ namespace Parsek.Tests.LoopRules
                 Assert.All(rows, r => Assert.True(r.IsListed));
                 Assert.True(drawn.Places >= rows.Sum(r => Math.Min(DrawnLaunches, r.Launches.Count)) * DrawnDates / 2, "only " + drawn.Places + " places compared");
                 Assert.True(drawn.Worst <= Within(name), drawn.Worst + " m: " + drawn.Where);
+                Assert.True(drawn.WorstHull <= HullWithin, drawn.WorstHull + " m between the hulls: " + drawn.WhereHull);
                 Assert.True(drawn.WorstOnMap <= WithinOnMap(name), drawn.WorstOnMap + " m on the map: " + drawn.WhereOnMap);
                 Assert.True(drawn.WorstFading < 500.0, drawn.WorstFading + " m while an offset fades out");
                 // This one hangs in space for 30 days while Kerbin turns under it: with 7,200 samples the ground turns 6 degrees between two, and the

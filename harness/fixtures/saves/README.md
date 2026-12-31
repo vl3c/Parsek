@@ -1002,10 +1002,15 @@ clone of `rover-route-recorded`'s 16-part `rover fuel 0` parked 120 m due north 
 (lat 0.0410754), LANDED, with `skipGroundPositioning = False` so KSP settles it on the terrain
 at load, re-derived identities from the seed `miner-rover-watched/watcher/v1`, and `lct` /
 `lastUT` / ORBIT `EPH` 30. The miner (index 0, active) is byte-identical to the base's. The
-neighbour is the FLIGHT host after a rewind: close enough to draw the miner's ghost, press Real
-Spawn Control (its row needs the active vessel within 250 m) and switch to the spawned miner
-while it is loaded. Built and drift-gated by `harness/tools/build_miner_rover_watched.py`
+neighbour is the FLIGHT host after a rewind: close enough to draw the miner's ghost and to load a real miner. Built and drift-gated by `harness/tools/build_miner_rover_watched.py`
 (`--check`) and `harness/lib/test_miner_rover_watched.py`.
+
+## miner-rover-near (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from miner-rover-watched)
+
+`miner-rover-watched` with the watcher 80 m north of the miner (lat 0.0372556), inside the 100 m a
+Real Spawn Control Warp needs. Host of MINE-7, MINE-8, MINE-9, MINE-13 and PP-155, which warp to the
+real miner. Built and drift-gated by `harness/tools/build_miner_rover_near.py` (`--check`) and
+`harness/lib/test_miner_rover_near.py`.
 
 ## miner-rover-full (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from miner-rover-landed)
 

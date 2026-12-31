@@ -845,6 +845,11 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   `RACE-63` is made to show it in the game (made-up flight of `FFL-187`, 327 m); green in KSP (run 2026-12-31_0601).
 - *A ship that waits at each stop round one moon* (main's PR 4197, 2026-12-31): nothing new is told, a launch is looked at through the own game's drawing code whatever planned it. `LaunchListTests` holds the eight new made-up flights to
   the owner's view, as loops and as routes, five of them also with their stations pushed while the ship is docked or on its way.
+- *A ship's hull on its orbit, and a station docked with twice* (main's PRs 4203, 4206, 4214 and 4215, 2026-12-31): a rival's coasting ship is turned about its centre of mass like the owner's. That place is read from the shared points alone
+  (`OrbitPointJoin.TryMassCentre`), so nothing new is told; `LaunchListTests` holds it to the recording's own on every flown flight and route (2.4 cm apart at most). 
+  On an orbit aimed anew the owner's game keeps the root part on the orbit (main's todo HULL-ASIDE-IN-MID-COAST), a rival's the centre of mass: a ship's length apart at most, on a coast no player can compare side by side.
+  The target marker of a rival's ship sits on its hull (`GhostHullMarkerPass.PutRival`).
+  A launch asks of each stop by itself if the station is where the recording left it (`StationsAsRecordedAt`), as the drawing does. Main's four new flights, and loops back at the station they started from with that station pushed, are held to the owner's view.
 - *Several ships under way when a station is pushed* (main's PR 4194, 2026-12-31): each keeps the waits it left with, and a hard push may add a ship. A rival sees every ship of the flights to two and three
   stations round Jool's moons where its owner does; right after an undock up to 3.2 m beside it, because the owner's ship is drawn on the straight line between samples 2 s apart and the rival's on the orbit.
 - *A ship that leaves a pushed station after a long stay* (main's PR 4190, 2026-12-31): the station may stand anywhere on its orbit by then, and the own ship slides back to its own path the way round it began, or circles beside it first.

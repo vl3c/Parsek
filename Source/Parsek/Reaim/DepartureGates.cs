@@ -31,19 +31,10 @@ namespace Parsek.Reaim
         // a NaN fold).
         internal static double MinExitRatio(in BallisticExtrapolator.TwoBodyOrbit first,
             in BallisticExtrapolator.TwoBodyOrbit second, double foldUT, double departureUT, double tofSeconds,
-            Func<double, Vector3d> launchPositionAtUT, double exitRadius)
+            Func<double, Vector3d> launchPositionAtUT, double exitRadius, double mu, Vector3d launchPos, Vector3d launchVel)
         {
-            double minRatio = double.PositiveInfinity;
-            if (launchPositionAtUT == null)
-                return minRatio;
-            double span = OutsideRadiusSampleFraction * tofSeconds;
-            for (int k = 1; k <= OutsideRadiusSamples; k++)
-            {
-                double t = departureUT + span * k / OutsideRadiusSamples;
-                minRatio = Math.Min(minRatio,
-                    ((t >= foldUT ? second : first).GetPositionAtUT(t).xzy - launchPositionAtUT(t)).magnitude / exitRadius);
-            }
-            return minRatio;
+            return ClosestSample.MinRatio(first, second, foldUT, launchPositionAtUT, mu, launchPos, launchVel,
+                departureUT, OutsideRadiusSampleFraction * tofSeconds, 1, OutsideRadiusSamples, exitRadius);
         }
     }
 }

@@ -264,7 +264,7 @@ namespace Parsek.Reaim
             if (!(outbound > 0.0) || (i.ExitFixed && !(r.ResidualDeg <= MaxFixedExitCornerDegrees)))
                 return Decline(r, ReasonNotOutbound, "residual=" + r.ResidualDeg.ToString("F1", CultureInfo.InvariantCulture));
             double minRatio = DepartureGates.MinExitRatio(conic, conic, double.NaN, i.DepartureUT, i.TofSeconds,
-                i.LaunchPositionAtUT, exitRadius);
+                i.LaunchPositionAtUT, exitRadius, i.Mu, i.LaunchPos, i.LaunchVel);
             r.MinExitRadiusRatio = minRatio;
             if (minRatio < 1.0 - DepartureGates.OutsideRadiusMargin)
                 return Decline(r, ReasonInsideExitRadius, "minRatio=" + minRatio.ToString("F4", CultureInfo.InvariantCulture));
@@ -284,7 +284,7 @@ namespace Parsek.Reaim
             {
                 string refusal = OrbitArrivalTurn.EntryRefusal(new OrbitArrivalTurn.ShellInputs
                 {
-                    EntryPos = i.EntryPos, ArrivalAxis = i.ArrivalAxis, TargetVel = i.TargetVel, DepartureUT = i.DepartureUT,
+                    EntryPos = i.EntryPos, ArrivalAxis = i.ArrivalAxis, Mu = i.Mu, TargetPos = i.TargetPos, TargetVel = i.TargetVel, DepartureUT = i.DepartureUT,
                     TofSeconds = i.TofSeconds, TargetPositionAtUT = i.TargetPositionAtUT,
                 }, r.ArrivePsiDeg, v2, conic);
                 if (refusal != null)

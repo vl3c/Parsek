@@ -612,9 +612,8 @@ namespace Parsek
 
         /// <summary>
         /// Pure: the shroud and fairing state a snapshot PART node persists, read the way the
-        /// ghost builder reads them: any ModuleJettison with isJettisoned or stock's
-        /// shroudHideOverride (which OnStart folds into it), and a ModuleProceduralFairing whose
-        /// fsm is st_flight_deployed.
+        /// ghost builder reads them: <see cref="ShroudGoneInSnapshot"/>, and a
+        /// ModuleProceduralFairing whose fsm is st_flight_deployed.
         /// </summary>
         internal static void ReadSnapshotShroudAndFairing(
             ConfigNode partNode, out bool shroudJettisoned, out bool fairingDeployed)
@@ -626,14 +625,31 @@ namespace Parsek
             for (int i = 0; i < modules.Length; i++)
             {
                 if (modules[i] == null) continue;
-                string name = modules[i].GetValue("name");
-                if (name == "ModuleJettison")
-                    shroudJettisoned |= IsTrue(modules[i].GetValue("isJettisoned"))
-                        || IsTrue(modules[i].GetValue("shroudHideOverride"));
-                else if (name == "ModuleProceduralFairing")
+                if (modules[i].GetValue("name") == "ModuleProceduralFairing")
                     fairingDeployed |= modules[i].GetValue("fsm") == "st_flight_deployed";
             }
-            shroudJettisoned |= ReadSavedModPartState(partNode, ModPartStateFamily.Shroud, false) == ModPartStateRead.On;
+            shroudJettisoned = ShroudGoneInSnapshot(partNode);
+        }
+
+        /// <summary>
+        /// Pure: whether a snapshot PART has lost its cover: a ModuleJettison with isJettisoned, or
+        /// one left off (shroudHideOverride, which stock's OnStart folds into isJettisoned) on a
+        /// part with no other cover (<see cref="PartStatePoller.HiddenCoverIsThrown"/>).
+        /// </summary>
+        internal static bool ShroudGoneInSnapshot(ConfigNode partNode)
+        {
+            ConfigNode[] modules = partNode?.GetNodes("MODULE");
+            if (modules == null) return false;
+            int leftOff = 0, intact = 0;
+            for (int i = 0; i < modules.Length; i++)
+            {
+                if (modules[i]?.GetValue("name") != "ModuleJettison") continue;
+                if (IsTrue(modules[i].GetValue("shroudHideOverride"))) leftOff++;
+                else if (IsTrue(modules[i].GetValue("isJettisoned"))) return true;
+                else intact++;
+            }
+            return PartStatePoller.HiddenCoverIsThrown(leftOff, intact)
+                || ReadSavedModPartState(partNode, ModPartStateFamily.Shroud, false) == ModPartStateRead.On;
 
             bool IsTrue(string raw) => raw != null && bool.TryParse(raw.Trim(), out bool value) && value;
         }

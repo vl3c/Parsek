@@ -130,7 +130,7 @@ namespace Parsek.Tests
         public void BothSpawnControls_AskTheRule()
         {
             string root = Path.Combine(ProjectRoot(), "Source", "Parsek", "Controllers");
-            string flight = SourceScanText.ReadCode(Path.Combine(root, "ParsekFlightSpawnHost.cs"));
+            string flight = SourceScanText.ReadCode(Path.Combine(root, "ParsekFlightSpawnHost.NearbyScan.cs"));
             string station = SourceScanText.ReadCode(Path.Combine(root, "ParsekTrackingStation.cs"));
             Assert.Contains("GhostPlaybackLogic.IsLoopReplay(", flight);
             Assert.Contains("GhostPlaybackLogic.IsLoopReplay(", station);

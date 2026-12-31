@@ -27,6 +27,11 @@ on-rails stretches, or from one recording's ghost to the next recording's ghost.
 4. **Watch hand-off.** When the watch moves from ghost A to a new ghost B close by (B's first
    frame within 2 real seconds and 1 km of A's last), B starts from A's last attitude and eases.
 
+5. **About its centre of mass.** (2026-12-31, todo HULL-ASIDE-IN-MID-COAST.) However a ghost is turned, by these
+   rules or by an ease, its centre of mass stays on the path the ship flew; the root part moves instead. A long
+   station with its root part at one end used to swing beside its path. Known where the coast has recorded points
+   beside it (`OrbitPointJoin.TryMassCentre`), and kept for the ease after the coast (`GhostAttitudeSeams.MassCentreOf`).
+
 What stays recorded: every physics-frame stretch (absolute points, surface, relative, the
 body-fixed frames of parent-anchored recordings) keeps its real recorded attitude. Uncontrolled
 ghosts (no command part: debris, spent stages) keep the recorded orbital-frame attitude exactly
@@ -55,7 +60,8 @@ as before, and never ease.
   `attitudeAligned`, set truthfully per site (a planet-turned tail and the predicted-tail slide
   register a SinglePoint entry marked with the tail's source).
 - **Seam ease, one place.** The final writer `ParsekFlightPlaybackHost.ApplyGhostReapplyTransform`
-  asks `ParsekFlightGhostPositioner.ResolveFinalAttitude` for the rotation to write; that reads the
+  asks `ParsekFlightGhostPositioner.ResolveFinalAttitude` for the rotation to write, and for what to move the root by
+  so that the ship turns about its centre of mass (`GhostMassCentre.Shift`); that reads the
   entry's body, UT and `attitudeAligned` and hands them to `GhostAttitudeSeams.ResolveLive` (one
   instance per playback engine, `ParsekFlightPlaybackLane.AttitudeSeams`). The seams class names no flight
   controller type, so it stays out of the Controllers dependency knot. For a controllable ghost it keeps, per ghost

@@ -358,8 +358,9 @@ namespace Parsek.TestCommands
                 // A compass bearing from the anchor, on the body's own latitude / longitude
                 // grid, so a lane's layout does not depend on which way the anchor or the
                 // kerbal happens to face.
+                body.GetLatLonAlt(anchorPos, out double anchorLat, out double anchorLon, out _);
                 TestCommandEvaGroundScience.OffsetLatLonAlongBearing(
-                    body.GetLatitude(anchorPos), body.GetLongitude(anchorPos), bearingDegrees,
+                    anchorLat, anchorLon, bearingDegrees,
                     distance, (anchorPos - body.position).magnitude, out lat, out lon);
             }
             else
@@ -371,8 +372,7 @@ namespace Parsek.TestCommands
                     Vector3d.Dot(kerbalOffset, east), Vector3d.Dot(kerbalOffset, north), distance,
                     1.0, 0.0, out double ox, out double oz);
                 Vector3d target = anchorPos + east * ox + north * oz;
-                lat = body.GetLatitude(target);
-                lon = body.GetLongitude(target);
+                body.GetLatLonAlt(target, out lat, out lon, out _);
             }
             double terrain = body.TerrainAltitude(lat, lon, false);
             double before = kerbalOffset.magnitude;

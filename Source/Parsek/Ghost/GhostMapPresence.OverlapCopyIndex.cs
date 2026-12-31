@@ -108,6 +108,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The map vessel of the ghost drawn for row <paramref name="recIdx"/> on launch
+        /// <paramref name="cycle"/>, or null: that launch's own one, else, for the row's
+        /// <paramref name="primary"/> ghost only, the one the row has for all launches.
+        /// </summary>
+        internal static Vessel MapVesselOfDrawnGhost(int recIdx, long cycle, bool primary)
+        {
+            if (overlapInstanceVessels.TryGetValue((recIdx, cycle), out Vessel copy) && copy != null)
+                return copy;
+            return primary && vesselsByRecordingIndex.TryGetValue(recIdx, out Vessel single) ? single : null;
+        }
+
+        /// <summary>
         /// Read-only: every live map vessel of one recording by launch cycle, its overlap copies
         /// and its one per-recording vessel (under <paramref name="singleKey"/>). Empty when the
         /// map shows none. For the automation seam's <c>MapCamera recording=</c>.

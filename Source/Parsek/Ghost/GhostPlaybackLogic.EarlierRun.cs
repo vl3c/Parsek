@@ -53,6 +53,11 @@ namespace Parsek
             internal EarlierLoopRun WithRowsMoved(int by)
                 => new EarlierLoopRun(Unit.WithRowsMoved(by), UntilUT, LaunchesFromUT, KeepsItsShips);
 
+            /// <summary>The run with the ships of its flight among those it has as recorded, wherever the real ones are now
+            /// (<see cref="LoopUnit.StationsAsRecorded"/>).</summary>
+            internal EarlierLoopRun WithPidsOf(OwnShips ownShips)
+                => new EarlierLoopRun(Unit.WithPidsOf(ownShips), UntilUT, LaunchesFromUT, KeepsItsShips) { LoopOf106 = LoopOf106 };
+
             /// <summary>The run as one of today's ships has it: <see cref="LoopUnit.WithRowsOf"/>, and of a run whose ships part the
             /// one that flew <paramref name="ownerIndex"/>.</summary>
             internal EarlierLoopRun WithRowsOf(int ownerIndex, int[] memberIndices, int flightOwnerIndex)

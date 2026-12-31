@@ -182,6 +182,10 @@ namespace Parsek
         // Decoupled events of this call waiting for stock's decoupler fire signal.
         private readonly DecoupleFireWatch decoupleFireWatch = new DecoupleFireWatch();
         private double pendingBackgroundUndockUT = double.NaN;
+        // Vessels Part.Undock let go of a background vessel (new pid, the vessel it left), until the
+        // split check that follows in the same frame: only these prove a rock was let go and not
+        // spawned by stock in that instant.
+        private readonly Dictionary<uint, uint> undockOriginByNewPid = new Dictionary<uint, uint>();
         // The vessels a part of which is dying in the physics frame at dyingPartVesselsUT.
         private readonly HashSet<uint> dyingPartVessels = new HashSet<uint>();
         private double dyingPartVesselsUT = double.NaN;

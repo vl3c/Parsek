@@ -285,6 +285,17 @@ namespace Parsek.Tests
             Assert.True(fwdClock >= 0 && fwdApply > fwdClock, "ExecuteForwardJump must apply the converter policy after the clock moves");
         }
 
+        // catches: the drills of a ship put back a moment ago staying off over the jump. Every jump
+        // entry point runs Apply right after the clock moves, so the call belongs there.
+        [Fact]
+        public void EveryJump_StartsTheDrillsOfAShipJustPutBack()
+        {
+            string code = SourceScanText.StripCSharpComments(System.IO.File.ReadAllText(
+                FindParsekSourceFile("Controllers/ConverterJumpPolicy.cs")).Replace("\r\n", "\n"));
+            Assert.Contains("SpawnedHarvesterRestore.CarryThroughJump();",
+                MethodBody(code, "internal static void Apply("));
+        }
+
         private static string MethodBody(string code, string signature)
         {
             int start = code.IndexOf(signature, StringComparison.Ordinal);

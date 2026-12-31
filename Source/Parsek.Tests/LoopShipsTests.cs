@@ -280,6 +280,10 @@ namespace Parsek.Tests
                     new List<Mission> { f.Mission }, f.Trees, f.Committed, 30.0, f.World.Bodies);
                 Assert.Equal(18, again.Ships.Rows.Count / f.Unit.MemberIndices.Length);
                 Assert.Equal(solved, Parsek.Reaim.ReaimPlaybackResolver.Shared.MoonTurnSolves);
+                // catches: a build in mid-run, as at a load, that works out what each ship flies after this run (2.3 s in FFL-30).
+                f.BuildAgain(f.Unit.Launches.LaunchUT(0) + 36540641.0);
+                Assert.Equal(19, f.Ships);
+                Assert.Equal(solved, Parsek.Reaim.ReaimPlaybackResolver.Shared.MoonTurnSolves);
             }
         }
 

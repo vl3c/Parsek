@@ -2965,8 +2965,7 @@ census wants, and a modal raised over a hidden host is still the modal a player 
 OnGUI pass has run, so before a frame is DRAWN both read back exactly what was just
 written and prove nothing. For `open` that is not academic: `SpawnControlUI.DrawIfOpen`
 force-closes itself on its FIRST draw whenever `ResolveAutoCloseReason` fires - and
-"ZERO nearby spawn candidates" is the normal state of any craft with nothing recorded
-passing close by - so a single-phase OK let a census photograph empty scenery under the
+"ZERO nearby spawn candidates" is the normal state of any craft with no ghost close by - so a single-phase OK let a census photograph empty scenery under the
 label `flight-spawncontrol-advanced`, which a reviewer reads as a render defect. For
 `rect` it was worse in a quieter way: the tolerance predicate below was comparing a field
 with the value assigned to it one line earlier, so it could not fail on ANY input. Both
@@ -4327,8 +4326,8 @@ window's current sort order, which `op=sort` sets) through the button's own clic
 are the player's. It needs the window OPEN (`OpRequiresWindowOpen`), is one-phase (the jump
 is synchronous; the spawn that follows is the playback loop's and is asserted by log
 contracts), and refuses without pressing on `warp-no-candidate-row`, on
-`warp-button-disabled` (the row is drawn greyed - outside the 250 m / 2 m/s gates or past
-its UT - and a greyed button cannot be clicked; the refusal carries the button's own
+`warp-button-disabled` (the row is drawn greyed - outside the 100 m / 1 m/s gates, past
+its UT, or never real - and a greyed button cannot be clicked; the refusal carries the button's own
 disabled-hover text), and on `warp-unsupported-window` for any other window
 (`TestCommandUiAction.WindowHasWarpButton`, mirrored by `hlib.UIACTION_WARP_WINDOWS`).
 The spawncontrol form adds no arg key (a Timeline-only arg on it is REJECTED `warp-arg-unsupported`). First consumer: `RSC-1-real-spawn-control-warp`.
@@ -5065,17 +5064,19 @@ per-row "Warp" button (to the spawn on a `Ready` row, to just before the departu
 calls the same two methods). The row button's click
 body is one method, `SpawnControlUI.ExecuteRowWarp`, already shared with `UiAction
 op=warp`. The verb finds the recording's row through
-`SpawnControlUI.TryFindRowForRecordingForTesting` (the draw pass's own
+`SpawnControlUI.TryFindRowForRecordingForTesting` (by the recording that becomes real, else by the one
+drawn beside the player; the draw pass's own
 `ParsekFlight.NearbySpawnCandidates` list and `SpawnControlPresentation.BuildRowPresentation`
 row model) and presses it through `SpawnControlUI.PressRowWarpForTesting` ->
 `ExecuteRowWarp` -> `ParsekFlight.WarpToRecordingEnd` -> `TimeJumpManager.ExecuteJump`
-(the synchronous epoch-shift jump to the recording's `EndUT`). The spawn itself is the
+(the synchronous jump to the `EndUT` of the recording that becomes real, whose spawn the verb then
+waits for). The spawn itself is the
 playback loop's, as for a player: the end-of-recording spawn, or for a chain tip
 `VesselGhoster.SpawnAtChainTip`; both write `Recording.VesselSpawned` and
 `SpawnedVesselPersistentId`, which is what the verb waits on. The row exists only while the
-active vessel is within `NearbySpawnRadius` (250 m) of the recording's live ghost and
-under `MaxListRelativeSpeed`, and its button is live only under `MaxRelativeSpeed` too: a
-lane must put the active vessel next to the ghost first.
+active vessel is within `NearbySpawnRadius` (200 m) of the ship's drawn ghost and under
+`MaxListRelativeSpeed` (20 m/s), and its button is live only within `SpawnWarpRadius` (100 m) and
+under `MaxRelativeSpeed` (1 m/s): a lane must put the active vessel next to the ghost first.
 Lines: `realspawn pressed rec= index= vessel= endUT= utBefore=`, then `realspawn complete
 rec= pid= vessel= loaded= elapsed=`.
 
@@ -5083,9 +5084,10 @@ rec= pid= vessel= loaded= elapsed=`.
 `realspawn-rec-arg-missing` (arg), `realspawn-host-unavailable` (no `ParsekFlight`),
 `realspawn-unknown-recording` (arg: no committed recording has the id),
 `realspawn-already-spawned` (with `pid=`), `realspawn-not-a-candidate` (the table draws no
-row for it: no active ghost, outside the spawn radius or speed cap, not spawn-eligible,
-chain-suppressed, or already ended; `candidates=` in the log), `realspawn-button-disabled`
-(the row is listed but its button is greyed: too fast, leaving now, or past its UT; the
+row for it: no drawn ghost, outside the list's radius or speed, or its vessel is already real;
+`candidates=` in the log), `realspawn-button-disabled`
+(the row is listed but its button is greyed: too far, too fast, leaving now, past its UT, a move
+that is not safe, or a craft that never becomes real; the
 button's own disabled-hover text in the log), and `realspawn-row-warps-to-departure` (a
 `Leaves` row, whose "Warp" jumps to just before the ghost's departure and spawns nothing).
 Post-press ERROR: `realspawn-warp-not-applied` (the clock did not reach `EndUT` after the

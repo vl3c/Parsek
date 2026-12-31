@@ -285,7 +285,16 @@ namespace Parsek
                 }
                 Transform rest = pose.restField == null ? null
                     : FindNamedModelTransform(modelRoot, ModPartMember.ReadText(module, pose.restField));
-                if (rest != null) info.baseAngles = rest.localRotation.eulerAngles;
+                if (pose.kind == ModPoseKind.Dish)
+                {
+                    info.anglesPerDegree = new Vector3(0f, 1f, 0f);
+                    info.restRotation = source.localRotation;
+                    info.followSeconds = TrackingDish.FollowSeconds;
+                    info.before = TrackingDish.Base(source.localRotation, rest != null ? rest.localRotation : (Quaternion?)null,
+                        TrackingDish.IsLimited(pose.limitField, module));
+                    info.jumpsAtRest = !TrackingDish.IsRest(info.before, source.localRotation);
+                }
+                else if (rest != null) info.baseAngles = rest.localRotation.eulerAngles;
                 return info;
             }
 

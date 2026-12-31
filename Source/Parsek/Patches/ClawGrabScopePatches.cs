@@ -37,11 +37,24 @@ namespace Parsek.Patches
                     "Claw grab not opened: the claw or the grabbed part has no vessel");
                 return;
             }
+            SettleWaitingSplit();
             bool clawIsAbsorbed = dockerSide == clawPart;
             Vessel absorbed = clawIsAbsorbed ? clawVessel : otherVessel;
             Vessel absorber = clawIsAbsorbed ? otherVessel : clawVessel;
             ClawGrabScope.Open(absorbed.persistentId, absorber.persistentId,
                 ClawGrabScope.ReadFrameCount());
+        }
+
+        /// <summary>
+        /// A split still waiting its one frame is finished while the recorded ship is the flown
+        /// one: the claw moves the focus before it couples, and the recorder resumes on the flown
+        /// ship (todo SHIPS-LOST-UNPROVEN-SHAPES).
+        /// </summary>
+        internal static void SettleWaitingSplit()
+        {
+            ParsekFlight flight = ParsekFlight.Instance;
+            if (!ReferenceEquals(flight, null))
+                flight.SplitBrancher.SettlePendingSplitFor("claw grab");
         }
     }
 
@@ -70,6 +83,7 @@ namespace Parsek.Patches
                     "Claw grab not opened: the grabbed kerbal has no vessel");
                 return;
             }
+            ClawGrabScopePatch.SettleWaitingSplit();
             ClawGrabScope.Open(kerbal.persistentId, 0u, ClawGrabScope.ReadFrameCount());
         }
     }

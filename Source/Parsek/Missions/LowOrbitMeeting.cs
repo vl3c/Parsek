@@ -27,6 +27,10 @@ namespace Parsek
             /// <summary>The same at its later dock number <paramref name="laterDock"/>, from 1 on: at the station it
             /// flies on to where it meets two, and at those after it.</summary>
             internal virtual double LeftoverAtLaterDock(int laterDock) => LeftoverSeconds;
+            /// <summary>Whether it meets that station when it is so late there: within <paramref name="toleranceSeconds"/>, the first
+            /// station's, or what the launch was chosen by.</summary>
+            internal virtual bool MeetsLaterDock(int laterDock, double leftoverSeconds, double toleranceSeconds)
+                => Math.Abs(leftoverSeconds) <= toleranceSeconds;
             /// <summary>What it adds and leaves out, in the order it is flown.</summary>
             public readonly PathChange[] Changes;
             /// <summary>How that turns the parts of its path.</summary>
@@ -110,6 +114,11 @@ namespace Parsek
         /// <summary>The path turns with <see cref="StartStation"/>, so the ship is drawn beside it as it stands and never where
         /// the recording had it (<see cref="StartStationPhase"/>).</summary>
         internal bool StartStationAsItStands { get; set; }
+
+        /// <summary>The same for a ship that docks at this recorded time or later: from the flight's return to that station on its path
+        /// turns with it, and how early or late it was at the first undock says nothing any more. Not a number for a flight that does
+        /// not come back to it.</summary>
+        internal double StartStationAsItStandsFromUT { get; set; } = double.NaN;
 
         /// <summary>What the flight is, for the log.</summary>
         internal virtual string Name => "longer low orbit";

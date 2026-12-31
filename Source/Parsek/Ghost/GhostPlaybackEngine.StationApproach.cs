@@ -412,7 +412,7 @@ namespace Parsek
             }
 
             if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render)
-                plan = GhostPlaybackLogic.FindAfterDockApproach(unit, i, ctx.currentUT);
+                plan = GhostPlaybackLogic.FindAfterDockApproach(unit, i, ctx.currentUT, spanLoopUT);
             if (GhostPlaybackLogic.IsAfterDockMemberHiddenByStation(plan, i, ctx.currentUT, this))
             {
                 decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;

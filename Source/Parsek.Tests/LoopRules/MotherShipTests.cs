@@ -313,6 +313,36 @@ namespace Parsek.Tests.LoopRules
             Check(trip, stops(stay), lander, releaseShare, true, true, route);
         }
 
+        // catches: a lander drawn beside the real mother ship while a loop finishes the run that was under way when its station was
+        // moved: that run knew the stations it met as recorded, not the ships of its own flight.
+        [Fact]
+        public void ARunFinishedAfterItsStationMoved_KnowsTheFlightsOwnShips()
+        {
+            var (stops, lander) = Trips["A up B"];
+            double stay = MotherShip.StayToMeet(stops, lander, 4 * Hour, s => FlightForge.Forge(world, ForgedFlights.FromUT, s));
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops(stay));
+            MotherShip.Part(f, stops(stay), lander, 0.5);
+            Recording mother = f.Committed.Single(r => r.RecordingId == f.WaitingRowId);
+            f.AddStationsTo(world);
+            stations.UnionWith(f.Stations.Select(x => x.Pid));
+            f.PutInStore();
+            LoopFlight l = LoopFlight.FromStore(world, "A up B").Loop();
+            Assert.True(l.Refusal == null, l.Refusal);
+            uint own = l.Unit.OwnShips.Pids().Single();
+            Assert.Contains(own, l.Unit.StationsAsRecorded);
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit, LaunchTable.First(l.Unit, 2)[1].UT + 1.0, out double leftUT, out double endUT));
+            double now = leftUT + 0.2 * (endUT - leftUT);
+            world.ClockUT = now;
+            l.BuildAgain(now);
+            foreach (uint pid in f.Stations.Select(x => x.Pid))
+                world.BurnStation(pid, now, 4.0, 0.0, 0.0);
+            l.BuildAgain(now);
+            Assert.NotNull(l.Unit.EarlierRun);
+            uint[] asRecorded = l.Units.StationsAsRecordedFor(mother.RecordingId, l.Committed, now + 1.0);
+            Assert.Contains(own, asRecorded ?? new uint[0]);
+            Assert.Null(l.Unit.EarlierRun.Unit.OwnShips);
+        }
+
         // A kerbal takes a walk in the coast whose laps the trip changes, whole ones flown or none.
         // catches: the walk left out or its end played twice, the kerbal back in the ship before it left.
         [Theory]

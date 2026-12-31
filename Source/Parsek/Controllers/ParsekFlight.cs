@@ -339,21 +339,17 @@ namespace Parsek
 
         // Real Spawn Control: proximity-based nearby craft detection
         internal readonly List<NearbySpawnCandidate> nearbySpawnCandidates = new List<NearbySpawnCandidate>();
-        internal const double NearbySpawnRadius = 250.0;
-        // Real Spawn Control: maximum relative speed (m/s) between the active vessel and a
-        // ghost for the ghost to qualify as a spawn candidate. Tight enough to require a
-        // deliberate rendezvous (matched orbits, station-keeping) before fast-forward is offered.
-        // Computed frame-agnostically as d(active_pos - ghost_pos)/dt across consecutive
-        // proximity scans — see CollectNearbySpawnCandidates.
-        internal const double MaxRelativeSpeed = 2.0;
-        // Real Spawn Control: NearbySpawnRadius is both the spawn gate and the list bound -
-        // a ghost farther away cannot spawn from here, so the window does not list it. The
-        // proximity scan still SAMPLES ghosts out to NearbySpawnTrackRadius, so a ghost that
-        // closes inside the radius is listed on that scan with its speed already measured.
-        // A listed ghost passing faster than MaxRelativeSpeed (up to MaxListRelativeSpeed)
-        // stays in the list with a greyed "Too fast" row: closing the speed is what fixes it.
-        internal const double NearbySpawnTrackRadius = 1000.0;      // 4x the spawn radius
-        internal const double MaxListRelativeSpeed = 50.0;          // active-rendezvous range
+        // Real Spawn Control's limits (owner, 2026-12-31). The main window's button and the list: a
+        // ghost within NearbySpawnRadius and under MaxListRelativeSpeed; a ship flown past at speed is
+        // no approach. The Warp: under SpawnWarpRadius and MaxRelativeSpeed. Relative speed is
+        // d(active_pos - ghost_pos)/dt across consecutive proximity scans (CollectNearbySpawnCandidates).
+        // The scan SAMPLES ghosts out to NearbySpawnTrackRadius, so one that closes inside the list
+        // radius is listed on that scan with its speed already measured.
+        internal const double NearbySpawnRadius = 200.0;
+        internal const double MaxListRelativeSpeed = 20.0;
+        internal const double SpawnWarpRadius = 100.0;
+        internal const double MaxRelativeSpeed = 1.0;
+        internal const double NearbySpawnTrackRadius = 1000.0;
         // Per-recording position samples from the prior proximity scan, used to derive a
         // frame-agnostic relative speed without depending on which frame
         // GhostPlaybackState.lastInterpolatedVelocity happens to be in (it varies by
@@ -364,6 +360,8 @@ namespace Parsek
             public Vector3d activePos;
             public Vector3d ghostPos;
             public float time;
+            /// <summary>The ship the ghost shows: its next flight's ghost goes on from this sample.</summary>
+            public uint shipPid;
         }
 
         internal struct RelativeAnchorPose
@@ -1086,7 +1084,8 @@ namespace Parsek
             MergeFlow.FinalizeTreeRecordings(tree, commitUT, isSceneExit);
 
         // UI and test-command entry points; the bodies live on SpawnHost.
-        internal void WarpToRecordingEnd(int recordingIndex) => SpawnHost.WarpToRecordingEnd(recordingIndex);
+        internal void WarpToRecordingEnd(int recordingIndex, string drawnKey = null) =>
+            SpawnHost.WarpToRecordingEnd(recordingIndex, drawnKey);
         internal void WarpToDeparture(int recordingIndex, double departureUT) =>
             SpawnHost.WarpToDeparture(recordingIndex, departureUT);
         internal void FastForwardToRecording(Recording rec) => SpawnHost.FastForwardToRecording(rec);
@@ -1554,6 +1553,7 @@ namespace Parsek
 
             PlaybackHost.ReapplyGhostsAtLateUpdate(Lane, Positioner);
             rivalLane?.ReapplyAtLateUpdate();
+            GhostHullMarkerPass.Run(engine, activeGhostChains, vesselGhoster, PlaybackHost.claimedVesselHoldGhosts);
             // After the ghosts are placed for this frame: the far watch's drone-to-ghost check.
             farWatch?.SampleGhostDeviation();
             PlaybackHost.SampleGhostsNearVessels();
@@ -4128,7 +4128,10 @@ namespace Parsek
             // recording starts and the separated vessel gets its own child recording.
             StructuralSplit,
             // The watched ship was just built by a base: its flight starts at the build.
-            ShipyardBuild
+            ShipyardBuild,
+            // The watched ship docks: the recording starts with both ships still apart, so the
+            // dock names them both.
+            Dock
         }
 
         internal enum PostSwitchAutoRecordSuppressionReason
@@ -4185,6 +4188,9 @@ namespace Parsek
             public bool BaselineSasEnabled;
             public int BaselineSasMode;
             public bool RotationCommandSeen;
+            // After a time jump: SAS alone steadies the ship until here; NaN when it does not.
+            public double JumpSteadyingUntilUt = double.NaN;
+            public bool JumpSteadyingRcsFired;
             public float PassiveAttitudeDriftDegrees;
             public Dictionary<string, ResourceAmount> BaselineResources;
             public Dictionary<string, InventoryItem> BaselineInventory;

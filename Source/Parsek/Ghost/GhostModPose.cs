@@ -36,6 +36,13 @@ namespace Parsek
         public Quaternion before = Quaternion.identity;
         /// <summary>The rotation applied before the angle: the rest of a TurnInParent, else none.</summary>
         public Quaternion after = Quaternion.identity;
+        /// <summary>Dish: the model's rest, which the value 0 stands for; null for every other kind.</summary>
+        public Quaternion? restRotation;
+        /// <summary>Dish: the rest is off the circle it turns on, so it leaves the rest, and comes back, at once.</summary>
+        public bool jumpsAtRest;
+        /// <summary>Dish: the pose is at a new target after this many seconds, or as soon as the real one came
+        /// there from the event before; NaN for a pose with a rate of its own.</summary>
+        public double followSeconds = double.NaN;
         /// <summary>The angles the module stops at.</summary>
         public double minValue = double.MinValue, maxValue = double.MaxValue;
         /// <summary>The most degrees of steering added while the target is not 0; 0 for none.</summary>
@@ -99,7 +106,7 @@ namespace Parsek
         public double target;
         public double segmentStartUT;
         public double segmentStartValue;
-        /// <summary>Clip pair: the rate that brings this event's stretch home in the time the real part took
+        /// <summary>Clip pair and dish: the rate that brings this event's stretch home in the time the real part took
         /// since the event before; NaN for the pose's own rate.</summary>
         public double segmentRate = double.NaN;
         /// <summary>The value last written; NaN before the first write.</summary>
@@ -339,10 +346,12 @@ namespace Parsek
             if (p.folded) return GhostPartEventOutcome.Applied;
             if (p.target == ModPoseTargetOf(p, evt.value)) return GhostPartEventOutcome.AlreadyInState;
             double since = evt.ut - p.segmentStartUT;
+            bool jumps = p.jumpsAtRest && (p.target == 0.0 || ModPoseTargetOf(p, evt.value) == 0.0);
             SendModPose(p, p.armClips != null ? ModPoseTargetOf(p, evt.value) : evt.value, evt.ut,
-                IsAtTrajectoryStart(evt, trajectoryStartUT));
+                jumps || IsAtTrajectoryStart(evt, trajectoryStartUT));
             // The module moves its clips by drawn frames, and faster back on Retract than after an undock.
-            if (p.clip != null && since > 0.0) p.segmentRate = Math.Abs(p.target - p.segmentStartValue) / since;
+            if ((p.clip != null || p.restRotation.HasValue) && since > 0.0)
+                p.segmentRate = Math.Abs(p.target - p.segmentStartValue) / (since > p.followSeconds ? p.followSeconds : since);
             return GhostPartEventOutcome.Applied;
         }
 
@@ -400,7 +409,7 @@ namespace Parsek
 
         /// <summary>Pure: the local rotation of a pose that turns, at an angle.</summary>
         internal static Quaternion ModPoseRotation(ModPoseGhostInfo p, double value)
-            => TrajectoryMath.PureMultiply(
+            => p.restRotation.HasValue && value == 0.0 ? p.restRotation.Value : TrajectoryMath.PureMultiply(
                 TrajectoryMath.PureMultiply(p.before, EulerRotation(p.baseAngles + p.anglesPerDegree * (float)value)),
                 p.after);
 

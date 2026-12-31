@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -44,6 +45,37 @@ namespace Parsek
             return ParsekFlight.IsFiniteVector3d(offset) ? offset : Vector3d.zero;
         }
 
+        /// <summary>
+        /// The centre of mass of the ship an orbit place is drawn for, as the points at the ends of the coast tell it:
+        /// <paramref name="centre"/> in the root part's axes and <paramref name="arm"/>, a world vector, from the joined
+        /// place <see cref="OrbitJoinOffset"/> gives to it. Same arguments, same frame. False when they do not tell:
+        /// then the root part is drawn at the joined place whichever way the ship is turned.
+        /// </summary>
+        private bool TryOrbitMassCentre(OrbitJoinRequest request, OrbitSegment segment, long cacheKey, Orbit orbit,
+            CelestialBody body, Vector3d world, double ut, double drawUT, out Vector3 centre, out Vector3 arm)
+        {
+            centre = arm = Vector3.zero;
+            if (request.Rec == null || !TryGetOrbitJoin(request, segment, cacheKey, out OrbitPointJoin join)
+                || !join.TryMassCentre(ut, out Vector3d local, out Vector3d along))
+                return false;
+            Vector3d way = OrbitPointJoin.ToFrame(along, (world - body.position).xzy, orbit.getOrbitalVelocityAtUT(drawUT)).xzy;
+            if (!ParsekFlight.IsFiniteVector3d(way) || !ParsekFlight.IsFiniteVector3d(local))
+                return false;
+            centre = local;
+            arm = way;
+            return true;
+        }
+
+        /// <summary>What the orbit placement of <paramref name="ghost"/> this frame moved its root by to keep the centre of
+        /// mass on the orbit; zero for any other placement. For a reader that works out the place anew.</summary>
+        private Vector3d PlacedMassShift(GameObject ghost)
+        {
+            for (int k = lane.ghostPosEntries.Count - 1; k >= 0; k--)
+                if (lane.ghostPosEntries[k].ghost == ghost)
+                    return lane.ghostPosEntries[k].placedMassShift;
+            return Vector3d.zero;
+        }
+
         private bool TryGetOrbitJoin(OrbitJoinRequest request, OrbitSegment segment, long cacheKey, out OrbitPointJoin join)
         {
             string anchorSession = Rendering.RenderSessionState.CurrentSessionId;
@@ -83,7 +115,7 @@ namespace Parsek
                 join.Active ? "joined to" : "drawn as stored beside", request.Rec.RecordingId ?? "(none)",
                 request.Rec.VesselName ?? "?", segment.bodyName, segment.startUT, segment.endUT,
                 request.PastEnd || pastItsEnd, request.Next?.RecordingId ?? "none", join.StartNote, join.EndNote,
-                request.PointsMoved ? " pointsMoved=refly-anchors" : "");
+                (request.PointsMoved ? " pointsMoved=refly-anchors" : "") + FormatMassCentre(join));
             // Every coast near a planet is joined by the few metres to its root part.
             if (join.LargestMeters > OrbitPointJoin.ShipReachMeters)
                 ParsekLog.Info("Playback", line);
@@ -91,6 +123,12 @@ namespace Parsek
                 ParsekLog.Verbose("Playback", line);
             return true;
         }
+
+        internal static string FormatMassCentre(OrbitPointJoin join)
+            => !join.TryMassCentre(join.StartUT, out Vector3d first, out _) || !join.TryMassCentre(join.EndUT, out Vector3d last, out _)
+                ? " massCentre=unknown"
+                : string.Format(CultureInfo.InvariantCulture, " massCentre=({0:F2},{1:F2},{2:F2})..({3:F2},{4:F2},{5:F2})",
+                    first.x, first.y, first.z, last.x, last.y, last.z);
 
         /// <summary>
         /// The join a ghost past the end of <paramref name="rec"/> is drawn with on <paramref name="orbit"/>, for a

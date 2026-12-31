@@ -178,6 +178,11 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-two-minmus-stations", true, 0.3, null)]
         [InlineData("kerbin-two-mun-stations-tilted", true, 0.8, null)]
         [InlineData("kerbin-mun-station-ground-station", false, 0.6, null)]
+        // It docks with one of them twice, before the push and after it.
+        [InlineData("kerbin-ground-two-stations-back", false, 0.3, null)]
+        [InlineData("kerbin-ground-two-stations-back", false, 0.5, null)]
+        [InlineData("docked-kerbin-station-mun-station-same-station-and-another", false, 0.75, null)]
+        [InlineData("kerbin-two-mun-stations-low-orbit-kerbin-station", true, 0.8, null)]
         public void WhenItsStationsArePushed_ARivalSeesTheShipGoOver_AsItsOwnerDoes(string name, bool route, double part, string says)
             => InASave(name, () =>
             {

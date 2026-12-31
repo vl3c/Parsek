@@ -860,16 +860,19 @@ namespace Parsek
             // PR 832 trace evidence pinned the staleness vector as exactly
             // velocity*fixedDeltaTime, perfectly parallel to velocity
             // (cos=0.999999), matching the predicted one-tick step to within
-            // 5 mm. body.GetLatitude/Longitude/Altitude is the inverse of
+            // 5 mm. body.GetLatLonAlt is the inverse of
             // body.GetWorldSurfacePosition, so this produces the LLA that
-            // round-trips back to the live transform position.
+            // round-trips back to the live transform position. GetLatitude and
+            // GetLongitude are not: their float constant (57.29578f) makes an angle
+            // 1.17e-8 of itself too large, up to 750 m out at Duna's orbit.
             Vector3d freshWorldPos = v.transform.position;
+            v.mainBody.GetLatLonAlt(freshWorldPos, out double freshLat, out double freshLon, out double freshAlt);
             TrajectoryPoint pt = new TrajectoryPoint
             {
                 ut = ut,
-                latitude = v.mainBody.GetLatitude(freshWorldPos),
-                longitude = v.mainBody.GetLongitude(freshWorldPos),
-                altitude = v.mainBody.GetAltitude(freshWorldPos),
+                latitude = freshLat,
+                longitude = freshLon,
+                altitude = freshAlt,
                 rotation = v.srfRelRotation,
                 velocity = velocity,
                 bodyName = v.mainBody.name,

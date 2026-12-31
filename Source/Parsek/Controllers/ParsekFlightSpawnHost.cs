@@ -11,7 +11,7 @@ namespace Parsek
     // and the spawn-warp watch, and the ghost labels. ParsekFlight keeps the chain and proximity state
     // other code reads, the deferred-activation coroutine, the policy callbacks and forwarders for the UI
     // and test-command entry points; it reaches this host through SpawnHost.
-    internal sealed class ParsekFlightSpawnHost
+    internal sealed partial class ParsekFlightSpawnHost
     {
         private readonly ParsekFlight host;
 
@@ -1636,177 +1636,14 @@ namespace Parsek
                 lastProximityActiveVesselPid = activePid;
             }
             double currentUT = Planetarium.GetUniversalTime();
-            var committed = RecordingStore.CommittedRecordings;
 
-            CollectNearbySpawnCandidates(activePos, currentUT, committed);
+            CollectNearbySpawnCandidates(activePos, currentUT);
 
             // Sort by distance (closest first)
             host.nearbySpawnCandidates.Sort((a, b) => a.distance.CompareTo(b.distance));
             host.proximityCheckGeneration++;
 
             NotifyNewProximityCandidates(currentUT);
-        }
-
-        /// <summary>
-        /// Scans active ghosts for spawn-eligible recordings within proximity range.
-        /// Populates nearbySpawnCandidates with qualifying entries.
-        /// </summary>
-        private void CollectNearbySpawnCandidates(Vector3d activePos, double currentUT, IReadOnlyList<Recording> committed)
-        {
-            int admittedOverSpeed = 0;
-            int skippedSeeding = 0;
-            int hiddenBeyondRadius = 0;
-            int skippedLoopReplay = 0;
-            double loopIntervalSeconds = GhostPlaybackLogic.ResolveGlobalAutoLoopIntervalSeconds();
-            float now = Time.time;
-            // Track which recordings still have an active ghost so we can prune stale samples.
-            var seenRecordingIds = new HashSet<string>();
-
-            foreach (var kvp in host.ghostStates)
-            {
-                int i = kvp.Key;
-                GhostPlaybackState state = ResolveSpawnGhost(i, kvp.Value);
-                if (state == null || state.ghost == null || !state.ghost.activeSelf)
-                    continue;
-                if (i < 0 || i >= committed.Count)
-                    continue;
-
-                Recording rec = committed[i];
-                if (!GhostPlaybackLogic.IsNearbySpawnCandidateEligible(
-                        rec, currentUT, host.activeGhostChains))
-                    continue;
-                // A looped mission's, supply route's or looped recording's replay never becomes
-                // real, also while the recording's own end is still ahead (a loop trimmed shorter
-                // than its flight).
-                if (GhostPlaybackLogic.IsLoopReplay(
-                        i, committed, host.Lane.cachedLoopUnits, loopIntervalSeconds, currentUT,
-                        state.loopCycleIndex))
-                {
-                    skippedLoopReplay++;
-                    continue;
-                }
-
-                Vector3d ghostPos = state.ghost.transform.position;
-                double dist = Vector3d.Distance(activePos, ghostPos);
-                // Speed tracking radius: ghosts beyond it are neither sampled nor listed.
-                if (dist > ParsekFlight.NearbySpawnTrackRadius)
-                    continue;
-
-                // Frame-agnostic relative-speed sample. We compute d(active_pos - ghost_pos)/dt
-                // across consecutive proximity scans rather than subtracting velocity vectors
-                // from KSP and ghost playback (those are not in a guaranteed common frame —
-                // TrajectoryPoint.velocity is "not guaranteed surface-relative" and orbit-only
-                // ghosts never seed lastInterpolatedVelocity at all). Both samples are read
-                // from transform.position in the same Update tick, so floating-origin and
-                // krakensbane shifts cancel in the per-sample relative vector.
-                //
-                // Listing (SelectiveSpawnUI.IsListedCandidate): inside NearbySpawnRadius and
-                // under MaxListRelativeSpeed. Warp (SpawnControlPresentation): additionally
-                // under MaxRelativeSpeed; a slower-gate miss is a greyed "Too fast" row.
-                seenRecordingIds.Add(rec.RecordingId);
-                bool hasPrev = host.proximityVelocitySamples.TryGetValue(rec.RecordingId, out var prev);
-                // Always overwrite the sample so the next scan can compute against this one.
-                host.proximityVelocitySamples[rec.RecordingId] = new ParsekFlight.ProximityVelocitySample
-                {
-                    activePos = activePos,
-                    ghostPos = ghostPos,
-                    time = now
-                };
-
-                if (!hasPrev)
-                {
-                    // First sighting in range — seed only, defer admission until we have
-                    // a second sample to derive a velocity from.
-                    skippedSeeding++;
-                    continue;
-                }
-
-                float dt = now - prev.time;
-                double relSpeed = SelectiveSpawnUI.ComputeRelativeSpeed(
-                    activePos, ghostPos, prev.activePos, prev.ghostPos, dt,
-                    ProximityVelocitySampleMinDt, ProximityVelocitySampleMaxDt);
-                if (!SelectiveSpawnUI.IsListedCandidate(
-                        dist, relSpeed, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxListRelativeSpeed))
-                {
-                    if (dist > ParsekFlight.NearbySpawnRadius)
-                        hiddenBeyondRadius++;
-                    continue;
-                }
-                if (relSpeed > ParsekFlight.MaxRelativeSpeed)
-                    admittedOverSpeed++;
-
-                var depInfo = SelectiveSpawnUI.ComputeDepartureInfo(rec, currentUT);
-                // A Leaves or Ready row's Warp moves an orbital player's group (design 4.3);
-                // its gates are evaluated here so the button greys before the click.
-                MoveGateVerdict moveGate;
-                if (depInfo.willDepart)
-                    moveGate = depInfo.departureUT > currentUT
-                        ? EvaluateLeavesMoveGateForScan(rec, currentUT, depInfo.departureUT)
-                        : MoveGateVerdict.Pass;
-                else
-                    moveGate = rec.EndUT > currentUT
-                        ? EvaluateReadyMoveGateForScan(rec, currentUT)
-                        : MoveGateVerdict.Pass;
-                host.nearbySpawnCandidates.Add(new NearbySpawnCandidate
-                {
-                    moveRefusal = moveGate.Refusal,
-                    moveRefusalDetail = moveGate.Detail,
-                    recordingIndex = i,
-                    vesselName = rec.VesselName,
-                    endUT = rec.EndUT,
-                    distance = dist,
-                    relativeSpeed = relSpeed,
-                    recordingId = rec.RecordingId,
-                    willDepart = depInfo.willDepart,
-                    departureUT = depInfo.departureUT,
-                    departureKind = depInfo.kind,
-                    destination = depInfo.destination
-                });
-            }
-
-            // Drop samples for recordings that are no longer in-range / ghosted, so the cache
-            // doesn't grow unboundedly across a long session.
-            PruneStaleProximitySamples(host.proximityVelocitySamples, seenRecordingIds);
-
-            // Printed when the counts change, not every 1.5 s scan: a ghost parked just
-            // outside the spawn radius would otherwise repeat the same line all session.
-            if ((admittedOverSpeed > 0 || skippedSeeding > 0 || hiddenBeyondRadius > 0 || skippedLoopReplay > 0)
-                && ParsekLog.IsVerboseEnabled)
-                ParsekLog.VerboseOnChange("Flight",
-                    "proximity-scan-summary",
-                    string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}",
-                        admittedOverSpeed, skippedSeeding, hiddenBeyondRadius, skippedLoopReplay),
-                    string.Format(CultureInfo.InvariantCulture,
-                        "Proximity check: admitted {0} over rel-speed > {1:F1} m/s (FF gated) + {2} seeding first sample + {3} hidden beyond spawn radius {4:F0}m + {5} looped replays not listed",
-                        admittedOverSpeed, ParsekFlight.MaxRelativeSpeed, skippedSeeding,
-                        hiddenBeyondRadius, ParsekFlight.NearbySpawnRadius, skippedLoopReplay));
-        }
-
-        /// <summary>
-        /// Drops the velocity samples of recordings the scan no longer saw. Skipped when the
-        /// cache holds no more entries than the scan saw.
-        /// </summary>
-        internal static void PruneStaleProximitySamples(
-            Dictionary<string, ParsekFlight.ProximityVelocitySample> samples,
-            HashSet<string> seenRecordingIds)
-        {
-            if (samples.Count > seenRecordingIds.Count)
-            {
-                var stale = new List<string>();
-                foreach (var key in samples.Keys)
-                    if (!seenRecordingIds.Contains(key)) stale.Add(key);
-                for (int s = 0; s < stale.Count; s++)
-                    samples.Remove(stale[s]);
-            }
-        }
-
-        /// <summary>
-        /// A candidate outside either warp gate (the spawn radius, the warp relative speed).
-        /// The list keeps such a row greyed; the screen alert waits for both gates.
-        /// </summary>
-        internal static bool IsOutsideProximityWarpGates(NearbySpawnCandidate cand)
-        {
-            return cand.distance > ParsekFlight.NearbySpawnRadius || cand.relativeSpeed > ParsekFlight.MaxRelativeSpeed;
         }
 
         /// <summary>
@@ -1817,21 +1654,14 @@ namespace Parsek
             for (int c = 0; c < host.nearbySpawnCandidates.Count; c++)
             {
                 var cand = host.nearbySpawnCandidates[c];
-                // The list keeps too-fast ghosts (greyed rows), but the screen-message alert
-                // promises "fast forward and interact", so it fires only once the ghost is
-                // inside both warp gates.
-                if (IsOutsideProximityWarpGates(cand))
+                // The list keeps ghosts that cannot be warped to yet (greyed rows), but the
+                // screen-message alert promises "fast forward and interact", so it fires only once
+                // the ghost is inside both warp gates, and never for one that never becomes real.
+                if (cand.neverReal != NeverRealReason.None || IsOutsideProximityWarpGates(cand))
                     continue;
                 if (host.notifiedSpawnRecordingIds.Add(cand.recordingId))
                 {
-                    // The message names the Real Spawn Control window only when that window is
-                    // actually reachable - Basic UI mode hides its launcher, and telling the
-                    // player to open a window they have no button for is a dead end. The
-                    // reachability question is asked of ParsekUI so this path stays mode-blind:
-                    // it changes the WORDING, never whether the candidate was detected or what
-                    // spawning does.
-                    string notifyMsg = SelectiveSpawnUI.FormatProximityNotification(
-                        cand, currentUT, ParsekUI.IsSpawnControlReachable);
+                    string notifyMsg = SelectiveSpawnUI.FormatProximityNotification(cand, currentUT);
                     ParsekLog.ScreenMessage(notifyMsg, 10f);
                     ParsekLog.Info("Flight",
                         string.Format(CultureInfo.InvariantCulture,
@@ -1870,7 +1700,13 @@ namespace Parsek
             return true;
         }
 
-        internal void WarpToRecordingEnd(int recordingIndex)
+        internal void WarpToRecordingEnd(int recordingIndex) => WarpToRecordingEnd(recordingIndex, null);
+
+        /// <param name="drawnKey">The ghost beside the player the Warp was pressed for
+        /// (<see cref="NearbySpawnCandidate.drawnKey"/>): often an earlier flight of the ship, or its
+        /// stand-in, and the group's place is measured from it. Null takes the row that warps to
+        /// <paramref name="recordingIndex"/>, else the recording's own ghost.</param>
+        internal void WarpToRecordingEnd(int recordingIndex, string drawnKey)
         {
             if (RefuseWhileFarWatch("WarpToRecordingEnd"))
                 return;
@@ -1899,11 +1735,25 @@ namespace Parsek
             JumpEnd end = JumpAlarmStop.ForJump("WarpToRecordingEnd", currentUT, targetUT);
             if (end.AlarmDueNow)
                 return;
+            PlacementReferencePath path = BuildReferencePathFor(recordingIndex, drawnKey);
             Vessel active = BorrowedFocus.FlownVessel();
             bool moveGroup = active != null && TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation);
+            // On the ground the jump moves nobody: the row's gate again at the click. A caller with no row
+            // (null path) asked for the recording's end itself.
+            if (path != null && active != null && !moveGroup)
+            {
+                MoveGateVerdict ground = TimeJumpManager.EvaluateReadyMoveGate(rec, path, currentUT, active);
+                if (!ground.Passed)
+                {
+                    ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                        "WarpToRecordingEnd: refused for '{0}' reason={1} detail={2}",
+                        rec.VesselName, ground.Refusal, ground.Detail));
+                    return;
+                }
+            }
             if (end.StopsAtAlarm)
             {
-                WarpToAlarmStop("WarpToRecordingEnd", rec, currentUT, end, active, moveGroup);
+                WarpToAlarmStop("WarpToRecordingEnd", rec, currentUT, end, active, moveGroup, path);
                 return;
             }
             ParsekLog.Info("Flight",
@@ -1917,7 +1767,7 @@ namespace Parsek
                 // Orbital player vessel: the group is placed beside the ghost's recorded end
                 // at the new clock, and the ghost spawns on its record (design 4.1, rule 4).
                 // A refusal leaves everything as it was.
-                if (!TryWarpToRecordingEndWithPlacement(rec, active))
+                if (!TryWarpToRecordingEndWithPlacement(rec, active, path))
                     return;
                 host.PlaybackHost.RefreshBlockedChainTipGhostOrbitsAfterJump();
                 ArmSpawnWarpWatch(rec, targetUT);
@@ -1938,7 +1788,8 @@ namespace Parsek
         /// does the rest.
         /// </summary>
         private void WarpToAlarmStop(
-            string entry, Recording rec, double currentUT, JumpEnd end, Vessel active, bool moveGroup)
+            string entry, Recording rec, double currentUT, JumpEnd end, Vessel active, bool moveGroup,
+            PlacementReferencePath path = null)
         {
             ParsekLog.Info("Flight",
                 string.Format(CultureInfo.InvariantCulture,
@@ -1947,10 +1798,9 @@ namespace Parsek
                     moveGroup ? "placement" : "epoch-shift", end.RequestedUT));
             if (moveGroup)
             {
-                string recId = rec.RecordingId;
                 if (!TimeJumpManager.TryStartAlarmStopPlacementJump(
-                        rec, end.UT, active, host.recorder,
-                        () => TryGetDrawnGhostWorldPosition(recId), out _))
+                        rec, path, end.UT, active, host.recorder,
+                        DrawnReferenceOf(rec, path), out _))
                     return;
             }
             else
@@ -2275,16 +2125,16 @@ namespace Parsek
             if (RefuseWhileFarWatch("WarpToNextCraftSpawn"))
                 return;
             double currentUT = Planetarium.GetUniversalTime();
-            var next = SelectiveSpawnUI.FindNextSpawnCandidate(host.nearbySpawnCandidates, currentUT, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxRelativeSpeed);
+            var next = SelectiveSpawnUI.FindNextSpawnCandidate(host.nearbySpawnCandidates, currentUT, ParsekFlight.SpawnWarpRadius, ParsekFlight.MaxRelativeSpeed);
             if (next == null)
             {
                 ParsekLog.Verbose("Flight", "WarpToNextCraftSpawn: no nearby candidates");
                 return;
             }
             if (next.Value.willDepart)
-                WarpToDeparture(next.Value.recordingIndex, next.Value.departureUT);
+                WarpToDeparture(next.Value.drawnRecordingIndex, next.Value.departureUT);
             else
-                WarpToRecordingEnd(next.Value.recordingIndex);
+                WarpToRecordingEnd(next.Value.recordingIndex, next.Value.drawnKey);
         }
 
         /// <summary>
@@ -2307,41 +2157,6 @@ namespace Parsek
         internal static void ReadSpawnWarpLosses(JumpLossHover hover, NearbySpawnCandidate cand, double currentUT)
             => hover.Read(cand.recordingId, SpawnWarpEndUT(cand, currentUT),
                 Time.realtimeSinceStartup, TimeJumpManager.LossHoverBeforeJump);
-
-        /// <summary>
-        /// The ghost Real Spawn Control reads for a recording: its first run while that is out
-        /// (<see cref="GhostPlaybackLogic.ResolveFirstRunGhost"/>), else the drawn one.
-        /// </summary>
-        private GhostPlaybackState ResolveSpawnGhost(int index, GhostPlaybackState primary)
-        {
-            List<GhostPlaybackState> copies = null;
-            host.engine?.overlapGhosts.TryGetValue(index, out copies);
-            return GhostPlaybackLogic.ResolveFirstRunGhost(primary, copies);
-        }
-
-        /// <summary>
-        /// World position of the drawn ghost of <paramref name="recordingId"/> this frame
-        /// (its transform), or null when no active ghost draws it. The same read the
-        /// proximity scan measures distance with.
-        /// </summary>
-        internal Vector3d? TryGetDrawnGhostWorldPosition(string recordingId)
-        {
-            if (string.IsNullOrEmpty(recordingId) || host.engine == null)
-                return null;
-            var committed = RecordingStore.CommittedRecordings;
-            foreach (var kvp in host.ghostStates)
-            {
-                int i = kvp.Key;
-                GhostPlaybackState state = ResolveSpawnGhost(i, kvp.Value);
-                if (state == null || state.ghost == null || !state.ghost.activeSelf)
-                    continue;
-                if (i < 0 || i >= committed.Count || committed[i] == null)
-                    continue;
-                if (committed[i].RecordingId == recordingId)
-                    return state.ghost.transform.position;
-            }
-            return null;
-        }
 
         /// <summary>
         /// The Leaves Warp for an orbital player vessel (plan 1.3): the group is moved to the
@@ -2372,32 +2187,10 @@ namespace Parsek
         /// where the ghost then spawns. Returns false when the move was refused (logged; the
         /// scan normally greys the button first) - the jump does not happen.
         /// </summary>
-        private bool TryWarpToRecordingEndWithPlacement(Recording rec, Vessel active)
+        private bool TryWarpToRecordingEndWithPlacement(Recording rec, Vessel active, PlacementReferencePath path)
         {
-            string recId = rec.RecordingId;
             return TimeJumpManager.TryStartReadyPlacementJump(
-                rec, active, host.recorder, () => TryGetDrawnGhostWorldPosition(recId), out _);
-        }
-
-        /// <summary>
-        /// Scan side of the move gates (plan 1.4): the refusal for a Leaves row, logged only
-        /// when it changes for that recording.
-        /// </summary>
-        private MoveGateVerdict EvaluateLeavesMoveGateForScan(
-            Recording rec, double currentUT, double departureUT)
-        {
-            return LogMoveGateOnChange(rec, TimeJumpManager.EvaluateLeavesMoveGate(
-                rec, currentUT, departureUT, BorrowedFocus.FlownVessel()));
-        }
-
-        /// <summary>
-        /// Scan side of the Ready move gates (plan Step 2 item 3), logged only when the
-        /// refusal changes for that recording.
-        /// </summary>
-        private MoveGateVerdict EvaluateReadyMoveGateForScan(Recording rec, double currentUT)
-        {
-            return LogMoveGateOnChange(rec, TimeJumpManager.EvaluateReadyMoveGate(
-                rec, currentUT, BorrowedFocus.FlownVessel()));
+                rec, path, active, host.recorder, DrawnReferenceOf(rec, path), out _);
         }
 
         internal static MoveGateVerdict LogMoveGateOnChange(Recording rec, MoveGateVerdict verdict)

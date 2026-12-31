@@ -654,7 +654,7 @@ namespace Parsek.Tests
             Recording end = Seamed(Relative(100.0, 110.2, 110.0));
             Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.None, Plan(end, 110.1).Refusal);
 
-            Recording hole = Seamed(Relative(100.0, 113.0, 110.0), Absolute(113.0, 150.0));
+            Recording hole = Seamed(Relative(100.0, 118.5, 110.0), Absolute(118.5, 150.0));
             Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.RelativeNotCovered, Plan(hole, 111.0).Refusal);
 
             // A part that came off a parent is placed there too: its ghost no longer retires.
@@ -670,10 +670,90 @@ namespace Parsek.Tests
             Assert.False(plan.FromRelativeShadow);
         }
 
+        private static TrajectoryPoint? IconAt(Recording rec, double ut)
+        {
+            int cached = 0;
+            GhostMapPlacementResolver.PlacementPlan plan = GhostMapPlacementResolver.Plan(rec, ut, ref cached);
+            Assert.True(plan.Refusal == GhostMapPlacementResolver.PlacementRefusal.None
+                || plan.Refusal == GhostMapPlacementResolver.PlacementRefusal.RelativeNotCovered);
+            return plan.Refusal == GhostMapPlacementResolver.PlacementRefusal.None ? plan.Sampled : (TrajectoryPoint?)null;
+        }
+
+        // catches: a lander with no map icon for 1.3 s past its last sample beside its mother ship (career mission 48), while
+        // its replay stands beside that ship. The holes of the fixtures depot-route-ground-stop-derived (5.62 s),
+        // duna-depot-undocked (3.82 s) and interbody-route-recorded (2.22 s). A part that came off a parent retires there.
+        [Theory]
+        [InlineData(1.3, false, true)]
+        [InlineData(2.22, false, true)]
+        [InlineData(3.82, false, true)]
+        [InlineData(5.62, false, true)]
+        [InlineData(8.0, false, true)]
+        [InlineData(8.1, false, false)]
+        [InlineData(1.3, true, false)]
+        public void MapIcon_StaysOverALongerHole_BetweenTheSamplesAroundIt(double gap, bool cameOffAParent, bool placed)
+        {
+            TrackSection early = Relative(100.0, 110.0 + gap, 110.0), after = Absolute(110.0 + gap, 150.0);
+            early.bodyFixedFrames = new List<TrajectoryPoint> { Pt(109.5, 1.0), Pt(110.0, 2.0) };
+            after.frames = new List<TrajectoryPoint> { Pt(110.0 + gap, 4.0), Pt(150.0, 4.0) };
+            Recording tail = Seamed(early, after);
+
+            TrackSection before = Absolute(100.0, 110.0), late = Relative(110.0, 150.0, 150.0);
+            before.frames = new List<TrajectoryPoint> { Pt(100.0, 2.0), Pt(110.0, 2.0) };
+            late.bodyFixedFrames = new List<TrajectoryPoint> { Pt(110.0 + gap, 4.0), Pt(150.0, 4.0) };
+            Recording head = Seamed(before, late);
+
+            foreach (Recording rec in new[] { tail, head })
+            {
+                rec.ParentAnchorRecordingId = cameOffAParent ? "parent-rec" : null;
+                TrajectoryPoint? icon = IconAt(rec, 110.0 + gap / 2.0);
+                Assert.Equal(placed, icon.HasValue);
+                if (placed) Assert.Equal(3.0, icon.Value.latitude, 9);
+            }
+        }
+
+        // The same with an orbit after it, or nothing: on along its last stretch, for three seconds whatever its samples' interval.
+        [Theory]
+        [InlineData(1.3, false, true)]
+        [InlineData(3.0, false, true)]
+        [InlineData(3.1, false, false)]
+        [InlineData(1.3, true, false)]
+        public void MapIcon_GoesOnAlongTheLastStretch_WithNothingToDrawTowards(double gap, bool cameOffAParent, bool placed)
+        {
+            foreach (bool orbitNext in new[] { false, true })
+            {
+                TrackSection last = Relative(100.0, 110.0 + gap, 110.0);
+                last.bodyFixedFrames = new List<TrajectoryPoint> { Pt(109.5, 1.0), Pt(110.0, 2.0) };
+                Recording rec = Seamed(last);
+                rec.ParentAnchorRecordingId = cameOffAParent ? "parent-rec" : null;
+                if (orbitNext)
+                {
+                    rec.TrackSections.Add(Orbit(110.0 + gap));
+                    rec.ExplicitEndUT = 500.0;
+                }
+                TrajectoryPoint? icon = IconAt(rec, 110.0 + gap / 2.0);
+                Assert.Equal(placed, icon.HasValue);
+                if (placed) Assert.Equal(2.0 + gap, icon.Value.latitude, 9);
+            }
+        }
+
+        // Flight asks for the hole of the recording, not of its sections alone, or its replay would go where the icon stays.
+        [Fact]
+        public void FlightAsksForTheSameHoleAsTheMap()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek"));
+            string Flat(string text) => System.Text.RegularExpressions.Regex.Replace(SourceScanText.StripCSharpComments(text), "\\s+", " ");
+            Assert.Contains("TryGetRelativeSectionEdgeSeam( trajectory, sectionIndex, targetUT,",
+                Flat(ParsekFlightGhostPositionerSourceFiles.ReadAll(root)));
+            Assert.Contains("TryGetRelativeSectionEdgeSeam( traj, sectionIndex, playbackUT,",
+                Flat(FarWatchMunFixTests.Read("Ghost/GhostPlaybackEngine.SectionPositioning.cs")));
+        }
+
         // The Space Center draws a section on a station it holds no recording of from the same samples.
         [Theory]
         [InlineData(0.2, true)]
-        [InlineData(2.0, false)]
+        [InlineData(2.0, true)]
+        [InlineData(8.5, false)]
         public void SpaceCenter_DrawsAForeignAnchoredSectionAcrossTheSeam(double gap, bool drawn)
         {
             TrackSection section = Relative(100.0, 110.0 + gap, 110.0);

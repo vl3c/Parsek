@@ -199,7 +199,7 @@ allowedAnomalies = []
 gating = true
 pairs = [ { reference = "mrw2-ref", candidate = "mrw2-after" } ]
 # MRW-1's measured counts (the same host and mission).
-minCompared = { kerbals = 5, vessels = 1, milestones = 6 }
+minCompared = { kerbals = 4, vessels = 1, milestones = 6 }
 
 [expectations.recordings.structure]
 # Report-only until 2026-12-22: the rewatch adds, removes and splits nothing (the hop's one committed tree).

@@ -50,6 +50,9 @@ Parsek.Tests.LoopRules.ShipsThatPartTests.TheRunUnderWay_IsStillFinished_WhereIt
 Parsek.Tests.RouteTimelineLaneTests.ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(lane: "FFL-45-laythe-station-tylo-station-route.toml", late: True)	15.8
 # The same lane loaded in time: 14.3 s in the suite on GitHub and 10.7 s on its own.
 Parsek.Tests.RouteTimelineLaneTests.ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(lane: "FFL-45-laythe-station-tylo-station-route.toml", late: False)	14.33
+# 2026-12-31: the flight of FFL-45 with both stations pushed while a ship waits docked, saved and loaded: one lane's steps in one order, so
+# it cannot be split. 15.2 s in the suite on GitHub and 10.1 s on its own; the code is main's (PR 4194), green or red by the machine.
+Parsek.Tests.RouteTimelineLaneTests.ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(lane: "FFL-190-docked-supply-ship-when-a-station-is-pushe"..., late: True)	15.15
 # 2026-12-31: one loop taken over from 1.0.6, flown through one lane's steps in one order, so it cannot be split. 13.7 s in the suite on
 # GitHub and 11.1 s on its own; green or red by the machine.
 Parsek.Tests.OldLoopLaneTests.ALaneFliesTheLoopThatRanAtTheUpdate_AndItsPatternsReadTheCodesOwnLines(lane: "FFL-186-loop-of-1-0-6-past-eve-to-a-base-and-back."...)	13.7

@@ -122,8 +122,7 @@ namespace Parsek
             if (body != null)
             {
                 cameraAlt = body.GetAltitude(cameraPos);
-                double lat = body.GetLatitude(cameraPos);
-                double lon = body.GetLongitude(cameraPos);
+                body.GetLatLonAlt(cameraPos, out double lat, out double lon, out _);
                 terrainAlt = body.TerrainAltitude(lat, lon, true);
             }
             clearance = ClassifyPostExitCameraClearance(cameraAlt, terrainAlt);

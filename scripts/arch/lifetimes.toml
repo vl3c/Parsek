@@ -1274,6 +1274,7 @@ GuidLinkRule = "process: dependency-inversion rule installed once by VesselNameS
 SnapshotHydrateRule = "process: dependency-inversion rule installed once by RecordingSidecarStore.EnsureLaunchIdentityHydrateRuleInstalled"
 linkRowsVersion = "process: version counter VesselNameStore moves through NoteLinkRowsChanged whenever the link rows change; caches key on it, never reset"
 JoinedGuidsRule = "process: dependency-inversion rule installed once by VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled"
+putBackGuidRule = "process: dependency-inversion rule installed once by VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled"
 linkRowCount = "process: mirror of VesselNameStore's link row count, written by NoteLinkRowsChanged on every add, load and clear of the rows"
 LaunchGuidText = "process: memo of Guid.ToString(N), a pure function of its key; bounded, emptied when full"
 
@@ -2051,6 +2052,14 @@ reason = "when two stations and a moon line up for a flight that waits for that:
 known = "process: at most 16, found again only by equal terms (the two stations' orbits and meetings, the moon's orbit), so a load can never read another save's"
 
 [[type]]
+name = "Parsek.Reaim.BrokenPlaneTransfer"
+reason = "the bends of a window's leg, solved once for every way in that is tried with it"
+[type.fields]
+scans = "process: at most 8, found again only by equal terms (the leg's two ends, its time and its plane), so a load can never read another save's"
+nextScan = "process: which one of scans is given up next"
+"<ScansSolved>k__BackingField" = "process: a count of solved scans, read by a test"
+
+[[type]]
 name = "Parsek.Reaim.WindowPaths"
 reason = "the paths of a unit's windows, worked out from the terms they are asked with"
 [type.fields]
@@ -2128,3 +2137,23 @@ name = "Parsek.EmptiedPartTextures"
 reason = "which texture belongs in which slot of the part prefabs, for a mod that unloads them"
 [type.fields]
 slotsByPrefab = "process: read once at the first main menu; the prefabs are loaded once with the game"
+
+[[type]]
+name = "Parsek.LightOnlyClips"
+reason = "which clips of the installed parts only light"
+[type.fields]
+lampModules = "process: read once per clip from the part prefabs, which do not change while the game runs"
+LampModuleForTesting = "test-hook: stands for the read of a part's model"
+
+[[type]]
+name = "Parsek.ConverterOwnSwitch"
+reason = "the converters that switched themselves"
+[type.fields]
+notes = "scene: weak table over live converter modules, an entry goes away with its module"
+
+[[type]]
+name = "Parsek.GhostHullMarker"
+reason = "the target marker of a drawn ghost on its hull (todo TARGET-MARKER-BESIDE-THE-HULL)"
+[type.fields]
+marks = "scene: how far each drawn ghost's map vessel stands from its orbit place; an entry not written in a frame goes at that frame's end, all of it cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
+dropped = "scoped: the pids EndFrame takes out of marks; filled and read within one call"

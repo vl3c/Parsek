@@ -222,6 +222,8 @@ RP_SIDECAR_BY_PRESET = {
     "chain-tip-recovery": None,
     # CI-9's chain-tip-dock tree: one committed two-recording tree, no RP.
     "chain-tip-dock": None,
+    # RSC-5's and RSC-6's chain-station trees: two committed two-recording trees of one station, no RP.
+    "chain-station": None,
     # CI-16's depot and the docking mission: two committed trees, no RP.
     "depot-docked-elsewhere": None,
     # CSB-1's chain-born-later tree: one committed two-recording tree, no RP.
@@ -4649,8 +4651,9 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
         if stay_after_flush and verb == "FlushAndQuit":
             args[sharedboot.STAY_ARG] = sharedboot.STAY_FLUSH
         record_step = {"id": step_id, "cmd": verb, "expect": step.get("expect", "OK")}
-        if hlib.OK_WHEN_WATCHED_KEY in step:
-            record_step[hlib.OK_WHEN_WATCHED_KEY] = step[hlib.OK_WHEN_WATCHED_KEY]
+        for key in (hlib.OK_WHEN_WATCHED_KEY, hlib.OK_WHEN_OFF_KEY):
+            if key in step:
+                record_step[key] = step[key]
         result.steps_with_ids.append(record_step)
 
         # R10 substitution, AFTER ${runSave} (which keeps its own meaning and is the

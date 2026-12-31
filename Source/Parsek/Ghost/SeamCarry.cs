@@ -370,5 +370,8 @@ namespace Parsek
     internal interface ISeamCarryPositioner
     {
         void CarryOn(GhostPlaybackState state, Vector3d worldOffset);
+
+        /// <summary>What this frame's placement moved the ghost's root by to turn the ship about its centre of mass.</summary>
+        Vector3d MassShiftOf(GhostPlaybackState state);
     }
 }

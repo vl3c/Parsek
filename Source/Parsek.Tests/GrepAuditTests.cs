@@ -386,7 +386,6 @@ namespace Parsek.Tests
             "UiSurfaceVisibility",
             "UiSurface",
             "uiComplexityMode",
-            "IsSpawnControlReachable",
         };
 
         internal static bool UiComplexityModeLineMatches(string line)

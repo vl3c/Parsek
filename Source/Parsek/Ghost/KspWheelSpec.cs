@@ -67,6 +67,20 @@ namespace Parsek
     }
 
     /// <summary>
+    /// A clip the wheels play while the part stands on them (KSPWheelAnimation): Critter Crawler's walking
+    /// legs. It runs with the mean speed of all wheels of its base, the way its own wheel turns.
+    /// </summary>
+    internal struct KspWheelDriveClipSpec
+    {
+        public KspWheelPieceSpec piece;
+        public string clipName;
+        /// <summary>The seconds of clip one metre of ground plays, negative for one that runs the other way.</summary>
+        public float clipSecondsPerMeter;
+        /// <summary>The clip starts over at its end; one that does not runs back.</summary>
+        public bool wraps;
+    }
+
+    /// <summary>
     /// An adjustable landing gear (KSPWheelAdjustableGear): the names of what it moves and the build's
     /// settings. Its whole pose is a function of one number, 0 folded to 1 out.
     /// </summary>
@@ -106,6 +120,7 @@ namespace Parsek
         internal const string SliderModuleName = "KSPWheelAdjustableDeployment";
         internal const string TracksModuleName = "KSPWheelTracks";
         internal const string ConstraintsModuleName = "KSPWheelConstraints";
+        internal const string DriveClipModuleName = "KSPWheelAnimation";
 
         /// <summary>The wheels of each KSPWheelBase, in module order.</summary>
         internal readonly List<List<KspWheelColliderSpec>> bases = new List<List<KspWheelColliderSpec>>();
@@ -115,6 +130,8 @@ namespace Parsek
         internal readonly List<KspWheelStrutSpec> struts = new List<KspWheelStrutSpec>();
         internal readonly List<KspWheelSliderSpec> sliders = new List<KspWheelSliderSpec>();
         internal readonly List<KspWheelBeltSpec> belts = new List<KspWheelBeltSpec>();
+        internal readonly List<KspWheelDriveClipSpec> driveClips = new List<KspWheelDriveClipSpec>();
+        private readonly List<float> topSpeeds = new List<float>();
         /// <summary>The part folds: its state is on the base module, its clip on this one.</summary>
         internal bool folds;
         internal string foldClip;
@@ -152,6 +169,7 @@ namespace Parsek
                     case KspWheelModule.BaseModuleName:
                         spec.bases.Add(ReadWheels(module));
                         spec.springRatings.Add(Number(saved, "springRating", Number(module, "springRating", 0.5f)));
+                        spec.topSpeeds.Add(TopSpeed(module, spec.bases[spec.bases.Count - 1]));
                         break;
                     case RotationModuleName:
                         spec.rollers.Add(ReadPiece(module, "wheelMeshName", string.Empty, "rotationAxis", Vector3.left));
@@ -180,6 +198,15 @@ namespace Parsek
                             direction = (int)Number(module, "trackDir", 1f) * (Flag(saved, "invertTrackTexture") ? -1 : 1),
                         });
                         break;
+                    case DriveClipModuleName:
+                        spec.driveClips.Add(new KspWheelDriveClipSpec
+                        {
+                            piece = ReadPiece(module, string.Empty, string.Empty, string.Empty, Vector3.zero),
+                            clipName = module.GetValue("animationName")?.Trim(),
+                            clipSecondsPerMeter = Number(module, "animationSpeed", 1f) * (Flag(module, "invertAnimation") ? -1f : 1f),
+                            wraps = module.GetValue("wrap") == null || Flag(module, "wrap"),
+                        });
+                        break;
                     case KspWheelModule.GearModuleName:
                         spec.folds = true;
                         spec.foldSpeed = Number(module, "animationSpeed", 0.25f);
@@ -188,6 +215,14 @@ namespace Parsek
                         spec.rollers.Add(ReadPiece(module, "wheelMeshName", string.Empty, "", Vector3.right));
                         break;
                 }
+            }
+            // The config's speed is the clip's own at the base's top speed.
+            for (int i = 0; i < spec.driveClips.Count; i++)
+            {
+                KspWheelDriveClipSpec clip = spec.driveClips[i];
+                if (spec.WheelOf(clip.piece) == null) continue;
+                clip.clipSecondsPerMeter /= spec.topSpeeds[clip.piece.baseIndex];
+                spec.driveClips[i] = clip;
             }
             // A gear sets the steering module's limit itself: none with its wheel tilted.
             for (int i = 0; spec.gear != null && i < spec.steers.Count; i++)
@@ -198,6 +233,17 @@ namespace Parsek
                 spec.steers[i] = steer;
             }
             return spec;
+        }
+
+        /// <summary>The base's top speed in metres per second: without one of its own, that of its largest
+        /// wheel at 400 turns a minute (<c>KSPWheelBase.OnStart</c>).</summary>
+        private static float TopSpeed(ConfigNode module, List<KspWheelColliderSpec> wheels)
+        {
+            float speed = Number(module, "maxSpeed", 0f);
+            if (speed > 0f) return speed;
+            float radius = 0f;
+            foreach (KspWheelColliderSpec wheel in wheels) radius = Math.Max(radius, wheel.radius);
+            return radius > 0f ? radius * 400f * (float)Math.PI * 2f / 60f : 1f;
         }
 
         private static List<KspWheelColliderSpec> ReadWheels(ConfigNode module)
@@ -365,6 +411,22 @@ namespace Parsek
             double next = offset - (double)meters * direction / length;
             return (float)(next - Math.Floor(next));
         }
+
+        /// <summary>
+        /// Pure: where a drive clip stands after <paramref name="meters"/> of ground, in clip lengths. Kept
+        /// within one round, which is two lengths for a clip that runs back.
+        /// </summary>
+        internal static float NextDrivePhase(float phase, float meters, float clipsPerMeter, bool wraps)
+        {
+            double round = wraps ? 1.0 : 2.0;
+            double next = (phase + (double)meters * clipsPerMeter) / round;
+            next = (next - Math.Floor(next)) * round;
+            return double.IsNaN(next) ? phase : (float)next;
+        }
+
+        /// <summary>Pure: the clip's position, 0 to 1, at a phase of its round.</summary>
+        internal static float DriveClipPosition(float phase, bool wraps)
+            => wraps ? (phase >= 1f ? 0f : phase) : phase > 1f ? 2f - phase : phase;
 
         private static float Number(ConfigNode node, string key, float missing)
             => float.TryParse(node?.GetValue(key), NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
