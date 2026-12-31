@@ -56,6 +56,8 @@ Not released yet.
   and only physics warp was left. (JUMP-BREAKS-ROVER-WHEELS)
 - **Rewatch shows its message at once in a big career:** before, the game stood still for a moment
   first to add up the size of the save. (REWATCH-PRESS-READS-THE-SAVE-SIZE)
+- **The Recordings and Missions tabs open faster the first time,** above all in a long career.
+  (RECORDINGS-TAB-FIRST-PASSES-DRAW-EVERY-ROW)
 - **A time jump right after a load no longer starts a recording** of the parked ship you sit in.
   (JUMP-STARTS-A-RECORDING)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn

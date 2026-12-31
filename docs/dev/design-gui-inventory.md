@@ -1205,7 +1205,9 @@ the same vessel and keeps its name). Empty state: `No missions recorded yet.`, o
 house muted grey (`ParsekUI.GetEmptyStateStyle`, the empty-list voice of every window).
 
 Only the rows in view are drawn, with an empty space of the exact height for the rest
-(`VisibleRowWindow`, 2026-12-26); a GUI tree dump still lists every row. A new row method asks
+(`VisibleRowWindow`, 2026-12-26); a GUI tree dump still lists every row. When the list opens, the
+rows below the view are measured 16 a frame, so for about a second the scroll bar can grow a
+little; the rows in view do not move (2026-12-31). A new row method asks
 `BeginRow` first and ends with `EndRow` (gate `VisibleRowWindowTests`). The Recordings tab, the
 Timeline's list and the Kerbals window's Flights tab do the same (`VisibleRowList`).
 

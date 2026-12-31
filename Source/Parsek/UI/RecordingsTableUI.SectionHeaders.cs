@@ -44,7 +44,7 @@ namespace Parsek
         }
 
         // Opening every folder builds every tree of the career in one frame, at three Verbose
-        // lines each: past the first few trees of a pass only their number is written.
+        // lines each: past the first few trees of a draw only their number is written.
         private RecordingSectionMap BuildSectionMapForTable(string treeId)
         {
             if (sectionMapLines.Print())
@@ -63,7 +63,7 @@ namespace Parsek
         /// <summary>
         /// The section grouping of one block's rows (members in drawn order), from the cache when
         /// neither the lookup's key nor the drawn order moved. A rebuild logs one Verbose line
-        /// (one count for all past the first 20 of a pass).
+        /// (one count for all past the first 20 of a draw).
         /// </summary>
         private SectionRowGrouping GetBlockSectionGrouping(string blockKey, IReadOnlyList<int> members,
             IReadOnlyList<Recording> committed)
