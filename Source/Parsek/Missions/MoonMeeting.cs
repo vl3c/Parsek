@@ -114,11 +114,14 @@ namespace Parsek
                 List<LadderWait> waits = null;
                 foreach (PathChange c in Changes)
                     if (Wait == null || c.AtUT != Wait.AtUT)
+                    {
+                        LadderCircling circles = WaitAt(c.AtUT);
+                        long laps = circles?.Laps ?? 1;
                         (waits = waits ?? new List<LadderWait>()).Add(new LadderWait
                         {
-                            Kind = WaitAt(c.AtUT) != null ? WaitKind.LowOrbit : WaitKind.CoastStretch,
-                            AtUT = c.AtUT, Steps = 1, StepSeconds = c.Seconds,
+                            Kind = circles != null ? WaitKind.LowOrbit : WaitKind.CoastStretch, AtUT = c.AtUT, Steps = laps, StepSeconds = c.Seconds / laps,
                         });
+                    }
                 return waits?.ToArray();
             }
         }
@@ -374,13 +377,17 @@ namespace Parsek
                 outDocked = outWait;
                 outWait = 0.0;
             }
+            long homeLaps = 1;
             for (int i = 0; i < (later?.Count ?? 0); i++)
             {
                 double seconds = later[i].Steps * later[i].StepSeconds;
                 if (later[i].Kind == WaitKind.LowOrbit && homeWay != null && homeWay.WaitsAt(later[i].AtUT))
                     homeWait = seconds;
                 else if (later[i].Kind == WaitKind.LowOrbit && homeWay?.WaitsDockedAt(later[i].AtUT) == true)
+                {
                     homeDocked = seconds;
+                    homeLaps = later[i].Steps;
+                }
                 else if (later[i].Kind == WaitKind.LowOrbit && outDocked > 0.0 && OutWay.WaitsAt(later[i].AtUT))
                     outWait = seconds;
                 else if (later[i].Kind == WaitKind.LowOrbit && ground?.Down?.WaitsAt(later[i].AtUT) == true)
@@ -403,7 +410,7 @@ namespace Parsek
                 problem = "the low orbit is gone";
             else if ((downWait != 0.0 && !ground.Down.TryRestore(arrives, downWait, 0.0, out down)) || (upWait != 0.0 && !ground.Up.TryRestore(leaves, upWait, 0.0, out up)))
                 problem = "a low orbit it waited in at the moon is gone";
-            else if (homeWay != null && !homeWay.TryRestore(leaves, homeWait, homeExtra, out home, homeDocked))
+            else if (homeWay != null && !homeWay.TryRestore(leaves, homeWait, homeExtra, out home, homeDocked, homeLaps))
                 problem = "the low orbit on the way home is gone";
             return problem == null ? Make(arrives, way, down, up, home, met.LeftoverOrNaN(arrives)) : null;
         }

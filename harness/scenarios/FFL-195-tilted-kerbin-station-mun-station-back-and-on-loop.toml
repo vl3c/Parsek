@@ -3,7 +3,7 @@ id = "FFL-195-tilted-kerbin-station-mun-station-back-and-on-loop"
 tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM A TILTED KERBIN STATION TO ONE ROUND THE MUN, BACK, AND ON TO A SECOND KERBIN STATION.
-# AUTHORED 2026-12-31, not flown yet. Flown dry by `ReplayLaneSpecTests` (todo LOOP-BACK-AT-ITS-START-AND-ON).
+# FLOWN GREEN 2026-12-31 (`2026-12-31_1809`, first flight). Flown dry by `ReplayLaneSpecTests` (todo LOOP-BACK-AT-ITS-START-AND-ON).
 #
 # In gameplay terms: undock from Station K on an orbit tilted by 5 degrees, dock with Station M round the Mun, come back to K and go up
 # to Station L. Until 1.0.7 such a flight was timed without L, as L hardly ever stands to K as it did when the path is turned: the ship

@@ -500,7 +500,10 @@ namespace Parsek
         {
             double lap = seconds / laps, a = Math.Pow(gravParameter * lap * lap / (TwoPi * TwoPi), 1.0 / 3.0);
             Vector3d leaves = velocity.normalized * Math.Sqrt(gravParameter * (2.0 / place.magnitude - 1.0 / a));
-            return TryFly(seconds, 0.0, leaves, leaves, out wait);
+            if (!TryFly(seconds, 0.0, leaves, leaves, out wait))
+                return false;
+            wait = new LadderCircling(wait.AtUT, laps, lap, wait.DeltaV, wait.Orbit);
+            return true;
         }
 
         // How stretched the orbit is that goes from half of `swept` before its low point to as far after it in that time, both at the

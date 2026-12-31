@@ -170,9 +170,10 @@ namespace Parsek
             => TryWait(seconds, leavesSeconds, 0.0, out wait, out bool exact) && exact;
 
         /// <summary>That of a launch that waited so, at a station moved <paramref name="movedSeconds"/> ahead since: the nearest there is
-        /// now. Pure.</summary>
-        internal bool TryWaitAgain(double seconds, double leavesSeconds, double movedSeconds, out LadderCircling wait)
-            => TryWait(seconds, leavesSeconds, movedSeconds, out wait, out _);
+        /// now. Of a hop <see cref="InWholeLaps"/> it is the <paramref name="laps"/> it left with, whatever the station's lap is by now; with
+        /// one or none known, as many as fit. Pure.</summary>
+        internal bool TryWaitAgain(double seconds, double leavesSeconds, double movedSeconds, long laps, out LadderCircling wait)
+            => InWholeLaps && laps > 1 ? Beside.TryMakeLaps(laps, seconds, out wait) : TryWait(seconds, leavesSeconds, movedSeconds, out wait, out _);
 
         private bool TryWait(double seconds, double leavesSeconds, double movedSeconds, out LadderCircling wait, out bool exact)
         {
