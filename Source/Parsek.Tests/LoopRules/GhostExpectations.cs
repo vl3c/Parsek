@@ -419,8 +419,9 @@ namespace Parsek.Tests.LoopRules
             return true;
         }
 
-        // The stored orbit can be one from before the last burn. The game flies on from the last recorded frames then
-        // (ParsekPlaybackPolicy.TryResolveContinuationEndOrbit, which asks the spawn for it and needs the game's bodies).
+        // The stored orbit can be one from before the last burn. The game flies on from the last frames of the coast after it
+        // (ParsekPlaybackPolicy.TryResolveContinuationEndOrbit, which asks the spawn for it and needs the game's bodies). A recording that
+        // ends in the burn itself has no such coast: the game keeps the stored orbit, and that ghost reads as a fault here, which it is.
         internal static OrbitSegment? EndOrbitOf(Recording rec, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
             => ParsekPlaybackPolicy.IsStoredOrbitOlderThanItsEnd(rec) && RecordedEndOrbit.TryBuild(rec, out OrbitSegment flown, out _, out _, bodies) ? flown
                 : ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, false, out OrbitSegment stored, out _, out _, false, bodies) ? stored : (OrbitSegment?)null;
