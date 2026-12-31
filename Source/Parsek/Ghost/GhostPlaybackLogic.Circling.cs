@@ -61,17 +61,20 @@ namespace Parsek
             in LoopUnit unit, IPlaybackTrajectory traj, in LoopInsert insert, double currentUT, double loopUT, double leadSeconds,
             LoopUnitSet units, int memberIndex, out LoopCircling circling)
         {
-            circling = leadSeconds != 0.0
-                ? new LoopCircling(insert, leadSeconds,
-                    unit.DrawsEachLaunch ? unit.LaunchCutAt(currentUT)?.TurnAt(insert.AtUT) : null,
-                    unit.Launches.AimsItsWaysDown && loopUT >= insert.AtUT
-                        && TryGetAimedLaunch(unit, currentUT, PrimaryCopyCycle, out IAimedLaunch aim, out _, out _)
-                        ? aim.OrbitLeftOn(traj.RecordingId, insert.AtUT) : null,
-                    // Debris goes round beside the ship it came off.
-                    units?.BesideStations?.AsideAtWait(units, traj.LoopSyncParentIdx >= 0 ? traj.LoopSyncParentIdx : memberIndex, unit,
-                        currentUT, insert.AtUT) ?? Vector3d.zero)
-                : null;
-            return circling != null;
+            circling = null;
+            if (leadSeconds == 0.0)
+                return false;
+            OrbitSegment? leftOn = unit.Launches.AimsItsWaysDown && loopUT >= insert.AtUT
+                && TryGetAimedLaunch(unit, currentUT, PrimaryCopyCycle, out IAimedLaunch aim, out _, out _)
+                ? aim.OrbitLeftOn(traj.RecordingId, insert.AtUT) : null;
+            OrbitSegment circles = insert.Orbit, from = leftOn ?? insert.Orbit;
+            bool aside = PathChangeOf(units, memberIndex, currentUT)?.TryCircleAside(insert.AtUT, ref circles, ref from) == true;
+            circling = new LoopCircling(insert, leadSeconds,
+                unit.DrawsEachLaunch ? unit.LaunchCutAt(currentUT)?.TurnAt(insert.AtUT) : null, aside ? from : leftOn, aside ? circles : (OrbitSegment?)null,
+                // Debris goes round beside the ship it came off.
+                units?.BesideStations?.AsideAtWait(units, traj.LoopSyncParentIdx >= 0 ? traj.LoopSyncParentIdx : memberIndex, unit,
+                    currentUT, insert.AtUT) ?? Vector3d.zero);
+            return true;
         }
 
         private static bool TryGetUnitOrParentUnit(
@@ -97,6 +100,10 @@ namespace Parsek
         /// <summary>True while the unit's clock stands at <paramref name="loopUT"/> and its ship circles.</summary>
         internal static bool CirclesNow(in LoopUnit unit, double currentUT, double loopUT)
             => TryFindCirclingWait(unit, currentUT, loopUT, out _);
+
+        /// <summary>The same, with the wait.</summary>
+        internal static bool CirclesNow(in LoopUnit unit, double currentUT, double loopUT, out LoopInsert insert)
+            => TryFindCirclingWait(unit, currentUT, loopUT, out insert);
 
         private static bool TryFindCirclingWait(
             in LoopUnit unit, double currentUT, double loopUT, out LoopInsert insert)
@@ -345,9 +352,9 @@ namespace Parsek
             carry = default(LoopCirclingCarry);
             if (circling == null
                 || !TryComputeTailWorldOffset(
-                    drawsTheRecording ? circling.Orbit : circling.DrawnFrom, gravParameter, circling.HoldUT, out Vector3d from, out Vector3d along)
+                    drawsTheRecording ? circling.PlannedOrbit : circling.DrawnFrom, gravParameter, circling.HoldUT, out Vector3d from, out Vector3d along)
                 || !TryComputeTailWorldOffset(
-                    circling.Orbit, gravParameter, circling.OrbitUT, out Vector3d to, out Vector3d velocity))
+                    drawsTheRecording ? circling.PlannedOrbit : circling.Orbit, gravParameter, circling.OrbitUT, out Vector3d to, out Vector3d velocity))
                 return false;
             // Such a scene draws no ship beside the real station.
             if (!drawsTheRecording)

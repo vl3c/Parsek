@@ -227,7 +227,13 @@ namespace Parsek
         }
 
         /// <inheritdoc cref="StationSlide.SlidOver"/>
-        internal static Vector3d SlidOver(Vector3d place, Vector3d then, Vector3d now, double share) => StationSlide.SlidOver(place, then, now, share);
+        /// <param name="round">The way round it keeps, <paramref name="ut"/> being the time; null for the shorter one.</param>
+        internal static Vector3d SlidOver(Vector3d place, Vector3d then, Vector3d now, double share, StationWayRound round = null, double ut = double.NaN)
+            => round == null ? StationSlide.SlidOver(place, then, now, share)
+                : StationSlide.SlidOver(place, then, now, share, round.Axis, round.DegreesAt(ut, then, now));
+
+        /// <inheritdoc cref="StationSlide.NearShare"/>
+        internal static double NearShare(Vector3d beside, Vector3d place) => StationSlide.NearShare(beside, place);
 
         /// <summary>What <paramref name="orbits"/>, sorted by time, are between the two times on a path that
         /// <paramref name="moved"/> makes of each place and its time: <paramref name="count"/> arcs or a few more between places of that path. Empty where

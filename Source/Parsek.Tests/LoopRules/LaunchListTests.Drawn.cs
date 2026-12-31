@@ -22,7 +22,7 @@ namespace Parsek.Tests.LoopRules
         {
             internal int Places, Unplaced, OnMap, Copies, Hangs;
             internal string WhereOnMap;
-            internal double Worst, WorstSlip, WorstFading, WorstHanging, WorstOnMap, LongestMs, AllMs;
+            internal double Worst, WorstInPassing, WorstSlip, WorstFading, WorstHanging, WorstOnMap, LongestMs, AllMs;
             internal string Where = "";
         }
 
@@ -254,6 +254,11 @@ namespace Parsek.Tests.LoopRules
                             drawn.WorstHanging = Math.Max(drawn.WorstHanging, off);
                             continue;
                         }
+                        if (inPassing.Contains(ut))
+                        {
+                            drawn.WorstInPassing = Math.Max(drawn.WorstInPassing, off);
+                            continue;
+                        }
                         if (!(off <= drawn.Worst))
                         {
                             drawn.Worst = off;
@@ -276,6 +281,8 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>Further dates to compare at.</summary>
         private readonly List<double> alsoAt = new List<double>();
+        /// <summary>Those of them that are over in a tenth of a second.</summary>
+        private readonly HashSet<double> inPassing = new HashSet<double>();
 
         private static bool Hangs(RivalLoopShip ship, double ut)
         {

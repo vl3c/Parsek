@@ -39,6 +39,9 @@ namespace Parsek
         /// the station it leaves (<see cref="SlidesBack"/>). Not a number for a ship that is moved by all of that.</summary>
         internal double SlidesFromUT = double.NaN, SlidesUntilUT = double.NaN;
         internal bool SlidesBack;
+        /// <summary>For a ship that circles before it is back on its own path: how far beside that it circles. It goes over to there from
+        /// the station first, and back to its own path from there then (<see cref="SlidesBack"/>).</summary>
+        internal StationAside? Aside;
         /// <summary>How far after the date of the ship's clock the station is where its path moves with it; not a number for a path that
         /// is where the station is.</summary>
         internal double AheadSeconds = double.NaN;

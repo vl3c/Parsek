@@ -43,6 +43,10 @@ namespace Parsek
             /// <summary>The recorded dates between which the ship slides over to it, or back from it.</summary>
             internal double? SlidesFromUT, SlidesUntilUT;
             internal bool SlidesBack;
+            /// <summary>How far beside its own path it circles, as recorded.</summary>
+            internal StationAside? Aside;
+            /// <summary>The way round it slides back, in space.</summary>
+            internal StationWayRound Round;
             /// <summary>How far ahead of the ship's clock its path has the station it moves with.</summary>
             internal double? AheadSeconds;
             internal TrajectoryMath.AxisTurn? Tilt;
@@ -61,6 +65,21 @@ namespace Parsek
             internal bool ByShipsClock;
             /// <summary>The way in along its orbit, and the ship's places beside it after that.</summary>
             internal LoopStationApproachFrame? Way;
+
+            // The station of the ship's own clock, which runs ahead or behind where the ship hurries.
+            internal double ToldUT(in Turned part, double ut)
+                => AheadSeconds.HasValue ? part.ClockUT(ut) + AheadSeconds.Value : ByShipsClock ? part.ClockUT(ut) : ut;
+
+            internal void KeepItsWayRound(in Turned part)
+            {
+                if (!SlidesBack || Aside.HasValue || !SlidesFromUT.HasValue || !Then.HasValue)
+                    return;
+                double degrees = part.Turn;
+                TrajectoryMath.AxisTurn? tilt = Tilt;
+                TrajectoryMath.AxisTurn turn = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), degrees);
+                Round = new StationWayRound(Then.Value, Told, SlidesFromUT.Value, ToldUT(part, part.FromUT) + SlidesFromUT.Value - part.RecordedAt(part.FromUT),
+                    v => turn.Rotate(tilt?.Rotate(v) ?? v));
+            }
 
             // In the axes of the body's own transform, y up its axis, at a date: where the orbit has it at the first one, over the
             // ground of the second.
@@ -86,6 +105,12 @@ namespace Parsek
                 return OverTheGround(recorded, Math.Cos(turned), Math.Sin(turned));
             }
 
+            internal StationAside AsideAt(in Turned part, double ut)
+            {
+                Vector3d from = Aside.Value.From, to = Aside.Value.To;
+                return new StationAside(Turned(Tilt?.Rotate(from) ?? from, part.Turn, ut), Turned(Tilt?.Rotate(to) ?? to, part.Turn, ut));
+            }
+
             private static Vector3d OverTheGround(Vector3d v, double cos, double sin) => new Vector3d(v.x * cos + v.y * sin, v.z, v.y * cos - v.x * sin);
         }
 
@@ -108,6 +133,7 @@ namespace Parsek
                 station.SlidesFromUT = beside.SlidesFromUT;
                 station.SlidesUntilUT = beside.SlidesUntilUT;
                 station.SlidesBack = beside.SlidesBack;
+                station.Aside = beside.Aside;
                 station.AheadSeconds = beside.AheadSeconds;
             }
             if (beside.Along.Count > 1)
@@ -162,6 +188,8 @@ namespace Parsek
                 isKnown = BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(on.Value, station.Turns.GravParameter, out BallisticExtrapolator.TwoBodyOrbit aimed) && on.Value.bodyName == station.BodyName;
                 station.Aimed = aimed;
             }
+            if (isKnown)
+                station.KeepItsWayRound(part);
             FromStation from = null;
             if (isKnown && beside.From > 0)
             {
@@ -170,6 +198,8 @@ namespace Parsek
                 // It comes from its own path, aimed at where the station was before a push.
                 if (from.Beside.Then.HasValue)
                     from.Where.Aimed = station.Aimed;
+                if (isKnown)
+                    from.Where.KeepItsWayRound(part);
             }
             if (isKnown && isDocked && StaySamples(part, station) > staySamplesLeft - 3 && TryAddStay(part, beside, station))
                 return;
@@ -336,10 +366,28 @@ namespace Parsek
             if (station.Then.HasValue)
             {
                 Vector3d then = station.Then.Value.GetPositionAtUT(recordedUT) + station.ThenOffset;
-                // Its own game moves it with the station of the ship's clock, which runs ahead or behind where the ship hurries.
-                double at = station.AheadSeconds.HasValue ? part.ClockUT(ut) + station.AheadSeconds.Value : station.ByShipsClock ? part.ClockUT(ut) : ut;
-                Vector3d was = station.Turned(station.Tilt?.Rotate(then) ?? then, part.Turn, ut), there = station.Turned(station.Told.GetPositionAtUT(at), 0.0, ut);
-                place = station.SlidesFromUT.HasValue ? StationSlide.SlidOver(place, was, there, ShareSlid(station, recordedUT)) : place + (there - was);
+                // Its own game moves it with that one too.
+                double at = station.ToldUT(part, ut);
+                then = station.Tilt?.Rotate(then) ?? then;
+                Vector3d itsPlace = station.Told.GetPositionAtUT(at), was = station.Turned(then, part.Turn, ut), there = station.Turned(itsPlace, 0.0, ut);
+                if (station.Aside.HasValue)
+                {
+                    StationAside aside = station.AsideAt(part, ut);
+                    double slid = ShareSlid(station, recordedUT);
+                    // Up to where it leaves the station it is moved along with it. The way back begins where its own path is by then.
+                    place = station.SlidesBack ? aside.Move(place + (there - was), slid)
+                        : recordedUT > station.SlidesFromUT.Value ? aside.MoveFromStation(place, was, 1.0 - slid) : place + (there - was);
+                }
+                else if (!station.SlidesFromUT.HasValue)
+                    place += there - was;
+                else if (station.Round == null)
+                    place = StationSlide.SlidOver(place, was, there, ShareSlid(station, recordedUT));
+                else
+                {
+                    // Over the ground y and z change places, and so does the way round (OverTheGround).
+                    double degrees = station.Round.DegreesAt(recordedUT, TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), part.Turn).Rotate(then), itsPlace);
+                    place = StationSlide.SlidOver(place, was, there, ShareSlid(station, recordedUT), station.Turned(station.Round.Axis, 0.0, ut), -degrees);
+                }
             }
             return true;
         }

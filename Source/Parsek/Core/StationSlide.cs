@@ -21,12 +21,24 @@ namespace Parsek
         {
             Vector3d axis = Vector3d.Cross(then, now);
             double degrees = Math.Atan2(axis.magnitude, Vector3d.Dot(then, now)) * (180.0 / Math.PI);
-            axis = axis.magnitude > 0.0 ? axis.normalized : new Vector3d(0.0, 0.0, 1.0);
+            return SlidOver(place, then, now, share, axis.magnitude > 0.0 ? axis.normalized : new Vector3d(0.0, 0.0, 1.0), degrees);
+        }
+
+        /// <summary>The same round <paramref name="axis"/> by <paramref name="degrees"/>, the way round it keeps
+        /// (<see cref="StationWayRound"/>). Pure.</summary>
+        internal static Vector3d SlidOver(Vector3d place, Vector3d then, Vector3d now, double share, Vector3d axis, double degrees)
+        {
             TrajectoryMath.AxisTurn whole = TrajectoryMath.AxisTurn.About(axis, degrees);
             // Turned with the station, a ship beside it would stand on another side of it: made good there, and only there.
             Vector3d beside = then - place;
-            double near = beside.sqrMagnitude / (BesideShare * BesideShare * then.sqrMagnitude);
-            return TrajectoryMath.AxisTurn.About(axis, share * degrees).Rotate(place) + (now - whole.Rotate(then)) * share + (whole.Rotate(beside) - beside) * (share / (1.0 + near * near));
+            return TrajectoryMath.AxisTurn.About(axis, share * degrees).Rotate(place) + (now - whole.Rotate(then)) * share + (whole.Rotate(beside) - beside) * (share * NearShare(beside, then));
+        }
+
+        /// <summary>1 beside the station, going to 0 away from it. Pure.</summary>
+        internal static double NearShare(Vector3d beside, Vector3d place)
+        {
+            double near = beside.sqrMagnitude / (BesideShare * BesideShare * place.sqrMagnitude);
+            return 1.0 / (1.0 + near * near);
         }
     }
 }

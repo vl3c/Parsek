@@ -150,8 +150,8 @@ namespace Parsek
         private void LookOnItsWayDown(int index, double ut, double at, ref ShownAt look)
         {
             Recording rec = rows[index];
-            if (refusal != null || look.On.HasValue || !TryFindAim(ut, GhostPlaybackLogic.PrimaryCopyCycle, out IAimedLaunch aim)
-                || !WayDownCoast.TryTellMove(aim, ShipRowId.Recorded(rec.RecordingId), at, out OrbitSegment now, out OrbitSegment then, out bool isSpread))
+            if (refusal != null || look.On.HasValue || !TryTellWayDown(index, ut, at, out OrbitSegment now, out OrbitSegment then, out bool isSpread)
+                || (!isSpread && look.AtStation != null && sides.TryGetValue((index, "back, down"), out ReadSide back) && look.AtStation == back.AtStation))
                 return;
             if (isSpread || look.AtStation != null || look.Tilt.HasValue)
             {
@@ -161,9 +161,7 @@ namespace Parsek
             (int, string) key = (index, "down");
             if (!sides.TryGetValue(key, out ReadSide read))
             {
-                now.epoch += ClockUT(ut) - at;
-                now.longitudeOfAscendingNode += look.TurnDegrees;
-                LaunchSide side = MakeSide(0u, null, rec, at, now);
+                LaunchSide side = MakeUnseenSide(index, ut, at, look, now);
                 side.ByShipsClock = true;
                 side.StationThen = then;
                 side.ComesFromUT = then.endUT + 1.0;
@@ -171,6 +169,22 @@ namespace Parsek
                 sides[key] = read = new ReadSide { AtStation = side, Frames = new List<List<TrajectoryPoint>>() };
             }
             look.AtStation = read.AtStation;
+        }
+
+        private bool TryTellWayDown(int index, double ut, double at, out OrbitSegment now, out OrbitSegment then, out bool isSpread)
+        {
+            now = then = default(OrbitSegment);
+            isSpread = false;
+            return TryFindAim(ut, GhostPlaybackLogic.PrimaryCopyCycle, out IAimedLaunch aim)
+                && WayDownCoast.TryTellMove(aim, ShipRowId.Recorded(rows[index].RecordingId), at, out now, out then, out isSpread);
+        }
+
+        // A station that nobody sees, on an orbit at recorded dates, which is turned with the ship.
+        private LaunchSide MakeUnseenSide(int index, double ut, double at, in ShownAt look, OrbitSegment orbit)
+        {
+            orbit.epoch += ClockUT(ut) - at;
+            orbit.longitudeOfAscendingNode += look.TurnDegrees;
+            return MakeSide(0u, null, rows[index], at, orbit);
         }
 
         /// <summary>On a coast aimed at a moon that is passed a sample is told to be on it, and one of what the ship lets go there to
@@ -316,16 +330,28 @@ namespace Parsek
             BesideStationPaths.ToldLeave leave = LeaveOf(index);
             if (leave.Coast == null || refusal != null || look.AtStation != null || look.On.HasValue || !leave.Coast.TryTellMove(at, out OrbitSegment? coast, out OrbitSegment then))
                 return;
-            (int, string) key = (index, "left");
+            // From where it circled it goes back to its own path, which its way down may have moved (LookOnItsWayDown): the station it left
+            // is no more in that.
+            bool isBack = leave.Coast.TryTellAside(at, out _, out _, out _, out bool back) && back, isMoved = false;
+            OrbitSegment now = then;
+            if (isBack && TryTellWayDown(index, ut, at, out OrbitSegment waitsOn, out OrbitSegment waitedOn, out bool isSpread) && !isSpread)
+            {
+                isMoved = true;
+                now = waitsOn;
+                then = waitedOn;
+            }
+            else if (isBack && look.Tilt.HasValue)
+                now = look.Tilt.Value.Turn(now);
+            (int, string) key = (index, isMoved ? "back, down" : isBack ? "back" : "left");
             if (!sides.TryGetValue(key, out ReadSide read))
             {
-                LaunchSide side = MakeSide(leave.StationPid, leave.StationGuid, rows[index], at, leave.StationOrbit);
+                LaunchSide side = isBack ? MakeUnseenSide(index, ut, at, look, now) : MakeSide(leave.StationPid, leave.StationGuid, rows[index], at, leave.StationOrbit);
                 // The game moves each sample with the station at that sample's own date, also where the ship hurries.
                 side.ByShipsClock = true;
                 double ahead = leave.AheadSeconds + leave.Coast.OffsetSeconds - (ClockUT(ut) - at);
-                if (Math.Abs(ahead) > SameSeconds)
+                if (!isBack && Math.Abs(ahead) > SameSeconds)
                     SetAhead(side, ahead);
-                SetLeave(side, leave.Coast, then);
+                SetLeave(side, leave.Coast, then, at);
                 // It never comes over to the station again.
                 side.ComesFromUT = leave.Coast.JoinUT + 1.0;
                 side.ComesUntilUT = leave.Coast.JoinUT + 2.0;
@@ -344,9 +370,17 @@ namespace Parsek
             return Math.Abs(ahead) * Math.Sqrt(bodies.GravParameter(orbit.bodyName) / Math.Abs(orbit.semiMajorAxis)) > SamePathMeters ? ahead : double.NaN;
         }
 
-        private static void SetLeave(LaunchSide side, StationLeaveCoast coast, in OrbitSegment then)
+        private static void SetLeave(LaunchSide side, StationLeaveCoast coast, in OrbitSegment then, double at)
         {
             side.StationThen = then;
+            if (coast.TryTellAside(at, out StationAside aside, out double fromUT, out double untilUT, out bool back))
+            {
+                side.Aside = aside;
+                side.SlidesFromUT = fromUT;
+                side.SlidesUntilUT = untilUT;
+                side.SlidesBack = back;
+                return;
+            }
             side.SlidesFromUT = coast.SlidesFromUT;
             side.SlidesUntilUT = coast.SlidesUntilUT;
             side.SlidesBack = !double.IsNaN(coast.SlidesUntilUT);
@@ -434,7 +468,7 @@ namespace Parsek
                 // Its own path there moves along with the station.
                 StationLeaveCoast coast = LeaveOf(index).Coast;
                 if (coast?.TryTellMove(at, out _, out OrbitSegment then) == true)
-                    SetLeave(side, coast, then);
+                    SetLeave(side, coast, then, at);
                 List<TrackSection> of = sections;
                 read = new ReadSide { AtStation = side, Frames = new List<List<TrajectoryPoint>>() };
                 for (int k = 0; k < of.Count; k++)
