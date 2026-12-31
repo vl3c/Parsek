@@ -90,7 +90,7 @@ DiscardReFlyLoadIntent                  core
 DiscardSidecarReap                      cut 3
 DockEventGraph                          core
 DockEventGraphCache                     core
-DockedShips                             cut 2
+DockedShips                             cut 4
 DockedStay                              core
 DrawnBy                                 core
 DrawnTail                               with DrawnTail
@@ -324,8 +324,9 @@ MoonStationLock                         core
 MoonTripPieces                          core
 MoonTurn                                cut 4
 MoonWay                                 core
-MoonsArrivalAim                         cut 2
+MoonsArrivalAim                         cut 4
 NoSaveSceneExit                         cut 3
+NoTurn                                  cut 4
 OneLaunch                               cut 4
 OrbitArrivalTurn                        with AimedMoonExit
 OrbitDepartureTurn                      cut 2

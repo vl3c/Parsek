@@ -21,6 +21,22 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~SUN-LEG-DRAWN-757M-ASIDE: on some coasts round the Sun a replayed ship is drawn up to 757 m beside its orbit~~ [FOUND 2026-12-31 by the position comparison on mission 48 of the career loops; replays and recorder, low, too small to see; FIXED 2026-12-31, unit tests; mission 48 compared again clean, run `2026-12-31_1732_CLG-LOCAL-48-short`]
+
+- Found: both Sun legs of a Mission Rewatch, 1216 samples, 5 m allowed. Height and latitude were exact, the longitude was too large by 1.17e-8 of itself on every sample: nothing at 0 degrees, 0.0000021 degrees at 180. The loop launches of the same mission and seven other missions were clean.
+- Cause: stock `CelestialBody.GetLatitude` and `GetLongitude` multiply by `57.295780181884766`, the float nearest to 180/pi (decompiled, 1.12.5); `GetLatLonAlt` multiplies by the double. An orbit piece of a recording that also holds a recorded point is drawn by way of latitude and longitude (`TryComputeCheckpointOrbitPoint`), so its ghost moved by that much. A piece without a point is drawn straight from its orbit, which is why only this mission showed it.
+- The same functions gave the recorder every point of a flown ship. That is the gap between points and orbits round the Sun whose source PROBE-JUMPS-300M-FROM-ITS-STAGE did not find: 1.17e-8 of the longitude is 2.1e-8 rad at 103 degrees.
+- Fix: every place that is recorded, drawn, kept for later or spawned at is read with `GetLatLonAlt`. Reads of the height of the ground and log lines stay as they were (2 cm on Kerbin's surface).
+- Old recordings are not changed. Their points stay up to 757 m aside at Duna's distance and the orbit is joined to them (`OrbitPointJoin`), so nothing jumps.
+- The comparison keeps its 5 m: it was right.
+- Flown again with the fix: at most 0.36 m off on both Sun legs in 3264 samples, and nothing new anywhere else.
+- Tests: `FarPlaceReadTests` (the place on such a piece, 223 m off before; a gate on the two functions).
+
+## ~~COMPARISON-OF-A-LONE-REWATCH-BLAMES-A-TAKE-OVER: after a run that only rewatched a flight, the position comparison calls a ship missing where its next recording takes over~~ [FOUND 2026-12-31 on run `2026-12-31_1732_CLG-LOCAL-48-short`; test tooling, low; FIXED 2026-12-31, unit test]
+
+- Which recordings are one ship was written for a loop or a route only (`LoopCheckReport`). With no loop in the samples the comparison took each recording for a ship of its own and answered `fault`, "no ghost" for 2.1 s at a take-over. With the ship list of an earlier run of the same mission it found none.
+- Fix: the expectations of a flight that was only replayed name its ships too (`LoopCheck.ShipsOf`, written by `GhostExpectations`). Test: `AReplayAlone_NamesTheShipsOfTheFlight_AsALoopDoes`.
+
 ## ~~JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING: a time jump in the first seconds of a miner that has just become real gives it no ore for the skipped time~~ [FOUND 2026-12-31 by lane MINE-9, run `2026-12-31_1558`, on PR 4205, which did not cause it; time jumps, low; FIXED 2026-12-31, proven by MINE-9 `2026-12-31_1654`]
 
 - Seen by a player: he warps to a mining rover with Real Spawn Control and jumps on at once by an hour. Some of the time the rover has the ore of the hour, some of the time none. By the owner's ruling of 2026-12-29 a jump is working time for every ship that is there.
@@ -3162,7 +3178,7 @@ Not timed, or not good:
 
 ---
 
-## LOOP-BACK-AT-ITS-START-AND-ON: a loop that starts docked at a station, visits a moon, comes back to that station and goes on to a second one misses the second by up to 1,900 km [FOUND 2026-12-31 with made-up flights, no game; FIXED 2026-12-31 (1.0.7), lane FFL-193 `2026-12-31_1440`; mission loops, medium]
+## LOOP-BACK-AT-ITS-START-AND-ON: a loop that starts docked at a station, visits a moon, comes back to that station and goes on to a second one misses the second by up to 1,900 km [FOUND 2026-12-31 with made-up flights, no game; FIXED 2026-12-31 (1.0.7), lane FFL-193 `2026-12-31_1440`; a tilted first station FIXED 2026-12-31 for loops and supply routes, lane FFL-195 `2026-12-31_1809`; medium]
 
 - What the player sees: undock from a Kerbin station, dock with one round the Mun or Minmus, come back to the first and go up to a second one round Kerbin, looped. At every launch the ship comes up to an empty place: the second station is 1,232 to 1,900 km away. The same flight as a supply route met it.
 - Cause: a loop goes on from its first station to the next stop, which here is the dock back at the start (a route is told the station it delivers to). That dock had been read with the start already and was added once more (`MissionLoopUnitBuilder.AddNextStation`), so the stops read were as many as the flight has and the last one was never looked for.
@@ -3170,7 +3186,12 @@ Not timed, or not good:
 - Measured, loops, 20 launches each: every dock and undock in place; from the Mun every 4.0 days (before 3.8), from Minmus every 18.2, a second station tilted by 5 degrees every 4.8, one on a stretched orbit (0.02) every 5.3 and once after 28. A loop of 1.0.6 that is under way at the update finishes its flight as it began it (`TwoStationsOnTheWayTests.TheShipUnderWayAtTheUpdate_FinishesAsItStarted`).
 - Fixed with it, loops and supply routes: with the first station pushed the ship docked with it on its return, but jumped as it left it again, 62 km for a push of 0.3 m/s, 208 km for 1 m/s, by way of Minmus 1,054 km. How early or late the station was at the first undock was used at the second one too, days later (`MissionRelaunchSchedule.TryGetLadderStartStation`). From the return on the ship is drawn beside the station as it stands (`LowOrbitMeeting.StartStationAsItStandsFromUT`). Tests: four in `PushedStationTests`, with pushes before a launch and in the middle of a run, a save and a load.
 - Open: a flight that begins in a low orbit under the first station (100 km, 1.3 laps) and then goes this way, as a loop with that station pushed by 1 m/s, docks 204 m beside it and steps by 763 m (827 m and 3 km for 4 m/s); as a route it does not.
-- Open: with a first station tilted by 5 degrees some launches still miss the second by 1,778 km, as loop and as route alike; and Mun station, Kerbin station, the same Mun station, a second Mun station is timed by nothing (1,590 km, and steps at the edge of the Mun's space).
+- A first station tilted by over 2 degrees or on a stretched orbit, loops and supply routes: some launches still missed the second by up to 1,900 km, as did every flight home from Minmus or Gilly to two stations and one from the Mun to such a pair. The path was turned with the first station, and the second hardly ever stands to that as recorded, so the flight was timed without it. Now the path keeps its recorded place: the ship is there on every whole lap of the first station and goes round beside it until the second is where it was recorded (`StationHop.InWholeLaps`, `NoTurn`, `LowOrbitWait.TryMakeLaps`). The coast then takes up to some 25 s, by the second station's own limit (`MetLaunch.MeetsLaterDock`); with the first one's, 1.6 s, the ship came 18 to 46 km short. Not for a run that keeps the launches of 1.0.6.
+- Measured, 48 made-up loops with stations tilted by 2.5, 5 and 20 degrees, 20 launches each: every dock, undock and edge in place. By the Mun every 14 to 29 days, by Minmus every 50; at 200 and 350 km, whose laps nearly repeat, every 38 to 58 and 95 to 121 days, at times only after 160. Before, every 4 and 18 days, past an empty place. Tests: `TwoStationsOnTheWayTests`, 11 rows of `PushedStationTests` (pushes, saves and loads), two rows of the flight table.
+- Found by the review and fixed: a push of that first station alone, by 1 to 5 m/s while a ship stayed docked at it for 71 laps or more, put the ship 500 to 3,100 km away. The laps of its wait were counted again by the lap the station has since. A launch now keeps the number of laps it left with, also in the save (`LadderWait.Steps`, `StationHop.TryWaitAgain`). Test: `PushedStationTests.AShipDockedForWholeLaps_StaysWhereItIsWhenThatStationAloneIsPushed`.
+- Open, not from this fix: a loop by a station round Ike to two stations round Duna, tilted, 80 and 200 km, both pushed by 3 to 5 m/s: the flight falls out of the timing by the moon and the ship under way jumps by 3,600 to 4,100 km.
+- Open: the same on the way out, a flight that starts docked at a tilted or stretched station and goes to a second one before the moon, or comes up to such a one from the ground, is still timed by the first alone.
+- Open: Mun station, Kerbin station, the same Mun station, a second Mun station is timed by nothing (1,590 km, and steps at the edge of the Mun's space).
 
 ---
 

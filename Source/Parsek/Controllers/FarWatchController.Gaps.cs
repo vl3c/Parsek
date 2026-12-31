@@ -511,9 +511,7 @@ namespace Parsek
             }
             CelestialBody body = drone.mainBody;
             Vector3d pos = drone.GetWorldPos3D();
-            double lat = body.GetLatitude(pos);
-            double lon = body.GetLongitude(pos);
-            double altitude = body.GetAltitude(pos);
+            body.GetLatLonAlt(pos, out double lat, out double lon, out double altitude);
             double terrain, ground, g, periapsisAboveGround, fallSeconds, tickSeconds;
             ReadDroneFall(body, lat, lon, altitude, out terrain, out ground, out g, out periapsisAboveGround,
                 out fallSeconds, out tickSeconds);
@@ -551,9 +549,7 @@ namespace Parsek
             drawnPointBody = drawnCopy ? body : null;
             if (!drawnCopy)
                 return;
-            drawnPointLat = body.GetLatitude(world);
-            drawnPointLon = body.GetLongitude(world);
-            drawnPointAlt = body.GetAltitude(world);
+            body.GetLatLonAlt(world, out drawnPointLat, out drawnPointLon, out drawnPointAlt);
         }
 
         /// <summary>
