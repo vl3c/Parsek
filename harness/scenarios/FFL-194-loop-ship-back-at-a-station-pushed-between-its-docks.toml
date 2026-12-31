@@ -3,8 +3,8 @@ id = "FFL-194-loop-ship-back-at-a-station-pushed-between-its-docks"
 # =====================================================================================
 # A LOOPED SHIP DOCKS WITH A STATION, GOES TO A SECOND ONE AND COMES BACK TO THE FIRST, WHICH THE PLAYER HAS MOVED MEANWHILE: IT DOCKS WITH
 # THE REPLAY OF THE STATION, AND A FAR WATCH GOES ON WITH THE SHIP WHEN IT LEAVES THERE.
-# AUTHORED 2026-12-31. First flight 2026-12-31_1623 red: the second dock was hidden for the real K, and the watch ended. Fixed, to be
-# flown again. Flown dry by `ReplayLaneSpecTests` (todo FAR-WATCH-ENDS-AT-A-SECOND-UNDOCK).
+# AUTHORED 2026-12-31. First flight 2026-12-31_1623 red: the second dock was hidden for the real K, and the watch ended. Green
+# 2026-12-31_1656 with the fix. Flown dry by `ReplayLaneSpecTests` (todo FAR-WATCH-ENDS-AT-A-SECOND-UNDOCK).
 #
 # RULES (docs/dev/route-and-loop-rules.md, "The limit" and section 6): a ship under way flies on where it left for; a station that is more
 # than 50 km from there by then is docked with as a ghost. Its first dock of the same run was with the real station.

@@ -166,6 +166,20 @@ namespace Parsek.Tests
                 unit, member, LiveUTAt(loopUT), loopUT, new FakeLiveQuery { Live = true }));
         }
 
+        // catches: the station drawn twice, once the player pushes the real one after the ship left it the second time: the loop then
+        // has no launch for that dock any more, and yet it was with the real one.
+        [Fact]
+        public void AStationDockedWithTwice_StaysHiddenWhereTheLaunchNoLongerMeetsTheSecondDock()
+        {
+            LoopStationApproachPlan plan = EnginePlan(), again = EnginePlan();
+            plan.HiddenAfterDockMembers = new[] { 1, 3 };
+            (again.CarrierIndex, again.RampStartUT, again.DockUT, again.HiddenAfterDockMembers, again.LaterDock) = (2, 1240.0, 1280.0, new[] { 3 }, 1);
+            plan.Next = again;
+            GhostPlaybackLogic.LoopUnit unit = UnitOf(UnitSet(BiasedSchedule(), plan));
+            Assert.False(GhostPlaybackLogic.LaunchMeetsStation(unit, again, LiveUTAt(1290.0)));
+            Assert.Same(plan, GhostPlaybackLogic.FindAfterDockApproach(unit, 3, LiveUTAt(1290.0), 1290.0));
+        }
+
         [Fact]
         public void MapSeam_AStationPastItsRecording_RenderHiddenWhileTheRealOneIsThere()
         {

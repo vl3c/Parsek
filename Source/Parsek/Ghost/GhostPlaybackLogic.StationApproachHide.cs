@@ -127,19 +127,18 @@ namespace Parsek
         {
             for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
                 if (plan.IsHiddenAfterDock(memberIndex) && LaunchMeetsStation(unit, plan, currentUT)
-                    && !IsAtItsReplayNow(unit, plan, memberIndex, currentUT, spanLoopUT))
+                    && !IsAtItsReplayNow(plan, memberIndex, spanLoopUT))
                     return plan;
             return null;
         }
 
         // A station docked with twice has every later row of it hidden for the first dock. Where the ship meets it as recorded the
         // next time (the real one was moved since), those rows are drawn: from the way to that dock on, and all that come after it.
-        private static bool IsAtItsReplayNow(
-            in LoopUnit unit, LoopStationApproachPlan left, int memberIndex, double currentUT, double spanLoopUT)
+        // A dock the launch does not meet is no such dock: the real one may only have been moved after the ship left it.
+        private static bool IsAtItsReplayNow(LoopStationApproachPlan left, int memberIndex, double spanLoopUT)
         {
             for (LoopStationApproachPlan plan = left.Next; plan != null; plan = plan.Next)
-                if ((spanLoopUT >= plan.RampStartUT || Array.IndexOf(plan.HiddenAfterDockMembers ?? Array.Empty<int>(), memberIndex) >= 0)
-                    && (plan.AsRecorded || !LaunchMeetsStation(unit, plan, currentUT))
+                if (plan.AsRecorded && (spanLoopUT >= plan.RampStartUT || Array.IndexOf(plan.HiddenAfterDockMembers ?? Array.Empty<int>(), memberIndex) >= 0)
                     && MissionPeriodicity.IsSameAnchorIdentity(plan.StationPid, plan.StationGuid, left.StationPid, left.StationGuid))
                     return true;
             return false;
