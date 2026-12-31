@@ -429,6 +429,50 @@ namespace Parsek.Tests
             Assert.True(LoopLaunches.IsSameBeside(beside, read.Loops[0].LoopWays[0].Ships[0].Besides[0]));
         }
 
+        /// <summary>A ship that slides over to a station no coast reaches, or back from one.</summary>
+        [Theory]
+        [InlineData("slides", false)]
+        [InlineData("slidesBack", true)]
+        public void AShipThatSlides_IsReadAndWritten(string key, bool back)
+        {
+            Standing read = Read(With(WithAStation(key, "15.5 40")));
+            Assert.Empty(read.LoopsPassedOver);
+            StandingLoopBeside was = read.Loops.Single().LoopWays[0].Ships[0].Besides.Single();
+            StandingLoopBeside beside = Read(StandingCodec.Write(read, 1)).Loops.Single().LoopWays[0].Ships[0].Besides.Single();
+            Assert.Equal((15.5, 40.0, back), (beside.SlidesFromUT.Value, beside.SlidesUntilUT.Value, beside.SlidesBack));
+            Assert.True(LoopLaunches.IsSameBeside(was, beside));
+            beside.SlidesFromUT = 17.0;
+            Assert.False(LoopLaunches.IsSameBeside(was, beside));
+            beside.SlidesFromUT = was.SlidesFromUT;
+            beside.SlidesBack = !back;
+            Assert.False(LoopLaunches.IsSameBeside(was, beside));
+            beside.SlidesBack = back;
+            beside.AheadSeconds = 0.0004;
+            Assert.True(LoopLaunches.IsSameBeside(was, beside));
+            beside.AheadSeconds = 0.17;
+            Assert.False(LoopLaunches.IsSameBeside(was, beside));
+        }
+
+        [Fact]
+        public void AShipWhosePathIsAheadOfItsStation_IsReadAndWritten()
+        {
+            Standing read = Read(With(WithAStation("ahead", "-0.1625")));
+            Assert.Empty(read.LoopsPassedOver);
+            Assert.Equal(-0.1625, Read(StandingCodec.Write(read, 1)).Loops.Single().LoopWays[0].Ships[0].Besides.Single().AheadSeconds);
+        }
+
+        [Fact]
+        public void AShipSlides_OneWayOnly_AndOnlyWhereItsPathMoves()
+        {
+            Action<ConfigNode> of(Action<ConfigNode> change) => loops =>
+            {
+                WithAStation("slidesBack", "20 40")(loops);
+                change(loops.GetNode("LOOP").GetNode("WAY").GetNodes("SHIP")[0].GetNode("BESIDE"));
+            };
+            Assert.Equal("bad-value:slidesBack", Assert.Single(Read(With(of(b => b.AddValue("slides", "20 40")))).LoopsPassedOver));
+            Assert.Equal("bad-value:slidesBack", Assert.Single(Read(With(of(b => b.RemoveValues("then")))).LoopsPassedOver));
+        }
+
         [Theory]
         [InlineData("orbit", "1", "bad-value:orbit")] // an orbit the launches do not have
         [InlineData("orbit", "-1", "bad-value:orbit")]
@@ -437,6 +481,10 @@ namespace Parsek.Tests
         [InlineData("comes", "20", "bad-value:comes")]
         [InlineData("comes", "20 NaN", "bad-number:comes")]
         [InlineData("leaves", "20 20", "bad-value:leaves")]
+        [InlineData("slides", "40 20", "bad-value:slides")]
+        [InlineData("ahead", "NaN", "bad-number:ahead")]
+        [InlineData("ahead", "soon", "bad-value:ahead")]
+        [InlineData("slides", "20 NaN", "bad-number:slides")]
         [InlineData("then", "Kerbin 25461697 0.95 24 65 11 2.5 100 1 -2", "bad-value:orbit")]
         [InlineData("then", "1 2 3", "bad-value:then")]
         [InlineData("then", "Kerbin 25461697 0.95 24 65 11 2.5 100 1 -2 1E+19", "bad-number:then")]

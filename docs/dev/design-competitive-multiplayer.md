@@ -1038,7 +1038,8 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
           { SHIP recordingId startUT endUT drawnUntilUT ... }
           LOOP kind=listed tree fromUT untilUT number
           { WAY { SHIP recordingId part part ...
-                  { BESIDE recordingId orbit clock from comes leaves then at at ...
+                  { BESIDE recordingId orbit clock from comes leaves then slides
+                    slidesBack ahead at at ...
                     along along ... } ... } ...
             HIDES recordingId ... parts
             LAUNCH ut turn way orbit orbit ... tilt ... hurry ... } ... }
@@ -1082,7 +1083,15 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               attitude in the station's axes), between which dates it
                               comes over from its own path or leaves for it, and the
                               orbit the station had when the ship was recorded
-                              (then), for a path that moves with it. "clock = ship"
+                              (then), for a path that moves with it. "slides" are
+                              the dates between which a ship that no coast brings to
+                              its station slides over from its own path to there,
+                              "slidesBack" those between which it slides back from
+                              the station it leaves; one of the two at most.
+                              "ahead" is how many seconds after the ship's clock
+                              the station is where that path moves with it: the
+                              own game may aim a ship a little early or late.
+                              "clock = ship"
                               is a station that goes by the clock of the ship, and
                               "from" the number of the BESIDE it comes over from.
                               "along" is the way in along the station's orbit, up

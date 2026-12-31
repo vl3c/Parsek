@@ -38,6 +38,7 @@ namespace Parsek
                 RecordingId = side.IsElsewhere ? null : leftBy(side.StationPid, side.StationGuid), Orbit = OrbitOf(launch, side.StationOrbit), ByShipsClock = side.ByShipsClock, From = from,
                 ComesFromUT = Known(side.ComesFromUT), ComesUntilUT = Known(side.ComesUntilUT), LeavesFromUT = Known(side.LeavesFromUT), LeavesUntilUT = Known(side.LeavesUntilUT),
                 Then = side.StationThen, ThenX = side.StationThenOffset.x, ThenY = side.StationThenOffset.y, ThenZ = side.StationThenOffset.z,
+                SlidesFromUT = Known(side.SlidesFromUT), SlidesUntilUT = Known(side.SlidesUntilUT), SlidesBack = side.SlidesBack, AheadSeconds = Known(side.AheadSeconds),
             };
             beside.Places.AddRange(side.Places.ConvertAll(Told));
             beside.Along.AddRange(side.Along.ConvertAll(Told));

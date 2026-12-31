@@ -81,6 +81,8 @@ namespace Parsek
             foreach (double at in new[] { plan.RampStartUT, plan.MeetingUT, HandOverEndUT(index, plan), plan.DockUT })
                 if (!double.IsNaN(at))
                     changes.Add(at);
+            if (TryFindAim(double.NaN, launch, out IAimedLaunch aim))
+                changes.AddRange(StationApproachCoast.AimedApproach.Of(aim, ShipRowId.Recorded(rows[index].RecordingId))?.Changes() ?? new double[0]);
             changes.Sort();
         }
 

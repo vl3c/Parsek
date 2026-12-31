@@ -34,6 +34,14 @@ namespace Parsek
         /// <see cref="LaunchStretch.Orbit"/>.</summary>
         internal OrbitSegment? StationThen;
         internal Vector3d StationThenOffset;
+        /// <summary>Where no coast reaches the station: the recorded dates between which the ship slides over from its own path, before
+        /// them on that and after them moved as far as the station (<see cref="StationApproachCoast.SlidOver"/>), or back to it from
+        /// the station it leaves (<see cref="SlidesBack"/>). Not a number for a ship that is moved by all of that.</summary>
+        internal double SlidesFromUT = double.NaN, SlidesUntilUT = double.NaN;
+        internal bool SlidesBack;
+        /// <summary>How far after the date of the ship's clock the station is where its path moves with it; not a number for a path that
+        /// is where the station is.</summary>
+        internal double AheadSeconds = double.NaN;
         internal readonly List<PlaceBeside> Places = new List<PlaceBeside>();
         /// <summary>For a ship whose recording has no place beside the station, or one for the last seconds alone: how it comes in, in
         /// the axes that go round with the station (<see cref="OrbitAxes"/>), in the attitude it has on its own path. It ends at the

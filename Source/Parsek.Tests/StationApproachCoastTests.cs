@@ -12,7 +12,7 @@ namespace Parsek.Tests
     // The last coast before a dock, aimed for each launch at the place the station has then (StationApproachCoast).
     // The ship here: a circular parking orbit, a burn, a long coast up to the station, a braking burn, the approach.
     [Collection("Sequential")]
-    public class StationApproachCoastTests : IDisposable
+    public partial class StationApproachCoastTests : IDisposable
     {
         private const double Burn = 1000.0, Meeting = 2200.0, Dock = 2300.0, CoastEnd = 2100.0;
         private const double StationAltitude = 200000.0;
@@ -140,10 +140,25 @@ namespace Parsek.Tests
             Assert.NotNull(launch);
             IAimedLaunch down = LoopRules.WayDownCoastTests.WayDownAfter(launch);
             Assert.NotSame(launch, down);
-            Assert.Same(launch, StationApproachCoast.AimedApproach.Of(down));
-            Assert.Same(launch, StationApproachCoast.AimedApproach.Of(launch));
-            Assert.Null(StationApproachCoast.AimedApproach.Of(LoopRules.WayDownCoastTests.WayDownAfter(null)));
-            Assert.Null(StationApproachCoast.AimedApproach.Of(null));
+            Assert.Same(launch, StationApproachCoast.AimedApproach.Of(down, "ship"));
+            Assert.Same(launch, StationApproachCoast.AimedApproach.Of(launch, "ship"));
+            Assert.Null(StationApproachCoast.AimedApproach.Of(launch, "another"));
+            Assert.Null(StationApproachCoast.AimedApproach.Of(LoopRules.WayDownCoastTests.WayDownAfter(null), "ship"));
+            Assert.Null(StationApproachCoast.AimedApproach.Of(null, "ship"));
+        }
+
+        // catches: on a flight with several docks, a rival shown the ship to each of them on the way to the last one.
+        [Fact]
+        public void EachDockOfAFlight_HasItsOwnApproach()
+        {
+            LoopStationApproachPlan later = Plan();
+            later.CarrierRecordingId = "later";
+            StationApproachCoast.AimedApproach first = Build(station, out _).ForLaunch(50000.0, 0.0, leftoverSeconds: 6.0);
+            StationApproachCoast.AimedApproach second = Build(station, out _, plan: later).ForLaunch(50000.0, 0.0, leftoverSeconds: 9.0);
+            IAimedLaunch both = second.After(first.After(null));
+            Assert.Same(first, StationApproachCoast.AimedApproach.Of(both, "ship"));
+            Assert.Same(second, StationApproachCoast.AimedApproach.Of(both, "later"));
+            Assert.Null(StationApproachCoast.AimedApproach.Of(both, "another"));
         }
 
         [Theory]
@@ -276,12 +291,93 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TooLateForTheCoasts_TheApproachTakesUpWhatItCan()
+        public void TooLateForTheCoasts_TheShipSlidesOver()
         {
             StationApproachCoast coasts = Build(station, out _);
             // 80 s are 170 km along the orbit: no coast of 100 m/s reaches that.
             StationApproachCoast.AimedApproach launch = coasts.ForLaunch(50000.0, 0.0, 80.0);
-            Assert.True(launch == null || (!launch.OnTime && LoggedCost() <= default(SpeedLimits).Aiming));
+            Assert.NotNull(launch);
+            Assert.False(launch.OnTime);
+            Assert.Contains(logLines, l => l.Contains("[StationApproach]") && l.Contains("no coast reaches it, slides over from ut="));
+        }
+
+        // catches: a ship with no coast before its approach that jumps over to the station in the last seconds.
+        [Theory]
+        [InlineData(100.0, 80.0, 200.0)] // the coasts do not reach it: over the recorded orbits
+        [InlineData(CoastEnd, 38.0, 1500.0)] // no coast at all: over the samples of the burn and the approach
+        public void AShipNoCoastBringsThere_SlidesOverWithoutAStep(double fromUT, double leftover, double unevenMeters)
+        {
+            StationApproachCoast coasts = Build(station, out string reason, fromUT: fromUT);
+            Assert.True(coasts != null, reason);
+            StationApproachCoast.AimedApproach launch = coasts.ForLaunch(50000.0, 0.0, leftover);
+            Assert.NotNull(launch);
+            Recording ship = Ship();
+            IPlaybackTrajectory slid = launch.AimedTrajectory(ship, 50000.0);
+
+            List<TrajectoryPoint> was = ship.TrackSections[2].bodyFixedFrames, isNow = slid.TrackSections[2].bodyFixedFrames;
+            Vector3d wasBeside = PlaceOf(was[was.Count - 1]) - station.GetPositionAtUT(Dock);
+            double metAt = Enumerable.Range(0, 8001).Select(k => leftover * k / 8000.0)
+                .OrderBy(d => (PlaceOf(isNow[isNow.Count - 1]) - station.GetPositionAtUT(Dock + d) - wasBeside).magnitude).First();
+            // At the dock it is where the recording had it beside the station, as late as the launch comes less what the clock gives back.
+            Assert.True((PlaceOf(isNow[isNow.Count - 1]) - station.GetPositionAtUT(Dock + metAt) - wasBeside).magnitude < 200.0, "beside it: " + metAt);
+            Assert.True((PlaceOf(isNow[isNow.Count - 1]) - PlaceOf(was[was.Count - 1])).magnitude > 5000.0, "moved");
+
+            // How far it is off its own path grows evenly from nothing, over the orbits and on over the samples of the burn.
+            var overOrbits = new List<Vector3d> { Vector3d.zero, Vector3d.zero };
+            for (double ut = fromUT + 5.0; ut <= CoastEnd; ut += 5.0)
+                overOrbits.Add(PlaceAt(slid.OrbitSegments, ut) - PlaceAt(ship.OrbitSegments, ut));
+            List<Vector3d> overSamples = ship.TrackSections[1].frames.Zip(slid.TrackSections[1].frames, (w, n) => PlaceOf(n) - PlaceOf(w)).ToList();
+            Assert.True((overSamples[0] - overOrbits.Last()).magnitude < 1.0, "between orbit and samples: " + (overSamples[0] - overOrbits.Last()).magnitude);
+            foreach (List<Vector3d> off in new[] { overOrbits, overSamples })
+                for (int i = 2; i < off.Count; i++)
+                    Assert.True((off[i] - off[i - 1] * 2.0 + off[i - 2]).magnitude < unevenMeters,
+                        "step " + i + ": " + (off[i] - off[i - 1] * 2.0 + off[i - 2]).magnitude);
+            Assert.Equal(ship.TrackSections[1].frames.Count, slid.TrackSections[1].frames.Count);
+        }
+
+        [Fact]
+        public void AtALaterDock_HowLateTheShipIsIsReadOffTheStation()
+        {
+            // Six seconds less than whole laps after the recorded flight: the ship finds the station six seconds behind its place.
+            double offset = 20.0 * station.Period + 6.0;
+            var launch = (StationApproachCoast.AimedApproach)Build(station, out _).ForLaunchAtLaterDock(offset, 0.0, double.NegativeInfinity, null);
+            Assert.NotNull(launch);
+            Assert.InRange(launch.Leftover, 5.99, 6.01);
+            Assert.True(launch.OnTime);
+            Assert.Null(Build(station, out _).ForLaunchAtLaterDock(20.0 * station.Period, 0.0, double.NegativeInfinity, null));
+        }
+
+        // catches: the station's orbit searched again on every read of every frame (720 places of it), also for a launch that is
+        // flown as it was recorded.
+        [Theory]
+        [InlineData(6.0)]
+        [InlineData(0.0)]
+        public void AtALaterDock_TheSameLaunchIsWorkedOutOnce(double lateSeconds)
+        {
+            StationApproachCoast coasts = Build(station, out _);
+            double offset = 20.0 * station.Period + lateSeconds;
+            IStationCoastLaunch launch = coasts.ForLaunchAtLaterDock(offset, 0.0, double.NegativeInfinity, null);
+            for (int i = 0; i < 100; i++)
+                Assert.Same(launch, coasts.ForLaunchAtLaterDock(offset, 0.0, double.NegativeInfinity, null));
+            Assert.Equal(1, coasts.PassesLookedUp);
+            coasts.ForLaunchAtLaterDock(offset, 0.0, 1500.0, null);
+            Assert.Equal(2, coasts.PassesLookedUp);
+        }
+
+        // catches: the orbit the ship circles on while it waits aimed as well. It takes another time round, so the ship is
+        // somewhere else when it flies on.
+        [Fact]
+        public void AtALaterDock_TheShipKeepsItsPathUpToTheEndOfItsWait()
+        {
+            const double waits = 1500.0;
+            double offset = 20.0 * station.Period + 6.0;
+            IStationCoastLaunch launch = Build(station, out _).ForLaunchAtLaterDock(offset, 0.0, waits, null);
+            Assert.NotNull(launch);
+            Recording ship = Ship();
+            IPlaybackTrajectory aimed = launch.AimedTrajectory(ship, offset);
+            for (double ut = 200.0; ut <= waits; ut += 100.0)
+                Assert.True((PlaceAt(aimed.OrbitSegments, ut) - PlaceAt(ship.OrbitSegments, ut)).magnitude < 1e-3, "at " + ut);
+            Assert.True((PlaceAt(aimed.OrbitSegments, CoastEnd) - PlaceAt(ship.OrbitSegments, CoastEnd)).magnitude > 1000.0);
         }
 
         [Fact]
@@ -321,8 +417,8 @@ namespace Parsek.Tests
             Assert.Null(Build(station, out _, plan));
             Assert.Null(Build(station, out reason, fromUT: Meeting));
             Assert.Contains("beside the station", reason);
-            Assert.Null(Build(station, out reason, fromUT: CoastEnd));
-            Assert.Contains("no coast", reason);
+            Assert.Null(Build(station, out reason, fromUT: Meeting - 20.0));
+            Assert.Contains("neither a coast nor a path of its own", reason);
         }
 
         // A ship aimed at a moon first, then at the station round it.

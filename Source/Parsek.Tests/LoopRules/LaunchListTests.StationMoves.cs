@@ -43,7 +43,7 @@ namespace Parsek.Tests.LoopRules
                 FlyBeside(name, loop, new Dictionary<string, RivalFlight>(), drawn);
                 output.WriteLine(name + " places=" + drawn.Places + " worst=" + drawn.Worst + " onMap=" + drawn.WorstOnMap + " until=" + (onItsWay.UntilUT - left) + " of " + (endUT - left) + " " + drawn.Where);
                 Assert.True(drawn.Places >= DrawnLaunches * DrawnDates / 2, "only " + drawn.Places + " places compared");
-                Assert.True(drawn.Worst <= Within(name) && drawn.WorstOnMap <= WithinOnMap(name), drawn.Worst + " m, on the map " + drawn.WorstOnMap + " m: " + drawn.Where);
+                Assert.True(drawn.Worst <= Within(name) && drawn.WorstOnMap <= WithinOnMap(name), drawn.Worst + " m, on the map " + drawn.WorstOnMap + " m (" + drawn.WhereOnMap + "): " + drawn.Where);
 
                 // Built again on the way, it is told the same.
                 List<string> was = PartsOf(left);
@@ -60,11 +60,17 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-three-stations", 2, -600.0)]
         [InlineData("mun-two-stations", 1, 600.0)]
         [InlineData("kerbin-two-stations-mun-station", 1, 200.0)]
-        // By about 5 m/s, the most that a route follows since 2026-12-30.
+        // By about 5 m/s, which a route always follows since 2026-12-30.
         [InlineData("kerbin-ground-two-stations", 0, 3000.0)]
         [InlineData("kerbin-three-stations", 1, 3000.0)]
         [InlineData("kerbin-three-stations", 2, -3000.0)]
         [InlineData("mun-two-stations", 1, 3000.0)]
+        // Farther, as far as the ship's last coast reaches: aimed there at a later dock too, or slid over in the last minutes.
+        [InlineData("kerbin-ground-two-stations", 0, 10000.0)]
+        [InlineData("kerbin-ground-two-stations", 1, 15000.0)]
+        [InlineData("kerbin-three-stations", 1, 15000.0)]
+        [InlineData("kerbin-three-stations", 2, 28000.0)]
+        [InlineData("kerbin-two-stations-mun-station", 1, 15000.0)]
         public void WhenAStationIsPushed_AFriendIsToldWhatItsOwnerSees(string name, int which, double metres)
             => InASave(name, () =>
             {
@@ -86,9 +92,12 @@ namespace Parsek.Tests.LoopRules
                 Assert.InRange(System.Math.Abs(loop.Launches[0].UT - left), 0.0, 1.0);
                 var drawn = new Drawn();
                 FlyBeside(name, loop, new Dictionary<string, RivalFlight>(), drawn);
+                List<StandingLoopBeside> slides = loop.Launches.SelectMany(l => loop.LoopWays[l.Way].Ships).SelectMany(x => x.Besides).Where(b => b.SlidesFromUT.HasValue).ToList();
+                output.WriteLine(name + " slides over=" + slides.Count(b => !b.SlidesBack) + " back=" + slides.Count(b => b.SlidesBack));
                 output.WriteLine(name + " places=" + drawn.Places + " worst=" + drawn.Worst + " onMap=" + drawn.WorstOnMap + " " + drawn.Where);
                 Assert.True(drawn.Places >= DrawnLaunches * DrawnDates / 2, "only " + drawn.Places + " places compared");
-                Assert.True(drawn.Worst <= Within(name) && drawn.WorstOnMap <= WithinOnMap(name), drawn.Worst + " m, on the map " + drawn.WorstOnMap + " m: " + drawn.Where);
+                // One that has slid back to its own path waits there on an orbit, as far beside it as its last sample was (Within).
+                Assert.True(drawn.Worst <= (slides.Count > 0 ? 1.5 : Within(name)) && drawn.WorstOnMap <= WithinOnMap(name), drawn.Worst + " m, on the map " + drawn.WorstOnMap + " m (" + drawn.WhereOnMap + "): " + drawn.Where);
             });
 
         // catches: a loop that is told no more while it finishes the run it was flying when its station was pushed: that ship was gone
@@ -133,7 +142,7 @@ namespace Parsek.Tests.LoopRules
                 output.WriteLine(name + " places=" + drawn.Places + " worst=" + drawn.Worst + " onMap=" + drawn.WorstOnMap + " " + drawn.Where);
                 Assert.True(drawn.Places >= DrawnLaunches * DrawnDates / 2, "only " + drawn.Places + " places compared");
                 // What the ship left on an orbit goes by the loop's new launches once the run is over: 1.9 m beside in one flight.
-                Assert.True(drawn.Worst <= 2.5 && drawn.WorstOnMap <= WithinOnMap(name), drawn.Worst + " m, on the map " + drawn.WorstOnMap + " m: " + drawn.Where);
+                Assert.True(drawn.Worst <= 2.5 && drawn.WorstOnMap <= WithinOnMap(name), drawn.Worst + " m, on the map " + drawn.WorstOnMap + " m (" + drawn.WhereOnMap + "): " + drawn.Where);
 
                 // Looked at again on the way, and once the run is over, it stays the same.
                 List<double> was = rows.Single(r => !r.UntilUT.HasValue).Launches.Select(l => l.UT).ToList();

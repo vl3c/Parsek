@@ -223,18 +223,19 @@ namespace Parsek
         // ladder read some.
         private static LoopStationApproachPlan AddLaterApproach(
             LoopStationApproachPlan first, LaunchPlan launch, Mission mission, RecordingTree tree,
-            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex, IReadOnlyList<Recording> committed)
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex, IReadOnlyList<Recording> committed, LaterCoastAim aim)
         {
             if (!launch.LaterDockLock.HaveCandidate)
                 return first;
             LoopStationApproachPlan last = LastOf(first);
             for (int dock = 1; dock <= 1 + (launch.FurtherDockLocks?.Count ?? 0); dock++)
             {
+                StationLockResult reading = dock == 1 ? launch.LaterDockLock : launch.FurtherDockLocks[dock - 2];
                 LoopStationApproachPlan later = LaterApproach(
-                    dock == 1 ? launch.LaterDockLock : launch.FurtherDockLocks[dock - 2], dock, last, mission, tree,
-                    memberWindowByIndex, committed);
+                    reading, dock, last, mission, tree, memberWindowByIndex, committed);
                 if (later == null)
                     continue;
+                AimCoastToLaterStation(later, reading, aim, tree, memberWindowByIndex, committed);
                 if (last == null)
                     first = later;
                 else

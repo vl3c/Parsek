@@ -175,7 +175,8 @@ for (const start of PAGES)
         });
       });
     }
-// Play of the same pages: the time only goes on, no flight and no part is left out, and at the end it stops
+// Play of the same pages: the time only goes on, no flight and no part is left out, and at the end it stops: after the
+// last flight that the map can show
 for (const start of trips ? [] : PAGES)
   for (const page of [start, `${start}&loop&today`]) {
     P.go(page);
@@ -186,7 +187,7 @@ for (const start of trips ? [] : PAGES)
     let was = RT.T,
       on = true,
       part = 0;
-    const parts = [...K[0].ph, ...(K[1] && K[1].L >= K[0].end ? K[1].ph.slice(0, 1) : [])],
+    const parts = [...K[0].ph, ...(K[1] && K[1].drawn !== false && K[1].L >= K[0].end ? K[1].ph.slice(0, 1) : [])],
       shown = new Set();
     for (let i = 0; on && i < 6000; i++) {
       on = P.play(0.1);

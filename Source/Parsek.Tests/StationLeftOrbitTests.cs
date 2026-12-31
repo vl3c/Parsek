@@ -254,7 +254,7 @@ namespace Parsek.Tests
                     DockedStack = f.Tree.Recordings[b.ChildRecordingIds[0]],
                 };
                 // The planets this source does not know are read by StationSpeedFixtureTests.
-                if (!StationMeetingDiagnostic.TryReadMeetingPoint(dock, f.Tree, windows, f.Source.BodyRotationOf, out StationMeetingPoint m))
+                if (!StationMeetingDiagnostic.TryReadMeetingPoint(dock, f.Tree, windows, f.Committed, f.Source, out StationMeetingPoint m))
                     continue;
                 // Judged by where it was left alone.
                 StationMeetingPoint left = m;
@@ -262,6 +262,7 @@ namespace Parsek.Tests
                 left.InertialVelocity = m.LeftVelocity;
                 left.UT = m.LeftUT;
                 left.HasVelocity = m.HasLeft;
+                left.Reach = null;
                 left.HasSettledVelocity = left.HasLeft = false;
                 StationOrbitMatchResult r = StationOrbitMatch.Classify(left, null, live);
                 rows.Add(save + " " + Num(b.UT) + " left at " + Num(m.LeftUT) + ": " + r.Class + ", " + Num(r.MissDistanceMeters)

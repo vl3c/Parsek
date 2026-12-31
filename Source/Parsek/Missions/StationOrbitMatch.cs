@@ -117,6 +117,13 @@ namespace Parsek
         /// <summary>The live orbit against that one (metres, m/s); NaN when it was not read.</summary>
         public double LeftMissMeters;
         public double LeftSpeedDeltaMetersPerSecond;
+        /// <summary>The live orbit is farther off than a push may bring it, and a match only because the ship reaches it by
+        /// changing its last coast by so much (<see cref="StationReach"/>); NaN when it was not asked or no coast does.</summary>
+        public double FollowsForMetersPerSecond;
+        /// <summary>For a station that moved: how far off its recorded place the ship could follow it (metres), by its last coast
+        /// (<see cref="StationReach.FarthestShare"/>) or as far as a push may bring it. NaN when no ship was asked.</summary>
+        public double FarthestMeters;
+        public bool IsFollowed => Class == StationOrbitClass.Match && FollowsForMetersPerSecond > 0.0;
         /// <summary>The orbit to put the station back on, from the recorded place and velocity
         /// (<see cref="StationOrbitMatch.TryRecordedAltitudes"/>), metres above the surface; 0 when
         /// not known. For the player's text only: no rule reads them.</summary>
@@ -177,7 +184,8 @@ namespace Parsek
         /// How far a station that was pushed since the recorded flight stands off the orbit it was met on, at the worst place of the
         /// lap: metres beside it, and m/s. A launch that is turned meets it at any place of the lap, so the limits of such a launch
         /// (<see cref="StationOverhead"/>, <see cref="StationTurn"/>) grow by this, and a pushed station is met as often as before.
-        /// Both 0 for a station farther off than a push may bring it, and where the recording does not tell its orbit. Pure.
+        /// One that is farther off than a push may bring it, and that its ship still reaches (<see cref="StationReach"/>), counts as
+        /// far as the ship can follow it. Both 0 for any other, and where the recording does not tell its orbit. Pure.
         /// </summary>
         internal static void DriftOf(
             in StationMeetingPoint meeting, in StationLiveOrbit live, in TwoBodyOrbit orbit, out double meters, out double metersPerSecond)
@@ -189,8 +197,9 @@ namespace Parsek
                     out TwoBodyOrbit then)
                 || !(then.Eccentricity < 1.0) || !TryNearestPoint(orbit, meeting.Inertial, out double at, out _, out _))
                 return;
-            double pass = PassUTNearest(orbit, at, meeting.UT), step = then.Period / DriftPlaces;
+            double pass = PassUTNearest(orbit, at, meeting.UT), step = then.Period / DriftPlaces, met = pass;
             double most = 0.0, mostSpeed = 0.0, limit = 0.0, speedLimit = 0.0;
+            bool inPlaceWhereMet = false;
             for (int i = 0; i < DriftPlaces; i++)
             {
                 then.GetStateAtUT(meeting.UT + i * step, out Vector3d p, out Vector3d v);
@@ -207,9 +216,25 @@ namespace Parsek
                 speedLimit = Math.Max(speedLimit, speed1);
                 most = Math.Max(most, (p - q).magnitude);
                 mostSpeed = Math.Max(mostSpeed, (v - w).magnitude);
+                if (i == 0)
+                    inPlaceWhereMet = most <= meters1 && mostSpeed <= speed1;
             }
             if (!(most <= limit) || !(mostSpeed <= speedLimit))
-                return;
+            {
+                bool follows = meeting.Reach?.Follows(meeting, live, orbit, met, out _) == true;
+                // The recorded flight pushed it too, before it left it where it is still in place.
+                var left = default(StationOrbitMatchResult);
+                bool asLeft = IsAsLeft(meeting, live, orbit, ref left);
+                if (!inPlaceWhereMet && !follows && !asLeft)
+                    return; // it is somewhere else: nothing to allow for
+                // Where it was met it may still be in place. At another place of the lap it is farther off than its ship can follow:
+                // no launch meets it there.
+                if (follows)
+                    limit = Math.Max(limit, meeting.Reach.FarthestShare(meeting, live, orbit, met) * (orbit.GetPositionAtUT(met) - meeting.Inertial).magnitude);
+                if (asLeft)
+                    limit *= 2.0;
+                most = Math.Min(most, limit);
+            }
             meters = most;
             metersPerSecond = mostSpeed;
         }
@@ -253,6 +278,8 @@ namespace Parsek
                 BiasSeconds = double.NaN,
                 LeftMissMeters = double.NaN,
                 LeftSpeedDeltaMetersPerSecond = double.NaN,
+                FollowsForMetersPerSecond = double.NaN,
+                FarthestMeters = double.NaN,
             };
 
             if (!live.Found)
@@ -325,6 +352,17 @@ namespace Parsek
                 return result;
             }
 
+            if (meeting.Reach != null && (!(missDistance <= result.MoveLimitMeters)
+                    || (meeting.HasVelocity && !(result.SpeedDeltaMetersPerSecond <= speedLimit)))
+                && meeting.Reach.Follows(meeting, live, orbit, result.PassUT, out result.FollowsForMetersPerSecond))
+            {
+                result.Class = StationOrbitClass.Match;
+                return result;
+            }
+
+            if (meeting.Reach != null && !(missDistance <= result.MoveLimitMeters))
+                result.FarthestMeters = Math.Max(
+                    result.MoveLimitMeters, meeting.Reach.FarthestShare(meeting, live, orbit, result.PassUT) * missDistance);
             TryRecordedAltitudes(meeting, live.BodyGravParameter, live.BodyRadius,
                 out result.RecordedApoapsisMeters, out result.RecordedPeriapsisMeters);
             if (!(missDistance <= result.MoveLimitMeters))

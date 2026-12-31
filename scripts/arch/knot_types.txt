@@ -179,6 +179,7 @@ IReservedFloorModule                    core
 IRouteRuntimeEnvironment                core
 ISearchedLaunches                       cut 1
 ISpawnControlWindow                     cut 2
+IStationReach                           with IStationReach
 IdentityLossClassifier                  cut 2
 InFlightRecoveryRequest                 cut 4
 InSessionStagedStateHandoff             core
@@ -200,6 +201,7 @@ LadderLaunch                            cut 1
 LadderWorlds                            with LadderWorlds
 LandingAim                              cut 1
 LapsBesideOtherShips                    cut 1
+LaterCoastAim                           core
 LaunchIndex                             cut 4
 LaunchPlan                              cut 1
 LaunchPlanRequest                       core
@@ -634,11 +636,13 @@ StationLegOn                            cut 1
 StationLockMemo                         core
 StationLoopCancel                       core
 StationMeetingDiagnostic                core
+StationMeetingPoint                     with IStationReach
 StationNextLock                         core
 StationOrbitMatch                       cut 1
 StationOriginLock                       core
 StationOverhead                         cut 1
 StationPhaseLock                        core
+StationReach                            cut 4
 StationStretch                          cut 1
 StationTailPlace                        cut 1
 StationTurn                             cut 1

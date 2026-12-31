@@ -61,6 +61,16 @@ Not released yet.
 
 Not released yet.
 
+- **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
+  dock it stays with the station for 3 seconds. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+- **Your parked ship no longer hops when you speed up time right after watching a far ship.**
+- **The time warp keys (, . /) work with the mouse over a Parsek window;** while you type in a
+  text field they still type. (WARP-KEYS-OVER-PARSEK-WINDOWS)
+- **A click anywhere on a supply route's row opens or closes its details,** except on its buttons.
+  The details now start with the next launch, above what each run delivers.
+- **The Create Route and Trim Route windows no longer list the cargo twice:** it stays in the Cargo
+  column, and the line below gives the route and its times.
+- **The Log, Profile and Trim Route windows open fully on a small screen,** no longer past its edge.
 - **KIU Pack on replays:** longer tanks, all engine flames, the moving launch tower and a booster in
   the net; one on a ship Parsek put back can be let go. (KIU-PACK-SUPPORT)
 - **A flight can no longer be re-flown once one of its kerbals has flown again,** so nobody is in
@@ -119,8 +129,8 @@ Not released yet.
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **On replays an engine's flame and smoke fade out when it stops,** as on the real ship, instead of
   vanishing at once. RCS puffs too. (GHOST-FLAME-GONE-AT-ENGINE-STOP)
-- **Supply routes and loops go on when their station is pushed a little,** up to 5 m/s, as by a dock
-  or RCS: the ship flies to where the station is now. (PUSHED-STATION-LONG-STAYS)
+- **Supply routes and loops go on when their station was pushed,** by docks or RCS, or farther while
+  their ship's last coast can reach it. (PUSHED-STATION-LONG-STAYS)
 - **After high warp or a load every looped and supply ship on its way is drawn again,** not only the
   one that left last. (LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP)
 - **Struts and fuel lines keep their base on replays** when the ship at their other end leaves.
@@ -273,6 +283,12 @@ Not released yet.
   every launch, on the way back too, and no longer jumps on the way. (MOON-TURN)
 - **A looped flight that docks at two or more Kerbin stations and then lands** comes down on its
   recorded place, not up to 1,200 km beside it. (LOOP-HOME-TO-A-DEPOT-NOT-AIMED)
+- **A looped flight that starts docked at a station, goes to more stations and then lands** meets
+  them all and lands on its place, not up to 1,900 km off. (LOOP-TWO-STATIONS-NOT-TIMED)
+- **A looped flight that leaves the ground, docks at two stations and lands at a base** no longer
+  misses the second one by up to 1,700 km. (LOOP-TWO-STATIONS-NOT-TIMED)
+- **A looped ship no longer jumps 50 to 145 km after it undocks from a second station** on a
+  slightly stretched orbit. (LOOP-LEAVES-AN-OVAL-SECOND-STATION)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way

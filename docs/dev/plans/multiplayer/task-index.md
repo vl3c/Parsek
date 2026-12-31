@@ -62,7 +62,7 @@ the exchange simulator's new cases (#3624), the look at an older save (#3630), t
 `RaceMode` 2 passed, 0 failed, 2 skipped; `RaceRivalLane` 2 of 2; S1.6, H44, H15 (7 of 7), RACE-0,
 FW-37, MRW-1, DKN-2, RVR-22, PP-23 and PP-27 PASS. IR-6b read PARSEK-FAIL, only by its lane file's
 blanket `NullReferenceException` pattern, which hit two stock exceptions after the quit line
-(`CrewHatchController`, `KnowledgeBase`): todo IR-6B-QUIT-EXCEPTION-PATTERN, a fix for main. PAIR-1 was
+(`CrewHatchController`, `KnowledgeBase`): todo IR-6B-QUIT-EXCEPTION-PATTERN, fixed on main (#3826). PAIR-1 was
 not flown. R3W-07, T-44 and R5-05 were built beside R3W-06, T-10 and R5-04 in one branch each,
 which is a fact of this round and not a rule of the list above. Merged outside the task list: #2664,
 #2692, #2693 and the merge of main, #3396. Lanes a task still owes the PC are in

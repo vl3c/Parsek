@@ -165,6 +165,10 @@ namespace Parsek
         /// then; null when they are flown as recorded.</summary>
         internal IStationCoast Coast;
 
+        /// <summary>The coasts lead to a dock the launch is not timed by: how late it gets there is read off the station's orbit
+        /// (<see cref="IStationCoast.ForLaunchAtLaterDock"/>).</summary>
+        internal bool ReadsItsOwnTurn;
+
         /// <summary>The unit's approach at the ship's next dock with a live-read station, in
         /// recorded order; null on the last one. A dock ends the recording that flies to it, so
         /// no member is the carrier of two approaches (<see cref="ForCarrier"/>).</summary>

@@ -210,13 +210,14 @@ namespace Parsek
             return double.PositiveInfinity;
         }
 
-        /// <summary>Round enough that every point of the lap is any other one, turned. Pure.</summary>
-        internal static bool IsRound(in OrbitSegment orbit)
-            => orbit.semiMajorAxis > 0.0 && orbit.eccentricity <= RoundEccentricity;
+        /// <summary>Round enough that every point of the lap is any other one, turned; <paramref name="pushedShare"/>: how far off its
+        /// recorded orbit a push may have brought it, both ways together, as a share of its distance. Pure.</summary>
+        internal static bool IsRound(in OrbitSegment orbit, double pushedShare = 0.0)
+            => orbit.semiMajorAxis > 0.0 && orbit.eccentricity <= RoundEccentricity + pushedShare / 4.0;
 
         /// <summary>Level enough to be turned about the planet's own axis. Pure.</summary>
-        internal static bool IsLevel(in OrbitSegment orbit)
-            => Math.Abs(Math.Sin(orbit.inclination * Math.PI / 180.0)) <= Math.Sin(LevelDegrees * Math.PI / 180.0);
+        internal static bool IsLevel(in OrbitSegment orbit, double pushedShare = 0.0)
+            => Math.Abs(Math.Sin(orbit.inclination * Math.PI / 180.0)) <= Math.Sin(LevelDegrees * Math.PI / 180.0) + pushedShare / 2.0;
 
         /// <summary>
         /// The shortest wait after which the ship leaves <paramref name="turnAtZeroRadians"/> further round

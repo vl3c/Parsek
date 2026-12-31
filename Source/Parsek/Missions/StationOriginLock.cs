@@ -47,7 +47,7 @@ namespace Parsek
             MissionTrip trip, RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IStationGeometrySource source)
         {
-            StationLockResult result = ReadMeeting(trip, tree, windows, source != null ? source.BodyRotationOf : (Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?>)null);
+            StationLockResult result = ReadMeeting(trip, tree, windows, source);
             if (!result.HaveMeeting)
                 return result;
             StationLiveOrbit live = source.ReadStationOrbit(result.Candidate.StationPid, result.Candidate.StationGuid);
@@ -72,8 +72,8 @@ namespace Parsek
         internal static StationLockResult ReadMeeting(
             MissionTrip trip, RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
-            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> bodies)
-            => ReadUndock(trip?.StartFocus ?? StationLockFocus.None, tree, windows, bodies);
+            IStationGeometrySource source)
+            => ReadUndock(trip?.StartFocus ?? StationLockFocus.None, tree, windows, source);
 
         /// <summary>How many seconds of its lap the live station of <paramref name="met"/> is ahead of the recording where
         /// the ship leaves it at <paramref name="undockUT"/>. A pushed station goes round in another time than the
@@ -92,7 +92,7 @@ namespace Parsek
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IStationGeometrySource source)
         {
             StationLockResult left = ReadUndock(
-                new StationLockFocus { StationPid = pid, StationGuid = guid, DockUT = undockUT }, tree, windows, source.BodyRotationOf);
+                new StationLockFocus { StationPid = pid, StationGuid = guid, DockUT = undockUT }, tree, windows, source);
             double bias = left.HaveMeeting
                 ? StationOrbitMatch.Classify(left.Meeting, guid, source.ReadStationOrbit(pid, guid)).BiasSeconds : double.NaN;
             return double.IsInfinity(bias) ? double.NaN : bias;
@@ -102,7 +102,7 @@ namespace Parsek
         private static StationLockResult ReadUndock(
             StationLockFocus start, RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
-            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> bodies)
+            IStationGeometrySource source)
         {
             var result = new StationLockResult
             {
@@ -111,7 +111,7 @@ namespace Parsek
                 ToleranceSeconds = double.NaN,
                 BiasSeconds = double.NaN,
             };
-            if (bodies == null || tree == null || !start.IsSet)
+            if (source == null || tree == null || !start.IsSet)
                 return result;
 
             uint pid = start.StationPid;
@@ -142,7 +142,7 @@ namespace Parsek
 
             if (result.Candidate.Carrier == null
                 || !StationMeetingDiagnostic.TryReadMeetingPoint(
-                    result.Candidate, tree, windows, bodies, out StationMeetingPoint meeting))
+                    result.Candidate, tree, windows, null, source, out StationMeetingPoint meeting))
             {
                 result.State = StationLockState.NoMeetingPoint;
                 result.Reason = "origin undock point unresolved";
@@ -212,7 +212,7 @@ namespace Parsek
             result.HaveDock = true;
             result.Dock = dock;
             if (!StationMeetingDiagnostic.TryReadMeetingPoint(
-                    candidate, tree, timingWindows, source.BodyRotationOf, out StationMeetingPoint meeting))
+                    candidate, tree, timingWindows, committed, source, out StationMeetingPoint meeting))
             {
                 result.State = StationLockState.NoMeetingPoint;
                 result.Reason = unresolved;

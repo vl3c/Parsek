@@ -180,6 +180,39 @@ namespace Parsek.Tests
             Assert.Contains("watchedOverlapCycleIndex = GhostPlaybackEngine.WatchHoldCycleIndex;", arm);
             Assert.Contains("PlaceOverlapCameraAnchor(", arm);
             Assert.Contains("keepCameraPlace: evt.AnchorUnresolved", arm);
+            int placed = arm.IndexOf("PlaceOverlapCameraAnchor(", StringComparison.Ordinal);
+            Assert.True(arm.IndexOf("StartLineEndHold(evt.Index, evt.Trajectory);", StringComparison.Ordinal) > placed);
+        }
+
+        // catches: the end of a watched loop shown for 0.03 s at 100x, or the next liftoff missed for it.
+        [Theory]
+        [InlineData(true, 0f, false, true)]
+        [InlineData(true, 2.9f, false, true)]
+        [InlineData(true, 3f, false, false)]
+        [InlineData(true, 0.1f, true, false)]
+        [InlineData(false, 0f, false, false)]
+        public void LineEndHold_ShowsThreeRealSeconds_UnlessTheNextLaunchFlies(
+            bool lineEnd, float shown, bool nextFlies, bool keeps)
+        {
+            Assert.Equal(keeps, WatchModeController.KeepsLineEndHold(lineEnd, shown, nextFlies));
+        }
+
+        // catches: the camera's hold or the drone's not moving with the station the watched ship docked with, and the
+        // drone sent back to the ended ship's clamped last point while no next copy is watched.
+        [Fact]
+        public void StationHold_IsFollowedByTheCameraAndTheDrone()
+        {
+            string body = MethodBody(
+                Read("Source", "Parsek", "Controllers", "WatchModeController.cs"), "private bool TryResolveOverlapRetarget(");
+            Assert.Contains("CurrentUTNow() >= overlapRetargetAfterUT && shownLongEnough", body);
+            Assert.Contains("MoveHoldAnchorWithStation();", body);
+            string follow = MethodBody(
+                Read("Source", "Parsek", "Controllers", "FarWatchController.Gaps.cs"), "private bool TryResolveFollowTarget(");
+            int hold = follow.IndexOf("case FarWatchFollowSource.HoldLast:", StringComparison.Ordinal);
+            int station = follow.IndexOf("host.TryResolveStationHoldForFarWatch(index, out world)", StringComparison.Ordinal);
+            int still = follow.IndexOf("HoldForLoopCopy(index, rec, holds);", StringComparison.Ordinal);
+            Assert.True(hold > 0 && station > hold && still > station);
+            Assert.Contains("|| loopEndHeldRecordingId != null", follow);
         }
 
         [Fact]

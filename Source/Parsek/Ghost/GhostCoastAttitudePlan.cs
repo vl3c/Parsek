@@ -10,6 +10,8 @@ namespace Parsek
     {
         /// <summary>Nothing in the recording says which end leads: engines behind.</summary>
         Default,
+        /// <summary>The recorded attitude of the last frame before the run.</summary>
+        LastRecorded,
         /// <summary>The run's first placement's recorded orbital-frame rotation.</summary>
         WarpIn,
         /// <summary>The recorded attitude of the first Absolute frame after the run.</summary>
@@ -124,6 +126,9 @@ namespace Parsek
             public double LastUT;
             public StretchKind Kind;
             public List<TrajectoryPoint> Frames;
+            /// <summary>The body-fixed frames the attitude before the next run is read from: the Absolute frames, or a
+            /// Relative section's body-fixed copy. Null when the stretch has none.</summary>
+            public List<TrajectoryPoint> LastAttitudeFrames;
             /// <summary>Recorded, but drawn on a re-aimed window's orbits: no pre-turn into it, and a
             /// placement inside it is a run of its own.</summary>
             public bool OffPath;
@@ -257,6 +262,9 @@ namespace Parsek
                         LastUT = frames[frames.Count - 1].ut,
                         Kind = absolute ? StretchKind.Absolute : StretchKind.Opaque,
                         Frames = absolute ? frames : null,
+                        LastAttitudeFrames = absolute ? frames
+                            : s.referenceFrame == ReferenceFrame.Relative && s.bodyFixedFrames != null
+                                && s.bodyFixedFrames.Count > 0 ? s.bodyFixedFrames : null,
                         OffPath = absolute && window != null && !window.PlacesOnSamplesOf(s),
                     });
                 }
@@ -505,7 +513,49 @@ namespace Parsek
                         TrajectoryMath.PureRotateVector(ofr, GhostAttitudeAxes.ResolveTopReference(noseLocal)));
                 }
             }
+            // Rule 2c: nothing after the run and no rotation on it (a looped ship drawn past its recording's
+            // end until its next recording starts): the last recorded attitude before it.
+            else if (endIdx > 0 && TryLastRecordedCos(endIdx - 1, first.bodyName, out double cos2c,
+                    out Quaternion lastRotation, out Vector3d lastVelocity, out Vector3d lastPosition))
+            {
+                run.Cos = cos2c;
+                if (Math.Abs(cos2c) >= MinLeadCos)
+                {
+                    run.Lead = cos2c < 0.0 ? -1 : 1;
+                    run.Source = GhostCoastLeadSource.LastRecorded;
+                    run.RollDeg = NextRecordedRollDegrees(lastRotation, lastVelocity, lastPosition);
+                }
+            }
             return run;
+        }
+
+        // Rule 2c's cosine: the last frame's recorded nose against the inertial motion up to it.
+        private bool TryLastRecordedCos(int stretchIdx, string runBody, out double cos, out Quaternion rotation,
+            out Vector3d velocity, out Vector3d position)
+        {
+            cos = double.NaN;
+            rotation = Quaternion.identity;
+            velocity = default(Vector3d);
+            position = default(Vector3d);
+            List<TrajectoryPoint> frames = stretches[stretchIdx].LastAttitudeFrames;
+            if (frames == null || stretches[stretchIdx].OffPath)
+                return false;
+            TrajectoryPoint end = frames[frames.Count - 1];
+            if (string.IsNullOrEmpty(end.bodyName) || end.bodyName != runBody)
+                return false;
+            for (int i = frames.Count - 2; i >= 0; i--)
+            {
+                if (end.ut - frames[i].ut < MinDirectionSeconds)
+                    continue;
+                if (end.ut - frames[i].ut > MaxNextSectionDirectionSeconds
+                    || !TryInertialVelocity(frames[i], end, out velocity, out position))
+                    return false;
+                rotation = TrajectoryMath.PureNormalize(end.rotation);
+                Vector3 nose = TrajectoryMath.PureRotateVector(rotation, noseLocal);
+                cos = (nose.x * velocity.x + nose.y * velocity.y + nose.z * velocity.z) / velocity.magnitude;
+                return !double.IsNaN(cos);
+            }
+            return false;
         }
 
         private bool TryFindRunSegments(double runStart, double runEnd, out OrbitSegment first, out OrbitSegment last)
@@ -700,6 +750,7 @@ namespace Parsek
             {
                 case GhostCoastLeadSource.NextRecorded: return "next-recorded";
                 case GhostCoastLeadSource.WarpIn: return "warp-in";
+                case GhostCoastLeadSource.LastRecorded: return "last-recorded";
                 case GhostCoastLeadSource.AsRecorded: return "as-recorded";
                 default: return "default";
             }

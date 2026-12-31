@@ -329,6 +329,15 @@ namespace Parsek.Tests
             => Assert.Equal(expected,
                 WideWindowLayout.CapFirstOpenHeight(600f, 100f, screenHeight, 150f));
 
+        [Theory]
+        [InlineData(1920f, 400f)]      // fits: stays beside the main window
+        [InlineData(1380f, 400f)]      // just fits
+        [InlineData(1280f, 300f)]      // the Trim window at 1280 x 720: moved left
+        [InlineData(900f, 0f)]         // wider than the screen
+        [InlineData(0f, 400f)]         // no screen known
+        public void FirstOpenX_KeepsTheWholeWidthOnTheScreen(float screenWidth, float expected)
+            => Assert.Equal(expected, WideWindowLayout.CapFirstOpenX(400f, 980f, screenWidth));
+
         [Fact]
         public void SeamRectFit_LeavesAWindowThatFitsAlone()
         {

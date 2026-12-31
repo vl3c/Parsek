@@ -1,0 +1,99 @@
+schema = 1
+id = "KEY-3-warp-keys-over-parsek-windows"
+tier = "operator"
+# STOCK'S TIME WARP KEYS WITH THE POINTER OVER A PARSEK WINDOW (todo
+# WARP-KEYS-OVER-PARSEK-WINDOWS, owner request 2026-12-30).
+#
+# A Parsek window under the pointer locks every control but the cameras, so a click does not
+# also press what is behind it. Stock's `TimeWarp.Update` returns at once while TIMEWARP is
+# locked, so `,` `.` `/` were dead there. The real pointer and real keys are the whole
+# subject, so the lane moves the OS cursor (`op=pointer`) and posts the keys (`MenusKey
+# op=press`). It moves the operator's cursor, so it flies alone.
+#
+# UI_SCALE = 0.8: Parsek's own lock then follows the pointer. At scale 1 the lock is
+# ClickThroughBlocker's, which with this save's "focus follows click" waits for a mouse
+# button, and no seam op presses one; KEY-4 and KEY-5 cover that lock by its real name.
+# `op=rect` takes window units, `op=pointer` screen pixels, and every point below lies well
+# inside its window at 0.8.
+#
+# WHAT THE LANE PROVES:
+#   - Space Center: with the pointer on the main window `.` steps the warp up and `/` stops
+#     it.
+#   - FLIGHT, a ship in orbit: `.` up, `,` down, pointer on the main window. No second `.`:
+#     stock refuses rails warp for a moment after a ship comes off rails.
+#
+# WHAT IT DOES NOT PROVE: that a click on a Parsek window over the stock warp gauge still
+# presses nothing. The lock is never lifted outside the one `TimeWarp.Update` call
+# (ParsekWindowWarpKeysTests); no seam op clicks. A key typed into a text field is KEY-4's and
+# KEY-5's.
+#
+# HOST: `interbody-route-recorded` (VESSEL 0 orbits). Its clock stands at UT 87625311.3.
+description = "Stock's time warp keys pressed as real keys with the pointer over a Parsek window: at the Space Center `.` and `/` change the warp, and in flight `.` and `,` do."
+instanceProfile = "stock-minimal"
+tags = ["ui", "warp-keys", "KEY-3", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/interbody-route-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ================== SPACECENTER ==================
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "complexity", mode = "advanced" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "rect", window = "main", x = "8", y = "8", w = "250", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "pointer", x = "130", y = "60", focus = "true", nudge = "true" }, expect = "OK" },
+  { cmd = "MenusKey",   args = { op = "press", key = "Period" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "key3-ksc-warp" }, expect = "OK" },
+  { cmd = "MenusKey",   args = { op = "press", key = "Slash" }, expect = "OK" },
+
+  # ================== FLIGHT, in orbit ==================
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "rect", window = "main", x = "8", y = "8", w = "250", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "pointer", x = "130", y = "60", focus = "true", nudge = "true" }, expect = "OK" },
+  # Past stock's post-load physics hold, which locks the warp too, and until the ship is calm.
+  { cmd = "WarpToUT",   args = { ut = "87625330", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "key3-flight" }, expect = "OK" },
+  { cmd = "MenusKey",   args = { op = "press", key = "Period" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "key3-flight-warp" }, expect = "OK" },
+  { cmd = "MenusKey",   args = { op = "press", key = "Comma" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "pointer", park = "true" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-flight", "scene-ksc", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's recordings (MF-1's pin); this lane records nothing.
+count = { min = 45, max = 45 }
+
+[expectations.logContracts]
+required = [
+  "(?s)\\[WarpKeys\\] Warp key let through over a Parsek window: rateIndex=0->1 scene=SPACECENTER.*?\\[WarpKeys\\] Warp key let through over a Parsek window: rateIndex=1->0 scene=SPACECENTER",
+  # `.` up, `,` down.
+  "(?s)MISSIONMARK label=key3-flight .*?rateIndex=0->1 scene=FLIGHT.*?rateIndex=1->0 scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Failed to apply patch WindowWarpKeysPatch",
+  "warp key check threw",
+]
+
+[runtime]
+budgetSeconds = 1500
+kspSettings = { UI_SCALE = 0.8 }
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

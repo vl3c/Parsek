@@ -199,9 +199,12 @@ namespace Parsek
         /// <summary>How the path is turned at each dock from the destination on; null for a run that waits for its later
         /// stations at their recorded places alone.</summary>
         public TurnedAfterDock AfterDock;
-        /// <summary>A landing after the last station of a run whose path turns with the ground: it waits in its last orbit until
-        /// its place is back under the ship, by what the launch waited before. Null for none.</summary>
+        /// <summary>A landing after the last station: the run waits in its last orbit until the place is back under the ship, by
+        /// what the launch waited before. Null for none.</summary>
         public LandingAfterLaps Landing;
+        /// <summary>How the path of a run with such a landing turns that leaves a station in its recorded place: not at all up to
+        /// that wait, with the ground after it. Null for every other run.</summary>
+        public LoopPathTurn LandsFromSpace;
         /// <summary>The longest such a wait can be.</summary>
         public double LongestLandingSeconds;
         /// <summary>The recorded run's length, not a number while nothing needs it.</summary>

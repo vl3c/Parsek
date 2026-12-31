@@ -120,7 +120,7 @@ namespace Parsek.Tests
             switch (what)
             {
                 case "gone": f.Source.Live.Remove(pid); return;
-                case "raised": o.Elements.semiMajorAxis += 20000.0; break;
+                case "raised": o.Elements.semiMajorAxis += 60000.0; break; // farther than the ship can follow it
                 case "elsewhere": o.Elements.bodyName = "Mun"; break;
                 case "landed": o.OnSurface = true; break;
                 case "unread": o.Elements.semiMajorAxis = double.NaN; break;

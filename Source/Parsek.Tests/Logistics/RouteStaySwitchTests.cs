@@ -644,7 +644,7 @@ namespace Parsek.Tests.Logistics
                 tree, RouteTrimService.CurrentChoice(route), route.CadenceMultiplier, Name);
             Assert.True(preview.Eligible, preview.Sentence);
             List<RouteTrimSection> rows = RouteTrimService.BuildSections(route).Rows;
-            line = RouteTrimPresentation.SummaryLine(RouteTrimPresentation.NowPrefix, preview, null,
+            line = RouteTrimPresentation.SummaryLine(RouteTrimPresentation.NowPrefix, preview,
                 RouteTrimPresentation.DockedClause(rows, preview, Name));
             warning = RouteTrimPresentation.KeptStayLine(rows, preview, Name);
             bool[] ticks = rows.Select(r => r.Kind == RouteTrimSectionKind.LaunchLeg
@@ -691,11 +691,9 @@ namespace Parsek.Tests.Logistics
                 RecordingStore.CommittedTrees.Single(), RouteTrimService.CurrentChoice(route));
             List<RouteTrimSection> rows = RouteTrimService.BuildSections(route).Rows;
             Func<RouteEndpoint, string> name = e => RouteCreationFormatters.EndpointVesselName(e);
-            string line = RouteTrimPresentation.SummaryLine(RouteTrimPresentation.NowPrefix, preview, null,
+            string line = RouteTrimPresentation.SummaryLine(RouteTrimPresentation.NowPrefix, preview,
                 RouteTrimPresentation.DockedClause(rows, preview, name));
-            Assert.StartsWith("Now: KSC -> A. Picks up ", line);
-            Assert.Contains(" at B, delivers ", line);
-            Assert.EndsWith(kept ? "One run takes 2m 42s, 56s of it docked at B." : "One run takes 1m 56s.", line);
+            Assert.Equal("Now: KSC -> A. " + (kept ? "One run takes 2m 42s, 56s of it docked at B." : "One run takes 1m 56s."), line);
             Assert.Equal(kept ? "The route keeps the recorded wait at B (56s)." : null,
                 RouteTrimPresentation.KeptStayLine(rows, preview, name));
             RouteTrimRowView docked = RouteTrimPresentation.BuildRows(rows, new[] { true, false, true, false }, name, null, null, preview)

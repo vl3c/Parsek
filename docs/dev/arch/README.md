@@ -860,30 +860,30 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 1,340 | 0% | 0% | 0% | 86,054 | 2% | 0% | 0 |
-| Core * | 337 | 5% | 2% | 3% | 16,852 | 5% | 2% | 14 |
-| LogIO | 371 | 9% | 5% | 4% | 14,818 | 12% | 7% |  |
+| RaceCore * | 1,374 | 0% | 0% | 0% | 89,426 | 1% | 0% | 0 |
+| Core * | 343 | 5% | 2% | 3% | 17,301 | 5% | 2% | 14 |
+| LogIO | 381 | 8% | 5% | 4% | 14,987 | 11% | 7% |  |
 | Trajectory * | 449 | 14% | 12% | 3% | 30,518 | 18% | 8% | 87 |
-| RaceExport | 192 | 11% | 1% | 10% | 13,998 | 22% | 0% |  |
-| Timeline * | 127 | 9% | 0% | 9% | 9,787 | 26% | 0% | 5 |
-| RaceWorld | 778 | 22% | 15% | 7% | 46,535 | 26% | 16% |  |
-| Missions * | 4,028 | 13% | 2% | 11% | 319,545 | 29% | 2% | 232 |
-| Reaim * | 1,533 | 10% | 3% | 7% | 100,312 | 30% | 9% | 98 |
-| GameActions | 3,115 | 21% | 10% | 11% | 215,892 | 31% | 16% |  |
-| Recording | 5,474 | 22% | 14% | 8% | 413,670 | 33% | 19% |  |
-| SwitchIntent | 101 | 25% | 5% | 20% | 9,863 | 33% | 1% |  |
-| Rewind | 1,542 | 21% | 8% | 13% | 132,069 | 35% | 11% |  |
-| MapRender | 894 | 16% | 7% | 9% | 38,129 | 35% | 19% |  |
-| Logistics | 1,975 | 21% | 6% | 15% | 175,132 | 35% | 9% |  |
-| Crew | 524 | 25% | 18% | 7% | 39,340 | 37% | 21% |  |
+| RaceExport | 192 | 11% | 1% | 10% | 14,196 | 21% | 0% |  |
+| Timeline * | 127 | 9% | 0% | 9% | 9,829 | 26% | 0% | 5 |
+| RaceWorld | 783 | 23% | 16% | 7% | 47,010 | 26% | 16% |  |
+| Missions * | 4,168 | 14% | 2% | 12% | 331,552 | 30% | 2% | 231 |
+| GameActions | 3,218 | 21% | 10% | 11% | 221,799 | 31% | 16% |  |
+| Reaim * | 1,610 | 11% | 3% | 8% | 106,128 | 33% | 9% | 98 |
+| Recording | 5,572 | 22% | 14% | 8% | 420,654 | 33% | 19% |  |
+| SwitchIntent | 101 | 25% | 5% | 20% | 9,894 | 33% | 1% |  |
+| Rewind | 1,626 | 21% | 8% | 13% | 137,572 | 35% | 11% |  |
+| MapRender | 894 | 16% | 7% | 9% | 38,135 | 35% | 19% |  |
+| Logistics | 2,009 | 21% | 6% | 15% | 177,509 | 36% | 9% |  |
+| Crew | 565 | 25% | 17% | 8% | 42,342 | 37% | 21% |  |
 | Rendering | 219 | 24% | 15% | 9% | 17,521 | 44% | 20% |  |
-| Display | 401 | 24% | 18% | 6% | 35,391 | 48% | 42% |  |
+| Display | 404 | 24% | 18% | 6% | 35,704 | 49% | 42% |  |
 | Config | 157 | 29% | 13% | 16% | 4,941 | 54% | 11% |  |
-| UI | 3,042 | 37% | 25% | 12% | 169,925 | 57% | 41% |  |
-| Ghost | 6,707 | 35% | 24% | 11% | 492,746 | 57% | 44% |  |
-| Controllers | 6,286 | 44% | 29% | 15% | 454,909 | 63% | 46% |  |
-| Patches | 1,836 | 63% | 45% | 18% | 75,716 | 77% | 62% |  |
-At the pin: 436 leaks in 216 methods, 166 seam calls.
+| UI | 3,056 | 37% | 25% | 12% | 170,505 | 56% | 41% |  |
+| Ghost | 7,059 | 36% | 25% | 11% | 517,559 | 57% | 44% |  |
+| Controllers | 6,420 | 44% | 29% | 15% | 463,656 | 63% | 46% |  |
+| Patches | 1,993 | 62% | 44% | 18% | 80,965 | 76% | 61% |  |
+At the pin: 435 leaks in 215 methods, 173 seam calls.
 The live things leaked to most: `CelestialBody` 86, `Orbit` 69, `UnityEngine.Object` 61, `Vessel` 25, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `Planetarium` 6.
 
 **What is declared, and why.** The choice reads each module's description
@@ -1529,12 +1529,13 @@ and revert machinery to Rewind, sidecar I/O and recorder policy to Recording,
 playback and spawn support to Ghost, scene-level control including the
 `WarpToTime` family to Controllers, dialogs and Unity-instantiated overlays to
 UI, and in-game test support to a new `Harness` module in `[tooling]`. R0
-rules sit above R1 and win on first match. The 16 files that stay in `Core`
+rules sit above R1 and win on first match. The 19 files that stay in `Core`
 are the kernel vocabulary (`BranchPoint`, `IPlaybackTrajectory`, `PlaybackTrajectoryStyle`,
 `VesselLaunchIdentity`, `VesselSnapshotOps`, `MilestoneStore`,
 `GroupHierarchyStore`, `InventoryManifest`, `PlaybackTrajectoryBoundsResolver`,
 the far-watch camera drone's plain ids `CameraDroneIdentity`, `Crc32`,
-`LiveStationIdentity`, `GameCalendar`, `SafeFileId`, `HomeSpaceCenter` and `LaunchArea`):
+`LiveStationIdentity`, `GameCalendar`, `SafeFileId`, `HomeSpaceCenter`, `LaunchArea`,
+`ListVersion`, `StationHurry` and `StationSlide`):
 used across many modules, so no owner has a majority, and that is the intended
 meaning of Core from here on.
 
