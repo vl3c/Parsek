@@ -121,6 +121,8 @@ namespace Parsek
         /// <see cref="Seconds"/> and <see cref="DrawnUntilUT"/>. Null for the flight moved in time and nothing else.</summary>
         public StandingLoopLaunch Told;
         public StandingLoopWayShip Flies;
+        /// <summary>With <see cref="Told"/>: every ship of that launch. Null for not known.</summary>
+        public StandingLoopWay Way;
         /// <summary>With <see cref="Told"/>: the parts that are not drawn; null for none.</summary>
         public List<uint> Hides;
     }
@@ -187,7 +189,7 @@ namespace Parsek
                 throw new ArgumentException("a rival flight needs its recording id", nameof(header));
             this.header = header;
             playbackId = header.RecordingId + "/" + header.PlayerId;
-            startUT = header.StartUT;
+            LaunchUT = startUT = header.StartUT;
             flightEndUT = header.EndUT;
             // How it gets through a pause its files say: until they are open the date alone, so that they are opened.
             endUT = Math.Max(flightEndUT, header.LeftoverUntilUT ?? header.GoesOnUT ?? flightEndUT);
@@ -229,6 +231,7 @@ namespace Parsek
             {
                 startUT = header.StartUT;
                 endUT = flightEndUT = header.EndUT;
+                LaunchUT = LaunchUTOf(flown.LaunchUT, move) ?? startUT;
                 if (!flown.attached)
                     return;
                 WriteLaunch(flown, move, bodies, over, flights);
@@ -241,6 +244,7 @@ namespace Parsek
             header.EndUT += by;
             header.TerminalOrbitEpoch += by;
             startUT = flown.startUT + by;
+            LaunchUT = flown.LaunchUT + by;
             flightEndUT = flown.flightEndUT + by;
             endUT = Math.Max(flightEndUT, move.DrawnUntilUT ?? flightEndUT);
             if (!flown.attached)
@@ -423,6 +427,8 @@ namespace Parsek
             notDrawnWindows = newNotDrawn;
             flownOrbits = orbitSegments;
             flownNotDrawn = notDrawnWindows.Count;
+            if (VesselSnapshotOps.TryReadLaunchTime(ghostVisualSnapshot, header.EndUT, out double launchUT))
+                LaunchUT = launchUT;
             attached = true;
 
             if (!header.LeftoverUntilUT.HasValue)
@@ -562,6 +568,11 @@ namespace Parsek
         public List<TrackSection> TrackSections => trackSections;
         public List<PartEvent> PartEvents => partEvents;
         public ConfigNode GhostVisualSnapshot => ghostVisualSnapshot;
+
+        /// <summary>When the ship left, for its mission time on the map: what stock saved with it, so that a later piece of
+        /// a flight counts from the launch; the start of this piece until its files are open and where they do not
+        /// say.</summary>
+        internal double LaunchUT { get; private set; }
 
         // === From the header (widened by the payload where it holds more) ===
         public double StartUT => startUT;

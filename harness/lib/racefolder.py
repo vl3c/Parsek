@@ -376,7 +376,7 @@ _MODULE = _allowed(
     STOREDPARTS=_allowed(STOREDPART=_allowed("partName")),
     State=_allowed(Keys=_allowed("key"), Values=_allowed(ValueType=_ENGINE_SET)))
 GHOST = _allowed(SNAPSHOT_SIDECAR=_allowed(VESSEL=_allowed(
-    "type lastUT root CoM",
+    "type lastUT lct root CoM",
     CTRLSTATE=_allowed("mainThrottle"),
     PART=_allowed(
         "name part persistentId parent attN srfN sym attm moduleVariantName flag pos position rot "

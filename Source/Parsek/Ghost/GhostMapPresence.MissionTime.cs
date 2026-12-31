@@ -33,18 +33,10 @@ namespace Parsek
             // The end snapshot first: one taken on the pad has the moment it was taken (stock moves the
             // launch time of a PRELAUNCH ship along).
             double endUT = rec.EndUT;
-            if (TryReadLaunchTime(rec.VesselSnapshot, endUT, out double launchUT)
-                || TryReadLaunchTime(rec.GhostVisualSnapshot, endUT, out launchUT))
+            if (VesselSnapshotOps.TryReadLaunchTime(rec.VesselSnapshot, endUT, out double launchUT)
+                || VesselSnapshotOps.TryReadLaunchTime(rec.GhostVisualSnapshot, endUT, out launchUT))
                 return launchUT;
             return rec.StartUT;
-        }
-
-        private static bool TryReadLaunchTime(ConfigNode snapshot, double endUT, out double launchUT)
-        {
-            launchUT = double.NaN;
-            return snapshot != null
-                && double.TryParse(snapshot.GetValue("lct"), NumberStyles.Float, ic, out launchUT)
-                && launchUT > 0.0 && launchUT <= endUT;
         }
 
         /// <summary>
@@ -113,6 +105,12 @@ namespace Parsek
             }
             if (Math.Abs(vessel.launchTime - launchUT) <= LaunchTimeToleranceSeconds)
                 return;
+            SetLaunchTime(vessel, launchUT, currentUT);
+            set++;
+        }
+
+        internal static void SetLaunchTime(Vessel vessel, double launchUT, double currentUT)
+        {
             vessel.launchTime = launchUT;
             vessel.missionTime = currentUT - launchUT;
             if (vessel.protoVessel != null)
@@ -120,7 +118,6 @@ namespace Parsek
                 vessel.protoVessel.launchTime = launchUT;
                 vessel.protoVessel.missionTime = vessel.missionTime;
             }
-            set++;
         }
     }
 }

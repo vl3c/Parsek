@@ -52,6 +52,7 @@ namespace Parsek.Tests
             internal readonly Dictionary<uint, string> Live = new Dictionary<uint, string>();
             internal readonly List<string> Calls = new List<string>();
             internal readonly Dictionary<uint, PlaybackTrajectoryStyle> Styles = new Dictionary<uint, PlaybackTrajectoryStyle>();
+            internal readonly List<double> Launches = new List<double>();
             internal bool Refuse;
             /// <summary>"what rec" of a call that throws.</summary>
             internal string Throws;
@@ -89,6 +90,8 @@ namespace Parsek.Tests
                 Styles[pid] = style;
             }
 
+            public void SetLaunch(uint pid, double launchUT, double ut) => Launches.Add(launchUT);
+
             public void Remove(uint pid, string reason, bool sceneEnds)
             {
                 Calls.Add("remove " + pid + " " + reason + (sceneEnds ? " scene ends" : ""));
@@ -112,7 +115,7 @@ namespace Parsek.Tests
         /// On the pad at 100, not drawn inside (140, 160), in two orbits from 200 to 300 and 300 to 400, down
         /// again and on the ground at 500; the file goes on to 600.
         /// </summary>
-        private static RivalFlight Mission(string rec = "rec1", string player = "ana", TerminalState end = TerminalState.Landed)
+        private static RivalFlight Mission(string rec = "rec1", string player = "ana", TerminalState end = TerminalState.Landed, string launched = null)
         {
             RivalFlight f = RivalPlaybackPolicyTests.RivalFlightHeaderOnly(player, rec, 100, 600, end: end);
             Assert.True(f.AttachPayload(new RivalFlightPayload
@@ -123,8 +126,16 @@ namespace Parsek.Tests
                 },
                 OrbitSegments = new List<OrbitSegment> { Orbit(200, 300, 700000), Orbit(300, 400, 800000) },
                 NotDrawnWindows = new List<RivalUtWindow> { new RivalUtWindow { StartUT = 140, EndUT = 160 } },
+                GhostVisualSnapshot = launched == null ? null : SavedCraft(launched),
             }, name => null, out string reason), reason);
             return f;
+        }
+
+        private static ConfigNode SavedCraft(string launched)
+        {
+            var craft = new ConfigNode("VESSEL");
+            craft.AddValue("lct", launched);
+            return craft;
         }
 
         private static RivalMapPlace PlaceAt(RivalFlight flight, double ut, bool shown = true)
@@ -266,6 +277,58 @@ namespace Parsek.Tests
             hidden.Add("ana");
             Tick(map, 2250);
             Assert.Equal(new[] { "create rec1 Orbit", "remove 101 not-drawn" }, Called());
+        }
+
+        [Theory]
+        [InlineData("40.5", 40.5)]
+        [InlineData(null, 100.0)]
+        [InlineData("0", 100.0)]
+        [InlineData("601", 100.0)]
+        [InlineData("NaN", 100.0)]
+        public void TheMissionTime_CountsFromTheLaunchTheShipWasSavedWith(string saved, double launched)
+        {
+            RivalFlight flown = Mission(launched: saved);
+            RivalFlight later(double by) => flown.MovedCopy(new RivalMove { Seconds = by, ShownFromUT = double.NegativeInfinity, ShownUntilUT = double.PositiveInfinity }, name => null);
+            RivalMapPresence map = NewMap(flown);
+            Tick(map, 250);
+            Tick(map, 260);
+            Assert.Equal(new[] { launched }, vessels.Launches);
+            map.RemoveAll("test");
+            Tick(map, 270);
+            Assert.Equal(new[] { launched, launched }, vessels.Launches);
+
+            // The next launch of a loop has another one, on the same vessel.
+            vessels.Launches.Clear();
+            RivalFlight first = later(1000);
+            map = NewMap(first);
+            Tick(map, 1250);
+            map.Replace(later(2000));
+            Tick(map, 2250);
+            Assert.Equal(new[] { launched + 1000, launched + 2000 }, vessels.Launches);
+        }
+
+        /// <summary>A launch at 5000 of a rocket that leaves out 300 to 400, and of the lander that came off it at 250.</summary>
+        [Theory]
+        [InlineData(100, 5000.0)]
+        [InlineData(250, 5150.0)]
+        [InlineData(350, 5200.0)]
+        [InlineData(450, 5250.0)]
+        [InlineData(60, 4960.0)]
+        [InlineData(600, null)]
+        public void ALaunchToldByItself_HasTheDateTheShipLeft(double recorded, double? live)
+        {
+            var rocket = new StandingLoopWayShip { RecordingId = "rocket" };
+            rocket.Parts.Add(new StandingLoopPart { AfterSeconds = 0, RecordedUT = 100, Seconds = 200, Orbit = -1 });
+            rocket.Parts.Add(new StandingLoopPart { AfterSeconds = 200, RecordedUT = 400, Seconds = 100, Orbit = -1 });
+            var lander = new StandingLoopWayShip { RecordingId = "lander" };
+            lander.Parts.Add(new StandingLoopPart { AfterSeconds = 200, RecordedUT = 400, Seconds = 150, Orbit = -1 });
+            var way = new StandingLoopWay();
+            way.Ships.Add(lander);
+            way.Ships.Add(rocket);
+            var move = new RivalMove { Told = new StandingLoopLaunch { UT = 5000 }, Flies = lander, Way = way };
+            Assert.Equal(live, RivalFlight.LaunchUTOf(recorded, move));
+            move.Way = null;
+            Assert.Null(RivalFlight.LaunchUTOf(recorded, move));
         }
 
         [Fact]

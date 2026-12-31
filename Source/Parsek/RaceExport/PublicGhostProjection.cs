@@ -135,7 +135,7 @@ namespace Parsek
         /// (<c>GhostVisualBuilder.ResolveEvaPackModels</c>); a craft's cargo stays at home.</summary>
         private const string StoredParts = "STOREDPARTS";
 
-        internal static readonly PublicKeys Vessel = new PublicKeys("type", "lastUT", "root").PlacedBy("CoM")
+        internal static readonly PublicKeys Vessel = new PublicKeys("type", "lastUT", "lct", "root").PlacedBy("CoM")
             .With("CTRLSTATE", new PublicKeys("mainThrottle"))
             .With("PART", new PublicKeys("name", "part", "persistentId", "parent", "attN", "srfN", "sym",
                     "attm", "moduleVariantName", "flag").PlacedBy("pos", "position", "rot", "rotation")

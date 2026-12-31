@@ -4017,11 +4017,15 @@ Known limits, each minor:
 
 ---
 
-## GHOST-ROW-MET-FROM-BUILD: a ghost's Tracking Station row counts its mission time from the moment its icon was built [OPEN, minor; seen on a rival's row, 2026-12-23; read in the code to hold for the player's own ghosts too]
+## ~~MP-RIVAL-MISSION-TIME: a rival's Tracking Station row counts its mission time from the moment its icon was built~~ [seen 2026-12-23; FIXED 2026-12-31 (1.1.0), unit tests only]
 
-The row of a flight minutes old says `MET: 3s`. The node of a ghost map vessel (`GhostMapVessels.BuildGhostProtoVesselNode`)
-has no launch time, so stock's `Vessel` starts the count when it is built. Next: give the node the flight's
-launch time; for a later piece of a flight that is the start of its first piece. The builder is shared with main.
+Main fixed it for the player's own replays (GHOST-ROW-MET-FROM-BUILD). A rival's row now has the same rule: from its
+launch, on a loop from the launch of the run it is on. The shared craft holds the launch time its ship was saved with
+(`lct`, on `PublicGhostProjection`'s list), so a later piece of a flight counts from the launch too
+(`RivalFlight.LaunchUT`, `LaunchUTOf` for a launch that is told by itself). Log: `map launch pid= launchUT= missionTime=`.
+Left: what a finished flight left is shown with no file opened, so its row counts from the start of its last recording
+until the player is near it.
+Tests: `RivalMapPresenceDecideTests` (`TheMissionTime_...`, `ALaunchToldByItself_...`).
 
 ---
 
