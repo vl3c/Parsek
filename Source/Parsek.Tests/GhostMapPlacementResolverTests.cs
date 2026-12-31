@@ -279,8 +279,8 @@ namespace Parsek.Tests
             yield return new object[] { "late", 350.0, "OrbitTail", "None", "None" };
             yield return new object[] { "late", 401.0, "None", "OutsideRecording", "None" };
             yield return new object[] { "docking", 120.0, "Samples", "None", "BodyFixedShadow" };
-            yield return new object[] { "docking", 111.0, "None", "RelativeNotCovered", "None" };
-            yield return new object[] { "docking", 129.0, "None", "RelativeNotCovered", "None" };
+            yield return new object[] { "docking", 111.0, "Samples", "None", "BodyFixedShadow" };
+            yield return new object[] { "docking", 129.0, "Samples", "None", "BodyFixedShadow" };
             yield return new object[] { "docking", 104.0, "Samples", "None", "FlatPoints" };
             yield return new object[] { "docking", 135.0, "Samples", "None", "FlatPoints" };
             yield return new object[] { "docking-no-shadow", 120.0, "None", "RelativeNotCovered", "None" };
@@ -370,14 +370,20 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Plan_DockingStretchOutsideItsFrames_IsRefusedNotParkedAtTheEdge()
+        public void Plan_DockingStretchOutsideItsFrames_IsBetweenTheSamplesAroundIt_NotParkedAtTheEdge()
         {
-            // The old flight resolver clamped to the shadow's first sample at 111 (the icon
-            // parked at the stretch edge); the plan now has no position there.
-            GhostMapPlacementResolver.PlacementPlan plan = Plan(Docking(), 111.0);
+            // The old flight resolver clamped to the shadow's first sample at 111, so the icon stood
+            // parked at the stretch edge.
+            Recording rec = Docking();
+            TrajectoryPoint before = rec.TrackSections[0].frames[rec.TrackSections[0].frames.Count - 1];
+            TrajectoryPoint first = rec.TrackSections[1].bodyFixedFrames[0];
+            Assert.True(before.ut < 111.0 && first.ut > 111.0);
 
-            Assert.Equal(GhostMapPlacementResolver.PlacementSource.None, plan.Source);
-            Assert.Equal(0.0, plan.Sampled.latitude);
+            GhostMapPlacementResolver.PlacementPlan plan = Plan(rec, 111.0);
+
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.Samples, plan.Source);
+            double t = (111.0 - before.ut) / (first.ut - before.ut);
+            Assert.Equal(before.latitude + (first.latitude - before.latitude) * t, plan.Sampled.latitude, 6);
         }
 
         [Fact]
@@ -608,11 +614,10 @@ namespace Parsek.Tests
         {
             var flight = new GhostMapPlacementResolver("GhostMap", "Map marker", "map-marker-", null,
                 bodyLookup: name => null);
-            Recording rec = Docking();
             int cache = -1;
 
-            flight.TryResolve(rec, 7, 111.0, 0.0, ref cache, out _);
-            flight.TryResolve(rec, 7, 120.0, 0.0, ref cache, out GhostMapPlacementResolver.GhostMapPlacement missing);
+            flight.TryResolve(Docking(withShadow: false), 7, 111.0, 0.0, ref cache, out _);
+            flight.TryResolve(Docking(), 7, 120.0, 0.0, ref cache, out GhostMapPlacementResolver.GhostMapPlacement missing);
 
             Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.MissingBody, missing.Refusal);
             Assert.Contains(logLines, l => l.Contains("[GhostMap]")

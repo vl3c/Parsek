@@ -10,6 +10,8 @@ Not released yet.
 
 - **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**
   with icon and orbit line, in flight and in the Tracking Station. (WAITING-SHIP-DARK-ON-THE-MAP)
+- **A replayed ship no longer goes missing** on the ground between two parts of its flight, and its
+  map icon stays while it flies close beside another ship. (SHIP-GONE-IN-A-CHAIN-PAUSE)
 - **The Space Center view shows ships and bases near the KSC that wait for their next flight,**
   except on the launchpad or at the start of the runway.
 - **A ship that a bigger one docks with later stays in sight after a rewind to before that:**
