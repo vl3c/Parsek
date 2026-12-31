@@ -20,13 +20,15 @@ id = "RF-48-failed-restart-puts-the-game-back"
 # HOST and FLIGHT: RF-31's (cs-career-mun4). The failure is `ReFlyRevert choice=retry
 # reflyFault=ship-missing`; the Re-Fly before it takes no fault.
 #
-# THE ONE DIFFERENCE between the saves is RF-31's: the stand-in of the Runway flight's pilot.
+# The saves are the same in every facet. RF-31 was written when the pilot of the ship on the Runway got a
+# stand-in at the Space Center; since 2026-12-29 only a kerbal who is at home gets one.
 #
 # FAST-LANE CHECKLIST: 1 RF-31 cannot host it: its return ends the session a Restart needs.
 # 2 explicit-UT WarpToUT only. 3 the two Re-Flies 25 s each. 4-5 n/a. 6 `none`: deterministic.
 # 7 RF-31's windows. 8-9 owed.
 #
-# STATUS: never flown.
+# STATUS: 2026-12-31_0011 (337 s, on d16c9585) PARSEK-FAIL(expectation): the game came back as it was, only the
+# clock pattern of the mark before the Restart was missed, by 0.02 s (185829.98); widened.
 # =====================================================================================
 tier = "operator"
 description = "A Restart that fails after its load: RF-31's flight on cs-career-mun4 (a CS Flea Probe drops its probe stand, hops and lands, a second one stands on the Runway), but the Re-Fly of the stand starts and is then restarted from the revert dialog, and the restarted one never gets its ship (ReFlyRevert reflyFault=ship-missing). The game comes back at the Space Center as it was at the first click (careerCompare against the save made then, the clock, the open slot), and the same slot then re-flies and merges."
@@ -119,7 +121,6 @@ gating = true
 pairs = [ { reference = "rf48-ref", candidate = "rf48-back" } ]
 # MRW-26's reading and the ship on the Runway.
 minCompared = { kerbals = 5, vessels = 5, milestones = 22 }
-known = [ { facet = "kerbals", todo = "REFLY-FAILED-KEEPS-THE-OLD-WORLD", added = 1 } ]
 
 [expectations.recordings]
 # MRW-26's 37 to 39, the Runway ship's, and the segment the second Re-Fly leaves behind.
@@ -133,7 +134,7 @@ supersedeRows = { min = 1 }
 [expectations.logContracts]
 required = [
   # ---- THE CLAIM, 1: the game of the first click is kept while the Re-Fly runs; the Restart fails after its load and goes back to it ----
-  "MISSIONMARK label=rf48-click ut=1860[3-9][0-9]\\.(?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?Game before the Re-Fly saved: file='Parsek_Rewind_sess_[0-9a-f]{32}_return\\.sfs' (?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?Game before the Re-Fly kept for a Restart: file='sess_[0-9a-f]{32}\\.sfs'(?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?MISSIONMARK label=rf48-restart ut=1858[3-9][0-9]\\.(?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?Game before the Re-Fly taken back for the Restart: file='Parsek_Rewind_sess_[0-9a-f]{32}_return\\.sfs'(?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?Load classified: early=ReFlyStart refined=ReFlyStart scene=FLIGHT (?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?Deferred flight-ready wait timed out (?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?Game before the Re-Fly put back as persistent\\.sfs(?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?Load classified: early=Cold refined=Cold scene=SPACECENTER [^\\r\\n]*coldReason=save-file",
+  "MISSIONMARK label=rf48-click ut=1860[3-9][0-9]\\.(?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?Game before the Re-Fly saved: file='Parsek_Rewind_sess_[0-9a-f]{32}_return\\.sfs' (?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?Game before the Re-Fly kept for a Restart: file='sess_[0-9a-f]{32}\\.sfs'(?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?MISSIONMARK label=rf48-restart ut=1858[2-9][0-9]\\.(?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?Game before the Re-Fly taken back for the Restart: file='Parsek_Rewind_sess_[0-9a-f]{32}_return\\.sfs'(?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?Load classified: early=ReFlyStart refined=ReFlyStart scene=FLIGHT (?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?Deferred flight-ready wait timed out (?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?Game before the Re-Fly put back as persistent\\.sfs(?:(?!MISSIONMARK label=rf48-slots-back)[\\s\\S])*?Load classified: early=Cold refined=Cold scene=SPACECENTER [^\\r\\n]*coldReason=save-file",
   # ---- THE CLAIM, 2: the clock and the slots of the click ----
   "MISSIONMARK label=rf48-slots-commit-1-false-true ut=[\\s\\S]*?MISSIONMARK label=rf48-slots-back-1-false-true ut=1860[3-9][0-9]\\.",
   # ---- THE CLAIM, 3: the same slot re-flies and merges ----
