@@ -19,8 +19,9 @@ namespace Parsek
                 && (several ? Math.Abs(before.OverlapCadenceSeconds - unit.OverlapCadenceSeconds) <= SameLaunchSeconds : SameRunAt(before, unit, fromUT) && EndsAlike(before, unit, fromUT));
         }
 
+        // Between planets the ship that is up is drawn as it left, whenever it ends (KeepsTheLaunches).
         private static bool EndsAlike(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b, double atUT)
-            => !TryGetRunUnderWay(a, atUT, out _, out double endUT) || !TryGetRunUnderWay(b, atUT, out _, out double otherUT)
+            => a.ReaimPlan.HasValue || !TryGetRunUnderWay(a, atUT, out _, out double endUT) || !TryGetRunUnderWay(b, atUT, out _, out double otherUT)
                 || Math.Abs(endUT - otherUT) <= SameClockAtSeconds;
 
         // One ship at a time by both, or several that leave equally often.
