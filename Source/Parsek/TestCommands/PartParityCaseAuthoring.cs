@@ -465,7 +465,7 @@ namespace Parsek.TestCommands
                 }
                 else if (m is ModuleCargoBay bay)
                 {
-                    int t = bay.DeployModuleIndex;
+                    int t = FlightRecorder.BayDoorIndex(prefab, bay);
                     if (t < 0 || t >= prefab.Modules.Count || !(prefab.Modules[t] is ModuleAnimateGeneric)) continue;
                     if (onlyModuleIndex >= 0 && onlyModuleIndex != t) continue;
                     float closed = PartParityStateWave.CargoBayClosedAnimTime(bay.closedPosition);

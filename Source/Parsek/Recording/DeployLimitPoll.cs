@@ -109,7 +109,7 @@ namespace Parsek
             if (!any) return;
 
             ModuleCargoBay bay = part.FindModuleImplementing<ModuleCargoBay>();
-            int bayIndex = bay == null ? -1 : bay.DeployModuleIndex;
+            int bayIndex = FlightRecorder.BayDoorIndex(part, bay);
             if (bayIndex >= 0 && bayIndex < part.Modules.Count
                 && part.Modules[bayIndex] is ModuleAnimateGeneric bayClip && bayClip.allowDeployLimit
                 && (bay.closedPosition > 0.9f || bay.closedPosition < 0.1f))

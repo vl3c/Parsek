@@ -10,8 +10,8 @@ Not released yet.
 
 - **A replayed ship's map menu works when stock's "Add Maneuver" menu opens with it:** both stand
   side by side and take clicks. (GHOST-MENU-DEAD-UNDER-ADD-MANEUVER)
-- **REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler are supported:** their wheels roll
-  and steer on replays, and Critter Crawler's legs walk. (KSPWHEEL-PACKS)
+- **REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler are supported:** wheels, walking
+  legs, folding wings, bay doors and nozzles move on replays. (KSPWHEEL-PACKS)
 - **Real Spawn Control works at a station that later flights still use, and in Basic mode too:** its
   button is there within 200 m of any ghost. (WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION)
 - **Real Spawn Control says what Warp needs:** under 100 m and 1 m/s. A ship that never becomes

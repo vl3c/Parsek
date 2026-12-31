@@ -1031,7 +1031,7 @@ namespace Parsek.TestCommands
             if (module is ModuleAnimateGeneric anim)
             {
                 ModuleCargoBay bay = p.FindModuleImplementing<ModuleCargoBay>();
-                if (bay != null && bay.DeployModuleIndex == moduleIndex)
+                if (bay != null && FlightRecorder.BayDoorIndex(p, bay) == moduleIndex)
                 {
                     FlightRecorder.ClassifyCargoBayState(anim.animTime, bay.closedPosition,
                         FlightRecorder.ResolveCargoBayDeployLimitStop(anim, bay.closedPosition),
