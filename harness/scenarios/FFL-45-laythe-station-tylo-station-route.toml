@@ -2,11 +2,12 @@ schema = 1
 id = "FFL-45-laythe-station-tylo-station-route"
 tier = "operator"
 # =====================================================================================
-# A SUPPLY ROUTE TO A STATION ROUND LAYTHE AND ONE ROUND TYLO DOCKS WITH BOTH, AND SENDS NO SHIP THAT WOULD MISS ONE.
-# AUTHORED 2026-12-25, LIVE-PROVEN the same day on its first flight: 2026-12-25_1542 at 1cb38f1f65 (399 s).
+# A SUPPLY ROUTE TO A STATION ROUND LAYTHE AND ONE ROUND TYLO DOCKS WITH BOTH AT EVERY WINDOW: IT WAITS DOCKED AT THE FIRST.
+# AUTHORED 2026-12-25, LIVE-PROVEN the same day (2026-12-25_1542 at 1cb38f1f65, 399 s) with the second launch left out.
+# RE-TIMED 2026-12-31 (todo SEVERAL-MOON-STATIONS-DOCKED-WAIT), NOT FLOWN SINCE.
 #
-# RULES (docs/dev/route-and-loop-rules.md, section 11; docs/dev/supply-routes-index.md, 5.4): the ship reaches Jool when both
-# moons and both stations are in place. A launch that cannot meet both stations is left out: no ship, no cargo, no missed run.
+# RULES (docs/dev/route-and-loop-rules.md, section 11; docs/dev/supply-routes-index.md, 5.4): the ship leaves at the window,
+# docks with the first station and waits docked until the next moon and its station are where the way there meets them.
 #
 # THE FLIGHT IS MADE UP. `kerbin-ground-laythe-tylo-stations` of `ForgedFlights`: pad, a dock 70 km over Laythe, a dock 40 km
 # over Tylo in an orbit tilted by 5 degrees, 10 LiquidFuel left at each. No committed flight docks round two moons of another
@@ -17,18 +18,18 @@ tier = "operator"
 # beside a station would move it on its orbit.
 #
 # THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`):
-#   launch       left at       dock round Laythe   dock round Tylo
-#   0            34294504.8    64291478.2          64401855.0
-#   1, 3 and 4   44381376.4, 64555566.0, 74643188.1: not sent
-#   2            54468391.9    84218991.8          84329368.6
+#   launch       left at       dock round Laythe   docked for     dock round Tylo
+#   0            34294438.3    63876554.5          670,905 s      64614304.7
+#   1            44381274.7    73949384.0          2,465,802 s    76482387.0
+#   2 and 3      54468356.2, 64555663.7: the third leaves in this lane, neither arrives in it
 #
 # WHAT IT PROVES:
 #   1. The drawn ship reaches both live stations (`dock reached ... ghostToStation=` under 100 m) and leaves 10 at each.
-#   2. The second launch is left out: it says so, no ship of it is drawn, and at the time of its docks nothing comes.
-#   3. The next ship that leaves brings its cargo to both.
-# WHAT IT DOES NOT: how the ship is drawn at Jool's own edge, where it still steps when the turned way comes in elsewhere.
-# A RED MEANS: at `not sent`, the unit no longer knows which launch misses a station; at `dock reached`, the stay at the moon
-# is not turned to where its station is; at a tank, a ship that never left has brought its cargo.
+#   2. The second launch, which stayed at home before, leaves; it brings 10 to Laythe, none to Tylo while it waits, and 10 to
+#      Tylo at the end of its wait. No launch is left out, no cargo comes twice.
+# WHAT IT DOES NOT: the ship leaving Laythe after its wait, seen beside it, and the edges (FFL-180 does).
+# A RED MEANS: at `not sent`, the docked wait was not taken; at `dock reached`, the way after the wait does not end at the
+# station; at `ffl45-second-waits`, the second cargo came to Tylo without its ship.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no committed flight docks round two moons of another planet.
@@ -37,7 +38,7 @@ tier = "operator"
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
 #   8 tier operator; measured wall 399 s.       9 flight_efficiency.py owed.
 # =====================================================================================
-description = "A supply route from the pad to a station round Laythe and one round Tylo (made-up flight, preset forged-kerbin-ground-laythe-tylo-stations): the first ship docks with both real stations and leaves 10 LiquidFuel at each, the second launch would miss the Tylo station and sends no ship, and the third brings its 10 to each again."
+description = "A supply route from the pad to a station round Laythe and one round Tylo (made-up flight, preset forged-kerbin-ground-laythe-tylo-stations): the first ship docks with both real stations and leaves 10 LiquidFuel at each, waiting docked at Laythe for 31 days; the second one, which stayed at home before, leaves at the next window, waits docked for 114 days and brings its 10 to each."
 instanceProfile = "stock-minimal"
 tags = ["FFL-45", "forged-flight", "logistics", "route", "route-delivery", "multi-stop", "inter-body", "re-aim", "station", "docking", "time-jump", "kerbin", "jool", "laythe", "tylo", "flown"]
 
@@ -61,59 +62,59 @@ steps = [
   # The route is on before the first launch, so that it checks every launch from the first.
   { cmd = "WarpToUT", args = { ut = "33677600", maxRate = "50" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl45-active" }, expect = "OK" },
-  # The first launch, 34294504.8, and the second, 44381376.4, whose ship would miss the station round Tylo.
+  # The first launch, 34294438.3, and the second, 44381274.7, whose ship has to wait 114 days at Laythe for the station round Tylo.
   { cmd = "TimeJump", args = { ut = "44382000" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "44382012", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "MissionMark", args = { label = "ffl45-second-stays-home" }, expect = "OK" },
-  # The first ship at the station round Laythe, 64291478.2, seen from it. A jump beside a station would move it on its orbit, so
+  { cmd = "MissionMark", args = { label = "ffl45-second-leaves" }, expect = "OK" },
+  # The first ship at the station round Laythe, 63876554.5, seen from it. A jump beside a station would move it on its orbit, so
   # time is skipped from the pad.
-  { cmd = "TimeJump", args = { ut = "64276478" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "63861554" }, expect = "OK", budget = 300 },
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "64290878", maxRate = "1000" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "63875954", maxRate = "1000" }, expect = "OK", budget = 240 },
   { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000", playerLoad = "true" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "ffl45-near-laythe" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "64291463", maxRate = "10" }, expect = "OK", budget = 180 },
-  { cmd = "WarpToUT", args = { ut = "64291488", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "63876539", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "63876564", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl45-docked-laythe" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1l", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r1t", expect = "OK" },
-  # The same ship at the station round Tylo, 64401855.0, seen from there.
+  # The same ship at the station round Tylo, 64614304.7, after 670,905 s docked at Laythe; seen from there.
   { cmd = "SaveGame", args = { name = "ffl45-pad1" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl45-pad1", focusPid = "95298807" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "64386855" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "64599304" }, expect = "OK", budget = 300 },
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "64401255", maxRate = "1000" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "64613704", maxRate = "1000" }, expect = "OK", budget = 240 },
   { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710513000", playerLoad = "true" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "ffl45-near-tylo" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "64401840", maxRate = "10" }, expect = "OK", budget = 180 },
-  { cmd = "WarpToUT", args = { ut = "64401865", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "64614289", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "64614314", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl45-docked-tylo" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r2t", expect = "OK" },
-  # The docks the second ship would have had, about 74224000: nothing comes.
+  # The second ship at Laythe, 73949384.0: its cargo is there, and none at Tylo, for it waits docked.
   { cmd = "SaveGame", args = { name = "ffl45-pad2" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl45-pad2", focusPid = "95298807" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "74700000" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "74700012", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "MissionMark", args = { label = "ffl45-nothing-came" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "73949400" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "73949412", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl45-second-waits" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
-  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r3l", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r3l", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r3t", expect = "OK" },
-  # Both docks of the third ship, 84218991.8 and 84329368.6, in one jump.
-  { cmd = "TimeJump", args = { ut = "84329420" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "84329432", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "MissionMark", args = { label = "ffl45-third-brought" }, expect = "OK" },
+  # Its dock at Tylo, 76482387.0.
+  { cmd = "TimeJump", args = { ut = "76482440" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "76482452", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl45-second-brought" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r4l", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r4t", expect = "OK" },
@@ -136,26 +137,25 @@ count = { min = 11, max = 11 }
 required = [
   "routecommand complete action=create tree=7e23d76904666efb66a9392e3d47a76f route=[^ \\r\\n]+ name='FFL45 Moons Run' status=Paused ",
   "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL45 Moons Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
-  "LaunchCheck: route [^ \\r\\n]+ loopCycle=0 leaves launchUT=3429450[456]\\.[0-9]+ otherShipsUnderWay=0 ",
-  # The launch that would miss a station, and no ship of it in the scene.
-  "(?s)MISSIONMARK label=ffl45-active (?:(?!MISSIONMARK label=ffl45-second-stays-home ).)*?LaunchCheck: route [^ \\r\\n]+ loopCycle=1 not sent: it would miss a station round one of the moons launchUT=4438137[567]\\.[0-9]+",
-  "(?s)MISSIONMARK label=ffl45-active (?:(?!MISSIONMARK label=ffl45-second-stays-home ).)*?Loop units live at UT=[0-9.]+ scene=Flight: live=1 beforeFirstInstance=1 [^\\r\\n]*waitingForLaunch=1 ",
-  "LaunchCheck: route [^ \\r\\n]+ loopCycle=2 leaves launchUT=5446839[012]\\.[0-9]+ otherShipsUnderWay=1 ",
+  "LaunchCheck: route [^ \\r\\n]+ loopCycle=0 leaves launchUT=3429443[789]\\.[0-9]+ otherShipsUnderWay=0 ",
+  # The launch that used to stay at home, for it would have missed the station round Tylo, and the one after it.
+  "(?s)MISSIONMARK label=ffl45-active (?:(?!MISSIONMARK label=ffl45-second-leaves ).)*?Loop units live at UT=[0-9.]+ scene=Flight: live=2 beforeFirstInstance=2 ",
+  "LaunchCheck: route [^ \\r\\n]+ loopCycle=1 leaves launchUT=4438127[3456]\\.[0-9]+ otherShipsUnderWay=1 ",
+  "LaunchCheck: route [^ \\r\\n]+ loopCycle=2 leaves launchUT=5446835[4567]\\.[0-9]+ otherShipsUnderWay=2 ",
   # The first ship at the real station round Laythe, then at the one round Tylo.
-  "(?s)MISSIONMARK label=ffl45-near-laythe (?:(?!MISSIONMARK label=ffl45-docked-laythe ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=642914(?:7[5-9]|8[0-2])\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl45-near-laythe (?:(?!MISSIONMARK label=ffl45-docked-laythe ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=6387655[2-7]\\.[0-9]+",
   "(?s)MISSIONMARK label=ffl45-near-laythe (?:(?!MISSIONMARK label=ffl45-docked-laythe ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station L pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
   "(?s)MISSIONMARK label=ffl45-near-laythe (?:(?!MISSIONMARK label=ffl45-docked-laythe ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=33565738\\.94 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
   "(?s)MISSIONMARK label=ffl45-docked-laythe (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL45 Moons Run' status=Active completed=0 skipped=0 [^\\r\\n]* stops=2 [^\\r\\n]* stopFired=0,-1 dispatched=1 debited=0 pickedUp=0 delivered=1 ",
-  "(?s)MISSIONMARK label=ffl45-near-tylo (?:(?!MISSIONMARK label=ffl45-docked-tylo ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 last dock reached [^\\r\\n]* window stop=1 emitted=1 [^\\r\\n]* completedCycles=1 skippedCycles=0 lostUndelivered=0 [^\\r\\n]* runUT=644018(?:5[1-9])\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl45-near-tylo (?:(?!MISSIONMARK label=ffl45-docked-tylo ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 last dock reached [^\\r\\n]* window stop=1 emitted=1 [^\\r\\n]* completedCycles=1 skippedCycles=0 lostUndelivered=0 [^\\r\\n]* runUT=6461430[2-7]\\.[0-9]+",
   "(?s)MISSIONMARK label=ffl45-near-tylo (?:(?!MISSIONMARK label=ffl45-docked-tylo ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station T pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
   "(?s)MISSIONMARK label=ffl45-near-tylo (?:(?!MISSIONMARK label=ffl45-docked-tylo ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=33676115\\.79 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
   "(?s)MISSIONMARK label=ffl45-docked-tylo (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL45 Moons Run' status=Active completed=1 skipped=0 [^\\r\\n]* stopFired=0,0 dispatched=1 debited=0 pickedUp=0 delivered=2 ",
-  # After the time of the docks the second ship would have had.
-  "(?s)MISSIONMARK label=ffl45-nothing-came (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL45 Moons Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=2 ",
-  # The third ship, at both.
-  "(?s)MISSIONMARK label=ffl45-nothing-came (?:(?!MISSIONMARK label=ffl45-third-brought ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=2 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=842189(?:8[4-9]|9[0-9])\\.[0-9]+",
-  "(?s)MISSIONMARK label=ffl45-nothing-came (?:(?!MISSIONMARK label=ffl45-third-brought ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=2 last dock reached [^\\r\\n]* window stop=1 emitted=1 [^\\r\\n]* completedCycles=2 skippedCycles=0 lostUndelivered=0 [^\\r\\n]* runUT=843293(?:6[0-9]|7[0-7])\\.[0-9]+",
-  "(?s)MISSIONMARK label=ffl45-third-brought (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL45 Moons Run' status=Active completed=2 skipped=0 [^\\r\\n]* stopFired=2,2 dispatched=2 debited=0 pickedUp=0 delivered=4 ",
+  # The second ship, at both, with its wait docked at Laythe between them.
+  "(?s)MISSIONMARK label=ffl45-docked-tylo (?:(?!MISSIONMARK label=ffl45-second-waits ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=739493(?:7[7-9]|8[0-9])\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl45-second-waits (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL45 Moons Run' status=Active completed=1 skipped=0 [^\\r\\n]* stopFired=1,0 dispatched=2 debited=0 pickedUp=0 delivered=3 ",
+  "(?s)MISSIONMARK label=ffl45-second-waits (?:(?!MISSIONMARK label=ffl45-second-brought ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 last dock reached [^\\r\\n]* window stop=1 emitted=1 [^\\r\\n]* completedCycles=2 skippedCycles=0 lostUndelivered=0 [^\\r\\n]* runUT=764823(?:8[0-9]|9[0-2])\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl45-second-brought (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL45 Moons Run' status=Active completed=2 skipped=0 [^\\r\\n]* stopFired=1,1 dispatched=2 debited=0 pickedUp=0 delivered=4 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -164,11 +164,11 @@ forbidden = [
   "warptout refused",
   "timejump refused reason=",
   "readvesselresources expect [^\\r\\n]*match=false",
-  "LaunchCheck: route [^ \\r\\n]+ loopCycle=(?:1|3|4) leaves ",
+  "LaunchCheck: route [^ \\r\\n]+ loopCycle=[0-9]+ not sent",
   "LaunchCheck: route [^ \\r\\n]+ loopCycle=[0-9]+ HELD",
   "LoopRoute(\\(multi\\))?: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
   "(?s)cycle=cycle-0 cMin=0 last dock reached.*cycle=cycle-0 cMin=[0-9]+ last dock reached",
-  "(?s)cycle=cycle-1 cMin=2 last dock reached.*cycle=cycle-1 cMin=[0-9]+ last dock reached",
+  "(?s)cycle=cycle-1 cMin=1 last dock reached.*cycle=cycle-1 cMin=[0-9]+ last dock reached",
   "cycle=cycle-([2-9]|[0-9]{2,}) cMin=[0-9]+ last dock reached",
   "StationApproach\\] station lost mid-cycle",
   "ghostToStation=[0-9]{3,}\\.",

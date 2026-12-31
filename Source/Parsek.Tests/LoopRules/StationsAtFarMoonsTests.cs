@@ -62,6 +62,7 @@ namespace Parsek.Tests.LoopRules
             ["far ones"] = new[] { Pad, At("B", "Bop", 30e3), At("P", "Pol", 20e3) },
             ["steep"] = new[] { At("K", "Kerbin", 200e3), Stop.Station("L", "Laythe", 70e3, 80.0), Stop.Station("T", "Tylo", 40e3, 60.0) },
             ["steepest"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, 90.0), Stop.Station("T", "Tylo", 40e3, 90.0) },
+            ["three at 20 degrees"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, 20.0), Stop.Station("V", "Vall", 20e3, 20.0), Stop.Station("T", "Tylo", 50e3, 20.0) },
             ["three at 60 degrees"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, 60.0), Stop.Station("V", "Vall", 20e3, 60.0), Stop.Station("T", "Tylo", 50e3, 60.0) },
             ["three slow ones, tilted"] = new[] { Pad, Stop.Station("T", "Tylo", 60e3, 20.0), Stop.Station("B", "Bop", 30e3, 20.0), Stop.Station("P", "Pol", 20e3, 20.0) },
             ["two round one moon"] = new[] { Pad, Stop.Orbit("Vall", 50e3, 2), At("L", "Laythe", 70e3), At("M", "Laythe", 150e3) },
@@ -128,8 +129,12 @@ namespace Parsek.Tests.LoopRules
         [InlineData("three level ones", true, 8)]
         [InlineData("three, one tilted", true, 8)]
         [InlineData("three at 60 degrees", true, 8)]
+        [InlineData("three at 20 degrees", false, 8)]
+        [InlineData("three at 20 degrees", true, 8)]
         [InlineData("three slow ones, tilted", false, 8)]
+        [InlineData("three slow ones, tilted", true, 8)]
         [InlineData("four", false, 8)]
+        [InlineData("four", true, 8)]
         [InlineData("two", false, 8)]
         [InlineData("orbit, then a station", false, 8)]
         [InlineData("station, then an orbit", false, 8)]
