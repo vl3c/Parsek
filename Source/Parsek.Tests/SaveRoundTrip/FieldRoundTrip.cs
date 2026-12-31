@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -141,7 +142,15 @@ namespace Parsek.Tests.SaveRoundTrip
         // the order, and Type.GetFields promises none. Mono returns declaration order; the .NET
         // Framework host returns another order once other tests have reflected over the type,
         // which moved GameActionCodecGoldenTests' pinned values in a full Windows run.
-        internal static IEnumerable<FieldInfo> GetFields(Type t)
+        internal static IReadOnlyList<FieldInfo> GetFields(Type t) => fieldsOf.GetOrAdd(t, ReadFields);
+
+        // A filled graph asks for the same few types tens of thousands of times.
+        private static readonly ConcurrentDictionary<Type, FieldInfo[]> fieldsOf = new ConcurrentDictionary<Type, FieldInfo[]>();
+        private static readonly ConcurrentDictionary<Type, object[]> enumValuesOf = new ConcurrentDictionary<Type, object[]>();
+        // By type, the values of a new instance in the order of GetFields; null where none can be made.
+        private readonly Dictionary<Type, object[]> freshValuesOf = new Dictionary<Type, object[]>();
+
+        private static FieldInfo[] ReadFields(Type t)
         {
             var all = new List<FieldInfo>();
             for (Type cur = t; cur != null && cur != typeof(object) && cur != typeof(ValueType); cur = cur.BaseType)
@@ -154,7 +163,7 @@ namespace Parsek.Tests.SaveRoundTrip
                     all.Add(f);
                 }
             }
-            return all;
+            return all.ToArray();
         }
 
         /// <summary>Maps an auto-property backing field to its property name.</summary>
@@ -216,10 +225,11 @@ namespace Parsek.Tests.SaveRoundTrip
         {
             Type t = o.GetType();
             FieldSpec spec = SpecFor(t);
-            object fresh = null;
-            try { fresh = CreateInstance(t); } catch { }
-            foreach (FieldInfo f in GetFields(t))
+            IReadOnlyList<FieldInfo> fields = GetFields(t);
+            object[] fresh = FreshValues(t, fields);
+            for (int i = 0; i < fields.Count; i++)
             {
+                FieldInfo f = fields[i];
                 string name = LogicalName(f);
                 string fpath = path + "." + name;
                 object value;
@@ -227,13 +237,21 @@ namespace Parsek.Tests.SaveRoundTrip
                     value = fill();
                 else
                 {
-                    object current = fresh != null ? f.GetValue(fresh) : null;
-                    value = MakeValue(f.FieldType, current, fpath, depth + 1);
+                    value = MakeValue(f.FieldType, fresh?[i], fpath, depth + 1);
                 }
                 f.SetValue(o, value);
             }
             spec?.AfterFill?.Invoke(o);
             return o;
+        }
+
+        private object[] FreshValues(Type t, IReadOnlyList<FieldInfo> fields)
+        {
+            if (freshValuesOf.TryGetValue(t, out object[] known))
+                return known;
+            object fresh = null;
+            try { fresh = CreateInstance(t); } catch { }
+            return freshValuesOf[t] = fresh == null ? null : fields.Select(f => f.GetValue(fresh)).ToArray();
         }
 
         /// <summary>A distinct non-default value for one field of type <paramref name="t"/>.</summary>
@@ -341,7 +359,7 @@ namespace Parsek.Tests.SaveRoundTrip
 
         private static object PickEnum(Type t, object avoid, int n)
         {
-            Array values = Enum.GetValues(t);
+            object[] values = enumValuesOf.GetOrAdd(t, e => Enum.GetValues(e).Cast<object>().ToArray());
             var candidates = new List<object>();
             foreach (object v in values)
                 if (!Equals(v, avoid) && Convert.ToInt64(v, CultureInfo.InvariantCulture) != 0)
@@ -350,7 +368,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 foreach (object v in values)
                     if (!Equals(v, avoid)) candidates.Add(v);
             if (candidates.Count == 0)
-                return values.GetValue(0);
+                return values[0];
             return candidates[n % candidates.Count];
         }
 
