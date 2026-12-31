@@ -73,6 +73,8 @@ namespace Parsek.Tests.LoopRules
             ["two Mun stations, a low orbit, then laps beside the next one"] = () => new[] { Pad, Low(100e3), Station("M", "Mun", 30e3), Station("O", "Mun", 60e3), Low(100e3, 2.5), Low(200e3, 1.5), Station("K", "Kerbin", 200e3) },
             // The station goes round nearly as the ship does, now faster and now slower: at the wrong moment the laps to it take weeks.
             ["two Mun stations, laps, then a stretched station near them"] = () => new[] { Pad, Low(100e3), Station("M", "Mun", 30e3), Station("O", "Mun", 60e3), Low(215e3, 1.5), Stop.Station("K", "Kerbin", 200e3, double.NaN, 0.005) },
+            // The coast up to this station is so nearly round that it reads as a second orbit to wait in, with nothing to be in place between the two.
+            ["two Mun stations, a tilted low orbit, then a station a little above it"] = () => new[] { Pad, Low(100e3, 1.3), Station("M", "Mun", 30e3), Station("O", "Mun", 60e3), Stop.Orbit("Kerbin", 219.6e3, 1.46, 0.63), Station("K", "Kerbin", 246.1e3) },
             // The first of these stations keeps step with the other two: they hardly ever all stand as recorded.
             ["two Mun stations, then one at 400 km"] = () => new[] { Pad, Stop.Orbit("Kerbin", 100e3), Station("M", "Mun", 30e3), Station("O", "Mun", 60e3), Station("K", "Kerbin", 400e3) },
             ["one at 1500 km, then two Mun stations"] = () => new[] { Pad, Stop.Orbit("Kerbin", 100e3), Station("K", "Kerbin", 1500e3), Station("M", "Mun", 30e3), Station("O", "Mun", 60e3) },
@@ -102,6 +104,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("two Mun stations, a low orbit, then laps beside the next one", true, 6.0)]
         [InlineData("two Mun stations, laps, then a stretched station near them", false, 10.0)]
         [InlineData("two Mun stations, laps, then a stretched station near them", true, 10.0)]
+        [InlineData("two Mun stations, a tilted low orbit, then a station a little above it", false, 7.0)]
+        [InlineData("two Mun stations, a tilted low orbit, then a station a little above it", true, 7.0)]
         public void AFlightWithStopsAtHome_MeetsEveryDockAndLaunchesOften(string flight, bool route, double mostDays)
         {
             LoopFlight f = Fly(flight, route);

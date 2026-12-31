@@ -69,6 +69,26 @@ namespace Parsek.Tests.LoopRules
             Assert.True(broken.Count == 0, string.Join("; ", broken) + "\n" + audit.Table());
         }
 
+        // catches: a launch missed for weeks where the station goes round nearly as the low orbit does and that orbit is tilted by a hair: the part of
+        // a lap the ship goes on for then comes to more than half of one in the middle of the search.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void LapsJustAboveTheStation_NoLaunchIsMissedForWeeks(bool route)
+        {
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, new[]
+                { Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit("Kerbin", 210e3, 400.0), Stop.Station("K", "Kerbin", 200e3) });
+            made.Name = "long-wait";
+            LoopFlight f = ForgedFlights.Play(world, made, route);
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.Contains(log, l => l.Contains("method=long-wait"));
+            List<LaunchTable.Launch> launches = LaunchTable.First(f.Unit, 40);
+            Assert.Equal(40, launches.Count);
+            for (int i = 1; i < launches.Count; i++)
+                Assert.InRange((launches[i].UT - launches[i - 1].UT) / DaySeconds, 0.0, 10.0);
+        }
+
         // catches: the ship of a loop that ran at the update thrown out of its long wait, and a loop that keeps the wait after it.
         [Theory]
         [InlineData("kerbin-mun-long-ground-and-back", 1.4)]

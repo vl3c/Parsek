@@ -145,6 +145,9 @@ namespace Parsek.Reaim
                 way.side = there != null ? TourSide.Read(there, way.Stay.AtUT, bodies) : null;
                 // The stop is made shorter as a whole: laps left out of the first half of it would go twice.
                 way.side?.Piece.Cuts.RemoveAll(cut => cut.StartUT + cut.LengthSeconds > way.Stay.FromUT);
+                // With nothing to be in place between two waits in laps it is one wait: the part of a lap of each would stay what it is however long the ship waits.
+                if (before?.Stay.IsLaps == true && way.Stay.IsLaps && way.side?.TurnsWithNothing == true)
+                    return false;
                 return way.side != null && (before == null || before.GoesOnAsRoundAs(way.side, bodies)) && !(way.Stay.IsLaps && way.Piece.Axis.HasValue);
             }
 
@@ -494,11 +497,12 @@ namespace Parsek.Reaim
                 TourAim fromThere = there, fromOn = on;
                 if (!TryMove(wayOn, movesTheWayOn, aimer, round * i / PlacesOfALap, ref fromThere, ref fromOn))
                     return double.NaN;
-                double begins = LapsLonger(wayOn, fromThere, fromOn);
+                double beganUT = wayOn.StopUT(fromOn, Stay.AtUT) - side.StopUT(fromThere), began = TurnBetween(fromThere, fromOn);
                 if (!TryMove(wayOn, movesTheWayOn, aimer, 1.0, ref fromThere, ref fromOn))
                     return double.NaN;
-                double gained = LapsLonger(wayOn, fromThere, fromOn) - begins;
-                sum += gained - Math.Round(gained);
+                // By the turn itself: the part of a lap steps where the orbit is tilted a little and the turn comes past half way round.
+                double turned = TourAimer.Wrap180((TurnBetween(fromThere, fromOn) - began) * 180.0 / Math.PI) / 360.0;
+                sum += (wayOn.StopUT(fromOn, Stay.AtUT) - side.StopUT(fromThere) - beganUT) / Stay.LapSeconds - turned * Math.Sign(Stay.Leaves.Rate);
             }
             return sum / PlacesOfALap;
         }

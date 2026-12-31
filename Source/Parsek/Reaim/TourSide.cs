@@ -137,6 +137,9 @@ namespace Parsek.Reaim
         /// <summary>True when it may be flown at any time, only turned otherwise.</summary>
         internal bool AnyTimeWillDo => !exact.HasValue;
 
+        /// <summary>True when nothing has to be in place in it.</summary>
+        internal bool TurnsWithNothing => !turner.HasValue;
+
         /// <summary>The next time all is in place again, or some step where any time will do.</summary>
         internal double StepSeconds(ITourBodies bodies)
             => !double.IsNaN(meetSeconds) ? meetSeconds : exact.HasValue ? Math.Abs(exact.Value.ComesBackSeconds(bodies.Find(exact.Value.Body))) : AnyTimeStepSeconds;
