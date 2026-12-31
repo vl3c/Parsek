@@ -51,6 +51,10 @@ namespace Parsek
         private static bool IsDrawn(GhostPlaybackState state)
             => state != null && state.ghost != null && state.ghost.activeSelf;
 
+        /// <summary>Where the target marker sits too, so the window's distance is the one the marker shows.</summary>
+        private static Vector3 HullCentreOf(GhostPlaybackState state)
+            => GhostHullCentre.TryRead(state, out Vector3 centre) ? centre : state.ghost.transform.position;
+
         /// <summary>
         /// Every ship ghost drawn now: each recording's ghost with its further loop copies, and the
         /// stand-ins of ships held back for a later flight. Debris is left out (owner, 2026-12-05,
@@ -75,7 +79,7 @@ namespace Parsek
                     var ghost = new DrawnShipGhost
                     {
                         Key = rec.RecordingId,
-                        Position = chosen.ghost.transform.position,
+                        Position = HullCentreOf(chosen),
                         VesselName = rec.VesselName,
                         Recording = rec,
                         RecordingIndex = i,
@@ -114,7 +118,7 @@ namespace Parsek
                 into.Add(new DrawnShipGhost
                 {
                     Key = HoldKeyPrefix + s.pid.ToString(CultureInfo.InvariantCulture),
-                    Position = s.ghost.transform.position,
+                    Position = GhostHullCentre.TryRead(s.ghost, out Vector3 hull) ? hull : s.ghost.transform.position,
                     VesselName = s.vesselName,
                     Recording = firstUse,
                     RecordingIndex = firstUseIndex,
@@ -140,7 +144,7 @@ namespace Parsek
             into.Add(new DrawnShipGhost
             {
                 Key = rec.RecordingId + "#" + copy.loopCycleIndex.ToString(CultureInfo.InvariantCulture),
-                Position = copy.ghost.transform.position,
+                Position = HullCentreOf(copy),
                 VesselName = rec.VesselName,
                 Recording = rec,
                 RecordingIndex = index,
@@ -150,9 +154,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// World position of the ghost named by <paramref name="key"/> this frame (its transform), or
-        /// null when it is not drawn. The key is a recording id, or a stand-in's
-        /// (<see cref="NearbySpawnCandidate.drawnKey"/>). The same read the scan measures distance with.
+        /// World position of the ghost named by <paramref name="key"/> this frame (its transform, not
+        /// the middle of its hull: a placement compares it with the recorded path), or null when it is
+        /// not drawn. The key is a recording id, or a stand-in's (<see cref="NearbySpawnCandidate.drawnKey"/>).
         /// </summary>
         internal Vector3d? TryGetDrawnGhostWorldPosition(string key)
         {

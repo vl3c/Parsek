@@ -4362,6 +4362,9 @@ namespace Parsek
             public bool BaselineSasEnabled;
             public int BaselineSasMode;
             public bool RotationCommandSeen;
+            // After a time jump: SAS alone steadies the ship until here; NaN when it does not.
+            public double JumpSteadyingUntilUt = double.NaN;
+            public bool JumpSteadyingRcsFired;
             public float PassiveAttitudeDriftDegrees;
             public Dictionary<string, ResourceAmount> BaselineResources;
             public Dictionary<string, InventoryItem> BaselineInventory;

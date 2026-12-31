@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Xunit;
 
 namespace Parsek.Tests
@@ -21,6 +22,22 @@ namespace Parsek.Tests
 
         public NearbySpawnTargetTests() { ParsekLog.ResetTestOverrides(); ParsekLog.SuppressLogging = true; }
         public void Dispose() => ParsekLog.ResetTestOverrides();
+
+        // catches: a distance read from the ghost's root part, up to a ship's length off the one the
+        // target marker shows.
+        [Fact]
+        public void TheScan_MeasuresToTheMiddleOfTheHull()
+        {
+            string repo = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+            string src = SourceScanText.ReadCode(Path.Combine(repo, "Source", "Parsek", "Controllers",
+                "ParsekFlightSpawnHost.NearbyScan.cs"));
+            int start = src.IndexOf("void CollectDrawnShipGhosts(", StringComparison.Ordinal);
+            string collect = src.Substring(start,
+                src.IndexOf("TryGetDrawnGhostWorldPosition(string key)", start, StringComparison.Ordinal) - start);
+            Assert.Contains("Position = HullCentreOf(chosen)", collect);
+            Assert.Contains("Position = HullCentreOf(copy)", collect);
+            Assert.Contains("Position = GhostHullCentre.TryRead(s.ghost,", collect);
+        }
 
         private Recording Rec(string id, double start, double end, TerminalState? terminal = TerminalState.Orbiting)
         {
