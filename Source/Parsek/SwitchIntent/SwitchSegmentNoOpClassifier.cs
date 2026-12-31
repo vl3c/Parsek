@@ -641,6 +641,13 @@ namespace Parsek
         internal static bool IsMeaningfulPartEvent(
             PartEvent evt, Recording owner, ref PassiveSignalTally passive)
         {
+            // A drill whose ore or power ran out, an ISRU that overheated: nobody touched it.
+            if (ConverterSet.SwitchedThemselves(evt))
+            {
+                passive.ConverterSelfSwitches++;
+                return false;
+            }
+
             switch (evt.eventType)
             {
                 // Cosmetic only - never meaningful.
@@ -697,13 +704,6 @@ namespace Parsek
                         return false;
                     }
                     return true;
-
-                // A drill whose ore or power ran out, an ISRU that overheated: nobody touched it.
-                case PartEventType.ConverterActivated when ConverterSet.SwitchedThemselves(evt):
-                case PartEventType.ConverterDeactivated when ConverterSet.SwitchedThemselves(evt):
-                case PartEventType.ConvertersChanged when ConverterSet.SwitchedThemselves(evt):
-                    passive.ConverterSelfSwitches++;
-                    return false;
 
                 // The promotion seed (FlightRecorder.EmitConverterSeedEventsForPromotion) of a
                 // part that was already running when the segment began.
