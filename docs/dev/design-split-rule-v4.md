@@ -1535,7 +1535,8 @@ orbit and endpoint tail sources, the ProtoVessel, TS and flight map lifecycles, 
 seam), `FarWatchController.HoldPastRecordingEnd`, `ParsekFlight.PadEvidence`,
 `LaunchSiteOnlyGhost` (every point must stay in the zone anyway), `ReaimedTrajectory` (forwards),
 and the per-row displays: the recordings table row status and end position when that ending was
-flown (a predicted one is gated above since 2026-12-27), the TS ghost popup's "End state" (`GhostTrackingStationPatch` -> `ParsekTrackingStation.BuildGhostPopupText`).
+flown (a predicted one is gated above since 2026-12-27), the TS ghost popup's "End state" (`GhostTrackingStationPatch` ->
+`ParsekTrackingStation.BuildGhostPopupText`; gated the same way since 2026-12-31).
 
 FINAL (keyed on an ending an old tip cannot carry: Recovered, a flown Destroyed, Disassembled,
 Docked and Boarded end the vessel, so no later flight continues it; or excluding every row that

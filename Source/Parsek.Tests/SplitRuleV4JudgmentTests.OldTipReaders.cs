@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Parsek.Patches;
 using Xunit;
 
 namespace Parsek.Tests
@@ -327,6 +328,22 @@ namespace Parsek.Tests
             Assert.Equal(shown, isEnding);
             Assert.Equal(shown, endPlace == RecordingsTableUI.FormatEndPosition(old));
             Assert.Equal(shown ? 2 : 1, RecordingsTableUI.GetStatusOrder(old, 500));
+
+            // The Tracking Station popup of a click on its marker.
+            try
+            {
+                GhostTrackingStationSelection.SelectRecordingMarker(0, old, "test");
+                TrackingStationGhostSelectionInfo clicked = GhostTrackingStationSelection.SelectedGhost;
+                string popup = ParsekTrackingStation.BuildGhostPopupText(clicked, 500);
+                Assert.Equal(shown, popup.Contains("\nEnd state: " + end));
+                Assert.Equal(shown, popup.Contains("End state"));
+                Assert.EndsWith("\nLost on the way: Probe 3",
+                    ParsekTrackingStation.BuildGhostPopupText(clicked, 500, false, "Lost on the way: Probe 3"));
+            }
+            finally
+            {
+                GhostTrackingStationSelection.ClearSelectedGhost("test");
+            }
         }
 
         // Design 5.4 audit, ParsekScenario.IsTerminalEventTarget (the pending-tree recovery /

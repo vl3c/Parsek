@@ -814,6 +814,10 @@ make the best of a bad situation".
    Proposed; built 2026-12-25 for loops, on the owner's flight of four probes to four moons of Jool. As built:
    - A ship that goes its own way round the Sun leaves the other one from where that one is in this launch, with the burn it made, and
      is then aimed at its own planet and moon. Near a planet both are turned and timed together until the ship has left it.
+   - The launches are timed for the ship that flies on, not for one that stays: a flight to a base and back that lets a probe go is timed
+     for the way home too (2026-12-30, loops only). A mother ship and its lander that dock again count as one here: a probe they let go is
+     never the one that is timed. Where the ship that stays burns again later and no launch fits both, the launches are timed for the one
+     that stays, as before. The ships under way at the update finish as they left.
    - All ships of one launch leave together. A launch after which one of them does not fit cleanly is passed over for the next one
      (at most 24 of them, and never longer than the 20 or 30 years of point 4; then the cheapest of those flies).
    - At the moment of a split nothing waits and nothing is left out, and a planet where a ship was let go is no weak pass (point 5).

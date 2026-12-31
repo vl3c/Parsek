@@ -347,9 +347,16 @@ namespace Parsek
                 ship.Claims.Add(new Claim
                 {
                     Source = Source.Recording, VesselPid = rec.VesselPersistentId, LaunchGuid = rec.RecordedVesselGuid,
-                    ReturnUT = end.EndUT, ComesBack = ComesBack(end, tree, byChain: false), RecordingId = end.RecordingId,
+                    ReturnUT = ReturnUTOf(end), ComesBack = ComesBack(end, tree, byChain: false), RecordingId = end.RecordingId,
                 });
             }
+        }
+
+        // A ship another flight damages after its end is a ghost until the last hit, then put back.
+        private static double ReturnUTOf(Recording end)
+        {
+            double hitUT = GhostPlaybackLogic.DamagedLaterAtUT(end);
+            return double.IsNaN(hitUT) ? end.EndUT : hitUT;
         }
 
         /// <summary>

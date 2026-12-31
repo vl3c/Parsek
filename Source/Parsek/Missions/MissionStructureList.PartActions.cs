@@ -81,6 +81,8 @@ namespace Parsek
                 // Which RCS nozzles fire: a continuous signal like the RCS power events.
                 case PartEventType.RCSNozzles: return null;
                 case PartEventType.PartRepainted: return null;
+                case PartEventType.KerbalHelmetSet: return null;
+                case PartEventType.ConvertersChanged: return null;
                 default: return null;
             }
         }

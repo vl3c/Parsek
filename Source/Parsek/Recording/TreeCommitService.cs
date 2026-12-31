@@ -40,6 +40,7 @@ namespace Parsek
                 return;
             }
 
+            ParsekScenario.FlushRecordedShipDamage("CommitRecordingDirect");
             rec.FilesDirty = true;
             // The split recorder's fallback commit: a new recording judged by the current
             // split rules, like the tree commit's append (owner ruling Q5).
@@ -94,6 +95,8 @@ namespace Parsek
         public static bool CommitTree(RecordingTree tree, TreeCommitKind kind = TreeCommitKind.Flight)
         {
             if (tree == null) return false;
+            // The commit turns the flight's events into rows: a hit still being gathered is one too.
+            ParsekScenario.FlushRecordedShipDamage("CommitTree");
             // A recording kept although its files could not be read is settled before the tree is
             // history. Never dropped from the committed object itself or from an ending rewrite.
             ParsekScenario.SettleUnreadableKeptRecordings(tree, "CommitTree",

@@ -225,7 +225,22 @@ namespace Parsek
         /// move, dated at its last change (<see cref="DeployLimitPoll"/>); an opened or closed the move
         /// caused stands right after it, at the same UT.
         /// </summary>
-        DeployLimitSet = 57
+        DeployLimitSet = 57,
+
+        /// <summary>
+        /// A kerbal outside a ship took his helmet or neck ring off or put it on: <c>value</c> is what is
+        /// drawn of the two from here on (<see cref="KerbalHelmet"/>). A build without the number leaves the
+        /// kerbal as he was.
+        /// </summary>
+        KerbalHelmetSet = 58,
+
+        /// <summary>
+        /// On a part with several converters (a drill, an ISRU) another one was started or stopped while
+        /// at least one ran before and after, so there is no ConverterActivated / ConverterDeactivated:
+        /// <c>value</c> is which of them run from here on (<see cref="ConverterSet"/>). Nothing on the
+        /// ghost changes; it tells a visit that touched the part from one that did not.
+        /// </summary>
+        ConvertersChanged = 59
     }
 
     /// <summary>

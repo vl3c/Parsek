@@ -23,6 +23,7 @@ namespace Parsek
             clone.extendedDeployables = new HashSet<uint>(source.extendedDeployables ?? new HashSet<uint>());
             clone.brokenDeployables = new HashSet<uint>(source.brokenDeployables ?? new HashSet<uint>());
             clone.activeConverterParts = new HashSet<uint>(source.activeConverterParts ?? new HashSet<uint>());
+            clone.runningConverters = new Dictionary<uint, int>(source.runningConverters ?? new Dictionary<uint, int>());
             clone.damagedWheelParts = new HashSet<uint>(source.damagedWheelParts ?? new HashSet<uint>());
             clone.jetpackDeployedParts = new HashSet<uint>(source.jetpackDeployedParts ?? new HashSet<uint>());
             clone.ragdollParts = new HashSet<uint>(source.ragdollParts ?? new HashSet<uint>());
@@ -176,6 +177,9 @@ namespace Parsek
             // nothing else reads or writes this family, so it needs no precedence dance.
             DiffUintSet(before.activeConverterParts, after.activeConverterParts,
                 PartEventType.ConverterActivated, PartEventType.ConverterDeactivated);
+            // Which converters of a part run: with the start of one that came on, or on its own when
+            // another one of a part that ran before the span runs after it.
+            DiffRunningConverters(before, after, events, Emit);
             // A wheel broken or repaired across a rails span. Independent of every other family.
             DiffUintSet(before.damagedWheelParts, after.damagedWheelParts,
                 PartEventType.WheelBroken, PartEventType.WheelRepaired);
@@ -266,6 +270,24 @@ namespace Parsek
             }
 
             return events;
+        }
+
+        private static void DiffRunningConverters(
+            PartTrackingSets before, PartTrackingSets after, List<PartEvent> events,
+            System.Action<uint, int, PartEventType, float> emit)
+        {
+            if (after.runningConverters == null) return;
+            for (int i = 0; i < events.Count; i++)
+            {
+                if (events[i].eventType != PartEventType.ConverterActivated) continue;
+                PartEvent started = events[i];
+                started.value = ConverterSet.SeedValue(after.runningConverters, started.partPersistentId);
+                events[i] = started;
+            }
+            foreach (KeyValuePair<uint, int> now in after.runningConverters)
+                if (before.runningConverters != null && before.runningConverters.TryGetValue(now.Key, out int was)
+                    && was != now.Value)
+                    emit(now.Key, 0, PartEventType.ConvertersChanged, now.Value);
         }
 
         /// <summary>The mod parts repaired across the span that now stand deployed: their

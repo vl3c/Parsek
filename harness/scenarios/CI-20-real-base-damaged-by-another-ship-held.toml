@@ -1,0 +1,152 @@
+# CI-20: a base another ship's flight damages, held after a rewind (S2-G1, flight recorder design 12.9.6).
+# CI-19 has the base Parsek had put back; here the real, first ship stands there, and nothing was rewound
+# before the hit. That is the ordinary case, and the one where the rewind HOLDS the ship.
+#
+# STATUS: flown green, 2026-12-31_0029.
+#
+# THE PLAYER'S STORY. He records the parked rover, the later base, and leaves it. The other ship's recorded
+# flight breaks its fuel tank off. He rewinds to that ship's launch: the rover is there whole in that save.
+#
+# WHAT IT PROVES, and how each reads without the feature:
+#   the hold     the landing is after the rover's own flight, which never plays again, so its end spawn brings
+#                nothing back: the rover is held for the hit (`evidence=rescue`), and not found before it.
+#                WITHOUT: `found=true parts=27` from the landing on.
+#   the hit      the held copy is put back without the lost parts, as many as the live rover had left, and its
+#                recording is told, so its end spawn brings no second one. WITHOUT: 27 parts, for good.
+#
+# HOST and the way to the watcher: CI-18's (`miner-rover-watched`: SANDBOX, UT 30, both LANDED: `Mining Rover
+# RC` pid 110406740, 27 parts, and `Miner Watcher` pid 3179797026, 120 m north: under physics beside it).
+# THE HIT: CI-19's: stock `Part.explode()` on `fuelTankSmall`, 9 parts go, 18 stay (2026-12-31_0004).
+#
+# THE CLOCK (acts and settling as in CI-18, where they are measured):
+#   50..60   the rover's flight, standing
+#   ~62      Space Center, the watcher from its own marker
+#   82       the watcher's flight starts; its save holds the rover. The rewind lands 15 s before, 67, after 60
+#   90       the hit; 95 the parts read, commit; 98
+#   ~67      Rewind to Launch, at the Space Center: 82 before the hit, 98 after it
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) CI-19 cannot host it: its first rewind makes the rover's flight
+# play again, which is the other path; (2) explicit-UT waits only; (3) 8 s before the hit, 5 s after it;
+# (4)(5) none; (6) every verb fails its step at once, retry once; (7) count pinned 2; (8) operator;
+# (9) owed.
+
+schema = 1
+id = "CI-20-real-base-damaged-by-another-ship-held"
+tier = "operator"
+description = "CI-20: a recorded, never rewound rover loses its fuel tank to another ship's recorded flight. After a rewind to that ship's launch the rover is held until the hit, then put back once without the lost parts, and its own end spawn brings no second one."
+instanceProfile = "stock-minimal"
+tags = ["CI-20", "design-review-2026-12-23", "vessel-damaged", "rewind", "rewind-hold", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/miner-rover-watched"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- the rover's flight ----
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent", focusPid = "110406740" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "50", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",            args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "ci20-rover-${c0.count}-${c0.rec0}" },  expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                            expect = "OK", budget = 120 },
+  # ---- the watcher's flight damages it ----
+  { cmd = "SimulateStockSwitchClick", args = { site = "ksc", pid = "3179797026" },        expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "82", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",            args = { ut = "90", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ci20-before-hit" },                    expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "PartAction",          args = { button = "explode", pid = "110406740", part = "fuelTankSmall" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "95", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ci20-after-hit" },                     expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "98", maxRate = "1" },                     expect = "OK", budget = 120 },
+  # ---- the rewind to the watcher's launch: THE SUBJECT ----
+  { cmd = "MissionMark",         args = { label = "ci20-rewind" },                        expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                             expect = "OK", budget = 300 },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "82", maxRate = "5" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ci20-held-back" },                     expect = "OK" },
+  # By recording id: a rover that is not there is `missing=1` on an OK answer.
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "98", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ci20-put-back" },                      expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED: the rover's and the watcher's.
+count = { min = 2, max = 2 }
+
+# REPORT-ONLY until a reading run: at the end both are ships, the rover once.
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 2, max = 2 }
+committedTrees = { min = 2, max = 2 }
+vesselNames    = { "Miner Watcher" = 1, "Mining Rover RC" = 1 }
+
+[expectations.logContracts]
+required = [
+  # --- whole before the hit; one row for it, of the watcher's flight ---
+  "(?s)MISSIONMARK label=ci20-before-hit (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true pid=110406740 [^\\r\\n]* parts=27 ",
+  "MISSIONMARK label=ci20-rover-1-([0-9a-f]{32}) [\\s\\S]*\\[RestoredWorld\\] Recorded ship damaged: pid=110406740 \\('Mining Rover RC'\\) guid=[0-9a-f]{32} ut=(?:89|90)\\.[0-9] rec=\\1 putBack=(?:True|False): event of flight [0-9a-f-]{32,36} lostParts=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=ci20-rewind ",
+  # --- held for it until the hit ...
+  "MISSIONMARK label=ci20-rover-1-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci20-rewind [\\s\\S]*?\\[RewindHold\\] Rewind held vessel for its committed future: pid=110406740 name='Mining Rover RC' guid=[0-9a-f]{32} rec=\\1 firstClaimUT=(?:89|90)\\.[0-9] evidence=rescue flying=0 snapshot=yes[\\s\\S]*?MISSIONMARK label=ci20-held-back ",
+  "(?s)MISSIONMARK label=ci20-held-back (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=false",
+  # ... then stripped, put back, and its recording knows its ship ...
+  "MISSIONMARK label=ci20-rover-1-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci20-held-back [\\s\\S]*?\\[RewindHold\\] Held ship stripped of its lost parts: 'Mining Rover RC' pid=110406740 rec=\\1 hitUT=(?:89|90)\\.[0-9] lostIds=[1-9][0-9]* removed=[1-9][0-9]* of=27[\\s\\S]*?\\[RewindHold\\] Damaged ship put back after the hit: 'Mining Rover RC' pid=110406740 spawnedPid=([1-9][0-9]*) hitUT=(?:89|90)\\.[0-9] [\\s\\S]*?\\[RewindHold\\] Damaged ship stands, its recording's end spawn is settled: rec=\\1 pid=\\2 stamped=True[\\s\\S]*?MISSIONMARK label=ci20-put-back ",
+  # ... with as many parts as the live rover had after the hit.
+  "(?s)MISSIONMARK label=ci20-after-hit (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true [^\\r\\n]* parts=(?!27 )([0-9]+) .*MISSIONMARK label=ci20-put-back (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true [^\\r\\n]* parts=\\1 ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "switchclick (?:refused|failed)",
+  "partaction rejected",
+  "partaction error ",
+  "invokerewindtolaunch refused",
+  "Spawn-death detected",
+  # The hit read as the loss of the whole ship.
+  "Recorded ship destroyed: pid=[0-9]+ \\('Mining Rover RC'\\)",
+  # The parts could not be taken out, so the whole ship came back; or none came back.
+  "Held ship is put back whole",
+  "Damage not applied, the ship is put back whole",
+  "Damaged ship release (?:failed|skipped)",
+  # A second rover: by the hold again, or by its own end spawn.
+  "Damaged ship put back after the hit: [\\s\\S]*Damaged ship put back after the hit: ",
+  "Vessel spawned for #[0-9]+ \"Mining Rover RC\"",
+]
+
+[runtime]
+# One LoadGame, one stock Fly click and one rewind (300 each budgeted), about 85 s at 1x or 5x, two commits
+# and a save. Measured 172 s.
+budgetSeconds = 2700
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

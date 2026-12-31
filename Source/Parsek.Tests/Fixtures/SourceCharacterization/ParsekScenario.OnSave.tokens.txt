@@ -32,6 +32,8 @@ C:SpawnedHarvesterRestore.CarryIntoSavedFlightState
 S:"OnSave"
 C:ModProgressKeeper.Flush
 S:"save"
+C:FlushRecordedShipDamage
+S:"save"
 A:currentSaveFolder
 C:IsSaveFolderMismatch
 C:ParsekLog.Warn

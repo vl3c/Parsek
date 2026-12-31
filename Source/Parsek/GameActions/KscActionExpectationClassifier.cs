@@ -347,6 +347,7 @@ namespace Parsek
                 case GameActionType.VesselRecovered:
                 case GameActionType.VesselTerminated:
                 case GameActionType.VesselDestroyed:
+                case GameActionType.VesselDamaged:
                 case GameActionType.ResourceScanUnlocked:
                 // A milestone completion kind moves no pool.
                 case GameActionType.MilestoneKindAchieved:

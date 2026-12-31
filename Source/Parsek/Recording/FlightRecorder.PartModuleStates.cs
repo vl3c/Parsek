@@ -28,6 +28,7 @@ namespace Parsek
 
             internal override string Tag => "Recorder";
             internal override List<PartEvent> Events => owner.PartEvents;
+            internal override Dictionary<uint, int> KerbalHelmets => owner.kerbalHelmets;
             internal override string EventSuffix() => "";
             internal override string DeployableBrokenSuffix(ModuleDeployablePart.DeployState ds) =>
                 $" (deployable-broken edge, deployState={ds})";
@@ -574,7 +575,8 @@ namespace Parsek
         private void CheckConverterState(Vessel v)
         {
             if (v == null || v.parts == null) return;
-            PartStatePoller.PollConverters(v, activeConverterParts, Planetarium.GetUniversalTime(), ActivePollSink);
+            PartStatePoller.PollConverters(
+                v, activeConverterParts, runningConverters, Planetarium.GetUniversalTime(), ActivePollSink);
         }
 
         /// <summary>

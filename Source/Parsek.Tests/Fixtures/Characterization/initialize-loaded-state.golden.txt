@@ -92,6 +92,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -135,6 +136,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -270,6 +272,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -313,6 +316,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -448,6 +452,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -491,6 +496,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -626,6 +632,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -669,6 +676,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -804,6 +812,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -847,6 +856,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -982,6 +992,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -1025,6 +1036,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -1160,6 +1172,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -1203,6 +1216,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -1339,6 +1353,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -1382,6 +1397,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -1520,6 +1536,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=299.5
     lastRecordedVelocity=(1,2,3)
@@ -1563,6 +1580,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -1703,6 +1721,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=300
     lastRecordedVelocity=(1,2,3)
@@ -1746,6 +1765,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -1886,6 +1906,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=299.5
     lastRecordedVelocity=(1,2,3)
@@ -1929,6 +1950,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -2069,6 +2091,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -2112,6 +2135,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-missing
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -2249,6 +2273,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -2292,6 +2317,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -2431,6 +2457,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=299.5
     lastRecordedVelocity=(1,2,3)
@@ -2474,6 +2501,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -2611,6 +2639,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -2654,6 +2683,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0
@@ -2793,6 +2823,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=299.5
     lastRecordedVelocity=(1,2,3)
@@ -2836,6 +2867,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -2976,6 +3008,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -3019,6 +3052,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-missing
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -3158,6 +3192,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=299.5
     lastRecordedVelocity=(1,2,3)
@@ -3201,6 +3236,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -3337,6 +3373,7 @@
       tracks=count=0
       turningChildren=count=0
       vessel=null
+    kerbalHelmets=count=0
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -3380,6 +3417,7 @@
     realChuteCanopyStates=count=0
     recordingId=bg-init-rec
     roboticMotionWindows=count=0
+    runningConverters=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     spinningParts=count=0

@@ -258,6 +258,7 @@ namespace Parsek.Tests.LoopRules
                 SetUnit(recorded[0]);
                 all.Ships?.TryGet(Unit.OwnerIndex, out ships);
             }
+            OnlyFinishing = ships != null ? new List<GhostPlaybackLogic.LoopUnit>() : all.UnitsByOwner.Values.Where(u => u.OwnerIndex >= Committed.Count).ToList();
             return this;
         }
 
@@ -269,6 +270,9 @@ namespace Parsek.Tests.LoopRules
         internal int Ships => ships?.Count ?? 1;
 
         internal GhostPlaybackLogic.FlightShips EveryShip => ships;
+
+        /// <summary>The further ships of a flight that has one at a time by now: each ends the run it had at the update, on a row of its own.</summary>
+        internal List<GhostPlaybackLogic.LoopUnit> OnlyFinishing { get; private set; } = new List<GhostPlaybackLogic.LoopUnit>();
 
         /// <summary>The first launches of all ships of the flight together, in the order they leave, each ending
         /// <paramref name="takes"/> after it leaves.</summary>

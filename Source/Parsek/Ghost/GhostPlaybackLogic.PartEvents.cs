@@ -104,6 +104,7 @@ namespace Parsek
                 RestoreDeployClipHolds(state);
                 RestoreBuiltDeployLimits(state);
                 RestoreBuiltPaint(state);
+                RestoreKerbalHelmets(state);
             }
             // Same: the servos re-arm their interpolation segments from the replayed events.
             if (evtIdx == 0)
@@ -478,6 +479,15 @@ namespace Parsek
                 case PartEventType.EvaMotionChanged:
                     tally.Record(evt.eventType, GhostPartEventSurface.Eva, evt.partPersistentId,
                         GhostPartEventOutcome.DeferredToDriver);
+                    break;
+                case PartEventType.KerbalHelmetSet:
+                    tally.Record(evt.eventType, GhostPartEventSurface.Eva, evt.partPersistentId,
+                        ShowKerbalHelmet(state, evt.partPersistentId, (int)evt.value, atStart: false));
+                    break;
+                // Which converters of a running part run: for the no-change check of a visit, not drawn.
+                case PartEventType.ConvertersChanged:
+                    tally.Record(evt.eventType, GhostPartEventSurface.ConverterLoop, evt.partPersistentId,
+                        GhostPartEventOutcome.IgnoredRecordedSignal);
                     break;
                 case PartEventType.PartRepainted:
                     tally.Record(evt.eventType, GhostPartEventSurface.Paint, evt.partPersistentId,

@@ -8,6 +8,12 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**
+  with icon and orbit line, in flight and in the Tracking Station. (WAITING-SHIP-DARK-ON-THE-MAP)
+- **A rewind no longer removes a ship for good** when its flights are all over and one of them was
+  very short. (REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT)
+- **Loading a save while a ship waits for a later docking** no longer adds a second, real copy
+  of it. (WAITING-SHIP-REAL-AFTER-A-LOAD)
 - **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
   dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
@@ -15,10 +21,20 @@ Not released yet.
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
   popup now opens from its icon on the map. (TS-LIST-CLICK-OPENS-GHOST-POPUP)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
-  dock it stays with the station for 3 seconds. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+  end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+- **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when
+  that came off. (KERBAL-HELMET-OFF-ON-REPLAYS)
+- **The Tracking Station popup of a replay no longer says Destroyed for a ship that flew on.**
+- **A look at a base with a running drill or ISRU no longer stays as a flight** when you changed
+  nothing there. (VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE)
+- **A kerbal in a cabin that left a ship stays away until the cabin's flight ends,** also when the
+  ship itself stopped on the launch pad or runway.
+- **A modded engine with a cover for each size keeps the right one on replays,** not none.
 - **Real Spawn Control's Warp and the Tracking Station's Warp to Spawn name the ships you would lose
   on the way,** like "Probe 3 (hits Mun)", before you press. (DESIGN-REVIEW-2026-12-23)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**
+- **Replayed ships near you take about half the time per frame,** so scenes with many of them run
+  smoother. (MP-GHOST-STEP-GROWS)
 - **The time warp keys (, . /) work with the mouse over a Parsek window;** while you type in a
   text field they still type. (WARP-KEYS-OVER-PARSEK-WINDOWS)
 - **A click anywhere on a supply route's row opens or closes its details,** except on its buttons.
@@ -50,6 +66,8 @@ Not released yet.
   station is there again, also in orbit. (DESIGN-REVIEW-2026-12-23)
 - **What a science lab pays counts once after a rewind,** also when you discarded the visit or
   flew it with nothing recording. (DESIGN-REVIEW-2026-12-23)
+- **A base that another ship broke parts off stays without them after a rewind:** a ghost until
+  the hit, then the real base as it was left. (DESIGN-REVIEW-2026-12-23)
 - **A base whose last piece is destroyed in a later flight counts as lost,** and no longer comes
   back beside that piece. (DESIGN-REVIEW-2026-12-23)
 - **The crew that died with a base another ship destroyed is back after the respawn time,** instead
@@ -100,8 +118,10 @@ Not released yet.
   (LOOP-LANDING-PAST-MINMUS-JUMPS-AT-ITS-CAPTURE)
 - **A depot you moved is drawn at its recorded place between two visits** of a looped mission, no
   longer missing there. (LOOP-MOVED-DEPOT-HIDES-ITS-GHOST)
-- **At the update from 1.0.6 a looped trip to a planet and back** keeps the second ship it has on
-  its way. (LOOP-TOUR-HAND-OVER-DROPS-COPIES)
+- **At the update from 1.0.6 a looped trip to a planet and back** keeps every ship it has on its
+  way until it is home. (LOOP-TOUR-HAND-OVER-DROPS-COPIES)
+- **A looped trip to a base on another planet and back that lets a probe go** comes home to Kerbin,
+  no longer far beside it. (LOOP-BASE-AND-BACK-WITH-A-PROBE-NOT-A-TOUR)
 - **In looped missions a part a kerbal places stands there at once,** not a minute or two later.
   (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
@@ -320,12 +340,12 @@ Not released yet.
   record.** (PUT-BACK-SHIP-COUNTS-AS-ANOTHER-LAUNCH)
 - **A ship that waits between two of its flights is seen there after a rewind** to the time between
   them. (REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING)
-- **A Re-Fly of a ship you had later flown on replaces its whole old flight,** not only the last
-  part of it. (REFLY-FIRST-PIECE-STAYS)
+- **A Re-Fly of a ship you had later flown on replaces its whole old flight,** so the ship never
+  shows twice. (REFLY-FIRST-PIECE-STAYS)
 - **Fly also works on a part you let go while its ship stood on the pad.** The game used to open a
   flight without a ship. (REFLY-PAD-SPLIT-NAN-ORBIT)
-- **A Re-Fly that fails while it loads puts the game back as it was** and takes you to the Space
-  Center. (REFLY-FAILED-KEEPS-THE-OLD-WORLD)
+- **A Re-Fly, or its restart, that fails while it loads puts the game back as it was** and takes you
+  to the Space Center. (REFLY-FAILED-KEEPS-THE-OLD-WORLD)
 - **A ship you docked with no longer reads as destroyed with its crew dead** when you then discard
   the flight that docked. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED)
 - **A Re-Fly you merge before it recorded anything leaves no empty second row of the ship;** Fly

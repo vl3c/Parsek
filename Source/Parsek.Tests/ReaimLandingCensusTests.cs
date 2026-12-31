@@ -376,7 +376,9 @@ namespace Parsek.Tests
             // f95e04fbed4d1ea1 before it too.
             // 156 units since the derived fixture rover-two-flights-unmarked; without it the other 155 read
             // f95e04fbed4d1ea1 unchanged.
-            Assert.Equal("156 units digest=721ee5a1f3fdf7da", Got(0));
+            // 158 units since dkn-dock-rewound (one for each of its two trees); without it the other 156 read
+            // 721ee5a1f3fdf7da unchanged.
+            Assert.Equal("158 units digest=c6034803a126c5fa", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch); the route clock reads that clock too
             // (9c8970cf06b233d2 with the route readings on the even windows).

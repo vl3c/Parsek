@@ -1968,11 +1968,13 @@ namespace Parsek
             extendedDeployables.Clear();
             brokenDeployables.Clear();
             activeConverterParts.Clear();
+            runningConverters.Clear();
             damagedWheelParts.Clear();
             jetpackDeployedParts.Clear();
             thrustingJetpackParts.Clear();
             ragdollParts.Clear();
             evaMotionTracks.Clear();
+            kerbalHelmets.Clear();
             evaThrustFrameCounts.Clear();
             evaThrustRunStartUTs.Clear();
             lightsOn.Clear();
@@ -2417,6 +2419,7 @@ namespace Parsek
                 extendedDeployables = extendedDeployables,
                 brokenDeployables = brokenDeployables,
                 activeConverterParts = activeConverterParts,
+                runningConverters = runningConverters,
                 damagedWheelParts = damagedWheelParts,
                 jetpackDeployedParts = jetpackDeployedParts,
                 ragdollParts = ragdollParts,

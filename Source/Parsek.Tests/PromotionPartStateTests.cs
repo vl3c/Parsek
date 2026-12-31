@@ -810,6 +810,25 @@ namespace Parsek.Tests
             Assert.True(SwitchSegmentNoOpClassifier.IsNoOpSegment(ConverterVisit(4), false, out _));
         }
 
+        // The seed of a build that records which converters run: a change to another one has an event
+        // of its own, so a visit without it changed nothing, however many the part has.
+        [Fact]
+        public void AVisitToARunningDrill_IsANoOp_AndAnotherConverterSwitchedIsKept()
+        {
+            PartEvent seed = Ev(100.0, PartEventType.ConverterActivated);
+            seed.value = 1f;
+            Assert.True(SwitchSegmentNoOpClassifier.IsNoOpSegment(ConverterVisit(3, seed), false, out string reason));
+            Assert.Null(reason);
+
+            Recording touched = ConverterVisit(3, seed, Ev(150.0, PartEventType.ConvertersChanged));
+            Assert.False(SwitchSegmentNoOpClassifier.IsNoOpSegment(touched, false, out reason));
+            Assert.Equal("part-event:ConvertersChanged", reason);
+            // The same after a resume in place, which has no seed; one before it is history.
+            Assert.False(SwitchSegmentNoOpClassifier.IsNoOpResumeTail(touched, 140.0, out reason));
+            Assert.Equal("part-event:ConvertersChanged", reason);
+            Assert.True(SwitchSegmentNoOpClassifier.IsNoOpResumeTail(touched, 160.0, out _));
+        }
+
         [Fact]
         public void ConvertersOnAPart_AreCountedByPid_ThenByName_InEitherSnapshot()
         {

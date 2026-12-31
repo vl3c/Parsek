@@ -22,6 +22,7 @@ namespace Parsek
 
             internal override string Tag => "BgRecorder";
             internal override List<PartEvent> Events => TreeRec.PartEvents;
+            internal override Dictionary<uint, int> KerbalHelmets => State.kerbalHelmets;
             internal override string EventSuffix() => $" (bg vessel {State.vesselPid})";
             internal override string DeployableBrokenSuffix(ModuleDeployablePart.DeployState ds) =>
                 $" (bg vessel {State.vesselPid}, deployable-broken edge)";
@@ -98,14 +99,14 @@ namespace Parsek
         ///     [x] CheckRobotArmScannerState   - DeployableExtended / DeployableRetracted (robot arms)
         ///     [x] CheckAnimateHeatState       - ThermalAnimationHot / ThermalAnimationMedium / ThermalAnimationCold
         ///     [x] CheckAnimateGenericState    - DeployableExtended / DeployableRetracted (generic animations)
-        ///     [x] CheckLightState             - LightOn / LightOff / LightBlinkEnabled / LightBlinkDisabled / LightBlinkRate
+        ///     [x] CheckLightState             - LightOn / LightOff / LightBlinkEnabled / LightBlinkDisabled / LightBlinkRate / KerbalHelmetSet
         ///     [x] CheckGearState              - GearDeployed / GearRetracted
         ///     [x] CheckCargoBayState          - CargoBayOpened / CargoBayClosed
         ///     [x] CheckFairingState           - FairingJettisoned
         ///     [x] CheckRoboticState           - RoboticMotionStarted / RoboticPositionSample / RoboticMotionStopped
         ///                                       (wheel MOTOR spin excluded — derived from ground speed at playback)
         ///     [x] CheckJointTurnState         - the same three events, for docked parts that turn (JointTurn)
-        ///     [x] CheckConverterState         - ConverterActivated / ConverterDeactivated
+        ///     [x] CheckConverterState         - ConverterActivated / ConverterDeactivated / ConvertersChanged
         ///     [x] CheckWheelDamageState       - WheelBroken / WheelRepaired
         ///     [x] CheckModPartModuleState     - the modules of ModPartModuleTable: DeployableExtended / DeployableRetracted,
         ///                                       DeployableBroken, ShroudJettisoned, LightOn / LightOff, ThermalAnimation*,
@@ -212,7 +213,7 @@ namespace Parsek
         private void CheckConverterState(Vessel v, BackgroundVesselState state,
             Recording treeRec, double ut)
         {
-            PartStatePoller.PollConverters(v, state.activeConverterParts, ut, BindPollSink(state, treeRec));
+            PartStatePoller.PollConverters(v, state.activeConverterParts, state.runningConverters, ut, BindPollSink(state, treeRec));
         }
 
         /// <summary>

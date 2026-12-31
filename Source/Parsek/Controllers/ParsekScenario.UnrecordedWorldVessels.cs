@@ -170,20 +170,24 @@ namespace Parsek
             uint pid, string guid, string name, string typeName, object vesselInstance, Guid vesselId,
             string kind, string source, ICollection<uint> partUIds, IReadOnlyList<string> crewLost)
         {
-            bool parsekRemoving = RemovedReplayFlags.ParsekRemovalInProgress
-                || GameStateRecorder.SuppressCrewEvents
-                || (vesselInstance != null && ParsekRemovalContractGuard.IsParsekRemoval(vesselInstance, vesselId));
+            bool parsekRemoving = IsParsekRemovingVessel(vesselInstance, vesselId);
             NoteDepartureCore(pid, guid, name, typeName, kind, source,
                 GhostMapPresence.IsGhostOrDroneVessel(pid), RewindContext.IsRewinding, parsekRemoving,
                 Planetarium.GetUniversalTime(), partUIds, IsOwnVesselInWorld, IsFreshSpawnNow,
                 ParsekFlight.Instance?.policy?.ShipLosses, crewLost: crewLost);
         }
 
+        /// <summary>Is Parsek itself taking this vessel (null: unknown) out of the world?</summary>
+        internal static bool IsParsekRemovingVessel(object vesselInstance, Guid vesselId)
+            => RemovedReplayFlags.ParsekRemovalInProgress
+                || GameStateRecorder.SuppressCrewEvents
+                || (vesselInstance != null && ParsekRemovalContractGuard.IsParsekRemoval(vesselInstance, vesselId));
+
         /// <summary>
         /// Live <c>isFreshSpawn</c>: <see cref="ParsekPlaybackPolicy.IsFreshSpawn"/> of the running
         /// flight, <see cref="PutBackShips.IsFresh(uint, double)"/> outside flight.
         /// </summary>
-        private static bool IsFreshSpawnNow(uint pid, double ut)
+        internal static bool IsFreshSpawnNow(uint pid, double ut)
         {
             ParsekPlaybackPolicy policy = ParsekFlight.Instance?.policy;
             return policy != null ? policy.IsFreshSpawn(pid, ut) : PutBackShips.IsFresh(pid, ut);
@@ -338,16 +342,9 @@ namespace Parsek
                         policyRead ? crewRespawns : (bool?)null, crewRespawnSeconds, lostCrew);
                     evt.recordingId = causeTag() ?? RecordedShipLosses.TagOfFlightAwaitingMerge();
                     GameStateRecorder.Emit(ref evt, "VesselDestroyed");
-                    bool direct = GameStateRecorder.ShouldForwardDirectLedgerEvent(
-                        evt.recordingId, GameStateRecorder.HasClaimingLiveRecorder());
-                    bool inReFly = Instance?.ActiveReFlySessionMarker != null;
-                    if (direct && !inReFly)
-                        LedgerOrchestrator.OnUnrecordedFlightDestroyedVessel(evt);
-                    written = !direct ? "event of flight " + (evt.recordingId ?? "")
-                        : inReFly ? "no row: Re-Fly session, nothing recording" : "row, nothing recording";
-                    written += policyRead
+                    written = FileShipEvent(evt) + (policyRead
                         ? $" crewRespawn={crewRespawns} timer={crewRespawnSeconds.ToString("R", CultureInfo.InvariantCulture)} lostCrew=[{lostCrew}]"
-                        : " crewRespawn=(not readable)";
+                        : " crewRespawn=(not readable)");
                 }
                 ParsekLog.Info(UnrecordedDepartures.Tag, string.Format(CultureInfo.InvariantCulture,
                     "Recorded ship destroyed: pid={0} ('{1}') guid={2} ut={3:F1} rec={4} putBack={5} ({6}): {7}",
@@ -360,6 +357,82 @@ namespace Parsek
                     string.Format(CultureInfo.InvariantCulture,
                         "Recorded ship destroyed: pid={0} ('{1}') ut={2:F1} ({3}) not noted: {4}",
                         pid, name ?? "", ut, source ?? "?", skip));
+        }
+
+        /// <summary>
+        /// The committed recordings whose ship lost parts at <paramref name="ut"/>: those
+        /// <see cref="NoteRecordedVesselLost"/> would file its loss under, skipped for the same
+        /// reasons. <paramref name="skip"/>: why there is none, null when there is.
+        /// </summary>
+        internal static List<Recording> OwnersOfHitShip(
+            uint pid, string guid, double ut, Func<uint, double, bool> isFreshSpawn, out string skip)
+        {
+            IReadOnlyList<Recording> effective = EffectiveState.ComputeERS();
+            List<Recording> owners = CrewRecoveryReservationClose.SelectOwnerRecordings(effective, pid, guid, ut,
+                VesselLaunchIdentity.LiveVesselIsShipOfRecording);
+            skip = owners.Count == 0 ? "no committed recording that ended by then left it" : null;
+            if (skip == null && owners.RemoveAll(o => o.IsDebris) > 0 && owners.Count == 0)
+                skip = "debris";
+            if (skip == null && owners.RemoveAll(o =>
+                    !ResurrectionRetirementEligibility.VesselOutlivedTerminal(o.TerminalStateValue)) > 0
+                && owners.Count == 0)
+                skip = "its recording left no ship";
+            if (skip == null && isFreshSpawn != null
+                && effective.Any(r => r != null && r.VesselSpawned && r.SpawnedVesselPersistentId == pid)
+                && isFreshSpawn(pid, ut))
+                skip = RecordedShipDamage.FreshSpawnSkip;
+            return owners;
+        }
+
+        /// <summary>
+        /// A ship a committed recording left in the world has lost <paramref name="parts"/> and stands
+        /// on: one <see cref="GameStateEventType.VesselDamaged"/> event per recording it continues, at
+        /// the UT of the first lost part, filed like a loss (<see cref="NoteRecordedVesselLost"/>). It
+        /// names those of <paramref name="crewAboard"/>, the kerbals in the lost parts, who died.
+        /// </summary>
+        internal static void NoteRecordedVesselDamaged(ShipHit hit, List<uint> parts, List<string> crewAboard)
+        {
+            List<uint> lostPartUids = RecordedShipDamage.WithOriginals(parts, SpawnIdentityMap.OriginalPartUid);
+            bool policyRead = KerbalsModule.TryReadStockCrewRespawnPolicy(
+                out bool crewRespawns, out double crewRespawnSeconds);
+            string lostCrew = policyRead ? string.Join("|", crewAboard.Where(KerbalsModule.IsLostInRoster)) : null;
+            for (int i = 0; i < hit.Owners.Count; i++)
+            {
+                GameStateEvent evt = GameStateEventConverter.BuildVesselDamagedEvent(
+                    hit.UT, hit.Owners[i].RecordingId, hit.Pid, hit.Guid, hit.Name, lostPartUids,
+                    policyRead ? crewRespawns : (bool?)null, crewRespawnSeconds, lostCrew);
+                evt.recordingId = hit.FlightId;
+                GameStateRecorder.Emit(ref evt, "VesselDamaged");
+                string written = FileShipEvent(evt);
+                ParsekLog.Info(UnrecordedDepartures.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Recorded ship damaged: pid={0} ('{1}') guid={2} ut={3:F1} rec={4} putBack={5}: {6} " +
+                    "lostParts={7} uids={8} lostCrew=[{9}] crewRespawn={10}",
+                    hit.Pid, hit.Name ?? "", hit.Guid ?? "(none)", hit.UT, hit.Owners[i].RecordingId,
+                    hit.Owners[i].VesselSpawned, written, parts.Count, lostPartUids.Count, lostCrew ?? "",
+                    policyRead ? crewRespawns.ToString() : "(not readable)"));
+            }
+        }
+
+        /// <summary>
+        /// The parts gathered so far become events before a commit converts the flight's, before a
+        /// save and before the scene goes (<see cref="RecordedShipLosses.FlushDamage"/>).
+        /// </summary>
+        internal static void FlushRecordedShipDamage(string reason)
+            => ParsekFlight.Instance?.policy?.ShipLosses.FlushDamage(reason);
+
+        /// <summary>
+        /// The row at once for a loss or damage no flight records; a flight's is filed by its commit.
+        /// Says which, for the log.
+        /// </summary>
+        private static string FileShipEvent(GameStateEvent evt)
+        {
+            if (!GameStateRecorder.ShouldForwardDirectLedgerEvent(
+                    evt.recordingId, GameStateRecorder.HasClaimingLiveRecorder()))
+                return "event of flight " + (evt.recordingId ?? "");
+            if (Instance?.ActiveReFlySessionMarker != null)
+                return "no row: Re-Fly session, nothing recording";
+            LedgerOrchestrator.OnUnrecordedFlightDestroyedVessel(evt);
+            return "row, nothing recording";
         }
 
         /// <summary>The last piece of a damaged ship is gone too: the ship is lost now.</summary>

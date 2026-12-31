@@ -100,6 +100,10 @@ namespace Parsek
         internal readonly Dictionary<string, ContinuationCoast> continuationCoasts =
             new Dictionary<string, ContinuationCoast>(StringComparer.Ordinal);
 
+        // Recordings whose completion came while their ship still waited for a later hit: the slot's
+        // completion fires once, so the end spawn needs it taken back when the wait is over.
+        private readonly HashSet<string> completedBeforeDamage = new HashSet<string>(StringComparer.Ordinal);
+
         private long continuationCoastSerial;
 
         internal Func<ContinuationCoast, double, bool> PositionContinuationCoastOverrideForTesting;
@@ -937,7 +941,7 @@ namespace Parsek
         /// A ship that leaves the world before any such recording waits until that day:
         /// <paramref name="takeoverIndex"/> is then -1.
         /// </summary>
-        private bool TryResolveCoastTakeover(Recording rec, bool endSpawnLeftToGhostChain,
+        private bool TryResolveCoastTakeover(Recording rec, double currentUT, bool endSpawnLeftToGhostChain,
             IReadOnlyList<Recording> committed, out double takeoverUT, out int takeoverIndex, out string reason)
         {
             takeoverUT = double.NaN;
@@ -966,7 +970,7 @@ namespace Parsek
             HashSet<string> effectiveIds = CurrentCoastEffectiveIds();
             var inactive = CurrentTimelineInactiveRecordingReasons(committed);
             GhostChain chain = endSpawnLeftToGhostChain
-                ? GhostChainWalker.FindIntermediateLinkChain(host.activeGhostChains, rec) : null;
+                ? GhostChainWalker.FindIntermediateLinkChain(host.SpawnHost.ChainsForEndDecisions(currentUT), rec) : null;
             coastCandidateScratch.Clear();
             int excluded = 0;
             for (int i = 0; i < committed.Count; i++)
@@ -1091,7 +1095,7 @@ namespace Parsek
                 return false;
 
             string why;
-            if (!TryResolveCoastTakeover(rec, evt.Flags.endSpawnLeftToGhostChain, committed,
+            if (!TryResolveCoastTakeover(rec, evt.CurrentUT, evt.Flags.endSpawnLeftToGhostChain, committed,
                     out double takeoverUT, out int takeoverIndex, out why))
             {
                 if (evt.GhostWasActive)
@@ -1258,7 +1262,7 @@ namespace Parsek
             int takeoverIndex, double takeoverUT, OrbitSegment segment, bool encode, string segmentSource,
             bool stands = false)
         {
-            // -1: nothing takes the ship over, it leaves the world at takeoverUT.
+            // -1: nothing takes the ship over, it leaves the world at takeoverUT or is put back damaged then.
             Recording takeover = takeoverIndex >= 0 ? RecordingStore.CommittedRecordings[takeoverIndex] : null;
             continuationCoastSerial++;
             var coast = new ContinuationCoast
@@ -1282,11 +1286,12 @@ namespace Parsek
             if (takeover == null)
             {
                 ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
-                    "Ghost {0} until the ship is recovered or gone: #{1} \"{2}\" id={3} endUT={4:F1} until={5:F1} " +
+                    "Ghost {0} until the ship is recovered or gone{9}: #{1} \"{2}\" id={3} endUT={4:F1} until={5:F1} " +
                     "orbit={6} body={7} watched={8}",
                     stands ? "stands where it ended" : "coasts past its end",
                     index, rec.VesselName, rec.RecordingId, rec.EndUT, takeoverUT, segmentSource,
-                    segment.bodyName ?? "(none)", watched));
+                    segment.bodyName ?? "(none)", watched,
+                    takeoverUT == GhostPlaybackLogic.DamagedLaterAtUT(rec) ? " (put back damaged then)" : ""));
                 return;
             }
             ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
@@ -1306,17 +1311,72 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Remembers a completion that could not spawn because the ship waits for a later hit
+        /// (<see cref="GhostPlaybackLogic.TryRejectSpawnBeforeDamage"/>). A ghost that coasts or stands until then
+        /// re-fires its completion when it ends; one that never started (no ghost, no orbit, playback off) does not.
+        /// </summary>
+        private void NoteCompletionBeforeDamage(PlaybackCompletedEvent evt)
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            if (evt == null || evt.LoopFirstRun || evt.Index < 0 || evt.Index >= committed.Count)
+                return;
+            Recording rec = committed[evt.Index];
+            if (rec == null || string.IsNullOrEmpty(rec.RecordingId))
+                return;
+            if (!GhostPlaybackLogic.TryRejectSpawnBeforeDamage(rec, evt.CurrentUT, out string why))
+            {
+                // The completion after the wait: taken back again it would ask for a second spawn.
+                completedBeforeDamage.Remove(rec.RecordingId);
+                return;
+            }
+            if (evt.Flags.needsSpawn || !completedBeforeDamage.Add(rec.RecordingId))
+                return;
+            ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                "End spawn waits for the hit: #{0} \"{1}\" id={2} ut={3:F1} hitUT={4:F1}: {5}",
+                evt.Index, rec.VesselName, rec.RecordingId, evt.CurrentUT, GhostPlaybackLogic.DamagedLaterAtUT(rec), why));
+        }
+
+        /// <summary>
+        /// Takes back the completion of every recording whose wait for a hit is over, so the next frame's
+        /// past-end step asks for the end spawn again. One whose ghost still coasts is left to the coast.
+        /// </summary>
+        private void ReopenCompletionsAfterDamage(IReadOnlyList<Recording> committed, double currentUT)
+        {
+            if (completedBeforeDamage.Count == 0 || double.IsNaN(currentUT))
+                return;
+            List<string> over = null;
+            foreach (string id in completedBeforeDamage)
+            {
+                int index = FindCommittedIndexById(committed, id);
+                if (index >= 0 && (continuationCoasts.ContainsKey(id)
+                        || GhostPlaybackLogic.TryRejectSpawnBeforeDamage(committed[index], currentUT, out _)))
+                    continue;
+                if (over == null) over = new List<string>();
+                over.Add(id);
+                bool reopened = index >= 0 && engine.ReopenPastEndCompletion(index);
+                ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "The wait for the hit is over, the end spawn is asked for again: #{0} id={1} ut={2:F1} reopened={3}",
+                    index, id, currentUT, reopened));
+            }
+            for (int i = 0; over != null && i < over.Count; i++)
+                completedBeforeDamage.Remove(over[i]);
+        }
+
+        /// <summary>
         /// Per frame, after the engine: draw each coasting ghost on its orbit or where it stands, hand the watch to
         /// the later recording once its ghost is drawn, or release the coast.
         /// </summary>
         internal void UpdateContinuationCoasts()
         {
-            if (continuationCoasts.Count == 0)
+            if (continuationCoasts.Count == 0 && completedBeforeDamage.Count == 0)
                 return;
             var committed = RecordingStore.CommittedRecordings;
             double currentUT = CurrentUTOverrideForTesting != null
                 ? CurrentUTOverrideForTesting()
                 : CurrentUniversalTimeSafe();
+            ReopenCompletionsAfterDamage(committed, currentUT);
+            if (continuationCoasts.Count == 0)
+                return;
             float now = CurrentHoldRealTime();
             int watchedIndex = CurrentWatchedRecordingIndex();
             HashSet<string> effectiveIds = CurrentCoastEffectiveIds();

@@ -208,10 +208,11 @@ namespace Parsek.Tests
         [Fact]
         public void HolderInReplayScope_Latched_StillStripped()
         {
-            // A recording already replayed this session (latched in scope) re-spawns at the
-            // Space Center once past its end: its vessel is stripped as before.
+            // A flight already replayed this session (latched in scope, all its pieces) re-spawns at
+            // the Space Center once past its end: its vessel is stripped as before.
             var shape = BuildEva6Shape();
             PlaybackScopeTracker.NotePlayhead(shape.head.RecordingId, 10.0, 35.0);
+            PlaybackScopeTracker.NotePlayhead(shape.tip.RecordingId, 800.0, 853.7);
 
             var scope = RewindSpawnScope.ResolveRewindSpawnStripScope(
                 RecordingStore.CollectAllCommittedRecordings(), AdjustedUT);
@@ -219,6 +220,20 @@ namespace Parsek.Tests
             Assert.Contains(CapsulePid, scope.StripPids);
             Assert.DoesNotContain(CapsulePid, scope.KeptPids);
             Assert.Empty(scope.KeptHolderRecordingIds);
+        }
+
+        [Fact]
+        public void OnlyTheFirstPieceOfTheChainInReplayScope_Kept()
+        {
+            // The first piece of a chain spawns nothing at its end, and the later pieces are history.
+            var shape = BuildEva6Shape();
+            PlaybackScopeTracker.NotePlayhead(shape.head.RecordingId, 10.0, 35.0);
+
+            var scope = RewindSpawnScope.ResolveRewindSpawnStripScope(
+                RecordingStore.CollectAllCommittedRecordings(), AdjustedUT);
+
+            Assert.Contains(CapsulePid, scope.KeptPids);
+            Assert.DoesNotContain(CapsulePid, scope.StripPids);
         }
 
         [Fact]

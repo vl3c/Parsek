@@ -86,6 +86,8 @@ namespace Parsek
         /// never counts on the continuation route or that last route: the vessel existed before
         /// its tree, and its replay ghosts that vessel rather than producing a second one, so a
         /// rewind save that holds the vessel keeps it for the chain walker to claim and hold.
+        /// Every candidate passes the holder's own test: a recording that is still in replay scope
+        /// behind the landing, but whose ship went on in a later recording, spawns nothing.
         /// </summary>
         internal static bool IsSpawnedVesselReproducedByRewindReplay(
             Recording holder,
@@ -120,7 +122,7 @@ namespace Parsek
             if (holder == null || pid == 0)
                 return false;
 
-            if (HolderReplayReproducesItsSpawn(holder, adjustedUT))
+            if (HolderReplayReproducesItsSpawn(holder, adjustedUT, recordings))
             {
                 via = "holder-replays";
                 return true;
@@ -159,6 +161,17 @@ namespace Parsek
                     continue;
                 if (!WillReplayAfterRewind(other, adjustedUT))
                     continue;
+                if (!HolderReplayReproducesItsSpawn(other, adjustedUT, recordings))
+                {
+                    if (!RecordingStore.SuppressLogging)
+                        ParsekLog.Verbose("Rewind",
+                            string.Format(CultureInfo.InvariantCulture,
+                                "Rewind strip scope: spawned pid={0} of '{1}' (id={2}) is not re-produced by {3}:{4}: " +
+                                "that recording is in replay scope, but its flight lies before the landing and its ship was handed on",
+                                pid, holder.VesselName ?? "<unnamed>",
+                                holder.RecordingId ?? "<no-id>", reason, other.RecordingId ?? "<no-id>"));
+                    continue;
+                }
 
                 via = reason + ":" + (other.RecordingId ?? "<no-id>");
                 return true;
@@ -168,8 +181,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The holder route: true when <paramref name="holder"/> replays after the rewind and
-        /// that replay re-produces its spawned vessel. A holder whose terminal spawn a later
+        /// The holder route, and the last test of every other route's candidate: true when
+        /// <paramref name="holder"/> replays after the rewind and that replay re-produces its
+        /// spawned vessel. A holder whose terminal spawn a later
         /// continuation superseded never spawns on its own replay
         /// (<see cref="GhostPlaybackLogic.TryRejectSpawnForRecordingState"/> refuses it first),
         /// so it counts only when the rewind lands before its flight (activation start at or
@@ -179,18 +193,61 @@ namespace Parsek
         /// continuation, chain and same-vessel routes decide. A holder whose vessel the player
         /// recovered or terminated after the commit (<see cref="IsEndSpawnRefusedByLedgerRow"/>)
         /// follows the same rule: its end spawn is refused with no UT filter, so stripping the
-        /// save's copy would lose the vessel between the save and the recovery.
+        /// save's copy would lose the vessel between the save and the recovery. So does a recording
+        /// whose ship flies on in a later piece of its chain, or past its branch point, when none of
+        /// those later recordings replays (<see cref="HandsItsShipToHistory"/>).
         /// </summary>
-        internal static bool HolderReplayReproducesItsSpawn(Recording holder, double adjustedUT)
+        internal static bool HolderReplayReproducesItsSpawn(
+            Recording holder, double adjustedUT, IReadOnlyList<Recording> recordings = null)
         {
             if (!WillReplayAfterRewind(holder, adjustedUT))
                 return false;
             if (string.IsNullOrEmpty(holder.TerminalSpawnSupersededByRecordingId)
-                && !IsEndSpawnRefusedByLedgerRow(holder, out _))
+                && !IsEndSpawnRefusedByLedgerRow(holder, out _)
+                && !HandsItsShipToHistory(holder, adjustedUT, recordings))
                 return true;
             if (double.IsNaN(adjustedUT) || double.IsInfinity(adjustedUT))
                 return true;
             return RewindLandsBeforeFlight(holder, adjustedUT);
+        }
+
+        /// <summary>
+        /// True when the ship of <paramref name="rec"/> flies on in later recordings (a later piece
+        /// of its chain, or a child of its branch point that flies the same vessel) and none of them
+        /// replays after the rewind: the replay of <paramref name="rec"/> then spawns nothing at its
+        /// end, and neither does anything after it.
+        /// </summary>
+        internal static bool HandsItsShipToHistory(
+            Recording rec, double adjustedUT, IReadOnlyList<Recording> recordings)
+        {
+            if (rec == null || recordings == null)
+                return false;
+            bool handedOn = false;
+            for (int i = 0; i < recordings.Count; i++)
+            {
+                Recording later = recordings[i];
+                if (IsHolderOrNoCandidate(rec, later))
+                    continue;
+                if (!IsLaterChainPiece(rec, later) && !IsSameVesselChild(rec, later))
+                    continue;
+                if (WillReplayAfterRewind(later, adjustedUT))
+                    return false;
+                handedOn = true;
+            }
+            return handedOn;
+        }
+
+        private static bool IsLaterChainPiece(Recording rec, Recording later)
+        {
+            return !string.IsNullOrEmpty(rec.ChainId) && rec.ChainIndex >= 0 && rec.ChainBranch <= 0
+                && string.Equals(later.ChainId, rec.ChainId, StringComparison.Ordinal)
+                && later.ChainBranch == 0 && later.ChainIndex > rec.ChainIndex;
+        }
+
+        private static bool IsSameVesselChild(Recording rec, Recording later)
+        {
+            return !string.IsNullOrEmpty(rec.ChildBranchPointId) && rec.VesselPersistentId != 0
+                && RecordingTree.ChildFliesVesselOn(rec, later);
         }
 
         /// <summary>
