@@ -4506,6 +4506,10 @@ UIACTION_WARP_WINDOWS: Tuple[str, ...] = ("spawncontrol", "timeline")
 UIWARP_DATE_KEYS: Tuple[str, ...] = ("year", "day", "hour", "minute")
 UIWARP_CONFIRM_KEY = "confirm"
 UIWARP_CONFIRM_VALUES: Tuple[str, ...] = ("warp", "cancel")
+# `op=warp window=spawncontrol slow=<ms>` (TestCommandUiWarpSlow): the press comes in a frame of
+# several physics steps, after 5 s at that frame time.
+UIWARP_SLOW_KEY = "slow"
+UIWARP_SLOW_RANGE: Tuple[int, int] = (40, 250)
 
 # `op=trim`'s args, mirroring TestCommandUiRouteTrim: a row index and its tick state (both
 # or neither), or one press token. A press excludes a tick; no arg reads the form back.
@@ -8615,6 +8619,17 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
             % (index, UIACTION_RUN_CATEGORY_KEY, op))
 
     warp_keys = UIWARP_DATE_KEYS + (UIWARP_CONFIRM_KEY,)
+    slow = step_args.get(UIWARP_SLOW_KEY)
+    if slow is not None:
+        low, high = UIWARP_SLOW_RANGE
+        if op != "warp" or str(window) != "spawncontrol":
+            errors.append(
+                "driver.steps[%d].args.%s: only op=warp window=spawncontrol reads it"
+                % (index, UIWARP_SLOW_KEY))
+        elif not (re.match(r"^[0-9]+$", str(slow)) and low <= int(str(slow)) <= high):
+            errors.append(
+                "driver.steps[%d].args.%s: %r is not a whole number of ms from %d to %d; the seam "
+                "answers REJECTED warp-slow-arg-invalid" % (index, UIWARP_SLOW_KEY, slow, low, high))
     if op == "warp":
         window_name = str(window) if window is not None else None
         if (window_name in UIACTION_WINDOW_VALUES
