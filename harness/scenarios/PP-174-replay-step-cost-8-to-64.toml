@@ -1,0 +1,91 @@
+schema = 1
+id = "PP-174-replay-step-cost-8-to-64"
+tier = "operator"
+# =====================================================================================
+# WHAT ONE REPLAYED SHIP COSTS PARSEK EACH FRAME WHEN THERE ARE 8, 16, 32 AND 64 OF THEM (todo
+# MP-GHOST-STEP-GROWS: spike S11 of the multiplayer branch read 0.26 ms a ghost at 8 and 0.44 at 64,
+# with other games running).
+#
+# THE HOST. `fresh-sandbox` with the stock Kerbal X on the pad, the spike's own craft: the test copies
+# the ship on the pad, so its part count is the ghosts' part count.
+#
+# THE MEASUREMENT. The in-game category `GhostStepCost`. Copies stand 80 m apart around the ship; 240
+# frames an arm, uncapped. One line per arm:
+#   [GhostStepCost] Ghost step cost: arm=<name> stepped=<n> standing=<n> drawn=<n> perGhostUpdateMs=(p50 p10 mean)
+#     perGhostLateMs=(..) perGhostScanMs= perGhostMoveMs= renderersPerGhost= stepMs= frameMs=(..) collections=
+# Arms: one-engine at 8, 16, 32, 64; eight-engines (the same 64 as 8 engines of 8); eight-of-64 (8
+# stepped, 56 standing); eight-again (the first 8 once more: above one-engine at 8 = the cost grew with time, not number).
+# HOW TO READ IT. one-engine at 64 above eight-engines = work inside an engine that loops over its ghosts for
+# each ghost. The scene's list of placed ghosts is one for all engines, so a search of it shows only between
+# 8 and 64, or between two builds.
+# eight-of-64 above eight-again = what a full scene costs a ghost by itself (cold memory). perGhostScanMs
+# is a walk over every renderer of a ghost, perGhostMoveMs one move of its root.
+#
+# THE SECOND CELL holds what the fix keeps per ghost in place of a walk over all its parts each frame: a
+# ghost counts as shown once, whichever of its parts goes dark, and again only after all of it was gone.
+#
+# GATES. Every ghost built and still drawn, one line per arm, and the second cell. No millisecond gates: they are the
+# machine's. Read it only from a flight with no other game or build running.
+#
+# FAST-LANE CHECKLIST (harness/README.md): 1 its own lane because the cell lifts the frame cap and wants
+# the PC quiet. 2 no waits. 3 the dwell is the timed frames: 7 arms x 360 frames plus building 128 ghosts,
+# about 2 min. 6 every step expects OK, retry "none". 7 one line per arm. 8 tier operator (a measurement a
+# person reads). 9 flight_efficiency.py after the first green flight. Takes no mouse and no focus.
+#
+# LIVE-PROVEN 2026-12-31: `2026-12-31_0141` at a45449fd69 (before the fixes, 1 of 1, 101 s) and
+# `2026-12-31_0143` at ff0fd966fd (after, 2 of 2, 88 s). Per ghost 0.206 to 0.385 ms before and 0.076 to
+# 0.200 after; eight-again did NOT come back to one-engine at 8 in either (0.321, 0.200): the cost grows with
+# the time in the flight, not with the number of ghosts (the todo).
+# =====================================================================================
+description = "LIVE-PROVEN 2026-12-31 (todo MP-GHOST-STEP-GROWS): Parsek's own time per frame for each replayed ship with 8, 16, 32 and 64 copies of a stock Kerbal X beside the player, stepped by one playback engine and by eight."
+instanceProfile = "stock-minimal"
+tags = ["ingame-batch", "performance", "editor-route", "sandbox", "kerbin", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Kerbal X" },         expect = "OK", budget = 180 },
+  { cmd = "LaunchFromEditor",                                                    expect = "OK", budget = 240 },
+  { cmd = "RunTests",   args = { category = "GhostStepCost" },                   expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                        expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=GhostStepCost scene=FLIGHT",
+  "\\[GhostStepCost\\] Ghost step cost: arm=one-engine stepped=8 standing=8 drawn=8 ",
+  "\\[GhostStepCost\\] Ghost step cost: arm=one-engine stepped=16 standing=16 drawn=16 ",
+  "\\[GhostStepCost\\] Ghost step cost: arm=one-engine stepped=32 standing=32 drawn=32 ",
+  "\\[GhostStepCost\\] Ghost step cost: arm=one-engine stepped=64 standing=64 drawn=64 ",
+  "\\[GhostStepCost\\] Ghost step cost: arm=eight-engines stepped=64 standing=64 drawn=64 ",
+  "\\[GhostStepCost\\] Ghost step cost: arm=eight-of-64 stepped=8 standing=64 drawn=64 ",
+  "\\[GhostStepCost\\] Ghost step cost: arm=eight-again stepped=8 standing=8 drawn=8 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+budgetSeconds = 1320
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

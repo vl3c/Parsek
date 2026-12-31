@@ -45,7 +45,23 @@ namespace Parsek
         /// <summary>The stretch before the last sample the motion is read from.</summary>
         internal const double MotionBaselineSeconds = 0.1;
 
+        /// <summary>A piece of a breakup whose ghost has less than this to be drawn in is gone before it can explode
+        /// by itself, so its parts explode with the ship it broke from. Counted from the piece's first
+        /// sample: its recording starts at the first break of the window, up to half a second before
+        /// the piece came off.</summary>
+        internal const double MinPieceSeconds = 0.1;
+
         private const double Epsilon = 1e-6;
+
+        /// <summary>Does this piece of a ship that broke up have a ghost of its own (<see cref="MinPieceSeconds"/>)?</summary>
+        internal static bool IsDrawnPiece(Recording piece)
+            => piece.EndUT - PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(piece) >= MinPieceSeconds
+                && ((piece.Points != null && piece.Points.Count > 0) || piece.HasOrbitSegments || piece.SurfacePos.HasValue);
+
+        /// <summary>Does the ship that broke up go on in this piece? Debris is not the ship, and neither is a
+        /// kerbal who got out before it was lost.</summary>
+        internal static bool IsShipPiece(Recording piece)
+            => !piece.IsDebris && string.IsNullOrEmpty(piece.EvaCrewName) && IsDrawnPiece(piece);
 
         /// <summary>
         /// The UT of the last authored sample, from which the ghost is carried on: a point or the end of an
@@ -128,8 +144,9 @@ namespace Parsek
         /// <summary>
         /// Every recording that ends at a seam: its chain's next piece, or the recordings its ending branch point
         /// opens, start within <see cref="MaxGapSeconds"/> of its end. Debris is no successor (a stage is not the
-        /// ship going on), and a ship that was destroyed is not carried on
-        /// (one whose predicted crash a later flight flew past is, <see cref="LinkedOldTip"/>).
+        /// ship going on). A ship that was destroyed goes on only in the ships it broke into
+        /// (<see cref="IsShipPiece"/>), never in a chain piece
+        /// (one whose predicted crash a later flight flew past does, <see cref="LinkedOldTip"/>).
         /// <paramref name="seamless"/> gets the rows whose next chain piece starts at their very end, as where the
         /// optimizer cut one flight: there is nothing to carry there, but the ship goes on.
         /// </summary>
@@ -152,10 +169,10 @@ namespace Parsek
             for (int i = 0; i < recordings.Count; i++)
             {
                 Recording rec = recordings[i];
-                if (rec == null
-                    || (rec.TerminalStateValue == TerminalState.Destroyed && !LinkedOldTip.Is(rec, recordings)))
+                if (rec == null)
                     continue;
-                int next = NextPiece(recordings, chains, rec);
+                bool brokeUp = rec.TerminalStateValue == TerminalState.Destroyed && !LinkedOldTip.Is(rec, recordings);
+                int next = brokeUp ? -1 : NextPiece(recordings, chains, rec);
                 if (next >= 0)
                 {
                     double startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(recordings[next]);
@@ -178,7 +195,8 @@ namespace Parsek
                 foreach (int child in children)
                 {
                     double startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(recordings[child]);
-                    if (child == i || !(Math.Abs(startUT - rec.EndUT) <= MaxGapSeconds))
+                    if (child == i || !(Math.Abs(startUT - rec.EndUT) <= MaxGapSeconds)
+                        || (brokeUp && !IsShipPiece(recordings[child])))
                         continue;
                     (near ?? (near = new List<int>())).Add(child);
                     firstUT = Math.Min(firstUT, PlacedUT(recordings[child], startUT));

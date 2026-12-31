@@ -171,6 +171,20 @@ namespace Parsek.Tests
             Assert.Equal((WatchEndCountdownInterrupt)expected, WatchEndCountdown.DecideOnInterrupt(running, spawn, by));
         }
 
+        // catches: "Watch ending" at a loop's end that goes on to another ship or to the next launch.
+        [Theory]
+        [InlineData(true, false, false, 7L, true)]    // every ship has ended, the next launch is far off
+        [InlineData(true, false, true, 8L, false)]    // it flies when the hold is over
+        [InlineData(true, false, false, 8L, false)]   // it came and its first ship ended again, at high warp
+        [InlineData(true, true, false, 7L, false)]    // the first ship of this launch still flies
+        [InlineData(true, true, true, 7L, false)]
+        [InlineData(false, false, false, -1L, false)] // not such a mission, or its copies overlap
+        public void CountsAtLoopEnd_OnlyWhenTheWatchEndsWithTheHold(
+            bool known, bool fliesNow, bool fliesThen, long cycleThen, bool counts)
+        {
+            Assert.Equal(counts, WatchEndCountdown.CountsAtLoopEnd(known, fliesNow, fliesThen, cycleThen, 7L));
+        }
+
         [Fact]
         public void ResolveIndexByRecordingId_FollowsAShiftedList()
         {

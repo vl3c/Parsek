@@ -1422,6 +1422,8 @@ namespace Parsek
         {
             skipReason = null;
             detail = null;
+            // A vessel another ship took along is real too, under that ship's launch guid.
+            alreadyMaterialized |= GhostPlaybackLogic.IsMergedIntoAnotherShip(traj as Recording);
             // A persisted real vessel (a completed mission's craft materialized at its
             // terminal, e.g. parked in orbit) normally suppresses a duplicate map ghost.
             // But when this recording is a Mission-loop member replaying inside its loop
@@ -2016,7 +2018,8 @@ namespace Parsek
         /// carries it (<see cref="TryDecideSuccessorTookOverPastEnd"/> over the committed store, and
         /// <see cref="TryDecideGhostChainTookOverPastEnd"/> over the ghost chains)
         /// or once the player removed it
-        /// (<see cref="TryDecideVesselRemovedPastEnd"/> over the effective ledger).
+        /// (<see cref="TryDecideVesselRemovedPastEnd"/> over the effective ledger). A ship another
+        /// flight only damaged is not gone: it stands there, so its map vessel stays until the real one.
         /// </summary>
         internal static bool TryDecideVesselGonePastEnd(
             Recording rec, double sampleUT, out string reason, out string detail)

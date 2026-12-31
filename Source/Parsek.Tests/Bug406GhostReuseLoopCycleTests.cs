@@ -76,6 +76,7 @@ namespace Parsek.Tests
                 hadVisibleRenderersLastFrame = true,
                 loopCycleIndex = 12,
                 explosionFired = true,
+                breakupSeam = new BreakupSeam(),
                 pauseHidden = true,
                 audioMuted = true,
                 atmosphereFactor = 0.3f,
@@ -108,6 +109,7 @@ namespace Parsek.Tests
 
             // Per-cycle flags reset.
             Assert.False(state.explosionFired);
+            Assert.Null(state.breakupSeam);
             Assert.False(state.pauseHidden);
             Assert.False(state.audioMuted);
             Assert.Equal(1f, state.atmosphereFactor);

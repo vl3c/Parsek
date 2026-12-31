@@ -25,9 +25,15 @@ namespace Parsek.TestCommands
     /// own elements and epoch, so the vessel is where it would have been had it never moved) and
     /// forgets it. The memory lives on the seam addon for the process (scene changes and loads
     /// included), so a restore after a load of an earlier save still sets the remembered orbit.</para>
+    /// <para><c>op=lift alt=&lt;m&gt;</c> is the other half of a teleport mod: a vessel that
+    /// STANDS on the ground (landed, splashed, prelaunch), not the active one, goes onto a
+    /// circular equatorial orbit <c>alt</c> metres above the surface (above 0, at most
+    /// <see cref="MaxLiftAltMeters"/>), at the same clear height a shift needs. It is not
+    /// remembered, so <c>op=restore</c> does not undo it (todo
+    /// UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT, lane PRB-2).</para>
     /// <para><b>Target.</b> A live vessel that is not a Parsek ghost map vessel, not the active
     /// vessel, and ORBITING (a landed, splashed or prelaunch vessel and any other situation are
-    /// refused). The new orbit must stay a closed orbit of the same body with its periapsis at
+    /// refused; op=lift takes only the landed ones). The new orbit must stay a closed orbit of the same body with its periapsis at
     /// least <see cref="PeriapsisClearanceMeters"/> above the atmosphere top (or the surface)
     /// and its apoapsis inside the sphere of influence.</para>
     /// <para><b>How.</b> Stock's own Set Orbit path (<c>FlightGlobals.SetShipOrbit</c>,
@@ -50,13 +56,16 @@ namespace Parsek.TestCommands
         internal const string DSmaKey = "dSma";
         internal const string DIncKey = "dInc";
         internal const string DDegKey = "dDeg";
+        internal const string AltKey = "alt";
         internal const string ShiftOp = "shift";
         internal const string RestoreOp = "restore";
         internal const string PhaseOp = "phase";
+        internal const string LiftOp = "lift";
 
         internal const double MaxAbsDSmaMeters = 1000000.0;
         internal const double MaxAbsDIncDegrees = 90.0;
         internal const double MaxAbsDDegDegrees = 180.0;
+        internal const double MaxLiftAltMeters = 10000000.0;
 
         /// <summary>Metres the new periapsis must clear the atmosphere top (or the surface of an
         /// airless body) by: a station is never sent into the air or the ground.</summary>
@@ -88,6 +97,9 @@ namespace Parsek.TestCommands
         internal const string PackFailedReason = "setvesselorbit-pack-failed";
         internal const string DDegArgInvalidReason = "setvesselorbit-ddeg-arg-invalid";
         internal const string PhaseArgMissingReason = "setvesselorbit-phase-arg-missing";
+        internal const string AltArgMissingReason = "setvesselorbit-alt-arg-missing";
+        internal const string AltArgInvalidReason = "setvesselorbit-alt-arg-invalid";
+        internal const string VesselNotLandedReason = "setvesselorbit-vessel-not-landed";
 
         // Literal, in order: hlib's SETVESSELORBIT_REASONS mirrors this array
         // (SetVesselOrbitSourceSyncTests).
@@ -102,7 +114,8 @@ namespace Parsek.TestCommands
             "setvesselorbit-apoapsis-past-soi", "setvesselorbit-inclination-out-of-range",
             "setvesselorbit-no-saved-orbit", "setvesselorbit-restore-body-changed",
             "setvesselorbit-pack-failed", "setvesselorbit-ddeg-arg-invalid",
-            "setvesselorbit-phase-arg-missing",
+            "setvesselorbit-phase-arg-missing", "setvesselorbit-alt-arg-missing",
+            "setvesselorbit-alt-arg-invalid", "setvesselorbit-vessel-not-landed",
         };
 
         /// <summary>The live vessel situation as the target check reads it.</summary>
@@ -148,25 +161,29 @@ namespace Parsek.TestCommands
         /// <c>dDeg</c> (required, non-zero), op=restore none.</summary>
         internal static string ParseArgs(string rawPid, string rawOp, string rawDSma, string rawDInc,
             out uint pid, out string op, out double dSma, out double dInc)
-            => ParseArgs(rawPid, rawOp, rawDSma, rawDInc, null, out pid, out op, out dSma, out dInc, out _);
+            => ParseArgs(rawPid, rawOp, rawDSma, rawDInc, null, null,
+                out pid, out op, out dSma, out dInc, out _, out _);
 
-        /// <summary>The full parse, with op=phase's <c>dDeg</c>; null on success or the refusal
-        /// reason.</summary>
+        /// <summary>The full parse, with op=phase's <c>dDeg</c> and op=lift's <c>alt</c>; null on
+        /// success or the refusal reason.</summary>
         internal static string ParseArgs(string rawPid, string rawOp, string rawDSma, string rawDInc,
-            string rawDDeg, out uint pid, out string op, out double dSma, out double dInc, out double dDeg)
+            string rawDDeg, string rawAlt, out uint pid, out string op, out double dSma, out double dInc,
+            out double dDeg, out double alt)
         {
             pid = 0u;
             op = null;
             dSma = 0.0;
             dInc = 0.0;
             dDeg = 0.0;
+            alt = 0.0;
             if (string.IsNullOrEmpty(rawPid)) return PidArgMissingReason;
             if (!uint.TryParse(rawPid, NumberStyles.None, CultureInfo.InvariantCulture, out uint p) || p == 0u)
                 return PidArgInvalidReason;
             if (string.IsNullOrEmpty(rawOp)) return OpArgMissingReason;
             if (!string.Equals(rawOp, ShiftOp, StringComparison.Ordinal)
                 && !string.Equals(rawOp, RestoreOp, StringComparison.Ordinal)
-                && !string.Equals(rawOp, PhaseOp, StringComparison.Ordinal))
+                && !string.Equals(rawOp, PhaseOp, StringComparison.Ordinal)
+                && !string.Equals(rawOp, LiftOp, StringComparison.Ordinal))
                 return OpArgInvalidReason;
             if (string.Equals(rawOp, ShiftOp, StringComparison.Ordinal))
             {
@@ -181,6 +198,12 @@ namespace Parsek.TestCommands
                 if (!TryParseDelta(rawDDeg, MaxAbsDDegDegrees, out double d)) return DDegArgInvalidReason;
                 if (d == 0.0) return PhaseArgMissingReason;
                 dDeg = d;
+            }
+            else if (string.Equals(rawOp, LiftOp, StringComparison.Ordinal))
+            {
+                if (string.IsNullOrEmpty(rawAlt)) return AltArgMissingReason;
+                if (!TryParseDelta(rawAlt, MaxLiftAltMeters, out double a) || a <= 0.0) return AltArgInvalidReason;
+                alt = a;
             }
             pid = p;
             op = rawOp;
@@ -201,10 +224,11 @@ namespace Parsek.TestCommands
         /// <summary>
         /// Picks the vessel of <paramref name="pid"/> among <paramref name="candidates"/>.
         /// Returns null with its index, or the refusal reason: not found, the active vessel,
-        /// on the ground, not orbiting.
+        /// on the ground, not orbiting; for op=lift (<paramref name="wantGrounded"/>) not on the
+        /// ground instead of the last two.
         /// </summary>
         internal static string PickTarget(IReadOnlyList<Candidate> candidates, uint pid, uint activePid,
-            out int index)
+            out int index, bool wantGrounded = false)
         {
             index = -1;
             for (int i = 0; candidates != null && i < candidates.Count; i++)
@@ -215,6 +239,8 @@ namespace Parsek.TestCommands
             }
             if (index < 0) return VesselNotFoundReason;
             if (pid == activePid) return VesselIsActiveReason;
+            if (wantGrounded)
+                return candidates[index].Situation == TargetSituation.Grounded ? null : VesselNotLandedReason;
             if (candidates[index].Situation == TargetSituation.Grounded) return VesselLandedReason;
             if (candidates[index].Situation != TargetSituation.Orbiting) return VesselNotOrbitingReason;
             return null;
@@ -259,6 +285,23 @@ namespace Parsek.TestCommands
             if (m < 0.0) m += twoPi;
             moved.MeanAnomalyAtEpoch = m;
             return CheckOrbitFits(moved, limits);
+        }
+
+        /// <summary>
+        /// The lift: a circular equatorial orbit <paramref name="alt"/> metres above the surface of
+        /// <paramref name="bodyName"/>, the vessel at its start at <paramref name="ut"/>. Returns
+        /// null with the elements, or the refusal reason of <see cref="CheckOrbitFits"/>.
+        /// </summary>
+        internal static string ComputeLift(string bodyName, double ut, double alt, in BodyLimits limits,
+            out OrbitElements lifted)
+        {
+            lifted = new OrbitElements
+            {
+                SemiMajorAxis = limits.Radius + alt,
+                Epoch = ut,
+                BodyName = bodyName,
+            };
+            return CheckOrbitFits(lifted, limits);
         }
 
         /// <summary>Seconds a phase move of <paramref name="dDeg"/> degrees puts the vessel

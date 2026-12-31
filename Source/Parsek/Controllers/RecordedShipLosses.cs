@@ -31,6 +31,9 @@ namespace Parsek
         /// <summary>Does a part with one of these flightIDs stand in the world, live; tests replace it.</summary>
         internal Func<ICollection<uint>, bool> AnyPartStands = parts => DamagedShips.AnyPartStandsInWorld(parts);
 
+        /// <summary>The parts a recorded ship lost while it stands on, until they are a row's.</summary>
+        internal readonly RecordedShipDamage Damage = new RecordedShipDamage();
+
         internal RecordedShipLosses()
         {
             ShipsNear = ShipsNearInWorld;
@@ -69,7 +72,7 @@ namespace Parsek
         }
 
         /// <summary>The nearest ship to the vessel leaving the world or to any piece of its ship.</summary>
-        private (string recordingId, double metres) Nearest(uint leavingPid, double ut)
+        private (string recordingId, double metres) Nearest(uint leavingPid, double ut, string what = "Destroyed")
         {
             List<(string recordingId, double metres)> ships = ShipsNear(leavingPid);
             int live = ships.Count;
@@ -80,8 +83,8 @@ namespace Parsek
                         ships.Add((ended[i].recordingId, to.Value));
             (string recordingId, double metres) cause = PickCause(ships);
             ParsekLog.Info(UnrecordedDepartures.Tag, string.Format(CultureInfo.InvariantCulture,
-                "Destroyed ship's nearest: pid={0} flight={1} metres={2:F1} standing={3} brokenUp={4} ut={5:F1}",
-                leavingPid, cause.recordingId ?? "(none within 300 m)", cause.metres, live, ships.Count - live, ut));
+                "{6} ship's nearest: pid={0} flight={1} metres={2:F1} standing={3} brokenUp={4} ut={5:F1}",
+                leavingPid, cause.recordingId ?? "(none within 300 m)", cause.metres, live, ships.Count - live, ut, what));
             return cause;
         }
 
@@ -121,6 +124,7 @@ namespace Parsek
             try
             {
                 double ut = Planetarium.GetUniversalTime();
+                NoteDamagedShipEnding(v, ut);
                 JoinByParts(v);
                 NotePieceEnding(v.persistentId, ut);
                 string id = OwnShipRecording(v);
@@ -139,7 +143,7 @@ namespace Parsek
             }
         }
 
-        // Both live notes run inside stock events the recorder shares: a throw would cost it them.
+        // The live notes run inside stock events the recorder shares: a throw would cost it them.
         private static void WarnNotNoted(string what, Exception ex)
             => ParsekLog.Warn(UnrecordedDepartures.Tag,
                 "Destroyed ships: " + what + " not noted: " + ex.GetType().Name + ": " + ex.Message);
@@ -188,6 +192,136 @@ namespace Parsek
             }
             return Math.Sqrt(best);
         }
+
+        // ---------- what a ship that stands on has lost ----------
+
+        /// <summary>
+        /// A part dies (<c>onPartWillDie</c>): stock's first act in <c>Part.Die</c>, with everything
+        /// that hangs on the part still on it. The children it then lets go break no joint.
+        /// </summary>
+        internal void NotePartDying(Part p, bool sceneChange)
+        {
+            NoteLostPartLive(p, null, sceneChange);
+        }
+
+        /// <summary>
+        /// A joint breaks (<c>onPartJointBreak</c>, before stock splits the vessel). Stock raises it
+        /// without a force for every joint it takes down on purpose: a decoupler, an undocking,
+        /// autostruts, a part moved in EVA construction, the children of a part that dies.
+        /// </summary>
+        internal void NoteJointBroke(PartJoint joint, float breakForce, bool sceneChange)
+        {
+            if (joint != null && breakForce > 0f)
+                NoteLostPartLive(joint.Child, joint, sceneChange);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void NoteLostPartLive(Part p, PartJoint broke, bool sceneChange)
+        {
+            try
+            {
+                Vessel v = p != null ? p.vessel : null;
+                if (v == null)
+                    return;
+                uint pid = v.persistentId;
+                NoteLostPart(new ShipHitFacts
+                {
+                    Pid = pid,
+                    SceneChange = sceneChange,
+                    LiveFlight = GameStateRecorder.IsLiveFlightVessel(pid),
+                    Ghost = GhostMapPresence.IsGhostOrDroneVessel(pid),
+                    ParsekRemoval = RewindContext.IsRewinding || ParsekScenario.IsParsekRemovingVessel(v, v.id),
+                    Unloaded = !v.loaded,
+                    Kerbal = v.isEVA,
+                    TypeName = v.vesselType.ToString(),
+                    Root = p == v.rootPart,
+                    Weld = JointWeld.HangsAgain || DockedEndSwitchCall.IsRunningOn(pid)
+                        || JointWeld.DeathEvent(p.persistentId, PartEventType.Destroyed) != PartEventType.Destroyed,
+                    JointBreak = broke != null,
+                    OwnJoint = broke != null && p.attachJoint == broke,
+                }, v.id != Guid.Empty ? v.id.ToString("N", CultureInfo.InvariantCulture) : null, v.vesselName,
+                    p.flightID, Planetarium.GetUniversalTime(), () => LostWith(p), ParsekScenario.IsFreshSpawnNow);
+            }
+            catch (Exception ex)
+            {
+                WarnNotNoted("a lost part", ex);
+            }
+        }
+
+        /// <summary>
+        /// One lost part of a vessel: gathered when the vessel is a ship a committed recording left
+        /// in the world. <paramref name="lost"/> walks what hangs on the part, asked only then.
+        /// </summary>
+        internal void NoteLostPart(ShipHitFacts facts, string guid, string name, uint partUid, double ut,
+            Func<LostParts> lost, Func<uint, double, bool> isFreshSpawn)
+        {
+            string skip = RecordedShipDamage.SkipReason(facts);
+            if (skip == null)
+            {
+                if (Damage.IsNoted(facts.Pid, partUid) || Damage.IsKnownNotRecorded(facts.Pid, ut))
+                    return;
+                ShipHit hit = Damage.Find(facts.Pid);
+                if (hit == null)
+                {
+                    List<Recording> owners = ParsekScenario.OwnersOfHitShip(facts.Pid, guid, ut, isFreshSpawn, out skip);
+                    if (skip == null)
+                        hit = Damage.Begin(new ShipHit
+                        {
+                            Pid = facts.Pid, Guid = guid, Name = name, UT = ut, Owners = owners,
+                            FlightId = TagOf(Nearest(facts.Pid, ut, "Hit")) ?? TagOfFlightAwaitingMerge()
+                                ?? GameStateRecorder.ResolveCurrentRecordingTag(),
+                        });
+                    else if (skip != RecordedShipDamage.FreshSpawnSkip)
+                        Damage.NoteNotRecorded(facts.Pid, ut);
+                }
+                if (hit != null)
+                    RecordedShipDamage.AddLost(hit, lost(), ut);
+            }
+            if (skip != null)
+                Damage.LogSkip(facts.Pid, name, skip, ut);
+        }
+
+        // The part and everything that hangs on it, itself first.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static LostParts LostWith(Part lost)
+        {
+            var result = new LostParts();
+            var open = new List<Part> { lost };
+            for (int i = 0; i < open.Count; i++)
+            {
+                Part p = open[i];
+                result.Uids.Add(p.flightID);
+                // A kerbal in an open seat is a part of the ship with a crew of one: himself.
+                bool crewed = p.protoModuleCrew != null && p.protoModuleCrew.Count > 0;
+                for (int c = 0; crewed && c < p.protoModuleCrew.Count; c++)
+                    if (p.protoModuleCrew[c] != null)
+                        result.Crew.Add(p.protoModuleCrew[c].name);
+                if (crewed || p.FindModuleImplementing<ModuleCommand>() != null)
+                    result.Vital.Add(p.flightID);
+                for (int c = 0; p.children != null && c < p.children.Count; c++)
+                    if (p.children[c] != null && !open.Contains(p.children[c]))
+                        open.Add(p.children[c]);
+            }
+            return result;
+        }
+
+        // A ship Parsek takes away keeps what it lost before; one that is destroyed is the loss row's.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void NoteDamagedShipEnding(Vessel v, double ut)
+        {
+            if (!Damage.Any || RewindContext.IsRewinding)
+                return;
+            if (ParsekScenario.IsParsekRemovingVessel(v, v.id))
+                FlushDamage("Parsek removes a vessel");
+            else
+                Damage.ShipEnded(v.persistentId, ut);
+        }
+
+        /// <summary>Every frame: hands over each ship's lost parts once no further one follows.</summary>
+        internal void SettleDamage(double ut) => Damage.Settle(ut, AnyPartStands, ParsekScenario.NoteRecordedVesselDamaged);
+
+        /// <summary>Hands them over now: the scene ends, the game is saved or a flight is committed.</summary>
+        internal void FlushDamage(string reason) => Damage.Flush(reason, AnyPartStands, ParsekScenario.NoteRecordedVesselDamaged);
 
         // ---------- whether it is a loss ----------
 

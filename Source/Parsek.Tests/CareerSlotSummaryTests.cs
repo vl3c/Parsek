@@ -428,6 +428,39 @@ namespace Parsek.Tests
             Assert.Equal("Contract slots: no slot limit (2 active).", ContractSentence(s));
         }
 
+        // catches: a building with six levels (CustomBarnKit) read by the 1..3 tier its levels share.
+        [Fact]
+        public void Build_ABuildingWithItsOwnLevels_IsAskedAtTheExactLevel()
+        {
+            GameAction Own(string facility, int index, double ut)
+            {
+                GameAction a = Upgrade(facility, 1 + (int)Math.Round(index / 5.0 * 2.0), ut);
+                a.FacilityLevelIndex = index;
+                a.FacilityLevelCount = 6;
+                return a;
+            }
+            int Contracts(int index, int count) => count == 6 ? new[] { 1, 2, 4, 7, 12, 999 }[index] : -1;
+            int Strategies(int index, int count) => count == 6 ? index + 1 : -1;
+
+            var actions = new List<GameAction>
+            {
+                Own("SpaceCenter/MissionControl", 4, 50.0),
+                Own("SpaceCenter/Administration", 1, 60.0),
+                Accept("a", 100.0), Activate("s1", 130.0),
+                Own("SpaceCenter/Administration", 2, 300.0),
+                Activate("s2", 310.0), Activate("s3", 320.0),
+            };
+            var s = CareerSlotSummary.Build(actions, 200.0, null, null, null, Contracts, Strategies);
+            Assert.Equal(12, s.Contracts.Limit);
+            Assert.Equal(2, s.Strategies.Limit);
+            // The third slot of the later level carries the third strategy, so one is free today.
+            Assert.Equal(CareerSlotSummary.ComputeSlotUsage(1, 2, new[]
+            {
+                CareerSlotSummary.SlotChange.Limit(300.0, 3), CareerSlotSummary.SlotChange.Occupy(310.0),
+                CareerSlotSummary.SlotChange.Occupy(320.0),
+            }).PeakNeed, s.Strategies.PeakNeed);
+        }
+
         // catches: the Space Center forecast reading level 1 for a Mission Control or an
         // Administration upgraded before Parsek was installed (no upgrade row).
         [Fact]

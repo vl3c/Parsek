@@ -571,7 +571,7 @@ namespace Parsek
                     ctx.PhasesEndUT = lastSectionEnd;
             }
             Recording last = pieces[pieces.Count - 1];
-            plan.Terminal = last?.TerminalStateValue;
+            plan.Terminal = PredictedTouchdownStockFate.IsMergedAwayCrash(last) ? null : last?.TerminalStateValue;
             plan.EndsEscaping = last != null && !string.IsNullOrEmpty(last.TerminalOrbitBody)
                 && EscapingEnding.Is(last, ctx.Facts(last.TerminalOrbitBody));
             plan.EndBody = !string.IsNullOrEmpty(last?.TerminalOrbitBody) ? last.TerminalOrbitBody

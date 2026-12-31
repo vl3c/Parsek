@@ -12,6 +12,19 @@ namespace Parsek.Tests
     /// </summary>
     public class JettisonCarryOffTests
     {
+        // catches: an engine with a cover for each size (two ModuleJettison, the mesh switch hides one)
+        // recorded as having thrown its covers, and a cover the game hid with no flag not recorded.
+        [Theory]
+        [InlineData(1, 1, false)]
+        [InlineData(1, 0, true)]
+        [InlineData(2, 0, true)]
+        [InlineData(0, 1, false)]
+        [InlineData(0, 0, false)]
+        public void HiddenCover_IsThrownOnlyWhenNoOtherCoverIsDrawn(int hidden, int drawn, bool thrown)
+        {
+            Assert.Equal(thrown, PartStatePoller.HiddenCoverIsThrown(hidden, drawn));
+        }
+
         [Theory]
         // The enum is internal and an xUnit theory method is public, so the rows pass names.
         [InlineData("NoReference", false)]

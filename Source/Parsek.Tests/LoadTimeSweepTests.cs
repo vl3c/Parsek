@@ -241,6 +241,54 @@ namespace Parsek.Tests
                 l.Contains("[ReFlySession]") && l.Contains("Marker valid sess=sess_1"));
         }
 
+        // The game kept for a Restart: only a session that flies on keeps it. A session resumed at
+        // the Space Center can be followed by purchases the kept game does not have.
+        [Theory]
+        [InlineData(GameScenes.FLIGHT, true)]
+        [InlineData(GameScenes.SPACECENTER, false)]
+        [InlineData(GameScenes.TRACKSTATION, false)]
+        public void MarkerValid_TheGameKeptForARestart_StaysOnlyInFlight(GameScenes scene, bool kept)
+        {
+            string saveDir = System.IO.Path.Combine(
+                System.IO.Path.GetTempPath(), "parsek_sweep_" + Guid.NewGuid().ToString("N"));
+            string file = System.IO.Path.Combine(RecordingPaths.ReFlyReturnDirectory(saveDir), "sess_1.sfs");
+            GameScenes sceneBefore = HighLogic.LoadedScene;
+            string rootBefore = RecordingPaths.SaveRootOverrideForTesting;
+            try
+            {
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file));
+                System.IO.File.WriteAllText(file, "GAME { }");
+                RecordingPaths.SaveRootOverrideForTesting = saveDir;
+                HighLogic.LoadedScene = scene;
+                InstallTree("tree_1",
+                    new List<Recording>
+                    {
+                        Rec("rec_active", MergeState.NotCommitted, sessionId: "sess_1",
+                            supersedeTarget: "rec_origin"),
+                        Rec("rec_origin", MergeState.CommittedProvisional),
+                    },
+                    new List<BranchPoint> { Bp("bp_1", "rp_1") });
+                var scenario = InstallScenario(
+                    rps: new List<RewindPoint>
+                    {
+                        Rp("rp_1", "bp_1", sessionProvisional: true,
+                            creatingSessionId: "sess_1", slots: new[] { Slot(0, "rec_origin") }),
+                    },
+                    marker: Marker("sess_1", "tree_1", "rec_active", "rec_origin", "rp_1", invokedUt: 500.0));
+
+                LoadTimeSweep.Run();
+
+                Assert.NotNull(scenario.ActiveReFlySessionMarker);
+                Assert.Equal(kept, System.IO.File.Exists(file));
+            }
+            finally
+            {
+                HighLogic.LoadedScene = sceneBefore;
+                RecordingPaths.SaveRootOverrideForTesting = rootBefore;
+                System.IO.Directory.Delete(saveDir, recursive: true);
+            }
+        }
+
         [Fact]
         public void MarkerValid_TreeExistsOnlyAsPendingTree_Preserved()
         {

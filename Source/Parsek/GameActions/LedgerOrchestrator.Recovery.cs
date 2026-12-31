@@ -556,7 +556,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The <see cref="GameActionType.VesselDestroyed"/> row of a loss no flight records
+        /// The <see cref="GameActionType.VesselDestroyed"/> or
+        /// <see cref="GameActionType.VesselDamaged"/> row of a loss no flight records
         /// (<paramref name="evt"/> is untagged and no live recorder will claim it), written at
         /// once like a termination; a recorded flight's losses are filed by its commit. No pool
         /// moves, so nothing is recalculated.

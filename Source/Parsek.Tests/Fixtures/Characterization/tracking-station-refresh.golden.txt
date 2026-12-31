@@ -359,12 +359,27 @@ log [Parsek][VERBOSE][EndpointDecision] ShouldUseOrbitEndpoint: persisted OrbitS
 log [Parsek][ERROR][GhostMap] ApplyOrbitToVessel: no OrbitDriver for recording #0
 log [Parsek][VERBOSE][ReaimSeam] map orbit applied: rec=0 source=EndpointTail body=Kerbin segSma=4547677 hasEffective=True
 log [Parsek][VERBOSE][GhostMap] Cached body-frame bounds pid=9801 recIndex=0 source=single-segment-fallback rawSegmentUT=100.00-600.00 loopShift=0.00
+log [Parsek][VERBOSE][GhostMap] Map vessel past its recording's end draws its whole end orbit: pid=9801 recIndex=0 body=Kerbin segmentUT=100.00-600.00 ut=700.00
 log [Parsek][VERBOSE][GhostMap] update-segment: rec=(null) idx=0 vessel="(null)" source=EndpointTail branch=(n/a) body=Kerbin worldPos=(0.0,0.0,0.0) ghostPid=9801 segmentBody=Kerbin segmentUT=100.0-600.0 sma=4547677 ecc=0.8220 inc=0.1000 mna=1.0000 epoch=453.7 scene=TRACKSTATION
-after ghosts=[0:9801 ] pids=[9801 ] bounds=[9801:120-150 ] bodyFrame=[9801:100-600 ] svTraj=[] svCached=[] holds=[] lastKnown=[0:EndpointTail/Kerbin/100 ] counters=0/0/1
+after ghosts=[0:9801 ] pids=[9801 ] bounds=[] bodyFrame=[] svTraj=[] svCached=[] holds=[] lastKnown=[0:EndpointTail/Kerbin/100 ] counters=0/0/1
 -- tick ut=710
+after ghosts=[0:9801 ] pids=[9801 ] bounds=[] bodyFrame=[] svTraj=[] svCached=[] holds=[] lastKnown=[0:EndpointTail/Kerbin/100 ] counters=0/0/1
+== endpoint-tail-applied-before-the-end
+seed ghosts=[0:9805 ] pids=[9805 ] bounds=[9805:100-600 ] bodyFrame=[] svTraj=[] svCached=[] holds=[] lastKnown=[] counters=0/0/0
+-- tick ut=590
+log [Parsek][VERBOSE][MapTraj] TS covering-segment CHANGED: member=0 effUT=590.0 body=GAP(no-segment) covered=False source=Segment effSegs=1 seg=n/a
+log [Parsek][VERBOSE][LaunchSiteZones] Making History not installed: no fallback launch-site circles (KSC pad / runway only)
+log [Parsek][VERBOSE][EndpointDecision] ShouldUseOrbitEndpoint: persisted OrbitSegment endpoint ignored for rec_<guid>: authored points continue past the last orbit segment segmentEndUT=150.000 lastPointUT=600.000 gap=450.000s
+after ghosts=[0:9805 ] pids=[9805 ] bounds=[9805:100-600 ] bodyFrame=[] svTraj=[] svCached=[] holds=[] lastKnown=[] counters=0/0/0
+-- tick ut=700
 log [Parsek][ERROR][GhostMap] ApplyOrbitToVessel: no OrbitDriver for recording #0
 log [Parsek][VERBOSE][ReaimSeam] map orbit applied: rec=0 source=EndpointTail body=Kerbin segSma=4547677 hasEffective=True
-after ghosts=[0:9801 ] pids=[9801 ] bounds=[9801:120-150 ] bodyFrame=[9801:100-600 ] svTraj=[] svCached=[] holds=[] lastKnown=[0:EndpointTail/Kerbin/100 ] counters=0/0/2
+log [Parsek][VERBOSE][GhostMap] Cached body-frame bounds pid=9805 recIndex=0 source=single-segment-fallback rawSegmentUT=100.00-600.00 loopShift=0.00
+log [Parsek][VERBOSE][GhostMap] Map vessel past its recording's end draws its whole end orbit: pid=9805 recIndex=0 body=Kerbin segmentUT=100.00-600.00 ut=700.00
+log [Parsek][VERBOSE][GhostMap] update-segment: rec=(null) idx=0 vessel="(null)" source=EndpointTail branch=(n/a) body=Kerbin worldPos=(0.0,0.0,0.0) ghostPid=9805 segmentBody=Kerbin segmentUT=100.0-600.0 sma=4547677 ecc=0.8220 inc=0.1000 mna=1.0000 epoch=453.7 scene=TRACKSTATION
+after ghosts=[0:9805 ] pids=[9805 ] bounds=[] bodyFrame=[] svTraj=[] svCached=[] holds=[] lastKnown=[0:EndpointTail/Kerbin/100 ] counters=0/0/1
+-- tick ut=710
+after ghosts=[0:9805 ] pids=[9805 ] bounds=[] bodyFrame=[] svTraj=[] svCached=[] holds=[] lastKnown=[0:EndpointTail/Kerbin/100 ] counters=0/0/1
 == endpoint-tail-no-bounds-terminal
 seed ghosts=[0:9802 ] pids=[9802 ] bounds=[] bodyFrame=[] svTraj=[] svCached=[] holds=[] lastKnown=[] counters=0/0/0
 -- tick ut=700

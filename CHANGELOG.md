@@ -8,17 +8,53 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**
+  with icon and orbit line, in flight and in the Tracking Station. (WAITING-SHIP-DARK-ON-THE-MAP)
+- **A ship that a bigger one docks with later stays in sight after a rewind to that launch:**
+  a ghost until the docking, when before it was gone. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
+- **A rewind no longer removes a ship for good** when its flights are all over and one of them was
+  very short. (REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT)
+- **Loading a save while a ship waits for a later docking** no longer adds a second, real copy
+  of it. (WAITING-SHIP-REAL-AFTER-A-LOAD)
 - **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
   dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
+- **A ship that waits for its saved flight stays in sight through further rewinds and reverts,**
+  and after you merge a Re-Fly: a ghost until that flight takes it. (SECOND-REWIND-LOSES-HELD-SHIPS)
+- **No second copy of a ship appears where its older flight ends** when you rewound, flew the ship
+  on and then merged both flights. (CUT-HELD-FLIGHT-SPAWNS-SECOND-SHIP)
+- **Hiding a flight no longer hides the ship that waits for it:** the ship stays as a ghost until
+  that flight begins. (HIDDEN-FLIGHT-HIDES-THE-WAITING-SHIP)
+- **A waiting ship keeps its map icon and orbit when another launch of the same craft ends** its
+  replay in the same flight. (MAP-STAND-IN-TAKEN-BY-ANOTHER-LAUNCH)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
   part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
   popup now opens from its icon on the map. (TS-LIST-CLICK-OPENS-GHOST-POPUP)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
-  dock it stays with the station for 3 seconds. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+  end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+- **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when
+  that came off. (KERBAL-HELMET-OFF-ON-REPLAYS)
+- **The Tracking Station popup of a replay no longer says Destroyed for a ship that flew on.**
+- **A look at a base with a running drill or ISRU no longer stays as a flight** when you changed
+  nothing there. (VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE)
+- **A kerbal in a cabin that left a ship stays away until the cabin's flight ends,** also when the
+  ship itself stopped on the launch pad or runway.
+- **A modded engine with a cover for each size keeps the right one on replays,** not none.
 - **Real Spawn Control's Warp and the Tracking Station's Warp to Spawn name the ships you would lose
   on the way,** like "Probe 3 (hits Mun)", before you press. (DESIGN-REVIEW-2026-12-23)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**
+- **A replayed ship that breaks up piece by piece stays in sight between the steps,** also for the
+  camera that watches it. (BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP)
+- **A depot with no command part stays in the replay after you undock from it,** and comes back
+  as a real vessel after a rewind. (UNDOCKED-DEPOT-NOT-RECORDED)
+- **A spent stage or depot that a later flight docks with stays in sight until that dock** after a
+  rewind, not only for its first minute. (DEBRIS-GONE-UNTIL-ITS-DOCK)
+- **A parked ship that a mod puts into orbit while you fly another one replays that too:** it stands
+  until the move, then orbits. A ship put back on the ground as well. (UNFOCUSED-SHIP-MOVED)
+- **A falling ship you catch by docking no longer counts as crashed, nor its crew as dead,** when
+  you then discard the flight that caught it. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT)
+- **Replayed ships near you take about half the time per frame,** so scenes with many of them run
+  smoother. (MP-GHOST-STEP-GROWS)
 - **The time warp keys (, . /) work with the mouse over a Parsek window;** while you type in a
   text field they still type. (WARP-KEYS-OVER-PARSEK-WINDOWS)
 - **A click anywhere on a supply route's row opens or closes its details,** except on its buttons.
@@ -50,6 +86,8 @@ Not released yet.
   station is there again, also in orbit. (DESIGN-REVIEW-2026-12-23)
 - **What a science lab pays counts once after a rewind,** also when you discarded the visit or
   flew it with nothing recording. (DESIGN-REVIEW-2026-12-23)
+- **A base that another ship broke parts off stays without them after a rewind:** a ghost until
+  the hit, then the real base as it was left. (DESIGN-REVIEW-2026-12-23)
 - **A base whose last piece is destroyed in a later flight counts as lost,** and no longer comes
   back beside that piece. (DESIGN-REVIEW-2026-12-23)
 - **The crew that died with a base another ship destroyed is back after the respawn time,** instead
@@ -322,12 +360,12 @@ Not released yet.
   record.** (PUT-BACK-SHIP-COUNTS-AS-ANOTHER-LAUNCH)
 - **A ship that waits between two of its flights is seen there after a rewind** to the time between
   them. (REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING)
-- **A Re-Fly of a ship you had later flown on replaces its whole old flight,** not only the last
-  part of it. (REFLY-FIRST-PIECE-STAYS)
+- **A Re-Fly of a ship you had later flown on replaces its whole old flight,** so the ship never
+  shows twice. (REFLY-FIRST-PIECE-STAYS)
 - **Fly also works on a part you let go while its ship stood on the pad.** The game used to open a
   flight without a ship. (REFLY-PAD-SPLIT-NAN-ORBIT)
-- **A Re-Fly that fails while it loads puts the game back as it was** and takes you to the Space
-  Center. (REFLY-FAILED-KEEPS-THE-OLD-WORLD)
+- **A Re-Fly, or its restart, that fails while it loads puts the game back as it was** and takes you
+  to the Space Center. (REFLY-FAILED-KEEPS-THE-OLD-WORLD)
 - **A ship you docked with no longer reads as destroyed with its crew dead** when you then discard
   the flight that docked. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED)
 - **A Re-Fly you merge before it recorded anything leaves no empty second row of the ship;** Fly

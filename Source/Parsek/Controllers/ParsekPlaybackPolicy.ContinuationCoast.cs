@@ -27,6 +27,10 @@ namespace Parsek
         /// (<see cref="GhostPlaybackLogic.RemovedLaterAtUT"/>), and the ghost goes with it.</summary>
         public bool ShipRemoved;
         public double TakeoverEndUT;
+        /// <summary>Hidden flights of the ship before <see cref="Takeover"/> that the wait looks past; null for none.</summary>
+        public List<Recording> LooksPast;
+        public bool TakeoverWasHidden;
+        public bool EndSpawnLeftToGhostChain;
         public OrbitSegment Segment;
         public string SegmentSource;
         public bool EncodeEndAttitude;
@@ -75,6 +79,7 @@ namespace Parsek
         ReleaseGhostLost,
         ReleaseTakeoverMissed,
         ReleaseTakeoverLost,
+        ReleaseTakeoverHidden,
         ReleaseShipRemoved,
     }
 
@@ -99,6 +104,10 @@ namespace Parsek
 
         internal readonly Dictionary<string, ContinuationCoast> continuationCoasts =
             new Dictionary<string, ContinuationCoast>(StringComparer.Ordinal);
+
+        // Recordings whose completion came while their ship still waited for a later hit: the slot's
+        // completion fires once, so the end spawn needs it taken back when the wait is over.
+        private readonly HashSet<string> completedBeforeDamage = new HashSet<string>(StringComparer.Ordinal);
 
         private long continuationCoastSerial;
 
@@ -787,16 +796,18 @@ namespace Parsek
         /// skipped its whole window), the engine builds its ghost at its end and holds its
         /// completion, so the coast keeps holding through the build wait and hands over there
         /// (todo FAR-WATCH-COAST-TAKEOVER-SKIPPED-BY-WARP). The later recording is no longer a
-        /// takeover candidate (toggled off, superseded, retired, suppressed by a Re-Fly session,
+        /// takeover candidate (superseded, retired, suppressed by a Re-Fly session,
         /// or gone from the committed list): the takeover is lost, release to today's end
         /// behaviour. With <paramref name="shipRemoved"/> nothing takes the ship over: it is held until
-        /// <paramref name="takeoverUT"/>, when it leaves the world.
+        /// <paramref name="takeoverUT"/>, when it leaves the world. With <paramref name="takeoverHidden"/> the
+        /// later recording is not drawn (the player's playback tick box, or the ghost-hide rule): the ship is
+        /// held until that recording takes it, and from then on nothing of it is shown.
         /// </summary>
         internal static ContinuationCoastStep DecideContinuationCoastStep(
             double currentUT, double endUT, double takeoverUT, double takeoverEndUT,
             bool ghostIntact, bool takeoverStillCandidate, bool takeoverGhostDrawn,
             float waitedAtTakeoverRealSeconds, float maxWaitRealSeconds, bool takeoverCompletionFired,
-            bool shipRemoved = false)
+            bool shipRemoved = false, bool takeoverHidden = false)
         {
             if (!ghostIntact)
                 return ContinuationCoastStep.ReleaseGhostLost;
@@ -808,6 +819,8 @@ namespace Parsek
                 return ContinuationCoastStep.ReleaseTakeoverLost;
             if (shipRemoved)
                 return currentUT < takeoverUT ? ContinuationCoastStep.Hold : ContinuationCoastStep.ReleaseShipRemoved;
+            if (takeoverHidden)
+                return currentUT < takeoverUT ? ContinuationCoastStep.Hold : ContinuationCoastStep.ReleaseTakeoverHidden;
             if (takeoverGhostDrawn)
                 return ContinuationCoastStep.HandOver;
             if (currentUT < takeoverUT)
@@ -842,13 +855,16 @@ namespace Parsek
             return coastWaitsOnIt && takeoverDue && !ghostWasActive && !loopFirstRun;
         }
 
-        /// <summary>The engine's question: is this slot the takeover a coast waits on, with its start reached?</summary>
+        /// <summary>
+        /// The engine's question: is this slot the takeover a coast waits on, with its start reached? Never a
+        /// hidden recording: no ghost of it is built for a hand-over.
+        /// </summary>
         private bool IsContinuationCoastTakeoverSlot(int index, double currentUT)
         {
             if (continuationCoasts.Count == 0)
                 return false;
             var committed = RecordingStore.CommittedRecordings;
-            if (index < 0 || index >= committed.Count || committed[index] == null)
+            if (index < 0 || index >= committed.Count || committed[index] == null || !committed[index].GhostVisible)
                 return false;
             ContinuationCoast coast = FindCoastWaitingOn(committed[index].RecordingId);
             return coast != null && IsCoastTakeoverDue(currentUT, coast.TakeoverUT);
@@ -867,14 +883,16 @@ namespace Parsek
         /// <summary>
         /// A completion of a waiting coast's takeover that the policy must not act on yet: the
         /// engine takes it back and, next frame, builds that recording's ghost at its end so the
-        /// coast hands the vessel (and the watch) to it first.
+        /// coast hands the vessel (and the watch) to it first. A hidden recording has no ghost to
+        /// build, so its completion is acted on at once.
         /// </summary>
         private bool TryHoldCompletionForContinuationCoast(PlaybackCompletedEvent evt)
         {
             if (evt == null || continuationCoasts.Count == 0)
                 return false;
             var committed = RecordingStore.CommittedRecordings;
-            if (evt.Index < 0 || evt.Index >= committed.Count || committed[evt.Index] == null)
+            if (evt.Index < 0 || evt.Index >= committed.Count || committed[evt.Index] == null
+                || !committed[evt.Index].GhostVisible)
                 return false;
             ContinuationCoast coast = FindCoastWaitingOn(committed[evt.Index].RecordingId);
             if (!ShouldHoldCompletionForCoast(coast != null,
@@ -931,23 +949,34 @@ namespace Parsek
         /// (<see cref="GhostPlaybackLogic.LaterFlightOwnsTheEnd"/>) or whose end spawn a ghost chain refused
         /// (<see cref="GhostCommNetMath.ContinuationOwnsTerminalSpawn"/>). The core
         /// skips timeline-inactive carriers (<see cref="GhostCommNetMath.IsContinuationCarrierCandidate"/>);
-        /// the watch also hands it only recordings playback draws and that are in the Effective
-        /// Recording Set (<see cref="IsCoastTakeoverCandidate"/>), so a watch never waits on a
-        /// hidden, superseded, rewind-retired, uncommitted or Re-Fly-suppressed recording.
+        /// the watch also hands it only recordings in the Effective Recording Set
+        /// (<see cref="IsCoastTakeoverCandidate"/>), so a watch never waits on a superseded,
+        /// rewind-retired, uncommitted or Re-Fly-suppressed recording. It does wait for a hidden one:
+        /// hiding a flight hides that flight's ghost, not the ship that waits for it. When a drawn flight of the
+        /// ship follows the hidden one, the ship waits for that (<see cref="TryLookPastHiddenFlight"/>).
         /// A ship that leaves the world before any such recording waits until that day:
         /// <paramref name="takeoverIndex"/> is then -1.
         /// </summary>
-        private bool TryResolveCoastTakeover(Recording rec, bool endSpawnLeftToGhostChain,
-            IReadOnlyList<Recording> committed, out double takeoverUT, out int takeoverIndex, out string reason)
+        private bool TryResolveCoastTakeover(Recording rec, double currentUT, bool endSpawnLeftToGhostChain,
+            IReadOnlyList<Recording> committed, out double takeoverUT, out int takeoverIndex, out string reason,
+            out List<Recording> looksPast)
         {
+            looksPast = null;
             takeoverUT = double.NaN;
             takeoverIndex = -1;
+            if (rec.IsDebris && RidesALoop(rec, committed))
+            {
+                reason = "debris of a looped flight";
+                return false;
+            }
+            // Debris waits like any ship: its end spawn is withheld for the later flight all the same, and it
+            // is gone until then otherwise. The debris refusal of the rule is for CommNet, which debris never joins.
             bool owns = GhostCommNetMath.ContinuationOwnsTerminalSpawn(
                 endSpawnLeftToGhostChain,
                 GhostPlaybackLogic.WaitsPastItsEnd(rec),
                 GhostPlaybackLogic.HasSpawnableTerminal(rec),
                 GhostPlaybackLogic.IsContinuationOwnershipLeaf(rec),
-                rec.IsDebris,
+                isDebris: false,
                 rec.ChainBranch > 0,
                 rec.VesselSpawned || rec.SpawnedVesselPersistentId != 0 || rec.VesselDestroyed);
             if (!owns)
@@ -966,7 +995,7 @@ namespace Parsek
             HashSet<string> effectiveIds = CurrentCoastEffectiveIds();
             var inactive = CurrentTimelineInactiveRecordingReasons(committed);
             GhostChain chain = endSpawnLeftToGhostChain
-                ? GhostChainWalker.FindIntermediateLinkChain(host.activeGhostChains, rec) : null;
+                ? GhostChainWalker.FindIntermediateLinkChain(host.SpawnHost.ChainsForEndDecisions(currentUT), rec) : null;
             coastCandidateScratch.Clear();
             int excluded = 0;
             for (int i = 0; i < committed.Count; i++)
@@ -990,11 +1019,24 @@ namespace Parsek
                 reason = null;
                 return true;
             }
+            if (carrier != null && !carrier.GhostVisible
+                && TryLookPastHiddenFlight(rec, chain, inactive, out ContinuationTakeover drawn, out Recording next,
+                    out List<Recording> skipped))
+            {
+                looksPast = skipped;
+                ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Waiting ship looks past a hidden flight: \"{0}\" id={1} endUT={2:F1} hidden id={3} startUT={4:F1} " +
+                    "next drawn id={5} startUT={6:F1}",
+                    rec.VesselName, rec.RecordingId, rec.EndUT, carrier.RecordingId, takeover.TakeoverUT,
+                    next.RecordingId, drawn.TakeoverUT));
+                takeover = drawn;
+                carrier = next;
+            }
             if (takeover.Kind != ContinuationTakeoverKind.HoldUntil || carrier == null)
             {
                 reason = excluded > 0
                     ? string.Format(CultureInfo.InvariantCulture,
-                        "no drawn later recording takes the vessel over after its end ({0} hidden or inactive left out)",
+                        "no later recording in effect takes the vessel over after its end ({0} inactive left out)",
                         excluded)
                     : takeover.Kind == ContinuationTakeoverKind.CarriedAtEnd
                         ? "a later recording already carries the vessel at its end"
@@ -1010,6 +1052,55 @@ namespace Parsek
             takeoverUT = takeover.TakeoverUT;
             reason = null;
             return true;
+        }
+
+        /// <summary>
+        /// The hidden flight that takes <paramref name="rec"/>'s ship is not drawn, and neither is a wait after it
+        /// (a hidden slot draws nothing), so the ship would be gone from that flight's start until its next drawn
+        /// one. The ghost of the last drawn flight waits for that one instead. False, and the wait ends where the
+        /// hidden flight takes the ship, when no drawn flight follows, or when a hidden one ends inside another
+        /// ship or is itself the flight of another ship that took this one in: that ship may be drawn with this one
+        /// in it. <paramref name="skipped"/>: the hidden flights looked past. Reads the candidates in
+        /// <see cref="coastCandidateScratch"/> and takes the hidden ones out.
+        /// </summary>
+        private bool TryLookPastHiddenFlight(Recording rec, GhostChain chain,
+            IReadOnlyDictionary<string, TimelineInactiveReason> inactive,
+            out ContinuationTakeover drawn, out Recording next, out List<Recording> skipped)
+        {
+            skipped = new List<Recording>();
+            var hidden = new List<Recording>();
+            for (int i = 0; i < coastCandidateScratch.Count; i++)
+            {
+                Recording other = coastCandidateScratch[i];
+                if (!ReferenceEquals(other, rec) && !other.GhostVisible)
+                    hidden.Add(other);
+            }
+            coastCandidateScratch.RemoveAll(r => !ReferenceEquals(r, rec) && !r.GhostVisible);
+            drawn = GhostCommNetMath.ResolveContinuationTakeover(rec, coastCandidateScratch, chain, inactive, out next);
+            if (drawn.Kind != ContinuationTakeoverKind.HoldUntil || next == null)
+                return false;
+            for (int i = 0; i < hidden.Count; i++)
+            {
+                Recording h = hidden[i];
+                if (!(h.EndUT > rec.EndUT && h.StartUT < drawn.TakeoverUT) || !IsPotentialCoastCarrier(rec, h, chain))
+                    continue;
+                bool sameShip = VesselLaunchIdentity.RecordingsShareLaunch(rec, h) || RecordingTree.ChildFliesVesselOn(rec, h);
+                if (!sameShip || h.TerminalStateValue == TerminalState.Docked || h.TerminalStateValue == TerminalState.Boarded)
+                    return false;
+                skipped.Add(h);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Is <paramref name="rec"/> drawn on the clock of a looped flight it came off? Debris is no loop-unit
+        /// member itself (<see cref="Recording.LoopSyncParentIdx"/> names what it follows).
+        /// </summary>
+        private bool RidesALoop(Recording rec, IReadOnlyList<Recording> committed)
+        {
+            int parent = rec.LoopSyncParentIdx;
+            return parent >= 0 && parent < committed.Count
+                && (engine.IsLoopUnitMember(parent) || (committed[parent] != null && committed[parent].LoopPlayback));
         }
 
         /// <summary>
@@ -1029,15 +1120,14 @@ namespace Parsek
         /// A recording the watch may wait for: the core's carrier candidacy
         /// (<see cref="GhostCommNetMath.IsContinuationCarrierCandidate"/>: not superseded or
         /// rewind-retired, absent from <paramref name="timelineInactiveIds"/>) and the watch's own
-        /// two rules: drawn by playback (<see cref="Recording.GhostVisible"/>: the playback toggle
-        /// and the ghost-hide rule, display-only, so the core leaves them to the watch) and in the
-        /// Effective Recording Set (<see cref="EffectiveState.ComputeERS"/>: also committed and
+        /// rule: in the Effective Recording Set (<see cref="EffectiveState.ComputeERS"/>: also committed and
         /// not suppressed by an active Re-Fly session; <paramref name="effectiveIds"/> holds its ids).
+        /// <see cref="Recording.GhostVisible"/> is not read, as map presence and CommNet do not read it.
         /// </summary>
         internal static bool IsCoastTakeoverCandidate(Recording rec, ICollection<string> effectiveIds,
             IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds)
         {
-            return rec != null && !string.IsNullOrEmpty(rec.RecordingId) && rec.GhostVisible
+            return rec != null && !string.IsNullOrEmpty(rec.RecordingId)
                 && effectiveIds != null && effectiveIds.Contains(rec.RecordingId)
                 && GhostCommNetMath.IsContinuationCarrierCandidate(rec, timelineInactiveIds);
         }
@@ -1091,8 +1181,8 @@ namespace Parsek
                 return false;
 
             string why;
-            if (!TryResolveCoastTakeover(rec, evt.Flags.endSpawnLeftToGhostChain, committed,
-                    out double takeoverUT, out int takeoverIndex, out why))
+            if (!TryResolveCoastTakeover(rec, evt.CurrentUT, evt.Flags.endSpawnLeftToGhostChain, committed,
+                    out double takeoverUT, out int takeoverIndex, out why, out List<Recording> looksPast))
             {
                 if (evt.GhostWasActive)
                     LogNoContinuationCoast(evt.Index, rec, watched, why);
@@ -1106,8 +1196,8 @@ namespace Parsek
             {
                 if (!TryGetGhostForCoast(evt, rec, stands: true, out state))
                     return false;
-                BeginContinuationCoast(evt.Index, rec, state, watched, takeoverIndex, takeoverUT,
-                    default(OrbitSegment), false, "none:" + rec.TerminalStateValue, stands: true);
+                NoteWhatTheWaitDependsOn(BeginContinuationCoast(evt.Index, rec, state, watched, takeoverIndex, takeoverUT,
+                    default(OrbitSegment), false, "none:" + rec.TerminalStateValue, stands: true), looksPast, evt);
                 return true;
             }
             if (!TryResolveContinuationEndOrbit(rec, ChooseCoastSeedUT(evt.CurrentUT, rec.EndUT),
@@ -1120,8 +1210,53 @@ namespace Parsek
 
             if (!TryGetGhostForCoast(evt, rec, stands: false, out state))
                 return false;
-            BeginContinuationCoast(evt.Index, rec, state, watched, takeoverIndex, takeoverUT, segment, encode, segmentSource);
+            NoteWhatTheWaitDependsOn(BeginContinuationCoast(evt.Index, rec, state, watched, takeoverIndex, takeoverUT,
+                segment, encode, segmentSource), looksPast, evt);
             return true;
+        }
+
+        private static void NoteWhatTheWaitDependsOn(
+            ContinuationCoast coast, List<Recording> looksPast, PlaybackCompletedEvent evt)
+        {
+            coast.LooksPast = looksPast;
+            coast.EndSpawnLeftToGhostChain = evt.Flags.endSpawnLeftToGhostChain;
+        }
+
+        /// <summary>
+        /// The player hid or showed a flight of a ship that waits: ask again which flight it waits for. A flight that
+        /// is shown again draws the ship itself, so a wait that still looked past it would draw a second one; one that
+        /// is hidden now may have a drawn flight after it. A flight whose time is over changes nothing.
+        /// </summary>
+        private void FollowVisibilityOfLaterFlights(ContinuationCoast coast, Recording rec,
+            IReadOnlyList<Recording> committed, double currentUT)
+        {
+            bool shownAgain = false;
+            for (int i = 0; coast.LooksPast != null && !shownAgain && i < coast.LooksPast.Count; i++)
+                shownAgain = coast.LooksPast[i].GhostVisible && currentUT < coast.LooksPast[i].EndUT;
+            bool takeoverHidden = coast.Takeover != null && !coast.Takeover.GhostVisible;
+            bool hiddenNow = takeoverHidden && !coast.TakeoverWasHidden;
+            coast.TakeoverWasHidden = takeoverHidden;
+            if (!shownAgain && !hiddenNow)
+                return;
+            if (!TryResolveCoastTakeover(rec, currentUT, coast.EndSpawnLeftToGhostChain, committed,
+                    out double takeoverUT, out int takeoverIndex, out _, out List<Recording> looksPast)
+                || takeoverIndex < 0 || ReferenceEquals(committed[takeoverIndex], coast.Takeover)
+                || !(currentUT < committed[takeoverIndex].EndUT))
+                return;
+            Recording takeover = committed[takeoverIndex];
+            ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Waiting ship waits for another flight: id={0} \"{1}\" was={2} now={3} until={4:F1} ut={5:F1} " +
+                "reason={6}", rec.RecordingId, rec.VesselName, coast.TakeoverRecordingId, takeover.RecordingId,
+                takeoverUT, currentUT, shownAgain ? "flight-shown-again" : "flight-hidden"));
+            coast.Takeover = takeover;
+            coast.TakeoverRecordingId = takeover.RecordingId;
+            coast.TakeoverUT = takeoverUT;
+            coast.TakeoverEndUT = takeover.EndUT;
+            coast.LooksPast = looksPast;
+            coast.TakeoverWasHidden = !takeover.GhostVisible;
+            coast.ReachedTakeoverRealTime = float.NaN;
+            coast.TakeoverBuildRealTime = float.NaN;
+            coast.PastTakeoverEndLogged = false;
         }
 
         /// <summary>
@@ -1190,7 +1325,7 @@ namespace Parsek
         /// <summary>
         /// The ghost state a coast keeps: the slot's own, or, for a completion without a ghost, a new one with no
         /// model, which is built when the player comes near (<see cref="GhostPlaybackEngine.TryLoadGhostKeptPastEnd"/>).
-        /// A waiting ship in orbit also gets its map vessel then, which a ghost gets when it is created.
+        /// A waiting ship in orbit also gets its map vessel then, which a ghost gets when it is created; debris has none.
         /// </summary>
         private bool TryGetGhostForCoast(PlaybackCompletedEvent evt, Recording rec, bool stands, out GhostPlaybackState state)
         {
@@ -1199,7 +1334,7 @@ namespace Parsek
             if (evt.GhostWasActive)
                 return false;
             state = engine.KeepGhostWithoutModel(evt.Index, rec, evt.Flags);
-            if (!stands)
+            if (!stands && !rec.IsDebris)
                 GhostMapPresence.QueueFlightMapVessel(evt.Index, rec);
             return true;
         }
@@ -1254,11 +1389,11 @@ namespace Parsek
             return false;
         }
 
-        private void BeginContinuationCoast(int index, Recording rec, GhostPlaybackState state, bool watched,
+        private ContinuationCoast BeginContinuationCoast(int index, Recording rec, GhostPlaybackState state, bool watched,
             int takeoverIndex, double takeoverUT, OrbitSegment segment, bool encode, string segmentSource,
             bool stands = false)
         {
-            // -1: nothing takes the ship over, it leaves the world at takeoverUT.
+            // -1: nothing takes the ship over, it leaves the world at takeoverUT or is put back damaged then.
             Recording takeover = takeoverIndex >= 0 ? RecordingStore.CommittedRecordings[takeoverIndex] : null;
             continuationCoastSerial++;
             var coast = new ContinuationCoast
@@ -1277,17 +1412,19 @@ namespace Parsek
                 Stands = stands,
                 OrbitCacheKey = ContinuationCoastOrbitCacheKeyBase - continuationCoastSerial,
                 State = state,
+                TakeoverWasHidden = takeover != null && !takeover.GhostVisible,
             };
             continuationCoasts[rec.RecordingId] = coast;
             if (takeover == null)
             {
                 ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
-                    "Ghost {0} until the ship is recovered or gone: #{1} \"{2}\" id={3} endUT={4:F1} until={5:F1} " +
+                    "Ghost {0} until the ship is recovered or gone{9}: #{1} \"{2}\" id={3} endUT={4:F1} until={5:F1} " +
                     "orbit={6} body={7} watched={8}",
                     stands ? "stands where it ended" : "coasts past its end",
                     index, rec.VesselName, rec.RecordingId, rec.EndUT, takeoverUT, segmentSource,
-                    segment.bodyName ?? "(none)", watched));
-                return;
+                    segment.bodyName ?? "(none)", watched,
+                    takeoverUT == GhostPlaybackLogic.DamagedLaterAtUT(rec) ? " (put back damaged then)" : ""));
+                return coast;
             }
             ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
                 "{0} for the later recording: #{1} \"{2}\" id={3} endUT={4:F1} until={5:F1} " +
@@ -1296,6 +1433,7 @@ namespace Parsek
                     + (stands ? "stands where it ended" : "coasts past its end"),
                 index, rec.VesselName, rec.RecordingId, rec.EndUT, takeoverUT,
                 takeoverIndex, takeover.RecordingId, segmentSource, segment.bodyName ?? "(none)"));
+            return coast;
         }
 
         private static void LogNoContinuationCoast(int index, Recording rec, bool watched, string why)
@@ -1306,17 +1444,72 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Remembers a completion that could not spawn because the ship waits for a later hit
+        /// (<see cref="GhostPlaybackLogic.TryRejectSpawnBeforeDamage"/>). A ghost that coasts or stands until then
+        /// re-fires its completion when it ends; one that never started (no ghost, no orbit, playback off) does not.
+        /// </summary>
+        private void NoteCompletionBeforeDamage(PlaybackCompletedEvent evt)
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            if (evt == null || evt.LoopFirstRun || evt.Index < 0 || evt.Index >= committed.Count)
+                return;
+            Recording rec = committed[evt.Index];
+            if (rec == null || string.IsNullOrEmpty(rec.RecordingId))
+                return;
+            if (!GhostPlaybackLogic.TryRejectSpawnBeforeDamage(rec, evt.CurrentUT, out string why))
+            {
+                // The completion after the wait: taken back again it would ask for a second spawn.
+                completedBeforeDamage.Remove(rec.RecordingId);
+                return;
+            }
+            if (evt.Flags.needsSpawn || !completedBeforeDamage.Add(rec.RecordingId))
+                return;
+            ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                "End spawn waits for the hit: #{0} \"{1}\" id={2} ut={3:F1} hitUT={4:F1}: {5}",
+                evt.Index, rec.VesselName, rec.RecordingId, evt.CurrentUT, GhostPlaybackLogic.DamagedLaterAtUT(rec), why));
+        }
+
+        /// <summary>
+        /// Takes back the completion of every recording whose wait for a hit is over, so the next frame's
+        /// past-end step asks for the end spawn again. One whose ghost still coasts is left to the coast.
+        /// </summary>
+        private void ReopenCompletionsAfterDamage(IReadOnlyList<Recording> committed, double currentUT)
+        {
+            if (completedBeforeDamage.Count == 0 || double.IsNaN(currentUT))
+                return;
+            List<string> over = null;
+            foreach (string id in completedBeforeDamage)
+            {
+                int index = FindCommittedIndexById(committed, id);
+                if (index >= 0 && (continuationCoasts.ContainsKey(id)
+                        || GhostPlaybackLogic.TryRejectSpawnBeforeDamage(committed[index], currentUT, out _)))
+                    continue;
+                if (over == null) over = new List<string>();
+                over.Add(id);
+                bool reopened = index >= 0 && engine.ReopenPastEndCompletion(index);
+                ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "The wait for the hit is over, the end spawn is asked for again: #{0} id={1} ut={2:F1} reopened={3}",
+                    index, id, currentUT, reopened));
+            }
+            for (int i = 0; over != null && i < over.Count; i++)
+                completedBeforeDamage.Remove(over[i]);
+        }
+
+        /// <summary>
         /// Per frame, after the engine: draw each coasting ghost on its orbit or where it stands, hand the watch to
         /// the later recording once its ghost is drawn, or release the coast.
         /// </summary>
         internal void UpdateContinuationCoasts()
         {
-            if (continuationCoasts.Count == 0)
+            if (continuationCoasts.Count == 0 && completedBeforeDamage.Count == 0)
                 return;
             var committed = RecordingStore.CommittedRecordings;
             double currentUT = CurrentUTOverrideForTesting != null
                 ? CurrentUTOverrideForTesting()
                 : CurrentUniversalTimeSafe();
+            ReopenCompletionsAfterDamage(committed, currentUT);
+            if (continuationCoasts.Count == 0)
+                return;
             float now = CurrentHoldRealTime();
             int watchedIndex = CurrentWatchedRecordingIndex();
             HashSet<string> effectiveIds = CurrentCoastEffectiveIds();
@@ -1329,6 +1522,8 @@ namespace Parsek
             {
                 ContinuationCoast coast = kvp.Value;
                 int index = FindCommittedIndexById(committed, coast.RecordingId);
+                if (index >= 0)
+                    FollowVisibilityOfLaterFlights(coast, committed[index], committed, currentUT);
                 int takeoverIndex = FindCommittedIndexById(committed, coast.TakeoverRecordingId);
                 bool intact = index >= 0 && engine.TryGetGhostState(index, out GhostPlaybackState s)
                     && ReferenceEquals(s, coast.State);
@@ -1363,7 +1558,8 @@ namespace Parsek
                     : engine.HasPastEndCompletionFired(takeoverIndex));
                 ContinuationCoastStep step = DecideContinuationCoastStep(currentUT, coast.EndUT, coast.TakeoverUT,
                     coast.TakeoverEndUT, intact, takeoverCandidate, takeoverDrawn, waited,
-                    ContinuationCoastTakeoverWaitSeconds, takeoverCompleted, coast.ShipRemoved);
+                    ContinuationCoastTakeoverWaitSeconds, takeoverCompleted, coast.ShipRemoved,
+                    takeoverHidden: takeoverIndex >= 0 && !committed[takeoverIndex].GhostVisible);
                 LogCoastPastTakeoverEnd(coast, index, takeoverIndex, currentUT, takeoverCompleted, takeoverDrawn);
                 if (step == ContinuationCoastStep.Hold)
                 {
@@ -1621,6 +1817,7 @@ namespace Parsek
                     return;
                 case ContinuationCoastStep.ReleaseTakeoverMissed:
                 case ContinuationCoastStep.ReleaseTakeoverLost:
+                case ContinuationCoastStep.ReleaseTakeoverHidden:
                     if (watched)
                     {
                         // Fallback: today's end hold, which then destroys the ghost and exits.
@@ -1633,6 +1830,8 @@ namespace Parsek
                         engine.DestroyGhost(index, RecordingAt(index), default(TrajectoryPlaybackFlags),
                             reason: step == ContinuationCoastStep.ReleaseTakeoverLost
                             ? "continuation coast takeover lost"
+                            : step == ContinuationCoastStep.ReleaseTakeoverHidden
+                            ? "the later flight that takes the ship is hidden"
                             : "continuation coast takeover missed");
                     return;
                 case ContinuationCoastStep.ReleaseShipRemoved:

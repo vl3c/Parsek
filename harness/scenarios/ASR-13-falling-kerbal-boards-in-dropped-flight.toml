@@ -1,0 +1,170 @@
+schema = 1
+id = "ASR-13-falling-kerbal-boards-in-dropped-flight"
+# =====================================================================================
+# ASR-13: A KERBAL COMMITTED AS A PREDICTED CRASH BOARDS A SHIP IN A FLIGHT THAT IS THEN
+# DROPPED, AND IS NOT DEAD ANY MORE. AUTHORED 2026-12-31.
+# =====================================================================================
+#
+# WHAT IT PROVES (owner rulings P-STOCK / Q1b / Q6c; todo DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-
+# READS-DELETED). A commit in flight predicts the end of every ship the player does not fly:
+# Bob, outside beside a ship that falls to 15 km, is committed `Destroyed`, his crew
+# row Dead. Then he boards. When that flight is committed its dock or board takes the ending
+# over; when it is dropped nothing did, and Bob stayed dead while he sat in the ship.
+#   FIXED: the board stamps the committed crash (`Vessel of a predicted ending merged into
+#   another ship: ... how=board ... predictedCrashes=1`), and the crew row reads Aboard while
+#   the stamp stands. The recording keeps its ending. A dock (`how=couple`) runs the same
+#   handler, and xUnit covers it (`MergedAwayCrashTests`).
+#
+# THE THREE WORLDS. (1) after the drop: row Aboard. (2) back in the save made before the board:
+# he falls again, the stamp is taken off and the row is Dead again (never a changed committed
+# recording, never a time paradox). (3) forward to the save made after the drop, loaded as a
+# player loads it (cold): the stamp was saved, and the reconciler counts the crash as called off.
+#
+# HOST: `graze-low-probe-stack` (ASR-4's: Kerbal X with Valentina and Bob on a 106 x 15 km
+# Kerbin orbit, at the high point at UT 416.91; ASR-4 measured its end about 885 s later). The
+# whole lane is over by UT ~470, still above 100 km.
+#
+# THE FLIGHT (S0.17's road on this orbit): record the ship, Bob goes outside, lets go of the
+# ladder and floats beside the hatch, click the ship so that Bob is not the one flown, CommitTree,
+# DiscardTree (the copy the commit resumes, ASR-10). Save. Click Bob, board, stop, DiscardTree.
+# Save. Load the first save, load the second.
+#
+# READING A RED. `terminalState=Destroyed` missing: the commit did not predict Bob's fall (the
+# setup, not the subject). `EvaBoard` refused `not-near-target`: he drifted over 10 m away.
+#
+# FIRST FLIGHT 2026-12-31 (f7e46ae5): INVALID, `switch-refused-by-stock`. Bob held the ladder, and
+# stock refuses every switch away from a kerbal on one ("There are Kerbals on a ladder. Cannot
+# save"), so he lets go first (`release`). A player meets the case with a floating kerbal.
+# SECOND FLIGHT 2026-12-31 (8ad4af4c): INVALID at the last load, `recording-active`: going back
+# resumes the committed flight, which records by itself, so the load says so (QL-22's opt-in), as
+# F9 does. Up to there every contract fitted, the board stamp and both crew rows among them.
+# THIRD FLIGHT 2026-12-31 (9e451202): PARSEK-FAIL(expectation), the end mark set too early. The
+# resumed flight owned the crash until it was dropped; the pass 60 ms after the drop read
+# mergedIntoAnotherShip=1. The mark now follows the drop, and that contract runs to the end.
+# GREEN 2026-12-31 on 2a4b7dbb (`2026-12-31_0148`, 143 s).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) ASR-4 must keep the ship to itself, no other host
+# has a crewed fall above the air; (2) explicit-UT waits; (3) the dwells are the recorder's few
+# samples and the reconciler's 3 s settle; (4)(5) no burn, no coast; (6) retry `once`; (7) the
+# count is the measured 4; (8) operator until flown; (9) owed.
+# =====================================================================================
+tier = "operator"
+description = "Owner rulings P-STOCK / Q6c: on graze-low-probe-stack Bob goes outside and is committed in flight as a predicted crash, then boards the ship in a flight that is discarded. His committed crash is called off and his crew row reads Aboard; loading the save from before the board puts the crash back, and the save from after it, loaded cold, keeps it called off."
+instanceProfile = "stock-minimal"
+tags = ["ASR", "ASR-13", "Q1b", "Q6c", "predicted-tail", "reconciler", "eva", "board", "discard",
+        "commit-in-flight", "crew-loss", "kerbin", "sandbox", "reading-run"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/graze-low-probe-stack"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },         expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },     expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },        expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },               expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },          expect = "OK" },
+  # Fixture UT 416.91; past the unpack and onFlightReady (CI-1's note).
+  { cmd = "WarpToUT",       args = { ut = "420", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                              expect = "OK", budget = 180 },
+  # ---- 1: Bob outside, not the one flown, committed as a predicted crash ----
+  { cmd = "EvaExit",        args = { kerbal = "Bob Kerman", release = "true", settleSeconds = "5" }, label = "eva", expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "3620499050" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "432", maxRate = "1" },                        expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "asr13-commit" },                           expect = "OK" },
+  { cmd = "CommitTree",                                                                  expect = "OK", budget = 120 },
+  { cmd = "DiscardTree",                                                                 expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "asr13-before" },                            expect = "OK", budget = 120 },
+  # ---- 2: he boards in a flight that is dropped ----
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${eva.evaPid}" },                  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "442", maxRate = "1" },                        expect = "OK", budget = 60 },
+  { cmd = "RecordingState",                                                              expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "asr13-board" },                            expect = "OK" },
+  { cmd = "EvaBoard",       args = { targetPid = "3620499050" },                         expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "448", maxRate = "1" },                        expect = "OK", budget = 60 },
+  { cmd = "StopRecording",                                                               expect = "OK" },
+  { cmd = "DiscardTree",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "asr13-dropped" },                          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "455", maxRate = "1" },                        expect = "OK", budget = 60 },
+  { cmd = "SaveGame",       args = { name = "asr13-after" },                             expect = "OK", budget = 120 },
+  # ---- 3: back to before the board: he falls again ----
+  { cmd = "MissionMark",    args = { label = "asr13-load-before" },                      expect = "OK" },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "asr13-before" },       expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "444", maxRate = "1" },                        expect = "OK", budget = 60 },
+  # ---- 4: the save from after the drop, loaded cold as a player loads it ----
+  { cmd = "MissionMark",    args = { label = "asr13-load-after" },                       expect = "OK" },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "asr13-after", playerLoad = "true", allowLiveRecorder = "quickload" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "466", maxRate = "1" },                        expect = "OK", budget = 60 },
+  # The flight this load resumes is dropped: while it is live it owns the crash and the pass reads
+  # ownedElsewhere=1; the pass that comes with the drop reads the stamp from the save.
+  { cmd = "StopRecording",                                                               expect = "OK" },
+  { cmd = "DiscardTree",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "asr13-end" },                              expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                              expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["eva-branch"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The ship's legs (before the EVA, after it, after the click) and Bob: 4 in both full flights.
+count = { min = 4, max = 4 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+branchPoints   = { EVA = { min = 1, max = 1 }, Board = { min = 0, max = 0 } }
+# KSP's own roster of the save: Bob sits in the ship again.
+crewAboard     = { "Valentina Kerman" = { min = 1, max = 1 }, "Bob Kerman" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  # 1: Bob committed as a predicted crash, dead by it.
+  "MISSIONMARK label=asr13-commit [\\s\\S]*?CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Destroyed ",
+  "MISSIONMARK label=asr13-commit [\\s\\S]*?PopulateCrewEndStates: recording='Bob Kerman' \\(id=\\S+\\) crew=1 aboard=0 dead=1 ",
+  # 2: THE FIX. The board stamps his crash, and his row reads Aboard.
+  "MISSIONMARK label=asr13-board [\\s\\S]*?Vessel of a predicted ending merged into another ship: guid=[0-9a-f]{32} how=board into='Kerbal X' ut=[0-9.]+ recordings=[1-9][0-9]* predictedCrashes=[1-9][0-9]* first=\\S+ [\\s\\S]*?MISSIONMARK label=asr13-dropped ",
+  "MISSIONMARK label=asr13-board [\\s\\S]*?crew rows of recording='[\\w-]+' vessel='Bob Kerman' derived again \\(predicted crash called off=True\\): rows=1 dead=0 [\\s\\S]*?MISSIONMARK label=asr13-load-before ",
+  # The pass comes with the DiscardTree, before the mark after it.
+  "MISSIONMARK label=asr13-board [\\s\\S]*?\\[PredictedCrashReconcile\\] Pass: scene=FLIGHT [^\\r\\n]*mergedIntoAnotherShip=[1-9][\\s\\S]*?MISSIONMARK label=asr13-load-before ",
+  # 3: back before the board, the stamp goes and he is dead by the prediction again.
+  "MISSIONMARK label=asr13-load-before [\\s\\S]*?Load classified: early=InSession refined=QuickloadFlight [\\s\\S]*?MISSIONMARK label=asr13-load-after ",
+  "MISSIONMARK label=asr13-load-before [\\s\\S]*?TimeTravelLoad:QuickloadFlight: crew rows of recording='[\\w-]+' vessel='Bob Kerman' derived again \\(predicted crash called off=False\\): rows=1 dead=1 [\\s\\S]*?MISSIONMARK label=asr13-load-after ",
+  # 4: the stamp was in the save. No end mark: the pass may come a frame before or after it.
+  "MISSIONMARK label=asr13-load-after [\\s\\S]*?Load classified: early=Cold refined=Cold scene=FLIGHT [\\s\\S]*?\\[PredictedCrashReconcile\\] Pass: scene=FLIGHT [^\\r\\n]*mergedIntoAnotherShip=[1-9]",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "switchclick refused",
+  "Predicted crash confirmed by stock: [^\\r\\n]*vessel='Bob Kerman'",
+  "Predicted crash contradicted by stock: [^\\r\\n]*vessel='Bob Kerman'",
+  # Loaded cold from after the board, his row is not turned to Dead again.
+  "MISSIONMARK label=asr13-load-after [\\s\\S]*vessel='Bob Kerman' derived again \\(predicted crash called off=False\\)",
+]
+
+[expectations.rewind]
+gating        = false
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+# Three loads 660 each, the EVA and the board 180 each, two clicks, nine waits and the saves.
+budgetSeconds = 4200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

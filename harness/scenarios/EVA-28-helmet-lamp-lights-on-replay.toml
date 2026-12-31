@@ -6,6 +6,9 @@
 # goes on and off at the same moments and lights the ground. BEFORE: no light, and the small flares on the
 # helmet were always drawn. The suits' own lights are compared in EVA-27's in-game category.
 #
+# THE HELMET (todo KERBAL-HELMET-OFF-ON-REPLAYS), on the same walk: he takes it off as he switches the lamp on and puts it on
+# again as he switches the lamp off (Kerbin's air at the pad is safe), and his ghost does both at those moments.
+#
 # HOST: EVA-27's `gloops-airshow` pod without the kit, warped on the pad to UT 12600 (midnight there is near
 # UT 9900). The pad's floodlights stay on, so the pair of replay pictures (on / off, same camera) is what shows
 # the lamp.
@@ -17,7 +20,7 @@
 # (2) explicit-UT waits only; (3) dwells are seconds; (4)(5) no burns or coasts; (6) every verb refuses at
 # once; (7) exact patterns; (8) operator until a p50 exists; (9) 148 s.
 #
-# STATUS: PASS on its first flight, 2026-12-28_1645 (attempt 1, 148 s). The replay picture with the lamp on shows a
+# STATUS: the helmet half has not flown yet. Before it was added: PASS on its first flight, 2026-12-28_1645 (attempt 1, 148 s). The replay picture with the lamp on shows a
 # pool of light on the pad in front of him, the one with it off none. The live picture is taken from too far away to
 # show the ground; the live light is compared with the replayed one in EVA-27's in-game category.
 # =============================================================================
@@ -28,7 +31,7 @@ id = "EVA-28-helmet-lamp-lights-on-replay"
 tier = "operator"
 description = "EVA-28 (todo KERBAL-HELMET-LAMP-DARK-ON-REPLAYS): at night a kerbal switches his helmet lamp on, walks and switches it off; both are recorded and his ghost's lamp does the same in a Mission Rewatch."
 instanceProfile = "stock-minimal"
-tags = ["EVA-28", "eva", "helmet-lamp", "rewatch", "far-watch", "watch-mode", "kerbin", "sandbox", "save-compare"]
+tags = ["EVA-28", "eva", "helmet-lamp", "helmet", "rewatch", "far-watch", "watch-mode", "kerbin", "sandbox", "save-compare"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
@@ -47,10 +50,10 @@ steps = [
   { cmd = "MissionMark",       args = { label = "eva28 exit" },                            expect = "OK" },
   { cmd = "EvaExit",           args = { release = "true" },               label = "ex",    expect = "OK", budget = 120 },
   { cmd = "WarpToUT",          args = { ut = "${ex.ut+4}", maxRate = "1" },                expect = "OK", budget = 60 },
-  { cmd = "EvaMove",           args = { mode = "walk", dir = "right", seconds = "4", lamp = "on" },  label = "on",  expect = "OK", budget = 90 },
+  { cmd = "EvaMove",           args = { mode = "walk", dir = "right", seconds = "4", lamp = "on", helmet = "off" },  label = "on",  expect = "OK", budget = 90 },
   { cmd = "WarpToUT",          args = { ut = "${on.endUT+8}", maxRate = "1" },             expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "eva28-live-lamp-on" },                    expect = "OK" },
-  { cmd = "EvaMove",           args = { mode = "walk", dir = "forward", seconds = "1", lamp = "off" }, label = "off", expect = "OK", budget = 90 },
+  { cmd = "EvaMove",           args = { mode = "walk", dir = "forward", seconds = "1", lamp = "off", helmet = "on" }, label = "off", expect = "OK", budget = 90 },
   { cmd = "WarpToUT",          args = { ut = "${off.endUT+8}", maxRate = "1" },            expect = "OK", budget = 60 },
   { cmd = "EvaBoard",                                                                      expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                 expect = "OK" },
@@ -87,8 +90,11 @@ required = [
   "Tree branch created: type=EVA",
   "evamove lamp on=true",
   "Part event: LightOn 'kerbalEVA' pid=[0-9]+ \\(helmet lamp\\)[\\s\\S]*Part event: LightOff 'kerbalEVA' pid=[0-9]+ \\(helmet lamp\\)",
+  "evamove helmet on=false",
+  "Part event: KerbalHelmetSet 'kerbalEVA' pid=[0-9]+ helmet=False ring=(True|False) ut=[\\s\\S]*Part event: KerbalHelmetSet 'kerbalEVA' pid=[0-9]+ helmet=True ring=True ut=",
   "committree committed=true",
   "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal helmet lamp shown: pid=[0-9]+ on=True lights=1[\\s\\S]*Kerbal helmet lamp shown: pid=[0-9]+ on=False",
+  "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal helmet shown: pid=[0-9]+ helmet=False ring=(True|False) atStart=False[\\s\\S]*Kerbal helmet shown: pid=[0-9]+ helmet=True ring=True",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
 ]

@@ -216,7 +216,10 @@ namespace Parsek.Tests.SaveRoundTrip
                 NestedSpecs = () => new[]
                 {
                     new FieldSpec(typeof(RewindVesselHold.Hold)).Fill("Snapshot", () => VesselNode())
-                        .NotPersisted("whether the hold misses parts of this install, asked again by every scan", "WaitsForParts"),
+                        .NotPersisted("whether the hold misses parts of this install, asked again by every scan", "WaitsForParts")
+                        .NotPersisted("a mark for the one load that brings the hold over: written by the splice alone, never by a game save", "InLandedSave", "Carried"),
+                    new FieldSpec(typeof(ReFlyHoldEntry))
+                        .NotPersisted("read only while new entries are merged with the chain holds", "LaterDamage"),
                 },
             },
             new StoreCase

@@ -19,6 +19,10 @@ namespace Parsek
         OwnedElsewhere,
         // The scene has not run long enough for stock's deletion check to have had its chance.
         SceneNotSettled,
+        // Another ship took the vessel along before the predicted crash (a dock, a claw grab or a
+        // boarding, Recording.MergedAwayUT), in a flight no committed tree records: stock dropped
+        // its vessel with its launch guid, and it flies on in that ship. No crash is confirmed.
+        MergedIntoAnotherShip,
         // The clock is not yet past the predicted crash (plus the margin).
         NotDueYet,
         // Gone, and the player recovered or terminated it (a ledger row says so, Q13b): the
@@ -47,6 +51,8 @@ namespace Parsek
         public double PredictedCrashUT;
         // A recovery or termination ledger row is tagged to the recording (Q13b).
         public bool RemovedByPlayer;
+        // The vessel was merged into another ship (Recording.MergedAwayUT).
+        public bool MergedAway;
     }
 
     /// <summary>
@@ -163,6 +169,8 @@ namespace Parsek
                 return PredictedCrashReconcileOutcome.OwnedElsewhere;
             if (!sceneSettled)
                 return PredictedCrashReconcileOutcome.SceneNotSettled;
+            if (candidate.MergedAway && !live.Found)
+                return PredictedCrashReconcileOutcome.MergedIntoAnotherShip;
             if (!IsFinite(candidate.PredictedCrashUT) || !IsFinite(nowUT)
                 || nowUT <= candidate.PredictedCrashUT + CrashMarginSeconds)
                 return PredictedCrashReconcileOutcome.NotDueYet;
@@ -211,8 +219,7 @@ namespace Parsek
             var facts = new PredictedCrashCandidateFacts { PredictedCrashUT = double.NaN };
             if (rec == null)
                 return facts;
-            facts.IsPredictedCrash = rec.TerminalStateValue == TerminalState.Destroyed && rec.TerminalPredicted
-                && !PredictedEndingTakeover.IsSurvivingBreakupRemnant(rec);
+            facts.IsPredictedCrash = PredictedTouchdownStockFate.IsPredictedCrash(rec);
             if (!facts.IsPredictedCrash)
                 return facts;
             facts.HasLaunchGuid = VesselLaunchIdentity.NormalizeGuid(rec.RecordedVesselGuid) != null
@@ -221,13 +228,14 @@ namespace Parsek
             facts.OwnedElsewhere = isOwnedElsewhere != null && isOwnedElsewhere(rec);
             facts.PredictedCrashUT = rec.EndUT;
             facts.RemovedByPlayer = isRemovedByPlayer != null && isRemovedByPlayer(rec);
+            facts.MergedAway = PredictedTouchdownStockFate.IsMergedAwayCrash(rec);
             return facts;
         }
 
         /// <summary>
         /// Pure over its inputs: one reconcile pass over <paramref name="recordings"/> (the
         /// effective committed set). <paramref name="liveLookup"/> answers the live facts for a
-        /// recording's launch guid and is called only for a candidate that is due.
+        /// recording's launch guid and is called only for a candidate that is due or merged away.
         /// <paramref name="firstObserved"/> holds, per recording id, the real time a pass first
         /// saw the contradiction; this pass adds new sightings and drops recordings no longer
         /// contradicted. Every recording id in <paramref name="skipIds"/> (one that failed to
@@ -268,8 +276,9 @@ namespace Parsek
                     }
                     result.Candidates++;
 
-                    bool due = sceneSettled && IsFinite(candidate.PredictedCrashUT) && IsFinite(nowUT)
-                        && nowUT > candidate.PredictedCrashUT + CrashMarginSeconds;
+                    bool due = sceneSettled && (candidate.MergedAway
+                        || (IsFinite(candidate.PredictedCrashUT) && IsFinite(nowUT)
+                            && nowUT > candidate.PredictedCrashUT + CrashMarginSeconds));
                     PredictedCrashLiveFacts live = due && candidate.HasLaunchGuid && !candidate.OwnedElsewhere
                         && liveLookup != null
                         ? liveLookup(rec)
@@ -527,7 +536,7 @@ namespace Parsek
                 "Pass: scene={0} nowUT={1} candidates={2} contradicted={3} applied={4} failed={5} " +
                 "awaitingConfirmation={6} stockMayStillRemove={7} stockStillSimulating={8} " +
                 "vesselGone={9} vesselIsActive={10} notDueYet={11} ownedElsewhere={12} noLaunchGuid={13} " +
-                "nextDueUT={14} recheck={15} removedByPlayer={16} linkedOldTips={17}",
+                "nextDueUT={14} recheck={15} removedByPlayer={16} linkedOldTips={17} mergedIntoAnotherShip={18}",
                 scene ?? "(none)",
                 FormatUT(nowUT),
                 pass.Candidates,
@@ -545,7 +554,8 @@ namespace Parsek
                 FormatUT(pass.NextDueUT),
                 pass.NeedsRecheck ? "true" : "false",
                 pass.Count(PredictedCrashReconcileOutcome.RemovedByPlayer),
-                pass.LinkedOldTips);
+                pass.LinkedOldTips,
+                pass.Count(PredictedCrashReconcileOutcome.MergedIntoAnotherShip));
         }
 
         private static bool IsFinite(double v)

@@ -55,5 +55,27 @@ namespace Parsek
                 (before.GetPositionAtUT(ut + quarterTurn) - after.GetPositionAtUT(ut + quarterTurn)).magnitude);
             return missMeters > ToleranceMeters && !double.IsInfinity(missMeters);
         }
+
+        /// <summary>
+        /// Pure: true when a ship on <paramref name="orbit"/> is at <paramref name="ut"/> more than
+        /// <see cref="ToleranceMeters"/> above or below <paramref name="ground"/>, or at another
+        /// body. A ship that stands there has an orbit too, the one its place turning with the
+        /// ground gives, and at that instant it is at the ground's height.
+        /// </summary>
+        internal static bool IsOffTheGround(
+            OrbitSegment orbit, double gravParameter, double bodyRadius, SurfacePosition ground, double ut,
+            out double heightMeters)
+        {
+            heightMeters = double.NaN;
+            if (!BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                    orbit, gravParameter, out BallisticExtrapolator.TwoBodyOrbit path))
+                return false;
+            double height = path.GetPositionAtUT(ut).magnitude - bodyRadius;
+            if (double.IsNaN(height) || double.IsInfinity(height))
+                return false;
+            heightMeters = height;
+            return !string.Equals(orbit.bodyName, ground.body, StringComparison.Ordinal)
+                || Math.Abs(height - ground.altitude) > ToleranceMeters;
+        }
     }
 }

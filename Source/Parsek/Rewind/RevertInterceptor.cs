@@ -327,6 +327,10 @@ namespace Parsek
             VesselNameStore.UndoCurrentFlightEpoch("refly-retry sess=" + oldSessionId);
             ModProgressHooks.RaiseReFlyAttemptUndone(marker.SessionId, "retry");
 
+            // While the marker still names the session: the game before its Re-Fly is what this
+            // Restart goes back to when it fails.
+            ReFlyReturnSave.TakeBackForRestart(marker.SessionId);
+
             // Clear the active marker so the new StartInvoke precondition
             // (§7.5) sees no active session. The provisional recording stays
             // in the committed list and will be swept as a zombie.
@@ -359,11 +363,14 @@ namespace Parsek
                 return;
             }
 
-            RewindInvoker.StartInvoke(rp, slot, keepReturnSave: false);
-            // A started invocation stays pending until its loaded scene consumes it; one that was
-            // refused or failed leaves the player in this flight.
-            if (!RewindInvokeContext.Pending)
+            RewindInvoker.StartInvoke(rp, slot, saveRunningGame: false);
+            // A started invocation stays pending until its loaded scene consumes it. One that was
+            // refused or failed has already ended the session this flight belongs to, so the game
+            // goes back to the one before the Re-Fly; without that file the player stays here.
+            if (!RewindInvokeContext.Pending
+                && !(ReFlyReturnSave.AskForReturn() && RewindInvoker.ReturnToGameBeforeReFly()))
             {
+                ReFlyReturnSave.Drop("the Restart did not start");
                 ParsekScenario.KeepSessionTreeReplaying(marker, null, duringLoad: false, sessionEnd: "retry-did-not-start");
                 CloseLeftoverPauseMenu("Retry did not start", oldSessionId);
             }
@@ -1137,7 +1144,10 @@ namespace Parsek
         /// pickup holds are added to the session's <see cref="RewindVesselHold.NodeName"/> (by
         /// pid, the session's own hold winning): a pod released in the session after that file
         /// was written is still owed in its world, and nothing else would tell the load
-        /// (<see cref="RewindVesselHold.AddLandedRescueHolds"/>). A plain rewind's
+        /// (<see cref="RewindVesselHold.AddLandedRescueHolds"/>). So are its holds of the other
+        /// ships a saved flight uses later, the landed file's copy winning
+        /// (<see cref="RewindVesselHold.AddLandedShipHolds"/>): its world was written while they were
+        /// held, so it lacks them. A plain rewind's
         /// <c>RewindLauncher.WriteRewindGameAsPersistent</c> splices through here too. The
         /// <see cref="SavedAtUTStamp.Key"/> stamp stays the landed file's own when it has one: it
         /// names the clock of that file's world, and the session's later stamp would hide a gap.
@@ -1162,6 +1172,7 @@ namespace Parsek
             int landedRescueDeferralCount = CountRescueDeferralValues(landedRescueDeferrals);
             int sessionRescueDeferralCount = CountRescueDeferralValues(live.GetNode(RescueAcceptDeferrals.NodeName));
             List<RewindVesselHold.Hold> landedRescueHolds = RewindVesselHold.ReadRescueHolds(target);
+            List<RewindVesselHold.Hold> landedShipHolds = RewindVesselHold.ReadShipHolds(target);
             string landedSavedAtUT = target.GetValue(SavedAtUTStamp.Key);
             ConfigNode landedAlarmShips = target.GetNode(AlarmShipLinks.NodeName)?.CreateCopy();
             ConfigNode landedDamagedShips = target.GetNode(DamagedShips.NodeName)?.CreateCopy();
@@ -1193,6 +1204,14 @@ namespace Parsek
                 ParsekLog.Info(RewindSaveTag, rescueLine);
             else
                 ParsekLog.Verbose(RewindSaveTag, rescueLine);
+            if (landedShipHolds.Count > 0)
+            {
+                int written = RewindVesselHold.AddLandedShipHolds(target, landedShipHolds);
+                ParsekLog.Info(RewindSaveTag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "persistent.sfs splice kept the landed save's own holds of ships a saved flight uses later: " +
+                    "landed={0} written={1} (its world lacks them; the load checks each against the saved flights)",
+                    landedShipHolds.Count, written));
+            }
             if (landedRescueHolds.Count > 0)
             {
                 int addedRescueHolds = RewindVesselHold.AddLandedRescueHolds(target, landedRescueHolds);

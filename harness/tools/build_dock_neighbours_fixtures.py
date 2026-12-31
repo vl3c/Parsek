@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the five committed `dkn-*` fixtures BY CONSTRUCTION (the DKN lanes' hosts).
+"""Build the six committed `dkn-*` fixtures BY CONSTRUCTION (the DKN lanes' hosts).
 
 WHY THESE FIXTURES EXIST. The 2026-12-22 project review found three docking bugs no
 committed lane can reach: a claw grab of a ship that outranks the claw's own (the Klaw
@@ -22,6 +22,10 @@ WHAT EACH FIXTURE CARRIES:
                           ellipse 125 s above the 70 km atmosphere edge. DKN-3
   dkn-drift-dock-depot    `DKN Depot` (type Ship, 2710525000), a battery and a port with no
                           command part, and the same tug, ACTIVE, drifting onto it. DKN-5
+  dkn-drift-dock-tug-keeps  the depot of type Probe, so that the heavier tug absorbs it
+                          (stock's Vessel.GetDominantVessel: equal types go by mass) and an
+                          undock makes the DEPOT the new vessel; the tug active, and the
+                          watcher as in the first drift host. DKN-14
   dkn-dead-base-lko       `DKN Lander` (active, type Lander, 2710526000) alone on the station's
                           orbit: the depot and the tug above it built as ONE ship, joined by a
                           PreAttached port pair, the root on the half with no command. DKN-11
@@ -86,7 +90,8 @@ DRIFT_LKO = "dkn-drift-dock-lko"
 DRIFT_DESCENT = "dkn-drift-dock-descent"
 DRIFT_DEPOT = "dkn-drift-dock-depot"
 DEAD_BASE = "dkn-dead-base-lko"
-FIXTURES = (CLAW, DRIFT_LKO, DRIFT_DESCENT, DRIFT_DEPOT, DEAD_BASE)
+TUG_KEEPS = "dkn-drift-dock-tug-keeps"
+FIXTURES = (CLAW, DRIFT_LKO, DRIFT_DESCENT, DRIFT_DEPOT, DEAD_BASE, TUG_KEEPS)
 
 D_TANK = ("bdock-recorded", "Rockomax16.BW")
 
@@ -296,9 +301,10 @@ def build_vessels(name: str, labx: List[str], used: set) -> Tuple[List[List[str]
         lander = akf.build_ship(labx, LANDER, "Lander", SLOTS[LANDER], lander_parts(), 0.0,
                                 used)
         return [place(lander, read_orbit(lander), "ORBITING")], LANDER
-    depot = name == DRIFT_DEPOT
+    depot = name in (DRIFT_DEPOT, TUG_KEEPS)
     lower, parts = (DEPOT, depot_parts()) if depot else (STATION, station_parts())
-    station = akf.build_ship(labx, lower, "Ship", SLOTS[lower], parts, 0.0, used)
+    lower_type = "Probe" if name == TUG_KEEPS else "Ship"
+    station = akf.build_ship(labx, lower, lower_type, SLOTS[lower], parts, 0.0, used)
     tug = akf.build_ship(labx, TUG, "Probe", SLOTS[TUG], tug_parts(), 0.0, used)
     descent = name == DRIFT_DESCENT
     el = read_orbit(station)
@@ -307,11 +313,11 @@ def build_vessels(name: str, labx: List[str], used: set) -> Tuple[List[List[str]
     sit = "SUB_ORBITAL" if descent else "ORBITING"
     vessels = [place(station, el, sit),
                place(tug, shifted_up(el, DRIFT_START_M, -DRIFT_SPEED), sit)]
-    if descent or depot:
+    if descent or name == DRIFT_DEPOT:
         return vessels, TUG
     vessels.append(akf.build_ship(labx, WATCHER, "Probe", SLOTS[WATCHER], akf.watcher_parts(),
                                   -WATCHER_BEHIND_M, used))
-    return vessels, WATCHER
+    return vessels, TUG if name == TUG_KEEPS else WATCHER
 
 
 def vessel_name(vessel: Sequence[str]) -> str:

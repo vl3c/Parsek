@@ -73,6 +73,7 @@ namespace Parsek
 
         internal const string ChainMapStandInBeforeVesselBorn = "before-vessel-born";
         internal const string ChainMapStandInOwnRecordingShown = "own-recording-shown";
+        internal const string ChainShipShownByItsHold = "(held-ship)";
 
         /// <summary>
         /// Real seconds nothing must show the vessel before a held stand-in comes back, so a
@@ -131,6 +132,68 @@ namespace Parsek
                 string.Format(CultureInfo.InvariantCulture,
                     "Ghost chains evaluated: {0} chain(s), {1} vessel(s) ghosted, {2} kept live (Re-Fly vessel or another launch)",
                     chains.Count, ghostedCount, exemptCount));
+        }
+
+        private Dictionary<uint, GhostChain> chainsAheadBeforeEvaluation;
+        private bool chainsAheadBeforeEvaluationBuilt;
+        private int chainsAheadBeforeEvaluationStateVersion;
+
+        /// <summary>
+        /// The chains an end-of-recording decision reads. The playback pass runs from the scene's first frame,
+        /// OnFlightReady (and with it <see cref="EvaluateAndApplyGhostChains"/>) comes some frames later: until then
+        /// the chains are walked here for the decision alone, nothing is ghosted. Without it a save loaded between
+        /// the end of a ship's flight and the docking that takes it spawned the real ship for good, beside the ghost
+        /// that waits (todo WAITING-SHIP-REAL-AFTER-A-LOAD).
+        /// </summary>
+        internal Dictionary<uint, GhostChain> ChainsForEndDecisions(double currentUT)
+        {
+            if (host.activeGhostChains != null || host.ghostChainEvaluationCount > 0)
+                return host.activeGhostChains;
+            int stateVersion = RecordingStore.StateVersion;
+            if (chainsAheadBeforeEvaluationBuilt && chainsAheadBeforeEvaluationStateVersion == stateVersion)
+                return chainsAheadBeforeEvaluation;
+            chainsAheadBeforeEvaluationBuilt = true;
+            chainsAheadBeforeEvaluationStateVersion = stateVersion;
+            chainsAheadBeforeEvaluation = WalkChainsAhead(currentUT);
+            return chainsAheadBeforeEvaluation;
+        }
+
+        // Its own method: the lambda's capture must cost the per-frame read above nothing.
+        private static Dictionary<uint, GhostChain> WalkChainsAhead(double currentUT)
+        {
+            var trees = RecordingStore.CommittedTrees;
+            Dictionary<uint, GhostChain> ahead = trees == null || trees.Count == 0
+                ? null
+                : SelectChainsAhead(GhostChainWalker.ComputeAllGhostChains(trees, currentUT), currentUT, IsResolvedByLiveTipVessel);
+            ParsekLog.Verbose("Ghoster", string.Format(CultureInfo.InvariantCulture,
+                "Ghost chains read before flight ready: {0} ahead of ut={1:F1} (end decisions only, nothing ghosted)",
+                ahead != null ? ahead.Count : 0, currentUT));
+            return ahead;
+
+            bool IsResolvedByLiveTipVessel(uint pid, GhostChain chain) => ResolveChainResolvedByLiveTipVessel(
+                pid, chain,
+                string.IsNullOrEmpty(chain.TipRecordingId) ? null : ParsekFlightPlaybackHost.FindTipRecordingById(chain.TipRecordingId),
+                currentUT, VesselGhoster.ClaimedVesselInScene, LiveVesselGuidOrNull,
+                SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid) != null;
+        }
+
+        /// <summary>Pure: the chains <see cref="FilterAndGhostChains"/> keeps active, null when none is.</summary>
+        internal static Dictionary<uint, GhostChain> SelectChainsAhead(
+            Dictionary<uint, GhostChain> chains, double currentUT, Func<uint, GhostChain, bool> resolved)
+        {
+            Dictionary<uint, GhostChain> ahead = null;
+            if (chains == null)
+                return null;
+            foreach (var kvp in chains)
+            {
+                if (!GhostChainWalker.ShouldGhostChainAtUT(kvp.Value, currentUT) || kvp.Value.IsTerminated
+                    || resolved(kvp.Key, kvp.Value))
+                    continue;
+                if (ahead == null)
+                    ahead = new Dictionary<uint, GhostChain>();
+                ahead[kvp.Key] = kvp.Value;
+            }
+            return ahead;
         }
 
         /// <summary>
@@ -297,6 +360,7 @@ namespace Parsek
                     else if (host.vesselGhoster.GhostVessel(claimPid, reFlyVesselPid))
                     {
                         ghostedCount++;
+                        KeepHoldOfChainShip(chain, claimPid, currentUT);
                         // A Re-Fly can keep the tip stamped as this very vessel; it is gone now.
                         string claimContext = "chain=" + pid.ToString(CultureInfo.InvariantCulture);
                         VesselGhoster.ReleaseTipSpawnClaimOnGhostedVessel(
@@ -314,6 +378,27 @@ namespace Parsek
                 }
             }
             return ghostedCount;
+        }
+
+        // The chain feed takes a ship out of the world for good, and the chain only draws it in a flight
+        // that saw it there: the next scene of the save would have no trace of it (after a stock revert,
+        // whose own holds leave the chains' ships to this feed; todo REVERT-LOSES-CHAIN-SHIPS-AFTER-THE-FLIGHT).
+        private void KeepHoldOfChainShip(GhostChain chain, uint pid, double currentUT)
+        {
+            ChainClaimedVessel claim = chain.HeldBackVessels().Find(c => c.Pid == pid);
+            VesselGhoster.GhostedVesselInfo info = host.vesselGhoster.GetGhostedInfo(pid);
+            if (claim.Pid == 0u || info == null)
+                return;
+            RewindVesselHold.KeepShipTakenFromTheWorld(
+                new ReFlyHoldEntry
+                {
+                    Pid = pid,
+                    LaunchGuid = claim.LaunchGuid ?? VesselLaunchIdentity.TryReadVesselGuid(info.snapshot),
+                    RecordingId = chain.TipRecordingId,
+                    FirstClaimUT = claim.FirstClaimUT,
+                    Evidence = RewindVesselHold.EvidenceChain,
+                },
+                info.vesselName, info.snapshot, currentUT, "flight-chain-feed");
         }
 
         internal const string ChainResolvedLiveTipVessel = "live-tip-vessel-past-recorded-end";
@@ -510,6 +595,13 @@ namespace Parsek
             uint chainPid, GhostChain chain, Recording tipRecording, double currentUT, string existsEvidence)
         {
             string reason = ResolveChainMapStandInDeferReason(chain, currentUT, existsEvidence != null);
+            if (reason == null && host.PlaybackHost.ShowsHeldShipOfChainOnMap(chain, currentUT))
+            {
+                // The chains were walked again in mid-flight while the hold shows the ship.
+                deferredChainMapStandIns[chainPid] = ChainMapStandInOwnRecordingShown;
+                LogChainMapStandInHeld(chainPid, chain, tipRecording, ChainShipShownByItsHold, true, currentUT);
+                return;
+            }
             if (reason == null)
             {
                 if (existsEvidence != null && existsEvidence != ClaimedVesselExistsInScene
@@ -619,7 +711,8 @@ namespace Parsek
         /// <summary>
         /// <see cref="ResolveChainOwnRecordingShown"/>, and between two flights the ghost that stands or coasts on
         /// where the first one left the ship: its marker is the ship, and the stand-in on the tip's final orbit
-        /// would show it twice.
+        /// would show it twice. Before its first use a held ship has the map vessel of its hold, which is where
+        /// the ship is; the tip's final orbit is not.
         /// </summary>
         internal string ResolveChainShipShown(
             GhostChain chain, Recording tip, IReadOnlyList<Recording> recordings, double currentUT,
@@ -628,7 +721,9 @@ namespace Parsek
             return ResolveChainOwnRecordingShown(chain, tip, recordings, currentUT, mapVesselRecordingIds, out byMapVessel)
                 ?? (chain != null && host.policy != null
                     && host.policy.DrawsShipPastItsEnd(chain.OriginalVesselPid, chain.LaunchGuid, currentUT, onMap: true)
-                    ? "(kept-past-its-end)" : null);
+                    ? "(kept-past-its-end)" : null)
+                ?? (chain != null && host.PlaybackHost.ShowsHeldShipOfChainOnMap(chain, currentUT)
+                    ? ChainShipShownByItsHold : null);
         }
 
         /// <summary>

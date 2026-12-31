@@ -463,7 +463,7 @@ Red before the fix, in xUnit: the played-on, new-game, odd-date, brace, second-K
 - Tests: `TimelineRecordingJumpTests.Custom_DraggingOnlyTo_KeepsTheRowsBeforeTheFirstFlight`, `Custom_DraggingOnlyFrom_KeepsTheRowsAfterNow`, `Custom_ACareerWithNoFlight_HasARangeToSlideOver`. No flight owed.
 
 - Built: a preset keeps its real range and only the Custom sliders are held inside the recorded span. `Timeline/TimelineRecordingJump.cs` resolves a flight to its start row (same recording, chain, launch, then tree); the jump opens Overview or Details, the Recordings filter and the range only when they hide that row, and scrolls to the row's measured place.
-- Left: the Custom sliders still start at the first recording (they end at now), so choosing This Year, then Custom, then dragging To drops Space Center rows from before the first flight. A last flight that ended before the range began shows an empty list, which is right.
+- What it left at the Custom sliders is closed: they take in every row (2026-12-22, see the top of this entry). A last flight that ended before the range began shows an empty list, which is right.
 - Tests: `TimelineRecordingJumpTests`, `TimelineCareerFiltersTests`. Owed, a look: click a Flights row of a mission with several legs (`Cross-link: scrolled to row`).
 
 ---
@@ -12394,7 +12394,7 @@ Not a replay defect or left: `bluedog_LRV_HingePlate_Aft` stands at its saved `t
 
 Left as they are: a landing leg's strut pair that looks at each other (`vela.landing.leg.srf.2`, `ye85.landing.leg.srf.1`) rolls to another angle on every real run; colliders without a mesh count as a difference in the sweep (11 cases).
 
-Still open: a flap already open on a ship that splits off and is flown at once gets no angle event, so its replay keeps the side its config names.
+A flap already open on a ship that splits off and is flown at once got no angle event; fixed 2026-12-24 (SPLIT-OFF-OPEN-FLAP-WRONG-SIDE, v14).
 
 Not a replay defect: OPT's `opt_vtol_hc1` shows the plume of its unlit second engine mode on the real part.
 

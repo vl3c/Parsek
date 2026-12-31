@@ -555,6 +555,7 @@ namespace Parsek
                 NoEffect(GameActionType.VesselRecovered, "owner recording + recovered vessel"),
                 NoEffect(GameActionType.VesselTerminated, "owner recording + terminated vessel"),
                 NoEffect(GameActionType.VesselDestroyed, "lost ship's recording + flight that destroyed it"),
+                NoEffect(GameActionType.VesselDamaged, "damaged ship's recording + flight that hit it + first lost part"),
 
                 // ---- Facilities ----
                 Enforced(GameActionType.FacilityUpgrade, null, "facility + exact level",

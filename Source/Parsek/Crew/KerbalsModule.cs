@@ -195,10 +195,13 @@ namespace Parsek
             public string OwnerRecordingId;
             public double RecoveryUT;
             public bool IsKscRetirement;
+            /// <summary>KSC retirement only: the retired recording's end has him aboard, not just a row of his.</summary>
+            public bool AboardRetiredShip;
             public bool IsTermination;
             public bool IsTakenOut;
             /// <summary>The <see cref="GameActionType.VesselTerminated"/> or stamped
-            /// <see cref="GameActionType.VesselDestroyed"/> row behind a termination, with who was
+            /// <see cref="GameActionType.VesselDestroyed"/> or <see cref="GameActionType.VesselDamaged"/>
+            /// row behind a termination, with who was
             /// aboard and the respawn policy; null on every other closure.</summary>
             public GameAction TerminatedRow;
             /// <summary>Ends the hold of <see cref="OwnerRecordingId"/> alone, never another recording's.</summary>

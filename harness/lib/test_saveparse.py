@@ -1162,7 +1162,7 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         "station-pair-rcs-lko": True,
         # station-trio-rcs-lko is that one with a third station 8 km behind (the STY-1 host).
         "station-trio-rcs-lko": True,
-        # The five dkn-* hosts are lab-lko-sandbox with every vessel replaced
+        # The six dkn-* hosts are lab-lko-sandbox with every vessel replaced
         # (harness/tools/build_dock_neighbours_fixtures.py, the DKN lanes' hosts), so they
         # carry the base's node.
         "dkn-claw-lko": True,
@@ -1170,6 +1170,7 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         "dkn-drift-dock-descent": True,
         "dkn-drift-dock-depot": True,
         "dkn-dead-base-lko": True,
+        "dkn-drift-dock-tug-keeps": True,
         # collision-pair-lko is the same base with one ship that splits into two
         # (harness/tools/build_collision_pair_lko.py, the COL-1 host); it carries the node.
         "collision-pair-lko": True,
@@ -2502,6 +2503,22 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "minAuthoritativeSidecars": 6,
             "recordingIds": ["019042c3b8f347fd8c030a274e3372f3",
                              "c0438749-c126-40aa-be93-f0c49b842508"],
+            "routes": NO_ROUTES_FACET,
+            "schemaGeneration": 4,
+        },
+        # --- A STATION THAT WAITS FOR ITS DOCKING AFTER A REWIND -----------
+        # PROVENANCE: dkn-dock-rewound <- WSH-5-station-drawn-until-the-depot-docks, run
+        # 2026-12-30_2325, its save after the rewind, the station's recording edited (test_dkn_dock_rewound).
+        "dkn-dock-rewound": {
+            "trees": 2, "committedTrees": 2, "recordings": 3,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 2, "Docked": 1},
+            "branchPoints": {"Dock": 1},
+            "minAuthoritativeSidecars": 8,
+            "recordingIds": ["b8f3ad341e6b4215883cdc4fdaa356ae",
+                             "bf47eb6bccaf4b4487c39a0c5c330c3b",
+                             "e3fd53782ce249c7ae2239ffd3425780"],
             "routes": NO_ROUTES_FACET,
             "schemaGeneration": 4,
         },

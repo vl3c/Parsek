@@ -1505,7 +1505,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     (op=restore). OK `op= pid= vessel= body= ut= sma= inc= ecc= pe= ap= posDelta=
     #     settleUT=`; world-mutating. ADDITIVE op (lock plan step 3, lane LSD-7):
     #     op=phase dDeg=<deg> keeps the orbit and moves the vessel along it (mean anomaly at
-    #     now + dDeg; restore undoes it too).
+    #     now + dDeg; restore undoes it too). ADDITIVE op (lane PRB-2): op=lift alt=<m> puts a
+    #     non-active vessel that STANDS on the ground onto a circular orbit that high.
     "SetVesselOrbit",
     # ADDITIVE (76 -> 77 implemented, reserved unchanged at 4), lanes TSD-1 / TSD-2:
     #   TrackingStationTerminate pid=<pid>, issued IN the Tracking Station, TWO-PHASE, 60 s:
@@ -4890,7 +4891,8 @@ TSROUTE_POST_ACT_REASONS: Tuple[str, ...] = (
 # ReFlyRevert: mirrored from TestCommands/TestCommandReFlyRevert.cs (ReFlyRevertSourceSyncTests
 # keeps them byte-equal). Two REQUIRED closed-value args, checked by
 # validate_refly_revert_step (not VERB_SCOPED_CLOSED_ARGS: `choice` is AnswerMergeDialog's
-# arg name too, and that table admits one owner verb per key). The menu / dialog refusals
+# arg name too, and that table admits one owner verb per key), and the OPTIONAL
+# INVOKEREWIND_FAULT_KEY with choice=retry (lane RF-48). The menu / dialog refusals
 # are decided by the completion poll and arrive as late REJECTEDs (no dialog button was
 # pressed; the seam closes the stock menus first).
 REFLYREVERT_VERB = "ReFlyRevert"
@@ -4927,6 +4929,15 @@ def validate_refly_revert_step(index: int, step_args: Dict) -> List[str]:
                 "driver.steps[%d].args.%s: %r must be one of %s (case-sensitive); the seam "
                 "answers REJECTED reflyrevert-%s-arg-invalid"
                 % (index, key, raw, " or ".join(repr(v) for v in values), key))
+    fault = step_args.get(INVOKEREWIND_FAULT_KEY)
+    if fault is not None and (fault not in INVOKEREWIND_FAULT_VALUES
+                              or step_args.get(REFLYREVERT_CHOICE_KEY) != "retry"):
+        errors.append(
+            "driver.steps[%d].args.%s: %r must be one of %s and goes with choice='retry' only; "
+            "the seam answers REJECTED %s"
+            % (index, INVOKEREWIND_FAULT_KEY, fault,
+               " or ".join(repr(v) for v in INVOKEREWIND_FAULT_VALUES),
+               INVOKEREWIND_FAULT_INVALID_REASON))
     return errors
 
 
@@ -5675,7 +5686,8 @@ EVAMOVE_DIR_KEY = "dir"
 EVAMOVE_SECONDS_KEY = "seconds"
 EVAMOVE_STOW_KEY = "stow"
 EVAMOVE_LAMP_KEY = "lamp"
-EVAMOVE_ARG_KEYS: Tuple[str, ...] = ("mode", "dir", "seconds", "stow", "lamp")
+EVAMOVE_HELMET_KEY = "helmet"
+EVAMOVE_ARG_KEYS: Tuple[str, ...] = ("mode", "dir", "seconds", "stow", "lamp", "helmet")
 EVAMOVE_LAMPS: Tuple[str, ...] = ("on", "off")
 EVAMOVE_MODES: Tuple[str, ...] = ("jetpack", "walk")
 EVAMOVE_DIRS: Tuple[str, ...] = ("forward", "back", "left", "right", "up", "down")
@@ -5684,11 +5696,11 @@ EVAMOVE_MIN_SECONDS = 0.1
 EVAMOVE_MAX_SECONDS = 30.0
 EVAMOVE_ARG_REASONS: Tuple[str, ...] = (
     "evamove-mode-invalid", "evamove-dir-invalid", "evamove-seconds-invalid",
-    "evamove-stow-invalid", "evamove-lamp-invalid",
+    "evamove-stow-invalid", "evamove-lamp-invalid", "evamove-helmet-invalid",
 )
 EVAMOVE_REASONS: Tuple[str, ...] = (
     "evamove-not-eva", "evamove-no-jetpack", "evamove-no-fuel", "evamove-ragdoll",
-    "evamove-not-on-ground", "evamove-pack-refused",
+    "evamove-not-on-ground", "evamove-pack-refused", "evamove-helmet-refused",
 )
 EVAMOVE_ERROR_REASONS: Tuple[str, ...] = (
     "evamove-threw", "evamove-kerbal-lost", "evamove-ragdolled", "evamove-no-effect",
@@ -5931,7 +5943,7 @@ def validate_pick_up_flag_step(index: int, step_args: Dict) -> List[str]:
 def validate_eva_move_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``EvaMove`` step, the C# TryParseArgs rules: mode and
     dir from their closed sets (up / down jetpack only), seconds a number in [0.1, 30],
-    stow true / false and jetpack only, lamp on / off, no other key."""
+    stow true / false and jetpack only, lamp and helmet on / off, no other key."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     mode = step_args.get(EVAMOVE_MODE_KEY)
@@ -5968,6 +5980,10 @@ def validate_eva_move_step(index: int, step_args: Dict) -> List[str]:
     if lamp not in EVAMOVE_LAMPS:
         errors.append("%s.%s: %r is not on/off (the seam would refuse "
                       "evamove-lamp-invalid)" % (where, EVAMOVE_LAMP_KEY, lamp))
+    helmet = step_args.get(EVAMOVE_HELMET_KEY, "on")
+    if helmet not in EVAMOVE_LAMPS:
+        errors.append("%s.%s: %r is not on/off (the seam would refuse "
+                      "evamove-helmet-invalid)" % (where, EVAMOVE_HELMET_KEY, helmet))
     extra = sorted(str(k) for k in step_args if k not in EVAMOVE_ARG_KEYS)
     if extra:
         errors.append("%s: %s reads only %s, so %s would be silently ignored"
@@ -7118,25 +7134,29 @@ def _menus_key_name_shape_ok(raw: str) -> bool:
 
 
 # SetVesselOrbit: mirrored from TestCommands/TestCommandSetVesselOrbit.cs
-# (SetVesselOrbitSourceSyncTests). `pid=` and `op=shift|restore|phase` REQUIRED; op=shift reads
+# (SetVesselOrbitSourceSyncTests). `pid=` and `op=shift|restore|phase|lift` REQUIRED; op=shift reads
 # `dSma=` (metres) and `dInc=` (degrees), at least one non-zero, within the bounds below; op=phase
-# reads `dDeg=` (degrees of mean anomaly, non-zero, within +-180).
+# reads `dDeg=` (degrees of mean anomaly, non-zero, within +-180); op=lift reads `alt=` (metres above
+# the surface, above 0, at most 10,000 km) and takes a vessel that stands on the ground.
 SETVESSELORBIT_VERB = "SetVesselOrbit"
 SETVESSELORBIT_PID_KEY = "pid"
 SETVESSELORBIT_OP_KEY = "op"
 SETVESSELORBIT_DSMA_KEY = "dSma"
 SETVESSELORBIT_DINC_KEY = "dInc"
 SETVESSELORBIT_DDEG_KEY = "dDeg"
-SETVESSELORBIT_OPS: Tuple[str, ...] = ("shift", "restore", "phase")
-SETVESSELORBIT_ARG_KEYS: Tuple[str, ...] = ("pid", "op", "dSma", "dInc", "dDeg")
+SETVESSELORBIT_ALT_KEY = "alt"
+SETVESSELORBIT_OPS: Tuple[str, ...] = ("shift", "restore", "phase", "lift")
+SETVESSELORBIT_ARG_KEYS: Tuple[str, ...] = ("pid", "op", "dSma", "dInc", "dDeg", "alt")
 SETVESSELORBIT_ARG_KEYS_BY_OP: Dict[str, Tuple[str, ...]] = {
     "shift": ("pid", "op", "dSma", "dInc"),
     "restore": ("pid", "op"),
     "phase": ("pid", "op", "dDeg"),
+    "lift": ("pid", "op", "alt"),
 }
 SETVESSELORBIT_MAX_ABS_DSMA = 1000000.0
 SETVESSELORBIT_MAX_ABS_DINC = 90.0
 SETVESSELORBIT_MAX_ABS_DDEG = 180.0
+SETVESSELORBIT_MAX_LIFT_ALT = 10000000.0
 SETVESSELORBIT_REASONS: Tuple[str, ...] = (
     "setvesselorbit-pid-arg-missing", "setvesselorbit-pid-arg-invalid",
     "setvesselorbit-op-arg-missing", "setvesselorbit-op-arg-invalid",
@@ -7147,7 +7167,8 @@ SETVESSELORBIT_REASONS: Tuple[str, ...] = (
     "setvesselorbit-apoapsis-past-soi", "setvesselorbit-inclination-out-of-range",
     "setvesselorbit-no-saved-orbit", "setvesselorbit-restore-body-changed",
     "setvesselorbit-pack-failed", "setvesselorbit-ddeg-arg-invalid",
-    "setvesselorbit-phase-arg-missing",
+    "setvesselorbit-phase-arg-missing", "setvesselorbit-alt-arg-missing",
+    "setvesselorbit-alt-arg-invalid", "setvesselorbit-vessel-not-landed",
 )
 
 
@@ -7166,9 +7187,9 @@ def _set_vessel_orbit_delta(raw, max_abs: float) -> Optional[float]:
 
 def validate_set_vessel_orbit_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``SetVesselOrbit`` step: ``pid=`` a positive uint (or a
-    ``${label.key}`` handle) and ``op=shift|restore|phase`` REQUIRED; op=shift needs ``dSma=`` and
-    / or ``dInc=`` in range with one non-zero, op=phase a non-zero ``dDeg=`` in range (a ``${...}``
-    handle is not checked); no key the op does not read."""
+    ``${label.key}`` handle) and ``op=shift|restore|phase|lift`` REQUIRED; op=shift needs ``dSma=`` and
+    / or ``dInc=`` in range with one non-zero, op=phase a non-zero ``dDeg=`` in range, op=lift an ``alt=``
+    above 0 in range (a ``${...}`` handle is not checked); no key the op does not read."""
     errors: List[str] = []
     pid = step_args.get(SETVESSELORBIT_PID_KEY)
     if pid is None or str(pid).strip() == "":
@@ -7227,6 +7248,18 @@ def validate_set_vessel_orbit_step(index: int, step_args: Dict) -> List[str]:
                 errors.append("driver.steps[%d].args: %s op=phase needs a non-zero %s; the seam "
                               "answers REJECTED setvesselorbit-phase-arg-missing"
                               % (index, SETVESSELORBIT_VERB, SETVESSELORBIT_DDEG_KEY))
+    if op == "lift":
+        raw_alt = step_args.get(SETVESSELORBIT_ALT_KEY)
+        if raw_alt is None or str(raw_alt) == "":
+            errors.append("driver.steps[%d].args.%s: %s op=lift REQUIRES it; the seam answers "
+                          "REJECTED setvesselorbit-alt-arg-missing"
+                          % (index, SETVESSELORBIT_ALT_KEY, SETVESSELORBIT_VERB))
+        elif "${" not in str(raw_alt):
+            alt = _set_vessel_orbit_delta(raw_alt, SETVESSELORBIT_MAX_LIFT_ALT)
+            if alt is None or alt <= 0.0:
+                errors.append("driver.steps[%d].args.%s: %r is not metres above 0 and at most %g; "
+                              "the seam answers REJECTED setvesselorbit-alt-arg-invalid"
+                              % (index, SETVESSELORBIT_ALT_KEY, raw_alt, SETVESSELORBIT_MAX_LIFT_ALT))
     known = SETVESSELORBIT_ARG_KEYS_BY_OP[op]
     extra = sorted(str(k) for k in step_args if k not in known)
     if extra:
@@ -11448,6 +11481,10 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # NewGame reads its own `mode=` (UiAction owns the table row); its value set
             # is checked by validate_new_game_step.
             if cmd == NEWGAME_VERB and arg_key in NEWGAME_ARG_KEYS:
+                continue
+            # ReFlyRevert takes InvokeRewind's `reflyFault=` with choice=retry;
+            # validate_refly_revert_step checks it.
+            if cmd == REFLYREVERT_VERB and arg_key == INVOKEREWIND_FAULT_KEY:
                 continue
             # MapCamera reads its own `focus=` (a body name) and `copy=` (oldest|newest; UiAction owns the table row
             # for op=pointer's true/false); validate_map_camera_step checks it.
@@ -16667,6 +16704,9 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "setvesselorbit-pack-failed": "driver-gate",
     "setvesselorbit-ddeg-arg-invalid": "driver-arg",
     "setvesselorbit-phase-arg-missing": "driver-arg",
+    "setvesselorbit-alt-arg-missing": "driver-arg",
+    "setvesselorbit-alt-arg-invalid": "driver-arg",
+    "setvesselorbit-vessel-not-landed": "driver-gate",
     # TrackingStationTerminate: a malformed arg is the SPEC's fault; the wrong scene, a ghost,
     # a vessel the world does not hold, an unowned object and a greyed Delete are live states
     # the press would not act in (TrackingStationTerminateSourceSyncTests).
@@ -16717,12 +16757,14 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "evamove-seconds-invalid": "driver-arg",
     "evamove-stow-invalid": "driver-arg",
     "evamove-lamp-invalid": "driver-arg",
+    "evamove-helmet-invalid": "driver-arg",
     "evamove-not-eva": "driver-gate",
     "evamove-no-jetpack": "driver-gate",
     "evamove-no-fuel": "driver-gate",
     "evamove-ragdoll": "driver-gate",
     "evamove-not-on-ground": "driver-gate",
     "evamove-pack-refused": "driver-gate",
+    "evamove-helmet-refused": "driver-gate",
     # The map-geometry pair (MapGeometrySeamVerbSourceSyncTests). MapCamera's arg
     # spellings, ranges and a body the game does not have are the SPEC's fault; a map that
     # is not open (FLIGHT) or a scene with no map is a live state the verb does not drive
@@ -17638,6 +17680,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "setvesselorbit-dsma-arg-invalid", "setvesselorbit-dinc-arg-invalid",
     "setvesselorbit-shift-arg-missing",
     "setvesselorbit-ddeg-arg-invalid", "setvesselorbit-phase-arg-missing",
+    "setvesselorbit-alt-arg-missing", "setvesselorbit-alt-arg-invalid",
     "tsterminate-pid-arg-missing", "tsterminate-pid-arg-invalid",
     "tswarp-rec-arg-missing",
     "difficultysettings-multiplier-arg-invalid", "difficultysettings-switch-arg-invalid",

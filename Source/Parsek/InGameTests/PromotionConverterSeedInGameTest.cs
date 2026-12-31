@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using Parsek.TestCommands;
 
 namespace Parsek.InGameTests
 {
@@ -52,7 +53,10 @@ namespace Parsek.InGameTests
             {
                 PartEvent e = fresh.PartEvents[i];
                 if (e.eventType == PartEventType.ConverterActivated)
+                {
                     seeded.Add(e.partPersistentId);
+                    InGameAssert.IsTrue(e.value > 0f, "the seed of " + e.partName + " does not say which converters run");
+                }
                 else if (e.eventType != PartEventType.EngineIgnited
                     && e.eventType != PartEventType.EngineShutdown)
                     nonConverterSeeds++;
@@ -97,9 +101,59 @@ namespace Parsek.InGameTests
             InGameAssert.AreEqual(0, edgedSeeds,
                 "a recording that already has a converter edge must get no converter seeds");
 
+            int switched = CheckAnotherConverterSwitched(v);
+
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                "PromotionSeedsRunningConverters: vessel='{0}' runningConverterParts={1} freshSeeds={2} edgedSeeds={3}",
-                v.vesselName, runningPids.Count, seeded.Count, edgedSeeds));
+                "PromotionSeedsRunningConverters: vessel='{0}' runningConverterParts={1} freshSeeds={2} edgedSeeds={3} switched={4}",
+                v.vesselName, runningPids.Count, seeded.Count, edgedSeeds, switched));
+        }
+
+        /// <summary>
+        /// On one running part with a converter at rest: the poll writes nothing while nothing changes, one
+        /// ConvertersChanged when the other one goes on, and one when it goes off again. The switch is
+        /// turned within one frame, so nothing is converted by it.
+        /// </summary>
+        private static int CheckAnotherConverterSwitched(Vessel v)
+        {
+            Part part = null;
+            BaseConverter atRest = null;
+            for (int i = 0; i < v.parts.Count && atRest == null; i++)
+            {
+                part = v.parts[i];
+                if (!FlightRecorder.IsAnyConverterActiveOnPart(part)) continue;
+                for (int m = 0; m < part.Modules.Count; m++)
+                    if (part.Modules[m] is BaseConverter c && !c.IsActivated) atRest = c;
+            }
+            InGameAssert.IsNotNull(atRest, "needs a running part with another converter at rest (the rover's ISRU)");
+
+            var sink = new PartParityPollSink();
+            var running = new HashSet<uint>();
+            var known = new Dictionary<uint, int>();
+            double ut = Planetarium.GetUniversalTime();
+            PartStatePoller.PollConverters(v, running, known, ut, sink);
+            sink.Events.Clear();
+            PartStatePoller.PollConverters(v, running, known, ut, sink);
+            InGameAssert.AreEqual(0, sink.Events.Count, "nothing changed, so the poll writes nothing");
+            int before = known[part.persistentId];
+            try
+            {
+                atRest.IsActivated = true;
+                PartStatePoller.PollConverters(v, running, known, ut, sink);
+            }
+            finally
+            {
+                atRest.IsActivated = false;
+            }
+            PartStatePoller.PollConverters(v, running, known, ut, sink);
+            InGameAssert.AreEqual(2, sink.Events.Count, "one event for each switch of the other converter");
+            for (int i = 0; i < 2; i++)
+            {
+                InGameAssert.IsTrue(sink.Events[i].eventType == PartEventType.ConvertersChanged
+                    && sink.Events[i].partPersistentId == part.persistentId, "event " + i + " is " + sink.Events[i].eventType);
+            }
+            InGameAssert.IsTrue((int)sink.Events[0].value > before && (int)sink.Events[1].value == before,
+                "the events say which converters run");
+            return sink.Events.Count;
         }
 
         private static FlightRecorder BuildRecorder(string recId, PartEvent? priorEvent)

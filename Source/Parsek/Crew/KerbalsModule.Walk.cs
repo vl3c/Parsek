@@ -171,7 +171,7 @@ namespace Parsek
             {
                 ParsekLog.Verbose(Tag,
                     $"PrePass: {terminationClosures.ToString(CultureInfo.InvariantCulture)} aboard crew " +
-                    "hold(s) end at a VesselTerminated or VesselDestroyed row (not a recovery)");
+                    "hold(s) end at a VesselTerminated, VesselDestroyed or VesselDamaged row (not a recovery)");
             }
 
             int takenOutClosures = 0;
@@ -487,7 +487,9 @@ namespace Parsek
                     endUT = closedAtUT;
                     string closedBy = closing.IsKscRetirement ? "KSC retirement"
                         : closing.IsTermination
-                            ? closing.TerminatedRow?.Type == GameActionType.VesselDestroyed ? "loss of the ship" : "termination"
+                            ? closing.TerminatedRow?.Type == GameActionType.VesselDestroyed ? "loss of the ship"
+                                : closing.TerminatedRow?.Type == GameActionType.VesselDamaged ? "loss of the part he was in"
+                                : "termination"
                         : closing.IsTakenOut ? "leaving the ship" : "recovery";
                     ParsekLog.Verbose(Tag,
                         $"Reservation bounded by {closedBy}: '{name}' recording '{recordingId}' " +
@@ -645,6 +647,9 @@ namespace Parsek
         /// the ship that was lost (<see cref="GameAction.LostRecordingId"/>; its own recording is the
         /// flight that did it). One without the crew stamp, from before it, closes nothing: nobody
         /// knows whether the crew died with the ship.</para>
+        /// <para>A <see cref="GameActionType.VesselDamaged"/> row closes only the holds of the kerbals
+        /// it names (<see cref="GameAction.LosesKerbal"/>): the ship and everybody else aboard live on
+        /// until a later row of the three.</para>
         /// Pure.
         /// </summary>
         internal static int CollectTerminationClosures(
@@ -654,19 +659,26 @@ namespace Parsek
         {
             if (actions == null || into == null) return 0;
             var terminatedByOwner = new Dictionary<string, GameAction>(StringComparer.Ordinal);
+            List<GameAction> damages = null;
             for (int i = 0; i < actions.Count; i++)
             {
                 var a = actions[i];
                 if (a == null) continue;
                 string owner = a.Type == GameActionType.VesselTerminated ? a.RecordingId
-                    : a.Type == GameActionType.VesselDestroyed && a.CrewRespawns.HasValue ? a.LostRecordingId : null;
+                    : (a.Type == GameActionType.VesselDestroyed || a.Type == GameActionType.VesselDamaged)
+                        && a.CrewRespawns.HasValue ? a.LostRecordingId : null;
                 if (string.IsNullOrEmpty(owner)) continue;
                 if (double.IsNaN(a.UT) || double.IsInfinity(a.UT)) continue;
+                if (a.Type == GameActionType.VesselDamaged)
+                {
+                    (damages ?? (damages = new List<GameAction>())).Add(a);
+                    continue;
+                }
                 GameAction prior;
                 if (!terminatedByOwner.TryGetValue(owner, out prior) || a.UT < prior.UT)
                     terminatedByOwner[owner] = a;
             }
-            if (terminatedByOwner.Count == 0) return 0;
+            if (terminatedByOwner.Count == 0 && damages == null) return 0;
 
             int added = 0;
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -681,7 +693,13 @@ namespace Parsek
                     continue;
                 if (IsTakenOutAliveRow(a, takenOutByRecording)) continue;
                 GameAction terminated;
-                if (!terminatedByOwner.TryGetValue(a.RecordingId, out terminated)) continue;
+                terminatedByOwner.TryGetValue(a.RecordingId, out terminated);
+                for (int d = 0; damages != null && d < damages.Count; d++)
+                    if (string.Equals(damages[d].LostRecordingId, a.RecordingId, StringComparison.Ordinal)
+                        && damages[d].LosesKerbal(a.KerbalName)
+                        && (terminated == null || damages[d].UT < terminated.UT))
+                        terminated = damages[d];
+                if (terminated == null) continue;
                 if (!seen.Add(a.KerbalName + "|" + a.RecordingId)) continue;
 
                 List<RecoveryClosure> list;
@@ -876,6 +894,7 @@ namespace Parsek
                     OwnerRecordingId = a.RecordingId,
                     RecoveryUT = endUT,
                     IsKscRetirement = true,
+                    AboardRetiredShip = a.KerbalEndStateField == KerbalEndState.Aboard,
                 });
                 added++;
             }
@@ -973,7 +992,7 @@ namespace Parsek
         /// <paramref name="recordingId"/>, or +inf when none does. An owner recording that
         /// is no longer committed closes nothing. The termination of a ship he was not aboard
         /// (its row names others) yields to any other closure of his: he flew on elsewhere. The
-        /// termination of the ship he left in this very recording's ship (<see cref="IsShipHeLeft"/>)
+        /// termination or KSC retirement of the ship he left in this very recording's ship (<see cref="IsShipHeLeft"/>)
         /// does not close this hold at all.
         /// </summary>
         private double ResolveRecoveryClosureUT(
@@ -989,6 +1008,7 @@ namespace Parsek
             bool bestIsElsewhere = false;
             int shipsHeLeft = 0;
             string shipHeLeft = null;
+            bool shipHeLeftRetired = false;
             for (int i = 0; i < closures.Count; i++)
             {
                 var c = closures[i];
@@ -1007,6 +1027,7 @@ namespace Parsek
                 {
                     shipsHeLeft++;
                     shipHeLeft = c.OwnerRecordingId;
+                    shipHeLeftRetired = c.IsKscRetirement;
                     continue;
                 }
                 bool elsewhere = c.TerminatedRow != null && c.TerminatedRow.CrewRespawns.HasValue
@@ -1020,7 +1041,7 @@ namespace Parsek
             }
             if (shipsHeLeft > 0)
                 ParsekLog.Verbose(Tag,
-                    $"Termination does not end the hold: '{kerbalName}' is aboard recording '{recordingId}', " +
+                    $"{(shipHeLeftRetired ? "KSC retirement" : "Termination")} does not end the hold: '{kerbalName}' is aboard recording '{recordingId}', " +
                     $"which came off the ship that ended (last='{shipHeLeft}' " +
                     $"shipsHeLeft={shipsHeLeft.ToString(CultureInfo.InvariantCulture)} " +
                     $"closures={closures.Count.ToString(CultureInfo.InvariantCulture)} " +
@@ -1029,14 +1050,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Is <paramref name="c"/> the end (terminated, or destroyed by another flight) of a ship
+        /// Is <paramref name="c"/> the end (terminated, destroyed by another flight, or retired at KSC) of a ship
         /// <paramref name="kerbalName"/> had left in the ship of <paramref name="recordingId"/>, the
         /// recording whose hold is being resolved? That end is not his: his own ship's recovery,
         /// termination or loss ends this hold (TERMINATED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN).
         /// <para>Only on positive evidence: this recording's end snapshot has him aboard
         /// (<see cref="KerbalEndState.Aboard"/>), it still counts (not replaced by a Re-Fly, not
         /// retired by a rewind) and its ship came off that ship (<see cref="CameOffShip"/>). Never
-        /// when the row says he was lost with that ship (he had gone back), and never for that
+        /// when the row says he was lost with that ship or the retired ship ended with him aboard (he had gone back), and never for that
         /// ship's own recordings. Anything else keeps the end he had: a row that does not name him is
         /// no evidence by itself, since the owner of a seat an older build's stand-in flew in is not
         /// named either and nothing else would ever end his hold.</para>
@@ -1044,7 +1065,7 @@ namespace Parsek
         private bool IsShipHeLeft(RecoveryClosure c, RecordingMeta endedShip, string kerbalName,
             string recordingId, RecordingMeta holdMeta, KerbalEndState endState)
         {
-            if (!c.IsTermination || endState != KerbalEndState.Aboard
+            if (!(c.IsTermination || (c.IsKscRetirement && !c.AboardRetiredShip)) || endState != KerbalEndState.Aboard
                 || string.Equals(c.OwnerRecordingId, recordingId, StringComparison.Ordinal)
                 || IsLostWithShip(c.TerminatedRow, kerbalName, recordingId))
                 return false;

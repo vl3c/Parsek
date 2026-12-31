@@ -740,7 +740,7 @@ namespace Parsek
             var resolvedHolds = LedgerOrchestrator.Kerbals?.Reservations;
             foreach (var kvp in rec.CrewEndStates)
             {
-                if (kvp.Value != KerbalEndState.Dead)
+                if (KerbalsModule.CrewEndStateNow(rec, kvp.Key, kvp.Value) != KerbalEndState.Dead)
                     continue;
 
                 // The end states are keyed by the owner of the seat; the row names who died in it.
@@ -1678,14 +1678,15 @@ namespace Parsek
 
         /// <summary>
         /// Ledger rows that exist only as spawn evidence and get no timeline entry:
-        /// <see cref="GameActionType.VesselRecovered"/>, <see cref="GameActionType.VesselTerminated"/>
-        /// and <see cref="GameActionType.VesselDestroyed"/>.
+        /// <see cref="GameActionType.VesselRecovered"/>, <see cref="GameActionType.VesselTerminated"/>,
+        /// <see cref="GameActionType.VesselDestroyed"/> and <see cref="GameActionType.VesselDamaged"/>.
         /// </summary>
         internal static bool IsSpawnEvidenceOnlyActionType(GameActionType type)
         {
             return type == GameActionType.VesselRecovered
                 || type == GameActionType.VesselTerminated
-                || type == GameActionType.VesselDestroyed;
+                || type == GameActionType.VesselDestroyed
+                || type == GameActionType.VesselDamaged;
         }
 
         private static bool IsInitialResourceSeed(GameActionType type)

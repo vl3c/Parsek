@@ -422,7 +422,7 @@ namespace Parsek
                     orbitOverride);
             }
             else if (VesselSpawner.TryAbandonChainTipForDeadCrew(
-                tipRecording, vesselSnapshot, string.Format(ic, "chain tip '{0}'", tipId)))
+                tipRecording, ShipDamage.SnapshotAfterDamage(vesselSnapshot, tipRecording), string.Format(ic, "chain tip '{0}'", tipId)))
             {
                 spawnedPid = 0;
             }
@@ -697,7 +697,7 @@ namespace Parsek
                             "blocked chain tip '{0}': propagated position and endpoint spawn state unavailable — falling back to validated snapshot respawn",
                             tipId));
                     spawnedPid = VesselSpawner.TryAbandonChainTipForDeadCrew(
-                            tipRecording, vesselSnapshot, string.Format(ic, "blocked chain tip '{0}'", tipId))
+                            tipRecording, ShipDamage.SnapshotAfterDamage(vesselSnapshot, tipRecording), string.Format(ic, "blocked chain tip '{0}'", tipId))
                         ? 0u
                         : VesselSpawner.RespawnValidatedRecording(
                             tipRecording,
@@ -714,7 +714,7 @@ namespace Parsek
                         "blocked chain tip '{0}': could not resolve spawn body for propagated state — falling back to validated snapshot respawn",
                         tipId));
                 spawnedPid = VesselSpawner.TryAbandonChainTipForDeadCrew(
-                        tipRecording, vesselSnapshot, string.Format(ic, "blocked chain tip '{0}'", tipId))
+                        tipRecording, ShipDamage.SnapshotAfterDamage(vesselSnapshot, tipRecording), string.Format(ic, "blocked chain tip '{0}'", tipId))
                     ? 0u
                     : VesselSpawner.RespawnValidatedRecording(
                         tipRecording,
@@ -1148,6 +1148,7 @@ namespace Parsek
 
             ConfigNode spawnSnapshot = vesselSnapshot.CreateCopy();
             ChainTipRouteCargo.ApplyToSpawnCopy(spawnSnapshot, tipRecording, logContext);
+            ShipDamage.ApplyToSpawnCopy(spawnSnapshot, tipRecording, spawnUT, logContext);
             VesselSpawner.SeatRecordedCrew(spawnSnapshot, "Spawner",
                 VesselSpawner.DescribeSpawnValidationContext(tipRecording, logContext));
             VesselSpawner.ApplyResolvedSpawnStateToSnapshot(

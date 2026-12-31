@@ -41,6 +41,7 @@ ChildSlot                               core
 CirclingDeparture                       cut 1
 CirclingDepartureQuery                  cut 1
 ClaimedPartsLookup                      cut 4
+ClaimedVesselHoldGhostState             cut 2
 ClaimedVesselRemoval                    core
 ClickReservation                        core
 ClickReservationGate                    core
@@ -560,6 +561,7 @@ SessionSuppressionState                 core
 SettingsWindowPresentation              cut 2
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
+ShipDamage                              core
 ShipInTheAir                            core
 ShipLaunches                            cut 1
 ShipPlan                                core

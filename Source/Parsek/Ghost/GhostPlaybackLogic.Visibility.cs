@@ -222,6 +222,7 @@ namespace Parsek
 
             // Per-cycle flags reset to spawn baseline — the new cycle re-decides.
             state.explosionFired = false;
+            state.breakupSeam = null;
             state.pauseHidden = false;
             state.rcsSuppressed = false;
             state.visualFxSuppressed = false;
@@ -427,6 +428,7 @@ namespace Parsek
 
             RestoreBuiltPaint(state);
             RestoreBuiltDeployLimits(state);
+            RestoreKerbalHelmets(state);
 
             // 1. Heat: reset every part to cold.
             if (state.heatInfos != null)

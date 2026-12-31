@@ -21,8 +21,8 @@ namespace Parsek
     /// The holds are kept here, with the rewind save's copy of each vessel, and saved in the
     /// Parsek scenario node (<see cref="NodeName"/>), so the flight scene draws each held
     /// vessel's hold ghost in its rewind-time shape until its first claim, across scene changes
-    /// and save loads. The Tracking Station lists it from the same copy (owner ruling
-    /// 2026-12-29, GhostMapPresence.HeldShips.cs); the Space Center shows nothing for it until
+    /// and save loads. The Tracking Station and the flight map show it from the same copy (owner
+    /// 2026-12-29 and 2026-12-30, GhostMapPresence.HeldShips.cs); the Space Center shows nothing for it until
     /// the committed recording's own ghost appears.
     /// </para>
     ///
@@ -53,6 +53,14 @@ namespace Parsek
             /// <summary>Due, but its ship has parts this install lacks. Not saved: a game start
             /// is what can bring parts, and it asks again.</summary>
             public bool WaitsForParts;
+            /// <summary>The clock when the ship was taken out of the world (NaN in a hold of an
+            /// older build): it existed then.</summary>
+            public double HeldAtUT = double.NaN;
+            /// <summary>Read from a node only: the landed save's own hold (<see cref="LandedSaveHoldKey"/>).</summary>
+            public bool InLandedSave;
+            /// <summary>Not saved: brought over a load (<see cref="CarryHolds"/>) and not yet checked
+            /// against the saved flights.</summary>
+            public bool Carried;
         }
 
         private static readonly List<Hold> holds = new List<Hold>();
@@ -504,7 +512,9 @@ namespace Parsek
         /// <summary>
         /// Pure: one entry per pid from <paramref name="chainEntries"/> and
         /// <paramref name="futureEntries"/> (<see cref="ReFlyInvokeHold.Classify(IReadOnlyList{ValueTuple{uint, string}}, ICollection{uint}, IReadOnlyList{Recording}, IReadOnlyList{GameAction}, IReadOnlyList{ReFlyInvokeHold.ChangeClaim}, double, out int)"/>),
-        /// keeping the earliest first claim and every flying recording either side names.
+        /// keeping the earliest first claim and every flying recording either side names. A chain keeps
+        /// its hold against an earlier hit: its flight brings the ship back, and a release before that
+        /// would be a second one.
         /// </summary>
         internal static List<ReFlyHoldEntry> Merge(
             IList<ReFlyHoldEntry> chainEntries, IList<ReFlyHoldEntry> futureEntries)
@@ -548,7 +558,8 @@ namespace Parsek
                 }
                 if (string.IsNullOrEmpty(existing.LaunchGuid))
                     existing.LaunchGuid = e.LaunchGuid;
-                if (e.FirstClaimUT < existing.FirstClaimUT)
+                if (e.FirstClaimUT < existing.FirstClaimUT
+                    && !(e.LaterDamage && existing.Evidence == EvidenceChain))
                 {
                     existing.FirstClaimUT = e.FirstClaimUT;
                     existing.RecordingId = e.RecordingId;
@@ -619,17 +630,20 @@ namespace Parsek
         }
 
         /// <summary>Writes one <see cref="HoldNodeName"/> child of <paramref name="root"/> (a <see cref="NodeName"/> node).</summary>
-        private static void WriteHoldNode(ConfigNode root, Hold h)
+        private static ConfigNode WriteHoldNode(ConfigNode root, Hold h)
         {
             ConfigNode holdNode = root.AddNode(HoldNodeName);
             ReFlyInvokeHold.SaveEntry(holdNode, h.Entry);
             if (!string.IsNullOrEmpty(h.VesselName))
                 holdNode.AddValue("vesselName", h.VesselName);
+            if (!double.IsNaN(h.HeldAtUT))
+                holdNode.AddValue(HeldAtUTKey, h.HeldAtUT.ToString("R", ic));
             if (h.Snapshot != null)
             {
                 ConfigNode snap = holdNode.AddNode(SnapshotNodeName);
                 h.Snapshot.CopyTo(snap);
             }
+            return holdNode;
         }
 
         /// <summary>Reads the holds a <see cref="SaveInto"/> wrote; empty when the node has none.</summary>
@@ -647,11 +661,16 @@ namespace Parsek
                 if (entry == null)
                     continue;
                 ConfigNode snap = nodes[i].GetNode(SnapshotNodeName);
+                double heldAtUT;
+                if (!double.TryParse(nodes[i].GetValue(HeldAtUTKey), NumberStyles.Float, ic, out heldAtUT))
+                    heldAtUT = double.NaN;
                 result.Add(new Hold
                 {
                     Entry = entry,
                     VesselName = nodes[i].GetValue("vesselName"),
                     Snapshot = snap != null ? snap.CreateCopy() : null,
+                    HeldAtUT = heldAtUT,
+                    InLandedSave = nodes[i].GetValue(LandedSaveHoldKey) == "True",
                 });
             }
             return result;

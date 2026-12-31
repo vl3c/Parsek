@@ -248,7 +248,7 @@ namespace Parsek
         /// Does the ship of <paramref name="rec"/> stand where it landed, past the end of the recording, until a
         /// later flight takes it over or the day it leaves the world (flight recorder design 14.1)? Its end spawn
         /// is refused all that time, so the Tracking Station keeps its map vessel at the final pose. A ship left in
-        /// orbit needs no such answer (its terminal orbit is its path), and debris never waits.
+        /// orbit needs no such answer (its terminal orbit is its path), and waiting debris is on no map and in no list.
         /// <paramref name="overReason"/>: what ended the wait of a ship that did wait here (the takeover or
         /// removal reason of <see cref="TryDecideVesselGonePastEnd"/>), else null.
         /// </summary>
@@ -259,7 +259,7 @@ namespace Parsek
                 || !ParsekFlight.IsSurfaceTerminalState(rec.TerminalStateValue))
                 return false;
             // A chain whose ship is lost later leaves the real ship to come back at the end.
-            return (GhostPlaybackLogic.WaitsPastItsEnd(rec) || GhostChainWalker.LiveChainHoldingTheEndOf(rec)?.IsTerminated == false)
+            return (GhostPlaybackLogic.WaitsPastItsEnd(rec, ut) || GhostChainWalker.LiveChainHoldingTheEndOf(rec)?.IsTerminated == false)
                 && !TryDecideVesselGonePastEnd(rec, ut, out overReason, out _);
         }
 
