@@ -1049,8 +1049,8 @@ namespace Parsek
         /// <paramref name="carrier"/> is the deciding recording, for a docking the chain claims the joined ship's
         /// (<see cref="TryFindJoinedShipOfTheDecidingClaim"/>); null for any other claim or None.
         /// Pure over <paramref name="committed"/> and <paramref name="timelineInactiveIds"/>;
-        /// CommNet's continuation hold, map presence and the watch's continuation coast all
-        /// read it.
+        /// map presence and the continuation coast read it. CommNet's hold resolves the same lists
+        /// itself and ends at the docking's claim, not at the joined ship's first sample.
         /// </summary>
         internal static ContinuationTakeover ResolveContinuationTakeover(
             Recording rec,

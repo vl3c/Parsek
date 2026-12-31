@@ -32,8 +32,7 @@ tags = ["WSH-7", "waiting-ship", "tracking-station", "map-render", "endpoint-tai
 saveTemplate       = "fixtures/saves/dkn-dock-rewound"
 injectedRecordings = "none"
 craft              = []
-# Stock's first Tracking Station visit would hold TIMEWARP (CI-16).
-trackingStationIntroDone = true
+# No ScenarioNewGameIntro node in it, so no first-visit intro holds the time warp in the Tracking Station.
 
 [driver]
 kind = "seam"
