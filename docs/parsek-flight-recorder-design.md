@@ -2666,7 +2666,7 @@ Ghosts represent vessels that exist in the world pending chain resolution. They 
 
 **Tracking station:** Every visible ghost has a row named `Ghost: <vessel name>` with the stock icon of its vessel type (owner ruling 2026-11-29). The info panel is stock's; it does not say when the ghost becomes real.
 
-**Map view:** The ghost has a stock orbit line and icon; its label is the name `Ghost: <vessel name>`. The player can set a ghosted vessel as a navigation target - approach vectors, closest approach markers, and relative velocity all work normally.
+**Map view:** The ghost has a stock orbit line and icon; its label is the name `Ghost: <vessel name>`. The player can set a ghosted vessel as a navigation target - approach vectors, closest approach markers, and relative velocity all work normally. In the flight view the target marker, its distance and the navball point at the middle of the drawn hull (owner request 2026-12-31); with no hull drawn they point at the ghost's place on its orbit.
 
 **Near ghosts (within 50 km, Section 11.4):** a Unity GameObject with the vessel's mesh, plus a CommNet node at the ghost's position with antenna data derived from its snapshot (Section 15.6).
 
