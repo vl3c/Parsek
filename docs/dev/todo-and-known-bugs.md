@@ -1713,9 +1713,10 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 ## ~~RESCUE-POD-OF-TWO-RELEASED-EARLY~~: after a rewind, a rescue pod with two kerbals comes back at the first pickup with the second still aboard [LISTED as an open gap of the rescue pod hold (done/todo-and-known-bugs-v13.md); rewind holds, small; FIXED 2026-12-31, unit tested]
 
 - **What happened:** two later missions each take one kerbal out of the same wreck. After a rewind the wreck is held back until the first pickup. It was then released with the second kerbal in it, free to be flown or rescued before the mission that does it.
-- **Fix:** at a due pickup `RewindVesselHold.HoldForLaterPickups` asks the ledger for the earliest later `KerbalRescue` row of someone still aboard (`FindNextPickup`). When there is one, the hold is moved to that pickup (`FirstClaimUT`, `RecordingId`) and the kerbals already picked up leave its copy, so the save, the next rewind, the crew holds and the replay of the pod in flight all follow it. The pod becomes real at the last pickup. No save format change.
-- **Log:** `[RewindHold] Rescue pod held for its next pickup: '<ship>' pid= pickupUT= nowUT= crewTakenOut= nextPickupUT= nextKerbal= recording=`.
-- **Tests:** `RescuePodClaimTests.ReleasePass_AnotherKerbalIsPickedUpLater_ThePodStaysHeldUntilThen`.
+- **Fix:** at a due pickup `RewindVesselHold.HoldForLaterUses` asks the ledger for the earliest later `KerbalRescue` row of someone still aboard (`FindNextPickup`). When there is one, the hold is moved to that pickup (`FirstClaimUT`, `RecordingId`) and the kerbals already picked up leave its copy, so the save, the next rewind, the crew holds and the replay of the pod in flight all follow it. The pod becomes real at the last pickup. No save format change.
+- **When a flight docks to the wreck, boards it, flies it or recovers it later** (the second kerbal can leave by a docking), the hold becomes that flight's instead (`ParsekScenario.NextUseOfHeldShip`, the same scan a rewind does): the wreck is not put back at all, that flight brings it back or takes it away. Released as well, it would stand there twice.
+- **Log:** `[RewindHold] Rescue pod held for its next pickup: '<ship>' pid= pickupUT= nowUT= crewTakenOut= nextPickupUT= nextKerbal= recording=` and `[RewindHold] Rescue pod left to the flight that uses it next: '<ship>' pid= ... nextUseUT= evidence= recording=`.
+- **Tests:** `RescuePodClaimTests.ReleasePass_AnotherKerbalIsPickedUpLater_ThePodStaysHeldUntilThen`, `ReleasePass_AFlightDocksToThePodLater_ThePodIsLeftToIt`, `ReleasePass_APickupBeforeTheDock_ComesFirst_AndAFailedReadCountsPickupsOnly`.
 
 ---
 

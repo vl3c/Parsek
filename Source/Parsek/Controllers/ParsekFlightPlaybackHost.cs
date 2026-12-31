@@ -3910,7 +3910,7 @@ namespace Parsek
                 host.vesselGhoster?.GetGhostedInfo(claim.Pid)?.snapshot, takenOut);
             ParsekLog.Verbose(ClaimedVesselHoldGhost.Tag, string.Format(
                 System.Globalization.CultureInfo.InvariantCulture,
-                "Rescue pod hold goes on until the next pickup: pid={0} pickupUT={1:F1}", claim.Pid, claim.FirstClaimUT));
+                "Rescue pod hold goes on until its next use: pid={0} useUT={1:F1}", claim.Pid, claim.FirstClaimUT));
         }
 
         /// <summary>Destroys every hold ghost (scene teardown, chain reset).</summary>

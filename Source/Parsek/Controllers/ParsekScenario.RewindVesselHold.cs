@@ -766,13 +766,37 @@ namespace Parsek
                     VesselSpawner.HoldsRescuePodForMissingParts,
                     hold => DamagedShipOf(hold) != null,
                     NoteDamagedShipStands,
-                    (hold, takenOut) => ParsekFlight.Instance?.KeepRescuePodHold(hold.Entry.ToClaim(), takenOut));
+                    (hold, takenOut) => ParsekFlight.Instance?.KeepRescuePodHold(hold.Entry.ToClaim(), takenOut),
+                    hold => NextUseOfHeldShip(hold, currentUT));
             }
             catch (Exception ex)
             {
                 ParsekLog.Warn(RewindVesselHold.Tag,
                     $"Rescue pod release threw {ex.GetType().Name}: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// The next committed use of the ship <paramref name="hold"/> keeps out of the world, as a rewind to
+        /// <paramref name="nowUT"/> would find it (<see cref="ScanLiveCommittedFutureUses"/>, chains first):
+        /// its launch identity and root part are read from the hold's copy. Named with no crew, so the
+        /// pickups out of it do not count here. Null when nothing uses it.
+        /// </summary>
+        internal static ReFlyHoldEntry NextUseOfHeldShip(RewindVesselHold.Hold hold, double nowUT)
+        {
+            uint pid = hold.Entry.Pid;
+            string guid = hold.Entry.LaunchGuid;
+            VesselSnapshotOps.TryReadRootPartFlightId(hold.Snapshot, out uint rootUid);
+            CommittedFutureUseScan scan = ScanLiveCommittedFutureUses(
+                new List<(uint pid, string guid, IList<string> crew)> { (pid, guid, null) }, null,
+                new Dictionary<uint, ReFlyInvokeHold.RootPartWitness>
+                {
+                    [pid] = new ReFlyInvokeHold.RootPartWitness(guid, rootUid),
+                },
+                nowUT, includeChains: true, changeClaims: out _);
+            // A chain is keyed on the pid, which every launch of one craft shares.
+            scan.ChainEntries.RemoveAll(e => VesselLaunchIdentity.GuidsConclusivelyDiffer(e.LaunchGuid, guid));
+            return RewindVesselHold.Merge(scan.ChainEntries, scan.FutureEntries).Find(e => e.Pid == pid);
         }
 
         /// <summary>The recording whose damaged ship <paramref name="hold"/> puts back; null for any other hold.</summary>
