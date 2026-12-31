@@ -336,6 +336,7 @@ namespace Parsek.Tests
             });
 
             Assert.Equal(SpawnCandidateStatus.TooFast, row.Status);
+            Assert.Equal("-", row.StatusText);
             Assert.False(row.ConditionsMet);
             Assert.False(row.WarpButtonEnabled);
             Assert.Equal("Warp needs less than 1 m/s relative speed; its speed is not measured yet",

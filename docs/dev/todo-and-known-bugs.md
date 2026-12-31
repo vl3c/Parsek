@@ -76,6 +76,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Check in the code: one `Placement capture:` line per moved ship at the click, with the distance the jump keeps beside the one the player saw; a warning when they differ by more than the drawn ghost's own gap and 5 m.
 - Tests: `UiAction op=warp window=spawncontrol` now presses when a mouse press comes, after a physics step, so every RSC lane flies this case. They require `off=` under 5 m with `orbitBehind=` above zero; `fromOldState=` is the distance the old code would have kept.
 
+## ~~SPAWN-CONTROL-CLOSES-AFTER-A-WARP: the Real Spawn Control window closes by itself a second after a Warp~~ [FOUND 2026-12-31 by lane RSC-7, runs `2026-12-31_2026` and `2026-12-31_2028`; Real Spawn Control, medium; FIXED 2026-12-31, lane RSC-7]
+
+- Seen in the log: the Warp to the departure kept the ship 88.6 m from the station, then the next scan read the station as `faster than 20 m/s`, its row fell out and the window closed on an empty list. 1.5 s later the station was listed again.
+- Cause: the scan compared a position of before the jump with one of after it. The jump turns the line between the two ships with the orbit, or with the ground for two ships on a pad, so 88.6 m of standing still read as tens of metres per second. Older than the departure rule: every Warp and Fast-Forward beside a ghost did it.
+- Fix: a time jump drops the samples and keeps the rows until each has a speed again, about a second, with `-` as speed and status and a greyed Warp; two samples of which one was on rails and the other in physics are not compared in that time; the window stays open meanwhile (`JumpedRows`, `TimeJumpManager.LastClockSetFrame`).
+- Tests: `JumpedRowsTests`; RSC-7 reads the row after the jump without opening the window again.
+
 ## ~~WARP-STARTS-A-RECORDING-WITH-RCS-ON: after Real Spawn Control's Warp a recording of your own ship starts by itself when RCS and SAS are on~~ [FOUND 2026-12-31 by lane SPW-11, run `2026-12-31_1505`; recording start, medium; FIXED 2026-12-31, lane SPW-11]
 
 - Seen: nothing was being recorded and nobody touched the controls. 0.35 s after the jump the ship was back in physics and swayed by about 1.3 degrees. SAS stopped that with RCS in about 2 s, and the watch that starts a recording at the player's first change took the firing for the player ("trigger=SustainedRcsActivity"). In the game since the watch is armed on a load (PR 3513). JUMP-STARTS-A-RECORDING covered attitude, orbit and place after a jump, not the thrusters.

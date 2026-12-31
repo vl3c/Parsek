@@ -226,7 +226,7 @@ namespace Parsek
         /// Lists every ghost drawn within the list bounds, each with the moment it becomes real or the
         /// reason it never does (flight recorder design 14.6). Populates nearbySpawnCandidates.
         /// </summary>
-        private void CollectNearbySpawnCandidates(Vector3d activePos, double currentUT)
+        private void CollectNearbySpawnCandidates(Vector3d activePos, bool onRails, double currentUT)
         {
             int seeding = 0, beyondRadius = 0, tooFastToList = 0, alreadyReal = 0, neverReal = 0;
             float now = Time.time;
@@ -261,18 +261,24 @@ namespace Parsek
                     ghostPos = ghost.Position,
                     time = now,
                     shipPid = shipPid,
+                    onRails = onRails,
                 };
-                if (!hasPrev)
+                float dt = hasPrev ? now - prev.time : 0f;
+                double relSpeed = hasPrev && jumpedRows.CanCompare(prev.onRails, onRails)
+                    ? SelectiveSpawnUI.ComputeRelativeSpeed(
+                        activePos, ghost.Position, prev.activePos, prev.ghostPos, dt,
+                        ProximityVelocitySampleMinDt, ProximityVelocitySampleMaxDt)
+                    : double.PositiveInfinity;
+                bool carried = double.IsInfinity(relSpeed) && jumpedRows.Waiting
+                    && dist <= ParsekFlight.NearbySpawnRadius
+                    && jumpedRows.Keeps(ResolveSpawnTarget(ghost, currentUT).Recording?.RecordingId ?? ghost.Key);
+                if (!carried && !hasPrev)
                 {
                     // First sighting in range: no speed until the next scan.
                     seeding++;
                     continue;
                 }
-                float dt = now - prev.time;
-                double relSpeed = SelectiveSpawnUI.ComputeRelativeSpeed(
-                    activePos, ghost.Position, prev.activePos, prev.ghostPos, dt,
-                    ProximityVelocitySampleMinDt, ProximityVelocitySampleMaxDt);
-                if (!SelectiveSpawnUI.IsListedCandidate(
+                if (!carried && !SelectiveSpawnUI.IsListedCandidate(
                         dist, relSpeed, ParsekFlight.NearbySpawnRadius, ParsekFlight.MaxListRelativeSpeed))
                 {
                     if (dist > ParsekFlight.NearbySpawnRadius) beyondRadius++;
@@ -284,6 +290,7 @@ namespace Parsek
                 if (target.NeverReal != NeverRealReason.Replay && IsAlreadyReal(target.Recording))
                 {
                     alreadyReal++;
+                    jumpedRows.Measured(target.Recording.RecordingId);
                     LogSpawnTargetOnChange(ghost, target, "already-real");
                     continue;
                 }
@@ -293,9 +300,12 @@ namespace Parsek
                 Vector3d relativeVelocity = double.IsInfinity(relSpeed)
                     ? Vector3d.zero
                     : ((ghost.Position - activePos) - (prev.ghostPos - prev.activePos)) / dt;
-                host.nearbySpawnCandidates.Add(
-                    BuildCandidate(ghost, target, dist, relSpeed, relativeVelocity, currentUT));
+                NearbySpawnCandidate row = BuildCandidate(ghost, target, dist, relSpeed, relativeVelocity, currentUT);
+                if (!carried)
+                    jumpedRows.Measured(row.recordingId);
+                host.nearbySpawnCandidates.Add(row);
             }
+            jumpedRows.KeepOnly(host.nearbySpawnCandidates, now);
             drawnShipGhostScratch.Clear();
 
             // Drop samples of ghosts that are no longer in range, so the cache doesn't grow

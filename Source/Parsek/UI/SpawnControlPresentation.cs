@@ -289,7 +289,9 @@ namespace Parsek
             return new SpawnCandidateRowPresentation
             {
                 Status = status,
-                StatusText = StatusText(status),
+                StatusText = status == SpawnCandidateStatus.TooFast && double.IsInfinity(candidate.relativeSpeed)
+                    ? NoSpeedText
+                    : StatusText(status),
                 StatusHover = statusHover,
                 EffectiveUT = effectiveUT,
                 DateText = date,

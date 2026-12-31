@@ -44,6 +44,10 @@ namespace Parsek
 
         private const float ProximityVelocitySampleMaxDt = 5.0f;
 
+        // Between the scans after a time jump, until every carried row has its speed again.
+        private const float ProximityCheckIntervalAfterJumpSec = 0.6f;
+        private readonly JumpedRows jumpedRows = new JumpedRows();
+
         // Tracks the active vessel pid the proximity samples were captured against; on
         // vessel switch the cached activePos belongs to a different craft and must be
         // discarded (otherwise the next scan would see a teleport-sized delta).
@@ -1599,6 +1603,7 @@ namespace Parsek
             {
                 proximitySkippedForWatch = true;
                 host.proximityVelocitySamples.Clear();
+                jumpedRows.Clear();
                 ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
                     "Proximity check skipped while a watch runs (watching={0} drone={1}): no proximity notice and no Real Spawn Control candidates until it ends",
                     watching, drone));
@@ -1613,6 +1618,26 @@ namespace Parsek
 
         internal void UpdateProximityCheck()
         {
+            CheckProximity();
+            host.nearbySpawnRowsSettling = jumpedRows.Waiting;
+        }
+
+        private void CheckProximity()
+        {
+            // The clock is set, the ships are not placed yet: no position means anything.
+            if (TimeJumpManager.HasPendingPlacement) return;
+            if (jumpedRows.IsNewJump(TimeJumpManager.LastClockSetFrame))
+            {
+                // The rows stay as they are until the scan a moment later: the replays of the new time are being built.
+                int samples = host.proximityVelocitySamples.Count;
+                host.proximityVelocitySamples.Clear();
+                jumpedRows.Begin(TimeJumpManager.LastClockSetFrame, Time.time, host.nearbySpawnCandidates);
+                nextProximityCheckTime = Time.time + ProximityCheckIntervalAfterJumpSec;
+                ParsekLog.Verbose("Flight", string.Format(CultureInfo.InvariantCulture,
+                    "Proximity check: a time jump dropped {0} velocity sample(s), {1} row(s) kept until their speed is measured again",
+                    samples, jumpedRows.Count));
+                return;
+            }
             if (Time.time < nextProximityCheckTime) return;
             nextProximityCheckTime = Time.time + ProximityCheckIntervalSec;
 
@@ -1621,10 +1646,11 @@ namespace Parsek
             // No proximity scan, notice or Real Spawn Control candidate while a watch runs.
             if (SkipProximityForWatch()) return;
 
-            if (BorrowedFocus.FlownVessel() == null) return;
+            Vessel flown = BorrowedFocus.FlownVessel();
+            if (flown == null) return;
 
-            Vector3d activePos = BorrowedFocus.FlownVessel().GetWorldPos3D();
-            uint activePid = BorrowedFocus.FlownVessel().persistentId;
+            Vector3d activePos = flown.GetWorldPos3D();
+            uint activePid = flown.persistentId;
             if (activePid != lastProximityActiveVesselPid)
             {
                 if (lastProximityActiveVesselPid != 0 && host.proximityVelocitySamples.Count > 0)
@@ -1633,11 +1659,14 @@ namespace Parsek
                             "Proximity check: active vessel changed pid {0} -> {1}, dropped {2} velocity sample(s)",
                             lastProximityActiveVesselPid, activePid, host.proximityVelocitySamples.Count));
                 host.proximityVelocitySamples.Clear();
+                jumpedRows.Clear();
                 lastProximityActiveVesselPid = activePid;
             }
             double currentUT = Planetarium.GetUniversalTime();
 
-            CollectNearbySpawnCandidates(activePos, currentUT);
+            CollectNearbySpawnCandidates(activePos, flown.packed, currentUT);
+            if (jumpedRows.Waiting)
+                nextProximityCheckTime = Time.time + ProximityCheckIntervalAfterJumpSec;
 
             // Sort by distance (closest first)
             host.nearbySpawnCandidates.Sort((a, b) => a.distance.CompareTo(b.distance));

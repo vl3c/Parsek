@@ -22,6 +22,8 @@ Not released yet.
   43 m farther along the orbit. (WARP-TO-REAL-ONE-STEP-OFF)
 - **Real Spawn Control sees when a later flight takes a ship to another orbit or place:** Warp
   goes to its departure; follow it there to warp to the real one.
+- **The Real Spawn Control window stays open after a Warp** while the ship is still beside you.
+  (SPAWN-CONTROL-CLOSES-AFTER-A-WARP)
 - **A long replayed station is drawn on its orbit whichever way it is turned:** it could lie up to
   20 m beside its true place. (HULL-ASIDE-IN-MID-COAST)
 - **The target marker of a replayed ship sits in the middle of its hull,** where it floated up to a

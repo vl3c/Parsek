@@ -364,7 +364,7 @@ members = [
 "Parsek.ParsekFlightSpawnHost::DetermineRecordingBlockReason()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSpawnHost.cs:686" }
 "Parsek.ParsekFlightSpawnHost::EvaluateLeavesMoveGateForScan(Parsek.Recording,Parsek.PlacementReferencePath,float64,Parsek.ShipDeparture)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1396" }
 "Parsek.ParsekFlightSpawnHost::EvaluateReadyMoveGateForScan(Parsek.Recording,Parsek.PlacementReferencePath,float64)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1406" }
-"Parsek.ParsekFlightSpawnHost::UpdateProximityCheck()" = { count = 3, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:772,774,775" }
+"Parsek.ParsekFlightSpawnHost::CheckProximity()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:772,774,775" }
 "Parsek.ParsekFlightSpawnHost::WarpToDeparture(int32,float64,string)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1161" }
 "Parsek.ParsekFlightSpawnHost::WarpToRecordingEnd(int32,string)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1020" }
 "Parsek.ParsekFlightSplitBrancher::CreateSplitBranchFromBackgroundParent(string,uint32,Vessel,Vessel,float64,string,uint32,string)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSplitBrancher.cs:665,669" }

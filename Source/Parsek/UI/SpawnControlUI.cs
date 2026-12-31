@@ -134,13 +134,14 @@ namespace Parsek
         internal static string ResolveAutoCloseReason(
             bool inFlight,
             bool hasFlight,
-            int candidateCount)
+            int candidateCount,
+            bool rowsSettling = false)
         {
             if (!inFlight)
                 return "not-in-flight";
             if (!hasFlight)
                 return "flight-null";
-            if (candidateCount <= 0)
+            if (candidateCount <= 0 && !rowsSettling)
                 return "zero-candidates";
             return null;
         }
@@ -173,12 +174,14 @@ namespace Parsek
                 return;
             }
 
-            // Auto-close when no nearby candidates
+            // Auto-close when no nearby candidates, except in the seconds after a time jump, when the
+            // rows of before it are measured anew.
             int candidateCount = flight?.NearbySpawnCandidates?.Count ?? 0;
             string autoCloseReason = ResolveAutoCloseReason(
                 inFlight,
                 flight != null,
-                candidateCount);
+                candidateCount,
+                flight != null && flight.nearbySpawnRowsSettling);
             if (!string.IsNullOrEmpty(autoCloseReason))
             {
                 LogAutoClose(autoCloseReason, candidateCount);
