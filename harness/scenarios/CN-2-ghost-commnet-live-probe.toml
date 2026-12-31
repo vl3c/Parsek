@@ -193,7 +193,7 @@ required  = [
   # 23 m station, away from its root part, where stock reads it too, with the map icon still on the orbit.
   "\\[TestRunner\\] TargetMarkerOnHull: ghost='Ghost: ParsekTestStation-marker' frames=60 insideHull=60 worstOffHullM=0\\.[0-4][0-9] worstStockOffHullM=[0-3]\\.[0-9]+ iconOffOrbitM=0\\.[0-4][0-9] markerFromRootM=([7-9]|1[0-9])\\.[0-9] markerOffOrbitM=[0-3]\\.[0-9]",
   # The two map menus (todo GHOST-MENU-DEAD-UNDER-ADD-MANEUVER): three entries in the ghost menu, two in stock's.
-  "\\[TestRunner\\] MapMenuPair: ghost='Ghost: ParsekTestStation-menus' pressableGhostFirst=[45] pressableStockFirst=[45] deadWithoutFix=True questionBlocks=True targeted=True bothClosed=True",
+  "\\[TestRunner\\] MapMenuPair: ghost='Ghost: ParsekTestStation-menus' pressableGhostFirst=5 pressableStockFirst=5 deadWithoutFix=True questionBlocks=True targeted=True bothClosed=True",
   "\\[GhostMap\\] Stock map menu closed with the ghost menu: pressed=Set As Target",
 ]
 forbidden = [

@@ -21,13 +21,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~GHOST-MENU-DEAD-UNDER-ADD-MANEUVER: Set As Target in a replayed ship's map menu does nothing when stock's Add Maneuver menu is open too~~ [REPORTED 2026-12-31 by the owner in his game; flight map, medium; FIXED 2026-12-31, unit tests; a flight of lane CN-2 is owed]
+## ~~GHOST-MENU-DEAD-UNDER-ADD-MANEUVER: Set As Target in a replayed ship's map menu does nothing when stock's Add Maneuver menu is open too~~ [REPORTED 2026-12-31 by the owner in his game; flight map, medium; FIXED 2026-12-31, unit tests; proven in game, lane CN-2, run 2026-12-31_2030]
 
 - Should: the ghost menu's entries answer a press. Owner: "sometimes both appear because of how the icon and the orbit line are", "it should just register the button presses".
 - Today: with the ghost's icon on the orbit line of the ship you fly, one click opens both menus. The ghost menu is drawn, but none of its entries answers; the release of the press closes it. His log: the menu opened five times in 15 s, no target request.
 - Cause (decompiled, KSP 1.12.5): the click opens the ghost menu; in the same click `OrbitTargeter.CursorInputUpdate` asks `TargetCastNodes` for a ship under the cursor, `GhostTargetCastNodesPatch` answers none for a ghost, so stock goes on to the orbit line and opens Add Maneuver. Both are modal popups, and `UIMasterController.FocusModalDialog` clears `CanvasGroup.blocksRaycasts` on every modal popup but the newest. Stock's menu, opened second, lies partly over the ghost menu too.
 - Fix: `MapMenuPairPatch` (postfix on `FocusModalDialog`): when the newest popup and another open one are a ghost map menu and stock's map menu, both take presses, and the ghost menu moves below the stock one, or beside it at the bottom of the screen. Any other dialog on top still blocks both. A press on a ghost menu entry closes stock's menu with it, as a press on a stock entry already closed the ghost menu. The menu of a Parsek-drawn marker (one Watch entry) gets the same.
-- Tests: `MapMenuPairPatchTests`; in game `MapMenuPairInGameTest` (category `MapMenus`, lane CN-2).
+- Tests: `MapMenuPairPatchTests`; in game `MapMenuPairInGameTest` (category `MapMenus`, lane CN-2, run 2026-12-31_2030: all five entries of the two menus take a press in both orders, Set As Target sets the target; without the fix the same press reaches nothing).
 
 ## ~~SUN-LEG-DRAWN-757M-ASIDE: on some coasts round the Sun a replayed ship is drawn up to 757 m beside its orbit~~ [FOUND 2026-12-31 by the position comparison on mission 48 of the career loops; replays and recorder, low, too small to see; FIXED 2026-12-31, unit tests; mission 48 compared again clean, run `2026-12-31_1732_CLG-LOCAL-48-short`]
 
