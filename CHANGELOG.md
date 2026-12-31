@@ -25,10 +25,16 @@ Not released yet.
 - **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when
   that came off. (KERBAL-HELMET-OFF-ON-REPLAYS)
 - **The Tracking Station popup of a replay no longer says Destroyed for a ship that flew on.**
+- **A look at a base with a running drill or ISRU no longer stays as a flight** when you changed
+  nothing there. (VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE)
+- **A kerbal in a cabin that left a ship stays away until the cabin's flight ends,** also when the
+  ship itself stopped on the launch pad or runway.
 - **A modded engine with a cover for each size keeps the right one on replays,** not none.
 - **Real Spawn Control's Warp and the Tracking Station's Warp to Spawn name the ships you would lose
   on the way,** like "Probe 3 (hits Mun)", before you press. (DESIGN-REVIEW-2026-12-23)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**
+- **Replayed ships near you take about half the time per frame,** so scenes with many of them run
+  smoother. (MP-GHOST-STEP-GROWS)
 - **The time warp keys (, . /) work with the mouse over a Parsek window;** while you type in a
   text field they still type. (WARP-KEYS-OVER-PARSEK-WINDOWS)
 - **A looped or supply ship on its way no longer jumps when its station is pushed,** and is still in

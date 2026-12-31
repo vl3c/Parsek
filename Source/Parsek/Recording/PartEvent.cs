@@ -232,7 +232,15 @@ namespace Parsek
         /// drawn of the two from here on (<see cref="KerbalHelmet"/>). A build without the number leaves the
         /// kerbal as he was.
         /// </summary>
-        KerbalHelmetSet = 58
+        KerbalHelmetSet = 58,
+
+        /// <summary>
+        /// On a part with several converters (a drill, an ISRU) another one was started or stopped while
+        /// at least one ran before and after, so there is no ConverterActivated / ConverterDeactivated:
+        /// <c>value</c> is which of them run from here on (<see cref="ConverterSet"/>). Nothing on the
+        /// ghost changes; it tells a visit that touched the part from one that did not.
+        /// </summary>
+        ConvertersChanged = 59
     }
 
     /// <summary>

@@ -106,14 +106,25 @@ namespace Parsek
         /// <c>FacilitiesModule.ResolveInstallLevels</c> set, keyed by the stock facility id),
         /// else 1: the same default the walk and the slot limits use, so a Mission Control
         /// upgraded before Parsek was installed counts its real slots.</para>
+        ///
+        /// <para>A building a mod gave its own number of levels (CustomBarnKit) is asked at the exact
+        /// level its last row names, not at the 1..3 tier several of them share
+        /// (<paramref name="contractSlotsForOwnLevel"/> / <paramref name="strategySlotsForOwnLevel"/>,
+        /// 0-based level and level count; null uses the live game's own table).</para>
         /// </summary>
         internal static Snapshot Build(
             IReadOnlyList<GameAction> actions,
             double liveUT,
             Func<string, bool> isAutoAcceptContract = null,
             ContractSlotForecast liveContractForecast = null,
-            IReadOnlyDictionary<string, int> installLevels = null)
+            IReadOnlyDictionary<string, int> installLevels = null,
+            Func<int, int, int> contractSlotsForOwnLevel = null,
+            Func<int, int, int> strategySlotsForOwnLevel = null)
         {
+            Func<int, int, int> contractOwn = contractSlotsForOwnLevel ?? ContractSlotReservation.LiveSlotsForOwnLevel;
+            Func<int, int, int> strategyOwn = strategySlotsForOwnLevel ?? StrategySlotLimits.ForOwnLevel;
+            GameAction missionControlRow = null, administrationRow = null;
+            GameAction missionControlRowNow = null, administrationRowNow = null;
             var activeContracts = new Dictionary<string, ContractNow>(StringComparer.Ordinal);
             var activeStrategies = new HashSet<string>(StringComparer.Ordinal);
             var facilityLevels = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -147,6 +158,8 @@ namespace Parsek
                     strategiesNow = activeStrategies.Count;
                     missionControlNow = LevelOf(facilityLevels, MissionControlFacilityId);
                     administrationNow = LevelOf(facilityLevels, AdministrationFacilityId);
+                    missionControlRowNow = missionControlRow;
+                    administrationRowNow = administrationRow;
                     snapshotTaken = true;
                 }
 
@@ -200,9 +213,11 @@ namespace Parsek
                     {
                         string facility = FacilityDisplayNames.FacilityIdForBuilding(a.FacilityId);
                         facilityLevels[facility] = a.ToLevel;
+                        if (facility == MissionControlFacilityId) missionControlRow = a;
+                        if (facility == AdministrationFacilityId) administrationRow = a;
                         if (snapshotTaken && facility == AdministrationFacilityId)
-                            strategyChanges.Add(SlotChange.Limit(
-                                a.UT, LedgerOrchestrator.GetStrategySlots(a.ToLevel)));
+                            strategyChanges.Add(SlotChange.Limit(a.UT, SlotsAt(
+                                a, a.ToLevel, LedgerOrchestrator.GetStrategySlots, strategyOwn)));
                         break;
                     }
                 }
@@ -214,6 +229,8 @@ namespace Parsek
                 strategiesNow = activeStrategies.Count;
                 missionControlNow = LevelOf(facilityLevels, MissionControlFacilityId);
                 administrationNow = LevelOf(facilityLevels, AdministrationFacilityId);
+                missionControlRowNow = missionControlRow;
+                administrationRowNow = administrationRow;
             }
 
             ContractSlotForecast forecast = liveContractForecast;
@@ -224,8 +241,8 @@ namespace Parsek
                 foreach (var kvp in contractsNow)
                     holders.Add(new ContractSlotHolder(kvp.Key, kvp.Value.AcceptUT, kvp.Value.DeadlineUT));
                 forecast = ForecastContractSlotsFromLedger(actions, holders,
-                    LedgerOrchestrator.GetContractSlots(missionControlNow), liveUT,
-                    isAutoAcceptContract);
+                    SlotsAt(missionControlRowNow, missionControlNow, LedgerOrchestrator.GetContractSlots, contractOwn),
+                    liveUT, isAutoAcceptContract, contractOwn);
                 source = "ledger";
             }
 
@@ -233,12 +250,23 @@ namespace Parsek
             {
                 Contracts = SlotUsageFromForecast(forecast),
                 Strategies = ComputeSlotUsage(strategiesNow,
-                    LedgerOrchestrator.GetStrategySlots(administrationNow), strategyChanges),
+                    SlotsAt(administrationRowNow, administrationNow, LedgerOrchestrator.GetStrategySlots, strategyOwn),
+                    strategyChanges),
                 ContractSource = source,
                 MissionControlLevel = missionControlNow,
                 AdministrationLevel = administrationNow
             };
         }
+
+        /// <summary>
+        /// Pure: the slots at the level <paramref name="row"/> set: at that exact level when the row names
+        /// one of the building's own levels (<see cref="GameAction.FacilityLevelCount"/>), else, and with
+        /// no row, at the 1..3 <paramref name="tier"/>.
+        /// </summary>
+        private static int SlotsAt(GameAction row, int tier, Func<int, int> forTier, Func<int, int, int> forOwnLevel)
+            => row != null && row.FacilityLevelCount > 1
+                ? forOwnLevel(row.FacilityLevelIndex, row.FacilityLevelCount)
+                : forTier(tier);
 
         /// <summary>
         /// The pure Mission Control slot forecast over ledger rows: the committed-future
@@ -253,7 +281,8 @@ namespace Parsek
             IEnumerable<ContractSlotHolder> activeNow,
             int limitNow,
             double liveUT,
-            Func<string, bool> isAutoAcceptContract)
+            Func<string, bool> isAutoAcceptContract,
+            Func<int, int, int> slotsForOwnLevel = null)
         {
             var effective = new List<GameAction>(actions != null ? actions.Count : 0);
             if (actions != null)
@@ -272,7 +301,7 @@ namespace Parsek
                 }
             }
             return ContractSlotReservation.Forecast(index, holders, limitNow, liveUT,
-                LedgerOrchestrator.GetContractSlots);
+                LedgerOrchestrator.GetContractSlots, slotsForOwnLevel);
         }
 
         /// <summary>

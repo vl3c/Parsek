@@ -434,6 +434,33 @@ namespace Parsek.Tests
             Assert.Equal(3, events.Count);
             Assert.All(events, e => Assert.Equal(1000.0, e.ut));
         }
+
+        // Another converter of a running drill switched across the span; one that came on says which run.
+        [Fact]
+        public void ConvertersChangedAcrossTheSpan_SayWhichRunNow()
+        {
+            var before = new PartTrackingSets();
+            var after = new PartTrackingSets();
+            foreach (uint pid in new[] { 7u, 8u })
+            {
+                before.activeConverterParts.Add(pid);
+                before.runningConverters[pid] = 1;
+            }
+            foreach (var part in new[] { (7u, 3), (8u, 1), (9u, 4) })
+            {
+                after.activeConverterParts.Add(part.Item1);
+                after.runningConverters[part.Item1] = part.Item2;
+            }
+
+            var events = Diff(before, after);
+            Assert.Equal(2, events.Count);
+            PartEvent changed = Assert.Single(events, e => e.partPersistentId == 7u);
+            Assert.Equal(PartEventType.ConvertersChanged, changed.eventType);
+            Assert.Equal(3f, changed.value);
+            PartEvent started = Assert.Single(events, e => e.partPersistentId == 9u);
+            Assert.Equal(PartEventType.ConverterActivated, started.eventType);
+            Assert.Equal(4f, started.value);
+        }
     }
 
     /// <summary>

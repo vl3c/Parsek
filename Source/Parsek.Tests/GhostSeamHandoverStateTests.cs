@@ -197,6 +197,8 @@ namespace Parsek.Tests
             // The same: its curves run over the whole row, so the next piece reads on from them.
             { "marks", Decision.Reset },
             { "hadVisibleRenderersLastFrame", Decision.Reset },
+            // Found by the walk of the next piece's first drawn frame.
+            { "shownRenderer", Decision.Reset },
             { "appearanceCount", Decision.Reset },
             { "initialRelativeActivationHiddenPrimed", Decision.Reset },
             { "initialRelativeActivationHiddenFramesRemaining", Decision.Reset },
