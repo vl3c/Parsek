@@ -170,6 +170,20 @@ namespace Parsek.Tests
                 ParsekKSC.FormatHeldShipLine(hold, "KSC pad", pose, 100));
         }
 
+        // catches: two launches of one craft, both held, taken for one ship: each frame would throw one's ghost away and
+        // build the other's.
+        [Fact]
+        public void TwoHeldLaunchesOfOneCraft_AreTwoShips()
+        {
+            var first = new ReFlyHoldEntry { Pid = 77, LaunchGuid = "11111111111111111111111111111111" };
+            var second = new ReFlyHoldEntry { Pid = 77, LaunchGuid = "22222222222222222222222222222222" };
+            Assert.NotEqual(ParsekKSC.HeldShipKey(first), ParsekKSC.HeldShipKey(second));
+            Assert.Equal(ParsekKSC.HeldShipKey(first),
+                ParsekKSC.HeldShipKey(new ReFlyHoldEntry { Pid = 77, LaunchGuid = first.LaunchGuid }));
+            Assert.Equal(ParsekKSC.HeldShipKey(new ReFlyHoldEntry { Pid = 77 }),
+                ParsekKSC.HeldShipKey(new ReFlyHoldEntry { Pid = 77, LaunchGuid = "" }));
+        }
+
         private static string SourceFile(string name) => Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
             "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", name);
 

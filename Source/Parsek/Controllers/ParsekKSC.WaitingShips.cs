@@ -161,13 +161,23 @@ namespace Parsek
             public Quaternion SurfaceRotation;
         }
 
-        private readonly Dictionary<uint, KscHeldShip> kscHeldShips = new Dictionary<uint, KscHeldShip>();
-        private readonly List<uint> kscHeldShipScratch = new List<uint>();
+        private readonly Dictionary<(uint Pid, string Launch), KscHeldShip> kscHeldShips =
+            new Dictionary<(uint Pid, string Launch), KscHeldShip>();
+        private readonly List<(uint Pid, string Launch)> kscHeldShipScratch = new List<(uint Pid, string Launch)>();
         private static readonly Func<uint, string, bool> RealVesselOfLaunchExistsDelegate =
             GhostPlaybackLogic.RealVesselOfLaunchExists;
         private Func<uint, string, bool> kscHeldShipDrawnReader;
         private Func<int, bool> kscLoopMemberReader;
         private double kscHeldShipsUT;
+
+        /// <summary>
+        /// A held ship by its pid and its launch: two launches of one craft carry the same pid and may be held together
+        /// (<see cref="RewindVesselHold.IsSameHeldVessel"/>), each with a copy of its own. Called every frame, so no text is built.
+        /// </summary>
+        internal static (uint Pid, string Launch) HeldShipKey(ReFlyHoldEntry entry)
+        {
+            return (entry.Pid, entry.LaunchGuid ?? string.Empty);
+        }
 
         /// <summary>
         /// Draws every ship a rewind holds that stands near the Space Center, from the rewind until its first use
@@ -193,33 +203,33 @@ namespace Parsek
                 RewindVesselHold.Hold hold = holds[i];
                 if (hold?.Entry == null || hold.Entry.Pid == 0u)
                     continue;
-                uint pid = hold.Entry.Pid;
-                if (kscHeldShips.TryGetValue(pid, out KscHeldShip ship)
+                (uint Pid, string Launch) key = HeldShipKey(hold.Entry);
+                if (kscHeldShips.TryGetValue(key, out KscHeldShip ship)
                     && (!ReferenceEquals(ship.Snapshot, hold.Snapshot) || ship.HomeVersion != homeVersion))
                 {
-                    ReleaseHeldShipKsc(pid, "changed");
+                    ReleaseHeldShipKsc(key, "changed");
                     ship = null;
                 }
                 // A ship that is not drawn here at all is not asked about any further.
                 if (ship?.Refusal != null)
                 {
-                    kscHeldShipScratch.Remove(pid);
+                    kscHeldShipScratch.Remove(key);
                     continue;
                 }
                 string hide = GhostMapPresence.DecideHeldShipHideReason(
                     hold, currentUT, RealVesselOfLaunchExistsDelegate, kscHeldShipDrawnReader);
                 if (hide != null)
                 {
-                    kscHeldShipScratch.Remove(pid);
+                    kscHeldShipScratch.Remove(key);
                     if (ship != null)
-                        ReleaseHeldShipKsc(pid, hide);
+                        ReleaseHeldShipKsc(key, hide);
                     continue;
                 }
-                kscHeldShipScratch.Remove(pid);
+                kscHeldShipScratch.Remove(key);
                 if (ship == null)
                 {
                     ship = BuildHeldShipKsc(hold, homeVersion, currentUT);
-                    kscHeldShips[pid] = ship;
+                    kscHeldShips[key] = ship;
                 }
                 if (ship.Refusal == null)
                     PlaceHeldShipKsc(ship);
@@ -304,17 +314,17 @@ namespace Parsek
                 ship.Ghost.SetActive(near);
         }
 
-        private void ReleaseHeldShipKsc(uint pid, string reason)
+        private void ReleaseHeldShipKsc((uint Pid, string Launch) key, string reason)
         {
-            if (!kscHeldShips.TryGetValue(pid, out KscHeldShip ship))
+            if (!kscHeldShips.TryGetValue(key, out KscHeldShip ship))
                 return;
-            kscHeldShips.Remove(pid);
+            kscHeldShips.Remove(key);
             if (ship.Refusal != null)
                 return;
             DestroyHeldShipObjectKsc(ship);
             ParsekLog.Info(WaitingTag, string.Format(CultureInfo.InvariantCulture,
                 "Held ship no longer stands at the Space Center: pid={0} name='{1}' reason={2} UT={3:F1}",
-                pid, ship.Hold.VesselName ?? "(unnamed)", reason, kscHeldShipsUT));
+                key.Pid, ship.Hold.VesselName ?? "(unnamed)", reason, kscHeldShipsUT));
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
