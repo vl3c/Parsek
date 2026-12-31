@@ -107,6 +107,16 @@ namespace Parsek.Tests.LoopRules
             Assert.All(Costs(), c => Assert.InRange(c, 0.0, default(SpeedLimits).Aiming));
         }
 
+        // catches: the coast made anew after a push of the station left out of the log, because the one before the push was written
+        // within the same minute (lane FFL-189).
+        [Fact]
+        public void AnotherWayOffTheStation_IsWrittenAtOnce()
+        {
+            string Key(string outcome) => BesideStationPaths.LeaveLogKey("rec", 196981.7, outcome);
+            Assert.NotEqual(Key("the station stands where it was recorded"), Key("joins its own path at ut=134000.0 after 1 coast(s), 12.0m/s"));
+            Assert.Equal(Key("joins its own path at ut=134000.0 after 1 coast(s), 12.0m/s"), Key("joins its own path at ut=134100.5 after 2 coast(s), 9.0m/s"));
+        }
+
         // What the log says each coast cost.
         private List<double> Costs()
         {

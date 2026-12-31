@@ -3,7 +3,7 @@ id = "FFL-188-mun-station-landing-mun-station-loop"
 tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD TO A STATION ROUND THE MUN, DOWN TO THE MUN AND UP TO A SECOND STATION THERE.
-# AUTHORED 2026-12-31, not flown yet.
+# AUTHORED 2026-12-31, flown green the same day (2026-12-31_0953, 370 s).
 #
 # In gameplay terms: refuel at one Mun station, land on the Mun and go up to another one. The ship goes round Kerbin until the
 # first station and the place of the landing fit, and stands on the Mun until the second station passes over. Until 1.0.7 nothing timed such
