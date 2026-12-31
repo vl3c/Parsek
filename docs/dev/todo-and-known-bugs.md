@@ -21,13 +21,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~TARGET-MARKER-BESIDE-THE-HULL: the target marker of a replayed ship floats beside its hull~~ [REPORTED 2026-12-31 by the owner with a picture: a station 20.6 m off, its marker well below the hull; flight scene, visual, medium; FIXED 2026-12-31, unit tests; in-game cell in CN-2, not flown yet]
+## ~~TARGET-MARKER-BESIDE-THE-HULL: the target marker of a replayed ship floats beside its hull~~ [REPORTED 2026-12-31 by the owner with a picture: a station 20.6 m off, its marker well below the hull; flight scene, visual, medium; FIXED 2026-12-31, unit tests; proven in game, lane CN-2, run 2026-12-31_1349]
 
 - Asked by the owner: put the point the marker hangs on inside the ghost, at its centre.
 - Cause: stock's marker, its distance, the navball's target markers and the autopilot's target mode read the transform of the target vessel (`VesselLabels.ProcessLabel`, `FlightGlobals.UpdateInformation`, `VesselAutopilot`). For a ghost that is its map vessel, which has no hull and stands on the recorded orbit, the path of the ship's centre of mass. The hull is drawn from the ship's root part and turned along its path. In the reported flight the root part is a cupola 10.95 m from the centre of mass, and near the end of a coast of 1.28 orbits the drawn centre of mass was about 17 m from the orbit (calculated).
 - Fix: `GhostHullMarker` moves only the transform of the map vessel, each frame after the ghosts are placed, to the middle of the drawn parts, or to the part nearest to it when the middle is empty space (`GhostHullCentre`, 2.5 m). `CoMD` and the orbit driver stay on the orbit, so the map icon, the orbit line and the closest-approach marks do not move. The orbit driver's own writers put the transform back with the offset of the last frame, for the readers that run before that. The same holds for the further ships of a loop, for ghost chains and for the stand-in of a held ship.
 - A hull that is not drawn, or is more than 2 km from the orbit place, leaves the marker on the orbit.
-- Tests: `GhostHullMarkerTests`; in game `TargetMarkerOnHullInGameTest` (lane CN-2).
+- Tests: `GhostHullMarkerTests`; in game `TargetMarkerOnHullInGameTest` (lane CN-2, run 2026-12-31_1349: a 23 m station, 1.25 orbits into its coast; the marker inside its hull in 60 of 60 frames, 9.4 m from the root part and 14.6 m from the orbit, the icon on the orbit).
 - Related, open: HULL-ASIDE-IN-MID-COAST.
 
 ## HULL-ASIDE-IN-MID-COAST: in the middle of a long coast a replayed ship is drawn up to twice its root-to-centre length from its true place [FOUND 2026-12-31 while fixing TARGET-MARKER-BESIDE-THE-HULL; ghosts, visual, low; OPEN]
