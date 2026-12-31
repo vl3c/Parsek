@@ -237,8 +237,14 @@ namespace Parsek
             return true;
         }
 
+        // What any docked stay before a way to a station may be shorter by. On the way back to a station the ship was at, the next pass comes as long after the
+        // dock as it did in the flight, but for the moments a slight tilt shifts it by: without this every second launch would stay
+        // docked until the pass after that one, hours later.
+        private const double TrimmedShareOfAStay = 0.01;
+        private const double MostTrimmedSeconds = 10.0;
+
         // Where the ship waits while docked before `leg`, and how much of that stay a launch may leave out: all but a lap
-        // of the station (a route: all but its stop), inside the longest part in which no other ship does anything. What stays is split before and after
+        // of the station (a route: all but its stop), and a moment of any, inside the longest part in which no other ship does anything. What stays is split before and after
         // the cut. False for a ship beside it that has to be somewhere even so.
         private static bool TryReadDockedTime(
             in LaunchPlanRequest request, in StationLockResult at, in StationUndock stay, double longestWait,
@@ -246,7 +252,8 @@ namespace Parsek
         {
             // A looped mission stays for a lap, a supply route for its short stop.
             double keeps = request.Settings.CountsFromItsAnchor ? leg.From.PeriodSeconds : GroundDockPause.SecondsPerStop;
-            double cut = request.Settings.FollowsTimingOf106 ? 0.0 : Math.Max(0.0, Math.Min(stay.MostCutSeconds, stay.UndockUT - stay.DockUT - keeps));
+            double seconds = stay.UndockUT - stay.DockUT, least = leg.To == null ? 0.0 : Math.Min(TrimmedShareOfAStay * seconds, MostTrimmedSeconds);
+            double cut = request.Settings.FollowsTimingOf106 ? 0.0 : Math.Max(0.0, Math.Min(stay.MostCutSeconds, Math.Max(least, seconds - keeps)));
             double waitUT = stay.WaitUT - 0.5 * cut;
             bool alone = TryReadShipsBesideTheDock(request, at, waitUT, Math.Max(longestWait, cut), companions, out reason);
             if (!alone && cut > 0.0)

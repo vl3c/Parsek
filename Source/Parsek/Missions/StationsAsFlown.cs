@@ -58,14 +58,16 @@ namespace Parsek
         private readonly MissionTrip read;
         private readonly bool betweenStations;
         private readonly bool leavesDrifting;
+        private readonly bool asLeft;
         private double readUT;
 
         private StationsAsFlown(
             Mission mission, RecordingTree tree, MissionTrip trip, MissionTrip read,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
-            IReadOnlyList<Recording> committed, IBodyInfo bodies, IStationGeometrySource live, bool leavesDrifting = false)
+            IReadOnlyList<Recording> committed, IBodyInfo bodies, IStationGeometrySource live, bool leavesDrifting = false, bool asLeft = false)
         {
             this.leavesDrifting = leavesDrifting;
+            this.asLeft = asLeft;
             this.mission = mission;
             this.tree = tree;
             this.windows = windows;
@@ -134,6 +136,14 @@ namespace Parsek
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
             IReadOnlyList<Recording> committed, IBodyInfo bodies)
             => new StationsAsFlown(mission, tree, null, read, windows, committed, bodies, (IStationGeometrySource)bodies);
+
+        /// <summary>Every station <paramref name="trip"/> meets where its recordings left it, wherever the real one is: for a
+        /// choice that is the same whatever becomes of the stations.</summary>
+        internal static StationsAsFlown AllAsLeft(
+            Mission mission, RecordingTree tree, MissionTrip trip, MissionTrip read,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            IReadOnlyList<Recording> committed, IBodyInfo bodies)
+            => new StationsAsFlown(mission, tree, trip, read, windows, committed, bodies, (IStationGeometrySource)bodies, asLeft: true);
 
         /// <summary>Logs what the build judged and notes the meetings for the rebuild signature: a station that leaves its
         /// recorded orbit, comes back or is found again builds the loop once more.</summary>
@@ -293,7 +303,7 @@ namespace Parsek
         {
             StationLiveOrbit now = ReadLive(station);
             NoteReadUT(now.ReadUT);
-            bool inPlace = true;
+            bool inPlace = !asLeft;
             for (int m = 0; m < station.Meetings.Count && inPlace; m++)
             {
                 station.JudgedBy = station.Meetings[m];

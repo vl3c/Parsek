@@ -25,4 +25,4 @@ the dry flight where it was 181 m away. The lane asks for that. Third flight, 20
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FFL-171-two-stations-then-landing-loop | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-ground-two-stations-ground`) | **GREEN** (`2026-12-30_1554`). Docks with the real second station, circles until the landing place is back, lands there; two launches | D9 fast-forward; D11 station-phase-lock |
+| FFL-171-two-stations-then-landing-loop | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-ground-two-stations-ground`) | **TO BE FLOWN AGAIN: new launches 110764.6 and 129602.5 since 2026-12-31.** GREEN (`2026-12-30_1554`) on those before. Docks with the real second station, circles until the landing place is back, lands there; two launches | D9 fast-forward; D11 station-phase-lock |

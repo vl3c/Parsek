@@ -9,13 +9,16 @@ namespace Parsek
     // on it is flown over that ground, where the ship stands until the station it goes up to passes over it as it did. So it
     // goes on from station to station (TurnedStationsLaunch). From one station by the ground to one other it is timed as
     // before (ReadGroundBetweenStations).
+    // So is a flight from the ground over several stations that never lands between them, where it then launches more often than
+    // with the turn of its launch.
     internal static partial class MissionLoopUnitBuilder
     {
         /// <summary>Times such a flight, a loop from its own anchor and a route from its chain's base. A refusal
         /// leaves it the timing it had; its reason is on one rate-limited line.</summary>
         internal static string TimeByGroundOnTheWay(in LaunchPlanRequest request, LaunchPlan launch)
         {
-            if (!CallsAtTheGroundOnTheWay(request))
+            bool byTheGround = CallsAtTheGroundOnTheWay(request);
+            if (!byTheGround && !GoesOnFromTheGround(request))
                 return LaunchRefusals.NoGroundOnTheWay;
             bool fromAnchor = request.Settings.CountsFromItsAnchor;
             if (!fromAnchor && request.Mission.RouteLadderBaseDeferred)
@@ -23,15 +26,31 @@ namespace Parsek
             TurnedStationsLaunch grid = ReadGroundOnTheWay(request, out PhaseConstraint station, out List<StationLockResult> later);
             if (grid == null)
                 return LaunchRefusals.StationsNotTimed;
+            if (!byTheGround && LeavesMoreOftenAsLaunched(request))
+                return LaunchRefusals.MoreOftenAsLaunched;
+            string words = byTheGround ? " from station to station with the ground on the way" : " from the ground and on from station to station";
             if (!TimeByTurnedGrid(request, launch, station, grid, null, default, FurtherStations.None,
-                    " from station to station with the ground on the way", fromAnchor || request.Settings.KeepsLaunchChain))
+                    words, fromAnchor || request.Settings.KeepsLaunchChain))
                 return LaunchRefusals.NoSchedule;
             if (later.Count > 0)
             {
                 launch.LaterDockLock = later[0];
                 launch.FurtherDockLocks = later.GetRange(1, later.Count - 1);
             }
+            if (!request.Settings.ReadsStationsAsFlown)
+                HoldByLaterStations(request, later);
             return null;
+        }
+
+        // A supply route waits for each of its later stations while one is not in its place, and is timed again when one moves.
+        private static void HoldByLaterStations(in LaunchPlanRequest request, List<StationLockResult> later)
+        {
+            for (int i = 0; i < later.Count; i++)
+            {
+                StationLockMemo.Remember(StationNextLock.MemoKey(request.Mission.Id, i), later[i]);
+                StationLoopCancel.ObserveRouteBackingNext(request.Mission, later[i], request.Committed, i);
+            }
+            StationNextLock.Forget(request.Mission, later.Count);
         }
 
         /// <summary>The launches of such a flight, or null, the reason on one rate-limited line.</summary>
@@ -64,6 +83,78 @@ namespace Parsek
                 leftUT = stop.UndockUT;
             }
             return false;
+        }
+
+        // Whether the ship goes from the ground to a station and on to another, or back to one.
+        private static bool GoesOnFromTheGround(in LaunchPlanRequest request)
+        {
+            MissionTrip trip = request.Trip;
+            return request.Settings.LandsAfterItsStations && request.Settings.TurnsGroundLaunch && !request.OriginRead
+                && trip != null && trip.Problem == null && trip.DestinationIndex >= 0 && !trip.StartFocus.IsSet
+                && trip.Stops.FindAll(s => !s.OnGround).Count > 1;
+        }
+
+        // Launches of both ways that are compared, and how far ahead.
+        private const int LaunchesCompared = 12;
+        private const double LongestComparedSeconds = 0.5 * StationLadder.LoopLongestWaitSeconds;
+
+        // Such a flight can also keep the turn it launched with (TimeByStationOverhead): it waits docked until the next station is
+        // back at its recorded place on that path. Of the two the one that launches more often is flown. Both are counted from the
+        // recorded flight on and by the orbits its stations were left on, so every build takes the same one: a real dock pushes a
+        // station a little, and a ship in the air cannot change from one to the other.
+        private static bool LeavesMoreOftenAsLaunched(in LaunchPlanRequest live)
+        {
+            LaunchPlan turned = new LaunchPlan(), asLaunched = new LaunchPlan();
+            bool quiet = SuppressLogging, quietSchedule = MissionPeriodicity.SuppressLogging;
+            SuppressLogging = MissionPeriodicity.SuppressLogging = true;
+            int without, with;
+            try
+            {
+                if (!TryReadByTheOrbitsTheyWereLeftOn(live, out LaunchPlanRequest request))
+                    return false;
+                TurnedStationsLaunch grid = TryReadGroundOnTheWay(request, out PhaseConstraint station, out _, out _);
+                if (TimeByStationOverhead(request, asLaunched, true) != null)
+                    return false;
+                if (grid == null || !TimeByTurnedGrid(request, turned, station, grid, null, default, FurtherStations.None, "", false, onTrial: true))
+                    return true;
+                double untilUT = request.SpanEndUT + LongestComparedSeconds;
+                with = turned.RelaunchSchedule.CountLaunchesThatMeetAll(untilUT, LaunchesCompared, out double lastUT);
+                without = asLaunched.RelaunchSchedule.CountLaunchesThatMeetAll(
+                    with < LaunchesCompared ? untilUT : lastUT, LaunchesCompared + 1, out _);
+            }
+            finally
+            {
+                SuppressLogging = quiet;
+                MissionPeriodicity.SuppressLogging = quietSchedule;
+            }
+            if (!quiet)
+                ParsekLog.VerboseRateLimited("Mission", "ground-goes-on|" + live.Mission.Id,
+                    $"MissionLoopUnit: mission='{live.Mission.Name}' tree={live.Tree?.Id ?? "?"} turned at each station: {with} launches, " +
+                    $"as launched: {without} in that time", 10.0);
+            return without > with;
+        }
+
+        // The same request with each station where the recordings left it. False when one is not told by them.
+        private static bool TryReadByTheOrbitsTheyWereLeftOn(in LaunchPlanRequest live, out LaunchPlanRequest request)
+        {
+            request = live;
+            request.OnlyCompares = true;
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows =
+                MissionMemberWindows.ComputeTimingMemberWindows(live.MemberWindowByIndex, live.Committed);
+            StationsAsFlown left = StationsAsFlown.AllAsLeft(live.Mission, live.Tree, live.Trip, live.ReadTrip, windows, live.Committed, live.Bodies);
+            request.Bodies = left;
+            StationMeetingCandidate first = live.StationLock.Candidate;
+            int at = live.Extraction.Constraints.FindIndex(c => c.Kind == ConstraintKind.VesselOrbital);
+            if (at < 0 || !left.TryGetVesselOrbit(first.StationPid, first.StationGuid, out double lapSeconds, out _))
+                return false;
+            request.Extraction.Constraints = new List<PhaseConstraint>(live.Extraction.Constraints);
+            PhaseConstraint station = request.Extraction.Constraints[at];
+            station.PeriodSeconds = lapSeconds;
+            request.Extraction.Constraints[at] = station;
+            request.StationLock = StationPhaseLock.Apply(
+                ref request.Extraction, live.Tree, windows, live.Committed, left, left,
+                live.Extraction.RendezvousFocusApplied ? live.Trip.LockFocus : StationLockFocus.None);
+            return request.StationLock.State == StationLockState.Locked;
         }
 
         private static bool IsOnTheGroundBetween(in LaunchPlanRequest request, MissionTrip trip, double fromUT, double untilUT)
@@ -360,7 +451,7 @@ namespace Parsek
             ConstraintExtraction inSpace = WithoutTheGround(request.Extraction, run.BodyName);
             reason = ReadLanding(
                 landing, run, request.Tree, inSpace, request.MemberWindowByIndex, request.Committed, request.Bodies,
-                HiddenAtTheStation(request), request.Settings.KnowsLoneStands, LandingWait.TurnsOfASettledLaunch);
+                HiddenAtTheStation(request), request.Settings.KnowsLoneStands, request.Limits);
             if (reason != null || landing.Wait == null)
             {
                 landing = null;
@@ -395,6 +486,8 @@ namespace Parsek
                 last, request.Bodies.GravParameter(body), request.Bodies.RotationPeriod(body), out reason, LandingWait.TurnsOfASettledLaunch);
             if (wait == null)
                 return false;
+            wait.WayDown = WayDownAfter(
+                wait, request.Committed[call.Lander].VesselPersistentId, request.MemberIndices, request.Committed, request.Tree, request.Bodies, request.Limits);
             double holdUT = wait.HoldUT;
             reason = "the last whole orbit is not on rails";
             foreach (int m in request.MemberIndices)

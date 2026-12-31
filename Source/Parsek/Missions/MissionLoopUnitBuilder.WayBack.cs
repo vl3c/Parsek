@@ -134,10 +134,10 @@ namespace Parsek
         private static bool ReadNextStation(
             Mission mission, MissionTrip trip, RecordingTree tree,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
-            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, out StationLockFocus next, out StationLockResult reading)
+            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, out StationLockFocus next, out StationLockResult reading, bool onlyCompares = false)
         {
             next = StationNextLock.FocusFor(mission, trip);
-            return ReadLaterStation(mission, next, tree, memberWindowByIndex, committed, bodyInfo, out reading);
+            return ReadLaterStation(mission, next, tree, memberWindowByIndex, committed, bodyInfo, out reading, onlyCompares);
         }
 
         // A route waits for its later stations only where a landing after them can wait for its place.
@@ -148,7 +148,7 @@ namespace Parsek
         private static bool ReadLaterStation(
             Mission mission, in StationLockFocus next, RecordingTree tree,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
-            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, out StationLockResult reading)
+            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, out StationLockResult reading, bool onlyCompares = false)
         {
             reading = default;
             if (!next.IsSet)
@@ -156,8 +156,11 @@ namespace Parsek
             reading = StationNextLock.Read(
                 next, tree, MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed),
                 committed, bodyInfo as IStationGeometrySource);
-            StationLockMemo.Remember(StationNextLock.MemoKey(mission.Id), reading);
-            StationLoopCancel.ObserveRouteBackingNext(mission, reading, committed);
+            if (!onlyCompares)
+            {
+                StationLockMemo.Remember(StationNextLock.MemoKey(mission.Id), reading);
+                StationLoopCancel.ObserveRouteBackingNext(mission, reading, committed);
+            }
             if (reading.State == StationLockState.NoStation || reading.State == StationLockState.NoMeetingPoint)
             {
                 if (!SuppressLogging)
@@ -167,7 +170,8 @@ namespace Parsek
                         $"recording: {reading.State} ({reading.Reason}); the ship flies on as recorded",
                         60.0);
                 reading = default;
-                StationNextLock.Forget(mission, 1);
+                if (!onlyCompares)
+                    StationNextLock.Forget(mission, 1);
                 return false;
             }
             return true;
@@ -187,7 +191,7 @@ namespace Parsek
             further = FurtherStations.None;
             Mission mission = request.Mission;
             if (!MayFlyOnTo(mission, landing) || !ReadNextStation(mission, request.Trip, request.Tree, request.MemberWindowByIndex, request.Committed, request.Bodies,
-                    out StationLockFocus next, out reading))
+                    out StationLockFocus next, out reading, request.OnlyCompares))
                 return null;
             var leg = new StationLegOn
             {

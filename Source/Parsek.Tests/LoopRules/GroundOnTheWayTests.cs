@@ -54,17 +54,24 @@ namespace Parsek.Tests.LoopRules
             ["K, L, ground, C, orbit"] = () => new[] { K, L, G, C, Stop.Orbit("Kerbin", 100e3, 2) },
             ["tilted, K, L, ground, C"] = () => new[]
                 { Stop.Station("K", "Kerbin", 200e3, 3.0), Stop.Station("L", "Kerbin", 350e3, 3.0), G, Stop.Station("C", "Kerbin", 600e3, 3.0) },
+            ["pad, K, L"] = () => new[] { Pad, K, L },
+            ["pad, K, L, C"] = () => new[] { Pad, K, L, C },
+            ["pad, K, L, K"] = () => new[] { Pad, K, L, Stop.Again("K") },
+            ["pad, K, L, K, ground"] = () => new[] { Pad, K, L, Stop.Again("K"), G },
             ["stretched, K, L, ground, C"] = () => new[]
                 { Stop.Station("K", "Kerbin", 200e3, 0.0, 0.02), Stop.Station("L", "Kerbin", 350e3, 0.0, 0.02), G, Stop.Station("C", "Kerbin", 600e3, 0.0, 0.02) },
         };
 
-        // A run ends at its last dock with the station it was at before the landing, so as a route that one never comes down.
+        // A run ends at its last dock with a station it was at, so as a route those two never come down.
         public static IEnumerable<object[]> LoopsAndRoutes => Flights.Keys.SelectMany(k => new[] { new object[] { k, false }, new object[] { k, true } })
-            .Where(x => !(((string)x[0]).EndsWith("K, L, ground, L", StringComparison.Ordinal) && x[1].Equals(true)));
+            .Where(x => !(x[1].Equals(true) && (((string)x[0]).EndsWith("K, L, ground, L", StringComparison.Ordinal) || ((string)x[0]).EndsWith("L, K, ground", StringComparison.Ordinal))))
+            .Where(x => ((string)x[0]).Contains("ground") || ((string)x[0]).Contains("base"));
 
-        private LoopFlight Play(string flight, bool asRoute)
+        private LoopFlight Play(string flight, bool asRoute) => PlayStops(Flights[flight](), asRoute);
+
+        private LoopFlight PlayStops(Stop[] stops, bool asRoute)
         {
-            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, Flights[flight]());
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops);
             f.Name = "ground-on-the-way";
             MissionLoopUnitBuilder.SuppressLogging = false;
             LoopFlight l = ForgedFlights.Play(world, f, asRoute);
@@ -159,6 +166,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("tilted, K, L, ground, C", 0.8)]
         [InlineData("pad, K, L, ground, C", 0.5)]
         [InlineData("K, L, base, C", 0.6)]
+        [InlineData("pad, K, L, C", 0.4)]
+        [InlineData("pad, K, L, K", 0.7)]
         public void ASaveOnTheWay_KeepsTheRunAndTheNextOnes(string flight, double part)
         {
             LoopFlight f = Play(flight, true);
@@ -197,6 +206,11 @@ namespace Parsek.Tests.LoopRules
         [InlineData("K, L, ground, C", 0.7)]
         [InlineData("pad, K, L, ground, C", 0.7)]
         [InlineData("pad, K, L, ground, L", 0.5)]
+        [InlineData("pad, K, L", 0.5)]
+        [InlineData("pad, K, L, C", 0.5)]
+        [InlineData("pad, K, L, K", 0.4)]
+        [InlineData("pad, K, L, K", 0.8)]
+        [InlineData("pad, K, L, K, ground", 0.9)]
         public void ShipsUnderWayAtTheUpdate_FinishAsTheyStarted_AndTheNextOnesMeetAll(string flight, double updatedAt)
         {
             LoopFlight l = Play(flight, false);
@@ -230,14 +244,125 @@ namespace Parsek.Tests.LoopRules
             Assert.True(GhostPlaybackLogic.NextLoopLaunchUT(after.Unit, updatedUT) >= after.Unit.EarlierRun.UntilUT);
         }
 
-        // catches: a flight that never leaves its planet's orbit between its docks taken by this timing.
-        [Fact]
-        public void WithTheGroundOnlyAtItsEnds_ItIsTimedAsBefore()
+        private static Stop[] Again(double heightB, double tiltB) => new[] { Pad, K, Stop.Station("B", "Kerbin", heightB, tiltB), Stop.Again("K") };
+
+        // catches: a flight from the ground that waits at K for the next station at its recorded place, up to 80 days between two
+        // launches (todo ROUTE-BACK-AT-ITS-FIRST-STATION-LEAVES-RARELY), or steps to its own path where it leaves a station.
+        [Theory]
+        [InlineData(350e3, 0.0, false, 1.3)]
+        [InlineData(350e3, 0.0, true, 1.3)]
+        [InlineData(600e3, 0.0, false, 1.4)]
+        [InlineData(600e3, 0.0, true, 1.4)]
+        [InlineData(350e3, 3.0, true, 4.0)]
+        public void FromTheGroundOverTwoStationsAndBack_ItLeavesOften(double heightB, double tiltB, bool asRoute, double days)
         {
-            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, Pad, K, L, Pad);
-            f.Name = "no-ground-on-the-way";
-            MissionLoopUnitBuilder.SuppressLogging = false;
-            Assert.Null(ForgedFlights.Play(world, f, false).Refusal);
+            AuditResult audit = RuleAudit.Run(PlayStops(Again(heightB, tiltB), asRoute), 6);
+            Assert.Equal(3 * audit.Launches.Count, audit.Of(LoopEventKind.Dock).Count());
+            Assert.All(audit.Of(LoopEventKind.Dock).Concat(audit.Of(LoopEventKind.Undock)), r => Assert.InRange(r.MissMeters, 0.0, 5.0));
+            Assert.InRange(audit.WorstJump, 0.0, 20.0);
+            Assert.InRange((audit.Launches.Last().LaunchUT - audit.Launches[0].LaunchUT) / (audit.Launches.Count - 1), 0.0, days * Day);
+            Assert.Contains("method=ground-on-the-way", log.Last(x => x.Contains("Launch plan:")));
+        }
+
+        // catches: the turn at each station taken where the next one lines up with it more rarely than with its recorded place.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void WithTwoStationsOnNearlyTheSameLap_ItIsTimedAsBefore(bool asRoute)
+        {
+            LoopFlight l = PlayStops(Again(210e3, 0.0), asRoute);
+            Assert.Contains("ground-on-the-way: " + LaunchRefusals.MoreOftenAsLaunched, log.Last(x => x.Contains("Launch plan:")));
+            Assert.NotNull(l.Unit.RelaunchSchedule);
+        }
+
+        // catches: a choice between the two ways that hangs on when the unit is built: the ship under way would change its path.
+        [Theory]
+        [InlineData(350e3, true)]
+        [InlineData(210e3, true)]
+        [InlineData(350e3, false)]
+        [InlineData(210e3, false)]
+        public void TheWayItIsTimed_IsTheSameAtEveryBuild(double heightB, bool asRoute)
+        {
+            LoopFlight l = PlayStops(Again(heightB, 0.0), asRoute);
+            string Method() => new[] { "ground-on-the-way", "turned-ground-launch" }.Single(m => log.Last(x => x.Contains("Launch plan:")).Contains("method=" + m));
+            string was = Method();
+            double fromUT = l.NowUT;
+            foreach (double days in new[] { 0.4, 7.3, 91.0, 800.0 })
+            {
+                log.Clear();
+                ParsekLog.ResetRateLimitsForTesting();
+                l.BuildAgain(world.ClockUT = fromUT + days * Day);
+                Assert.Equal(was, Method());
+            }
+        }
+
+        // catches: a real dock, which pushes a station by some cm/s, that has a route timed the other way: its run in the air ended
+        // thousands of seconds early, and the cargo of its second stop was delivered at once.
+        [Theory]
+        [InlineData(262e3, 0.04)]
+        [InlineData(310e3, 0.04)]
+        [InlineData(310e3, 0.3)]
+        [InlineData(350e3, 0.1)]
+        public void ARunInTheAir_EndsWhenItWould_WhenItsStationIsNudged(double heightL, double metersPerSecond)
+        {
+            LoopFlight l = PlayStops(new[] { Pad, K, Stop.Station("L", "Kerbin", heightL) }, true);
+            LaunchTable.Launch second = LaunchTable.First(l.Unit, 2)[1];
+            double endUT = l.Unit.Launches.EndUT(second.Cycle);
+            // As the route does it: it knows the ship that is in the air.
+            void Build(double ut)
+            {
+                RouteOrchestrator.LoopUnitBodyInfoForTesting = world.Bodies;
+                try
+                {
+                    l.Mission = RouteBackingMission.BuildMission(l.Route, ut);
+                }
+                finally
+                {
+                    RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
+                }
+                l.BuildAgain(ut);
+            }
+            RouteOrchestrator.RecordLadderBase(l.Route, l.Unit.RelaunchSchedule, second.UT + 1.0);
+            foreach (double part in new[] { 0.35, 0.6, 0.85 })
+            {
+                double now = world.ClockUT = second.UT + part * (endUT - second.UT);
+                Build(now);
+                world.BurnStation(world.StationPids.First(), now, metersPerSecond, 0.0, 0.0);
+                Build(now);
+                Assert.True(l.Unit.Launches.TryGetActive(now, out long launch));
+                Assert.Equal(second.UT, l.Unit.Launches.LaunchUT(launch), 3);
+                Assert.InRange(l.Unit.Launches.EndUT(launch) - endUT, -30.0, 30.0);
+            }
+        }
+
+        // catches: a later station of such a route that is not looked at: the route went on without it, and paid.
+        [Theory]
+        [InlineData("pad, K, L", 1)]
+        [InlineData("pad, K, L, C", 2)]
+        [InlineData("pad, K, ground, L", 1)]
+        [InlineData("K, L, ground, C", 1)]
+        [InlineData("K, ground, L, C", 1)]
+        [InlineData("pad, K, L, ground, C", 2)]
+        public void ARoute_WaitsForEachOfItsStations(string flight, int laterStations)
+        {
+            LoopFlight l = Play(flight, true);
+            Assert.False(RouteStationOrbitGate.TryGetHold(l.Route, out _, out _, out _));
+            for (int n = 0; n <= laterStations; n++)
+                Assert.Equal(n < laterStations, StationLoopCancel.TryGetRouteBackingNextReading(l.Mission.Id, out _, n));
+            string Token() => StationLockMemo.SignatureToken(StationNextLock.MemoKey(l.Mission.Id, laterStations - 1), (IStationGeometrySource)world.Bodies);
+            string was = Token();
+            world.BurnStation(world.StationPids.Last(), l.NowUT, 60.0, 0.0, 0.0);
+            Assert.NotEqual(was, Token());
+            LoopFlight.ForgetBuilds();
+            l.Rebuild();
+            Assert.True(RouteStationOrbitGate.TryGetHold(l.Route, out _, out _, out _));
+        }
+
+        // catches: a flight with one station and no ground on the way taken by this timing.
+        [Fact]
+        public void WithOneStation_ItIsTimedAsBefore()
+        {
+            PlayStops(new[] { Pad, K, Pad }, false);
             Assert.Contains("ground-on-the-way: " + LaunchRefusals.NoGroundOnTheWay, log.Last(x => x.Contains("Launch plan:")));
         }
     }

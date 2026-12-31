@@ -89,7 +89,8 @@ namespace Parsek.Tests.LoopRules
             List<uint> docks = AssertEveryDockIsMet(way.Length - 1, f);
             Assert.False(double.IsNaN(f.Mission.RouteNextDockUT));
             if (way[0] == 'g')
-                Assert.Contains(log, l => l.Contains("turns with Kerbin") && l.Contains(" next=[" + docks[1] + " every="));
+                Assert.Contains(log, l => l.Contains("turns with Kerbin")
+                    && (l.Contains(" next=[" + docks[1] + " every=") || l.Contains(" from the ground and on from station to station")));
         }
 
         // The same flights as looped missions, which wait docked at every station too. One that starts in space
