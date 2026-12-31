@@ -114,7 +114,7 @@ steps = [
   { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "200", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "wsh10-ts" }, expect = "OK" },
-  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
   { cmd = "GoToEditor", args = { facility = "SPH", craft = "Settings Probe" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
   { cmd = "WarpToUT", args = { ut = "215", maxRate = "1" }, expect = "OK", budget = 120 },

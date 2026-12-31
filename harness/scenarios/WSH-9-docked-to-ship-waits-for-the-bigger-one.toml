@@ -131,7 +131,9 @@ required = [
   # ---- act 1: listed, icon and line on, and nothing takes them away before the docking ----
   "MISSIONMARK label=wsh9-rewound (?:(?!MISSIONMARK label=wsh9-map-waits )[\\s\\S])*?Held ship listed on the flight map: pid=2710524000 name='DKN Tug' ghostPid=([0-9]+) source=snapshot-orbit body=Kerbin firstClaimUT=40[0-9]\\.[0-9] UT=3[78][0-9]\\.[0-9](?:(?!MISSIONMARK label=wsh9-map-waits )[\\s\\S])*?phase=line\\.active surface=ProtoOrbitLine pid=\\1 [^\\r\\n]*lineActive=True [^\\r\\n]*drawIcons=OBJ (?:(?!phase=line\\.active surface=ProtoOrbitLine pid=\\1 [^\\r\\n]*lineActive=False |reason=held-ship )[\\s\\S])*?MISSIONMARK label=wsh9-map-waits ",
   "MISSIONMARK label=wsh9-map-waits [\\s\\S]*?readvesselresources rejected reason=readvesselresources-vessel-not-found [\\s\\S]*?MISSIONMARK label=wsh9-map-after ",
-  "MISSIONMARK label=wsh9-map-waits (?:(?!MISSIONMARK label=wsh9-map-after )[\\s\\S])*?destroy-chain: [^\\r\\n]* reason=held-ship (?:claimed|covered-by-recording) chainPid=2710524000 ",
+  # In flight the stand-in is released first ("Claimed vessel hold ghost released: ... reason=claimed"), so the map
+  # finds the hold gone; the Tracking Station reads the claim itself.
+  "MISSIONMARK label=wsh9-map-waits (?:(?!MISSIONMARK label=wsh9-map-after )[\\s\\S])*?destroy-chain: [^\\r\\n]* reason=held-ship (?:claimed|hold-dropped|covered-by-recording) chainPid=2710524000 ",
   # ---- the joined ship, once, and no tug beside it ----
   "MISSIONMARK label=wsh9-map-after [\\s\\S]*?readvesselresources vessel index=0 rec=[0-9a-f]+ found=true pid=[1-9][0-9]* name='DKN Station' loaded=true parts=6[\\s\\S]*?readvesselresources rejected reason=readvesselresources-vessel-not-found ",
   # ---- act 2: the same in the Tracking Station ----
