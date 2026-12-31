@@ -75,6 +75,25 @@ Suspects left over from the search for ships that vanish. None was flown. What r
 - Left: two launches of one craft that both wait: one of them is drawn, because the ghosts of waiting ships are kept by the craft's own number. An older limit.
 - Left: a save that lost such a ship before this fix does not get it back.
 
+## ~~DOCKED-TO-SHIP-GONE-AFTER-REWIND: after a rewind the ship that is docked to is in no scene until the docking~~ [FOUND 2026-12-30 by reading, proven by tests; rewind, high; FIXED 2026-12-30, unit tests; lane WSH-9 not flown yet]
+
+- Seen by a player: a lab is flown to orbit, then a bigger depot docks with it. Rewind to the depot's launch: the lab was neither a ship nor a ghost until the docking. Owner's rule: "both should be visible when they existed as ghosts before the merge".
+- When: the ARRIVING ship keeps the vessel in the docking or the grab (stock keeps the one of the higher type). The joined flight then carries the depot's number, the lab's flight is marked as taken over by it, and no later flight has the lab's own number.
+- Cause: the rewind's strip took the lab because the joined flight replays and "brings it back" (`strip ... via superseding-continuation-replays`). It does so only from the docking on. The check that leaves a waiting ship to the hold (`TryFindShipWaitingForLaterFlight`) looked only for a later flight of the ship itself.
+- Fix: a docking, grab or boarding of this very ship (number and launch) after the landing is a use ahead too. The claims are read as the hold scan reads them (`RewindSpawnScope.CollectWaitingShipClaims`), so the strip leaves only what the hold then takes. Asked only for the route of the joined flight: a ship its own replay brings back is stripped as before.
+- What changes for a player: a rewind to any launch between the end of the lab's last flight and the docking. Also when the joined ship later crashes or is recovered, when the lab was itself put back by Parsek under a new number, and for dockings recorded without the lab's launch id (found by its root part). Warp back, Warp to time and a Mission Rewatch use the same rewind and get the same. A Re-Fly start and its discard do not strip this way and were right.
+- Not changed: a landing after the docking; a landing before the lab's flight, which replays from its start; another launch of the same craft; a boarding, where the ship keeps its own number and was held already.
+- Left: a docking whose flight a Re-Fly replaced. It claims nothing, but the lab's flight is still marked as taken over by it, and the strip still counts that flight as one that brings the lab back. The lab is stripped and nothing brings it back. Read in the code only; older than this fix.
+- Left, rare: a docking flight already under way at the landing. The strip does not count its docking, so the ship is stripped as before, although the hold would take it by the ghost chain of that docking.
+- Tests: `RewindWaitingShipDockTests` (7 of its cases failed before the fix). Lane WSH-9.
+
+## ~~REWIND-STRIPS-A-KERBAL-BY-NAME: can a rewind remove a kerbal who stood outside before the launch?~~ [SUSPECTED 2026-12-30 by reading; CHECKED the same day: cannot happen, no change]
+
+- The worry: `RewindSpawnScope.AddChainEvaChildNames` removes the kerbals of the rewound flight by name, so one an earlier flight left on the Mun could go with them.
+- Why not: it takes names only from recordings with the same `ChainId` as the rewound flight. Chain ids are given only to the cuts of one recording (optimizer, Re-Fly splitter, a later piece of the same recording), and every cut keeps its crew name. A walk or a boarding is a branch point, not a chain. The committed fixture saves hold 364 recordings with a chain id and no chain that mixes a kerbal and a ship.
+- Only saves from before 1.0 chained a kerbal's walk to his ship; they load best effort.
+- Test: `RewindWaitingShipDockTests.KerbalLeftOutsideByAnEarlierFlight_WhoBoardsTheRewoundShip_IsHeldUntilHeWalks`.
+
 ## ~~MERGED-REFLY-LOSES-HELD-SHIPS: a ship that waits for its saved flight is gone after a Re-Fly is merged~~ [FOUND 2026-12-30 by reading; Re-Fly, high; FIXED 2026-12-30, unit tests; lane WSH-8 flew right, its check corrected, second flight owed]
 
 - Seen by a player: start a Re-Fly while a station of another mission is used later by a saved flight. During the Re-Fly the station is a ghost. Merge, go to the Space Center: the station was in no scene until its flight began.

@@ -10,6 +10,8 @@ Not released yet.
 
 - **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**
   with icon and orbit line, in flight and in the Tracking Station. (WAITING-SHIP-DARK-ON-THE-MAP)
+- **A ship that a bigger one docks with later stays in sight after a rewind to that launch:**
+  a ghost until the docking, when before it was gone. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
 - **A rewind no longer removes a ship for good** when its flights are all over and one of them was
   very short. (REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT)
 - **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
