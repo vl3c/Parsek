@@ -2410,6 +2410,17 @@ downloadUrl = "https://github.com/S4mpsa/ksp-seamless/releases/download/v1.4.0.0
 sha256 = "e685b6784ea21b98828d6a120fe61e7a09230c137878624f40162832c24d240c"
 gamedataFolders = ["Seamless"]
 
+[loadingscreenmanager]
+# Loading Screen Manager 1.2.8.3 (linuxgurugamer, after paulprogart, CC BY-NC-SA 4.0): the player's own
+# pictures and tips while the game starts. Source read before the pin; the release DLL decompiles to the
+# same code. The zip is the one CKAN lists, 54132 bytes, 13 files, all in GameData/LoadingScreenManager.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.2.8.3"
+downloadUrl = "https://github.com/linuxgurugamer/KSPLoadingScreenManager/releases/download/1.2.8.3/LoadingScreenManager-1.12.5-1.2.8.3.zip"
+sha256 = "ae94f4fd4e22537ef42881ec83d3e65772a8d97fe641b57c8c34b4b65804d027"
+gamedataFolders = ["LoadingScreenManager"]
+
 [losket]
 # Losket 1.2.4 (Wylgrif, code MIT): scorch, soot and dust on parts (GhostMarks). The zip is the one CKAN
 # lists, and its DLL is the tagged source (built and compared 2026-12-28). It needs only Module Manager.

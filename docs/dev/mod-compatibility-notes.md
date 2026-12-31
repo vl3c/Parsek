@@ -1502,6 +1502,19 @@ Asked at the three places that draw: the pass in `GhostTrajectoryPolylineRendere
 
 **Status:** xUnit-proven (`SeamlessPatchTests`, `NoSaveSceneExitTests`, `StockActionIntentLoadTieTests`); SML-1 to SML-5 on `modded-seamless` (SML-4: Discard Re-Fly; SML-5: far watch, Rewind to launch) and MRW-11 on steam-mirror flown green 2026-12-29; SML-6 (the map lines) 2026-12-30.
 
+## Loading Screen Manager - pictures and tips while the game starts
+Loading Screen Manager 1.2.8.3 (linuxgurugamer, after paulprogart, CC BY-NC-SA), read 2026-12-30 from its source; the DLL of its GitHub release decompiles to the same code. No code in Parsek names it.
+
+**What was read.** The mod is not a second Seamless. It has no Harmony patches and hooks no scene load. It runs in two places:
+- **The start.** Its startup addon replaces the lists `LoadingScreen.Instance.loaders` and `Screens` with one entry per picture, between stock's `GameDatabase` and its other loaders. Stock uses `LoadingScreen` only while the game starts (`GameDatabase` starts it, `PartLoader` reads its frame time; decompiled, KSP 1.12.5). The addon removes itself at the main menu.
+- **The main menu.** It turns the menu's web link into its settings entry and locks the menu's buttons while that window is open.
+
+**Why nothing had to be built.** The mask between two scenes is another stock class (`LoadingBufferMask`), which the mod leaves alone. Parsek adds no loader and reads none of the two lists. Its line on the main menu is appended to stock's version readout (`VersionReadout`), not to a button. While the main menu is up, the mod makes the window texture of `HighLogic.Skin` opaque, and it stays so for the session; Parsek's windows are drawn from `GUI.skin`.
+
+**With Seamless.** Seamless takes over scene loads, Loading Screen Manager the start; they share nothing.
+
+**Status:** read; lane LSM-1 on `modded-seamless`, green 2026-12-30 (`2026-12-30_2334`). The mod finished its picture list there: its own cfg read `displayTime = 1.68908763` afterwards, which it works out from the number of pictures.
+
 ## Haystack Continued - a ship list with its own Go and Terminate
 Todo HAYSTACK-LIST-SKIPS-THE-RULES, Haystack Continued 0.5.7.7 (linuxgurugamer, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code.
 
