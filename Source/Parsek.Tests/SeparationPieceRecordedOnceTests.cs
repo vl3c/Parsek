@@ -488,6 +488,89 @@ namespace Parsek.Tests
             Assert.True(Assert.Single(tree.Recordings.Values, r => r.VesselPersistentId == PiecePid).UndockedHalf);
         }
 
+        // Todo SHIPS-LOST-UNPROVEN-SHAPES: one key lets two depots go. catches: the second one, which
+        // joins the first one's split, recorded without its mark, so loops and routes drew it.
+        [UnityEntryFact]
+        public void TwoHalvesLetGoInOneFrame_AreBothMarked()
+        {
+            const uint secondPid = 7301u, stagePid = 7302u;
+            Planetarium saved = BackgroundRecorderCharacterizationSupport.InstallPlanetarium(150.0);
+            try
+            {
+                RecordingTree tree = Flight();
+                ParsekFlight flight = FlightHost(tree);
+                flight.recorder = new FlightRecorder();
+                typeof(FlightRecorder).GetProperty("RecordingVesselId").SetValue(flight.recorder, ShipPid);
+                flight.pendingSplitRecorder = flight.recorder;
+                flight.recorder = null;
+                flight.pendingSplitInProgress = true;
+                CelestialBody body = BackgroundRecorderCharacterizationSupport.Body("Kerbin", true, 70000.0);
+                // The pose taken at onPartUndock; without it the feed samples the live vessel.
+                typeof(ParsekFlightSplitBrancher)
+                    .GetField("pendingUndockRootPartSeed",
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                    .SetValue(flight.SplitBrancher, new TrajectoryPoint { ut = 150.0, bodyName = "Kerbin" });
+
+                Exception fed = Record.Exception(() => flight.SplitBrancher.OnVesselsUndocking(
+                    BackgroundRecorderCharacterizationSupport.Vessel(ShipPid, true, body),
+                    BackgroundRecorderCharacterizationSupport.Vessel(secondPid, true, body)));
+                Assert.True(fed == null, fed?.ToString());
+                // A stage dropped in the same frame shares the second half's window.
+                flight.crashCoalescer.OnSplitEvent(150.0, stagePid, false, "DECOUPLE", preSnapshot: new ConfigNode("VESSEL"));
+                flight.pendingSplitInProgress = false;
+                Assert.True(flight.SplitBrancher.RecordUndockedHalf(Half(), undockedPartPid: 555u));
+
+                Assert.True(Assert.Single(tree.Recordings.Values, r => r.VesselPersistentId == secondPid).UndockedHalf);
+                Assert.True(Assert.Single(tree.Recordings.Values, r => r.VesselPersistentId == PiecePid).UndockedHalf);
+                Assert.False(Assert.Single(tree.Recordings.Values, r => r.VesselPersistentId == stagePid).UndockedHalf);
+            }
+            finally
+            {
+                Planetarium.fetch = saved;
+            }
+        }
+
+        // Todo SHIPS-LOST-UNPROVEN-SHAPES: a claw on a background ship lets a rock go.
+        [Fact]
+        public void ARockIsAPieceOfTheBackgroundShip_OnlyWhenStockNamedTheShipItLeft()
+        {
+            var undocks = new Dictionary<uint, uint> { { 8001u, StationPid }, { 8002u, ShipPid } };
+            var decouples = new Dictionary<uint, uint> { { 8003u, StationPid }, { 8004u, 8003u }, { 8005u, ShipPid } };
+
+            Assert.True(BackgroundRecorder.IsKnownToHaveLeft(8001u, StationPid, undocks, decouples));
+            Assert.False(BackgroundRecorder.IsKnownToHaveLeft(8002u, StationPid, undocks, decouples));
+            Assert.True(BackgroundRecorder.IsKnownToHaveLeft(8003u, StationPid, undocks, decouples));
+            Assert.True(BackgroundRecorder.IsKnownToHaveLeft(8004u, StationPid, undocks, decouples));
+            Assert.False(BackgroundRecorder.IsKnownToHaveLeft(8005u, StationPid, undocks, decouples));
+            // A rock stock spawned in the same instant has no origin.
+            Assert.False(BackgroundRecorder.IsKnownToHaveLeft(8009u, StationPid, undocks, decouples));
+            Assert.False(BackgroundRecorder.IsKnownToHaveLeft(8009u, StationPid, null, null));
+        }
+
+        [UnityEntryFact]
+        public void AnUndockOfABackgroundShip_IsNoted_AndTheScanReadsIt()
+        {
+            RecordingTree tree = Flight();
+            var bg = new BackgroundRecorder(tree);
+            CelestialBody body = BackgroundRecorderCharacterizationSupport.Body("Kerbin", true, 70000.0);
+            Vessel rock = BackgroundRecorderCharacterizationSupport.Vessel(8001u, true, body);
+
+            bg.OnBackgroundVesselsUndocking(BackgroundRecorderCharacterizationSupport.Vessel(ShipPid, true, body), rock);
+            Assert.DoesNotContain(logLines, l => l.Contains("Undock on a background vessel"));
+            bg.OnBackgroundVesselsUndocking(BackgroundRecorderCharacterizationSupport.Vessel(StationPid, true, body), rock);
+            Assert.Contains(logLines, l => l.Contains("Undock on a background vessel: newPid=8001"));
+
+            string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", ".."));
+            string scan = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
+                Path.Combine(root, "Source", "Parsek", "Recording", "BackgroundRecorder.SplitDetection.cs")));
+            Assert.Contains("&& !IsKnownToHaveLeft(v.persistentId, parentPid, undockOriginByNewPid, decoupleOrigins)", scan);
+            string events = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
+                Path.Combine(root, "Source", "Parsek", "Recording", "BackgroundRecorder.GameEventHandlers.cs")));
+            Assert.Contains("GameEvents.onVesselsUndocking.Add(OnBackgroundVesselsUndocking)", events);
+            Assert.Contains("GameEvents.onVesselsUndocking.Remove(OnBackgroundVesselsUndocking)", events);
+        }
+
         // What loops and routes time the flight by: as if the half had never been recorded, its re-dock
         // with the ship included.
         [Fact]

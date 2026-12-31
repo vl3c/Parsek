@@ -1697,13 +1697,54 @@ namespace Parsek
         /// </summary>
         internal bool CompleteDeferredSplitBeforeSceneExit(string reason)
         {
+            return FinishDeferredSplitNow("Scene exit", reason);
+        }
+
+        /// <summary>
+        /// A dock, an EVA or a boarding inside the one frame a split waits: finishes the split now,
+        /// so the event finds the recorder it needs. While the split waits its recorder is parked,
+        /// and the event would arm nothing: no Dock branch, no recording for the kerbal (todo
+        /// SHIPS-LOST-UNPROVEN-SHAPES). Every caller runs before stock changes the two vessels
+        /// (<c>Part.Couple</c> fires onPartCouple before it merges), so the split reads the world it
+        /// was made in. Two undocks in one frame do not come here: the second joins the first's
+        /// coalescing window. False when a split still waits afterwards, true when none does.
+        /// </summary>
+        internal bool SettlePendingSplitFor(string source)
+        {
+            if (!host.pendingSplitInProgress)
+                return true;
+            FinishDeferredSplitNow("Another event", source);
+            if (!host.pendingSplitInProgress)
+                return true;
+            ParsekLog.Warn("Flight",
+                $"{source}: the split before it could not be finished first - this event is not recorded");
+            return false;
+        }
+
+        /// <summary>
+        /// The mirror of <see cref="SettlePendingSplitFor"/>: an undock or an EVA after a dock and
+        /// before the Update that writes the dock down. The dock's recorder is stopped until then,
+        /// so the leaving vessel would get no recording. Stock has merged the two ships by the time
+        /// anything can leave them.
+        /// </summary>
+        private void SettlePendingDockFor(string source)
+        {
+            if (!host.pendingTreeDockMerge)
+                return;
+            ParsekLog.Info("Flight",
+                $"{source}: a dock of this frame is not written yet (mergedPid={host.pendingDockMergedPid}) - writing it first");
+            HandleTreeDockMerge();
+        }
+
+        private bool FinishDeferredSplitNow(string what, string reason)
+        {
             IEnumerator step = deferredSplitStep;
             deferredSplitStep = null;
             if (!host.pendingSplitInProgress || step == null)
                 return false;
 
             ParsekLog.Info("Flight",
-                $"Scene exit inside a split's one-frame deferral ({reason}): finishing the split now " +
+                $"{what} inside a split's one-frame deferral ({reason}): finishing the split now " +
                 $"(jointBreakCheck={host.deferredJointBreakCheckInFlight}, " +
                 $"captured={host.decoupleControllerStatus?.Count ?? 0})");
             try
@@ -1714,7 +1755,7 @@ namespace Parsek
             catch (Exception ex)
             {
                 ParsekLog.Warn("Flight",
-                    $"Finishing the deferred split before scene exit threw ({reason}): {ex.GetType().Name}: {ex.Message}");
+                    $"Finishing the deferred split early threw ({reason}): {ex.GetType().Name}: {ex.Message}");
                 return false;
             }
         }
@@ -2285,6 +2326,8 @@ namespace Parsek
                 {
                     uint pid = debrisPids[i];
                     Vessel debrisVessel = FlightRecorder.FindVesselByPid(pid);
+                    // Taken off the set whatever becomes of the piece: its window is written.
+                    bool undockedHalf = undockedHalfPids.Remove(pid);
 
                     if (BackgroundRecorder.IsPieceAlreadyRecordedBySameSplit(
                             host.activeTree, breakupBp, pid, debrisVessel, "Coalescer",
@@ -2293,7 +2336,8 @@ namespace Parsek
 
                     if (debrisVessel != null)
                     {
-                        bool separatedOnPurpose = ParsekFlight.IsSeparatedOnPurpose(
+                        // A window it shares with a decoupler reads DECOUPLE, so the half says it itself.
+                        bool separatedOnPurpose = undockedHalf || ParsekFlight.IsSeparatedOnPurpose(
                             breakupBp.Type,
                             breakupBp.SplitCause,
                             breakupParentEvents ?? (breakupParentEvents =
@@ -2321,7 +2365,7 @@ namespace Parsek
                     var childRec = ParsekFlight.CreateBreakupChildRecording(host.activeTree, breakupBp, pid, debrisVessel, true, "Debris",
                         preSnap, breakupChildPoint, parentGeneration: activeRec.Generation,
                         parentRecordingId: activeRec.RecordingId);
-                    childRec.UndockedHalf = pid == undockedHalfPid && pid != 0u;
+                    childRec.UndockedHalf = undockedHalf;
 
                     if (debrisVessel != null && host.backgroundRecorder != null)
                     {
@@ -2374,7 +2418,7 @@ namespace Parsek
                 ParsekLog.Verbose("Flight", "OnCrewBoardVessel: no active tree — ignoring");
                 return;
             }
-            if (host.pendingSplitInProgress)
+            if (!SettlePendingSplitFor("OnCrewBoardVessel"))
             {
                 LogSplitSkip(
                     "OnCrewBoardVessel",
@@ -2578,6 +2622,11 @@ namespace Parsek
             // Stock fires this before it moves the focus to the kerbal (FlightEVA.spawnEVA starts
             // SwitchToEVAVesselWhenReady after it).
             host.freshEvaPid = data.to?.vessel?.persistentId ?? 0u;
+            SettlePendingDockFor("OnCrewOnEva");
+            // A break check still waiting scans for new vessels: the kerbal is not a piece of it.
+            if (host.pendingSplitInProgress && host.freshEvaPid != 0u)
+                host.preBreakVesselPids?.Add(host.freshEvaPid);
+            SettlePendingSplitFor("OnCrewOnEva");
             // Mid-recording EVA: tree branch (replaces legacy chain continuation)
             if (host.IsRecording)
             {
@@ -2732,6 +2781,8 @@ namespace Parsek
 
             RecorderStateLog.RecState("OnPartCouple:entry", host.CaptureRecorderState());
             if (data.to?.vessel == null) return;
+            SettlePendingSplitFor("OnPartCouple");
+            host.PostSwitchAutoRecorder.TryStartAtDockOfWatchedVessel(data.from?.vessel, data.to.vessel);
             uint mergedPid = data.to.vessel.persistentId;
 
             // Classify the connection producer NOW, while both event parts still
@@ -3110,6 +3161,7 @@ namespace Parsek
 
             RecorderStateLog.RecState("OnPartUndock:entry", host.CaptureRecorderState());
             ClearPendingUndockSeed();
+            SettlePendingDockFor("OnPartUndock");
             if (host.recorder == null || !host.recorder.IsRecording) return;
             if (host.pendingSplitInProgress) return; // another split is already being processed
             if (undockedPart?.vessel == null)
@@ -3348,6 +3400,10 @@ namespace Parsek
             // The deferred joint-break scan of an in-flight check would see the leaving vessel
             // as a new vessel of ITS break and feed it a second time: mark it as accounted for.
             host.preBreakVesselPids?.Add(childPid);
+            // Loops and routes read the flight without a half that has no command part, also when it
+            // is the second one of the frame.
+            if (!hasController)
+                undockedHalfPids.Add(childPid);
             ParsekLog.Info("Coalescer",
                 $"OnVesselsUndocking: second undock while a split is pending - feeding the leaving vessel " +
                 $"to the coalescer: childPid={childPid} name='{child.vesselName}' hasController={hasController} " +

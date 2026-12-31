@@ -89,6 +89,8 @@ Not released yet.
   camera that watches it. (BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP)
 - **A depot with no command part stays in the replay after you undock from it,** and comes back
   as a real vessel after a rewind. (UNDOCKED-DEPOT-NOT-RECORDED)
+- **Ships that dock, split or let go of an asteroid in the same instant all stay in the replay,**
+  and so do two ships that dock right after you take one over. (SHIPS-LOST-UNPROVEN-SHAPES)
 - **A spent stage or depot that a later flight docks with stays in sight until that dock** after a
   rewind, not only for its first minute. (DEBRIS-GONE-UNTIL-ITS-DOCK)
 - **A parked ship that a mod puts into orbit while you fly another one replays that too:** it stands
