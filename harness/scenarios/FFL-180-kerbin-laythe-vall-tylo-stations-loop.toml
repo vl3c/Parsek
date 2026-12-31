@@ -6,7 +6,7 @@ tier = "operator"
 # NEXT MOON AND ITS STATION ARE IN PLACE.
 # AUTHORED 2026-12-31. First flight 2026-12-31_0307: every dock and edge clean, but the second launch came to Laythe 36,640 s
 # after the computed time, between two stops of the lane, so that edge was not measured (see STOPS).
-# FLOWN GREEN 2026-12-31_0337 at 9a897e1b (1292 s).
+# FLOWN GREEN 2026-12-31_0337 at 9a897e1b (1292 s) and 2026-12-31_1059 at 80735e6a (1267 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 11; todo SEVERAL-MOON-STATIONS-DOCKED-WAIT; owner, 2026-12-20: a ship from A
 # to B to C waits docked at B until C is in place). Before, the waits were as long as recorded, so stations tilted by 3 to 5
