@@ -380,7 +380,7 @@ namespace Parsek
             // Past the hit the ship can still be held, for a later flight that docks to it and is lost with it.
             if (!(nowUT < hitUT))
             {
-                if (!RewindVesselHold.HoldsShipOf(rec))
+                if (!RewindVesselHold.HoldsShipForAUseAfter(rec, hitUT))
                     return false;
                 reason = HeldForDamageSpawnReason;
                 return true;

@@ -450,6 +450,46 @@ namespace Parsek.Tests
             Assert.True(EndSpawn(ship, 700).needsSpawn);
         }
 
+        // The rewind holds the ship for its own flight, which brings it to where it is hit after that. That hold
+        // stays in the list when its flight is over, and keeps no end spawn off.
+        [Fact]
+        public void FlownFirstAndHitLater_ComesBackAtTheHit()
+        {
+            Recording ship = Commit();
+            Hit(HitUT, Tank);
+            ReFlyHoldEntry entry = Assert.Single(HoldsAfterRewindTo(50));
+            Assert.Equal(ReFlyInvokeHold.EvidenceFlies, entry.Evidence);
+            Hold(entry);
+
+            Assert.Equal(0, Release(HitUT, ShipPid, new List<ConfigNode>()));
+            Assert.Single(RewindVesselHold.Holds);
+            Assert.False(EndSpawn(ship, HitUT - 1).needsSpawn);
+            Assert.True(EndSpawn(ship, HitUT).needsSpawn);
+        }
+
+        // A Re-Fly start keeps the copy of a live ship, which names the owner in a seat his stand-in sits in.
+        [Fact]
+        public void AReFlyStartsHold_BringsTheStandInBack_NotTheKerbalHeStandsInFor()
+        {
+            ConfigNode live = SnapshotPartRemovalTests.Rover();
+            live.GetNodes("PART")[0].AddValue("crew", "Leia Kerman");
+            KerbalsModule.ReverseMapCrewNamesInSnapshot(
+                live, new Dictionary<string, string> { ["Bob Kerman"] = "Leia Kerman" }, "test");
+            Assert.Contains("Bob Kerman", live.GetNodes("PART")[0].GetValues("crew"));
+
+            Assert.True(RewindVesselHold.KeepShipTakenFromTheWorld(new ReFlyHoldEntry
+            {
+                Pid = ShipPid, LaunchGuid = ShipGuid, FirstClaimUT = HitUT, RecordingId = ShipRec,
+                Evidence = ReFlyInvokeHold.EvidenceRescue, LaterDamage = true,
+            }, "Mining Rover RC", live, RewindUT, "test"));
+            var putBack = new List<ConfigNode>();
+            Assert.Equal(1, Release(HitUT, ShipPid, putBack));
+
+            Assert.Contains("Leia Kerman", putBack[0].GetNodes("PART")[0].GetValues("crew"));
+            Assert.DoesNotContain("Bob Kerman", putBack[0].GetNodes("PART")[0].GetValues("crew"));
+            Assert.Contains("Bob Kerman", live.GetNodes("PART")[0].GetValues("crew"));
+        }
+
         // From the moment the hold is gone only the recording's claim keeps its end spawn off.
         [Fact]
         public void TheRecordingKnowsItsShip_BeforeTheHoldGoes()

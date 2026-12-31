@@ -327,6 +327,9 @@ namespace Parsek
                 if (!(holds[i].Entry.FirstClaimUT <= nowUT)) return false;
                 holds.RemoveAt(i);
             }
+            // The copy of a live ship names the owner in a seat his stand-in sits in; a rewind save's, as every
+            // other hold has it, names who is aboard, and the hold puts the ship back as it is.
+            KerbalsModule.SeatStandInsWhoFlew(hold.Snapshot, "hold of a ship taken from the world");
             holds.Add(hold);
             ParsekLog.Info(Tag, string.Format(ic,
                 "Hold kept for the scenes after this one: pid={0} name='{1}' guid={2} rec={3} firstClaimUT={4:F1} " +

@@ -65,14 +65,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Is the ship of <paramref name="rec"/> out of the world for a later use, whatever use that is? A
-        /// hold for later damage stops naming the ship's own recording once a later flight gets the ship
-        /// (<see cref="HoldForLaterUses"/>).
+        /// Is the ship of <paramref name="rec"/> out of the world for a use after <paramref name="ut"/>,
+        /// whatever use that is? A hold for later damage stops naming the ship's own recording once a later
+        /// flight gets the ship (<see cref="HoldForLaterUses"/>). A hold for an earlier use says nothing: it
+        /// stays in the list after its flight brought the ship back.
         /// </summary>
-        internal static bool HoldsShipOf(Recording rec)
+        internal static bool HoldsShipForAUseAfter(Recording rec, double ut)
         {
             for (int i = 0; rec != null && i < holds.Count; i++)
-                if (holds[i]?.Entry != null && IsHoldOfTheShipOf(holds[i], rec)) return true;
+                if (holds[i]?.Entry != null && holds[i].Entry.FirstClaimUT > ut
+                    && IsHoldOfTheShipOf(holds[i], rec)) return true;
             return false;
         }
 
