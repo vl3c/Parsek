@@ -177,6 +177,52 @@ namespace Parsek.Tests.LoopRules
             Assert.True(jumps.Meters < 100.0, jumps.Where);
         }
 
+        // catches: a ship pushed off its path while its recorded time stands in orbit, that is put on the new path when the wait ends
+        // and not on the way there: on one orbit nothing but the ship's own speed tells.
+        [Theory]
+        [InlineData("kerbin-ground-two-stations-base", false, 16069.0)]
+        [InlineData("kerbin-ground-two-stations-base", true, 6863.0)]
+        [InlineData("kerbin-ground-duna-station-base", true, 5557473.0)]
+        public void AShipPushedDuringAWait_DoesNotJumpWhenTheWaitEnds(string name, bool route, double afterLaunchSeconds)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, route);
+            double now = OnItsWay(f, afterLaunchSeconds);
+            Dictionary<int, Vector3d> was = ShipsDrawn(f, now);
+            double alone = MostUnevenAtTheEndOfTheWait(f, now);
+            PushAll(now, 5.0);
+            Build(f, now);
+            AssertSamePlace(was, ShipsDrawn(f, now), 5.0);
+            Assert.InRange(MostUnevenAtTheEndOfTheWait(f, now), 0.0, alone + 20.0);
+        }
+
+        // By how many metres a ship's steps differ from one quarter of a second to the next, around the end of the wait it is in at now.
+        private static double MostUnevenAtTheEndOfTheWait(LoopFlight f, double now)
+        {
+            GhostPlaybackLogic.LoopUnit unit = f.Unit.At(now);
+            double Recorded(double ut) => GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out double at, out _) ? at : double.NaN;
+            double stands = Recorded(now), from = now, to = now;
+            Assert.Equal(stands, Recorded(now + 5.0), 3);
+            for (double step = 10.0; Recorded(to) - stands < 1e-3; step *= 2.0)
+                to = (from = to) + step;
+            while (to - from > 1e-3)
+            {
+                double middle = 0.5 * (from + to);
+                if (Recorded(middle) - stands < 1e-3)
+                    from = middle;
+                else
+                    to = middle;
+            }
+            const double look = 0.25;
+            double most = 0.0;
+            for (double ut = to - 2.0; ut < to + 10.0; ut += look)
+            {
+                Dictionary<int, Vector3d> a = ShipsDrawn(f, ut), b = ShipsDrawn(f, ut + look), c = ShipsDrawn(f, ut + 2.0 * look);
+                foreach (int ship in a.Keys.Where(k => b.ContainsKey(k) && c.ContainsKey(k)))
+                    most = Math.Max(most, (a[ship] - 2.0 * b[ship] + c[ship]).magnitude);
+            }
+            return most;
+        }
+
         // catches: a dock that the check for a missed one never finds again (the station a flight starts docked at has no dock moment):
         // every look at the loop then finishes the run under way, and searches the launches after it anew.
         [Theory]

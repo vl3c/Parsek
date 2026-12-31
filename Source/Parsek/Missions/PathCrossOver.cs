@@ -36,11 +36,18 @@ namespace Parsek
             /// <see cref="Orbits"/>.</summary>
             internal Vector3d Now, Drawn;
             /// <summary>Its recorded time stands on the way over, for the ship to fly on along this orbit: how far ahead of that time
-            /// it is at <see cref="FromUT"/> and at <see cref="UntilUT"/>. It then goes over on one coast. Zero for neither.</summary>
+            /// it is at <see cref="FromUT"/> and at <see cref="UntilUT"/>, where this orbit ends. It then goes over on one coast. Zero
+            /// for neither.</summary>
             internal double LeadSeconds, EndLeadSeconds;
+            /// <summary>Its recorded time stands here for whole laps of the orbit it also flies on by. It keeps beside its new path
+            /// until then, on an orbit of the same length, or the end of the wait would find it elsewhere, and goes over after.
+            /// Zero for no such wait.</summary>
+            internal double StandsAtUT;
         }
 
         private readonly Ask ask;
+        // What the save has: the ask itself, or the one from before a wait of whole laps.
+        private Ask asked;
         private readonly Vector3d axis;
         private readonly double degrees, stretch;
         // An orbit of the list around FromUT, by which other lists are told, and its state at ToldUT.
@@ -55,7 +62,7 @@ namespace Parsek
 
         private PathCrossOver(in Ask ask, double startUT, double toldUT, Vector3d toldPlace, Vector3d toldSpeed)
         {
-            this.ask = ask;
+            this.ask = asked = ask;
             this.startUT = startUT;
             this.toldUT = toldUT;
             this.toldPlace = toldPlace;
@@ -86,6 +93,8 @@ namespace Parsek
             double startUT = Math.Max(ask.FromUT - ReadApartSeconds, Math.Min(ask.FromUT, segment.startUT));
             if (ask.EndLeadSeconds > 0.0)
                 return OnOneCoast(ask, segment, orbit, at, place, speed, out reason);
+            if (ask.StandsAtUT > 0.0)
+                return AfterWholeLaps(ask, segment, orbit, at, place, speed, out reason);
             var over = new PathCrossOver(ask, startUT, at, place, speed);
             var sorted = new List<OrbitSegment>(ask.Orbits);
             sorted.SortCounted((x, y) => x.startUT.CompareTo(y.startUT));
@@ -123,21 +132,58 @@ namespace Parsek
             };
         }
 
+        // A share of the distance to the middle of the body: an orbit as long as the ship's own that is farther off dips too low.
+        private const double MostAsideShare = 0.1;
+        // The recorded time stands at the very instant, so the orbit it waits on ends a moment after it.
+        private const double PastTheStandSeconds = 2e-6;
+
+        private static PathCrossOver AfterWholeLaps(
+            in Ask ask, in OrbitSegment segment, in TwoBodyOrbit orbit, double toldUT, Vector3d toldPlace, Vector3d toldSpeed, out string reason)
+        {
+            reason = "it cannot wait beside its new path";
+            double onUT = ask.FromUT + ask.LeadSeconds, standsUT = ask.StandsAtUT + PastTheStandSeconds, mu = ask.Body.GravParameter;
+            orbit.GetStateAtUT(onUT, out Vector3d now, out Vector3d speed);
+            double squared = mu * (2.0 / ask.Drawn.magnitude - 1.0 / segment.semiMajorAxis);
+            if (!(segment.semiMajorAxis > 0.0) || !(squared > 0.0) || !((ask.Drawn - now).magnitude <= MostAsideShare * now.magnitude)
+                || !(ask.UntilUT - standsUT >= ShortestSeconds)
+                || !TwoBodyOrbit.TryCreate(
+                    ask.Drawn, TrajectoryMath.AxisTurn.Shortest(now, ask.Drawn).Rotate(speed).normalized * Math.Sqrt(squared), mu, onUT, out TwoBodyOrbit beside))
+                return null;
+            var after = new Ask
+            {
+                Orbits = ask.Orbits, Body = ask.Body, FromUT = standsUT, UntilUT = ask.UntilUT,
+                Now = orbit.GetPositionAtUT(standsUT), Drawn = beside.GetPositionAtUT(standsUT),
+            };
+            double startUT = Math.Min(segment.startUT, ask.FromUT);
+            var over = new PathCrossOver(after, startUT, toldUT, toldPlace, toldSpeed) { asked = ask };
+            var sorted = new List<OrbitSegment>(ask.Orbits);
+            sorted.SortCounted((x, y) => x.startUT.CompareTo(y.startUT));
+            List<OrbitSegment> arcs = StationApproachCoast.SlideArcs(sorted, standsUT, ask.UntilUT, ask.Body.BodyName, mu, over.Moved);
+            reason = arcs == null ? "no arcs between its places" : null;
+            if (arcs == null)
+                return null;
+            arcs.Insert(0, BallisticExtrapolator.CreateSegmentStoredFrame(beside, ask.Body.BodyName, startUT, standsUT));
+            over.arcs = arcs;
+            return over;
+        }
+
         protected override bool MovesSamplesAlone => arcs.Count == 0;
 
         internal void SaveInto(ConfigNode node)
         {
             var ic = CultureInfo.InvariantCulture;
             void Vector(string key, Vector3d v) => node.AddValue(key, string.Join(",", v.x.ToString("R", ic), v.y.ToString("R", ic), v.z.ToString("R", ic)));
+            Ask ask = asked;
             node.AddValue("body", ask.Body.BodyName);
             node.AddValue("fromUT", ask.FromUT.ToString("R", ic));
             node.AddValue("untilUT", ask.UntilUT.ToString("R", ic));
             Vector("now", ask.Now);
             Vector("drawn", ask.Drawn);
-            if (ask.EndLeadSeconds > 0.0)
+            if (ask.EndLeadSeconds > 0.0 || ask.StandsAtUT > 0.0)
             {
                 node.AddValue("lead", ask.LeadSeconds.ToString("R", ic));
                 node.AddValue("endLead", ask.EndLeadSeconds.ToString("R", ic));
+                node.AddValue("standsAtUT", ask.StandsAtUT.ToString("R", ic));
             }
             node.AddValue("toldUT", toldUT.ToString("R", ic));
             Vector("toldPlace", toldPlace);
@@ -167,10 +213,11 @@ namespace Parsek
                 return null;
             Number(node.GetValue("lead"), out double lead);
             Number(node.GetValue("endLead"), out double endLead);
+            Number(node.GetValue("standsAtUT"), out double standsAtUT);
             return TryMake(new Ask
             {
                 Orbits = orbits, Body = body, FromUT = fromUT, UntilUT = untilUT, Now = turn.Rotate(now), Drawn = turn.Rotate(drawn),
-                LeadSeconds = lead, EndLeadSeconds = endLead,
+                LeadSeconds = lead, EndLeadSeconds = endLead, StandsAtUT = standsAtUT,
             }, out reason);
         }
 
@@ -237,6 +284,7 @@ namespace Parsek
                 unchecked
                 {
                     long key = BitConverter.DoubleToInt64Bits(ask.FromUT) * 1000003L ^ BitConverter.DoubleToInt64Bits(degrees);
+                    key = key * 1000003L ^ BitConverter.DoubleToInt64Bits(asked.FromUT + asked.LeadSeconds);
                     return key * 1000003L ^ BitConverter.DoubleToInt64Bits(ask.UntilUT + ask.EndLeadSeconds + stretch);
                 }
             }
@@ -278,13 +326,15 @@ namespace Parsek
         {
             List<TrajectoryPoint> result = null;
             TrajectoryMath.AxisTurn back = turn.Inverse();
+            // Before a wait of whole laps only its orbit is another one.
+            double fromUT = Math.Max(startUT, asked.StandsAtUT);
             for (int i = 0; flown != null && i < flown.Count; i++)
             {
                 TrajectoryPoint p = flown[i];
                 // The ship is drawn between two samples: the last one before it begins to go over is moved with it.
-                bool isLastBefore = p.ut < startUT && i + 1 < flown.Count && flown[i + 1].ut > startUT;
+                bool isLastBefore = p.ut < fromUT && i + 1 < flown.Count && flown[i + 1].ut > fromUT;
                 // A flat sample can hold metres beside the anchor, not a place.
-                if (!(p.ut >= startUT || isLastBefore) || !(p.ut <= ask.UntilUT)
+                if (!(p.ut >= fromUT || isLastBefore) || !(p.ut <= ask.UntilUT)
                     || !string.Equals(p.bodyName, ask.Body.BodyName, StringComparison.Ordinal)
                     || FlatPointFrameDispatch.Classify(flatSections, p, out _) != FlatPointFrame.BodyFixed
                     || !TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
@@ -304,7 +354,8 @@ namespace Parsek
         {
             var ic = CultureInfo.InvariantCulture;
             double takes = ask.UntilUT + ask.EndLeadSeconds - ask.FromUT - ask.LeadSeconds;
-            return $"gap={GapMeters.ToString("F0", ic)}m, goes over in {takes.ToString("F0", ic)}s round {ask.Body.BodyName}, "
+            string wait = asked.StandsAtUT > 0.0 ? $"after its wait at {asked.StandsAtUT.ToString("F1", ic)} " : "";
+            return $"{wait}gap={GapMeters.ToString("F0", ic)}m, goes over in {takes.ToString("F0", ic)}s round {ask.Body.BodyName}, "
                 + $"{StationApproachCoast.SlideSpeed(GapMeters, takes).ToString("F1", ic)}m/s at most";
         }
     }
