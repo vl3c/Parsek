@@ -839,7 +839,8 @@ namespace Parsek
                         5.0);
                     return;
                 }
-                double targetUT = SeamCarryTable.TryHold(i, rec.EndUT, currentUT, out double heldUT) ? heldUT : currentUT;
+                double targetUT = SeamCarryTable.TryHold(i, rec.EndUT, currentUT, out double heldUT) && !BreaksUpAtItsEnd(rec)
+                    ? heldUT : currentUT;
                 bool inRange = targetUT >= rec.StartUT && targetUT <= rec.EndUT;
                 // A ghost on the real clock carries no loop cycle, as in flight: when its mission's
                 // loop goes live, the handover tells it from cycle 0 (HandOverFirstRunKsc).
@@ -1422,7 +1423,8 @@ namespace Parsek
                 unit, currentUT, memberStartUT, memberEndUT, out double spanLoopUT, out long unitCycle,
                 out bool isInInterCycleTail);
 
-            GhostPlaybackLogic.HoldAtSeam(unit, i, ref decision, ref spanLoopUT);
+            if (!BreaksUpAtItsEnd(rec))
+                GhostPlaybackLogic.HoldAtSeam(unit, i, ref decision, ref spanLoopUT);
 
             // Cycle-wrap / camera-handoff diagnostics: the first member to run this frame observes
             // the unit-wide transition and logs it once (rate-limited per unit owner).
@@ -3073,6 +3075,11 @@ namespace Parsek
         {
             return RecordingChainQueries.IsLinkedOldTip(rec);
         }
+
+        /// <summary>A ship that broke up explodes at its end here and is not held for its next recording, whose
+        /// ghost is built in the frame it starts.</summary>
+        private static bool BreaksUpAtItsEnd(Recording rec)
+            => rec.TerminalStateValue == TerminalState.Destroyed && !IsLinkedOldTipEnd(rec);
 
         /// <summary>
         /// Trigger explosion FX if the recording ended with vessel destruction.

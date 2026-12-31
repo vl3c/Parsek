@@ -251,7 +251,7 @@ namespace Parsek
         /// past the last real sample, on the recording's predicted tail (the suffix of orbit
         /// segments marked <c>isPredicted</c>, or a predicted chute descent section), while the
         /// vessel that tail predicts is still in the world (<paramref name="realVesselExists"/>,
-        /// the launch-gated check)? The live
+        /// the launch-gated check), alone or merged into another ship? The live
         /// vessel is then the truth, and a ghost on the prediction would duplicate it. Before
         /// the tail the recorded flight replays as before, and a loop replays on its own clock
         /// and keeps drawing. The map presence of FLIGHT and the Tracking Station hides more:
@@ -271,7 +271,7 @@ namespace Parsek
             // A predicted chute descent is a tail too (a predicted section past the last real
             // sample).
             if (RecordingFinalizationCacheApplier.TryGetPredictedSectionStartUT(rec, out double descentStartUT))
-                return currentUT > descentStartUT + 1e-6 && realVesselExists(rec);
+                return currentUT > descentStartUT + 1e-6 && PredictedVesselFliesOn(rec, realVesselExists);
             if (rec.OrbitSegments == null || rec.OrbitSegments.Count == 0)
                 return false;
             // The predicted tail is a suffix: an untouched last segment means no tail.
@@ -288,7 +288,23 @@ namespace Parsek
             if (double.IsNaN(tailStartUT) || double.IsInfinity(tailStartUT)
                 || currentUT <= tailStartUT + 1e-6)
                 return false;
-            return realVesselExists(rec);
+            return PredictedVesselFliesOn(rec, realVesselExists);
+        }
+
+        // In the world as itself, or as a part of the ship that took it along
+        // (Recording.MergedAwayUT; its own vessel and launch guid are gone then).
+        private static bool PredictedVesselFliesOn(Recording rec, Func<Recording, bool> realVesselExists)
+        {
+            return IsMergedIntoAnotherShip(rec) || realVesselExists(rec);
+        }
+
+        /// <summary>
+        /// Another ship took along the vessel of <paramref name="rec"/>'s predicted ending in this
+        /// timeline (<see cref="Recording.MergedAwayUT"/>, cleared by a load from before it).
+        /// </summary>
+        internal static bool IsMergedIntoAnotherShip(Recording rec)
+        {
+            return rec != null && rec.TerminalPredicted && !double.IsNaN(rec.MergedAwayUT);
         }
 
         /// <summary>

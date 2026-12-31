@@ -115,6 +115,40 @@ namespace Parsek.Tests
             Assert.Null(node.GetValue("isDebris"));
         }
 
+        // --- UndockedHalf: saved when set, and carried by every copy of a recording ---
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void UndockedHalf_RoundTrips_AndIsWrittenOnlyWhenTrue(bool half)
+        {
+            var rec = new Recording { RecordingId = "half", IsDebris = true, UndockedHalf = half };
+            var node = new ConfigNode("RECORDING");
+            RecordingTree.SaveRecordingInto(node, rec);
+
+            var restored = new Recording();
+            RecordingTree.LoadRecordingFrom(node, restored);
+
+            Assert.Equal(half ? "True" : null, node.GetValue("undockedHalf"));
+            Assert.Equal(half, restored.UndockedHalf);
+        }
+
+        [Fact]
+        public void UndockedHalf_IsCarriedByCloneMergeAndArtifactCopy()
+        {
+            var rec = new Recording { RecordingId = "half", TreeId = "t", IsDebris = true, UndockedHalf = true };
+            rec.Points.Add(new TrajectoryPoint { ut = 10, bodyName = "Kerbin" });
+            rec.Points.Add(new TrajectoryPoint { ut = 20, bodyName = "Kerbin" });
+            var tree = new RecordingTree { Id = "t", RootRecordingId = "half" };
+            tree.AddOrReplaceRecording(rec);
+            var copy = new Recording();
+            copy.ApplyPersistenceArtifactsFrom(rec);
+
+            Assert.True(copy.UndockedHalf);
+            Assert.True(RecordingTree.DeepClone(tree).Recordings["half"].UndockedHalf);
+            Assert.True(SessionMerger.MergeTree(tree)["half"].UndockedHalf);
+        }
+
         // --- Round-trip: ParentAnchorRecordingId (PR 3a, format v12) ---
 
         [Fact]

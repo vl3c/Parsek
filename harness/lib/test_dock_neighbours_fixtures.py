@@ -1,4 +1,4 @@
-"""Fixture gates for the five `dkn-*` hosts (the DKN lanes).
+"""Fixture gates for the six `dkn-*` hosts (the DKN lanes).
 
 DERIVED by `harness/tools/build_dock_neighbours_fixtures.py` from the committed
 `lab-lko-sandbox` plus donor part texts (`bdock-recorded`, `miner-rover-full`), so a change
@@ -81,6 +81,8 @@ class DockNeighboursFixtureTests(unittest.TestCase):
             b.DRIFT_DESCENT: ([(b.STATION, "Ship"), (b.TUG, "Probe")], b.TUG, "SUB_ORBITAL"),
             b.DRIFT_DEPOT: ([(b.DEPOT, "Ship"), (b.TUG, "Probe")], b.TUG, "ORBITING"),
             b.DEAD_BASE: ([(b.LANDER, "Lander")], b.LANDER, "ORBITING"),
+            b.TUG_KEEPS: ([(b.DEPOT, "Probe"), (b.TUG, "Probe"), (b.WATCHER, "Probe")], b.TUG,
+                          "ORBITING"),
         }
         for name, (vessels, active, sit) in expected.items():
             with self.subTest(fixture=name):
@@ -105,7 +107,10 @@ class DockNeighboursFixtureTests(unittest.TestCase):
                                      (b.DRIFT_DESCENT, b.TUG, "2710524000"),
                                      (b.DRIFT_DEPOT, b.DEPOT, "2710525000"),
                                      (b.DRIFT_DEPOT, b.TUG, "2710524000"),
-                                     (b.DEAD_BASE, b.LANDER, "2710526000")):
+                                     (b.DEAD_BASE, b.LANDER, "2710526000"),
+                                     (b.TUG_KEEPS, b.DEPOT, "2710525000"),
+                                     (b.TUG_KEEPS, b.TUG, "2710524000"),
+                                     (b.TUG_KEEPS, b.WATCHER, "2710522000")):
             self.assertEqual(pid, self._key(fixture, vessel, "persistentId"))
 
     def test_the_derelict_outweighs_the_klaw_and_stands_upright(self):
@@ -148,6 +153,16 @@ class DockNeighboursFixtureTests(unittest.TestCase):
         self.assertGreater(pos[2], meet - 0.3)
         self.assertLess(max(abs(pos[0]), abs(pos[1])), 0.01)
         self.assertLess(abs(vel[2]), 0.3)
+
+    def test_the_tug_absorbs_the_dead_depot_of_its_own_rank(self):
+        b = self.b
+        mass = {v: sum(float(b.akf._value(p[2:], P, "mass")) for p in self._parts(b.TUG_KEEPS, v))
+                for v in (b.DEPOT, b.TUG)}
+        # Stock compares masses only when they differ by 0.01 t or more.
+        self.assertGreater(mass[b.TUG], mass[b.DEPOT] + 0.05)
+        self.assertEqual(self._parts(b.DRIFT_DEPOT, b.DEPOT), self._parts(b.TUG_KEEPS, b.DEPOT))
+        self.assertEqual(self._offset(b.DRIFT_DEPOT, b.DEPOT, b.TUG, 50.0),
+                         self._offset(b.TUG_KEEPS, b.DEPOT, b.TUG, 50.0))
 
     def test_the_lander_splits_into_a_base_without_command_and_a_probe(self):
         b = self.b

@@ -30,7 +30,9 @@ id = "MRW-24-rewatch-coasting-probe-and-breakup"
 #      ten seconds later while it coasts.
 #   2. The reentry effects are built and lit for the pieces and for the debris, and no build is skipped.
 #   3. The first two endings of the break-up leave out the parts their next piece carries on.
-#   4. op=stop restores the folder.
+#   4. Between the second step and the next piece the old ghost stays, without the lost parts (added
+#      2026-12-31, not flown yet).
+#   5. op=stop restores the folder.
 #
 # TIMING: 72.7 million seconds between the parts, in three jumps (the verb's own limit; the shape and
 # the budgets of a private flight of 2026-12-26 on this mission). Fast-lane checklist: one host, about
@@ -109,6 +111,9 @@ required = [
   # 3. The first two steps of the break-up explode only the parts their next piece does not have
   # (todo BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP; written 2026-12-27, not flown yet).
   "MISSIONMARK label=mrw24-breakup [\\s\\S]*Breakup ending: rec=1f78f54f[0-9a-f]* [^\\n]* carriedParts=8;[\\s\\S]*Breakup ending: rec=e5c6c9ac[0-9a-f]* [^\\n]* carriedParts=6;",
+  # 4. The ship stays drawn at the second step until its next recording's ghost is there. Not asked of the first
+  # step: the flight is older than 1.0.6, so its next piece may start over half a second late.
+  "MISSIONMARK label=mrw24-breakup [\\s\\S]*\\[SeamCarry\\] Broken ship drawn on until its next recording is: #[0-9]+ \"[^\"]*\" id=e5c6c9ac[0-9a-f]* [^\\n]* shipParts=6 ",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",

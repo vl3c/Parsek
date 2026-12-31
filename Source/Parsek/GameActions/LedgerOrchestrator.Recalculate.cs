@@ -745,7 +745,8 @@ namespace Parsek
         /// <summary>
         /// The steps of <see cref="RecalculateAndPatchCore"/> before the walk's action list
         /// is built: drop an older walk's pending strategy patch, seed the initial
-        /// balances and the pre-ledger progress seed, and fill unpopulated crew end states.
+        /// balances and the pre-ledger progress seed, fill unpopulated crew end states and read
+        /// the crew of a called-off crash again.
         /// </summary>
         internal static void PrepareRecalculationWalk()
         {
@@ -785,6 +786,10 @@ namespace Parsek
 
             // End-state population safety net: catch recordings with unpopulated end states
             PopulateUnpopulatedCrewEndStates();
+
+            // A predicted crash another ship called off in a flight that was dropped: every way to
+            // drop a flight ends in a walk.
+            RefreshMergedAwayCrashCrewRows("recalc");
         }
 
         /// <summary>

@@ -297,8 +297,9 @@ As built, farther than a push (`StationReach`, read once when the launches are w
 For the build (found in the code and the committed recordings, 12-24): the station's last recorded orbit equals its orbit in the save in every recording that
 could be matched. "The recordings" are those of the flight that the route or loop repeats: a later Fly adds pieces to the same tree, and those are the
 player's own pushes. When the undock is recorded and the station gets no piece of its own after it, the last orbit of the docked pair counts, and the 2% share of G8
-is left out, because the push of the undock is not in that orbit. A station with no crew and no command part gets no recorded undock at all: what follows in that
-recording is the ship's own flight home, so such a station is judged by the orbit it had at the dock. The coast had to be fitted first: a slide from the recorded path to the live station
+is left out, because the push of the undock is not in that orbit. A station with no crew and no command part gets no recorded undock in the ship's recording: what follows in that
+recording is the ship's own flight home, so such a station is judged by the orbit it had at the dock. (Since 1.0.7 the half left behind has a short recording of
+its own, for the replay only: loops and routes read the flight without it, `RecordingTree.WithoutUndockedHalves`.) The coast had to be fitted first: a slide from the recorded path to the live station
 between 2,300 m and 200 m is about 37 m/s for 500 m, and about 940 m/s for a push of 10 m/s in low orbit (up to 12.5 km off).
 On the ground the limit is 100 m, the one he gave for a base that takes over from a lost one (12-13), and the place is read the same way: where the recorded flight leaves
 the base, a drive while docked or of its own in that flight included. BUILT 2026-12-28 for routes, for a stop's base and the base a route starts at (`RouteBasePlace.cs`,

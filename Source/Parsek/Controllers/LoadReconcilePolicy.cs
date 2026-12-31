@@ -1306,12 +1306,21 @@ namespace Parsek
             + "revert to a launch made before the release gets the hold back for a world that lacks the pod, "
             + "a save written after it brings none. A stock revert then ADDS the holds of what the committed "
             + "future uses in the reverted-to world (ParsekScenario.ApplyStockRevertVesselHolds, rewind design "
-            + "1.8 rule 5), keeping memory's";
+            + "1.8 rule 5), keeping memory's; a ship a ghost chain claims is left to the flight's chain feed, "
+            + "which keeps a hold of it when it takes it out of the world "
+            + "(ParsekFlightSpawnHost.KeepHoldOfChainShip)";
 
-        // The landed world of these three loads can lack a rescue pod an earlier rewind held
-        // (a launch or a rewind point written while it was held), so no recompute finds it again.
+        // The landed world of these three loads can lack a ship an earlier rewind held (a launch or
+        // a rewind point written while it was held), so no recompute finds it again.
         private const string RewindVesselHoldsRescueCarry =
-            "Except the rescue pickup holds (RewindVesselHold.CarryRescueHolds): memory's and the loaded "
+            "Except the holds of ships the landed world lacks (RewindVesselHold.CarryHolds): the landed "
+            + "save's own (the splice adds them, RewindVesselHold.AddLandedShipHolds, its copy replacing the "
+            + "session's) and memory's taken at or before the landed clock, with a first claim after it, are "
+            + "carried across the clear and then checked against the saved flights by the scan the landed "
+            + "world goes through (ParsekScenario.RescanCarriedHolds: the plain rewind and the Discard Re-fly "
+            + "in ApplyRewindVesselHolds, a Re-Fly start in RescanCarriedHoldsAtReFlyStart): one still used "
+            + "stays held with that use's time, one nothing uses any more is put back as a real ship; "
+            + "and except the rescue pickup holds (RewindVesselHold.CarryRescueHolds): memory's and the loaded "
             + "node's whose pickup is after the landed clock and whose pod the landed world lacks are carried "
             + "across the clear (and merged after the plain rewind's or Discard Re-fly's recompute, "
             + "MergeCarriedRescueHolds), because a world written while the pod was held cannot give it back; "
@@ -1339,7 +1348,9 @@ namespace Parsek
                 case LoadKind.ReFlyStart:
                     return Today(LoadReconcileAction.Clear,
                         "the Re-Fly invoke holds the vessels its rewind point's world brings back "
-                        + "(RewindInvoker.HoldResurrectedVesselsWithCommittedFuture, saved on its marker). "
+                        + "(RewindInvoker.HoldResurrectedVesselsWithCommittedFuture, saved on its marker and, with "
+                        + "each ship's copy, as holds here, which outlive the session: "
+                        + "RewindVesselHold.KeepShipTakenFromTheWorld). "
                         + RewindVesselHoldsRescueCarry);
                 case LoadKind.DiscardReFly:
                     return Today(LoadReconcileAction.Clear,

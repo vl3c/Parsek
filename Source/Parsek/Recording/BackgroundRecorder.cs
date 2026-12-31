@@ -1388,6 +1388,10 @@ namespace Parsek
                 // Close the old orbit segment
                 BackgroundOnRailsState state = CloseOnRailsSegmentForSoiChange(pid, ut);
 
+                // A ship a mod sent from the ground to another body's orbit: its stay ends here.
+                if (state.groundPlace.HasValue && !v.LandedOrSplashed)
+                    EndGroundStay(state, ut);
+
                 // Open a new orbit segment with the new body's orbit
                 if (v.orbit != null)
                 {

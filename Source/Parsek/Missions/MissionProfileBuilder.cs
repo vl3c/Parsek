@@ -57,6 +57,10 @@ namespace Parsek
         /// <summary>Tree id -> the name of the mission that tree belongs to (the tab's
         /// ResolvePartnerMissionName). Null, or a null answer: the other tree's TreeName.</summary>
         public Func<string, string> TreeMissionName;
+        /// <summary>A crew member's end state as it stands now, from the recording, the seat's
+        /// owner and the stored state (KerbalsModule.CrewEndStateNow in game, which reads the
+        /// roster this module may not). Null: the stored state.</summary>
+        public Func<Recording, string, KerbalEndState, KerbalEndState> CrewEndStateNow;
     }
 
     /// <summary>

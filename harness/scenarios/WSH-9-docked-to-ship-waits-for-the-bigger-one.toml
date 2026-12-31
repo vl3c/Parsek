@@ -1,0 +1,162 @@
+schema = 1
+id = "WSH-9-docked-to-ship-waits-for-the-bigger-one"
+# =====================================================================================
+# WSH-9: THE SHIP THAT IS DOCKED TO IS THERE UNTIL THE DOCK, ALSO WHEN THE ARRIVING ONE KEEPS THE VESSEL.
+#
+# THE STORY. A small ship is flown in orbit and left there. A bigger one comes, docks with it, and the
+# joined ship is the bigger one's (stock keeps the vessel of the higher type). The player rewinds to the
+# bigger ship's launch. The small ship has to wait in orbit as a ghost, with icon and orbit line, until
+# the docking (todo DOCKED-TO-SHIP-GONE-AFTER-REWIND; owner 2026-12-30: "both should be visible when they
+# existed as ghosts before the merge").
+# BEFORE: the rewind took the small ship out of the save, because the joined flight "brings it back". It
+# does so only from the docking on, so until then the ship was in no scene.
+# WSH-5 is the other half: there the ship that is docked to keeps the vessel, and it was never stripped.
+#
+# HOST `dkn-drift-dock-lko` (UT 355.83), WSH-5's with the two roles changed: `DKN Tug` (2710524000, a
+# Probe) is the ship that waits, `DKN Station` (2710523000, a Ship) the one that arrives and keeps the
+# vessel; the ports meet at about UT 401 to 405. DKN-8 proves this very dock (`absorbedPid=2710524000
+# mergedPid=2710523000`) and throws the flight away; here it is committed.
+#   358-366  the tug's flight, committed (its ship stands in the world under its own number).
+#   386-418  the station's flight, with the docking. The start is late on purpose: the rewind lands about
+#            15 s before it, at 371, and the tug's flight must be OVER there. Rewound to before a ship's
+#            first flight, that ship is replayed from its start and not held.
+# ACT 1 the flight map, from `DKN Watcher` (2710522000).   ACT 2 the Tracking Station, from the same clock.
+#
+# READING A RED. No dock before `wsh9-docked`: the station's flight began after the contact; start it
+# sooner, nothing about Parsek. `strip earlier spawn pid=2710524000`: the fault itself.
+#
+# THE PATTERNS: read from the C# format strings and compared with sample lines written from them; those of
+# the dock are DKN-8's and those of the joined ship RLH-10's, both green.
+#
+# FAST-LANE CHECKLIST: (1) WSH-5's host; its flights leave the other ship absorbed, so no act of it can
+# carry this. (2) explicit-UT waits. (3) the drift sets the clock: 60 s of 1x, then 58 s and 34 s, the
+# subject. (4)(5) none. (6) retry none, the drift is deterministic. (7) exact counts. (8) operator until
+# measured. (9) owed. No mouse, no focus.
+# =====================================================================================
+# STATUS: NOT FLOWN YET.
+tier = "operator"
+description = "A small ship left in orbit is still there after a rewind to the launch of the bigger ship that docks with it and keeps the vessel: a ghost with icon and orbit line until the docking, on the flight map and in the Tracking Station; past the docking the joined ship comes back once."
+instanceProfile = "stock-minimal"
+tags = ["WSH-9", "waiting-ship", "tracking-station", "map-render", "rewind-to-launch", "rewind-hold", "rewind-strip", "dock", "two-missions", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"
+injectedRecordings = "none"
+craft              = []
+# Stock's first Tracking Station visit would hold TIMEWARP (CI-16).
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- the small ship's own flight (DKN-8's) ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710524000" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "366", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh9-tug-${c0.count}-${c0.rec0}" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  # ---- the bigger one arrives and keeps the vessel ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710523000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "386", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "s", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh9-station" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "418", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "j", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh9-docked" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  # ---- THE SUBJECT: back to the bigger one's launch ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${s.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "wsh9-rewound" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh9-rewound" }, expect = "OK" },
+  # ---- ACT 1: the flight map ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh9-rewound", focusPid = "2710522000" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "398", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh9-map-waits" }, expect = "OK" },
+  # A ghost, not a ship.
+  { cmd = "ReadVesselResources", args = { pid = "2710524000", resources = "ElectricCharge" }, expect = "REJECTED" },
+  { cmd = "WarpToUT", args = { ut = "430", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh9-map-after" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${j.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710524000", resources = "ElectricCharge" }, expect = "REJECTED" },
+  # ---- ACT 2: the Tracking Station, from the same clock ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh9-rewound", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "398", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh9-ts-waits" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "408", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh9-ts-docked" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["cross-tree-foreign-dock"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-map", "scene-ts", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The tug's flight, the station's, the joined ship.
+count = { min = 3, max = 3 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 2, max = 2 }
+branchPoints   = { Dock = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  # ---- the shape: the arriving ship keeps the vessel, the tug's own end is handed to the joined flight ----
+  "MISSIONMARK label=wsh9-tug-1-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh9-station [\\s\\S]*?CreateMergeBranch: terminal spawn for recording '\\1' vessel='DKN Tug' superseded by dock-merge continuation '[0-9a-f]+' absorbedPid=2710524000 mergedPid=2710523000 [\\s\\S]*?MISSIONMARK label=wsh9-docked ",
+  # ---- the rewind leaves it in the save, and the load holds it until the docking ----
+  "MISSIONMARK label=wsh9-tug-1-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=wsh9-docked [\\s\\S]*?Rewind strip scope: leave spawned pid=2710524000 of 'DKN Tug' \\(id=\\1\\) in the rewind save for the vessel hold: its flight \\1 is over \\(endUT=36[5-9]\\.[0-9]\\) and [0-9a-f]{32} joins it \\(dock at UT 40[0-9]\\.[0-9]\\), [\\s\\S]*?MISSIONMARK label=wsh9-rewound ",
+  "MISSIONMARK label=wsh9-docked [\\s\\S]*?Rewind held vessel for its committed future: pid=2710524000 name='DKN Tug' [^\\r\\n]* firstClaimUT=40[0-9]\\.[0-9] evidence=(?:chain|changes) [^\\r\\n]*snapshot=yes[\\s\\S]*?MISSIONMARK label=wsh9-rewound ",
+  # ---- act 1: listed, icon and line on, and nothing takes them away before the docking ----
+  "MISSIONMARK label=wsh9-rewound (?:(?!MISSIONMARK label=wsh9-map-waits )[\\s\\S])*?Held ship listed on the flight map: pid=2710524000 name='DKN Tug' ghostPid=([0-9]+) source=snapshot-orbit body=Kerbin firstClaimUT=40[0-9]\\.[0-9] UT=3[78][0-9]\\.[0-9](?:(?!MISSIONMARK label=wsh9-map-waits )[\\s\\S])*?phase=line\\.active surface=ProtoOrbitLine pid=\\1 [^\\r\\n]*lineActive=True [^\\r\\n]*drawIcons=OBJ (?:(?!phase=line\\.active surface=ProtoOrbitLine pid=\\1 [^\\r\\n]*lineActive=False |reason=held-ship )[\\s\\S])*?MISSIONMARK label=wsh9-map-waits ",
+  "MISSIONMARK label=wsh9-map-waits [\\s\\S]*?readvesselresources rejected reason=readvesselresources-vessel-not-found [\\s\\S]*?MISSIONMARK label=wsh9-map-after ",
+  # In flight the stand-in is released first ("Claimed vessel hold ghost released: ... reason=claimed"), so the map
+  # finds the hold gone; the Tracking Station reads the claim itself.
+  "MISSIONMARK label=wsh9-map-waits (?:(?!MISSIONMARK label=wsh9-map-after )[\\s\\S])*?destroy-chain: [^\\r\\n]* reason=held-ship (?:claimed|hold-dropped|covered-by-recording) chainPid=2710524000 ",
+  # ---- the joined ship, once, and no tug beside it ----
+  "MISSIONMARK label=wsh9-map-after [\\s\\S]*?readvesselresources vessel index=0 rec=[0-9a-f]+ found=true pid=[1-9][0-9]* name='DKN Station' loaded=true parts=6[\\s\\S]*?readvesselresources rejected reason=readvesselresources-vessel-not-found ",
+  # ---- act 2: the same in the Tracking Station ----
+  "MISSIONMARK label=wsh9-map-after (?:(?!MISSIONMARK label=wsh9-ts-waits )[\\s\\S])*?Held ship listed in the Tracking Station: pid=2710524000 name='DKN Tug' ghostPid=([0-9]+) source=snapshot-orbit body=Kerbin firstClaimUT=40[0-9]\\.[0-9] (?:(?!MISSIONMARK label=wsh9-ts-waits )[\\s\\S])*?phase=line\\.active surface=ProtoOrbitLine pid=\\1 [^\\r\\n]*lineActive=True [^\\r\\n]*drawIcons=OBJ (?:(?!phase=line\\.active surface=ProtoOrbitLine pid=\\1 [^\\r\\n]*lineActive=False |reason=held-ship )[\\s\\S])*?MISSIONMARK label=wsh9-ts-waits ",
+  "MISSIONMARK label=wsh9-ts-waits (?:(?!MISSIONMARK label=wsh9-ts-docked )[\\s\\S])*?destroy-chain: [^\\r\\n]* reason=held-ship (?:claimed|covered-by-recording) chainPid=2710524000 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "invokerewindtolaunch (?:refused|failed)",
+  "Rewind strip scope: strip (?:earlier spawn|spawned) pid=2710524000 ",
+  "was not held, removed: pid=2710524000 ",
+  "Held ship not listed ",
+  # One joined ship, and never the tug on its own.
+  "Chain tip spawn complete: [\\s\\S]*Chain tip spawn complete: ",
+  "essel spawn for #[0-9]+ \\(DKN Tug\\)",
+  "Chain tip spawn blocked by collision",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

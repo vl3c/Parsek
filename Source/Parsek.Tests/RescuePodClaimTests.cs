@@ -472,10 +472,13 @@ namespace Parsek.Tests
 
             Assert.Null(RevertInterceptor.SpliceLiveParsekScenarioNode(launchSaveNode, sessionNode));
 
-            // Only the rescue hold comes over: the launch save's other holds describe its own
-            // rewind, which the session's node replaces.
+            // The launch save's other holds come over too, marked as its own: its world lacks those
+            // ships as well (HeldShipsStayHeldTests has their half of the load).
             List<RewindVesselHold.Hold> loaded = RewindVesselHold.LoadFrom(launchSaveNode);
-            Assert.Equal(new uint[] { PodPid }, loaded.Select(h => h.Entry.Pid).ToArray());
+            Assert.Equal(new uint[] { 1u, PodPid }, loaded.Select(h => h.Entry.Pid).ToArray());
+            Assert.True(loaded[0].InLandedSave);
+            Assert.False(loaded[1].InLandedSave);
+            loaded.RemoveAt(0);
             Assert.Equal(500, loaded[0].Entry.FirstClaimUT);
             Assert.NotNull(loaded[0].Snapshot);
             Assert.Contains(logLines, l => l.Contains("[RewindSave]")
@@ -517,8 +520,13 @@ namespace Parsek.Tests
             target = ParsekNodeWithHolds(chain);
             logLines.Clear();
             Assert.Null(RevertInterceptor.SpliceLiveParsekScenarioNode(target, ParsekNodeWithHolds()));
-            Assert.Empty(RewindVesselHold.LoadFrom(target));
+            Assert.False(RewindVesselHold.IsRescueHold(Assert.Single(RewindVesselHold.LoadFrom(target))));
             Assert.DoesNotContain(logLines, l => l.Contains("rescue pickup holds"));
+
+            // The session's rescue hold of a ship the landed save holds for another use stays.
+            target = ParsekNodeWithHolds(chain);
+            Assert.Null(RevertInterceptor.SpliceLiveParsekScenarioNode(target, ParsekNodeWithHolds(sessionRescue)));
+            Assert.True(RewindVesselHold.IsRescueHold(Assert.Single(RewindVesselHold.LoadFrom(target))));
 
             Assert.Equal(0, RewindVesselHold.AddLandedRescueHolds(null, new List<RewindVesselHold.Hold> { landedRescue }));
             Assert.Equal(0, RewindVesselHold.AddLandedRescueHolds(new ConfigNode("SCENARIO"), null));

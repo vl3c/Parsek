@@ -64,6 +64,7 @@ namespace Parsek
             public Vector3d WorldPos;
             public uint AnchorPid;
             public double LastUT;
+            public string LaunchGuid;   // a chain stand-in's ship (GhostChain.LaunchGuid), null = unknown
         }
 
         private static readonly Dictionary<int, LastKnownGhostFrame>
@@ -1723,6 +1724,14 @@ namespace Parsek
         {
             vesselsByRecordingIndex[recordingIndex] = vessel;
             vesselPidToRecordingIndex[vessel.persistentId] = recordingIndex;
+        }
+
+        /// <summary>Test seam: stores <paramref name="vessel"/> as the map stand-in of a ghost chain, as
+        /// <see cref="CreateGhostVessel(GhostChain, IPlaybackTrajectory)"/> does.</summary>
+        internal static void TrackChainStandInForTesting(uint chainPid, string launchGuid, Vessel vessel)
+        {
+            vesselsByChainPid[chainPid] = vessel;
+            lastKnownByChainPid[chainPid] = new LastKnownGhostFrame { GhostPid = vessel.persistentId, LaunchGuid = launchGuid };
         }
 
         internal static bool TryGetCommittedRecordingById(

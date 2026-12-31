@@ -55,6 +55,24 @@ namespace Parsek.Tests
                 "DeferredUndockBranch must read the focus decision before the debris resume, and branch after it");
         }
 
+        // Todo UNDOCKED-DEPOT-NOT-RECORDED: a half with no command part and no kerbal (a fuel
+        // depot, a station module) that undocks from the recorded ship used to be left out
+        // altogether: the ship's recorder resumed and the half got no recording, so after a
+        // rewind it had no ghost from the undock on and never came back.
+        [Fact]
+        public void DeferredUndockBranch_DebrisResume_RecordsTheLeavingHalf()
+        {
+            string prepared = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(Path.Combine(
+                ParsekSourceRoot(), "Controllers", "ParsekFlight.SplitBranching.cs")));
+            int sig = prepared.IndexOf("IEnumerator DeferredUndockBranch(", StringComparison.Ordinal);
+            string body = SourceScanText.BraceMatchedBlock(prepared, prepared.IndexOf('{', sig));
+            int resume = body.IndexOf("ResumeSplitRecorder(pendingSplitRecorder, \"", body.IndexOf("ShouldRecordAsOwnBranch(", StringComparison.Ordinal), StringComparison.Ordinal);
+            int record = body.IndexOf("RecordUndockedHalf(", StringComparison.Ordinal);
+            int branch = body.IndexOf("CreateSplitBranch(", StringComparison.Ordinal);
+            Assert.True(resume >= 0 && record > resume && branch > record,
+                "the debris half of an undock must be recorded once the ship's recorder has resumed");
+        }
+
         private static string ParsekSourceRoot()
         {
             string repo = Path.GetFullPath(Path.Combine(

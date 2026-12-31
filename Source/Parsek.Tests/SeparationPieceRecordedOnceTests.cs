@@ -22,10 +22,12 @@ namespace Parsek.Tests
         private readonly List<string> logLines = new List<string>();
         private readonly string saveRoot;
         private readonly GameScenes originalScene;
+        private readonly Planetarium previousPlanetarium;
 
         public SeparationPieceRecordedOnceTests()
         {
             originalScene = HighLogic.LoadedScene;
+            previousPlanetarium = BackgroundRecorderCharacterizationSupport.InstallPlanetarium(150.02);
             RecordingStore.SuppressLogging = true;
             GameStateStore.SuppressLogging = true;
             RecordingStore.ResetForTesting();
@@ -45,6 +47,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             HighLogic.LoadedScene = originalScene;
+            Planetarium.fetch = previousPlanetarium;
             RecordingPaths.SaveRootOverrideForTesting = null;
             try { Directory.Delete(saveRoot, true); } catch { }
             RecordingStore.ResetForTesting();
@@ -417,6 +420,117 @@ namespace Parsek.Tests
                 }
                 Assert.True(sites >= 1);
             }
+        }
+
+        // ---- the half with no command part a docking port lets go (todo UNDOCKED-DEPOT-NOT-RECORDED) ----
+
+        private static ParsekFlightSplitBrancher.UndockedHalf Half()
+        {
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddValue("name", "Depot");
+            snapshot.AddNode("PART").AddValue("name", "fuelTank");
+            return new ParsekFlightSplitBrancher.UndockedHalf
+            {
+                VesselPid = PiecePid, UT = 150.0, Snapshot = snapshot,
+                Pose = new TrajectoryPoint { ut = 150.0, altitude = 901.5, bodyName = "Kerbin" },
+            };
+        }
+
+        // catches: the undocked depot left out of the flight, so a rewind left neither a ghost of it
+        // nor a vessel at its end.
+        [Fact]
+        public void UndockedHalf_GetsItsOwnRecording_AndTheShipsGoesOn_AcrossSaveAndLoad()
+        {
+            RecordingTree tree = Flight();
+            ParsekFlight flight = FlightHost(tree);
+
+            Assert.True(flight.SplitBrancher.RecordUndockedHalf(Half(), undockedPartPid: 555u));
+
+            BranchPoint bp = Assert.Single(tree.BranchPoints);
+            Assert.Equal(BranchPointType.JointBreak, bp.Type);
+            Assert.Equal("UNDOCK", bp.SplitCause);
+            Assert.Equal(150.0, bp.UT);
+            Assert.Equal(555u, bp.DecouplerPartId);
+            Assert.Equal(new[] { "ship" }, bp.ParentRecordingIds.ToArray());
+            Assert.True(tree.LetsGoOnlyAnUndockedHalf(bp));
+            Recording half = Assert.Single(tree.Recordings.Values, r => r.VesselPersistentId == PiecePid);
+            Assert.True(half.IsDebris);
+            Assert.True(half.UndockedHalf);
+            Assert.Equal("ship", half.ParentAnchorRecordingId);
+            Assert.Equal(901.5, half.Points[0].altitude);
+            Assert.NotNull(half.GhostVisualSnapshot);
+            Assert.Equal("ship", tree.ActiveRecordingId);
+            Assert.True(bp.ParentContinues);
+            Assert.True(tree.IsVesselLineEnd(tree.Recordings["ship"]));
+            Assert.False(flight.crashCoalescer.HasPendingBreakup);
+            Assert.Contains(logLines, l => l.Contains("[Coalescer]")
+                && l.Contains("Undocked half with no command part gets its own recording: childPid=" + PiecePid));
+
+            RecordingTree loaded = SaveAndLoad(tree);
+            AssertPieceRecordedOnce(loaded, PiecePid, bp.Id);
+            Assert.True(loaded.Recordings[half.RecordingId].UndockedHalf);
+        }
+
+        // catches: the undock joined to a stage dropped just before it. One window of both reads as a
+        // decouple, which takes the undock's cause away.
+        [Fact]
+        public void UndockedHalf_IsASeparationOfItsOwn_NextToAStageDroppedJustBefore()
+        {
+            const uint stagePid = 7300u;
+            RecordingTree tree = Flight();
+            ParsekFlight flight = FlightHost(tree);
+            flight.crashCoalescer.OnSplitEvent(149.8, stagePid, false, "DECOUPLE", preSnapshot: new ConfigNode("VESSEL"));
+
+            Assert.True(flight.SplitBrancher.RecordUndockedHalf(Half(), undockedPartPid: 555u));
+
+            Assert.Equal(new[] { "DECOUPLE", "UNDOCK" }, tree.BranchPoints.Select(b => b.SplitCause).ToArray());
+            Assert.False(Assert.Single(tree.Recordings.Values, r => r.VesselPersistentId == stagePid).UndockedHalf);
+            Assert.True(Assert.Single(tree.Recordings.Values, r => r.VesselPersistentId == PiecePid).UndockedHalf);
+        }
+
+        // What loops and routes time the flight by: as if the half had never been recorded, its re-dock
+        // with the ship included.
+        [Fact]
+        public void TreeWithoutUndockedHalves_ReadsAsIfNoneHadBeenRecorded()
+        {
+            RecordingTree tree = Flight();
+            Assert.Same(tree, tree.WithoutUndockedHalves());
+            Assert.True(FlightHost(tree).SplitBrancher.RecordUndockedHalf(Half(), undockedPartPid: 555u));
+            Recording half = Assert.Single(tree.Recordings.Values, r => r.UndockedHalf);
+            Recording chip = Leg("chip", 7400u);
+            chip.IsDebris = true;
+            chip.ParentAnchorRecordingId = half.RecordingId;
+            tree.AddOrReplaceRecording(chip);
+            tree.AddOrReplaceRecording(Leg("joined", ShipPid));
+            var broke = new BranchPoint { Id = "broke", UT = 155.0, Type = BranchPointType.JointBreak };
+            broke.ParentRecordingIds.Add(half.RecordingId);
+            broke.ChildRecordingIds.Add("chip");
+            var dock = new BranchPoint { Id = "dock", UT = 190.0, Type = BranchPointType.Dock, TargetVesselPersistentId = PiecePid };
+            dock.ParentRecordingIds.AddRange(new[] { "ship", half.RecordingId });
+            dock.ChildRecordingIds.Add("joined");
+            tree.BranchPoints.Add(broke);
+            tree.BranchPoints.Add(dock);
+
+            RecordingTree view = tree.WithoutUndockedHalves();
+
+            Assert.Equal(new[] { "joined", "ship", "station" }, view.Recordings.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
+            Assert.Same(tree.Recordings["ship"], view.Recordings["ship"]);
+            BranchPoint seen = Assert.Single(view.BranchPoints);
+            Assert.Equal("dock", seen.Id);
+            Assert.Equal(new[] { "ship" }, seen.ParentRecordingIds.ToArray());
+            Assert.Equal(2, dock.ParentRecordingIds.Count);
+            Assert.Equal(3, tree.BranchPoints.Count);
+        }
+
+        [Fact]
+        public void UndockedHalf_NotCaptured_IsLogged_AndWritesNothing()
+        {
+            RecordingTree tree = Flight();
+
+            Assert.False(FlightHost(tree).SplitBrancher.RecordUndockedHalf(null, 555u));
+
+            Assert.Empty(tree.BranchPoints);
+            Assert.Contains(logLines, l => l.Contains("[WARN][Coalescer]") && l.Contains("Undocked half not recorded: captured=False"));
         }
     }
 }

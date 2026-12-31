@@ -99,6 +99,22 @@ namespace Parsek.Tests
                 && l.Contains("byParentAnchor=1"));
         }
 
+        // catches: the half with no command part a port let go drawn in every loop of the ship, whose
+        // loops dock with the real one there.
+        [Fact]
+        public void Populate_AnUndockedHalf_FollowsNoLoop()
+        {
+            var parent = Rec("parent", 2, 0, 100);
+            var half = Rec("half", 3, 20, 60, debris: true);
+            half.ParentAnchorRecordingId = "parent";
+            half.UndockedHalf = true;
+            half.LoopSyncParentIdx = 0;
+
+            CommittedListOptimizer.PopulateLoopSyncParentIndices(new List<Recording> { parent, half });
+
+            Assert.Equal(-1, half.LoopSyncParentIdx);
+        }
+
         [Fact]
         public void Populate_AnchorSplitByTheOptimizer_LinksThePieceThatCoversTheBirth()
         {
