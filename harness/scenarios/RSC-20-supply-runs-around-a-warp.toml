@@ -1,0 +1,170 @@
+schema = 1
+id = "RSC-20-supply-runs-around-a-warp"
+# =====================================================================================
+# RSC-20: A SUPPLY ROUTE'S RUNS ON EACH SIDE OF ITS STATION'S BECOMING REAL BY A WARP TO REAL (flight recorder
+# design 14.6). Not flown yet (authored 2026-12-31). IR-15 holds a run for a ship a saved flight uses while the
+# clock runs; no lane crosses held runs with the Warp of Real Spawn Control, where the station becomes real in the
+# same moment the runs fall due.
+#
+# THE HOST. IR-6b's `bdock-redock-transfer-recorded` (Station A to Station B, 45 Ore a run; Station A's tanks full,
+# Station B's empty). The docks IR-6b flew: 4547.63, 6504.46, 8461.28.
+#
+# THE FLIGHT
+#   beside     the tug is put 60 m ahead of Station B and saved there; the route is made, still off.
+#   flights    Station B itself is recorded twice, 4000 to 4028 and 7000 to 7020, each under the 30 s below which an
+#              idle end is never cut. The route is off, so the undone future delivers nothing.
+#   rewind     to the first of them: Station B is a replay until 7020. The route goes on at about 3990.
+#   Warp       the tug is flown, 60 m from the replay: Warp to 7020. The runs of 4547 and 6504 fall due in the jump
+#              and are left out, because their station was not there; nothing leaves Station A.
+#   next run   8461 delivers 45 Ore to the real Station B.
+#
+# READING RUN: the two left-out runs are judged in the frame after the jump, when the station may stand already. A
+# run made there (`FIRED` for cycle 0 or 1) is a finding, not a pin to loosen.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: IR-6b's host, whose route runs from its
+# start. 2 explicit UTs. 3 dwells: two scans before the press. 4 two warps at 50x. 5 no burns. 6 retry once. 7 Ore
+# and counters exact. 8 operator until measured. 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "Real Spawn Control beside a supply route's own station: on bdock-redock-transfer-recorded Station B is flown twice and the player goes back to the first flight; from the tug 60 m beside its replay, Warp makes it real at 7020; the two runs due in the jump are left out and take nothing from Station A, and the next run delivers its 45 Ore."
+instanceProfile = "stock-minimal"
+tags = ["RSC-20", "real-spawn-control", "time-jump", "logistics", "route", "rewind-to-launch", "live-state", "ui-seam"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/bdock-redock-transfer-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.liveState]]
+pid       = 2710512000                # Station A, the origin
+resources = { Ore = "full" }
+
+[[fixture.liveState]]
+pid       = 2710513000                # Station B, the destination
+resources = { Ore = "empty" }
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- the tug beside Station B, the route made and still off ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", focusPid = "1656397557" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0", expect = "OK" },
+  { cmd = "SealSlot",   args = { tree = "${c0.rec0tree}" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "${c0.rec0tree}", name = "RSC20 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "3920", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PlaceBeside", args = { targetPid = "2710513000", distance = "60" }, label = "pb", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "3930", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame",   args = { name = "persistent" }, expect = "OK", budget = 120 },
+  # ---- Station B's two flights ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "4000", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "b1", expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "4028", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "7000", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "7020", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  # ---- back to the first of them, the route on ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${b1.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "rsc20-rewound" }, expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "activate", route = "RSC20 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame",   args = { name = "rsc20-rewound" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "rsc20-rewound", focusPid = "1656397557" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- the Warp from the tug ----
+  { cmd = "WarpToUT",   args = { ut = "4008", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "4014", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction",   args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc20-replay" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rsc20-warp" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "7032", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rsc20-real" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc20-real" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "r1a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  # ---- the next run ----
+  { cmd = "WarpToUT",   args = { ut = "8480", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "rsc20-delivered" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:180", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r2b", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "SaveGame",   expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D10 = ["delivery", "dispatch-cadence"]
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RDK-0's committed ten and Station B's two flights.
+count = { min = 12, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "placebeside applied: vessel=LSD5 Tug pid=1656397557 target=Station B targetPid=2710513000 ",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='RSC20 Ore Run' status=Paused ",
+  "Captured rewind save at UT 400[0-9]\\.[0-9]*: vessel \"Station B\"",
+  "MISSIONMARK label=rsc20-rewound ut=(?:39[89][0-9]|400[0-9])\\.",
+  "(?s)MISSIONMARK label=rsc20-rewound (?:(?!MISSIONMARK label=rsc20-warp ).)*?routecommand complete action=activate route=[^ \\r\\n]+ name='RSC20 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # ---- the Warp ----
+  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?WarpToRecordingEnd: jumping to UT=702[0-9]\\.[0-9] for 'Station B' \\(delta=[0-9]+\\.[0-9]s, mode=placement\\)",
+  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?\\[TimeJump\\] Placement jump: ref=\\S+ kind=Ready T0=40[12][0-9]\\.[0-9] T1=702[0-9]\\.[0-9] ",
+  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?\\[TimeJump\\] Placement spawn check: ref=\\S+ pid=2710513000 ut=[0-9.]+ toActive=(?:[4-9][0-9])\\.[0-9]m expected=(?:[4-9][0-9])\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+  # ---- the two runs due while it was a replay ----
+  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 BLOCKED kind=EndpointLost reason=stop-0-endpoint-chain-ghosted[^\\r\\n]* runUT=454[4-9]\\.",
+  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 BLOCKED kind=EndpointLost reason=stop-0-endpoint-chain-ghosted[^\\r\\n]* runUT=650[1-7]\\.",
+  "(?s)MISSIONMARK label=rsc20-real (?:(?!MISSIONMARK label=rsc20-delivered ).)*?listhandles route index=0 id=\\S+ name='RSC20 Ore Run' status=Active completed=0 skipped=2 [^\\r\\n]*dispatched=0 debited=0 pickedUp=0 delivered=0\\b",
+  # ---- the run after it ----
+  "(?s)MISSIONMARK label=rsc20-real (?:(?!MISSIONMARK label=rsc20-delivered ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-2 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=84(?:5[89]|6[0-4])\\.",
+  "(?s)MISSIONMARK label=rsc20-delivered .*?listhandles route index=0 id=\\S+ name='RSC20 Ore Run' status=Active completed=1 skipped=2 [^\\r\\n]*dispatched=1 debited=1 pickedUp=0 delivered=1\\b",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warp-button-disabled",
+  "warp-no-candidate-row",
+  "window-self-closed",
+  "routecommand (?:rejected|refused)",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[01] FIRED",
+  # No other craft takes the held station's place.
+  "(?s)MISSIONMARK label=rsc20-rewound .*Route endpoint transferred: ",
+  "BLOCKED kind=EndpointLost reason=stop-0-no-",
+]
+
+[runtime]
+# Three loads and the rewind at 300, two recordings 360, two warps at 50x 600, the short steps at 60 to 180.
+budgetSeconds = 4800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

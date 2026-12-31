@@ -1,4 +1,4 @@
-# RSC-9 to RSC-18: Warp to Real under stress
+# RSC-9 to RSC-20: Warp to Real under stress
 
 Asked by the owner, 2026-12-31: "we will need more flight tests to stress and verify the Warp to Real feature".
 The replayed ships are built by `Source/Parsek.Tests/Generators/WarpToRealStressFixture.cs`, whose tests check the
@@ -16,3 +16,4 @@ chains, the departures and the distances without the game.
 | RSC-16-alarm-before-a-station-leaves | operator by the calibration discipline (stock-minimal, `eva2-lko-crewed` plus `station-raised`) | **NOT FLOWN YET.** In-game category `JumpAlarmStation`: a Warp to departure ends just before a stock alarm, the next one reaches the departure's lead, an alarm after that rings by itself, nothing becomes real | D13 real-spawn-control |
 | RSC-17-warp-over-career-events | operator by the calibration discipline (stock-minimal, `career-earned-pad` plus `parked-for-years`) | **NOT FLOWN YET.** After a rewind a Tracking Station upgrade and a tech lie ahead, one on each side of the first parked ship's becoming real: the first Warp applies the upgrade alone, the second, over 440 days, the tech and an active contract's deadline, charged once by stock; LedgerGroundTruth closes the career | D13 real-spawn-control; D8 contracts, facilities |
 | RSC-18-base-on-the-mun | operator by the calibration discipline (stock-minimal, `mun-landing-recorded`) | **NOT FLOWN YET.** In-game category `WarpToRealGround`: a base of four parts on the Mun's uneven ground becomes real a day later where its replay stood, whole and once; a rover that drives 2.6 km away first offers its departure only; the lander does not move | D13 real-spawn-control |
+| RSC-20-supply-runs-around-a-warp | operator by the calibration discipline (stock-minimal, `bdock-redock-transfer-recorded`) | **NOT FLOWN YET.** The route's own station is a replay after a rewind; Warp to Real makes it real; the two runs due in the jump are left out and cost nothing, the next one delivers | D13 real-spawn-control; D10 delivery; D9 rewind-to-launch |
