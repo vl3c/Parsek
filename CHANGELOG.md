@@ -290,6 +290,12 @@ Not released yet.
   meets every stop and no longer jumps. (ROUTE-ENDS-AT-A-BASE-AFTER-TWO-STATIONS)
 - **A looped flight or supply route that lands between two of its stations** meets each station and
   lands on its place, not up to 2,370 km off. (LOOP-STATIONS-GROUND-STATION)
+- **Loops and supply routes from the ground over several stations leave far more often,** above all
+  those that go back to the first. (ROUTE-BACK-AT-ITS-FIRST-STATION-LEAVES-RARELY)
+- **A looped flight that lands after several stations no longer jumps up to 20 km** as it starts its
+  way down, but for a rare launch. (LOOP-WAY-DOWN-STEPS-BEHIND-SEVERAL-STATIONS)
+- **A looped ship docked to your station stays on it when you push that station a little,** where it
+  often hopped 1 to 2.5 km off or vanished. (SHIP-UNDER-WAY-STEPS-WHEN-ITS-STATION-IS-PUSHED)
 - **A supply route that delivers to the ship you sit in, or picks up from it,** no longer starts a
   recording of that ship. (ROUTE-CARGO-STARTS-A-RECORDING)
 - **A looped ship no longer jumps 50 to 145 km after it undocks from a second station** on a

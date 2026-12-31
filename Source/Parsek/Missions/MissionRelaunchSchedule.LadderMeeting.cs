@@ -11,6 +11,9 @@ namespace Parsek
     {
         private LowOrbitMeeting LadderMeeting => ladder?.Overhead as LowOrbitMeeting;
 
+        /// <summary>Whether every launch of the list is on time at dock number <paramref name="laterDock"/>.</summary>
+        internal bool MeetsAlways(int laterDock) => LadderMeeting?.MeetsAlways(laterDock) == true;
+
         private MoonTurn LadderMoon => ladder?.Overhead as MoonTurn ?? LadderMeeting?.Moon;
 
         /// <summary>True when what its launches circle on is the low orbit the ship flew, left later.</summary>

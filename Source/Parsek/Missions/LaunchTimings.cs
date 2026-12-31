@@ -192,6 +192,10 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>Whether every launch is on time at that dock, so that one whose dock is behind it was: the station's orbit
+        /// of today may say otherwise once it was pushed.</summary>
+        internal virtual bool MeetsAlways(int laterDock) => false;
+
         /// <summary>How launch <paramref name="launch"/>, flown <paramref name="offsetSeconds"/> after the recorded
         /// one, comes to the station it is timed to: how far its path is turned there, as the seconds the body
         /// the station goes round takes to turn that far, and by how much time it misses it. False when it meets none and
@@ -416,6 +420,8 @@ namespace Parsek
                 cuts, leadCuts, schedule.RefusesStayCuts, schedule.LastTimedEventUT, spanStartUT, spanEndUT);
 
         internal override MissionRelaunchSchedule StationLadder => schedule.IsStationLadder ? schedule : null;
+
+        internal override bool MeetsAlways(int laterDock) => schedule.MeetsAlways(laterDock);
 
         internal override bool TryGetGaps(out double typicalSeconds, out double longestSeconds)
         {

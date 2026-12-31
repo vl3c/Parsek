@@ -52,7 +52,7 @@ namespace Parsek
                         $"{launchUT.ToString("F1", CultureInfo.InvariantCulture)} ends its run at {untilUT.ToString("F1", CultureInfo.InvariantCulture)}, " +
                         $"new launches from {now.LaunchesFromUT.ToString("F1", CultureInfo.InvariantCulture)}");
             }
-            now.Finishing = MarkStations(now.Finishing, mission, source, now.FinishingStations, nowUT, StationWithinReachMeters);
+            now.Finishing = MarkStations(now.Finishing, mission, source, now.FinishingStations, nowUT);
             StationLaunchCommitment.KeepRouteRun(mission.Id, now);
             if (now.Finishing == null || unit.EarlierRun != null)
                 return false;
@@ -92,13 +92,15 @@ namespace Parsek
             => TryGetRunUnderWay(was, nowUT, out _, out _, out double recordedUT) && TryGetRunUnderWay(unit, nowUT, out _, out _, out double readAtUT)
                 && MissesADock(was, recordedUT, unit, readAtUT, nowUT);
 
-        // A dock the ship is still to make, or is at, by the first clock and not by the second, or is over by that one.
+        // A dock the ship is still to make, or is at, by the first clock and not by the second, or is over by that one. A ship that
+        // is turned at each dock leaves the one it is at with its station, however far that one's orbit of today puts it.
         private static bool MissesADock(
             in GhostPlaybackLogic.LoopUnit was, double recordedUT, in GhostPlaybackLogic.LoopUnit unit, double readAtUT, double nowUT)
         {
             for (LoopStationApproachPlan plan = was.StationApproach; plan != null; plan = plan.Next)
             {
-                if (plan.AsRecorded || IsOver(plan, recordedUT) || !Meets(was, plan, nowUT))
+                if (plan.AsRecorded || IsOver(plan, recordedUT) || !Meets(was, plan, nowUT)
+                    || (recordedUT >= plan.DockUT && TurnedWithStations(was) != null && TurnedWithStations(unit) != null))
                     continue;
                 LoopStationApproachPlan same = SameDockOf(unit, plan);
                 if (same == null || IsOver(same, readAtUT) || !Meets(unit, same, nowUT))

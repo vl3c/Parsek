@@ -89,7 +89,8 @@ namespace Parsek.Tests.LoopRules
             List<uint> docks = AssertEveryDockIsMet(way.Length - 1, f);
             Assert.False(double.IsNaN(f.Mission.RouteNextDockUT));
             if (way[0] == 'g')
-                Assert.Contains(log, l => l.Contains("turns with Kerbin") && l.Contains(" next=[" + docks[1] + " every="));
+                Assert.Contains(log, l => l.Contains("turns with Kerbin")
+                    && (l.Contains(" next=[" + docks[1] + " every=") || l.Contains(" from the ground and on from station to station")));
         }
 
         // The same flights as looped missions, which wait docked at every station too. One that starts in space
@@ -146,13 +147,8 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void WithTheNextStationGone_NoRunLeaves()
         {
-            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, Shape("gab", double.NaN));
-            made.PutInStore();
-            made.AddStationsTo(world);
-            world.RemoveStation(made.Stations[1].Pid);
-            ParsekLog.TestSinkForTesting = log.Add;
-            ParsekLog.VerboseOverrideForTesting = true;
-            LoopFlight f = LoopFlight.FromStore(world, "ground chain").AsRoute();
+            // On nearly one lap, so the route keeps the turn of its launch.
+            LoopFlight f = NextStationGone(new[] { Pad(), Stop.Station("a", "Kerbin", 417e3), Stop.Station("b", "Kerbin", 362e3) }, out ForgedFlight made);
             MissionRelaunchSchedule schedule = f.Unit.RelaunchSchedule;
             Assert.True(schedule.IsPendingNoLaunch);
             Assert.False(schedule.TryGetLadderLaunch(0, out _));
@@ -161,6 +157,32 @@ namespace Parsek.Tests.LoopRules
 
             made.AddStationsTo(world);
             Assert.False(LoopFlight.FromStore(world, "ground chain").AsRoute().Unit.RelaunchSchedule.IsPendingNoLaunch);
+        }
+
+        // catches: a route turned at each station that is timed another way while the next one is gone, or that does not wait for it.
+        [Fact]
+        public void WithTheNextStationGone_ARouteTurnedAtEach_HoldsAndKeepsItsLaunches()
+        {
+            LoopFlight f = NextStationGone(Shape("gab", double.NaN), out ForgedFlight made);
+            Assert.True(RouteStationOrbitGate.TryGetBlock(f.Route, RouteBackingMission.MissionIdFor(f.Route), out _, out StationLoopReading held));
+            Assert.Equal(made.Stations[1].Pid, held.StationPid);
+            double[] away = LaunchTable.First(f.Unit, 4).Select(l => l.UT).ToArray();
+
+            made.AddStationsTo(world);
+            LoopFlight back = LoopFlight.FromStore(world, "ground chain").AsRoute();
+            Assert.False(RouteStationOrbitGate.TryGetBlock(back.Route, RouteBackingMission.MissionIdFor(back.Route), out _, out _));
+            Assert.Equal(LaunchTable.First(back.Unit, 4).Select(l => l.UT), away);
+        }
+
+        private LoopFlight NextStationGone(Stop[] stops, out ForgedFlight made)
+        {
+            made = FlightForge.Forge(world, ForgedFlights.FromUT, stops);
+            made.PutInStore();
+            made.AddStationsTo(world);
+            world.RemoveStation(made.Stations[1].Pid);
+            ParsekLog.TestSinkForTesting = log.Add;
+            ParsekLog.VerboseOverrideForTesting = true;
+            return LoopFlight.FromStore(world, "ground chain").AsRoute();
         }
 
         // catches: a fourth or fifth place that is gone left unread, so that the route flies its cargo to nobody;

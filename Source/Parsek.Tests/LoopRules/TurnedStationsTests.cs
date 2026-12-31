@@ -270,13 +270,18 @@ namespace Parsek.Tests.LoopRules
                 now.semiMajorAxis += i % 2 == 0 ? higherMeters : 0.0;
                 world.RemoveStation(b.StationPid);
                 world.AddStation(b.StationPid, null, "B", now);
+                Vector3d byTheLast = PlaceAt(l, at[i]);
                 world.ClockUT = at[i];
                 l.BuildAgain(at[i]);
                 Assert.True(l.Refusal == null, l.Refusal);
-                // Docked it goes with the station, wherever that is read to be, and then goes over to its path by this reading
-                // from where the last one had it.
+                // Docked it goes with the station, wherever that is read to be. Then it flies on as it left, or goes over to its path by this reading from there.
+                GhostPlaybackLogic.LoopUnit flown = l.Unit.At(at[i]);
+                Assert.True(flown.Launches.TryGetActive(at[i], out long launch));
+                bool hasLeft = flown.Launches.TryGetEventUT(launch, b.UndockUT, out double leavesUT) && at[i] > leavesUT;
                 double pushed = (world.OrbitPos(now, at[i]) - world.OrbitPos(orbit, at[i])).magnitude;
                 double moved = (PlaceAt(l, at[i]) - was[i]).magnitude;
+                if (hasLeft)
+                    moved = Math.Min(moved, (PlaceAt(l, at[i]) - byTheLast).magnitude);
                 Assert.True(moved < pushed + 10.0, "moved by " + F(moved) + " m, the station by " + F(pushed) + " at " + F(at[i] - docked));
                 Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit.At(at[i]), at[i], out double launchUT, out double overUT));
                 Assert.Equal(third.UT, launchUT, 2);
