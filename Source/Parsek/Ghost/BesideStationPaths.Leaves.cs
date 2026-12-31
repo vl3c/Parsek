@@ -257,7 +257,9 @@ namespace Parsek
             offset = double.NaN;
             using (ParsekLog.SuppressScope())
             {
-                double lo = launchUT, step = Math.Max(1.0, ut - unit.SpanStartUT), hi = launchUT;
+                double lo = launchUT, step = Math.Max(1.0, ut - unit.SpanStartUT), hi = EndOfRun(unit, cycle) - SameClockSeconds;
+                if (!(hi > launchUT) || double.IsInfinity(hi))
+                    hi = launchUT;
                 for (int i = 0; !IsReached(unit, cycle, hi, ut); i++)
                 {
                     if (i >= 60)
@@ -285,8 +287,17 @@ namespace Parsek
         private static bool IsReached(in GhostPlaybackLogic.LoopUnit unit, long cycle, double liveUT, double ut)
             => GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT, out double at, out long of) && (of > cycle || (of == cycle && at >= ut));
 
+        // No clock is asked past it for what is in the run: where the launches are searched for, the one after them takes seconds to find.
+        private static double EndOfRun(in GhostPlaybackLogic.LoopUnit unit, long cycle)
+        {
+            double end = unit.Launches.EndUT(cycle), last = unit.Launches.FlightEndUT(cycle);
+            return !double.IsInfinity(last) && last > end ? last : end;
+        }
+
         private static bool KeepsTheClock(in GhostPlaybackLogic.LoopUnit unit, long cycle, double ut, double offset)
         {
+            if (ut + offset > EndOfRun(unit, cycle) + SameClockSeconds)
+                return false;
             using (ParsekLog.SuppressScope())
                 return GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut + offset, out double at, out long of) && of == cycle
                     && Math.Abs(at - ut) <= SameClockSeconds;
