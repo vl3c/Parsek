@@ -124,15 +124,11 @@ namespace Parsek.Tests
                 SpawnControlBudget, "Spawn row warp - move inside the atmosphere");
             yield return Row(LeavesMoveReason(MoveRefusal.BodyChange),
                 SpawnControlBudget, "Spawn row warp - move body change");
-            yield return Row(LeavesMoveReason(MoveRefusal.Burns),
-                SpawnControlBudget, "Spawn row warp - move burns");
             yield return Row(LeavesMoveReason(MoveRefusal.Degenerate),
                 SpawnControlBudget, "Spawn row warp - move no orbit to follow");
             yield return Row(LeavesMoveReason(MoveRefusal.DestinationTaken),
                 SpawnControlBudget, "Spawn row warp - move destination taken");
             // The same gates on a Ready row (plan Step 2).
-            yield return Row(ReadyMoveReason(MoveRefusal.Burns),
-                SpawnControlBudget, "Spawn row warp - Ready move burns");
             yield return Row(ReadyMoveReason(MoveRefusal.Degenerate),
                 SpawnControlBudget, "Spawn row warp - Ready move no orbit to follow");
             yield return Row(ReadyMoveReason(MoveRefusal.DestinationTaken),

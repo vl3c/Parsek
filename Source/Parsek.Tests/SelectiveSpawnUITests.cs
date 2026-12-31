@@ -118,6 +118,20 @@ namespace Parsek.Tests
             Assert.Equal("B", result.Value.vesselName);
         }
 
+        // A ship that only changes its orbit is still round this body when it becomes real, so its
+        // Warp goes there and not to just before the burn (owner, 2026-12-31).
+        [Theory]
+        [InlineData((int)DepartureKind.NewOrbit, false)]
+        [InlineData((int)DepartureKind.OtherBody, true)]
+        [InlineData((int)DepartureKind.Landing, true)]
+        [InlineData((int)DepartureKind.Crash, true)]
+        public void LeavesBeforeItIsReal_NotForAnotherOrbitRoundTheSameBody(int kind, bool leaves)
+        {
+            Assert.Equal(leaves, SelectiveSpawnUI.LeavesBeforeItIsReal(
+                new DepartureInfo { willDepart = true, kind = (DepartureKind)kind, departureUT = 150 }));
+            Assert.False(SelectiveSpawnUI.LeavesBeforeItIsReal(new DepartureInfo { kind = (DepartureKind)kind }));
+        }
+
         // catches: Warp to Next Spawn jumping to a Leaves row whose own Warp is greyed.
         [Fact]
         public void FindNextSpawnCandidate_SkipsALeavesRowWhoseMoveIsRefused()
@@ -125,7 +139,7 @@ namespace Parsek.Tests
             var candidates = new List<NearbySpawnCandidate>
             {
                 new NearbySpawnCandidate { vesselName = "Refused", endUT = 900, willDepart = true,
-                    departureUT = 150, moveRefusal = MoveRefusal.Burns },
+                    departureUT = 150, moveRefusal = MoveRefusal.DestinationTaken },
                 new NearbySpawnCandidate { vesselName = "Moves", endUT = 900, willDepart = true,
                     departureUT = 250 },
                 new NearbySpawnCandidate { vesselName = "Ready", endUT = 300 }
@@ -265,7 +279,7 @@ namespace Parsek.Tests
         // Every row that greys Warp to Next Spawn has a greyed Warp button that says why. A
         // Ready row whose move is refused says so there only: its Status hover reads as fine.
         [Theory]
-        [InlineData(100, 0.5, 200, (int)MoveRefusal.Burns, "Can't warp: Tug burns before it spawns here")]
+        [InlineData(100, 0.5, 200, (int)MoveRefusal.DestinationTaken, "Can't warp: the spot beside Tug is taken then")]
         [InlineData(100, 0.5, 90, (int)MoveRefusal.None, "has passed")]
         [InlineData(100, 8.0, 200, (int)MoveRefusal.None, "relative speed")]
         [InlineData(300, 0.5, 200, (int)MoveRefusal.None, "")]

@@ -363,7 +363,7 @@ This is how you make a replayed craft real without losing your place beside it. 
 
 The **Real Spawn Control (N)** button appears in the main Parsek window, in Basic and Advanced alike, when any ghost craft is within 200 m of you and passing at no more than 20 m/s. N is how many there are. Press it to open the window.
 
-The window says at the top what a Warp needs: come within **100 m** of the craft and slow to under **1 m/s** relative to it. It works for every craft that becomes real later, also a station that your later flights still visit: the Warp then goes to the end of the last of those flights, when the station is really there. Below is one row for each craft near you. A craft you cannot warp to has a line under its row that says why. Debris is not listed. Each row shows:
+The window says at the top what a Warp needs: come within **100 m** of the craft and slow to under **1 m/s** relative to it. It works for every craft that becomes real later, also a station that your later flights still visit: the Warp then goes to the end of the last of those flights, when the station is really there. If one of them moved it to another orbit round the same planet or moon, you arrive beside it there. Below is one row for each craft near you. A craft you cannot warp to has a line under its row that says why. Debris is not listed. Each row shows:
 
 - **Craft** - vessel name
 - **Dist** - distance from your active vessel
@@ -372,7 +372,7 @@ The window says at the top what a Warp needs: come within **100 m** of the craft
 - **Spawn date** - the exact date of that moment
 - **Status** - one word; hover it for more:
   - **Ready** - close and slow enough; Warp jumps to when it becomes real. If it still cannot spawn then (something parked on its spot, an orbit too low to hold a vessel, no living crew, a flight that ended on the launch pad), a short message after the Warp says why.
-  - **Leaves** - it leaves its orbit (for another body, a new orbit, or to land) before it becomes real; Warp jumps to just before it leaves, and it does not spawn here.
+  - **Leaves** - it leaves its orbit (for another body, or to land) before it becomes real; Warp jumps to just before it leaves, and it does not spawn here.
   - **Leaving** - it is leaving its orbit now.
   - **Too far** - farther than 100 m; come closer.
   - **Too fast** - passing faster than 1 m/s relative to you; match its speed first.

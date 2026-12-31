@@ -156,12 +156,15 @@ Evaluated on the window's 1.5 s scan for each row, and again at the click.
 | Space | A, a group vessel, or the reference at T0 or T1 is inside an atmosphere | `Can't warp here: inside the atmosphere` |
 | Same body | the reference changes body between T0 and T1 | `Can't warp: {name} changes orbit body first` |
 | Lands (2026-12-31) | the player is in orbit and the reference stands on the ground when it becomes real | `Can't warp: {name} lands before it becomes real` |
-| Coasting (ruling Q6) | the reference's own burns between T0 and T1 add up to more than 2 m/s, measured as the change of its orbit (size, shape, plane), not as a position difference at T1, which along-track drift would inflate | `Can't warp: {name} burns before it spawns here` |
 | Destination | a group vessel's new spot overlaps a real vessel outside the group at T1 (B itself is handled by 4.4) | `Can't warp: the spot beside {name} is taken then` |
 | Orbit | the reference has no orbit to follow at T0 or T1, by any source of 4.1a | `Can't warp: {name} is not on an orbit you can follow` |
 
-A `Leaves` reference always passes the coasting gate: T1 lies on the one orbit it coasts until
-its departure. `Warp to Next Spawn` skips refused rows. Wording goes through
+The reference's own burns are no gate. Ruling Q6 (2026-10-25) refused a Warp when they added up to more
+than 2 m/s; the owner's rule of 2026-12-31 (under 100 m and 1 m/s Warp is always there, at a station
+later flights use above all) replaced it. The change of orbit is still logged (`burnDv=`). A ship that
+burns to another orbit round the same body therefore reads `Ready`, not `Leaves`.
+
+`Warp to Next Spawn` skips refused rows. Wording goes through
 `TooltipEchoBudgetTests`.
 
 ### 4.4 Making room for the reference's spawn (ruling Q7b)
@@ -230,10 +233,10 @@ placement). The group is slid back along the orbit until clear.
 VERIFY: one slide log line with its distance; B spawns on its recorded state with no walkback
 and no hold.
 
-**(e) Ready ghost burns before its end.** B's recording does 0.8 m/s of RCS before its end:
-Warp allowed, A inherits at most that. B's recording does a 30 m/s orbit raise: Warp greyed
-"burns before it spawns here".
-VERIFY: the pure gate passes the first and refuses the second (unit tests).
+**(e) Ready ghost burns before its end.** B's recording does a 30 m/s orbit raise before its end: the
+row reads `Ready`, and A arrives beside B on the raised orbit, at the offset it had at the click.
+VERIFY: a departure onto another orbit round the same body is no `Leaves` row and no gate refuses it
+(unit tests).
 
 **(f) Two Ready ghosts.** B1 ends in 5 min, B2 in 20 min; Warp on B2. A placed by B2; B1
 spawns on its own recorded state, near B2 by its recorded drift.
@@ -266,7 +269,7 @@ retries B on its recorded spot, not 1,000 km away.
 | Ledger never reduced | No ledger rows are written; the recalculation at T1 is today's. No change of body and no atmosphere (gates), so no flyby, SOI or altitude milestone can be earned by the move. |
 | No paradox | Forward only. Every spawned vessel is on its own record, so later flights that meet it agree on replay. One residual: a group member that a committed future flight meets (a real station the player parked beside) is moved by the cancelled drift, so it sits up to that drift away from where the future flight's ghost meets it. Today's freeze displaces it by the whole skip's orbit instead. |
 | Append-only | No committed data changes. |
-| Exploit bound | The move cancels drift between orbits inside the 100 m / 1 m/s gate, plus at most 2 m/s of the reference's own burns. The free phasing of today's freeze is gone. |
+| Exploit bound | The move cancels drift between orbits inside the 100 m / 1 m/s gate, and since 2026-12-31 it also carries the group along with the reference's own burns round the same body: beside a station a later flight moves, the player arrives on the station's new orbit without spending fuel (accepted by the owner's rule that Warp is always there within the two limits). The free phasing of the old freeze is gone. |
 
 ---
 
@@ -290,8 +293,8 @@ seam `TimeJump` verb and a landed / splashed / prelaunch player keep a plain epo
 with no ghost capture, and every tip spawns on its recorded terminal orbit at the spawn UT.
 
 Unit tests (both steps): the local-frame map (circular and slightly eccentric references,
-jumps from 10 s to 6 h, relative state kept to 1e-6 m), the coasting gate (coast passes, 0.8
-m/s passes, 5 m/s and a phasing ghost refuse), every gate, the group builder, the slide.
+jumps from 10 s to 6 h, relative state kept to 1e-6 m), the burn estimate (a coast reads 0, a trim
+its own size), every gate, the group builder, the slide.
 
 ---
 

@@ -333,8 +333,6 @@ namespace Parsek
                     return string.Format(IC, "Can't warp: {0} changes orbit body first", name);
                 case MoveRefusal.Lands:
                     return string.Format(IC, "Can't warp: {0} lands before it becomes real", name);
-                case MoveRefusal.Burns:
-                    return string.Format(IC, "Can't warp: {0} burns before it spawns here", name);
                 case MoveRefusal.DestinationTaken:
                     return string.Format(IC, "Can't warp: the spot beside {0} is taken then", name);
                 default:

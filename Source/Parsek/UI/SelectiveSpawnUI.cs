@@ -211,11 +211,12 @@ namespace Parsek
                 candidate.vesselName);
         }
 
-        /// <summary>Pure: the craft is not here any more when it becomes real, so its Warp goes to just before
-        /// it leaves.</summary>
+        /// <summary>Pure: the craft is round another body or on the ground when it becomes real, so its Warp
+        /// goes to just before it leaves. A burn to another orbit round the same body is no reason: the
+        /// player is placed beside it on that orbit (owner, 2026-12-31).</summary>
         internal static bool LeavesBeforeItIsReal(DepartureInfo departure)
         {
-            return departure.willDepart;
+            return departure.willDepart && departure.kind != DepartureKind.NewOrbit;
         }
 
         /// <summary>

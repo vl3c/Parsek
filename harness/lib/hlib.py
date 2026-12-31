@@ -652,8 +652,8 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # derived pid and launch guid, absent
                                         # from the save) on the focused Kerbal
                                         # X's own orbit ~90 m ahead that burns
-                                        # 20 m/s prograde 300 s after load and
-                                        # ends 900 s after load, so its Real
+                                        # 118 m/s retrograde 300 s after load and
+                                        # lands 900 s after load, so its Real
                                         # Spawn Control row reads Leaves.
                                         # `--filter InjectLeavesDeparture`; the
                                         # injector refuses a target save at

@@ -194,7 +194,6 @@ namespace Parsek.Tests
         [Theory]
         [InlineData((int)MoveRefusal.Atmosphere, "Can't warp here: inside the atmosphere")]
         [InlineData((int)MoveRefusal.BodyChange, "Can't warp: Mun Lander changes orbit body first")]
-        [InlineData((int)MoveRefusal.Burns, "Can't warp: Mun Lander burns before it spawns here")]
         [InlineData((int)MoveRefusal.Degenerate, "Can't warp: Mun Lander is not on an orbit you can follow")]
         [InlineData((int)MoveRefusal.DestinationTaken, "Can't warp: the spot beside Mun Lander is taken then")]
         public void Leaves_RefusedMove_GreysTheWarpWithTheGateReason(int refusal, string reason)

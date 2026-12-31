@@ -14001,10 +14001,10 @@ namespace Parsek.Tests
         // ---------------------------------------------------------------------------------
         // leaves-departure preset (RSC-2-leaves-warp): ONE committed single-recording tree on
         // eva2-lko-crewed (CI-9's host) whose ghost is a Real Spawn Control `Leaves` row IN
-        // ORBIT. The recording rides the focused Kerbal X's own orbit about 140 m ahead
-        // (CI-9's lead) for five minutes, then burns 20 m/s prograde onto a higher orbit and
-        // ends ten minutes after that, so its row reads Leaves and its Warp jumps to just
-        // before the burn (design-realspawn-time-jump-move.md). Its vessel is absent from the
+        // ORBIT. The recording rides the focused Kerbal X's own orbit about 90 m ahead
+        // (CI-9's lead) for five minutes, then burns 118 m/s retrograde and lands ten minutes
+        // after that, so its row reads Leaves (a burn to another orbit round Kerbin would read
+        // Ready since 2026-12-31) and its Warp jumps to just before the burn (design-realspawn-time-jump-move.md). Its vessel is absent from the
         // save (its own derived pid and launch guid), so nothing claims it and nothing
         // spawns before its end. One point only, so the load-time tail trim leaves it whole.
         // ---------------------------------------------------------------------------------
@@ -14015,7 +14015,11 @@ namespace Parsek.Tests
         internal const double LeavesDepartureBurnOffsetSeconds = 300.0;
         /// <summary>Seconds after the save UT at which the recording ends (its spawn UT).</summary>
         internal const double LeavesDepartureEndOffsetSeconds = 900.0;
-        internal const double LeavesDepartureBurnDeltaV = 20.0;
+        /// <summary>Retrograde; the coast after it meets the surface at the recording's end.</summary>
+        internal const double LeavesDepartureBurnDeltaV = 117.6;
+        /// <summary>Where it comes down: the coast's place at the end, over the turned Kerbin.</summary>
+        internal const double LeavesDepartureLandingLat = 0.05;
+        internal const double LeavesDepartureLandingLon = 126.546;
         internal const double LeavesDepartureBurnSeconds = 2.0;
 
         internal static uint LeavesDeparturePid =>
@@ -14042,19 +14046,19 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// The orbit after an impulsive <see cref="LeavesDepartureBurnDeltaV"/> prograde burn
+        /// The orbit after an impulsive <see cref="LeavesDepartureBurnDeltaV"/> retrograde burn
         /// at the end of the coast. Both conversions run through the extrapolator's element
         /// I/O with the same (headless) element-frame angle, so the result is in the coast's
         /// own element frame.
         /// </summary>
-        internal static OrbitSegment LeavesDepartureRaisedOrbit(double baseUT)
+        internal static OrbitSegment LeavesDepartureDescent(double baseUT)
         {
             OrbitSegment coast = LeavesDepartureCoast(baseUT);
             double burnUT = coast.endUT;
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegment(
                 coast, KerbinGravParameter, out BallisticExtrapolator.TwoBodyOrbit before));
             before.GetStateAtUT(burnUT, out Vector3d r, out Vector3d v);
-            Vector3d v1 = v + v.normalized * LeavesDepartureBurnDeltaV;
+            Vector3d v1 = v - v.normalized * LeavesDepartureBurnDeltaV;
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(
                 r, v1, KerbinGravParameter, burnUT, out BallisticExtrapolator.TwoBodyOrbit after));
             double zup = BallisticExtrapolator.GetStockElementFrameZupAngleRadians();
@@ -14079,7 +14083,7 @@ namespace Parsek.Tests
         internal static RecordingBuilder LeavesDepartureRecording(double baseUT)
         {
             OrbitSegment coast = LeavesDepartureCoast(baseUT);
-            OrbitSegment raised = LeavesDepartureRaisedOrbit(baseUT);
+            OrbitSegment descent = LeavesDepartureDescent(baseUT);
             var b = new RecordingBuilder(LeavesDepartureName)
                 .WithRecordingId(LeavesDepartureRecordingId)
                 .WithVesselPersistentId(LeavesDeparturePid)
@@ -14094,48 +14098,47 @@ namespace Parsek.Tests
                 "liquidEngineMini.v2", value: 1f);
             b.AddPartEvent(coast.endUT + LeavesDepartureBurnSeconds, ChainTipDockEnginePartPid,
                 (int)PartEventType.EngineShutdown, "liquidEngineMini.v2");
-            b.AddOrbitSegment(raised.startUT, raised.endUT,
-                inc: raised.inclination, ecc: raised.eccentricity, sma: raised.semiMajorAxis,
-                lan: raised.longitudeOfAscendingNode, argPe: raised.argumentOfPeriapsis,
-                mna: raised.meanAnomalyAtEpoch, epoch: raised.epoch);
-            b.WithTerminalState((int)TerminalState.Orbiting);
-            b.WithTerminalOrbit("Kerbin", raised.semiMajorAxis, raised.eccentricity,
-                raised.inclination, raised.longitudeOfAscendingNode, raised.argumentOfPeriapsis,
-                raised.meanAnomalyAtEpoch, raised.epoch);
-            b.WithGhostVisualSnapshot(LeavesDepartureSnapshot(raised));
-            b.WithVesselSnapshot(LeavesDepartureSnapshot(raised));
+            b.AddOrbitSegment(descent.startUT, descent.endUT,
+                inc: descent.inclination, ecc: descent.eccentricity, sma: descent.semiMajorAxis,
+                lan: descent.longitudeOfAscendingNode, argPe: descent.argumentOfPeriapsis,
+                mna: descent.meanAnomalyAtEpoch, epoch: descent.epoch);
+            b.WithTerminalState((int)TerminalState.Landed);
+            b.WithTerminalPosition("Kerbin", LeavesDepartureLandingLat, LeavesDepartureLandingLon, 100.0);
+            b.WithGhostVisualSnapshot(LeavesDepartureSnapshot());
+            b.WithVesselSnapshot(LeavesDepartureSnapshot());
             return b;
         }
 
-        private static VesselSnapshotBuilder LeavesDepartureSnapshot(OrbitSegment terminal)
+        private static VesselSnapshotBuilder LeavesDepartureSnapshot()
         {
             return VesselSnapshotBuilder.FlatProbeLander(LeavesDepartureName, LeavesDeparturePid)
                 .WithType("Probe")
                 .WithLaunchGuid(LeavesDepartureGuid)
-                .AsOrbiting(terminal.semiMajorAxis, terminal.eccentricity, terminal.inclination,
-                    lan: terminal.longitudeOfAscendingNode, argPe: terminal.argumentOfPeriapsis,
-                    mna: terminal.meanAnomalyAtEpoch, epoch: terminal.epoch);
+                .AsLanded(LeavesDepartureLandingLat, LeavesDepartureLandingLon, 100.0);
         }
 
-        // catches: a raised orbit that does not start where the coast ends (the ghost would
-        // jump at the burn), or a burn that is not the authored prograde 20 m/s.
+        // catches: a descent that does not start where the coast ends (the ghost would jump at
+        // the burn), a burn that is not the authored retrograde one, or a descent that is not
+        // at the surface when the recording ends landed.
         [Fact]
-        public void LeavesDeparture_TheBurnIsAContinuousProgradeRaise()
+        public void LeavesDeparture_TheBurnTakesItDownToTheSurface()
         {
             double baseUT = SinglePointHoldSaveUT;
             OrbitSegment coast = LeavesDepartureCoast(baseUT);
-            OrbitSegment raised = LeavesDepartureRaisedOrbit(baseUT);
+            OrbitSegment descent = LeavesDepartureDescent(baseUT);
             double burnUT = coast.endUT;
             Assert.True(BallisticExtrapolator.TryPropagate(coast, KerbinGravParameter, burnUT,
                 out Vector3d r0, out Vector3d v0));
-            Assert.True(BallisticExtrapolator.TryPropagate(raised, KerbinGravParameter, burnUT,
+            Assert.True(BallisticExtrapolator.TryPropagate(descent, KerbinGravParameter, burnUT,
                 out Vector3d r1, out Vector3d v1));
             Assert.True((r1 - r0).magnitude < 0.5, "position jump at the burn " + (r1 - r0).magnitude);
             Vector3d dv = v1 - v0;
             Assert.Equal(LeavesDepartureBurnDeltaV, dv.magnitude, 2);
-            Assert.True(Vector3d.Dot(dv.normalized, v0.normalized) > 0.9999);
-            Assert.True(raised.semiMajorAxis > coast.semiMajorAxis + 10000.0);
-            Assert.Equal(coast.inclination, raised.inclination, 4);
+            Assert.True(Vector3d.Dot(dv.normalized, v0.normalized) < -0.9999);
+            Assert.True(BallisticExtrapolator.TryPropagate(descent, KerbinGravParameter, descent.endUT,
+                out Vector3d rEnd, out _));
+            Assert.InRange(rEnd.magnitude - 600000.0, -1000.0, 1000.0);
+            Assert.Equal(coast.inclination, descent.inclination, 4);
         }
 
         // catches: a preset whose row is not a Leaves row at the press (no departure, a
@@ -14153,7 +14156,8 @@ namespace Parsek.Tests
             double pressUT = SinglePointHoldSaveUT + 7.0;
             var dep = SelectiveSpawnUI.ComputeDepartureInfo(rec, pressUT);
             Assert.True(dep.willDepart);
-            Assert.Equal(DepartureKind.NewOrbit, dep.kind);
+            Assert.Equal(DepartureKind.Landing, dep.kind);
+            Assert.True(SelectiveSpawnUI.LeavesBeforeItIsReal(dep));
             Assert.Equal(SinglePointHoldSaveUT + LeavesDepartureBurnOffsetSeconds, dep.departureUT, 6);
             // The Warp lands RewindToLaunchLeadTimeSeconds before the burn, on the coast.
             double t1 = TimeJumpManager.ResolveJumpLeadTarget(dep.departureUT, pressUT);

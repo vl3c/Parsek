@@ -299,12 +299,14 @@ namespace Parsek
             DepartureInfo departure = ghost.WaitsOn.HasValue || ghost.HoldPid != 0
                 ? default(DepartureInfo)
                 : SelectiveSpawnUI.ComputeDepartureInfo(ghost.Recording, currentUT);
-            bool leaves = SelectiveSpawnUI.LeavesBeforeItIsReal(departure);
-            MoveGateVerdict gate = rec.EndUT > currentUT && !(leaves && ReferenceEquals(rec, ghost.Recording))
+            bool leaves = ReferenceEquals(rec, ghost.Recording) && SelectiveSpawnUI.LeavesBeforeItIsReal(departure);
+            MoveGateVerdict gate = rec.EndUT > currentUT && !leaves
                 ? EvaluateReadyMoveGateForScan(rec, BuildReferencePath(ghost, relSpeed, relativeVelocity), currentUT)
                 : MoveGateVerdict.Pass;
-            if (leaves && (ReferenceEquals(rec, ghost.Recording)
-                || gate.Refusal == MoveRefusal.BodyChange || gate.Refusal == MoveRefusal.Lands))
+            // A later flight takes the ship to another body or the ground: the drawn flight's own departure,
+            // of any kind, is still a moment the player can be beside it.
+            if (leaves || (departure.willDepart
+                && (gate.Refusal == MoveRefusal.BodyChange || gate.Refusal == MoveRefusal.Lands)))
             {
                 cand.willDepart = true;
                 cand.departureUT = departure.departureUT;

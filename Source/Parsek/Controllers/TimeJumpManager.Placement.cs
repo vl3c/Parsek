@@ -494,7 +494,7 @@ namespace Parsek
         /// recorder design 14.6.1): the Leaves operation and gates with T1 = just before the
         /// alarm. The ghost only coasts there, so both its states come from its recorded coast
         /// (<see cref="TryResolveReferenceAt"/>); a Ready row's recording may
-        /// be on another segment by then, with up to 2 m/s of its own burns between.
+        /// be on another orbit by then.
         /// </summary>
         internal static bool TryBuildAlarmStopPlacementPlan(
             Recording rec, PlacementReferencePath path, double t0, double stopUT, Vessel active, bool forClick,
@@ -587,9 +587,6 @@ namespace Parsek
                 ActiveBody = active.mainBody.name,
                 ReferenceBodyT0 = body0.name,
                 ReferenceBodyT1 = body1.name,
-                BurnDeltaV = frameOk && sameBody
-                    ? TimeJumpPlacement.EstimateBurnDeltaV(rRef0, vRef0, rRef1, vRef1, body0.gravParameter)
-                    : 0.0,
                 FrameDegenerate = !frameOk,
             };
 
@@ -747,11 +744,6 @@ namespace Parsek
                 ActiveBody = active.mainBody.name,
                 ReferenceBodyT0 = body0.name,
                 ReferenceBodyT1 = body1.name,
-                // Both states built on this tick; the T1 orbit's node line already carries the
-                // spawn UT's rotation, so a, e, the plane and the node line compare directly.
-                BurnDeltaV = frameOk && sameBody
-                    ? TimeJumpPlacement.EstimateBurnDeltaV(rRef0, vRef0, rRef1, vRef1, body0.gravParameter)
-                    : 0.0,
                 FrameDegenerate = !frameOk,
             };
 
@@ -841,7 +833,12 @@ namespace Parsek
                     string.Format(ic,
                         "Placement plan: ref={0} kind=Ready T0={1:F1} T1={2:F1} t0Source={3} endSource={4} burnDv={5:F3} group={6} expectedSpawnDistance={7:F1}m",
                         rec.RecordingId ?? "(null)", t0, t1, t0Source ?? "?", end.SeedSource ?? "?",
-                        inputs.BurnDeltaV, members.Count, plan.ExpectedSpawnDistance));
+                        // Both states built on this tick; the T1 orbit's node line already carries the
+                        // spawn UT's rotation, so the two orbits compare directly.
+                        frameOk && sameBody
+                            ? TimeJumpPlacement.EstimateBurnDeltaV(rRef0, vRef0, rRef1, vRef1, body0.gravParameter)
+                            : double.NaN,
+                        members.Count, plan.ExpectedSpawnDistance));
             return true;
         }
 
