@@ -35,6 +35,9 @@ namespace Parsek
             /// <summary>Where the new path has the ship, and where it was drawn, at <see cref="FromUT"/> in the frame of
             /// <see cref="Orbits"/>.</summary>
             internal Vector3d Now, Drawn;
+            /// <summary>Its recorded time stands on the way over, for the ship to fly on along this orbit: how far ahead of that time
+            /// it is at <see cref="FromUT"/> and at <see cref="UntilUT"/>. It then goes over on one coast. Zero for neither.</summary>
+            internal double LeadSeconds, EndLeadSeconds;
         }
 
         private readonly Ask ask;
@@ -67,15 +70,22 @@ namespace Parsek
         internal static PathCrossOver TryMake(in Ask ask, out string reason)
         {
             reason = "too little time is left on this orbit";
-            if (!(ask.UntilUT - ask.FromUT >= ShortestSeconds))
+            if (!(ask.UntilUT + ask.EndLeadSeconds - ask.FromUT - ask.LeadSeconds >= ShortestSeconds))
                 return null;
             reason = "it flies no orbit";
             if (!TryNearestOrbit(ask.Orbits, ask.Body.BodyName, ask.FromUT, out OrbitSegment segment, out double at)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(segment, ask.Body.GravParameter, out TwoBodyOrbit orbit))
-                return null;
+            {
+                if (ask.EndLeadSeconds > 0.0 || (ask.Orbits?.Count ?? 0) > 0)
+                    return null;
+                reason = null;
+                return new PathCrossOver(ask, ask.FromUT, double.NaN, default(Vector3d), default(Vector3d)) { arcs = new List<OrbitSegment>() };
+            }
             orbit.GetStateAtUT(at, out Vector3d place, out Vector3d speed);
             // Never into what it flew before this orbit.
             double startUT = Math.Max(ask.FromUT - ReadApartSeconds, Math.Min(ask.FromUT, segment.startUT));
+            if (ask.EndLeadSeconds > 0.0)
+                return OnOneCoast(ask, segment, orbit, at, place, speed, out reason);
             var over = new PathCrossOver(ask, startUT, at, place, speed);
             var sorted = new List<OrbitSegment>(ask.Orbits);
             sorted.SortCounted((x, y) => x.startUT.CompareTo(y.startUT));
@@ -92,6 +102,29 @@ namespace Parsek
             return over.arcs == null ? null : over;
         }
 
+        // The ship is read off the orbit at its recorded time, as far ahead as it waits by then, so one orbit serves all of it. The
+        // line shows that orbit from its start on.
+        private static PathCrossOver OnOneCoast(
+            in Ask ask, in OrbitSegment segment, in TwoBodyOrbit orbit, double toldUT, Vector3d toldPlace, Vector3d toldSpeed, out string reason)
+        {
+            reason = "no coast joins its places";
+            double fromUT = ask.FromUT + ask.LeadSeconds, untilUT = ask.UntilUT + ask.EndLeadSeconds;
+            orbit.GetStateAtUT(fromUT, out _, out Vector3d speed);
+            if (!ShipCoast.TryAim(ask.Drawn, speed, fromUT, orbit.GetPositionAtUT(untilUT), untilUT, ask.Body.GravParameter,
+                    StationApproachCoast.SlideArcMetersPerSecond, out TwoBodyOrbit coast))
+                return null;
+            reason = null;
+            return new PathCrossOver(ask, Math.Min(segment.startUT, ask.FromUT), toldUT, toldPlace, toldSpeed)
+            {
+                arcs = new List<OrbitSegment>
+                {
+                    BallisticExtrapolator.CreateSegmentStoredFrame(coast, ask.Body.BodyName, Math.Min(segment.startUT, ask.FromUT), ask.UntilUT),
+                },
+            };
+        }
+
+        protected override bool MovesSamplesAlone => arcs.Count == 0;
+
         internal void SaveInto(ConfigNode node)
         {
             var ic = CultureInfo.InvariantCulture;
@@ -101,6 +134,11 @@ namespace Parsek
             node.AddValue("untilUT", ask.UntilUT.ToString("R", ic));
             Vector("now", ask.Now);
             Vector("drawn", ask.Drawn);
+            if (ask.EndLeadSeconds > 0.0)
+            {
+                node.AddValue("lead", ask.LeadSeconds.ToString("R", ic));
+                node.AddValue("endLead", ask.EndLeadSeconds.ToString("R", ic));
+            }
             node.AddValue("toldUT", toldUT.ToString("R", ic));
             Vector("toldPlace", toldPlace);
             Vector("toldSpeed", toldSpeed);
@@ -120,15 +158,19 @@ namespace Parsek
             }
             reason = "it cannot be read";
             if (!Number(node.GetValue("fromUT"), out double fromUT) || !Number(node.GetValue("untilUT"), out double untilUT)
-                || !Number(node.GetValue("toldUT"), out double toldUT) || !Vector("now", out Vector3d now) || !Vector("drawn", out Vector3d drawn)
+                || !Number(node.GetValue("toldUT"), out double toldUT) || double.IsNaN(fromUT + untilUT) || !Vector("now", out Vector3d now) || !Vector("drawn", out Vector3d drawn)
                 || !Vector("toldPlace", out Vector3d toldPlace) || !Vector("toldSpeed", out Vector3d toldSpeed))
                 return null;
             reason = "it flies another orbit";
-            if (!TryTurnOf(orbits, body, toldUT, toldPlace, toldSpeed, out TrajectoryMath.AxisTurn turn))
+            TrajectoryMath.AxisTurn turn = NoTurn;
+            if (double.IsNaN(toldUT) ? (orbits?.Count ?? 0) > 0 : !TryTurnOf(orbits, body, toldUT, toldPlace, toldSpeed, out turn))
                 return null;
+            Number(node.GetValue("lead"), out double lead);
+            Number(node.GetValue("endLead"), out double endLead);
             return TryMake(new Ask
             {
                 Orbits = orbits, Body = body, FromUT = fromUT, UntilUT = untilUT, Now = turn.Rotate(now), Drawn = turn.Rotate(drawn),
+                LeadSeconds = lead, EndLeadSeconds = endLead,
             }, out reason);
         }
 
@@ -161,7 +203,7 @@ namespace Parsek
         private bool TryTurnOf(List<OrbitSegment> drawn, out TrajectoryMath.AxisTurn turn)
         {
             turn = NoTurn;
-            return ReferenceEquals(drawn, ask.Orbits) || TryTurnOf(drawn, ask.Body, toldUT, toldPlace, toldSpeed, out turn);
+            return ReferenceEquals(drawn, ask.Orbits) || MovesSamplesAlone || TryTurnOf(drawn, ask.Body, toldUT, toldPlace, toldSpeed, out turn);
         }
 
         // The turn that takes the orbit told by its state at toldUT onto the one `drawn` has then; false where that is another orbit.
@@ -195,7 +237,7 @@ namespace Parsek
                 unchecked
                 {
                     long key = BitConverter.DoubleToInt64Bits(ask.FromUT) * 1000003L ^ BitConverter.DoubleToInt64Bits(degrees);
-                    return key * 1000003L ^ BitConverter.DoubleToInt64Bits(ask.UntilUT + stretch);
+                    return key * 1000003L ^ BitConverter.DoubleToInt64Bits(ask.UntilUT + ask.EndLeadSeconds + stretch);
                 }
             }
         }
@@ -209,23 +251,26 @@ namespace Parsek
             if (!TryTurnOf(orbits, out TrajectoryMath.AxisTurn turn))
                 return;
             List<OrbitSegment> own = Turned(turn);
+            // The ship is on its orbit while its recorded time stands: no sample draws it.
+            bool movesSamples = !(ask.EndLeadSeconds > 0.0);
             for (int i = 0; flown != null && i < flown.Count; i++)
             {
                 TrackSection s = flown[i];
                 if (s.endUT < startUT || s.startUT > ask.UntilUT)
                     continue;
-                if (s.referenceFrame == ReferenceFrame.Relative)
+                if (movesSamples && s.referenceFrame == ReferenceFrame.Relative)
                     s.bodyFixedFrames = Place(s.bodyFixedFrames, null, turn) ?? s.bodyFixedFrames;
-                else
+                else if (s.referenceFrame != ReferenceFrame.Relative)
                 {
-                    s.frames = Place(s.frames, null, turn) ?? s.frames;
+                    if (movesSamples)
+                        s.frames = Place(s.frames, null, turn) ?? s.frames;
                     if (s.referenceFrame == ReferenceFrame.OrbitalCheckpoint && s.checkpoints != null)
                         s.checkpoints = AimedCoast.Replace(s.checkpoints, own, s.startUT, s.endUT);
                 }
                 sections = sections ?? new List<TrackSection>(flown);
                 sections[i] = s;
             }
-            points = Place(flat, flown, turn);
+            points = movesSamples ? Place(flat, flown, turn) : null;
         }
 
         private List<TrajectoryPoint> Place(
@@ -258,8 +303,9 @@ namespace Parsek
         internal string Describe()
         {
             var ic = CultureInfo.InvariantCulture;
-            return $"gap={GapMeters.ToString("F0", ic)}m, goes over in {(ask.UntilUT - ask.FromUT).ToString("F0", ic)}s round {ask.Body.BodyName}, "
-                + $"{StationApproachCoast.SlideSpeed(GapMeters, ask.UntilUT - ask.FromUT).ToString("F1", ic)}m/s at most";
+            double takes = ask.UntilUT + ask.EndLeadSeconds - ask.FromUT - ask.LeadSeconds;
+            return $"gap={GapMeters.ToString("F0", ic)}m, goes over in {takes.ToString("F0", ic)}s round {ask.Body.BodyName}, "
+                + $"{StationApproachCoast.SlideSpeed(GapMeters, takes).ToString("F1", ic)}m/s at most";
         }
     }
 }

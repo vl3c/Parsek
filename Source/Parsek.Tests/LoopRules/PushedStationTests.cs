@@ -51,7 +51,7 @@ namespace Parsek.Tests.LoopRules
             return Math.Min(metersPerSecond, metersPerSecond / 5.0 * 0.05 * Math.Sqrt(world[o.bodyName].gravParameter / o.semiMajorAxis));
         }
 
-        // The second ship is on its way, `part` of its flight done.
+        // The second ship is on its way, `part` of its flight done, or with more than 1 that many seconds of it.
         private double OnItsWay(LoopFlight f, double part) => OnItsWay(f, part, out _);
 
         private double OnItsWay(LoopFlight f, double part, out double takes)
@@ -60,7 +60,7 @@ namespace Parsek.Tests.LoopRules
             LaunchTable.Launch second = LaunchTable.First(f.Unit, 2)[1];
             takes = f.Unit.RelaunchSchedule != null && f.Unit.RelaunchSchedule.TryGetLaunchTiming(second.Cycle, out LaunchTimingEntry timing)
                 ? timing.EffectiveSpanSeconds : f.Unit.SpanEndUT - f.Unit.SpanStartUT;
-            return LookAt(f, second.UT + part * takes);
+            return LookAt(f, second.UT + (part > 1.0 ? part : part * takes));
         }
 
         private double LookAt(LoopFlight f, double now)
@@ -122,6 +122,15 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-ground-duna-station", false, 0.15)]
         [InlineData("kerbin-ground-mun-station-base-station-kerbin-station", true, 0.5)]
         [InlineData("kerbin-ground-minmus-station-base", true, 0.5)]
+        // Climbing, just after an undock, round the Sun, waiting for days at the edge of Duna's reach, and with its orbit about to end in a wait.
+        [InlineData("kerbin-ground-duna-station-base", true, 130.0)]
+        [InlineData("kerbin-ground-station-duna-station-base", true, 189.5)]
+        [InlineData("kerbin-ground-duna-station-base", true, 3890232.0)]
+        [InlineData("kerbin-ground-duna-station-base", true, 5557473.0)]
+        [InlineData("kerbin-ground-two-stations-base", true, 0.8)]
+        // In its last minutes before a dock, and soon after a launch that its pushed station moves by hours.
+        [InlineData("kerbin-ground-station", true, 0.9)]
+        [InlineData("minmus-base-duna-station", true, 220.0)]
         public void AShipOnItsWay_FliesOnWhenItsStationsArePushed(string name, bool route, double part)
         {
             LoopFlight f = ForgedFlights.Play(world, name, route);

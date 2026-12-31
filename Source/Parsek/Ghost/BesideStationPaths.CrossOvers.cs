@@ -13,6 +13,9 @@ namespace Parsek
         // Further round its body than this it is not told which way round the ship goes over.
         private const double MostDegrees = 170.0;
 
+        // With less time than this to where something leaves it, it is not on its new path by then.
+        private const double ShortestToAPartingSeconds = 60.0;
+
         private sealed class CrossOver
         {
             internal double LaunchUT;
@@ -91,7 +94,8 @@ namespace Parsek
                     crossOvers[id] = new CrossOver { LaunchUT = launchUT, Path = going.Path };
                     continue;
                 }
-                if (!(gap > PathCrossOver.SmallestMeters))
+                // From a station that was pushed it is drawn where it was all the same.
+                if (!(gap > PathCrossOver.SmallestMeters) || (going == null && now.AtItsStation))
                     continue;
                 string outcome = Start(units, index, unit, cycle, launchUT, loopUT, liveUT, drawn, now,
                     going == null ? double.NegativeInfinity : going.Path.UntilUT, out PathCrossOver path);
@@ -157,6 +161,26 @@ namespace Parsek
             }
         }
 
+        // The recorded time stands from about nearUT on, and the ship flies on along its orbit meanwhile: when it goes on, and by how
+        // much farther ahead of it the ship is by then.
+        private static bool TryReadStand(
+            in GhostPlaybackLogic.LoopUnit unit, long cycle, double launchUT, double nearUT, double untilUT, double offset, ref double standsAtUT,
+            out double seconds)
+        {
+            seconds = 0.0;
+            if (!(nearUT < untilUT))
+                return false;
+            // Nothing is flown between a wait at the edge of a planet's reach and the orbits round it.
+            double after = Math.Min(untilUT, nearUT + BeforeWaitSeconds + 5.0 * SameClockSeconds);
+            if (!TryReadClock(unit, cycle, launchUT, after, out double offsetAfter) && !TryReadClock(unit, cycle, launchUT, after = untilUT, out offsetAfter))
+                return false;
+            if (!(offsetAfter - offset > PathCrossOver.ShortestSeconds))
+                return false;
+            standsAtUT = after;
+            seconds = offsetAfter - offset;
+            return true;
+        }
+
         private string Start(
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, long cycle, double launchUT, double loopUT,
             double liveUT, in GhostMapPresence.DrawnShip drawn, in GhostMapPresence.DrawnShip now, double atLeastUntilUT, out PathCrossOver path)
@@ -172,16 +196,26 @@ namespace Parsek
                 return "its clock stands";
             // The orbits it is on until it comes to another body, waits, or its recording ends.
             double until = rows[index].EndUT;
-            foreach (OrbitSegment s in now.Orbits)
+            foreach (OrbitSegment s in now.Orbits ?? new List<OrbitSegment>())
                 if (s.startUT > now.HeadUT && !string.Equals(s.bodyName, now.BodyName, StringComparison.Ordinal))
                     until = Math.Min(until, s.startUT);
-            until = LastOnTheClock(unit, cycle, now.HeadUT, offset, until);
-            until = Math.Min(until, Math.Max(atLeastUntilUT, now.HeadUT + StationApproachCoast.SlideSecondsFor(gap)));
+            double takes = StationApproachCoast.SlideSecondsFor(gap), goesOnUT = LastOnTheClock(unit, cycle, now.HeadUT, offset, until), endLead = 0.0;
+            if (now.OnSamples || !(goesOnUT - now.HeadUT < takes) || !TryReadStand(unit, cycle, launchUT, goesOnUT, until, offset, ref goesOnUT, out endLead))
+            {
+                until = Math.Min(goesOnUT, Math.Max(atLeastUntilUT, now.HeadUT + takes));
+                // What leaves it on the way, or is beside it, is on the new path at once.
+                double partsUT = FirstPartingUT(rows[index], now.HeadUT);
+                if (partsUT - now.HeadUT >= ShortestToAPartingSeconds)
+                    until = Math.Min(until, partsUT);
+            }
+            else
+                until = goesOnUT;
             TrajectoryMath.AxisTurn back = TrajectoryMath.AxisTurn.Onto(now.Own, now.OwnSpeed, now.Place, now.Speed).Inverse();
             path = PathCrossOver.TryMake(new PathCrossOver.Ask
             {
                 Orbits = now.Orbits, Body = source.BodyRotationOf(now.BodyName).Value, FromUT = now.HeadUT, UntilUT = until,
                 Now = now.Own, Drawn = back.Rotate(drawn.Place),
+                LeadSeconds = now.LeadSeconds, EndLeadSeconds = endLead > 0.0 ? now.LeadSeconds + endLead : 0.0,
             }, out string reason);
             return path?.Describe() ?? reason;
         }

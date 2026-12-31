@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Parsek.Reaim;
 
 namespace Parsek
 {
@@ -61,7 +62,7 @@ namespace Parsek
 
         // One ship at most is on its way, and the other clock has none that left when it did, no longer takes it to a station it
         // is to meet or is docked at, or waits another time on the orbit it goes round now. Between planets a launch may move by
-        // days within its window.
+        // days within its window: the ship has the weeks of that coast to go over. Round the planet it left it has not.
         private static bool LosesItsShip(
             in GhostPlaybackLogic.LoopUnit was, in GhostPlaybackLogic.LoopUnit unit, double nowUT, out double launchUT, out double untilUT)
         {
@@ -69,11 +70,14 @@ namespace Parsek
             if (was.EarlierRun != null || WindowsPerLaunch(was) > 1 || WindowsPerLaunch(unit) > 1
                 || !TryGetRunUnderWay(was, nowUT, out launchUT, out untilUT, out double recordedUT))
                 return false;
-            double near = was.IsReaim && unit.IsReaim ? SameWindowSeconds(unit, was) : SameShipSeconds;
+            double near = was.IsReaim && unit.IsReaim && IsBetweenPlanets(was, recordedUT) ? SameWindowSeconds(unit, was) : SameShipSeconds;
             return !TryGetRunUnderWay(unit, nowUT, out double readUT, out _, out double readAtUT) || Math.Abs(readUT - launchUT) > near
                 || (!StaysOnItsWay(unit, nowUT) && MissesADock(was, recordedUT, unit, readAtUT, nowUT))
                 || (GhostPlaybackLogic.CirclesNow(was, nowUT, recordedUT) && WaitsAnotherTime(was, unit, recordedUT, nowUT));
         }
+
+        private static bool IsBetweenPlanets(in GhostPlaybackLogic.LoopUnit unit, double recordedUT)
+            => unit.ReaimPlan is ReaimMissionPlan plan && recordedUT >= plan.RecordedSoiExitUT && recordedUT < plan.RecordedArrivalUT;
 
         // Between two docks it flies on as it left without a run of its own, and its launch keeps its number (KeepsShipOnItsWay).
         private static bool StaysOnItsWay(in GhostPlaybackLogic.LoopUnit unit, double nowUT)

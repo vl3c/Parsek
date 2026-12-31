@@ -31,6 +31,9 @@ namespace Parsek
             List<TrackSection> flown, List<TrajectoryPoint> flat, List<OrbitSegment> orbits,
             out List<TrackSection> sections, out List<TrajectoryPoint> points);
 
+        /// <summary>Whether the ship is moved on its samples alone: its recording has no orbit the change is on.</summary>
+        protected virtual bool MovesSamplesAlone => false;
+
         /// <summary>Names the changed path for a cache of what is made from it.</summary>
         internal virtual ulong Digest => unchecked((ulong)PathKey) | 1UL;
 
@@ -86,7 +89,7 @@ namespace Parsek
         private IPlaybackTrajectory Make(IPlaybackTrajectory flown)
         {
             List<OrbitSegment> orbits = OrbitsOf(flown.OrbitSegments);
-            if (ReferenceEquals(orbits, flown.OrbitSegments))
+            if (ReferenceEquals(orbits, flown.OrbitSegments) && !MovesSamplesAlone)
                 return flown;
             // The launch side is drawn from the recording inside it.
             if (flown is Reaim.ReaimedTrajectory window)
@@ -119,7 +122,7 @@ namespace Parsek
         internal virtual Recording ViewOf(Recording recorded, Recording flown)
         {
             List<OrbitSegment> orbits = OrbitsOf(flown.OrbitSegments);
-            if (ReferenceEquals(orbits, flown.OrbitSegments))
+            if (ReferenceEquals(orbits, flown.OrbitSegments) && !MovesSamplesAlone)
                 return flown;
             if (!ReferenceEquals(viewSectionsOf, flown.TrackSections) || !ReferenceEquals(viewPointsOf, flown.Points))
             {
