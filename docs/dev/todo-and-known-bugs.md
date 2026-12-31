@@ -21,6 +21,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING: a time jump in the first seconds of a miner that has just become real gives it no ore for the skipped time~~ [FOUND 2026-12-31 by lane MINE-9, run `2026-12-31_1558`, on PR 4205, which did not cause it; time jumps, low; FIXED 2026-12-31, flight of MINE-9 owed]
+
+- Seen by a player: he warps to a mining rover with Real Spawn Control and jumps on at once by an hour. Some of the time the rover has the ore of the hour, some of the time none. By the owner's ruling of 2026-12-29 a jump is working time for every ship that is there.
+- Cause: a landed spawn is held a little above the ground until KSP finds ground contact. On a step of normal length a drill whose raycast misses the ground switches itself off (stock `ModuleResourceHarvester.PrepareRecipe`), and Parsek starts it again only 2 s after the ship stands (`SpawnedHarvesterRestore`). A drill that is off moves its clock on without working (`BaseConverter.GetDeltaTime` runs before the `IsActivated` test), so a jump in between was lost for good. Both runs of that day jumped about 0.2 s after the spawn: with the drills still on (`2026-12-31_1418`, LiquidFuel 0.67) and already off (`_1558`, 0.22).
+- Fix: `ConverterJumpPolicy.Apply`, which every jump calls right after the clock moves, starts the drills of such a ship again (`SpawnedHarvesterRestore.CarryThroughJump`). Stock then works the whole jump off on the next step; on a long step the raycast does not count. Log: `Spawned harvester restore: ... when=time jump`.
+- Tests: `AJump_StartsTheDrillsOfALoadedLandedSpawn`, `EveryJump_StartsTheDrillsOfAShipJustPutBack`; MINE-9 waits a second before its jump now, so that it falls into that gap.
+- Left: stock time warp pressed in the same first seconds. Its steps are of normal length for the warp, so the raycast counts and nothing can start the drills until the ship stands. Not seen in a flight.
+
 ## ~~WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION: beside a station's ghost at 14 m and 0 m/s there is no way to warp to the real station~~ [FOUND 2026-12-31 by the owner in his game; Real Spawn Control, high; FIXED 2026-12-31, lanes RSC-5 and RSC-6]
 
 - Seen by a player: he flew to 40 m, then 14 m, from a station's ghost, at rest beside it, and the Real Spawn Control button never came.
