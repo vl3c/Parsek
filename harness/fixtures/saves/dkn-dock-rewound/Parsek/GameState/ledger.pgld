@@ -1,0 +1,115 @@
+version = 0
+recordingSchemaGeneration = 4
+takeBackFromCseq = 1
+timelineBreak = 7 373.03153320302869 PlainRewind 0
+allowNegativeLocked = 0
+GAME_ACTION
+{
+	ut = 355.87153320304429
+	type = 43
+	actionId = act_0e882598f81144b7bb973ffd123eccf4
+	seq = 1
+	cseq = 1
+	milestoneId = Kerbin/Orbit
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 355.87153320304429
+	type = 4
+	actionId = act_54067a5d355a43bfbcf2ebf66bb7aee1
+	seq = 2
+	cseq = 2
+	insideRepSeed = True
+	milestoneId = Kerbin/Rendezvous
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+}
+GAME_ACTION
+{
+	ut = 355.87153320304429
+	type = 43
+	actionId = act_b3a2039503eb47178d185ce779fd0d2a
+	seq = 3
+	cseq = 3
+	milestoneId = Kerbin/Rendezvous
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 401.37153320300291
+	type = 4
+	actionId = act_8d82b4a13c8141959c7b38e5d1782895
+	recordingId = bf47eb6bccaf4b4487c39a0c5c330c3b
+	seq = 1
+	cseq = 4
+	insideRepSeed = True
+	milestoneId = Kerbin/StationConstruction
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+	milestoneVesselName = DKN Station
+	milestoneVesselFlag = 
+}
+GAME_ACTION
+{
+	ut = 401.37153320300291
+	type = 43
+	actionId = act_25be7f7a66d1454fba3a7abdbe584df8
+	recordingId = bf47eb6bccaf4b4487c39a0c5c330c3b
+	seq = 2
+	cseq = 5
+	milestoneId = Kerbin/StationConstruction
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 401.37153320300291
+	type = 4
+	actionId = act_b5e6db0163e0454cbe0010d65f9d9512
+	recordingId = bf47eb6bccaf4b4487c39a0c5c330c3b
+	seq = 3
+	cseq = 6
+	insideRepSeed = True
+	milestoneId = Kerbin/Docking
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+}
+GAME_ACTION
+{
+	ut = 401.37153320300291
+	type = 43
+	actionId = act_07438a005ad440bd8d2eebbe95b0ca90
+	recordingId = bf47eb6bccaf4b4487c39a0c5c330c3b
+	seq = 4
+	cseq = 7
+	milestoneId = Kerbin/Docking
+	milestoneKind = unmanned
+}
+PROGRESS_SEED
+{
+	captured = True
+	node = FirstLaunch
+	node = Kerbin/Orbit
+	node = ReachedSpace
+	RECORD
+	{
+		id = RecordsAltitude
+		paidCount = 5
+	}
+	RECORD
+	{
+		id = RecordsDistance
+		paidCount = 5
+	}
+	RECORD
+	{
+		id = RecordsSpeed
+		paidCount = 4
+	}
+}

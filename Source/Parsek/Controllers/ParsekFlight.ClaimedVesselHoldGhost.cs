@@ -19,6 +19,8 @@ namespace Parsek
             public string vesselName;
             public ConfigNode snapshot;
             public ConfigNode visual;
+            // The same ship for the map: its map vessel is built from the copy the ghost is built from.
+            public RewindVesselHold.Hold mapHold;
             public bool fromRewindSave;
             public GameObject ghost;
             public bool buildFailed;

@@ -2203,6 +2203,18 @@ look on from. It is `fw43-rewound.sfs` of lane `FW-43-landed-ship-stands-until-i
 hold two flights like this, with the switch link and no mark. The rewind save is pruned and its name cleared,
 as every harvest does. Gated by `harness/lib/test_rover_two_flights_unmarked.py`.
 
+### dkn-dock-rewound (GAME Mode = SANDBOX, recorded, one recording edited)
+
+The host of `WSH-7-station-whose-last-sample-is-newer-than-its-end-orbit`: `dkn-drift-dock-lko` at UT 358.15,
+after a rewind to before the tug's launch. `DKN Watcher` in orbit, `DKN Station` held, and two committed trees:
+the station's flight (UT 365.8 to 371.97) and the tug's (373.05 to the docking at 401.37, then the joined ship to
+417.99). It is `wsh5-rewound.sfs` of lane `WSH-5-station-drawn-until-the-depot-docks` (run `2026-12-30_2325`)
+with the station's recording given the two traits of the owner's lab: its stored end orbit is dated one physics tick
+(0.02 s) back on the same orbit, so its last sample is newer than that orbit, and the first 0.04 s of its flight are an
+orbit segment on that same orbit instead of two samples, as in a flight begun by switching to the ship (`pointCount` and
+`precHash` follow; its `.pann` is left out, the game writes it anew). The rewind saves are not in it and their names are cleared, as
+every harvest does; so is the log path in `envInfo`. Gated by `harness/lib/test_dkn_dock_rewound.py`.
+
 ### depot-route-ground-stop-derived (GAME Mode = SANDBOX, derived from depot-route-recorded)
 
 The host of `LSD-15-route-ground-stop-then-station`: a flight that docks at a depot on the ground and

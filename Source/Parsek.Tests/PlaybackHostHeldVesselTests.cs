@@ -287,13 +287,18 @@ namespace Parsek.Tests
             Assert.Equal("unknown", host.PlaybackHost.ResolveHoldReleaseReason(HeldPid, 100.0));
         }
 
-        [Fact]
-        public void HoldReleaseReason_AnActiveChainHoldIsAskedBeforeTheInvokeHold()
+        // The first use of the ship ends the hold, whichever of the two knows it: after a flight of its own the
+        // copy the hold keeps is out of date, though the chain's claim (a docking) is still ahead.
+        [Theory]
+        [InlineData(900.0, 300.0, "claimed")]
+        [InlineData(300.0, 900.0, "claimed")]
+        [InlineData(900.0, 500.0, "unknown")]
+        public void HoldReleaseReason_TheEarlierOfTheChainsClaimAndTheHolds(double chainUT, double holdUT, string expected)
         {
             var host = NewHost();
-            host.activeGhostChains[HeldPid] = ChainHolding(HeldPid, 900.0);
-            host.reFlyInvokeHolds[HeldPid] = Claim(HeldPid, 300.0);
-            Assert.Equal("unknown", host.PlaybackHost.ResolveHoldReleaseReason(HeldPid, 400.0));
+            host.activeGhostChains[HeldPid] = ChainHolding(HeldPid, chainUT);
+            host.reFlyInvokeHolds[HeldPid] = Claim(HeldPid, holdUT);
+            Assert.Equal(expected, host.PlaybackHost.ResolveHoldReleaseReason(HeldPid, 400.0));
         }
 
         // ---- UpdateClaimedVesselHoldGhosts: the release pass ----

@@ -941,7 +941,7 @@ namespace Parsek
         /// A ship that leaves the world before any such recording waits until that day:
         /// <paramref name="takeoverIndex"/> is then -1.
         /// </summary>
-        private bool TryResolveCoastTakeover(Recording rec, bool endSpawnLeftToGhostChain,
+        private bool TryResolveCoastTakeover(Recording rec, double currentUT, bool endSpawnLeftToGhostChain,
             IReadOnlyList<Recording> committed, out double takeoverUT, out int takeoverIndex, out string reason)
         {
             takeoverUT = double.NaN;
@@ -970,7 +970,7 @@ namespace Parsek
             HashSet<string> effectiveIds = CurrentCoastEffectiveIds();
             var inactive = CurrentTimelineInactiveRecordingReasons(committed);
             GhostChain chain = endSpawnLeftToGhostChain
-                ? GhostChainWalker.FindIntermediateLinkChain(host.activeGhostChains, rec) : null;
+                ? GhostChainWalker.FindIntermediateLinkChain(host.SpawnHost.ChainsForEndDecisions(currentUT), rec) : null;
             coastCandidateScratch.Clear();
             int excluded = 0;
             for (int i = 0; i < committed.Count; i++)
@@ -1095,7 +1095,7 @@ namespace Parsek
                 return false;
 
             string why;
-            if (!TryResolveCoastTakeover(rec, evt.Flags.endSpawnLeftToGhostChain, committed,
+            if (!TryResolveCoastTakeover(rec, evt.CurrentUT, evt.Flags.endSpawnLeftToGhostChain, committed,
                     out double takeoverUT, out int takeoverIndex, out why))
             {
                 if (evt.GhostWasActive)
