@@ -273,7 +273,9 @@ namespace Parsek
         /// adjustment is pending (the clock is not yet the landing world's); a pod the loaded
         /// world already holds (<paramref name="world"/>, <see cref="IsHeldVesselInWorld"/>) is
         /// not spawned again; the derelict leaves out only the kerbals a committed rescue picked
-        /// up at or before <paramref name="nowUT"/> (<see cref="CollectRescuedByUT"/>).
+        /// up at or before <paramref name="nowUT"/> (<see cref="CollectRescuedByUT"/>); a pod with
+        /// another kerbal a later mission picks up stays held (<see cref="HoldForLaterPickups"/>), and
+        /// <paramref name="heldForNextPickup"/> tells the scene.
         /// </summary>
         internal static int RunRescuePodReleasePass(
             double nowUT,
@@ -284,12 +286,73 @@ namespace Parsek
             Func<Hold, HashSet<string>, uint> spawn,
             Func<Hold, bool> waitsForParts = null,
             Func<Hold, bool> isDamagedShip = null,
-            Action<Hold, uint> onStands = null)
+            Action<Hold, uint> onStands = null,
+            Action<Hold, HashSet<string>> heldForNextPickup = null)
         {
             if (rewindPending || !HasDueRescuePod(Holds, nowUT)) return 0;
             HashSet<string> rescued = CollectRescuedByUT(ledgerActions, nowUT);
+            HoldForLaterPickups(nowUT, ledgerActions, rescued, world, isDamagedShip, heldForNextPickup);
             return ReleaseDueRescuePods(nowUT, rescued.Contains, prepare, spawn,
                 hold => IsHeldVesselInWorld(hold?.Entry, world), waitsForParts, isDamagedShip, onStands);
+        }
+
+        /// <summary>
+        /// A due pod that a later committed mission takes another kerbal out of stays held until that
+        /// pickup: released now it would stand in the world with him aboard, free to be flown or rescued
+        /// before the flight that does it. The hold becomes the later pickup's (its UT and recording, so
+        /// a save, a rewind and the hold ghost follow it), and its copy loses the kerbals already picked
+        /// up. A hold for later damage keeps the ship's own recording, which tells what it is
+        /// (<see cref="IsDamageHoldOf"/>). A pod the world already has is left to the release. Returns how many wait.
+        /// </summary>
+        private static int HoldForLaterPickups(
+            double nowUT, IReadOnlyList<GameAction> ledgerActions, HashSet<string> rescued,
+            IReadOnlyList<(uint pid, string guid)> world, Func<Hold, bool> isDamagedShip,
+            Action<Hold, HashSet<string>> heldForNextPickup)
+        {
+            int waiting = 0;
+            foreach (Hold hold in Holds)
+            {
+                if (!IsRescuePodDue(hold, nowUT) || IsHeldVesselInWorld(hold.Entry, world)) continue;
+                GameAction next = FindNextPickup(hold.Snapshot, ledgerActions, rescued, nowUT);
+                if (next == null) continue;
+                double pickupUT = hold.Entry.FirstClaimUT;
+                bool damaged = isDamagedShip != null && isDamagedShip(hold);
+                HashSet<string> gone = CollectRescuedCrew(hold.Snapshot, rescued.Contains);
+                VesselSnapshotOps.RemoveSpecificCrewFromSnapshot(hold.Snapshot, gone);
+                hold.Entry.FirstClaimUT = next.UT;
+                if (!damaged) hold.Entry.RecordingId = next.RecordingId;
+                heldForNextPickup?.Invoke(hold, gone);
+                waiting++;
+                ParsekLog.Info(RewindVesselHold.Tag, string.Format(ic,
+                    "Rescue pod held for its next pickup: '{0}' pid={1} pickupUT={2:F1} nowUT={3:F1} crewTakenOut={4} " +
+                    "nextPickupUT={5:F1} nextKerbal={6} recording={7}",
+                    hold.VesselName ?? "(unnamed)", hold.Entry.Pid, pickupUT, nowUT,
+                    gone.Count > 0 ? string.Join(",", new List<string>(gone).ToArray()) : "(none)",
+                    next.UT, next.KerbalName, next.RecordingId));
+            }
+            return waiting;
+        }
+
+        /// <summary>
+        /// Pure: the earliest <see cref="GameActionType.KerbalRescue"/> row after <paramref name="nowUT"/> of
+        /// a recording that takes a kerbal seated in <paramref name="snapshot"/> and not yet
+        /// <paramref name="rescued"/>; null when nobody aboard is picked up later.
+        /// </summary>
+        internal static GameAction FindNextPickup(
+            ConfigNode snapshot, IReadOnlyList<GameAction> ledgerActions, HashSet<string> rescued, double nowUT)
+        {
+            GameAction next = null;
+            if (ledgerActions == null) return null;
+            HashSet<string> aboard = CollectRescuedCrew(snapshot, name => !rescued.Contains(name));
+            for (int i = 0; aboard.Count > 0 && i < ledgerActions.Count; i++)
+            {
+                GameAction a = ledgerActions[i];
+                if (a != null && a.Type == GameActionType.KerbalRescue && a.UT > nowUT
+                    && !string.IsNullOrEmpty(a.RecordingId) && !string.IsNullOrEmpty(a.KerbalName)
+                    && aboard.Contains(a.KerbalName) && (next == null || a.UT < next.UT))
+                    next = a;
+            }
+            return next;
         }
 
         /// <summary>

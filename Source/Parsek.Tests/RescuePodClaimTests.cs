@@ -314,12 +314,51 @@ namespace Parsek.Tests
             var rows = new List<GameAction>
             {
                 RescueRow(500, "Bill Kerman", "rec-rescue"),
-                RescueRow(800, "Ride Kerman", "rec-second")   // picked up later: still aboard at 600
+                RescueRow(700, "Jeb Kerman", "rec-second")   // from another pod
             };
             Assert.Equal(1, RewindVesselHold.RunRescuePodReleasePass(600, false, rows,
                 new List<(uint pid, string guid)> { (PodPid, "cccccccccccccccccccccccccccccccc") },
                 null, (h, l) => { leftOut = l; return PodPid; }));
             Assert.Equal(new[] { "Bill Kerman" }, leftOut.ToArray());
+            Assert.Empty(RewindVesselHold.Holds);
+        }
+
+        // Two missions take one kerbal each: red before the fix, the pod stood live with the second aboard.
+        [Fact]
+        public void ReleasePass_AnotherKerbalIsPickedUpLater_ThePodStaysHeldUntilThen()
+        {
+            RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { Hold(ReFlyInvokeHold.EvidenceRescue, 500, PodSnapshot()) }, "test");
+            var rows = new List<GameAction>
+            {
+                RescueRow(900, "Ride Kerman", "rec-third"),
+                RescueRow(500, "Bill Kerman", "rec-rescue"),
+                RescueRow(800, "Ride Kerman", "rec-second"),
+            };
+            int spawns = 0;
+            HashSet<string> leftOut = null;
+            var kept = new List<string>();
+            int Pass(double ut) => RewindVesselHold.RunRescuePodReleasePass(ut, false, rows, null, null,
+                (h, l) => { spawns++; leftOut = l; return PodPid; }, null,
+                (h, gone) => kept.Add(h.Entry.FirstClaimUT + ":" + string.Join(",", gone)));
+
+            Assert.Equal(0, Pass(600));
+            Assert.Equal(0, spawns);
+            RewindVesselHold.Hold hold = Assert.Single(RewindVesselHold.Holds);
+            Assert.Equal(800, hold.Entry.FirstClaimUT);
+            Assert.Equal("rec-second", hold.Entry.RecordingId);
+            // Bill is out: only Ride counts as aboard the held pod from here on.
+            Assert.Equal(new[] { "Ride Kerman" }, hold.Snapshot.GetNode("PART").GetValues("crew"));
+            Assert.Equal(new[] { "800:Bill Kerman" }, kept.ToArray());
+            Assert.Contains(logLines, l => l.Contains("Rescue pod held for its next pickup: 'Bill's Shipwreck' pid=4242 pickupUT=500.0")
+                && l.Contains("crewTakenOut=Bill Kerman nextPickupUT=800.0 nextKerbal=Ride Kerman"));
+            // A rewind to between the two pickups carries it, because its pickup is still ahead.
+            Assert.Single(RewindVesselHold.CarryRescueHolds(RewindVesselHold.Holds, null, 650));
+
+            Assert.Equal(0, Pass(700));
+            Assert.Equal(0, spawns);
+            Assert.Equal(1, Pass(800));
+            Assert.Equal(1, spawns);
+            Assert.Equal(new[] { "Ride Kerman" }, leftOut.ToArray());
             Assert.Empty(RewindVesselHold.Holds);
         }
 

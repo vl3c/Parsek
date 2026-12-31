@@ -39,6 +39,8 @@ Not released yet.
   nothing there. (VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE)
 - **A kerbal in a cabin that left a ship stays away until the cabin's flight ends,** also when the
   ship itself stopped on the launch pad or runway.
+- **After a rewind, a wreck with two kerbals waits for both of its rescue missions,** not just the
+  first one. (RESCUE-POD-OF-TWO-RELEASED-EARLY)
 - **A modded engine with a cover for each size keeps the right one on replays,** not none.
 - **Real Spawn Control's Warp and the Tracking Station's Warp to Spawn name the ships you would lose
   on the way,** like "Probe 3 (hits Mun)", before you press. (DESIGN-REVIEW-2026-12-23)

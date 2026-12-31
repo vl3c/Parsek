@@ -3896,6 +3896,21 @@ namespace Parsek
                 pid, invokeHold, ghost, tracked));
         }
 
+        /// <summary>
+        /// A rescue pod waits for the pickup of another kerbal: this flight's hold and its ghost go on
+        /// until then, without the kerbals already <paramref name="takenOut"/>.
+        /// </summary>
+        internal void KeepRescuePodHold(ChainClaimedVessel claim, HashSet<string> takenOut)
+        {
+            if (!host.reFlyInvokeHolds.ContainsKey(claim.Pid)) return;
+            host.reFlyInvokeHolds[claim.Pid] = claim;
+            VesselSnapshotOps.RemoveSpecificCrewFromSnapshot(
+                host.vesselGhoster?.GetGhostedInfo(claim.Pid)?.snapshot, takenOut);
+            ParsekLog.Verbose(ClaimedVesselHoldGhost.Tag, string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                "Rescue pod hold goes on until the next pickup: pid={0} pickupUT={1:F1}", claim.Pid, claim.FirstClaimUT));
+        }
+
         /// <summary>Destroys every hold ghost (scene teardown, chain reset).</summary>
         internal void ClearClaimedVesselHoldGhosts(string reason)
         {

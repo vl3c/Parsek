@@ -765,7 +765,8 @@ namespace Parsek
                         BuildReleasedCopy(hold, currentUT), leftOut, preserveIdentity: true),
                     VesselSpawner.HoldsRescuePodForMissingParts,
                     hold => DamagedShipOf(hold) != null,
-                    NoteDamagedShipStands);
+                    NoteDamagedShipStands,
+                    (hold, takenOut) => ParsekFlight.Instance?.KeepRescuePodHold(hold.Entry.ToClaim(), takenOut));
             }
             catch (Exception ex)
             {

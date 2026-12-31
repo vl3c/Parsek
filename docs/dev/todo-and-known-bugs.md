@@ -1710,6 +1710,15 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ---
 
+## ~~RESCUE-POD-OF-TWO-RELEASED-EARLY~~: after a rewind, a rescue pod with two kerbals comes back at the first pickup with the second still aboard [LISTED as an open gap of the rescue pod hold (done/todo-and-known-bugs-v13.md); rewind holds, small; FIXED 2026-12-31, unit tested]
+
+- **What happened:** two later missions each take one kerbal out of the same wreck. After a rewind the wreck is held back until the first pickup. It was then released with the second kerbal in it, free to be flown or rescued before the mission that does it.
+- **Fix:** at a due pickup `RewindVesselHold.HoldForLaterPickups` asks the ledger for the earliest later `KerbalRescue` row of someone still aboard (`FindNextPickup`). When there is one, the hold is moved to that pickup (`FirstClaimUT`, `RecordingId`) and the kerbals already picked up leave its copy, so the save, the next rewind, the crew holds and the replay of the pod in flight all follow it. The pod becomes real at the last pickup. No save format change.
+- **Log:** `[RewindHold] Rescue pod held for its next pickup: '<ship>' pid= pickupUT= nowUT= crewTakenOut= nextPickupUT= nextKerbal= recording=`.
+- **Tests:** `RescuePodClaimTests.ReleasePass_AnotherKerbalIsPickedUpLater_ThePodStaysHeldUntilThen`.
+
+---
+
 ## ~~VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE~~: a look at a base whose drill or ISRU is running is kept as a flight [FILED 2026-12-27 as the limit of VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE; switch segments, low; FIXED 2026-12-31, unit tests, MINE-15 owed]
 
 - Cause: the recorders wrote one on / off pair per part, so on a part with several converters (a drill has three, an ISRU four) another one switched while one ran left no event. The no-change check could not tell, so a visit was always kept, and a resume in place in which one was switched could be dropped.
