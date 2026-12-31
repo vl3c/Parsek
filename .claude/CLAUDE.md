@@ -199,6 +199,7 @@ When investigating KSP API behavior, search the web and read other open-source K
 - `PopupDialog` / `MultiOptionDialog` live in `Assembly-CSharp` - no extra Unity module reference needed
 - `ScenarioCreationOptions.AddToAllGames` for ScenarioModules that must exist in every save
 - `FlightCamera.camPitch/camHdg` are **radians**, not degrees (stock defaults 0.2/0.3 = ~11.5 deg / ~17 deg); pivot rotation is `frameOfReference * Yaw(camHdg) * Pitch(camPitch)`
+- `CelestialBody.GetLatitude` / `GetLongitude` multiply by the FLOAT 57.29578, so an angle comes out 1.17e-8 of itself too large (757 m near Duna's orbit). A place that is recorded or put back with `GetWorldSurfacePosition` is read with `GetLatLonAlt`, which is exact (gate: `FarPlaceReadTests`)
 - `VesselPrecalculate.vessel` is protected - compare with `__instance.gameObject != v.gameObject` instead
 - `runningEffectName` / `directThrottleEffectName` are public fields of `ModuleEnginesFX`, not of its base `ModuleEngines`: cast first (`EngineFxBuilder.ReadEffectNames`). A plain `ModuleEngines` plays no EFFECTS group, only the part's legacy `fx_*` keys
 - `onPartJointBreak` signature: `(PartJoint joint, float breakForce)`

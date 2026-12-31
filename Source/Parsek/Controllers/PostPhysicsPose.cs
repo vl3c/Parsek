@@ -103,15 +103,16 @@ namespace Parsek
 
             Vector3d worldPos = v.transform.position;
             CelestialBody body = v.mainBody;
+            body.GetLatLonAlt(worldPos, out double latitude, out double longitude, out double altitude);
             latest = new PostPhysicsPose
             {
                 VesselPid = v.persistentId,
                 BodyName = body.name,
                 UT = Planetarium.GetUniversalTime(),
                 FixedTime = Time.fixedTime,
-                Latitude = body.GetLatitude(worldPos),
-                Longitude = body.GetLongitude(worldPos),
-                Altitude = body.GetAltitude(worldPos),
+                Latitude = latitude,
+                Longitude = longitude,
+                Altitude = altitude,
             };
             hasLatest = true;
         }
