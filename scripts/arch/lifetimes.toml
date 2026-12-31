@@ -994,7 +994,6 @@ drawnBy = "save: the units each mission was last drawn by, for the way over to a
 savedRuns = "save: the ships on their way of the loaded save, taken up by the first build of their mission; LoadRuns clears it on every OnLoad"
 savedCrossOvers = "save: the ships on their way over to a new path of the loaded save, taken up and cleared like savedRuns"
 savedLaunches = "save: the kept launches of the loaded save, taken up and cleared like savedRuns"
-savedRunsUT = "save: the UT the loaded save was written at, cleared like savedRuns"
 SuppressLogging = "scoped: the Missions window and RouteOrchestrator.ResolveLoopUnit set and restore it around one build"
 
 [[type]]

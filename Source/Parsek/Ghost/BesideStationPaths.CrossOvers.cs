@@ -101,9 +101,10 @@ namespace Parsek
             }
         }
 
-        /// <summary>The ways over of these paths, for the save.</summary>
-        internal void SaveCrossOvers(ConfigNode parent, string nodeName, HashSet<string> written)
+        /// <summary>The ways over of these paths, for the save. The nodes it wrote.</summary>
+        internal List<ConfigNode> SaveCrossOvers(ConfigNode parent, string nodeName, HashSet<string> written)
         {
+            var nodes = new List<ConfigNode>();
             foreach (KeyValuePair<string, CrossOver> over in crossOvers)
             {
                 if (!written.Add(over.Key))
@@ -112,7 +113,9 @@ namespace Parsek
                 node.AddValue("recording", over.Key);
                 node.AddValue("launchUT", over.Value.LaunchUT.ToString("R", CultureInfo.InvariantCulture));
                 over.Value.Path.SaveInto(node);
+                nodes.Add(node);
             }
+            return nodes;
         }
 
         /// <inheritdoc/>

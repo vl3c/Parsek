@@ -891,7 +891,7 @@ namespace Parsek
 
         // The two clocks of a loop keep their launches apart (StationLaunchCommitment).
         private static string LaunchesKeyOf(Mission mission, bool earlierRules)
-            => earlierRules ? mission.Id + "|earlier" : mission.Id;
+            => earlierRules ? StationLaunchCommitment.EarlierRulesKey(mission.Id) : mission.Id;
 
         /// <summary>Test-only: every unit keeps the pad snap's whole-day windows and turns nothing in place,
         /// as a unit with no room for the true windows does (<see cref="TryFlyTrueWindows"/>).</summary>

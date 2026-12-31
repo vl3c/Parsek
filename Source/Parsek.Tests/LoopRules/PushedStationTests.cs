@@ -221,9 +221,7 @@ namespace Parsek.Tests.LoopRules
             PushAll(now, 5.0);
             Build(f, now + 1.0);
             Dictionary<int, Vector3d> kept = ShipsDrawn(f, now + 1.0);
-            var node = new ConfigNode("PARSEK");
-            MissionLoopUnitBuilder.SaveRuns(node, now + 5000.0);
-            Assert.NotEmpty(node.GetNodes("LOOP_RUNS"));
+            ConfigNode node = Saved(now + 5000.0);
 
             Dictionary<int, Vector3d> Loaded(ConfigNode from)
             {
@@ -257,6 +255,60 @@ namespace Parsek.Tests.LoopRules
             var third = new ConfigNode("PARSEK");
             MissionLoopUnitBuilder.SaveRuns(third, now + 2.0);
             Assert.Empty(third.GetNodes("LOOP_RUNS"));
+        }
+
+        private static ConfigNode Saved(double at, string otherMission = null)
+        {
+            var node = new ConfigNode("PARSEK");
+            MissionLoopUnitBuilder.SaveRuns(node, at);
+            Assert.NotEmpty(node.GetNodes("LOOP_RUNS"));
+            if (otherMission != null)
+                foreach (ConfigNode part in node.GetNode("LOOP_RUNS").GetNodes())
+                    if (part.HasValue("mission"))
+                        part.SetValue("mission", otherMission);
+            return node;
+        }
+
+        // catches: one date for all that is saved: what waits for a loop that is never built (switched off, deleted) keeps its own,
+        // of a later time after a rewind, and every later save of the ships on their way then looks as if it came from there.
+        [Fact]
+        public void WhatIsLeftOfALoopThatIsOff_FromALaterTime_LosesNoShip()
+        {
+            LoopFlight f = ForgedFlights.Play(world, "kerbin-ground-mun-station", false);
+            double now = OnItsWay(f, 0.35);
+            MissionLoopUnitBuilder.LoadRuns(Saved(now + 5e6, "off"));
+            PushAll(now, 5.0);
+            Build(f, now + 1.0);
+            Dictionary<int, Vector3d> was = ShipsDrawn(f, now + 1.0);
+            ConfigNode saved = Saved(now + 1.0);
+            LoopFlight.ForgetBuilds();
+            MissionLoopUnitBuilder.LoadRuns(saved);
+            Build(f, now + 1.0);
+            AssertSamePlace(was, ShipsDrawn(f, now + 1.0), 1.0);
+        }
+
+        // catches: the same the other way: an early date on what is left makes a later timeline's launches pass after a rewind.
+        [Fact]
+        public void WhatIsLeftOfALoopThatIsOff_FromAnEarlierTime_LetsNoLaterLaunchesIn()
+        {
+            LoopFlight f = ForgedFlights.Play(world, "kerbin-ground-mun-station", false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            double back = LookAt(f, LaunchTable.First(f.Unit, 1)[0].UT + 1000.0);
+            MissionLoopUnitBuilder.LoadRuns(Saved(back - 500.0, "off"));
+            double now = OnItsWay(f, 0.35);
+            PushAll(now, 5.0);
+            Build(f, now + 1.0);
+            ConfigNode later = Saved(now + 3e6);
+
+            string Loaded(ConfigNode from)
+            {
+                LoopFlight.ForgetBuilds();
+                MissionLoopUnitBuilder.LoadRuns(from);
+                Build(f, back);
+                return string.Join(" ", LaunchTable.First(f.Unit, 3, back).Select(l => l.UT.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)))
+                    + " ships " + ShipsDrawn(f, back).Count;
+            }
+            Assert.Equal(Loaded(new ConfigNode("PARSEK")), Loaded(later));
         }
 
         // The whole rule for the player: it goes on, docks with the real station and leaves from it, and nothing jumps.

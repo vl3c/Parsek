@@ -12,8 +12,10 @@ namespace Parsek
         internal const string SavedRunsNode = "LOOP_RUNS";
         private const string SavedRunNode = "RUN";
 
-        // A save is taken up at its own time: loaded with the clock further back than this it is another timeline's.
+        // A save is taken up at its own time: loaded with the clock further back than this it is another timeline's. What no scene
+        // has taken up is handed on from save to save (a loop that was switched off is never built), so each part has its own date.
         private const double SavedClockSlackSeconds = 60.0;
+        private const string SavedAtKey = "savedUT";
 
         private enum RunKind { Loop, OfRoute, Way }
 
@@ -33,15 +35,13 @@ namespace Parsek
         // By mission id, until the first build of that mission takes them up.
         private static readonly Dictionary<string, List<ConfigNode>> savedRuns = new Dictionary<string, List<ConfigNode>>(StringComparer.Ordinal);
 
-        // The kept launches, likewise, and the UT all of it was saved at.
-        private static Dictionary<string, StationLaunchCommitment.Entry> savedLaunches = new Dictionary<string, StationLaunchCommitment.Entry>(StringComparer.Ordinal);
-        private static double savedRunsUT = double.NaN;
+        // The kept launches, likewise.
+        private static readonly List<ConfigNode> savedLaunches = new List<ConfigNode>();
 
         internal static void ForgetSavedRuns()
         {
             savedRuns.Clear();
             savedLaunches.Clear();
-            savedRunsUT = double.NaN;
             savedCrossOvers.Clear();
         }
 
@@ -52,9 +52,6 @@ namespace Parsek
         {
             parsekNode.RemoveNodes(SavedRunsNode);
             var all = new ConfigNode(SavedRunsNode);
-            // What no scene has taken up yet is of the time it was saved at first.
-            bool stillWaits = savedRuns.Count + savedLaunches.Count + savedCrossOvers.Count > 0;
-            all.AddValue("savedUT", (stillWaits ? savedRunsUT : nowUT).ToString("R", CultureInfo.InvariantCulture));
             int waiting = 0;
             foreach (List<ConfigNode> ofMission in savedRuns.Values)
                 foreach (ConfigNode node in ofMission)
@@ -74,14 +71,18 @@ namespace Parsek
                 ConfigNode node = WriteRun(missionId, kind, run, nowUT, inTheAir ? by : null, onItsWay ? run.LeftBy.Kept : run.FinishingKept);
                 if (node == null)
                     continue;
+                NoteSavedAt(node, nowUT);
                 all.AddNode(node);
                 kept++;
             }
             int runs = all.CountNodes;
-            StationLaunchCommitment.SaveAll(all, savedLaunches, nowUT);
+            foreach (ConfigNode waits in savedLaunches)
+                all.AddNode(waits.CreateCopy());
+            foreach (ConfigNode node in StationLaunchCommitment.SaveAll(all, savedLaunches, nowUT))
+                NoteSavedAt(node, nowUT);
             int chains = all.CountNodes - runs;
             int left = StationsLeft.SaveInto(all, nowUT);
-            SaveCrossOvers(all);
+            SaveCrossOvers(all, nowUT);
             if (all.CountNodes > 0)
                 parsekNode.AddNode(all);
             if (all.CountNodes > 0)
@@ -117,10 +118,11 @@ namespace Parsek
         {
             ForgetSavedRuns();
             ConfigNode all = parsekNode?.GetNode(SavedRunsNode);
-            if (all == null || !double.TryParse(all.GetValue("savedUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out savedRunsUT))
+            if (all == null)
                 return;
             LoadCrossOvers(all);
-            savedLaunches = StationLaunchCommitment.Load(all);
+            foreach (ConfigNode node in StationLaunchCommitment.NodesOf(all))
+                savedLaunches.Add(node.CreateCopy());
             int left = StationsLeft.LoadFrom(all);
             ConfigNode[] nodes = all.GetNodes(SavedRunNode);
             foreach (ConfigNode node in nodes)
@@ -132,10 +134,14 @@ namespace Parsek
                     savedRuns[missionId] = ofMission = new List<ConfigNode>();
                 ofMission.Add(node.CreateCopy());
             }
-            ParsekLog.Info("Mission", $"loop runs loaded: runs={nodes.Length} missions={savedRuns.Count} chains={savedLaunches.Count} left={left} goingOver={savedCrossOvers.Count} savedUT={savedRunsUT.ToString("F1", CultureInfo.InvariantCulture)}");
+            ParsekLog.Info("Mission", $"loop runs loaded: runs={nodes.Length} missions={savedRuns.Count} chains={savedLaunches.Count} left={left} goingOver={savedCrossOvers.Count}");
         }
 
-        private static bool IsAtTheSavedTime(double nowUT) => nowUT >= savedRunsUT - SavedClockSlackSeconds;
+        private static void NoteSavedAt(ConfigNode node, double nowUT) => node.AddValue(SavedAtKey, nowUT.ToString("R", CultureInfo.InvariantCulture));
+
+        private static bool IsAtTheSavedTime(ConfigNode node, double nowUT)
+            => double.TryParse(node.GetValue(SavedAtKey), NumberStyles.Float, CultureInfo.InvariantCulture, out double savedUT)
+                && nowUT >= savedUT - SavedClockSlackSeconds;
 
         // The recorded flight and its settings, without the rows it stands in: a load may list the recordings anew.
         private static ulong FlightHash(string flight)
@@ -160,8 +166,7 @@ namespace Parsek
             double nowUT = mission.RouteLadderBuildUT > 0.0 ? mission.RouteLadderBuildUT : now.NowUT;
             if (!(nowUT > 0.0))
                 return null;
-            bool inTime = IsAtTheSavedTime(nowUT);
-            if (StationLaunchCommitment.TakeUp(mission.Id, savedLaunches, inTime) > 0 && !inTime && !SuppressLogging)
+            if (!StationLaunchCommitment.TakeUp(mission.Id, savedLaunches, node => IsAtTheSavedTime(node, nowUT)) && !SuppressLogging)
                 ParsekLog.Info("Mission", $"MissionLoopUnit: mission='{mission.Name}' saved launches not taken up: the clock is further back");
             if (!savedRuns.TryGetValue(mission.Id, out List<ConfigNode> nodes))
                 return null;
@@ -177,7 +182,7 @@ namespace Parsek
                 };
                 bool isRead = Enum.TryParse(node.GetValue("kind"), out run.Kind) & ulong.TryParse(node.GetValue("flight"), NumberStyles.HexNumber, ic, out run.Flight);
                 string refusal = !isRead ? "it cannot be read"
-                    : !inTime ? "the clock is further back"
+                    : !IsAtTheSavedTime(node, nowUT) ? "the clock is further back"
                     : run.UntilUT > 0.0 && (nowUT < run.UntilUT || run.Kind == RunKind.OfRoute) ? TimeAgain(mission.Id, ref run, node, now, nowUT, build)
                     : run.Kind != RunKind.Loop ? "its ship has ended its run" : null;
                 if (refusal == null)

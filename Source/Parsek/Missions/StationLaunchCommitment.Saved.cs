@@ -43,38 +43,46 @@ namespace Parsek
         }
 
         private static bool IsOf(string key, string missionId)
-            => string.Equals(key, missionId, StringComparison.Ordinal) || key.StartsWith(missionId + "\n", StringComparison.Ordinal);
+            => string.Equals(key, missionId, StringComparison.Ordinal) || key.StartsWith(missionId + "\n", StringComparison.Ordinal)
+                || string.Equals(key, EarlierRulesKey(missionId), StringComparison.Ordinal);
 
-        /// <summary>Writes every kept launch, and of the missions that no scene has built since the load those of
-        /// <paramref name="waiting"/>.</summary>
-        internal static void SaveAll(ConfigNode parent, Dictionary<string, Entry> waiting, double nowUT)
+        /// <summary>Under which the launches of a loop by the timing rules before these are kept.</summary>
+        internal static string EarlierRulesKey(string missionId) => missionId + "|earlier";
+
+        internal static ConfigNode[] NodesOf(ConfigNode parent) => parent.GetNodes(EntryNode);
+
+        private static string KeyOf(ConfigNode node) => KeyOf(node.GetValue("mission"), node.GetValue("chain"));
+
+        /// <summary>Writes every kept launch but those that still wait in <paramref name="waiting"/> for the first build since the
+        /// load. The nodes it wrote.</summary>
+        internal static List<ConfigNode> SaveAll(ConfigNode parent, List<ConfigNode> waiting, double nowUT)
         {
-            var all = new Dictionary<string, Entry>(waiting, StringComparer.Ordinal);
-            foreach (KeyValuePair<string, Entry> kept in byMission)
-                all[kept.Key] = kept.Value;
-            Save(parent, all, nowUT);
+            var kept = new Dictionary<string, Entry>(byMission, StringComparer.Ordinal);
+            foreach (ConfigNode node in waiting)
+                kept.Remove(KeyOf(node));
+            return Save(parent, kept, nowUT);
         }
 
-        /// <summary>Moves the launches of <paramref name="missionId"/> out of <paramref name="saved"/>, and keeps to them while
-        /// <paramref name="keep"/>. How many chains it had.</summary>
-        internal static int TakeUp(string missionId, Dictionary<string, Entry> saved, bool keep)
+        /// <summary>Moves the launches of <paramref name="missionId"/> out of <paramref name="saved"/>, and keeps to those that
+        /// <paramref name="inTime"/> lets. False when it refused any.</summary>
+        internal static bool TakeUp(string missionId, List<ConfigNode> saved, Predicate<ConfigNode> inTime)
         {
-            var mine = new List<string>();
-            foreach (string key in saved.Keys)
-                if (IsOf(key, missionId))
-                    mine.Add(key);
-            foreach (string key in mine)
+            bool all = true;
+            foreach (ConfigNode node in saved.FindAll(n => IsOf(KeyOf(n), missionId)))
             {
-                if (keep && !byMission.ContainsKey(key))
-                    byMission[key] = saved[key];
-                saved.Remove(key);
+                saved.Remove(node);
+                if (!inTime(node))
+                    all = false;
+                else if (TryRead(node, out string key, out Entry entry) && !byMission.ContainsKey(key))
+                    byMission[key] = entry;
             }
-            return mine.Count;
+            return all;
         }
 
-        internal static void Save(ConfigNode parent, Dictionary<string, Entry> entries, double nowUT)
+        internal static List<ConfigNode> Save(ConfigNode parent, Dictionary<string, Entry> entries, double nowUT)
         {
             var ic = CultureInfo.InvariantCulture;
+            var written = new List<ConfigNode>();
             foreach (KeyValuePair<string, Entry> kept in entries)
             {
                 List<StationCommittedLaunch> launches = kept.Value.Launches;
@@ -91,6 +99,7 @@ namespace Parsek
                     to = Math.Min(launches.Count, from + 1 + SavedBefore + SavedAfter);
                 }
                 ConfigNode node = parent.AddNode(EntryNode);
+                written.Add(node);
                 int split = kept.Key.IndexOf('\n');
                 node.AddValue("mission", split < 0 ? kept.Key : kept.Key.Substring(0, split));
                 if (split >= 0)
@@ -100,6 +109,7 @@ namespace Parsek
                 for (int i = from; i < to; i++)
                     Write(node.AddNode(LaunchNode), launches[i]);
             }
+            return written;
         }
 
         /// <summary>The launch a route's chain was counted from (<see cref="Mission.RouteLadderBase"/>); none unless it is set.</summary>
@@ -163,22 +173,27 @@ namespace Parsek
         {
             var entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
             foreach (ConfigNode node in parent?.GetNodes(EntryNode) ?? new ConfigNode[0])
-            {
-                string missionId = node.GetValue("mission");
-                if (string.IsNullOrEmpty(missionId) || !Number(node.GetValue("spacing"), out double spacing)
-                    || !Number(node.GetValue("recordedStartUT"), out double recordedStartUT))
-                    continue;
-                var launches = new List<StationCommittedLaunch>();
-                foreach (ConfigNode n in node.GetNodes(LaunchNode))
-                {
-                    if (!TryRead(n, out StationCommittedLaunch launch))
-                        break;
-                    launches.Add(launch);
-                }
-                if (launches.Count > 0)
-                    entries[KeyOf(missionId, node.GetValue("chain"))] = new Entry { MinSpacingSeconds = spacing, RecordedStartUT = recordedStartUT, Launches = launches };
-            }
+                if (TryRead(node, out string key, out Entry entry))
+                    entries[key] = entry;
             return entries;
+        }
+
+        private static bool TryRead(ConfigNode node, out string key, out Entry entry)
+        {
+            entry = null;
+            key = KeyOf(node);
+            if (string.IsNullOrEmpty(node.GetValue("mission")) || !Number(node.GetValue("spacing"), out double spacing)
+                || !Number(node.GetValue("recordedStartUT"), out double recordedStartUT))
+                return false;
+            var launches = new List<StationCommittedLaunch>();
+            foreach (ConfigNode n in node.GetNodes(LaunchNode))
+            {
+                if (!TryRead(n, out StationCommittedLaunch launch))
+                    break;
+                launches.Add(launch);
+            }
+            entry = new Entry { MinSpacingSeconds = spacing, RecordedStartUT = recordedStartUT, Launches = launches };
+            return launches.Count > 0;
         }
 
         private static bool Number(string text, out double value) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);

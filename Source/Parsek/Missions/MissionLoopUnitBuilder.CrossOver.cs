@@ -23,13 +23,14 @@ namespace Parsek
         private static readonly Dictionary<string, ConfigNode> savedCrossOvers = new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
         private const string CrossOverNode = "GOES_OVER";
 
-        private static void SaveCrossOvers(ConfigNode parent)
+        private static void SaveCrossOvers(ConfigNode parent, double nowUT)
         {
             var written = new HashSet<string>(savedCrossOvers.Keys, StringComparer.Ordinal);
             foreach (ConfigNode waiting in savedCrossOvers.Values)
                 parent.AddNode(waiting.CreateCopy());
             foreach (DrawnBy by in drawnBy.Values)
-                by.Units.BesideStations?.SaveCrossOvers(parent, CrossOverNode, written);
+                foreach (ConfigNode node in by.Units.BesideStations?.SaveCrossOvers(parent, CrossOverNode, written) ?? new List<ConfigNode>())
+                    NoteSavedAt(node, nowUT);
         }
 
         private static void LoadCrossOvers(ConfigNode parent)
@@ -71,7 +72,7 @@ namespace Parsek
                         if (savedCrossOvers.Count > 0 && rows[i]?.RecordingId != null && savedCrossOvers.TryGetValue(rows[i].RecordingId, out ConfigNode saved))
                         {
                             savedCrossOvers.Remove(rows[i].RecordingId);
-                            if (IsAtTheSavedTime(nowUT))
+                            if (IsAtTheSavedTime(saved, nowUT))
                                 ways.TakeUpCrossOver(units, i, saved, nowUT);
                         }
                 drawnBy[pair.Key.Id] = by;
