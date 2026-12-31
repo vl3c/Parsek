@@ -288,7 +288,7 @@ STANDING = _allowed(STANDING=_allowed(
                                      "recordingId part", BESIDE=_allowed("recordingId orbit clock from comes leaves then slides slidesBack ahead at along"))),
                                  # The numbers of a station's parts that a docked ship's recording has too.
                                  HIDES=_allowed("recordingId parts"),
-                                 LAUNCH=_allowed("ut turn way orbit tilt hurry"))),
+                                 LAUNCH=_allowed("ut turn way orbit tilt hurry aside"))),
     NAMES=_allowed(VESSEL=_NAMED, MISSION=_NAMED),
     DISCLOSURE=_allowed("testTooling contentDiffers", SAVE_MARK=_MARK, DEBUG_COMPLETION=_allowed("id ut"),
                         MOD_LIST=MOD_LIST, DIFFICULTY=DIFFICULTY),

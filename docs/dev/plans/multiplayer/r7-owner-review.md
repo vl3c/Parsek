@@ -842,6 +842,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   (`Core/ShipAside.cs`): how far off its orbit the ship begins, and from when until when it moves over. The rival's game keeps the orbit and draws the ship joined to it (`OrbitPointJoin.TryBuildAside`), so nothing is written out as
   samples. Untold, a rival saw the ship jump by 57 to 63 m at the undock. On the rival's map the ship is on the orbit itself, off by as much. A launch to come is read with the stations as they are now, apart from what the scenes
   draw (`BesideStationPaths.ReadAhead`). A row stays the same for up to 100 m of difference: a loaded station shakes and turns.
+  `RACE-63` is made to show it in the game (made-up flight of `FFL-187`, 327 m); not flown yet.
 - *Proof:* the routes of `LoopRules/LaunchListTests` (several stations), and its rows with a station pushed by 10 to 28 km.
 
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)

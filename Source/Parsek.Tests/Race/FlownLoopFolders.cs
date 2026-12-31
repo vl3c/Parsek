@@ -22,6 +22,7 @@ namespace Parsek.Tests.Race
         internal static readonly SortedDictionary<string, string> All = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
             { "rival-base-route", "kerbin-station-kerbin-base-and-back" },
+            { "rival-circling-route", "kerbin-ground-two-near-stations" },
             { "friend-duna-loop", "kerbin-duna-burn-round-the-sun" },
             { "friend-mun-station-loop", "kerbin-ground-mun-station" },
             { "friend-station-loop", "kerbin-ground-orbit-station-landing" },
