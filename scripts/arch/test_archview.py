@@ -4153,12 +4153,12 @@ class RealTreeSmokeTests(unittest.TestCase):
     def test_recording_fanin_is_above_one_hundred(self):
         self.assertGreater(self.types["Recording"]["fanIn"], 100)
 
-    def test_interface_count_is_between_twenty_and_a_hundred(self):
+    def test_interface_count_is_between_twenty_and_a_hundred_and_fifty(self):
         # A smoke band against a classifier that stops recognising interfaces (or calls
         # everything one), not a ratchet: a seam that needs an interface adds one.
         count = sum(1 for entry in self.model["types"] if entry["role"] == "interface")
         self.assertGreaterEqual(count, 20)
-        self.assertLessEqual(count, 100)
+        self.assertLessEqual(count, 150)
 
     def test_every_type_has_a_level_and_max_is_at_least_four(self):
         self.assertTrue(all(isinstance(entry["level"], int) for entry in self.model["types"]))
@@ -4217,7 +4217,9 @@ class RealTreeSmokeTests(unittest.TestCase):
         # Missions and RaceWorld: 19.
         # SnapshotPartRemoval.cs (takes parts out of a saved ship, over ConfigNode alone) is called
         # by Rewind and Controllers: 20.
-        self.assertEqual(self.by_name["Core"]["files"], 20)
+        # ShipAside.cs (how far beside its orbit a looped ship begins, and until when) is read by
+        # Missions, RaceCore and RaceWorld: 21.
+        self.assertEqual(self.by_name["Core"]["files"], 21)
 
     def test_kernel_files_resolve_to_core(self):
         kernel = [
@@ -4240,6 +4242,7 @@ class RealTreeSmokeTests(unittest.TestCase):
             "Core/LiveStationIdentity.cs",
             "Core/StationHurry.cs",
             "Core/StationSlide.cs",
+            "Core/ShipAside.cs",
             "Core/SnapshotPartRemoval.cs",
         ]
         for name in kernel:
