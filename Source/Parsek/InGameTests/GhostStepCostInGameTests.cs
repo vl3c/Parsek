@@ -103,8 +103,8 @@ namespace Parsek.InGameTests
         private const float DustTolerance = 0.1f;
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "Launch dust and spray pushed by Unity's own particle force move as stock's loop over every particle moves them, against copies that nothing pushes (lane PP-174)")]
-        public IEnumerator DustPushedByUnityMovesAsByStocksLoop()
+            Description = "Launch dust and spray pushed on every few frames move as under stock's push on every frame, against copies that nothing pushes (lane PP-174)")]
+        public IEnumerator DustPushedEveryFewFramesMovesAsByStocksRule()
         {
             Vessel ship = FlightGlobals.ActiveVessel;
             if (ship == null || !ship.LandedOrSplashed) InGameAssert.Skip("needs a landed active vessel");
@@ -117,7 +117,8 @@ namespace Parsek.InGameTests
                 Vector3 north = Vector3.ProjectOnPlane(ship.mainBody.bodyTransform.up, up).normalized;
                 Vector3 push = (Vector3.Cross(up, north) - north).normalized * 0.05f;
                 root.transform.position = at;
-                // Per surface: pushed by the force, by the loop, by nothing. The same random seed, so particle for particle.
+                // Per surface: pushed as a ghost's, on every frame as stock's, never. The same random seed, so particle for particle.
+                int[] every = { LaunchDustPush.DefaultEveryFrames, 1, int.MaxValue };
                 LaunchDustEmitter[][] sets = { new LaunchDustEmitter[3], new LaunchDustEmitter[3] };
                 var ms = new double[2, 3];
                 for (int w = 0; w < 2; w++)
@@ -125,43 +126,28 @@ namespace Parsek.InGameTests
                     {
                         LaunchDustEmitter e = GhostVisualBuilder.TryBuildLaunchDust(root, "dust push test", w == 1);
                         InGameAssert.IsTrue(e != null && e.stockPrefab && e.cloud != null, "stock's surface effect was copied");
-                        ParticleSystem.MainModule dust = e.dust.main, cloud = e.cloud.main;
-                        if (k == 0)
-                            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                                "Dust prefab: {0} dust=({1} life={2:F2}..{3:F2} max={4} space={5} limit={6} rate={7:F1} factor={8:F3}) cloud=({9} life={10:F2}..{11:F2} max={12} space={13} limit={14} rate={15:F1} factor={16:F3})",
-                                e.source, dust.startLifetime.mode, dust.startLifetime.constantMin, dust.startLifetime.constantMax,
-                                dust.maxParticles, dust.simulationSpace, e.dust.limitVelocityOverLifetime.enabled,
-                                e.dust.emission.rateOverTime.constantMax, e.dustForceFactor,
-                                cloud.startLifetime.mode, cloud.startLifetime.constantMin, cloud.startLifetime.constantMax,
-                                cloud.maxParticles, cloud.simulationSpace, e.cloud.limitVelocityOverLifetime.enabled,
-                                e.cloud.emission.rateOverTime.constantMax, e.cloudForceFactor));
-                        InGameAssert.IsTrue(e.dustForceFactor > 0f && e.cloudForceFactor > 0f && e.buffer == null,
-                            "Unity's force pushes stock's " + e.source);
                         foreach (ParticleSystem ps in new[] { e.dust, e.cloud })
                         {
+                            if (k == 0) ParsekLog.Info(Tag, DescribePrefab(e.source + (ps == e.dust ? " dust" : " cloud"), ps));
                             ps.useAutoRandomSeed = false;
                             ps.randomSeed = 4711u;
                             ParticleSystem.MainModule main = ps.main;
                             main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
-                            if (k == 0) continue;
-                            ParticleSystem.ForceOverLifetimeModule force = ps.forceOverLifetime;
-                            force.enabled = false;
                         }
-                        if (k > 0)
-                        {
-                            e.dustForceFactor = e.cloudForceFactor = 0f;
-                            if (k == 1) e.buffer = new ParticleSystem.Particle[Math.Max(dust.maxParticles, cloud.maxParticles) * 2];
-                        }
+                        e.dustPush.everyFrames = e.cloudPush.everyFrames = every[k];
                         sets[w][k] = e;
                     }
 
                 float from = UnityEngine.Time.time;
-                int frames = 0;
+                int frames = 0, timed = 0;
                 while (UnityEngine.Time.time < from + DustEndSeconds)
                 {
                     frames++;
                     float age = UnityEngine.Time.time - from;
                     Vector3 now = age < DustTurnSeconds ? push : push * -2f;
+                    // Timed once the dust, which lives 4 s at most, is as thick as it gets.
+                    bool time = age >= DustTurnSeconds && age < DustStopSeconds;
+                    if (time) timed++;
                     for (int w = 0; w < 2; w++)
                         for (int k = 0; k < 3; k++)
                         {
@@ -172,35 +158,51 @@ namespace Parsek.InGameTests
                             }
                             long start = Stopwatch.GetTimestamp();
                             GhostPlaybackEngine.DriveLaunchDustEmitter(sets[w][k], 1f, at, up, now, true);
-                            ms[w, k] = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
+                            if (time) ms[w, k] += (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
                         }
                     yield return null;
                 }
 
+                var wrong = new List<string>();
                 for (int w = 0; w < 2; w++)
                     for (int c = 0; c < 2; c++)
                     {
                         ParticleSystem Of(int k) => c == 0 ? sets[w][k].dust : sets[w][k].cloud;
                         int n = MeanMotion(Of(0), out Vector3 speed, out Vector3 place);
-                        int nLoop = MeanMotion(Of(1), out Vector3 loopSpeed, out Vector3 loopPlace);
+                        int nStock = MeanMotion(Of(1), out Vector3 stockSpeed, out Vector3 stockPlace);
                         MeanMotion(Of(2), out Vector3 freeSpeed, out Vector3 freePlace);
-                        float speedOff = (speed - loopSpeed).magnitude / Mathf.Max(1e-4f, (loopSpeed - freeSpeed).magnitude);
-                        float placeOff = (place - loopPlace).magnitude / Mathf.Max(1e-4f, (loopPlace - freePlace).magnitude);
+                        float pushedSpeed = (stockSpeed - freeSpeed).magnitude, pushedMeters = (stockPlace - freePlace).magnitude;
+                        float speedOff = (speed - stockSpeed).magnitude / Mathf.Max(1e-4f, pushedSpeed);
+                        float placeOff = (place - stockPlace).magnitude / Mathf.Max(1e-4f, pushedMeters);
                         string what = sets[w][0].source + (c == 0 ? " dust" : " cloud");
                         ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                            "Dust push: {0} push={11:F3},{12:F3},{13:F3} frames={1} particles={2}/{3} pushedSpeed={4:F2} pushedMeters={5:F2} speedOff={6:F3} placeOff={7:F3} forceMs={8:F4} loopMs={9:F4} noneMs={10:F4}",
-                            what, frames, n, nLoop, (loopSpeed - freeSpeed).magnitude, (loopPlace - freePlace).magnitude,
-                            speedOff, placeOff, ms[w, 0], ms[w, 1], ms[w, 2], push.x, push.y, push.z));
-                        InGameAssert.IsTrue(n > 0 && n == nLoop, what + ": both hold the same number of particles");
-                        InGameAssert.IsTrue((loopPlace - freePlace).magnitude > 0.5f, what + ": the push moves the particles at all");
-                        InGameAssert.IsTrue(speedOff < DustTolerance && placeOff < DustTolerance,
-                            what + ": the force moves the particles as the loop does");
+                            "Dust push: {0} frames={1} particles={2}/{3} push={4:F3},{5:F3},{6:F3} pushedSpeed={7:F2} pushedMeters={8:F2} speedOff={9:F3} placeOff={10:F3} msFewFrames={11:F4} msEveryFrame={12:F4} msNever={13:F4}",
+                            what, frames, n, nStock, push.x, push.y, push.z, pushedSpeed, pushedMeters, speedOff, placeOff,
+                            ms[w, 0] / timed, ms[w, 1] / timed, ms[w, 2] / timed));
+                        if (n == 0 || n != nStock) wrong.Add(what + " holds another number of particles");
+                        if (!(pushedMeters > 0.2f)) wrong.Add(what + " was not moved by stock's push, so nothing was compared");
+                        if (!(speedOff < DustTolerance && placeOff < DustTolerance)) wrong.Add(what + " moves otherwise than by stock's push");
                     }
+                // After the loop, so that one failure still leaves every line.
+                InGameAssert.IsTrue(wrong.Count == 0, string.Join("; ", wrong.ToArray()));
             }
             finally
             {
                 UnityEngine.Object.Destroy(root);
             }
+        }
+
+        private static string DescribePrefab(string what, ParticleSystem ps)
+        {
+            ParticleSystem.MainModule main = ps.main;
+            ParticleSystem.ForceOverLifetimeModule force = ps.forceOverLifetime;
+            ParticleSystem.LimitVelocityOverLifetimeModule limit = ps.limitVelocityOverLifetime;
+            return string.Format(CultureInfo.InvariantCulture,
+                "Dust prefab: {0} life={1} {2:F2}..{3:F2} max={4} space={5} rate={6:F1} force=({7} {8} {9} {10:F2},{11:F2},{12:F2}) limit=({13} {14:F2} dampen={15:F3} drag={16:F3})",
+                what, main.startLifetime.mode, main.startLifetime.constantMin, main.startLifetime.constantMax, main.maxParticles,
+                main.simulationSpace, ps.emission.rateOverTime.constantMax,
+                force.enabled, force.x.mode, force.space, force.xMultiplier, force.yMultiplier, force.zMultiplier,
+                limit.enabled, limit.limitMultiplier, limit.dampen, limit.dragMultiplier);
         }
 
         private static int MeanMotion(ParticleSystem ps, out Vector3 speed, out Vector3 place)

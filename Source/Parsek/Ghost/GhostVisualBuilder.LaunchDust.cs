@@ -38,8 +38,7 @@ namespace Parsek
             {
                 ParsekLog.Verbose("GhostVisual",
                     $"Launch dust built for '{vesselName}': stock {prefabName} prefab copy " +
-                    $"(cloud={(e.cloud != null)} dust={(e.dust != null)} wake={(e.wake != null)}) " +
-                    $"push={(e.buffer == null ? "by Unity's force" : "one by one")}");
+                    $"(cloud={(e.cloud != null)} dust={(e.dust != null)} wake={(e.wake != null)})");
                 return e;
             }
             e = TryBuildFallbackLaunchDust(ghostRoot, water);
@@ -86,21 +85,14 @@ namespace Parsek
                     src.mute = true;
                     src.volume = 0f;
                 }
-                int maxParticles = 0;
                 foreach (ParticleSystem ps in copy.GetComponentsInChildren<ParticleSystem>(true))
                 {
                     var main = ps.main;
                     main.playOnAwake = false;
-                    if (ps == e.dust || ps == e.cloud) maxParticles = Math.Max(maxParticles, main.maxParticles);
                 }
                 e.cloudColor = e.cloud != null ? e.cloud.main.startColor.color : Color.white;
                 e.dustColor = e.dust.main.startColor.color;
                 e.wakeColor = e.wake != null ? e.wake.main.startColor.color : Color.white;
-                e.cloudForceFactor = TryArmPushForce(e.cloud);
-                e.dustForceFactor = TryArmPushForce(e.dust);
-                // Stock's GetParticles scratch is twice the system's maxParticles (SurfaceFX.Start).
-                if (e.dustForceFactor <= 0f || (e.cloud != null && e.cloudForceFactor <= 0f))
-                    e.buffer = new ParticleSystem.Particle[Math.Max(1, maxParticles * 2)];
 
                 copy.name = LaunchDustObjectName;
                 copy.transform.SetParent(ghostRoot.transform, false);
@@ -123,36 +115,6 @@ namespace Parsek
             {
                 Object.Destroy(holder);
             }
-        }
-
-        /// <summary>
-        /// Hands the push along the ground to Unity's force over lifetime, which runs in the particle
-        /// step on Unity's worker threads. Stock reads every particle back each frame, pushes it and
-        /// writes it again: with particles that live about 15 s that is most of what a ghost with a lit
-        /// engine near the ground costs. Returns the factor for the force, 0 when the system cannot take it.
-        /// </summary>
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static float TryArmPushForce(ParticleSystem ps)
-        {
-            if (ps == null) return 0f;
-            var main = ps.main;
-            var force = ps.forceOverLifetime;
-            ParticleSystem.MinMaxCurve lifetime = main.startLifetime;
-            if (!GhostPlaybackLogic.CanPushSurfaceFxByForce(force.enabled, lifetime.mode, lifetime.constantMax, main.simulationSpace))
-                return 0f;
-            float[,] k = GhostPlaybackLogic.SurfaceFxPushCurveKeys;
-            var keys = new Keyframe[k.GetLength(0)];
-            for (int i = 0; i < keys.Length; i++) keys[i] = new Keyframe(k[i, 0], k[i, 1], k[i, 2], k[i, 3]);
-            var weight = new AnimationCurve(keys);
-            force.enabled = true;
-            force.randomized = false;
-            // The particle's velocity is in the system's own space, and so is stock's push.
-            force.space = main.simulationSpace;
-            force.x = new ParticleSystem.MinMaxCurve(0f, weight);
-            force.y = new ParticleSystem.MinMaxCurve(0f, weight);
-            force.z = new ParticleSystem.MinMaxCurve(0f, weight);
-            return GhostPlaybackLogic.SurfaceFxPushLifetimeFactor(
-                lifetime.mode == ParticleSystemCurveMode.Constant ? lifetime.constantMax : lifetime.constantMin, lifetime.constantMax);
         }
 
         private static LaunchDustEmitter Discard(GameObject copy)
@@ -237,14 +199,11 @@ namespace Parsek
 
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             GhostWorldSpaceEmitter.AttachOwn(dustObj);
-            float forceFactor = TryArmPushForce(ps);
             return new LaunchDustEmitter
             {
                 root = dustObj,
                 dust = ps,
                 dustColor = main.startColor.color,
-                dustForceFactor = forceFactor,
-                buffer = forceFactor > 0f ? null : new ParticleSystem.Particle[main.maxParticles * 2],
                 stockPrefab = false,
                 source = "built",
             };
@@ -267,6 +226,8 @@ namespace Parsek
             if (e == null) return;
             e.fxScale = 0f;
             e.emitting = false;
+            e.cloudPush.Clear();
+            e.dustPush.Clear();
             if (e.root == null) return;
             ParticleSystem[] systems = e.root.GetComponentsInChildren<ParticleSystem>(true);
             for (int i = 0; i < systems.Length; i++)
@@ -289,7 +250,6 @@ namespace Parsek
             if (e.root != null) Object.Destroy(e.root);
             e.root = null;
             e.cloud = e.dust = e.wake = null;
-            e.buffer = null;
         }
     }
 }

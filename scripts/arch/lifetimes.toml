@@ -146,6 +146,12 @@ default = "process"
 reason = "the cables of all mods as last read: read again after 0.1 s of game time or a step back in it, so a load never sees the ones before it for longer"
 
 [[type]]
+name = "Parsek.GhostPlaybackEngine"
+reason = "draws the ghosts; its state is per instance"
+[type.fields]
+launchDustParticles = "scoped: the particles of one push of one dust system; GetParticles fills it, and nothing reads it after that push"
+
+[[type]]
 name = "Parsek.GhostKerbalAnimator"
 reason = "moves the kerbals of a ghost"
 [type.fields]

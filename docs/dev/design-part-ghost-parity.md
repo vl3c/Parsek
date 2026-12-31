@@ -6091,9 +6091,8 @@ raycasts and the drive `GhostPlaybackEngine.LaunchDust.cs`, the emitters
   surface axis when the push is zero, `ResolveSurfaceFxForward`); dust and wake play, the cloud
   only where the body has an atmosphere; each keeps the prefab's colour with start alpha
   `Lerp(0, 0.5, fxScale)` and its emission untouched; each live dust and cloud particle gets
-  `push * (remaining / startLifetime)^0.5` added to its velocity per frame, by Unity's force over
-  lifetime scaled each frame (stock's loop over the particles costs the main thread more the more of
-  them live; it stays for a system the force cannot match). At zero strength the
+  `push * (remaining / startLifetime)^0.5` added to its velocity per frame, given on every fourth
+  frame as the sum of the pushes since (`LaunchDustPush`). At zero strength the
   emission stops and what was emitted lives out (stock destroys its `SurfaceFX` 10 s later; the
   ghost keeps its emitter for the next burn). Only when the prefab is missing or not that shape
   does a Parsek-built disc stand in, alpha-blended and driven by the same alpha rule; its colour,

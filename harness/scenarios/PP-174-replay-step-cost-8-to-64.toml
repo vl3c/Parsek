@@ -24,9 +24,10 @@ tier = "operator"
 # THE SECOND CELL holds what the fix keeps per ghost in place of a walk over all its parts each frame: a
 # ghost counts as shown once, whichever of its parts goes dark, and again only after all of it was gone.
 #
-# THE THIRD CELL holds the look of the launch dust: the push stock gives each particle in a loop comes from
-# Unity's particle force. Copies of stock's dust and spray with one random seed run for 12 s, pushed by the
-# force, by the loop and by nothing, first one way, then the other, then stopped; the mean speed and place of the first two may differ by a tenth of the push.
+# THE THIRD CELL holds the look of the launch dust: a ghost gives stock's push on every fourth frame, summed.
+# Copies of stock's dust and spray with one random seed run for 12 s, pushed that way, on every frame and
+# never, first one way, then the other, then stopped; the mean speed and place of the first two may differ
+# by a tenth of the push.
 #
 # GATES. Every ghost built and still drawn, one line per arm, and the other two cells. No millisecond gates: they are the
 # machine's. Read it only from a flight with no other game or build running.
@@ -39,8 +40,9 @@ tier = "operator"
 # LIVE-PROVEN 2026-12-31: `2026-12-31_0141` at a45449fd69 (before the fixes, 1 of 1, 101 s) and
 # `2026-12-31_0143` at ff0fd966fd (after, 2 of 2, 88 s). Per ghost 0.206 to 0.385 ms before and 0.076 to
 # 0.200 after; eight-again did NOT come back to one-engine at 8 in either (0.321, 0.200): the cost grows with
-# the time in the flight, not with the number of ghosts: it was the launch dust, whose particles live 15 s
-# (`2026-12-31_0302`, a build with timers). The third cell and the build with that fixed are not flown yet.
+# the time in the flight, not with the number of ghosts: it was the launch dust, whose particles pile up
+# (`2026-12-31_0302`, a build with timers). `2026-12-31_0333` at 12c76d9360 was red, 2 of 3: that build let
+# Unity's particle force push the dust, and stock's prefab uses that force itself. The third cell and the build with that fixed are not flown yet.
 # =====================================================================================
 description = "LIVE-PROVEN 2026-12-31 (todo MP-GHOST-STEP-GROWS): Parsek's own time per frame for each replayed ship with 8, 16, 32 and 64 copies of a stock Kerbal X beside the player, stepped by one playback engine and by eight."
 instanceProfile = "stock-minimal"

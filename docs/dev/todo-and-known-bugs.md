@@ -131,12 +131,13 @@ Whole step at 64 ghosts 25.2 to 13.3 ms, the frame 37.6 to 24.6 ms.
   Walking all their renderers (0.110 and 0.118 ms) and moving them cost the same both times, so the PC had not slowed down.
 - What grew (`2026-12-31_0302`, timers around each phase of the step, a build that was never merged): the launch dust
   alone, 54 microseconds a ghost at first, 157 two seconds later and 175 at the end; everything else in the step together
-  about 22. Eight new ghosts start at 52 again. The dust's particles live about 15 s, so their number climbs for as long.
+  about 22. Eight new ghosts start at 52 again.
 - Cause: stock pushes the dust along the ground by reading every live particle back from Unity each frame, adding a speed
-  to it and writing it again, and the replay did the same for the dust and the cloud of every ghost.
-- Fix: Unity's own particle force gives the same push in its particle step, on its worker threads
-  (`GhostVisualBuilder.TryArmPushForce`, `GhostPlaybackEngine.SetPushForce`). The loop stays for a prefab the force cannot
-  match (`CanPushSurfaceFxByForce`). PP-174's third cell compares the two particle for particle.
+  to it and writing it again, and the replay did the same. Stock's prefab holds about 1,500 dust particles for one ship
+  (500 a second, 2 to 4 s each) and 350 in the cloud (30 a second, 8 to 15 s each), so the loop grows for that long.
+- Fix: the pushes are added up and given on every fourth frame (`LaunchDustPush`), on another frame from ghost to ghost;
+  the weight is a square root instead of a power, and one scratch array serves all ghosts instead of 1.3 MB in each.
+- Tried first and red (`2026-12-31_0333`): Unity's own particle force for the push. Stock's prefab uses that force itself.
 - Left: PP-174 on this build.
 
 ## ~~WAITING-SHIP-DARK-ON-THE-MAP: after a rewind a station has no icon and no orbit line until a depot docks with it~~ [FOUND 2026-12-30 by the owner; map, Tracking Station and ghosts, medium; FIXED 2026-12-30, unit tests, lanes WSH-5 green `2026-12-31_0002`, WSH-7 green `2026-12-31_0131`]

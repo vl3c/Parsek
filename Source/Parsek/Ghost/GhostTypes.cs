@@ -814,12 +814,9 @@ namespace Parsek
         public Color cloudColor = Color.white;
         public Color dustColor = Color.white;
         public Color wakeColor = Color.white;
-        /// <summary>Scratch for pushing the particles one by one; null when Unity's own force pushes both systems.</summary>
-        public ParticleSystem.Particle[] buffer;
-        /// <summary>The share of the push Unity's force gives the cloud and the dust
-        /// (<c>GhostPlaybackLogic.SurfaceFxPushLifetimeFactor</c>); 0: pushed one by one through <see cref="buffer"/>.</summary>
-        public float cloudForceFactor;
-        public float dustForceFactor;
+        /// <summary>The pushes each system's particles have not had yet.</summary>
+        public readonly LaunchDustPush cloudPush = new LaunchDustPush();
+        public readonly LaunchDustPush dustPush = new LaunchDustPush();
         /// <summary>True for a copy of stock's prefab, false for the Parsek-built fallback.</summary>
         public bool stockPrefab;
         /// <summary>Where it came from, for the logs ("SurfaceFX", "WaterFX", "built").</summary>
@@ -828,6 +825,40 @@ namespace Parsek
         public float fxScale;
         /// <summary>Whether the systems are emitting, so a stopped emitter is not stopped again every frame.</summary>
         public bool emitting;
+    }
+
+    /// <summary>
+    /// The push along the ground one dust system still owes its particles. Stock reads its live particles
+    /// back, pushes them and writes them again on every frame, about 1,500 for one ship on its prefab and
+    /// 350 in the cloud. A ghost adds the pushes up and gives them on every <see cref="everyFrames"/>th
+    /// frame: each particle gains the same speed.
+    /// </summary>
+    internal sealed class LaunchDustPush
+    {
+        internal const int DefaultEveryFrames = 4;
+
+        public int everyFrames = DefaultEveryFrames;
+        /// <summary>Frames added up so far; starts apart from ghost to ghost, so they do not all push on one frame.</summary>
+        public int frames;
+        public Vector3 sum;
+
+        /// <summary>Adds this frame's push; true, with the whole sum, on the frame that pushes.</summary>
+        public bool TryTake(Vector3 push, out Vector3 due)
+        {
+            sum += push;
+            due = Vector3.zero;
+            if (++frames < everyFrames) return false;
+            due = sum;
+            frames = 0;
+            Clear();
+            return due.sqrMagnitude > 0f;
+        }
+
+        /// <summary>Stock stops pushing with the emission: what is still owed is a few frames, and dropped.</summary>
+        public void Clear()
+        {
+            sum = Vector3.zero;
+        }
     }
 
     /// <summary>
