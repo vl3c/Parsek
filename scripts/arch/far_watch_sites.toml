@@ -362,10 +362,10 @@ members = [
 "Parsek.ParsekFlightSpawnHost::CleanupOrphanedSpawnedVessels(System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSpawnHost.cs:319" }
 "Parsek.ParsekFlightSpawnHost::DetermineRecordingBlockReason()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSpawnHost.cs:686" }
 "Parsek.ParsekFlightSpawnHost::EvaluateLeavesMoveGateForScan(Parsek.Recording,float64,float64)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1396" }
-"Parsek.ParsekFlightSpawnHost::EvaluateReadyMoveGateForScan(Parsek.Recording,float64)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1406" }
+"Parsek.ParsekFlightSpawnHost::EvaluateReadyMoveGateForScan(Parsek.Recording,Parsek.PlacementReferencePath,float64)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1406" }
 "Parsek.ParsekFlightSpawnHost::UpdateProximityCheck()" = { count = 3, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:772,774,775" }
 "Parsek.ParsekFlightSpawnHost::WarpToDeparture(int32,float64)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1161" }
-"Parsek.ParsekFlightSpawnHost::WarpToRecordingEnd(int32)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1020" }
+"Parsek.ParsekFlightSpawnHost::WarpToRecordingEnd(int32,string)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1020" }
 "Parsek.ParsekFlightSplitBrancher::CreateSplitBranchFromBackgroundParent(string,uint32,Vessel,Vessel,float64,string,uint32,string)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSplitBrancher.cs:665,669" }
 "Parsek.ParsekFlightSplitBrancher::HandleTreeBoardMerge()" = { count = 4, codes = ["UNREACHABLE"], audit = "A ParsekFlightSplitBrancher.cs:3492,3493,3506,3515" }
 "Parsek.ParsekFlightSplitBrancher::TryPromoteEvaRecordingForBoardMerge(Vessel)" = { count = 2, codes = ["UNREACHABLE"], audit = "A ParsekFlightSplitBrancher.cs:2374,2375" }

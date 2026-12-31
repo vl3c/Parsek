@@ -9,7 +9,7 @@ id = "VN-4-dock-undock-rename"
 # THE HOST is CI-9's (nightly, live-proven): eva2-lko-crewed (the focused 28-part Kerbal X
 # orbital stage in LKO, pid 3620499050) plus the chain-tip-dock preset, whose committed
 # parentless background recording `ctd-tip-rec` is a 3-part docking target (pid 3156176881,
-# launch guid derived from its id) that Real Spawn Control spawns ~140 m ahead with its
+# launch guid derived from its id) that Real Spawn Control spawns ~90 m ahead with its
 # ORIGINAL identity (`Chain tip spawn: ... preserveIdentity=true`). Mission ci9_tip_dock
 # matches velocity and hard-docks the Kerbal X to it. The Kerbal X is dominant (stock
 # Vessel.GetDominantVessel: same type, far more mass), so the target is the ABSORBED vessel,

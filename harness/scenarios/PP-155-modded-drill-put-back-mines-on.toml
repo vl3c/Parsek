@@ -6,8 +6,8 @@ tier = "operator"
 # drills to its own subclass `WBIGoldStrikeDrill`. Parsek used to know a harvester by its exact stock
 # name, so such a drill, running when its recording ended, came back switched off (PR 4001).
 #
-# HOST AND STORY: MINE-7's, step for step (`miner-rover-watched`, the Mining Rover RC with four
-# MiniDrills and a MiniISRU, beside a watcher 120 m away): record half an hour of mining, commit,
+# HOST AND STORY: MINE-7's, step for step (`miner-rover-near`, the Mining Rover RC with four
+# MiniDrills and a MiniISRU, beside a watcher 80 m away): record half an hour of mining, commit,
 # Rewind-to-Launch, spawn the miner with Real Spawn Control, 15 s at 1x, half an hour of rails warp.
 # MINE-7 flies it with the stock drills.
 #
@@ -33,7 +33,7 @@ instanceProfile = "modded-wildblue"
 tags = ["mining", "isru", "rewind", "real-spawn-control", "warp-rails", "mod-support", "wild-blue", "modded-wildblue", "PP-155"]
 
 [fixture]
-saveTemplate = "fixtures/saves/miner-rover-watched"
+saveTemplate = "fixtures/saves/miner-rover-near"
 injectedRecordings = "none"
 craft = []
 
@@ -71,7 +71,7 @@ steps = [
   { cmd = "DiscardTree",                                                                  expect = "OK" },
   { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
-  # The recording starts near UT 31 (the proximity notice prints there); at UT 42 its ghost stands 120 m from the watcher.
+  # The recording starts near UT 31 (the proximity notice prints there); at UT 42 its ghost stands 80 m from the watcher.
   { cmd = "WarpToUT",            args = { ut = "42", maxRate = "1" },                     expect = "OK", budget = 120 },
   { cmd = "RealSpawn",           args = { rec = "${c0.rec0}" },                           expect = "OK", budget = 180 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c2",             expect = "OK" },

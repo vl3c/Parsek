@@ -143,6 +143,8 @@ GhostChainWalker                        core
 GhostCommNetDerivation                  core
 GhostCommNetManager                     core
 GhostCommNetMath                        core
+GhostHullCentre                         cut 2
+GhostHullMarkerPass                     cut 1
 GhostIconClickPatch                     cut 1
 GhostMapPlacementResolver               core
 GhostMapPresence                        core
@@ -164,6 +166,7 @@ GhostTiledShip                          with GhostTileShieldTag
 GhostTrackingStationSelection           core
 GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
+GhostingTriggerClassifier               core
 GreyLedger                              with ButtonEntry
 GroundPartPlacement                     core
 GroundTurn                              cut 4
@@ -173,6 +176,7 @@ GroundWaitArrivalAim                    core
 GroundWaitLaunch                        core
 GroupHierarchyStore                     core
 HeldLaunch                              core
+HiddenFlightLookPast                    core
 IGhostMapScene                          core
 IMergeFlowHost                          cut 1
 IParsekUIWindows                        cut 1
@@ -223,6 +227,7 @@ LedgerRecoveryFundsPairing              core
 LedgerRolloutAdoption                   core
 LevelOrbit                              cut 2
 LevelOrbitLaps                          core
+LightOnlyClips                          core
 ListedLaunches                          core
 LiveClaimedVesselRemovalTarget          core
 LiveDeliveryCapacityProbe               core

@@ -91,5 +91,20 @@ namespace Parsek.Tests
             Assert.Equal(0, ParsekFlight.CountPlayerConverterToggles(tree));
             Assert.True(ParsekFlight.IsTreeIdleOnPad(tree));
         }
+
+        [Fact]
+        public void AConverterThatStoppedByItself_StaysIdle()
+        {
+            RecordingTree tree = RoverTree();
+            AddEvent(tree, 31.0, PartEventType.ConverterActivated, 7u);
+            tree.Recordings["rover"].PartEvents.Add(new PartEvent
+            {
+                ut = 90.0, eventType = PartEventType.ConverterDeactivated, partPersistentId = 7u,
+                partName = "MiniDrill", value = -1f,
+            });
+
+            Assert.Equal(0, ParsekFlight.CountPlayerConverterToggles(tree));
+            Assert.True(ParsekFlight.IsTreeIdleOnPad(tree));
+        }
     }
 }

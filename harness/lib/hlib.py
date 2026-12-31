@@ -340,7 +340,7 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # SS-1-spawn-safety-corrections.
                                         "spawn-safety",
                                         # spawn-control-target: ONE committed,
-                                        # stationary, Landed recording ~130 m
+                                        # stationary, Landed recording ~90 m
                                         # from the Launch Pad, in progress at the
                                         # save's UT with a future EndUT, so a pad
                                         # vessel sees it as a Real Spawn Control
@@ -534,7 +534,7 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # derived pid and launch guid, absent
                                         # from the save) with an engine ignite /
                                         # shutdown, in progress at the save UT
-                                        # ~130 m from the pad, so the walker
+                                        # ~90 m from the pad, so the walker
                                         # claims it via BACKGROUND_EVENT and it
                                         # is a Real Spawn Control candidate.
                                         # `--filter InjectChainTipRecovery`. No
@@ -551,7 +551,7 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # absent from the save) with an engine
                                         # ignite / shutdown and a 60 s orbit
                                         # tail on the focused Kerbal X's own
-                                        # orbit ~140 m ahead, so the walker
+                                        # orbit ~90 m ahead, so the walker
                                         # claims it via BACKGROUND_EVENT and it
                                         # is an orbital Real Spawn Control
                                         # candidate. `--filter
@@ -559,6 +559,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # refuses a target save at another UT.
                                         # No RP. Consumer: CI-9-chain-tip-dock.
                                         "chain-tip-dock",
+                                        # chain-station: chain-tip-dock's target
+                                        # used by TWO committed trees one after
+                                        # the other (one pid, one launch guid):
+                                        # the first tree's recording is the ghost
+                                        # ~90 m ahead of the Kerbal X and ends
+                                        # 30 s after the save UT, the second
+                                        # (UT +45 to +90) is the chain's tip.
+                                        # `--filter InjectChainStation`; the
+                                        # injector refuses a target save at
+                                        # another UT. No RP. Consumer:
+                                        # RSC-5-warp-to-a-station-later-flights-use and RSC-6.
+                                        "chain-station",
                                         # chain-born-later: chain-tip-dock's
                                         # shape on the same host, with the
                                         # claimed vessel (its own derived pid
@@ -639,9 +651,9 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # eva2-lko-crewed: a probe (its own
                                         # derived pid and launch guid, absent
                                         # from the save) on the focused Kerbal
-                                        # X's own orbit ~140 m ahead that burns
-                                        # 20 m/s prograde 300 s after load and
-                                        # ends 900 s after load, so its Real
+                                        # X's own orbit ~90 m ahead that burns
+                                        # 118 m/s retrograde 300 s after load and
+                                        # lands 900 s after load, so its Real
                                         # Spawn Control row reads Leaves.
                                         # `--filter InjectLeavesDeparture`; the
                                         # injector refuses a target save at

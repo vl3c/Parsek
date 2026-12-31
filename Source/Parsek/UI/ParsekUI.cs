@@ -110,17 +110,6 @@ namespace Parsek
         // through ParsekWindowSet.Of(ui).
         internal IParsekUIWindows Windows => windows;
 
-        /// <summary>
-        /// Why the Real Spawn Control launcher is greyed out. The window turns a recorded
-        /// craft that is passing close by into a real vessel, so with nothing in range
-        /// there is nothing for it to act on. Written to the main window's 62-character
-        /// help strip, the narrowest in the mod. Pure for unit testing.
-        /// </summary>
-        internal static string SpawnControlLauncherDisabledReason(int nearbyCount)
-        {
-            return nearbyCount > 0 ? string.Empty : "No recorded craft is passing nearby";
-        }
-
         // Host-supplied callback invoked when the user clicks the main window Close
         // button. Host (ParsekFlight / ParsekKSC) wires this to hide the window and
         // un-press the toolbar button.
@@ -345,22 +334,6 @@ namespace Parsek
         /// That is a style swap on the same two controls, not a count change.</para>
         /// </summary>
         internal static UiComplexityMode AppliedUiComplexityMode => appliedUiComplexityMode;
-
-        /// <summary>
-        /// True when the player can actually reach the Real Spawn Control window right now.
-        /// <para>Exists so NON-UI code can ask "is this window reachable?" without naming the
-        /// complexity-mode vocabulary: the gate read stays here, in the UI coordinator that
-        /// already owns every other one. Its consumer is
-        /// <c>ParsekFlight.NotifyNewProximityCandidates</c>, whose screen message tells the
-        /// player to open that window - guidance that is worse than useless when Basic has
-        /// removed the only launcher.</para>
-        /// <para>This is presentation only, and stays that way: it may decide what a message
-        /// SAYS, never whether proximity is detected, whether a candidate is listed, or what
-        /// spawning does. Anything past the wording is a behavior change the mode is not
-        /// allowed to make (design section 5).</para>
-        /// </summary>
-        internal static bool IsSpawnControlReachable =>
-            UiSurfaceVisibility.IsVisible(UiSurface.MainButtonSpawnControl, appliedUiComplexityMode);
 
         /// <summary>
         /// Seeds the latch from the persisted setting. Called from both constructors, so
@@ -616,12 +589,6 @@ namespace Parsek
             return new List<GatedWindowCloseTarget>
             {
                 new GatedWindowCloseTarget(
-                    "SpawnControl",
-                    SpawnControlUI.SpawnControlInputLockId,
-                    () => spawnControlUI.IsOpen,
-                    () => spawnControlUI.HasInputLock,
-                    () => { spawnControlUI.IsOpen = false; spawnControlUI.ReleaseInputLock(); }),
-                new GatedWindowCloseTarget(
                     "TestRunner",
                     TestRunnerUI.TestRunnerInputLockId,
                     () => testRunnerUI.IsOpen,
@@ -813,18 +780,18 @@ namespace Parsek
             UiComplexityMode complexity = AppliedUiComplexityMode;
 
             // --- Real Spawn Control (InFlight-only, top of the button column) ---
-            if (InFlight && flight != null
+            // Drawn only while a ghost is near (ParsekFlight.NearbySpawnRadius and
+            // MaxListRelativeSpeed), in both modes, and then always live (owner, 2026-12-31). The
+            // scan that fills the list runs in Update, so the count holds from Layout to Repaint.
+            if (InFlight && flight != null && flight.NearbySpawnCandidates.Count > 0
                 && UiSurfaceVisibility.IsVisible(UiSurface.MainButtonSpawnControl, complexity))
             {
                 int spawnCount = flight.NearbySpawnCandidates.Count;
-                GUI.enabled = spawnCount > 0;
                 bool spawnControlClicked = GUILayout.Button(new GUIContent(
                     string.Format(
                         System.Globalization.CultureInfo.InvariantCulture,
                         "Real Spawn Control ({0})", spawnCount),
-                    "Turn a recorded craft passing nearby into a real vessel."));
-                DisabledHoverEcho.CarryLastControl(
-                    spawnCount > 0, SpawnControlLauncherDisabledReason(spawnCount));
+                    "Warp to when a craft near you becomes a real vessel."));
                 if (spawnControlClicked)
                 {
                     spawnControlUI.IsOpen = !spawnControlUI.IsOpen;
@@ -833,7 +800,6 @@ namespace Parsek
                             "Real Spawn Control window toggled: {0}",
                             spawnControlUI.IsOpen ? "open" : "closed"));
                 }
-                GUI.enabled = true;
                 GUILayout.Space(SpacingLarge);
             }
 

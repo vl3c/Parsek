@@ -14,7 +14,7 @@
 # HOST: CI-6's, unchanged: `gloops-airshow` (the mk1-capsule on the Launch Pad) plus the
 # `chain-tip-recovery` preset: ONE committed tree `tree-ctr-carrier-rec` whose parentless
 # background recording `ctr-tip-rec` (`CTR Lander`, landed, absent from the save) is in
-# progress at the save UT ~130 m from the pad. The walker claims its pid via
+# progress at the save UT ~90 m from the pad. The walker claims its pid via
 # BACKGROUND_EVENT, so it is a live chain tip and Real Spawn Control lists it with "Warp to
 # Spawn" live. On this host the chain's own pid and the tip recording's vessel pid are the
 # same number, which is what the requirement needs (the rover chains' tips are a different
@@ -60,7 +60,7 @@ id = "CI-8-chain-tip-original-pid"
 # FLIGHT, the Space Center and the Tracking Station since TC-1. Spec changed, not
 # re-flown.
 tier = "nightly"
-description = "D18 chain-tip-original-pid, the player-action re-claim: over gloops-airshow plus the chain-tip-recovery preset (a committed tree whose parentless background recording of a landed lander is a ghost chain tip ~130 m from the pad), read the chain's pid from ListHandles kind=chains, RealSpawn the tip through Real Spawn Control, and require the spawned vessel's pid to equal the captured chain pid, the identity to be preserved, and exactly one lander in the produced save."
+description = "D18 chain-tip-original-pid, the player-action re-claim: over gloops-airshow plus the chain-tip-recovery preset (a committed tree whose parentless background recording of a landed lander is a ghost chain tip ~90 m from the pad), read the chain's pid from ListHandles kind=chains, RealSpawn the tip through Real Spawn Control, and require the spawned vessel's pid to equal the captured chain pid, the identity to be preserved, and exactly one lander in the produced save."
 instanceProfile = "stock-minimal"
 tags = ["CI-8", "D18", "chain-interaction", "ghost-chain", "real-spawn",
         "injected-recordings", "R10", "runtime-handles", "kerbin", "sandbox"]

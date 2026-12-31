@@ -5,7 +5,7 @@
 #
 # REDESIGNED 2026-12-05 (todo GHOST-MAP-VESSEL-NEVER-LOADED, map-icons plan step 2), NOT
 # FLOWN ON THE NEW CONTRACT. A ghost map vessel's own load ranges are zeroed at creation and
-# a Vessel.Load prefix refuses it, so the marker `Ghost: CTD Target` ~140 m ahead never
+# a Vessel.Load prefix refuses it, so the marker `Ghost: CTD Target` ~90 m ahead never
 # loads. Every pin of the old contract needed a loaded marker and is RETIRED, each with its
 # reason: the `physics-inert on load ... renderersDisabled=` line (no load, so nothing to
 # harden; the postfix now runs only after a real load), `Vessel cycle skipped [12] ghost
@@ -52,7 +52,7 @@
 # BuildAndLoadGhostProtoVesselCore adds the marker `Ghost: CTD Target` (type Probe, from the
 # snapshot's `type`) to flightState.protoVessels and pv.Load()s it, which appends it to
 # FlightGlobals.Vessels AFTER the save's vessels. Its orbit is the tip's endpoint seed, the
-# Kerbal X's own orbit led by 2.0e-4 rad, so it sits ~140 m ahead, well inside the orbit
+# Kerbal X's own orbit led by 1.27e-4 rad, so it sits ~90 m ahead, well inside the orbit
 # load range: KSP loads it (Vessel.Load, GhostVesselLoadedInertPatch's
 # `Ghost vessel made physics-inert on load` line) and GhostVesselLoadPatch keeps it packed.
 # The flight-map timeline pass may add a second marker for the same recording (pins allow
@@ -86,7 +86,7 @@
 schema = 1
 id = "GC-4-vessel-cycle-skips-ghost-marker"
 tier = "nightly"
-description = "GC-4 live proof, stock's [ / ] vessel cycle and a never-loaded ghost map marker: over eva2-lko-crewed plus the chain-tip-dock preset (a chain tip whose map marker `Ghost: CTD Target` sits ~140 m ahead of the focused Kerbal X, inside stock's default load range, the real Kerbal X Probe ~16 m away), press the cycle twice through the CycleVessel seam verb (the cycle Prefix's own body): each press sees the Probe alone, the marker never in stock's list; then the GhostMapLoad in-game category proves the marker stays unloaded and a direct Vessel.Load is refused."
+description = "GC-4 live proof, stock's [ / ] vessel cycle and a never-loaded ghost map marker: over eva2-lko-crewed plus the chain-tip-dock preset (a chain tip whose map marker `Ghost: CTD Target` sits ~90 m ahead of the focused Kerbal X, inside stock's default load range, the real Kerbal X Probe ~16 m away), press the cycle twice through the CycleVessel seam verb (the cycle Prefix's own body): each press sees the Probe alone, the marker never in stock's list; then the GhostMapLoad in-game category proves the marker stays unloaded and a direct Vessel.Load is refused."
 instanceProfile = "stock-minimal"
 tags = ["GC-4", "ghost-map-presence", "vessel-cycle", "vessel-switch", "ghost-chain",
         "injected-recordings", "kerbin", "sandbox"]
@@ -112,7 +112,7 @@ steps = [
   # backstop probe finds no ghost candidate.
   { cmd = "CycleVessel", args = { direction = "next", forceGhost = "true" }, label = "press2", expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },
-  # The never-load proof, while the marker is ~140 m ahead and before the tip spawns (481.2).
+  # The never-load proof, while the marker is ~90 m ahead and before the tip spawns (481.2).
   { cmd = "RunTests",   args = { category = "GhostMapLoad" }, expect = "OK", budget = 180 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]

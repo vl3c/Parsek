@@ -461,6 +461,34 @@ namespace Parsek.Tests
             Assert.Equal(PartEventType.ConverterActivated, started.eventType);
             Assert.Equal(4f, started.value);
         }
+
+        // catches: a drill that ran out of ore across a time warp read as the player's doing, and the
+        // player's stop beside one that stopped by itself read as nobody's.
+        [Fact]
+        public void ConvertersThatSwitchedThemselvesAcrossTheSpan_SaySo()
+        {
+            var before = new PartTrackingSets();
+            var after = new PartTrackingSets();
+            foreach (uint pid in new[] { 7u, 8u, 9u })
+            {
+                before.activeConverterParts.Add(pid);
+                before.runningConverters[pid] = 7;
+                after.convertersSwitchedByThemselves[pid] = 1;
+            }
+            after.activeConverterParts.Add(7u);
+            after.runningConverters[7u] = 6;
+            after.activeConverterParts.Add(8u);
+            after.runningConverters[8u] = 4;
+            after.convertersSwitchedByThemselves[9u] = 7;
+
+            var events = Diff(before, after);
+            Assert.Equal(3, events.Count);
+            Assert.Equal(-6f, Assert.Single(events, e => e.partPersistentId == 7u).value);
+            Assert.Equal(4f, Assert.Single(events, e => e.partPersistentId == 8u).value);
+            PartEvent stopped = Assert.Single(events, e => e.partPersistentId == 9u);
+            Assert.Equal(PartEventType.ConverterDeactivated, stopped.eventType);
+            Assert.Equal(-1f, stopped.value);
+        }
     }
 
     /// <summary>

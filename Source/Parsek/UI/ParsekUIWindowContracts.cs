@@ -52,7 +52,6 @@ namespace Parsek
     internal interface ISpawnControlWindow
     {
         bool IsOpen { get; set; }
-        bool HasInputLock { get; }
         void DrawIfOpen(Rect mainWindowRect, ParsekFlight flight, bool inFlight);
         void ReleaseInputLock();
     }

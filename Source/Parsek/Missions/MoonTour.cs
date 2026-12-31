@@ -52,6 +52,13 @@ namespace Parsek
                 return Math.Atan2(position.y, position.x) - Math.Atan2(recordedPosition.y, recordedPosition.x);
             }
 
+            /// <summary>Where it stands round the planet then (radians).</summary>
+            internal double RoundAt(double ut)
+            {
+                Orbit.GetStateAtUT(ut, out Vector3d position, out _);
+                return Math.Atan2(position.y, position.x);
+            }
+
             /// <summary>How far the part of the flight at it is turned, on a path turned by
             /// <paramref name="pathTurn"/>.</summary>
             internal double SideTurn(double offsetSeconds, double pathTurn)

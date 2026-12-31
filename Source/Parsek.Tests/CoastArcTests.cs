@@ -579,16 +579,28 @@ namespace Parsek.Tests
             Assert.InRange((probe - Arc(frames, 3, 0.5f)).magnitude, 0.0, 1e-3);
         }
 
-        // Without a shared sample only a short gap is bridged: here the samples are a step apart.
+        // Without a shared sample the samples are steps apart. A ship of its own is drawn on the straight line between them,
+        // up to UnrecordedCoastBridge.MinHoleSeconds; a part that came off a ship retires there.
         [Fact]
-        public void PastARelativeSectionsLastSample_ALongHoleHasNoPosition()
+        public void PastARelativeSectionsLastSample_AHoleIsCrossedOnALine_AndALongOneHasNoPosition()
         {
             InstallMun();
             List<TrajectoryPoint> frames = Coast();
             Recording rec = SeamRecording(frames, ReferenceFrame.Relative, frames[3].ut + 0.75 * Step);
-            rec.TrackSections[1].bodyFixedFrames.RemoveAt(0);
-            Assert.False(new ParsekFlightGhostPositioner(null).TryResolvePlaybackWorldPosition(
-                0, rec, null, frames[3].ut + 0.5 * Step, out _));
+            List<TrajectoryPoint> next = rec.TrackSections[1].bodyFixedFrames;
+            double ut = frames[3].ut + 0.5 * Step;
+            var positioner = new ParsekFlightGhostPositioner(null);
+            next.RemoveAt(0);
+            Assert.True(next[0].ut - frames[3].ut <= UnrecordedCoastBridge.MinHoleSeconds);
+            Assert.True(positioner.TryResolvePlaybackWorldPosition(0, rec, null, ut, out Vector3d drawn));
+            Assert.InRange((drawn - Vector3d.Lerp(World(frames[3]), World(frames[4]), 0.5f)).magnitude, 0.0, 1e-3);
+            rec.ParentAnchorRecordingId = "gone";
+            Assert.False(positioner.TryResolvePlaybackWorldPosition(0, rec, null, ut, out _));
+
+            rec.ParentAnchorRecordingId = null;
+            while (next[0].ut - frames[3].ut <= UnrecordedCoastBridge.MinHoleSeconds)
+                next.RemoveAt(0);
+            Assert.False(positioner.TryResolvePlaybackWorldPosition(0, rec, null, ut, out _));
         }
 
         // Section 0 holds samples 0 to 3 and ends at edgeUT, section 1 samples 3 on.

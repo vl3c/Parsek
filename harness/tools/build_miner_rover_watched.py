@@ -4,10 +4,9 @@
 WHY THIS FIXTURE EXISTS. `miner-rover-landed` (MINE-2's host) has no second vessel near the
 rover, so after Rewind-to-Launch the rover's ghost plays at the Space Center or far below an
 orbiting probe: nothing in FLIGHT is near enough to draw the ghost's drill pose and
-converter loop, to press Real Spawn Control (its row needs the active vessel within 250 m of
-the ghost) or to switch to the spawned rover while it is loaded. This fixture parks a
-crewless rover 120 m north of the miner as that neighbour (the mining program, lanes
-MINE-6, MINE-7 and MINE-9; `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`).
+converter loop. (The lanes that warp to the real rover need 100 m: `build_miner_rover_near.py`.) This fixture parks a
+crewless rover 120 m north of the miner as that neighbour (the mining program, lane
+MINE-6; `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`).
 
 WHAT IS COPIED AND WHAT IS DERIVED.
   BASE, verbatim apart from the edits below: the committed
@@ -20,8 +19,7 @@ WHAT IS COPIED AND WHAT IS DERIVED.
   panels, a Clamp-O-Tron), the donor `eva-construct-pad` also clones. RENAMED `Miner
   Watcher` (vessel `name` only).
   MOVED to `WATCHER_LAT` / `WATCHER_LON`: 120 m due north of the miner (2.0e-4 rad of
-  latitude on Kerbin's 600 km radius). That is inside 250 m (Real Spawn Control's nearby
-  radius) and well clear of the miner's spawn bounds. `alt` is the miner's recorded
+  latitude on Kerbin's 600 km radius). That is near enough to load and draw it, and well clear of the miner's spawn bounds. `alt` is the miner's recorded
   terrain height (64.78 m, `terrainHeightAtEnd` of V's recording) plus `ALT_ABOVE_TERRAIN`;
   `skipGroundPositioning = False` stays as the donor has it, so KSP's own
   `Vessel.CheckGroundCollision` settles it on the terrain at load whatever the local

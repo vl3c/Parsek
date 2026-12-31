@@ -42,7 +42,7 @@ namespace Parsek.Tests
         [Fact]
         public void AdvancedModeTooltip_NamesWhatAdvancedAdds()
         {
-            Assert.Equal("Adds loops, the Recordings tab (ghosts on/off) and Real Spawn Control.",
+            Assert.Equal("Adds loops and the Recordings tab (ghosts on/off).",
                 SettingsWindowUI.AdvancedModeTooltip);
         }
 
@@ -57,7 +57,8 @@ namespace Parsek.Tests
                 case UiSurface.MainButtonLogistics: return "Logistics";
                 case UiSurface.MainButtonKerbals: return "Kerbals";
                 case UiSurface.MainButtonSettings: return "Settings";
-                case UiSurface.MainButtonSpawnControl: return "Spawn";
+                // In both modes, and only while a ghost is near: not one of the fixed windows.
+                case UiSurface.MainButtonSpawnControl: return null;
                 default:
                     Assert.False(surface.ToString().StartsWith("MainButton", StringComparison.Ordinal),
                         $"{surface} is a new main-window launcher: name it here so the Basic hover is checked against it");
