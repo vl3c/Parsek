@@ -2,17 +2,22 @@ schema = 1
 id = "FW-37-watch-hold-end-orbit-and-limit"
 # =====================================================================================
 # FW-37: THE HOLD AT THE END OF A WATCHED MISSION LINE: THE GHOST COASTS ON ITS END ORBIT
-# (A LOOP THAT DOES NOT OVERLAP), AND A HOLD WITH NO COPY TO FOLLOW ENDS AFTER 45 S (A LOOP
-# THAT OVERLAPS). NEAR WATCH. Todos LOOP-WATCH-HOLD-HAS-NO-LIMIT and WATCH-HOLD-FAMILY-LEFTOVERS.
+# (A LOOP THAT DOES NOT OVERLAP), AND THE CAMERA GOES ON TO THE NEXT COPY, WHICH COASTS BETWEEN
+# ITS TWO RECORDINGS (A LOOP THAT OVERLAPS). Todo WATCH-HOLD-FAMILY-LEFTOVERS.
+# ACT 2 CHANGED 2026-12-31. Until then it proved that a hold with no copy to follow ends after 45 s
+# (todo LOOP-WATCH-HOLD-HAS-NO-LIMIT; the lane's name still says so). A looped ship is always drawn
+# since the owner's ruling of 2026-12-26 (`route-and-loop-rules.md`), so the gap between A and B is
+# now an orbit in which the next copy coasts, and the hold finds it: `2026-12-31_0023` was red for
+# the old lines. The 45 s are left for a loop from which the player takes a middle recording out
+# (nothing is drawn there); unit tests hold them (`LoopFallEndTests.Watch_HoldWithNoCopyToFollow_*`).
 # FLOWN ONCE, 2026-12-22_0330: ACT 1 PROVEN (startGapM=1.3, 2285 m from the end spot after 1 s,
 # 4526 m after 2 s), ACT 2 NEVER STARTED: its copy flew 425.6 km from the ship and the watch was
 # refused, because its loop place was a wrong guess (THE LOOP PLACE). Act 2 re-pinned.
 # LIVE-PROVEN on its second flight, 2026-12-22_0512 (PASS attempt 1, 529 s, 1e2c88e): the ghost
 # was 5.2 km away when the watch started and the hold ended after 45 s.
 #
-# WHY A NEW SHAPE. The limit needs an overlapping mission with a stretch longer than 48 s in
-# which none of its copies is drawn, entered from a watched end. No committed fixture has one,
-# so the mission is two short recordings with a gap, FW-24's road.
+# THE SHAPE: two short recordings with a gap, FW-24's road, so that at the watched end the other
+# copy is in the gap, where nobody recorded the ship.
 #
 # HOST (FW-24's, `eva2-lko-crewed`: Kerbal X pid 3620499050 in orbit, SMA 699708.5 m, period
 # T = 1957.35 s, clock UT 421.19), with two vessels taken out before the load: the asteroid (as
@@ -25,7 +30,7 @@ id = "FW-37-watch-hold-end-orbit-and-limit"
 # THE MISSION: A = Kerbal X 424 to 470, committed; a gap; a Tracking Station Fly at 1190 opens
 # B under A in the same tree, 1190 to 1224, its dish retracted at 1212 (FW-31's lever: the event
 # near the end keeps the commit's boring-tail trim off B). Span about 423.8 to 1224, with
-# nothing drawn from 470 to 1190.
+# nothing recorded from 470 to 1190: A's ghost goes on along its orbit there.
 #
 # THE LOOP PLACE. The mission is orbit-only, so the loop turns its body-fixed points back with its
 # orbit (LoopTurnBack): a copy flown D seconds later keeps the recorded inertial place and the
@@ -36,7 +41,7 @@ id = "FW-37-watch-hold-end-orbit-and-limit"
 # inertial place, so it meets a copy again whenever D = 19592.65 + a whole number of its periods
 # (1957.35 s). Act 1: arming at 21971.3 gives anchor 21973.8, D = 21550.0 (one period, 0.1 km).
 # Act 2: arming at 23926.3 gives 23928.8, D = 23505.0 (two periods less 2.35 s, about 5.3 km).
-# Both are near watches.
+# Both are near watches. Copy 1 of act 2 flies 490 s behind, 981 km from the ship: a far watch.
 #
 # ACT 1 (interval 900, longer than the span: one copy at a time; anchor a1 about 21973.8):
 #   a1+766  B's ghost appears; the watch starts at a1+770 (past B's first on-rails second).
@@ -45,12 +50,11 @@ id = "FW-37-watch-hold-end-orbit-and-limit"
 #   a1+805  the next launch is 97 s away: the hold ends, no copy is drawn, the watch returns.
 # ACT 2 (interval 490, shorter than the span: overlapping copies; anchor a2 about 23928.8):
 #   a2+770  the watch starts on B of copy 0 (A of copy 1 flew a2+490 to a2+536).
-#   a2+800  B ends, the camera holds 3 s; the next copy of any row is A of copy 2 at a2+980.
-#   a2+803  the hold goes on for want of a copy; 45 s as the player sees them later (a2+848 at 1x)
-#           the watch ends by itself. Before the fix it held until a2+980 and moved to copy 2.
+#   a2+800  B ends, the camera holds 3 s, "Watch ending" does not count.
+#   a2+803  the camera goes to copy 1, which coasts past the end of A (mission UT about 737), and
+#           the far watch takes over.
 #
-# NOT PROVEN HERE: that the 45 s are the same under physics warp and stand still in the pause
-# menu, and that the camera stays with the ended copy when the next one takes its row during the
+# NOT PROVEN HERE: that the camera stays with the ended copy when the next one takes its row during the
 # hold (xUnit `LoopFallEndTests`, `WatchedEndOrbitHoldTests`); the same coast in a far watch; the
 # extra ticks beside a landed older copy (todo FAR-WATCH-OLDER-COPY-EXTRA-TICKS-FALL, unit tests
 # only).
@@ -66,7 +70,7 @@ id = "FW-37-watch-hold-end-orbit-and-limit"
 #   9 flight_efficiency.py owed after the first green flight. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "On eva2-lko-crewed without the Probe, Kerbal X is recorded twice with a gap (424-470, then a Tracking Station Fly at 1190-1224) as one mission that ends in orbit. Looped every 900 s, a near watch of its end must see the ghost coast on its end orbit while the camera holds, then return to the ship. Looped every 490 s, the same end has no other copy drawn for 180 s, and the hold must end by itself after 45 s."
+description = "On eva2-lko-crewed without the Probe, Kerbal X is recorded twice with a gap (424-470, then a Tracking Station Fly at 1190-1224) as one mission that ends in orbit. Looped every 900 s, a near watch of its end must see the ghost coast on its end orbit while the camera holds, then return to the ship. Looped every 490 s, the next copy then coasts between its two recordings, and after the hold the camera must go on to it, in the far watch."
 instanceProfile = "stock-minimal"
 tags = ["FW-37", "watch-mode", "loop-playback", "continuation", "switch-segment",
         "tracking-station-fly", "kerbin", "sandbox", "flown"]
@@ -137,7 +141,7 @@ steps = [
   { cmd = "MissionMark", args = { label = "fw37-coast-start" },              expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "${m1.phaseAnchorUt+810}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw37-coast-done" },               expect = "OK" },
-  # ---- ACT 2: overlapping copies, none drawn for 180 s after B's end; the 45 s limit ----
+  # ---- ACT 2: overlapping copies; after B's end the camera goes on to the copy that coasts in the gap ----
   { cmd = "WarpToUT",   args = { ut = "23916", maxRate = "50" },               expect = "OK", budget = 180 },
   { cmd = "WarpToUT",   args = { ut = "23926.3", maxRate = "1" },              expect = "OK", budget = 120 },
   { cmd = "MissionConfig", args = { tree = "${ca.rec0tree}", loop = "true", intervalSeconds = "490", unit = "sec" }, label = "m2", expect = "OK" },
@@ -180,8 +184,9 @@ required = [
   "(?s)MISSIONMARK label=fw37-coast-start .*?\\[CameraFollow\\] Loop: camera holding at the end of #[0-9]+ cycle=[0-9]+ \\(the watched line of the mission ended\\)(?! \\(its place is unknown).*?MISSIONMARK label=fw37-coast-done ",
   # "Watch ending" counts at a loop's end (todo ROUTE-WATCH-PASS-AND-DOCK-CAMERA, 2026-12-31, not flown yet), and not in act 2.
   "(?s)MISSIONMARK label=fw37-coast-start (?:(?!MISSIONMARK label=fw37-coast-done ).)*?\\[WatchEnd\\] watch end countdown: start reason=loop-ended rec=#([0-9]+) id=[0-9a-f-]+ ship='[^'\\r\\n]+' seconds=5 spawnedPid=0(?:(?!MISSIONMARK label=fw37-coast-done ).)*?watch end countdown: tick 1 reason=loop-ended rec=#\\1(?:(?!MISSIONMARK label=fw37-coast-done ).)*?watch end countdown: end reason=loop-ended rec=#\\1 elapsed=[4-6]\\.[0-9]s",
-  # ---- act 2: the hold waits with no copy drawn, then ends by itself after the player's 45 s ----
-  "(?s)MISSIONMARK label=fw37-limit-start .*?\\[CameraFollow\\] Overlap: camera holding at the end of #([0-9]+) cycle=0\\b(?:.*?\\[CameraFollow\\] Overlap: hold of #\\1 goes on, no copy of the mission to follow yet){4}.*?\\[CameraFollow\\] Overlap: hold of #\\1 ended after 4[56] s with no copy of the mission to follow, exiting watch.*?Exiting watch mode for recording #\\1 \\\"Kerbal X\\\" [^\\r\\n]*returning to Kerbal X.*?MISSIONMARK label=fw37-limit-done ",
+  # ---- act 2: the ship is drawn between its recordings, and after 3 s the camera goes on to that copy ----
+  "\\[LoopTail\\] drawn past its end: recording=[0-9a-f-]+ vessel=Kerbal X from=4[67][0-9]\\.[0-9] to=119[0-9]\\.[0-9] orbits=[1-9]",
+  "(?s)MISSIONMARK label=fw37-limit-start (?:(?!MISSIONMARK label=fw37-limit-done |FarWatch transition from=Idle |watch end countdown: start ).)*?\\[CameraFollow\\] Overlap: camera holding at the end of #([0-9]+) cycle=0\\b(?:(?!MISSIONMARK label=fw37-limit-done |FarWatch transition from=Idle |watch end countdown: start ).)*?line end hold over: #\\1 shownS=[3-5]\\.[0-9] (?:(?!MISSIONMARK label=fw37-limit-done |FarWatch transition from=Idle |watch end countdown: start ).)*?\\[CameraFollow\\] Auto-following: #\\1 \"Kerbal X\" -> #([0-9]+) \"Kerbal X\"(?:(?!MISSIONMARK label=fw37-limit-done |FarWatch transition from=Idle |watch end countdown: start ).)*?Watch focus \\(transfer\\): watch=active rec=#\\2 id=([0-9a-f]+) (?:(?!MISSIONMARK label=fw37-limit-done |FarWatch transition from=Idle |watch end countdown: start ).)*?Overlap: hold ended, restarted mission watch on #\\2 cycle=1(?:(?!MISSIONMARK label=fw37-limit-done |FarWatch transition from=Idle |watch end countdown: start ).)*?FarWatch transition from=Idle to=Spawning reason=None ghostRec=\\3 .*?MISSIONMARK label=fw37-limit-done ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -197,10 +202,10 @@ forbidden = [
   "Watched line-end ghost stays at its end spot",
   "unit watch: the line-end coast of #[0-9]+ could not be drawn",
   "MISSIONMARK label=fw37-coast-start (?:(?!MISSIONMARK label=fw37-coast-done )[\\s\\S])*?Overlap: hold of #",
-  # Act 2: the camera moved to another copy, or left before the limit.
-  "MISSIONMARK label=fw37-limit-start (?:(?!MISSIONMARK label=fw37-limit-done )[\\s\\S])*?Overlap: hold ended, ",
-  "MISSIONMARK label=fw37-limit-start (?:(?!Overlap: hold of #[0-9]+ ended after |MISSIONMARK label=fw37-limit-done )[\\s\\S])*?Exiting watch mode for recording",
-  "FarWatch transition from=Idle to=",
+  # Act 2: the camera left the mission although a copy was drawn.
+  "Overlap: hold of #[0-9]+ (goes on, no|ended after [0-9]+ s with no) copy of the mission to follow",
+  # The far watch is for copy 1 alone.
+  "\\A(?:(?!MISSIONMARK label=fw37-limit-start )[\\s\\S])*?FarWatch transition from=Idle to=",
 ]
 
 [runtime]
