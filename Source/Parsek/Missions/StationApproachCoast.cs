@@ -62,6 +62,8 @@ namespace Parsek
         private readonly double mostMetersPerSecond;
         private readonly StationMeetingPoint meeting;
         private readonly TwoBodyOrbit station;
+        // The same as it was read.
+        private OrbitSegment stationElements;
         private readonly TwoBodyOrbit stationThen;
         // The station's recorded place less stationThen's, where the recording gave it no speed of its own.
         private readonly Vector3d thenOffset;
@@ -133,7 +135,7 @@ namespace Parsek
                 return Refuse("neither a coast nor a path of its own before the approach", out reason);
             return new StationApproachCoast(
                 plan, body, live.BodyRadius + (live.BodyHasAtmosphere ? live.BodyAtmosphereDepth : 0.0),
-                meeting, station, then, thenOffset, coasts, carrier.OrbitSegments, ownPathUT, limits.Aiming);
+                meeting, station, then, thenOffset, coasts, carrier.OrbitSegments, ownPathUT, limits.Aiming) { stationElements = live.Elements };
         }
 
         /// <summary>The coasts of <paramref name="carrier"/> from <paramref name="fromUT"/> on up to its meeting with the station
@@ -567,6 +569,9 @@ namespace Parsek
             /// <summary>The date at which the station is where the path of the ship moves with it at recorded time <paramref name="ut"/>, by
             /// any number of its laps.</summary>
             internal double StationUT(double ut) => passUT + (ut - owner.meeting.UT);
+
+            /// <summary>The orbit of the station the ship is aimed at. One that is on its way when the station is pushed keeps to it.</summary>
+            internal OrbitSegment StationAimedAt => owner.stationElements;
 
             /// <summary>The recorded dates between which the ship slides over to the station (<see cref="SlidOver"/>); not a number
             /// when a coast brings it there.</summary>

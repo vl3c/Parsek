@@ -167,6 +167,9 @@ namespace Parsek
             {
                 from = new FromStation { Beside = ship.Besides[beside.From - 1] };
                 isKnown = TryFindStation(from.Beside, launch.Orbits[from.Beside.Orbit], part.Tilts, part.FromUT, part.UntilUT, bodies, flights, out from.Where) && from.Where.BodyName == station.BodyName;
+                // It comes from its own path, aimed at where the station was before a push.
+                if (from.Beside.Then.HasValue)
+                    from.Where.Aimed = station.Aimed;
             }
             if (isKnown && isDocked && StaySamples(part, station) > staySamplesLeft - 3 && TryAddStay(part, beside, station))
                 return;

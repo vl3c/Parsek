@@ -113,6 +113,9 @@ namespace Parsek
                 fromItsOwnPath.Add(to);
             else if (to.From == null)
                 to.From = leaves;
+            // On its own path to where the station was before a push (AimedAt).
+            if (leaves == null && to.From != null && sides.TryGetValue((index, "aimed-at"), out ReadSide aimed) && to.From == aimed.AtStation)
+                return true;
             return to.From == leaves && (leaves == null || (plan.Coast == null && !fromItsOwnPath.Contains(to)));
         }
 
