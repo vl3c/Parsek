@@ -2038,7 +2038,7 @@ namespace Parsek
                     GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence(rec);
                 var spawnResult = GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(
                     rec, isActiveChainMember: false, treeContext: null,
-                    liveSameLaunchVesselPresent);
+                    liveSameLaunchVesselPresent, nowUT: currentUT);
                 passTimer.MarkEndSpawn();
 
                 var chainSuppressed = host.activeGhostChains != null
@@ -3574,6 +3574,7 @@ namespace Parsek
         /// </summary>
         internal void RestoreRewindVesselHolds(double currentUT)
         {
+            ParsekScenario.ExtendDamageHoldsToTheLastHit();
             IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
             if (holds == null || holds.Count == 0)
                 return;

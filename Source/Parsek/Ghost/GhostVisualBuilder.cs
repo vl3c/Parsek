@@ -494,7 +494,7 @@ namespace Parsek
         /// the first <c>ModuleAnimateGeneric</c> on the part. One resolver for the baseline
         /// pairing and the ghost's pose sampling.
         /// </summary>
-        private static ModuleAnimateGeneric ResolvePrefabCargoAnimateGeneric(
+        internal static ModuleAnimateGeneric ResolvePrefabCargoAnimateGeneric(
             Part prefab, RecordedCargoBay cargoBay)
         {
             if (prefab == null || cargoBay == null)

@@ -674,9 +674,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Moves <see cref="GameAction.LostRecordingId"/> of every loss at or after
+        /// Moves <see cref="GameAction.LostRecordingId"/> of every loss and damage at or after
         /// <paramref name="fromUT"/> with the lost ship's recording, on the same merges and splits
-        /// as the owner tag: the piece that holds the ending is the one whose ship was lost.
+        /// as the owner tag: the piece that holds the ending is the one whose ship was hit.
         /// <paramref name="onMoved"/> sees each row (the Re-Fly split's rollback list). Returns
         /// the number moved; the caller bumps the state version.
         /// </summary>
@@ -687,7 +687,8 @@ namespace Parsek
             for (int i = 0; i < actions.Count; i++)
             {
                 var action = actions[i];
-                if (!RecoveredRecordingEvidence.IsVesselDestroyedRow(action, oldRecordingId)
+                if (!(RecoveredRecordingEvidence.IsVesselDestroyedRow(action, oldRecordingId)
+                        || RecoveredRecordingEvidence.IsVesselDamagedRow(action, oldRecordingId))
                     || !(action.UT >= fromUT))
                     continue;
                 action.LostRecordingId = newRecordingId;

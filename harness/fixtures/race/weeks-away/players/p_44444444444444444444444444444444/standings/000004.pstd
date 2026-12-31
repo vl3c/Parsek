@@ -5,7 +5,7 @@ STANDING
 	playerId = p_44444444444444444444444444444444
 	exportedRealTime = 2026-12-13T18:03:00Z
 	prevSeq = 3
-	prevHash = e06bce4cff75c2b0ddc168d1ea601746fb5eca23113a9bd77ff328f60e744471
+	prevHash = de5175d12362a10e6e6c5acfabb220acf18fd679feace7b16b9dfa4e5fc50867
 	frontierUT = 295800
 	LOOK
 	{
@@ -22,7 +22,7 @@ STANDING
 			startUT = 30600
 			endUT = 31000
 			prec = fcdd233cb666fb49
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -33,7 +33,7 @@ STANDING
 			startUT = 117000
 			endUT = 123000
 			prec = 54508140db297f52
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -44,7 +44,7 @@ STANDING
 			startUT = 203400
 			endUT = 203800
 			prec = 25b3227f7271564e
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -55,7 +55,7 @@ STANDING
 			startUT = 289800
 			endUT = 295800
 			prec = a1a1b72e3307a366
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -65,26 +65,26 @@ STANDING
 		TREE
 		{
 			id = tree-dan-0
-			hash = bac888d52df81b5a
-			proof = 8f0f00b502694aa4deba5a3530af94705985660c68a270556d5eb7b3ededd06f
+			hash = 6657d62189b81031
+			proof = 4b0a8bdfa5b7cace6104ac343f3f93790d870693535956ce430022e8f49306af
 		}
 		TREE
 		{
 			id = tree-dan-1
-			hash = 15223469ec548305
-			proof = 8aad048758b7790afa330aff6df8e6f4103c162393816ff4f146473313a65833
+			hash = b0e3330e375d5fa8
+			proof = 029a689be83138fb93c9cea56e1e6e3b6784871fca1e36aebbeabb2b6862874a
 		}
 		TREE
 		{
 			id = tree-dan-2
-			hash = 2b2d93edc76787c2
-			proof = 50536869c34f5d15dd538078182494a9fe84cfb201de5d0508ec2b3117d7e2be
+			hash = 049154d68d156e2b
+			proof = dea113b9fa8c8ae055595c78981a0b8c03b3780664a3ece4cd24130250520db2
 		}
 		TREE
 		{
 			id = tree-dan-3
-			hash = a5aeda16abfb09f9
-			proof = 8c2b8ae0265aeea9bc2717b39fd172a856bce2099cd0bc7fbfae076210b20715
+			hash = 4cf5bd76449b9a75
+			proof = 31ba66454e673c02d39f97bd3d4ccc4676ba79b24c5d87ea3c348c41fc6beae8
 		}
 	}
 	MILESTONES
@@ -165,4 +165,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 2537 d9b9e01c4839b239dbb3412f7516c3e46440dcda2271a4e9830d916f94360cc2
+// parsek-proof 2537 9bae58d916ac12f9905bd8681de9536bc0dcc737f71a17fc0fe57bc583ad47a0

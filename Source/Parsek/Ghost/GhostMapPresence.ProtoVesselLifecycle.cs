@@ -2180,6 +2180,7 @@ namespace Parsek
                 string vesselName = load.VesselName;
                 string driverState = load.DriverState;
                 bool rendererForceEnabled = load.RendererForceEnabled;
+                nextLaunchTimeRefresh = 0f; // its launch time is the build's until RefreshGhostLaunchTimes
 
                 string mapVisibilityState = BuildGhostProtoVesselVisibilityState(
                     v.mapObject != null,

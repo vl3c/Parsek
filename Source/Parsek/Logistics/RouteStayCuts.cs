@@ -211,6 +211,7 @@ namespace Parsek.Logistics
                 stops.Stood(stop, stay.UndockUT - stay.DockUT - cut.LengthSeconds);
                 // The stay before the next station, and every one after it in orbit.
                 if (plan.NextStation != null && (string.Equals(kept, RouteDockedStays.ReasonOtherStationSearch, StringComparison.Ordinal)
+                        || (plan.NextStation.LandsAfter && string.Equals(kept, RouteDockedStays.ReasonLandingAfterOrbit, StringComparison.Ordinal))
                         || string.Equals(kept, KeptOtherStation, StringComparison.Ordinal)))
                     kept = KeptPerLaunch;
                 if (kept == null)

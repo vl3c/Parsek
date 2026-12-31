@@ -65,6 +65,15 @@ namespace Parsek
         /// <summary><see cref="ChangeClaim.Kind"/> of a loss claim (<see cref="CollectLossClaims"/>).</summary>
         internal const string ClaimKindLoss = "loss";
 
+        /// <summary>
+        /// <see cref="ChangeClaim.Kind"/> of a damage claim (<see cref="CollectDamageClaims"/>). The
+        /// hold it makes carries <see cref="EvidenceRescue"/>, since it ends the same way: the held copy
+        /// is put back at a date with its own identity, here without the lost parts. What tells the two
+        /// apart is the entry's recording: the ship's own here, the rescuer's flight there
+        /// (<see cref="RewindVesselHold.IsDamageHoldOf"/>).
+        /// </summary>
+        internal const string ClaimKindDamage = "damage";
+
         /// <summary>Child node of the session marker holding one <see cref="ReFlyHoldEntry"/>.</summary>
         internal const string EntryNodeName = "INVOKE_HOLD";
 
@@ -87,15 +96,15 @@ namespace Parsek
             /// </summary>
             public List<ConfigNode> MergedSnapshots;
             /// <summary>
-            /// Only on a loss claim: the lost ship's own recording. A save can hold the ship under
-            /// another pid and launch than the one that was lost (the first ship and the copies
-            /// Parsek put back), and it is lost in every one of them.
+            /// Only on a loss or damage claim: the hit ship's own recording. A save can hold the ship under
+            /// another pid and launch than the one that was hit (the first ship and the copies
+            /// Parsek put back), and it is lost or damaged in every one of them.
             /// </summary>
             public Recording LostShip;
 
             /// <summary>
             /// Pure: does this claim name the vessel (<paramref name="pid"/>, <paramref name="guid"/>)?
-            /// Its pid with a known equal launch guid, or for a loss the lost recording's ship.
+            /// Its pid with a known equal launch guid, or for a loss or damage the hit recording's ship.
             /// </summary>
             internal bool Names(uint pid, string guid)
             {
@@ -104,10 +113,10 @@ namespace Parsek
                 if (LostShip == null || !VesselLaunchIdentity.LiveVesselIsShipOfRecording(LostShip, pid, guid))
                     return false;
                 ParsekLog.VerboseRateLimited(RewindVesselHold.Tag,
-                    "loss-claim-other-copy-" + pid.ToString(CultureInfo.InvariantCulture),
+                    Kind + "-claim-other-copy-" + pid.ToString(CultureInfo.InvariantCulture),
                     string.Format(CultureInfo.InvariantCulture,
-                        "Destroyed ship found by its recording: rec={0} lostPid={1} heldPid={2} lossUT={3:F1}",
-                        LostShip.RecordingId, Pid, pid, UT));
+                        "{4} ship found by its recording: rec={0} lostPid={1} heldPid={2} lossUT={3:F1}",
+                        LostShip.RecordingId, Pid, pid, UT, Kind == ClaimKindDamage ? "Damaged" : "Destroyed"));
                 return true;
             }
         }
@@ -156,7 +165,9 @@ namespace Parsek
         /// after the rewind UT names (pid equal, launch guids known and equal) is held with
         /// <see cref="EvidenceChanges"/> until the claim's UT, unless an earlier use decides it.
         /// A rescue claim never takes over a survivor a committed recording flies after the
-        /// rewind: that recording's ghost and tip spawn carry the vessel.
+        /// rewind: that recording's ghost and tip spawn carry the vessel. A damage claim counts only
+        /// for a survivor with no other use than a rescue: a later flight, recovery, loss or dock
+        /// decides the ship, also when the hit comes first. It holds the ship until its last hit.
         /// </summary>
         internal static List<ReFlyHoldEntry> Classify(
             IReadOnlyList<(uint pid, string guid)> survivors,
@@ -270,6 +281,7 @@ namespace Parsek
                     }
                 }
 
+                ChangeClaim lastDamage = null;
                 for (int c = 0; hasClaims && c < changeClaims.Count; c++)
                 {
                     ChangeClaim claim = changeClaims[c];
@@ -286,6 +298,17 @@ namespace Parsek
                     // tip spawn carry the pod, so the rescue release would spawn a second one.
                     if (claim.Kind == ClaimKindRescue && entry != null && entry.FlyingRecordingIds.Count > 0)
                         continue;
+                    if (claim.Kind == ClaimKindDamage)
+                    {
+                        // Judged after every other use of the ship is known. A hit has a row for each
+                        // tree that flew the ship: the flight that ends last brings the ship back at
+                        // its end, so the hold must name that one or both would.
+                        if (lastDamage == null || claim.UT > lastDamage.UT
+                            || (claim.UT == lastDamage.UT
+                                && claim.LostShip?.EndUT > lastDamage.LostShip?.EndUT))
+                            lastDamage = claim;
+                        continue;
+                    }
                     if (entry == null)
                         entry = new ReFlyHoldEntry { Pid = pid, LaunchGuid = guid, FirstClaimUT = double.PositiveInfinity };
                     if (claim.UT < entry.FirstClaimUT)
@@ -297,12 +320,43 @@ namespace Parsek
                     }
                 }
 
+                if (lastDamage != null)
+                    entry = ApplyDamageClaim(entry, lastDamage, pid, guid);
+
                 if (entry != null)
                     result.Add(entry);
                 else if (matched)
                     matchedWithoutFuture++;
             }
             return result;
+        }
+
+        /// <summary>
+        /// Pure: the hold of a survivor whose last hit is <paramref name="damage"/>, given the entry
+        /// its other uses made (null: none). Any use but a rescue keeps the ship to itself. With a
+        /// rescue the ship comes back once, after both.
+        /// </summary>
+        private static ReFlyHoldEntry ApplyDamageClaim(
+            ReFlyHoldEntry entry, ChangeClaim damage, uint pid, string guid)
+        {
+            if (entry != null
+                && !string.Equals(entry.Evidence, EvidenceRescue, StringComparison.Ordinal))
+            {
+                ParsekLog.VerboseRateLimited(RewindVesselHold.Tag,
+                    "damage-claim-ignored-" + pid.ToString(CultureInfo.InvariantCulture),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Damage claim ignored: pid={0} rec={1} hitUT={2:F1}, the ship's other use decides it: " +
+                        "evidence={3} rec={4} firstClaimUT={5:F1}",
+                        pid, damage.RecordingId, damage.UT, entry.Evidence, entry.RecordingId, entry.FirstClaimUT));
+                return entry;
+            }
+            if (entry == null)
+                entry = new ReFlyHoldEntry { Pid = pid, LaunchGuid = guid, FirstClaimUT = damage.UT };
+            entry.FirstClaimUT = Math.Max(entry.FirstClaimUT, damage.UT);
+            entry.RecordingId = damage.RecordingId;
+            entry.Evidence = EvidenceRescue;
+            entry.LaterDamage = true;
+            return entry;
         }
 
         /// <summary>
@@ -395,12 +449,41 @@ namespace Parsek
             out int skipped,
             Func<string, Recording> recordingOf = null)
         {
+            return CollectHitClaims(ledgerActions, rewindUT, GameActionType.VesselDestroyed, ClaimKindLoss,
+                retired, out skipped, recordingOf);
+        }
+
+        /// <summary>
+        /// Pure: <see cref="CollectLossClaims"/> over the <see cref="GameActionType.VesselDamaged"/>
+        /// rows: the ship is there until the hit and stands on after it without the lost parts
+        /// (flight recorder design 12.9.6). One claim per hit; the classifier reads the last.
+        /// </summary>
+        internal static List<ChangeClaim> CollectDamageClaims(
+            IReadOnlyList<GameAction> ledgerActions,
+            double rewindUT,
+            Func<string, bool> retired,
+            out int skipped,
+            Func<string, Recording> recordingOf = null)
+        {
+            return CollectHitClaims(ledgerActions, rewindUT, GameActionType.VesselDamaged, ClaimKindDamage,
+                retired, out skipped, recordingOf);
+        }
+
+        private static List<ChangeClaim> CollectHitClaims(
+            IReadOnlyList<GameAction> ledgerActions,
+            double rewindUT,
+            GameActionType rowType,
+            string kind,
+            Func<string, bool> retired,
+            out int skipped,
+            Func<string, Recording> recordingOf)
+        {
             skipped = 0;
             var result = new List<ChangeClaim>();
             for (int i = 0; ledgerActions != null && i < ledgerActions.Count; i++)
             {
                 GameAction row = ledgerActions[i];
-                if (row == null || row.Type != GameActionType.VesselDestroyed || !(row.UT > rewindUT)
+                if (row == null || row.Type != rowType || !(row.UT > rewindUT)
                     || string.IsNullOrEmpty(row.LostRecordingId))
                     continue;
                 if (retired != null
@@ -416,7 +499,7 @@ namespace Parsek
                     LaunchGuid = row.LostVesselGuid,
                     UT = row.UT,
                     RecordingId = row.LostRecordingId,
-                    Kind = ClaimKindLoss,
+                    Kind = kind,
                     LostShip = recordingOf?.Invoke(row.LostRecordingId),
                 });
             }
@@ -873,7 +956,10 @@ namespace Parsek
         public uint Pid;
         public string LaunchGuid;
 
-        /// <summary>The committed recording whose future use decided the hold (the earliest claim).</summary>
+        /// <summary>
+        /// The committed recording whose future use decided the hold (the earliest claim); on a hold for
+        /// later damage the ship's own.
+        /// </summary>
         public string RecordingId;
 
         /// <summary>UT of the first committed use after the rewind UT: the hold ghost shows until then.</summary>
@@ -887,6 +973,12 @@ namespace Parsek
         /// claim on the held pid is released, so the vessel comes back at their end.
         /// </summary>
         public List<string> FlyingRecordingIds = new List<string>();
+
+        /// <summary>
+        /// Made by a damage claim. Only for the merge with the chain holds, so not saved: after it the
+        /// hold is told by its recording (<see cref="RewindVesselHold.IsDamageHoldOf"/>).
+        /// </summary>
+        public bool LaterDamage;
 
         internal ChainClaimedVessel ToClaim() =>
             new ChainClaimedVessel { Pid = Pid, LaunchGuid = LaunchGuid, FirstClaimUT = FirstClaimUT };

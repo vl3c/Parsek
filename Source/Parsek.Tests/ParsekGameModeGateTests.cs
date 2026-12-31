@@ -263,6 +263,7 @@ namespace Parsek.Tests
             "Parsek.Patches.ContractDebugCompleteCallerScopePatch.Prefix",
             "Parsek.Patches.ContractDebugCompletePatch.Prefix",
             "Parsek.Patches.CanAffordLaunchTestPatch.Postfix",
+            "Parsek.Patches.MissingPartsTestPatch.Postfix",
             "Parsek.Patches.EditorLaunchMark.Apply",
             "Parsek.Patches.LaunchSiteButtonsMark.Apply",
             "Parsek.Patches.SentinelDetectionScopePatch.Prefix",

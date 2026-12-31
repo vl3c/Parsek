@@ -51,6 +51,9 @@ namespace Parsek.Reaim
             return new MoonCarriedTurn(orbit, moon, planet, turnsAs, crossingUT, reachMeters);
         }
 
+        /// <summary>Where the moon stands at <paramref name="ut"/>, about its planet.</summary>
+        internal void StateAt(double ut, out Vector3d position, out Vector3d velocity) => orbit.GetStateAtUT(ut, out position, out velocity);
+
         /// <summary>The turn of a flight so much later than the recorded one, whole turns aside.</summary>
         internal double Radians(double offsetSeconds)
         {
@@ -73,6 +76,18 @@ namespace Parsek.Reaim
             => (orbit.GetPositionAtUT(crossingUT + offsetSeconds)
                     - TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), Degrees(offsetSeconds)).Rotate(recorded)).magnitude
                 / reachMeters;
+
+        private const int PlacesOnTheLap = 72;
+
+        /// <summary>Whether the moon leaves the turned path by more than the reach of its own gravity somewhere on its lap: one on
+        /// a tilted or much stretched orbit (Minmus, Gilly, Pol, Bop) is then hardly ever in place.</summary>
+        internal bool LosesTheMoon()
+        {
+            for (int i = 1; i < PlacesOnTheLap; i++)
+                if (MissShare(i * orbit.Period / PlacesOnTheLap) > 1.0)
+                    return true;
+            return false;
+        }
     }
 
     /// <summary>

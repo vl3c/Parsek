@@ -76,6 +76,12 @@ namespace Parsek
         private static LaunchSideTurn FirstLegTurnOf(Parsek.Reaim.ClimbToStation climb, double undockShiftSeconds)
         {
             Parsek.Reaim.MoonCarriedTurn with = climb.Carried;
+            if (climb.IsAimed)
+                return climb.WayOf(undockShiftSeconds) is Parsek.Reaim.AimedMoonExit way
+                    ? LaunchSideTurn.OfPiece(way.WholeTurnOn(with.Planet.BodyName).Value, double.NegativeInfinity, climb.HoldUT, with.Planet.BodyName,
+                        (body, ut) => TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body == with.Moon.BodyName ? with.Moon : with.Planet, ut) % 360.0,
+                        with.Moon.BodyName, way.WholeTurnOn(with.Moon.BodyName).Value)
+                    : null;
             return with == null ? null : new LaunchSideTurn(climb.TurnDegrees(undockShiftSeconds), climb.HoldUT, with.Planet.BodyName,
                 with.Planet.RotationPeriod, with.Moon.BodyName, with.Moon.RotationPeriod);
         }

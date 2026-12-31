@@ -8,7 +8,7 @@ id = "BAY-1-runway-cargo-bays"
 # -------------------------------------------------------------------------------------
 # D7 `bays`: CARGO-BAY DOORS ANIMATE ON THE GHOST. Coverage wave 7 (2026-09-26).
 #
-# RE-SHAPED 2026-12-23 (PR 3480), FLIGHT OWED: THE PLANE TAXIES OUT OF THE START CIRCLE
+# RE-SHAPED 2026-12-23 (PR 3480), FLOWN GREEN `2026-12-23_1214`: THE PLANE TAXIES OUT OF THE START CIRCLE
 # BEFORE ITS BAYS MOVE. The 50 m circle at the runway start spot now acts like the launch
 # pad's: a flight whose every point lies in it and that ends parked there has no ghost and
 # is put away at its end. Flight `2026-12-23_0025` went red on that, as designed: `Ghost
@@ -16,6 +16,11 @@ id = "BAY-1-runway-cargo-bays"
 # for #N (Mallard): flight ended within KSC exclusion zone (runway)`. The runway rule itself
 # stays shown by RLH-6 (its Flea never leaves the start spot; that same retirement line is
 # required there) and by `KscPadRetirementTests` (NeverLeftTheRunwayStartSpot).
+#
+# EXTENDED 2026-12-30 (todo DEPLOY-SLIDER-MOVED-IN-FLIGHT), NOT FLOWN YET: THE DEPLOY LIMIT
+# SLIDER OF ONE BAY IS MOVED IN FLIGHT. The lane flies the same taxi. New: step 2 below, the
+# replay wait keyed on the last move, the in-game category DeployLimitGhost at the end, and
+# their patterns.
 #
 # Operator-confirmed 2026-09-26: a runway bay toggle on an
 # unflown plane may claim `bays`, because the bay animation is the subject, not the
@@ -34,16 +39,25 @@ id = "BAY-1-runway-cargo-bays"
 #      open every cargo bay (kRPC `CargoBay.open`: mk3CargoBayM, mk3CargoBayL and
 #      the mk3CargoRamp), hold 20 frames, close them, hold 20 frames. A taxi that does
 #      not start, veers off, is too slow or does not stop is a named MISSION-FLAKE.
-#   2. SEAM: StopRecording, CommitTree, StopRecording (CommitTree re-adopts a recorder
+#   2. SEAM, still recording, the bays shut again: `PartAction button=deploylimit` drags the
+#      slider of the mk3CargoBayM three times, 4 s apart: 44 -> 100 percent (stock puts the doors
+#      at the new stop at once, so the bay reads open), 100 -> 20 (limit to limit: no opened or
+#      closed event), 20 -> 0 (shut). Each is one `DeployLimitSet` event, its value the clip
+#      time stock moved to (1 - percent, revClampPercent): 0.000, 0.800, 1.000. The other two
+#      bays are not touched and must get none.
+#   3. SEAM: StopRecording, CommitTree, StopRecording (CommitTree re-adopts a recorder
 #      on the still-active vessel, H58 flight 1), then InvokeRewindToLaunch: the Mallard
 #      is stripped and the scene lands in the SPACE CENTER 15 s before the recording's
 #      StartUT, keeping the committed tree as a future ghost.
-#   3. A `WarpToUT maxRate=1` lets 1x Space Center time run through StartUT, the taxi,
-#      the open, the close and EndUT. `ParsekKSC` replays the recording as a
+#   4. A `WarpToUT maxRate=1` lets 1x Space Center time run through StartUT, the taxi,
+#      the open, the close, the three slider moves and EndUT. `ParsekKSC` replays the recording as a
 #      KSC ghost on the runway (well inside its 25 km cull range) and runs the SAME
 #      `GhostPlaybackLogic.ApplyPartEvents` the flight scene runs, so the applier's
 #      `apply family=CargoBayOpened / CargoBayClosed surface=deployable` lines are the
-#      replay witness.
+#      replay witness, and `Deploy limit moved:` says how far each move put the doors.
+#   5. In the same Space Center, the category DeployLimitGhost: every loaded part with a Deploy
+#      Limit slider, its ghost moved by the event against a ghost built at that limit, transform by
+#      transform, then shut against a shut one, then restarted against the old one.
 #
 # THE END. The Mallard ends its recording parked about 170 m down the runway, outside the
 # 50 m start circle, so at EndUT it comes back as a real vessel at the Space Center
@@ -54,7 +68,8 @@ id = "BAY-1-runway-cargo-bays"
 # THE TIMES. StartUT is ~29.9 (`2026-09-25_2218`, `2026-09-26_0116`: the fixture's clock
 # plus the rollout). From there, by the mission's own numbers: 4 s standing, a taxi of
 # about 25 s (at most 45), a stop of about 5 s (at most 20), 10 s open, 10 s shut. So EndUT
-# is about 80 and cannot pass ~122; the replay wait goes to UT 130.
+# is about 80 and cannot pass ~122, plus the 12 s of the slider moves; the replay wait goes to
+# 12 s after the last move.
 #
 # WHY THE SPACE CENTER AND NOT A FLIGHT RELOAD (EX-1's road). This fixture's VESSEL
 # index 0 is an asteroid, and a Space Center save reloads into FLIGHT focused on index 0:
@@ -83,7 +98,7 @@ id = "BAY-1-runway-cargo-bays"
 # NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
 # calibration discipline; reading `2026-09-25_2218` PASS, armed `2026-09-25_2230` PASS (deployPercent=100 fixture); stock-limit re-read owed
 tier = "nightly"
-description = "D7 bays: roll the stock Mallard out onto the Runway, stage it in place (Parsek's first-staging auto-record trigger), taxi it 150 m out of the runway start circle, stop, cycle its three Mk3 cargo bays open and shut, commit, Rewind-to-Launch, and let the Space Center replay the recording as a KSC ghost; the applier's CargoBayOpened / CargoBayClosed surface=deployable lines are the witness that the ghost's bay doors animated, and the Mallard comes back as a vessel at the end."
+description = "D7 bays: roll the stock Mallard out onto the Runway, stage it in place (Parsek's first-staging auto-record trigger), taxi it 150 m out of the runway start circle, stop, cycle its three Mk3 cargo bays open and shut, commit, Rewind-to-Launch, and let the Space Center replay the recording as a KSC ghost; the applier's CargoBayOpened / CargoBayClosed surface=deployable lines are the witness that the ghost's bay doors animated, and the Mallard comes back as a vessel at the end. Before the recording stops, the Deploy Limit slider of one bay is moved three times (open from shut, limit to limit, shut), and the replay follows it."
 instanceProfile = "stock-minimal"
 tags = ["BAY1", "part-events", "cargo-bay", "ghost-render", "applier", "rewind-to-launch", "ksc-ghost", "D7"]
 
@@ -105,15 +120,22 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },       expect = "OK" },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" },   expect = "OK" },
   { phase = "mission",                                                            expect = "MISSION-OK", budget = 600 },
+  { cmd = "PartAction",   args = { button = "deploylimit", part = "mk3CargoBayM" }, label = "limit1", expect = "OK" },
+  { cmd = "WarpToUT",     args = { ut = "${limit1.ut+4}", maxRate = "1" },        expect = "OK", budget = 60 },
+  { cmd = "PartAction",   args = { button = "deploylimit", part = "mk3CargoBayM" }, label = "limit2", expect = "OK" },
+  { cmd = "WarpToUT",     args = { ut = "${limit2.ut+4}", maxRate = "1" },        expect = "OK", budget = 60 },
+  { cmd = "PartAction",   args = { button = "deploylimit", part = "mk3CargoBayM" }, label = "limit3", expect = "OK" },
+  { cmd = "WarpToUT",     args = { ut = "${limit3.ut+4}", maxRate = "1" },        expect = "OK", budget = 60 },
   { cmd = "StopRecording",                                                        expect = "OK" },
   { cmd = "CommitTree",                                                           expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                        expect = "OK" },
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                     expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "bay1-rewound" },                      expect = "OK" },
   # 1x Space Center time from the rewind (UT ~15) past StartUT (~29.9), the taxi, the
-  # open, the close and EndUT (about 80, at most ~122; see THE TIMES in the header).
-  { cmd = "WarpToUT", args = { ut = "130", maxRate = "1" }, expect = "OK", budget = 240 },
+  # open, the close, the slider moves and EndUT (see THE TIMES in the header).
+  { cmd = "WarpToUT", args = { ut = "${limit3.ut+12}", maxRate = "1" }, expect = "OK", budget = 260 },
   { cmd = "MissionMark",  args = { label = "bay1-dwell-done" },                   expect = "OK" },
+  { cmd = "RunTests",     args = { category = "DeployLimitGhost" },               expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit",                                                         expect = "OK" },
 ]
 
@@ -167,16 +189,27 @@ required  = ["Auto-record started \\(first staging on pad",
              "\\[KSCGhost\\] Ghost #[0-9]+ \"Mallard\" entered range",
              "\\[GhostPartEvents\\] apply family=CargoBayOpened surface=deployable rec=[0-9]+ pid=[0-9]+ applied=[1-9]",
              "\\[GhostPartEvents\\] apply family=CargoBayClosed surface=deployable rec=[0-9]+ pid=[0-9]+ applied=[1-9]",
+             # The slider moves of the one bay, in order, with the opened / closed each caused.
+             "(?s)Part event: DeployLimitSet 'mk3CargoBayM' pid=[0-9]+ midx=255 ut=[0-9.]+ stop=0\\.000 percent=100\\.0 with=CargoBayOpened.*?Part event: DeployLimitSet 'mk3CargoBayM' pid=[0-9]+ midx=255 ut=[0-9.]+ stop=0\\.800 percent=20\\.0 with=none.*?Part event: DeployLimitSet 'mk3CargoBayM' pid=[0-9]+ midx=255 ut=[0-9.]+ stop=1\\.000 percent=0\\.0 with=CargoBayClosed.*?MISSIONMARK label=bay1-rewound ",
+             # The replay puts the doors at each of them.
+             "(?s)MISSIONMARK label=bay1-rewound .*?Deploy limit moved: pid=[0-9]+ midx=255 ut=[0-9.]+ stop=0\\.000 travel=1\\.000 open=True .*?Deploy limit moved: pid=[0-9]+ midx=255 ut=[0-9.]+ stop=0\\.800 travel=0\\.200 open=True .*?Deploy limit moved: pid=[0-9]+ midx=255 ut=[0-9.]+ stop=1\\.000 travel=0\\.000 open=False .*?MISSIONMARK label=bay1-dwell-done ",
+             "\\[GhostPartEvents\\] apply family=DeployLimitSet surface=deployable rec=[0-9]+ pid=[0-9]+ applied=[1-9][0-9]* skipped=0",
+             # Ghosts moved by the event against ghosts built at the limit.
+             "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] Deploy limit cell: parts=[1-9][0-9]* bays=[1-9][0-9]* moved=[1-9][0-9]* of [0-9]+ problems=0",
+             "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=DeployLimitGhost scene=SPACECENTER",
              # Outside the start circle at its end, so the plane itself comes back.
              "\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Mallard\" pid=[0-9]+ sit=LANDED "]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]",
+             # A limit no slider changed writes nothing.
+             "Part event: DeployLimitSet '(?!mk3CargoBayM')",
+             "apply family=DeployLimitSet surface=[a-z-]+ rec=[0-9]+ pid=[0-9]+ applied=[0-9]+ skipped=[1-9]",
              "apply family=CargoBay(?:Opened|Closed) surface=[a-z-]+ rec=[0-9]+ pid=[0-9]+ applied=[0-9]+ skipped=[1-9]",
              "apply family=CargoBay(?:Opened|Closed) surface=jettison-panel",
              "\\[LaunchSiteGhost\\] Ghost hidden: vessel 'Mallard'",
              "Spawn RETIRED for #[0-9]+ \\(Mallard\\)"]
 
 [runtime]
-budgetSeconds = 1500
+budgetSeconds = 2100
 
 [retry]
 policy = "once"

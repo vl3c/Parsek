@@ -32,8 +32,8 @@ namespace Parsek.Tests.SaveRoundTrip
         private static readonly string[] Header =
         {
             "ActionId", "UT", "Type", "RecordingId", "Sequence", "CaptureSequence", "CapturedUT",
-            "ConversionCause", "AwardCorrection", "IncomeReason", "InsideReputationSeed", "ParsekAuthored", "TakeoverId",
-            "FlightGone",
+            "ConversionCause", "AwardCorrection", "IncomeReason", "PayerPartId", "EarnedUT", "InsideReputationSeed",
+            "ParsekAuthored", "TakeoverId", "FlightGone",
         };
 
         /// <summary>Recalculation-walk outputs and in-memory dedup flags; never written by design.</summary>
@@ -105,6 +105,11 @@ namespace Parsek.Tests.SaveRoundTrip
             {
                 "RecoveredVesselName", "RecoveredVesselPid", "LostRecordingId", "LostVesselGuid",
                 "CrewRespawns", "CrewRespawnSeconds", "LostCrew",
+            },
+            [GameActionType.VesselDamaged] = new[]
+            {
+                "RecoveredVesselName", "RecoveredVesselPid", "LostRecordingId", "LostVesselGuid",
+                "CrewRespawns", "CrewRespawnSeconds", "LostCrew", "LostPartUids",
             },
             [GameActionType.MilestoneKindAchieved] = new[] { "MilestoneId", "MilestoneKind" },
             [GameActionType.MilestoneRecordReached] = new[] { "MilestoneId", "MilestoneRecordReach" },

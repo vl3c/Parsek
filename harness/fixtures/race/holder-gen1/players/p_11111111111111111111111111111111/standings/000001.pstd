@@ -20,7 +20,7 @@ STANDING
 			startUT = 3000
 			endUT = 9000
 			prec = ab748ed50d1237cb
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -30,8 +30,8 @@ STANDING
 		TREE
 		{
 			id = tree-ada-orbit
-			hash = 31e0d25e1b95fff3
-			proof = 2a2343c652f810e59fd0b2ad51bc0e01383a95c41a92e35417465f765e7f353c
+			hash = afa3828f0a190afd
+			proof = 9d3f28e3e92d46633e9109f2f9b5ba3a5a43f03c601fa091c19bd7d19d04bdd7
 		}
 	}
 	MILESTONES
@@ -68,4 +68,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 925 0484793ce82383f923ce86b626f570f51d6d2b48a7769bfa94ce53abe5108007
+// parsek-proof 925 bf408e86bd34f7650884381f4e6fa7e7f42ba3032e1fc1c45f48422d9b76314d

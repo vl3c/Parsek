@@ -25,6 +25,8 @@ C:DamagedShips.Replace
 S:"inert-game-mode"
 A:inertGameModePassthroughNode
 A:timelineAtLoad
+C:KrashPractice.RestoreEditorClock
+C:ReadLoadedFlightStateUTRaw
 A:restoredWorldLoad
 A:newSaveSession
 C:IsSaveFolderChange

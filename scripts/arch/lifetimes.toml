@@ -94,6 +94,13 @@ reason = "the ids of the rows of further ships"
 recordedInPlay = "scene: the recorded ids of PlaybackRows.ships, set with it by PlaybackRows.Set"
 
 [[type]]
+name = "Parsek.Logistics.RouteCargoMoves"
+reason = "what a supply route moved into or out of a vessel, told at the write"
+[type.fields]
+ResourceMoved = "process: notification event; the flight scene's controller subscribes and unsubscribes"
+StoredPartsMoved = "process: notification event; the flight scene's controller subscribes and unsubscribes"
+
+[[type]]
 name = "Parsek.StationsLeft"
 default = "save"
 reason = "the orbits of the stations looped ships are on their way from, for a loop that is built anew meanwhile; StationsLeft.Forget in ResetSaveScopedSessionState"
@@ -547,6 +554,11 @@ default = "save"
 reason = "Replace installs the save's alarm ships on every load kind (LoadAlarmShips) and resets the tick state with them"
 
 [[type]]
+name = "Parsek.KerbalAlarmClockAlarms"
+default = "process"
+reason = "the time of the last once-a-second look, by the PC clock: a load leaves it at most one second late"
+
+[[type]]
 name = "Parsek.DamagedShips"
 default = "save"
 reason = "Replace installs the save's damaged ships on every load kind (LoadDamagedShips)"
@@ -891,6 +903,15 @@ FrameForTesting = "test-hook: the current frame"
 reloadSwitchFrame = "scoped: counts only in the frame it was set"
 
 [[type]]
+name = "Parsek.Display.MapPictureHold"
+reason = "whether another mod flies the map camera with the orbit lines off, read from that mod once per frame"
+[type.fields]
+source = "process: the mod's state, set once when its patch is applied; null without such a mod"
+FrameForTesting = "test-hook: the current frame"
+current = "scoped: the answer of the frame in readFrame"
+readFrame = "scoped: a frame compare"
+
+[[type]]
 name = "Parsek.GhostSmokeScreenThinning"
 default = "process"
 reason = "the particle count of the replays' SmokeScreen plumes, keyed by Unity's frame number: a count from any but the frame before is ignored"
@@ -1056,6 +1077,7 @@ instance = "scene: the flight scene's driver object; the first jet offered with 
 name = "Parsek.GhostMapPresence"
 reason = "ghost map presence"
 [type.fields]
+nextLaunchTimeRefresh = "process: the real time at which the launch times of the map ghosts are looked at next; 0 at every build of one, and a value from before the clock is ignored"
 CurrentUTNow = "test-hook: clock provider; only the type initialiser and ResetForTesting write it in production"
 "<AutomaticMapFocusMoves>k__BackingField" = "process: a running count of Parsek's own map focus moves, only ever compared with the value a watch read a frame earlier; carries no save data"
 gapGlideBodyFixedFallbackCount = "process: diagnostic counter, carries no save data"
@@ -1188,6 +1210,12 @@ currentGhostMenuWatchButton = "scene: the standing icon menu's Watch entry; read
 name = "Parsek.Patches.AlarmAppSwitchToMarkPatch"
 default = "process"
 reason = "the Alarm Clock app's Switch To mark: a decision cache keyed on the selected alarm's vessel pid and RecordingStore.StateVersion, re-decided at least once a second (AlarmAppSwitchTo.NeedsReevaluation), so a load or a commit never reads a stale entry for longer than that second"
+
+[[type]]
+name = "Parsek.Patches.MissingPartsPurchase"
+reason = "the purchase button on stock's missing-parts launch window"
+[type.fields]
+memos = "scene: what the standing window offers, weakly keyed on stock's own check object; every launch click makes a new one and the entry goes with it"
 
 [[type]]
 name = "Parsek.Patches.VesselRenameDialogGhostSeedPatch"
@@ -1562,6 +1590,11 @@ reason = "Moves: which of the crew mod's methods move a kerbal, filled once when
 name = "Parsek.ModMoneyScope"
 default = "scoped"
 reason = "opened around one method of a supported mod that pays or charges, closed by the patch's Finalizer"
+
+[[type]]
+name = "Parsek.Patches.UsiColonies"
+default = "scoped"
+reason = "what the WOLF method now running is paid for, noted by its Harmony prefix and put back by the Finalizer"
 
 [[type]]
 name = "Parsek.Patches.KerbalKonstructsCompat"
@@ -1991,6 +2024,12 @@ name = "Parsek.Patches.FlightStateGhostBudgetPatch"
 reason = "stock's vessel budget for the one save state being built"
 [type.fields]
 keptDebris = "scoped: set around the one save BuildKeeping runs (try/finally); null between calls"
+
+[[type]]
+name = "Parsek.Reaim.AimedLeg"
+reason = "when a flight between a station of a tilted moon and one of its planet can be aimed at both: the last such launch before a moment, and the longest and mean time between two"
+[type.fields]
+known = "process: at most 16, found again only by equal terms (the two stations' orbits and meetings, the moon's orbit, the recorded coasts), so a load can never read another save's"
 
 [[type]]
 name = "Parsek.Reaim.MoonCarriedLeg"

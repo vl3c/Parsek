@@ -1011,6 +1011,11 @@ namespace Parsek
             policy?.ShipLosses.NotePieceSplit(originalVessel, newVessel);
             PostSwitchAutoRecorder.OnDecoupleNewVesselForPostSwitchWatch(originalVessel, newVessel);
         }
+        // Always subscribed too: what a recorded ship nobody records loses to this flight.
+        private void OnPartWillDieForShipDamage(Part part) =>
+            policy?.ShipLosses.NotePartDying(part, sceneChangeInProgress);
+        private void OnPartJointBreakForShipDamage(PartJoint joint, float breakForce) =>
+            policy?.ShipLosses.NoteJointBroke(joint, breakForce, sceneChangeInProgress);
         private void OnDecoupleNewVesselDuringSplitCheck(Vessel originalVessel, Vessel newVessel) =>
             SplitBrancher.OnDecoupleNewVesselDuringSplitCheck(originalVessel, newVessel);
 
@@ -1043,6 +1048,12 @@ namespace Parsek
         // the entry points other types call (by name too: the in-game tests reflect on the private
         // scene-exit discard and finalize); the bodies live on MergeFlow.
         private void OnTreeCommittedFromMergeDialog(RecordingTree tree) => MergeFlow.OnTreeCommittedFromMergeDialog(tree);
+
+        private void OnRouteMovedResource(uint vesselPid, string resourceName, double amount) =>
+            ParsekFlightPostSwitchAutoRecord.TakeRouteResource(postSwitchAutoRecord, vesselPid, resourceName, amount);
+
+        private void OnRouteMovedStoredParts(uint vesselPid, string partName, int units, int slots) =>
+            ParsekFlightPostSwitchAutoRecord.TakeRouteStoredParts(postSwitchAutoRecord, vesselPid, partName, units, slots);
         public void CommitTreeFlight() => MergeFlow.CommitTreeFlight();
         // The pre-switch dialog's Merge: the player switches away from the active vessel, and
         // leaves the flight scene when the target is unloaded (the far Switch-To reloads FLIGHT).
@@ -1077,6 +1088,8 @@ namespace Parsek
         internal void FastForwardToRecording(Recording rec) => SpawnHost.FastForwardToRecording(rec);
         internal void FastForwardToEventUT(double eventUT, string label) => SpawnHost.FastForwardToEventUT(eventUT, label);
         internal void WarpToNextCraftSpawn() => SpawnHost.WarpToNextCraftSpawn();
+        internal void ReadSpawnWarpLosses(JumpLossHover hover, NearbySpawnCandidate cand, double currentUT) =>
+            ParsekFlightSpawnHost.ReadSpawnWarpLosses(hover, cand, currentUT);
         internal bool TimeJumpTo(double targetUT) => SpawnHost.TimeJumpTo(targetUT);
 
         // Entry points other types call on the flight instance; the bodies live on PlaybackHost.
@@ -1255,6 +1268,8 @@ namespace Parsek
             GameEvents.onPartUndock.Add(OnPartUndock);
             GameEvents.onVesselsUndocking.Add(OnVesselsUndocking);
             GameEvents.onPartDeCoupleNewVesselComplete.Add(OnDecoupleNewVesselForPostSwitchWatch);
+            GameEvents.onPartWillDie.Add(OnPartWillDieForShipDamage);
+            GameEvents.onPartJointBreak.Add(OnPartJointBreakForShipDamage);
             GameEvents.onGroundSciencePartDeployed.Add(OnGroundSciencePartDeployed);
             GameEvents.onGroundSciencePartRemoved.Add(OnGroundSciencePartRemoved);
             GameEvents.onNewVesselCreated.Add(OnNewVesselCreatedForGroundPart);
@@ -1269,6 +1284,8 @@ namespace Parsek
             GameEvents.onVesselCreate.Add(OnVesselCreateForGunShot);
             GameEvents.onTimeWarpRateChanged.Add(OnTimeWarpRateChanged);
             MergeDialog.OnTreeCommitted += OnTreeCommittedFromMergeDialog;
+            Logistics.RouteCargoMoves.ResourceMoved += OnRouteMovedResource;
+            Logistics.RouteCargoMoves.StoredPartsMoved += OnRouteMovedStoredParts;
             GameEvents.afterFlagPlanted.Add(OnAfterFlagPlanted);
             GameEvents.onGamePause.Add(OnGamePause);
             GameEvents.OnDifficultySettingsShown.Add(OnDifficultySettingsShown);
@@ -1433,6 +1450,7 @@ namespace Parsek
             VesselNameStore.SelfHealTick(inFlight: true, realtime: Time.realtimeSinceStartup);
             // Alarms kept across a rewind follow their ships (flight recorder design 14.1).
             AlarmShipLinks.Tick(Time.realtimeSinceStartup, GhostMapPresence.IsGhostOrDroneVessel);
+            KerbalAlarmClockAlarms.Tick(Time.realtimeSinceStartup, GhostMapPresence.IsGhostOrDroneVessel);
             // The post-load live write pass (design 7.6 step 2), once the flight is ready and
             // no Re-Fly strip is still pending (RewindInvoker runs it itself after its strip).
             VesselNameLiveSync.FlightHostTick(Time.realtimeSinceStartup);
@@ -1860,6 +1878,8 @@ namespace Parsek
             GameEvents.onPartUndock.Remove(OnPartUndock);
             GameEvents.onVesselsUndocking.Remove(OnVesselsUndocking);
             GameEvents.onPartDeCoupleNewVesselComplete.Remove(OnDecoupleNewVesselForPostSwitchWatch);
+            GameEvents.onPartWillDie.Remove(OnPartWillDieForShipDamage);
+            GameEvents.onPartJointBreak.Remove(OnPartJointBreakForShipDamage);
             GameEvents.onGroundSciencePartDeployed.Remove(OnGroundSciencePartDeployed);
             GameEvents.onGroundSciencePartRemoved.Remove(OnGroundSciencePartRemoved);
             GameEvents.onNewVesselCreated.Remove(OnNewVesselCreatedForGroundPart);
@@ -1874,6 +1894,8 @@ namespace Parsek
             GameEvents.onVesselCreate.Remove(OnVesselCreateForGunShot);
             GameEvents.onTimeWarpRateChanged.Remove(OnTimeWarpRateChanged);
             MergeDialog.OnTreeCommitted -= OnTreeCommittedFromMergeDialog;
+            Logistics.RouteCargoMoves.ResourceMoved -= OnRouteMovedResource;
+            Logistics.RouteCargoMoves.StoredPartsMoved -= OnRouteMovedStoredParts;
             GameEvents.afterFlagPlanted.Remove(OnAfterFlagPlanted);
             GameEvents.onGamePause.Remove(OnGamePause);
             GameEvents.OnDifficultySettingsShown.Remove(OnDifficultySettingsShown);
@@ -1884,6 +1906,8 @@ namespace Parsek
         void OnSceneChangeRequested(GameScenes scene)
         {
             sceneChangeInProgress = true;
+            // While the flight still records and its ships still stand.
+            ParsekScenario.FlushRecordedShipDamage("scene change");
             mapMarkers?.DismissGhostMarkerMenu("scene-change");
 
             // Phase 7 (design doc §13.2, §18 Phase 7): clear the per-scene
@@ -4144,6 +4168,8 @@ namespace Parsek
             public double ComparisonsReadyUt;
             public double NextManifestEvaluationUt;
             public Vector3d BaselineWorldPosition;
+            // Physics frames until KSP has a supply route's cargo in the vessel's centre of mass.
+            public int RouteCargoMassFrames;
             public Quaternion BaselineWorldRotation;
             public TrajectoryPoint? BaselineSeedPoint;
             public PostSwitchOrbitSnapshot BaselineOrbit;

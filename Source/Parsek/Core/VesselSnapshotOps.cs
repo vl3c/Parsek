@@ -32,6 +32,18 @@ namespace Parsek
     internal static class VesselSnapshotOps
     {
         /// <summary>
+        /// Pure: when the ship left by the launch time stock saved with it ("lct"), not after
+        /// <paramref name="endUT"/>. False where the snapshot has none that fits.
+        /// </summary>
+        internal static bool TryReadLaunchTime(ConfigNode snapshot, double endUT, out double launchUT)
+        {
+            launchUT = double.NaN;
+            return snapshot != null
+                && double.TryParse(snapshot.GetValue("lct"), NumberStyles.Float, CultureInfo.InvariantCulture, out launchUT)
+                && launchUT > 0.0 && launchUT <= endUT;
+        }
+
+        /// <summary>
         /// Pure: true only when the snapshot has an "attN = nodeId, index" row for the node and
         /// its index is negative (stock writes -1 for an empty node).
         /// </summary>

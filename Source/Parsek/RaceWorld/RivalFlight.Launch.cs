@@ -201,6 +201,33 @@ namespace Parsek
             return flown;
         }
 
+        /// <summary>
+        /// When the ship that left at a recorded date leaves in a launch: where the launch has that date, in the recording
+        /// of any of its ships; at the next part after it where it is cut out; and as long before the launch as it was
+        /// recorded for a loop that begins later. Null when no ship has it or anything after it. Pure.
+        /// </summary>
+        internal static double? LaunchUTOf(double recordedUT, RivalMove move)
+        {
+            StandingLoopWayShip of = null;
+            StandingLoopPart next = default(StandingLoopPart);
+            double first = double.PositiveInfinity;
+            foreach (StandingLoopWayShip ship in move.Way?.Ships ?? new List<StandingLoopWayShip>())
+                foreach (StandingLoopPart part in ship.Parts)
+                {
+                    first = Math.Min(first, part.RecordedUT);
+                    if (!part.Stands && part.RecordedUT <= recordedUT && recordedUT < part.RecordedUT + part.Seconds)
+                        return move.Told.WhenAt(ship, part.AfterSeconds + recordedUT - part.RecordedUT);
+                    if (part.RecordedUT >= recordedUT && (of == null || part.RecordedUT < next.RecordedUT
+                        || part.RecordedUT == next.RecordedUT && part.AfterSeconds < next.AfterSeconds))
+                    {
+                        of = ship;
+                        next = part;
+                    }
+                }
+            return of == null ? (double?)null
+                : move.Told.WhenAt(of, next.AfterSeconds) - (next.RecordedUT > first ? 0.0 : next.RecordedUT - recordedUT);
+        }
+
         // A standing may name the whole of a big recording two hundred times. What is past this is not drawn: a real
         // launch shows each sample once, and goes round again on orbits only.
         private const int MostTimesFlown = 3;

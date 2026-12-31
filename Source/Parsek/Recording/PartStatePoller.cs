@@ -511,7 +511,7 @@ namespace Parsek
 
         internal static void PollCargoBays(Vessel v, HashSet<uint> openCargoBays,
             HashSet<uint> loggedDeployIndexIssues, HashSet<uint> loggedAnimationIssues,
-            HashSet<uint> loggedClosedPositionIssues, double ut, PartPollSink sink)
+            HashSet<uint> loggedClosedPositionIssues, double ut, PartPollSink sink, DeployLimitPoll limits = null)
         {
             if (v == null || v.parts == null) return;
 
@@ -546,6 +546,8 @@ namespace Parsek
                     }
                     continue;
                 }
+
+                if (limits != null && limits.Holds(p.persistentId, deployIdx)) continue;
 
                 FlightRecorder.ClassifyCargoBayState(animModule.animTime, cargo.closedPosition,
                     FlightRecorder.ResolveCargoBayDeployLimitStop(animModule, cargo.closedPosition),
@@ -915,7 +917,7 @@ namespace Parsek
 
         internal static void PollAnimateGeneric(Vessel v, HashSet<ulong> deployedAnimateGenericModules,
             HashSet<ulong> loggedClassificationMisses, double ut, PartPollSink sink,
-            List<ModPartModuleEntry> modPartModules = null)
+            List<ModPartModuleEntry> modPartModules = null, DeployLimitPoll limits = null)
         {
             if (v == null || v.parts == null) return;
 
@@ -935,6 +937,7 @@ namespace Parsek
                     if (animateModule == null || m == bayModuleIndex) continue;
                     if (string.IsNullOrEmpty(animateModule.animationName)) continue;
                     if (ModPartModulePoll.OwnsClip(modPartModules, p, animateModule.animationName)) continue;
+                    if (limits != null && limits.Holds(p.persistentId, m)) continue;
 
                     bool isDeployed;
                     bool isRetracted;

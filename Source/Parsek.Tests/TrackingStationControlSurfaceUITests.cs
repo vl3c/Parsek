@@ -34,6 +34,20 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void BuildGhostPopupText_NamesTheShipsTheWarpLoses_OnALineOfTheirOwn()
+        {
+            var selection = new TrackingStationGhostSelectionInfo(
+                42u, "Mun Return", 1, "rec-popup", 100.0, 200.0, TerminalState.Landed, false, 0u, hasRecording: true);
+
+            Assert.Equal(
+                "Name: Mun Return\nRecording: before endpoint\nEnd state: Landed\nLost on the way: Probe 3 (hits Mun)",
+                ParsekTrackingStation.BuildGhostPopupText(selection, 150.0, false, "Lost on the way: Probe 3 (hits Mun)"));
+            Assert.Equal(
+                ParsekTrackingStation.BuildGhostPopupText(selection, 150.0),
+                ParsekTrackingStation.BuildGhostPopupText(selection, 150.0, false, ""));
+        }
+
+        [Fact]
         public void FormatGhostPopupVesselName_StripsStockGhostPrefixes()
         {
             Assert.Equal(

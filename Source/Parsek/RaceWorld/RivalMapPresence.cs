@@ -39,6 +39,8 @@ namespace Parsek
         bool IsAlive(uint pid);
         void SetOrbit(uint pid, OrbitSegment segment);
         void ApplyStyle(uint pid, PlaybackTrajectoryStyle style);
+        /// <summary>When the ship left: stock counts its mission time from it.</summary>
+        void SetLaunch(uint pid, double launchUT, double ut);
         /// <param name="sceneEnds">Stock's map camera may be half gone: leave it alone.</param>
         void Remove(uint pid, string reason, bool sceneEnds);
     }
@@ -77,6 +79,8 @@ namespace Parsek
             internal uint Pid;
             /// <summary>The start of the segment the vessel is on, NaN for none.</summary>
             internal double OrbitStartUT = double.NaN;
+            /// <summary>What the vessel counts its mission time from, NaN for not said yet.</summary>
+            internal double LaunchUT = double.NaN;
             internal bool CannotBuild;
             /// <summary>Until then, on the clock of the ticks, it is off the map because its turn threw.</summary>
             internal double PausedUntil = double.NegativeInfinity;
@@ -293,9 +297,16 @@ namespace Parsek
                 vessels.SetOrbit(entry.Pid, place.Segment);
                 entry.OrbitStartUT = place.Segment.startUT;
             }
+            if (entry.Pid == 0u)
+                return;
             // Stock gives a new vessel's line its own color a frame after the build.
-            if (entry.Pid != 0u)
-                vessels.ApplyStyle(entry.Pid, entry.Style);
+            vessels.ApplyStyle(entry.Pid, entry.Style);
+            // The files of a flight may be opened later, and the vessel is kept for the next launch of a loop.
+            if (entry.Flight.LaunchUT != entry.LaunchUT)
+            {
+                vessels.SetLaunch(entry.Pid, entry.Flight.LaunchUT, ut);
+                entry.LaunchUT = entry.Flight.LaunchUT;
+            }
         }
 
         /// <summary>How long the map vessel of a ship that flies again and again is kept with no icon and no line between
@@ -352,6 +363,7 @@ namespace Parsek
             uint pid = entry.Pid;
             entry.Pid = 0u;
             entry.OrbitStartUT = double.NaN;
+            entry.LaunchUT = double.NaN;
             Count--;
             vessels.Remove(pid, reason, sceneEnds);
             ParsekLog.Info(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
@@ -543,6 +555,13 @@ namespace Parsek
             public void ApplyStyle(uint pid, PlaybackTrajectoryStyle style)
             {
                 GhostMapVessels.ApplyOrbitStyle(built[pid].Vessel, style);
+            }
+
+            public void SetLaunch(uint pid, double launchUT, double ut)
+            {
+                GhostMapPresence.SetLaunchTime(built[pid].Vessel, launchUT, ut);
+                ParsekLog.Verbose(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
+                    "map launch pid={0} launchUT={1:F1} missionTime={2:F1}", pid, launchUT, ut - launchUT));
             }
 
             public void Remove(uint pid, string reason, bool sceneEnds)

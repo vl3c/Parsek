@@ -262,6 +262,72 @@ namespace Parsek.Tests
             Assert.Contains("=Moved~", StationLockMemo.SignatureToken(mission.Id, f.Source));
         }
 
+        // catches: the plan of every loop at a station made again, in one frame, each time that station loads or goes
+        // back on rails (todo LOOPED-FLIGHTS-LONG-FRAMES), or a station that really moved along its orbit keeping
+        // the old plan.
+        [Fact]
+        public void SignatureToken_StaysTheSame_WhileTheStationLoadsAndGoesBackOnRails()
+        {
+            Mission mission = RouteMission();
+            Fixture f = DockFixture(MatchStation());
+            f.Source.Station = Packed(MatchStation());
+            Build(f, mission);
+            string onRails = StationLockMemo.SignatureToken(mission.Id, f.Source);
+            Assert.Contains("=Match@", onRails);
+
+            f.Source.Station = MatchStation(); // loaded
+            Assert.Equal(onRails, StationLockMemo.SignatureToken(mission.Id, f.Source));
+            f.Source.Station = Packed(MatchStation());
+            Assert.Equal(onRails, StationLockMemo.SignatureToken(mission.Id, f.Source));
+
+            StationLiveOrbit ahead = MatchStation();
+            ahead.Elements.meanAnomalyAtEpoch += 1e-3;
+            f.Source.Station = Packed(ahead);
+            string moved = StationLockMemo.SignatureToken(mission.Id, f.Source);
+            Assert.Contains("=Match@", moved);
+            Assert.NotEqual(onRails, moved);
+        }
+
+        // catches: a station pushed while it was loaded keeping the plan made for its old orbit. A push near the recorded
+        // meeting hardly moves the bias, but it changes the period, and with it every later launch, or the plane.
+        [Theory]
+        [InlineData(0.01, 0.0, 0.0, true)] // the period by about 0.03 s
+        [InlineData(0.0, 0.01, 0.0, true)] // the plane by about 120 m
+        [InlineData(0.0, 0.0, 1e-3, true)] // the shape by about 700 m
+        [InlineData(1e-5, 1e-6, 1e-8, false)] // what loading does
+        public void SignatureToken_Changes_WhenTheStationWasPushedWhileLoaded(
+            double pushAlong, double tiltDegrees, double eccentricity, bool changes)
+        {
+            Mission mission = RouteMission();
+            Fixture f = DockFixture(MatchStation());
+            f.Source.Station = Packed(MatchStation());
+            Build(f, mission);
+            string before = StationLockMemo.SignatureToken(mission.Id, f.Source);
+
+            StationLiveOrbit after = MatchStation();
+            double a = after.Elements.semiMajorAxis, mu = after.BodyGravParameter;
+            after.Elements.semiMajorAxis += 2.0 * pushAlong * a / Math.Sqrt(mu / a);
+            after.Elements.inclination += tiltDegrees;
+            after.Elements.eccentricity += eccentricity;
+            f.Source.Station = after; // loaded, and pushed
+            Assert.Equal(before, StationLockMemo.SignatureToken(mission.Id, f.Source));
+            f.Source.Station = Packed(after);
+            string now = StationLockMemo.SignatureToken(mission.Id, f.Source);
+            Assert.Contains("=Match@", now);
+            Assert.Equal(changes, now != before);
+            Assert.Equal(now, StationLockMemo.SignatureToken(mission.Id, f.Source));
+        }
+
+        [Theory]
+        [InlineData(3.21, true, double.NaN, 3.2)]  // the first reading on rails
+        [InlineData(3.21, false, double.NaN, double.NaN)]  // loaded before any
+        [InlineData(5.0, false, 3.2, 3.2)]  // loaded: physics noise
+        [InlineData(3.29, true, 3.2, 3.2)]  // back on rails, as good as where it was
+        [InlineData(3.31, true, 3.2, 3.3)]
+        [InlineData(-3.31, true, -3.2, -3.3)]
+        public void TokenBias_Table(double bias, bool packed, double lastOnRails, double expected)
+            => Assert.Equal(expected, StationLockMemo.TokenBias(bias, packed, lastOnRails), 9);
+
         // catches: the Match token carrying the rounded miss (a loaded station's noise across a
         // 100 m boundary would rebuild the unit and restart a live approach through SetLoopUnits
         // -> ResetStationApproachRuntime), or a non-Match token losing it (a Moved station's

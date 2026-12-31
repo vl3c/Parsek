@@ -604,6 +604,41 @@ namespace Parsek.Tests
             }))).LoopsPassedOver);
         }
 
+        /// <summary>A slide over to a station that moved is told as up to 40 orbits: a launch with many of them is read, and one with more
+        /// than the writer tells is not.</summary>
+        [Fact]
+        public void ALaunchWithManyOrbits_IsRead()
+        {
+            Action<ConfigNode, int> orbits = (row, count) =>
+            {
+                row.GetNode("WAY").GetNodes("SHIP")[1].SetValue("part", "290 300 20 0 " + (count - 1));
+                foreach (ConfigNode launch in row.GetNodes("LAUNCH"))
+                    for (int i = 1; i < count; i++)
+                        launch.AddValue("orbit", launch.GetValue("orbit"));
+            };
+            Standing read = Read(With(Listed(change: r => orbits(r, StandingCodec.MaxLoopOrbits))));
+            Assert.Empty(read.LoopsPassedOver);
+            Assert.Equal(StandingCodec.MaxLoopOrbits, read.Loops.Single().Launches[0].Orbits.Count);
+            Assert.Equal(new[] { "bad-value:part" }, Read(With(Listed(change: r => orbits(r, StandingCodec.MaxLoopOrbits + 1)))).LoopsPassedOver);
+        }
+
+        [Fact]
+        public void TheOrbitsOfALaunch_AreCountedWithThoseOfItsStations()
+        {
+            var launch = new DrawnLaunch();
+            var ship = new LaunchShip();
+            launch.Ships.Add(ship);
+            var from = new LaunchSide();
+            var side = new LaunchSide { From = from };
+            var orbit = new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = 750000.0 };
+            ship.Stretches.Add(new LaunchStretch());
+            ship.Stretches.Add(new LaunchStretch { Orbit = orbit });
+            ship.Stretches.Add(new LaunchStretch { Orbit = orbit, AtStation = side });
+            orbit.argumentOfPeriapsis = 1.0;
+            ship.Stretches.Add(new LaunchStretch { Orbit = orbit, AtStation = side });
+            Assert.Equal(4, LaunchStretchReader.OrbitsOf(launch));
+        }
+
         /// <summary>Of a plain and a listed loop of one mission only one can fly at a date.</summary>
         [Fact]
         public void TheTwoKinds_ShareTheDates()

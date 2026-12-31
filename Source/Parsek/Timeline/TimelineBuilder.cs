@@ -1691,14 +1691,15 @@ namespace Parsek
 
         /// <summary>
         /// Ledger rows that exist only as spawn evidence and get no timeline entry:
-        /// <see cref="GameActionType.VesselRecovered"/>, <see cref="GameActionType.VesselTerminated"/>
-        /// and <see cref="GameActionType.VesselDestroyed"/>.
+        /// <see cref="GameActionType.VesselRecovered"/>, <see cref="GameActionType.VesselTerminated"/>,
+        /// <see cref="GameActionType.VesselDestroyed"/> and <see cref="GameActionType.VesselDamaged"/>.
         /// </summary>
         internal static bool IsSpawnEvidenceOnlyActionType(GameActionType type)
         {
             return type == GameActionType.VesselRecovered
                 || type == GameActionType.VesselTerminated
-                || type == GameActionType.VesselDestroyed;
+                || type == GameActionType.VesselDestroyed
+                || type == GameActionType.VesselDamaged;
         }
 
         private static bool IsInitialResourceSeed(GameActionType type)

@@ -384,7 +384,7 @@ GAME_ACTION_TYPES: Dict[int, str] = {
     37: "ResourceScanUnlocked", 38: "ScienceLabEarning", 39: "StockPoolAdjustment",
     40: "ContractParameterComplete", 41: "KerbalDismissal", 42: "VesselTerminated",
     43: "MilestoneKindAchieved", 44: "MilestoneRecordReached", 45: "VesselEnded",
-    46: "ModProgress", 47: "VesselDestroyed",
+    46: "ModProgress", 47: "VesselDestroyed", 48: "VesselDamaged",
 }
 SEED_ACTION_TYPES = frozenset((20, 21, 22))
 

@@ -642,6 +642,8 @@ namespace Parsek
                     CaptureStoppedStartPose(deployableInfo, prefab, standaloneAnimateGenericAnimName, partName, persistentId);
                     deployableInfo.poseClip = standaloneAnimateGenericAnimName;
                     deployableInfo.poseClipStop = stop;
+                    StampAnimateGenericLimit(deployableInfo, prefab, standaloneAnimateGenericAnimName, stop,
+                        modelNodeTransform, persistentId, partName);
                 }
             }
 
@@ -728,6 +730,12 @@ namespace Parsek
                                 ClipLengthKey(ProceduralPartCopy.CacheName(prefab), animModule.animationName));
                             StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "CargoBay", 1f, 1f,
                                 CargoBayMotionTravel(cargoBay.closedPosition, deployLimitStop));
+                            if (animModule.allowDeployLimit)
+                                StampDeployLimit(deployableInfo, cargoBay.closedPosition > 0.5f ? 1f : 0f,
+                                    deployLimitStop.HasValue
+                                        ? SampleCargoBayStates(prefab, animModule.animationName, cargoBay.closedPosition, null)
+                                        : null,
+                                    modelNodeTransform, persistentId, partName, "CargoBay");
                         }
 
                         if (deployableInfo != null)
@@ -863,6 +871,63 @@ namespace Parsek
             string moduleLabel,
             bool logUnresolved)
         {
+            List<DeployableTransformState> resolvedTransforms = ResolveSampledTransforms(
+                sampledStates, modelNodeTransform, persistentId, partName, moduleLabel, logUnresolved);
+            if (resolvedTransforms == null) return null;
+            return new DeployableGhostInfo
+            {
+                partPersistentId = persistentId,
+                transforms = resolvedTransforms,
+                // S2: the prefab clip's own length, so a 1.2 s gear cycle and a 12 s solar
+                // array each animate at their real pace instead of a shared guess.
+                clipLengthSeconds = ResolveDeployableClipSeconds(ProceduralPartCopy.CacheName(prefab))
+            };
+        }
+
+        /// <summary>
+        /// Gives the info of a clip with a Deploy Limit slider what a move of it in flight needs
+        /// (<see cref="GhostPlaybackLogic.ApplyDeployLimitEvent"/>). <paramref name="wholeClip"/> holds the
+        /// samples from end to end when the info was built with its open end at a stop, else null; they are
+        /// put on the ghost only when the recording holds such a move.
+        /// </summary>
+        private static void StampDeployLimit(
+            DeployableGhostInfo info, float closedTime,
+            List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
+                Vector3 dPos, Quaternion dRot, Vector3 dScale)> wholeClip,
+            Transform modelNodeTransform, uint persistentId, string partName, string moduleLabel)
+        {
+            if (info == null) return;
+            info.limit = new DeployLimitClip { closedTime = closedTime };
+            if (wholeClip != null)
+                info.limit.resolveWhole = () => ResolveSampledTransforms(
+                    wholeClip, modelNodeTransform, persistentId, partName, moduleLabel, logUnresolved: true);
+        }
+
+        /// <summary><see cref="StampDeployLimit"/> for a standalone ModuleAnimateGeneric's clip; nothing
+        /// when no module of the part that plays it has the slider.</summary>
+        private static void StampAnimateGenericLimit(
+            DeployableGhostInfo info, Part prefab, string animationName, float? stop,
+            Transform modelNodeTransform, uint persistentId, string partName)
+        {
+            bool limited = false;
+            for (int i = 0; i < prefab.Modules.Count && !limited; i++)
+                limited = prefab.Modules[i] is ModuleAnimateGeneric g && g.allowDeployLimit && g.animationName == animationName;
+            if (limited)
+                StampDeployLimit(info, AnimateGenericStowedNormalizedTime,
+                    stop.HasValue ? SampleStandaloneAnimateGenericStates(prefab, animationName, null) : null,
+                    modelNodeTransform, persistentId, partName, "AnimateGeneric");
+        }
+
+        /// <summary>The sampled poses on the ghost's own transforms; null when there are none.</summary>
+        private static List<DeployableTransformState> ResolveSampledTransforms(
+            List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
+                Vector3 dPos, Quaternion dRot, Vector3 dScale)> sampledStates,
+            Transform modelNodeTransform,
+            uint persistentId,
+            string partName,
+            string moduleLabel,
+            bool logUnresolved)
+        {
             if (sampledStates == null)
                 return null;
 
@@ -896,21 +961,10 @@ namespace Parsek
                 }
             }
 
-            if (resolvedTransforms.Count > 0)
-            {
-                ApplyDeployPoseTrack(sampledStates, resolvedTransforms, resolvedRows,
-                    modelNodeTransform, partName, persistentId, moduleLabel);
-                return new DeployableGhostInfo
-                {
-                    partPersistentId = persistentId,
-                    transforms = resolvedTransforms,
-                    // S2: the prefab clip's own length, so a 1.2 s gear cycle and a 12 s solar
-                    // array each animate at their real pace instead of a shared guess.
-                    clipLengthSeconds = ResolveDeployableClipSeconds(ProceduralPartCopy.CacheName(prefab))
-                };
-            }
-
-            return null;
+            if (resolvedTransforms.Count == 0) return null;
+            ApplyDeployPoseTrack(sampledStates, resolvedTransforms, resolvedRows,
+                modelNodeTransform, partName, persistentId, moduleLabel);
+            return resolvedTransforms;
         }
 
         /// <summary>

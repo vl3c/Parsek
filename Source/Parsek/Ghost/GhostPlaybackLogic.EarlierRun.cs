@@ -23,7 +23,9 @@ namespace Parsek
                 LaunchesFromUT = launchesFromUT;
             }
 
-            /// <summary>The same members on the clock the run was started with.</summary>
+            /// <summary>The same members on the clock the run was started with. Where the ships of that run part
+            /// (<see cref="LoopUnit.Parted"/>) it is the first of them, and each flies its own recordings, which may be other ones than
+            /// those of the ship it is on today's timing (<see cref="LoopUnitSet.TimedAt"/>).</summary>
             internal LoopUnit Unit { get; }
 
             /// <summary>The live UT that run ends, or the UT the new timing counts from when no run was under
@@ -41,7 +43,7 @@ namespace Parsek
 
             /// <summary>The recorded flight's unit as 1.0.6 had it, for a run finished because the rules of 1.0.7 began: the
             /// further ships of that flight (<c>MissionLoopUnitBuilder.Ships</c>) are read off it, each with a run of its own
-            /// to finish. Null on every other run, and on a copy of this one.</summary>
+            /// to finish. Null on every other run, and on those of the ships that part from the recorded flight's.</summary>
             internal LoopUnit? LoopOf106 { get; private set; }
 
             internal EarlierLoopRun OfLoopOf106(in LoopUnit loop)
@@ -51,9 +53,23 @@ namespace Parsek
             internal EarlierLoopRun WithRowsMoved(int by)
                 => new EarlierLoopRun(Unit.WithRowsMoved(by), UntilUT, LaunchesFromUT, KeepsItsShips);
 
-            /// <summary><see cref="LoopUnit.WithRowsOf"/>.</summary>
+            /// <summary>The run as one of today's ships has it: <see cref="LoopUnit.WithRowsOf"/>, and of a run whose ships part the
+            /// one that flew <paramref name="ownerIndex"/>.</summary>
             internal EarlierLoopRun WithRowsOf(int ownerIndex, int[] memberIndices, int flightOwnerIndex)
-                => new EarlierLoopRun(Unit.WithRowsOf(ownerIndex, memberIndices, flightOwnerIndex), UntilUT, LaunchesFromUT, KeepsItsShips);
+            {
+                LoopUnit flown = Unit;
+                if (Unit.Parted.Count > 0)
+                {
+                    if (ownerIndex == flightOwnerIndex)
+                        return this;
+                    foreach (LoopUnit ship in Unit.Parted)
+                        if (System.Array.IndexOf(ship.MemberIndices, ownerIndex) >= 0)
+                            flown = ship;
+                }
+                // The recorded flight's ship: the further ones are read off its run.
+                return new EarlierLoopRun(flown.WithRowsOf(ownerIndex, memberIndices, flightOwnerIndex), UntilUT, LaunchesFromUT, KeepsItsShips)
+                    { LoopOf106 = ownerIndex == flightOwnerIndex ? LoopOf106 : null };
+            }
         }
 
         /// <summary>
@@ -73,6 +89,28 @@ namespace Parsek
         }
 
         /// <summary>
+        /// When a ship that left at recorded time <paramref name="recordedUT"/> left in the run that is drawn: launch
+        /// <paramref name="cycle"/> of the unit, or with none the one in the air at <paramref name="nowUT"/>, an
+        /// earlier run being finished included. The laps and docked time cut before it are left out, and the waits
+        /// before it count where the launches know them. NaN before the first launch. Pure.
+        /// </summary>
+        internal static double LiveUTOfARecordedLaunch(in LoopUnit unit, long? cycle, double nowUT, double recordedUT)
+        {
+            if (unit.EarlierRun != null && nowUT < unit.EarlierRun.UntilUT)
+                return LiveUTOfARecordedLaunch(unit.EarlierRun.Unit, cycle, nowUT, recordedUT);
+            long launch;
+            if (cycle.HasValue)
+                launch = cycle.Value;
+            else if (!unit.Launches.TryGetActive(nowUT, out launch))
+                return double.NaN;
+            bool overlaps = UnitMemberOverlaps(unit);
+            if (!overlaps && recordedUT > unit.SpanStartUT && unit.Launches.TryGetEventUT(launch, recordedUT, out double eventUT))
+                return eventUT;
+            double launchUT = overlaps ? unit.PhaseAnchorUT + launch * unit.OverlapCadenceSeconds : unit.Launches.LaunchUT(launch);
+            return launchUT + CompressSpanUT(recordedUT, unit.LoiterCuts) - unit.SpanStartUT;
+        }
+
+        /// <summary>
         /// The members whose clock went from an earlier run (<see cref="LoopUnit.EarlierRun"/>) straight to
         /// their unit's own between two pushed sets, with no frame in the pause between them: a clock jump
         /// from one run into the other. Both clocks count their runs from 0, so the cycle number alone does
@@ -86,10 +124,14 @@ namespace Parsek
             foreach (KeyValuePair<int, LoopUnit> kv in current.UnitsByOwner)
             {
                 EarlierLoopRun earlier = kv.Value.EarlierRun;
-                if (earlier != null && !earlier.KeepsItsShips && previous.UnitsByOwner.TryGetValue(kv.Key, out LoopUnit was)
-                    && (was.EarlierRun == null || was.EarlierRun.UntilUT < earlier.UntilUT)
-                    && was.PhaseAnchorUT == earlier.Unit.PhaseAnchorUT && was.CadenceSeconds == earlier.Unit.CadenceSeconds)
-                    handedOver.AddRange(kv.Value.MemberIndices);
+                if (earlier == null || earlier.KeepsItsShips)
+                    continue;
+                // A recording may have been another ship's in that run (LoopUnit.Parted), all of which were on one clock.
+                foreach (int member in kv.Value.MemberIndices)
+                    if (previous.TryGetUnitForMember(member, out LoopUnit was)
+                        && (was.EarlierRun == null || was.EarlierRun.UntilUT < earlier.UntilUT)
+                        && was.PhaseAnchorUT == earlier.Unit.PhaseAnchorUT && was.CadenceSeconds == earlier.Unit.CadenceSeconds)
+                        handedOver.Add(member);
             }
             return handedOver;
         }
@@ -107,7 +149,8 @@ namespace Parsek
         /// The run of <paramref name="unit"/> in the air at <paramref name="ut"/>: its launch and the live UT
         /// it is over, which is where its span clock goes to the pause between runs (or to the next run),
         /// its landing clip has played out where that is timed on its own, and its falling pieces are down,
-        /// but never past the next launch once the ship itself has arrived. <paramref name="lastLaunchUT"/>
+        /// but never past the next launch once the ship itself has arrived. Where ships part (<see cref="LoopUnit.Parted"/>) it is over
+        /// when the last of them is there. <paramref name="lastLaunchUT"/>
         /// is also given in the pause after a run; NaN before the first. False when nothing is in the air,
         /// and for a mission that overlaps itself: it has no one run to finish
         /// (<c>MissionLoopUnitBuilder.TryFinishSeveralRuns</c>). Pure apart from the resolver's cache.
@@ -153,6 +196,10 @@ namespace Parsek
                 if (clockRuns)
                     overUT = Math.Min(
                         overUT + (unit.RenderSpanEndUT - unit.SpanEndUT), Math.Max(overUT, unit.Launches.FlightEndUT(cycle)));
+                // Another ship of the flight may be on its way for long after this one is there, or part from it only then.
+                double lastThereUT = unit.Parted.Count > 0 ? unit.Launches.FlightEndUT(cycle) : double.NegativeInfinity;
+                if (lastThereUT > overUT && !double.IsInfinity(lastThereUT))
+                    overUT = lastThereUT;
                 double nextUT = NextLoopLaunchUT(unit, arrivedUT);
                 if (overUT > nextUT)
                     overUT = Math.Max(arrivedUT, nextUT);

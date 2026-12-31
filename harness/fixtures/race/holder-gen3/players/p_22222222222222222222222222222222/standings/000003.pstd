@@ -5,7 +5,7 @@ STANDING
 	playerId = p_22222222222222222222222222222222
 	exportedRealTime = 2026-12-22T19:40:00Z
 	prevSeq = 2
-	prevHash = 8a5bee7a9572859983d3a9537587cabbc591fa25d804c38cf8aac260123cf80e
+	prevHash = 9a149001ef8d78a4fc388b2e1f1506194602083f6f461decbbcebcfe5290f3f8
 	frontierUT = 70400
 	LOOK
 	{
@@ -22,7 +22,7 @@ STANDING
 			startUT = 60
 			endUT = 460
 			prec = 63dc58772072144a
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -33,7 +33,7 @@ STANDING
 			startUT = 70000
 			endUT = 70400
 			prec = a81e20bec0fbf570
-			ghost = 5edffe37569a1123
+			ghost = 43c0edac80c50c59
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -44,7 +44,7 @@ STANDING
 			startUT = 1000
 			endUT = 5000
 			prec = 973f18fdbebf9956
-			ghost = e1d7727d9fa5cc29
+			ghost = c0e4b371420375cd
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -54,20 +54,20 @@ STANDING
 		TREE
 		{
 			id = tree-bela-hop
-			hash = 17db4b0596803537
-			proof = 9efb679916c3741be85576888ba6494b36e1cf62fda1c8df48257f7c4bea58b9
+			hash = b3793391c01a47df
+			proof = 5d5e12feec8c9e0a65716fb0ec594cfcbfb3567bc714160a4b2708bbb4c7b871
 		}
 		TREE
 		{
 			id = tree-bela-lander
-			hash = 0375e17f0f0d66e4
-			proof = 6d4ca5335d15711b2aedeb5ad2a6ffbdf87b3c217420701104c15707b272a614
+			hash = 2a5ec5942f99fd8b
+			proof = 8b58bdfbbd2bd4321d198dd7877e84a692367b0f47c14cf3fbc9bb21057da278
 		}
 		TREE
 		{
 			id = tree-bela-orbit
-			hash = e1b910974cabc2c1
-			proof = 79ec2cb52d803408def62eb38a70c7d972e0b4dd3621ac457d18af6072c48a73
+			hash = a3241f74f33596ef
+			proof = f7859891c38631da0443aacd3b28ccadd328b734773dee246b48e8c7bf35d34b
 		}
 	}
 	MILESTONES
@@ -163,4 +163,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 2510 25fd57159acbc2ea2882a935cc7bbbd557127b0fa315bbea749d4fee6eeca5d1
+// parsek-proof 2510 f78024de9e3d7ae5c17842bc0e19ccfb2876c839843d3f1f6f14a739d334d60d

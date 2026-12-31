@@ -207,6 +207,31 @@ namespace Parsek.Tests
             Assert.Equal(expected, KrashPractice.ResolveEditorClock(scene, saveUT, clockUT));
         }
 
+        // catches: a line in the player's log at every visit of the VAB for the moment between a save and its load.
+        [Theory]
+        [InlineData(410.0, "[VERBOSE][OffTimeline]")]
+        [InlineData(420.0, "[INFO][OffTimeline]")]
+        public void RestoreEditorClock_IsQuietAboutAMoment(double clockUT, string level)
+        {
+            Planetarium prior = Planetarium.fetch;
+            bool? priorVerbose = ParsekLog.VerboseOverrideForTesting;
+            try
+            {
+                ParsekLog.VerboseOverrideForTesting = true;
+                Planetarium clock = BackgroundRecorderCharacterizationSupport.Alive<Planetarium>();
+                clock.time = clockUT;
+                Planetarium.fetch = clock;
+                KrashPractice.RestoreEditorClock(GameScenes.EDITOR, 409.75);
+                Assert.Equal(409.75, clock.time);
+                Assert.Contains(logLines, l => l.Contains(level) && l.Contains("Editor clock put back to the loaded save's: "));
+            }
+            finally
+            {
+                ParsekLog.VerboseOverrideForTesting = priorVerbose;
+                Planetarium.fetch = prior;
+            }
+        }
+
         // catches: the late clock left standing under KSPCommunityFixes, whose prefix makes
         // GetUniversalTime answer from the loaded save in the editor (run 2026-12-29_1548).
         [Fact]

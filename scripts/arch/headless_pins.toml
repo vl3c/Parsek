@@ -8,14 +8,14 @@
 # [coupling] records the facts.toml lists the leaks were measured under, and the
 # DLL-free suite reds when facts.toml differs or the declared modules change without
 # a re-pin, so widening the inert list is a deliberate diff here.
-# 435 leaks in 6 modules.
-# Pinned from Parsek.dll 2026-12-30
+# 436 leaks in 6 modules.
+# Pinned from Parsek.dll 2026-12-31
 
 # The measure at this pin, which the README section prints (not gated against a build).
 [measured]
-leaks = 435
-leaking_methods = 215
-seams = 173
+leaks = 436
+leaking_methods = 216
+seams = 176
 top_things = [
     { thing = "game:CelestialBody", count = 86 },
     { thing = "game:Orbit", count = 69 },
@@ -30,28 +30,28 @@ top_things = [
 ]
 modules = [
     { name = "RaceCore", headless = true, methods = 1374, reachMethods = 5, directMethods = 0, instructions = 89426, reachInstructions = 1307, directInstructions = 0, leaks = 0 },
-    { name = "Core", headless = true, methods = 343, reachMethods = 16, directMethods = 6, instructions = 17301, reachInstructions = 911, directInstructions = 264, leaks = 14 },
+    { name = "Core", headless = true, methods = 355, reachMethods = 16, directMethods = 6, instructions = 18453, reachInstructions = 911, directInstructions = 264, leaks = 14 },
     { name = "LogIO", headless = false, methods = 381, reachMethods = 32, directMethods = 18, instructions = 14987, reachInstructions = 1712, directInstructions = 1059 },
     { name = "Trajectory", headless = true, methods = 449, reachMethods = 65, directMethods = 52, instructions = 30518, reachInstructions = 5383, directInstructions = 2443, leaks = 87 },
-    { name = "RaceExport", headless = false, methods = 192, reachMethods = 21, directMethods = 2, instructions = 14196, reachInstructions = 3052, directInstructions = 29 },
-    { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9829, reachInstructions = 2545, directInstructions = 0, leaks = 5 },
-    { name = "RaceWorld", headless = false, methods = 783, reachMethods = 177, directMethods = 122, instructions = 47010, reachInstructions = 12207, directInstructions = 7465 },
-    { name = "Missions", headless = true, methods = 4168, reachMethods = 578, directMethods = 71, instructions = 331552, reachInstructions = 99609, directInstructions = 5313, leaks = 231 },
-    { name = "GameActions", headless = false, methods = 3218, reachMethods = 662, directMethods = 308, instructions = 221799, reachInstructions = 68982, directInstructions = 35150 },
-    { name = "Reaim", headless = true, methods = 1610, reachMethods = 179, directMethods = 46, instructions = 106128, reachInstructions = 34698, directInstructions = 9350, leaks = 98 },
-    { name = "Recording", headless = false, methods = 5572, reachMethods = 1223, directMethods = 798, instructions = 420654, reachInstructions = 137593, directInstructions = 80139 },
-    { name = "SwitchIntent", headless = false, methods = 101, reachMethods = 25, directMethods = 5, instructions = 9894, reachInstructions = 3266, directInstructions = 115 },
-    { name = "Rewind", headless = false, methods = 1626, reachMethods = 348, directMethods = 132, instructions = 137572, reachInstructions = 47631, directInstructions = 15578 },
+    { name = "RaceExport", headless = false, methods = 192, reachMethods = 21, directMethods = 2, instructions = 14200, reachInstructions = 3052, directInstructions = 29 },
+    { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9832, reachInstructions = 2545, directInstructions = 0, leaks = 5 },
+    { name = "RaceWorld", headless = false, methods = 788, reachMethods = 178, directMethods = 123, instructions = 47284, reachInstructions = 12264, directInstructions = 7490 },
+    { name = "Missions", headless = true, methods = 4233, reachMethods = 592, directMethods = 71, instructions = 337633, reachInstructions = 102946, directInstructions = 5313, leaks = 232 },
+    { name = "GameActions", headless = false, methods = 3233, reachMethods = 662, directMethods = 308, instructions = 222866, reachInstructions = 68973, directInstructions = 35150 },
+    { name = "Reaim", headless = true, methods = 1634, reachMethods = 179, directMethods = 46, instructions = 107638, reachInstructions = 34722, directInstructions = 9350, leaks = 98 },
+    { name = "Recording", headless = false, methods = 5594, reachMethods = 1235, directMethods = 810, instructions = 422102, reachInstructions = 138411, directInstructions = 80951 },
+    { name = "SwitchIntent", headless = false, methods = 101, reachMethods = 25, directMethods = 5, instructions = 9921, reachInstructions = 3293, directInstructions = 115 },
+    { name = "Rewind", headless = false, methods = 1686, reachMethods = 359, directMethods = 138, instructions = 141849, reachInstructions = 48404, directInstructions = 16022 },
     { name = "MapRender", headless = false, methods = 894, reachMethods = 142, directMethods = 59, instructions = 38135, reachInstructions = 13233, directInstructions = 7145 },
-    { name = "Logistics", headless = false, methods = 2009, reachMethods = 424, directMethods = 123, instructions = 177509, reachInstructions = 63444, directInstructions = 16802 },
-    { name = "Crew", headless = false, methods = 565, reachMethods = 140, directMethods = 96, instructions = 42342, reachInstructions = 15776, directInstructions = 8880 },
+    { name = "Logistics", headless = false, methods = 2017, reachMethods = 426, directMethods = 126, instructions = 177871, reachInstructions = 63574, directInstructions = 17028 },
+    { name = "Crew", headless = false, methods = 568, reachMethods = 140, directMethods = 96, instructions = 42918, reachInstructions = 15780, directInstructions = 8884 },
     { name = "Rendering", headless = false, methods = 219, reachMethods = 52, directMethods = 32, instructions = 17521, reachInstructions = 7765, directInstructions = 3587 },
-    { name = "Display", headless = false, methods = 404, reachMethods = 96, directMethods = 73, instructions = 35704, reachInstructions = 17422, directInstructions = 15144 },
+    { name = "Display", headless = false, methods = 414, reachMethods = 103, directMethods = 78, instructions = 35989, reachInstructions = 17688, directInstructions = 15369 },
     { name = "Config", headless = false, methods = 157, reachMethods = 46, directMethods = 21, instructions = 4941, reachInstructions = 2670, directInstructions = 537 },
-    { name = "UI", headless = false, methods = 3056, reachMethods = 1130, directMethods = 757, instructions = 170505, reachInstructions = 95920, directInstructions = 69846 },
-    { name = "Ghost", headless = false, methods = 7059, reachMethods = 2541, directMethods = 1773, instructions = 517559, reachInstructions = 296327, directInstructions = 228996 },
-    { name = "Controllers", headless = false, methods = 6420, reachMethods = 2827, directMethods = 1849, instructions = 463656, reachInstructions = 292031, directInstructions = 212929 },
-    { name = "Patches", headless = false, methods = 1993, reachMethods = 1241, directMethods = 875, instructions = 80965, reachInstructions = 61435, directInstructions = 49384 },
+    { name = "UI", headless = false, methods = 3075, reachMethods = 1130, directMethods = 757, instructions = 171555, reachInstructions = 96012, directInstructions = 69912 },
+    { name = "Ghost", headless = false, methods = 7086, reachMethods = 2553, directMethods = 1779, instructions = 520047, reachInstructions = 297651, directInstructions = 229645 },
+    { name = "Controllers", headless = false, methods = 6477, reachMethods = 2849, directMethods = 1863, instructions = 467161, reachInstructions = 293678, directInstructions = 214127 },
+    { name = "Patches", headless = false, methods = 2054, reachMethods = 1279, directMethods = 907, instructions = 83525, reachInstructions = 63373, directInstructions = 51194 },
 ]
 
 [coupling]
@@ -341,6 +341,7 @@ leaks = [
     "Parsek.MissionLoopUnitBuilder::ResolveLiveUnits -> call:Parsek.GhostPlaybackLogic::IsLoopUnitBeforeFirstInstance",
     "Parsek.MissionLoopUnitBuilder::SameLaunchesFrom -> call:Parsek.GhostPlaybackLogic::NextLoopLaunchUT",
     "Parsek.MissionLoopUnitBuilder::ShipsOfRouteHandedOver -> call:Parsek.GhostPlaybackLogic/LoopUnit::OfFlight",
+    "Parsek.MissionLoopUnitBuilder::ShipsThatOnlyFinish -> call:Parsek.GhostPlaybackLogic/LoopUnit::UntilItsRunIsOver",
     "Parsek.MissionLoopUnitBuilder::TryBuildFlightForSelection -> call:Parsek.GhostPlaybackLogic/LoopUnit::OfFlight",
     "Parsek.MissionLoopUnitBuilder::TryBuildMissionUnit -> call:Parsek.GhostPlaybackLogic/LoopUnit::.ctor",
     "Parsek.MissionLoopUnitBuilder::TryBuildOnItsClock -> call:Parsek.GhostPlaybackLogic::NextLoopLaunchUT",

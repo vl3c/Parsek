@@ -11,7 +11,7 @@ namespace Parsek
     // They stand on no even grid. Six kinds: MoonMeeting (a flight between a planet and its moon), MoonRoundTrip
     // (from a moon to a station of its planet and back), LowOrbitLaunch (from the ground to a station round the same
     // planet), GroundWaitLaunch (the wait on the ground between two such stations), SameStationLaunch (down to the
-    // ground, and back to one or not) and TurnedStationsLaunch (from station to station in space). Pure.
+    // ground, and back to one or not) and TurnedStationsLaunch (from station to station, in space or by the ground). Pure.
     internal abstract class LowOrbitMeeting : ITurnedLaunchGrid
     {
         /// <summary>One launch: when it leaves, what it changes on its way, and what is left. Immutable.</summary>
