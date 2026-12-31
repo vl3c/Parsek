@@ -136,6 +136,16 @@ namespace Parsek.Tests
             Assert.True(double.IsNaN(ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(double.NaN, 442.0, false, true)));
         }
 
+        // catches: a jetpack push or a hop off the ground right after a jump taken for SAS's work.
+        [Fact]
+        public void SteadyingAfterAJump_IsOnlyForAShipOffTheGroundThatNoFlightFollows()
+        {
+            Assert.True(ParsekFlightPostSwitchAutoRecord.CanSasSteadyAfterJump(false, false, false));
+            Assert.False(ParsekFlightPostSwitchAutoRecord.CanSasSteadyAfterJump(true, false, false));
+            Assert.False(ParsekFlightPostSwitchAutoRecord.CanSasSteadyAfterJump(false, true, false));
+            Assert.False(ParsekFlightPostSwitchAutoRecord.CanSasSteadyAfterJump(false, false, true));
+        }
+
         [Theory]
         [InlineData(0f, 0f, 0f, 0f, false)]
         [InlineData(0.005f, 0f, -0.005f, 0f, false)]
@@ -180,8 +190,7 @@ namespace Parsek.Tests
             Assert.Contains("!steadying && EvaluatePostSwitchRcsActivity(",
                 MethodBody(file, "PostSwitchAutoRecordTrigger EvaluatePostSwitchAutoRecordTrigger("));
             string frame = MethodBody(file, "void OnPostSwitchAutoRecordPhysicsFrame(Vessel v)");
-            int tracked = frame.IndexOf("if (!state.TrackedInActiveTree)", StringComparison.Ordinal);
-            Assert.True(tracked > 0 && frame.IndexOf("state.JumpSteadyingUntilUt =", StringComparison.Ordinal) > tracked);
+            Assert.Contains("state.JumpSteadyingUntilUt = CanSasSteadyAfterJump(", frame);
             Assert.True(frame.IndexOf("TakeSteeringPicture(state, v)", StringComparison.Ordinal) > 0);
             string step = MethodBody(file, "bool StepJumpSteadying(");
             Assert.Contains("state.ActiveRcsKeys.Clear();", step);

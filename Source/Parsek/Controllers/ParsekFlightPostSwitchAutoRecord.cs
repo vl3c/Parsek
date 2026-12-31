@@ -1035,7 +1035,8 @@ namespace Parsek
         /// sways a little, and with RCS on SAS fires the thrusters until it is still. The player did
         /// nothing, so the firing, its propellant and the orbit it moves are no change. The first
         /// steering of the player ends it at once. A ship the recorded flight already follows is
-        /// never in it: any change promotes that one (design 5.4, row 3).
+        /// never in it: any change promotes that one (design 5.4, row 3). Nor is a kerbal or a ship
+        /// on the ground (<see cref="CanSasSteadyAfterJump"/>).
         /// </summary>
         private static bool StepJumpSteadying(
             Vessel v, ParsekFlight.PostSwitchAutoRecordState state, double currentUT)
@@ -1066,10 +1067,17 @@ namespace Parsek
             state.RcsFrameCountMap.Clear();
             state.ActiveRcsKeys.Clear();
             state.RcsThrottleMap.Clear();
-            if (!MovesOverGround(v.situation, v.isEVA))
-                state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
+            state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
             return true;
         }
+
+        /// <summary>
+        /// Pure: whether the watched ship can be in that steadying at all. A kerbal's jetpack is
+        /// steered past the ship controls read here (decompiled <c>KerbalEVA</c>), and on the ground
+        /// nothing is compared for 5 s, so what the player does then would be read as SAS's work.
+        /// </summary>
+        internal static bool CanSasSteadyAfterJump(bool trackedInActiveTree, bool isEva, bool onTheGround)
+            => !trackedInActiveTree && !isEva && !onTheGround;
 
         /// <summary>Pure: until when the ship counts as steadied by SAS alone; NaN when it is over.</summary>
         internal static double NextJumpSteadyingUntil(
@@ -2054,8 +2062,10 @@ namespace Parsek
                 case ClockJumpStep.TakeAgain:
                     TakePostSwitchPose(state, v, currentUT, keepPlaceOnTheGround: true);
                     TakeSteeringPicture(state, v);
-                    if (!state.TrackedInActiveTree)
-                        state.JumpSteadyingUntilUt = state.ComparisonsReadyUt + JumpSteadyingSeconds;
+                    state.JumpSteadyingUntilUt = CanSasSteadyAfterJump(
+                            state.TrackedInActiveTree, v.isEVA, MovesOverGround(v.situation, v.isEVA))
+                        ? currentUT + JumpSteadyingSeconds
+                        : double.NaN;
                     ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
                         "Post-switch pose taken again: pid={0} settleUntil={1:F1} - a time jump moved the clock, not the player the ship",
                         state.VesselPid, state.ComparisonsReadyUt));
