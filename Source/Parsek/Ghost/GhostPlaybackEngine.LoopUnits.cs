@@ -1791,8 +1791,7 @@ namespace Parsek
             double spanLoopUT, double currentUT, bool isInInterCycleTail, int watchedIndex)
         {
             int[] members = unit.MemberIndices;
-            // The ship leaves the station under a new launch guid, so its own piece is named by the plan.
-            LoopStationApproachPlan held = isInInterCycleTail ? null : unit.StationApproachOf(watchedIndex);
+            LoopStationApproachPlan held = isInInterCycleTail ? null : StationTheWatchedShipLeaves(unit, trajectories, watchedIndex, WatchesVessel);
             if (held != null && held.DockedHoldNextIndex >= 0 && held.DockedHoldNextIndex < trajectories.Count
                 && spanLoopUT >= held.DockedHoldEndUT
                 && IsLiveMember(unit, trajectories, held.DockedHoldNextIndex, spanLoopUT, currentUT))
@@ -1804,6 +1803,22 @@ namespace Parsek
             return ResolveWatchedBranchContinuation(watchedIndex, idx =>
                 !isInInterCycleTail && IsLiveMember(unit, trajectories, idx, spanLoopUT, currentUT)
                 || currentLoopUnits.IsLiveWithAnotherShip(unit, idx, trajectories, currentUT));
+        }
+
+        /// <summary>
+        /// The approach that names the piece the watched ship goes on in at its undock, or null. The ship leaves the station under a
+        /// new launch guid, also where it was docked with a replay of the station. The station's own pieces go on after the
+        /// undock, and a player who watched the station (<paramref name="watchesVessel"/>) stays with it. Pure.
+        /// </summary>
+        internal static LoopStationApproachPlan StationTheWatchedShipLeaves(
+            in GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<IPlaybackTrajectory> trajectories, int watchedIndex, Func<string, bool> watchesVessel)
+        {
+            LoopStationApproachPlan held = unit.StationApproachOf(watchedIndex);
+            if (held != null || watchedIndex < 0 || watchedIndex >= trajectories.Count)
+                return held;
+            held = LoopStationApproachPlan.DockedWithARecordedStation(
+                unit.StationApproach, watchedIndex, unit.MemberEndUT(watchedIndex, trajectories[watchedIndex].EndUT));
+            return held == null || watchesVessel?.Invoke(held.StationGuid) == true ? null : held;
         }
 
         private bool IsLiveMember(

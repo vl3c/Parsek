@@ -398,9 +398,9 @@ namespace Parsek.Tests
                 new List<Mission> { Loop("m1", old.Id), Loop("m2", newer.Id) }, new[] { old, newer }, committed, 30.0,
                 new D.StationBodies { Station = D.LiveStation(raised) });
             Assert.Equal(2, set.Count);
-            Assert.Contains(D.StationPid, set.StationsAsRecordedFor(old.RootRecordingId, committed));
-            Assert.DoesNotContain(D.StationPid, set.StationsAsRecordedFor(newer.RootRecordingId, committed));
-            Assert.Null(set.StationsAsRecordedFor("nobody", committed));
+            Assert.Contains(D.StationPid, set.StationsAsRecordedFor(old.RootRecordingId, committed, 0.0));
+            Assert.DoesNotContain(D.StationPid, set.StationsAsRecordedFor(newer.RootRecordingId, committed, 0.0));
+            Assert.Null(set.StationsAsRecordedFor("nobody", committed, 0.0));
         }
 
         // A method that asks the bodies of a build for one more thing finds nothing when this source lacks it, and

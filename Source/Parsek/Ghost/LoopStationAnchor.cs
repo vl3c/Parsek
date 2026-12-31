@@ -186,6 +186,18 @@ namespace Parsek
             return null;
         }
 
+        /// <summary>The approach whose ship is docked with a recorded station in member <paramref name="memberIndex"/>, which ends at
+        /// recorded time <paramref name="memberEndUT"/>; null for every other member, and where the ship docks with the real one. A
+        /// station docked with twice hides its later rows for the first dock too. Pure.</summary>
+        internal static LoopStationApproachPlan DockedWithARecordedStation(LoopStationApproachPlan first, int memberIndex, double memberEndUT)
+        {
+            for (LoopStationApproachPlan plan = first; plan != null; plan = plan.Next)
+                if (plan.AsRecorded && memberEndUT > plan.DockUT && memberEndUT <= plan.DockedHoldEndUT + 1.0
+                    && plan.HiddenAfterDockMembers != null && Array.IndexOf(plan.HiddenAfterDockMembers, memberIndex) >= 0)
+                    return plan;
+            return null;
+        }
+
         /// <summary>The approaches from <paramref name="first"/> on with <see cref="AsRecorded"/> as
         /// <paramref name="asRecorded"/> answers for each: the same objects when nothing changes, else
         /// copies. Pure.</summary>

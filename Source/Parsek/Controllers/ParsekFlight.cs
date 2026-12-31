@@ -1472,6 +1472,7 @@ namespace Parsek
             engine.OnOverlapCameraAction += watchMode.HandleOverlapCameraAction;
             engine.OnGhostObjectDestroying += watchMode.HandleGhostObjectDestroying;
             engine.ResolveWatchedBranchContinuation = watchMode.FindWatchedBranchContinuation;
+            engine.WatchesVessel = watchMode.WatchesVessel;
             engine.IsWatchedGhostStateResolver = (recordingIndex, state) =>
                 watchMode != null && watchMode.IsWatchedGhostState(recordingIndex, state);
             engine.ResolvePlaybackDistanceOverride = Positioner.ResolvePlaybackDistanceForEngine;

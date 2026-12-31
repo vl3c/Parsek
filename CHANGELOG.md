@@ -40,6 +40,8 @@ Not released yet.
   dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+- **A watched looped ship stays in view when it leaves a station that was moved meanwhile:** the
+  watch ended by itself at that undock. (FAR-WATCH-ENDS-AT-A-GHOST-STATIONS-UNDOCK)
 - **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when
   that came off. (KERBAL-HELMET-OFF-ON-REPLAYS)
 - **The Tracking Station popup of a replay no longer says Destroyed for a ship that flew on.**
