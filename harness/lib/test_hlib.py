@@ -8381,9 +8381,10 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # its map-focus cell (todo WATCH-MAP-FOCUS-GHOST-LOOKUP) needs a live orbiting
         # ghost near the active vessel, which this host's preset has. GhostCommNetLive
         # stays pinned whole off reading run 2026-09-26_2030; Watch off 2026-11-29_1344.
-        # 2026-12-31: TargetMarker needs the same live orbiting ghost.
+        # 2026-12-31: TargetMarker and MapMenus need a live orbiting ghost near a real vessel too.
         "CN-2-ghost-commnet-live-probe": ("FLIGHT", {
             "GhostCommNetLive": 3,
+            "MapMenus": 1,
             "TargetMarker": 1,
             "Watch": 3,
         }),

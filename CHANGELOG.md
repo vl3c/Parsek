@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A replayed ship's map menu works when stock's "Add Maneuver" menu opens with it:** both stand
+  side by side and take clicks. (GHOST-MENU-DEAD-UNDER-ADD-MANEUVER)
 - **REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler are supported:** their wheels roll
   and steer on replays, and Critter Crawler's legs walk. (KSPWHEEL-PACKS)
 - **Real Spawn Control works at a station that later flights still use, and in Basic mode too:** its

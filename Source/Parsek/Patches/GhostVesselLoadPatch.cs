@@ -326,6 +326,9 @@ namespace Parsek.Patches
         internal static DialogGUIButton CurrentGhostMenuWatchButton =>
             currentGhostMenu != null ? currentGhostMenuWatchButton : null;
 
+        /// <summary>The standing ghost icon menu, or null (read by the in-game cell of the two map menus).</summary>
+        internal static PopupDialog CurrentGhostMenuDialog => currentGhostMenu;
+
         /// <summary>
         /// Returns true when the click-up bitmask represents a left click (either
         /// exactly Left, or a combination that includes Left). Returns true for
@@ -411,6 +414,7 @@ namespace Parsek.Patches
                 focusButton = new DialogGUIButton(FocusLabel, () =>
                 {
                     currentGhostMenu = null;
+                    MapMenuPairPatch.CloseStockMapMenu(FocusLabel);
                     if (PlanetariumCamera.fetch != null && MapView.MapIsEnabled && v.mapObject != null)
                     {
                         PlanetariumCamera.fetch.SetTarget(v.mapObject);
@@ -434,6 +438,7 @@ namespace Parsek.Patches
                 options.Add(new DialogGUIButton(SetAsTargetLabel, () =>
                 {
                     currentGhostMenu = null;
+                    MapMenuPairPatch.CloseStockMapMenu(SetAsTargetLabel);
                     GhostMapPresence.SetGhostMapNavigationTarget(v, recIndex, "icon click");
                 }, dismissOnSelect: true));
             }
@@ -449,6 +454,7 @@ namespace Parsek.Patches
                 }, () =>
                 {
                     currentGhostMenu = null;
+                    MapMenuPairPatch.CloseStockMapMenu("Watch");
                     GhostMapWatchHelper.HandleWatchRequest(
                         v,
                         recIndex,
@@ -518,11 +524,10 @@ namespace Parsek.Patches
         private static int menuOpenFrame;
 
         /// <summary>
-        /// Called from ParsekFlight.LateUpdate() to check for outside clicks.
-        /// Uses GetMouseButtonUp instead of GetMouseButtonDown: button callbacks fire
-        /// on mouse-down (and dismiss the dialog via dismissOnSelect, clearing
-        /// currentGhostMenu). By the time mouse-up arrives, the menu is already null
-        /// if a button was clicked — so we only dismiss on genuinely outside clicks.
+        /// Called from ParsekFlight.LateUpdate() to check for outside clicks. Any release closes
+        /// the menu, so it must run after the menu's own entries: a stock popup button runs on the
+        /// release too (<c>Button.onClick</c>), in the EventSystem's Update, and clears
+        /// currentGhostMenu before this LateUpdate reads it.
         /// </summary>
         internal static void CheckOutsideClick()
         {
@@ -533,6 +538,8 @@ namespace Parsek.Patches
 
             if (Input.GetMouseButtonUp(0) || Input.GetMouseButtonUp(1))
             {
+                ParsekLog.Verbose("GhostMap",
+                    $"Ghost icon menu closed: a click pressed none of its entries (recIndex={currentGhostMenuRecordingIndex})");
                 DismissCurrentMenu();
             }
         }
