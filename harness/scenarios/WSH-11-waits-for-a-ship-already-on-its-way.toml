@@ -27,13 +27,13 @@ id = "WSH-11-waits-for-a-ship-already-on-its-way"
 #
 # FAST-LANE CHECKLIST: (1) WSH-9's flights cannot carry this: it has no launch inside the station's flight.
 # (2) explicit-UT waits. (3) the drift sets the clock: about 100 s of 1x. (4)(5) none. (6) retry none. (7) exact
-# counts. (8) operator until measured. (9) owed. No mouse, no focus.
+# counts. (8) operator until measured. (9) 179 s. No mouse, no focus.
 # =====================================================================================
-# STATUS: NOT FLOWN YET.
+# STATUS: green 2026-12-31_0428 (179 s).
 tier = "operator"
 description = "A small ship left in orbit is still there after a rewind to a time when the bigger ship that docks with it was already on its way: a ghost with icon and orbit line in the Tracking Station until the docking."
 instanceProfile = "stock-minimal"
-tags = ["WSH-11", "waiting-ship", "tracking-station", "map-render", "rewind-to-launch", "rewind-hold", "rewind-strip", "dock", "two-missions", "kerbin", "sandbox", "pending-flight"]
+tags = ["WSH-11", "waiting-ship", "tracking-station", "map-render", "rewind-to-launch", "rewind-hold", "rewind-strip", "dock", "two-missions", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"
