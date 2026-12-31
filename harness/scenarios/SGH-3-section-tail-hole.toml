@@ -28,7 +28,7 @@ id = "SGH-3-section-tail-hole"
 # LIVE-PROVEN 2026-12-26_0534: PASS in 54 s, 53 frames, 0 hidden, 0.000 m off the path.
 # The fourth cell (2026-12-31, todo GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT) places a ship as a chain and the preview
 # of a recording do, where its samples end 0.2 s before its orbit begins: on that orbit, not on the last sample. NOT FLOWN YET.
-# WIDENED 2026-12-31, NOT FLOWN YET, by two cells. The fifth (todo LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE) plays a ship beside
+# WIDENED 2026-12-31 by two cells, LIVE-PROVEN 2026-12-31_1547 (6 of 6). The fifth (todo LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE) plays a ship beside
 # another one that no recording holds, 4 s and 1.3 s past its last samples there: its ghost is drawn and its map icon is on it.
 # The sixth (todo SHIP-GONE-IN-A-CHAIN-PAUSE) puts two pieces of one flight into the scene's own list, 6 s before the second
 # begins and 20 s after the first ended on the ground: the ship stands there until the second is drawn.
