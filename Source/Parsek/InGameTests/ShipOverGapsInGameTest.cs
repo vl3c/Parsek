@@ -130,6 +130,11 @@ namespace Parsek.InGameTests
             int Row(Recording rec) => RecordingStore.IndexOfRecordingId(RecordingStore.CommittedRecordings, rec.RecordingId);
             int standing = 0, hiddenAgain = 0;
             double worst = 0.0, until = nextStart + HandOverSeconds;
+            // The first piece starts before now, so without a replay-scope mark it is a past flight and nothing of it is drawn.
+            // The clock is noted before its start, as after a rewind to before it.
+            var scopeBefore = new PlaybackScopeTracker.ScopeCopy();
+            double firstStart = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(first);
+            PlaybackScopeTracker.NotePlayhead(first.RecordingId, firstStart - 1.0, firstStart);
             try
             {
                 var tree = new RecordingTree { Id = first.TreeId, TreeName = first.VesselName, RootRecordingId = first.RecordingId };
@@ -167,6 +172,7 @@ namespace Parsek.InGameTests
             finally
             {
                 RecordingStore.RemoveCommittedTreeById(first.TreeId, "ShipOverGaps cleanup");
+                PlaybackScopeTracker.RestoreAfterAbandonedRewind(scopeBefore);
             }
         }
 
