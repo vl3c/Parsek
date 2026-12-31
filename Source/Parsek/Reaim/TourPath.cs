@@ -243,6 +243,8 @@ namespace Parsek.Reaim
                 segments.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             }
             FlyOn(recordingId, recorded, until, segments);
+            if (tour.StaysBehind(recordingId) is TourParting.Drift drift)
+                TourParting.StayBehind(plan, launch.Segments, drift, lineUntilUT, segments);
             // An arc and what was flown near a planet meet within a physics frame, which is on neither of them: the ship would be
             // drawn on the recorded path for that long.
             return TrajectoryMath.CloseEdgeHoles(TrajectoryMath.BeginAtTheCut(segments, from));

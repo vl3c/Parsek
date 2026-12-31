@@ -2240,8 +2240,18 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Fix, drawing alone: `TourParting.LeaveAsFlown`. The probe leaves with its recorded place and speed (`DriftOf`), makes its small burns, and bends 20 km away to meet the aimed arc (`docs/dev/plans/plan-slingshot-missions.md`, "Ships that split up"). No launch, cut or wait moves.
 - The sweep had a fault of its own: it read the recording of the two at two times, and on the bare orbit. `LoopCheck.Parting` reads both at one time and with the orbits joined as in the game.
 - Tests: `ShipsThatPartTests.AProbeWithItsOwnPlanetToGoTo_LeavesItsShipAsFlown` (the made-up copy of that flight, three launches), `LoopCheckTests.AProbeLetGoFarRoundTheSun_IsHeldToWhereItWasRecorded`. `PARSEK_LOOP_SWEEP_PARTINGS=1` writes every parting with the orbits both ships are drawn and recorded on, without names.
-- Left: at the first separation the sweep reads the recording itself as 207 m apart. One of the two is then on samples that lie to the side of the other's. At the fourth one the ship the launch is timed for is drawn 1.2 m nearer to the carrier than recorded: both are on one arc there.
+- Checked on mission 51 at 081f8e97: the probes of the second and third separation leave as recorded to 0.01 m. At the first one the recording reads 207 m apart: the probe's first sample is stamped a physics frame beside its place (0.02 s, 240 m at 12 km/s), as in PROBE-JUMPS-300M-FROM-ITS-STAGE. The launch draws 1.55 m, and `LoopCheck.Parting` now reads such a pair half a second later. The fourth one is LOOP-SHIP-LEFT-ON-THE-WAY-STAYS-INSIDE.
 - Left: a burn in a hole of the record is known by the next orbit only, so it comes some seconds late.
+
+---
+
+## ~~LOOP-SHIP-LEFT-ON-THE-WAY-STAYS-INSIDE: the empty ship the last looped probe leaves round the Sun stays inside it, and jumps later~~ [FOUND 2026-12-31 by the career loop sweep, computed, not seen in the game; FIXED 2026-12-31]
+
+- Mission 51, fourth separation, and its made-up copy `carrier-four-probes-jool-moons`: a launch is timed for the last probe, and the carrier it leaves was drawn on along the probe's own aimed arc, 0.0 m from it for weeks. Recorded they are 61 m apart after a minute and 608 m after ten.
+- It kept the clock of that moment too. Where the launch leaves laps of the way to Jool out, 100 days later, the carrier jumped by some 7 million km.
+- Fix, drawing alone: `MissionTour.ReadLeft` reads how the two parted, `TourParting.StayBehind` draws the carrier moving away with that and then on one orbit, on the launch's clock up to the next planet. No launch, cut or wait moves.
+- Tests: `ShipsThatPartTests.TheShipLeftByTheOneOfTheLaunch_StaysBehindAsFlown`, `..._IsPushedBackAsRecorded`.
+- Left: past the next planet the clock of the last arc before it is kept, so a wait or a cut there still moves the carrier. The two are far apart by then.
 
 ---
 

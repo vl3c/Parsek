@@ -171,11 +171,14 @@ namespace Parsek.Tests.LoopRules
 
         // catches: a probe called hundreds of metres from the ship it leaves far round the Sun, though both are drawn at one place: the
         // ship's stored orbit lies 2e-8 rad beside the samples of both, and the launch waits, or leaves laps out, from that moment on.
-        // The other way round, a probe that is drawn 50 m aside has to be found.
+        // The other way round, a probe that is drawn 50 m aside has to be found. So has one whose first sample is stamped a physics frame
+        // beside its place, which is no fault of the launch.
         [Theory]
-        [InlineData(0.0)]
-        [InlineData(50.0)]
-        public void AProbeLetGoFarRoundTheSun_IsHeldToWhereItWasRecorded(double aside)
+        [InlineData(0.0, 0.0)]
+        [InlineData(50.0, 0.0)]
+        [InlineData(0.0, 0.02)]
+        [InlineData(50.0, 0.02)]
+        public void AProbeLetGoFarRoundTheSun_IsHeldToWhereItWasRecorded(double aside, double frame)
         {
             const double Beside = 2e-8;
             ForgedFlight made = ForgedFlights.Make(world, "kerbin-past-eve-moho");
@@ -193,12 +196,12 @@ namespace Parsek.Tests.LoopRules
             ship.OrbitSegments.Insert(at + 1, after);
             TrajectoryMath.BoundaryFrame.BodyRotation sun = ((IStationGeometrySource)world.Bodies).BodyRotationOf("Sun").Value;
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(coast, sun.GravParameter, out BallisticExtrapolator.TwoBodyOrbit way));
-            void Sampled(Recording rec, double from)
+            void Sampled(Recording rec, double from, double stray)
             {
                 var frames = new List<TrajectoryPoint>();
-                for (double ut = from; ut <= after.startUT; ut += 1.0)
+                for (double ut = from; ut <= after.startUT; ut += ut < from + 1.0 ? 0.25 : 1.0)
                 {
-                    way.GetStateAtUT(ut, out Vector3d p, out Vector3d v);
+                    way.GetStateAtUT(ut > from ? ut : ut + stray, out Vector3d p, out Vector3d v);
                     p = new Vector3d(p.x - Beside * p.y, p.y + Beside * p.x, p.z);
                     Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(p, sun, ut, out double lat, out double lon, out double alt));
                     frames.Add(new TrajectoryPoint { ut = ut, latitude = lat, longitude = lon, altitude = alt, bodyName = "Sun", rotation = UnityEngine.Quaternion.identity,
@@ -209,8 +212,8 @@ namespace Parsek.Tests.LoopRules
                 rec.Points.AddRange(frames);
                 rec.Points.Sort((x, y) => x.ut.CompareTo(y.ut));
             }
-            Sampled(ship, before.endUT);
-            Sampled(probe, parts);
+            Sampled(ship, before.endUT, 0.0);
+            Sampled(probe, parts, frame);
             probe.ExplicitStartUT = parts;
             LoopFlight f = LoopFlight.FromStore(world, "parts").Loop();
             Assert.Single(f.Unit.Parted);
