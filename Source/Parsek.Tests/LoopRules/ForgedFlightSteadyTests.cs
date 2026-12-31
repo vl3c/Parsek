@@ -114,6 +114,8 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [InlineData("mun-station-ground-duna-station", "Kerbin", "Mun", false)]
         [InlineData("duna-station-ike-station-kerbin-station", "Duna", "Ike", true)]
+        [InlineData("minmus-station-kerbin-station-duna-station", "Kerbin", "Minmus", false)]
+        [InlineData("eve-station-gilly-station-kerbin-station", "Eve", "Gilly", true)]
         public void TheLastDigitsOfGravityChangeNoLineUp(string name, string planet, string moon, bool route)
         {
             List<double> plan = LineUps(name, planet, moon, route, 0.0);
