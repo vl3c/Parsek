@@ -19,7 +19,11 @@ namespace Parsek
         {
             /// <summary>The moon that station goes round.</summary>
             internal string Moon;
-            internal DockedStay Docked;
+            /// <summary>The recorded instant the ship leaves at, the recording of the docked pair then, and the orbit of a stay
+            /// that was recorded in samples alone, else null (<see cref="DockedStay"/>).</summary>
+            internal double LeaveUT;
+            internal string RecordingId;
+            internal OrbitSegment? StayOrbit;
             /// <summary>A lap of the station, and how fast the pair's recorded orbit is read while it waits
             /// (<see cref="LowOrbitWait.ReadShare"/>).</summary>
             internal double LapSeconds, ReadShare;
@@ -84,8 +88,8 @@ namespace Parsek
             var legs = new List<DockedLeg>();
             for (int l = 0; l <= stays.Count && reason == null; l++)
             {
-                double from = l == 0 ? double.NegativeInfinity : stays[l - 1].Docked.LeaveUT;
-                double to = l == stays.Count ? double.PositiveInfinity : stays[l].Docked.LeaveUT;
+                double from = l == 0 ? double.NegativeInfinity : stays[l - 1].LeaveUT;
+                double to = l == stays.Count ? double.PositiveInfinity : stays[l].LeaveUT;
                 List<int> only = Enumerable.Range(0, bends.All.Count).Where(b => bends.All[b].CrossingUT > from && bends.All[b].CrossingUT <= to).ToList();
                 string leftFrom = l == 0 ? null : stays[l - 1].Moon;
                 foreach (int b in only)
@@ -106,7 +110,7 @@ namespace Parsek
             for (int l = 0; l < legs.Count; l++)
                 digestOfLegs = ReaimWindowDigest.Mix(digestOfLegs, ReadBeats(legs[l].Way, l + 1.0));
             foreach (Stay stay in stays)
-                digestOfLegs = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(digestOfLegs, stay.Docked.LeaveUT), stay.LapSeconds);
+                digestOfLegs = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(digestOfLegs, stay.LeaveUT), stay.LapSeconds);
             dockedLegs = legs;
             DockedStays = stays;
             DockedRoomSeconds = withinSeconds;
@@ -374,7 +378,7 @@ namespace Parsek
                     for (int l = 1; l < legs.Length; l++)
                         known[l - 1] = new WayOn
                         {
-                            FromUT = owner.DockedStays[l - 1].Docked.LeaveUT - TrajectoryMath.EdgeHoleSeconds,
+                            FromUT = owner.DockedStays[l - 1].LeaveUT - TrajectoryMath.EdgeHoleSeconds,
                             ExtraDegrees = Math.IEEERemainder(legs[l].PathDeg - pathDeg, 360.0),
                         };
                     waysOn[pathDeg] = known;
@@ -402,7 +406,7 @@ namespace Parsek
                 IPlaybackTrajectory aimed = base.TrajectoryOf(recorded, pathDeg);
                 IReadOnlyList<WayOn> on = WaysOn(pathDeg);
                 if (recorded?.RecordingId == null || on.Count == 0
-                    || !(recorded.EndUT > on[0].FromUT) && !owner.DockedStays.Any(s => s.Docked.StayOrbit.HasValue && s.Docked.RecordingId == recorded.RecordingId))
+                    || !(recorded.EndUT > on[0].FromUT) && !owner.DockedStays.Any(s => s.StayOrbit.HasValue && s.RecordingId == recorded.RecordingId))
                     return aimed;
                 var key = new KeyValuePair<string, double>(recorded.RecordingId, pathDeg);
                 if (goneOn.TryGetValue(key, out KeyValuePair<IPlaybackTrajectory, IPlaybackTrajectory> known) && ReferenceEquals(known.Key, aimed))
@@ -411,8 +415,8 @@ namespace Parsek
                 List<TrackSection> sections = aimed.TrackSections;
                 List<TrajectoryPoint> points = aimed.Points;
                 foreach (Stay stay in owner.DockedStays)
-                    if (stay.Docked.StayOrbit.HasValue && stay.Docked.RecordingId == recorded.RecordingId)
-                        ClimbStayOrbit.Put(stay.Docked.StayOrbit.Value, stay.Body, recorded, ref orbits, ref sections, ref points);
+                    if (stay.StayOrbit.HasValue && stay.RecordingId == recorded.RecordingId)
+                        ClimbStayOrbit.Put(stay.StayOrbit.Value, stay.Body, recorded, ref orbits, ref sections, ref points);
                 OrbitArrivalTurn.TurnedPieceSurface surface = TurnedOn(orbits, sections, pathDeg);
                 surface.Points = points;
                 if (string.Equals(aimed.TerminalOrbitBody, Planet.BodyName, StringComparison.Ordinal))

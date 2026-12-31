@@ -149,7 +149,7 @@ namespace Parsek
                 }
                 stays.Add(new MoonsArrivalAim.Stay
                 {
-                    Moon = stop.Moon, Docked = docked, LapSeconds = lap, ReadShare = orbit.ReadShare, Body = body.Value,
+                    Moon = stop.Moon, LeaveUT = docked.LeaveUT, RecordingId = docked.RecordingId, StayOrbit = docked.StayOrbit, LapSeconds = lap, ReadShare = orbit.ReadShare, Body = body.Value,
                 });
             }
             return stays;

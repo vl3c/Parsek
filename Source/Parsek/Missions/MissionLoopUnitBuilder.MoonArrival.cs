@@ -371,8 +371,8 @@ namespace Parsek
                 plan.SkipsMissedStations = !sendsEveryShip && plan.MoonStations != null;
                 // A stay recorded in samples alone holds no orbit to turn until the station's is put there.
                 foreach (MoonsArrivalAim.Stay stay in aimed.DockedStays ?? Array.Empty<MoonsArrivalAim.Stay>())
-                    if (stay.Docked.StayOrbit != null && !outcome.TurnedCompanions.Exists(r => r.RecordingId == stay.Docked.RecordingId))
-                        outcome.TurnedCompanions.Add(committed.First(r => r?.RecordingId == stay.Docked.RecordingId));
+                    if (stay.StayOrbit != null && !outcome.TurnedCompanions.Exists(r => r.RecordingId == stay.RecordingId))
+                        outcome.TurnedCompanions.Add(committed.First(r => r?.RecordingId == stay.RecordingId));
             }
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim", "MissionLoopUnit: " + (decline == null

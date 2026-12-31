@@ -1358,7 +1358,7 @@ namespace Parsek
                 int stop = i;
                 MoonsArrivalAim.Stay stay = aim.DockedStays[i];
                 next = new GhostPlaybackLogic.SecondWaitAtTarget(
-                    stay.Docked.LeaveUT, stay.Docked.RecordingId, stay.Docked.StayOrbit, stay.ReadShare,
+                    stay.LeaveUT, stay.RecordingId, stay.StayOrbit, stay.ReadShare,
                     window => aim.DockedSeconds(stop, plan.LandingHold.ArrivalShiftSeconds(window), decision(window).OrbitArrivalTurnDeg), next: next);
             }
             return next;

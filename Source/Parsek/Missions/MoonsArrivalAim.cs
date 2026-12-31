@@ -277,9 +277,9 @@ namespace Parsek
                     yield return number;
                 foreach (Stay stay in DockedStays ?? Array.Empty<Stay>())
                 {
-                    yield return stay.Docked.LeaveUT;
+                    yield return stay.LeaveUT;
                     yield return stay.LapSeconds;
-                    yield return stay.Docked.StayOrbit.HasValue ? 1.0 : 0.0;
+                    yield return stay.StayOrbit.HasValue ? 1.0 : 0.0;
                     yield return dockedRoomSeconds;
                 }
             }

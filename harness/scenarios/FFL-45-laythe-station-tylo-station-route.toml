@@ -63,6 +63,9 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "33677600", maxRate = "50" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl45-active" }, expect = "OK" },
   # The first launch, 34294438.3, and the second, 44381274.7, whose ship has to wait 114 days at Laythe for the station round Tylo.
+  # Two jumps, for the game writes one launch that leaves every 5 s (`launch-go-` in `CheckLaunch`).
+  { cmd = "TimeJump", args = { ut = "44381200" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "44381212", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "44382000" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "44382012", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl45-second-leaves" }, expect = "OK" },
