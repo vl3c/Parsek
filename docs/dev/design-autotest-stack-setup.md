@@ -743,10 +743,10 @@ provision stops, and the copy in the shared artifact cache still serves. Zip 1.1
 50780. Lanes PP-144 to PP-146 and PP-156.
 
 `modded-wildblue.toml` (2026-12-28, todos WILD-BLUE-LAB-SCIENCE-TWICE and WILD-BLUE-LOOKS-ON-REPLAYS) is
-`stock-minimal` plus MOLE 1.31.2, Pathfinder 1.45.1 and Mk-33 1.3.2 of Wild Blue Industries, each pinned:
-the install for the Wild Blue lanes. The first two zips carry the same shared `0WBI*` folders, so the `mole` pin owns those.
+`stock-minimal` plus MOLE 1.31.2, Pathfinder 1.45.1, Mk-33 1.3.2 and (since 2026-12-31) Decals 0.5.3 of Wild Blue
+Industries, each pinned: the install for the Wild Blue lanes. The first two zips carry the same shared `0WBI*` folders, so the `mole` pin owns those.
 `test_provlib.ModdedWildBlueProfileTests` asserts every other key equal to stock-minimal's. kRPC port
-base 50800. Lanes WBI-1, PP-152, PP-153 and PP-155.
+base 50800. Lanes WBI-1, PP-152, PP-153, PP-155, PP-185 and PP-186.
 
 `modded-paint.toml` (2026-12-28, todo TEXTURES-UNLIMITED-SUPPORT) is `modded-restock` plus Textures
 Unlimited 1.6.4.30 (the pin of `modded-usi`) and ReStock Recolour 1.00.005, configs and pictures that make

@@ -166,7 +166,7 @@ Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their publ
 - Safe: parts and configs only, no code of its own. The release holds the same files as the repository. It needs only ModuleManager.
 - No clash found. Doors, ramps, elevators, cranes, control surfaces, thrusters, the engine in both modes, robotic arms and wheels are stock modules that replays already show.
 - The landing light on the nose and main gear and the brake light shine on replays, with and without WBIResources (todo GEAR-LANDING-LIGHT-DARK-ON-REPLAYS).
-- Optional extras add plugins. With Angel-125's Decals, a replay shows every decal and tile set at once, in the default picture. With DockRotate (state not recorded; not read beyond its saved fields), the strongback's turn does not replay.
+- Optional extras add plugins. With Angel-125's Decals (0.5.3, source read), Mk-33's own patches give the wing and elevons several tile sets and most hull parts a decal; replays show the chosen ones (table below). With DockRotate (state not recorded; not read beyond its saved fields), the strongback's turn does not replay.
 
 **MOLE** (needs ModuleManager, WBIResources, WBIScience, WBIProps, WBIWidgets, KerbalActuators)
 - Safe by source: no network, no other programs, no Harmony; pictures for its screens are read from disk. Its plugin and the Wild Blue DLLs in the GitHub zip match builds of the source (one iterator in WBIResources is printed differently by the decompiler), and so does KerbalActuators (the copy in Pathfinder's zip). The ModuleManager in the zip was not compared. Install by CKAN: the zip brings its own, older ModuleManager.
@@ -182,7 +182,7 @@ Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their publ
 - Safe by source: no network, no other programs, no Harmony. It reads and renames only its own play mode files. Its DLL matches a build of the source, and the four Wild Blue DLLs in its zip are the same files as in MOLE's. Install by CKAN, for the same reason as MOLE.
 - **Bases on replays.** Unfolding is stock's own animation module, extended (`WBIManagedAnimation`, with WildBlueCore `WBIModuleAnimateGenericExtended`), so a base that is set up or packed during a recording should do so on the replay. The same holds for its solar panels and for window lights made with `ModuleColorChanger`.
 - **Switching a module's role** changes tanks, converters and the cabin inside, not the outside. The ship's snapshot holds the choice.
-- **Not on replays:** tracking dishes do not turn (KerbalActuators).
+- **Tracking dishes** (ground station, observatory) turn on replays, see `WBITrackingController` below.
 - **Science:** as with MOLE, and two payments of the same kind: the geology lab's bonus for analysing a biome, counted once for each biome, and the survey satellite T.E.R.R.A.I.N. No funds or reputation are paid by any part.
 - **Mass drivers** send cargo to another ship without docking, and the shipment waits in the mod's own save data. A supply route needs a dock, so it cannot be made from one. After a rewind to before the shot, the cargo is back in the save and the replay does not send it again.
 - **Airpark** (KerbalActuators) holds a ship still in the air and calls it landed. What Parsek makes of a recording that ends that way was not traced.
@@ -207,12 +207,20 @@ Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their publ
 | `ModuleColorChanger` on the Spyglass (cabin windows) | `animState`: the same, apart from its spotlight | the windows' glow |
 | `ModuleStatusLight` on the same gears (brake light) | `IsOn`: the same | the lens in the module's on or off colour |
 | `WBITextureSwitcher` | nothing | the objects it lists are left out as the mod leaves them |
+| `WBITrackingController` (Pathfinder's ground station and observatory) | the angle of each of its two turning transforms, read from the model by 2.5 degrees: ModulePoseSet every 5 degrees or at rest | turns to each recorded angle in at most 4 seconds |
+| `WBIMeshSwitcher` (Decals: tile sets) | nothing (chosen in the editor) | the objects of the chosen set; a second switch of the part offers the first one's list, as in the game |
+| `WBIDecal` (Decals) | `isVisible`: ModulePoseSet 0 or 1 | shown or hidden, with the picture it had at the start |
 
 - `WBIMeshHelper` and `WBIMeshToggle` take the first object of each listed name, so a second one of the same name stays as the model has it (`firstMatch`). The other modules take every one.
+- A dish. The module turns each transform in every physics tick by a share of what is missing and saves no angle, so the
+  value is read from the live transform: about its own Y axis, from the model's rest, or from the reference transform
+  beside it when the config gives limits. 0 means the rest. The observatory's telescope rests half a turn off its
+  circle: the real one jumps off its rest within a tick, and so does the replay (`TrackingDish`,
+  `ModPoseGhostInfo.jumpsAtRest`). An older recording has no angles, and its dishes stand still.
 - A lamp's colour or brightness that changes in flight is not recorded; the replay keeps the one at the start of the recording. An older recording has no events of these modules and shows the part as it was at its start.
-- Known gaps: the pictures on logo panels are the default ones; the lamps of Pathfinder's sample arm (`WBILightController`) are not followed; with Angel-125's Decals, Mk-33 shows every decal and tile set. DockRotate would be a job of its own, and so would turning dishes and the other KerbalActuators motions.
+- Known gaps: the pictures on logo panels are the default ones; the lamps of Pathfinder's sample arm (`WBILightController`) are not followed; a decal's picture changed in flight is not recorded. DockRotate would be a job of its own.
 
-**Status:** xUnit-proven (`WildBlueLookTests`, over stand-in modules). PP-152 (every part in every skin), PP-153 (the deployed states and the in-game cells `WildBlueParts`, 4, FLIGHT), PP-154 (Mk-33 alone) and PP-155 (the renamed drills) flew green on 2026-12-29.
+**Status:** xUnit-proven (`WildBlueLookTests`, over stand-in modules). PP-152 (every part in every skin), PP-153 (the deployed states and the in-game cells `WildBlueParts`, 4, FLIGHT), PP-154 (Mk-33 alone) and PP-155 (the renamed drills) flew green on 2026-12-29. Dishes and Decals (2026-12-31): xUnit-proven (`TrackingDishTests`, `WildBlueMotionTests`), lanes PP-186 and PP-185 not flown yet.
 
 ## Buffalo 2, DSEV and Airships (read on 2026-12-28)
 

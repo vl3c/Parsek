@@ -28,6 +28,7 @@ namespace Parsek.InGameTests
             { ModPartModuleTable.WildBlueMeshHelper, "NextMesh" }, { ModPartModuleTable.WildBlueMeshToggle, "ToggleMeshes" },
             { ModPartModuleTable.MirroredSolarPanel, "MirrorPanel" }, { Workshop, "ConvertToTank" },
             { "WBIConvertibleStorage", "ToggleDecals" }, { "WBIResourceSwitcher", "ToggleDecals" },
+            { ModPartModuleTable.DecalsDecal, "ToggleDecal" },
         };
 
         private static void Judge(string cell, int counted, List<string> wrong, string counts)

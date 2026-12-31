@@ -36,6 +36,10 @@ namespace Parsek
         /// <summary>The robot arm of a lab, which three clips move between four places. The target is
         /// <see cref="MepLabArm"/>'s place, read from the clip that runs or from the module's state.</summary>
         LabArm,
+        /// <summary>A dish or telescope that follows its target in the sky about its own Y axis. The module
+        /// keeps no angle of its own that could be recorded: it is read from the transform
+        /// (<see cref="TrackingDish"/>).</summary>
+        Dish,
         /// <summary>Of several groups of objects only the one the target counts is shown.</summary>
         Show,
         /// <summary>The place on its texture that a label shows, by the text of the target.</summary>
@@ -61,8 +65,12 @@ namespace Parsek
         /// pose. Null for a ShowFrom.</summary>
         internal string transformField;
 
-        /// <summary>Euler: the config field naming the transform whose rest angles the angle is added to.</summary>
+        /// <summary>Euler: the config field naming the transform whose rest angles the angle is added to. Dish:
+        /// the one naming the transform the module measures its limits from.</summary>
         internal string restField;
+        /// <summary>Dish: the config field with a limit, -1 for none. Without one the angle counts from the
+        /// transform's own rest.</summary>
+        internal string limitField;
         /// <summary>The config field with the turning axis. Null for X.</summary>
         internal string axisField;
         /// <summary>The angle written for a target of one degree.</summary>
@@ -243,7 +251,8 @@ namespace Parsek
         internal ModPoseRow row;
         internal ModPartMember target;
         /// <summary>A balloon's state, read from several members (<see cref="KerBalloonModule.BindState"/>), or
-        /// an arm's place (<see cref="MepLabArm.BindPlace"/>); null for every other pose.</summary>
+        /// an arm's place (<see cref="MepLabArm.BindPlace"/>), or a dish's angle
+        /// (<see cref="TrackingDish.BindAngle"/>); null for every other pose.</summary>
         internal Func<float?> readState;
         /// <summary><see cref="ModPoseRow.onlyWhileFlag"/> and <see cref="ModPoseRow.busyFlag"/>; null for none.</summary>
         internal ModPartMember onlyWhile, busy;
@@ -381,6 +390,12 @@ namespace Parsek
                 if (pose.kind == ModPoseKind.Balloon
                     && (readState = KerBalloonModule.BindState(module, out failure)) == null) continue;
                 if (pose.kind == ModPoseKind.LabArm) readState = MepLabArm.BindPlace(module, target);
+                if (pose.kind == ModPoseKind.Dish && (readState = TrackingDish.BindAngle(module, pose.transformField,
+                        pose.restField, pose.limitField)) == null)
+                {
+                    failure = pose.transformField;
+                    continue;
+                }
                 if (entries == null) entries = new List<ModPartPoseEntry>();
                 entries.Add(new ModPartPoseEntry
                 {

@@ -13,18 +13,23 @@ namespace Parsek.InGameTests
     /// <summary>
     /// Buffalo 2, DSEV and Airships on ghosts (todo WILD-BLUE-MOTIONS), each part compared with the real one:
     /// tilting engines, crane joints and booms, the cargo lift, the turning rings and the gas turbine, the
-    /// chosen doors and the blades of a mirrored propeller. Every cell skips when no loaded part carries its module.
+    /// chosen doors and the blades of a mirrored propeller; the tile sets and decals of Mk-33 with the mod Decals; and
+    /// Pathfinder's two tracking dishes (both todo WILD-BLUE-LOOKS-ON-REPLAYS). Every cell skips when no loaded part carries its module.
     /// </summary>
     public class WildBlueMotionGhostTests
     {
-        // Two categories, because one lane drives one batch and a batch may take 540 s at most.
+        // One category for each lane: a lane drives one batch and a batch may take 540 s at most.
         private const string Category = "WildBlueMotions";
         private const string ChoiceCategory = "WildBlueChoices";
+        private const string DecalCategory = "WildBlueDecals";
+        private const string DishCategory = "WildBlueDishes";
         private const string Joint = "WBIRotationController", Boom = "WBITranslationController";
         private const string Lift = ModPartModuleTable.ElevatorModuleName, Ring = "WBICentrifuge", Turbine = "WBIGasTurbine";
         private const string Doors = GhostMeshSwitches.WildBlueSubvariants, Propeller = ModPartModuleTable.PropSpinnerModuleName;
         private const string Flag = GhostMeshSwitches.WildBlueDecal, Truss = GhostMeshSwitches.WildBlueHexTruss;
         private const string HexPort = GhostMeshSwitches.WildBlueHexPort, NameTag = ModPartModuleTable.WildBlueNameTag;
+        private const string Tiles = GhostMeshSwitches.DecalsMeshSwitch, Decal = ModPartModuleTable.DecalsDecal;
+        private const string Tracker = ModPartModuleTable.TrackingControllerModuleName;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         private static void Judge(string cell, int counted, List<string> wrong, string counts)
@@ -53,8 +58,12 @@ namespace Parsek.InGameTests
             Description = "Every member the rows of Wild Blue's turning and sliding modules name is on the loaded module, so none is dropped in silence")]
         public void EveryNamedMemberExists()
         {
+            CheckMembers(Joint, Boom, Lift, Ring, Turbine);
+        }
+
+        private static void CheckMembers(params string[] names)
+        {
             var wrong = new List<string>();
-            string[] names = { Joint, Boom, Lift, Ring, Turbine };
             var seen = new HashSet<string>();
             foreach (Part prefab in PartsWith(names))
                 foreach (PartModule module in prefab.Modules)
@@ -199,7 +208,9 @@ namespace Parsek.InGameTests
                         (Vector3 pos, Quaternion rot) stood = stands[s].At[ordinal];
                         // On its way: 0.15 s of its rate, and one written step for the lift, which goes by steps.
                         float slack = still ? 0f : 0.15f * (float)pose.unitsPerSecond;
-                        bool turns = p.Value.row.kind == ModPoseKind.Euler;
+                        bool dish = p.Value.row.kind == ModPoseKind.Dish, turns = dish || p.Value.row.kind == ModPoseKind.Euler;
+                        // A dish goes from one recorded angle to the next, 5 degrees apart, one behind the real one.
+                        if (dish) slack = still ? 1.5f : 12f;
                         if (!still && p.Key.moduleName == Lift) slack += p.Value.row.step;
                         // In metres: the lift's floor hangs under a parent scaled to 0.3.
                         float far = turns ? Quaternion.Angle(pose.transform.localRotation, stood.rot)
@@ -333,13 +344,13 @@ namespace Parsek.InGameTests
                 Recording rec = RecordingOf(prefab, real, Planetarium.GetUniversalTime());
                 WithGhost(rec, state =>
                 {
-                    string problem = DrawnDifference(real, state, names);
+                    string problem = DrawnDifference(real, state, names) ?? PictureDifference(real, state, configs);
                     if (problem != null) wrong.Add($"{prefab.partInfo.name} {when}: {problem}");
                 });
             }
             Check("as built");
             int choices = 0;
-            foreach (string kind in new[] { Doors, Flag, Truss, HexPort, NameTag })
+            foreach (string kind in new[] { Doors, Flag, Truss, HexPort, NameTag, Tiles, Decal })
             {
                 ConfigNode[] own = configs.Where(c => c.GetValue("name") == kind).ToArray();
                 List<PartModule> modules = real.Modules.Cast<PartModule>().Where(m => m?.moduleName == kind).ToList();
@@ -361,9 +372,11 @@ namespace Parsek.InGameTests
             switch (config.GetValue("name"))
             {
                 case Doors:
+                case Tiles:
                     return config.GetNodes("VARIANT").Select(v => v.GetNode("GAMEOBJECTS")).Where(o => o != null)
                         .SelectMany(o => o.values.Cast<ConfigNode.Value>()).Select(v => v.name);
                 case Flag: return (config.GetValue("decalTransforms") ?? "").Split(';');
+                case Decal: return (config.GetValue("decalTransforms") ?? "").Split(';');
                 case NameTag: return (config.GetValue("nameTagTransforms") ?? "").Split(';');
                 case Truss:
                 case HexPort: return (config.GetValue("objects") ?? "").Split(';');
@@ -372,8 +385,8 @@ namespace Parsek.InGameTests
         }
 
         private static int ChoicesOf(string kind, ConfigNode config)
-            => kind == Doors ? config.GetNodes("VARIANT").Length
-                : kind == Truss ? config.GetNodes("OPTION").Length : kind == NameTag ? 2 : 4;
+            => kind == Doors || kind == Tiles ? config.GetNodes("VARIANT").Length
+                : kind == Truss ? config.GetNodes("OPTION").Length : kind == NameTag || kind == Decal ? 2 : 4;
 
         /// <summary>Makes a choice as the editor's button does, then what the module's start makes of it.</summary>
         private static void Choose(string kind, PartModule module, int choice)
@@ -383,6 +396,16 @@ namespace Parsek.InGameTests
                 case Doors:
                     SetField(module, "variantIndex", choice);
                     Invoke(module, "applyVariant", choice, false);
+                    break;
+                case Tiles:
+                    SetField(module, "selectedIndex", choice);
+                    Invoke(module, "updateMeshes");
+                    break;
+                case Decal:
+                    // Hidden in the model's own picture, then shown in another one.
+                    SetField(module, "isVisible", choice == 1);
+                    SetField(module, "decalURL", choice == 1 ? OtherPicture : "");
+                    Invoke(module, "ChangeDecal");
                     break;
                 case Truss:
                     Invoke(module, "ToggleOption", choice);
@@ -402,6 +425,141 @@ namespace Parsek.InGameTests
                     SetField(module, "showClosedMesh", choice % 2 == 1);
                     Invoke(module, "SetVisibleObjects");
                     break;
+            }
+        }
+
+        private const string OtherPicture = "WildBlueIndustries/Decals/Flags/Pathfinder";
+
+        /// <summary>The pictures of the decals in sight, by object name.</summary>
+        private static string PictureDifference(Part real, GhostPlaybackState state, ConfigNode[] configs)
+        {
+            Transform ghost = GhostVisualBuilder.FindGhostPartTransform(state.ghost, real.persistentId);
+            string Pictures(Transform root, string name) => string.Join(",", Named(root, name)
+                .Where(t => ActiveUpTo(t, root) && t.GetComponent<Renderer>() != null)
+                .Select(t => t.GetComponent<Renderer>().sharedMaterial?.mainTexture?.name ?? "none").OrderBy(n => n).ToArray());
+            foreach (string name in configs.Where(c => c.GetValue("name") == Decal).SelectMany(Switched).Select(n => n.Trim()).Distinct())
+            {
+                string onReal = Pictures(real.transform, name), onGhost = Pictures(ghost, name);
+                if (onReal != onGhost) return $"'{name}' shows '{onGhost}', the real part '{onReal}'";
+            }
+            return null;
+        }
+
+        [InGameTest(Category = DecalCategory, Scene = GameScenes.FLIGHT,
+            Description = "Every member Parsek names of the mod Decals is on the loaded module")]
+        public void EveryNamedMemberOfDecalsExists() => CheckMembers(Tiles, Decal);
+
+        [InGameTest(Category = DecalCategory, Scene = GameScenes.FLIGHT,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            Description = "Every part with tile sets or decals of the mod Decals: for each set, and with its decals hidden and shown in another picture, the ghost draws what the real part draws")]
+        public IEnumerator EveryTileSetAndDecalLooksLikeTheRealOne()
+        {
+            var wrong = new List<string>();
+            int choices = 0, tileSets = 0;
+            IEnumerator run = OnEveryRealPart(PartsWith(Tiles, Decal), (prefab, real) => CompareDoors(prefab, real, wrong, n =>
+            {
+                choices += n;
+                if (ModPartModulePoll.ModuleNames(prefab).Contains(Tiles)) tileSets++;
+            }), asSaved: true);
+            while (run.MoveNext()) yield return run.Current;
+            Judge("decals", tileSets, wrong, $"choices={choices} partsWithTiles={tileSets}");
+        }
+
+        // ------------------------------------------------------------- tracking dishes
+
+        [InGameTest(Category = DishCategory, Scene = GameScenes.FLIGHT,
+            Description = "Every member Parsek names of the tracking module is on the loaded module")]
+        public void EveryNamedMemberOfTheTrackerExists() => CheckMembers(Tracker);
+
+        [InGameTest(Category = DishCategory, Scene = GameScenes.FLIGHT,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            Description = "Pathfinder's ground station and observatory are sent to two places in the sky and along a pass between them; the ghost of what the recorder wrote points where the real dish pointed, on the way and at the end, and one that starts there does too")]
+        public IEnumerator EveryDishFollowsLikeTheRealOne()
+        {
+            var wrong = new List<string>();
+            int events = 0;
+            IEnumerator run = OnEveryRealPart(PartsWith(Tracker), (prefab, real) => CompareDish(prefab, real, wrong, n => events += n),
+                asSaved: true);
+            while (run.MoveNext()) yield return run.Current;
+            Judge("dishes", events, wrong, $"events={events}");
+        }
+
+        private static IEnumerator CompareDish(Part prefab, Part real, List<string> wrong, Action<int> done)
+        {
+            string what = prefab.partInfo.name;
+            for (int i = 0; i < 3; i++) yield return null;
+            PartModule module = real.Modules.Cast<PartModule>().First(m => m.moduleName == Tracker);
+            List<KeyValuePair<PartModule, ModPartPoseEntry>> poses = RecordedPoses(real).Where(p => p.Key == module).ToList();
+            if (poses.Count != 2)
+            {
+                wrong.Add($"{what}: {poses.Count} poses are recorded, not 2");
+                yield break;
+            }
+            foreach (KeyValuePair<PartModule, ModPartPoseEntry> p in poses)
+                if (Target(p) != 0f) wrong.Add($"{what}: pose {p.Value.ordinal} reads {Target(p)} at rest");
+            Dictionary<int, Transform> moved = poses.ToDictionary(p => p.Value.ordinal,
+                p => real.FindModelTransform(ModPartMember.ReadText(module, p.Value.row.transformField)));
+            Stand Now()
+            {
+                var stand = new Stand { UT = Planetarium.GetUniversalTime() };
+                foreach (KeyValuePair<int, Transform> t in moved) stand.At[t.Key] = (t.Value.localPosition, t.Value.localRotation);
+                return stand;
+            }
+
+            var sky = new GameObject("parsektest-dish-target");
+            try
+            {
+                sky.transform.SetParent(real.transform, false);
+                double t0 = Planetarium.GetUniversalTime();
+                Recording whole = RecordingOf(prefab, real, t0);
+                var targets = new Dictionary<ulong, float>();
+                var stands = new List<Stand>();
+                // The part is spawned in its box, which keeps the module off, and alone, without power.
+                SetField(module, "debugEnabled", true);
+                SetField(module, "targetTransform", sky.transform);
+                SetField(module, "enableTracking", true);
+                module.isEnabled = true;
+                module.enabled = true;
+                Vector3 first = new Vector3(300f, 600f, 200f), second = new Vector3(-400f, 500f, -150f), third = new Vector3(250f, 700f, -300f);
+                double sampled = t0;
+                for (double ut = t0; ut - t0 < 95.0; ut = Planetarium.GetUniversalTime())
+                {
+                    double at = ut - t0;
+                    // Two sudden turns, a slow pass and time to settle.
+                    sky.transform.localPosition = at < 25.0 ? first : at < 45.0 ? second
+                        : Vector3.Lerp(second, third, (float)((at - 45.0) / 25.0));
+                    yield return new WaitForFixedUpdate();
+                    foreach (KeyValuePair<PartModule, ModPartPoseEntry> p in poses)
+                    {
+                        PartEvent? evt = ModPartPoses.CheckTarget(p.Value, Target(p), real.persistentId, what, targets,
+                            Planetarium.GetUniversalTime());
+                        if (evt.HasValue) whole.PartEvents.Add(evt.Value);
+                    }
+                    if (Planetarium.GetUniversalTime() - sampled < 0.7) continue;
+                    sampled = Planetarium.GetUniversalTime();
+                    stands.Add(Now());
+                }
+                stands.Add(Now());
+                foreach (KeyValuePair<PartModule, ModPartPoseEntry> p in poses)
+                    if (Quaternion.Angle(stands[0].At[p.Value.ordinal].rot, stands.Last().At[p.Value.ordinal].rot) < 1f
+                        && !whole.PartEvents.Exists(e => e.moduleIndex == p.Value.ordinal))
+                        wrong.Add($"{what}: the real part never turned pose {p.Value.ordinal}");
+                whole.PartEvents = whole.PartEvents.OrderBy(e => e.ut).ToList();
+                whole.ExplicitEndUT = stands.Last().UT + 10.0;
+                CompareStands(whole, real, poses, stands, what, false, wrong);
+
+                // The module saves no angle: a recording that starts now has it as an event at its start.
+                Recording there = RecordingOf(prefab, real, stands.Last().UT);
+                foreach (KeyValuePair<PartModule, ModPartPoseEntry> p in poses)
+                    AddPoseEvent(there, real, there.ExplicitStartUT, p.Value.ordinal, Target(p) ?? 0f);
+                CompareStands(there, real, poses, new List<Stand> { stands.Last() }, what + " started there", true, wrong);
+                ParsekLog.Info("TestRunner", string.Format(IC, "{0} dish '{1}': events={2} stands={3} ends at {4}", DishCategory, what,
+                    whole.PartEvents.Count, stands.Count, string.Join(" ", poses.Select(p => (Target(p) ?? -1f).ToString("F1", IC)).ToArray())));
+                done(whole.PartEvents.Count);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(sky);
             }
         }
 
