@@ -2,12 +2,12 @@ schema = 1
 id = "ASR-13-falling-kerbal-boards-in-dropped-flight"
 # =====================================================================================
 # ASR-13: A KERBAL COMMITTED AS A PREDICTED CRASH BOARDS A SHIP IN A FLIGHT THAT IS THEN
-# DROPPED, AND IS NOT DEAD ANY MORE. AUTHORED 2026-12-31, never flown.
+# DROPPED, AND IS NOT DEAD ANY MORE. AUTHORED 2026-12-31, not green yet.
 # =====================================================================================
 #
 # WHAT IT PROVES (owner rulings P-STOCK / Q1b / Q6c; todo DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-
 # READS-DELETED). A commit in flight predicts the end of every ship the player does not fly:
-# Bob, outside on the ladder of a ship that falls to 15 km, is committed `Destroyed`, his crew
+# Bob, outside beside a ship that falls to 15 km, is committed `Destroyed`, his crew
 # row Dead. Then he boards. When that flight is committed its dock or board takes the ending
 # over; when it is dropped nothing did, and Bob stayed dead while he sat in the ship.
 #   FIXED: the board stamps the committed crash (`Vessel of a predicted ending merged into
@@ -24,13 +24,17 @@ id = "ASR-13-falling-kerbal-boards-in-dropped-flight"
 # Kerbin orbit, at the high point at UT 416.91; ASR-4 measured its end about 885 s later). The
 # whole lane is over by UT ~470, still above 100 km.
 #
-# THE FLIGHT (S0.17's road on this orbit): record the ship, Bob goes outside and stays on the
-# ladder, click the ship so that Bob is not the one flown, CommitTree, DiscardTree (the copy the
-# commit resumes, ASR-10). Save. Click Bob, board, stop, DiscardTree. Save. Load the first save,
-# load the second.
+# THE FLIGHT (S0.17's road on this orbit): record the ship, Bob goes outside, lets go of the
+# ladder and floats beside the hatch, click the ship so that Bob is not the one flown, CommitTree,
+# DiscardTree (the copy the commit resumes, ASR-10). Save. Click Bob, board, stop, DiscardTree.
+# Save. Load the first save, load the second.
 #
 # READING A RED. `terminalState=Destroyed` missing: the commit did not predict Bob's fall (the
-# setup, not the subject). `EvaBoard` refused: he let go of the ladder in the switch.
+# setup, not the subject). `EvaBoard` refused `not-near-target`: he drifted over 10 m away.
+#
+# FIRST FLIGHT 2026-12-31 (f7e46ae5): INVALID, `switch-refused-by-stock`. Bob held the ladder, and
+# stock refuses every switch away from a kerbal on one ("There are Kerbals on a ladder. Cannot
+# save"), so he lets go first (`release`). A player meets the case with a floating kerbal.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) ASR-4 must keep the ship to itself, no other host
 # has a crewed fall above the air; (2) explicit-UT waits; (3) the dwells are the recorder's few
@@ -60,7 +64,7 @@ steps = [
   { cmd = "WarpToUT",       args = { ut = "420", maxRate = "1" },                        expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                              expect = "OK", budget = 180 },
   # ---- 1: Bob outside, not the one flown, committed as a predicted crash ----
-  { cmd = "EvaExit",        args = { kerbal = "Bob Kerman", settleSeconds = "3" }, label = "eva", expect = "OK", budget = 120 },
+  { cmd = "EvaExit",        args = { kerbal = "Bob Kerman", release = "true", settleSeconds = "5" }, label = "eva", expect = "OK", budget = 120 },
   { cmd = "SimulateStockSwitchClick", args = { pid = "3620499050" },                     expect = "OK", budget = 120 },
   { cmd = "WarpToUT",       args = { ut = "432", maxRate = "1" },                        expect = "OK", budget = 60 },
   { cmd = "MissionMark",    args = { label = "asr13-commit" },                           expect = "OK" },

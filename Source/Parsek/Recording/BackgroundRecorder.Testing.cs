@@ -125,6 +125,12 @@ namespace Parsek
             tree.Recordings[state.recordingId].SurfacePos = place;
         }
 
+        /// <summary>For testing: the look after a move to the ground.</summary>
+        internal void WriteGroundStaySoFarForTesting(uint vesselPid, double ut)
+        {
+            WriteGroundStaySoFar(onRailsStates[vesselPid], ut);
+        }
+
         internal bool GetOnRailsHasGroundPlaceForTesting(uint pid)
         {
             BackgroundOnRailsState state;

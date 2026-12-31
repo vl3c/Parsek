@@ -94,6 +94,9 @@ namespace Parsek
                 // place yet.
                 if (!state.groundPlace.HasValue)
                     state.groundPlace = ReadGroundPlace(v);
+                // The look after a move to the ground: the stay has a length now.
+                if (state.groundStayStartUT.HasValue && currentUT > state.groundStayStartUT.Value)
+                    WriteGroundStaySoFar(state, currentUT);
                 return;
             }
 
@@ -134,35 +137,82 @@ namespace Parsek
         /// <summary>
         /// Holds the recording on the ground up to <paramref name="ut"/> and forgets the place. The
         /// place alone (<c>SurfacePos</c>) has no time and would keep a ship without samples on the
-        /// ground for its whole recording, so it is written as samples and dropped. Returns the
-        /// number of samples written.
+        /// ground for its whole recording, so the stay is written as a section and it is dropped.
+        /// Returns the number of samples the section has.
         /// </summary>
         private int EndGroundStay(BackgroundOnRailsState state, double ut)
         {
             SurfacePosition? place = state.groundPlace;
             state.groundPlace = null;
+            state.groundStayStartUT = null;
             state.isLanded = false;
             if (!place.HasValue || !tree.Recordings.TryGetValue(state.recordingId, out Recording rec)
                 || rec == null)
                 return 0;
 
-            int written = 0;
-            if (!TryResolveLastRecordedUT(rec, out double _, out string _))
-            {
-                double startUT = rec.StartUT;
-                if (IsFiniteUT(startUT) && startUT < ut
-                    && ApplyTrajectoryPointToRecording(rec, CreateGroundPoint(place.Value, startUT)))
-                    written++;
-            }
-            if (ApplyTrajectoryPointToRecording(rec, CreateGroundPoint(place.Value, ut)))
-                written++;
+            double from = TryResolveLastRecordedUT(rec, out double lastUT, out string _) ? lastUT : rec.StartUT;
+            int written = WriteGroundStay(rec, place.Value, from, ut);
             rec.SurfacePos = null;
             rec.ExplicitEndUT = ut;
             return written;
         }
 
+        private void WriteGroundStaySoFar(BackgroundOnRailsState state, double ut)
+        {
+            double from = state.groundStayStartUT.Value;
+            state.groundStayStartUT = null;
+            if (!state.groundPlace.HasValue
+                || !tree.Recordings.TryGetValue(state.recordingId, out Recording rec) || rec == null)
+                return;
+            int written = WriteGroundStay(rec, state.groundPlace.Value, from, ut);
+            ParsekLog.Verbose("BgRecorder",
+                "Stay on the ground after the move written: pid="
+                + state.vesselPid.ToString(CultureInfo.InvariantCulture)
+                + " rec=" + state.recordingId
+                + " UT=" + from.ToString("F2", CultureInfo.InvariantCulture)
+                + "-" + ut.ToString("F2", CultureInfo.InvariantCulture)
+                + " groundPoints=" + written.ToString(CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>
+        /// Writes a ship at rest at <paramref name="place"/> between two times as one closed
+        /// surface section of two samples. Flat samples alone are not enough: the commit rebuilds
+        /// them from the sections, and the orbit beside the stay is a section. Returns the number
+        /// of samples, 0 when the times leave no stay.
+        /// </summary>
+        private static int WriteGroundStay(Recording rec, SurfacePosition place, double fromUT, double toUT)
+        {
+            if (!IsFiniteUT(fromUT) || !IsFiniteUT(toUT) || !(toUT > fromUT))
+                return 0;
+            var frames = new List<TrajectoryPoint>
+            {
+                CreateGroundPoint(place, fromUT),
+                CreateGroundPoint(place, toUT)
+            };
+            if (rec.TrackSections == null)
+                rec.TrackSections = new List<TrackSection>();
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.SurfaceStationary,
+                referenceFrame = ReferenceFrame.Absolute,
+                startUT = fromUT,
+                endUT = toUT,
+                source = TrackSectionSource.Background,
+                frames = frames,
+                checkpoints = new List<OrbitSegment>(),
+                minAltitude = (float)place.altitude,
+                maxAltitude = (float)place.altitude
+            });
+            foreach (TrajectoryPoint point in frames)
+                if (rec.Points.Count == 0 || rec.Points[rec.Points.Count - 1].ut < point.ut)
+                    ApplyTrajectoryPointToRecording(rec, point);
+            rec.MarkFilesDirty();
+            return frames.Count;
+        }
+
         /// <summary>Vessel-free half: ends the open orbit segment and leaves the ship standing at
-        /// <paramref name="place"/> from <paramref name="ut"/> on.</summary>
+        /// <paramref name="place"/> from <paramref name="ut"/> on. The place gets no
+        /// <c>SurfacePos</c> (<see cref="EndGroundStay"/>); the next look writes the stay.</summary>
         private void GoFromOrbitToGround(
             BackgroundOnRailsState state, SurfacePosition place, double ut, double coastHeightMeters)
         {
@@ -170,12 +220,9 @@ namespace Parsek
             state.packedInsideAtmosphere = false;
             state.isLanded = true;
             state.groundPlace = place;
+            state.groundStayStartUT = ut;
             if (tree.Recordings.TryGetValue(state.recordingId, out Recording rec) && rec != null)
-            {
-                ApplyTrajectoryPointToRecording(rec, CreateGroundPoint(place, ut));
-                rec.SurfacePos = place;
                 rec.ExplicitEndUT = ut;
-            }
             ParsekLog.Info("BgRecorder",
                 "Coasting ship put on the ground on rails, not by stock: pid="
                 + state.vesselPid.ToString(CultureInfo.InvariantCulture)

@@ -25,12 +25,16 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = line => log.Add(line);
+            LedgerOrchestrator.ResetForTesting();
+            KspStatePatcher.SuppressUnityCallsForTesting = true;
         }
 
         public void Dispose()
         {
             ParsekLog.ResetTestOverrides();
             RecordingStore.ResetForTesting();
+            LedgerOrchestrator.ResetForTesting();
+            KspStatePatcher.ResetForTesting();
         }
 
         private static SurfacePosition Pad() => new SurfacePosition
@@ -147,17 +151,131 @@ namespace Parsek.Tests
 
             OrbitSegment coast = Assert.Single(rec.OrbitSegments);
             Assert.Equal(500.0, coast.endUT);
-            Assert.Equal(500.0, Assert.Single(rec.Points).ut);
-            Assert.Equal(70.6, rec.SurfacePos.Value.altitude);
+            Assert.Equal(500.0, rec.EndUT);
+            // The place has no time: with it the replay would stand there during the coast too.
+            Assert.False(rec.SurfacePos.HasValue);
             Assert.False(recorder.GetOnRailsHasOpenSegment(Pid));
             Assert.True(recorder.GetOnRailsIsLanded(Pid));
             Assert.Contains(log, l => l.Contains("[INFO][BgRecorder]")
                 && l.Contains("Coasting ship put on the ground on rails, not by stock: pid=100"));
 
+            recorder.WriteGroundStaySoFarForTesting(Pid, 501.0);
+            Assert.Equal(new[] { 500.0, 501.0 }, rec.Points.Select(p => p.ut));
+
             // And back up again.
             recorder.GoFromGroundToOrbitForTesting(Pid, Circle(700.0, 80000.0), false, 80000.0);
-            Assert.Equal(new[] { 500.0, 700.0 }, rec.Points.Select(p => p.ut));
+            Assert.Equal(new[] { 500.0, 501.0, 700.0 }, rec.Points.Select(p => p.ut));
             Assert.False(rec.SurfacePos.HasValue);
+        }
+
+        // What the commit and the optimizer pass leave of it: the commit rebuilds the flat samples
+        // from the sections, and the coast is one.
+        private static List<Recording> Committed(RecordingTree tree, Recording rec, TerminalState ending)
+        {
+            tree.ActiveRecordingId = rec.RecordingId;
+            rec.TreeId = tree.Id;
+            rec.StampTerminalState(ending, "test");
+            Assert.True(TreeCommitService.CommitTree(tree));
+            CommittedListOptimizer.RunOptimizationPass();
+            return RecordingStore.CommittedRecordings.OrderBy(r => r.StartUT).ToList();
+        }
+
+        private static TrajectoryPoint At(double ut, double altitude) => new TrajectoryPoint
+        {
+            ut = ut, bodyName = "Kerbin", latitude = -0.0972, longitude = -74.5577, altitude = altitude,
+            rotation = new Quaternion(0f, 0.6f, 0f, 0.8f), recordedGroundClearance = double.NaN
+        };
+
+        private static void AddSection(Recording rec, SegmentEnvironment environment, params TrajectoryPoint[] frames)
+        {
+            rec.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Absolute, environment = environment,
+                startUT = frames[0].ut, endUT = frames[frames.Length - 1].ut, source = TrackSectionSource.Active,
+                frames = new List<TrajectoryPoint>(frames), checkpoints = new List<OrbitSegment>()
+            });
+            foreach (TrajectoryPoint p in frames)
+                if (rec.Points.Count == 0 || rec.Points[rec.Points.Count - 1].ut < p.ut)
+                    rec.Points.Add(p);
+        }
+
+        // catches: the stay kept as flat samples alone, which the commit drops: the replay then had
+        // no place at all until the move. 0: no samples, 1: the one it was backgrounded with, 2: a
+        // recorded stay.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void GroundToOrbit_AfterTheCommit_StillStandsUntilTheMove(int recorded)
+        {
+            RecordingTree tree = Tree(out Recording rec);
+            if (recorded == 1)
+                rec.Points.Add(At(100.0, 70.6));
+            if (recorded == 2)
+                AddSection(rec, SegmentEnvironment.SurfaceStationary, At(100.0, 70.6), At(150.0, 70.6), At(200.0, 70.6));
+            var recorder = new BackgroundRecorder(tree);
+            recorder.InjectGroundPlaceForTesting(Pid, Pad());
+            recorder.GoFromGroundToOrbitForTesting(Pid, Circle(500.0, 100000.0), false, 100000.0);
+            recorder.Shutdown(900.0);
+
+            List<Recording> rows = Committed(tree, rec, TerminalState.Orbiting);
+
+            Assert.Equal(2, rows.Count);
+            Assert.Equal(100.0, rows[0].Points[0].ut);
+            Assert.Equal(500.0, rows[0].Points[rows[0].Points.Count - 1].ut);
+            Assert.All(rows[0].Points, p => Assert.Equal(70.6, p.altitude));
+            Assert.Empty(rows[0].OrbitSegments);
+            Assert.Equal(500.0, rows[0].EndUT);
+            Assert.Equal(500.0, Assert.Single(rows[1].OrbitSegments).startUT);
+            Assert.Equal(900.0, rows[1].EndUT);
+        }
+
+        // catches: the place shown during the coast
+        [Fact]
+        public void OrbitToGround_AfterTheCommit_StillCoastsUntilTheMove()
+        {
+            RecordingTree tree = Tree(out Recording rec);
+            var recorder = new BackgroundRecorder(tree);
+            recorder.InjectOpenOrbitSegmentForTesting(Pid, Circle(100.0, 100000.0));
+            recorder.GoFromOrbitToGroundForTesting(Pid, Pad(), 500.0, 100000.0);
+            recorder.WriteGroundStaySoFarForTesting(Pid, 501.0);
+            recorder.Shutdown(900.0);
+            rec.ExplicitEndUT = 900.0; // UpdateOnRails keeps it at the clock
+
+            List<Recording> rows = Committed(tree, rec, TerminalState.Landed);
+
+            Assert.Equal(2, rows.Count);
+            Assert.Equal(500.0, Assert.Single(rows[0].OrbitSegments).endUT);
+            Assert.Empty(rows[0].Points);
+            Assert.False(rows[0].SurfacePos.HasValue);
+            Assert.Equal(new[] { 500.0, 501.0 }, rows[1].Points.Select(p => p.ut));
+            Assert.Equal(TerminalState.Landed, rows[1].TerminalStateValue);
+        }
+
+        // catches: the coast cut away as an idle landed tail, because the samples after the last
+        // burn are all at the landing place: the ship was then on the ground long before the move.
+        [Fact]
+        public void OrbitToGround_AfterTheCommit_IsNotDownBeforeTheMove()
+        {
+            RecordingTree tree = Tree(out Recording rec);
+            rec.SplitRuleVersion = new Recording().SplitRuleVersion;
+            rec.VesselSnapshot = new ConfigNode("VESSEL");
+            AddSection(rec, SegmentEnvironment.Atmospheric, At(100.0, 70.0), At(200.0, 30000.0), At(300.0, 70000.0));
+            AddSection(rec, SegmentEnvironment.ExoPropulsive, At(300.0, 70000.0), At(350.0, 90000.0), At(394.0, 100000.0));
+            AddSection(rec, SegmentEnvironment.ExoBallistic, At(394.0, 100000.0), At(400.0, 100000.0));
+            rec.ExplicitEndUT = 400.0;
+            rec.TerminalPosition = Pad();
+            var recorder = new BackgroundRecorder(tree);
+            recorder.InjectOpenOrbitSegmentForTesting(Pid, Circle(400.0, 100000.0));
+            recorder.GoFromOrbitToGroundForTesting(Pid, Pad(), 5000.0, 100000.0);
+            recorder.WriteGroundStaySoFarForTesting(Pid, 5001.0);
+            recorder.Shutdown(6000.0);
+
+            Recording last = Committed(tree, rec, TerminalState.Landed).Last();
+
+            Assert.Equal(TerminalState.Landed, last.TerminalStateValue);
+            Assert.True(last.EndUT >= 5000.0, "landed at UT " + last.EndUT);
+            Assert.Contains(log, l => l.Contains("[Optimizer]") && l.Contains("coasts until ut=5000.00"));
         }
     }
 }

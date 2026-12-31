@@ -162,6 +162,7 @@ namespace Parsek
                 h = h * 31 + (rec.TrackSections != null ? rec.TrackSections.Count : -1);
                 h = h * 31 + (rec.PartEvents != null ? rec.PartEvents.Count : -1);
                 h = h * 31 + (rec.TerminalStateValue.HasValue ? (int)rec.TerminalStateValue.Value : -1);
+                h = h * 31 + (PredictedTouchdownStockFate.IsMergedAwayCrash(rec) ? 1 : 0);
                 return h;
             }
         }

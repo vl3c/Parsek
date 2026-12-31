@@ -2,7 +2,7 @@ schema = 1
 id = "PRB-2-standing-ship-put-into-orbit-by-a-mod"
 # =====================================================================================
 # PRB-2: A ROVER LEFT STANDING BESIDE THE FLOWN ONE IS PUT INTO ORBIT BY A MOD, AND ITS REPLAY
-# GOES THERE TOO. AUTHORED 2026-12-31, never flown.
+# GOES THERE TOO. AUTHORED 2026-12-31, not green yet.
 # =====================================================================================
 #
 # WHAT IT PROVES (todo UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT). Stock never moves a ship on
@@ -23,6 +23,11 @@ id = "PRB-2-standing-ship-put-into-orbit-by-a-mod"
 #
 # READING A RED. No `Ship on the ground put into orbit` line: read `setvesselorbit applied:
 # op=lift` first (the setup), then whether the rover was on rails and `(landed)` before it.
+#
+# FIRST FLIGHT 2026-12-31 (f7e46ae5): PARSEK-FAIL(log-contract), a real fault. The orbit was
+# recorded, but the commit wrote SubOrbital: stock keeps an unloaded ship's air pressure from the
+# ground, so it calls the rover FLYING on a 100 km circle, and the commit believed it. Now the
+# orbit decides for FLYING as it did for SUB_ORBITAL. REC-003 was not due (see [expectations]).
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) MINE-12 mines that rover on the ground to its end;
 # (2) explicit-UT waits; (3) 8 s at 1x cover the 30 frame look, the coast is at 50x; (4)(5) no
@@ -83,6 +88,9 @@ D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-ts", "warp-rails
 
 [expectations]
 allowedAnomalies = []
+# The rover's recorder goes to the background at the switch and nothing is stopped, so no stop
+# line is due (FW-16's case). REC-003 only.
+recordingEndsInBackground = true
 
 [expectations.recordings]
 count = { min = 1, max = 2 }

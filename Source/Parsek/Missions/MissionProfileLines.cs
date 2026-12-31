@@ -440,7 +440,7 @@ namespace Parsek
             foreach (Recording d in debris)
             {
                 Recording tip = DebrisLineTip(d, treeRecordings);
-                parts.Add(EscapingEnding.Is(tip) ? "escaping" : DebrisEnding(tip?.TerminalStateValue));
+                parts.Add(EscapingEnding.Is(tip) ? "escaping" : DebrisEnding(EndingOf(tip)));
             }
             return string.Join(", ", parts.ToArray());
         }
@@ -451,7 +451,11 @@ namespace Parsek
         /// there the last piece of its chain in the tree ends the piece. Pure.
         /// </summary>
         internal static TerminalState? DebrisLineTerminal(Recording d, Dictionary<string, Recording> treeRecordings)
-            => DebrisLineTip(d, treeRecordings)?.TerminalStateValue;
+            => EndingOf(DebrisLineTip(d, treeRecordings));
+
+        // None for a predicted crash another ship called off.
+        private static TerminalState? EndingOf(Recording tip)
+            => PredictedTouchdownStockFate.IsMergedAwayCrash(tip) ? null : tip?.TerminalStateValue;
 
         private static Recording DebrisLineTip(Recording d, Dictionary<string, Recording> treeRecordings)
         {

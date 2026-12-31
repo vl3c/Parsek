@@ -18,6 +18,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -52,6 +54,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -225,6 +229,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -272,6 +278,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -305,6 +313,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -340,6 +350,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -513,6 +525,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -686,6 +700,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -720,6 +736,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -755,6 +773,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -934,6 +954,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -1139,6 +1161,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -1351,6 +1375,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -1556,6 +1582,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -1761,6 +1789,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -1973,6 +2003,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -2179,6 +2211,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -2384,6 +2418,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -2589,6 +2625,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -2803,6 +2841,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -3015,6 +3055,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -3221,6 +3263,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -3439,6 +3483,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -3645,6 +3691,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -3851,6 +3899,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
@@ -4069,6 +4119,8 @@
       orbitalFrameRotation=(0,0,0,0)
       semiMajorAxis=0
       startUT=0
+    groundPlace=null
+    groundStayStartUT=null
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1

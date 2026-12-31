@@ -292,7 +292,10 @@ namespace Parsek
             if (applied > 0 || failed > 0 || newlyGone > 0)
                 ParsekLog.Info(Tag, summary);
             else
-                ParsekLog.VerboseRateLimited(Tag, "pass-" + SceneName, summary);
+                // The count of called-off crashes is in the key: a change prints at once.
+                ParsekLog.VerboseRateLimited(Tag, "pass-" + SceneName + "-merged-"
+                    + pass.Count(PredictedCrashReconcileOutcome.MergedIntoAnotherShip).ToString(CultureInfo.InvariantCulture),
+                    summary);
         }
 
         /// <summary>

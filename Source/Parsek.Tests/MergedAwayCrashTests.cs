@@ -271,12 +271,42 @@ namespace Parsek.Tests
         {
             Recording stage = PredictedStage();
             CommitTreeWith(Core(), stage);
+            RecordingTree tree = RecordingStore.CommittedTrees[0];
             Assert.StartsWith("Destroyed", RecordingsTableFormatters.FormatEndPosition(stage));
+            Assert.Equal("Destroyed;Orbiting;Destroyed;Launched;Launched;Orbiting;Destroyed;destroyed", AggregateWords(tree));
             Assert.Equal("Ends destroyed.", TimelineRowHover.LaunchEnd(stage));
             stage.MergedAwayUT = 250.0;
             Assert.True(RecordingChainQueries.EndingWasFlownPast(stage));
             Assert.DoesNotContain("Destroyed", RecordingsTableFormatters.FormatEndPosition(stage));
             Assert.Null(TimelineRowHover.LaunchEnd(stage));
+            Assert.Equal("past;Orbiting;;Launched;Launched;Orbiting;not tracked", AggregateWords(tree));
+        }
+
+        // The folder row, the Missions rows, the mission's Log and event list, a dropped piece's
+        // hover and the Mission Profile's outcome.
+        private static string AggregateWords(RecordingTree tree)
+        {
+            var words = new List<string>();
+            RecordingsTableUI.GetGroupStatus(new HashSet<int> { 1 }, RecordingStore.CommittedRecordings, 1000.0,
+                out string group, out int _);
+            words.Add(group);
+            Recording stage = tree.Recordings[StageId];
+            string root = tree.RootRecordingId;
+            tree.RootRecordingId = StageId;
+            MissionStructure structure = MissionStructureBuilder.Build(tree);
+            foreach (MissionCompositionNode node in MissionCompositionBuilder.Build(structure))
+                words.Add(node.EndEvent);
+            foreach (MissionEventRow row in MissionEventDigest.Build(null, tree, null, null, null))
+                words.Add(row.Verb);
+            words.Add(MissionProfileLineBuilder.DebrisEnding(MissionProfileLineBuilder.DebrisLineTerminal(stage, tree.Recordings)));
+            MissionProfile profile = MissionProfileBuilder.BuildProfile(new MissionProfileRequest
+            {
+                Tree = tree, Structure = structure, BodyFacts = RecordingOptimizer.StockBodyFacts,
+            });
+            foreach (string fact in profile.SummaryFacts)
+                words.Add(fact);
+            tree.RootRecordingId = root;
+            return string.Join(";", words.ToArray());
         }
 
         // catches: the Mission Profile still calling the crew lost

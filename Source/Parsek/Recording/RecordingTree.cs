@@ -1331,7 +1331,11 @@ namespace Parsek
         /// Assigns terminal state based on vessel situation, with orbit-aware override.
         /// KSP can report SUB_ORBITAL for a stable bound orbit, and ORBITING for
         /// a ballistic coast whose periapsis is inside the surface or atmosphere.
-        /// This overload checks the vessel's actual orbit to correct both cases.
+        /// It also reports FLYING for as long as the vessel's static pressure is above zero,
+        /// and refreshes that pressure only on a loaded vessel (Vessel.Load and the flight
+        /// integrator), so an unloaded ship that left the air (moved into orbit by a mod, or
+        /// packed on the way up) stays FLYING on a stable orbit.
+        /// This overload checks the vessel's actual orbit to correct these cases.
         /// </summary>
         internal static TerminalState DetermineTerminalState(int situation, Vessel vessel)
         {
@@ -1371,7 +1375,7 @@ namespace Parsek
             if (baseState == TerminalState.SubOrbital && resolved == TerminalState.Orbiting)
             {
                 ParsekLog.Info("RecordingTree",
-                    $"DetermineTerminalState: overriding SUB_ORBITAL to Orbiting - vessel has bound orbit " +
+                    $"DetermineTerminalState: overriding {(Vessel.Situations)situation} to Orbiting - vessel has bound orbit " +
                     $"(ecc={vessel.orbit.eccentricity:F4}, PeR={vessel.orbit.PeR:F0}, " +
                     $"bodyR={body.Radius:F0}, atmoTop={atmosphereDepth:F0}, " +
                     $"deletionAlt={deletionAltitude:F0}, " +
@@ -1416,8 +1420,10 @@ namespace Parsek
                 return baseState;
             }
 
+            // FLYING (8) counts like SUB_ORBITAL (16), as BallisticExtrapolator.ShouldExtrapolate
+            // reads them.
             if (baseState == TerminalState.SubOrbital
-                && situation == 16
+                && (situation == 8 || situation == 16)
                 && IsBoundOrbitClearOfFloor(
                     eccentricity,
                     periapsisRadius,
