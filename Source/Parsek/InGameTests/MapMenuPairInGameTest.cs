@@ -19,6 +19,8 @@ namespace Parsek.InGameTests
     public class MapMenuPairInGameTest
     {
         private const float WaitSeconds = 30f;
+        /// <summary>How near the orbit line stock takes a click for it (<c>OrbitTargeter.LateUpdate</c>).</summary>
+        private const float StockClickPixels = 10f;
 
         [InGameTest(Category = "MapMenus", Scene = GameScenes.FLIGHT,
             Description = "With a ghost's map menu and stock's Add Maneuver menu both open, every entry of both takes a press, and Set As Target targets the ghost")]
@@ -34,6 +36,7 @@ namespace Parsek.InGameTests
 
             ITargetable targetBefore = FlightGlobals.fetch.VesselTarget;
             bool enteredMap = false;
+            float? pitchBefore = null;
             PopupDialog question = null;
             MadeUpStation station = MadeUpStation.Commit(active, "menus");
             try
@@ -56,6 +59,9 @@ namespace Parsek.InGameTests
                 for (int i = 0; i < 30; i++)
                     yield return null;
                 PlanetariumCamera.fetch.SetTarget(ghost.mapObject);
+                // Look down on the orbit: stock finds the orbit point by a ray through its plane.
+                pitchBefore = PlanetariumCamera.fetch.camPitch;
+                PlanetariumCamera.fetch.camPitch = 0.8f;
                 for (int i = 0; i < 30; i++)
                     yield return null;
 
@@ -120,6 +126,8 @@ namespace Parsek.InGameTests
                 GhostIconClickPatch.DismissCurrentMenu();
                 MapMenuPairPatch.CloseStockMapMenu("test cleanup");
                 FlightGlobals.fetch.SetVesselTarget(targetBefore, true);
+                if (pitchBefore.HasValue)
+                    PlanetariumCamera.fetch.camPitch = pitchBefore.Value;
                 if (enteredMap && MapView.MapIsEnabled)
                     MapView.ExitMapView();
                 station.Dispose();
@@ -203,8 +211,13 @@ namespace Parsek.InGameTests
         private static void OpenStockMenu(OrbitTargeter targeter, Vessel ghost)
         {
             List<PatchRendering> patches = FlightGlobals.ActiveVessel.patchedConicRenderer.patchRenders;
-            bool onLine = PatchedConics.ScreenCast(IconPoint(ghost), patches, out PatchedConics.PatchCastHit hit, 10f, -1.0, true);
-            InGameAssert.IsTrue(onLine, "the ghost's icon does not lie on the active vessel's orbit line");
+            // Stock finds the orbit point for the point it is given, but accepts it by the distance of the real cursor,
+            // which an unattended copy does not move: take any distance here and ask stock's question of the icon.
+            Vector3 icon = IconPoint(ghost);
+            bool found = PatchedConics.ScreenCast(icon, patches, out PatchedConics.PatchCastHit hit, float.MaxValue, -1.0, true);
+            float pixelsOff = found ? Vector2.Distance(hit.orbitScreenPoint, icon) : float.PositiveInfinity;
+            InGameAssert.IsTrue(pixelsOff < StockClickPixels,
+                "the ghost's icon does not lie on the active vessel's orbit line: " + pixelsOff.ToString("F1", CultureInfo.InvariantCulture) + " px");
             AccessTools.Field(typeof(OrbitTargeter), "screenCastHit").SetValue(targeter, hit);
             var open = AccessTools.Method(typeof(OrbitTargeter), "SetMenuMode");
             object patchMode = System.Enum.Parse(open.GetParameters()[0].ParameterType, "PATCH");
