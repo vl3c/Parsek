@@ -696,7 +696,7 @@ namespace Parsek
         /// <see cref="CollectSurvivingVesselIdentities"/> reads them. A ghost map ProtoVessel
         /// carries no crew, so it never claims a kerbal.
         /// </summary>
-        private static List<(uint pid, string guid, IList<string> crew)> ReadVesselCrews(
+        internal static List<(uint pid, string guid, IList<string> crew)> ReadVesselCrews(
             List<ProtoVessel> protoVessels)
         {
             var result = new List<(uint pid, string guid, IList<string> crew)>();

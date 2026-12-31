@@ -307,8 +307,13 @@ namespace Parsek.Tests.LoopRules
                         if (undock != null && f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is GroundWaitArrivalAim ground
                             && ground.LeaveUT > w.ReplayUT && ground.LeaveUT <= undock.UT + 1.0)
                             most = ground.LongestWaitSeconds + undock.UT - w.ReplayUT;
-                        if (w.Seconds > most + SameMomentSeconds)
-                            Break(LoopRule.Wait, w.Seconds, wait);
+                        // "A ship from A to B to C waits docked at B until C is in place, without a limit", at every station round the moons.
+                        double stays = w.Seconds;
+                        if (undock != null && f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is MoonsArrivalAim)
+                            for (GhostPlaybackLogic.SecondWaitAtTarget at = f.Unit.ArrivalTurnSource?.SecondWait; at != null; at = at.Next)
+                                stays -= at.StandUT > w.ReplayUT && at.StandUT <= undock.UT ? at.Seconds(w.Launch) : 0.0;
+                        if (stays > most + SameMomentSeconds)
+                            Break(LoopRule.Wait, stays, wait);
                         break;
                     case WaitWhere.Orbit:
                         // "Goes on round that orbit until the moon is in reach, at most one lap of the moon": that one orbit only.

@@ -200,15 +200,18 @@ namespace Parsek
         internal static MoonTour.StationStop TourStop(
             int station, StationMeetingPoint meeting, StationLiveOrbit live, TrajectoryMath.BoundaryFrame.BodyRotation moon,
             double leadSeconds, double toleranceSeconds, double biasSeconds)
-            => new MoonTour.StationStop
+        {
+            var drift = new StationOverhead.Drift();
+            return new MoonTour.StationStop
             {
                 Moon = meeting.BodyName, Station = station, Meeting = meeting, Live = live, ToleranceSeconds = toleranceSeconds,
                 LeadSeconds = leadSeconds,
                 // The clock keeps the station on time, so only how far off and how aslant it passes is asked. The
                 // way it flew through the recorded meeting is read where it was, not where it has drifted to.
                 PassesOn = turn => StationOverhead.TryBuild(
-                    meeting, live, moon, biasSeconds, toleranceSeconds, leadSeconds, out _, turnRadians: turn),
+                    meeting, live, moon, biasSeconds, toleranceSeconds, leadSeconds, out _, turnRadians: turn, drift: drift),
             };
+        }
 
         // The launches on which the moon of `trip` is on the turned path, or can be aimed at. With `aimedWays` its
         // ships are aimed whatever the moon does: the planet's end asks for more, or the part at the moon is turned into the orbit

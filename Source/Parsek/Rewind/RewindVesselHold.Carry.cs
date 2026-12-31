@@ -311,9 +311,13 @@ namespace Parsek
         /// from now on. A hold of the ship whose claim is still ahead stays as it is (its copy may be
         /// the rewind save's, the ship before its later flight); one whose claim has passed is
         /// replaced. Nothing is kept for a claim the clock has reached. Returns whether one was added.
+        /// <paramref name="seatWhoFlew"/> puts the stand-ins who flew back in their seats in the kept copy
+        /// (<see cref="VesselSpawner.SeatWhoFlewInAHold"/>): the copy of a live ship names the owner there; a
+        /// rewind save's, as every other hold has it, names who is aboard, and the hold puts the ship back as it is.
         /// </summary>
         internal static bool KeepShipTakenFromTheWorld(
-            ReFlyHoldEntry entry, string vesselName, ConfigNode copy, double nowUT, string reason)
+            ReFlyHoldEntry entry, string vesselName, ConfigNode copy, double nowUT, string reason,
+            Action<ConfigNode> seatWhoFlew)
         {
             if (entry == null || entry.Pid == 0u || copy == null || entry.FirstClaimUT <= nowUT)
                 return false;
@@ -327,6 +331,7 @@ namespace Parsek
                 if (!(holds[i].Entry.FirstClaimUT <= nowUT)) return false;
                 holds.RemoveAt(i);
             }
+            seatWhoFlew?.Invoke(hold.Snapshot);
             holds.Add(hold);
             ParsekLog.Info(Tag, string.Format(ic,
                 "Hold kept for the scenes after this one: pid={0} name='{1}' guid={2} rec={3} firstClaimUT={4:F1} " +

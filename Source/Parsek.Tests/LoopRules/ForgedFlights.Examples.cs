@@ -64,7 +64,8 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-ground-station-duna-station-base", "station-to-planet", () => S(Pad(), At("K", "Kerbin", 150e3), At("D", "Duna", 60e3), Base("Duna")));
             Add("kerbin-ground-station-duna-station-ike-base", "planet-to-far-moon", () => S(Pad(), At("K", "Kerbin", 150e3), At("D", "Duna", 60e3), Base("Ike")));
             Add("kerbin-ground-jool-station-eeloo-station", "burn-round-the-sun", () => S(Pad(), At("J", "Jool", 3000e3), At("E", "Eeloo", 50e3)));
-            Add("kerbin-ground-laythe-vall-tylo-stations", "planet-to-far-moon", () => S(Pad(), At("L", "Laythe", 70e3), At("V", "Vall", 20e3), At("T", "Tylo", 50e3)));
+            // The cheapest times of its last trip stand on the edge of there being no way: a rounding error moves them by 41 s.
+            Add("kerbin-ground-laythe-vall-tylo-stations", "planet-to-far-moon", () => S(Pad(), At("L", "Laythe", 70e3), At("V", "Vall", 20e3), At("T", "Tylo", 50e3).On(33711400.0, 33804000.0)));
 
             // The second station is tilted: on some launches its plane is not where the way from the first one can reach it.
             Add("kerbin-ground-laythe-tylo-stations", "planet-to-far-moon", () => S(Pad(), At("L", "Laythe", 70e3), Stop.Station("T", "Tylo", 40e3, 5.0)));

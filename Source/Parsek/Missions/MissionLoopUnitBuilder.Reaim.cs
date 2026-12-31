@@ -90,6 +90,8 @@ namespace Parsek
                 DestinationConstraintExtractor.ExtractDestinationConstraints(
                     request.Extraction.Constraints, plan.TargetBody, request.Bodies);
             flownSeconds = SpanWithDestinationLoiterWhole(request.Span, launchSideCuts, launch.LoiterCuts);
+            if (request.StationsAtMoons?.RoomToWaitDocked > 0.0)
+                return request.StationsAtMoons.RoomToWaitDocked;
             if (!(roomToWaitAtTarget && dest.HasLandingRotation) && !dest.HasStation && !(dest.ConstrainedMoonCount > 0))
                 return 0.0;
             double wait = LongestArrivalWait(request, plan, dest, launchSideCuts, launch, cadenceSeconds, flownSeconds);
@@ -113,7 +115,8 @@ namespace Parsek
         /// <see cref="ReaimWindowPlanner.ReserveLandingHoldRoom"/>). Applies only when the
         /// destination takes the single-period rotation hold
         /// (<see cref="ArrivalHoldPlanner.TakesLandingRotationHold"/>) or waits for one moon to stand as
-        /// recorded, or the flight waits docked for the ground (<see cref="LaunchPlanRequest.GroundPastTheStation"/>);
+        /// recorded, or the flight waits docked for the ground (<see cref="LaunchPlanRequest.GroundPastTheStation"/>)
+        /// or for its next moon (<see cref="StationsAtMoons.RoomToWaitDocked"/>);
         /// other orbit-only, station, joint, several-moon and Drop arrivals keep today's cadence untouched. When the reserve
         /// raises the cadence it writes the reserved cadence into the schedule, re-runs pad alignment
         /// (which declines, the cadence no longer being the synodic period, so the launch hold
@@ -133,12 +136,14 @@ namespace Parsek
                     request.Extraction.Constraints, plan.TargetBody, bodyInfo);
             bool forOneMoon = destSet.ConstrainedMoonCount == 1
                 && ArrivalHoldPlanner.UsesMoonConfigurationHold(destSet, request.RotationMode);
-            if (!forOneMoon && !request.GroundPastTheStation && !ArrivalHoldPlanner.TakesLandingRotationHold(destSet, request.RotationMode))
+            double toWaitDocked = request.StationsAtMoons?.RoomToWaitDocked ?? 0.0;
+            if (!(toWaitDocked > 0.0) && !forOneMoon && !request.GroundPastTheStation && !ArrivalHoldPlanner.TakesLandingRotationHold(destSet, request.RotationMode))
                 return;
             double baseCadence = pad.Applied ? pad.CadenceSeconds : launch.CadenceSeconds;
             double baseAnchor = pad.Applied ? pad.PhaseAnchorUT : launch.PhaseAnchorUT;
             double compressedWhole = SpanWithDestinationLoiterWhole(span, launchSideCuts, launch.LoiterCuts);
-            double targetDay = LongestArrivalWait(request, plan, destSet, launchSideCuts, launch, baseCadence, compressedWhole);
+            double targetDay = toWaitDocked > 0.0 ? toWaitDocked
+                : LongestArrivalWait(request, plan, destSet, launchSideCuts, launch, baseCadence, compressedWhole);
             // Docked at the station until its ground has come round, on a turn less than a lap of the station away.
             if (request.GroundPastTheStation)
                 targetDay = Math.Abs(bodyInfo.RotationPeriod(plan.TargetBody)) + request.TargetStation.Match.PeriodSeconds * 2.0;
@@ -153,7 +158,8 @@ namespace Parsek
 
             ReaimWindowPlanner.CadenceReserve reserve = ReaimWindowPlanner.ReserveLandingHoldRoom(
                 baseCadence, sched.SynodicPeriodSeconds, !pad.Applied && launchHoldPossible,
-                compressedWhole, targetDay, launchRotationPeriod, launchHoldPossible);
+                compressedWhole, targetDay, launchRotationPeriod, launchHoldPossible,
+                toWaitDocked > 0.0 ? GhostPlayback.MaxOverlapMissionInstances : ReaimWindowPlanner.MaxReservedCadenceMultiple);
             var ic = CultureInfo.InvariantCulture;
             if (!reserve.Needed)
                 return;
@@ -1020,7 +1026,8 @@ namespace Parsek
                     // hold is not recomputed: its refusal reads the cuts and the destination shape,
                     // not the anchor or the cadence. Runs before the descent trigger's fence reads
                     // the arrival hold, the cadence and the launch hold.
-                    if (!double.IsNaN(launch.Unreserved.CadenceSeconds) && !launch.ArrivalHold.Applied)
+                    if (!double.IsNaN(launch.Unreserved.CadenceSeconds) && !launch.ArrivalHold.Applied
+                        && !(request.StationsAtMoons?.RoomToWaitDocked > 0.0))
                     {
                         UndoLandingCadenceReserve(
                             mission.Name, plan.TargetBody, preReserveSched, preReservePad,
