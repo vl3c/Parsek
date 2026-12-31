@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~WARP-FLICKER-FLOODS-RECORDING: a part state that swings at every physics step in warp writes an event at every step~~ [FOUND 2026-12-31 in the log of the owner's playtest (a Minmus miner with SystemHeat); recorder, high; FIXED 2026-12-31, unit tests; the owner's own save is still to be flown]
+## ~~WARP-FLICKER-FLOODS-RECORDING: a part state that swings at every physics step in warp writes an event at every step~~ [FOUND 2026-12-31 in the log of the owner's playtest (a Minmus miner with SystemHeat); recorder, high; FIXED 2026-12-31, unit tests; lane MINE-19 (his own save) is to be flown]
 
 - Should: a landed ship with flickering part states records sensibly at every warp, and the replay looks right.
 - Today: six radiators wrote 47,752 heat events in one evening, 85,671 part events by its end, with a log line or two each (about 8,000 lines a minute). The readable text copy was 19 MB, rewritten at every save. Log: `logs/investigations/playtest-2026-12-31_2321/` on the owner's PC.
@@ -32,7 +32,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~WARP-STANDING-SHIP-POINT-PER-STEP: a ship standing in time warp records a point and a whole-ship snapshot at every physics step~~ [FOUND 2026-12-31 in the same log; recorder, high, the stutter in high warp; FIXED 2026-12-31, unit tests; lane MINE-2 carries the counts, to be flown]
+## ~~WARP-STANDING-SHIP-POINT-PER-STEP: a ship standing in time warp records a point and a whole-ship snapshot at every physics step~~ [FOUND 2026-12-31 in the same log; recorder, high, the stutter in high warp; FIXED 2026-12-31, unit tests; lanes MINE-2 and MINE-19 carry the counts, to be flown]
 
 - Should: a landed ship in warp that does nothing costs next to nothing.
 - Today: 64,998 points for one miner, in warp nearly all of them equal digit for digit but for the time, and a snapshot of the whole ship (108 ms on average, 246 ms at worst) every 10 s of game time, which at 1000x is every step. 89 of the gaps were counted as outside rails warp.

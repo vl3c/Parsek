@@ -1,0 +1,112 @@
+schema = 1
+id = "MINE-19-hot-radiators-high-warp-steam"
+# =====================================================================================
+# A LANDED MINER WHOSE SYSTEMHEAT RADIATORS SWING HOT AND COLD AT EVERY STEP OF 1000x.
+#
+# AUTHORED 2026-12-31 (todos WARP-FLICKER-FLOODS-RECORDING and WARP-STANDING-SHIP-POINT-PER-STEP,
+# PR 4228), from the owner's playtest of the same evening: one miner wrote 65,000 points and 86,000
+# part events, and high warp stuttered. The unit cells hold the rules; only SystemHeat's own
+# simulation makes the swing, and only this save has a recording that was already flooded.
+#
+# HOST: the operator-local fixture `hot-miner-minmus` (GITIGNORED, the owner's Steam career, on
+# steam-mirror): FLIGHT on a landed miner on Minmus, drills and converter on, radiators out, its
+# recording running, with about 20,000 points and as many heat events in it.
+#
+# THE FLIGHT: load, 10 s at 1x, 40,000 s at 1000x (2,000 physics steps, about 40 s), save (the save
+# writes what the warp added), 15 s at 1x, stop, commit, leave. Then a Mission Rewatch jumps to a
+# minute before the load, into the middle of the flooded stretch, so the ghost's part events are
+# walked from the start in one go.
+#
+# READ BY HAND, never gated: `Frame gap:` lines in the warp, the commit and the jump, the OnSave
+# times, and what the `[Rewatch]` status watches.
+#
+# Fast-lane checklist: 1 reuse: no committed host has SystemHeat; 2 waits: explicit-UT WarpToUT;
+# 3 dwells: 10 and 15 s at 1x, for the unpack; 4-5 no burns, no coast; 6 retry none; 7 counts: the
+# save adds under 1,000 points and events (it was thousands of each); 8 tier operator (local
+# fixture, steam-mirror: only while the owner is not playing).
+# =====================================================================================
+tier = "operator"
+description = "A landed miner with SystemHeat (operator-local fixture hot-miner-minmus, steam-mirror) runs 40,000 s at 1000x while recording: its radiators' glow is held instead of written at every step, its stay is a few points and it takes no periodic snapshots; its long recording then commits and replays from the middle."
+instanceProfile = "steam-mirror"
+tags = ["MINE-19", "mining", "systemheat", "warp-rails", "part-events", "performance", "career", "rewatch", "operator-local-fixture", "steam-mods"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/hot-miner-minmus"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 540 },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "writeReadableSidecarMirrors", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "mine19-loaded" },             label = "ld",  expect = "OK" },
+  { cmd = "RecordingState",                                                                   expect = "OK" },
+  { cmd = "ListHandles",       args = { kind = "active" },                     label = "a0",  expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ld.ut+10}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "SaveGame",          args = { name = "mine19" },                                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "mine19-warp" },                              expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ld.ut+40000}", maxRate = "1000" },            expect = "OK", budget = 420 },
+  { cmd = "MissionMark",       args = { label = "mine19-warped" },                            expect = "OK" },
+  { cmd = "SaveGame",          args = { name = "mine19" },                                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "mine19-saved" },                             expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ld.ut+40015}", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                    expect = "OK" },
+  { cmd = "CommitTree",                                                                       expect = "OK", budget = 180 },
+  # CommitTree re-takes the committed tree for the still-active miner; stop it (RC-6).
+  { cmd = "StopRecording",                                                                    expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "mine19-committed" },                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                                expect = "OK", budget = 300 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "${a0.tree}" },   label = "rw",  expect = "OK", budget = 420 },
+  { cmd = "MissionMark",       args = { label = "mine19-jump" },                              expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "jump", ut = "${ld.ut-60}" },     label = "j1",  expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",          args = { ut = "${ld.ut-45}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "status" },                       label = "s1",  expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "mine19-replay" },                            expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                         label = "out", expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit",                                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The premise: the radiators swing in this warp, and the recorder sees it.
+  "MISSIONMARK label=mine19-warp (?:(?!MISSIONMARK label=)[\\s\\S])*Part state swings back and forth: '[^'\\r\\n]+' pid=[0-9]+ midx=[0-9]+ kind=Glow packed=True; its changes are held, it stands at ThermalAnimationMedium ",
+  # What 40,000 s added to the recording, by the save after them: 2,000 steps, under 1,000 of each.
+  "MISSIONMARK label=mine19-warped (?:(?!MISSIONMARK label=)[\\s\\S])*for serialization: [0-9]{1,3} points, [0-9]{1,3} part events, ",
+  "MISSIONMARK label=mine19-warped (?:(?!MISSIONMARK label=)[\\s\\S])*Part state settled \\(save\\): [^\\r\\n]*kind=Glow ",
+  # The stay in one section: about 4,000 snapshots' worth of time, a handful taken.
+  "Snapshot backup summary \\([^)\\r\\n]*\\): pid=[0-9]+ backups=[0-9]{1,2} periodic=1?[0-9] ",
+  "committree committed=true",
+  # The long recording replays from its middle: thousands of old glow events passed over.
+  "MISSIONMARK label=mine19-jump [\\s\\S]*\\[Rewatch\\] Jump arrived ",
+  "MISSIONMARK label=mine19-jump [\\s\\S]*Part event walk of ghost #[0-9]+ passed over [0-9]{4,} glow events ",
+  "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[(?:Recorder|Rewatch)\\]",
+  "Snapshot backup summary [^\\r\\n]* periodic=(?:[2-9][0-9]|[0-9]{3,}) ",
+  "\\[Rewatch\\] Jump refused reason=",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+]
+
+[runtime]
+# LoadGame 540, the warp 420, commit 180, exit 300, Rewatch start 420 + jump 540 + stop 420, the
+# 1x stretches and saves 720; the expected wall is under 15 minutes.
+budgetSeconds = 4500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

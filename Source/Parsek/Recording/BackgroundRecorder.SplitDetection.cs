@@ -761,7 +761,7 @@ namespace Parsek
             BackgroundVesselState parentLoaded;
             if (loadedStates.TryGetValue(parentPid, out parentLoaded))
             {
-                // Before the trim: a change after the branch belongs to the pieces.
+                // The parent leaves this recorder here: what a held part is in goes with it.
                 FinishPartStateFlicker(parentLoaded, parentRec);
                 TrimParentAtBranchBoundary(parentRec, parentLoaded, parentPid, branchUT);
 
