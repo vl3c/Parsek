@@ -142,6 +142,30 @@ namespace Parsek
             => "lap=" + PeriodSeconds.ToString("F2", CultureInfo.InvariantCulture) + "s";
     }
 
+    /// <summary>The turn of a path that is not turned at all: the ship leaves the station on whole laps of it, at its recorded place. That
+    /// holds for a station on any orbit. Pure.</summary>
+    internal sealed class NoTurn : StationTurn
+    {
+        private readonly StationTurn station;
+
+        internal NoTurn(StationTurn station) : base(station.BodyName, station.PeriodSeconds)
+        {
+            this.station = station;
+        }
+
+        internal override double Radians(double offsetSeconds) => 0.0;
+
+        internal override bool TakesTheShipAlong(double offsetSeconds) => station.IsWhereAPathBegins(offsetSeconds, 0.0);
+
+        internal override bool IsWhereAPathBegins(double offsetSeconds, double angle) => station.IsWhereAPathBegins(offsetSeconds, angle);
+
+        internal override StationTurn LeftWithin(double meters) => new NoTurn(station.LeftWithin(meters));
+
+        internal override double ShareOfTheGround(double offsetSeconds, double daySeconds) => 0.0;
+
+        public override string ToString() => "whole laps, " + base.ToString();
+    }
+
     /// <summary>The turn of a path that leaves the ground, a launch place or a base: it goes with the ground, which is under it
     /// at every instant. Pure.</summary>
     internal sealed class GroundTurn : StationTurn
