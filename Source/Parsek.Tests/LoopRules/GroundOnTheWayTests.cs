@@ -333,9 +333,10 @@ namespace Parsek.Tests.LoopRules
             void EndsAsItLeft(double now)
             {
                 BuildAsTheRouteDoes(l, now);
-                Assert.True(l.Unit.Launches.TryGetActive(now, out long launch));
-                Assert.Equal(second.UT, l.Unit.Launches.LaunchUT(launch), 3);
-                Assert.Equal(endUT, l.Unit.Launches.EndUT(launch), 1);
+                var flown = l.Unit.At(now).Launches;
+                Assert.True(flown.TryGetActive(now, out long launch));
+                Assert.Equal(second.UT, flown.LaunchUT(launch), 3);
+                Assert.Equal(endUT, flown.EndUT(launch), 1);
             }
             foreach (double part in new[] { 0.35, 0.85 })
             {

@@ -7,7 +7,7 @@ id = "FFL-165-loop-finishes-its-run-when-stations-are-pushed"
 #
 # RULES (docs/dev/route-and-loop-rules.md, "The limit" and section 6; owner 2026-12-29: "A. Always 5 m/s, farther while the
 # ship can reach"): a push of up to 5 m/s stops no loop. A ship under way flies on where it left for; a station that is more
-# than 1 km from there by the end of the run is docked with as a ghost.
+# than 50 km from there by then is docked with as a ghost.
 #
 # THE FLIGHT IS MADE UP, the one of FFL-105: `kerbin-three-stations` of `ForgedFlights`: Station A 150 km up, dock at Station B
 # 400 km up, docked 600 s, dock at Station C 900 km up, docked 600 s, undock. 10 rows. The preset (`LoopRules/ForgedSave.cs`)

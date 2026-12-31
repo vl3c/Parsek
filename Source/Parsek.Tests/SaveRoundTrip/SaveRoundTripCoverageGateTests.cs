@@ -25,6 +25,11 @@ namespace Parsek.Tests.SaveRoundTrip
         {
             ["Parsek.ParsekScenario"] =
                 "orchestrator: every node OnSave writes is produced by a covered type's own codec",
+            ["Parsek.MissionLoopUnitBuilder"] =
+                "SaveRuns puts together the nodes of the types LoopRunsSaveRoundTripTests covers; its own keys (which run, and when) "
+                + "are read back in PushedStationTests.ASaveOnTheWay_KeepsTheShipAndTheNextLaunches",
+            ["Parsek.BesideStationPaths"] =
+                "SaveCrossOvers writes PathCrossOver's node with the recording it is of; read back in the same two tests",
             ["Parsek.LiveVesselSnapshot"] =
                 "SaveOrbitToNode writes a stock ORBIT node for a spawn, which stock KSP reads, not Parsek",
             ["Parsek.FileIOUtils"] =

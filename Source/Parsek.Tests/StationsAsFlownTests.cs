@@ -294,7 +294,12 @@ namespace Parsek.Tests
             {
                 bool drew = GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out double at, out long cycle);
                 bool draws = GhostPlaybackLogic.TryComputeUnitLoopUT(moved.At(ut), ut, out double now, out long same);
-                Assert.Equal((drew, drew ? cycle : 0), (draws, draws ? same : 0));
+                // A ship docked with the station that is moved finishes its run on its own (LeavesItsDock): the launches after it
+                // come at the same times, counted anew.
+                bool over = moved.EarlierRun != null && ut >= moved.EarlierRun.UntilUT;
+                if (over && at >= unit.SpanEndUT)
+                    continue;
+                Assert.Equal((drew, drew && !over ? cycle : 0), (draws, draws && !over ? same : 0));
                 if (drew)
                     Assert.InRange(now, at - 0.005, at + 0.005);
             }
