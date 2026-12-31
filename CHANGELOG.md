@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **The Missions window opens at your newest mission,** at the end of the list, instead of the
+  oldest at the top. After that it stays where you scroll it. (MISSIONS-OPENS-AT-NEWEST)
 - **Smooth time warp with a landed base or miner while recording:** no more stutter, and recordings
   of a parked ship stay small. (WARP-STANDING-SHIP-POINT-PER-STEP)
 - **Radiators and lamps that switch back and forth nonstop no longer swell a recording:** the replay

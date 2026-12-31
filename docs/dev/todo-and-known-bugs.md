@@ -21,6 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~MISSIONS-OPENS-AT-NEWEST: the Missions window opens at the oldest mission, so a player scrolls through the whole list to reach the last flight~~ [ASKED by the owner 2026-12-31; GUI, low; DONE 2026-12-31, unit tests; proven in game, lane MWS-2, run `2026-12-31_2330`]
+
+- Owner: "make the missions window open first time at the end of the list (most recent mission) instead of at the top (oldest mission)".
+- Rule: the first time the Missions list is drawn in a scene it stands at its end, on the last mission. When that mission has more rows than fit, its title bar is at the top of the view. From then on the place in the list is the player's, also over a close and a reopen; a new scene builds new windows, so there it is the newest mission again (before, the top again). A Go to that opens the window wins, and so does a scroll or a click in the list. The Recordings tab is unchanged.
+- How: `OpenAtLastBlock` (pure) through `MissionsWindowUI.CaptureRevealAnchor`, the place a Go to measures. Every row is drawn until two passes agree on it, two or three frames.
+- Tests: `OpenAtLastBlockTests`, `TimelineGoToMissionTests`; lane MWS-2, green on its first attempt.
+
+---
+
 ## ~~WARP-FLICKER-FLOODS-RECORDING: a part state that swings at every physics step in warp writes an event at every step~~ [FOUND 2026-12-31 in the log of the owner's playtest (a Minmus miner with SystemHeat); recorder, high; FIXED 2026-12-31, unit tests; lane MINE-19 (his own save) is to be flown]
 
 - Should: a landed ship with flickering part states records sensibly at every warp, and the replay looks right.

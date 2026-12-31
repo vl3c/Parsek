@@ -101,6 +101,8 @@ namespace Parsek.Tests
             Assert.True(table.IsOpen);
             Assert.Equal(RecordingsTableUI.TabMissions, table.SelectedTabForTesting);
             Assert.Equal(mission.Id, ParsekWindowSet.Of(ui).GetMissionsUI().PendingRevealMissionIdForTesting);
+            // Go to beats the list's own first scroll to the newest mission.
+            Assert.False(ParsekWindowSet.Of(ui).GetMissionsUI().OpenAtNewestPendingForTesting);
             Assert.Contains(logLines, l =>
                 l.Contains("[UI]") && l.Contains("Cross-link: reveal requested for mission"));
         }
