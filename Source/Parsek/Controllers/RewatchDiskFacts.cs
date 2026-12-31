@@ -11,7 +11,8 @@ namespace Parsek
     /// the size of the save folder and the free space beside it. A big career's folder holds
     /// thousands of files and adding them up takes 150 ms and more, so the Missions window's
     /// buttons, which ask on every draw, read it in small steps (<see cref="Step"/>) and see the
-    /// last whole size meanwhile. A start reads it in one go (<see cref="ReadWhole"/>).
+    /// last whole size meanwhile. A start goes by that size too, and reads the folder in one go only
+    /// when there is none (<see cref="ForStart"/>).
     /// </summary>
     internal sealed class RewatchDiskFacts
     {
@@ -19,6 +20,9 @@ namespace Parsek
 
         /// <summary>Real seconds a finished size stands before it is read again.</summary>
         internal const float RefreshSeconds = 5f;
+        /// <summary>Real seconds a finished size is good enough for a start. The open Missions window keeps it
+        /// under ten; what a save grows by in a minute is far below the gate's own headroom.</summary>
+        internal const float StartSeconds = 60f;
         /// <summary>The most a step reads before it leaves the rest for the next frame.</summary>
         internal const double StepBudgetMs = 1.0;
 
@@ -97,13 +101,18 @@ namespace Parsek
                 Finish(now, "in steps");
         }
 
-        /// <summary>For a start: a size read less than <see cref="RefreshSeconds"/> ago stands,
-        /// else the whole folder is read now.</summary>
-        internal void ReadWhole(string saveFolder, float now)
+        /// <summary>For a start: the last whole size stands while it is younger than <see cref="StartSeconds"/>, else
+        /// the whole folder is read now. The free space is always read now.</summary>
+        internal void ForStart(string saveFolder, float now)
         {
             Enter(saveFolder);
-            if (wholeKnown && now - wholeBegunReal < RefreshSeconds)
+            if (wholeKnown && now - wholeBegunReal < StartSeconds)
+            {
+                FreeBytes = RewatchReturnPoint.FreeBytes(dirOf(folder));
+                ParsekLog.Verbose(RewatchDecisions.Tag, "Save folder size known at the start: bytes=" + wholeBytes.ToString(ic)
+                    + " free=" + FreeBytes.ToString(ic) + " age=" + (now - wholeBegunReal).ToString("F1", ic) + "s");
                 return;
+            }
             Begin(now);
             Advance(double.PositiveInfinity);
             Finish(now, "in one go");

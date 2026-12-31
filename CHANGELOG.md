@@ -32,6 +32,8 @@ Not released yet.
   part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
 - **A parked rover keeps working wheels and time warp after a time jump:** before, its wheels broke
   and only physics warp was left. (JUMP-BREAKS-ROVER-WHEELS)
+- **Rewatch shows its message at once in a big career:** before, the game stood still for a moment
+  first to add up the size of the save. (REWATCH-PRESS-READS-THE-SAVE-SIZE)
 - **A time jump right after a load no longer starts a recording** of the parked ship you sit in.
   (JUMP-STARTS-A-RECORDING)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
