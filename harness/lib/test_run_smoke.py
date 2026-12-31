@@ -520,6 +520,21 @@ class FakeKspSmokeTests(unittest.TestCase):
                                  prior_boot_crashed=False, logger=self.logger)
         return result, rt
 
+    def test_a_press_for_the_ship_watched_already_drives_to_pass_where_the_step_says_so(self):
+        """The stub refuses the press as the seam does. The key has to reach both the drive and the
+        evaluation after it, or the lane flies to its end and still reads INVALID."""
+        for told, verdict in ((True, hlib.VERDICT_PASS), (False, hlib.VERDICT_INVALID)):
+            spec = _make_spec(self.template, 30, 600)
+            press = {"cmd": "FarWatch", "args": {"op": "start", "rec": "a", "via": "recordings"}, "expect": "OK"}
+            if told:
+                press[hlib.OK_WHEN_WATCHED_KEY] = True
+            spec["driver"]["steps"].insert(1, press)
+            result = run.run_attempt(spec, self.instance, self.tmp, FakeRuntime("pass"), attempt=1,
+                                     prior_boot_crashed=False, logger=self.logger)
+            row = next(r for r in result["driver"]["steps"] if r.get("cmd") == "FarWatch")
+            self.assertEqual(("REJECTED", told), (row["verdict"], row["met"]))
+            self.assertEqual((verdict, told), (result["verdict"], result["driver"]["allExpectedMet"]), result.get("subkind"))
+
     def test_happy_path_drives_to_pass(self):
         """PASS: the stub responds OK to every step + emits a clean batch; run.py's
         tail/dedupe/verify wiring must terminate PASS. Fails if a well-formed run

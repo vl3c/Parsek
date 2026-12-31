@@ -10723,6 +10723,30 @@ class ResponseEvaluation:
     duplicate_ids: Tuple[str, ...]
 
 
+# Step key of a `FarWatch op=start via=...` step: the seam refuses the press for the ship the running watch is on
+# already, and the step takes that refusal as its answer, for that ship is watched (a watch goes on by itself into the
+# ship's next recording). Without the key the refusal is unmet: a lane that expects the watch to have ended reads it.
+OK_WHEN_WATCHED_KEY = "okWhenWatched"
+ALREADY_WATCHED_REASON = "button-entry-refused:already-watching"
+
+
+def step_answer_met(step: Dict, verdict: Optional[str], msg: str) -> bool:
+    """Whether a seam step's answer is the one the step expects. Pure."""
+    return verdict == str(step.get("expect", "OK")) or (
+        step.get(OK_WHEN_WATCHED_KEY) is True and verdict == "REJECTED" and ALREADY_WATCHED_REASON in (msg or ""))
+
+
+def validate_ok_when_watched(index: int, step: Dict) -> List[str]:
+    """``okWhenWatched`` is exactly true, on a press of a table's Watch button that expects OK. Pure."""
+    if OK_WHEN_WATCHED_KEY not in step:
+        return []
+    args = step.get("args") if isinstance(step.get("args"), dict) else {}
+    if (step[OK_WHEN_WATCHED_KEY] is True and step.get("cmd") == "FarWatch" and args.get("op") == "start"
+            and args.get("via") and step.get("expect", "OK") == "OK"):
+        return []
+    return ["driver.steps[%d].%s: only `true`, on a FarWatch op=start with via= that expects OK" % (index, OK_WHEN_WATCHED_KEY)]
+
+
 def evaluate_response_stream(
     response_lines: Sequence[str], expected_steps: Sequence[Dict]
 ) -> ResponseEvaluation:
@@ -10761,7 +10785,7 @@ def evaluate_response_stream(
         expect = str(step.get("expect", "OK"))
         verdict = observed.get(sid)
         found = verdict is not None
-        met = found and verdict == expect
+        met = found and step_answer_met(step, verdict, observed_msg.get(sid, ""))
         outcome = StepOutcome(sid, cmd, expect, verdict, found, met,
                               msg=observed_msg.get(sid, ""))
         outcomes.append(outcome)
@@ -11641,6 +11665,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_loadgame_focus_step(i, cmd, step_args))
         if cmd == "LoadGame":
             errors.extend(validate_loadgame_live_recorder_step(i, step_args))
+        errors.extend(validate_ok_when_watched(i, step))
         # R10 STATIC tier, pass 2 of 2: every ${ref.field} in this step's args must
         # be well-formed AND name an EARLIER seam step that expects OK. A fault here
         # would otherwise put a literal ${...} on the wire, where the seam resolves an
