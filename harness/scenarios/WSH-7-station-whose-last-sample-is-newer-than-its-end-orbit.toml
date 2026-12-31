@@ -5,14 +5,14 @@ id = "WSH-7-station-whose-last-sample-is-newer-than-its-end-orbit"
 #
 # WSH-5's two acts on a committed save, with no recording and no rewind. The owner's lab (2026-12-30) had
 # no icon and no orbit line between the end of its flight and the docking, in flight and in the Tracking
-# Station. Its last sample was one physics tick (0.02 s) newer than the end orbit stored with it, so the
-# map made the orbit from the last samples (`EndpointTail`) and gave it the recorded stretch as its window:
-# past the end that window hides line and icon from the first frame on. Eight
-# recordings of his career end like that, by chance, so the shape is committed (todo
+# Station. Its flight began by switching to it, so its first 0.04 s are stored as an orbit, and its last sample
+# was one physics tick (0.02 s) newer than its stored end orbit. With both, the map made the orbit from the
+# last samples (`EndpointTail`) and gave it the recorded stretch as its window: past the end that window hides
+# line and icon from the first frame on. The end comes like that by chance, so the shape is committed (todo
 # WAITING-SHIP-DARK-ON-THE-MAP).
 #
 # HOST `dkn-dock-rewound`: WSH-5's save after its rewind, UT 358.15, the station's stored end orbit dated
-# one tick back. `DKN Watcher` (2710522000) in orbit; the held `DKN Station` (2710523000), its flight 365.8
+# one tick back and its first 0.04 s stored as an orbit. `DKN Watcher` (2710522000) in orbit; the held `DKN Station` (2710523000), its flight 365.8
 # to 371.97; `DKN Tug` 373.05 to the docking at 401.37; the joined ship until 417.99.
 #
 # THE PROOF THAT THE LANE REACHES THE FAULT is the line `draws its whole end orbit`, written only for such
@@ -22,7 +22,8 @@ id = "WSH-7-station-whose-last-sample-is-newer-than-its-end-orbit"
 # sets the clock: 72 s and 48 s of 1x, the subject. (4)(5) none. (6) retry none, no chance in it. (7) exact
 # counts. (8) operator until measured. (9) owed. No mouse, no focus.
 # =====================================================================================
-# STATUS: not flown yet.
+# STATUS: 2026-12-31_0006 PARSEK-FAIL(expectation): the station was drawn all the way, but the save lacked the
+# orbit inside the flight, so the proof line was missing. The save has it now; to fly again.
 tier = "operator"
 description = "A station that waits for a depot after a rewind keeps its icon and orbit line from the end of its own flight to the docking, on the flight map and in the Tracking Station, also when its last recorded sample is newer than its stored end orbit, as in the owner's save."
 instanceProfile = "stock-minimal"

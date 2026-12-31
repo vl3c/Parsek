@@ -675,7 +675,7 @@ GAME
 				recordingSchemaGeneration = 4
 				ghostSnapshotMode = Separate
 				sidecarEpoch = 3
-				precHash = 8ece767c0a90ad58
+				precHash = b4a58a4b5058bb60
 				vesselHash = 21d9db01eda6ade8
 				ghostHash = 971e4237c21f708b
 				loopPlayback = False
@@ -692,7 +692,7 @@ GAME
 				rewindResSci = 0
 				rewindResRep = 0
 				lastResIdx = -1
-				pointCount = 31
+				pointCount = 29
 				maxDist = 12501.197810785852
 				crewEndStatesResolved = True
 				CONTROLLER

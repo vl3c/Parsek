@@ -2507,7 +2507,7 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         },
         # --- A STATION THAT WAITS FOR ITS DOCKING AFTER A REWIND -----------
         # PROVENANCE: dkn-dock-rewound <- WSH-5-station-drawn-until-the-depot-docks, run
-        # 2026-12-30_2325, its save after the rewind, one end orbit re-dated (test_dkn_dock_rewound).
+        # 2026-12-30_2325, its save after the rewind, the station's recording edited (test_dkn_dock_rewound).
         "dkn-dock-rewound": {
             "trees": 2, "committedTrees": 2, "recordings": 3,
             "supersedes": 0, "tombstones": 0, "rewind_points": 0,

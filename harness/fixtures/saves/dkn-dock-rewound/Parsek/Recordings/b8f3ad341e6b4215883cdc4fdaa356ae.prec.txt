@@ -6,47 +6,24 @@ sectionAuthoritative = True
 TRACK_SECTION
 {
 	env = 2
-	ref = 0
+	ref = 2
 	startUT = 365.81153320303525
 	endUT = 365.85153320303522
-	sampleRate = 50
-	minAlt = 101529.656
-	maxAlt = 101530.109
-	POINT
+	sampleRate = 0
+	src = 2
+	ORBIT_SEGMENT
 	{
-		ut = 365.83153320303524
-		lat = -0.087342418618514772
-		lon = -36.6847899990913
-		alt = 101529.65819826222
-		rotX = -4.7575095E-09
-		rotY = 0.00145535939
-		rotZ = -1.3272043E-08
-		rotW = 0.9999989
+		startUT = 365.81153320303525
+		endUT = 365.85153320303522
+		inc = 0.089524385797168107
+		ecc = 0.010354032510658631
+		sma = 699745.82835392246
+		lan = 136.7492545332596
+		argPe = 177.84990208249107
+		mna = 1.8291760950374927
+		epoch = 371.95153320302967
 		body = Kerbin
-		velX = 344.812561
-		velY = 0.73408
-		velZ = -2214.13916
-		funds = 0
-		science = 0
-		rep = 0
-	}
-	POINT
-	{
-		ut = 365.85153320303522
-		lat = -0.087341163359530613
-		lon = -36.681464011087776
-		alt = 101530.10794357816
-		rotX = -8.54845E-09
-		rotY = 0.00146120577
-		rotZ = -5.68433522E-09
-		rotW = 0.999999
-		body = Kerbin
-		velX = 344.954163
-		velY = 0.734298766
-		velZ = -2214.11572
-		funds = 0
-		science = 0
-		rep = 0
+		isPredicted = False
 	}
 }
 TRACK_SECTION

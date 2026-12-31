@@ -34,7 +34,7 @@ id = "WSH-5-station-drawn-until-the-depot-docks"
 # sets the clock: 62 s of 1x, then 71 s and 46 s, the subject. (4)(5) none. (6) retry none, the drift is
 # deterministic. (7) exact counts. (8) operator until measured. (9) owed. No mouse, no focus.
 # =====================================================================================
-# STATUS: run 2026-12-30_2325 PARSEK-FAIL, the dropped ghost above. Not flown with the fix yet.
+# STATUS: run 2026-12-30_2325 PARSEK-FAIL, the dropped ghost above; live-proven with the fix, 2026-12-31_0002 (PASS).
 tier = "operator"
 description = "After a rewind to before a depot's launch the station it docks with is on the map all the time: held until its own next flight, then replayed, then coasting past that flight's end until the docking, with icon and orbit line, on the flight map and in the Tracking Station; past the docking the joined ship comes back once."
 instanceProfile = "stock-minimal"

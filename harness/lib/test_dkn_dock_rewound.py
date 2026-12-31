@@ -1,8 +1,9 @@
 """Gate of `dkn-dock-rewound`, the host of WSH-7.
 
-The save is WSH-5's own after its rewind with one end orbit dated a physics tick back, so the
-station's last sample is newer than it. If a harvest puts the flown date back, the map no longer
-takes the orbit from the last samples and the lane flies green without reaching its subject.
+The save is WSH-5's own after its rewind with the station's end orbit dated a physics tick back, so
+its last sample is newer than it, and the first 0.04 s of its flight stored as an orbit. Without
+either one the map no longer takes the orbit from the last samples and the lane does not reach its
+subject (run 2026-12-31_0006 had only the first).
 
 Stdlib only; ASCII only; no em dashes.
 """
@@ -49,6 +50,23 @@ class DknDockRewoundTests(unittest.TestCase):
         self.assertAlmostEqual(FLOWN_ANOMALY - 0.02 * rate, self._number(STATION, "tOrbMna"), 12)
         # The joined ship ends the usual way.
         self.assertGreater(self._number(JOINED, "tOrbEpoch"), self._number(JOINED, "explicitEndUT"))
+
+    def test_the_stations_flight_begins_with_an_orbit_segment(self):
+        mirror = os.path.join(os.path.dirname(SFS), "Parsek", "Recordings", STATION + ".prec.txt")
+        with open(mirror, encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(1, text.count("ORBIT_SEGMENT"))
+        first = text[:text.index("TRACK_SECTION", text.index("TRACK_SECTION") + 1)]
+        self.assertIn("ORBIT_SEGMENT", first)
+        self.assertNotIn("POINT", first)
+        self.assertIn("isPredicted = False", first)
+        start, end = (float(re.search(r"\t\t%s = (\S+)" % k, first).group(1)) for k in ("startUT", "endUT"))
+        self.assertAlmostEqual(0.04, end - start, 9)
+        # The orbit is the stored end orbit, and the samples go on after it.
+        for key, stored in (("sma", "tOrbSma"), ("ecc", "tOrbEcc"), ("epoch", "tOrbEpoch")):
+            self.assertEqual(self._number(STATION, stored),
+                             float(re.search(r"\t\t%s = (\S+)" % key, first).group(1)))
+        self.assertGreater(self._number(STATION, "explicitEndUT"), end + 5.0)
 
     def test_the_docking_comes_before_the_joined_ships_first_sample(self):
         dock = float(re.search(r"BRANCH_POINT\n\t+\{\n\t+id = \S+\n\t+ut = (\S+)", self.text).group(1))
