@@ -283,23 +283,26 @@ def _jumps_to_launches(lane):
     return lane.plan != "warp"
 
 
-def _recorded_at(at, before, then, rut):
-    """The recorded time a ship is at ``at`` seconds into a launch, between its event ``before`` (or None) and the recorded time
-    ``rut`` it is at ``then``. A launch may coast for longer than recorded, as it waits for its burn: its recorded time runs on to
-    shortly before that and stands still (first flight of mission 55), so it is not counted back from there alone."""
-    back = rut + at - then
-    return max(back, min(before.rut + at - before.last, rut - STANDS)) if before else back
+def _recorded_at(at, flown, ship, then, rut):
+    """The recorded time ``ship`` is at ``at`` seconds into a launch, before its next event: ``then``, recorded ``rut``. ``flown``
+    are the events before ``at``. A launch may coast for longer than recorded, as it waits for its burn: its recorded time runs on
+    to shortly before that and stands still (first flight of mission 55). It is counted back from the next event alone where the
+    wait is over: another ship of the flight has had an event since that is as late as the next one."""
+    back, before = rut + at - then, max((e for e in flown if e.ship == ship), key=lambda e: e.last, default=None)
+    if before is None or any(e.last > before.last and abs(e.last - e.rut - then + rut) < JOIN_SECONDS for e in flown):
+        return back
+    return max(back, min(before.rut + at - before.last, rut - STANDS))
 
 
 def _with_middles(wins, jumps):
-    out, now, was = [], 0.0, {}                # was: ship -> its last event
+    out, now, flown = [], 0.0, []
     for w in wins:
         if w.a - now >= MIDDLE_FROM and jumps(now, w.a) and w.rut is not None:
             at = w.a - 0.5 * (w.a - now)
-            out.append(Window(at, at + MIDDLE, [], _recorded_at(at, was.get(w.events[0].ship) if w.events else None, w.a, w.rut)))
+            out.append(Window(at, at + MIDDLE, [], _recorded_at(at, flown, w.events[0].ship if w.events else None, w.a, w.rut)))
         out.append(w)
         now = w.b
-        was.update({e.ship: e for e in w.events})
+        flown += w.events
     return out
 
 
@@ -592,9 +595,9 @@ def uncovered(lane):
                 if st["cmd"] == "FarWatch" and st["args"].get("rec"):
                     # The lane counts from the event it starts the watch for, which is the next one.
                     at, rut, then = next((c for c in clock if c[0] >= now), clock[-1])
-                    before = next((c[2] for c in reversed(clock[:-1]) if then and c[0] < now and c[2].last < now and c[2].ship == then.ship), None)
+                    flown = [e for _, _, e in clock[:-1] if e.last < now]
                     part = one.mission.parts[st["args"]["rec"]]
-                    if not part["recordedFrom"] <= _recorded_at(now, before, at, rut) <= part["recordedTo"]:
+                    if not part["recordedFrom"] <= _recorded_at(now, flown, then and then.ship, at, rut) <= part["recordedTo"]:
                         said.append("%s: the watch at %.1f is of %s, which is not there then" % (name, now, part["recording"][:8]))
                 if st["cmd"] == "FarWatch":
                     watching = st["args"]["op"] == "start"
