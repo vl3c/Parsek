@@ -19,6 +19,8 @@ namespace Parsek
             if (!TryResolvePlaybackWorldPosition(
                     index, traj, state, ut, out Vector3d recorded, beforeCircling: true))
                 recorded = state.ghost.transform.position;
+            else
+                recorded += PlacedMassShift(state.ghost);
             Vector3d worldPos = carry.Place(body.position, recorded);
             state.ghost.transform.position = worldPos;
             StampPositionedThisFrame(state);

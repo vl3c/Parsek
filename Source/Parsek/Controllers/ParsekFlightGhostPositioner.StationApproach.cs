@@ -401,11 +401,11 @@ namespace Parsek
                         relativeStationApproachGuid = frame.StationGuid,
                     };
                     host.AddOrReplaceGhostPosEntry(entry);
-                    ghost.transform.position = drawnPos;
+                    ghost.transform.rotation = ResolveFinalAttitude(entry, drawnPos, drawnRot, out Vector3 massShift);
+                    ghost.transform.position = drawnPos + massShift;
                     StampPositionedThisFrame(state);
                     (state.stationSpot = state.stationSpot ?? new LoopStationSpot()).Note(
                         frame.StationPid, frame.StationGuid, localOffset, Planetarium.GetUniversalTime(), state.positionedFrame);
-                    ghost.transform.rotation = ResolveFinalAttitude(entry, drawnPos, drawnRot);
                 }
             }
             measure.DistanceMeters = (drawnPos - stationPos).magnitude;

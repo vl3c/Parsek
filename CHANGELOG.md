@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A long replayed station is drawn on its orbit whichever way it is turned:** it could lie up to
+  20 m beside its true place. (HULL-ASIDE-IN-MID-COAST)
 - **The target marker of a replayed ship sits in the middle of its hull,** where it floated up to a
   ship's length beside it; its distance and the navball follow. (TARGET-MARKER-BESIDE-THE-HULL)
 - **After a rewind a ship that waits for its next flight or a docking is on the map all the time,**

@@ -14,5 +14,7 @@ namespace Parsek
         internal GhostNoseAxisSource source;
         internal Vector3 noseLocal;
         internal Quaternion alignedFrameRotation;
+        /// <summary>The persistent id of the root part, whose axes the ghost's own are (0 unknown).</summary>
+        internal uint rootPart;
     }
 }
