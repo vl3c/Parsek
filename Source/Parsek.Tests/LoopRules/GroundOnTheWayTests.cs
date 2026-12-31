@@ -296,6 +296,80 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // It knows the ship that is in the air.
+        private void BuildAsTheRouteDoes(LoopFlight l, double ut)
+        {
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = world.Bodies;
+            try
+            {
+                l.Mission = RouteBackingMission.BuildMission(l.Route, ut);
+            }
+            finally
+            {
+                RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
+            }
+            l.BuildAgain(ut);
+        }
+
+        // catches: a station that is moved away while a ship of the route is in the air, which had the route timed another way: the
+        // run ended thousands of seconds early, and a stop was paid too soon or never.
+        [Theory]
+        [InlineData("pad, K, L")]
+        [InlineData("pad, K, L, C")]
+        [InlineData("pad, K, ground, L")]
+        [InlineData("K, L, ground, C")]
+        [InlineData("K, ground, L, C")]
+        [InlineData("pad, K, L, ground, C")]
+        [InlineData("pad, K, L, K")]
+        public void ARunInTheAir_EndsWhenItWould_WhenAStationIsMovedAway(string flight)
+        {
+            LoopFlight l = Play(flight, true);
+            LaunchTable.Launch second = LaunchTable.First(l.Unit, 2)[1];
+            double endUT = l.Unit.Launches.EndUT(second.Cycle);
+            RouteOrchestrator.RecordLadderBase(l.Route, l.Unit.RelaunchSchedule, second.UT + 1.0);
+            List<uint> stations = world.StationPids.OrderBy(p => p).ToList();
+            uint first = stations[flight.StartsWith("pad", StringComparison.Ordinal) ? 0 : 1];
+            int held = 0;
+            void EndsAsItLeft(double now)
+            {
+                BuildAsTheRouteDoes(l, now);
+                Assert.True(l.Unit.Launches.TryGetActive(now, out long launch));
+                Assert.Equal(second.UT, l.Unit.Launches.LaunchUT(launch), 3);
+                Assert.Equal(endUT, l.Unit.Launches.EndUT(launch), 1);
+            }
+            foreach (double part in new[] { 0.35, 0.85 })
+            {
+                double now = world.ClockUT = second.UT + part * (endUT - second.UT);
+                EndsAsItLeft(now);
+                foreach (uint pid in stations)
+                    foreach (string how in new[] { "burn", "another orbit", "gone" })
+                    {
+                        // A route whose first station is gone is timed to none (todo GROUND-ON-THE-WAY-LEFTOVERS).
+                        if (how == "gone" && pid == first)
+                            continue;
+                        OrbitSegment was = world.StationOrbit(pid);
+                        if (how == "burn")
+                            world.BurnStation(pid, now, 30.0, 0.0, 0.0);
+                        else if (how == "another orbit")
+                            world.PushStation(pid, 1.2);
+                        else
+                            world.RemoveStation(pid);
+                        BuildAsTheRouteDoes(l, now);
+                        // A burn can leave it in reach of the place it is met at.
+                        if (RouteStationOrbitGate.TryGetHold(l.Route, out _, out _, out _))
+                        {
+                            held++;
+                            EndsAsItLeft(now);
+                        }
+                        else
+                            Assert.Equal("burn", how);
+                        world.AddStation(pid, null, "S", was);
+                        EndsAsItLeft(now);
+                    }
+            }
+            Assert.InRange(held, 2 * (2 * stations.Count - 1), int.MaxValue);
+        }
+
         // catches: a real dock, which pushes a station by some cm/s, that has a route timed the other way: its run in the air ended
         // thousands of seconds early, and the cargo of its second stop was delivered at once.
         [Theory]
@@ -308,27 +382,13 @@ namespace Parsek.Tests.LoopRules
             LoopFlight l = PlayStops(new[] { Pad, K, Stop.Station("L", "Kerbin", heightL) }, true);
             LaunchTable.Launch second = LaunchTable.First(l.Unit, 2)[1];
             double endUT = l.Unit.Launches.EndUT(second.Cycle);
-            // As the route does it: it knows the ship that is in the air.
-            void Build(double ut)
-            {
-                RouteOrchestrator.LoopUnitBodyInfoForTesting = world.Bodies;
-                try
-                {
-                    l.Mission = RouteBackingMission.BuildMission(l.Route, ut);
-                }
-                finally
-                {
-                    RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
-                }
-                l.BuildAgain(ut);
-            }
             RouteOrchestrator.RecordLadderBase(l.Route, l.Unit.RelaunchSchedule, second.UT + 1.0);
             foreach (double part in new[] { 0.35, 0.6, 0.85 })
             {
                 double now = world.ClockUT = second.UT + part * (endUT - second.UT);
-                Build(now);
+                BuildAsTheRouteDoes(l, now);
                 world.BurnStation(world.StationPids.First(), now, metersPerSecond, 0.0, 0.0);
-                Build(now);
+                BuildAsTheRouteDoes(l, now);
                 Assert.True(l.Unit.Launches.TryGetActive(now, out long launch));
                 Assert.Equal(second.UT, l.Unit.Launches.LaunchUT(launch), 3);
                 Assert.InRange(l.Unit.Launches.EndUT(launch) - endUT, -30.0, 30.0);

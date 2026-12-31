@@ -137,6 +137,16 @@ namespace Parsek
             IReadOnlyList<Recording> committed, IBodyInfo bodies)
             => new StationsAsFlown(mission, tree, null, read, windows, committed, bodies, (IStationGeometrySource)bodies);
 
+        /// <summary>The same with each station judged by every meeting <paramref name="trip"/> has with it: the real one where it is in
+        /// its place at all of them.</summary>
+        internal static StationsAsFlown InPlaceOfTheMoved(
+            Mission mission, RecordingTree tree, MissionTrip trip, MissionTrip read,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            IReadOnlyList<Recording> committed, IBodyInfo bodies)
+            => new StationsAsFlown(mission, tree, trip, read, windows, committed, bodies, (IStationGeometrySource)bodies);
+
+        internal bool ReadsAnyAsRecorded => stations.Exists(s => s.Answer.AsRecorded);
+
         /// <summary>Every station <paramref name="trip"/> meets where its recordings left it, wherever the real one is: for a
         /// choice that is the same whatever becomes of the stations.</summary>
         internal static StationsAsFlown AllAsLeft(

@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-171-two-stations-then-landing-loop"
 # =====================================================================================
 # A LOOPED FLIGHT TO TWO STATIONS ROUND KERBIN AND DOWN AGAIN COMES DOWN ON ITS RECORDED PLACE.
-# NOT FLOWN YET with its launches of 2026-12-31, and flown dry by `ReplayLaneSpecTests` (todo LOOP-HOME-TO-A-DEPOT-NOT-AIMED). It was
+# GREEN 2026-12-31 (`2026-12-31_0121`, 578 s), flown dry by `ReplayLaneSpecTests` (todo LOOP-HOME-TO-A-DEPOT-NOT-AIMED). It was
 # green on 2026-12-30 with launches at 116147 and 134985; since then the path is turned with Station K when the ship leaves it (todo
 # ROUTE-BACK-AT-ITS-FIRST-STATION-LEAVES-RARELY), so both launches are 5,382 s earlier and the ship is at Station L on time.
 #

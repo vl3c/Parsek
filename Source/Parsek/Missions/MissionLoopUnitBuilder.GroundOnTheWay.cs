@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek
 {
@@ -24,12 +25,19 @@ namespace Parsek
             if (!fromAnchor && request.Mission.RouteLadderBaseDeferred)
                 return LaunchRefusals.BaseDeferred;
             TurnedStationsLaunch grid = ReadGroundOnTheWay(request, out PhaseConstraint station, out List<StationLockResult> later);
+            LaunchPlanRequest by = request;
+            if ((grid == null || request.StationLock.State != StationLockState.Locked || request.OriginLock.State == StationLockState.NotMatched)
+                && TryGoOnByTheRecordedOnes(request, out by))
+            {
+                grid = ReadGroundOnTheWay(by, out station, out later);
+                later = ReadLaterStations(request);
+            }
             if (grid == null)
                 return LaunchRefusals.StationsNotTimed;
-            if (!byTheGround && LeavesMoreOftenAsLaunched(request))
+            if (!byTheGround && LeavesMoreOftenAsLaunched(by))
                 return LaunchRefusals.MoreOftenAsLaunched;
             string words = byTheGround ? " from station to station with the ground on the way" : " from the ground and on from station to station";
-            if (!TimeByTurnedGrid(request, launch, station, grid, null, default, FurtherStations.None,
+            if (!TimeByTurnedGrid(by, launch, station, grid, null, default, FurtherStations.None,
                     words, fromAnchor || request.Settings.KeepsLaunchChain))
                 return LaunchRefusals.NoSchedule;
             if (later.Count > 0)
@@ -40,6 +48,34 @@ namespace Parsek
             if (!request.Settings.ReadsStationsAsFlown)
                 HoldByLaterStations(request, later);
             return null;
+        }
+
+        // A supply route with a station out of its place waits, and goes on by the orbit the recordings left that one on: its
+        // ship in the air keeps its run, and its launches stay where they are (rules file section 9). The others are read as
+        // they are. False where none is out of its place.
+        private static bool TryGoOnByTheRecordedOnes(in LaunchPlanRequest live, out LaunchPlanRequest request)
+        {
+            request = live;
+            if (live.Settings.ReadsStationsAsFlown || live.Settings.FollowsEarlierRules || live.Trip == null || !(live.Bodies is IStationGeometrySource))
+                return false;
+            var windows = MissionMemberWindows.ComputeTimingMemberWindows(live.MemberWindowByIndex, live.Committed);
+            StationsAsFlown stations = StationsAsFlown.InPlaceOfTheMoved(live.Mission, live.Tree, live.Trip, live.ReadTrip, windows, live.Committed, live.Bodies);
+            if (!stations.ReadsAnyAsRecorded || !TryReadBy(live, stations, windows, out LaunchPlanRequest by))
+                return false;
+            by.OriginLock = live.OriginRead ? StationOriginLock.Read(live.Trip, live.Tree, windows, stations) : live.OriginLock;
+            request = by;
+            return true;
+        }
+
+        // The real stations of the docks in orbit after the first.
+        private static List<StationLockResult> ReadLaterStations(in LaunchPlanRequest request)
+        {
+            var later = new List<StationLockResult>();
+            var windows = MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed);
+            foreach (MissionTripStop stop in request.Trip.Stops.FindAll(s => !s.OnGround).Skip(1))
+                later.Add(StationNextLock.Read(
+                    request.Trip.FocusAt(stop.DockUT), request.Tree, windows, request.Committed, (IStationGeometrySource)request.Bodies));
+            return later;
         }
 
         // A supply route waits for each of its later stations while one is not in its place, and is timed again when one moves.
@@ -137,22 +173,31 @@ namespace Parsek
         // The same request with each station where the recordings left it. False when one is not told by them.
         private static bool TryReadByTheOrbitsTheyWereLeftOn(in LaunchPlanRequest live, out LaunchPlanRequest request)
         {
-            request = live;
-            request.OnlyCompares = true;
+            LaunchPlanRequest compared = live;
+            compared.OnlyCompares = true;
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows =
                 MissionMemberWindows.ComputeTimingMemberWindows(live.MemberWindowByIndex, live.Committed);
             StationsAsFlown left = StationsAsFlown.AllAsLeft(live.Mission, live.Tree, live.Trip, live.ReadTrip, windows, live.Committed, live.Bodies);
-            request.Bodies = left;
+            return TryReadBy(compared, left, windows, out request);
+        }
+
+        // The same request with its stations read off `stations`. False when the first one is not told by it.
+        private static bool TryReadBy(
+            in LaunchPlanRequest live, StationsAsFlown stations, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            out LaunchPlanRequest request)
+        {
+            request = live;
+            request.Bodies = stations;
             StationMeetingCandidate first = live.StationLock.Candidate;
             int at = live.Extraction.Constraints.FindIndex(c => c.Kind == ConstraintKind.VesselOrbital);
-            if (at < 0 || !left.TryGetVesselOrbit(first.StationPid, first.StationGuid, out double lapSeconds, out _))
+            if (at < 0 || !stations.TryGetVesselOrbit(first.StationPid, first.StationGuid, out double lapSeconds, out _))
                 return false;
             request.Extraction.Constraints = new List<PhaseConstraint>(live.Extraction.Constraints);
             PhaseConstraint station = request.Extraction.Constraints[at];
             station.PeriodSeconds = lapSeconds;
             request.Extraction.Constraints[at] = station;
             request.StationLock = StationPhaseLock.Apply(
-                ref request.Extraction, live.Tree, windows, live.Committed, left, left,
+                ref request.Extraction, live.Tree, windows, live.Committed, stations, stations,
                 live.Extraction.RendezvousFocusApplied ? live.Trip.LockFocus : StationLockFocus.None);
             return request.StationLock.State == StationLockState.Locked;
         }

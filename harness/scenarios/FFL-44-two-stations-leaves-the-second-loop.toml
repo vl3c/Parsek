@@ -3,7 +3,7 @@ id = "FFL-44-two-stations-leaves-the-second-loop"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD DOCKS AT TWO REAL STATIONS ROUND KERBIN AND LEAVES THE SECOND FROM WHERE THAT STATION IS, ON
 # TWO LAUNCHES RUNNING.
-# NOT FLOWN YET with its launches of 2026-12-31, and flown dry by `ReplayLaneSpecTests`. It was green on 2026-12-25
+# GREEN 2026-12-31 (`2026-12-31_0109`, 679 s), flown dry by `ReplayLaneSpecTests`. It was green on 2026-12-25
 # (2026-12-25_1051, 638 s) with launches at 184525 and 191770: the ship then waited docked at Station A for whole laps, until
 # Station B was at its recorded place, and its stay at B was cut by 26 s so that it left B from there. Since then the path is
 # turned with Station A when the ship leaves it (todo ROUTE-BACK-AT-ITS-FIRST-STATION-LEAVES-RARELY), so launch 0 is 40 minutes

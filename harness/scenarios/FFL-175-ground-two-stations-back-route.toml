@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-175-ground-two-stations-back-route"
 # =====================================================================================
 # A SUPPLY ROUTE FROM THE GROUND OVER TWO STATIONS AND BACK TO THE FIRST DOCKS WITH EACH OF THEM ON EVERY RUN.
-# AUTHORED 2026-12-31, not flown yet. Flown dry by `RouteTimelineLaneTests` (todo ROUTE-BACK-AT-ITS-FIRST-STATION-LEAVES-RARELY).
+# AUTHORED 2026-12-31, green on its first flight (`2026-12-31_0053`, 944 s). Flown dry by `RouteTimelineLaneTests` (todo ROUTE-BACK-AT-ITS-FIRST-STATION-LEAVES-RARELY).
 #
 # In gameplay terms: a ship brings fuel from the launch pad to one station, to a higher one and to the first one again. Until 1.0.7
 # such a route waited until both stations stood over the ground as in the flight, for 9 days in the middle and up to 82.
@@ -29,8 +29,8 @@ id = "FFL-175-ground-two-stations-back-route"
 #   1 reuse: LSD-14 goes there and back from a station; no route of ours begins on the ground and goes back to a station.
 #   2 explicit-UT waits only.   3 dwells at 1x: 50 s to each dock at K, 25 s round its undock, 25 s to the dock at L, 20 s round that undock.
 #   4 the rest at 1000x, beside the ship at 10x and 100x.   5 no burn.   6 fail fast: retry "none", deterministic.
-#   7 windows: recordings, counters and tank reads exact.   8 tier operator; expected wall about 600 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   7 windows: recordings, counters and tank reads exact.   8 tier operator; wall 944 s.
+#   9 flight_efficiency.py owed (first green flight 2026-12-31).
 # =====================================================================================
 tier = "operator"
 description = "A made-up flight (preset forged-kerbin-ground-two-stations-back) from the launch pad over two stations round Kerbin and back to the first, run as a supply route: on two runs it docks at the live first station, at the second and at the first again, 10 LiquidFuel at each dock (todo ROUTE-BACK-AT-ITS-FIRST-STATION-LEAVES-RARELY)."

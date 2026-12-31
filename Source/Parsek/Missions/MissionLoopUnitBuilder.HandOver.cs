@@ -694,7 +694,7 @@ namespace Parsek
                 return true;
             // Docked, it is at the real station and leaves with it as it is then, while it still comes to its next docks so. A
             // station read as recorded is no real one.
-            if (TurnedWithStations(flying) != null && TurnedWithStations(unit) != null && !MeetsAsRecorded(unit)
+            if (TurnedWithStations(flying) != null && TurnedWithStations(unit) != null && !MeetsAsRecorded(flying) && !MeetsAsRecorded(unit)
                 && !TryGetWayUnderWay(unit, nowUT, out _) && MeetsDocksAhead(unit, nowUT))
                 return true;
             double offsetSeconds = launchUT - flying.SpanStartUT;

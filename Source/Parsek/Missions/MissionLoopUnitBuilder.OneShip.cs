@@ -7,7 +7,7 @@ namespace Parsek
     // flies one ship at a time (owner ruling 2026-12-25): how the copies under way are finished.
     internal static partial class MissionLoopUnitBuilder
     {
-        // The same ship in the air at that time and the same next one, launched alike.
+        // The same ship in the air at that time, whose run ends alike, and the same next one, launched alike.
         private static bool SameLaunchesFrom(in GhostPlaybackLogic.LoopUnit before, in GhostPlaybackLogic.LoopUnit unit, double fromUT)
         {
             bool several = GhostPlaybackLogic.OverlapsItself(before);
@@ -16,8 +16,12 @@ namespace Parsek
                 return false;
             double next = GhostPlaybackLogic.NextLoopLaunchUT(before, fromUT), now = GhostPlaybackLogic.NextLoopLaunchUT(unit, fromUT);
             return (Math.Abs(next - now) <= SameLaunchSeconds || (double.IsNaN(next) && double.IsNaN(now)))
-                && (several ? Math.Abs(before.OverlapCadenceSeconds - unit.OverlapCadenceSeconds) <= SameLaunchSeconds : SameRunAt(before, unit, fromUT));
+                && (several ? Math.Abs(before.OverlapCadenceSeconds - unit.OverlapCadenceSeconds) <= SameLaunchSeconds : SameRunAt(before, unit, fromUT) && EndsAlike(before, unit, fromUT));
         }
+
+        private static bool EndsAlike(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b, double atUT)
+            => !TryGetRunUnderWay(a, atUT, out _, out double endUT) || !TryGetRunUnderWay(b, atUT, out _, out double otherUT)
+                || Math.Abs(endUT - otherUT) <= SameClockAtSeconds;
 
         // One ship at a time by both, or several that leave equally often.
         private static bool AsManyAtOnce(in GhostPlaybackLogic.LoopUnit before, in GhostPlaybackLogic.LoopUnit unit)

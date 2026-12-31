@@ -141,6 +141,42 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange((ShipAt(f, now) - was).magnitude, 0.0, 10e3);
         }
 
+        // catches: a ship docked at a ghost of its last station that jumps, by up to 550 km, to the real one when that comes back to
+        // its orbit at another place of its lap.
+        [Theory]
+        [InlineData("kerbin-two-stations")]
+        [InlineData("kerbin-three-stations")]
+        [InlineData("kerbin-two-stations-ground")]
+        [InlineData("kerbin-ground-two-stations")]
+        [InlineData("kerbin-ground-two-stations-back")]
+        public void AShipDockedAtAGhostOfItsStation_StaysThere_WhenTheRealOneComesBack(string name)
+        {
+            LoopFlight f = Pushed(name, false, 0.0, across: false);
+            LoopStationApproachPlan last = f.Unit.StationApproach;
+            while (last.Next != null)
+                last = last.Next;
+            uint station = last.StationPid;
+            OrbitSegment was = world.StationOrbit(station);
+            world.PushStation(station, 1.3);
+            f.BuildAgain(f.NowUT);
+            long launch = LaunchTable.First(f.Unit, 4)[3].Cycle;
+            Assert.True(f.Unit.Launches.TryGetEventUT(launch, last.DockUT, out double docksUT));
+            Assert.True(f.Unit.Launches.TryGetEventUT(launch, last.DockedHoldEndUT, out double leavesUT));
+            double now = world.ClockUT = docksUT + 0.6 * (leavesUT - docksUT);
+            foreach (double degrees in new[] { 1.0, 10.0, 60.0 })
+            {
+                world.AddStation(station, null, "moved", was);
+                world.PushStation(station, 1.3);
+                LoopFlight.ForgetBuilds();
+                Vector3d at = ShipAt(f, now);
+                world.AddStation(station, null, "back", was);
+                world.DriftStation(station, degrees);
+                double steps = (ShipAt(f, now) - at).magnitude;
+                output.WriteLine(degrees + ": " + steps);
+                Assert.InRange(steps, 0.0, 10.0);
+            }
+        }
+
         private static Vector3d ShipAt(LoopFlight f, double now)
         {
             f.BuildAgain(now);
