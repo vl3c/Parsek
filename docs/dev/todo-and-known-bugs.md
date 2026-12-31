@@ -77,6 +77,14 @@ Suspects left over from the search for ships that vanish. All were real by readi
 - Left, by reading: one action-group key makes two kerbals leave their command seats in the same frame. The second gets no recording: `HandleKerbalLeftVehicleUndock` takes the parked recorder for "nothing is recording" and its deferred start then finds the recorder running.
 - Left, by reading: a decoupler that fires after a dock and before the Update that writes the dock. The recorder is stopped, so the joint break is not seen.
 
+## MAGNET-PULL-KEEPS-A-VISIT: two ships that pull each other by their docking magnets and never dock [NOTED 2026-12-31 while flying DKN-16; recorder, low; by reading, NOT CHECKED in a flight]
+
+- Owner's rule (2026-11-01): only real player movement counts as a change; motion the physics makes does not. The pull of a docking magnet, with nobody steering, is such motion.
+- What is measured: in DKN-16 at 1x the pull alone started the station's recording (`trigger=OrbitChange`, `2026-12-31_1429`), 0.33 s before a dock. With a dock this is harmless, the dock is a real change. The open case is a pass that ends without one.
+- What starts it: `ParsekFlightPostSwitchAutoRecord.EvaluatePostSwitchOrbitChange` / `HasMeaningfulOrbitChange` (about 1 mm/s). It does not ask whether a docking port is acquiring.
+- What decides whether it is kept: for a visit that has a switch-segment session, `SwitchSegmentNoOpClassifier.IsNoOpSegment`, whose `OrbitElementsUnchanged` allows 0.1 percent of the semi-major axis, 0.001 of eccentricity and 0.1 degree. A pull is far below the first two, but on a nearly round orbit it can turn the periapsis by more than 0.1 degree (`orbit-aop-change`). A recording started fresh, as in DKN-16 (`decision=StartFreshRecording`), may never be asked that question; not traced.
+- To check: the DKN-16 host with the tug passing beside the port instead of into it, then leave and look whether a recording stays. A fix would let the watch take a new baseline while a port of the ship is acquiring, as it does for passive turning.
+
 ## ~~SECOND-REWIND-LOSES-HELD-SHIPS: a ship that waits for its saved flight is gone after another rewind~~ [FOUND 2026-12-30 by reading, after the owner's rule of that day; rewinds, high; FIXED 2026-12-30, unit tests; flown green in WSH-10, `2026-12-31_0109`]
 
 - Owner's rule: "both should be visible when they existed as ghosts before the merge". A ship that exists at a time and is used later by a saved flight is there as a ghost until that flight takes it over.
