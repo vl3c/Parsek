@@ -30,7 +30,7 @@ tier = "operator"
 # HOST: `interbody-route-recorded` (VESSEL 0 orbits). Its clock stands at UT 87625311.3.
 description = "Stock's time warp keys pressed as real keys with the pointer over a Parsek window: at the Space Center `.` and `/` change the warp, and in flight `.` and `,` do."
 instanceProfile = "stock-minimal"
-tags = ["ui", "warp-keys", "KEY-3", "pending-flight"]
+tags = ["ui", "warp-keys", "KEY-3", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/interbody-route-recorded"
