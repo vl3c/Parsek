@@ -589,7 +589,7 @@ namespace Parsek
                 var timingWindows = MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed);
                 // From here on a loop has its stations as its flight knows them, a route the live ones.
                 IBodyInfo realBodies = bodyInfo;
-                bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, readTrip, timingWindows, committed, realBodies, timing.LeavesDriftingStations);
+                bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, readTrip, timingWindows, committed, realBodies, timing.MeetsRecordedStations);
                 OwnShips ownShips = settings.LeavesOutOwnShips ? counting.OwnShips : null;
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
@@ -644,7 +644,7 @@ namespace Parsek
                         trip = null;
                     }
                     routeFocus = StationLockFocus.None;
-                    bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, readTrip, timingWindows, committed, realBodies, timing.LeavesDriftingStations);
+                    bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, readTrip, timingWindows, committed, realBodies, timing.MeetsRecordedStations);
                     extraction = departureExtraction = ExtractPeriodicityConstraints(
                         view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
                         spanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds,
@@ -779,13 +779,16 @@ namespace Parsek
                     request.StationsAtMoons = null;
                     ChooseLaunches(ref request, mission, asRecorded, out launch);
                 }
-                // Launches between planets and to a moon time one dock of each stay; what a pushed station gains by the undock moves nothing.
-                if (settings.ReadsStationsAsFlown && !timing.LeavesDriftingStations && launch.TourDocks == null
-                    && (launch.Reaim.HasValue || launch.RelaunchSchedule?.LadderGrid is MoonMeeting || launch.RelaunchSchedule?.LadderGrid is MoonTurn)
-                    && StationsAsFlown.DriftsAway(bodyInfo))
+                if (settings.ReadsStationsAsFlown && !timing.MeetsRecordedStations && IsATourByItsRecordedStations(read, launch, timingWindows))
+                {
+                    if (!SuppressLogging)
+                        ParsekLog.InfoRateLimited("Mission", "stations-as-recorded|" + mission.Id,
+                            $"MissionLoopUnit: mission='{mission.Name}' no launch meets its pushed station (method={launch.Method ?? "none"}): " +
+                            "the loop flies to it as recorded", 60.0);
                     return TryBuildMissionUnit(
                         mission, trees, committed, indexById, autoLoopIntervalSeconds, realBodies, transitedBodyRotationMode,
-                        forceFaithful, dockGraph, allMissions, supersedes, timing.LeavingDriftingStations(), out unit, out memberArray);
+                        forceFaithful, dockGraph, allMissions, supersedes, timing.WithStationsAsRecorded(), out unit, out memberArray);
+                }
                 if (TimesNoDockBack(readTrip, launch))
                 {
                     if (!SuppressLogging)

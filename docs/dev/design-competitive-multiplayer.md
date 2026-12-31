@@ -1041,7 +1041,7 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
           LOOP kind=listed tree fromUT untilUT number
           { WAY { SHIP recordingId part part ...
                   { BESIDE recordingId orbit clock from comes leaves then slides
-                    slidesBack ahead at at ...
+                    slidesBack circlesAside ahead at at ...
                     along along ... } ... } ...
             HIDES recordingId ... parts
             LAUNCH ut turn way orbit orbit ... tilt ... hurry ... aside ... } ... }
@@ -1090,6 +1090,12 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               its station slides over from its own path to there,
                               "slidesBack" those between which it slides back from
                               the station it leaves; one of the two at most.
+                              "circlesAside" are two places round the body, in the
+                              frame of "then", for a ship that circles before it is
+                              back on its own path: it circles as far beside that
+                              as the second place is from the first. With "slides"
+                              it goes from the station to there, with "slidesBack"
+                              from there to its own path.
                               "ahead" is how many seconds after the ship's clock
                               the station is where that path moves with it: the
                               own game may aim a ship a little early or late.

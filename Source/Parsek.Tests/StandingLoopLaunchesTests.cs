@@ -491,6 +491,39 @@ namespace Parsek.Tests
             Assert.False(LoopLaunches.IsSameBeside(was, beside));
         }
 
+        /// <summary>A ship that circles before it is back on its own path, on the way there and on the way back.</summary>
+        [Theory]
+        [InlineData("slides")]
+        [InlineData("slidesBack")]
+        public void AShipThatCirclesAside_IsReadAndWritten(string key)
+        {
+            Standing read = Read(With(Aside(key, "700000 0 10.5 0 -710000 -3")));
+            Assert.Empty(read.LoopsPassedOver);
+            StandingLoopBeside was = read.Loops.Single().LoopWays[0].Ships[0].Besides.Single();
+            StandingLoopBeside beside = Read(StandingCodec.Write(read, 1)).Loops.Single().LoopWays[0].Ships[0].Besides.Single();
+            Assert.Equal(0.0, (new Vector3d(700000, 0, 10.5) - beside.Aside.Value.From).magnitude, 9);
+            Assert.Equal(0.0, (new Vector3d(0, -710000, -3) - beside.Aside.Value.To).magnitude, 9);
+            Assert.True(LoopLaunches.IsSameBeside(was, beside));
+            beside.Aside = new StationAside(beside.Aside.Value.From, new Vector3d(0, -710100, -3));
+            Assert.False(LoopLaunches.IsSameBeside(was, beside));
+            beside.Aside = null;
+            Assert.False(LoopLaunches.IsSameBeside(was, beside));
+        }
+
+        [Theory]
+        [InlineData("slides", "700000 0 10 0 -710000", "bad-value:circlesAside")]
+        [InlineData("slides", "0 0 0 0 -710000 0", "bad-value:circlesAside")]
+        [InlineData("slides", "700000 0 0 0 1E+30 0", "bad-number:circlesAside")]
+        [InlineData(null, "700000 0 0 0 -710000 0", "bad-value:circlesAside")]
+        public void AShipThatCirclesAside_NeedsTwoPlaces_AndTheDatesItGoesBetween(string slides, string aside, string why)
+            => Assert.Equal(why, Assert.Single(Read(With(Aside(slides, aside))).LoopsPassedOver));
+
+        private static Action<ConfigNode> Aside(string slides, string aside) => loops =>
+        {
+            WithAStation(slides ?? "comes", "20 40")(loops);
+            loops.GetNode("LOOP").GetNode("WAY").GetNodes("SHIP")[0].GetNode("BESIDE").AddValue("circlesAside", aside);
+        };
+
         [Fact]
         public void AShipWhosePathIsAheadOfItsStation_IsReadAndWritten()
         {

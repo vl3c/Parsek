@@ -15,6 +15,8 @@ namespace Parsek
     //     then = <the station's orbit when the ship was recorded, as an orbit of the launch> <x> <y> <z beside it>
     //     slides = <recorded date> <recorded date> (over to where "then" has it; missing for a ship that is there all the time)
     //     slidesBack = <recorded date> <recorded date> (from there to its own path; at most one of the two)
+    //     circlesAside = <x> <y> <z> <x> <y> <z> (it circles as far beside its own path as the second place is from the first, in the frame of
+    //             "then": from the station to there between the dates of "slides", back from there between those of "slidesBack")
     //     ahead = <seconds> (how far after the ship's clock "then" is moved to where the station is; missing for 0)
     //     at = <recorded date> <x> <y> <z> <the ship's attitude beside the station's: x y z w>
     //     along = <recorded date> <x away from the planet> <y forward> <z out of the plane of the station's orbit>
@@ -31,6 +33,7 @@ namespace Parsek
         internal const string KeyThen = "then";
         internal const string KeySlides = "slides";
         internal const string KeySlidesBack = "slidesBack";
+        internal const string KeyCirclesAside = "circlesAside";
         internal const string KeyAhead = "ahead";
         internal const string KeyAt = "at";
         internal const string KeyAlong = "along";
@@ -62,6 +65,8 @@ namespace Parsek
                     node.AddValue(KeyThen, string.Join(" ", TextOf(beside.Then.Value), Number(Rounded(beside.ThenX)), Number(Rounded(beside.ThenY)), Number(Rounded(beside.ThenZ))));
                 if (beside.SlidesFromUT.HasValue)
                     node.AddValue(beside.SlidesBack ? KeySlidesBack : KeySlides, Number(beside.SlidesFromUT.Value) + " " + Number(beside.SlidesUntilUT.Value));
+                if (beside.Aside.HasValue)
+                    node.AddValue(KeyCirclesAside, TextOf(beside.Aside.Value.From) + " " + TextOf(beside.Aside.Value.To));
                 if (beside.AheadSeconds.HasValue)
                     node.AddValue(KeyAhead, Number(Rounded(beside.AheadSeconds.Value)));
                 foreach (StandingLoopPlace p in beside.Places)
@@ -111,6 +116,8 @@ namespace Parsek
                     return false;
                 if (beside.SlidesFromUT.HasValue && (!beside.Then.HasValue || (beside.SlidesBack && of.HasValue(KeySlides))))
                     return Bad(slides, out reason);
+                if (of.HasValue(KeyCirclesAside) && !TryReadAside(of.GetValue(KeyCirclesAside), beside, out reason))
+                    return false;
                 if (of.HasValue(KeyAhead))
                 {
                     if (!TryReadNumbers(KeyAhead, of.GetValue(KeyAhead).Split(' '), 0, 1, out double[] ahead, out reason))
@@ -178,6 +185,23 @@ namespace Parsek
             beside.ThenY = n[1];
             beside.ThenZ = n[2];
             return true;
+        }
+
+        private static string TextOf(Vector3d place) => Number(Rounded(place.x)) + " " + Number(Rounded(place.y)) + " " + Number(Rounded(place.z));
+
+        private static bool TryReadAside(string text, StandingLoopBeside beside, out string reason)
+        {
+            string[] words = text.Split(' ');
+            if (words.Length != 6 || !beside.SlidesFromUT.HasValue)
+                return Bad(KeyCirclesAside, out reason);
+            if (!TryReadNumbers(KeyCirclesAside, words, 0, 6, out double[] n, out reason))
+                return false;
+            foreach (double number in n)
+                if (RacePayloadLimits.IsBad(number))
+                    return Refuse(BadNumberPrefix + KeyCirclesAside, out reason);
+            Vector3d from = new Vector3d(n[0], n[1], n[2]), to = new Vector3d(n[3], n[4], n[5]);
+            beside.Aside = new StationAside(from, to);
+            return (from.magnitude > 1.0 && to.magnitude > 1.0) || Bad(KeyCirclesAside, out reason);
         }
 
         private static bool TryReadBetween(ConfigNode node, string key, out double? from, out double? until, out string reason)

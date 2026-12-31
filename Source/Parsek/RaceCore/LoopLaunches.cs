@@ -311,11 +311,17 @@ namespace Parsek
         {
             if (a.RecordingId != b.RecordingId || !(sameOrbit?.Invoke(a.Orbit, b.Orbit) ?? a.Orbit == b.Orbit) || a.From != b.From || a.ByShipsClock != b.ByShipsClock || !IsSame(a.ComesFromUT, b.ComesFromUT) || !IsSame(a.ComesUntilUT, b.ComesUntilUT, handOver)
                 || !IsSame(a.LeavesFromUT, b.LeavesFromUT) || !IsSame(a.LeavesUntilUT, b.LeavesUntilUT) || !IsSameWay(a.Places, b.Places) || !IsSameAlong(a.Along, b.Along, alongDegrees)
-                || Math.Abs((a.AheadSeconds ?? 0.0) - (b.AheadSeconds ?? 0.0)) > handOver || a.SlidesBack != b.SlidesBack || !IsSame(a.SlidesFromUT, b.SlidesFromUT, handOver) || !IsSame(a.SlidesUntilUT, b.SlidesUntilUT, handOver)
+                || Math.Abs((a.AheadSeconds ?? 0.0) - (b.AheadSeconds ?? 0.0)) > handOver || a.SlidesBack != b.SlidesBack || !IsSameAside(a.Aside, b.Aside, alongDegrees) || !IsSame(a.SlidesFromUT, b.SlidesFromUT, handOver) || !IsSame(a.SlidesUntilUT, b.SlidesUntilUT, handOver)
                 || a.Then.HasValue != b.Then.HasValue || (a.Then.HasValue && !IsSameOrbit(a.Then.Value, b.Then.Value)))
                 return false;
             return true;
         }
+
+        // The station it left is as far off then as a shake puts it.
+        private static bool IsSameAside(StationAside? a, StationAside? b, double degrees)
+            => a.HasValue == b.HasValue && (!a.HasValue || (IsSamePlace(a.Value.From, b.Value.From, degrees) && IsSamePlace(a.Value.To, b.Value.To, degrees)));
+
+        private static bool IsSamePlace(Vector3d a, Vector3d b, double degrees) => (a - b).magnitude <= degrees * Math.PI / 180.0 * a.magnitude;
 
         private static bool IsSameWay(List<StandingLoopPlace> a, List<StandingLoopPlace> b)
         {

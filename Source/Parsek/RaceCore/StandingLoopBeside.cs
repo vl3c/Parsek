@@ -43,6 +43,10 @@ namespace Parsek
         /// is moved with it all the time.</summary>
         internal double? SlidesFromUT, SlidesUntilUT;
         internal bool SlidesBack;
+        /// <summary>With the dates above, for a ship that circles before it is back on its own path (<c>circlesAside</c>): it circles as far beside
+        /// that as the one place is from the other, in the frame of <see cref="Then"/>. The ship goes over to there from the station
+        /// between the dates, or back to its own path from there (<see cref="SlidesBack"/>).</summary>
+        internal StationAside? Aside;
         /// <summary>With <see cref="Then"/>: the path of the ship moves with the station as it is so many seconds after the date of the
         /// ship's own clock. Its game may aim it a little early or late, and it comes to its place beside the station from there. Null
         /// for a path that is where the station is.</summary>

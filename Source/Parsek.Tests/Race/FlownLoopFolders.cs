@@ -29,6 +29,7 @@ namespace Parsek.Tests.Race
             { "friend-supply-route", "kerbin-ground-orbit-station-landing" },
             { "friend-supply-route-paused", "kerbin-ground-orbit-station-landing" },
             { "rival-long-stay", "kerbin-station-long-stay" },
+            { "rival-pushed-station-loop", "kerbin-ground-two-stations-mun-station" },
             { "rival-tour-route", "kerbin-past-eve-duna-station" },
         };
 
@@ -49,6 +50,9 @@ namespace Parsek.Tests.Race
         /// <summary>The three stations of the ship that stays docked are on orbits as steep as this: over the ground they go round
         /// another way each lap.</summary>
         private const double StaysInclinationDeg = 20.0;
+
+        /// <summary>As FFL-184 raises the first station of the ship that circles aside: after a stay docked it leaves 11 km from its own path.</summary>
+        private const double PushedUpMeters = 3000.0;
 
         /// <summary>The space center of the player who joins the rival's game; the base stands 314 m north of its launch pad, on
         /// level ground.</summary>
@@ -92,6 +96,11 @@ namespace Parsek.Tests.Race
                     made.Name = name;
                     ForgedSave.WriteSidecars(ForgedSave.Prefix + name, made, Path.Combine(root, "Parsek", "Recordings"));
                     LoopFlight flight = ForgedFlights.Play(world, made, asRoute, name == "friend-supply-route" || name == "friend-supply-route-paused" ? SwitchedOnAfterSeconds / Situations.YearSeconds : 0.0);
+                    if (name == "rival-pushed-station-loop")
+                    {
+                        world.ShiftStation(beside.StationPid, flight.NowUT, PushedUpMeters);
+                        LoopFlight.ForgetBuilds();
+                    }
                     return Shared(name, flight, asRoute, root);
                 }
                 finally
