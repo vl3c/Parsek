@@ -1152,7 +1152,8 @@ two and three copies all ran at full speed, so the limits are RAM, then VRAM:
 own `automation/<profile>`, copy k >= 2 is `automation/<profile>-<k>`, and the
 slot name is the directory's basename. `harness/lib/slots.py` is the one
 contract (names, kRPC ports, lock / launch-stamp / prefs-snapshot paths,
-`same_instance_dir`, `exe_belongs_to_instance`, `launch_wait_seconds`);
+`same_instance_dir`, `exe_belongs_to_instance`, `launch_wait_seconds`,
+`BOOT_FILE_STEP_MARKERS`);
 `harness/lib/slotrun.py` holds run.py's decisions over it. Both are pure.
 
 **Locks.** The machine lock stays the single PC-owner token: a serial `run.py`,

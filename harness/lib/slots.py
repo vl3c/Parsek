@@ -86,11 +86,27 @@ MAX_COPIES = PORT_BLOCK // 2
 SLOT_LOCK_PREFIX = ".ksp-slot-"
 SLOT_LOCK_SUFFIX = ".lock"
 LAUNCH_STAMP_NAME = ".ksp-launch-stamp"
+LAUNCH_RECORD_NAME = ".ksp-launch-last.json"
 UNITY_PREFS_SNAPSHOT_NAME = ".unity-prefs-snapshot.json"
 
 # Minimum wall seconds between two KSP starts on the machine (fewer
 # simultaneous focus grabs on the owner's desktop, less boot contention).
 DEFAULT_LAUNCH_SPACING_SECONDS = 15.0
+
+# While it loads, every KSP rewrites <GameData>/Squad/KSPedia/squadcorefx.ksp and
+# opens it for itself alone. Copies whose Squad folder is a junction to the dev
+# install share that one file, and a second KSP at that step stands still for good
+# (todo TWO-TEST-GAMES-WRITE-ONE-STOCK-FILE). The step begins with the first line
+# and ends with the second, 0.2 to 1.2 s later, and a new game needs at least 7 s
+# to get there, so either line frees the next start.
+BOOT_FILE_STEP_MARKERS = (b"AssetLoader: Loading bundle definitions",
+                          b"AssetLoader: Finished loading")
+# The stock folders a copy may share with the dev install.
+SHARED_STOCK_DIRS = ("Squad", "SquadExpansion")
+# A start gets to the step 8 to 53 s after its log begins (417 runs). Past this
+# age the next start no longer waits. Below run.py's LAUNCH_LOCK_STALE_SECONDS,
+# because the wait holds the launch mini-lock.
+BOOT_FILE_STEP_LIMIT_SECONDS = 90.0
 
 
 class SlotError(ValueError):
@@ -202,6 +218,35 @@ def slot_from_lock_name(filename: str) -> Optional[str]:
 
 def launch_stamp_path(umbrella_root: str) -> str:
     return os.path.join(umbrella_root, AUTOMATION_DIR, LAUNCH_STAMP_NAME)
+
+
+def launch_record_path(umbrella_root: str) -> str:
+    return os.path.join(umbrella_root, AUTOMATION_DIR, LAUNCH_RECORD_NAME)
+
+
+def build_launch_record(epoch: float, instance: str, pid: Optional[int]) -> dict:
+    """What the next start needs to know about this one (launch_record_path)."""
+    return {"epoch": epoch, "instance": instance, "pid": pid}
+
+
+def launch_record_to_wait_for(record: object, now_epoch: float,
+                              limit_seconds: float = BOOT_FILE_STEP_LIMIT_SECONDS
+                              ) -> Optional[dict]:
+    """``record`` when its game may still be short of the file step, else None:
+    no or malformed record, older than the limit, or from the future (a clock
+    jump), so a bad record can never stall a run."""
+    if not isinstance(record, dict):
+        return None
+    epoch, instance, pid = (record.get(k) for k in ("epoch", "instance", "pid"))
+    if (not isinstance(epoch, (int, float)) or not isinstance(instance, str) or not instance
+            or not isinstance(pid, int)):
+        return None
+    return record if 0.0 <= now_epoch - epoch < limit_seconds else None
+
+
+def boot_reached_file_step(log_bytes: bytes) -> bool:
+    """True when a booting KSP's own log shows the shared-file step."""
+    return any(marker in log_bytes for marker in BOOT_FILE_STEP_MARKERS)
 
 
 def unity_prefs_snapshot_path(umbrella_root: str) -> str:

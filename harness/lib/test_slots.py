@@ -183,6 +183,16 @@ class LaunchSpacingTests(unittest.TestCase):
         self.assertEqual(slots.launch_wait_seconds(100.0, 130.0, 15.0), 0.0)
         self.assertEqual(slots.launch_wait_seconds(200.0, 100.0, 15.0), 0.0)
 
+    def test_only_a_fresh_whole_launch_record_is_waited_for(self):
+        rec = slots.build_launch_record(100.0, "/a/one", 7)
+        self.assertIs(rec, slots.launch_record_to_wait_for(rec, 100.0))
+        self.assertIs(rec, slots.launch_record_to_wait_for(rec, 189.0))
+        self.assertIsNone(slots.launch_record_to_wait_for(rec, 190.0))
+        self.assertIsNone(slots.launch_record_to_wait_for(rec, 99.0), "a clock jump")
+        for bad in (None, [], {}, dict(rec, pid=None), dict(rec, instance=""),
+                    dict(rec, epoch="x")):
+            self.assertIsNone(slots.launch_record_to_wait_for(bad, 100.0))
+
 
 if __name__ == "__main__":
     unittest.main()

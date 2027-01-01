@@ -1815,10 +1815,71 @@ def _acquire_mini_lock(lock_path: str, now_fn, sleep_fn, logger, label: str,
         return True
 
 
-def spaced_launch(umbrella_root: str, runtime: Runtime, logger, launch_fn):
+def _shares_stock_files(instance_a: str, instance_b: str) -> bool:
+    """True when two copies read one and the same stock folder (junctions to the
+    dev install). A steam-mirror copy has folders of its own and shares none. One
+    copy never waits for itself: it runs one game at a time."""
+    return not slots.same_instance_dir(instance_a, instance_b) and any(slots.same_instance_dir(os.path.join(instance_a, "GameData", name),
+                                       os.path.join(instance_b, "GameData", name))
+               for name in slots.SHARED_STOCK_DIRS)
+
+
+def _boot_log_reached_file_step(instance_dir: str, started_epoch: float) -> bool:
+    """Whether the game started at ``started_epoch`` has logged the shared-file
+    step. Player.log is read beside KSP.log because stock writes KSP.log in
+    batches. A log last written before the start is the run before's."""
+    for name in ("KSP.log", "Player.log"):
+        path = os.path.join(instance_dir, name)
+        try:
+            if os.path.getmtime(path) < started_epoch:
+                continue
+            with open(path, "rb") as fh:
+                if slots.boot_reached_file_step(fh.read()):
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def _wait_for_previous_boot_file_step(umbrella_root: str, instance_dir: str,
+                                      runtime: Runtime, logger) -> None:
+    """Hold this start until the KSP started before it is at the loading step that
+    opens a shared stock file alone (slots.BOOT_FILE_STEP_MARKERS). No wait when
+    the two copies share no stock folder; it ends at once when that game is gone,
+    and at the latest slots.BOOT_FILE_STEP_LIMIT_SECONDS after its start."""
+    try:
+        with open(slots.launch_record_path(umbrella_root), "r", encoding="utf-8") as fh:
+            record = json.load(fh)
+    except (OSError, ValueError):
+        return
+    began = runtime.now()
+    outcome = "its time limit is over"
+    shares = None
+    while slots.launch_record_to_wait_for(record, runtime.now()) is not None:
+        if shares is None:
+            shares = _shares_stock_files(record["instance"], instance_dir)
+        if not shares:
+            return
+        if not runtime.pid_alive(record["pid"]):
+            outcome = "that game is gone"
+            break
+        if _boot_log_reached_file_step(record["instance"], record["epoch"]):
+            outcome = "it is there"
+            break
+        runtime.sleep(0.5)
+    if shares:
+        logger.info("Launch", "shared stock file: waited %.1fs for the KSP started before "
+                              "(pid=%s instance=%s), %s"
+                    % (runtime.now() - began, record["pid"], record["instance"], outcome))
+
+
+def spaced_launch(umbrella_root: str, runtime: Runtime, logger, launch_fn,
+                  instance_dir: str = ""):
     """Run ``launch_fn`` (it starts KSP) at least ``runtime.launch_spacing_seconds``
-    after the previous KSP start on the machine (slots.launch_stamp_path), and
-    stamp this start right after it. Slot children and ``--lease`` runs only: a
+    after the previous KSP start on the machine (slots.launch_stamp_path) and not
+    before that game is at the step two copies must not do at once
+    (``_wait_for_previous_boot_file_step``), and stamp this start right after it.
+    Slot children and ``--lease`` runs only: a
     serial run is the one KSP on the machine. Retries pass through here too."""
     if not (_CTX.slot_mode or _CTX.lease_mode):
         return launch_fn()
@@ -1834,14 +1895,20 @@ def spaced_launch(umbrella_root: str, runtime: Runtime, logger, launch_fn):
             deadline = runtime.now() + wait
             while runtime.now() < deadline:
                 runtime.sleep(min(1.0, max(0.0, deadline - runtime.now())))
+        _wait_for_previous_boot_file_step(umbrella_root, instance_dir, runtime, logger)
         proc = launch_fn()
-        try:
-            tmp = "%s.tmp-%d" % (stamp, os.getpid())
-            with open(tmp, "w", encoding="utf-8") as fh:
-                fh.write("%.3f\n" % runtime.now())
-            os.replace(tmp, stamp)
-        except OSError as exc:
-            logger.warn("Launch", "launch stamp write FAILED %s (%s)" % (stamp, exc))
+        # The stamp stays a bare number: worktrees without the record read it too.
+        epoch = runtime.now()
+        record = slots.build_launch_record(epoch, instance_dir, getattr(proc, "pid", None))
+        for path, text in ((stamp, "%.3f\n" % epoch),
+                           (slots.launch_record_path(umbrella_root), json.dumps(record))):
+            try:
+                tmp = "%s.tmp-%d" % (path, os.getpid())
+                with open(tmp, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+                os.replace(tmp, path)
+            except OSError as exc:
+                logger.warn("Launch", "launch stamp write FAILED %s (%s)" % (path, exc))
         return proc
     finally:
         if held:
@@ -6172,7 +6239,8 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
             return runtime.launch(exe, launch_args, env, instance_dir)
 
         proc = (joined.proc if joined is not None
-                else spaced_launch(umbrella_root, runtime, logger, _launch_now))
+                else spaced_launch(umbrella_root, runtime, logger, _launch_now,
+                                   instance_dir))
         if joined is None:
             mute_fn = getattr(runtime, "keep_muted", None)
             if mute_fn is not None:
@@ -6208,7 +6276,8 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
         # Two-boot lanes: a later boot of THIS attempt, launched exactly as the first
         # (same env, args, launch spacing and window handling) with no staging.
         def _relaunch():
-            new_proc = spaced_launch(umbrella_root, runtime, logger, _launch_now)
+            new_proc = spaced_launch(umbrella_root, runtime, logger, _launch_now,
+                                   instance_dir)
             new_on_ready = None
             if _CTX.window_mode != slotrun.WINDOW_NORMAL:
                 def new_on_ready(p=new_proc, path=ksp_log_path):

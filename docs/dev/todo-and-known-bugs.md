@@ -359,14 +359,14 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 
 ---
 
-## TWO-TEST-GAMES-WRITE-ONE-STOCK-FILE: a test game stands still while it starts when another one starts at the same moment [FOUND 2027-01-01 by lane QL-23, run `2027-01-01_2154`; test tooling only, small]
+## ~~TWO-TEST-GAMES-WRITE-ONE-STOCK-FILE: a test game stands still while it starts when another one starts at the same moment~~ [FOUND 2027-01-01 by lane QL-23, run `2027-01-01_2154`; test tooling only; FIXED 2027-01-01, unit tests]
 
 - Should: test games on several KSP copies start side by side without touching each other.
 - Seen: QL-23 on `stock-minimal` stood still in KSP's loading screen and ended INVALID(boot-hang). Its Player.log has the reason, KSP.log does not (stock writes that one in batches): `IOException: Sharing violation on path ...\GameData\Squad\KSPedia\squadcorefx.ksp`, thrown by the loader of KSPCommunityFixes (`FastLoader.LoadAssetDefinitionsAsync`), and with it the loading ends for good.
 - Why: every KSP start writes `squadcorefx.ksp` anew and opens it for itself alone. The `Squad` folder of every copy but `steam-mirror` is a junction to the same folder of the dev install, so all those copies write one and the same file. `stock-minimal-2` (lane LAB-15) came to that step 25 ms before it, at 23:55:12.77 and 23:55:12.80. The 15 s between two starts (`slots.DEFAULT_LAUNCH_SPACING_SECONDS`) do not help, because a start beside others takes 24 to 35 s to get there.
 - Not the cause of FREEZE-ON-LOAD-ONCE: that game ran alone, on the copy with a `Squad` folder of its own, and was past its loading.
 - Not checked: the older boot hangs, whose Player.log was not kept.
-- Fix: a start waits until the game started before it has written `AssetLoader: Finished loading` to its log (bounded, about a minute), instead of a fixed time. Until then a flight that ends this way is flown again.
+- **Fix:** a start now waits, beyond the 15 s, until the game started before it has logged the step (`AssetLoader: Loading bundle definitions`, in KSP.log or Player.log). The step lasts 0.2 to 1.2 s and a new game needs at least 7 s to get there (417 runs), so the two cannot meet. Normally a boot is there within 15 s and nothing is added. No wait when the two copies share no stock folder or that game is gone, and never past 90 s after its start (`run._wait_for_previous_boot_file_step`, `slots.BOOT_FILE_STEP_MARKERS`). Left: a worktree without this change neither waits nor tells others about its start, so it has to merge main first.
 
 ---
 
