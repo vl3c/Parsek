@@ -183,16 +183,22 @@ namespace Parsek.Tests.LoopRules
                 }
         }
 
-        // Where no turn follows the station the launches come in as recorded.
+        // catches: a stretched station read as one that no turn follows, so that the ship jumps at the planet's edge; and, on an orbit
+        // so stretched that none does, launches that do not come in as recorded.
         [Theory]
-        [InlineData(0.0, 0.05)]
-        [InlineData(30.0, 0.05)]
-        public void AfterAStretchedStation_TheDockAndTheLandingFit(double tilt, double stretch)
+        [InlineData(0.0, 0.05, false)]
+        [InlineData(30.0, 0.05, false)]
+        [InlineData(0.0, 0.6, true)]
+        public void AfterAStretchedStation_TheDockAndTheLandingFit(double tilt, double stretch, bool onlyWaits)
         {
             LoopFlight l = Played(false, Pad, A(tilt, stretch), Stop.Ground("Duna"));
-            WaitsForTheGround(l);
-            Assert.True(AimOf(l).OnlyWaits);
-            Fits(l, Audit(l, 6), edgeJumps: true);
+            // Level, it is turned to the station and the ground at once, as a round one is.
+            if (tilt > 0.0 || onlyWaits)
+            {
+                WaitsForTheGround(l);
+                Assert.Equal(onlyWaits, AimOf(l).OnlyWaits);
+            }
+            Fits(l, Audit(l, 6), edgeJumps: onlyWaits);
         }
 
         [Theory]

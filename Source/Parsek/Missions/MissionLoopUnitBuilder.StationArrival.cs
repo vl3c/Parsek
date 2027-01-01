@@ -142,7 +142,7 @@ namespace Parsek
                     planet).Contains(planet))
                 return false;
             StationLap lap = LapToTurnTo(request, read, true);
-            if (!(lap?.StretchedShare <= StationLap.MaxMissShare))
+            if (lap?.IsFollowed(request.Settings.FollowsTimingOf106) != true)
                 why = OrbitArrivalTurn.ReasonStationOffTheTurn;
             else if (StationAndGround.LapsToTheFirst(read.Match.PeriodSeconds, request.Bodies.RotationPeriod(planet), lap.Direction) == 0)
                 why = OrbitArrivalTurn.ReasonTouchesTarget;
@@ -208,7 +208,7 @@ namespace Parsek
                 stop.DockUT, undockUT, station, planet.BodyName, null, out reason);
             return stay == null ? null : GroundWaitArrivalAim.TryRead(
                 stay, station, lapSeconds, lap, planet, RoomToWaitDocked(request, unit) - lapSeconds,
-                WaitAtTheEdge(lap, lapSeconds, holdSeconds, firstShiftSeconds), out reason);
+                WaitAtTheEdge(lap, lapSeconds, holdSeconds, firstShiftSeconds), out reason, request.Settings.FollowsTimingOf106);
         }
 
         /// <summary>Whether the launches worked out for a flight that comes down after its stay at a station no turn over the
@@ -559,7 +559,7 @@ namespace Parsek
                 return null;
             }
             StationLap lap = LapToTurnTo(by, read, true);
-            if (!(lap?.StretchedShare <= StationLap.MaxMissShare))
+            if (lap?.IsFollowed(request.Settings.FollowsTimingOf106) != true)
             {
                 reason = "no turn about the pole follows the second station";
                 return null;
@@ -610,7 +610,7 @@ namespace Parsek
             StationMetNext next = ReadNextStationThere(request, out StationLockResult read, out MissionTripStop stay, out double undockUT, out string why);
             if (next != null && comesDown)
                 why = "the flight comes down to the planet's ground too";
-            else if (next != null && !(lap?.StretchedShare <= StationLap.MaxMissShare))
+            else if (next != null && lap?.IsFollowed(request.Settings.FollowsTimingOf106) != true)
                 why = "no turn about the pole follows the first station";
             else if (next != null)
                 wait = AimFromTheStation(
@@ -726,7 +726,7 @@ namespace Parsek
                 Unit = unit,
                 HoldIsForTheStation = true,
                 LapSeconds = both?.PeriodSeconds ?? read.Match.PeriodSeconds,
-                MissShare = toTheGround?.OnlyWaits == true ? 0.0 : lap?.StretchedShare ?? double.NaN,
+                MissShare = toTheGround?.OnlyWaits == true ? 0.0 : lap?.IsFollowed(request.Settings.FollowsTimingOf106) == true ? lap.StretchedShare : double.NaN,
                 Touched = touched,
                 MeetsTheGroundToo = both != null || toTheGround != null,
                 FlownUntilUT = request.SpanEndUT,

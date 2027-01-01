@@ -541,12 +541,29 @@ namespace Parsek
         // Three sample times at the end of the stretch, a few seconds apart where the recording is that long.
         private static bool TryReadOwnAnchors(LeaveStretch stretch, Recording rec, out List<double> times)
         {
-            const double span = 10.0;
             var all = new List<double>();
             foreach (Piece piece in stretch.Pieces)
-                foreach (TrajectoryPoint p in SamplesOf(rec, piece))
-                    if (p.ut >= Math.Max(piece.StartUT, stretch.StartUT) && p.ut <= piece.EndUT && (all.Count == 0 || p.ut > all[all.Count - 1] + 0.05))
-                        all.Add(p.ut);
+                AddTimes(all, SamplesOf(rec, piece), Math.Max(piece.StartUT, stretch.StartUT), piece.EndUT);
+            return TryThreeTimes(all, out times);
+        }
+
+        private static bool TryThreeTimes(List<TrajectoryPoint> samples, double fromUT, double untilUT, out List<double> times)
+        {
+            var all = new List<double>();
+            AddTimes(all, samples, fromUT, untilUT);
+            return TryThreeTimes(all, out times);
+        }
+
+        private static void AddTimes(List<double> all, List<TrajectoryPoint> samples, double fromUT, double untilUT)
+        {
+            foreach (TrajectoryPoint p in samples)
+                if (p.ut >= fromUT && p.ut <= untilUT && (all.Count == 0 || p.ut > all[all.Count - 1] + 0.05))
+                    all.Add(p.ut);
+        }
+
+        private static bool TryThreeTimes(List<double> all, out List<double> times)
+        {
+            const double span = 10.0;
             times = new List<double>();
             if (all.Count < 3)
                 return false;
@@ -585,14 +602,20 @@ namespace Parsek
         }
 
         private static bool TryStationNow(in Setting s, double ut, out Vector3d place, out Vector3d speed)
+            => TryStationNow(s, s.Beside, ut, 0.0, out place, out speed);
+
+        // laterSeconds: how much later than the map's clock has it the ship is drawn at a recorded time.
+        private static bool TryStationNow(in Setting s, in LiveStation station, double ut, double laterSeconds, out Vector3d place, out Vector3d speed)
         {
             place = speed = Vector3d.zero;
-            if (!PlaceAt(s, s.Beside, ut, ut + s.OffsetSeconds, out Vector3d at)
-                || !PlaceAt(s, s.Beside, ut - 0.5, ut - 0.5 + s.OffsetSeconds, out Vector3d before)
-                || !PlaceAt(s, s.Beside, ut + 0.5, ut + 0.5 + s.OffsetSeconds, out Vector3d after))
+            double live = s.OffsetSeconds + laterSeconds;
+            BodyFixedTurn turn = s.OwnTurn.WithSeconds(s.OwnTurn.Seconds + laterSeconds);
+            if (!PlaceAt(s, station, ut, ut + live, out Vector3d at)
+                || !PlaceAt(s, station, ut - 0.5, ut - 0.5 + live, out Vector3d before)
+                || !PlaceAt(s, station, ut + 0.5, ut + 0.5 + live, out Vector3d after))
                 return false;
-            place = Lift(at, ut, s, s.OwnTurn.At(ut));
-            speed = Lift(after, ut + 0.5, s, s.OwnTurn.At(ut + 0.5)) - Lift(before, ut - 0.5, s, s.OwnTurn.At(ut - 0.5));
+            place = Lift(at, ut, s, turn.At(ut));
+            speed = Lift(after, ut + 0.5, s, turn.At(ut + 0.5)) - Lift(before, ut - 0.5, s, turn.At(ut - 0.5));
             return true;
         }
 

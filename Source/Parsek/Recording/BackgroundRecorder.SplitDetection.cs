@@ -26,50 +26,131 @@ namespace Parsek
                 TickBackgroundSeparationWindows(Planetarium.GetUniversalTime());
         }
 
-        /// <summary>
-        /// A vessel that left <paramref name="parentPid"/> in this frame gets its branch from someone
-        /// else: the waiting check takes it for one that stood there before the break.
-        /// </summary>
-        internal void LeaveOutOfPendingSplitCheck(uint parentPid, uint childPid)
+        /// <summary>One kerbal who came off a background ship in this frame.</summary>
+        private struct KerbalWhoLeft
         {
-            if (!preBreakVesselPidSnapshots.TryGetValue(parentPid, out HashSet<uint> known) || known == null)
-                return;
-            known.Add(childPid);
+            internal uint ShipPid;
+            internal string ShipRecordingId;
+            internal double UT;
+            internal TrajectoryPoint? ShipPoint;
+            // The flown side writes his EVA branch (ParsekFlightSplitBrancher).
+            internal bool OwnBranch;
+        }
+
+        /// <summary>
+        /// A kerbal who left <paramref name="parentPid"/> in this frame gets his EVA branch from the
+        /// flown side: no split check of this frame takes him.
+        /// </summary>
+        internal void LeaveOutOfPendingSplitCheck(uint parentPid, uint childPid, uint childPartPid)
+        {
+            NoteKerbalWhoLeft(parentPid, childPid, childPartPid, ownBranch: true);
             ParsekLog.Verbose("BgRecorder",
                 $"Pending split check of parentPid={parentPid} leaves out childPid={childPid}: it has its own branch");
         }
 
+        /// <summary>
+        /// Takes a kerbal out of the ship's split check. The check his own joint break scheduled goes:
+        /// it names his part as the port that parted, and a piece that leaves after him in this
+        /// frame must schedule its own. The order of the two <c>onVesselsUndocking</c>
+        /// handlers does not matter.
+        /// </summary>
+        internal void NoteKerbalWhoLeft(uint shipPid, uint kerbalPid, uint kerbalPartPid, bool ownBranch)
+        {
+            if (!kerbalsWhoLeft.TryGetValue(kerbalPid, out KerbalWhoLeft left))
+            {
+                left.ShipPid = shipPid;
+                left.UT = Planetarium.GetUniversalTime();
+                tree.BackgroundMap.TryGetValue(shipPid, out left.ShipRecordingId);
+            }
+            left.OwnBranch |= ownBranch;
+            if (kerbalPartPid != 0u && pendingBackgroundSplitChecks.TryGetValue(shipPid, out var check)
+                && check.undockedPortPid == kerbalPartPid)
+            {
+                left.UT = check.branchUT;
+                left.ShipPoint = check.parentBoundaryPoint;
+                pendingBackgroundSplitChecks.Remove(shipPid);
+                preBreakVesselPidSnapshots.Remove(shipPid);
+            }
+            kerbalsWhoLeft[kerbalPid] = left;
+        }
+
         internal bool HasPendingSplitCheck(uint parentPid) => pendingBackgroundSplitChecks.ContainsKey(parentPid);
+
+        /// <summary>Something left a background ship and the next Update writes it: until then the ship
+        /// must stay a background leg.</summary>
+        internal bool HasPendingDepartures => pendingBackgroundSplitChecks.Count > 0 || kerbalsWhoLeft.Count > 0;
+
+        /// <summary>
+        /// Runs the waiting checks before Update does: the flown side writes a branch off this ship in
+        /// the frame of the break, and a check that ran after it would split the ended leg again.
+        /// </summary>
+        internal void RunPendingSplitCheckBeforeBranchOff(uint shipPid)
+        {
+            if (HasPendingSplitCheck(shipPid))
+                RunPendingSplitChecks();
+        }
 
         private void RunPendingSplitChecks()
         {
-            if (pendingBackgroundSplitChecks.Count == 0)
+            if (pendingBackgroundSplitChecks.Count > 0)
             {
-                undockOriginByNewPid.Clear();
-                return;
+                // Copy keys to avoid modifying dict during iteration
+                var pending = new List<KeyValuePair<uint, (double branchUT, string recordingId, TrajectoryPoint? parentBoundaryPoint, string splitCause, uint undockedPortPid)>>(
+                    pendingBackgroundSplitChecks);
+                pendingBackgroundSplitChecks.Clear();
+
+                for (int i = 0; i < pending.Count; i++)
+                {
+                    uint parentPid = pending[i].Key;
+                    double branchUT = pending[i].Value.branchUT;
+                    string parentRecordingId = pending[i].Value.recordingId;
+                    TrajectoryPoint? parentBoundaryPoint = pending[i].Value.parentBoundaryPoint;
+
+                    HashSet<uint> preBreakPids;
+                    preBreakVesselPidSnapshots.TryGetValue(parentPid, out preBreakPids);
+                    preBreakVesselPidSnapshots.Remove(parentPid);
+
+                    HandleBackgroundVesselSplit(
+                        parentPid, branchUT, parentRecordingId, preBreakPids, parentBoundaryPoint,
+                        pending[i].Value.splitCause, pending[i].Value.undockedPortPid);
+                }
             }
-
-            // Copy keys to avoid modifying dict during iteration
-            var pending = new List<KeyValuePair<uint, (double branchUT, string recordingId, TrajectoryPoint? parentBoundaryPoint, string splitCause, uint undockedPortPid)>>(
-                pendingBackgroundSplitChecks);
-            pendingBackgroundSplitChecks.Clear();
-
-            for (int i = 0; i < pending.Count; i++)
-            {
-                uint parentPid = pending[i].Key;
-                double branchUT = pending[i].Value.branchUT;
-                string parentRecordingId = pending[i].Value.recordingId;
-                TrajectoryPoint? parentBoundaryPoint = pending[i].Value.parentBoundaryPoint;
-
-                HashSet<uint> preBreakPids;
-                preBreakVesselPidSnapshots.TryGetValue(parentPid, out preBreakPids);
-                preBreakVesselPidSnapshots.Remove(parentPid);
-
-                HandleBackgroundVesselSplit(
-                    parentPid, branchUT, parentRecordingId, preBreakPids, parentBoundaryPoint,
-                    pending[i].Value.splitCause, pending[i].Value.undockedPortPid);
-            }
+            if (kerbalsWhoLeft.Count > 0)
+                BranchKerbalsWhoLeft();
             undockOriginByNewPid.Clear();
+        }
+
+        /// <summary>
+        /// The EVA branches of the kerbals who came off a ship nobody flies, after the ship's split
+        /// check: its leg can be a new one by then, and the kerbals branch off that one.
+        /// </summary>
+        private void BranchKerbalsWhoLeft()
+        {
+            var byShip = new Dictionary<uint, List<uint>>();
+            foreach (KeyValuePair<uint, KerbalWhoLeft> entry in kerbalsWhoLeft)
+            {
+                if (entry.Value.OwnBranch || tree.BackgroundMap.ContainsKey(entry.Key)) continue;
+                if (!byShip.TryGetValue(entry.Value.ShipPid, out List<uint> kerbals))
+                    byShip[entry.Value.ShipPid] = kerbals = new List<uint>();
+                kerbals.Add(entry.Key);
+            }
+            foreach (KeyValuePair<uint, List<uint>> ship in byShip)
+            {
+                KerbalWhoLeft first = kerbalsWhoLeft[ship.Value[0]];
+                if (!tree.BackgroundMap.TryGetValue(ship.Key, out string shipRecordingId))
+                {
+                    ParsekLog.Warn("BgRecorder",
+                        $"Kerbals who left shipPid={ship.Key} are not recorded: the ship is no background vessel any more " +
+                        $"(kerbals={ship.Value.Count} rec={first.ShipRecordingId ?? "(none)"})");
+                    continue;
+                }
+                bool sameLeg = shipRecordingId == first.ShipRecordingId;
+                HandleBackgroundVesselSplit(
+                    ship.Key, sameLeg ? first.UT : Planetarium.GetUniversalTime(), shipRecordingId,
+                    preBreakPids: null, parentBoundaryPoint: sameLeg ? first.ShipPoint : null,
+                    splitCause: null, undockedPortPid: 0u, kerbalPids: ship.Value);
+            }
+            kerbalsWhoLeft.Clear();
         }
 
         /// <summary>
@@ -85,7 +166,8 @@ namespace Parsek
             string parentRecordingId, HashSet<uint> preBreakPids,
             TrajectoryPoint? parentBoundaryPoint = null,
             string splitCause = "DECOUPLE",
-            uint undockedPortPid = 0u)
+            uint undockedPortPid = 0u,
+            List<uint> kerbalPids = null)
         {
             if (tree == null) return;
 
@@ -114,7 +196,10 @@ namespace Parsek
                 return;
             }
 
-            var newVesselInfos = CollectNewBackgroundSplitVessels(parentPid, preBreakPids);
+            List<string> kerbalNames = null;
+            var newVesselInfos = kerbalPids != null
+                ? ReadKerbalsWhoLeft(kerbalPids, out kerbalNames)
+                : CollectNewBackgroundSplitVessels(parentPid, preBreakPids);
 
             if (newVesselInfos.Count == 0)
             {
@@ -161,13 +246,13 @@ namespace Parsek
             // A split occurred. Build the branch structure.
             ParsekLog.Info("BgRecorder",
                 $"Background vessel split detected: parentPid={parentPid} " +
-                $"childCount={newVesselInfos.Count} branchUT={branchUT:F1} cause={splitCause ?? "BROKE_OFF"}");
+                $"childCount={newVesselInfos.Count} branchUT={branchUT:F1} cause={(kerbalPids != null ? "EVA" : splitCause ?? "BROKE_OFF")}");
 
             // Owner ruling Q15 (2026-11-18): a decouple or a broken-off part gives the
             // focused shape - the parent recording continues and the pieces are grouped by
             // a coalescing window into one branch point. An undock closes the parent into
             // two children, which is the focused undock shape already.
-            if (IsCoalescedBackgroundSeparationCause(splitCause))
+            if (kerbalPids == null && IsCoalescedBackgroundSeparationCause(splitCause))
             {
                 FeedBackgroundSeparationWindow(
                     parentPid, parentRecordingId, branchUT, splitCause, newVesselInfos);
@@ -178,7 +263,8 @@ namespace Parsek
             // still holds is emitted first, onto the recording it belongs to.
             EmitBackgroundSeparationWindowNow(parentPid, "undock-closes-parent");
 
-            BranchPointType branchType = BackgroundUndockBranchType(undockedPortPid);
+            BranchPointType branchType = kerbalPids != null
+                ? BranchPointType.EVA : BackgroundUndockBranchType(undockedPortPid);
 
             // Build a BranchPoint and child recordings using our pure static method.
             // Children inherit parentRec.Generation + 1.
@@ -227,6 +313,9 @@ namespace Parsek
                 bp, parentRec, parentPid, parentVessel, newVesselInfos, childRecordings);
             parentContRec = BuildBackgroundSplitParentContinuation(
                 bp, parentRec, parentPid, branchUT, parentVessel, out liveParentGuid);
+
+            if (branchType == BranchPointType.EVA)
+                StampKerbalsWhoLeft(childRecordings, kerbalNames, parentContRec?.RecordingId);
 
             if (parentContRec != null)
             {
@@ -288,6 +377,38 @@ namespace Parsek
         internal static BranchPointType BackgroundUndockBranchType(uint undockedPortPid)
         {
             return undockedPortPid != 0u ? BranchPointType.Undock : BranchPointType.JointBreak;
+        }
+
+        /// <summary>The kerbals of this frame who still exist, with their crew names beside them.</summary>
+        private static List<(uint pid, string name, bool hasController)> ReadKerbalsWhoLeft(
+            List<uint> kerbalPids, out List<string> crewNames)
+        {
+            var infos = new List<(uint pid, string name, bool hasController)>(kerbalPids.Count);
+            crewNames = new List<string>(kerbalPids.Count);
+            for (int i = 0; i < kerbalPids.Count; i++)
+            {
+                Vessel v = FlightRecorder.FindVesselByPid(kerbalPids[i]);
+                if (v == null) continue;
+                List<ProtoCrewMember> crew = v.GetVesselCrew();
+                string vesselName = Recording.ResolveLocalizedName(v.vesselName) ?? "Unknown";
+                infos.Add((v.persistentId, vesselName, true));
+                crewNames.Add(crew != null && crew.Count > 0 ? crew[0].name : vesselName);
+            }
+            return infos;
+        }
+
+        /// <summary>
+        /// Pure: gives the kerbals of a background EVA branch what the flown ship's EVA branch gives
+        /// its kerbal (ParsekFlight.BuildSplitBranchData): his crew name and the ship's next leg.
+        /// </summary>
+        internal static void StampKerbalsWhoLeft(
+            List<Recording> children, List<string> kerbalNames, string shipRecordingId)
+        {
+            for (int i = 0; i < children.Count && i < kerbalNames.Count; i++)
+            {
+                children[i].EvaCrewName = kerbalNames[i];
+                children[i].ParentRecordingId = shipRecordingId;
+            }
         }
 
         /// <summary>
@@ -519,7 +640,7 @@ namespace Parsek
                 for (int i = 0; i < FlightGlobals.Vessels.Count; i++)
                 {
                     Vessel v = FlightGlobals.Vessels[i];
-                    if (v == null) continue;
+                    if (v == null || kerbalsWhoLeft.ContainsKey(v.persistentId)) continue;
                     BackgroundSplitScanCandidate candidate = ClassifyBackgroundSplitScanCandidate(
                         v.persistentId, parentPid, preBreakPids, tree, decoupleOrigins);
                     if (candidate == BackgroundSplitScanCandidate.ForeignOrigin)

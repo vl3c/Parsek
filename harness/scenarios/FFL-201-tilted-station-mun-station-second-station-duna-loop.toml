@@ -3,7 +3,7 @@ id = "FFL-201-tilted-station-mun-station-second-station-duna-loop"
 tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD TO A TILTED STATION ROUND KERBIN, ONE ROUND THE MUN, A SECOND ONE ROUND KERBIN AND ON TO DUNA.
-# AUTHORED 2027-01-01, not flown yet.
+# AUTHORED 2027-01-01, FLOWN GREEN `2027-01-01_0455` (650 s) at the first try.
 #
 # In gameplay terms: three stops to refuel near home, in three planes, and then to Duna. The ship stays docked at each until the next one is in
 # place, and at the last until the way to Duna opens. Until then such a flight was timed for Duna alone and docked up to 1,700 km beside its stations.
@@ -29,7 +29,7 @@ tier = "operator"
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop, 26 s at each dock.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 900 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 650 s on the first green flight.
 # =====================================================================================
 description = "A made-up flight (preset forged-kerbin-tilted-station-mun-station-second-station-duna-orbit) from the pad to a station round Kerbin tilted by 3 degrees, one round the Mun, a second one round Kerbin and on to an orbit round Duna, looped for two launches running: a dock with each real station both times, no step at any edge."
 instanceProfile = "stock-minimal"

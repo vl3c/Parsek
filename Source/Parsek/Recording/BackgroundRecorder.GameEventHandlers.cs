@@ -42,6 +42,7 @@ namespace Parsek
             GameEvents.onPartUndock.Remove(OnBackgroundPartUndock);
             GameEvents.onVesselsUndocking.Remove(OnBackgroundVesselsUndocking);
             undockOriginByNewPid.Clear();
+            kerbalsWhoLeft.Clear();
             GameEvents.onPartDeCouple.Remove(OnBackgroundPartDeCouple);
             GameEvents.onStageSeparation.Remove(OnBackgroundStageSeparation);
             GameEvents.OnExperimentDeployed.Remove(OnBackgroundExperimentDeployed);
@@ -216,6 +217,8 @@ namespace Parsek
             uint newPid = newVessel.persistentId;
             if (oldPid == newPid || newPid == 0u || !tree.BackgroundMap.ContainsKey(oldPid)) return;
             undockOriginByNewPid[newPid] = oldPid;
+            if (newVessel.isEVA)
+                NoteKerbalWhoLeft(oldPid, newPid, newVessel.rootPart?.persistentId ?? 0u, ownBranch: false);
             ParsekLog.Verbose("BgRecorder",
                 $"Undock on a background vessel: newPid={newPid} name='{newVessel.vesselName ?? "<unnamed>"}' " +
                 $"type={newVessel.vesselType} left vesselPid={oldPid}");

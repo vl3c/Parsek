@@ -58,7 +58,7 @@ namespace Parsek.Tests
             Declines(OrbitArrivalTurn.ReasonNoRoom, (ref OrbitArrivalTurn.StationArrivalInputs s) => s.Unit.CadenceSeconds = s.Unit.CompressedSpanSeconds + 10.0);
             Declines(OrbitArrivalTurn.ReasonTouchesTarget, (ref OrbitArrivalTurn.StationArrivalInputs s) => s.Touched.Add("Duna"));
             Declines(OrbitArrivalTurn.ReasonTouchesTarget, (ref OrbitArrivalTurn.StationArrivalInputs s) => s.Touched = null);
-            Declines(OrbitArrivalTurn.ReasonStationOffTheTurn, (ref OrbitArrivalTurn.StationArrivalInputs s) => s.MissShare = 0.06);
+            Declines(OrbitArrivalTurn.ReasonStationOffTheTurn, (ref OrbitArrivalTurn.StationArrivalInputs s) => s.MissShare = 0.6);
             Declines(OrbitArrivalTurn.ReasonStationOffTheTurn, (ref OrbitArrivalTurn.StationArrivalInputs s) => s.MissShare = double.NaN);
             Declines(OrbitArrivalTurn.ReasonMoonPass, (ref OrbitArrivalTurn.StationArrivalInputs s) => s.Unit.ConstrainedMoonCount = 1);
             // Beside another vessel than the station.
