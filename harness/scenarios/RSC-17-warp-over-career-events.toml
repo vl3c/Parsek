@@ -10,6 +10,7 @@ id = "RSC-17-warp-over-career-events"
 # 07c8e34d with the deadline UT 9,201,960 and a penalty of 27,225 funds and 12 reputation) plus the preset
 # `parked-for-years`: `Parked First`, 75 m from the pad, real at UT 900, and `Parked Second`, 79 m from it, real at
 # UT 9,500,409.56 (440 days on). Their replays stand 8 m farther out, and a Warp measures to those.
+# They are added beside the host's own two recordings, which its ledger has rows of.
 #
 # THE FLIGHT
 #   A          the Flea recorded on the pad from 409.56 to 440, committed and recovered.
@@ -21,8 +22,8 @@ id = "RSC-17-warp-over-career-events"
 #              contract to stock, which fails it and charges the penalty once; `Parked Second` is real.
 #   check      the save, then LedgerGroundTruth: Parsek's ledger against KSP's own save.
 #
-# PREDICTED: PASS. READING RUN: the crossing line of the second Warp counts rows this header does not know of
-# (stock may pay a world first), so only the row's name is pinned.
+# The crossing line of the second Warp also counts the five part purchases that come with the tech
+# (6 rows in all), so only the tech row is pinned.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: the host and the flight of L10. 2 explicit
 # UTs. 3 dwells: two scans before each press. 4/5 no burns, no coasts. 6 retry once. 7 recordings exact. 8 operator

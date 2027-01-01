@@ -14195,22 +14195,76 @@ namespace Parsek.Tests
         public void InjectGroupAroundThePlayer()
             => InjectStressShips("group-around-the-player", baseUT => WarpToRealStressFixture.GroupAroundThePlayer(baseUT));
 
-        /// <summary>The <c>parked-for-years</c> preset (RSC-17), over a career on the launch pad.</summary>
+        /// <summary>
+        /// The <c>parked-for-years</c> preset (RSC-17), beside the career's own recordings: its ledger has rows of
+        /// theirs, which a load drops when they are gone while the money stays. So it appends, and
+        /// <c>PARSEK_INJECT_CLEAN_START</c> is ignored.
+        /// </summary>
         [Trait("Category", "Manual")]
         [InjectTargetFact("parked-for-years-fixture")]
         public void InjectParkedForYears()
         {
-            InjectSingleSubjectPreset("parked-for-years-fixture",
-                (writer, baseUT) =>
+            string saveName = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME")
+                ?? "parked-for-years-fixture";
+            string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE")
+                ?? "1.sfs";
+            string kspRoot = ResolveKspRoot();
+            if (!new ScenarioWriter().TryPurgeRecordingSidecarsForInject(
+                    null, Path.Combine(kspRoot, "KSP.log"), out string refusalMessage))
+                throw new Xunit.Sdk.SkipException(refusalMessage);
+            AppendParkedForYears(Path.Combine(kspRoot, "saves", saveName), targetSave);
+        }
+
+        private static void AppendParkedForYears(string saveDir, string targetSave)
+        {
+            var writer = new ScenarioWriter().WithV3Format();
+            foreach (RecordingBuilder ship in WarpToRealStressFixture.ParkedForYears(
+                         ReadUTFromSave(Path.Combine(saveDir, targetSave))))
+                writer.AddRecordingAsTree(ship);
+            foreach (string file in new[] { "persistent.sfs", targetSave }.Distinct())
+            {
+                string savePath = Path.Combine(saveDir, file);
+                if (!File.Exists(savePath))
+                    continue;
+                string tempPath = savePath + ".tmp";
+                try
                 {
-                    foreach (RecordingBuilder ship in WarpToRealStressFixture.ParkedForYears(baseUT))
-                        writer.AddRecordingAsTree(ship);
-                },
-                content =>
+                    writer.AppendIntoSaveFile(savePath, tempPath);
+                    File.Copy(tempPath, savePath, overwrite: true);
+                }
+                finally
                 {
-                    foreach (WarpToRealStressFixture.ParkedShip ship in WarpToRealStressFixture.ParkedShips)
-                        Assert.Contains(ship.Id, content);
-                });
+                    if (File.Exists(tempPath))
+                        File.Delete(tempPath);
+                }
+            }
+        }
+
+        // catches: the two ships in place of the career's own recordings, whose money then has no rows.
+        [Fact]
+        public void ParkedForYears_StandBesideTheCareersOwnRecordings()
+        {
+            string host = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "harness", "fixtures", "saves", "career-earned-pad");
+            string dir = Path.Combine(Path.GetTempPath(), "parsek-parked-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                File.Copy(Path.Combine(host, "persistent.sfs"), Path.Combine(dir, "persistent.sfs"));
+                AppendParkedForYears(dir, "persistent.sfs");
+                string save = File.ReadAllText(Path.Combine(dir, "persistent.sfs"));
+                var ids = new[] { "1d611e7533a64508ae6f3b305a51615e", "5436a7e8840b4c5885afcbaedc9dc037" }
+                    .Concat(WarpToRealStressFixture.ParkedShips.Select(ship => ship.Id));
+                foreach (string id in ids)
+                    Assert.Contains("recordingId = " + id, save);
+                Assert.Equal(3, save.Split('\n').Count(line => line.Trim() == "RECORDING_TREE"));
+                foreach (WarpToRealStressFixture.ParkedShip ship in WarpToRealStressFixture.ParkedShips)
+                    Assert.True(File.Exists(Path.Combine(dir, "Parsek", "Recordings", ship.Id + ".prec")));
+            }
+            finally
+            {
+                Directory.Delete(dir, recursive: true);
+            }
         }
 
         // The player on the pad: both within the Warp's reach, the first the nearer one; neither leaves by its
