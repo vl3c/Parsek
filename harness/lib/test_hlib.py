@@ -27586,13 +27586,15 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         actions = re.findall(r"\bAction([A-Z]\w*)", block)
         self.assertEqual(
             ["Create", "SendOnce", "Pause", "Activate", "Link", "Unlink", "SetCadence",
-             "Rescan", "Delete", "Trim", "Sections", "GoTo", "Watch", "Cancel", "Cargo"],
+             "Rescan", "Delete", "Trim", "Sections", "GoTo", "Watch", "Cancel", "Cargo",
+             "WarpNext"],
             actions,
             "the C# KnownActions order moved; hlib's comment at ROUTECOMMAND_ACTIONS_DOC "
             "and harness/README.md name this set")
         self.assertEqual(
             ("create", "send-once", "pause", "activate", "link", "unlink", "set-cadence",
-             "rescan", "delete", "trim", "sections", "goto", "watch", "cancel", "cargo"),
+             "rescan", "delete", "trim", "sections", "goto", "watch", "cancel", "cargo",
+             "warp-next"),
             hlib.ROUTECOMMAND_ACTIONS)
 
     def test_every_new_routecommand_refusal_maps_to_a_finer_subkind(self):

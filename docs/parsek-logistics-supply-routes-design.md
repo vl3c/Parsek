@@ -890,7 +890,7 @@ If validation fails, the route confirmation UI shows what's missing (e.g., "Tran
 **What a flight with several docks must show (todos ROUTE-LONG-LAST-STAY-CUTS-HOP, ROUTE-SPLIT-STAY-FREE-CARGO, ROUTE-TWO-DROPS-REFUSED, 2026-12-22).** Three rules, in the player's terms:
 
 - **The loop runs to the last dock, however long the ship stayed there.** The run ends at its last dock and the stay after it is not flown; how long that stay was beside the hop before it changes nothing. A run of two or more stops whose loop cannot reach every one of its docks is refused at Create (`origin-span-mismatch`), because a stop outside the loop is skipped every run without a word, with the cargo taken on for it already gone. On a route that starts at a depot, or at a stop chosen in the Trim window, the recorded legs of what the ship left at an undock before its last dock (a depot, a payload it released) are not flown: the real vessels are there, and a leg recorded longer than the run would stretch the loop.
-- **Every dock the ship left must have its undock recorded.** An EVA, or another ship leaving the same station, while the transport is docked splits the recording; the undock is booked on the dock all the same (2026-12-24, `RouteSplitStay`, todo ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED), and what a ship that left during the stay took with it is no delivery. Leaving the docked ship (Space Center, quitting, flying another ship) and coming back to undock it is the same docked stay: the stop is the dock of the first visit with the undock of the last, and the cargo is what moved between the two. It is no stop when another flight's ship docked to the pair in between, or when the ship gained more than the other vessel lost and it did not mine it: that cargo came from somewhere the run does not repeat. A dock whose undock is not known (a flight recorded before 1.0.6, another ship that docked during the stay, a ship that Parsek had put back in the save while it was docked, an undock while the player flew something else) refuses the flight ("Cargo gained with no recorded source", naming the earlier dock) instead of offering a route without that stop, whose cargo would come from nowhere. Still allowed: a ship still docked at the end of its last stop, a payload the ship docked to and carried on (unless the later dock has a part of that ship on its other side, so the two did part: 5.5.1, "Who flew the dock"), a dock of another ship, and a dock outside the loop (before the depot or the mining spot the run starts at, or after the end the player chose).
+- **Every dock the ship left must have its undock recorded.** An EVA, or another ship leaving the same station, while the transport is docked splits the recording; the undock is booked on the dock all the same (2026-12-24, `RouteSplitStay`, todo ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED), and what a ship that left during the stay took with it is no delivery. Leaving the docked ship (Space Center, quitting, flying another ship) and coming back to undock it is the same docked stay: the stop is the dock of the first visit with the undock of the last, and the cargo is what moved between the two. It is no stop when another flight's ship docked to the pair in between and may have moved cargo (one that left the pair's resources and stored parts as they were, like a crew ship, does not count; one still docked at the undock does), or when the ship gained more than the other vessel lost and it did not mine it: that cargo came from somewhere the run does not repeat. A dock whose undock is not known (a flight recorded before 1.0.6, another ship that docked during the stay, a ship that Parsek had put back in the save while it was docked, an undock while the player flew something else) refuses the flight ("Cargo gained with no recorded source", naming the earlier dock) instead of offering a route without that stop, whose cargo would come from nowhere. Still allowed: a ship still docked at the end of its last stop, a payload the ship docked to and carried on (unless the later dock has a part of that ship on its other side, so the two did part: 5.5.1, "Who flew the dock"), a dock of another ship, and a dock outside the loop (before the depot or the mining spot the run starts at, or after the end the player chose).
 - **Cargo adds up from the last hop on.** Each leg starts with what is aboard, so the balance is taken from the start of the hop to the last dock: what earlier stops gave or took is already in that amount and is not counted again. Two drops in a row are a valid route, and an earlier pickup does not explain cargo that appears later.
 
 **One route per recorded flight (owner ruling 2026-12-16, todo ROUTES-FINISH-1-0-6 C4, final for 1.0.6).** A recorded flight backs at most one route: a flight a stored route was made from is not offered as a candidate again, whichever of its pieces is read now and whichever of its missions it is when it was saved as several (`RouteCandidateFinder.TreeBacksRoute`, `alreadyPromoted`). The Trim window of that route keeps reading the line the route was made from (`RouteTrimService.SourceTreeOf`). To change a route's start or end the player trims it (6.8) instead of creating a second one.
@@ -1343,6 +1343,42 @@ Status 2026-12-24: built, rules 7 and 8 without a flight yet. Sums, drawing and 
 10. Everything else keeps its windows: a flight to one moon that leaves a station in orbit or comes back from one, a landing on a moon whose ground turns by itself, and a loop that already flies several ships at once from orbit, one from each lap of the moon. A route to two or three stations round one moon, or to a station, that moon's ground and another station, waits docked or on the ground at each stop until the next one is in place (launch method `each-stop`, 2026-12-31, 1.0.7): every 2 to 4 days at the Mun, every 9 to 14 at Minmus. When it comes home by way of a round, level low orbit it goes on round that until the last station or the landing place is there.
 
 Status 2026-12-24: built. Sums and drawing: `docs/dev/plans/plan-route-catch-up-hop.md` sections 10 and 11.
+
+### Warp to next... (owner request 2027-01-01)
+
+**What the player sees.** A route's details have the button `Warp to next...`, under `Rename` / `Delete`, in Basic and Advanced. A press
+warps the game to just before the route's next run starts, and it is at 1x there, so the run can be watched from
+its start to its last stop with `Watch`. It works wherever the Logistics window opens: in flight, on the map and
+at the Space Center. The warp is the rewatch's soft one: it goes up at once, comes down one rate at a time with a
+moment at each, and its last step ends at 1x.
+
+**Rules.**
+
+1. The warp goes to the route's next launch, the one its countdown names, and ends 5 seconds before it
+   (`RewatchJumpRows.LeadSeconds`). The launch is read again twice a second: when it moves, the stop moves.
+2. It is an ordinary time warp. It writes nothing into the save, and every route, mission and alarm on the way
+   does what it does in any warp.
+3. It stops earlier for what the player must not miss: just before an alarm that stops time warp, as every jump of
+   Parsek's does; 3 minutes before the next maneuver of the ship they fly; 5 minutes before that ship meets
+   air or ground (the leads a far watch hands the ship back with). A message says why.
+4. The player can always take over. A second press (`Stop warp`) ends it at 1x; the game's warp keys and
+   buttons end it and set the rate they ask for. A key the game itself ignores, such as a dot typed into a name
+   field, does not end it.
+5. KSP's own limits hold, such as the highest warp in a low orbit. A rate the game grants lower is asked for again
+   every 2 seconds, so the warp speeds up as the ship rises. When the game allows none for 5 seconds the warp gives
+   up with the game's reason.
+6. A ship that will stay home is no reason to refuse. Whether a run is held for cargo, room or a moved station is
+   decided when it is due, and that can change until then; the hover says when the last run was held.
+7. Greyed, with the reason in the hover: a paused or broken route, one that pauses after the run under way, a
+   launch not known yet or only seconds away, a ship that stock allows no warp for, an alarm or maneuver too close,
+   and a Mission Rewatch, which owns the clock.
+8. It ends with a load, a scene change, a rewatch, and when the clock is set back. One warp runs at a
+   time: a press on another route turns it to that one.
+
+**Code.** `RouteOrchestrator.TryGetNextLaunchUT` is the one answer to "when does the next ship leave", for every
+kind of schedule. `RouteRunWarpPlanner` (pure) says where the warp stops, `RouteRunWarp` drives it on the rewatch
+jump's `RewatchJumpDrive.DecideTick`, `RouteRunWarpHooks` joins the window to it. Tests `RouteRunWarpTests`, lane
+RVR-37.
 
 ---
 

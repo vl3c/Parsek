@@ -42,6 +42,7 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
             ParsekLog.ResetRateLimitsForTesting();
             GhostMapPresence.ResetForTesting();
+            RewindVesselHold.ResetForTesting();
             RecordingStore.ClearCommittedInternal();
             RecordingStore.CommittedTrees.Clear();
             SceneEntryVesselScope.ResetForTesting();

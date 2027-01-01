@@ -218,6 +218,43 @@ namespace Parsek.Logistics
             }
         }
 
+        /// <summary>
+        /// READ-ONLY: when the route's next ship leaves, on any window basis; the one answer the detail's
+        /// "Warp to next..." stops before. A windowed route answers the launch its countdown names
+        /// (<see cref="TryComputeSecondsToNextDispatchWindow(Route, double, out double, out RouteWindowBasis, out string)"/>),
+        /// a flat one the next step of its loop (<see cref="GhostPlaybackLogic.NextLoopLaunchUT"/>, the
+        /// launch the mission loops count down to). A ship the launch check may still keep home counts:
+        /// what it lacks can change before it leaves. False for a route that does not run, one that pauses
+        /// once the run under way is done (a Pause, or a Send whose run has left), or whose next launch is
+        /// not known yet.
+        /// </summary>
+        internal static bool TryGetNextLaunchUT(Route route, double nowUT, out double launchUT)
+        {
+            launchUT = double.NaN;
+            if (route == null || !RouteStatusPolicy.GhostDriving(route.Status) || IsOnItsLastRun(route))
+                return false;
+            if (TryComputeSecondsToNextDispatchWindow(route, nowUT, out double seconds, out RouteWindowBasis basis, out _))
+            {
+                launchUT = nowUT + seconds;
+                return true;
+            }
+            if (basis != RouteWindowBasis.FlatInterval)
+                return false;
+            GhostPlaybackLogic.LoopUnit? unit = ResolveLoopUnit(route, nowUT);
+            if (!unit.HasValue)
+                return false;
+            double next = GhostPlaybackLogic.NextLoopLaunchUT(unit.Value, nowUT);
+            if (double.IsNaN(next) || double.IsInfinity(next) || next < nowUT)
+                return false;
+            launchUT = next;
+            return true;
+        }
+
+        /// <summary>Whether the route pauses once the run under way is done, so no launch follows it: the
+        /// player pressed Pause with a run under way, or Send and its run has left. Pure.</summary>
+        internal static bool IsOnItsLastRun(Route route)
+            => route != null && route.PauseAfterCurrentCycle && (!route.SendOnceArmed || IsSendRunLaunched(route));
+
         // The search for the next ship ends there. A flight that seldom finds its stations is not timed to them at all
         // (MissionLoopUnitBuilder.DecideMoonsArrival).
         private const int MostWindowsLeftOut = 64;
