@@ -4,8 +4,9 @@ Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are r
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
 SURFACE CHANGE 2027-01-01, `Warp to next...` in a route's details (owner request, 3.6, todo ROUTE-WARP-TO-NEXT-RUN).
-One new button in the details' Interact column, under `Add docked modules`, in Basic and Advanced; `Link round-trip...` moves
-down to line 6. While its warp runs it reads `Stop warp`. Greyed with its reason in the hover when there is no next run to warp
+One new button in the details' Interact column, on line 2 under `Rename` / `Delete` (owner), in Basic and Advanced; `Log`, `Trim...`,
+`Add docked modules` and `Link round-trip...` each move down a line. While its warp runs it reads `Stop warp`.
+Greyed with its reason in the hover when there is no next run to warp
 to or the player's own ship is in the way. One screen message when the warp starts, one when it stops early; no window or dialog.
 
 SURFACE CHANGE 2027-01-01, the main window while a Supply Route candidate is offered (owner, 3.1). The
@@ -1846,13 +1847,14 @@ listed once) and the manual-looping clause after
 The block has its own Interact column under the row's: every detail line ends in one slot cell
 of the column's width (`DrawDetailSlotCell`), and the first lines carry full-width singles
 (two grid cells and the gap), owner layout 2026-12-12: `Rename` and `Delete` side by side at
-the grid's pair width (line 1; Delete's confirm dialog `Confirm: Delete Route`), `Log` (line 2,
+the grid's pair width (line 1; Delete's confirm dialog `Confirm: Delete Route`), `Warp to next...` (line 2,
+both modes, owner request and place 2027-01-01), `Log` (line 3,
 the route's Route History window, 3.7; it moved here from the row's grid, where Watch took its
-cell), `Trim...` (line 3, both modes, owner ruling 2026-12-12: directly under Log; opens the
+cell), `Trim...` (line 4, both modes, owner ruling 2026-12-12: directly under Log; opens the
 Route Trim window's trim form, 3.7c; hover `Choose which part of the recorded flight this route
 repeats.`, greyed with its reason unless the route is Paused with no run under way, not dormant
-and its mission still there), `Add docked modules` (line 4, both modes; `Update parts` until
-2026-12-12), `Warp to next...` (line 5, both modes, owner request 2027-01-01), and in Advanced
+and its mission still there), `Add docked modules` (line 5, both modes; `Update parts` until
+2026-12-12), and in Advanced
 `Link round-trip...` / `Unlink` (line 6); every later line keeps a same-width space. A block
 short of lines for its buttons gets one information line (`Delivered so far: ...` or `Not run
 yet.`); a block still short after it draws bare button lines. While a route is renamed, its

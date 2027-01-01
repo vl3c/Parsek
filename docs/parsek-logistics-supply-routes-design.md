@@ -1346,7 +1346,7 @@ Status 2026-12-24: built. Sums and drawing: `docs/dev/plans/plan-route-catch-up-
 
 ### Warp to next... (owner request 2027-01-01)
 
-**What the player sees.** A route's details have the button `Warp to next...`, in Basic and Advanced. A press
+**What the player sees.** A route's details have the button `Warp to next...`, under `Rename` / `Delete`, in Basic and Advanced. A press
 warps the game to just before the route's next run starts, and it is at 1x there, so the run can be watched from
 its start to its last stop with `Watch`. It works wherever the Logistics window opens: in flight, on the map and
 at the Space Center. The warp is the rewatch's soft one: it goes up at once, comes down one rate at a time with a

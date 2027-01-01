@@ -504,7 +504,8 @@ Owner request of 2027-01-01 (17:51 UTC), to check routes by watching them from s
 
 - A route's details have a button `Warp to next...`: "it needs to be a soft time warp like we use for Rewatch,
   stopping at 1x right before the route run starts". Then `Watch` in flight follows the whole run
-  (logistics design section 8, "Warp to next..."; todo ROUTE-WARP-TO-NEXT-RUN).
+  (logistics design section 8, "Warp to next..."; todo ROUTE-WARP-TO-NEXT-RUN). Its place (18:30 UTC):
+  "put it under Rename / Delete"; `Log`, `Trim...`, `Add docked modules` and `Link round-trip...` follow it.
 
 ## 6. Build order
 

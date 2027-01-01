@@ -315,28 +315,28 @@ namespace Parsek
             return !string.IsNullOrEmpty(name) ? name : ShortId(treeId);
         }
 
-        /// <summary>How many slots the detail block fills: Rename | Delete, Log, Trim..., Update
-        /// parts, Warp to next..., plus Link in Advanced. Trim..., Update parts and Warp to
-        /// next... are in both modes (they change what a run repeats, which parts take cargo and
-        /// the game's clock, not when a route runs) and precede Link, so a mode switch never
+        /// <summary>How many slots the detail block fills: Rename | Delete, Warp to next...,
+        /// Log, Trim..., Update parts, plus Link in Advanced. Warp to next..., Trim... and Update
+        /// parts are in both modes (they change the game's clock, what a run repeats and which
+        /// parts take cargo, not when a route runs) and precede Link, so a mode switch never
         /// moves them. Pure.</summary>
         internal static int RouteDetailSlotCount(bool showsTuning)
         {
             return showsTuning ? 6 : 5;
         }
 
-        /// <summary>What detail slot <paramref name="slot"/> holds (owner layouts 2026-12-12):
-        /// Rename | Delete first, Log under them, Trim... under Log, then Update parts, then
-        /// Warp to next..., then Link round-trip... in Advanced. Pure.</summary>
+        /// <summary>What detail slot <paramref name="slot"/> holds (owner layouts 2026-12-12 and
+        /// 2027-01-01): Rename | Delete first, Warp to next... under them, then Log, Trim... under
+        /// Log, then Update parts, then Link round-trip... in Advanced. Pure.</summary>
         internal static RouteDetailSlot RouteDetailSlotAt(int slot, bool showsTuning)
         {
             switch (slot)
             {
                 case 0: return RouteDetailSlot.RenameDelete;
-                case 1: return RouteDetailSlot.Log;
-                case 2: return RouteDetailSlot.Trim;
-                case 3: return RouteDetailSlot.UpdateParts;
-                case 4: return RouteDetailSlot.WarpToNext;
+                case 1: return RouteDetailSlot.WarpToNext;
+                case 2: return RouteDetailSlot.Log;
+                case 3: return RouteDetailSlot.Trim;
+                case 4: return RouteDetailSlot.UpdateParts;
                 case 5: return showsTuning ? RouteDetailSlot.Link : RouteDetailSlot.None;
                 default: return RouteDetailSlot.None;
             }
