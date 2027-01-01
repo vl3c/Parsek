@@ -90,7 +90,7 @@ namespace Parsek.Logistics
         /// A Parsek time jump just moved the clock (owner ruling R7: it delivers every run in
         /// the skipped time, the same as a warp). The ticks that follow run under the raised
         /// budget until the jump's backlog is drained, so the runs land in the first frames
-        /// after the jump. Called by both jump paths right after the clock is set.
+        /// after the jump. Called by every jump path right after the clock is set.
         /// </summary>
         internal static void NoteTimeJump(string jumpKind, double fromUT, double toUT)
         {
@@ -114,6 +114,7 @@ namespace Parsek.Logistics
             bool hadJump = timeJumpDrainPending;
             bool hadClockOverride = CatchUpElapsedMsForTesting != null;
             noLoopUnitSinceUT.Clear();
+            RouteEndpointChainHold.ForgetReturned();
             catchUpBacklogOpen = false;
             timeJumpDrainPending = false;
             CatchUpElapsedMsForTesting = null;
@@ -152,6 +153,7 @@ namespace Parsek.Logistics
         {
             clockRate = 1.0;
             noLoopUnitSinceUT.Clear();
+            RouteEndpointChainHold.ForgetReturned();
             catchUpBacklogOpen = false;
             timeJumpDrainPending = false;
             CatchUpElapsedMsForTesting = null;

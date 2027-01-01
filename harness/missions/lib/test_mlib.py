@@ -7001,6 +7001,7 @@ class BDockDockTests(unittest.TestCase):
         self.assertEqual(["BDOCK-1-station-interceptor.toml",
                           "BDOCK-2-second-dock-harvest.toml",
                           "CI-9-chain-tip-dock.toml",
+                          "RSC-15-dock-after-a-warp-of-40-days.toml",
                           "VN-10-dock-undock-dominant-rename.toml",
                           "VN-4-dock-undock-rename.toml"], found)
 

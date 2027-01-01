@@ -36,6 +36,8 @@ Not released yet.
   43 m farther along the orbit. (WARP-TO-REAL-ONE-STEP-OFF)
 - **Real Spawn Control sees when a later flight takes a ship to another orbit or place:** Warp
   goes to its departure; follow it there to warp to the real one.
+- **A supply run due while its station was still a replay never delivers after a Warp to Real:**
+  it could take the cargo and bring it after all. (LATE-RUN-SEES-THE-STATION-OF-NOW)
 - **The Real Spawn Control window stays open after a Warp** while the ship is still beside you.
   (SPAWN-CONTROL-CLOSES-AFTER-A-WARP)
 - **A long replayed station is drawn on its orbit whichever way it is turned:** it could lie up to
@@ -74,6 +76,8 @@ Not released yet.
   and only physics warp was left. (JUMP-BREAKS-ROVER-WHEELS)
 - **Rewatch shows its message at once in a big career:** before, the game stood still for a moment
   first to add up the size of the save. (REWATCH-PRESS-READS-THE-SAVE-SIZE)
+- **The Recordings and Missions tabs open faster the first time,** above all in a long career.
+  (RECORDINGS-TAB-FIRST-PASSES-DRAW-EVERY-ROW)
 - **A time jump right after a load no longer starts a recording** of the parked ship you sit in.
   (JUMP-STARTS-A-RECORDING)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
@@ -381,6 +385,8 @@ Not released yet.
   recording of that ship. (ROUTE-CARGO-STARTS-A-RECORDING)
 - **A looped ship no longer jumps 50 to 145 km after it undocks from a second station** on a
   slightly stretched orbit. (LOOP-LEAVES-AN-OVAL-SECOND-STATION)
+- **A looped or supply ship no longer slides up to 17 km away right after it undocks** when you
+  switched away beside the station and flew it on later. (MOON-TURN)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way
@@ -389,8 +395,8 @@ Not released yet.
   or in orbit play as seconds or a lap or two. (LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED)
 - **A supply route by way of a Mun or Minmus station to another planet delivers on time** when you
   move a station while its ship flies. (ROUTE-CARGO-EARLY-WHILE-A-STATION-IS-AWAY)
-- **A looped or supply ship with stops near home (stations, Mun, Minmus) before another planet**
-  waits there for its window and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+- **A looped or supply ship to another planet no longer stands or jumps at its planet's edge** after
+  stops near home, or for a dropped stage that still flies. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **Supply routes fly like loops here too: they meet Ike at Duna and make a big burn far from any
   planet.** A ship under way at the update keeps its path. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.
