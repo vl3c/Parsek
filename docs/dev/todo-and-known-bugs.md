@@ -246,10 +246,25 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 ## FREEZE-ON-LOAD-ONCE: the game stood still right after a large career came up in flight, once [FOUND 2027-01-01 by lane RSC-19 on the modded copy; cause unknown, high while open]
 
 - Should: a save that loads goes on to play.
-- Seen: run `2027-01-01_0347` (commit 0a8d73756b). The flight scene came up and the first ghost, 93 parts, was being built in slices of 4 ms. 12 parts were started, then nothing more was logged, and the harness ended the game after its time budget. No Parsek error, no crash, no display driver event (two errors of FreeIva about a missing airlock transform came 2 s before the last line); memory grew to 10.5 GB within a minute and then stayed the same, with 6.6 GB of the PC free. The last block of the log never reached the disk, so the real stop may be a little later.
-- The same save loaded normally on the next flight (`2027-01-01_0439`, commit 99e3eb307f), and another career of this size did too (`2027-01-01_0208`). One freeze in two loads, never on a stock copy.
-- Not known: whether Parsek, another mod or the graphics side stopped, and whether it was an endless loop or a wait. Nothing measured the CPU.
-- Next: a dump taker (stacks of every thread, then a full dump) runs beside every lane on that copy, and the save is loaded a few more times. Close this only with a cause or after many clean loads.
+- Seen: run `2027-01-01_0347` (commit 0a8d73756b). The flight scene came up, a few frames were drawn, then nothing more was logged, and the harness ended the game after its time budget. No Parsek error, no crash, no display driver event (two errors of FreeIva about a missing airlock transform came 2 s before the last line).
+- Where it stopped (read 2027-01-01 from Player.log, which goes further than KSP.log: stock writes that one in batches): not inside Parsek's ghost building. Parsek's slice of that frame ended normally, then Scatterer and the stock resource window wrote their usual lines. In the good run `2027-01-01_0439` the same lines are followed by Parsek's next slice 27 ms later. So it stopped between the end of that frame's updates and the next frame's: the rest of the frame, drawing it, or physics.
+- A wait, not a loop that builds something: the game's memory stayed at exactly 16.87 GB for the nine minutes until the kill, where a running game always moves a little. The growth to 10.5 GB before it is the normal load of this career.
+- One difference to the good run, a hint and no proof: Parallax's textures of the Mun's ground came in later, in the frames of the stop.
+- Parsek starts no thread and waits for none (grep of the source), so a wait between threads would be another mod's, Unity's or the graphics driver's. Not proven while there are no stacks.
+- How often: the same save loaded fine in four later runs, one freeze in five; 1 of about 130 runs on that copy. Never seen on a stock copy in flight (the ten boot hangs of `stock-minimal` stand in KSP's own loading, before any save).
+- Built 2027-01-01: `run.py` takes the stacks of every thread, with the mods' functions named, before it ends a game that has gone silent (`harness/README.md`, "A game that stands still"), and lane HCL-1 loads that career six times in one game.
+- Next: fly HCL-1 while the owner is away, several times. Close this only with a cause or after many clean loads.
+
+---
+
+## ~~TWO-TEST-GAMES-WRITE-ONE-STOCK-FILE: a test game stands still while it starts when another one starts at the same moment~~ [FOUND 2027-01-01 by lane QL-23, run `2027-01-01_2154`; test tooling only; FIXED 2027-01-01, unit tests]
+
+- Should: test games on several KSP copies start side by side without touching each other.
+- Seen: QL-23 on `stock-minimal` stood still in KSP's loading screen and ended INVALID(boot-hang). Its Player.log has the reason, KSP.log does not (stock writes that one in batches): `IOException: Sharing violation on path ...\GameData\Squad\KSPedia\squadcorefx.ksp`, thrown by the loader of KSPCommunityFixes (`FastLoader.LoadAssetDefinitionsAsync`), and with it the loading ends for good.
+- Why: every KSP start writes `squadcorefx.ksp` anew and opens it for itself alone. The `Squad` folder of every copy is a junction to the same folder of the dev install, so all copies write one and the same file. `stock-minimal-2` (lane LAB-15) came to that step 25 ms before it, at 23:55:12.77 and 23:55:12.80. The 15 s between two starts (`slots.DEFAULT_LAUNCH_SPACING_SECONDS`) do not help, because a start beside others takes 24 to 35 s to get there.
+- Not the cause of FREEZE-ON-LOAD-ONCE: that game ran alone and was past its loading.
+- Not checked: the older boot hangs, whose Player.log was not kept.
+- **Fix:** a start now waits, beyond the 15 s, until every game started shortly before it has logged the step (`AssetLoader: Loading bundle definitions`, in KSP.log or Player.log). The step lasts 0.2 to 1.2 s and a new game needs at least 7 s to get there (417 runs), so the two cannot meet. Normally a boot is there within 15 s and nothing is added. No wait when the two copies share no stock folder or that game is gone, and never past 90 s after its start (`run._wait_for_previous_boot_file_step`, `slots.BOOT_FILE_STEP_MARKERS`). Left: a worktree without this change neither waits nor tells others about its start, so it has to merge main first.
 
 ---
 
