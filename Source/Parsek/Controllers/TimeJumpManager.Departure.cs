@@ -19,7 +19,8 @@ namespace Parsek
             new Dictionary<string, RecordedCoasts>(StringComparer.Ordinal);
 
         /// <summary>
-        /// The next departure of the ship that becomes real at the end of <paramref name="target"/>; false
+        /// The next departure of the ship <paramref name="target"/> puts into the world
+        /// (<see cref="GhostPlaybackLogic.BecomesRealAtUT"/>); false
         /// when it stays until then, on its orbit or, for a player on the ground, within their reach, or when
         /// the recordings do not show it go (the move gates speak then). Quiet.
         /// </summary>
@@ -27,7 +28,8 @@ namespace Parsek
             Recording target, PlacementReferencePath path, double nowUT, Vessel active, out ShipDeparture departure)
         {
             departure = default(ShipDeparture);
-            if (target == null || path == null || active == null)
+            // A ship a hold puts back flies nowhere before that: no flight of its own is ahead.
+            if (target == null || path == null || active == null || path.Release != null)
                 return false;
             if (!TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation))
                 return active.mainBody != null
@@ -42,17 +44,18 @@ namespace Parsek
             var coasts = new List<ShipStretch>();
             var burnStarts = new List<double>();
             CollectCoastsAhead(target, path, nowUT, coasts, burnStarts);
-            ReadyEndEstimate end = GetReadyEndEstimateForScan(target);
+            double realAtUT = GhostPlaybackLogic.BecomesRealAtUT(target);
+            ReadyEndEstimate end = GetReadyEndEstimateForScan(target, realAtUT);
             if (end.Ok || ShipDepartureFinder.EndsOnTheSurface(target))
                 coasts.Add(new ShipStretch
                 {
-                    StartUT = target.EndUT,
-                    EndUT = target.EndUT,
+                    StartUT = realAtUT,
+                    EndUT = realAtUT,
                     Orbit = end.Segment,
                     Recording = target,
                     OnSurface = !end.Ok,
                 });
-            JumpEnd stop = JumpAlarmStop.Preview(nowUT, target.EndUT);
+            JumpEnd stop = JumpAlarmStop.Preview(nowUT, realAtUT);
             return ShipDepartureFinder.TryFind(coasts, burnStarts, now, nowUT,
                 stop.StopsAtAlarm ? stop.UT : double.NaN, body.gravParameter, out departure);
         }
@@ -74,7 +77,7 @@ namespace Parsek
                 coasts.Add(new ShipStretch
                 {
                     StartUT = nowUT,
-                    EndUT = Math.Min(path.WaitsUntilUT, target.EndUT),
+                    EndUT = Math.Min(path.WaitsUntilUT, GhostPlaybackLogic.BecomesRealAtUT(target)),
                     Orbit = path.WaitsOn.Value,
                     Recording = target,
                 });
@@ -91,13 +94,14 @@ namespace Parsek
                     burnStarts.AddRange(own.BurnStarts);
                 }
                 Recording next = i + 1 < flights.Count ? flights[i + 1] : null;
-                if (next == null || !(next.StartUT > rec.EndUT) || !(next.StartUT > nowUT))
+                double waitsUntilUT = next != null ? next.StartUT : GhostPlaybackLogic.BecomesRealAtUT(rec);
+                if (!(waitsUntilUT > rec.EndUT) || !(waitsUntilUT > nowUT))
                     continue;
-                ReadyEndEstimate wait = GetReadyEndEstimateForScan(rec);
+                ReadyEndEstimate wait = GetReadyEndEstimateForScan(rec, rec.EndUT);
                 if (wait.Ok)
                     coasts.Add(new ShipStretch
                     {
-                        StartUT = rec.EndUT, EndUT = next.StartUT, Orbit = wait.Segment, Recording = rec,
+                        StartUT = rec.EndUT, EndUT = waitsUntilUT, Orbit = wait.Segment, Recording = rec,
                     });
             }
         }

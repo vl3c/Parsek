@@ -673,7 +673,7 @@ namespace Parsek
                         flightRows.BeginTiming();
                         DrawFlightsColumnHeader();
                         GUILayout.BeginVertical(parentUI.GetTableBodyBoxStyle());
-                        flightRows.BeginRows(kerbalsScrollPos.y, 0, drawAll: false);
+                        flightRows.BeginRows(kerbalsScrollPos.y, kerbalsWindowRect.height, 0, drawAll: false);
                         for (int i = 0; i < vm.Flights.Count; i++)
                             DrawFlightGroup(vm.Flights[i]);
                         flightRows.EndRows();

@@ -27,6 +27,12 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-two-mun-stations-low-orbit-kerbin").Meets(),
             Row(Situations.PlanetToOwnMoon, Loop, "kerbin-two-mun-stations-low-orbit-kerbin-station").Meets(),
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-two-mun-stations-low-orbit-kerbin-station").Meets(),
+            Row(Situations.MoonToMoon, Loop, "kerbin-mun-minmus-mun-stations-home").Meets(),
+            Row(Situations.MoonToMoon, Route, "kerbin-mun-minmus-mun-stations-home").Meets(),
+            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-mun-station-tilted-station-home").Gap(S5Stay, Wait(3393)),
+            Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-station-tilted-station-home").Gap(S5Stay, Wait(3393)),
+            Row(Situations.MoonToMoon, Loop, "kerbin-station-minmus-ground-mun-station-home").Meets(),
+            Row(Situations.MoonToMoon, Route, "kerbin-station-minmus-ground-mun-station-home").Meets(),
             Row(Situations.PlanetToOwnMoon, Loop, "kerbin-two-mun-stations-tilted").Meets(),
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-two-mun-stations-tilted").Meets(),
         };

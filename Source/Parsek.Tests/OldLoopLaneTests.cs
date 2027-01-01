@@ -60,13 +60,19 @@ namespace Parsek.Tests
         }
 
         // Those under way at the load on the clock of 1.0.6, and those of today from when that run is over.
-        private static List<Ship> ShipsOf(ReplayLaneModel m)
+        private static List<Ship> ShipsOf(ReplayLaneModel m, double fromUT)
         {
-            double fromUT = m.SwitchOnUT;
-            Assert.True(m.Unit.EarlierRun != null, "no run of 1.0.6 is finished");
-            double untilUT = m.Unit.EarlierRun.UntilUT;
+            GhostPlaybackLogic.LoopUnitSet all = m.LastBuild ?? m.Units;
+            GhostPlaybackLogic.LoopUnit built = all.UnitsByOwner.Values.First(u => u.OwnerIndex < m.Committed.Count);
+            if (built.EarlierRun == null)
+            {
+                // One list of launches, those of 1.0.6 first.
+                Assert.True(built.RelaunchSchedule?.HandsOverItself == true && all.UnitsByOwner.Count == 1, "no run of 1.0.6 is finished");
+                return new List<Ship> { new Ship { Model = m.PlayedBy(built.OwnerIndex, built), FromUT = fromUT, UntilUT = double.PositiveInfinity } };
+            }
+            double untilUT = built.EarlierRun.UntilUT;
             var ships = new List<Ship>();
-            foreach (GhostPlaybackLogic.LoopUnit unit in m.Units.TimedAt(fromUT).UnitsByOwner.Values)
+            foreach (GhostPlaybackLogic.LoopUnit unit in all.TimedAt(fromUT).UnitsByOwner.Values)
             {
                 double endUT = untilUT;
                 // A further ship has rows of its own, and leaves no more.
@@ -74,7 +80,7 @@ namespace Parsek.Tests
                     Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(unit, fromUT, out _, out endUT), "a further ship with no run");
                 ships.Add(new Ship { Model = m.PlayedBy(unit.OwnerIndex, unit), FromUT = fromUT, UntilUT = endUT });
             }
-            foreach (GhostPlaybackLogic.LoopUnit unit in m.Units.TimedAt(untilUT + 1.0).UnitsByOwner.Values.Where(u => u.OwnerIndex < m.Committed.Count))
+            foreach (GhostPlaybackLogic.LoopUnit unit in all.TimedAt(untilUT + 1.0).UnitsByOwner.Values.Where(u => u.OwnerIndex < m.Committed.Count))
                 ships.Add(new Ship { Model = m.PlayedBy(unit.OwnerIndex, unit), FromUT = untilUT, UntilUT = double.PositiveInfinity });
             return ships;
         }
@@ -105,7 +111,7 @@ namespace Parsek.Tests
                 lines.RemoveRange(built, lines.Count - built);
                 lines.InsertRange(0, waits);
 
-                List<Ship> ships = ShipsOf(m);
+                List<Ship> ships = ShipsOf(m, m.SwitchOnUT);
                 foreach (Ship s in ships)
                     where.AppendLine(Said(s));
                 try { Fly(ReplayLaneSpecTests.Steps(spec), m, ships); }
@@ -160,6 +166,13 @@ namespace Parsek.Tests
             double now = m.SwitchOnUT;
             Ship watched = null;
             string watchedId = null;
+            var saves = new Dictionary<string, (double ut, ConfigNode runs)>();
+            void BuiltAgain()
+            {
+                ships = ShipsOf(m, now);
+                live = null;
+                census = m.NewCensus();
+            }
 
             double At(string ut)
             {
@@ -185,19 +198,44 @@ namespace Parsek.Tests
                 Assert.True(watched == null || Parsek.TestCommands.TestCommandFarWatch.IsAllowedDuringFarWatch(s.Cmd, name), "the far watch refuses " + s.Cmd);
                 switch (s.Cmd)
                 {
-                    case "LoadGame": case "StopRecording": case "DiscardTree": case "SetSetting": case "EnterMapView": case "ExitMapView":
+                    case "StopRecording": case "DiscardTree": case "SetSetting": case "EnterMapView": case "ExitMapView":
                     case "CaptureScreenshot": case "FlushAndQuit":
                         break;
                     case "MissionMark":
                         lines.Add("[Parsek][INFO][TestCommands] " + Parsek.TestCommands.TestCommandMissionMark.FormatMarkMessage(s.Args["label"], now));
                         break;
+                    case "SetVesselOrbit": // a push while the ship is on its way: the game builds the loop again
+                        uint pushed = uint.Parse(s.Args["pid"], IC);
+                        OrbitSegment was = m.World.StationOrbit(pushed);
+                        double metres = RouteLaneDryFlight.Number(s, "dSma"), degrees = RouteLaneDryFlight.Number(s, "dInc");
+                        m.World.ShiftStation(pushed, now, metres, degrees);
+                        lines.Add("[Parsek][INFO][TestCommands] " + RouteLaneDryFlight.PushLine(m.World, pushed, "Station", now, was, metres, degrees));
+                        ParsekLog.ResetRateLimitsForTesting();
+                        m.BuildAgain(now);
+                        BuiltAgain();
+                        break;
+                    case "SaveGame":
+                        var runs = new ConfigNode("PARSEK");
+                        MissionLoopUnitBuilder.SaveRuns(runs, now);
+                        saves[s.Args["name"]] = (now, runs);
+                        break;
+                    case "LoadGame":
+                        if (!saves.TryGetValue(s.Args["name"], out (double ut, ConfigNode runs) saved))
+                            break; // the lane's first step
+                        now = saved.ut;
+                        ParsekLog.ResetRateLimitsForTesting();
+                        // Nothing stays in memory: as after the player quit the game.
+                        LoopFlight.ForgetSearches();
+                        m.LoadAgain(saved.runs, now);
+                        BuiltAgain();
+                        break;
                     case "TimeJump":
                         MoveTo(At(s.Args["ut"]), "a jump");
                         break;
                     case "WarpToUT":
-                        Assert.Equal("1", s.Args["maxRate"]);
                         double to = At(s.Args["ut"]);
-                        while (now + 1.0 < to) MoveTo(now + 1.0, "a warp");
+                        double step = s.Args["maxRate"] == "1" ? 1.0 : Math.Max(1.0, (to - now) / 20.0);
+                        while (now + step < to) MoveTo(now + step, "a warp");
                         MoveTo(to, "a warp");
                         break;
                     case "StartLoopPlayback":

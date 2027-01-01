@@ -29,6 +29,7 @@ namespace Parsek.Tests
             RecordingStore.ResetForTesting();
             EffectiveState.ResetCachesForTesting();
             ParsekScenario.ResetInstanceForTesting();
+            PlaybackScopeTracker.ResetForTesting();
             kerbin = TestBodyRegistry.CreateBody("Kerbin", 600000.0, 3.5316e12);
             GhostMapPresence.FindBodyByNameForTesting = name =>
                 string.Equals(name, "Kerbin", StringComparison.Ordinal) ? kerbin : null;
@@ -47,6 +48,8 @@ namespace Parsek.Tests
             RecordingStore.ResetForTesting();
             EffectiveState.ResetCachesForTesting();
             ParsekScenario.ResetInstanceForTesting();
+            MapRenderTrace.FrameCounterOverrideForTesting = null;
+            PlaybackScopeTracker.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -573,6 +576,49 @@ namespace Parsek.Tests
             Assert.Equal(0, CountLines("destroy"));
             Assert.True(GhostMapPresence.IsPlacedCarrierGhostPid(4545u));
             Assert.True(GhostMapPresence.trackingStationPlacedTrajectories.ContainsKey(0));
+        }
+
+        // catches: the map vessel removed and made anew when a flight ends in orbit, which took the camera and the
+        // selected row off the ship (todo MAP-GHOST-MADE-ANEW-AT-THE-END).
+        [UnityEntryFact]
+        public void TrackingStation_FlightEndsInOrbit_TheSameVesselGoesOntoItsEndOrbit()
+        {
+            var rec = GapRecording("tend");
+            StateVectorOrbitUpdateCharacterizationTests.Alive(kerbin);
+            MapRenderTrace.FrameCounterOverrideForTesting = () => 7;
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            Vessel ghost = StateVectorOrbitUpdateCharacterizationTests.SvGhost(0, 4646u);
+            GhostMapPresence.TrackRecordingGhostVesselForTesting(0, ghost);
+            bool Stay(string reason, double ut) => GhostMapPresence.TrySwitchTrackingStationGhostToPlaced(
+                0, RecordingStore.CommittedRecordings, new HashSet<string>(), ut, GhostPlaybackLogic.LoopUnitSet.Empty, reason);
+
+            // Never replayed since the last rewind: the create loop draws nothing, so the removal stands.
+            Assert.False(Stay("tracking-station-state-vector-expired", 901.0));
+            PlaybackScopeTracker.NotePlayhead("tend", 50.0, 100.0);
+            // Hidden by the player: the same.
+            rec.PlaybackEnabled = false;
+            Assert.False(Stay("tracking-station-state-vector-expired", 901.0));
+            rec.PlaybackEnabled = true;
+            // Stock's propagation of the orbit, the next step, needs a running game: lane WSH-13 flies the rest.
+            Assert.Throws<NullReferenceException>(() => { Stay("tracking-station-state-vector-expired", 901.0); });
+            Assert.Equal(800000.0, ghost.orbitDriver.orbit.semiMajorAxis, 3);
+            Assert.Equal(0, CountLines("destroy"));
+            Assert.Same(ghost, GhostsByIndex()[0]);
+        }
+
+        [Theory]
+        [InlineData(Source.TerminalOrbit, "tracking-station-state-vector-expired", 900.0, false, false, true)]
+        [InlineData(Source.EndpointTail, "tracking-station-expired", 901.0, false, false, true)]
+        [InlineData(Source.None, "tracking-station-expired", 901.0, false, false, false)]
+        [InlineData(Source.Segment, "tracking-station-expired", 901.0, false, false, false)]
+        [InlineData(Source.TerminalOrbit, "gap-between-orbit-segments", 901.0, false, false, false)]
+        [InlineData(Source.TerminalOrbit, "tracking-station-expired", 899.0, false, false, false)]
+        [InlineData(Source.TerminalOrbit, "tracking-station-expired", 901.0, true, false, false)]
+        [InlineData(Source.TerminalOrbit, "tracking-station-expired", 901.0, false, true, false)]
+        public void StaysOnItsEndOrbit_OnlyPastTheEndWhereTheCreateLoopWouldDrawIt(
+            object sourceValue, string reason, double ut, bool loopReplay, bool neverReplayed, bool stays)
+        {
+            Assert.Equal(stays, GhostMapPresence.ShouldStayOnEndOrbitInPlace((Source)sourceValue, reason, ut, 900.0, loopReplay, neverReplayed));
         }
 
         [UnityEntryFact]

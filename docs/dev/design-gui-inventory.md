@@ -9,6 +9,10 @@ some hours that day), and a grey line under a live `Leaves` row says that `Warp`
 player has to follow. `Leaving` starts 15 s before the departure. A player on the ground has the same row
 beside a parked ship that goes away before it becomes real, so the words no longer say "orbit". No new control or window.
 
+SURFACE CHANGE 2027-01-01, Real Spawn Control beside a ship that is hit later (3.9, todo WARP-TO-REAL-LEFTOVERS).
+Wording only, no new control: a ship that another ship's flight still hits, or takes a kerbal out of, now
+reads `Ready` with the date of that moment and a live `Warp`. `Later` stays for one whose date is not known.
+
 SURFACE CHANGE 2026-12-31, Real Spawn Control beside any ghost (owner, 3.1, 3.9, todo
 WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION). The main window draws the `Real Spawn Control (N)` button only while a
 ghost is within 200 m at up to 20 m/s, in Basic mode too, and never greyed; with no ghost near there
@@ -1215,7 +1219,9 @@ title bar is at the top of the view when its rows do not all fit (owner request 
 over a close and a reopen; a Go to that opens the window wins. The Recordings tab opens at its top.
 
 Only the rows in view are drawn, with an empty space of the exact height for the rest
-(`VisibleRowWindow`, 2026-12-26); a GUI tree dump still lists every row. A new row method asks
+(`VisibleRowWindow`, 2026-12-26); a GUI tree dump still lists every row. When the list opens, the
+rows below the view are measured 16 a frame, so for about a second the scroll bar can grow a
+little; the rows in view do not move (2026-12-31). A new row method asks
 `BeginRow` first and ends with `EndRow` (gate `VisibleRowWindowTests`). The Recordings tab, the
 Timeline's list and the Kerbals window's Flights tab do the same (`VisibleRowList`).
 

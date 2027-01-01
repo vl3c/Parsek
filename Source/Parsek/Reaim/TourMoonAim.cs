@@ -13,7 +13,7 @@ namespace Parsek.Reaim
         internal string Moon { get; }
         // The coasts on a piece turned by some angle, by how much later than recorded each recorded time is flown; null for
         // that: when the moon stands over the turned way, which is the same in every launch.
-        private readonly Func<Func<double, double>, IMoonWindowAim> coasts;
+        private readonly Func<Func<double, double>, double, IMoonWindowAim> coasts;
         private readonly IMoonWindowAim overTheWay;
         private readonly Func<double, double> clockDegrees, pathDegrees;
         // A search asks one turn at hundreds of times in a row.
@@ -24,20 +24,21 @@ namespace Parsek.Reaim
 
         /// <param name="clockDegrees">How far the moon goes on in its lap until it stands over a way turned by so much.</param>
         /// <param name="pathDegrees">The other way round.</param>
-        internal TourMoonAim(string moon, bool atItsOwnTime, Func<Func<double, double>, IMoonWindowAim> coasts, Func<double, double> clockDegrees, Func<double, double> pathDegrees,
+        internal TourMoonAim(string moon, bool atItsOwnTime, Func<Func<double, double>, double, IMoonWindowAim> coasts, Func<double, double> clockDegrees, Func<double, double> pathDegrees,
             bool limitsTheLaunch = true)
         {
             LimitsTheLaunch = limitsTheLaunch;
             Moon = moon;
             this.coasts = coasts;
-            overTheWay = atItsOwnTime ? null : coasts(null);
+            overTheWay = atItsOwnTime ? null : coasts(null, 0.0);
             this.clockDegrees = clockDegrees;
             this.pathDegrees = pathDegrees;
         }
 
         /// <summary>The coasts of a launch that flies <paramref name="piece"/> with its anchor at <paramref name="anchorUT"/>.</summary>
-        internal IMoonWindowAim CoastsOf(TourPiece piece, double anchorUT)
-            => overTheWay ?? coasts(ut => anchorUT + piece.PlayedSinceAnchor(ut) - ut);
+        /// <param name="moreAtTheMoonDeg">By how much more than the piece what is flown at the moon is turned.</param>
+        internal IMoonWindowAim CoastsOf(TourPiece piece, double anchorUT, double moreAtTheMoonDeg = 0.0)
+            => moreAtTheMoonDeg == 0.0 && overTheWay != null ? overTheWay : coasts(overTheWay != null ? (Func<double, double>)null : ut => anchorUT + piece.PlayedSinceAnchor(ut) - ut, moreAtTheMoonDeg);
 
         // So few places of the moon's lap are looked at: each is a way of its own to work out.
         private const int PlacesLookedAt = 24;

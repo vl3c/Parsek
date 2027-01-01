@@ -67,6 +67,9 @@ namespace Parsek
         internal double PlaceUT = double.NaN;
         internal bool DepartureChecked;
         internal Func<Vector3d?> DrawnReference;
+        /// <summary>A Ready move to a ship a hold puts back (<see cref="HeldShipRelease"/>): its number, under which
+        /// it stands then; 0 for a recording's end spawn. <see cref="EndSegment"/> is the orbit it comes back on.</summary>
+        internal uint HeldShipPid;
 
         internal bool IsReady => Kind == TimeJumpManager.PlacementKindReady;
     }
@@ -145,6 +148,31 @@ namespace Parsek
                 return false;
             source = ReadyT0SourcePair;
             return true;
+        }
+
+        /// <summary>
+        /// The ship's state at <paramref name="ut"/> while it flies on no recorded coast, as the orbit through the two
+        /// places recorded around it (<see cref="TimeJumpPlacement.TryFindManeuverPair"/>): good at that moment only.
+        /// <paramref name="reason"/> keeps why the coast was not found and gains why this was not either.
+        /// </summary>
+        internal static bool TryResolveManeuver(
+            Recording rec, double ut, double nowUT, bool quiet,
+            out OrbitSegment segment, out CelestialBody body, ref string reason)
+        {
+            segment = default(OrbitSegment);
+            body = null;
+            string why = "no-recording";
+            if (rec != null && ut <= rec.EndUT
+                && TimeJumpPlacement.TryFindManeuverPair(
+                    rec.TrackSections, ut, out TrajectoryPoint previous, out TrajectoryPoint next, out why))
+            {
+                body = MapRenderProbe.ResolveBodyByName(next.bodyName);
+                why = "no-body";
+                if (body != null && TryFitPair(body, previous, next, nowUT, quiet, out segment, out why))
+                    return true;
+            }
+            reason = (reason ?? "?") + "," + why;
+            return false;
         }
 
         /// <summary>The orbit through two samples of a recorded coast, as elements.</summary>
@@ -391,26 +419,28 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The Ready reference's T1 orbit and spawn box for the scan, built once per recording
-        /// and store version (the spawner's resolver logs at that build only).
+        /// The orbit and spawn box of a ship spawned at <paramref name="ut"/>, its end or the moment it becomes
+        /// real, for the scan: built once per recording, moment and store version (the spawner's resolver logs at
+        /// that build only). The two differ for a ship that is hit long after its end, when a moon bends its orbit
+        /// or it leaves the body in between.
         /// </summary>
-        private static ReadyEndEstimate GetReadyEndEstimateForScan(Recording rec)
+        private static ReadyEndEstimate GetReadyEndEstimateForScan(Recording rec, double ut)
         {
             int version = RecordingStore.StateVersion;
-            string key = rec.RecordingId ?? string.Empty;
+            string key = (rec.RecordingId ?? string.Empty) + (ut > rec.EndUT ? "@" + ut.ToString("R", ic) : string.Empty);
             if (readyEndCache.TryGetValue(key, out ReadyEndEstimate cached)
                 && IsReadyEndEstimateCurrent(cached, version))
                 return cached;
-            ReadyEndEstimate built = BuildReadyEndEstimate(rec, hydrateSnapshot: false);
+            ReadyEndEstimate built = BuildReadyEndEstimate(rec, ut, hydrateSnapshot: false);
             built.StateVersion = version;
             readyEndCache[key] = built;
             return built;
         }
 
-        private static ReadyEndEstimate BuildReadyEndEstimate(Recording rec, bool hydrateSnapshot)
+        private static ReadyEndEstimate BuildReadyEndEstimate(Recording rec, double ut, bool hydrateSnapshot)
         {
             var e = new ReadyEndEstimate();
-            e.Ok = TimeJumpReference.TryResolveReadyEnd(rec, rec.EndUT,
+            e.Ok = TimeJumpReference.TryResolveReadyEnd(rec, ut,
                 out e.Segment, out CelestialBody body, out e.SeedSource, out e.Reason);
             e.BodyName = body != null ? body.bodyName : null;
             if (hydrateSnapshot)
@@ -418,6 +448,20 @@ namespace Parsek
             e.SpawnHalfExtent = TimeJumpPlacement.EnclosingHalfExtent(
                 SpawnCollisionDetector.ComputeVesselBounds(rec.VesselSnapshot));
             return e;
+        }
+
+        private static ReadyEndEstimate HeldShipEndEstimate(Recording standIn, HeldShipRelease release)
+        {
+            return new ReadyEndEstimate
+            {
+                Ok = release.Orbit.HasValue,
+                Reason = "no-hold-orbit",
+                Segment = release.Orbit ?? default(OrbitSegment),
+                BodyName = release.Orbit?.bodyName,
+                SeedSource = PlacementReferencePath.SourceKeptOrbit,
+                SpawnHalfExtent = TimeJumpPlacement.EnclosingHalfExtent(
+                    SpawnCollisionDetector.ComputeVesselBounds(standIn.VesselSnapshot)),
+            };
         }
 
         /// <summary>
@@ -465,9 +509,10 @@ namespace Parsek
         /// <summary>
         /// Builds the group and the gate verdict for a Warp that ends at an alarm (flight
         /// recorder design 14.6.1): the Leaves operation and gates with T1 = just before the
-        /// alarm. The ghost only coasts there, so both its states come from its recorded coast
-        /// (<see cref="TryResolveReferenceAt"/>); a Ready row's recording may
-        /// be on another orbit by then.
+        /// alarm. The ghost stays a ghost, so both its states come from its recordings
+        /// (<see cref="TryResolveReferenceAt"/>). The player sets the alarm, not the ship: it can ring while the
+        /// ship uses its RCS in a docking, and the two places recorded around that moment stand in
+        /// (<see cref="TimeJumpReference.TryResolveManeuver"/>).
         /// </summary>
         internal static bool TryBuildAlarmStopPlacementPlan(
             Recording rec, PlacementReferencePath path, double t0, double stopUT, Vessel active, bool forClick,
@@ -486,7 +531,10 @@ namespace Parsek
                 return false;
             }
             if (!TryResolveReferenceAt(rec, path, stopUT, t0, quiet: !forClick, active: null,
-                    out OrbitSegment seg1, out CelestialBody body1, out _, out string reason1))
+                    out OrbitSegment seg1, out CelestialBody body1, out _, out string reason1)
+                && !TimeJumpReference.TryResolveManeuver(
+                    path?.RecordingAt != null ? path.RecordingAt(stopUT).Recording : rec, stopUT, t0, quiet: !forClick,
+                    out seg1, out body1, ref reason1))
             {
                 verdict = new MoveGateVerdict { Refusal = MoveRefusal.Degenerate, Detail = "frame=alarm-" + reason1 };
                 return false;
@@ -740,7 +788,9 @@ namespace Parsek
                     ? MoveGateVerdict.Pass
                     : EvaluateSurfaceReadyGate(rec, active.mainBody.name, active.mainBody.Radius,
                         active.latitude, active.longitude);
-            JumpEnd end = rec != null ? JumpAlarmStop.Preview(currentUT, rec.EndUT) : default(JumpEnd);
+            JumpEnd end = rec != null
+                ? JumpAlarmStop.Preview(currentUT, GhostPlaybackLogic.BecomesRealAtUT(rec))
+                : default(JumpEnd);
             if (end.StopsAtAlarm)
                 return EvaluateAlarmStopMoveGate(rec, path, currentUT, end.UT, active);
             TryBuildReadyPlacementPlan(rec, path, currentUT, active, forClick: false,
@@ -767,16 +817,16 @@ namespace Parsek
                 verdict = new MoveGateVerdict { Refusal = MoveRefusal.Degenerate, Detail = "frame=no-active" };
                 return false;
             }
-            double t1 = rec.EndUT;
+            double t1 = GhostPlaybackLogic.BecomesRealAtUT(rec);
             if (!TryResolveReferenceAt(rec, path, t0, t0, quiet: !forClick, active: active,
                     out OrbitSegment seg0, out CelestialBody body0, out string t0Source, out string t0Reason))
             {
                 verdict = new MoveGateVerdict { Refusal = MoveRefusal.Degenerate, Detail = "frame=" + t0Reason };
                 return false;
             }
-            ReadyEndEstimate end = forClick
-                ? BuildReadyEndEstimate(rec, hydrateSnapshot: true)
-                : GetReadyEndEstimateForScan(rec);
+            ReadyEndEstimate end = path?.Release != null ? HeldShipEndEstimate(rec, path.Release)
+                : forClick ? BuildReadyEndEstimate(rec, t1, hydrateSnapshot: true)
+                : GetReadyEndEstimateForScan(rec, t1);
             CelestialBody body1 = end.Ok ? MapRenderProbe.ResolveBodyByName(end.BodyName) : null;
             if (!end.Ok || body1 == null)
             {
@@ -905,6 +955,7 @@ namespace Parsek
                 Members = members,
                 SlideMeters = slide.ShiftMeters,
                 ExpectedSpawnDistance = members[0].Relative.Offset.magnitude,
+                HeldShipPid = path?.Release?.Pid ?? 0u,
             };
             CompletePlanAtClick(plan, active, body0, rRef0, vRef0, forClick, drawnRefWorldT0);
             if (forClick)
@@ -1050,7 +1101,7 @@ namespace Parsek
             Recording rec, PlacementReferencePath path, Vessel active, FlightRecorder recorder, Func<Vector3d?> drawnReference,
             out MoveGateVerdict verdict)
         {
-            double t1 = rec != null ? rec.EndUT : double.NaN;
+            double t1 = rec != null ? GhostPlaybackLogic.BecomesRealAtUT(rec) : double.NaN;
             return TryStartPlacementJumpCore(rec, t1, recorder, drawnReference, out verdict,
                 (double t0, Vector3d? drawn, out PlacementPlan p, out MoveGateVerdict v) =>
                     TryBuildReadyPlacementPlan(rec, path, t0, active, forClick: true,
@@ -1145,6 +1196,7 @@ namespace Parsek
                 CarryUnloadedShipsAcrossJump("placement", t0, t1);
                 Planetarium.SetUniversalTime(t1);
                 ArmTimeJumpLaunchAutoRecordSuppression("placement", t0);
+                Parsek.Logistics.RouteOrchestrator.NoteTimeJump("placement", t0, t1);
                 ConverterJumpPolicy.Apply(t0, t1, "placement");
                 // The ledger catches up in this frame, so a placement dropped before the next
                 // frame still leaves a complete plain forward jump.
@@ -1336,7 +1388,7 @@ namespace Parsek
             vRef1 = Vector3d.zero;
             refBody = plan.EndBody;
             reason = null;
-            if (!plan.IsReady)
+            if (!plan.IsReady || plan.HeldShipPid != 0u)
             {
                 if (TimeJumpReference.TryEvaluate(plan.EndSegment, plan.EndBody, placeUT, out rRef1, out vRef1))
                     return true;
@@ -1397,8 +1449,9 @@ namespace Parsek
         {
             if (!plan.IsReady || plan.SpawnChecked || pendingUnpack > 0)
                 return;
-            Recording rec = RecordingStore.TryFindCommittedRecordingById(plan.RecordingId);
-            if (rec == null || rec.SpawnAbandoned || rec.TerminalSpawnCannotSpawnSafely)
+            bool held = plan.HeldShipPid != 0u;
+            Recording rec = held ? null : RecordingStore.TryFindCommittedRecordingById(plan.RecordingId);
+            if (!held && (rec == null || rec.SpawnAbandoned || rec.TerminalSpawnCannotSpawnSafely))
             {
                 plan.SpawnChecked = true;
                 ParsekLog.Info(PlacementTag,
@@ -1408,10 +1461,11 @@ namespace Parsek
                         rec != null && (rec.SpawnAbandoned || rec.TerminalSpawnCannotSpawnSafely)));
                 return;
             }
-            if (!rec.VesselSpawned || rec.SpawnedVesselPersistentId == 0)
+            uint spawnedPid = held ? plan.HeldShipPid : rec.VesselSpawned ? rec.SpawnedVesselPersistentId : 0u;
+            Vessel spawned = spawnedPid != 0u ? FlightRecorder.FindVesselByPid(spawnedPid) : null;
+            if (spawnedPid == 0u || (held && spawned == null))
                 return;
             plan.SpawnChecked = true;
-            Vessel spawned = FlightRecorder.FindVesselByPid(rec.SpawnedVesselPersistentId);
             double toActive = double.NaN;
             double toActiveOrbit = double.NaN;
             double orbitGap = double.NaN;
@@ -1430,7 +1484,7 @@ namespace Parsek
                     orbitGap = (spawned.orbit.getRelativePositionAtUT(now) - rRef).magnitude;
             }
             ParsekLog.Info(PlacementTag, TimeJumpPlacement.FormatReadySpawnCheckLine(
-                plan.RecordingId, rec.SpawnedVesselPersistentId, now, toActive,
+                plan.RecordingId, spawnedPid, now, toActive,
                 plan.ExpectedSpawnDistance, orbitGap, plan.ReferenceSpawnedBeforePlacement,
                 toActiveOrbit));
         }

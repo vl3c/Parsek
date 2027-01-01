@@ -1,0 +1,192 @@
+# RSC-21-warp-to-a-ship-hit-later
+#
+# Real Spawn Control beside a ship that another ship's flight damages after its own flight has ended (todo
+# WARP-TO-REAL-LEFTOVERS, flight recorder design 14.6 and 12.9.6). The ship becomes real at the hit, without the
+# part it lost. Until 2027-01-01 its row read `Later` and Warp was greyed (`warp-button-disabled`).
+#
+# THE STORY. P is the player's own ship; no flight of it is kept. S stands 30 m ahead of it and flies a short
+# recorded flight. W, 60 m further on, breaks S's parachute off in its own recorded flight. Two rewinds, each
+# followed by a Warp from P:
+#   to W's launch   S's flight is over and never plays again, so the rewind HOLDS S for the hit. Its row names no
+#                   recording (`recording=-1`), and the hold puts it back.
+#   to S's launch   S's flight plays and its end spawn waits for the hit.
+# Both times the clock goes to the hit, P stands beside S as before, and S has 7 of its 8 parts.
+#
+# HOST `cs-career-mun4` (career, UT 185734), the crafts, the orbit and the hit are CI-21's. P is `CS Flea Probe`.
+#
+# THE CLOCK. Every ship is on the pad about 10 s after its launch step (CI-21).
+#   185762  P goes into orbit          185785  S beside P, 30 m      185800-185812  S's flight
+#   185836  W beside S, 60 m           185850-185870  W's flight, the hit at 185866
+#   ~185835 the first landing; pressed at 185845, 21 s before the hit
+#   ~185785 the second landing; pressed at 185818, after S's own end
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) CI-21's story has no ship to press from; (2) explicit-UT waits;
+# (3) 5 s before the first press: three scans; (4)(5) none; (6) every verb fails its step at once; (7) the count
+# is a window until flown (host 34, S, W, and CI-21 had one more); (8) operator until measured; (9) owed. No
+# mouse, no focus. Flown green 2027-01-01, run `2027-01-01_0429`, 297 s.
+
+schema = 1
+id = "RSC-21-warp-to-a-ship-hit-later"
+tier = "operator"
+description = "On cs-career-mun4 a ship in orbit loses its parachute to another ship's recorded flight. After a rewind to that flight's launch, which holds the ship, and after one to the ship's own launch, the player's unrecorded ship beside it presses Warp in Real Spawn Control: the clock goes to the hit, the player's ship stands beside it as before, and it is real without the parachute."
+instanceProfile = "stock-tree"
+tags = ["RSC-21", "real-spawn-control", "time-jump", "vessel-damaged", "rewind", "rewind-to-launch", "rewind-hold", "ui-seam", "career", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft              = []
+# Stock's first Tracking Station visit would hold TIMEWARP (CI-16).
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- P, the player's own ship, goes into orbit ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "CS Flea Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "p", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "185762", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185768", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- S beside it, and its flight ----
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "s", expect = "OK", budget = 180 },
+  # Unpacked first, or the teleport ruins it (CI-21, `2026-12-31_0320`).
+  { cmd = "WarpToUT", args = { ut = "185785", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PlaceBeside", args = { targetPid = "${p.pid}", distance = "30" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "185800", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "c0", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185812", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rsc21-ship-${c0.activeRec}" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- W beside S, and its flight, which breaks S's parachute off ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "CS Flea Probe Antenna" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "185836", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PlaceBeside", args = { targetPid = "${s.pid}", distance = "60" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "185850", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "185866", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "explode", pid = "${s.pid}", part = "parachuteSingle" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185870", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rsc21-after-hit" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  # ---- to W's launch: S is held for the hit ----
+  { cmd = "MissionMark", args = { label = "rsc21-rewind-w" }, expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "${p.pid}" }, expect = "OK", budget = 300 },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185845", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc21-held" }, expect = "OK" },
+  # By recording id: a ship that is not there is `missing=1` on an OK answer.
+  { cmd = "ReadVesselResources", args = { rec = "${c0.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rsc21-press-held" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  # Past W's own end spawn too.
+  { cmd = "WarpToUT", args = { ut = "185880", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rsc21-real-held" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc21-held-real" }, expect = "OK" },
+  # ---- to S's own launch: its end spawn waits for the hit ----
+  # The Tracking Station click is the player's switch to P, which records it; a rewind refuses while it does.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rsc21-rewind-s" }, expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${c0.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "${p.pid}" }, expect = "OK", budget = 300 },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185818", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rsc21-press-own" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "185880", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rsc21-real-own" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-ts", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 36, max = 39 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=rsc21-after-hit (?:(?!MISSIONMARK)[\\s\\S])*?readvesselresources vessel index=0 rec=\\S+ found=true [^\\r\\n]* parts=7 ",
+  # ---- held: not there before the press, and its row goes to the hit ----
+  "MISSIONMARK label=rsc21-rewind-w (?:(?!MISSIONMARK)[\\s\\S])*?Rewind held vessel for its committed future: pid=[1-9][0-9]* name='Jumping Flea' [^\\r\\n]* firstClaimUT=1858(?:6[5-9])\\.[0-9] evidence=rescue ",
+  "MISSIONMARK label=rsc21-rewind-w (?:(?!MISSIONMARK)[\\s\\S])*?readvesselresources vessel index=0 rec=\\S+ found=false",
+  "MISSIONMARK label=rsc21-rewind-w (?:(?!MISSIONMARK label=rsc21-press-held )[\\s\\S])*?Nearby ghost: 'Jumping Flea' drawn=hold:\\S+ waits=True -> becomes-real rec=hold:\\S+ endUT=1858(?:6[5-9])\\.[0-9] hops=0",
+  "MISSIONMARK label=rsc21-press-held (?:(?!MISSIONMARK)[\\s\\S])*?uiaction warp window=spawncontrol vessel=Jumping Flea recording=-1 departure=false",
+  "MISSIONMARK label=rsc21-press-held (?:(?!MISSIONMARK)[\\s\\S])*?WarpToRecordingEnd: jumping to UT=1858(?:6[5-9])\\.[0-9] for 'Jumping Flea' \\(delta=[12][0-9]\\.[0-9]s, mode=placement\\)",
+  # ---- the player is placed first, then the hold puts the ship back without the part ----
+  "MISSIONMARK label=rsc21-press-held (?:(?!MISSIONMARK)[\\s\\S])*?\\[TimeJump\\] Placement jump: ref=hold:\\S+ kind=Ready [\\s\\S]*?Held ship stripped of its lost parts: 'Jumping Flea' pid=[1-9][0-9]* [^\\r\\n]* removed=1 of=8[\\s\\S]*?Damaged ship put back after the hit: 'Jumping Flea' ",
+  "MISSIONMARK label=rsc21-press-held (?:(?!MISSIONMARK)[\\s\\S])*?\\[TimeJump\\] Placement spawn check: ref=hold:\\S+ pid=[1-9][0-9]* ut=1858[67][0-9]\\.[0-9]{2} toActive=[0-9]{2}\\.[0-9]m expected=[0-9]{2}\\.[0-9]m drift=[0-9]\\.[0-9]m orbitGap=[0-9]\\.[0-9]m spawnedBeforePlacement=false ",
+  "MISSIONMARK label=rsc21-real-held (?:(?!MISSIONMARK)[\\s\\S])*?readvesselresources vessel index=0 rec=\\S+ found=true [^\\r\\n]* parts=7 ",
+  # ---- its own end spawn waits for the hit: the row of its recording goes there ----
+  "MISSIONMARK label=rsc21-rewind-s (?:(?!MISSIONMARK)[\\s\\S])*?readvesselresources vessel index=0 rec=\\S+ found=false",
+  "MISSIONMARK label=rsc21-press-own (?:(?!MISSIONMARK)[\\s\\S])*?uiaction warp window=spawncontrol vessel=Jumping Flea recording=[0-9]+ departure=false",
+  "MISSIONMARK label=rsc21-press-own (?:(?!MISSIONMARK)[\\s\\S])*?WarpToRecordingEnd: jumping to UT=1858(?:6[5-9])\\.[0-9] for 'Jumping Flea' \\(delta=4[0-9]\\.[0-9]s, mode=placement\\)",
+  "MISSIONMARK label=rsc21-press-own (?:(?!MISSIONMARK)[\\s\\S])*?\\[TimeJump\\] Placement spawn check: ref=[0-9a-f]{32} pid=[1-9][0-9]* ut=1858[67][0-9]\\.[0-9]{2} toActive=[0-9]{2}\\.[0-9]m expected=[0-9]{2}\\.[0-9]m drift=[0-9]\\.[0-9]m orbitGap=[0-9]\\.[0-9]m spawnedBeforePlacement=false ",
+  "MISSIONMARK label=rsc21-real-own (?:(?!MISSIONMARK)[\\s\\S])*?readvesselresources vessel index=0 rec=\\S+ found=true [^\\r\\n]* parts=7 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "goeditor rejected",
+  "launchfromeditor refused",
+  "placebeside rejected",
+  "partaction (?:rejected|error )",
+  "switchclick (?:rejected|refused|failed)",
+  "invokerewindtolaunch refused",
+  "cheatteleport (?:refused|rejected)",
+  "warptout refused",
+  "warp-button-disabled",
+  "warp-no-candidate-row",
+  "Placement jump refused",
+  "Placement jump dropped",
+  "Held ship is put back whole",
+  "Damage not applied, the ship is put back whole",
+  "Damaged ship release (?:failed|skipped)",
+  # A second S after one Warp.
+  "MISSIONMARK label=rsc21-press-held (?:(?!MISSIONMARK label=rsc21-rewind-s )[\\s\\S])*essel spawn(?:ed)? for #[0-9]+ [\\(\"]Jumping Flea",
+]
+
+[runtime]
+budgetSeconds = 9000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -1229,6 +1229,7 @@ namespace Parsek
                 KeepsFirstLeg = plan.KeptLeg != null,
                 FlightRows = plan.FlightRows,
                 FallsPastSpan = falls,
+                LeavesAFallBehind = request.Settings.LeavesItsStagesFalling,
                 TransferMember = transferMemberIndex >= 0 && transferMemberIndex < committed.Count
                     ? committed[transferMemberIndex] : null,
                 Members = members,
