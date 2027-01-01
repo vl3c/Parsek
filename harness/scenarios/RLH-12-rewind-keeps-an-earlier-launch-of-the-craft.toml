@@ -26,7 +26,7 @@ id = "RLH-12-rewind-keeps-an-earlier-launch-of-the-craft"
 # already kept. (2) explicit-UT waits. (3) 1x only round the starts and the ends. (4)(5) none. (6) retry none.
 # (7) one either way until read. (8) operator until measured. (9) owed. No mouse, no focus.
 # =====================================================================================
-# STATUS: never flown.
+# STATUS: live-proven, PASS 2027-01-01_1621 (301 s).
 tier = "operator"
 description = "An earlier launch of a craft survives a Rewind to Launch although the same craft was launched again later under the same vessel number: a probe in orbit when another mission starts is still there after a rewind to that mission, listed in the Tracking Station, until the moment it was terminated; the later probe comes back once, at the end of its own replay."
 instanceProfile = "stock-tree"

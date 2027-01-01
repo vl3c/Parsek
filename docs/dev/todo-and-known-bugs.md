@@ -21,7 +21,8 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~REWIND-STRIPS-AN-EARLIER-LAUNCH: a rewind takes a real ship out of the world because the same craft was launched again later~~ [FOUND 2027-01-01 in the owner's Mission Rewatch of a Minmus miner (Steam, main 74dfce2f6a; log on the PC, `logs\steam-playtest-2027-01-01_1705`); rewind, high; FIXED 2027-01-01, unit tests; lane RLH-12 not flown yet]
+<<<<<<< HEAD
+## ~~REWIND-STRIPS-AN-EARLIER-LAUNCH: a rewind takes a real ship out of the world because the same craft was launched again later~~ [FOUND 2027-01-01 in the owner's Mission Rewatch of a Minmus miner (Steam, main 74dfce2f6a; log on the PC, `logs\steam-playtest-2027-01-01_1705`); rewind, high; FIXED 2027-01-01, lane RLH-12 green]
 
 - Should: the rewound world holds every ship that stood in it then. A station a later flight docks with is held and drawn until that docking (recorder design, ghost chains).
 - Was: the launch save held the depot in orbit, pid 4128370813. The strip removed it "via holder-replays" on account of a transporter launched 2,000,000 s later from the same craft file, which carries the same pid. The miner flew up to an empty place; the chain logged `not loaded in scene - nothing to ghost`.
@@ -31,7 +32,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: such a stamp strips the save's vessel only when it can be that recording's launch (`RewindSpawnScope.SaveVesselIsAnotherLaunch`: launch guid, link rows, end snapshot; unknown keeps the strip, so no second copy is left). A recording of the earlier launch itself now also keeps its spawn state.
 - The owner's career lost none: 13 craft numbers in it were flown by more than one launch, and every such ship that is not in the world was recovered, terminated or docked.
 - Checked the other way: the keep side already asks for the launch (`SaveHoldsVesselOf`), and so do the vessel holds and the ghost chains.
-- Tests: `RewindStripOtherLaunchTests`. Lane RLH-12.
+- Tests: `RewindStripOtherLaunchTests`. Lane RLH-12 green 2027-01-01_1621; WSH-12 green on the same build, 2027-01-01_1628.
+=======
+## ~~ROUTE-HOLD-SAYS-THE-EXPECTED-ORBIT: a route that waits for a moved station does not say which orbit to put it back on~~ [ASKED 2027-01-01 by the owner, after a docking raised his station by 3 km; supply routes, text only; DONE 2027-01-01, unit tests; the message read in game in LSD-5 `2027-01-01_1645` (green) and LSD-6 `2027-01-01_1658` (its one red line was a fault of the spec, corrected)]
+
+Before: the Status cell said "station moved off its orbit", the hover, the details and the message how far off it was, and apoapsis and periapsis were named
+only for a station round the same body. No inclination anywhere, and nothing about the orbit the station is on now.
+
+Done: `StationOrbitShape` reads the recorded orbit from the meeting point (the orbit on which the recordings leave the station, else the one at the dock) and the live
+one from the station's elements, both in stock's numbers. The Status hover and the route's details show both, the paused message the expected one, and the
+log line `Station route reading changed:` has `expectedOrbit='...' orbitNow='...'`. LAN and argument of periapsis are named where a wrong one could
+take the station farther off, or to another speed, than a push of 5 m/s can. The hover and the details read the orbit now at each refresh. No rule reads any of it. Tests: `StationOrbitShapeTests`, and
+`PushedStationTests.APushFartherThanTheShipReaches_HoldsARoute` on computed flights (the named orbit is the one before the push).
+Not done: a base on the ground says how far away it is, not the coordinates of its place.
+>>>>>>> origin/main
 
 ## ~~SEAT-LEFT-UNRECORDED-KERBAL-TWICE: a kerbal who leaves an outside seat of a ship nothing records yet is replayed twice, and gets a rewind point~~ [FOUND 2027-01-01 by lane SEAT-4, run `2027-01-01_0910` on main 15389d6e88 (in the run archive on the PC); recorder, high; FIXED 2027-01-01, unit tests; flown green in SEAT-5 `2027-01-01_1003`, DKN-15 `2027-01-01_1008`, SEAT-4 `2027-01-01_1012` and SEAT-1 `2027-01-01_1016`]
 
