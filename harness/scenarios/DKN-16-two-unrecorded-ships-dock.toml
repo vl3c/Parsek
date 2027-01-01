@@ -33,8 +33,8 @@
 # drift is deterministic; (7) no counts pinned; (8) operator; (9) 180 s
 # measured, one boot.
 #
-# STATUS: AUTHORED 2026-12-31. Green (`2026-12-31_1429`) with either trigger allowed; not flown yet
-# since only the dock may start it.
+# STATUS: AUTHORED 2026-12-31. Green (`2026-12-31_1429`) with either trigger allowed, and green since
+# only the dock may start it (`2027-01-01_0436`).
 # =============================================================================
 schema = 1
 id = "DKN-16-two-unrecorded-ships-dock"

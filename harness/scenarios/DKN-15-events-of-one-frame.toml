@@ -29,7 +29,7 @@
 #
 # FAST-LANE CHECKLIST (harness/README.md): one boot, no flight, no warp, nine baseline restores.
 # STATUS: AUTHORED 2026-12-31. Green with the first seven cells (`2026-12-31_1617`). The last two
-# were added 2027-01-01 and are not flown yet.
+# were added 2027-01-01; green with all nine (`2027-01-01_0434`).
 # =============================================================================
 schema = 1
 id = "DKN-15-events-of-one-frame"

@@ -69,8 +69,8 @@ id = "SPW-11-rsc-warp-orbital-held-target"
 #
 # 2027-01-01, THE SAME AFTER A LOAD AND A TIME WARP: both set the ship down in physics as the jump
 # does. The first wait runs to UT 431, past the 5 s window of the load, and a rails warp to UT 520
-# with 12 s of 1x after it closes the lane. Each window must run out with no steering. Not flown in
-# this shape yet.
+# with 12 s of 1x after it closes the lane. Each window must run out with no steering. Green in
+# this shape (`2027-01-01_0451`).
 #
 # FAST-LANE CHECKLIST: (1) EX-2's host and preset, RSC-1's press. (2) explicit-UT waits.
 # (3)/(4)/(5) none. (6) retry once. (7) count exact 1 (EX-2's). (8) operator until
