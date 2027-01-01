@@ -342,7 +342,9 @@ namespace Parsek.TestCommands
             return kept;
         }
 
-        // Once the dialog is answered: before it the flag is still being planted.
+        // Once the dialog is answered and the flag stands (stock shows Take Down only then): a flag still unfolding
+        // would pin the ship to a point in space when it is done. Stock marks a standing flag as in the ground for
+        // good, and Part.Couple would hand that on and land the ship in orbit, so the marks go first.
         private void CoupleHullFlag(Vessel ship)
         {
             if (!evaMoveFlagNamed) return;
@@ -352,14 +354,18 @@ namespace Parsek.TestCommands
                 Vessel v = loaded[i];
                 FlagSite flag = v != null && v.vesselType == VesselType.Flag && !GhostMapPresence.IsGhostMapVessel(v.persistentId)
                     ? v.FindPartModuleImplementing<FlagSite>() : null;
-                if (flag == null) continue;
+                if (flag == null || !flag.Events["TakeDown"].active) continue;
                 ConfigurableJoint hold = flag.GetComponent<ConfigurableJoint>();
                 Part at = hold != null && hold.connectedBody != null ? hold.connectedBody.GetComponent<Part>() : null;
                 if (at == null || at.vessel != ship) at = ship.rootPart;
                 ParsekLog.Info(Tag, $"evamove flag coupled ship='{ship.vesselName}' part={at.partInfo?.name ?? "?"} "
                     + $"flagPid={v.persistentId.ToString(CultureInfo.InvariantCulture)} held={Bool(hold != null)}");
+                flag.part.PermanentGroundContact = false;
+                v.permanentGroundContact = false;
+                VesselType type = ship.vesselType;
                 flag.part.attachMode = AttachModes.SRF_ATTACH;
                 flag.part.Couple(at);
+                ship.vesselType = type;
                 if (hold != null) Destroy(hold);
                 return;
             }

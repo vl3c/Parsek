@@ -165,6 +165,8 @@ forbidden = [
   "evamove rejected reason=",
   "kept=false",
   "Flag event captured",
+  # The flag must not land the ship in orbit.
+  "Environment transition: [^\\n]*-> Surface",
   "has no motion to replay",
   "Kerbal prop not drawn",
   "\\[Rewatch\\] Entry refused",
