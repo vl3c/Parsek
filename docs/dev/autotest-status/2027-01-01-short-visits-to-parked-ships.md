@@ -2,8 +2,8 @@
 
 For todos EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND and SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION.
 The second fault was fixed by PR 4264; SWK-3 flies it. Authored on branch `agent/project-thread-2xb0jb`, flown on its commit `936258c3`, both green on
-the first flight; the neighbour LAB-15 is green there too (`2027-01-01_2154`). Owed: the exact recording count of
-SWK-3, which takes 2 to 5 now.
+the first flight; the neighbour LAB-15 is green there too (`2027-01-01_2154`). SWK-3's recording
+count (3) was pinned from that flight.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

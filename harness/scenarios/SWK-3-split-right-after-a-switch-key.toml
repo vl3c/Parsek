@@ -30,7 +30,7 @@
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) SWC-2 records the probe, so its switch takes the
 # pre-switch road; (2) explicit-UT waits only; (3)(4)(5) none; (6) every verb fails at once; (7) count
-# READING: the saved piece, the new one and the service module, to be pinned from a flight's result file; (8)
+# pinned 3: the saved piece, the new one and the service module; (8)
 # operator until green; (9) owed. Takes no mouse and no focus.
 
 schema = 1
@@ -93,8 +93,8 @@ D14 = ["kerbin", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# READING (header item 7).
-count = { min = 2, max = 5 }
+# The saved piece, the new one and the service module (measured 2027-01-01_2144).
+count = { min = 3, max = 3 }
 
 # REPORT-ONLY until a reading run.
 [expectations.recordings.structure]
@@ -110,7 +110,7 @@ required = [
   "(?s)MISSIONMARK label=swk3-press-1-[0-9a-f]{32} (?:(?!partaction applied button=decouple ).)*?Vessel change 2614652043 -> 3620499050: the saved flight of this ship is looked for at once(?:(?!partaction applied button=decouple ).)*?TryRestoreCommittedTreeForSpawnedActiveVessel: restored tree '[^'\\r\\n]*' for vessel 'Kerbal X' pid=3620499050 .*?partaction applied button=decouple pid=3620499050 part='Decoupler\\.2' ",
   "cyclevessel result direction=next outcome=key-press detail=key-read before=2614652043 after=3620499050 switched=true ",
   # One mission: the recordings listed after it carry the saved one's tree.
-  "(?s)MISSIONMARK label=swk3-press-1-([0-9a-f]{32}) .*?MISSIONMARK label=swk3-left-[2-5]-\\1-\\1 ",
+  "(?s)MISSIONMARK label=swk3-press-1-([0-9a-f]{32}) .*?MISSIONMARK label=swk3-left-3-\\1-\\1 ",
   "exittospacecenter complete scene=SPACECENTER game-loaded=true",
 ]
 forbidden = [
