@@ -17,12 +17,31 @@ namespace Parsek.InGameTests
         private const string Category = "MiningParts";
         private const string AnimationGroup = "ModuleAnimationGroup";
         private const int SurfaceDrills = 7;
+        private const string FlapDrill = "SMX.2mStackDrill";
+        private static readonly string[] Flaps = { "Housing1", "Housing2", "Housing3" };
 
         private static string ClipName(Part prefab, string key)
         {
             foreach (ConfigNode module in prefab.partInfo.partConfig.GetNodes("MODULE"))
                 if (module.GetValue("name") == AnimationGroup) return module.GetValue(key);
             return null;
+        }
+
+        /// <summary>
+        /// The 2.5 m drill's flaps that stay shut, or null: its model holds each under one of three
+        /// pieces that share a name, and a walk that stops at the first of them opens one flap.
+        /// </summary>
+        private static string ShutFlaps(Dictionary<Transform, (Vector3, Quaternion, Vector3)> folded)
+        {
+            var shut = new List<string>();
+            foreach (string flap in Flaps)
+            {
+                var own = new Dictionary<Transform, (Vector3, Quaternion, Vector3)>();
+                foreach (var kvp in folded)
+                    if (kvp.Key.name == flap) own[kvp.Key] = kvp.Value;
+                if (MovedSince(own) == 0) shut.Add(flap);
+            }
+            return shut.Count > 0 ? string.Join(", ", shut) : null;
         }
 
         /// <summary>Whether the part moves or changes colour over one length of its loop from the time on.</summary>
@@ -66,6 +85,8 @@ namespace Parsek.InGameTests
                     Dictionary<Transform, (Vector3, Quaternion, Vector3)> folded = Poses(state);
                     Play(rec, state, t0 + 180.0);
                     if (folds && MovedSince(folded) == 0) problem = "it does not fold out";
+                    string shut = prefab.partInfo.name == FlapDrill ? ShutFlaps(folded) : null;
+                    if (shut != null) problem = "flaps that stay shut: " + shut;
                     if (!runs) return;
                     ConverterLoopGhostInfo loop = state.synthesizedMotionInfos?.converterLoops?
                         .Find(l => l.partPersistentId == PartPid && !l.followsDeploy);

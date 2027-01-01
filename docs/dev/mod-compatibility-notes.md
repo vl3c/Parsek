@@ -825,7 +825,9 @@ Known gaps. A model's own animation that no module drives (the rings in B9's HX1
 ## Stockalike Mining Extension - drills, pumps, legs and wheels (read on 2027-01-01)
 
 Version 2.0.0.2 (SuicidalInsanity, kept up by linuxgurugamer; CC BY-NC-SA 4.0; needs only Module Manager).
-39 parts and no plugin: every part runs on stock modules, so Parsek needs no code for it.
+39 parts and no plugin: every part runs on stock modules, which Parsek replays on any part. One fix came of it: the
+2.5 m drill's model has three sibling pieces of one name (`HousingBase`), each with a flap below it, and only the first
+one's flap opened. The walk along a clip's path now tries every sibling of a name (`GhostVisualBuilder.FindByPath`).
 
 | The mod's parts | Stock module | What Parsek does |
 | --- | --- | --- |

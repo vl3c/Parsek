@@ -26,7 +26,8 @@ tier = "operator"
 # operator, like every parity lane of a mod install. (9) flight_efficiency.py check owed after the
 # first green flight.
 #
-# AUTHORED 2027-01-01, NEVER FLOWN.
+# FLOWN 2027-01-01 (run 2027-01-01_2114, commit d84dbec049): PASS. The pictures showed the 2.5 m drill
+# with one of its three flaps open; fixed after it, and the batch checks the flaps since.
 description = "Stockalike Mining Extension on modded-wheels (todo STOCKALIKE-MINING-EXTENSION): every part of the pack as built, folded out, in motion and at work beside its Parsek ghosts in LKO, over source-filtered PartParitySweep steps (instrument gates gating, part verdicts report-only), then the MiningParts batch: every drill folds out, turns while it mines and stops."
 instanceProfile = "modded-wheels"
 tags = ["part-parity", "ghost-visual", "mining", "modded-wheels", "PP-188"]
