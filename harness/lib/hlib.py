@@ -156,7 +156,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # PP-65 (todo STATION-PACKS).
 # modded-usi is modded-restock plus USI Exploration Pack, Freight Transport Technologies,
 # Karbonite and Kerbal Foundries, the host of the part parity lanes PP-66 to PP-69, PP-77 (todo
-# USI-FOUNDRIES-PARTS), and since 2026-12-28 four more USI packs.
+# USI-FOUNDRIES-PARTS), and since 2026-12-28 four more USI packs; Kaboom! for PP-195
+# (todo KABOOM-GLUE-HIDES-HALF-THE-SHIP).
 # modded-sterling is modded-compat plus Sterling Systems, Modular Launch Pads, Fuel Tanks Plus,
 # Munar Industries, Rational Resources Parts and Knes, the host of the part parity lanes PP-78 to
 # PP-81, and four packs of JadeOfMaar, PP-109 to PP-111 (todo JADEOFMAAR-PACKS), and Heat Control,

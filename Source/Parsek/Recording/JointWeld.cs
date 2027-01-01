@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Parsek
 {
     /// <summary>
-    /// A weld of two docked ships by the mod Dock Rotate or Konstruction, told apart from a separation.
+    /// A weld by the mods Dock Rotate, Konstruction or Kaboom!, told apart from a separation.
     /// Dock Rotate
     /// (<c>JointWelder.doWeld</c>, read from 1.12.1.57) hangs the part behind one port straight on
     /// the part in front of the other, builds its joint again, which fires stock's joint break, and
@@ -20,6 +20,10 @@ namespace Parsek
     /// port, with everything beyond it, up to the first ship by the thickness of the two ports. That
     /// way is recorded as a slide (<see cref="JointTurn.WeldSlideIndex"/>). Its ports really do
     /// explode, with a small blast, and are recorded so.
+    ///
+    /// Kaboom! with its glue on (<c>Welding.PerformWeld</c>, read from 1.4.2.0;
+    /// <see cref="Patches.KaboomWeldPatch"/>) is a copy of that weld, and also takes one ordinary part
+    /// out from between two others: the part explodes and what hung on it moves up by its length.
     /// </summary>
     internal static class JointWeld
     {
@@ -67,17 +71,15 @@ namespace Parsek
         private static Part slidingPart;
         private static uint slidePortPid;
         private static Vector3 slideStart;
-        private static Vector3 slideAxis;
 
-        /// <summary>Konstruction starts to weld <paramref name="moved"/>, which hangs on
-        /// <paramref name="port"/>, to the ship that has <paramref name="farPort"/>.</summary>
-        internal static void BeginWeld(Part moved, Part port, Part farPort)
+        /// <summary>Konstruction or Kaboom! starts to weld <paramref name="moved"/> to the part before
+        /// <paramref name="removed"/>, the port or part it hangs on, which dies last.</summary>
+        internal static void BeginWeld(Part moved, Part removed)
         {
             hangsAgain = true;
             slidingPart = moved;
-            slidePortPid = port.persistentId;
+            slidePortPid = removed.persistentId;
             slideStart = moved.transform.position;
-            slideAxis = (farPort.transform.position - port.transform.position).normalized;
         }
 
         internal static void EndWeld()
@@ -88,32 +90,46 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Called by the recorder that has the ship, for each part that dies: with the second port of a
-        /// weld, which dies after the mod moved the half behind it, it writes how far that half moved.
+        /// Called by the recorder that has the ship, for each part that dies: with the part the moved
+        /// half hung on, which dies after the mod moved that half, it writes how far the half moved.
         /// </summary>
-        internal static void RecordSlide(Part dying, List<PartEvent> events, double ut)
+        /// <param name="saved">What the recording already holds beside <paramref name="events"/>, or null.</param>
+        internal static void RecordSlide(Part dying, List<PartEvent> saved, List<PartEvent> events, double ut)
         {
-            if (slidePortPid != 0 && dying.persistentId == slidePortPid) RecordSlideCore(events, ut);
+            if (slidePortPid != 0 && dying.persistentId == slidePortPid) RecordSlideCore(saved, events, ut);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void RecordSlideCore(List<PartEvent> events, double ut)
+        private static void RecordSlideCore(List<PartEvent> saved, List<PartEvent> events, double ut)
         {
             slidePortPid = 0;
             if (slidingPart == null) return;
             // One call, one frame: neither the ship nor the origin of the scene moved in between.
-            float metres = Vector3.Dot(slidingPart.transform.position - slideStart, slideAxis);
-            AddSlide(events, slidingPart.persistentId, slidingPart.partInfo?.name, metres, ut);
+            float metres = (slidingPart.transform.position - slideStart).magnitude;
+            uint pid = slidingPart.persistentId;
+            AddSlide(events, pid, slidingPart.partInfo?.name, MovedSoFar(pid, saved, events), metres, ut);
         }
 
-        internal static void AddSlide(List<PartEvent> events, uint partPid, string partName, float metres, double ut)
+        /// <summary>How far earlier welds of this recording moved the part: the value counts from where
+        /// the part stood at first, and glue can take several parts out before it, one after the other.</summary>
+        internal static float MovedSoFar(uint partPid, List<PartEvent> saved, List<PartEvent> events)
+        {
+            foreach (List<PartEvent> list in new[] { events, saved })
+                for (int i = (list?.Count ?? 0) - 1; i >= 0; i--)
+                    if (list[i].partPersistentId == partPid && JointTurn.IsWeldSlide(list[i].moduleIndex))
+                        return list[i].value;
+            return 0f;
+        }
+
+        internal static void AddSlide(List<PartEvent> events, uint partPid, string partName, float before,
+            float metres, double ut)
         {
             bool slid = metres >= MinSlideMetres;
             ParsekLog.Info(Tag, $"Welded: part '{partName}' pid={partPid} moved up by "
                 + metres.ToString("F3", CultureInfo.InvariantCulture) + " m" + (slid ? "" : ", not recorded"));
             if (!slid) return;
-            events.Add(Slide(PartEventType.RoboticMotionStarted, partPid, partName, 0f, ut));
-            events.Add(Slide(PartEventType.RoboticMotionStopped, partPid, partName, metres, ut));
+            events.Add(Slide(PartEventType.RoboticMotionStarted, partPid, partName, before, ut));
+            events.Add(Slide(PartEventType.RoboticMotionStopped, partPid, partName, before + metres, ut));
         }
 
         private static PartEvent Slide(PartEventType type, uint partPid, string partName, float metres, double ut)

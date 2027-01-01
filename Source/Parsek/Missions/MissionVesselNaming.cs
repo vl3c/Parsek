@@ -201,7 +201,8 @@ namespace Parsek
                 return pids;
             }
 
-            /// <summary>An order-free signature of every mission's tree and name. Pure.</summary>
+            /// <summary>An order-free signature of every mission's tree and name, and of whether it has a
+            /// loop or selection of its own, which decides the row a later part is named by. Pure.</summary>
             internal static int MissionSignature(IEnumerable<Mission> missions)
             {
                 unchecked
@@ -214,6 +215,7 @@ namespace Parsek
                             int h = 17;
                             h = h * 31 + (m.TreeId != null ? StringComparer.Ordinal.GetHashCode(m.TreeId) : 0);
                             h = h * 31 + (m.Name != null ? StringComparer.Ordinal.GetHashCode(m.Name) : 0);
+                            h = h * 31 + (MissionFlight.HasOwnSettings(m) ? 1 : 0);
                             sum += h;
                             count++;
                         }
@@ -403,7 +405,7 @@ namespace Parsek
             for (int i = 0; i < list.Count; i++)
             {
                 LaunchIndex.Entry e = list[i];
-                if (string.Equals(e.TreeId, tree.Id, StringComparison.Ordinal)) continue;
+                if (JoinedTreeId.HasPart(tree.Id, e.TreeId)) continue;
                 if (!(e.Rec.StartUT < rec.StartUT - EarlierEpsilonSeconds)) continue;
                 if (!VesselLaunchIdentity.RecordingsShareLaunch(rec, e.Rec)) continue;
                 if (!found
