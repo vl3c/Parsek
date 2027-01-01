@@ -69,7 +69,7 @@ namespace Parsek
 
             ApplyCapturedLogisticsMetadataToRecording(
                 treeRec,
-                rec.CaptureAtStop,
+                rec.CaptureAtStop ?? rec.LogisticsAtForcedStop,
                 "FlushRecorderToTreeRecording");
 
             ApplyFinalSegmentPhaseFromCapture(
@@ -1217,6 +1217,7 @@ namespace Parsek
             // running orphan placement. The instance field defaults to 0 per new
             // ParsekFlight; the static must be reset explicitly.
             freshRolloutVesselPid = 0;
+            freshRolloutFlightSaved = false;
             SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid = 0;
 
             FlightDriver.StartupBehaviours startup = FlightDriver.StartupBehaviour;
@@ -1239,7 +1240,7 @@ namespace Parsek
             ParsekLog.Info("Flight",
                 $"FreshRollout: captured scene-entry vessel pid={freshRolloutVesselPid} " +
                 $"('{v.vesselName}', StartupBehaviour={startup}) — committed-tree restore " +
-                "will skip only this pid for the lifetime of this scene");
+                "will skip only this pid until the player switches back to it after its flight is saved");
         }
 
         /// <summary>

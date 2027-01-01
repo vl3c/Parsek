@@ -36,7 +36,7 @@ namespace Parsek.Logistics
     /// <para><b>Scope of THIS file (observability only — the full fix is DEFERRED).</b>
     /// This is a pure, testable predicate that answers "does this route physical
     /// mutation currently have a quicksave-backed revert path?" so a writer call site
-    /// can emit a Warn when it does not (the leak is observable in KSP.log). It is
+    /// can emit an Info line when it does not (the leak is observable in KSP.log). It is
     /// deliberately NOT wired into the production writers: gating the real writers
     /// needs runtime context (the live rewind/RP-session state, the active-segment
     /// discardability) and IS the deferred full Rec-3 fix (either reverse-on-discard

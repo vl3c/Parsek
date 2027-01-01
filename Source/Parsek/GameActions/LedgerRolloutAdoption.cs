@@ -652,8 +652,12 @@ namespace Parsek
                 if (string.IsNullOrEmpty(a.DedupKey)) continue;
                 if (!a.DedupKey.StartsWith(LedgerOrchestrator.RolloutDedupPrefix, StringComparison.Ordinal)) continue;
                 if (a.UT > startUT + 0.5) continue;
-                if (startUT - a.UT > LedgerOrchestrator.RolloutAdoptionWindowSeconds) continue;
                 RolloutAdoptionContext actionContext = ParseRolloutAdoptionContext(a.DedupKey);
+                // The time limit stands in for the launch identity where that is unknown. An equal
+                // launch guid proves the launch, however long the ship waited on the pad.
+                if (startUT - a.UT > LedgerOrchestrator.RolloutAdoptionWindowSeconds
+                    && !LaunchGuidsKnownAndEqual(actionContext.VesselGuid, recordingContext.VesselGuid))
+                    continue;
                 if (!RolloutAdoptionContextsMatch(actionContext, recordingContext))
                     continue;
                 if (guidOnly && !LaunchGuidsKnownAndEqual(actionContext.VesselGuid, recordingContext.VesselGuid))
