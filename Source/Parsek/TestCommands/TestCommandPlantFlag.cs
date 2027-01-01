@@ -116,6 +116,15 @@ namespace Parsek.TestCommands
             => canPlantFlag && inPlantableFsmState;
 
         /// <summary>
+        /// True while a movement key must be held for the kerbal to stand up. Stock
+        /// (<c>KerbalEVA.CanRecover</c>, KSP 1.12.5, decompiled) lets the kerbal of the ACTIVE vessel
+        /// up from a ragdoll only while <c>tgtRpos</c> is not zero, which the movement keys write; any
+        /// other kerbal gets up alone. Without a key a fallen kerbal lies until the gate times out.
+        /// </summary>
+        internal static bool NeedsGetUpKey(bool isRagdoll, bool isActiveVessel)
+            => isRagdoll && isActiveVessel;
+
+        /// <summary>
         /// Build a compact, self-explaining unmet-precondition token for the gate-wait /
         /// timeout diagnostic (liveness rule: a timeout must name WHICH stock precondition is
         /// closed, not just <c>gateOpen=false</c>). The booleans mirror the decompiled

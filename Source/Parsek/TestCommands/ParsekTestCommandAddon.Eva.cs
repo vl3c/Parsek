@@ -594,6 +594,7 @@ namespace Parsek.TestCommands
                 bool gateOpen = ReadPlantGate(plantFlagController, out string gateDiag);
                 bool stableLockClosed = ReadFlagLockStable();
                 PlantGateDecision g = TestCommandPlantFlag.DecidePlantGateWait(elapsed, gateOpen, stableLockClosed, budget);
+                DriveFlagGetUp(g == PlantGateDecision.KeepWaiting);
                 switch (g)
                 {
                     case PlantGateDecision.KeepWaiting:
@@ -722,6 +723,21 @@ namespace Parsek.TestCommands
         // st_idle_b_gr only) will actually fire; otherwise PlantFlag() would decrement
         // flagItems without planting. `diag` names the closed precondition(s) for the
         // gate-wait / timeout log (liveness: a timeout must self-explain). Null-safe.
+        // Holds a movement key for a fallen kerbal while the plant gate waits; the reason is on
+        // TestCommandPlantFlag.NeedsGetUpKey. Released as soon as he gets up or the wait ends.
+        private void DriveFlagGetUp(bool waiting)
+        {
+            KerbalEVA k = plantFlagController;
+            bool want = waiting && k != null && k.part != null && k.vessel != null
+                && TestCommandPlantFlag.NeedsGetUpKey(k.isRagdoll, FlightGlobals.ActiveVessel == k.vessel);
+            if (want == EvaMoveInputPatch.IsArmed) return;
+            if (want)
+                EvaMoveInputPatch.Arm(k.part.flightID, jetpack: false, worldDir: k.vessel.upAxis);
+            else
+                EvaMoveInputPatch.Disarm();
+            ParsekLog.Info(Tag, $"plantflag get-up key held={Bool(want)} frames={Int(EvaMoveInputPatch.FramesApplied)}");
+        }
+
         private static bool ReadPlantGate(KerbalEVA evaCtl, out string diag)
         {
             diag = "no-eva";

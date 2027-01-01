@@ -15,3 +15,6 @@ No new lane here.
 - `DSI-1-duna-station-ike-orbit-record` was given up by its pilot twice (`2027-01-01_0727`, `_0745`): its orbits of Ike ended at 19.1 and
   18.0 km where it wanted 20 km or more. It takes 16 km now, 3 km above the highest ground.
 - `WF-1-world-first-reearned-after-rewind` found a fault, mended in PR 4248 (todo AWARD-RIGHT-AFTER-AN-EVA-FILED-UNDER-NO-FLIGHT).
+- `MRW-29-whole-mun-mission-to-its-end` stopped twice at its flag (`2027-01-01_0829`, `_0851`): the lander stood on a slope and the kerbal
+  fell over. Stock lets the kerbal you control up only while a movement key is pressed, and the step pressed none. `PlantFlag` holds one
+  now while he lies there.
