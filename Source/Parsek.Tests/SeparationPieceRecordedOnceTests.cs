@@ -585,6 +585,10 @@ namespace Parsek.Tests
                 bg.InjectPendingSplitCheckForTesting(StationPid, 150.0, "station", undockedPortPid: kerbalPartPid);
                 bg.LeaveOutOfPendingSplitCheck(StationPid, kerbalPid, kerbalPartPid);
                 Assert.Equal(0, bg.PendingSplitCheckCount);
+                // The first-change watch waits for it, or the ship goes live before he is written.
+                Assert.True(bg.HasPendingDepartures);
+                bg.ProcessPendingSplitChecks();
+                Assert.False(bg.HasPendingDepartures);
 
                 bg.InjectPendingSplitCheckForTesting(StationPid, 150.0, "station", undockedPortPid: portPid);
                 bg.NoteKerbalWhoLeft(StationPid, kerbalPid, kerbalPartPid, ownBranch: false);

@@ -76,6 +76,10 @@ namespace Parsek
 
         internal bool HasPendingSplitCheck(uint parentPid) => pendingBackgroundSplitChecks.ContainsKey(parentPid);
 
+        /// <summary>Something left a background ship and the next Update writes it: until then the ship
+        /// must stay a background leg.</summary>
+        internal bool HasPendingDepartures => pendingBackgroundSplitChecks.Count > 0 || kerbalsWhoLeft.Count > 0;
+
         /// <summary>
         /// Runs the waiting checks before Update does: the flown side writes a branch off this ship in
         /// the frame of the break, and a check that ran after it would split the ended leg again.
