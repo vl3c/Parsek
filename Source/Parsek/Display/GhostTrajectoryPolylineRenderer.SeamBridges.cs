@@ -123,11 +123,16 @@ namespace Parsek.Display
         }
 
         /// <summary>The key of one bridge conic's samples: read per bridge per frame, so a struct
-        /// and no text. Rounded, so a segment recomputed each frame keeps its entry.</summary>
+        /// and no text. Holds everything <see cref="FillBridgeConicSamples"/> reads, so two launches of a
+        /// loop never share samples: turned on an orbit in the plane of the equator, they differ in the
+        /// argument of periapsis alone (<see cref="TrajectoryMath.AxisTurn.Turn"/>). Rounded, so a segment
+        /// recomputed each frame keeps its entry: only the node of a turned copy comes from the live
+        /// clock, and it moves in its last bits.</summary>
         internal readonly struct BridgeConicKey : System.IEquatable<BridgeConicKey>
         {
-            private readonly string recordingId;
+            private readonly string recordingId, bodyName;
             private readonly double startUT, endUT, semiMajorAxis, eccentricity, node;
+            private readonly double inclination, periapsis, meanAnomaly, epoch;
             private readonly bool tail;
             private readonly int halvings;
 
@@ -141,18 +146,27 @@ namespace Parsek.Display
                 semiMajorAxis = System.Math.Round(seg.semiMajorAxis);
                 eccentricity = System.Math.Round(seg.eccentricity, 6);
                 node = System.Math.Round(seg.longitudeOfAscendingNode, 2);
+                bodyName = seg.bodyName;
+                inclination = System.Math.Round(seg.inclination, 2);
+                periapsis = System.Math.Round(seg.argumentOfPeriapsis, 2);
+                meanAnomaly = System.Math.Round(seg.meanAnomalyAtEpoch, 6);
+                epoch = System.Math.Round(seg.epoch, 1);
             }
 
             public bool Equals(BridgeConicKey o) =>
                 tail == o.tail && halvings == o.halvings && startUT.Equals(o.startUT) && endUT.Equals(o.endUT)
                 && semiMajorAxis.Equals(o.semiMajorAxis) && eccentricity.Equals(o.eccentricity)
-                && node.Equals(o.node) && string.Equals(recordingId, o.recordingId, System.StringComparison.Ordinal);
+                && node.Equals(o.node) && inclination.Equals(o.inclination) && periapsis.Equals(o.periapsis)
+                && meanAnomaly.Equals(o.meanAnomaly) && epoch.Equals(o.epoch)
+                && string.Equals(recordingId, o.recordingId, System.StringComparison.Ordinal)
+                && string.Equals(bodyName, o.bodyName, System.StringComparison.Ordinal);
 
             public override bool Equals(object obj) => obj is BridgeConicKey o && Equals(o);
 
             public override int GetHashCode() =>
                 ((recordingId != null ? recordingId.GetHashCode() : 0) * 397) ^ (startUT.GetHashCode() * 31)
-                ^ endUT.GetHashCode() ^ semiMajorAxis.GetHashCode() ^ (tail ? 1 : 0) ^ (halvings << 1);
+                ^ endUT.GetHashCode() ^ semiMajorAxis.GetHashCode() ^ (periapsis.GetHashCode() * 17)
+                ^ (tail ? 1 : 0) ^ (halvings << 1);
         }
 
         /// <summary>
@@ -170,7 +184,7 @@ namespace Parsek.Display
             // Key includes the conic's ELEMENTS (review MINOR-3): a re-aim synodic-window rollover can
             // swap a segment's Kepler elements while keeping its UT span, and a UT-only key would then
             // serve stale wrong-aimed samples (the forward-arc cache keys on the re-aim window for the
-            // same reason; sma+ecc discriminate the swapped geometry without plumbing the window index).
+            // same reason; the elements tell the windows apart without plumbing the window index).
             // The node longitude keys an R4b-turned copy of a looped ground-ending predicted tail
             // (GhostPlaybackLogic.TurnMapTailSegment), so a turned and an unturned sample set of one
             // conic never share an entry.

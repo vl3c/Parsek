@@ -365,8 +365,10 @@ namespace Parsek.Display
             new Dictionary<BridgeConicKey, BridgeConicSamples>();
 
         /// <summary>Cap for <see cref="bridgeConicSampleCache"/>; on overflow the whole cache is
-        /// dropped (entries are cheap to resample).</summary>
-        private const int BridgeConicSampleCacheCap = 32;
+        /// dropped (entries are cheap to resample). An entry is 61 points, 1.5 KB. A bridge into the
+        /// orbit stock draws takes two after a coast of days (its own samples and the ones close to the
+        /// seam), and each launch of a loop has its own.</summary>
+        private const int BridgeConicSampleCacheCap = 64;
 
         private static readonly Dictionary<string, LastGoodOnLine> lastGoodOnLine =
             new Dictionary<string, LastGoodOnLine>(StringComparer.Ordinal);
