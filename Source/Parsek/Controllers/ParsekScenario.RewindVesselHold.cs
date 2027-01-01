@@ -763,8 +763,8 @@ namespace Parsek
                     EffectiveState.ComputeELS(),
                     CollectSurvivingVesselIdentities(protoVessels),
                     pid => ParsekFlight.Instance?.ReleaseRescuePodHold(pid, currentUT),
-                    (hold, leftOut) => VesselSpawner.RespawnVessel(
-                        BuildReleasedCopy(hold, currentUT), leftOut, preserveIdentity: true),
+                    (hold, leftOut) => NoteHeldShipReturned(hold, VesselSpawner.RespawnVessel(
+                        BuildReleasedCopy(hold, currentUT), leftOut, preserveIdentity: true)),
                     VesselSpawner.HoldsRescuePodForMissingParts,
                     hold => DamagedShipOf(hold) != null,
                     NoteDamagedShipStands,
@@ -776,6 +776,15 @@ namespace Parsek
                 ParsekLog.Warn(RewindVesselHold.Tag,
                     $"Rescue pod release threw {ex.GetType().Name}: {ex.Message}");
             }
+        }
+
+        // The ship was away up to the pickup or the last hit: a supply run due before that and flown
+        // after the release (a jump passes both in one step) is held for it.
+        internal static uint NoteHeldShipReturned(RewindVesselHold.Hold hold, uint spawnedPid)
+        {
+            if (spawnedPid != 0u)
+                Parsek.Logistics.RouteEndpointChainHold.NoteReturnedAt(spawnedPid, hold.Entry.FirstClaimUT);
+            return spawnedPid;
         }
 
         /// <summary>
