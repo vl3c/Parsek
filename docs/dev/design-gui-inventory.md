@@ -8,6 +8,15 @@ can"; 3.14, todo G3-MAGNET-BOOTS-ON-HULLS): one screen message producer joins (3
 dialog, overlay or control. The stock `Take Down` and `Pick Up` buttons of such a flag do nothing but post `Flag not taken
 down: it is part of <ship>, and KSP would delete the whole ship with it` (`FlagPickUp.RefuseAsPartOfShip`), one per press.
 
+SURFACE CHANGE 2027-01-01, spacing in a route's details (owner, 3.6): a gap of two spaces between each cargo tick box
+and its text, and the line above `Every:` as far from it as `Every:` is from `Priority:`. No new control.
+
+SURFACE CHANGE 2027-01-01, `Warp to next...` in a route's details (owner request, 3.6, todo ROUTE-WARP-TO-NEXT-RUN).
+One new button in the details' Interact column, on line 2 under `Rename` / `Delete` (owner), in Basic and Advanced; `Log`, `Trim...`,
+`Add docked modules` and `Link round-trip...` each move down a line. While its warp runs it reads `Stop warp`.
+Greyed with its reason in the hover when there is no next run to warp
+to or the player's own ship is in the way. One screen message when the warp starts, one when it stops early; no window or dialog.
+
 SURFACE CHANGE 2027-01-01, the main window while a Supply Route candidate is offered (owner, 3.1). The
 `Logistics` launcher is not drawn while the candidate banner is: both opened the same window. `Open Logistics`
 takes its hover and its red tint; `Open Logistics` and `Dismiss` each bring the launcher back. The cyan tint of
@@ -1837,7 +1846,7 @@ with the block's label style from the widest Every readout (`1x (every window)` 
 `99x (every 99th window)`, `99x (~99y 425d)`; `LogisticsRoutePresentation.StepperValueCellWidth`),
 so both `-` buttons share a column and both `+` buttons another whatever the values; both rows
 take one height, a slot-button line's (`StepperRowHeight`), whether or not the block's slot
-column reaches them; a `-` at its
+column reaches them, and the line above them keeps the same distance (`GapAboveSteppers`); a `-` at its
 floor (1x / 0) is greyed with its reason on hover. Then `Flights used:` (the vessels, named as
 the Missions tab names them: one number per vessel, `Name`, `Name [2]`, two legs of one vessel
 listed once) and the manual-looping clause after
@@ -1846,18 +1855,34 @@ listed once) and the manual-looping clause after
 The block has its own Interact column under the row's: every detail line ends in one slot cell
 of the column's width (`DrawDetailSlotCell`), and the first lines carry full-width singles
 (two grid cells and the gap), owner layout 2026-12-12: `Rename` and `Delete` side by side at
-the grid's pair width (line 1; Delete's confirm dialog `Confirm: Delete Route`), `Log` (line 2,
+the grid's pair width (line 1; Delete's confirm dialog `Confirm: Delete Route`), `Warp to next...` (line 2,
+both modes, owner request and place 2027-01-01), `Log` (line 3,
 the route's Route History window, 3.7; it moved here from the row's grid, where Watch took its
-cell), `Trim...` (line 3, both modes, owner ruling 2026-12-12: directly under Log; opens the
+cell), `Trim...` (line 4, both modes, owner ruling 2026-12-12: directly under Log; opens the
 Route Trim window's trim form, 3.7c; hover `Choose which part of the recorded flight this route
 repeats.`, greyed with its reason unless the route is Paused with no run under way, not dormant
-and its mission still there), `Add docked modules` (line 4, both modes; `Update parts` until
-2026-12-12), and in Advanced `Link round-trip...` / `Unlink` (line 5); every later line keeps a
-same-width space. A block
+and its mission still there), `Add docked modules` (line 5, both modes; `Update parts` until
+2026-12-12), and in Advanced
+`Link round-trip...` / `Unlink` (line 6); every later line keeps a same-width space. A block
 short of lines for its buttons gets one information line (`Delivered so far: ...` or `Not run
-yet.`); only a Basic block with neither a next-run line nor a source mission to name is still
-short after it and draws one bare button line. While a route is renamed, its
+yet.`); a block still short after it draws bare button lines. While a route is renamed, its
 name field leads the block without taking a slot and Rename greys with its reason.
+
+`Warp to next...` (`DrawRouteWarpToNextButton`, state `LogisticsRoutePresentation.DecideRouteWarp`)
+warps the game to 5 s before the route's next run starts and is back at 1x there
+(`RouteRunWarp`; rules in `parsek-logistics-supply-routes-design.md` section 8). Hover `Warps to 5
+seconds before this route's next run starts, then back to 1x. Press again to stop.`, plus ` The last
+run was held back, see Status.` on a route whose last run was. While it warps: `Stop warp`, hover `Stops
+the warp to this route's next run`. Greyed, in this order: a Mission Rewatch; `The route cannot run
+now, see Status` (broken); `The route is paused: Activate it or Send one run first`; `The route
+pauses after this run, so no next run is planned`; `The start of the next run is not known yet`; stock's own
+refusal (`No time warp while your ship is in the atmosphere`, accelerates, moves over the ground, is about to
+crash, a kerbal on a ladder); `An alarm is about to ring`, `Your ship's next maneuver is too close`, `Your
+ship is too close to air or ground to warp`, `Your ship's path is not known far enough ahead to warp`;
+`The next run starts in a few seconds`. Screen messages: `Warping to the next run of <route>, in
+<span>`; `Warp stopped: your ship's maneuver is in <span>`, `... your ship meets air or ground in <span>`,
+`... your ship's path is not known further ahead`, `... the route has no next run any more`, `... KSP allows no time
+warp right now` (or stock's own message); at an alarm the message every Parsek jump has.
 
 `Add docked modules` (owner ruling 2026-10-07, renamed from `Update parts` 2026-12-12) re-captures every endpoint's current parts
 (`RouteEndpointPartAdoption.AdoptCurrentParts`): from then on, what is docked to the origin
