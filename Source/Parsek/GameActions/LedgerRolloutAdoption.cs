@@ -909,19 +909,46 @@ namespace Parsek
             for (int i = 0; i < rows.Count; i++)
             {
                 GameAction a = rows[i];
-                if (a == null || a.Type != GameActionType.FundsSpending
-                    || a.FundsSpendingSource != FundsSpendingSource.VesselBuild
-                    || !string.IsNullOrEmpty(a.RecordingId) || string.IsNullOrEmpty(a.DedupKey))
-                    continue;
-                RolloutAdoptionContext ctx = ParseRolloutAdoptionContext(a.DedupKey);
-                if (!string.Equals(VesselLaunchIdentity.NormalizeGuid(ctx.VesselGuid), wanted, StringComparison.Ordinal))
-                    continue;
-                if (ctx.VesselPersistentId != 0u && pid != 0u && ctx.VesselPersistentId != pid)
+                if (!IsUnadoptedRolloutOfLaunch(a, pid, wanted))
                     continue;
                 if (double.IsNaN(found) || a.UT < found)
                     found = a.UT;
             }
             return found;
+        }
+
+        private static bool IsUnadoptedRolloutOfLaunch(GameAction a, uint pid, string normalizedGuid)
+        {
+            if (!GameStateStore.IsUntaggedRolloutRow(a) || string.IsNullOrEmpty(a.DedupKey))
+                return false;
+            RolloutAdoptionContext ctx = ParseRolloutAdoptionContext(a.DedupKey);
+            return string.Equals(VesselLaunchIdentity.NormalizeGuid(ctx.VesselGuid), normalizedGuid, StringComparison.Ordinal)
+                && (ctx.VesselPersistentId == 0u || pid == 0u || ctx.VesselPersistentId == pid);
+        }
+
+        /// <summary>
+        /// A ship that never left its pad and that a rewind to before its launch takes out of the
+        /// world was never launched on the new timeline, so its price leaves the ledger: no saved
+        /// flight brings the ship back, and the clock would charge for it again. Returns the funds
+        /// given back.
+        /// </summary>
+        internal static double DropRolloutOfUnflownShip(uint pid, string guid, string name, string context)
+        {
+            string wanted = VesselLaunchIdentity.NormalizeGuid(guid);
+            if (wanted == null)
+                return 0.0;
+            System.Collections.Generic.List<GameAction> dropped = Ledger.RemoveWhere(
+                a => IsUnadoptedRolloutOfLaunch(a, pid, wanted), "unflown ship lost by " + context);
+            if (dropped.Count == 0)
+                return 0.0;
+            GameStateStore.RemoveRolloutEventsOfPrunedRows(dropped, "unflown-ship-lost");
+            double cost = 0.0;
+            foreach (GameAction row in dropped)
+                cost += row.FundsSpent;
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                "Launch price given back ({0}): '{1}' pid={2} guid={3} cost={4:F1} never left the pad and is "
+                + "launched after the moment the game went back to", context, name, pid, wanted, cost));
+            return cost;
         }
 
         internal static RolloutAdoptionContext ParseRolloutAdoptionContext(string dedupKey)

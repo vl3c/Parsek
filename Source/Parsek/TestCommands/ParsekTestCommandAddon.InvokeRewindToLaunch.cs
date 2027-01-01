@@ -157,9 +157,9 @@ namespace Parsek.TestCommands
                 return;
             }
 
-            // The REAL product gate, with the live recorder state sampled from the same
-            // source DispatchState.Recording uses (dispatch already rejects a live recorder,
-            // so this is belt-and-suspenders rather than a second policy).
+            // The REAL product gate, with the live recorder state sampled from the same source
+            // DispatchState.Recording uses. Dispatch rejects a live recorder unless the lane passed
+            // liveFlight=save; the product then saves that flight first.
             bool isRecording = ParsekFlight.HasLiveRecorderForTagging();
             if (!RewindLauncher.CanRewind(rootRec, out string reason, isRecording))
             {
@@ -177,8 +177,9 @@ namespace Parsek.TestCommands
                 $"startUT={(rootRec != null ? rootRec.StartUT : 0.0).ToString("F1", CultureInfo.InvariantCulture)} " +
                 "- plain Rewind-to-Launch (NOT a Re-Fly)");
 
-            // Synchronous pre-load half + the LoadScene request happen inside this call.
-            bool launched = RewindLauncher.InitiateRewind(rootRec);
+            // What the question's Rewind button runs. The synchronous pre-load half + the LoadScene
+            // request happen inside this call.
+            bool launched = RewindLauncher.LeaveFlightAndRewind(rootRec);
 
             if (!launched || !RewindContext.IsRewinding)
             {
@@ -188,7 +189,7 @@ namespace Parsek.TestCommands
                 // reason line immediately above this one.
                 ParsekLog.Error(Tag,
                     $"invokerewindtolaunch failed reason=rewind-failed tree={target.TreeId} rec={recId} " +
-                    "- InitiateRewind returned without arming the rewind (see the preceding [Rewind] error)");
+                    "- the rewind was not armed (see the preceding [Rewind] or [LeaveFlight] line)");
                 SetExecResult("ERROR", null, "rewind-failed");
                 return;
             }
