@@ -2775,7 +2775,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~RECORDINGS-TAB-FIRST-PASSES-DRAW-EVERY-ROW: the first two passes of a long list drew all of its rows~~ [FOUND 2026-12-26, left open by RECORDINGS-TAB-SLOW-FIRST-FRAME; GUI, frame rate, low; FIXED 2026-12-31; the rows flown in LLS-1 and MWS-1, the compiling ahead not yet]
+## ~~RECORDINGS-TAB-FIRST-PASSES-DRAW-EVERY-ROW: the first two passes of a long list drew all of its rows~~ [FOUND 2026-12-26, left open by RECORDINGS-TAB-SLOW-FIRST-FRAME; GUI, frame rate, low; FIXED 2026-12-31, flown green in LLS-1 and MWS-1: the longest pass on opening is about a third shorter, not gone]
 
 - A row was left out only once its height was measured twice, so an opened list, a changed window width and a switch of the UI mode each drew every row on two passes: 126 ms at worst for the Recordings tab with 551 recordings, 86 ms for the Missions tab (LLS-1 and MWS-1 of 2026-12-27).
 - Fixed in `VisibleRowWindow`: the rows in view are always drawn; of the rows below the view with an unknown height at most 16 are drawn on a pass (`ReadPerPass`), until all are known. Meanwhile each takes an estimate (its own last height, else the lowest seen of its kind), which only the length of the scroll bar shows. With 551 rows it takes about 70 frames.
@@ -2784,9 +2784,12 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - The rows at the edge of what is measured are drawn together with their neighbours, so every gap between two rows is measured too.
 - Flown (LLS-1 `2026-12-31_1704`, MWS-1 `2026-12-31_1708`): 69 rows on the first pass instead of 173, but the longest pass was 114 ms for the Recordings tab and 82 to 96 for the Missions tab, no better than before. The rows were not the cost. The log's times put about 50 ms of the Missions tab's first pass on the first mission alone and about 30 on the other 49.
 - What it is: the runtime compiles each method when it is first called. In a cloud test the section headers of the first mission took 63 to 66 ms and those of every other one, or of the first again, about 0.1. So the code of both tabs is now compiled once at the main menu, where nobody waits for it (`ListWindowWarmUp`: about 1,500 methods, 0.2 s in the cloud test; the first mission then takes 19 ms, all 90 together 39 instead of 97). What is left is the runtime's own lists and dictionaries of Parsek's types, which cannot be asked for in the same way.
-- The same flights showed 465 `Rewind #` lines on opening, before 39: `FirstDrawLines` allowed twenty lines a pass, and the list now takes some 70 passes. It allows twenty until the list has come to rest.
+- Flown with it (LLS-1 `2027-01-01_0221`, nothing beside it): 1,577 methods in 127 ms at the main menu, none refused. Longest pass when the Missions tab opens 59 ms (82 on 2026-12-31 with the row change alone), the Recordings tab with every folder opened 75 (114), with closed folders 10 (16); the whole frame in which the Missions tab opens 78 ms (105). MWS-1 (`2027-01-01_0225`) passed beside a CI job, so its times say nothing.
+- `passKbAvg` of those first lines went up (394 to 2,690 KB), the memory used did not: the exact count of the cloud test is 7.8 MB for the headers of 90 missions both with and without the compiling ahead. The figure comes from `GC.GetTotalMemory`, whose steps depend on the state of the heap: two flights of one build had shown 394 and 1,832 for the same two passes. Read it over many passes only.
+- Left: 59 and 75 ms once per game start. No single large part is known in it; not pursued.
+- The same flights showed 465 `Rewind #` lines on opening, before 39: `FirstDrawLines` allowed twenty lines a pass, and the list now takes some 70 passes. It allows twenty until the list has come to rest: 53 in LLS-1 now.
 - Before the first Repaint has measured the list area, the window's own height stands for it (`VisibleRowList.BeginRows`).
-- Tests: `VisibleRowWindowTests`, `ListWindowWarmUpTests`, `ComputeStatsExtractedTests.FirstDrawLines_*`. To measure in the game: LLS-1 and MWS-1, `passMsMax` of the `Recordings tab:` and `Missions tab:` lines, and `List windows compiled ahead:`.
+- Tests: `VisibleRowWindowTests`, `ListWindowWarmUpTests`, `ComputeStatsExtractedTests.FirstDrawLines_*`. Measured in the game by LLS-1 and MWS-1: `passMsMax` of the `Recordings tab:` and `Missions tab:` lines, and `List windows compiled ahead:`.
 
 ---
 
