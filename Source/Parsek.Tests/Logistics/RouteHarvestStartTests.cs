@@ -541,8 +541,8 @@ namespace Parsek.Tests.Logistics
         }
 
         // catches: the carrier line taking every merge parent (the station's own
-        // mining would count), a separated stage, or guessing at a merge it cannot
-        // resolve instead of stopping there (fails closed).
+        // mining would count), a separated stage, or guessing at a merge where neither parent's
+        // parts are recorded instead of stopping there (fails closed).
         [Fact]
         public void CarrierLine_MergeParentByScope_StopsAtAnAmbiguousMerge()
         {
@@ -556,7 +556,7 @@ namespace Parsek.Tests.Logistics
             HashSet<string> partial = RouteHarvestAnalysis.CollectCarrierLineIds(
                 cut, cut.Recordings["m0"], new HashSet<uint> { 1, 2 }, out string stopCut);
             Assert.Equal(new[] { "m0" }, partial);
-            Assert.StartsWith("ambiguous-merge-parents bp=merge-bp", stopCut);
+            Assert.Equal("ambiguous-merge-parents bp=merge-bp overlapping=0 byParts=0 unknownParts=2", stopCut);
         }
 
         // catches: a D5 bridge crediting a chain seam of a vessel off the carrier

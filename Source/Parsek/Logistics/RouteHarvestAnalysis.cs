@@ -672,10 +672,8 @@ namespace Parsek.Logistics
         /// root-most reachable leg. Returns the lineage OLDEST-FIRST (last
         /// element = <paramref name="source"/>), or null with a fallback
         /// reason when the walk cannot resolve unambiguously. Multi-parent
-        /// merge points are disambiguated by run-manifest pid overlap with
-        /// <paramref name="windowScope"/>: exactly one overlapping parent
-        /// proceeds; zero or several fall back (never picks-larger-overlap -
-        /// pids are craft-baked, not launch-unique).
+        /// merge points are told apart by <see cref="ResolveTransportParent"/>
+        /// with <paramref name="windowScope"/>; an unresolved one falls back.
         /// </summary>
         internal static List<LineageLeg> CollectTransportLineage(
             RecordingTree tree,
@@ -809,8 +807,8 @@ namespace Parsek.Logistics
         /// <see cref="CollectTransportLineage"/> walks the transport the untrimmed harvest
         /// check credits (parent branch point, chain parent, chain predecessor; a branch
         /// point found by its child list when the recording names none; a merge with
-        /// several parents takes the one whose run-manifest pids overlap
-        /// <paramref name="windowScope"/>). Only harvest windows on this line are the
+        /// several parents takes the ship of <paramref name="windowScope"/>,
+        /// <see cref="ResolveTransportParent"/>). Only harvest windows on this line are the
         /// transport's own mining: a separated stage, a depot's own leg after an undock
         /// and an in-tree station that docked are other vessels. Where a parent cannot
         /// be resolved (an ambiguous merge, a parent outside the tree, a cycle) the walk
@@ -902,7 +900,7 @@ namespace Parsek.Logistics
         }
 
         // The first branch point that lists recordingId as a child; null when none.
-        private static BranchPoint FindBranchPointByChild(RecordingTree tree, string recordingId)
+        internal static BranchPoint FindBranchPointByChild(RecordingTree tree, string recordingId)
         {
             if (tree?.BranchPoints == null || string.IsNullOrEmpty(recordingId))
                 return null;
@@ -937,11 +935,18 @@ namespace Parsek.Logistics
             return found;
         }
 
-        // Picks the transport-side parent at a branch point. Single parent
-        // resolves directly; multi-parent merge points resolve by run-manifest
-        // pid overlap with the window scope - exactly one overlapping parent
-        // wins, anything else falls back to legacy.
-        private static Recording ResolveTransportParent(
+        /// <summary>
+        /// The parent of <paramref name="bp"/> that is the ship of <paramref name="windowScope"/>
+        /// (the transport's part ids). A single parent is the ship. At a merge of several a kerbal
+        /// on EVA is never the ship; the ship is the one left, else the one parent whose run
+        /// manifest shares a part with the scope, else, when no manifest does (the optimizer voids
+        /// it at every cut and a background leg may carry none), the one parent whose recorded
+        /// parts do (<see cref="PartsOfMergeParent"/>). Several matches (two ships of one craft
+        /// file, a part that changed ships) or a parent whose parts are not known leave it
+        /// unresolved: null, with <paramref name="fallbackReason"/>. Never the larger overlap:
+        /// part ids are baked into the craft file, not launch-unique.
+        /// </summary>
+        internal static Recording ResolveTransportParent(
             RecordingTree tree,
             BranchPoint bp,
             HashSet<uint> windowScope,
@@ -969,25 +974,70 @@ namespace Parsek.Logistics
             if (parents.Count == 1)
                 return parents[0];
 
+            List<Recording> ships = parents.FindAll(p => string.IsNullOrEmpty(p.EvaCrewName));
+            if (ships.Count == 1)
+                return ships[0];
+
+            Recording match = SingleOverlap(ships, windowScope,
+                p => p.RouteRunManifest?.TransportPartPersistentIds, out int overlapping, out _);
+            if (overlapping == 1)
+                return match;
+
+            int byParts = 0;
+            int unknownParts = 0;
+            if (overlapping == 0)
+            {
+                match = SingleOverlap(ships, windowScope, PartsOfMergeParent, out byParts, out unknownParts);
+                if (byParts == 1 && unknownParts == 0)
+                {
+                    ParsekLog.VerboseRateLimited("Route", "merge-parent-by-parts|" + bp.Id,
+                        $"RouteAnalysis merge parent told by its recorded parts bp={bp.Id ?? "<none>"} " +
+                        $"type={bp.Type} parents={parents.Count.ToString(IC)} ship={match.RecordingId}");
+                    return match;
+                }
+            }
+
+            fallbackReason =
+                $"ambiguous-merge-parents bp={bp.Id ?? "<none>"} overlapping={overlapping.ToString(IC)} " +
+                $"byParts={byParts.ToString(IC)} unknownParts={unknownParts.ToString(IC)}";
+            return null;
+        }
+
+        // The last parent whose part list shares a part with the scope, how many do, and how many
+        // have no list.
+        private static Recording SingleOverlap(
+            List<Recording> parents, HashSet<uint> windowScope, Func<Recording, List<uint>> partsOf,
+            out int overlapping, out int unknown)
+        {
             Recording match = null;
-            int overlapping = 0;
+            overlapping = 0;
+            unknown = 0;
             for (int i = 0; i < parents.Count; i++)
             {
-                HashSet<uint> scope =
-                    ToScopeSet(parents[i].RouteRunManifest?.TransportPartPersistentIds);
-                if (ScopeOverlaps(scope, windowScope))
+                HashSet<uint> parts = ToScopeSet(partsOf(parents[i]));
+                if (parts == null || parts.Count == 0)
+                    unknown++;
+                else if (ScopeOverlaps(parts, windowScope))
                 {
                     overlapping++;
                     match = parents[i];
                 }
             }
+            return match;
+        }
 
-            if (overlapping == 1)
-                return match;
-
-            fallbackReason =
-                $"ambiguous-merge-parents bp={bp.Id ?? "<none>"} overlapping={overlapping}";
-            return null;
+        /// <summary>
+        /// The parts of a vessel as it went into a merge: its spawn snapshot (taken at the split
+        /// its leg began with, renewed at a breakup), else its ghost snapshot (the leg's start,
+        /// so the same parts and any it dropped on the way, which can only add a match and close
+        /// the walk). Empty when it has neither, which the caller reads as not known.
+        /// </summary>
+        private static List<uint> PartsOfMergeParent(Recording parent)
+        {
+            List<uint> parts = VesselSnapshotOps.CollectPartPersistentIds(parent.VesselSnapshot);
+            return parts.Count > 0
+                ? parts
+                : VesselSnapshotOps.CollectPartPersistentIds(parent.GhostVisualSnapshot);
         }
 
         /// <summary>

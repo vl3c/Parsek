@@ -155,19 +155,19 @@ namespace Parsek
     ///
     /// <para><see cref="RootPartUId"/> / <see cref="VesselName"/> / <see cref="VesselType"/>
     /// are PERSISTED identity, the type informationally only: nothing decides on a vessel
-    /// type any more. The part set and the start manifests are CAPTURE-TIME WORKING DATA and
-    /// are NOT serialized - they exist to scope the transport half's manifests at the bind,
-    /// which happens in the same session, before the recording is ever written.</para>
+    /// type any more. The part set and the start manifests are WORKING DATA for the bind: they
+    /// scope the transport half's manifests there, and are saved only while the pair waits for
+    /// it (a quickload can come between).</para>
     /// </summary>
     internal sealed class StartDockedSeamHalf
     {
         public uint RootPartUId;
         public string VesselName;
         public int VesselType = -1; // (int)VesselType; -1 = unknown. INFORMATIONAL ONLY.
-        // Transient (not serialized): this half's part persistentIds on the merged vessel,
+        // Saved while the bind is pending: this half's part persistentIds on the merged vessel,
         // derived by cutting the seam edge in the merged part tree.
         public List<uint> PartPersistentIds;
-        // Transient (not serialized): this half's own start manifests, so whichever half
+        // Saved while the bind is pending: this half's own start manifests, so whichever half
         // turns out to be the transport gets TRANSPORT-SCOPED start manifests at the bind.
         public Dictionary<string, ResourceAmount> StartResources;
         public List<InventoryPayloadItem> StartInventory;

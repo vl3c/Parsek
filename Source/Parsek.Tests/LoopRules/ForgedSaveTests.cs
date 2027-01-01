@@ -33,7 +33,8 @@ namespace Parsek.Tests.LoopRules
             ParsekLog.ResetTestOverrides();
         }
 
-        /// <summary>Preset, host save, and whether the lane runs it as a route.</summary>
+        /// <summary>Preset, host save, and whether the lane runs it as a route. A route of a part of the flight is told by the recorded
+        /// parts, which only the save holds: that flight is compared as a loop here (its route: <see cref="RetouchedFlightsTests"/>).</summary>
         public static IEnumerable<object[]> Lanes()
         {
             string folder = Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios");
@@ -43,7 +44,7 @@ namespace Parsek.Tests.LoopRules
                 Match m = Regex.Match(spec, @"(?m)^injectedRecordings\s*=\s*""(forged-[^""]+)""");
                 if (m.Success)
                     yield return new object[] { m.Groups[1].Value, Regex.Match(spec, @"saveTemplate\s*=\s*""fixtures/saves/([^""]+)""").Groups[1].Value,
-                        spec.Contains("cmd = \"RouteCommand\"") };
+                        spec.Contains("cmd = \"RouteCommand\"") && !spec.Contains("start = \"mining\"") };
             }
             // No lane flies these yet: the loop does not reach the moons (LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS).
             foreach (string name in ProbesToJool.Names)

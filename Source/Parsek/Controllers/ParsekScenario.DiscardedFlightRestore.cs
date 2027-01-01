@@ -238,6 +238,29 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A save can hold a finished flight as pending and as committed at once (its pending copy
+        /// was parked beside a live flight and written again after the commit). The flight is
+        /// decided, so the copy is declined; restored, it would ask Merge or Discard again. A copy
+        /// that carries flight the committed tree lacks
+        /// (<see cref="TreeCommitService.IsCommittedTreeFlownAgain"/>) is restored, and so is any
+        /// copy while a Re-Fly or a merge journal owns the trees. Returns true when the caller
+        /// must return false without restoring.
+        /// </summary>
+        private static bool TryDeclinePendingCopyOfCommittedTree(RecordingTree tree)
+        {
+            RecordingTree committed = RecordingStore.FindCommittedTreeById(tree.Id);
+            if (committed == null || IsReFlyOrMergeJournalLive()
+                || TreeCommitService.IsCommittedTreeFlownAgain(committed, tree, out _))
+                return false;
+            ParsekLog.Info("Scenario",
+                $"TryRestorePendingTreeNode: saved pending tree '{tree.TreeName}' id={tree.Id} is already on " +
+                $"the timeline (pendingRecordings={tree.Recordings.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"committedRecordings={committed.Recordings.Count.ToString(CultureInfo.InvariantCulture)}) - " +
+                "not restoring it");
+            return true;
+        }
+
+        /// <summary>
         /// Pure gate for the flight-ready consume of an armed fresh recording. A scheduled or
         /// running restore, a live recorder or an already installed active tree each own the
         /// flight, so starting would double-start or bind a second tree.

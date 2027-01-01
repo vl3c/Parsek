@@ -2693,6 +2693,11 @@ namespace Parsek
             if (host.pendingSplitInProgress && host.freshEvaPid != 0u)
                 host.preBreakVesselPids?.Add(host.freshEvaPid);
             SettlePendingSplitFor("OnCrewOnEva");
+            // Stepping out is the ship's first change while a crashed flight waits: the ship goes on
+            // in its own mission first, so the kerbal branches off it as below.
+            if (!host.IsRecording && PendingTreeSlot.HasPendingTree && data.from?.vessel != null
+                && data.from.vessel == FarWatchPlayerVessel.Resolve())
+                host.SaveWaitingFlightAndContinueShip("EVA");
             // Mid-recording EVA: tree branch (replaces legacy chain continuation)
             if (host.IsRecording)
             {

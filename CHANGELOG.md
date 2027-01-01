@@ -8,6 +8,18 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as
+  you do something, and that ship continues its own mission. (CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP)
+- **A ship left docked and undocked in a later visit makes a supply route:** leaving it at the
+  station for the Space Center or another ship no longer spoils it. (ROUTE-SAVED-WHILE-DOCKED)
+- **A docked pair you come back to goes on in the mission that recorded it last,** so a tanker
+  undocked later keeps its supply route. (DOCKED-PAIR-GOES-ON-IN-THE-WRONG-MISSION)
+- **A tanker docked before you recorded it keeps its route from that depot** when you quickload
+  between loading and undocking. (START-DOCKED-LOADING-LOST-BY-A-QUICKLOAD)
+- **A flight stays offered as a route** when you fly or re-fly another piece of it afterwards,
+  such as its booster. (ROUTE-OFFER-GONE-AFTER-ANOTHER-PIECE)
+- **A miner that returns to the station it left is offered as a supply route from its mining site:**
+  a kerbal outside at the site does not lose the mining. (MINER-BACK-AT-ITS-STATION-NOT-OFFERED)
 - **A miner is offered as a supply route also when you flew another ship on the way,** and so is
   a flight already saved in several missions because of it. (MINER-ROUTE-NOT-OFFERED)
 - **A ship that waits over half an hour on the pad before launch is no longer listed as "cancelled

@@ -319,17 +319,20 @@ namespace Parsek
                 trackedInActiveTree: false,
                 // Nobody stepped out in a scene that just opened.
                 newVesselIsFreshEva: false);
+            // A crashed flight a quicksave brought back waits for this ship's first change, saved
+            // ship or not (design 5.4 game rule 11): the restore of a saved one is held back until then.
+            bool crashedFlightWaits = host.ReadWaitingFlightSave() == ParsekFlightMergeFlow.WaitingFlightSave.Save;
             string skip = FlightReadyWatchSkipReason(
                 restoreScheduled: ParsekFlight.restoringActiveTree
                     || ParsekScenario.ScheduleActiveTreeRestoreOnFlightReady
                         != ParsekScenario.ActiveTreeRestoreMode.None,
                 hasActiveTree: host.activeTree != null,
-                hasPendingTree: PendingTreeSlot.HasPendingTree,
+                hasPendingTree: PendingTreeSlot.HasPendingTree && !crashedFlightWaits,
                 reFlyActive: RewindInvokeContext.Pending
                     || ParsekScenario.Instance?.ActiveReFlySessionMarker != null,
                 onThePad: WaitsForItsLaunch(vessel.situation, vessel.isEVA),
                 freshRollout: pid != 0u && pid == SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid,
-                savedFlightOwnsVessel: ParsekFlight.TryFindCommittedTreeForSpawnedVessel(
+                savedFlightOwnsVessel: !crashedFlightWaits && ParsekFlight.TryFindCommittedTreeForSpawnedVessel(
                     RecordingStore.CommittedTrees, pid, out _, out _,
                     vessel.id != Guid.Empty ? vessel.id.ToString("N") : null),
                 armDecision: armDecision);
@@ -673,6 +676,8 @@ namespace Parsek
             state.BaselineInventory = VesselSnapshotOps.ExtractInventoryManifest(vesselSnapshot, out _);
             state.BaselineCrew = VesselSpawner.ExtractCrewManifest(vesselSnapshot);
             state.BaselinePartStateTokens = CapturePostSwitchPartStateTokens(v);
+            state.ShipPicture = WaitingFlightShipActs.Take(
+                v, WaitingFlightShipActs.ReadControls(v, ReadSasEnabled(v)));
             RefreshPostSwitchAutoRecordModuleCaches(state, v);
 
             ParsekLog.Info("Flight",
@@ -935,6 +940,8 @@ namespace Parsek
             double currentUT)
         {
             int currentPartCount = v != null && v.parts != null ? v.parts.Count : 0;
+            if (LostPartsWhileAFlightWaits(state, currentPartCount))
+                TakeShipAgainAfterABreak(v, state, currentPartCount);
             bool needsCacheRefresh = NeedsPostSwitchModuleCacheRefresh(
                 state.ModuleCachesDirty, state.CachedPartCount, currentPartCount);
             bool evaluateManifestDiff = ShouldEvaluatePostSwitchManifestDiff(
@@ -977,6 +984,14 @@ namespace Parsek
                     ParsekLog.Verbose("Flight",
                         $"Post-switch position and orbit taken again: pid={state.VesselPid} - a supply route's cargo moved the centre of mass");
                     break;
+            }
+
+            if (state.CrashedFlightWaits && !HasPlayerMovedShip(v, state))
+            {
+                DropMotionNobodyMade(
+                    state, ref engineTriggered, ref rcsTriggered, ref landedMotionChanged, ref orbitChanged);
+                state.BaselineWorldPosition = v.GetWorldPos3D();
+                state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
             }
 
             return EvaluatePostSwitchAutoRecordTrigger(
@@ -1507,71 +1522,229 @@ namespace Parsek
             partStateChanged = false;
             if (evaluateManifestDiff)
             {
-                ConfigNode currentSnapshot = FlightRecorder.TryBackupSnapshot(v);
-                var currentCrew = VesselSpawner.ExtractCrewManifest(currentSnapshot);
-                var crewDelta = CrewManifest.ComputeCrewDelta(state.BaselineCrew, currentCrew);
-                int crewDeltaKeys = CountMeaningfulCrewDelta(crewDelta);
-                int resourceDeltaKeys = PostSwitchManifestDeltaSkipped;
-                int inventoryDeltaKeys = PostSwitchManifestDeltaSkipped;
-                int partStateTokenDelta = PostSwitchManifestDeltaSkipped;
-                crewChanged = crewDeltaKeys > 0;
-                if (!crewChanged)
-                {
-                    var currentResources = VesselSnapshotOps.ExtractResourceManifest(currentSnapshot);
-                    if (steadying)
-                        TakeBurnedRcsPropellant(
-                            state.BaselineResources, currentResources, RcsPropellantNames(state));
-                    var resourceDelta = ResourceManifest.ComputeResourceDelta(
-                        state.BaselineResources,
-                        currentResources);
-                    resourceDeltaKeys = CountMeaningfulResourceDelta(resourceDelta);
-                    resourceChanged = resourceDeltaKeys > 0;
-                }
-
-                if (!crewChanged && !resourceChanged)
-                {
-                    var currentPartStateTokens = CapturePostSwitchPartStateTokens(v);
-                    partStateTokenDelta = CountPartStateTokenDelta(
-                        state.BaselinePartStateTokens,
-                        currentPartStateTokens);
-                    if (partStateTokenDelta > 0)
-                    {
-                        partStateChanged = true;
-                    }
-                    else
-                    {
-                        var currentInventory = VesselSnapshotOps.ExtractInventoryManifest(currentSnapshot, out _);
-                        var inventoryDelta = InventoryManifest.ComputeInventoryDelta(
-                            state.BaselineInventory,
-                            currentInventory);
-                        inventoryDeltaKeys = CountMeaningfulInventoryDelta(inventoryDelta);
-                        partStateChanged = inventoryDeltaKeys > 0;
-                    }
-                }
-
-                state.NextManifestEvaluationUt =
-                    currentUT + PostSwitchManifestEvaluationIntervalSeconds;
-                ParsekLog.VerboseOnChange("Flight",
-                    "post-switch-manifest-delta-" + state.VesselPid.ToString(CultureInfo.InvariantCulture),
-                    BuildPostSwitchManifestDeltaStateKey(
-                        crewDeltaKeys,
-                        resourceDeltaKeys,
-                        inventoryDeltaKeys,
-                        partStateTokenDelta,
-                        crewChanged,
-                        resourceChanged,
-                        partStateChanged),
-                    FormatPostSwitchManifestDeltaSummary(
-                        state.VesselPid,
-                        crewDeltaKeys,
-                        resourceDeltaKeys,
-                        inventoryDeltaKeys,
-                        partStateTokenDelta,
-                        crewChanged,
-                        resourceChanged,
-                        partStateChanged,
-                        state.NextManifestEvaluationUt));
+                CompareShipWithBaseline(
+                    v, state, FlightRecorder.TryBackupSnapshot(v), currentUT, steadying,
+                    out crewChanged, out resourceChanged, out partStateChanged);
             }
+        }
+
+        // The ship's crew, resources, part states and stored parts against the baseline of the watch.
+        internal static void CompareShipWithBaseline(
+            Vessel v,
+            ParsekFlight.PostSwitchAutoRecordState state,
+            ConfigNode currentSnapshot,
+            double currentUT,
+            bool steadying,
+            out bool crewChanged,
+            out bool resourceChanged,
+            out bool partStateChanged)
+        {
+            crewChanged = false;
+            resourceChanged = false;
+            partStateChanged = false;
+            var currentCrew = VesselSpawner.ExtractCrewManifest(currentSnapshot);
+            var crewDelta = CrewManifest.ComputeCrewDelta(state.BaselineCrew, currentCrew);
+            int crewDeltaKeys = CountMeaningfulCrewDelta(crewDelta);
+            int resourceDeltaKeys = PostSwitchManifestDeltaSkipped;
+            int inventoryDeltaKeys = PostSwitchManifestDeltaSkipped;
+            int partStateTokenDelta = PostSwitchManifestDeltaSkipped;
+            crewChanged = state.CrashedFlightWaits
+                ? WaitingFlightShipActs.CrewMoved(v, state.ShipPicture)
+                : crewDeltaKeys > 0;
+            if (!crewChanged)
+            {
+                var currentResources = VesselSnapshotOps.ExtractResourceManifest(currentSnapshot);
+                if (steadying)
+                    TakeBurnedRcsPropellant(
+                        state.BaselineResources, currentResources, RcsPropellantNames(state));
+                var resourceDelta = ResourceManifest.ComputeResourceDelta(
+                    state.BaselineResources,
+                    currentResources);
+                resourceDeltaKeys = CountMeaningfulResourceDelta(resourceDelta);
+                resourceChanged = resourceDeltaKeys > 0;
+                if (state.CrashedFlightWaits)
+                {
+                    resourceChanged = WaitingFlightShipActs.ResourcesMovedByPlayer(v, state.ShipPicture);
+                    // Followed, so that what the base made meanwhile is no change afterwards either.
+                    state.BaselineResources = currentResources;
+                    state.BaselineCrew = currentCrew;
+                    WaitingFlightShipActs.ForgetBrokenDeployables(v, state.BaselinePartStateTokens);
+                }
+            }
+
+            if (!crewChanged && !resourceChanged)
+            {
+                var currentPartStateTokens = CapturePostSwitchPartStateTokens(v);
+                partStateTokenDelta = CountPartStateTokenDelta(
+                    state.BaselinePartStateTokens,
+                    currentPartStateTokens);
+                if (partStateTokenDelta > 0)
+                {
+                    partStateChanged = true;
+                }
+                else
+                {
+                    var currentInventory = VesselSnapshotOps.ExtractInventoryManifest(currentSnapshot, out _);
+                    var inventoryDelta = InventoryManifest.ComputeInventoryDelta(
+                        state.BaselineInventory,
+                        currentInventory);
+                    inventoryDeltaKeys = CountMeaningfulInventoryDelta(inventoryDelta);
+                    partStateChanged = inventoryDeltaKeys > 0;
+                }
+            }
+
+            state.NextManifestEvaluationUt =
+                currentUT + PostSwitchManifestEvaluationIntervalSeconds;
+            ParsekLog.VerboseOnChange("Flight",
+                "post-switch-manifest-delta-" + state.VesselPid.ToString(CultureInfo.InvariantCulture),
+                BuildPostSwitchManifestDeltaStateKey(
+                    crewDeltaKeys,
+                    resourceDeltaKeys,
+                    inventoryDeltaKeys,
+                    partStateTokenDelta,
+                    crewChanged,
+                    resourceChanged,
+                    partStateChanged),
+                FormatPostSwitchManifestDeltaSummary(
+                    state.VesselPid,
+                    crewDeltaKeys,
+                    resourceDeltaKeys,
+                    inventoryDeltaKeys,
+                    partStateTokenDelta,
+                    crewChanged,
+                    resourceChanged,
+                    partStateChanged,
+                    state.NextManifestEvaluationUt));
+        }
+
+        // ---- While a crashed flight waits only what the player does counts (WaitingFlightShipActs). ----
+
+        /// <summary>
+        /// Notes the first lever, axis or fuel pump the player used. Read on every frame, under warp
+        /// and in the settle wait too: nothing is compared there, and a drive that is over by then
+        /// would be lost. The place and the orbit are measured from here.
+        /// </summary>
+        internal static void NoteShipControls(
+            Vessel v, ParsekFlight.PostSwitchAutoRecordState state, float[] controls, bool pumpingFuel)
+        {
+            ShipActPicture picture = state.ShipPicture;
+            if (pumpingFuel && !picture.FuelPumped)
+            {
+                picture.FuelPumped = true;
+                ParsekLog.Info("Flight",
+                    $"Post-switch fuel transfer seen: pid={state.VesselPid} - the player pumps, a change while a crashed flight waits");
+            }
+            if (picture.ControlsUsed || !WaitingFlightShipActs.ControlsMoved(picture.Controls, controls))
+                return;
+            picture.ControlsUsed = true;
+            state.BaselineWorldPosition = v.GetWorldPos3D();
+            state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
+            ParsekLog.Info("Flight",
+                $"Post-switch ship controls used: pid={state.VesselPid} - place and orbit measured from here while a crashed flight waits");
+        }
+
+        /// <summary>The player made the ship move: he used its controls or lit an engine. A kerbal
+        /// moves only by himself, unless something knocked him over.</summary>
+        internal static bool HasPlayerMovedShip(Vessel v, ParsekFlight.PostSwitchAutoRecordState state)
+        {
+            if (v.isEVA)
+                return !WaitingFlightShipActs.IsKerbalKnockedOver(v);
+            return state.ShipPicture != null
+                && (state.ShipPicture.ControlsUsed || WaitingFlightShipActs.SwitchesThrown(
+                    state.ShipPicture.Switches, WaitingFlightShipActs.ReadSwitches(v), onlyOn: true));
+        }
+
+        /// <summary>
+        /// Takes out the motion nobody made: an engine that spools up or runs dry, SAS firing RCS
+        /// against a shove, a rover that creeps or is hit, an orbit that drag or debris moved. The RCS
+        /// record is emptied, so a firing that goes on once the player steers is seen as new.
+        /// </summary>
+        internal static void DropMotionNobodyMade(
+            ParsekFlight.PostSwitchAutoRecordState state,
+            ref bool engineTriggered, ref bool rcsTriggered, ref bool landedMotionChanged, ref bool orbitChanged)
+        {
+            if (engineTriggered || rcsTriggered || landedMotionChanged || orbitChanged)
+                ParsekLog.VerboseRateLimited("Flight", "post-switch-motion-nobody-made",
+                    $"Post-switch motion ignored: pid={state.VesselPid} engine={engineTriggered} rcs={rcsTriggered} " +
+                    $"landed={landedMotionChanged} orbit={orbitChanged} - the player used no control and a crashed flight waits", 5.0);
+            engineTriggered = rcsTriggered = landedMotionChanged = orbitChanged = false;
+            state.RcsFrameCountMap.Clear();
+            state.ActiveRcsKeys.Clear();
+            state.RcsThrottleMap.Clear();
+        }
+
+        /// <summary>Pure: parts came off the watched ship by force. A part the player took off is a
+        /// captured separation and starts the recording before this is asked.</summary>
+        internal static bool LostPartsWhileAFlightWaits(
+            ParsekFlight.PostSwitchAutoRecordState state, int currentPartCount)
+            => state.CrashedFlightWaits && state.ShipPicture != null
+                && currentPartCount < state.ShipPicture.PartCount;
+
+        private static void TakeShipAgainAfterABreak(
+            Vessel v, ParsekFlight.PostSwitchAutoRecordState state, int currentPartCount)
+        {
+            ParsekLog.Info("Flight",
+                $"Post-switch baseline taken again: pid={state.VesselPid} parts={state.ShipPicture.PartCount}->{currentPartCount} " +
+                "- parts came off by force while a crashed flight waits, not the player's doing");
+            TakeShipAgain(v, state, FlightRecorder.TryBackupSnapshot(v));
+            state.BaselineWorldPosition = v.GetWorldPos3D();
+            state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
+        }
+
+        internal static void TakeShipAgain(
+            Vessel v, ParsekFlight.PostSwitchAutoRecordState state, ConfigNode snapshot)
+        {
+            state.ShipPicture = WaitingFlightShipActs.TakeAgain(v, state.ShipPicture);
+            state.BaselineResources = VesselSnapshotOps.ExtractResourceManifest(snapshot);
+            state.BaselineInventory = VesselSnapshotOps.ExtractInventoryManifest(snapshot, out _);
+            state.BaselineCrew = VesselSpawner.ExtractCrewManifest(snapshot);
+            state.BaselinePartStateTokens = CapturePostSwitchPartStateTokens(v);
+        }
+
+        /// <summary>
+        /// The watched ship loses <paramref name="torn"/> by force: a joint that broke
+        /// (<c>onPartJointBreak</c> with a force, before stock decouples the part), or the death of the
+        /// part it hung on, which stock decouples it from. The vessel event that follows is the same
+        /// as a decoupler's, so the part is noted here. Stock's own <c>DestroyJoint</c> calls have force 0.
+        /// </summary>
+        internal void NotePartTornOff(Part torn)
+        {
+            ParsekFlight.PostSwitchAutoRecordState state = host.postSwitchAutoRecord;
+            if (state != null && torn != null && torn.vessel != null
+                && torn.vessel.persistentId == state.VesselPid)
+                state.PartsTornOff.Add(torn.persistentId);
+        }
+
+        internal void NotePartDying(Part dying)
+        {
+            List<Part> children = host.postSwitchAutoRecord != null ? dying?.children : null;
+            for (int i = 0; children != null && i < children.Count; i++)
+                NotePartTornOff(children[i]);
+        }
+
+        /// <summary>Pure: this separation is a break, and the flight that waits must not be saved
+        /// for it.</summary>
+        internal static bool IsBreakWhileAFlightWaits(
+            ParsekFlight.PostSwitchAutoRecordState state, uint newVesselRootPartPid, bool crashedFlightUndecided)
+            => crashedFlightUndecided && !state.TrackedInActiveTree
+                && newVesselRootPartPid != 0u && state.PartsTornOff.Contains(newVesselRootPartPid);
+
+        /// <summary>
+        /// A ship at rest that leaves the ground starts a recording of its own accord
+        /// (<see cref="EvaluateAutoRecordLaunchDecision"/>). While a crashed flight waits a blast can
+        /// throw it up as well, so the watch decides: it sees the throttle and the engines.
+        /// </summary>
+        internal bool LeavesLaunchToTheWatch(Vessel v, Vessel.Situations from, Vessel.Situations to)
+        {
+            ParsekFlight.PostSwitchAutoRecordState state = host.postSwitchAutoRecord;
+            if (state == null || v == null || v.persistentId != state.VesselPid || state.TrackedInActiveTree
+                || (from != Vessel.Situations.LANDED && from != Vessel.Situations.PRELAUNCH)
+                || !host.IsCrashedFlightUndecided() || HasPlayerMovedShip(v, state))
+                return false;
+            ParsekLog.Info("Flight",
+                $"Launch start left to the post-switch watch: pid={state.VesselPid} ({from} -> {to}) - " +
+                "the player used no control and a crashed flight waits");
+            return true;
         }
 
         internal enum RouteCargoMassStep { Compare, Wait, TakeAgain }
@@ -1968,6 +2141,16 @@ namespace Parsek
                 return false;
             }
 
+            if (IsBreakWhileAFlightWaits(
+                    state, newVessel.rootPart != null ? newVessel.rootPart.persistentId : 0u,
+                    host.IsCrashedFlightUndecided()))
+            {
+                ParsekLog.Info("Flight",
+                    $"Post-switch watch: separation not captured ({source}): childPid={newPid} was torn off " +
+                    $"watchedPid={originalPid} - not the player's doing, and a crashed flight waits");
+                return false;
+            }
+
             for (int i = 0; i < state.PendingStructuralSplits.Count; i++)
             {
                 if (state.PendingStructuralSplits[i] != null && state.PendingStructuralSplits[i].ChildPid == newPid)
@@ -2267,6 +2450,11 @@ namespace Parsek
 
             uint activePid = v != null ? v.persistentId : 0;
             double currentUT = Planetarium.GetUniversalTime();
+            state.CrashedFlightWaits = !state.TrackedInActiveTree && host.IsCrashedFlightUndecided();
+            if (state.CrashedFlightWaits && state.BaselineCaptured && v != null
+                && activePid == state.VesselPid && !v.packed)
+                NoteShipControls(v, state, WaitingFlightShipActs.ReadControls(v, ReadSasEnabled(v)),
+                    WaitingFlightShipActs.IsPumpingFuel(v));
             var suppression = EvaluatePostSwitchAutoRecordSuppression(
                 ParsekSettings.Current?.autoRecordOnFirstModificationAfterSwitch != false,
                 host.IsRecording,

@@ -211,9 +211,19 @@ namespace Parsek.InGameTests
             ReFlySessionMarker savedMarker = scenario.ActiveReFlySessionMarker;
             bool savedMergePending = ParsekScenario.MergeDialogPending;
             RecordingTree tree = BuildSyntheticPendingTree("ingame-onflightready-control");
+            // With auto-merge on a finished flight waits for the player's next change and asks
+            // nothing; the question is left for auto-merge off.
+            ParsekSettings settings = ParsekSettings.Current;
+            if (settings == null)
+            {
+                InGameAssert.Skip("ParsekSettings.Current is unavailable");
+                yield break;
+            }
+            bool savedAutoMerge = settings.autoMerge;
 
             try
             {
+                settings.autoMerge = false;
                 MergeDialog.DismissAndClearPendingFlag("OnFlightReady control test setup");
                 PendingTreeSlot.StashPendingTree(tree, PendingTreeState.Finalized);
                 scenario.ActiveReFlySessionMarker = null;
@@ -249,6 +259,7 @@ namespace Parsek.InGameTests
             }
             finally
             {
+                settings.autoMerge = savedAutoMerge;
                 MergeDialog.DismissAndClearPendingFlag("OnFlightReady control test cleanup");
                 if (PendingTreeSlot.HasPendingTree
                     && object.ReferenceEquals(PendingTreeSlot.PendingTree, tree))

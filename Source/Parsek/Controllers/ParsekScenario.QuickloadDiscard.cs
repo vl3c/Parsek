@@ -173,6 +173,26 @@ namespace Parsek
             return LimboDispatchOutcome.QuickloadRestore;
         }
 
+        /// <summary>The player chose a stock revert and its load has not come yet; what this scene
+        /// flew is undone by it.</summary>
+        internal static bool IsStockRevertPending(out string kind)
+        {
+            kind = RevertDetector.PendingKind.ToString();
+            return RevertDetector.PendingKind != RevertKind.None;
+        }
+
+        /// <summary>
+        /// True while a Re-Fly or its merge owns how flights are committed: a session marker, an
+        /// invocation in progress, or a merge journal. Nothing commits a waiting flight then.
+        /// </summary>
+        internal static bool IsReFlyOrMergeJournalLive()
+        {
+            if (IsReFlySessionActiveForQuickloadDiscard())
+                return true;
+            var scenario = Instance;
+            return !object.ReferenceEquals(null, scenario) && scenario.ActiveMergeJournal != null;
+        }
+
         /// <summary>
         /// True when quickload discard must treat a re-fly session as active.
         /// This includes the normal persisted marker and the retry/invoke window

@@ -116,7 +116,7 @@ S:$"(OnSave ran before finalization, .sfs maxDist is stale)"
 C:PendingTreeSlot.PopPendingTree
 A:stashState
 C:string.IsNullOrEmpty
-C:PendingTreeSlot.StashPendingTree
+C:TreeCommitService.StashPendingTree
 A:pendingActiveTreeResumeRewindSave
 C:GetValue
 S:"resumeRewindSave"

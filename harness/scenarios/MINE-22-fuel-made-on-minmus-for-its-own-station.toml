@@ -1,0 +1,113 @@
+schema = 1
+id = "MINE-22-fuel-made-on-minmus-for-its-own-station"
+tier = "operator"
+# =====================================================================================
+# A SHIP LEAVES A STATION OF ITS OWN FLIGHT, LANDS ON MINMUS, MAKES FUEL AND DOCKS BACK: THE ROUTE STARTS WHERE THE FUEL
+# IS MADE AND DELIVERS IT. AUTHORED 2027-01-01, FLOWN GREEN 2027-01-01_0621. Flown dry by `RouteTimelineLaneTests`.
+#
+# RULE (docs/parsek-logistics-supply-routes-design.md 5.5.1 and 19.4, "Mining start"; todo MINER-BACK-AT-ITS-STATION-NOT-OFFERED):
+# a route can start at the mining site, also when the ship came from the station it goes back to. That dock has two
+# recorded vessels before it, and a landing leaves neither of them a run manifest, so the ship is told by its parts.
+#
+# THE FLIGHT IS MADE UP. `minmus-station-fuel-made-on-the-ground-same-station` of `LoopRules/RetouchedFlights.cs`: a ship
+# at Station A 25 km over Minmus, moving nothing there; undocked at 100750; on the ground 102342.97 to 105952.94, a
+# refinery running from 102944.97 (60 LiquidFuel); docked with the same station at 139319.13, leaving 10. The station is recorded
+# all the while. 12 rows, cut by the product's own commit pass. The preset (`LoopRules/ForgedSave.cs`) writes it into
+# `pad-runway-pair` and stands the station in the save: pid 2710512000, a tank of 660 of 720 LiquidFuel.
+#
+# THE DRIVE: the player stays on the pad, makes the route the Create Route window offers (it starts at the mining site),
+# starts it and reads the station's tank after the dock. Nothing is recorded.
+#
+# THE NUMBERS come from flying these steps with no game: launch 143740.91, dock 180115.07.
+#
+# RED WITHOUT THE FIX: the walk back from the dock ended there ("ambiguous-merge-parents"), so the two docks were one stop
+# with no mining between them, no part of the flight was eligible, and `RouteCommand action=create` answers REJECTED.
+# A RED MEANS: at `create`, the ship was not told from the station, or its mining was not found before the dock; at the
+# tank, a lost, doubled or part delivery.
+#
+# NOT COVERED: a dock flown in the game. The save holds the recordings as the game would have written them.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: MINE-16 starts at a mining site on Kerbin and docks with a depot of no recording; FFL-20 is the same drive.
+#   2 explicit-UT waits only.                  3 dwell: 230 game s at 10x round the dock.
+#   4 40,000 game s at 10000x (about 10 s wall). 5 no burn, no coast.
+#   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; first flight 101 s. 9 flight_efficiency.py owed.
+# =====================================================================================
+description = "A made-up flight (preset forged-minmus-station-fuel-made-on-the-ground-same-station) from a station round Minmus down to the ground, where it makes fuel, and back to the same station: the supply route of it starts at the mining site and leaves 10 LiquidFuel in the unloaded station (todo MINER-BACK-AT-ITS-STATION-NOT-OFFERED)."
+instanceProfile = "stock-minimal"
+tags = ["MINE-22", "forged-flight", "mining", "logistics", "harvest", "route", "trim", "station", "minmus", "docking", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-minmus-station-fuel-made-on-the-ground-same-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # The ship on the pad settles first (physics warp only), before the route is made, as on FFL-20.
+  { cmd = "WarpToUT", args = { ut = "140090", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "mine22-create" }, expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "bbb0f6dc3c1ee6837549055322376b04", name = "MINE22 Fuel Run", start = "mining" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "MINE22 Fuel Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "mine22-active" }, expect = "OK" },
+  # Launch 143740.91 from the mining site, dock 180115.07.
+  { cmd = "WarpToUT", args = { ut = "179900", maxRate = "10000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "180140", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "mine22-docked" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "harvest-provenance"]
+D14 = ["kerbin", "minmus", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 12, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=bbb0f6dc3c1ee6837549055322376b04 route=[^ \\r\\n]+ name='MINE22 Fuel Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='MINE22 Fuel Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # The route's span: from the refinery's start to the dock, four of the ship's own pieces and none of the station's.
+  # (`Built route ... members=3` counts the route's source recordings, not the pieces drawn.)
+  "MissionLoopUnit: mission='[^']*' tree=bbb0f6dc3c1ee6837549055322376b04 members=4 foreignMembers=0 skipped=0 span=\\[102944\\.966[0-9]*,139319\\.126[0-9]*\\] [^\\r\\n]* owner=8 scheduled=yes phaseAnchor=143740\\.90",
+  "(?s)MISSIONMARK label=mine22-active (?:(?!MISSIONMARK label=mine22-docked ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=18011[45](?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=mine22-active (?:(?!MISSIONMARK label=mine22-docked ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station A pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 capacity=720 path=unloaded ",
+  # debited=1: a route from a mining site writes the row of what it takes along; no vessel pays (the tank reads 670).
+  "(?s)MISSIONMARK label=mine22-docked (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='MINE22 Fuel Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "ambiguous-merge-parents",
+  "delivery capped to plausible harvest",
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "cycle=cycle-1 FIRED",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

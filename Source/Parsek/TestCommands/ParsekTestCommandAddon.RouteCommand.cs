@@ -162,8 +162,6 @@ namespace Parsek.TestCommands
                     analysis = wholeAnalysis;
                     eligible = true;
                 }
-                if (eligible)
-                    alreadyPromoted = IsSourceAlreadyPromoted(analysis);
                 // A flight refused whole can still be a route in part: the asked-for part is
                 // analysed, as the Create Route window does for the part it offers.
                 if (trimArgs.Any)
@@ -179,15 +177,11 @@ namespace Parsek.TestCommands
                     eligible = part != null && part.IsEligible;
                     trimEligible = Bool(eligible);
                     if (eligible)
-                    {
                         analysis = part;
-                        alreadyPromoted = RouteCandidateFinder.TreeBacksRoute(treeArg, RouteStore.CommittedRoutes);
-                    }
                     else if (!RouteTrimChoice.IsDefaultChoice(trim))
-                    {
                         trimRefusal = RouteTrimService.RefusalOf(part);
-                    }
                 }
+                alreadyPromoted = eligible && RouteCandidateFinder.AnyPartBacksRoute(tree.Id, RouteStore.CommittedRoutes);
             }
 
             RouteCreateRefusal refusal = TestCommandRouteCommand.ClassifyCreateRefusal(
@@ -292,28 +286,6 @@ namespace Parsek.TestCommands
                 ArgOrNull(cmd, TestCommandRouteCommand.StartArg) ?? string.Empty,
                 ArgOrNull(cmd, TestCommandRouteCommand.EndArg) ?? string.Empty));
             SetExecResult("REJECTED", null, TestCommandRouteCommand.TrimArgInvalidReason);
-        }
-
-        /// <summary>True when a stored route already claims this analysis's source
-        /// recording - the dedup <c>RouteCandidateFinder</c> applies as its last gate.</summary>
-        private static bool IsSourceAlreadyPromoted(RouteAnalysisResult analysis)
-        {
-            string sourceId = analysis?.SourceRecording?.RecordingId;
-            if (string.IsNullOrEmpty(sourceId))
-                return false;
-            IReadOnlyList<Route> routes = RouteStore.CommittedRoutes;
-            if (routes == null)
-                return false;
-            for (int i = 0; i < routes.Count; i++)
-            {
-                List<RouteSourceRef> refs = routes[i]?.SourceRefs;
-                if (refs == null)
-                    continue;
-                for (int j = 0; j < refs.Count; j++)
-                    if (refs[j] != null && refs[j].RecordingId == sourceId)
-                        return true;
-            }
-            return false;
         }
 
         // ----- action=send-once | pause | activate -----
@@ -496,7 +468,7 @@ namespace Parsek.TestCommands
                 return;
             }
 
-            RecordingTree tree = RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId);
+            RecordingTree tree = RouteTrimService.SourceTreeOf(route);
             RouteAnalysisResult defaultAnalysis = tree != null
                 ? RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic)
                 : null;
