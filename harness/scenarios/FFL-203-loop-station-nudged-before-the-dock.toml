@@ -20,7 +20,7 @@ tier = "operator"
 # WHAT IT PROVES:
 #   1. the drawn ship reaches the pushed station (`dock reached ... ghostToStation=` under 100 m), after a load;
 #   2. it waits there, leaves with the station and goes on to Duna with no step at the edge.
-# A RED MEANS: at the dock, `MissionLoopUnitBuilder.HandOver` asked where the station is at some other time than the dock; at the edge, the docked wait.
+# A RED MEANS: at the dock, `MissionLoopUnitBuilder.HandOver` asked where the station is at some other time than the ship's stay there; at the edge, the docked wait.
 #
 # STOPS: seconds after the launch `StartLoopPlayback` warps to (`${s0.relaunchUt}`). `ReplayLaneSpecTests` injects the same flight, flies these
 # steps dry over the unit the real builder makes of it, runs every log pattern below over the lines the code writes, and prints the new stops.

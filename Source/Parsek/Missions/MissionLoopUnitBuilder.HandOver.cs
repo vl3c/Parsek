@@ -823,8 +823,8 @@ namespace Parsek
         // A path aimed once, for the launch, leads to where the station was then: nothing aims the last coast at the real one, as
         // between planets and on a tour. True when the ship is still to dock with one that has left its place since. Where the loop
         // as built now docks with a copy of the station, the same launch flies on to that copy, and there is nothing to finish.
-        // A tour, and a flight to another planet that stops near home, goes over to the station before the dock: where it is then counts
-        // (at the end of the run, years later, a nudged station may be anywhere on its orbit).
+        // A tour, and a flight to another planet that stops near home, goes over to the station before the dock: where it is while the
+        // ship is there counts (at the end of the run, years later, a nudged station may be anywhere on its orbit).
         private static bool LeftBehindByAStation(
             in GhostPlaybackLogic.LoopUnit flying, in GhostPlaybackLogic.LoopUnit unit,
             Dictionary<uint, StationLiveOrbit> was, Dictionary<uint, StationLiveOrbit> now, double nowUT)
@@ -834,7 +834,7 @@ namespace Parsek
             for (LoopStationApproachPlan plan = flying.StationApproach; plan != null; plan = plan.Next)
                 if (!plan.AsRecorded && plan.Coast == null && plan.DockUT > recordedUT
                     && was.TryGetValue(plan.StationPid, out StationLiveOrbit then) && now.TryGetValue(plan.StationPid, out StationLiveOrbit at)
-                    && HasLeftItsPlace(then, at, GoesOverBeforeItDocks(unit) ? DocksUT(flying, plan, nowUT, untilUT) : untilUT)
+                    && HasLeftItsPlace(then, at, GoesOverBeforeItDocks(unit) ? AtStationUntilUT(flying, plan, nowUT, untilUT) : untilUT)
                     && SameDockOf(unit, plan)?.AsRecorded != true)
                     return true;
             return false;
@@ -856,7 +856,7 @@ namespace Parsek
                     || (recordedUT >= plan.DockUT ? plan.AsRecorded
                         : source != null && timedBy != null && timedBy.TryGetValue(plan.StationPid, out StationLiveOrbit was)
                         && HasLeftItsPlace(was, source.ReadStationOrbit(plan.StationPid, plan.StationGuid),
-                            GoesOverBeforeItDocks(run.Unit) ? DocksUT(run.Unit, plan, nowUT, run.UntilUT) : LeavesStationUT(run, plan))));
+                            GoesOverBeforeItDocks(run.Unit) ? AtStationUntilUT(run.Unit, plan, nowUT, run.UntilUT) : LeavesStationUT(run, plan))));
             return ReferenceEquals(marked, run.Unit.StationApproach) ? run
                 : new GhostPlaybackLogic.EarlierLoopRun(WithDocksMarked(run.Unit, marked, mission), run.UntilUT, run.LaunchesFromUT);
         }
@@ -887,14 +887,16 @@ namespace Parsek
             return pids.Count == 0 ? null : pids.ToArray();
         }
 
-        // Its docked wait is worked out again from the station as it is, so that it leaves in place too.
         private static bool GoesOverBeforeItDocks(in GhostPlaybackLogic.LoopUnit unit)
             => unit.RelaunchSchedule?.IsATour == true || MeetsAStationInItsWindows(unit);
 
-        // When the ship on its way now docks by `plan`. The launches of a tour have no moment for a dock (TryGetEventUT), so its replay is asked.
-        private static double DocksUT(in GhostPlaybackLogic.LoopUnit flying, LoopStationApproachPlan plan, double nowUT, double untilUT)
+        // When the ship on its way now is at the station of `plan` for the last time: as it undocks again, for it leaves on the path of
+        // its launch and would jump there from a station that has drifted off, or as it docks where its flight ends there. The launches
+        // of a tour have no moment for either (TryGetEventUT), so its replay is asked.
+        private static double AtStationUntilUT(in GhostPlaybackLogic.LoopUnit flying, LoopStationApproachPlan plan, double nowUT, double untilUT)
             => flying.Launches.TryGetActive(nowUT, out long launch)
-                && GhostPlaybackLogic.TryResolveLiveUTOfLaunch(flying, launch, plan.DockUT, out double docksUT) ? docksUT : untilUT;
+                && GhostPlaybackLogic.TryResolveLiveUTOfLaunch(
+                    flying, launch, plan.DockedHoldNextIndex >= 0 ? plan.DockedHoldEndUT : plan.DockUT, out double atUT) ? atUT : untilUT;
 
         // When the ship of the run undocks from the station of `plan` again, or the run is over.
         private static double LeavesStationUT(GhostPlaybackLogic.EarlierLoopRun run, LoopStationApproachPlan plan)

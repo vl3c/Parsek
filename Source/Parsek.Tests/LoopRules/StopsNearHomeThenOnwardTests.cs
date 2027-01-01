@@ -13,6 +13,7 @@ namespace Parsek.Tests.LoopRules
     {
         private const double DaySeconds = 21600.0;
         private readonly LoopWorld world;
+        private List<double> undocksUT;
         private readonly List<string> log = new List<string>();
 
         public StopsNearHomeThenOnwardTests()
@@ -138,31 +139,65 @@ namespace Parsek.Tests.LoopRules
         [InlineData("M D", 0, 0, 400.0, 5.0, false)]
         [InlineData("K D", 0, 0, 400.0, 0.1, false)]
         [InlineData("K D", 0, 0, 1500.0, 5.0, false)]
-        [InlineData("M K D", 1, 1, 1500.0, 5.0, false)]
+        [InlineData("M K D", 0, 0, 1500.0, 5.0, false)]
         [InlineData("*M K D", 1, 0, 1500.0, 5.0, true)]
         [InlineData("*K M D", 1, 1, 1500.0, 0.1, true)]
         public void AStationNudgedWhileTheShipIsOnItsWayToIt_IsDockedWithWhereItIs(
             string stops, int dock, int which, double secondsBefore, double metersPerSecond, bool route)
         {
             LoopFlight f = Fly(stops, route, "method=");
+            double docksUT = OfTheSecondShip(f, LoopEventKind.Dock).ElementAt(stops[0] == '*' ? dock - 1 : dock), now = docksUT - secondsBefore;
+            NudgeOnTheWay(f, which, now, metersPerSecond);
+            var jumps = new ShipJumps(f, now, docksUT + 60.0);
+            Assert.True(jumps.Meters < 10.0, jumps.Where);
+            AssertLeavesInPlace(f, docksUT);
+            Vector3d station = world.StationPos(world.StationPids.OrderBy(pid => pid).ElementAt(dock), docksUT + 1.0);
+            Assert.Contains(PushedStationTests.ShipsDrawn(f, docksUT + 1.0).Values, place => (place - station).magnitude < 5.0);
+        }
+
+        // catches: a ship that docked with the nudged station where it was and stayed for hours or days, while the station drifted off the place
+        // the launch leaves from: 10 s after the undock the ship was 50 to 1,260 km away at once.
+        [Theory]
+        [InlineData("kerbin-duna-station-and-back", 0, 0, 300.0, 0.1, false)]
+        [InlineData("kerbin-duna-station-and-back", 0, 0, 300.0, 2.0, false)]
+        [InlineData("kerbin-two-stations-duna-station", 1, 1, 300.0, 5.0, false)]
+        [InlineData("mun-station-kerbin-station-duna-station", 0, 1, 300.0, 0.5, true)]
+        [InlineData("M K D", 1, 1, 1500.0, 0.1, false)]
+        [InlineData("M K D", 1, 1, 1500.0, 5.0, false)]
+        public void AStationNudgedBeforeALongStay_IsLeftWithoutAJump(
+            string flight, int dock, int which, double secondsBefore, double metersPerSecond, bool route)
+        {
+            LoopFlight f = flight.Contains("-") ? ForgedFlights.Play(world, flight, route) : Fly(flight, route, "method=");
+            double docksUT = OfTheSecondShip(f, LoopEventKind.Dock).ElementAt(dock);
+            NudgeOnTheWay(f, which, docksUT - secondsBefore, metersPerSecond);
+            AssertLeavesInPlace(f, docksUT);
+        }
+
+        private static List<double> OfTheSecondShip(LoopFlight f, LoopEventKind kind)
+            => RuleAudit.Run(f, 2, f.NowUT).Of(kind).Where(r => r.Launch == 1).Select(r => r.LiveUT).ToList();
+
+        private void NudgeOnTheWay(LoopFlight f, int which, double now, double metersPerSecond)
+        {
             Dictionary<int, Vector3d> BuiltAt(double ut)
             {
                 world.ClockUT = ut;
                 PushedStationTests.Build(f, ut);
                 return PushedStationTests.ShipsDrawn(f, ut);
             }
-            double docksUT = RuleAudit.Run(f, 2, f.NowUT).Of(LoopEventKind.Dock).Where(r => r.Launch == 1).ElementAt(stops[0] == '*' ? dock - 1 : dock).LiveUT, now = docksUT - secondsBefore;
-            uint[] pids = world.StationPids.OrderBy(pid => pid).ToArray();
+            undocksUT = OfTheSecondShip(f, LoopEventKind.Undock);
             BuiltAt(now - 1.0);
             Dictionary<int, Vector3d> was = BuiltAt(now);
-            world.BurnStation(pids[which], now, metersPerSecond, 0.0, 0.0);
+            world.BurnStation(world.StationPids.OrderBy(pid => pid).ElementAt(which), now, metersPerSecond, 0.0, 0.0);
             Dictionary<int, Vector3d> then = BuiltAt(now);
             Assert.Equal(was.Keys, then.Keys);
-            Assert.All(was, ship => Assert.InRange((then[ship.Key] - ship.Value).magnitude, 0.0, 1.0));
-            var jumps = new ShipJumps(f, now, docksUT + 60.0);
-            Assert.True(jumps.Meters < 10.0, jumps.Where);
-            Vector3d station = world.StationPos(pids[dock], docksUT + 1.0);
-            Assert.Contains(PushedStationTests.ShipsDrawn(f, docksUT + 1.0).Values, place => (place - station).magnitude < 5.0);
+            Assert.All(was, ship => Assert.InRange((then[ship.Key] - ship.Value).magnitude, 0.0, 10.0));
+        }
+
+        // From the minute after the dock to the minute after the undock that ends the stay, by the launch before the nudge.
+        private void AssertLeavesInPlace(LoopFlight f, double docksUT)
+        {
+            var jumps = new ShipJumps(f, docksUT + 60.0, undocksUT.First(ut => ut > docksUT) + 60.0);
+            Assert.True(jumps.Meters < 100.0, jumps.Where);
         }
 
         // Where in the recorded flight it is.

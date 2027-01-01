@@ -422,7 +422,7 @@ Not released yet.
 - **A supply route by way of a Mun or Minmus station to another planet delivers on time** when you
   move a station while its ship flies. (ROUTE-CARGO-EARLY-WHILE-A-STATION-IS-AWAY)
 - **A looped or supply ship bound for another planet docks with a station you nudge** while it is
-  on its way there. (LOOP-MISSES-A-STATION-PUSHED-WHILE-ON-ITS-WAY)
+  on its way there, if its stay there is short. (LOOP-MISSES-A-STATION-PUSHED-WHILE-ON-ITS-WAY)
 - **A looped or supply ship with stops near home (stations, Mun, Minmus) before another planet**
   docks at each, tilted or not, and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **A looped ship that goes up to a tilted station lifts off from its own pad,** not up to 750 m
