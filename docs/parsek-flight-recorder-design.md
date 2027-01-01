@@ -1367,7 +1367,7 @@ DRAIN-VALVE-VENTS-NOTHING-ON-A-REPLAY, owner 2027-01-01.)
   time warp, hiding, loops and a part that breaks off treat them alike. A cut repeats an open valve at its start.
 - **In the Log.** "Valve opened" and "Valve closed", for what happened to the valve, not for a recorder's start or stop.
 - **Known limits.** A valve opened before the recorder's first look reads as found open: in the second before a visit's
-  recording starts, or as the very first thing done while a crashed flight waits. A ship in the background that goes on
+  recording starts, or as the very first thing done to a ship no saved flight owns or while a crashed flight waits. A ship in the background that goes on
   rails near you drains on for a while without an event.
 - **Log:** `Part event: DrainValveOpened '<part>' pid= ut= rate= plume= by=player|found-open` and
   `DrainValveClosed ... by=player|empty|recorder-stop`; the ghost `[GhostPartEvents] apply family=DrainValveOpened
