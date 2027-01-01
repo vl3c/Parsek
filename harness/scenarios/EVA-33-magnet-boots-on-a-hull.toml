@@ -16,9 +16,11 @@
 # before forward: the next thruster block up is 1.2 m away, the next one down 1.3 m.
 #
 # THE FLAG, last, so nothing before it hangs on it: put back on the hull after the jump, she plants a flag
-# on the ship (the mod's option, off by default; the seam makes the two calls of its button) and presses
-# Take Down. Stock's FlagSite.PickUp ends in vessel.Die(), and the flag's vessel is the ship by then, so
-# without Parsek's refusal Kerbal X goes with Bob aboard. `kept=true` is the ship and the flag still there.
+# on the ship (the mod's option, off by default; the seam makes the two calls of its button). With 0.8.2 it
+# stays a vessel of its own that goes round with the ship, so it has no spot on Kerbin to replay. The seam then
+# makes it a part of the ship, which the mod's code means to and never gets to, and presses Take Down. Stock's
+# FlagSite.PickUp ends in vessel.Die(), and the flag's vessel is the ship by then, so without Parsek's refusal
+# Kerbal X goes with Bob aboard. `kept=true` is the ship and the flag still there.
 #
 # GOLF: in space the mod offers stock's golf on a hull only, and ahead of stock's wingnut. So
 # `motion=Golf` says by itself that the boots held her when it began.
@@ -27,7 +29,7 @@
 # in her inventory, or the part under her feet does not count as a hull). `evamove-not-on-hull` at the
 # jump: she came off before it. `EvaMotionChanged` lines with state='... (On Hull)' and another motion:
 # the recorder's table. `evamove-no-effect` at mode=flag: with a `kept=false` line the ship was deleted,
-# with none the flag never became a part of it. The events recorded and no `Kerbal motion shown`: the replay.
+# with no `flag coupled` line no flag came. The events recorded and no `Kerbal motion shown`: the replay.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) EVA-30's host; no lane has the mod, and its boots change
 # what a floating kerbal does near a ship, so no other lane's flight can carry it; (2) explicit-UT waits
@@ -40,7 +42,7 @@
 schema = 1
 id = "EVA-33-magnet-boots-on-a-hull"
 tier = "operator"
-description = "EVA-33 (todo G3-MAGNET-BOOTS-ON-HULLS): with the mod G3 Magnet Boots Valentina stands, walks, plays golf and jumps off the hull of the slowly rolling Kerbal X in orbit; each is on her recording, and a Mission Rewatch shows her doing each of them on the ship. A flag she plants on the hull cannot be taken down, which would delete the ship."
+description = "EVA-33 (todo G3-MAGNET-BOOTS-ON-HULLS): with the mod G3 Magnet Boots Valentina stands, walks, plays golf and jumps off the hull of the slowly rolling Kerbal X in orbit; each is on her recording, and a Mission Rewatch shows her doing each of them on the ship. A flag she plants on the hull is no flag event, and once it is a part of the ship it cannot be taken down, which would delete the ship."
 instanceProfile = "modded-parts"
 tags = ["EVA-33", "eva", "kerbal-motions", "g3-magnet-boots", "mod-support", "rewatch", "far-watch", "watch-mode",
         "kerbin", "sandbox"]
@@ -134,9 +136,10 @@ required = [
   "evamove complete kerbal='Valentina Kerman' evaPid=[0-9]+ mode=walk dir=back effect=true ",
   "evamove complete kerbal='Valentina Kerman' evaPid=[0-9]+ mode=walk dir=forward effect=true ",
   "evamove complete kerbal='Valentina Kerman' evaPid=[0-9]+ mode=jump dir=up effect=true ",
-  # The flag is part of the ship, which is no dock and no flag of its own, and the ship outlives the press.
+  # A flag on a ship in space is no flag event; made a part of the ship it is no dock, and the ship outlives the press.
   "OnPartCouple: a flag became a part of 'Kerbal X' \\(flagPid=[0-9]+, shipPid=3620499050\\) - no dock",
-  "Flag by '[^']*' is a part of 'Kerbal X' - no flag event",
+  "Flag by '[^']*' moves over the ground at [0-9]{4}\\.[0-9] m/s, on a ship and not on the ground - no flag event",
+  "evamove flag coupled ship='Kerbal X' part=\\S+ flagPid=[0-9]+ held=",
   "Flag pick-up refused: the flag is part of 'Kerbal X' pid=3620499050 parts=[0-9]+, stock would delete the ship",
   "evamove flag take down pressed ship='Kerbal X' pid=3620499050 partsBefore=[0-9]+ parts=[0-9]+ kept=true",
   "evamove complete kerbal='Valentina Kerman' evaPid=[0-9]+ mode=flag dir=forward effect=true [^\\n]*refPid=3620499050 refDistEnd=[0-9]",
@@ -161,6 +164,7 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "evamove rejected reason=",
   "kept=false",
+  "Flag event captured",
   "has no motion to replay",
   "Kerbal prop not drawn",
   "\\[Rewatch\\] Entry refused",

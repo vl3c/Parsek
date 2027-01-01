@@ -10,8 +10,8 @@ Not released yet.
 
 - **G3 Magnet Boots is supported:** a replayed kerbal stands, walks, golfs, welds and jumps on the
   ship's hull as he did. (G3-MAGNET-BOOTS-ON-HULLS)
-- **A flag planted on a ship can no longer be taken down,** because KSP would delete the whole ship
-  with it. A message says so. (G3-MAGNET-BOOTS-ON-HULLS)
+- **Taking down a flag that has become part of a ship is refused,** because KSP would delete the
+  whole ship with it. A message says so. (G3-MAGNET-BOOTS-ON-HULLS)
 - **Warp to next... in a supply route's details** warps to just before its next run starts, so you
   can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only

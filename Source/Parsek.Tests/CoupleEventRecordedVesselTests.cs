@@ -204,6 +204,15 @@ namespace Parsek.Tests
             Assert.False(ConnectionProducerClassifier.FlagIsPartOfShip(flag, null));
         }
 
+        // A flag in the ground is at rest on it; one on a ship in orbit goes round with it.
+        [Fact]
+        public void AFlagThatMovesOverTheGround_HasNoPlaceToReplay()
+        {
+            Assert.False(ParsekFlightSurfaceCapture.HasNoFixedPlace(0.0));
+            Assert.False(ParsekFlightSurfaceCapture.HasNoFixedPlace(0.3));
+            Assert.True(ParsekFlightSurfaceCapture.HasNoFixedPlace(2100.0));
+        }
+
         // The mirrors: the recorded vessel is one side of the couple, so the merge is armed.
         [UnityEntryFact]
         public void RecordedVesselIsAbsorbed_StillArmsTheMerge()

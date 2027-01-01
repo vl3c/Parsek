@@ -33,6 +33,7 @@ namespace Parsek.TestCommands
         private double evaMoveRefDistStart;
         // The ship whose hull he stands on, the frame his move is measured in; null off a hull.
         private Vessel evaMoveHull;
+        private bool evaMoveFlagNamed;
 
         private void EvaMoveImpl(ParsedCommand cmd)
         {
@@ -311,7 +312,8 @@ namespace Parsek.TestCommands
         private static bool IsOnHullNow(KerbalEVA k) => EvaMotionRules.IsOnHull(EvaStateName(k), false);
 
         /// <summary>
-        /// Answers the site name dialog, then presses Take Down on the flag that is now part of the ship. True
+        /// One step a poll: answers the site name dialog, couples the flag to the part it stands on, presses its
+        /// Take Down. The coupling is ours: the mod's own stands behind a mark that its 0.8.2 clears just before. True
         /// when the ship and the flag are still there after the press; stock's own code would have deleted both.
         /// </summary>
         private bool HullFlagOutlivesTakeDown()
@@ -319,13 +321,17 @@ namespace Parsek.TestCommands
             PopupDialog popup = FindSiteRenamePopup();
             if (popup != null)
             {
-                TryInvokeSiteRenameDismiss(popup);
+                evaMoveFlagNamed |= TryInvokeSiteRenameDismiss(popup);
                 return false;
             }
             Vessel ship = evaMoveHull;
             if (ship == null || ship.state == Vessel.State.DEAD) return false;
             FlagSite flag = ship.FindPartModuleImplementing<FlagSite>();
-            if (flag == null) return false;
+            if (flag == null)
+            {
+                CoupleHullFlag(ship);
+                return false;
+            }
             Part flagPart = flag.part;
             int before = ship.parts.Count;
             flag.Events["TakeDown"].Invoke();
@@ -334,6 +340,29 @@ namespace Parsek.TestCommands
                 + $"pid={ship.persistentId.ToString(CultureInfo.InvariantCulture)} partsBefore={Int(before)} "
                 + $"parts={Int(ship.parts.Count)} kept={Bool(kept)}");
             return kept;
+        }
+
+        // Once the dialog is answered: before it the flag is still being planted.
+        private void CoupleHullFlag(Vessel ship)
+        {
+            if (!evaMoveFlagNamed) return;
+            List<Vessel> loaded = FlightGlobals.VesselsLoaded;
+            for (int i = 0; i < loaded.Count; i++)
+            {
+                Vessel v = loaded[i];
+                FlagSite flag = v != null && v.vesselType == VesselType.Flag && !GhostMapPresence.IsGhostMapVessel(v.persistentId)
+                    ? v.FindPartModuleImplementing<FlagSite>() : null;
+                if (flag == null) continue;
+                ConfigurableJoint hold = flag.GetComponent<ConfigurableJoint>();
+                Part at = hold != null && hold.connectedBody != null ? hold.connectedBody.GetComponent<Part>() : null;
+                if (at == null || at.vessel != ship) at = ship.rootPart;
+                ParsekLog.Info(Tag, $"evamove flag coupled ship='{ship.vesselName}' part={at.partInfo?.name ?? "?"} "
+                    + $"flagPid={v.persistentId.ToString(CultureInfo.InvariantCulture)} held={Bool(hold != null)}");
+                flag.part.attachMode = AttachModes.SRF_ATTACH;
+                flag.part.Couple(at);
+                if (hold != null) Destroy(hold);
+                return;
+            }
         }
 
         /// <summary>
@@ -426,6 +455,7 @@ namespace Parsek.TestCommands
             evaMoveRefPid = 0u;
             evaMoveRefDistStart = -1.0;
             evaMoveHull = null;
+            evaMoveFlagNamed = false;
         }
 
         private void RejectEvaMove(string reason, string detail)

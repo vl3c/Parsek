@@ -111,7 +111,8 @@ namespace Parsek.TestCommands
     /// (<see cref="EvaMoveKeyPatch"/>), in his own frame, and the move is measured against the ship.
     /// <c>mode=jump dir=up</c> holds the jump and run keys. <c>mode=flag dir=forward</c> plants a flag on the
     /// hull with the two calls of the mod's own button (which its settings keep off by default), leaves it
-    /// unnamed, and presses the flag's Take Down: its proof is that the ship and the flag are still there.</para>
+    /// unnamed, makes it a part of the ship (the mod's 0.8.2 means to and does not), and presses the flag's Take
+    /// Down: its proof is that the ship and the flag are still there.</para>
     ///
     /// <para>GRAMMAR: <c>EvaMove mode=jetpack|walk|hull|jump|flag dir=forward|back|left|right|up|down
     /// seconds=&lt;0.1..30&gt; [stow=true|false] [lamp=on|off] [helmet=on|off]</c>. <c>up</c> / <c>down</c> are jetpack only;

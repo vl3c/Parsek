@@ -1033,9 +1033,12 @@ the pick-up's moment and at the new spot from the re-plant's moment: one flag, i
 Tracking Station or Space Center removal is not part of any flight: a rewind before it undoes it.
 
 **A flag that is part of a ship stays (owner ruling 2027-01-01).** Stock takes a flag down with its vessel's `Die()`.
-A flag that a mod (G3 Magnet Boots) has made a part of a ship, or that a claw holds, has the whole ship as its vessel, so the
-same prefix refuses `FlagSite.PickUp` when that vessel has more than one part, and one message says why
+A flag that a mod has made a part of a ship has the whole ship as its vessel, so the same prefix refuses `FlagSite.PickUp` when that vessel has more than one part, and one message says why
 (`FlagPickUp.RefuseAsPartOfShip`). Nothing is recorded.
+
+**A flag on a ship in space is no flag event.** The event is a fixed spot on the body. A flag that moves over the ground faster
+than 1 m/s when it is named (G3 Magnet Boots lets a kerbal plant one on a hull) has none, and is not recorded
+(`ParsekFlightSurfaceCapture.HasNoFixedPlace`). Stock plants flags on the ground only.
 
 ### 4.14 Held Parts (a part a kerbal is placing)
 

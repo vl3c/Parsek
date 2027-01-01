@@ -37,9 +37,9 @@ namespace Parsek
 
         /// <summary>
         /// Refuses the pick-up of a flag that is part of a ship (owner ruling 2027-01-01): stock takes a
-        /// flag down with its vessel's <c>Die()</c>, and this one's vessel is the whole ship. The mod G3
-        /// Magnet Boots couples a flag planted on a hull to it; a claw that holds a flag does the same.
-        /// A flag by itself is a vessel of one part. True when refused, with one Info line and one message.
+        /// flag down with its vessel's <c>Die()</c>, and this one's vessel is the whole ship. Stock never makes
+        /// a flag a part of anything; the mod G3 Magnet Boots has the code for it, which its 0.8.2 does not
+        /// reach. A flag by itself is a vessel of one part. True when refused, with one Info line and one message.
         /// </summary>
         internal static bool RefuseAsPartOfShip(int vesselPartCount, string shipName, uint shipPid)
         {

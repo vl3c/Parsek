@@ -6855,7 +6855,7 @@ is the one the FSM reads that frame. `ToggleJetpack()` is a silent no-op outside
 **Grammar.** `cmd=EvaMove mode=jetpack|walk|hull|jump|flag dir=forward|back|left|right|up|down
 seconds=<0.1..30> [stow=true|false] [lamp=on|off] [helmet=on|off]`, issued in FLIGHT. `walk` takes no `up` / `down`.
 The last three are for the mod G3 Magnet Boots: `hull` puts him on that side of the nearest ship, boots on; `jump dir=up` jumps off
-it; `flag dir=forward` plants a flag on it and presses the flag's Take Down, with the ship and the flag still there as its proof
+it; `flag dir=forward` plants a flag on it, couples it to the ship and presses the flag's Take Down, with the ship and the flag still there as its proof
 (`evamove flag take down pressed ship= pid= partsBefore= parts= kept=`). `jump` and `flag` refuse `evamove-not-on-hull` off a hull.
 `lamp` switches the helmet lamp as he sets off, by the lights key's own call (`KerbalEVA.ToggleLamp()`),
 unless it already is as asked. `helmet` takes the helmet off or puts it on before he sets off, by the part menu's own call
