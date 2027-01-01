@@ -137,7 +137,7 @@ namespace Parsek.Logistics
         internal static bool DismissCandidateTree(string treeId, string displayName)
         {
             // A flight saved as several missions is offered, and dismissed, by its last one.
-            treeId = JoinedFlight.LastTreeId(treeId);
+            treeId = JoinedTreeId.LastTreeId(treeId);
             if (string.IsNullOrEmpty(treeId))
             {
                 ParsekLog.Warn(Tag, "DismissCandidateTree: null or empty tree id - ignored");

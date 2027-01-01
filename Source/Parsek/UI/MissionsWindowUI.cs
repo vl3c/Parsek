@@ -179,7 +179,8 @@ namespace Parsek
             for (int i = 0; i < missions.Count; i++)
             {
                 Mission mission = missions[i];
-                RecordingTree tree = FindTree(trees, mission.TreeId);
+                RecordingTree tree = MissionFlight.HasRow(mission)
+                    ? FindTree(trees, MissionFlight.TreeIdOf(mission)) : null;
                 if (tree == null) continue;
                 CollectVesselRowKeys(mission, GetVesselRows(tree), keys);
             }
@@ -218,7 +219,8 @@ namespace Parsek
             for (int i = 0; i < missions.Count; i++)
             {
                 Mission mission = missions[i];
-                RecordingTree tree = FindTree(trees, mission.TreeId);
+                RecordingTree tree = MissionFlight.HasRow(mission)
+                    ? FindTree(trees, MissionFlight.TreeIdOf(mission)) : null;
                 if (tree == null) continue;
                 CollectLegKeys(mission, GetVesselRows(tree), keys);
             }
@@ -657,7 +659,7 @@ namespace Parsek
             if (!TryParseVesselRowKey(key, out string missionId, out string headId)) return false;
             Mission mission = FindMissionById(missionId);
             if (mission == null) return false;
-            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, mission.TreeId);
+            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, MissionFlight.TreeIdOf(mission));
             if (tree == null) return false;
             MissionVesselRow row = FindVesselRowByHead(rowsOverride ?? GetVesselRows(tree), headId);
             if (row == null) return false;
@@ -697,13 +699,18 @@ namespace Parsek
                 return false;
             if (RewatchEditLock.RefuseEdit("mission-interval-include"))
                 return false;
+            MissionFlight.BeforeSettingChange(mission);
             bool changed = include
                 ? mission.ExcludedIntervalKeys.Remove(headLegId)
                 : mission.ExcludedIntervalKeys.Add(headLegId);
             if (!changed)
+            {
+                MissionFlight.AfterSettingChange(mission);
                 return false;
+            }
             ParsekLog.Info("Mission",
                 $"Mission '{mission.Name}' interval '{headLegId}' included={include}");
+            MissionFlight.AfterSettingChange(mission);
             return true;
         }
 
@@ -1085,7 +1092,8 @@ namespace Parsek
         /// (design `docs/dev/design-ui-basic-advanced.md` section 4.1a), which is exactly why
         /// the cross-link targets it instead of the raw Recordings tab.</para>
         /// <para>Resolution is recording -> <see cref="Recording.TreeId"/> -> that tree's
-        /// ORIGINAL mission (<see cref="MissionStore.FindOriginalMission"/>). A tree carries one
+        /// ORIGINAL mission (<see cref="MissionStore.FindOriginalMission"/>), or the launch's where the
+        /// tree is a later part of a flight shown as one row (<see cref="MissionFlight"/>). A tree carries one
         /// mission (MissionStore.Load drops any legacy clone); the original is the
         /// deterministic, name-linked one, the same pick <see cref="MissionGroupLink"/> makes. Every failure warns and lands the
         /// player on the tab unscrolled rather than dangling a pending id.</para>
@@ -1135,7 +1143,7 @@ namespace Parsek
             // ParsekScenario.OnLoad both call is not a second seam.
             MissionStore.EnsureDefaultsForTrees(RecordingStore.CommittedTrees);
 
-            Mission mission = MissionStore.FindOriginalMission(rec.TreeId);
+            Mission mission = MissionFlight.RowOfTree(rec.TreeId);
             if (mission == null)
             {
                 // Backstop: the recording names a tree that is not in the committed set, so
@@ -1423,7 +1431,7 @@ namespace Parsek
             for (int i = 0; i < ordered.Count; i++)
             {
                 Mission mission = ordered[i].mission;
-                RecordingTree tree = FindTree(trees, mission.TreeId);
+                RecordingTree tree = FindTree(trees, MissionFlight.TreeIdOf(mission));
                 if (tree == null)
                     continue;
                 missionCount++;

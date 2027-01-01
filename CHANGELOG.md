@@ -8,8 +8,12 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A flight that was saved as several missions is one row in the Missions window,** and its
+  Rewatch plays on to the last docking. (REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**
   it stands where it was, also in a Mission Rewatch. (REWIND-STRIPS-AN-EARLIER-LAUNCH)
+- **A rewind in a long career starts without a freeze:** it could stand still for five seconds with
+  hundreds of recordings. (REWIND-STRIP-CHECK-FREEZE)
 - **A kerbal who leaves an outside seat is shown once on replays:** he could stand there twice when
   you had just switched to his rover. (SEAT-LEFT-UNRECORDED-KERBAL-TWICE)
 - **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as

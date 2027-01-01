@@ -479,3 +479,26 @@ Player rule (owner, 2026-12-21, after stock's "successfully transmitted 0.000 Sc
 4. **Not hidden.** Crew G-force messages, part, engine and parachute messages of real loaded vessels, contract waypoint proximity texts, and the contract texts that need a real ship at work (`ResourceExtractionParameter`'s mining progress, `AsteroidParameter` / `CometParameter` at a docking); stock appends a world first to an unread world-firsts message without `AddMessage`, which shows no popup and no blink.
 5. **Logs** (Verbose, 10 s per source or title): `Stock notice hidden during the rewatch: source=<Type.Method> '<text>'`, `Mailbox message hidden during the rewatch: '<title>' source=<Type.Method|(stock)>`.
 6. **The seam.** `Rewatch op=probe check=science-notice` (no target) posts stock's lab transmission error off the lab part's prefab and one mailbox message, removes what showed, and answers `check=ScienceNotice rewatch=<bool> screenHidden=<bool> mailHidden=<bool>`; REJECTED `no-stock-notice-source` with no lab part or no stock message UI. Lane MRW-8 flies it (green `2026-12-22_0106`). xUnit `RewatchStockNoticesTests`.
+
+## 17. A flight saved as several missions (2027-01-01, todo REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS)
+
+Older versions could save one flight as several missions, its launch in the first and its docking in a later one. Which missions make one flight is the supply routes' rule (logistics design 5.2.1); the Missions window shows such a flight as one row (missions design 7.7).
+
+### 17.1 The player's rules
+
+1. **A Rewatch of it plays the whole flight,** from the launch to its last end. Every ship and kerbal of the later missions can be watched, `[` `]` step through them, and the end countdown and "Next:" (14) read the ends of the whole flight.
+2. **The launch's row plays the whole flight also while its missions have a row each** (one of them has a loop or a selection of its own).
+3. **A later mission's own row cannot be rewatched:** its Rewatch is greyed, because the launch save is the first mission's. The hover says `A later part of mission "X": the launch is there`. The Rewind hovers of the Recordings tab and the Timeline say the same.
+4. Rewind and Re-Fly act as before.
+5. **Between two of its missions the camera stays with the ship.** Over a stretch nobody recorded the ship coasts on its orbit, or stands where it landed, until the later mission's recording begins; then that recording is watched. No "Next:" and no end countdown there, and no real ship. With no such stretch the camera goes over at once. An ordinary watch does the same (it is the same ship), and the map and the radio links follow it too.
+
+### 17.2 As built
+
+- The visit's mission is the joined id (tree ids joined with `+`), chosen once, at the entry (`MissionFlight.RewatchedTreeId`, in `EvaluateEntryForTree` and `TryStart`). Every later question reads it: `IsWatchingMission` and `RewatchMissionOnly.IsMember` take a recording of any of its trees (`JoinedTreeId.HasPart`), `ResolveRoot` the first tree's root, and the Profile behind the end approach, the next ship and the jump is the joined flight's (`JoinedFlight.Find`), in which the ship's line runs over the seam.
+- The Info lines of the visit print the joined id where they print a mission's tree id.
+- The seam: the committed trees hold no branch link there, so the watch asks the joined view. `JoinedFlight.SeamAfter(Recording)` gives the link the view draws for a recording that ends with none of its own (never for debris), and `GhostPlaybackLogic.FindChildBranchPoint` falls back to it, so `FindNextWatchTarget` and `TryGetPendingWatchActivationUT` find the later mission's piece as they find a piece of one tree.
+- `JoinedFlight.TakenOverBy` is the one answer to "which later recording has this end": the saved mark `TerminalSpawnSupersededByRecordingId`, else the piece across the seam. The end spawn, the coast (11.21), the rewind's strip scope, the Timeline and the map read it, so a flight whose seam an older version never marked puts no ship in the world there.
+- `SeamCarry.BuildLinks` links the two pieces, so the drawn ship and the far-watch camera go over a seam with no gap without a frame in between.
+- A loop's units and its members' windows read none of this, as before: `FindUnitBranchWatchTarget` follows Dock, Board and Undock links of the committed trees only, and `MissionLoopUnitBuilder.WithSeams` asks `BuildLinks` for the saved links.
+- Between two missions the ship is what a ship waiting for a later flight of its own mission is, because every reader asks the same `LaterFlightOwnsTheEnd` / `WaitsPastItsEnd`: drawn in flight, on the map and in the Tracking Station; Warp to Real goes to the end of the last mission; a supply route that needs the ship holds until then (`BetweenItsMissions_RoutesWaitForIt_AndWarpToRealGoesToItsLastEnd`).
+- Tests: `MissionRewatchJoinedFlightTests`, `JoinedFlightSeamFollowTests`, `JoinedFlightReplayTests` (a flight cut in two, with and without a gap, replayed through the engine to the docking). Lane MRW-35 (not flown yet).

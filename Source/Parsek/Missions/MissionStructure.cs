@@ -70,6 +70,10 @@ namespace Parsek
         // disconnected continuation root (ParentBranchPointId == null).
         public bool IsRoot;
 
+        // The recording began on a ship already under way (Recording.StartsWithoutLaunch): a root
+        // that no launch created.
+        public bool StartsWithoutLaunch;
+
         // True when this leg is the CONTINUING vessel of its origin branch point: the
         // recorder lists the continuing vessel first in BranchPoint.ChildRecordingIds (the
         // active vessel a split follows, or the single merged child of a Dock/Board). Set
@@ -212,6 +216,7 @@ namespace Parsek
                     // A predicted crash another ship called off is no ending.
                     TerminalStateValue = PredictedTouchdownStockFate.IsMergedAwayCrash(rec) ? null : rec.TerminalStateValue,
                     EndsEscaping = EscapingEnding.Is(rec),
+                    StartsWithoutLaunch = rec.StartsWithoutLaunch,
                     EvaCrewName = rec.EvaCrewName,
                     IsAnchoredOffshoot = !string.IsNullOrEmpty(rec.ParentAnchorRecordingId)
                 };

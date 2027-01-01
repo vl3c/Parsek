@@ -116,7 +116,7 @@ namespace Parsek
             var result = new MissionPeriodicityDisplay { Solved = false };
             if (mission == null || view == null)
                 return result;
-            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, mission.TreeId);
+            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, MissionFlight.TreeIdOf(mission));
             if (tree == null)
                 return result;
 

@@ -277,7 +277,7 @@ namespace Parsek.Logistics
         /// </summary>
         internal static void ClearPendingPromptIfTree(string treeId, string reason)
         {
-            treeId = JoinedFlight.LastTreeId(treeId);
+            treeId = JoinedTreeId.LastTreeId(treeId);
             if (HasPendingPrompt && string.Equals(PendingPromptTreeId, treeId, System.StringComparison.Ordinal))
                 ClearPendingPrompt(reason);
         }

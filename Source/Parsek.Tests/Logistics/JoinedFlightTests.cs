@@ -415,13 +415,13 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void Ids_NameTheirMissionsInOrder()
         {
-            Assert.Equal("A", JoinedFlight.FirstTreeId("A+B+C"));
-            Assert.Equal("C", JoinedFlight.LastTreeId("A+B+C"));
-            Assert.Equal(1, JoinedFlight.PartIndex("A+B+C", "B"));
-            Assert.Equal("A", JoinedFlight.LastTreeId("A"));
-            Assert.True(JoinedFlight.HasPart("A", "A"));
-            Assert.False(JoinedFlight.HasPart("A+B", "A+B"));
-            Assert.False(JoinedFlight.HasPart("AB+C", "B"));
+            Assert.Equal("A", JoinedTreeId.FirstTreeId("A+B+C"));
+            Assert.Equal("C", JoinedTreeId.LastTreeId("A+B+C"));
+            Assert.Equal(1, JoinedTreeId.PartIndex("A+B+C", "B"));
+            Assert.Equal("A", JoinedTreeId.LastTreeId("A"));
+            Assert.True(JoinedTreeId.HasPart("A", "A"));
+            Assert.False(JoinedTreeId.HasPart("A+B", "A+B"));
+            Assert.False(JoinedTreeId.HasPart("AB+C", "B"));
         }
 
         // catches: a middle mission with no source of its own, whose Loop button stays live beside the route.

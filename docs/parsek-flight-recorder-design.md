@@ -2509,6 +2509,8 @@ The player is at UT=6000 and rewinds to Recording B's launch at UT=2000:
 
 At each recording's end UT: if the vessel doesn't exist in the game world, spawn it from the recording's snapshot. If it already exists (from the quicksave), skip. On revert, spawn state is reconciled after vessel stripping (Section 13.11) to ensure re-spawn is not blocked by stale PID references.
 
+No vessel is spawned at an end a later recording of the same ship has. `JoinedFlight.TakenOverBy` answers which one that is: the saved mark (`TerminalSpawnSupersededByRecordingId`), else, for a flight an older version saved as several missions, the first piece of the next mission (the join rule is logistics design 5.2.1). Until that piece begins the ghost goes on along its orbit, or stands where it landed, and a watch stays on it (`docs/dev/design-mission-rewatch.md` 17).
+
 ### 14.4 Fast-Forward (Time Warp with Ghost Playback)
 
 After rewinding, the player can time warp forward. All committed recording ghosts play at their recorded UTs. The player can drop out of time warp at any point and start flying. Ghosts continue playing around them.

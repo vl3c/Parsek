@@ -295,6 +295,7 @@ MissionCountingFlight                   core
 MissionCountingRows                     core
 MissionCrossTreeDock                    core
 MissionEventDigest                      core
+MissionFlight                           core
 MissionGroupLink                        core
 MissionLoopUnitBuilder                  core
 MissionMemberWindows                    core

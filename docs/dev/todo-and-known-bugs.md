@@ -21,6 +21,22 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS: a Mission Rewatch of a flight saved as several missions ends before its dockings~~ [FOUND 2027-01-01 by the owner (log on the PC, `logs\steam-playtest-2027-01-01_1705`); missions and rewatch, medium; FIXED 2027-01-01, unit tests; lane MRW-35 not flown yet]
+
+- Should: a flight is one flight, however many missions an older version saved it in. The Missions window lists it once, and a Rewatch plays it from the launch to its last end.
+- Was: each mission had its own row, and the Rewatch of the launch ended where its first mission ended, before the ship docked.
+- Built, the rows (missions design 7.7): one row per such flight, the launch's; loops and selections made before keep what they fly. `MissionFlight`, `JoinedFlight.GroupsOf`, the optional key `flightTreeId`. Tests: `MissionFlightTests`.
+- Built, the visit (rewatch design 17): the launch's row is asked, entered and watched as the whole flight. A later mission's greyed Rewatch says where its launch is; it said that the ship flew before Parsek recorded it. Tests: `MissionRewatchJoinedFlightTests`.
+- Built, the watch between two missions: the saved flights hold no link there, so nothing told the watch that the ship goes on. It now asks the joined view (`JoinedFlight.SeamAfter`, `TakenOverBy`): the ship coasts, the camera stays on it, and no real ship comes at the first mission's end, in a Rewatch and in an ordinary watch. Tests: `JoinedFlightSeamFollowTests`, `JoinedFlightReplayTests`.
+- Also fixed: the row and the Log of a ship that was already flying when its recording began said `Launch`.
+- Fixed before it landed (review): the parts were matched by vessel number too. A ship a replay put back and the player flew on has another one, so the flight fell apart again and a loop of it flew only its first mission. The launch id alone decides now.
+
+## MAP-STAND-IN-NAMED-AFTER-THE-LAST-FLIGHT: the map shows a waiting ship under the name and on the orbit of the ship that takes it last [FOUND 2027-01-01 in the same log; map, low]
+
+- Seen once: in the visit a depot that a miner docks with much later had the map row `Ghost: <the miner>` on the miner's last orbit, built before the first docking (`Chain map stand-in built before the first claim: ... evidence=recorded`).
+- Cause: `CreateChainMapStandIn` draws the chain's last recording. Before the first docking that is another ship on another orbit. Where the rewind holds the ship, its own hull and row are shown and this one is not built (`ShowsHeldShipOfChainOnMap`); here the rewind had lost the depot (REWIND-STRIPS-AN-EARLIER-LAUNCH), so with that fixed it should not come up.
+- Left: a ship that exists by a recording only, with no hold. Show its own last recording before the first claim, or nothing.
+
 ## ~~REWIND-STRIPS-AN-EARLIER-LAUNCH: a rewind takes a real ship out of the world because the same craft was launched again later~~ [FOUND 2027-01-01 in the owner's Mission Rewatch of a Minmus miner (Steam, main 74dfce2f6a; log on the PC, `logs\steam-playtest-2027-01-01_1705`); rewind, high; FIXED 2027-01-01, lane RLH-12 green]
 
 - Should: the rewound world holds every ship that stood in it then. A station a later flight docks with is held and drawn until that docking (recorder design, ghost chains).
@@ -32,6 +48,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 - The owner's career lost none: 13 craft numbers in it were flown by more than one launch, and every such ship that is not in the world was recovered, terminated or docked.
 - Checked the other way: the keep side already asks for the launch (`SaveHoldsVesselOf`), and so do the vessel holds and the ghost chains.
 - Tests: `RewindStripOtherLaunchTests`. Lane RLH-12 green 2027-01-01_1621; WSH-12 green on the same build, 2027-01-01_1628.
+
+## ~~REWIND-STRIP-CHECK-FREEZE: every rewind stands still for seconds in a career with hundreds of recordings~~ [FOUND 2027-01-01 in the owner's Mission Rewatch (log on the PC, `logs\steam-playtest-2027-01-01_1705`, 16:54:34.8 to 16:54:40.2); rewind, medium; FIXED 2027-01-01, unit test]
+
+- Was: 5.4 s in one frame while the rewind decided which ships leave the launch save (794 recordings, 107 of them with a put-back ship). Every Rewind to Launch, Warp to a date and Mission Rewatch runs it.
+- Cause: for each such ship `IsSpawnedVesselReproducedByRewindReplay` asked every recording whether it flies an adopted vessel, and that answer walks the whole list again.
+- Fix: it asks only for a recording that would put the ship back at all. An adopted vessel can only take such a route away, so the answer is the same.
+- Test: `ReproductionCheck_LooksForAdoptedVesselsOnlyWhereARouteApplies`.
 
 ## ~~ROUTE-HOLD-SAYS-THE-EXPECTED-ORBIT: a route that waits for a moved station does not say which orbit to put it back on~~ [ASKED 2027-01-01 by the owner, after a docking raised his station by 3 km; supply routes, text only; DONE 2027-01-01, unit tests; the message read in game in LSD-5 `2027-01-01_1645` (green) and LSD-6 `2027-01-01_1658` (its one red line was a fault of the spec, corrected)]
 

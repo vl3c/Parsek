@@ -3,6 +3,14 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2027-01-01, a flight saved as several missions is one row (3.2, todo
+REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS). Fewer rows, no new control: the Missions tab lists such a flight once, on the
+launch's row, with the vessels, docks, end and Log of the whole flight (missions design 7.7). Go to, the Kerbals
+window and the Timeline lead to that row. While one of its missions has a loop or a selection of its own, each keeps its
+row as before. The start event of a ship that was already flying is blank instead of `Launch`, and its Log begins with
+`Start`. `Rewatch` on the launch's row plays the whole flight; on a later mission's own row it is greyed, and its hover,
+like the Rewind hovers of the Recordings tab and the Timeline, says `A later part of mission "X": the launch is there`.
+
 SURFACE CHANGE 2027-01-01, the main window while a Supply Route candidate is offered (owner, 3.1). The
 `Logistics` launcher is not drawn while the candidate banner is: both opened the same window. `Open Logistics`
 takes its hover and its red tint; `Open Logistics` and `Dismiss` each bring the launcher back. The cyan tint of

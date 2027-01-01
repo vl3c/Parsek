@@ -305,7 +305,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The mission Watch button's state for a tree's original mission, read the way the row
+        /// The mission Watch button's state for the mission whose row shows a tree, read the way the row
         /// reads it (the seam's <c>FarWatch op=start via=missions</c>, design-far-watch.md 12.2):
         /// the target, whether a member is watched, the greyed button's reason. Null mission when
         /// the tree has none.
@@ -315,8 +315,8 @@ namespace Parsek
         {
             isWatchingThisMission = false;
             farRefusal = null;
-            mission = MissionStore.FindOriginalMission(treeId);
-            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, treeId);
+            mission = MissionFlight.RowOfTree(treeId);
+            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, MissionFlight.TreeIdOf(mission));
             if (mission == null || tree == null || flight == null)
                 return -1;
             var (_, view) = GetMissionView(tree);
@@ -652,7 +652,7 @@ namespace Parsek
             farRefusal = null;
             if (committed == null || view == null || flight == null)
                 return -1;
-            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, mission.TreeId);
+            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, MissionFlight.TreeIdOf(mission));
             if (tree == null)
                 return -1;
 

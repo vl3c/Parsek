@@ -368,7 +368,7 @@ namespace Parsek
                 return KeptHolderVerdict.Present;
             if (!inventory.HasParsekScenario || inventory.KnowsRecording(holder.RecordingId))
                 return KeptHolderVerdict.KnownToSave;
-            if (!string.IsNullOrEmpty(holder.TerminalSpawnSupersededByRecordingId))
+            if (JoinedFlight.TakenOverBy(holder) != null)
                 return KeptHolderVerdict.SupersededSpawn;
             if (IsInSet(timelineInactiveIds, holder.RecordingId))
                 return KeptHolderVerdict.TimelineInactive;
@@ -560,7 +560,7 @@ namespace Parsek
                 reason = "no recording";
                 return true;
             }
-            if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId))
+            if (JoinedFlight.TakenOverBy(rec) != null)
                 reason = "terminal spawn superseded";
             else if (rec.ChainBranch > 0)
                 reason = "chain branch";
