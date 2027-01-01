@@ -437,11 +437,12 @@ Each was checked against the code and the design first; two turned out to be ano
 
 ---
 
-## CAREER-COMPARE-FLOORS-COUNT-A-STAND-IN: lanes that compare two saves still expect a stand-in kerbal that is no longer made [FOUND 2026-12-31 by lane MRW-1, run `2026-12-31_1423`; test lanes only, low; seven lanes FIXED, eleven to be read]
+## ~~CAREER-COMPARE-FLOORS-COUNT-A-STAND-IN: lanes that compare two saves still expect a stand-in kerbal that is no longer made~~ [FOUND 2026-12-31 by lane MRW-1, run `2026-12-31_1423`; test lanes only, low; FIXED 2027-01-01: seven lanes changed, the other eleven were right]
 
 - MRW-1 was red with one line: `minCompared kerbals: compared 4 < 5`. The two saves agree in everything. The fifth kerbal was Jebediah's stand-in. The reference save is made while he still sits in the landed pod (`InferCrewEndState: ... -> Aboard`, then `reservations=1 ... slots=0`), and since PR 4106 nobody stands in for a kerbal who is away (game actions design 9.4.1). The stand-in now comes inside the rewatch, after its rewind, and leaving puts the save back without it.
 - Fixed: the floor is 4 in MRW-1, 2, 3, 4, 19, 33 and 34, which fly the same hop from the same start save. The saves of that run, read again with the new floor, pass (4 kerbals, 1 vessel, 6 milestones, nothing different).
-- Left: MRW-25, MRW-26, MRW-27, RWL-1, RWL-2, RWL-3, LBR-1, RF-31, RF-48, SOAK-1 and SWS-2 ask for 5 or 6 kerbals from other start saves. Those that last flew before PR 4106 (2026-12-29) may be red the same way: if that line is the only one, look for the stand-in before looking for a fault.
+- Read on 2027-01-01, no change needed: MRW-25, MRW-26, MRW-27, RWL-1, RWL-2, RWL-3, LBR-1, RF-31, RF-48, SOAK-1 and SWS-2. They all start from `cs-career-mun4`, which has five kerbals of its own (MRW-1's save has four), so their 5 counts no stand-in; the 6 of RWL-1 and RWL-2 is those five and the one the lane hires, whom no clean-up of stand-ins removes. All were green on their newest run, and two flew after PR 4106 with exactly 5: RF-31 (`2026-12-31_0022`) and RF-48 (`2026-12-31_0023`). The other nine last flew before it (2026-12-27 to 2026-12-29), and the largest counts there (8 in RWL-1) had stand-ins on top.
+- A test now holds every lane with a committed start save to this: `CareerCompareVerifierWiringTests.test_no_kerbal_floor_counts_more_than_the_crew_of_the_start_save_and_the_hires`.
 
 ## ~~JUMP-BREAKS-ROVER-WHEELS: after a jump of the clock with a rover active, its wheels throw errors on every step and only physics warp is left~~ [FOUND 2026-12-31 by lane FFL-182, run `2026-12-31_0223`; time jumps, medium; FIXED 2026-12-31, lane H91 green `2026-12-31_0351`]
 
@@ -471,7 +472,7 @@ Each was checked against the code and the design first; two turned out to be ano
 
 - The rule (owner, 2026-11-22, ruling Q15; `docs/parsek-recording-finalization-design.md`, edge case 39): a flight left with its low point between the ground and the highest ground of an airless body is checked against the ground at its end, and becomes a real ship when no crash is found (`Recording.GroundScanEndOrbit`, which skips the periapsis floor of the spawn).
 - Only unit tests cover it (`GroundScanEndOrbitTests`, `AbandonedStageAccuracyTests`). RSC-12 showed the other side: a written recording at 7.8 km round Gilly (highest ground 8,150 m) has no such check and is refused with `periapsis-below-safe-altitude`, as it should be.
-- **Fix:** a lane that leaves a ship at about 7 km round Gilly, goes back to the Space Center, rewinds, warps to the ship and requires it real once.
+- **Fix:** lane ASR-14 leaves a crewed ship at 7 km round Gilly, goes back to the Space Center, rewinds to the launch, warps past the end of the ground check (40 laps, about 250,000 s) and requires the ship real once. Written 2027-01-01, not flown yet.
 
 ## ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS: a ship last seen leaving the Sun's reach is not shown until its next flight [FOUND 2026-12-30 by reading; flight, map and relays, very rare, low]
 
@@ -3389,7 +3390,7 @@ Written on 2026-12-25 and 2026-12-26 and still there: about 18 GB of flight resu
 
 **Follow-up (2026-12-28):** `run.py` and `collect-logs.py` compress the text files they leave behind in place (`scripts/compress_text.py`, Windows' lossless LZX): 60 GB of old logs and saves shrank to about 10 GB that way.
 
-**Not covered:** the other count-based passes in `run.py` (saves, `_shots`) can still remove cited flights. The part comparison one keeps red and yellow pictures since PR 3873.
+**Follow-up (2027-01-01):** the two passes of `run.py` that go by count (saves, `_shots`) keep a flight that a document names or that has a `.keep` file, also past their number, and keep every dated one while the documents cannot be read (`_drop_cited_runs`, `CountBudgetTests`). The part comparison pass is as it was: it keeps red and yellow pictures since PR 3873, and the pictures of parts that passed go by number.
 
 ---
 
