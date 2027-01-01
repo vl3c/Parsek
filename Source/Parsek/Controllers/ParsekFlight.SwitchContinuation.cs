@@ -157,6 +157,9 @@ namespace Parsek
                 return;
             }
 
+            if (!newVesselIsDrone)
+                SwitchContinuation.NoteVesselChange(previousChangePid, lastVesselChangePid);
+
             LogOnVesselSwitchCompleteRecState(
                 "OnVesselSwitchComplete:entry",
                 CaptureRecorderState(),
