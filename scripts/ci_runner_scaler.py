@@ -249,8 +249,9 @@ def capacity(win, wsl, used):
 
 def after_waiting_flight(room, wanted):
     """The room with the memory a waiting flight needs kept free. A flight that
-    would not fit even without a CI job waits for something else: it keeps none."""
-    return room - wanted if wanted <= room else room
+    would not fit even without a CI job waits for something else: it keeps none. `wanted` is compared
+    with all free memory (the flight side does), so the margin is added back."""
+    return room - wanted if wanted <= room + MARGIN_MB else room
 
 
 def job_mb(shards):

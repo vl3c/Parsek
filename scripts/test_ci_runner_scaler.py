@@ -218,7 +218,9 @@ class ScaleTests(unittest.TestCase):
         one, limits = [runner(1)], {"parsek-pc-1": 8300}
         self.assertEqual(self.scale(12000, (1, 3), one, limits, most=1, wanted=9216)[0], (0, 0))
         self.assertEqual(self.scale(16000, (1, 3), one, limits, most=1, wanted=9216)[0], (1, 3))
-        self.assertEqual(self.scale(9000, (1, 3), one, limits, most=1, wanted=9216)[0], (1, 4),
+        # 10.2 GB are free once the job ends: the flight fits.
+        self.assertEqual(self.scale(9000, (1, 4), one, limits, most=1, wanted=9216)[0], (0, 0))
+        self.assertEqual(self.scale(7900, (1, 3), one, limits, most=1, wanted=9216)[0], (1, 4),
                          "a flight that would not fit without the job either keeps no room")
 
 
