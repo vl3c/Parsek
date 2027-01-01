@@ -114,7 +114,6 @@ namespace Parsek.Tests
         [InlineData("name", 0)]
         [InlineData("origin", 1)]
         [InlineData("destination", 2)]
-        [InlineData("interval", 3)]
         [InlineData("cycles", 4)]
         [InlineData("next", 5)]
         [InlineData("status", 6)]

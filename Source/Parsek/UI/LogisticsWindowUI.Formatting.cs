@@ -108,20 +108,6 @@ namespace Parsek
                 ep.BodyName, sit, ep.Latitude, ep.Longitude);
         }
 
-        // "Nx (~human)": the cadence multiplier plus the resulting dispatch interval in
-        // the house compact duration (two largest units, "2x (~1d 4h)"); the "~" marks it
-        // as a rounded readout, and the Every cell / field carry the exact value. A
-        // dash when the span is unknown.
-        internal static string FormatCadence(Route route)
-        {
-            int n = Route.ClampCadenceMultiplier(route.CadenceMultiplier);
-            double seconds = route.DispatchInterval;
-            string human = seconds <= 0.0 || double.IsNaN(seconds) || double.IsInfinity(seconds)
-                ? "-"
-                : ParsekTimeFormat.FormatDuration(seconds);
-            return string.Format(CultureInfo.InvariantCulture, LogisticsRoutePresentation.CadenceReadoutFormat, n, human);
-        }
-
         /// <summary>
         /// A route interval or transit in the house game-time format: every non-zero part
         /// of years, days, hours, minutes and seconds ("4m 42s", "1d 2h 5s", "1y 3d"),

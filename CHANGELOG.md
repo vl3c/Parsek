@@ -8,6 +8,14 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Re-Fly, Rewind and Warp to time save the flight you are flying first,** and refuse in KSP's own
+  words where KSP would not let you switch ships, as in the air. (LIVE-FLIGHT-AT-A-REWIND)
+- **Forward works in the middle of a flight:** the clock jumps and your flight goes on, as with a
+  mission's Warp to. (FORWARD-REFUSED-IN-FLIGHT)
+- **Leave Anyway at the altimeter drops the flight since the last save,** as KSP does and as Quit
+  without saving already did. (LEAVE-ANYWAY-AT-THE-ALTIMETER-KEEPS-THE-FLIGHT)
+- **A ship left on the pad and lost by a rewind to before its launch gives its price back,**
+  instead of being charged again. (PAD-SHIP-LOST-BY-A-REWIND-STAYS-PAID)
 - **The map's vessel type filters hide a replay's trajectory too,** not only its icon, in the map
   and the Tracking Station. Your target stays visible. (MAP-FILTER-LEAVES-REPLAY-LINES)
 - **A replayed probe, station or rover keeps its own icon and filter button for its whole flight:**
@@ -22,6 +30,8 @@ Not released yet.
   out of the valve. (DRAINED-FUEL-BACK-AFTER-A-REWIND)
 - **Warp to next... in a supply route's details** warps to just before its next run starts, so you
   can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
+- **A supply route's details say how often it runs as a time you can type,** also in Basic mode. The
+  Every column with its "2x" is gone, and Priority shows in Basic too. (ROUTE-EVERY-COLUMN-REMOVED)
 - **"Link round-trip..." is gone from supply routes:** a route runs when it has cargo and room.
   Routes you linked before keep taking turns until you press Unlink. (ROUTE-LINK-REMOVED)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
