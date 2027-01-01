@@ -1,0 +1,139 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_33333333333333333333333333333333
+	exportedRealTime = 2026-12-22T18:33:00Z
+	frontierUT = 7000
+	LOOK
+	{
+		displayName = Cora
+		look = 2
+		siteSlot = 2
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = cora-0
+			tree = tree-cora-0
+			startUT = 1600
+			endUT = 6600
+			prec = 3dcf610fd024f762
+			ghost = c0e4b371420375cd
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-1
+			tree = tree-cora-1
+			startUT = 1800
+			endUT = 6800
+			prec = 6603ee30fb460f95
+			ghost = d32ff163faed1ab8
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-2
+			tree = tree-cora-2
+			startUT = 2000
+			endUT = 7000
+			prec = 7418663e351331e4
+			ghost = f38792813d9719d6
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-cora-0
+			hash = f6c1387d5eff8860
+			proof = 0131d715ea24105d832047f550cf9725be21636a923b4b7c76f63878dd5279b9
+		}
+		TREE
+		{
+			id = tree-cora-1
+			hash = 87e47f55ffd201d5
+			proof = 0defc171bb92a63bc4a00e95db7444eda26e3e5add235bf16cbea9263167b299
+		}
+		TREE
+		{
+			id = tree-cora-2
+			hash = 806a3c9759cbeeda
+			proof = 665b776fe992413dd075e841314be4e287b807444fe8e35c61ec3cca80584777
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 1800
+			recordingId = cora-0
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = cora-0
+			fromUT = 6600
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = cora-1
+			fromUT = 6800
+			untilUT = 
+			vtype = Relay
+		}
+		L
+		{
+			recordingId = cora-2
+			fromUT = 7000
+			untilUT = 
+			vtype = Lander
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = cora-0
+			name = Cora Probe
+		}
+		VESSEL
+		{
+			id = cora-1
+			name = Cora Relay
+		}
+		VESSEL
+		{
+			id = cora-2
+			name = Cora Lander
+		}
+		MISSION
+		{
+			id = tree-cora-0
+			name = Cora Probe
+		}
+		MISSION
+		{
+			id = tree-cora-1
+			name = Cora Relay
+		}
+		MISSION
+		{
+			id = tree-cora-2
+			name = Cora Lander
+		}
+	}
+}
+// parsek-proof 1980 c4481cb9bfcf9debb831312e95d488c84f089714b7eac2df4a9e4324dd4b59a4

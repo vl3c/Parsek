@@ -1,0 +1,105 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_22222222222222222222222222222222
+	exportedRealTime = 2026-12-22T18:32:00Z
+	frontierUT = 6400
+	LOOK
+	{
+		displayName = Bela
+		look = 1
+		siteSlot = 1
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = bela-0
+			tree = tree-bela-0
+			startUT = 1200
+			endUT = 6200
+			prec = b93215c36b57e481
+			ghost = c0e4b371420375cd
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bela-1
+			tree = tree-bela-1
+			startUT = 1400
+			endUT = 6400
+			prec = 6520b4387dc26ab4
+			ghost = d32ff163faed1ab8
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-bela-0
+			hash = 1ede76de19258951
+			proof = abd675a71f88fa6ff751076164806dea9546630efa725c1e0291bf0356e59257
+		}
+		TREE
+		{
+			id = tree-bela-1
+			hash = ec4081569c8de3d8
+			proof = f4fda651d7e51432a6a36eb5b131009d77a8a9a1870f58a1a698022fa6b4055b
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 1400
+			recordingId = bela-0
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = bela-0
+			fromUT = 6200
+			untilUT = 
+			vtype = Probe
+		}
+		L
+		{
+			recordingId = bela-1
+			fromUT = 6400
+			untilUT = 
+			vtype = Relay
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = bela-0
+			name = Bela Probe
+		}
+		VESSEL
+		{
+			id = bela-1
+			name = Bela Relay
+		}
+		MISSION
+		{
+			id = tree-bela-0
+			name = Bela Probe
+		}
+		MISSION
+		{
+			id = tree-bela-1
+			name = Bela Relay
+		}
+	}
+}
+// parsek-proof 1440 27c8c2c9fc97364d669006b999e5a127dd0290816fc1220bac492873f31cb607

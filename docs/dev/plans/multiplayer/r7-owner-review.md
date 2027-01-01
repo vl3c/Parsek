@@ -412,6 +412,28 @@ Owner: "we need notification messages in the color of the player when they do so
 - **Proof:** `RacePlanetPlaceTests`, `PlanetGroundTests`, `LadderWorldsTests`, `KerbinFingerprintTests`, `Race62LaneLogTests`; the lanes above.
 - **Size:** M. **Depends on:** R1-28, R2-02, R7-04. **PC:** three lanes.
 
+### R7-18 A filter button for each rival
+
+- **Status:** asked for by the owner on 2027-01-01, built 2027-01-01 (todo MP-RIVAL-FILTERS). Lane RACE-65: its first flight (2027-01-01_1928) found the buttons without a width, since the bar was measured before KSP had laid it out, its second (2027-01-01_2004) without their colors before a click; both fixed. Green 2027-01-01_2030.
+- **The owner's words:** "for multiplayer we need 3 extra filter buttons in TS and map view - to easily toggle showing the vessels and
+  trajectories of other players; buttons should show a square with the color and the player name on hover, something like that"; "i guess you can put them at the end,
+  after all the other buttons; after the commnet one, i think thats the last?"; "also, the regular filters should affect also the other players vessels - like hiding by type
+  etc."; "for commnet - no need to show connections of other players, thats their own private stuff".
+- **What the player gets:** design 7.7, "The filter buttons" and "Stock's own filters".
+- **What stock has** (decompiled KSP 1.12.5): one `MapViewFiltering` for both scenes. Its private `checkAgainstFilter` decides every orbit line, icon, hovered line
+  and Tracking Station row; the active vessel and the target always pass. The CommNet button stands behind the type buttons and is missing in a game without CommNet.
+- **As built:**
+  - `RivalFilterButtons` copies a stock button per rival and measures the bar for the place, since stock lays it out otherwise without Breaking Ground. The bar's backing is
+    widened by what they take. The scene's rival lane owns it, and a fault takes the buttons away and nothing else.
+  - `RivalMapFilterPatch`, a Postfix on `checkAgainstFilter`, adds the one question "is this rival's button off", so stock hides the rest itself.
+  - `GhostOrbitLinePatch` switched a ghost's orbit line on again after stock's filter had switched it off, so no type filter ever hid one. It asks the filter now, for
+    every ghost with a stock line, the player's own too.
+  - `RaceRuntime.Seats` / `FilterMap` and the `map` key of a `SHOW` row (design 6.1).
+- **Filled in from the request,** for the owner to change: the right click, the number, the grey button of a rival hidden in the Space Race window, and that the choice is kept.
+- **Not here:** the lines Parsek draws itself for the player's OWN ghosts ignore the type filters, in single player too. That is main's to mend; rivals have none.
+- **Proof:** `RaceBoardPresentationTests`, `RaceRuntimeTests`, `RivalMapPresenceDecideTests`, `ForeignGhostPoseTests`, `Race65LaneLogTests`; the cells `RaceRivalFilter` and `RaceRivalFilterTrackingStation` in RACE-65.
+- **Size:** S-M. **Depends on:** R4-10. **PC:** one lane.
+
 ### R7-11 A multiplayer save opens only with Parsek
 
 Owner: "multiplayer saves should only be able to be opened with Parsek".

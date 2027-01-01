@@ -3919,6 +3919,13 @@ committed lane loads a refused save while a game runs.
 
 ---
 
+## MP-RIVAL-FILTERS: a filter button for each rival on the map and in the Tracking Station [BUILT 2027-01-01, branch `mp/rival-filters`; multiplayer R7-18, design 7.7; owner request 2027-01-01]
+
+- Built: one button per rival behind stock's CommNet button (`UI/RivalFilterButtons.cs`), decided in a Postfix on stock's `MapViewFiltering.checkAgainstFilter`; kept in `local.cfg`. Plan and the owner's words: `docs/dev/plans/multiplayer/r7-owner-review.md` R7-18.
+- Found beside it: stock's type filters did not hide the orbit line of ANY ghost. `GhostOrbitLinePatch.PostfixCore` runs after stock's `OrbitRendererBase.LateUpdate` and switched the line on again. Fixed here for every ghost with a stock line (`map-filter` in its reason); main still has it.
+- Open, for main: the lines Parsek draws itself for the player's own ghosts (`GhostTrajectoryPolylineRenderer`) ignore the type filters as well. Rivals have no such lines.
+- Lane RACE-65: PARSEK-FAIL 2027-01-01_1928, the buttons lay on each other without a width because the bar was measured before KSP had laid it out. Fixed by measuring at every tick. PARSEK-FAIL 2027-01-01_2004, a button had its color only after a click; fixed. Green 2027-01-01_2030 (0c476fc1f2).
+
 ## MP-HOST-FILTERED-SKIP: a neutral skip reason for an entry its host leaves out, `HostFiltered` [BUILT 2026-12-22, branch `mp/r3w-01-host-filtered-skip`; multiplayer R3W-01; no player-visible change, no host sets it until R3W-09]
 
 `GhostPlaybackSkipReason.HostFiltered = 20` (token `host-filtered`): the engine counts the skip and

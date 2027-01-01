@@ -51,6 +51,14 @@ namespace Parsek.Tests.Generators
             };
         }
 
+        /// <summary>A new game has the communication network; the difficulty this builder starts from has none.</summary>
+        internal RaceFolderBuilder WithCommNet()
+        {
+            Manifest.Difficulty.SetValue("EnableCommNet", "True");
+            Manifest.DifficultyDigest = RaceDifficulty.Digest(Manifest.Difficulty);
+            return this;
+        }
+
         internal RaceFolderBuilder NoRetakes()
         {
             Manifest.NoRetakes = true;

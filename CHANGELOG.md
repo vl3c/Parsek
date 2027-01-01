@@ -44,6 +44,8 @@ Not released yet.
   most points gained in it wins. The Space Race window lists who won each. (MP-STAGES)
 - **Your rivals' flights replay beside yours, on the map and in the Tracking Station too,**
   in each owner's name, color and suit, and the ships they left stay there. (MP-RIVALS-IN-FLIGHT)
+- **The map and the Tracking Station have a filter button for each rival,** a square in their color
+  behind the CommNet button. KSP's type filters hide rivals' ships too. (MP-RIVAL-FILTERS)
 - **A rival's looped missions and supply routes keep flying in your game too,** to moons, planets
   and that rival's stations and bases. Hide the rival to hide them. (MP-RIVALS-LOOPS)
 - **Your rivals' flags stand where they were planted, and a click opens the plaque,** which also

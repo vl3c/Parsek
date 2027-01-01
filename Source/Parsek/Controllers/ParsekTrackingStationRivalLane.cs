@@ -19,6 +19,7 @@ namespace Parsek
         private readonly Action<int, RivalFlight> replaced;
         private readonly RivalOpenQueue opens;
         private readonly RivalMapPresence map;
+        private readonly RivalFilterButtons filters;
         private readonly Func<string, bool> isShown;
         private readonly ParsekLog.Lane log = new ParsekLog.Lane("rival");
         private bool stopped;
@@ -59,7 +60,8 @@ namespace Parsek
                 race.SceneReady(GameScenes.TRACKSTATION, CoastBridgePlayback.LiveBodies);
                 store = race.Rivals;
                 places = new RivalPlaces(store, CoastBridgePlayback.LiveBodies);
-                map = new RivalMapPresence(places.Flights, new RivalStyleSource(store.Looks), isShown);
+                map = new RivalMapPresence(places.Flights, new RivalStyleSource(store.Looks), isShown, race.IsRivalOnMap);
+                filters = new RivalFilterButtons(race, map.CountOf);
                 ParsekLog.Info(RivalFlight.LogTag, "station lane built flights="
                     + store.Flights.Count.ToString(CultureInfo.InvariantCulture)
                     + (store.LoopShips.Count > 0 ? " loopShips=" + store.LoopShips.Count.ToString(CultureInfo.InvariantCulture) : ""));
@@ -80,6 +82,9 @@ namespace Parsek
         /// <summary>Null when the lane could not be built.</summary>
         internal RivalMapPresence Map => map;
 
+        /// <summary>Null when the lane could not be built.</summary>
+        internal RivalFilterButtons Filters => filters;
+
         private void Tick(double ut)
         {
             if (stopped)
@@ -93,6 +98,7 @@ namespace Parsek
                 // Stock builds its list again for a vessel that goes, not for one that is loaded.
                 if (map.Tick(ut, Time.realtimeSinceStartup))
                     GhostMapPresence.TryRefreshLiveTrackingStationVesselList("rival-map");
+                filters.Tick(Time.realtimeSinceStartup);
             }
             catch (Exception ex)
             {
@@ -138,6 +144,7 @@ namespace Parsek
         {
             try
             {
+                filters?.Dispose();
                 map?.Dispose(sceneEnds);
             }
             catch (Exception ex)

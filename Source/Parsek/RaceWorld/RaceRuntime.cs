@@ -60,6 +60,7 @@ namespace Parsek
         private HashSet<string> hiddenRivals;
         /// <summary>What <see cref="hiddenRivals"/> was read from; a change of the player's choice brings a new one.</summary>
         private ConfigNode hiddenOf;
+        private HashSet<string> offMap;
 
         /// <param name="folder">The save's race directory, the one the session was opened with.</param>
         internal RaceRuntime(RaceSession session, IRaceFolder folder)
@@ -75,6 +76,12 @@ namespace Parsek
         internal RivalStore Rivals { get; private set; }
 
         /// <summary>
+        /// The rivals a scene began with, the hidden ones too, in the order of their space centers; the ones of whom
+        /// nothing has arrived are not among them. At most one for each other seat of a game.
+        /// </summary>
+        internal IReadOnlyList<RivalSeat> Seats { get; private set; } = new RivalSeat[0];
+
+        /// <summary>
         /// A scene that draws rivals begins: builds <see cref="Rivals"/> from what this PC keeps of them.
         /// It reads local files only, never the shared folder, and writes nothing, so a Mission Rewatch
         /// shows the rivals as they were known when it began. A rival the player hides is left out, so he
@@ -84,6 +91,9 @@ namespace Parsek
         internal void SceneReady(GameScenes scene, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
         {
             List<RivalStandingVerdict> rivals = RivalCache.ReadVerdicts(folder);
+            Seats = rivals.Where(r => r.Shared != null)
+                .Select(r => new RivalSeat { PlayerId = r.PlayerId, Name = r.Shared.Look.DisplayName, Look = r.Shared.Look.Look, SiteSlot = r.Shared.Look.SiteSlot })
+                .OrderBy(r => r.SiteSlot).ThenBy(r => r.PlayerId, StringComparer.Ordinal).Take(RaceSlots.SeatCount - 1).ToList();
             int hidden = rivals.RemoveAll(r => !IsRivalShown(r.PlayerId));
             GameCalendar calendar;
             RaceCalendar.TryRead(Session.Link.Calendar, out calendar);
@@ -206,6 +216,26 @@ namespace Parsek
             if (hiddenRivals == null || hiddenOf != show)
                 hiddenRivals = RaceManifestCodec.ReadHiddenRivals(hiddenOf = show);
             return !hiddenRivals.Contains(playerId);
+        }
+
+        /// <summary>The rivals whose filter button is off.</summary>
+        internal ICollection<string> RivalsOffMap
+            => offMap ?? (offMap = RaceManifestCodec.ReadRivalsOffMap(Session.Local?.Show));
+
+        /// <summary>False for a rival whose ships the player has taken off the map and the Tracking Station.</summary>
+        internal bool IsRivalOnMap(string playerId) => !RivalsOffMap.Contains(playerId);
+
+        /// <summary>
+        /// The player clicked a filter button. It holds at once; in a Mission Rewatch, when nothing is written,
+        /// for this scene.
+        /// </summary>
+        internal void FilterMap(HashSet<string> off)
+        {
+            offMap = off;
+            string reason;
+            RacePlayerSettings.TryStoreOffMap(Session, Seats.Select(s => s.PlayerId), off, folder, out reason);
+            ParsekLog.Info(RaceSession.Tag, "Rivals filtered: off=" + (off.Count == 0 ? "none" : string.Join(",", off.OrderBy(id => id, StringComparer.Ordinal)))
+                + (reason != null ? " not kept, reason=" + reason : ""));
         }
 
         /// <summary>As the last run of the exchange worked it out, in this scene or an earlier one of this save.</summary>

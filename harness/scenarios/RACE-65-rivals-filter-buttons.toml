@@ -1,0 +1,133 @@
+schema = 1
+id = "RACE-65-rivals-filter-buttons"
+tier = "operator"
+# =====================================================================================
+# ONE FILTER BUTTON PER RIVAL AT THE END OF STOCK'S FILTER BAR, IN MAP VIEW AND IN THE TRACKING STATION
+# (multiplayer R7-18; design docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2027-01-01.
+#
+# WHAT IT PROVES. Dan joins a game with the communication network (`fixtures/race/three-fleets`), in which at 12000 s Ada has
+# one ship in orbit, Bela two and Cora three. The cells of RaceRivalFilter and RaceRivalFilterTrackingStation then
+# work the bar in both scenes with the game's own rivals, lane and stock bar:
+#   - a button for each rival stands at the end of the bar, behind the CommNet button where the bar has it (the Tracking Station), in the order of the space centers, says the name and
+#     counts the ships; it covers no stock button and is on the screen
+#   - a click takes that rival's icons, orbit lines and rows away and leaves everybody else's; a right click leaves
+#     one rival alone, the next brings all back
+#   - stock's type button hides a rival's ship with its orbit line
+#   - a rival hidden in the Space Race window has a grey button
+#   - no rival's ship is in the CommNet
+#   - with the CommNet button switched off, as in a game without the network, the buttons close up; in a window of 1920x1080
+#     they stand right as well (the instance boots at 1280x720)
+# Four pictures per scene, `rival-filter-<map|station>-<1-all|2-one-off|3-type-off|4-large>`, show the open bar.
+#
+# FIRST FLIGHT `2027-01-01_1928` (f83b8a0e0c, then on the folder of RACE-45): PARSEK-FAIL, a product defect. The bar was measured before stock
+# had laid it out, so all three buttons lay at 0 without a width. That game had no communication network, so the CommNet
+# button was not there either. The cell takes its first picture before it measures since, and writes what the bar is made of.
+#
+# SECOND FLIGHT `2027-01-01_2004` (114b840ec6): PARSEK-FAIL. Places, clicks, type filters, both window sizes as they should be; a product defect:
+# a button showed stock's picture until its first click. Two faults of the cell: it asked for the whole button to be on the
+# screen, where stock's own stick out by 4 pixels at the top, and it left map view's bar folded up. The cell opens the bar
+# by its tab since, asks for the color at first, and puts the hover beside its button for two of the pictures.
+#
+# THIRD FLIGHT `2027-01-01_2019` (562e071ad7): both cells passed and the pictures are right, PARSEK-FAIL(expectation) on a word of the lane's own:
+# it asked for commNet=True in map view, whose CommNet button stands by the clock and not in the bar. The pattern reads that run's log now.
+#
+# LIVE-PROVEN `2027-01-01_2030` (0c476fc1f2): PASS, 3 of 3 patterns.
+#
+# WHAT IT DOES NOT PROVE. The mouse itself: the cells call what stock's button calls. That a choice is there again in the
+# next scene and after a start of the game (RaceRuntimeTests).
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race65LaneLogTests (xUnit).
+#
+# PRE-REGISTERED READINGS:
+#   - `skipped=1`: fewer than two rivals on the map, or none in orbit. The lane's own fault.
+#   - `[RivalFilter] the rivals' filter buttons are gone for this scene`: the code threw; a product defect.
+#   - "Where the buttons stand": the place is computed from stock's bar and is wrong; read `RaceRivalFilter layout`, `RaceRivalFilter bar`
+#     and the picture.
+#   - "Its type's button hides its line": stock's type filters do not reach the rivals' orbit lines.
+#
+# TIME. One boot, one new game, one launch, one warp of 12000 s, two batches: about 150 s expected.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no race lane has three rivals in orbit at
+# once in a game with CommNet; (2) explicit UTs; (3)-(5) no burns, no waits; (6) retry none; (7) recordings {0,0}; (8) operator,
+# as every race lane; (9) flight_efficiency.py is owed after the first green flight.
+# =====================================================================================
+description = "One filter button per rival behind the CommNet button, in map view and in the Tracking Station: each hides one rival's ships, lines and rows, and stock's type buttons reach the rivals' ships too (multiplayer R7-18)."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-65", "career", "new-game", "editor", "tracking-station", "rivals", "ingame-batch"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/three-fleets"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" },expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" },expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race65-joined" },                           expect = "OK" },
+
+  # ---- map view, on the runway ----
+  { cmd = "GoToEditor",       args = { facility = "SPH", craft = "Jumping Flea" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "12000" },                                      expect = "OK", budget = 300 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                   expect = "OK" },
+  { cmd = "RunTests",         args = { category = "RaceRivalFilter" },                      expect = "OK", budget = 180 },
+  { cmd = "MissionMark",      args = { label = "race65-map" },                              expect = "OK" },
+
+  # ---- the Tracking Station ----
+  { cmd = "ExitToSpaceCenter",                                                              expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                            expect = "OK", budget = 120 },
+  { cmd = "RunTests",         args = { category = "RaceRivalFilterTrackingStation" },       expect = "OK", budget = 180 },
+  { cmd = "MissionMark",      args = { label = "race65-station" },                          expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                   expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight", "scene-ts"]
+D19 = ["join", "rival-filters", "ingame"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "two categories batched in one boot, each in its scene; one pattern requires both batch lines in order and the line each cell writes after its last check, which a skipped cell does not write"
+required = [
+  "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=3 rival1=p_1{32},1,1,3/3 rival2=p_2{32},1,2,6/6 rival3=p_3{32},1,3,9/9\\s[\\s\\S]*?MISSIONMARK label=race65-joined ut=",
+
+  # ---- in each scene three buttons behind CommNet, and the cell's own line after its last check; the second tally holds the first ----
+  "MISSIONMARK label=race65-joined ut=[\\s\\S]*?\\[RivalFilter\\] buttons placed rivals=3 scene=FLIGHT [^\\n]*commNet=False [\\s\\S]*?RaceRivalFilter map OK: rivals=3 ships=6 lines=6 rows=0 [\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalFilter scene=FLIGHT[\\s\\S]*?MISSIONMARK label=race65-map ut=[\\s\\S]*?\\[RivalFilter\\] buttons placed rivals=3 scene=TRACKSTATION [^\\n]*commNet=True [\\s\\S]*?RaceRivalFilter station OK: rivals=3 ships=6 lines=6 rows=[1-3] [\\s\\S]*?BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalFilterTrackingStation scene=TRACKSTATION[\\s\\S]*?MISSIONMARK label=race65-station ut=",
+
+  # ---- a click is kept in local.cfg ----
+  "\\[Race\\] Rivals filtered: off=p_[123]{32}\\s",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Race\\] Rivals filtered: [^\\n]* not kept",
+  "RaceRivalFilter: no picture",
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

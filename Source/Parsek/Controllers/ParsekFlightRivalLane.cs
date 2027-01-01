@@ -30,6 +30,7 @@ namespace Parsek
         private readonly RivalSeams seams;
         private readonly Func<int, bool> hasGhost;
         private readonly RivalMapPresence map;
+        private readonly RivalFilterButtons filters;
         private readonly RivalFlags plaques;
 
         // One entry per slot, reused from frame to frame.
@@ -128,7 +129,8 @@ namespace Parsek
                 engine.ResolvePartsOfNextShips = breakups.PartsOfNextShips;
                 hasGhost = slot => engine.TryGetGhostState(slot, out GhostPlaybackState state) && state != null;
                 policy = new RivalPlaybackPolicy(engine);
-                map = new RivalMapPresence(places.Flights, styles, isShown);
+                map = new RivalMapPresence(places.Flights, styles, isShown, race.IsRivalOnMap);
+                filters = new RivalFilterButtons(race, map.CountOf);
                 plaques = new RivalFlags(store.Flags, isShown);
                 ParsekLog.Info(RivalFlight.LogTag, "lane built flights="
                     + store.Flights.Count.ToString(CultureInfo.InvariantCulture)
@@ -157,6 +159,9 @@ namespace Parsek
 
         /// <summary>Null when the lane could not be built.</summary>
         internal RivalMapPresence Map => map;
+
+        /// <summary>Null when the lane could not be built.</summary>
+        internal RivalFilterButtons Filters => filters;
 
         /// <summary>Null when the lane could not be built.</summary>
         internal RivalFlags Plaques => plaques;
@@ -216,6 +221,7 @@ namespace Parsek
                     activeReFlyMarker = null,
                 });
                 map.Tick(ut, Time.realtimeSinceStartup);
+                filters.Tick(Time.realtimeSinceStartup);
                 TickPlaques(ut);
                 if (room.Refused > 0)
                     ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "ghost-room", string.Format(CultureInfo.InvariantCulture,
@@ -418,6 +424,7 @@ namespace Parsek
             try
             {
                 // Each is null when the lane could not be built. The map vessels first: they are stock's.
+                filters?.Dispose();
                 map?.Dispose();
                 policy?.Dispose();
                 engine?.Dispose();

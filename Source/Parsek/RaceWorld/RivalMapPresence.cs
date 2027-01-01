@@ -91,17 +91,20 @@ namespace Parsek
         private readonly List<Entry> entries = new List<Entry>();
         private readonly Dictionary<string, Entry> byId = new Dictionary<string, Entry>(StringComparer.Ordinal);
         private readonly Func<string, bool> isShown;
+        private readonly Func<string, bool> isOnMap;
         private readonly IRivalMapVessels vessels;
         private double now = double.NegativeInfinity;
         private double nextTick = double.NegativeInfinity;
         private double nextList = double.NegativeInfinity;
         private bool listIsOld;
 
+        /// <param name="isOnMap">False for a rival whose filter button is off: the vessels stay and stock's filter hides them.</param>
         /// <param name="vessels">Null for those of the game.</param>
         internal RivalMapPresence(IReadOnlyList<RivalFlight> flights, RivalStyleSource styles, Func<string, bool> isShown,
-            IRivalMapVessels vessels = null)
+            Func<string, bool> isOnMap, IRivalMapVessels vessels = null)
         {
             this.isShown = isShown;
+            this.isOnMap = isOnMap;
             this.vessels = vessels ?? new StockVessels();
             foreach (RivalFlight flight in flights)
             {
@@ -117,6 +120,18 @@ namespace Parsek
 
         /// <summary>How many rivals' vessels are on the map.</summary>
         internal int Count { get; private set; }
+
+        /// <summary>How many of them are this rival's, filtered or not, as stock counts its own types.</summary>
+        internal int CountOf(string playerId)
+        {
+            int count = 0;
+            foreach (Entry entry in entries)
+                if (entry.Pid != 0u && double.IsNaN(entry.NowhereSince) && entry.Flight.Header.PlayerId == playerId)
+                    count++;
+            return count;
+        }
+
+        public bool IsFilteredOut(GhostMapVesselOwner owner) => !isOnMap(owner.LaneId);
 
         /// <summary>The map vessel of a flight, 0 for none.</summary>
         internal uint PidOf(RivalFlight flight)

@@ -56,6 +56,10 @@ namespace Parsek.Tests
                 pose = Answer;
                 return Answers;
             }
+
+            internal string OffMap;
+
+            public bool IsFilteredOut(GhostMapVesselOwner owner) => owner.LaneId == OffMap;
         }
 
         private FakeLane Lane(GhostIconPoseKind kind, double altitude = 0.0)
@@ -111,6 +115,29 @@ namespace Parsek.Tests
             Assert.Same(kerbin, record.Body);
             Assert.Equal(altitude, record.Altitude, 6);
             Assert.Equal(123.0, record.SampleUT);
+        }
+
+        /// <summary>It runs after stock has switched a filtered ship's line off, and sets the line itself.</summary>
+        [Fact]
+        public void TheOrbitLineOfAGhost_AsksStocksMapFilter()
+        {
+            string code = SourceScanText.ReadCode(Race.Race1LaneLogTests.Repo("Source", "Parsek", "Patches", "GhostOrbitLinePatch.cs"));
+            int asked = code.IndexOf("lineActive && !MapViewFiltering.CheckAgainstFilter(__instance.vessel)", StringComparison.Ordinal);
+            Assert.True(asked > 0);
+            Assert.True(code.IndexOf("line.active = lineActive;", asked, StringComparison.Ordinal) > asked);
+        }
+
+        [Fact]
+        public void OnlyAForeignGhostOfAFilteredLane_IsFilteredOut()
+        {
+            const uint Own = 4242u;
+            GhostMapVessels.RegisterForeignForTesting(ForeignPid, "rival-2", "rec-9");
+            Assert.False(GhostMapVessels.IsForeignFilteredOut(ForeignPid)); // no lane answers
+            FakeLane lane = Lane(GhostIconPoseKind.Recorded);
+            Assert.False(GhostMapVessels.IsForeignFilteredOut(ForeignPid));
+            lane.OffMap = "rival-2";
+            Assert.True(GhostMapVessels.IsForeignFilteredOut(ForeignPid));
+            Assert.False(GhostMapVessels.IsForeignFilteredOut(Own));
         }
 
         [Fact]
