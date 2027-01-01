@@ -840,13 +840,13 @@ namespace Parsek
         /// <summary>The route detail's Watch button label (the mission Watch's).</summary>
         internal const string RouteWatchButtonLabel = "Watch";
 
-        /// <summary>The label while the camera follows this route's ghost (the mission W*).</summary>
-        internal const string RouteWatchingButtonLabel = "W*";
+        /// <summary>The label while the camera follows this route's ghost (the word, not the W* of the other windows; owner 2027-01-01).</summary>
+        internal const string RouteWatchingButtonLabel = "Watching";
 
         /// <summary>The Watch hover.</summary>
         internal const string RouteWatchTooltip = "Follow this route's ghost with the camera";
 
-        /// <summary>The W* hover.</summary>
+        /// <summary>The Watching hover.</summary>
         internal const string RouteWatchingTooltip = "Stop watching this route's ghost";
 
         /// <summary>The greyed Watch's reason outside a flight scene (the mission Watch's).</summary>

@@ -823,6 +823,11 @@ namespace Parsek
         private readonly List<RouteHarvestWindow> recorderHarvestWindows = new List<RouteHarvestWindow>();
         private RouteHarvestWindow openHarvestWindow;
         private RouteHarvestWindow lastStopClosedHarvestWindow;
+
+        /// <summary>Whether a far watch started now would cost the recorded supply run its proof
+        /// (<see cref="RouteProofCapture.FarWatchVoidsForMining"/>).</summary>
+        internal bool FarWatchWouldLoseMinedRun() => RouteProofCapture.FarWatchVoidsForMining(
+            ActiveTree, ActiveTree?.ActiveRecordingId, recorderHarvestWindows.Count, openHarvestWindow != null);
         // Rails-exit funnel (plan D4 / round-2 nit 8): isOnRails flips false at
         // ~5 sites, so rails-ENTRY arms this flag and the FIRST poll after the
         // recorder is off rails again consumes it (poll runs only off-rails),
