@@ -29,6 +29,9 @@ namespace Parsek
         /// frame, from <see cref="AtUT"/> for <see cref="Seconds"/>: at AtUT it is at the ship's
         /// recorded position, moving along its recorded velocity. Unset on every other wait.</summary>
         public OrbitSegment Orbit;
+        /// <summary>Where that is not so: the recorded position less the orbit's at AtUT, along its axes there
+        /// (<see cref="OrbitPointJoin.ToAxes"/>). The ship moves over to the orbit during the wait.</summary>
+        public Vector3d BeginsAside;
 
         // A wait with no length, no place or no lap to repeat adds nothing.
         internal bool Applies => Seconds > 0.0 && !double.IsNaN(AtUT)

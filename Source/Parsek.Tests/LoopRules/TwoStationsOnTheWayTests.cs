@@ -64,6 +64,15 @@ namespace Parsek.Tests.LoopRules
                 case "home-tilted": return new[] { mun, Stop.Station("A", "Kerbin", 150e3, 0.5), high };
                 case "pad-out-stretched": return new[] { pad, Stop.Station("A", "Kerbin", 150e3, ecc: 0.01), high, mun };
                 case "home-stretched": return new[] { mun, Stop.Station("A", "Kerbin", 150e3, ecc: 0.01), high };
+                case "tilted-out": return new[] { Stop.Station("A", "Kerbin", 150e3, 5.0), Stop.Station("B", "Kerbin", 300e3, 5.0), mun };
+                case "pad-tilted-out": return new[] { pad, Stop.Station("A", "Kerbin", 150e3, 5.0), Stop.Station("B", "Kerbin", 300e3, 5.0), mun };
+                case "tilted-out-level": return new[] { Stop.Station("B", "Kerbin", 300e3, 20.0), low, mun };
+                case "pad-tilted-out-level": return new[] { pad, Stop.Station("A", "Kerbin", 150e3, 5.0), high, mun };
+                case "pad-tilted-out-minmus": return new[] { pad, Stop.Station("A", "Kerbin", 150e3, 5.0), Stop.Station("B", "Kerbin", 300e3, 5.0), minmus };
+                case "tilted-out-low-orbit": return new[] { Stop.Station("A", "Kerbin", 150e3, 5.0), Stop.Station("B", "Kerbin", 300e3, 5.0), Stop.Orbit("Kerbin", 310e3, 3.0, 0.0), mun };
+                case "pad-tilted-out-low-orbit": return new[] { pad, Stop.Station("A", "Kerbin", 150e3, 5.0), Stop.Station("B", "Kerbin", 300e3, ecc: 0.05), Stop.Orbit("Kerbin", 200e3, 3.0, 0.0), mun };
+                case "eccentric-out-and-back": return new[] { Stop.Station("A", "Kerbin", 150e3, ecc: 0.05), high, mun, Stop.Again("A") };
+                case "pad-eccentric-out": return new[] { pad, Stop.Station("A", "Kerbin", 150e3, ecc: 0.05), high, mun };
                 case "ike": return new[] { Stop.Station("A", "Duna", 80e3), Stop.Station("B", "Duna", 200e3), Stop.Station("I", "Ike", 50e3) };
                 case "gilly-home": return new[] { Stop.Station("G", "Gilly", 15e3, 0.0), Stop.Station("A", "Eve", 150e3), Stop.Station("B", "Eve", 300e3) };
                 case "minmus-home": return new[] { minmus, low, high };
@@ -85,7 +94,9 @@ namespace Parsek.Tests.LoopRules
         // dock drawn on the recorded path alone. On a stretched orbit: a ship that waits beside the first station on a circle, which
         // takes another time for a lap than the station does (jumps of 75 and 1,485 km as it flew on).
         // With a first station tilted by over 2 degrees, stretched or met from a tilted moon: a path turned with it, which hardly ever
-        // meets the second, and a second dock held to the first one's limit (18 to 46 km short).
+        // meets the second, and a second dock held to the first one's limit (18 to 46 km short). On the way out: a launch that is timed by
+        // the first one alone (1,800 km beside the second), and a wait beside the first one in the plane of the turned path (a step of 241 km), or docked at a tilted second one by a ship that turns to
+        // the moon in a level orbit after it (1,800 km as it leaves that orbit).
         [Theory]
         [InlineData("out-minmus", false, 52.0)]
         [InlineData("pad-out-minmus", true, 52.0)]
@@ -123,6 +134,17 @@ namespace Parsek.Tests.LoopRules
         [InlineData("pad-out-stretched", true, 7.0)]
         [InlineData("home-stretched", false, 15.0)]
         [InlineData("home-stretched", true, 15.0)]
+        [InlineData("tilted-out", false, 60.0)]
+        [InlineData("tilted-out", true, 60.0)]
+        [InlineData("tilted-out-level", false, 50.0)]
+        [InlineData("eccentric-out-and-back", false, 25.0)]
+        [InlineData("pad-tilted-out", false, 60.0)]
+        [InlineData("pad-tilted-out", true, 60.0)]
+        [InlineData("pad-tilted-out-level", false, 20.0)]
+        [InlineData("pad-tilted-out-minmus", false, 60.0)]
+        [InlineData("pad-eccentric-out", true, 25.0)]
+        [InlineData("tilted-out-low-orbit", false, 60.0)]
+        [InlineData("pad-tilted-out-low-orbit", true, 60.0)]
         [InlineData("ike", false, 12.0)]
         public void ItMeetsBoth_OnEveryLaunch(string shape, bool route, double longestDays)
         {
@@ -151,26 +173,34 @@ namespace Parsek.Tests.LoopRules
         [InlineData("back-and-on", 0.95)]
         [InlineData("tilted-back-and-on", 0.4)]
         [InlineData("tilted-back-and-on", 0.95)]
+        [InlineData("tilted-out", 0.4)]
+        [InlineData("tilted-out", 0.95)]
+        [InlineData("pad-tilted-out", 0.4)]
+        [InlineData("pad-tilted-out", 0.95)]
         public void TheShipUnderWayAtTheUpdate_FinishesAsItStarted(string shape, double part)
         {
             LoopFlight l = Fly(shape, false);
             double onUT = l.Mission.LoopAnchorUT, lasts = l.Unit.SpanEndUT - l.Unit.SpanStartUT;
-            LoopFlight At(double updateUT, double loadUT)
+            LoopFlight At(double updateUT, double loadUT, bool savedBy106 = true)
             {
                 l.Mission.LoopRules107FromUT = updateUT;
-                LoopFlight again = l.Reload(loadUT);
+                LoopFlight again = l.Reload(loadUT, savedByThisBuild: !savedBy106);
                 Assert.True(again.Refusal == null, again.Refusal);
                 return again;
             }
-            LoopFlight before = At(onUT + 60.0 * lasts, onUT);
+            LoopFlight before = At(onUT + 1000.0 * lasts, onUT);
             double leftUT = LaunchTable.First(before.Unit.EarlierRun.Unit, 3)[2].UT, updatedUT = leftUT + part * lasts;
             LoopFlight after = At(updatedUT, updatedUT);
+            // Where 1.0.6 waited for no moon it has a ship on every lap of the station, and all under way finish.
+            long last = FirstPassLandingTests.ShipsAt(before, updatedUT).Keys.Max();
             for (double ut = updatedUT + 1.0; ut < leftUT + 0.99 * lasts; ut += lasts / 97.0)
             {
-                double was = Assert.Single(FirstPassLandingTests.ShipsAt(before, ut).Values);
-                Assert.Contains(FirstPassLandingTests.ShipsAt(after, ut).Values, now => Math.Abs(now - was) < 1.0);
+                List<double> were = FirstPassLandingTests.ShipsAt(before, ut).Where(s => s.Key <= last).Select(s => s.Value).ToList();
+                Assert.NotEmpty(were);
+                foreach (double was in were)
+                    Assert.Contains(FirstPassLandingTests.ShipsAt(after, ut).Values, now => Math.Abs(now - was) < 1.0);
             }
-            AuditResult audit = RuleAudit.Run(At(updatedUT, updatedUT + 2.0 * lasts), 3);
+            AuditResult audit = RuleAudit.Run(At(updatedUT, updatedUT + 2.0 * lasts, savedBy106: false), 3);
             Assert.True(audit.Worst(LoopEventKind.Dock) < 5.0 && audit.Worst(LoopEventKind.Undock) < 5.0, audit.Table());
         }
 
@@ -193,13 +223,12 @@ namespace Parsek.Tests.LoopRules
         }
 
         // A start station whose orbit is tilted by more than 2 degrees: the path would only leave it where the station stands turned
-        // as the path is, which is hardly ever. The flight is timed as one without the hop.
+        // as the path is, which is hardly ever. The ship leaves it on whole laps of it, and waits for its moon at the second one.
         // catches: a loop or route that never launches, or only after years, because the recorded flight itself was counted as a launch.
         [Theory]
         [InlineData(2.5, false)]
-        [InlineData(3.0, false)]
         [InlineData(3.0, true)]
-        [InlineData(5.0, false)]
+        [InlineData(10.0, false)]
         public void ATiltedStartStation_StillLaunches(double tilt, bool route)
         {
             ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, new[]
@@ -209,11 +238,11 @@ namespace Parsek.Tests.LoopRules
             made.Name = "tilted start";
             LoopFlight f = ForgedFlights.Play(world, made, route);
             Assert.True(f.Refusal == null, f.Refusal);
-            Assert.False(f.Unit.RelaunchSchedule?.LadderGrid is MoonMeeting);
+            Assert.IsType<MoonMeeting>(f.Unit.RelaunchSchedule?.LadderGrid);
             List<LaunchTable.Launch> launches = LaunchTable.First(f.Unit, 5).ToList();
             output.WriteLine(string.Join(" ", launches.Select(l => (l.UT / 21600.0).ToString("F1", IC))));
             Assert.Equal(5, launches.Count);
-            Assert.True(launches[4].UT - launches[0].UT < 400.0 * 21600.0);
+            Assert.True(launches[4].UT - launches[0].UT < 200.0 * 21600.0);
         }
 
         // catches: a flight by three stations taken for one by two of them.

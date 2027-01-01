@@ -109,6 +109,7 @@ namespace Parsek
             public readonly PartPaintPoll paintPoll = new PartPaintPoll();
             public readonly DeployLimitPoll deployLimitPoll = new DeployLimitPoll();
             public Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
+            public readonly PartStateFlickerGate partStateFlicker = new PartStateFlickerGate();
 
             // Engine/RCS/robotic caches
             public List<(Part part, ModuleEngines engine, int moduleIndex)> cachedEngines;

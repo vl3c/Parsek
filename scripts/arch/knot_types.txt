@@ -196,6 +196,7 @@ IncompleteBallisticSceneExitFinalizer   core
 InertRecordingTrees                     core
 InheritedEngineState                    core
 InventoryPayloadItem                    with InventoryPayloadItem
+JoinedFlight                            core
 KerbalDeathRepPenalty                   core
 KerbalDismissalPatch                    with FacilityMenuUpgradeBlockPatch
 KerbalRosterFacade                      core
@@ -358,6 +359,8 @@ ParsekTrackingStation                   core
 ParsekUI                                cut 1
 ParsekWindowSet                         core
 PartLoaderPrecondition                  core
+PartPollSink                            with PartPollSink
+PartStateFlickerGate                    with PartPollSink
 PartStatePoller                         core
 PartStateSeeder                         core
 PartedLaunches                          core

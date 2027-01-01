@@ -941,6 +941,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # `miner-rover-depot` with the miner PRELAUNCH and 20 Ore in each of its tanks
         # (harness/tools/build_miner_rover_pad.py, the MINE-17 host). Inherits the node.
         "miner-rover-pad": True,
+        # `rover-crash-watched` without its miner, which comes from a craft file in the save, the
+        # depot on the pad and the watcher on the runway
+        # (harness/tools/build_miner_pad_neighbour.py, the MINE-20 host). Inherits the node.
+        "miner-pad-neighbour": True,
         # `miner-rover-depot` with a second port on the miner's rear, the depot's Ore full,
         # ballast in the miner's fuel tank and an empty Ore Silo 4 m behind it, ports
         # facing (harness/tools/build_miner_rover_relay.py, the MINE-4 host). Inherits the node.
@@ -5334,6 +5338,16 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # fuel transfers edited out of the tree's LiquidFuel amounts, everything else the source's
     # (gated by lib/test_build_rover_relay_c_parts_only.py).
     RECORDED_FIXTURES["rover-relay-c-parts-only"] = RECORDED_FIXTURES["rover-relay-c-recorded"]
+    # MINE-21's host, built by harness/tools/build_depot_route_two_missions.py: the same flight saved
+    # as two missions, and no stored route (gated by lib/test_build_depot_route_two_missions.py).
+    RECORDED_FIXTURES["depot-route-two-missions"] = {
+        key: value for key, value in RECORDED_FIXTURES["depot-route-recorded"].items()
+        if key != "routes"}
+    # The first mission ends in the orbit where the second begins, so one more recording ends Orbiting.
+    RECORDED_FIXTURES["depot-route-two-missions"].update(
+        # Two derived `.pann` caches are left out: their recordings' end or start moved.
+        trees=3, committedTrees=3, minAuthoritativeSidecars=84,
+        terminalStates={"Destroyed": 14, "Orbiting": 4, "Docked": 2})
     # LSD-15's host, built by harness/tools/build_depot_route_ground_stop_derived.py: a stop at a
     # depot beside the pad put before the recorded liftoff, and the stored route dropped (the lane
     # creates its own). The recordings, trees and sidecars are the source's (gated by

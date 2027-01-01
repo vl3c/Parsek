@@ -898,8 +898,7 @@ namespace Parsek
 
         private static void Append(PartEvent? evt, ModPartModuleEntry e, PartPollSink sink)
         {
-            if (!evt.HasValue) return;
-            sink.Events.Add(evt.Value);
+            if (!evt.HasValue || !sink.Write(evt.Value)) return;
             ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
                 $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex} " +
                 $"value={evt.Value.value.ToString("0.##", CultureInfo.InvariantCulture)}{sink.LabelSuffix(e.row.moduleName)}");

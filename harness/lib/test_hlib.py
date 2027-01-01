@@ -28421,6 +28421,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # LLS-1, 2026-12-26. MWS-1's sibling on the same save, for the Timeline, the Kerbals
         # flights and the Recordings tab.
         "LLS-1-long-lists-scroll-steam-career.toml",
+        # MINE-19, 2026-12-31. The operator-local `hot-miner-minmus`; its subject is what high warp
+        # adds to a recording, in a career whose recording was flooded before the fix.
+        "MINE-19-hot-radiators-high-warp-steam.toml",
         # SVC-1, 2026-12-26. The operator-local `steam-c1-save42`; its subject is what a save and
         # a flight frame cost in that career.
         "SVC-1-save-and-frame-cost-steam-career.toml",

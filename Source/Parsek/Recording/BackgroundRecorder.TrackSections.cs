@@ -946,6 +946,7 @@ namespace Parsek
                 BackgroundVesselState state = kvp.Value;
                 if (state == null)
                     continue;
+                SettlePartStateFlickerForSave(state);
                 if (!state.trackSectionActive && state.trackSections.Count == 0)
                 {
                     nothingHeld++;

@@ -22,6 +22,7 @@ namespace Parsek
 
             internal override string Tag => "BgRecorder";
             internal override List<PartEvent> Events => TreeRec.PartEvents;
+            internal override PartStateFlickerGate Flicker => State.partStateFlicker;
             internal override Dictionary<uint, int> KerbalHelmets => State.kerbalHelmets;
             internal override string EventSuffix() => $" (bg vessel {State.vesselPid})";
             internal override string DeployableBrokenSuffix(ModuleDeployablePart.DeployState ds) =>
@@ -142,6 +143,7 @@ namespace Parsek
             // the frequent per-physics-frame poll cheap.
             int prePartEventCount = treeRec.PartEvents.Count;
 
+            state.partStateFlicker.BeginPoll(v.packed);
             CheckParachuteState(v, state, treeRec, ut);
             CheckJettisonState(v, state, treeRec, ut);
             CheckEngineState(v, state, treeRec, ut);
@@ -168,8 +170,27 @@ namespace Parsek
             if (isShipRecorded == null) isShipRecorded = pid => tree != null && tree.IsRecordingShip(pid);
             bool cablesChanged = state.cableRecorder.Poll(v, isShipRecorded, treeRec.SegmentEvents, treeRec.SegmentEvents, ut, "BgRecorder");
             state.paintPoll.Poll(v, ut, treeRec, treeRec.PartEvents, "BgRecorder");
+            state.partStateFlicker.EndPoll(BindPollSink(state, treeRec));
 
             if (treeRec.PartEvents.Count > prePartEventCount || cablesChanged)
+                treeRec.MarkFilesDirty();
+        }
+
+        /// <summary>The vessel leaves this recorder's polls: a state held while it swung is written
+        /// as it now stands.</summary>
+        private void FinishPartStateFlicker(BackgroundVesselState state, Recording treeRec)
+        {
+            if (state.partStateFlicker.Finish(BindPollSink(state, treeRec)) > 0)
+                treeRec.MarkFilesDirty();
+        }
+
+        /// <summary>A save takes the recording while the vessel goes on being polled.</summary>
+        private void SettlePartStateFlickerForSave(BackgroundVesselState state)
+        {
+            if (state.partStateFlicker.HoldingCount == 0 || IsBackgroundRecordingDestroyed(state.recordingId)
+                || string.IsNullOrEmpty(state.recordingId) || tree.Recordings == null
+                || !tree.Recordings.TryGetValue(state.recordingId, out Recording treeRec) || treeRec == null) return;
+            if (state.partStateFlicker.SettleForSave(BindPollSink(state, treeRec)) > 0)
                 treeRec.MarkFilesDirty();
         }
 

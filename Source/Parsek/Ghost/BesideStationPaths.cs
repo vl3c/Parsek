@@ -644,6 +644,7 @@ namespace Parsek
                 return false;
             drawn.GetStateAtUT(at, out Vector3d from, out Vector3d along);
             orbit.GetStateAtUT(orbitUT, out Vector3d to, out Vector3d velocity);
+            from += s.Circling.PathAside(from, along);
             to += s.Circling.AsideAt(orbitUT, to, velocity);
             BodyFixedTurn turn = s.OwnTurn.At(at);
             return TryLower(from, at, s, turn, out from) && TryLower(along, at, s, turn, out along)
