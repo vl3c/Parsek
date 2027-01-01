@@ -319,6 +319,36 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The Status hover of a route that waits for a station off its orbit (owner, 2027-01-01): the cell's short
+        /// reason, how far off the station is, the orbit the route expects it on and the one it is on, the last left
+        /// to the detail lines when the line would pass <paramref name="maxChars"/>. Null without an expected orbit
+        /// (a station that is gone, a base on the ground): the hover is the detail line then. Pure.
+        /// </summary>
+        internal static string StationOrbitHover(string heldShort, in StationLoopReading reading, string orbitNow, int maxChars)
+        {
+            if (string.IsNullOrEmpty(heldShort) || !reading.Expected.Known)
+                return null;
+            string text = WithHowFarOff(heldShort, reading.HowFarOff) + "."
+                + Fmt(LogisticsHoldClauses.HoverExpectedOrbit, reading.ExpectedOrbit);
+            string now = string.IsNullOrEmpty(orbitNow) ? "" : Fmt(LogisticsHoldClauses.HoverOrbitNow, orbitNow);
+            return text.Length + now.Length <= maxChars ? text + now : text;
+        }
+
+        /// <summary>The detail panel's two lines under that hold: the orbit the route expects the station on and the
+        /// one it is on; null for each that is not known. Pure.</summary>
+        internal static void StationOrbitLines(in StationLoopReading reading, string orbitNow, out string expected, out string now)
+        {
+            expected = now = null;
+            if (!reading.Expected.Known)
+                return;
+            expected = Fmt(LogisticsHoldClauses.ExpectedOrbitLine,
+                string.IsNullOrEmpty(reading.StationName) ? StationLoopCancel.StationFallbackName : reading.StationName,
+                reading.ExpectedOrbit);
+            if (!string.IsNullOrEmpty(orbitNow))
+                now = Fmt(LogisticsHoldClauses.OrbitNowLine, orbitNow);
+        }
+
+        /// <summary>
         /// The clause of a hold <see cref="RouteDispatchEvaluator.TryGetShortResource"/> reads,
         /// when a closed tank is the reason
         /// (<see cref="RouteOrchestrator.TryFindClosedTankLive"/>): the tank's part title and how

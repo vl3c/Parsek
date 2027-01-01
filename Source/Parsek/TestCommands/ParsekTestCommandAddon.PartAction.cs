@@ -33,6 +33,7 @@ namespace Parsek.TestCommands
             internal PartModule Paint;
             // The deploylimit button sets the slider's own field.
             internal ModuleAnimateGeneric Slider;
+            internal ModuleResourceDrain Valve;
         }
 
         private static void AddMenuCandidate(List<PartActionCandidate> found, Part part, BaseEventList events, string name)
@@ -229,6 +230,12 @@ namespace Parsek.TestCommands
                     {
                         if (module is ModuleAnimateGeneric slider && slider.allowDeployLimit)
                             found.Add(new PartActionCandidate { Part = p, Slider = slider, EventName = DeployLimitPress.EventName });
+                        continue;
+                    }
+                    if (kind == PartActionKind.DrainValve)
+                    {
+                        if (module is ModuleResourceDrain valve && valve.resourcesAvailable?.Count > 0)
+                            found.Add(new PartActionCandidate { Part = p, Valve = valve, EventName = DrainValvePress.EventName });
                         continue;
                     }
                     if (kind == PartActionKind.LabProcess)
@@ -584,6 +591,8 @@ namespace Parsek.TestCommands
                         RepaintPress.Press(c.Paint);
                     else if (c.Slider != null)
                         DeployLimitPress.Press(c.Part, c.Slider);
+                    else if (c.Valve != null)
+                        DrainValvePress.Press(c.Part, c.Valve);
                     else if (c.Deployable != null)
                         // The over-speed / impact break: stock flings the subtree off itself.
                         c.Deployable.breakPanels();
@@ -1031,7 +1040,7 @@ namespace Parsek.TestCommands
             if (module is ModuleAnimateGeneric anim)
             {
                 ModuleCargoBay bay = p.FindModuleImplementing<ModuleCargoBay>();
-                if (bay != null && bay.DeployModuleIndex == moduleIndex)
+                if (bay != null && FlightRecorder.BayDoorIndex(p, bay) == moduleIndex)
                 {
                     FlightRecorder.ClassifyCargoBayState(anim.animTime, bay.closedPosition,
                         FlightRecorder.ResolveCargoBayDeployLimitStop(anim, bay.closedPosition),

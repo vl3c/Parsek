@@ -105,6 +105,8 @@ namespace Parsek
             // reading the GUI-9 lane exists to gate. Without this bucket `drawn=0` is
             // unreachable by construction.
             public int PlaybackDisabled;
+            // The map's vessel type filter hides the ship (GhostMapFilter). Map view only.
+            public int MapFilterHidden;
 
             internal bool HasSignal =>
                 Candidates > 0
@@ -118,13 +120,14 @@ namespace Parsek
                 || PositionFailure > 0
                 || MissingBody > 0
                 || LoopHidden > 0
-                || PlaybackDisabled > 0;
+                || PlaybackDisabled > 0
+                || MapFilterHidden > 0;
         }
 
         internal static string FormatMapMarkerSummary(MapMarkerSummary summary)
         {
             return string.Format(CultureInfo.InvariantCulture,
-                "Map marker summary: view={0} candidates={1} previewDrawn={2} drawn={3} cameraUnavailable={4} hiddenInFlight={5} nativeIcon={6} debris={7} chainNonTip={8} positionFailure={9} missingBody={10} loopHidden={11} playbackDisabled={12}",
+                "Map marker summary: view={0} candidates={1} previewDrawn={2} drawn={3} cameraUnavailable={4} hiddenInFlight={5} nativeIcon={6} debris={7} chainNonTip={8} positionFailure={9} missingBody={10} loopHidden={11} playbackDisabled={12} mapFilter={13}",
                 summary.IsMapView ? "map" : "flight",
                 summary.Candidates,
                 summary.PreviewDrawn,
@@ -137,7 +140,8 @@ namespace Parsek
                 summary.PositionFailure,
                 summary.MissingBody,
                 summary.LoopHidden,
-                summary.PlaybackDisabled);
+                summary.PlaybackDisabled,
+                summary.MapFilterHidden);
         }
 
         private static void LogMapMarkerSummary(MapMarkerSummary summary)
@@ -619,17 +623,26 @@ namespace Parsek
                 // not the array index (which may shuffle when recordings are added/removed).
                 string markerKey = kvp.Key < committed.Count ? committed[kvp.Key].RecordingId : null;
                 VesselType vtype = kvp.Key < committed.Count
-                    ? GhostMapPresence.ResolveVesselType(committed[kvp.Key].VesselSnapshot, committed[kvp.Key].RecordingId)
+                    ? GhostMapPresence.ResolveShownType(committed[kvp.Key])
                     : VesselType.Ship;
                 Color markerColor = GetGhostMarkerColorForType(vtype);
-                DrawMapMarkerAt(markerPos, markerKey, ghostName, markerColor, vtype,
-                    kvp.Key, kvp.Key < committed.Count ? committed[kvp.Key].RecordingId : null);
-                summary.Drawn++;
+                bool filteredOut = !DrawMapMarkerAt(markerPos, markerKey, ghostName, markerColor, vtype,
+                    kvp.Key, kvp.Key < committed.Count ? committed[kvp.Key].RecordingId : null,
+                    kvp.Key < committed.Count ? committed[kvp.Key] : null, ghostPidForPhase);
                 // Review MINOR-1 dedup input: remember which CHAINS drew a labeled marker this frame
-                // so the ghost-less fallback below never adds a second one for the same chain.
+                // so the ghost-less fallback below never adds a second one for the same chain. A
+                // marker the map filter hid counts: its ship is dealt with.
                 if (kvp.Key < committed.Count
                     && !string.IsNullOrEmpty(committed[kvp.Key].ChainId))
                     drawnChainMarkerBuffer.Add(committed[kvp.Key].ChainId);
+                if (filteredOut)
+                {
+                    summary.MapFilterHidden++;
+                    decOutcome = MapRenderTrace.MarkerOutcome.SkippedMapFilter;
+                    EmitMarkerDecision();
+                    continue;
+                }
+                summary.Drawn++;
 
                 // Tracer: the non-proto labeled marker drew. Emit the per-pid change-based decision
                 // line carrying WHY (the disjuncts), the ride reason + leg, and the position source.
@@ -796,11 +809,18 @@ namespace Parsek
                             MapRenderTrace.MarkerRideReason.FallbackHeadOutsideLegs, "polyline", effUT);
                         continue;
                     }
-                    VesselType ghostlessType = GhostMapPresence.ResolveVesselType(rec.VesselSnapshot, rec.RecordingId);
-                    DrawMapMarkerAt(
-                        onLinePos, rec.RecordingId, rec.VesselName ?? "Ghost",
-                        GetGhostMarkerColorForType(ghostlessType), ghostlessType,
-                        ri, rec.RecordingId);
+                    VesselType ghostlessType = GhostMapPresence.ResolveShownType(rec);
+                    if (!DrawMapMarkerAt(
+                            onLinePos, rec.RecordingId, rec.VesselName ?? "Ghost",
+                            GetGhostMarkerColorForType(ghostlessType), ghostlessType,
+                            ri, rec.RecordingId,
+                            rec, GhostMapPresence.GetGhostVesselPidForRecording(ri)))
+                    {
+                        summary.MapFilterHidden++;
+                        EmitGhostlessDecision(rec, ri, MapRenderTrace.MarkerOutcome.SkippedMapFilter,
+                            MapRenderTrace.MarkerRideReason.RodeLeg, "polyline", effUT);
+                        continue;
+                    }
                     summary.Drawn++;
                     EmitGhostlessDecision(rec, ri, MapRenderTrace.MarkerOutcome.DrawnNonProto,
                         MapRenderTrace.MarkerRideReason.RodeLeg, "polyline", effUT);
@@ -927,10 +947,11 @@ namespace Parsek
                 ? null
                 : rec.RecordingId + "#" + cycle.ToString(System.Globalization.CultureInfo.InvariantCulture);
             string label = rec.VesselName ?? "Ghost";
-            VesselType vtype = GhostMapPresence.ResolveVesselType(rec.VesselSnapshot, rec.RecordingId);
+            VesselType vtype = GhostMapPresence.ResolveShownType(rec);
             Color markerColor = GetGhostMarkerColorForType(vtype);
-            DrawMapMarkerAt(markerPos, markerKey, label, markerColor, vtype,
-                recordingIndex, rec.RecordingId);
+            if (!DrawMapMarkerAt(markerPos, markerKey, label, markerColor, vtype,
+                    recordingIndex, rec.RecordingId, rec, instancePid))
+                return false;
 
             // Throttle key is per-RECORDING (rec.RecordingId), NOT the per-cycle markerKey: at high
             // time warp the overlap cycle index advances every frame, so a per-cycle key yields a fresh
@@ -1072,10 +1093,16 @@ namespace Parsek
         /// so icon lookup, label hover/sticky, and click handling all stay in one place.
         /// A marker that stands for a committed recording (<paramref name="recordingIndex"/> at
         /// or above 0) opens the ghost marker menu on a left click; the preview ghost passes none.
+        /// Returns false when the map's vessel type filter hides <paramref name="ship"/>, whose map
+        /// vessel is <paramref name="ghostPid"/>: map view only, and true for a marker off screen.
         /// </summary>
-        private void DrawMapMarkerAt(Vector3 worldPos, string markerKey, string label, Color color,
-            VesselType vtype = VesselType.Ship, int recordingIndex = -1, string recordingId = null)
+        private bool DrawMapMarkerAt(Vector3 worldPos, string markerKey, string label, Color color,
+            VesselType vtype = VesselType.Ship, int recordingIndex = -1, string recordingId = null,
+            Recording ship = null, uint ghostPid = 0)
         {
+            if (ship != null && MapView.MapIsEnabled && GhostMapFilter.Hides(ghostPid, ship, vtype))
+                return false;
+
             // Reaching here means the ghost passed every marker draw decision this frame, so
             // the open menu's marker still exists (on screen or not).
             NoteGhostMarkerDrawnForMenu(markerKey);
@@ -1084,17 +1111,17 @@ namespace Parsek
             if (MapView.MapIsEnabled)
             {
                 Vector3d scaledPos = ScaledSpace.LocalToScaledSpace(worldPos);
-                if (PlanetariumCamera.Camera == null) return;
+                if (PlanetariumCamera.Camera == null) return true;
                 screenPos = PlanetariumCamera.Camera.WorldToScreenPoint(scaledPos);
             }
             else
             {
-                if (FlightCamera.fetch == null || FlightCamera.fetch.mainCamera == null) return;
+                if (FlightCamera.fetch == null || FlightCamera.fetch.mainCamera == null) return true;
                 screenPos = FlightCamera.fetch.mainCamera.WorldToScreenPoint(worldPos);
             }
 
             // Behind camera
-            if (screenPos.z < 0) return;
+            if (screenPos.z < 0) return true;
 
             // Map-geometry dump tap (automation-only, off by default): the map-view draw only.
             if (MapMarkerRenderer.IsDrawnMarkerTapArmed && MapView.MapIsEnabled)
@@ -1108,6 +1135,7 @@ namespace Parsek
             TryRunSeamGhostMarkerClick(markerKey, label, new Vector2(screenPos.x, screenPos.y), recordingIndex);
             drawingMarkerRecordingIndex = -1;
             drawingMarkerRecordingId = null;
+            return true;
         }
     }
 }

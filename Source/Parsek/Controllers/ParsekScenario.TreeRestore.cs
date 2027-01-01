@@ -115,6 +115,8 @@ namespace Parsek
             // would come back as an empty shell to merge or auto-commit.
             if (TryDeclineDiscardedPendingTree(tree))
                 return false;
+            if (TryDeclinePendingCopyOfCommittedTree(tree))
+                return false;
             if (TryDeclineParkedCopyOfSetAsideTree(tree, earlyLoadKind, active: false, loadedSceneIsFlight: false))
                 return false;
             // No flight without its root: held beside the session, not dropped from the save.
@@ -404,7 +406,7 @@ namespace Parsek
             var stashState = string.IsNullOrEmpty(tree.ActiveRecordingId)
                 ? PendingTreeState.LimboVesselSwitch
                 : PendingTreeState.Limbo;
-            PendingTreeSlot.StashPendingTree(tree, stashState);
+            TreeCommitService.StashPendingTree(tree, stashState);
 
             // Read resume hints for the restore coroutine (rewind save filename only).
             pendingActiveTreeResumeRewindSave = treeNodes[t].GetValue("resumeRewindSave");

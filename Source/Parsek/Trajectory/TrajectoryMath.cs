@@ -22,6 +22,24 @@ namespace Parsek
     /// </summary>
     public static partial class TrajectoryMath
     {
+        /// <summary>Pure: unit vectors of an orbit's normal and of its periapsis, in the frame its
+        /// elements are in.</summary>
+        internal static void OrbitDirections(
+            double inclinationDeg, double lanDeg, double argPeDeg, out Vector3d normal, out Vector3d periapsis)
+        {
+            double inc = inclinationDeg * Math.PI / 180.0;
+            double lan = lanDeg * Math.PI / 180.0;
+            double arg = argPeDeg * Math.PI / 180.0;
+            double sinInc = Math.Sin(inc), cosInc = Math.Cos(inc);
+            double sinLan = Math.Sin(lan), cosLan = Math.Cos(lan);
+            double sinArg = Math.Sin(arg), cosArg = Math.Cos(arg);
+            normal = new Vector3d(sinInc * sinLan, -sinInc * cosLan, cosInc);
+            periapsis = new Vector3d(
+                cosLan * cosArg - sinLan * sinArg * cosInc,
+                sinLan * cosArg + cosLan * sinArg * cosInc,
+                sinArg * sinInc);
+        }
+
         internal const double MinUsableOrbitSemiMajorAxisMeters = 1.0;
 
         /// <summary>

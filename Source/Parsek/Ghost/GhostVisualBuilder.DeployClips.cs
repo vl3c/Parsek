@@ -18,6 +18,8 @@ namespace Parsek
         /// <summary>Plays once and never deploys (<see cref="ModPartModuleRow.oneWayField"/>): no
         /// deploy pose, and its events move no sibling.</summary>
         public bool oneWay;
+        /// <summary>A control surface or airbrake, which plays no clip but turns its transform.</summary>
+        public GhostVisualBuilder.SurfaceDeployConfig? surface;
     }
 
     internal static partial class GhostVisualBuilder
@@ -27,7 +29,8 @@ namespace Parsek
         /// module order; null otherwise. The same choice the recorder makes: none on a part a
         /// dedicated handler poses, the bay's animation and the others on one whose only handler is
         /// a bay, the mod table's modules where it has one, and every ModuleAnimateGeneric
-        /// (subclasses included) that names a clip none of those plays.
+        /// (subclasses included) that names a clip none of those plays. Beside one of these a control
+        /// surface or airbrake counts too: its events are its own (a folding wing's elevon).
         /// </summary>
         internal static List<DeployClipModule> CollectSeveralDeployModules(Part prefab)
         {
@@ -75,7 +78,20 @@ namespace Parsek
                 if (result == null) result = new List<DeployClipModule> { first };
                 result.Add(module);
             }
-            return result;
+            return any ? AddSurfaceModules(first, result, prefab) : null;
+        }
+
+        private static List<DeployClipModule> AddSurfaceModules(
+            DeployClipModule first, List<DeployClipModule> modules, Part prefab)
+        {
+            List<KeyValuePair<int, SurfaceDeployConfig>> surfaces = CollectSurfaceModules(
+                ModPartModulePoll.ModuleNames(prefab), prefab.partInfo?.partConfig);
+            if (surfaces.Count == 0) return modules;
+            if (modules == null) modules = new List<DeployClipModule> { first };
+            for (int i = 0; i < surfaces.Count; i++)
+                modules.Add(new DeployClipModule { moduleIndex = surfaces[i].Key, surface = surfaces[i].Value });
+            modules.Sort((a, b) => a.moduleIndex.CompareTo(b.moduleIndex));
+            return modules;
         }
 
         /// <summary>Pure: whether a clip leaves this object at one pose from end to end.</summary>
@@ -160,14 +176,20 @@ namespace Parsek
         /// A bay's clip is <paramref name="bayClip"/>, sampled and stamped by the bay's own rules.
         /// </summary>
         private static DeployableGhostInfo BuildDeployClips(
-            Part prefab, ConfigNode partNode, List<DeployClipModule> modules, Transform modelNode, uint persistentId, string partName,
-            DeployableGhostInfo bayClip = null)
+            Part prefab, ConfigNode partNode, List<DeployClipModule> modules, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, uint persistentId, string partName, DeployableGhostInfo bayClip = null)
         {
             var clips = new List<DeployableGhostInfo>();
             int built = 0;
             for (int i = 0; i < modules.Count; i++)
             {
                 DeployClipModule module = modules[i];
+                if (module.surface.HasValue)
+                {
+                    if (AddSurfaceClip(clips, module.moduleIndex, module.surface.Value,
+                            modelRoot, modelNode, cloneMap, persistentId, partName)) built++;
+                    continue;
+                }
                 string label = module.row != null ? module.row.moduleName : "AnimateGeneric";
                 float share = module.row == null ? 1f
                     : DeployLimitShare(partNode, prefab, prefab.Modules[module.moduleIndex], module.row);
@@ -367,23 +389,35 @@ namespace Parsek
             int built = 0;
             for (int i = 0; i < surfaces.Count; i++)
             {
-                DeployableGhostInfo clip = BuildSurfaceDeployableInfo(modelRoot, modelNode, cloneMap,
-                    surfaces[i].Value, persistentId, partName, surfaces[i].Value.airbrake ? "AeroSurface" : "ControlSurface");
-                if (clip != null) built++;
-                else clip = new DeployableGhostInfo
-                {
-                    partPersistentId = persistentId,
-                    transforms = new List<DeployableTransformState>(),
-                };
-                clip.clips = clips;
-                clip.moduleIndex = surfaces[i].Key;
-                clips.Add(clip);
+                if (AddSurfaceClip(clips, surfaces[i].Key, surfaces[i].Value,
+                        modelRoot, modelNode, cloneMap, persistentId, partName)) built++;
             }
             if (built == 0) return null;
             GhostPlaybackLogic.BindSharedDeployTransforms(clips);
             ParsekLog.VerboseRateLimited("GhostVisual", $"surface-deploy-several-{partName}",
                 $"    Surfaces '{partName}' pid={persistentId}: modules={surfaces.Count} moving={built}", 60.0);
             return clips[0];
+        }
+
+        /// <summary>Adds one surface module's info to the part's clips, an empty one when its transform is
+        /// missing (then false). It keeps the length of its own turn, which is no clip's.</summary>
+        private static bool AddSurfaceClip(
+            List<DeployableGhostInfo> clips, int moduleIndex, SurfaceDeployConfig config, Transform modelRoot,
+            Transform modelNode, Dictionary<Transform, Transform> cloneMap, uint persistentId, string partName)
+        {
+            DeployableGhostInfo clip = BuildSurfaceDeployableInfo(modelRoot, modelNode, cloneMap,
+                config, persistentId, partName, config.airbrake ? "AeroSurface" : "ControlSurface");
+            bool moves = clip != null;
+            if (!moves)
+                clip = new DeployableGhostInfo
+                {
+                    partPersistentId = persistentId,
+                    transforms = new List<DeployableTransformState>(),
+                };
+            clip.clips = clips;
+            clip.moduleIndex = moduleIndex;
+            clips.Add(clip);
+            return moves;
         }
 
         /// <summary>Pure: a part's control surface and airbrake modules by module index, each with
@@ -438,7 +472,7 @@ namespace Parsek
         {
             var parts = new string[modules.Count];
             for (int i = 0; i < parts.Length; i++)
-                parts[i] = $"midx={modules[i].moduleIndex} '{modules[i].animationName}' layer={modules[i].layer} " +
+                parts[i] = $"midx={modules[i].moduleIndex} '{modules[i].animationName ?? "<surface>"}' layer={modules[i].layer} " +
                     $"transforms={clips[i].transforms.Count}";
             return string.Join("; ", parts);
         }

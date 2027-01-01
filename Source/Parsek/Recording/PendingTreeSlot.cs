@@ -154,6 +154,9 @@ namespace Parsek
         /// snapshots preserved). <see cref="PendingTreeState.Limbo"/> is the quickload-resume
         /// path — tree is still in-flight, recorder was torn down without finalization, and
         /// OnLoad will decide whether to restore-and-resume or finalize-then-commit.
+        /// <para>The slot holds one tree and this write drops the one in it. The mod stashes through
+        /// <see cref="TreeCommitService.StashPendingTree"/> only, which keeps another flight
+        /// waiting here first (gate: <c>WaitingCrashedFlightTests</c>).</para>
         /// </summary>
         public static void StashPendingTree(RecordingTree tree, PendingTreeState state)
         {
@@ -243,6 +246,39 @@ namespace Parsek
             savedPendingTreeDuringActiveRestoreSerializedForSave = true;
             RecordingStore.Log($"[Parsek] Preserved saved pending tree '{tree.TreeName}' while active-tree restore owns " +
                 $"the pending-Limbo slot ({tree.Recordings.Count} recordings)");
+        }
+
+        /// <summary>
+        /// Moves the pending tree into the empty side slot, from which the next restore or
+        /// outside-flight commit takes it back
+        /// (<see cref="PromoteSavedPendingTreeAfterActiveRestore"/>) and which every save writes.
+        /// For a finished flight that must leave the slot while it may not be committed (a live
+        /// Re-Fly) or could not be. Returns false, moving nothing, when the side slot is taken.
+        /// </summary>
+        internal static bool TryParkPendingTree(string context)
+        {
+            if (pendingTree == null || savedPendingTreeDuringActiveRestore != null)
+                return false;
+            savedPendingTreeDuringActiveRestore = pendingTree;
+            savedPendingTreeDuringActiveRestoreSerializedForSave = false;
+            ParsekLog.Info("RecordingStore",
+                $"Parked pending tree '{pendingTree.TreeName}' id={pendingTree.Id} state={pendingTreeState} " +
+                $"beside the slot (context={context ?? "<none>"})");
+            ClearSlot();
+            return true;
+        }
+
+        /// <summary>Empties the side slot, files untouched. Returns the tree it held, or null.</summary>
+        internal static RecordingTree DropParkedPendingTree(string context)
+        {
+            RecordingTree parked = savedPendingTreeDuringActiveRestore;
+            savedPendingTreeDuringActiveRestore = null;
+            savedPendingTreeDuringActiveRestoreSerializedForSave = false;
+            if (parked != null)
+                ParsekLog.Info("RecordingStore",
+                    $"Dropped parked pending tree '{parked.TreeName}' id={parked.Id} " +
+                    $"(files preserved, context={context ?? "<none>"})");
+            return parked;
         }
 
         internal static bool MarkSavedPendingTreeDuringActiveRestoreSerializedForSave(string context)

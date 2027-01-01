@@ -211,6 +211,8 @@ namespace Parsek
             // GUI-P1: recordings hidden by the per-recording playback tick box.
             public int PlaybackDisabled;
             public int GhostNotVisible;
+            // The map's vessel type filter hides the ship (GhostMapFilter).
+            public int MapFilterHidden;
 
             internal bool HasSignal =>
                 Candidates > 0
@@ -228,14 +230,15 @@ namespace Parsek
                 || MissingBody > 0
                 || LoopMemberHidden > 0
                 || PlaybackDisabled > 0
-                || GhostNotVisible > 0;
+                || GhostNotVisible > 0
+                || MapFilterHidden > 0;
         }
 
         internal static string FormatAtmosphericMarkerSummary(AtmosphericMarkerSummary summary)
         {
             return string.Format(
                 CultureInfo.InvariantCulture,
-                "Atmospheric marker summary: event={0} candidates={1} drawn={2} cameraUnavailable={3} noCommitted={4} nativeIcon={5} nullRecording={6} debris={7} noPoints={8} outsideTimeRange={9} chainSuppressed={10} orbitSegment={11} bracketMiss={12} missingBody={13} loopMemberHidden={14} playbackDisabled={15} ghostNotVisible={16}",
+                "Atmospheric marker summary: event={0} candidates={1} drawn={2} cameraUnavailable={3} noCommitted={4} nativeIcon={5} nullRecording={6} debris={7} noPoints={8} outsideTimeRange={9} chainSuppressed={10} orbitSegment={11} bracketMiss={12} missingBody={13} loopMemberHidden={14} playbackDisabled={15} ghostNotVisible={16} mapFilter={17}",
                 string.IsNullOrEmpty(summary.EventTypeName) ? "(unknown)" : summary.EventTypeName,
                 summary.Candidates,
                 summary.Drawn,
@@ -252,7 +255,8 @@ namespace Parsek
                 summary.MissingBody,
                 summary.LoopMemberHidden,
                 summary.PlaybackDisabled,
-                summary.GhostNotVisible);
+                summary.GhostNotVisible,
+                summary.MapFilterHidden);
         }
 
         private static void LogAtmosphericMarkerSummary(AtmosphericMarkerSummary summary)
@@ -1133,6 +1137,15 @@ namespace Parsek
                 Recording markerRecording = rec;
                 Vector3d drawnPos = worldPos;
                 bool onLiveClock = IsMarkerOnLiveClock(effUT, currentUT);
+                // The camera goes on following a marker the map filter hides, as it does a filtered ship.
+                FollowDrawnMarker(rec.RecordingId, drawnPos);
+                if (GhostMapFilter.Hides(GhostMapPresence.GetGhostVesselPidForRecording(i), rec, vtype))
+                {
+                    summary.MapFilterHidden++;
+                    EmitMarkerDecision(MapRenderTrace.MarkerOutcome.SkippedMapFilter,
+                        decisionEffUT: effUT);
+                    continue;
+                }
                 MapMarkerRenderer.DrawMarker(
                     drawnPos,
                     rec.RecordingId,
@@ -1142,7 +1155,6 @@ namespace Parsek
                     context => OnAtmosphericMarkerClicked(
                         recordingIndex, markerRecording, markerRecording.RecordingId,
                         drawnPos, onLiveClock, context));
-                FollowDrawnMarker(rec.RecordingId, drawnPos);
                 summary.Drawn++;
 
                 // Tracer: the atmospheric (non-proto) marker drew.
@@ -1202,18 +1214,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Resolve VesselType for a recording. If the recording has no VesselSnapshot,
+        /// Resolve VesselType for a recording. If neither of the recording's snapshots names a type,
         /// searches other recordings of the same vessel (by VesselPersistentId) for a snapshot.
         /// Ensures consistent icon type across chain recordings of the same vessel.
         /// O(n) scan per call — acceptable for small committed recording counts (typically under 30).
         /// </summary>
         private static VesselType ResolveVesselTypeWithFallback(IReadOnlyList<Recording> committed, Recording rec)
         {
-            // The ship's chosen type first (ruling 11).
-            if (VesselNameStore.TryGetDisplayType(ShipRowId.Recorded(rec.RecordingId), out VesselType chosen))
-                return chosen;
-            if (rec.VesselSnapshot != null)
-                return GhostMapPresence.ResolveVesselType(rec.VesselSnapshot);
+            if (GhostMapPresence.TryResolveShownType(rec, out VesselType shown))
+                return shown;
 
             // No snapshot — search for a sibling recording of the same vessel
             uint vpid = rec.VesselPersistentId;
@@ -1581,6 +1590,9 @@ namespace Parsek
             Color markerColor = MapMarkerRenderer.GetColorForType(vtype);
             int recordingIndexForClick = recordingIndex;
             Recording markerRecording = rec;
+            FollowDrawnMarker(markerKey, markerPos);
+            if (GhostMapFilter.Hides(instancePid, rec, vtype))
+                return false;
             MapMarkerRenderer.DrawMarker(
                 markerPos,
                 markerKey,
@@ -1590,7 +1602,6 @@ namespace Parsek
                 context => OnAtmosphericMarkerClicked(
                     recordingIndexForClick, markerRecording, markerKey,
                     markerPos, false, context, cycle));
-            FollowDrawnMarker(markerKey, markerPos);
 
             // GAP-1: per-INSTANCE marker-decision line, keyed by the SAME per-instance markerKey
             // (recId#cycle) the EmitMarker call below uses - NOT the bare recordingId. The overlap path

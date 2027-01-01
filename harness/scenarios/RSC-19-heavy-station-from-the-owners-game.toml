@@ -1,0 +1,94 @@
+schema = 1
+id = "RSC-19-heavy-station-from-the-owners-game"
+# =====================================================================================
+# RSC-19: WARP TO REAL IN THE OWNER'S OWN CAREER, BESIDE A STATION OF MANY PARTS (flight recorder design 14.6).
+# First flight 2027-01-01_0439: the jump was exact, the pinned distance was not (below). The case of todo WARP-TO-REAL-ONE-STEP-OFF was his: the synthetic hosts of
+# the other RSC lanes have small ships, no mods and full frame rate.
+#
+# THE HOST is operator-local and never leaves the owner's PC: his save of a minute before his own Warp, his ship
+# about 15 m from the replay of a station of more than a hundred parts. Copy the save folder with the whole of its
+# `Parsek` folder (`Recordings\_versions` too: one recording has moved on since), put that save in as
+# `persistent.sfs`, stage it as `warp-to-real-station` (harness/tools/stage_local_fixture.py). On the PC:
+# `logs\investigations\warp-to-real-save57-2026-12-31_2123\save`. This file names no ship and no number of it.
+#
+# THE FLIGHT is the owner's own: load, open Real Spawn Control, Warp. The press comes at four frames a second in a
+# frame of several physics steps. His game put the station at 39 m instead of 14.
+#
+# THE DISTANCE. The ship stands 14.7 m from the middle of the replay, inside the room Parsek keeps free for a ship
+# that becomes real, so the jump first moves it along the orbit, 35 m, and the station is real 42.6 m away (design
+# realspawn-time-jump-move 4.4, ruling Q7b). That the room is larger than the station is todo
+# WARP-TO-REAL-ROOM-LARGER-THAN-THE-STATION: its fix brings slide and distance down and changes the pins here. Exact is
+# the place itself: `off` at the press, `drift` at the spawn.
+#
+# Pinned: distances, no name, because the host is not reproducible.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 no other lane has a heavy station on this
+# install. 2 UTs from marks. 3 dwells: two scans before the press, ten seconds after it. 4 no warp but the jump.
+# 6 no retry. 7 counts open: the host is a career in use. 8 operator (local fixture). Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "Real Spawn Control on the owner's Steam career (operator-local fixture warp-to-real-station, steam-mirror): the Warp he made himself, about 15 m from the replay of a station of more than a hundred parts, pressed at four frames a second in a frame of several physics steps; the ship is moved 35 m along the orbit to make room, and the station is real exactly where that says."
+instanceProfile = "steam-mirror"
+tags = ["RSC-19", "real-spawn-control", "time-jump", "career", "steam-mirror", "operator-local-fixture", "ui-seam"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/warp-to-real-station"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 540 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rsc19-loaded" }, label = "ld", expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${ld.ut+6}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${ld.ut+12}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "UiAction",   args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc19-replay" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rsc19-warp" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "warp", window = "spawncontrol", slow = "250" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rsc19-jumped" }, label = "jp", expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${jp.ut+12}", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "rsc19-real" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc19-real" }, expect = "OK" },
+  # The owner's flight was being recorded when he pressed, so it is left running until here.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.logContracts]
+required = [
+  "(?s)MISSIONMARK label=rsc19-warp (?:(?!MISSIONMARK label=rsc19-real ).)*?uiaction warp slow=250ms frames=[0-9]+ physicsStepsInFrame=[4-7] ",
+  "(?s)MISSIONMARK label=rsc19-warp (?:(?!MISSIONMARK label=rsc19-real ).)*?\\[TimeJump\\] Placement capture: pid=[0-9]+ [^\\r\\n]* off=[0-4]\\.[0-9]m ",
+  "(?s)MISSIONMARK label=rsc19-warp (?:(?!MISSIONMARK label=rsc19-real ).)*?\\[TimeJump\\] Placement spawn room: ref=\\S+ slide=3[0-9]\\.[0-9]m cleared=true ",
+  "(?s)MISSIONMARK label=rsc19-warp (?:(?!MISSIONMARK label=rsc19-real ).)*?\\[TimeJump\\] Placement jump: ref=\\S+ kind=Ready ",
+  "(?s)MISSIONMARK label=rsc19-warp (?:(?!MISSIONMARK label=rsc19-real ).)*?\\[TimeJump\\] Placement spawn check: ref=\\S+ pid=[0-9]+ ut=[0-9.]+ toActive=4[0-9]\\.[0-9]m expected=4[0-9]\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+]
+forbidden = [
+  "warp-button-disabled",
+  "warp-no-candidate-row",
+  "window-self-closed",
+]
+
+[runtime]
+# The load 540, the waits at 180 to 300, the short steps at 60 to 120.
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

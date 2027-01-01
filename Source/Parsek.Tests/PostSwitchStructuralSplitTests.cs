@@ -245,14 +245,105 @@ namespace Parsek.Tests
             Assert.Contains("!steadying && EvaluatePostSwitchRcsActivity(",
                 MethodBody(file, "PostSwitchAutoRecordTrigger EvaluatePostSwitchAutoRecordTrigger("));
             string frame = MethodBody(file, "void OnPostSwitchAutoRecordPhysicsFrame(Vessel v)");
-            Assert.Contains("state.JumpSteadyingUntilUt = CanSasSteadyAfterJump(", frame);
+            Assert.Contains("ArmSteadying(state, v, currentUT, SteadyingAfterJump);", frame);
+            string arm = MethodBody(file, "void ArmSteadying(");
+            Assert.Contains("state.JumpSteadyingUntilUt = can ? currentUT + JumpSteadyingSeconds : double.NaN;", arm);
+            Assert.Contains("CanSasSteadyAfterJump(", arm);
             Assert.True(frame.IndexOf("TakeSteeringPicture(state, v)", StringComparison.Ordinal) > 0);
             string step = MethodBody(file, "bool StepJumpSteadying(");
             Assert.Contains("state.ActiveRcsKeys.Clear();", step);
             Assert.Contains("state.RcsFrameCountMap.Clear();", step);
-            int burned = MethodBody(file, "void EvaluatePostSwitchManifestChanges(").IndexOf("TakeBurnedRcsPropellant(", StringComparison.Ordinal);
-            int delta = MethodBody(file, "void EvaluatePostSwitchManifestChanges(").IndexOf("ComputeResourceDelta(", StringComparison.Ordinal);
+            int burned = MethodBody(file, "static void CompareShipWithBaseline(").IndexOf("TakeBurnedRcsPropellant(", StringComparison.Ordinal);
+            int delta = MethodBody(file, "static void CompareShipWithBaseline(").IndexOf("ComputeResourceDelta(", StringComparison.Ordinal);
             Assert.True(burned > 0 && delta > burned);
+        }
+
+        // catches: a load or the end of a warp with no steadying window, one that hides what the
+        // player did under physics warp, or one armed over the player's own steering.
+        [Fact]
+        public void SteadyingAfterALoadAndAWarp_IsWired()
+        {
+            const string file = "ParsekFlightPostSwitchAutoRecord.cs";
+            string source = MethodBody(file, "bool CapturePostSwitchAutoRecordBaseline(");
+            Assert.Contains("ArmSteadying(state, v, currentUT, SteadyingAfterLoad);", source);
+            Assert.Contains("CacheDockingPorts(state, v);", MethodBody(file, "void RefreshPostSwitchAutoRecordModuleCaches("));
+
+            string frame = MethodBody(file, "void OnPostSwitchAutoRecordPhysicsFrame(Vessel v)");
+            Assert.Contains("NoteWarpFrame(v, state, currentUT);", frame);
+            int steers = frame.IndexOf("backFromWarp && IsPlayerSteering(v, state)", StringComparison.Ordinal);
+            int prepare = frame.IndexOf("PrepareFirstComparisonAfterWarp(v, state, currentUT);", StringComparison.Ordinal);
+            int compare = frame.IndexOf("EvaluatePostSwitchAutoRecordTrigger(v, state, currentUT)", StringComparison.Ordinal);
+            int arm = frame.IndexOf("ArmSteadying(state, v, currentUT, SteadyingAfterWarp);", StringComparison.Ordinal);
+            int shut = frame.IndexOf("if (steersAfterWarp)", StringComparison.Ordinal);
+            Assert.True(steers > 0 && prepare > steers && compare > prepare && arm > compare && shut > arm);
+
+            string first = MethodBody(file, "void PrepareFirstComparisonAfterWarp(");
+            Assert.Contains("state.NextManifestEvaluationUt = currentUT;", first);
+            Assert.Contains("state.JumpSteadyingUntilUt = double.NaN;", first);
+
+            // A turn on reaction wheels under physics warp leaves nothing else to compare, and what
+            // SAS burned just before the warp is not in the baseline yet.
+            string warp = MethodBody(file, "void NoteWarpFrame(");
+            Assert.Contains("LatchRotationCommand(", warp);
+            int burned = warp.IndexOf("TakeBurnedRcsPropellant(", StringComparison.Ordinal);
+            Assert.True(burned > 0 && warp.IndexOf("state.BackFromWarp = true;", StringComparison.Ordinal) > burned);
+        }
+
+        // catches: the ship's own saved SAS read as the player switching it on, a frame after a load.
+        [Fact]
+        public void SasState_IsReadFromTheActionGroup()
+        {
+            string body = MethodBody("ParsekFlightPostSwitchAutoRecord.cs", "bool ReadSasEnabled(Vessel v)");
+            Assert.Contains("v.ActionGroups[KSPActionGroup.SAS]", body);
+            Assert.DoesNotContain("Autopilot", body);
+        }
+
+        // catches: a magnet pull that starts a recording, or one that hides the player's own tap.
+        [Fact]
+        public void MagnetPull_KeepsTheWindowOpen_UntilThePlayerSteers()
+        {
+            Assert.True(double.IsNaN(ParsekFlightPostSwitchAutoRecord.NextMagnetPullUntil(double.NaN, 442.0, false, false)));
+            double opened = ParsekFlightPostSwitchAutoRecord.NextMagnetPullUntil(double.NaN, 442.0, true, false);
+            Assert.Equal(443.0, opened, 6);
+            Assert.Equal(443.5, ParsekFlightPostSwitchAutoRecord.NextMagnetPullUntil(opened, 442.5, true, false), 6);
+            // The pull never shortens the window of a jump, and a stopped pull leaves the quiet time.
+            Assert.Equal(446.5, ParsekFlightPostSwitchAutoRecord.NextMagnetPullUntil(446.5, 442.0, true, false), 6);
+            Assert.Equal(opened, ParsekFlightPostSwitchAutoRecord.NextMagnetPullUntil(opened, 442.9, false, false), 6);
+            // Shut by the player, it stays shut for the rest of this pull.
+            Assert.True(double.IsNaN(ParsekFlightPostSwitchAutoRecord.NextMagnetPullUntil(double.NaN, 442.0, true, true)));
+        }
+
+        // Flown in DKN-17: the ports hung in "Acquire" for 15 s and the window of the warp stayed open.
+        // catches: a long pull that hides the player, or one that opens the window again over him.
+        [Fact]
+        public void LongMagnetPull_EndsInTheStepThePlayerSteers_AndStaysEnded()
+        {
+            double until = 429.0;
+            bool steered = false;
+            for (double ut = 424.0; ut < 470.0; ut += 0.02)
+            {
+                bool steersNow = ut >= 445.0 && ut < 445.1;
+                until = ParsekFlightPostSwitchAutoRecord.NextMagnetPullUntil(until, ut, true, steered);
+                if (double.IsNaN(until))
+                    continue;
+                until = ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(until, ut, steersNow, false);
+                if (double.IsNaN(until))
+                {
+                    Assert.InRange(ut, 445.0, 445.03);
+                    steered = true;
+                }
+            }
+            Assert.True(steered && double.IsNaN(until));
+        }
+
+        [Fact]
+        public void MagnetPull_IsAskedBeforeTheSteadying()
+        {
+            string body = MethodBody("ParsekFlightPostSwitchAutoRecord.cs",
+                "PostSwitchAutoRecordTrigger EvaluatePostSwitchAutoRecordTrigger(");
+            int pull = body.IndexOf("StepMagnetPull(v, state, currentUT);", StringComparison.Ordinal);
+            int steadying = body.IndexOf("StepJumpSteadying(v, state, currentUT);", StringComparison.Ordinal);
+            Assert.True(pull > 0 && steadying > pull);
         }
 
         [Fact]

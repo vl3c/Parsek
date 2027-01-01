@@ -24,6 +24,9 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-two-stations-duna-orbit", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 150e3), Stop.Station("L", "Kerbin", 400e3), Low("Duna", 100e3)));
             Add("kerbin-two-stations-duna-station", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 150e3), Stop.Station("L", "Kerbin", 400e3), Stop.Station("D", "Duna", 100e3)));
             Add("kerbin-station-mun-station-duna-orbit", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("M", "Mun", 50e3), Low("Duna", 100e3)));
+            // The stations of Kerbin go round in two planes, one of them after the Mun.
+            Add("kerbin-tilted-station-mun-station-second-station-duna-orbit", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 150e3, 3.0), Stop.Station("M", "Mun", 50e3), Stop.Station("L", "Kerbin", 250e3), Low("Duna", 100e3)));
+            Add("kerbin-stretched-mun-station-stretched-duna-station", Way, () => S(Pad(), Stop.Station("M", "Mun", 50e3, 0.2, 0.2), Stop.Station("D", "Duna", 100e3, 0.0, 0.1)));
             Add("kerbin-station-minmus-station-duna-orbit", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("N", "Minmus", 30e3), Low("Duna", 100e3)));
             Add("kerbin-station-minmus-base-duna-station", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Low("Minmus", 20e3), Stop.AtBase("G", "Minmus"), Stop.Station("D", "Duna", 100e3)));
             Add("kerbin-mun-station-mun-ground-duna-orbit", Way, () => S(Pad(), Low("Kerbin", 100e3), Stop.Station("M", "Mun", 50e3), Down("Mun"), Low("Mun", 30e3), Low("Duna", 100e3)));

@@ -25,6 +25,10 @@ namespace Parsek
         // window rect, resize, drag, and input lock; this tab only keeps its own scroll.
         private Vector2 scrollPos;
 
+        // The first time the list is drawn it stands at its end, on the newest mission.
+        private readonly OpenAtLastBlock openAtNewest = new OpenAtLastBlock();
+        internal bool OpenAtNewestPendingForTesting => openAtNewest.Pending;
+
         // Cross-link target from the Timeline GoTo button (see RevealMissionForRecording).
         // Mirrors the recordings tab's two-frame handshake (pendingScrollToRecordingId ->
         // pendingScrollRowIndex): the row is FOUND during a draw pass and the scroll is
@@ -84,7 +88,11 @@ namespace Parsek
         internal Vector2 ScrollPosForTesting
         {
             get { return scrollPos; }
-            set { scrollPos = value; }
+            set
+            {
+                openAtNewest.Cancel();
+                scrollPos = value;
+            }
         }
 
         // ----- GUI-census seam accessors (UiAction op=expand) -----
@@ -171,7 +179,8 @@ namespace Parsek
             for (int i = 0; i < missions.Count; i++)
             {
                 Mission mission = missions[i];
-                RecordingTree tree = FindTree(trees, mission.TreeId);
+                RecordingTree tree = MissionFlight.HasRow(mission)
+                    ? FindTree(trees, MissionFlight.TreeIdOf(mission)) : null;
                 if (tree == null) continue;
                 CollectVesselRowKeys(mission, GetVesselRows(tree), keys);
             }
@@ -210,7 +219,8 @@ namespace Parsek
             for (int i = 0; i < missions.Count; i++)
             {
                 Mission mission = missions[i];
-                RecordingTree tree = FindTree(trees, mission.TreeId);
+                RecordingTree tree = MissionFlight.HasRow(mission)
+                    ? FindTree(trees, MissionFlight.TreeIdOf(mission)) : null;
                 if (tree == null) continue;
                 CollectLegKeys(mission, GetVesselRows(tree), keys);
             }
@@ -536,7 +546,6 @@ namespace Parsek
         // stride (a skin-size button plus the row margins). The composition cells are mostly plain
         // labels, which alone measure shorter than a recordings row; without this floor the rows
         // pack too tightly and leave no room for the per-row Fly / Seal button.
-        // The pickers' entry rows reuse it (PickerWindowLayout.RowMinHeight).
         internal const float CompositionRowMinHeight = 22f;
 
         // How a Mission row list is ordered. Index = the per-tree index number; Name = alphabetic mission name; StartTime = the mission span start.
@@ -649,7 +658,7 @@ namespace Parsek
             if (!TryParseVesselRowKey(key, out string missionId, out string headId)) return false;
             Mission mission = FindMissionById(missionId);
             if (mission == null) return false;
-            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, mission.TreeId);
+            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, MissionFlight.TreeIdOf(mission));
             if (tree == null) return false;
             MissionVesselRow row = FindVesselRowByHead(rowsOverride ?? GetVesselRows(tree), headId);
             if (row == null) return false;
@@ -689,13 +698,18 @@ namespace Parsek
                 return false;
             if (RewatchEditLock.RefuseEdit("mission-interval-include"))
                 return false;
+            MissionFlight.BeforeSettingChange(mission);
             bool changed = include
                 ? mission.ExcludedIntervalKeys.Remove(headLegId)
                 : mission.ExcludedIntervalKeys.Add(headLegId);
             if (!changed)
+            {
+                MissionFlight.AfterSettingChange(mission);
                 return false;
+            }
             ParsekLog.Info("Mission",
                 $"Mission '{mission.Name}' interval '{headLegId}' included={include}");
+            MissionFlight.AfterSettingChange(mission);
             return true;
         }
 
@@ -1077,7 +1091,8 @@ namespace Parsek
         /// (design `docs/dev/design-ui-basic-advanced.md` section 4.1a), which is exactly why
         /// the cross-link targets it instead of the raw Recordings tab.</para>
         /// <para>Resolution is recording -> <see cref="Recording.TreeId"/> -> that tree's
-        /// ORIGINAL mission (<see cref="MissionStore.FindOriginalMission"/>). A tree carries one
+        /// ORIGINAL mission (<see cref="MissionStore.FindOriginalMission"/>), or the launch's where the
+        /// tree is a later part of a flight shown as one row (<see cref="MissionFlight"/>). A tree carries one
         /// mission (MissionStore.Load drops any legacy clone); the original is the
         /// deterministic, name-linked one, the same pick <see cref="MissionGroupLink"/> makes. Every failure warns and lands the
         /// player on the tab unscrolled rather than dangling a pending id.</para>
@@ -1127,7 +1142,7 @@ namespace Parsek
             // ParsekScenario.OnLoad both call is not a second seam.
             MissionStore.EnsureDefaultsForTrees(RecordingStore.CommittedTrees);
 
-            Mission mission = MissionStore.FindOriginalMission(rec.TreeId);
+            Mission mission = MissionFlight.RowOfTree(rec.TreeId);
             if (mission == null)
             {
                 // Backstop: the recording names a tree that is not in the committed set, so
@@ -1153,6 +1168,7 @@ namespace Parsek
             }
 
             pendingRevealMissionId = mission.Id;
+            openAtNewest.Cancel();
             ParsekLog.Verbose("UI",
                 $"Cross-link: reveal requested for mission '{mission.Name}' id={mission.Id} " +
                 $"tree={rec.TreeId} from recording \"{rec.VesselName}\" id={recordingId}");
@@ -1161,9 +1177,10 @@ namespace Parsek
         /// <summary>
         /// Records the target mission header's position during a draw pass. Only the Repaint
         /// pass carries real rects (Layout reports zeros), so the capture is Repaint-only and
-        /// the scroll it produces lands on a LATER pass.
+        /// the scroll it produces lands on a LATER pass. The last header of the list also places
+        /// the list the first time it is drawn (<see cref="openAtNewest"/>).
         /// </summary>
-        private void CaptureRevealAnchor(Mission mission)
+        private void CaptureRevealAnchor(Mission mission, bool isLast)
         {
             if (Event.current.type != EventType.Repaint)
                 return;
@@ -1191,10 +1208,18 @@ namespace Parsek
                 revealFirstHeaderSeen = true;
             }
 
+            float listOffset = Mathf.Max(0f, headerRect.y - revealFirstHeaderY);
+            if (isLast && openAtNewest.Measured(listOffset))
+            {
+                ParsekLog.Verbose("UI",
+                    $"Missions open scroll: newest mission '{mission.Name}' id={mission.Id} at list offset " +
+                    $"{listOffset.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)}px");
+            }
+
             if (pendingRevealMissionId == null || mission.Id != pendingRevealMissionId)
                 return;
 
-            pendingRevealScrollY = Mathf.Max(0f, headerRect.y - revealFirstHeaderY);
+            pendingRevealScrollY = listOffset;
             pendingRevealScrollFrame = Time.frameCount;
             LastRevealScrollOffsetForTesting = pendingRevealScrollY;
             pendingRevealMissionId = null;
@@ -1242,7 +1267,7 @@ namespace Parsek
         /// the recordings tab's own header-plus-scroll structure (no outer vertical, no Close,
         /// no resize/drag of its own).
         /// </summary>
-        internal void DrawMissionsTabContent(WideWindowScroll wideScroll)
+        internal void DrawMissionsTabContent(WideWindowScroll wideScroll, float windowHeight)
         {
             EnsureStyles();
             rowList.BeginTiming();
@@ -1383,6 +1408,9 @@ namespace Parsek
             if (Event.current.type == EventType.Layout)
                 missionsLayoutFrame = Time.frameCount;
 
+            if (Event.current.type == EventType.ScrollWheel || Event.current.type == EventType.MouseDown)
+                openAtNewest.Cancel();
+            scrollPos.y = openAtNewest.ScrollY(scrollPos.y);
             scrollPos = GUILayout.BeginScrollView(scrollPos, false, true, GUILayout.ExpandHeight(true));
 
             // Dark list-area background (matches the recordings window) with no
@@ -1390,9 +1418,9 @@ namespace Parsek
             GUILayout.BeginVertical(tableBodyBoxStyle);
 
             // Only the rows in view are drawn; each row asks BeginRow first.
-            // A reveal measures real rects, so it draws them all.
-            rowList.BeginRows(scrollPos.y, (int)ParsekUI.AppliedUiComplexityMode,
-                pendingRevealMissionId != null, OpenEditFieldName());
+            // A reveal and the first draw measure real rects, so they draw them all.
+            rowList.BeginRows(scrollPos.y, windowHeight, (int)ParsekUI.AppliedUiComplexityMode,
+                pendingRevealMissionId != null || openAtNewest.Pending, OpenEditFieldName());
 
             // Snapshot + sort for display, so a store change made from inside the draw loop
             // takes effect next frame.
@@ -1402,7 +1430,7 @@ namespace Parsek
             for (int i = 0; i < ordered.Count; i++)
             {
                 Mission mission = ordered[i].mission;
-                RecordingTree tree = FindTree(trees, mission.TreeId);
+                RecordingTree tree = FindTree(trees, MissionFlight.TreeIdOf(mission));
                 if (tree == null)
                     continue;
                 missionCount++;
@@ -1436,7 +1464,7 @@ namespace Parsek
                     DrawMissionHeader(mission, ordered[i].index, view, periodicity,
                         GetSummaryFacts(tree), startEventText, collapsed);
                     EndRow();
-                    CaptureRevealAnchor(mission);
+                    CaptureRevealAnchor(mission, i == ordered.Count - 1);
                 }
                 if (collapsed)
                     continue;

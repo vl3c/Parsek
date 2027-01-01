@@ -237,7 +237,7 @@ namespace Parsek.Tests.Logistics
         }
 
         // catches a regression where the PRODUCTION link mutator (RouteStore.LinkRoutes,
-        // what the detail-panel "Link round-trip..." picker commits) fails to wire BOTH
+        // what a dormant pair's return and the test seam call) fails to wire BOTH
         // directions or fails to seed the cursors, so the engine never alternates. Builds
         // two UNLINKED routes (as RouteBuilder produces them), links them through the
         // production mutator, and ticks: the pair must alternate exactly as a pre-linked
@@ -251,7 +251,7 @@ namespace Parsek.Tests.Logistics
             RouteStore.AddRoute(a);
             RouteStore.AddRoute(b);
 
-            // The production link path (what the picker's "Link" button calls).
+            // The production link path.
             Assert.True(RouteStore.LinkRoutes("route-a", "route-b"));
             Assert.Equal("route-b", a.LinkedRouteId);
             Assert.Equal("route-a", b.LinkedRouteId);
@@ -408,6 +408,8 @@ namespace Parsek.Tests.Logistics
             InstallUnitResolver(BuildUnit());
             InstallRealPathRowEmitter();
 
+            // A first tick gives a ship that is due back its moment to come (RouteOrchestrator.ReturnWait.cs).
+            RouteOrchestrator.Tick(1000.0 + 149.0 - RouteOrchestrator.ReturnWaitGraceSeconds, new MissingStopEnv { Reason = reason });
             TickAtDock(b, 0, new MissingStopEnv { Reason = reason });
             Assert.Equal(0, Dispatched("route-b"));
             Assert.Equal(RouteDispatchEvaluator.EligibilityFailureKind.WaitingForPartner, b.LastHoldKind);

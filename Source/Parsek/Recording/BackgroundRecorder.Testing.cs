@@ -70,6 +70,16 @@ namespace Parsek
             };
         }
 
+        /// <summary>For testing: one poll that finds this change on an injected loaded state.</summary>
+        internal void PollChangeForTesting(uint vesselPid, PartEvent evt)
+        {
+            BackgroundVesselState state = loadedStates[vesselPid];
+            PartPollSink sink = BindPollSink(state, tree.Recordings[state.recordingId]);
+            state.partStateFlicker.BeginPoll(true);
+            sink.Write(evt);
+            state.partStateFlicker.EndPoll(sink);
+        }
+
         /// <summary>For testing: one poll of every part of a live ship on an injected loaded state.</summary>
         internal void PollPartEventsForTesting(Vessel v, double ut)
         {
@@ -229,9 +239,11 @@ namespace Parsek
         /// For testing: schedules a deferred split check the way the background joint-break
         /// handler does, without the live joint or the pre-break vessel snapshot.
         /// </summary>
-        internal void InjectPendingSplitCheckForTesting(uint parentPid, double branchUT, string recordingId)
+        internal void InjectPendingSplitCheckForTesting(
+            uint parentPid, double branchUT, string recordingId, uint undockedPortPid = 0u)
         {
-            pendingBackgroundSplitChecks[parentPid] = (branchUT, recordingId, (TrajectoryPoint?)null, "DECOUPLE", 0u);
+            pendingBackgroundSplitChecks[parentPid] = (branchUT, recordingId, (TrajectoryPoint?)null,
+                undockedPortPid != 0u ? "UNDOCK" : "DECOUPLE", undockedPortPid);
         }
 
         /// <summary>

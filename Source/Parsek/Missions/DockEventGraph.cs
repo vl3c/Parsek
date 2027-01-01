@@ -178,7 +178,14 @@ namespace Parsek
             if (!string.IsNullOrEmpty(treeId)
                 && NodesByTreeId.TryGetValue(treeId, out List<DockEventNode> list))
                 return list;
-            return EmptyNodes;
+            if (!JoinedTreeId.IsJoinedId(treeId))
+                return EmptyNodes;
+            var joined = new List<DockEventNode>();
+            foreach (string part in treeId.Split(JoinedTreeId.Separator))
+                foreach (DockEventNode node in NodesForTree(part))
+                    if (!joined.Contains(node))
+                        joined.Add(node);
+            return joined;
         }
 
         private static readonly List<DockEventNode> EmptyNodes = new List<DockEventNode>();

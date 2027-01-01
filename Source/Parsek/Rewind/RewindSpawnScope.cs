@@ -132,7 +132,7 @@ namespace Parsek
                 return false;
 
             bool uniqueSpawnPid = pid != holder.VesselPersistentId;
-            string supersededBy = holder.TerminalSpawnSupersededByRecordingId;
+            string supersededBy = JoinedFlight.TakenOverBy(holder);
 
             for (int i = 0; i < recordings.Count; i++)
             {
@@ -140,10 +140,16 @@ namespace Parsek
                 if (IsHolderOrNoCandidate(holder, other))
                     continue;
 
-                bool fliesAdoptedVessel = FliesTransferAdoptedVessel(other, recordings, transferMemberIds);
+                // The route first: an adopted vessel only ever takes a route away, and the answer for
+                // it walks the whole list, which for every recording is quadratic (a 5 s freeze in a
+                // career of 800 recordings, todo REWIND-STRIP-CHECK-FREEZE).
                 string reason = ClassifyReproductionRoute(
-                    holder, other, pid, uniqueSpawnPid, supersededBy, fliesAdoptedVessel,
-                    out bool adoptedContinuation);
+                    holder, other, pid, uniqueSpawnPid, supersededBy, false, out bool adoptedContinuation);
+                if (reason == null)
+                    continue;
+                if (FliesTransferAdoptedVessel(other, recordings, transferMemberIds))
+                    reason = ClassifyReproductionRoute(
+                        holder, other, pid, uniqueSpawnPid, supersededBy, true, out adoptedContinuation);
                 if (adoptedContinuation)
                 {
                     if (!RecordingStore.SuppressLogging)
@@ -202,7 +208,7 @@ namespace Parsek
         {
             if (!WillReplayAfterRewind(holder, adjustedUT))
                 return false;
-            if (string.IsNullOrEmpty(holder.TerminalSpawnSupersededByRecordingId)
+            if (JoinedFlight.TakenOverBy(holder) == null
                 && !IsEndSpawnRefusedByLedgerRow(holder, out _)
                 && !HandsItsShipToHistory(holder, adjustedUT, recordings))
                 return true;
@@ -375,7 +381,9 @@ namespace Parsek
         /// holder's spawn state resets so the chain tip spawns again at its end. A ship that would be
         /// stripped but waits for a flight of <paramref name="effectiveRecordings"/> (null = not
         /// asked), its own or one that joins it (<paramref name="changeClaims"/>), is left to the vessel
-        /// hold (<see cref="RewindSpawnStripScope.WaitingShips"/>).
+        /// hold (<see cref="RewindSpawnStripScope.WaitingShips"/>). A save's vessel that only shares
+        /// the pid, another launch of the craft, is neither stripped nor kept on the holder's account
+        /// (<see cref="SaveVesselIsAnotherLaunch"/>).
         /// </summary>
         internal static RewindSpawnStripScope ResolveRewindSpawnStripScope(
             IReadOnlyList<Recording> recordings, double adjustedUT,
@@ -394,6 +402,7 @@ namespace Parsek
             // decided once; Recording keeps reference equality.
             var decidedHolders = new HashSet<Recording>();
             int duplicateHolders = 0;
+            int otherLaunch = 0;
             for (int i = 0; i < recordings.Count; i++)
             {
                 Recording holder = recordings[i];
@@ -426,6 +435,18 @@ namespace Parsek
                     if (TryLeaveForVesselHold(
                             scope, holder, pid, via, saveInventory, effectiveRecordings, adjustedUT, changeClaims))
                         continue;
+                    if (SaveVesselIsAnotherLaunch(holder, saveInventory, out string savedVesselGuid))
+                    {
+                        otherLaunch++;
+                        if (!RecordingStore.SuppressLogging)
+                            ParsekLog.Verbose("Rewind",
+                                string.Format(CultureInfo.InvariantCulture,
+                                    "Rewind strip scope: spawned pid={0} of '{1}' (id={2}) via {3} left alone: the save's vessel " +
+                                    "guid={4} is another launch of the craft than the recording's guid={5}",
+                                    pid, holder.VesselName ?? "<unnamed>", holder.RecordingId ?? "<no-id>", via ?? "unknown",
+                                    savedVesselGuid ?? "(none)", holder.RecordedVesselGuid ?? "(none)"));
+                        continue;
+                    }
                     if (scope.StripPids.Add(pid) && !RecordingStore.SuppressLogging)
                         ParsekLog.Verbose("Rewind",
                             string.Format(CultureInfo.InvariantCulture,
@@ -453,12 +474,32 @@ namespace Parsek
             if (!RecordingStore.SuppressLogging)
                 ParsekLog.Info("Rewind",
                     string.Format(CultureInfo.InvariantCulture,
-                        "Rewind strip scope: adjustedUT={0} stripPids={1} keptHistoryPids={2} keptHolders={3} foreignAdoptedPids={4} duplicateHolderEntries={5} saveStampStripPids={6} leftForHoldPids={7}",
+                        "Rewind strip scope: adjustedUT={0} stripPids={1} keptHistoryPids={2} keptHolders={3} foreignAdoptedPids={4} duplicateHolderEntries={5} saveStampStripPids={6} leftForHoldPids={7} otherLaunch={8}",
                         adjustedUT.ToString("F1", CultureInfo.InvariantCulture),
                         scope.StripPids.Count, scope.KeptPids.Count, scope.KeptHolderRecordingIds.Count,
                         scope.ForeignAdoptedPids.Count, duplicateHolders, scope.SaveStampStripPids.Count,
-                        scope.WaitingShips.Count));
+                        scope.WaitingShips.Count, otherLaunch));
             return scope;
+        }
+
+        /// <summary>
+        /// True when the rewind save holds a vessel with <paramref name="holder"/>'s spawn pid and
+        /// it is another launch of the same craft. An adoption stamp is the craft-baked pid, which
+        /// an earlier launch still carries in a save written before the holder's flight, so the
+        /// strip by pid would take that ship, which no replay brings back (todo
+        /// REWIND-STRIPS-AN-EARLIER-LAUNCH). Asks the destructive readers' liveness test
+        /// (<see cref="VesselLaunchIdentity.SpawnClaimStillHeld"/>): an unknown guid, a link row or
+        /// an end snapshot of the save's vessel keeps the strip, so no second copy is left.
+        /// </summary>
+        internal static bool SaveVesselIsAnotherLaunch(
+            Recording holder, RewindSaveInventory saveInventory, out string savedVesselGuid)
+        {
+            savedVesselGuid = null;
+            if (holder == null || saveInventory == null)
+                return false;
+            uint pid = holder.SpawnedVesselPersistentId;
+            return saveInventory.TryGetVessel(pid, out savedVesselGuid)
+                && !VesselLaunchIdentity.SpawnClaimStillHeld(holder, pid, savedVesselGuid);
         }
 
         /// <summary>
@@ -703,7 +744,7 @@ namespace Parsek
                 EffectiveState.IsRecoveredByLedgerRowLive,
                 EffectiveState.IsTerminatedByLedgerRowLive);
             RewindContext.SetHistoricalSpawnKeepRecordingIds(scope.KeptHolderRecordingIds);
-            RewindContext.SetRewindMaterializeRecordingIds(plan.LatchRecordingIds);
+            RewindContext.SetRewindMaterializeRecordingIds(plan.LatchRecordingIds, plan.FlagsOwedIds);
             return scope.StripPids;
         }
 

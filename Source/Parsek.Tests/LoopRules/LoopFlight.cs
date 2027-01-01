@@ -118,9 +118,10 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>Makes the supply route the route window would offer (<c>RouteCreationService.CreatePausedFromCandidate</c>),
         /// switches it on now, and takes its backing mission. As often as it can: the interval is one run.</summary>
-        internal LoopFlight AsRoute()
+        /// <param name="trim">The part of the flight the player makes the route of; null is all of it.</param>
+        internal LoopFlight AsRoute(RouteTrimChoice trim = null)
         {
-            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(Tree);
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(Tree, trim: trim);
             if (!analysis.IsEligible)
             {
                 Refusal = "no route: " + analysis.Status + " " + analysis.RejectDetail;
@@ -128,7 +129,7 @@ namespace Parsek.Tests.LoopRules
             }
             Route = RouteBuilder.BuildRoute(analysis, Tree,
                 new RouteBuilder.RouteCreationInputs { Name = Name, DispatchIntervalSeconds = 1.0 },
-                Game.Modes.SANDBOX, () => "route-" + Name, RouteStatus.Paused, allowIntervalBelowTransit: true).Route;
+                Game.Modes.SANDBOX, () => "route-" + Name, RouteStatus.Paused, allowIntervalBelowTransit: true, trim: trim).Route;
             if (Route == null)
             {
                 Refusal = "no route built";

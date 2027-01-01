@@ -12,7 +12,9 @@ namespace Parsek.Logistics
     /// own line (<see cref="RouteHarvestAnalysis.CollectCarrierLineIds"/>), the
     /// connection windows and, for the optional D5 bridges, the run manifests
     /// of uncut chain pieces; it never needs a run manifest, so it works on an
-    /// optimizer-cut tree whose pieces carry none.
+    /// optimizer-cut tree whose pieces carry none, also across a dock or a boarding
+    /// with another vessel of the same tree
+    /// (<see cref="RouteHarvestAnalysis.ResolveTransportParent"/>).
     /// </summary>
     internal static partial class RouteAnalysisEngine
     {
@@ -170,9 +172,8 @@ namespace Parsek.Logistics
             {
                 if (!tree.Recordings.TryGetValue(id, out Recording rec) || rec?.RouteConnectionWindows == null)
                     continue;
-                for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
+                foreach (RouteConnectionWindow open in RouteWindowPairs.WindowsOf(tree.Recordings, rec, carrierLine))
                 {
-                    RouteConnectionWindow open = rec.RouteConnectionWindows[i];
                     if (open == null || double.IsNaN(open.DockUT)
                         || RouteSplitStay.IsClosedOnPath(tree, carrierLine, rec, open))
                         continue;
@@ -331,8 +332,11 @@ namespace Parsek.Logistics
             HashSet<string> carrierLine = CarrierLineOf(tree, built, logMode);
             List<HarvestOnRecording> harvests = CollectHarvestWindows(tree, carrierLine);
             List<RouteConnectionWindow> cargoWindows = ConnectionWindowsOf(built);
+            AddLostMining(harvests, tree, carrierLine, cargoWindows, logMode);
             List<RouteConnectionWindow> openStays = OpenDockStays(tree, carrierLine, ordered);
             cargoWindows.AddRange(openStays);
+            List<RouteConnectionWindow> startStays = StartDockedStays(tree, carrierLine, built);
+            cargoWindows.AddRange(startStays);
             // Stops are visits (todo A7); mining between two docks at one vessel already
             // splits them, so a start at T never falls inside a visit.
             List<PerWindowManifests> visitList = MergeVisits(
@@ -473,7 +477,8 @@ namespace Parsek.Logistics
                 $"clampReduced={clamp.ReducedEntries.ToString(CultureInfo.InvariantCulture)} " +
                 $"clampDropped={clamp.DroppedEntries.ToString(CultureInfo.InvariantCulture)} " +
                 $"harvest=[{FormatAmounts(plausibleHarvest)}] " +
-                $"caps={caps.Count.ToString(CultureInfo.InvariantCulture)}");
+                $"caps={caps.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"startStays={startStays.Count.ToString(CultureInfo.InvariantCulture)}");
 
             return new RouteAnalysisResult
             {
@@ -552,6 +557,47 @@ namespace Parsek.Logistics
             return result;
         }
 
+        // The mining of a flight that lost its record, read back from the flight itself
+        // (LostMiningRecord). Only a mining start reads it.
+        private static void AddLostMining(List<HarvestOnRecording> harvests, RecordingTree tree,
+            HashSet<string> carrierLine, List<RouteConnectionWindow> cargoWindows, RouteAnalysisLogMode logMode)
+        {
+            List<LostMiningRecord.Rebuilt> rebuilt = LostMiningRecord.Rebuild(tree, carrierLine, cargoWindows);
+            for (int i = 0; i < rebuilt.Count; i++)
+            {
+                harvests.Add(new HarvestOnRecording { Source = rebuilt[i].Source, Window = rebuilt[i].Window });
+                RouteHarvestWindow w = rebuilt[i].Window;
+                string message = $"RouteAnalysis mining record lost, rebuilt from the flight: tree={tree.Id ?? "<none>"} " +
+                    $"rec={rebuilt[i].Source.RecordingId} window={w.WindowId} " +
+                    $"startUT={w.StartUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                    $"endUT={w.EndUT.ToString("R", CultureInfo.InvariantCulture)} body={w.BodyName ?? "<none>"} " +
+                    $"made=[{FormatAmounts(RouteHarvestCapture.ComputeWindowHarvestedManifest(w))}]";
+                if (logMode == RouteAnalysisLogMode.Diagnostic)
+                    ParsekLog.Info("Route", message);
+                else
+                    ParsekLog.VerboseRateLimited("Route", "lost-mining|" + w.WindowId, message);
+            }
+        }
+
+        /// <summary>
+        /// When the transport that made <paramref name="lastDock"/> first mined, for a flight
+        /// that lost its mining record (<see cref="LostMiningRecord"/>); positive infinity when
+        /// the flight does not show it. Pure.
+        /// </summary>
+        internal static double FirstLostMiningUT(RecordingTree tree, Recording lastSource,
+            RouteConnectionWindow lastDock, IEnumerable<RouteConnectionWindow> cargoWindows)
+        {
+            if (tree == null || lastSource == null)
+                return double.PositiveInfinity;
+            HashSet<string> line = RouteHarvestAnalysis.CollectCarrierLineIds(tree, lastSource,
+                RouteHarvestAnalysis.ToScopeSet(lastDock?.TransportPartPersistentIds), out _);
+            double first = double.PositiveInfinity;
+            List<LostMiningRecord.Rebuilt> rebuilt = LostMiningRecord.Rebuild(tree, line, cargoWindows);
+            for (int i = 0; i < rebuilt.Count; i++)
+                first = Math.Min(first, rebuilt[i].Window.StartUT);
+            return first;
+        }
+
         private static HashSet<string> DeliveredNames(List<PerWindowManifests> windows)
         {
             var names = new HashSet<string>(StringComparer.Ordinal);
@@ -590,7 +636,8 @@ namespace Parsek.Logistics
         /// cheat, not opened while docked inside any of <paramref name="cargoWindows"/>,
         /// kept or dropped) whose StartUT is at or after <paramref name="startUT"/>,
         /// in (previous dock, this dock], plus the D5 bridged boundary gains on
-        /// <paramref name="carrierLine"/> whose boundary lies there.
+        /// <paramref name="carrierLine"/> whose boundary lies there and the gains between two
+        /// windows of one recording (<see cref="AddResumedGains"/>), neither while docked.
         /// <para>In <paramref name="convertedBefore"/>
         /// the input the same windows and bridges turned into route cargo
         /// (<see cref="RouteHarvestCapture.ComputeWindowConvertedInputs"/>, scaled by the
@@ -634,8 +681,11 @@ namespace Parsek.Logistics
             bridgeCount = 0;
             List<RouteHarvestAnalysis.BridgedHarvestGain> bridges =
                 RouteHarvestAnalysis.CollectBridgedHarvestGains(tree, carrierLine, startUT);
+            AddResumedGains(bridges, harvests, startUT);
             for (int i = 0; i < bridges.Count; i++)
             {
+                if (TouchesConnectionWindow(bridges[i], cargoWindows))
+                    continue;
                 int stop = StopIndexFor(kept, bridges[i].BoundaryUT);
                 if (stop < 0)
                     continue;
@@ -652,6 +702,36 @@ namespace Parsek.Logistics
                     convertedBefore[i] = null;
             }
             return pools;
+        }
+
+        // What the converters made inside one recording between two of its windows, while the
+        // player flew another ship near by or went back to a save (CollectResumedWindowGains).
+        private static void AddResumedGains(
+            List<RouteHarvestAnalysis.BridgedHarvestGain> gains, List<HarvestOnRecording> harvests, double startUT)
+        {
+            var byRecording = new Dictionary<Recording, List<RouteHarvestWindow>>();
+            for (int h = 0; h < harvests.Count; h++)
+            {
+                if (!byRecording.TryGetValue(harvests[h].Source, out List<RouteHarvestWindow> own))
+                    byRecording[harvests[h].Source] = own = new List<RouteHarvestWindow>();
+                own.Add(harvests[h].Window);
+            }
+            foreach (List<RouteHarvestWindow> own in byRecording.Values)
+                gains.AddRange(RouteHarvestAnalysis.CollectResumedWindowGains(own, startUT, double.PositiveInfinity));
+        }
+
+        // A gain while docked came through the port for all the recordings show, like the gain of
+        // a window opened while docked (OpensInsideConnectionWindow): the stop's load counts it.
+        private static bool TouchesConnectionWindow(
+            RouteHarvestAnalysis.BridgedHarvestGain gain, IList<RouteConnectionWindow> connectionWindows)
+        {
+            for (int i = 0; connectionWindows != null && i < connectionWindows.Count; i++)
+            {
+                RouteConnectionWindow c = connectionWindows[i];
+                if (c != null && gain.BoundaryUT >= c.DockUT && gain.GapStartUT < c.UndockUT)
+                    return true;
+            }
+            return false;
         }
 
         // The first kept stop whose dock is at or after ut; -1 past the last dock.

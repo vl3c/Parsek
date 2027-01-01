@@ -314,11 +314,13 @@ namespace Parsek
             ParsekLog.Verbose(Tag, "start requested mission=" + (treeId ?? "(none)"));
         }
 
-        /// <summary>The rewatched mission's tree is <paramref name="treeId"/> and the visit is in its flight.</summary>
+        /// <summary>The rewatched mission's tree is <paramref name="treeId"/>, or a tree of its flight where
+        /// that was saved as several missions, and the visit is in its flight.</summary>
         internal static bool IsWatchingMission(string treeId)
         {
             return IsInVisitFlight && !string.IsNullOrEmpty(treeId)
-                && string.Equals(treeId, missionTreeId, StringComparison.Ordinal);
+                && (string.Equals(treeId, missionTreeId, StringComparison.Ordinal)
+                    || JoinedTreeId.HasPart(missionTreeId, treeId));
         }
 
         /// <summary>
@@ -433,7 +435,9 @@ namespace Parsek
         /// The entry gate for a mission's tree (5.1), read live: the button's enabled state and
         /// hover, and the start's refusal. <paramref name="isStart"/>: the start needs the save
         /// folder's whole size and may read it at once; a button, which asks on every draw, and a
-        /// press, whose preparing message is not up yet, take one step of the reading.
+        /// press, whose preparing message is not up yet, take one step of the reading. The launch's
+        /// mission of a flight saved as several is asked for the whole flight
+        /// (<see cref="MissionFlight.RewatchedTreeId"/>).
         /// </summary>
         internal static RewatchEntryVerdict EvaluateEntryForTree(string treeId, out Recording root,
             bool isStart)
@@ -443,6 +447,7 @@ namespace Parsek
             inputs.SceneIsSpaceCenter = ReadLoadedSceneCore() == GameScenes.SPACECENTER;
             inputs.SessionActive = IsActive;
             Recording owner = null;
+            treeId = MissionFlight.RewatchedTreeId(treeId);
             root = ResolveRoot(treeId);
             inputs.HasRoot = root != null;
             inputs.RootNeverLeftLaunchSite = LaunchSiteOnlyGhost.IsHidden(root);
@@ -469,7 +474,7 @@ namespace Parsek
                 // says why it has no launch save; any other missing save keeps the fallback.
                 inputs.CanRewindReason = root != null
                     && RewindLauncher.LineStartedWithoutLaunch(root, RecordingStore.CommittedTrees)
-                    ? RewindLauncher.FlewBeforeRecordingReason
+                    ? RewindLauncher.WithoutLaunchReason(root)
                     : null;
             }
             string folder = ReadSaveFolderCore();
@@ -495,14 +500,8 @@ namespace Parsek
         {
             if (string.IsNullOrEmpty(treeId))
                 return null;
-            List<RecordingTree> trees = RecordingStore.CommittedTrees;
-            RecordingTree tree = null;
-            for (int i = 0; trees != null && i < trees.Count; i++)
-                if (trees[i] != null && string.Equals(trees[i].Id, treeId, StringComparison.Ordinal))
-                {
-                    tree = trees[i];
-                    break;
-                }
+            // The launch is in the first tree of a flight saved as several missions.
+            RecordingTree tree = JoinedFlight.Find(RecordingStore.CommittedTrees, treeId);
             if (tree == null)
                 return null;
             var committed = RecordingStore.CommittedRecordings;
@@ -510,7 +509,7 @@ namespace Parsek
             for (int i = 0; i < committed.Count; i++)
             {
                 Recording r = committed[i];
-                if (r == null || !string.Equals(r.TreeId, treeId, StringComparison.Ordinal))
+                if (r == null || !JoinedTreeId.HasPart(treeId, r.TreeId))
                     continue;
                 if (!string.IsNullOrEmpty(tree.RootRecordingId)
                     && string.Equals(r.RecordingId, tree.RootRecordingId, StringComparison.Ordinal))
@@ -540,6 +539,7 @@ namespace Parsek
         internal static bool TryStart(string treeId, out string refusal)
         {
             startAttempts++;
+            treeId = MissionFlight.RewatchedTreeId(treeId);
             Recording root;
             RewatchEntryVerdict verdict = EvaluateEntryForTree(treeId, out root, isStart: true);
             if (!verdict.Allowed)
@@ -786,7 +786,7 @@ namespace Parsek
             }
         }
 
-        private static bool ReadPaused()
+        internal static bool ReadPaused()
         {
             if (PausedForTesting != null)
                 return PausedForTesting();
@@ -806,7 +806,7 @@ namespace Parsek
             }
         }
 
-        private static void ReadWarp(out int rateIndex, out float rate)
+        internal static void ReadWarp(out int rateIndex, out float rate)
         {
             if (WarpRateIndexForTesting != null || WarpRateForTesting != null)
             {
@@ -1064,7 +1064,7 @@ namespace Parsek
             for (int i = 0; i < committed.Count; i++)
             {
                 Recording rec = committed[i];
-                if (rec == null || !string.Equals(rec.TreeId, missionTreeId, StringComparison.Ordinal))
+                if (rec == null || !JoinedTreeId.HasPart(missionTreeId, rec.TreeId))
                     continue;
                 total++;
                 if (RecordingStore.SetRecordingPlaybackEnabled(rec, true))
@@ -1680,11 +1680,7 @@ namespace Parsek
         {
             if (string.IsNullOrEmpty(treeId))
                 return null;
-            List<RecordingTree> trees = RecordingStore.CommittedTrees;
-            for (int i = 0; trees != null && i < trees.Count; i++)
-                if (trees[i] != null && string.Equals(trees[i].Id, treeId, StringComparison.Ordinal))
-                    return MissionStore.DisplayNameForTree(trees[i]);
-            return null;
+            return MissionStore.DisplayNameForTree(JoinedFlight.Find(RecordingStore.CommittedTrees, treeId));
         }
 
         /// <summary>The cold return's arm only: a load already under way (stock's own) is the return.</summary>
@@ -1937,7 +1933,7 @@ namespace Parsek
             diskFacts.Reset();
         }
 
-        private static float RealNow()
+        internal static float RealNow()
         {
             return RealtimeForTesting != null ? RealtimeForTesting() : ReadRealtimeCore();
         }

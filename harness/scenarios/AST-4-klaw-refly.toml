@@ -50,7 +50,7 @@ tier = "nightly"
 # FAST-LANE CHECKLIST: (1) no committed lane re-flies across a grab; (2) explicit-UT waits
 # only; (3) the 1x waits are the split's separation (to UT 375) and the approach; (4) the
 # Re-Fly's wait is a rails warp; (5) none; (6) the approach give-up (400 s) fails a doomed
-# grab fast, retry once; (7) count 4..4 and the rewind / structure windows pinned to the
+# grab fast, retry once; (7) count 5..5 and the rewind / structure windows pinned to the
 # reading run; (8) nightly, 305 s measured; (9) flight_efficiency.py on the reading run: 197 s
 # of mission wall, 165 s the 1x RCS approach to the rock 100 m out; the 42 s it ranks
 # recoverable as a coast is the drift between RCS corrections, which cannot warp.
@@ -142,8 +142,9 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # 3 before the Re-Fly (the root, which the Klaw half keeps, the mothership child, the grab
-# child) plus the attempt's own recording; the reading run read 4.
-count = { min = 4, max = 4 }
+# child) plus the attempt's own recording, plus the mothership's first half second up to the rewind
+# point, which the merge keeps as a piece of its own since PR 4074: 5 (`2027-01-01_0634`; 4 before it).
+count = { min = 5, max = 5 }
 
 [expectations.recordings.structure]
 # Report-only until 2026-12-22. The reading run of 2026-11-15 (`2026-11-15_1941_AST-4-klaw-refly`) matched
@@ -158,7 +159,7 @@ branchPoints      = { Dock = { min = 1, max = 1 }, JointBreak = { min = 1, max =
 spawnedVessels    = { min = 2, max = 2 }
 spaceObjectParts  = { "Ast. VPA-167" = { min = 1, max = 1 } }
 vesselNames       = { "AST Klaw" = { min = 1, max = 1 }, "AST Klaw Probe" = { min = 1, max = 1 } }
-recordingNames    = { "AST Klaw" = { min = 2, max = 2 }, "AST Klaw Probe" = { min = 2, max = 2 }, "Ast. VPA-167" = { min = 0, max = 0 } }
+recordingNames    = { "AST Klaw" = { min = 2, max = 2 }, "AST Klaw Probe" = { min = 3, max = 3 }, "Ast. VPA-167" = { min = 0, max = 0 } }
 
 [expectations.rewind]
 # Report-only until 2026-12-22. The split authors one point (the `RewindPoint begin: ... slots=2` token), but

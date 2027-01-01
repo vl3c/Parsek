@@ -100,7 +100,7 @@ namespace Parsek
         private List<EscClosableWindow> escClosable;
 
         /// <summary>
-        /// Every sub-window and picker the Esc key can close, each closed the way its own
+        /// Every sub-window the Esc key can close, each closed the way its own
         /// Close (or Cancel) button closes it. The main window is not here: ParsekUI adds
         /// it, because its id and its close belong to the scene host.
         /// </summary>
@@ -139,11 +139,6 @@ namespace Parsek
                     () => LogisticsWindowUI.WindowIdKey.GetHashCode(),
                     () => logisticsUI.IsOpen,
                     () => { logisticsUI.IsOpen = false; logisticsUI.ReleaseInputLock(); }),
-                new EscClosableWindow("link-picker",
-                    () => LogisticsWindowUI.LinkPickerWindowIdKey.GetHashCode(),
-                    () => logisticsUI.IsOpen && logisticsUI.IsLinkPickerOpen,
-                    () => logisticsUI.CloseLinkPicker("escape"),
-                    parentName: "logistics"),
                 new EscClosableWindow("mission-log",
                     () => StructureListWindowUI.WindowIdKey.GetHashCode(),
                     () => structureListUI.IsOpen,
@@ -184,8 +179,8 @@ namespace Parsek
         /// <summary>
         /// Every sub-window the window layout memory remembers and reopens
         /// (<see cref="ParsekWindowLayout"/>), named as in the Esc table, in its order: how
-        /// each reads and writes its rect and opens again. The Trim / Create Route form and
-        /// the link picker are left out on purpose: a hide cancels them for good.
+        /// each reads and writes its rect and opens again. The Trim / Create Route form is
+        /// left out on purpose: a hide cancels it for good.
         /// </summary>
         IList<LayoutWindow> IParsekUIWindows.LayoutWindows
         {

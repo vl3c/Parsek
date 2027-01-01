@@ -35,6 +35,9 @@ namespace Parsek.Tests.LoopRules
         /// the player switches back to it; 0: never. In between the flight knows nothing of it.</summary>
         internal static double StationAgainAfter;
         internal const double AgainSeconds = 20.0;
+        /// <summary>A station the ship undocked from is recorded until the ship docks with it again, as one that belongs to the
+        /// flight is: that dock has two parents.</summary>
+        internal static bool StationStaysRecorded;
         /// <summary>Waits longer than this are not recorded: the player leaves the ship there and flies it on later, in a recording of
         /// its own (<see cref="ForgeWriter"/>'s SavedWaits.cs). 0: all of one flight.</summary>
         internal static double SavesInWaitsOver;
@@ -90,6 +93,7 @@ namespace Parsek.Tests.LoopRules
             }
 
             int undocks = 0;
+            var left = new Dictionary<uint, Recording>(); // by pid, each station's own row since the ship left it
             for (int i = 0; i < pieces.Count; i++)
             {
                 Piece p = pieces[i];
@@ -114,6 +118,13 @@ namespace Parsek.Tests.LoopRules
                     ship.TerminalStateValue = TerminalState.Docked;
                     ship.EndpointPhase = RecordingEndpointPhase.TrajectoryPoint;
                     ship.EndpointBodyName = p.Body;
+                    if (StationStaysRecorded && left.TryGetValue(st.Pid, out Recording waiting))
+                    {
+                        Coast(waiting, new Piece { Body = st.Body, Conic = st.Conic }, waiting.TrackSections[waiting.TrackSections.Count - 1].endUT, p.StartUT);
+                        dock.ParentRecordingIds.Add(waiting.RecordingId);
+                        waiting.ChildBranchPointId = dock.Id;
+                        waiting.TerminalStateValue = TerminalState.Docked;
+                    }
                     stack.TransferTargetVesselPid = st.Pid;
                     stack.TransferKind = RouteConnectionKind.DockingPort;
                     if (st.OnGround) Samples(stack, p.Body, p.StartUT, p.EndUT, st.At, false, surface: true, of: st);
@@ -149,9 +160,9 @@ namespace Parsek.Tests.LoopRules
                     undocks++;
                     Recording beside = Row(st.Name, st.Pid, st.LaunchGuid, p);
                     Join(undock, stack, beside);
-                    double left = st.OnGround ? Away(pieces, i) : Math.Min(p.EndUT + BesideSeconds, pieces[pieces.Count - 1].EndUT);
-                    Samples(beside, p.Body, p.EndUT, left, st.At, !st.OnGround, surface: st.OnGround, of: st);
-                    if (st.OnGround) EndOnGround(beside, p, left, st);
+                    double until = st.OnGround ? Away(pieces, i) : Math.Min(p.EndUT + BesideSeconds, pieces[pieces.Count - 1].EndUT);
+                    Samples(beside, p.Body, p.EndUT, until, st.At, !st.OnGround, surface: st.OnGround, of: st);
+                    if (st.OnGround) EndOnGround(beside, p, until, st);
                     else EndInOrbit(beside, p);
                     if (StationAgainAfter > 0.0)
                     {
@@ -166,10 +177,11 @@ namespace Parsek.Tests.LoopRules
                     ship = Row(tree.TreeName, ShipPid + (uint)undocks, Id(id, 1000 + undocks), p);
                     Join(undock, null, ship);
                     besideRow = beside.RecordingId;
+                    left[st.Pid] = beside;
                     if (st.OnGround) beside.StartSituation = ship.StartSituation = "Landed";
                     // The next piece starts on the station's own orbit; the first seconds of it are recorded beside the station.
-                    if (i + 1 < pieces.Count && pieces[i + 1].Kind == PieceKind.Coast && left < pieces[i + 1].EndUT - 1.0)
-                        Beside(ship, besideRow, 0u, st, p.EndUT, left, st.At);
+                    if (i + 1 < pieces.Count && pieces[i + 1].Kind == PieceKind.Coast && until < pieces[i + 1].EndUT - 1.0)
+                        Beside(ship, besideRow, 0u, st, p.EndUT, until, st.At);
                     continue;
                 }
                 Write(ship, pieces, i);

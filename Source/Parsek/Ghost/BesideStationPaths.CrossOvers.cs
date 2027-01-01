@@ -32,11 +32,12 @@ namespace Parsek
 
         /// <summary>How the launch in the air at <paramref name="liveUT"/>, or the copy <paramref name="copyCycle"/>, of row
         /// <paramref name="index"/> differs from the path its unit has for it: its coast from a real station
-        /// (<see cref="LeaveOf"/>), and its way over from the path it was on when its station was moved. Null for neither.</summary>
+        /// (<see cref="LeaveOf"/>), its slide to one (<see cref="ArrivalOf"/>), and its way over from the path it was on when its station was moved. Null for neither.</summary>
         internal LaunchPathChange ChangeOf(
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, double liveUT, long copyCycle)
         {
-            LaunchPathChange leave = LeaveOf(units, index, unit, liveUT, copyCycle);
+            LaunchPathChange leave = LeavesAndArrives(LeaveOf(units, index, unit, liveUT, copyCycle) ?? GoesOnOf(units, index, unit, liveUT, copyCycle),
+                ArrivalOf(units, index, unit, liveUT, copyCycle));
             if (crossOvers.Count == 0 || aiming || readsWithout || rows == null || index < 0 || index >= rows.Count
                 || !crossOvers.TryGetValue(rows[index]?.RecordingId ?? "", out CrossOver over)
                 || !IsOnLaunch(unit, liveUT, copyCycle, over.LaunchUT))
@@ -57,6 +58,20 @@ namespace Parsek
             => crossOvers.Count > 0 && rows != null && index >= 0 && index < rows.Count
                 && crossOvers.TryGetValue(rows[index]?.RecordingId ?? "", out CrossOver over) && Math.Abs(over.LaunchUT - launchUT) <= SameClockSeconds
                     ? over.Path : null;
+
+        // One object for the same two, so that what is made from it stays.
+        private readonly Dictionary<LaunchPathChange, BothPathChanges> leavesAndArrives = new Dictionary<LaunchPathChange, BothPathChanges>();
+
+        private LaunchPathChange LeavesAndArrives(LaunchPathChange leave, LaunchPathChange arrive)
+        {
+            if (leave == null || arrive == null)
+                return leave ?? arrive;
+            if (leavesAndArrives.TryGetValue(arrive, out BothPathChanges both) && ReferenceEquals(both.First, leave))
+                return both;
+            if (leavesAndArrives.Count >= LeavesKept)
+                leavesAndArrives.Clear();
+            return leavesAndArrives[arrive] = new BothPathChanges(leave, arrive);
+        }
 
         /// <summary>Whether a ship of row <paramref name="index"/> goes over to another path.</summary>
         internal bool GoesOver(int index)

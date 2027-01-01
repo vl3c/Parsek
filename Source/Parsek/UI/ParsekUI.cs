@@ -126,7 +126,7 @@ namespace Parsek
 
         /// <summary>
         /// Every Parsek window the Esc key can close in this scene: the main window (when the
-        /// host wired its id), then the sub-windows and pickers. Closing the main window
+        /// host wired its id), then the sub-windows. Closing the main window
         /// closes them all (<see cref="CloseAllWindows"/>).
         /// </summary>
         internal List<EscClosableWindow> BuildEscClosableWindows(Func<bool> isMainShown)
@@ -143,7 +143,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Closes every open sub-window and picker, each the way its Close button does.
+        /// Closes every open sub-window, each the way its Close button does.
         /// Called when the main window closes (its Close button, the toolbar button, Esc),
         /// so reopening the main window shows it alone. Returns how many were open.
         /// </summary>
@@ -152,8 +152,6 @@ namespace Parsek
             IList<EscClosableWindow> subs = windows.EscClosableSubWindows;
             int closed = 0;
             var names = new List<string>();
-            // Pickers first (they sit after their window in the table), so a picker never
-            // outlives the window it belongs to.
             for (int i = subs.Count - 1; i >= 0; i--)
             {
                 EscClosableWindow w = subs[i];
@@ -453,7 +451,7 @@ namespace Parsek
         /// The work that must happen WHEN the mode takes effect. Runs from the deferred
         /// latch in <see cref="ApplyPendingUiComplexityModeIfAny"/>, never mid-OnGUI.
         /// <para>Advanced -> Basic: force-closes every gated window and releases its input
-        /// lock (design 7.2 step 2, edge case 2), closes the logistics link picker, and
+        /// lock (design 7.2 step 2, edge case 2), and
         /// clamps the Missions window's transient tab (design 7.4).</para>
         /// <para>Basic -> Advanced: no window is closed. Advanced only ever reveals surfaces,
         /// and every window reopens on demand with its state intact (philosophy 2).</para>
@@ -512,8 +510,8 @@ namespace Parsek
             internal readonly string Name;
 
             /// <summary>
-            /// The KSP input lock id this surface owns, or null when it owns none (the logistics
-            /// link picker). Carried here so the in-game lock-leak test can assert straight
+            /// The KSP input lock id this surface owns, or null when it owns none.
+            /// Carried here so the in-game lock-leak test can assert straight
             /// against <c>InputLockManager</c> without duplicating the id strings.
             /// </summary>
             internal readonly string InputLockId;
@@ -551,18 +549,13 @@ namespace Parsek
         /// <summary>
         /// The EXPLICIT design 7.2 close set, in close order. Deliberately NOT derived from
         /// <see cref="Cleanup"/> (which omits logistics and the test runner) and not
-        /// from <c>HiddenSurfaces(Basic)</c> alone, because two entries map to no
+        /// from <c>HiddenSurfaces(Basic)</c> alone, because its one entry maps to no
         /// <see cref="UiSurface"/>:
         /// <list type="bullet">
         ///   <item><description><c>TestRunner</c> - its launcher lives in the hidden
         ///     Diagnostics settings section, so an open instance would have no reopen path in
         ///     Basic. The SEPARATE global Ctrl+Shift+T <c>ParsekTestRunnerGlobal</c> window
         ///     has its own lock and is never gated (edge case 13).</description></item>
-        ///   <item><description><c>LogisticsLinkPicker</c> - the round-trip link picker is
-        ///     armed from the Logistics detail block's Link control, which Basic hides
-        ///     (<see cref="UiSurface.LogisticsRouteTuning"/>), but an already-open picker
-        ///     keeps drawing from <c>LogisticsWindowUI.DrawIfOpen</c>. It owns no input
-        ///     lock; the Logistics window itself stays open.</description></item>
         /// </list>
         /// <para>Deliberately ABSENT: <c>recordingsTableUI</c> (survives as the Missions
         /// window), <c>structureListUI</c> (the Mission Log, reachable from the Missions
@@ -586,12 +579,6 @@ namespace Parsek
                     () => testRunnerUI.IsOpen,
                     () => testRunnerUI.HasInputLock,
                     () => { testRunnerUI.IsOpen = false; testRunnerUI.ReleaseInputLock(); }),
-                new GatedWindowCloseTarget(
-                    "LogisticsLinkPicker",
-                    null, // owns no input lock: the Link control that opens it is Advanced-only
-                    () => logisticsUI.IsLinkPickerOpen,
-                    () => false,
-                    () => logisticsUI.CloseLinkPickerForModeChange()),
             };
         }
 
@@ -1437,9 +1424,8 @@ namespace Parsek
 
         // The gap a Parsek window leaves between its title bar and its first box or row:
         // the Missions, Logistics, Kerbals, Settings and Log windows each open their
-        // content with a GUILayout.Space of this height, and the pickers
-        // (PickerWindowLayout.DrawTitleGap) reuse it. Pinned equal across them by
-        // PickerWindowLayoutTests.
+        // content with a GUILayout.Space of this height. Pinned equal across them by
+        // WindowTitleGapTests.
         internal const float WindowContentTopGapPx = 5f;
 
         // Fallback footprint when GUI.skin.verticalScrollbar is unavailable: KSP's

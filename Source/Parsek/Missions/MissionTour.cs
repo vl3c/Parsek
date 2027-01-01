@@ -349,8 +349,9 @@ namespace Parsek
             if (plan.WayOn != null)
             {
                 foreach (TourPlan side in plan.WaysThere.Select(way => way.Plan).Append(plan))
-                    if (side.MoonOfTheSideToAimAt(known) is string moon && !(known.Source is IBodyInfo toAimAt && AimAt(side, 0, moon, false, tour, committed, toAimAt)
-                        && side.MoonAims[0].ShareInReach(side.Pieces[0]) >= LeastShareInReach))
+                    if (side.MoonToMoon != null && !AimsBetweenItsMoons(side, tour, committed) || side.MoonOfTheSideToAimAt(known) is string moon && !(known.Source is IBodyInfo toAimAt && AimAt(side, 0, moon, false, tour, committed, toAimAt)
+                        // To or from a tilted station of the planet that is twice in a lap of the moon, and no other method has all in place.
+                        && (side.TurnsFreelyAtItsMoon || side.MoonAims[0].ShareInReach(side.Pieces[0]) >= LeastShareInReach)))
                     {
                         reason = ReasonMoonNotAimedAt;
                         return false;
@@ -358,7 +359,15 @@ namespace Parsek
             }
             else
                 foreach (TourWayThere way in plan.WaysThere)
-                    if (way.MoonOnTheWay != null && way.Plan.Recorded.Any(s => s.bodyName != way.MoonOnTheWay) && known.Source is IBodyInfo around && known.Find(way.MoonOnTheWay) is TourBody stopsAt
+                    if (way.Plan.MoonToMoon != null || way.Plan.TurnsFreelyAtItsMoon)
+                    {
+                        if (!AimsAtTheMoonsOf(way.Plan, tour, committed))
+                        {
+                            reason = ReasonMoonNotAimedAt;
+                            return false;
+                        }
+                    }
+                    else if (way.MoonOnTheWay != null && way.Plan.Recorded.Any(s => s.bodyName != way.MoonOnTheWay) && known.Source is IBodyInfo around && known.Find(way.MoonOnTheWay) is TourBody stopsAt
                         // A station turns what is flown at the moon about its own axis.
                         && (way.Piece.MoonAxis.HasValue || stopsAt.StraysBy > TourPlan.NoticedShare * stopsAt.SoiRadius))
                         AimAt(way.Plan, 0, way.MoonOnTheWay, false, tour, committed, around);
@@ -437,16 +446,42 @@ namespace Parsek
             int at, string moon, bool atItsOwnTime, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies, bool? passesWithThePlanet = null, bool limitsTheLaunch = true)
             => AimAt(tour.Plan, at, moon, atItsOwnTime, tour, committed, bodies, passesWithThePlanet, limitsTheLaunch);
 
+        // All that a side of a flight that waits at its stops is to be aimed at: both moons of a way from the one to the other, or its moon where a turn does not lead there.
+        private static bool AimsAtTheMoonsOf(TourPlan side, MissionTour tour, IReadOnlyList<Recording> committed)
+            => (side.MoonToMoon == null || AimsBetweenItsMoons(side, tour, committed)) && (!(side.MoonOfTheSideToAimAt(tour.Bodies) is string moon)
+                || tour.Bodies.Source is IBodyInfo bodies && AimAt(side, 0, moon, false, tour, committed, bodies));
+
+        // The way from one moon to another, on its half of the coast between them. The aim at the one it turns with is made as on every other way.
+        private static bool AimsBetweenItsMoons(TourPlan side, MissionTour tour, IReadOnlyList<Recording> committed)
+        {
+            TourMoonToMoon between = side.MoonToMoon;
+            TourPiece piece = side.Pieces[0];
+            double from = between.LeavesTheAimed ? piece.FromUT : between.HalfWayUT, until = between.LeavesTheAimed ? between.HalfWayUT : piece.UntilUT;
+            MoonArrivalAim aim = tour.Bodies.Source is IBodyInfo bodies ? MoonArrivalAim.AimAtTheMoon(piece.Planet, between.Aimed, from, MoonArrivalAim.MoonPart.TurnsWithPath,
+                DrawnUntil(tour, until), committed, new List<Recording>(), tour.Members, bodies, side.Limits, out string reason, goesOn: true, stationAxis: between.AimedAxis, turnsForItself: true) : null;
+            if (aim != null)
+                between.AimBy(aim.MetAt);
+            return aim != null;
+        }
+
+        private static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> DrawnUntil(MissionTour tour, double untilUT)
+        {
+            var there = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
+            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> member in tour.drawn)
+                if (member.Value.StartUT < untilUT)
+                    there[member.Key] = new GhostPlaybackLogic.LoopUnit.MemberWindow(member.Value.StartUT, Math.Min(member.Value.EndUT, untilUT));
+            return there;
+        }
+
         private static bool AimAt(
             TourPlan plan, int at, string moon, bool atItsOwnTime, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies, bool? passesWithThePlanet = null, bool limitsTheLaunch = true)
         {
             TourPiece piece = plan.Pieces[at];
-            var there = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
-            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> member in tour.drawn)
-                if (member.Value.StartUT < piece.UntilUT)
-                    there[member.Key] = new GhostPlaybackLogic.LoopUnit.MemberWindow(member.Value.StartUT, Math.Min(member.Value.EndUT, piece.UntilUT));
-            MoonArrivalAim aim = MoonArrivalAim.AimAtTheMoon(piece.Planet, moon, piece.FromUT, MoonArrivalAim.MoonPart.TurnsWithPath,
-                there, committed, new List<Recording>(), tour.Members, bodies, plan.Limits, out string reason, goesOn: piece.HasExit, stationAxis: piece.MoonAxis, passesWithThePlanet: passesWithThePlanet);
+            // On the way from one moon to another each has its half of the coast.
+            TourMoonToMoon between = plan.MoonToMoon;
+            double from = between != null && !between.LeavesTheAimed ? piece.FromUT : between?.HalfWayUT ?? piece.FromUT, until = between != null && !between.LeavesTheAimed ? between.HalfWayUT : piece.UntilUT;
+            MoonArrivalAim aim = MoonArrivalAim.AimAtTheMoon(piece.Planet, moon, from, MoonArrivalAim.MoonPart.TurnsWithPath,
+                DrawnUntil(tour, until), committed, new List<Recording>(), tour.Members, bodies, plan.Limits, out string reason, goesOn: piece.HasExit || between != null, stationAxis: piece.MoonAxis, passesWithThePlanet: passesWithThePlanet, pathAxis: piece.Axis, turnsForItself: plan.TurnsFreelyAtItsMoon || between != null);
             // The new coast takes as long as the recorded one, so nothing may be left out on it.
             if (aim != null && piece.Cuts.Exists(cut => aim.AimsBetween(cut.StartUT, cut.StartUT + cut.LengthSeconds)))
             {

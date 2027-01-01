@@ -53,9 +53,8 @@ namespace Parsek.TestCommands
         /// <c>IsOpen</c> that leaves the window empty.</summary>
         Target = 10,
 
-        /// <summary><c>op=picker window=logistics route=</c>: open a popup that a ROW arms,
-        /// the way that row's own button arms it.</summary>
-        Picker = 11,
+        // 11 was op=picker; it went with the last row-armed popup, the Logistics
+        // round-trip link picker (owner ruling 2027-01-01). The numbers after it stay.
 
         /// <summary><c>op=dialog</c>: read-only report of the live Parsek
         /// <c>PopupDialog</c> (name, title, ordered button labels). uGUI, so it is
@@ -285,7 +284,6 @@ namespace Parsek.TestCommands
         internal const string FindOpToken = "find";
         internal const string ExpandOpToken = "expand";
         internal const string TargetOpToken = "target";
-        internal const string PickerOpToken = "picker";
         internal const string DialogOpToken = "dialog";
         internal const string PlaybackOpToken = "playback";
         internal const string RaiseOpToken = "raise";
@@ -620,26 +618,19 @@ namespace Parsek.TestCommands
         // payload reads down the same list a reviewer sees on screen, and a census spec's
         // capture labels sort into that order too. `main` leads because it hosts the rest.
         //
-        // THE ONE DELIBERATE EXCLUSION, derived from a grep of every
-        // ClickThruBlocker.GUILayoutWindow / GUILayout.Window host under Source/Parsek
-        // rather than from memory, so the table is a claim about the whole program:
-        //   - LogisticsWindowUI's round-trip LINK PICKER (UI/LogisticsWindowUI.cs, its own
-        //     GUILayoutWindow drawn from DrawIfOpen) is a real window, and it IS in the
-        //     Advanced -> Basic close set. It is excluded because it cannot be opened
-        //     MEANINGFULLY: it is armed from a Logistics ROW and carries that row's source
-        //     state, so raising its flag with no row armed would photograph an empty
-        //     picker - the GUI-CENSUS-STRUCTURE-WINDOW-HAS-NO-DRIVEABLE-TARGET shape.
-        // The Recordings tab's folder picker was the other exclusion until it went with the
-        // manual folders (owner ruling 2026-12-09).
-        // TestRunnerShortcut (InGameTests/TestRunnerShortcut.cs) WAS the third exclusion
+        // NO WINDOW IS LEFT OUT (a grep of every ClickThruBlocker.GUILayoutWindow /
+        // GUILayout.Window host under Source/Parsek, not memory). The two that were, each a
+        // popup armed from a table row, are gone from the game: the Recordings tab's folder
+        // picker (owner ruling 2026-12-09) and the Logistics round-trip link picker (owner
+        // ruling 2027-01-01).
+        // TestRunnerShortcut (InGameTests/TestRunnerShortcut.cs) was left out once too
         // and is now a row: it shares the Test Runner title but is a separate MonoBehaviour
         // drawn from its OWN OnGUI, so it needed an accessor rather than a driveable
         // context (GUI-12). It is still NOT the `testrunner` token - that one is the
         // Settings-launched TestRunnerUI - and it is the only row whose window is outside
         // both hosts' `showUI` gate (WindowDrawsOutsideHostShowUi).
-        // Adding either of the two above needs a way to drive its CONTEXT first, not just a
-        // table row - that is the honest cost, and it is why they are named here rather
-        // than silently absent.
+        // A new window that only a row can arm needs a way to drive its CONTEXT first, not
+        // just a table row: raising its flag bare would photograph an empty window.
 
         private static readonly UiWindowSpec[] WindowTable = new[]
         {
@@ -762,7 +753,7 @@ namespace Parsek.TestCommands
         {
             OpenOpToken, CloseOpToken, TabOpToken, ComplexityOpToken, RectOpToken,
             DescribeOpToken, PointerOpToken, FindOpToken, ExpandOpToken, TargetOpToken,
-            PickerOpToken, DialogOpToken, PlaybackOpToken, RaiseOpToken,
+            DialogOpToken, PlaybackOpToken, RaiseOpToken,
             DismissOpToken, RunOpToken, StateOpToken, SortOpToken, SelectOpToken,
             EditOpToken, MockOpToken, WarpOpToken, TrimOpToken, SetupOpToken,
         });
@@ -797,7 +788,6 @@ namespace Parsek.TestCommands
                 case FindOpToken: op = UiActionOp.Find; break;
                 case ExpandOpToken: op = UiActionOp.Expand; break;
                 case TargetOpToken: op = UiActionOp.Target; break;
-                case PickerOpToken: op = UiActionOp.Picker; break;
                 case DialogOpToken: op = UiActionOp.Dialog; break;
                 case PlaybackOpToken: op = UiActionOp.Playback; break;
                 case RaiseOpToken: op = UiActionOp.Raise; break;
@@ -834,7 +824,6 @@ namespace Parsek.TestCommands
                 case UiActionOp.Find: return FindOpToken;
                 case UiActionOp.Expand: return ExpandOpToken;
                 case UiActionOp.Target: return TargetOpToken;
-                case UiActionOp.Picker: return PickerOpToken;
                 case UiActionOp.Dialog: return DialogOpToken;
                 case UiActionOp.Playback: return PlaybackOpToken;
                 case UiActionOp.Raise: return RaiseOpToken;
@@ -878,7 +867,7 @@ namespace Parsek.TestCommands
             => op == UiActionOp.Open || op == UiActionOp.Close
                || op == UiActionOp.Tab || op == UiActionOp.Rect
                || op == UiActionOp.Find || op == UiActionOp.Expand
-               || op == UiActionOp.Target || op == UiActionOp.Picker
+               || op == UiActionOp.Target
                || op == UiActionOp.Run || op == UiActionOp.State
                || op == UiActionOp.Sort || op == UiActionOp.Select
                || op == UiActionOp.Edit
@@ -978,7 +967,7 @@ namespace Parsek.TestCommands
             => op == UiActionOp.Open || op == UiActionOp.Rect
                || op == UiActionOp.Pointer || op == UiActionOp.Find
                || op == UiActionOp.Expand || op == UiActionOp.Target
-               || op == UiActionOp.Picker || op == UiActionOp.Playback
+               || op == UiActionOp.Playback
                || op == UiActionOp.Raise || op == UiActionOp.Dismiss
                || op == UiActionOp.Run || op == UiActionOp.State
                || op == UiActionOp.Sort || op == UiActionOp.Select
@@ -995,7 +984,7 @@ namespace Parsek.TestCommands
         /// do not have that hole: <c>find</c> reads a captured TREE, in which an undrawn
         /// window is simply absent (<see cref="TestCommandUiFind.WindowNotDrawnReason"/>);
         /// <c>pointer</c> reads <c>Input.mousePosition</c>, which no window draws at all;
-        /// and <c>expand</c> / <c>target</c> / <c>picker</c> read a collection or an open
+        /// and <c>expand</c> / <c>target</c> read a collection or an open
         /// flag whose only other writer is a player click this seam never synthesises, and
         /// <c>playback</c> reads a field on the <c>Recording</c>, which no window owns.
         /// Applying the host gate to them would refuse correct work - a <c>pointer</c> park

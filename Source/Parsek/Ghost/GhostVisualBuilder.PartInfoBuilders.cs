@@ -612,7 +612,8 @@ namespace Parsek
                 {
                     if (deployableInfo?.breakSubtreeRoot != null)
                         modDeploy.breakSubtreeRoot = deployableInfo.breakSubtreeRoot;
-                    deployableInfo = modDeploy;
+                    deployableInfo = JoinModEngineClip(
+                        modDeploy, prefab, partNode, modelRoot, modelNodeTransform, persistentId, partName);
                 }
             }
 
@@ -622,7 +623,8 @@ namespace Parsek
                 // No clip is a bay's here: the part has none, or was recorded with Ferram.
                 List<DeployClipModule> several = WithoutCargoBay(CollectSeveralDeployModules(prefab));
                 if (several != null)
-                    deployableInfo = BuildDeployClips(prefab, partNode, several, modelNodeTransform, persistentId, partName);
+                    deployableInfo = BuildDeployClips(prefab, partNode, several, modelRoot, modelNodeTransform, cloneMap,
+                        persistentId, partName);
             }
 
             // Detect standalone ModuleAnimateGeneric deploy animations (e.g. science/inflatable parts).
@@ -650,6 +652,11 @@ namespace Parsek
             // A mod's engine shroud or mode clip, which follows the recorded engine events.
             if (deployableInfo == null && !hasStandaloneAnimateGenericDeploy)
                 deployableInfo = TryBuildModEngineClip(prefab, partNode, modelRoot, modelNodeTransform, persistentId, partName);
+
+            // Surfaces beside a bay and another animation are clips of the bay's list, built below.
+            if (cargoBay != null && (hasAeroSurfaceDeploy || hasControlSurfaceDeploy)
+                && CollectSeveralDeployModules(prefab) != null)
+                hasAeroSurfaceDeploy = hasControlSurfaceDeploy = false;
 
             // Several surface modules on one part: each surface follows its own events.
             if (deployableInfo == null && (hasAeroSurfaceDeploy || hasControlSurfaceDeploy))
@@ -759,7 +766,8 @@ namespace Parsek
                         List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
                         if (several != null)
                             deployableInfo = BuildDeployClips(
-                                prefab, partNode, several, modelNodeTransform, persistentId, partName, deployableInfo);
+                                prefab, partNode, several, modelRoot, modelNodeTransform, cloneMap, persistentId, partName,
+                                deployableInfo);
                     }
                 }
             }

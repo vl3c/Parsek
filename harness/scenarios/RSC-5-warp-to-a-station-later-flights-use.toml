@@ -77,6 +77,9 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[UI\\] Real Spawn Control: warp to 'RSC Station' recording #3 drawn=rsc5-station-first",
   "uiaction warp window=spawncontrol vessel=RSC Station recording=3 departure=false",
   "WarpToRecordingEnd: jumping to UT=511\\.2 for 'RSC Station' \\(delta=8[0-9]\\.[0-9]s, mode=placement\\)",
+  # The press comes when a mouse press does, a physics step ahead of the measured orbits, and the jump
+  # still keeps the distance the player saw (todo WARP-TO-REAL-ONE-STEP-OFF).
+  "\\[TimeJump\\] Placement capture: pid=3620499050 name=Kerbal X captured=[89][0-9]\\.[0-9]m drawn=[89][0-9]\\.[0-9]m off=[0-4]\\.[0-9]m refGapToDrawn=[0-9]{1,2}\\.[0-9]m orbitBehind=0\\.0[1-9][0-9]s ",
   "\\[TimeJump\\] Placement jump armed: ref=rsc5-station-tip kind=Ready T0=4[23][0-9]\\.[0-9] T1=511\\.2 group=2 hold=60 frame=[0-9]+",
   "\\[TimeJump\\] Placement jump: ref=rsc5-station-tip kind=Ready T0=4[23][0-9]\\.[0-9] T1=511\\.2 placeUT=511\\.[0-9]{2} group=2 moved=3620499050,2614652043 refGapToDrawn=[0-9]{1,2}\\.[0-9]m slide=0\\.0m ",
   # One spawn, by the chain, under the station's own pid, beside the Kerbal X.
@@ -89,6 +92,7 @@ forbidden = [
   "warp-button-disabled",
   "warp-no-candidate-row",
   "window-self-closed",
+  "the jump changes this distance",
   "Placement jump refused",
   "Placement jump dropped",
   # The drawn flight's own end puts no second station there.

@@ -218,7 +218,7 @@ namespace Parsek.Logistics
                     RouteStop stop = route.Stops[i];
                     if (stop == null) continue;
 
-                    if (!env.TryResolveEndpoint(stop.Endpoint, out string epReason))
+                    if (!RouteEndpointChainHold.ResolvesAtRun(env, stop.Endpoint, currentUT, out string epReason))
                     {
                         return new EligibilityResult(
                             EligibilityFailureKind.EndpointLost, $"stop-{i}-{epReason}", 0.0);
@@ -231,7 +231,7 @@ namespace Parsek.Logistics
             // holding EndpointLost forever. The origin-cargo gate below still
             // runs; the env answers true for harvest origins (nothing to gate).
             if (!route.IsKscOrigin && !route.IsHarvestOrigin
-                && !env.TryResolveEndpoint(route.Origin, out string originReason))
+                && !RouteEndpointChainHold.ResolvesAtRun(env, route.Origin, currentUT, out string originReason))
             {
                 return new EligibilityResult(
                     EligibilityFailureKind.EndpointLost, $"origin-{originReason}", 0.0);

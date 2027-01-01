@@ -65,12 +65,14 @@ namespace Parsek
         internal bool AtFirstRowInView => window.AtFirstRowInView;
 
         /// <summary>Right after BeginScrollView (and the list's own box), on every event.</summary>
+        /// <param name="windowHeight">The window's own height: the list area is never taller, and the
+        /// first Layout does not know the area yet.</param>
         /// <param name="heightSignature">Anything but the width that row heights depend on.</param>
         /// <param name="drawAll">Draw every row this pass: a jump to a row measures real rects.</param>
         /// <param name="openEditField">The IMGUI name of the text field open in one of the rows.</param>
         /// <param name="holdRows">Draw the same rows as the last Layout (a mouse button is held
         /// on a control drawn after the list).</param>
-        internal void BeginRows(float scrollY, int heightSignature, bool drawAll, string openEditField = null,
+        internal void BeginRows(float scrollY, float windowHeight, int heightSignature, bool drawAll, string openEditField = null,
             bool holdRows = false)
         {
             bool layout = Event.current.type == EventType.Layout;
@@ -94,7 +96,7 @@ namespace Parsek
             window.BeginPass(true, new VisibleRowPass
             {
                 ScrollY = scrollY,
-                ViewportHeight = listViewRect.height,
+                ViewportHeight = listViewRect.height > 0f ? listViewRect.height : windowHeight,
                 ViewportWidth = listViewRect.width,
                 HeightSignature = heightSignature,
                 Now = Time.realtimeSinceStartup,
@@ -102,6 +104,7 @@ namespace Parsek
                 DrawAll = drawAll || GuiTreeRecorder.ArmedFlag,
                 Hold = rowPressHeld || holdRows,
                 KeepDrawn = openEditField != null,
+                PressHeld = hotControlBeforeRows,
             });
         }
 

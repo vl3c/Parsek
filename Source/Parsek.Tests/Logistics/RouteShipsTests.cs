@@ -1072,7 +1072,8 @@ namespace Parsek.Tests.Logistics
             foreach (var f in fields)
                 f.SetValue(mission, Sample(f.FieldType) ?? f.GetValue(mission));
             Mission ship = mission.ForShip(2);
-            var lost = fields.Where(f => !(f.Name is "Id" or "Name" or "WaitsForLaunch" or "HeldLaunchUTs" or "HeldFromUT"))
+            // FlightTreeId: a further ship has the flight it flies settled in its TreeId (Mission.ForShip).
+            var lost = fields.Where(f => !(f.Name is "Id" or "Name" or "WaitsForLaunch" or "HeldLaunchUTs" or "HeldFromUT" or "FlightTreeId"))
                 .Where(f => Sample(f.FieldType) != null && !Equals(f.GetValue(ship), f.GetValue(mission))).Select(f => f.Name).ToList();
             Assert.True(lost.Count == 0, "not on the ship's mission: " + string.Join(", ", lost));
         }

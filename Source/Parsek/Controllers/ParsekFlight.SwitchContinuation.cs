@@ -160,6 +160,9 @@ namespace Parsek
                 return;
             }
 
+            if (!newVesselIsDrone)
+                SwitchContinuation.NoteVesselChange(previousChangePid, lastVesselChangePid);
+
             LogOnVesselSwitchCompleteRecState(
                 "OnVesselSwitchComplete:entry",
                 CaptureRecorderState(),
@@ -197,6 +200,9 @@ namespace Parsek
                 PostSwitchAutoRecorder.DisarmPostSwitchAutoRecord("active vessel became null");
                 return;
             }
+
+            // Before the intent consume below, which may restore the vessel's saved flight.
+            NoteSwitchBackToFreshRollout(newVessel);
 
             // A piece that came off a background vessel less than a coalescing window ago is
             // not a background member yet: emit its window so the switch finds its recording.
@@ -607,8 +613,10 @@ namespace Parsek
         /// <see cref="Recording.SpawnedVesselPersistentId"/> match through
         /// <see cref="VesselLaunchIdentity.LiveVesselIsRecordedSpawn"/> (a
         /// genuine Parsek spawn pid is KSP-unique; an adoption stamp is the
-        /// craft-baked pid and also needs the same launch guid). The first
-        /// matching tree wins.
+        /// craft-baked pid and also needs the same launch guid). When several
+        /// trees match, the answer is the one the restore goes on in
+        /// (<see cref="IsLaterMissionOfVessel"/>), so the switch gates and the
+        /// restore never name different missions.
         ///
         /// <para>The out-param overload lets the Map Switch-To Prefix compare
         /// the matched committed tree id against the live active tree id, so a
@@ -617,46 +625,49 @@ namespace Parsek
         /// </summary>
         internal static bool TryFindCommittedTreeMatchingVessel(
             uint pid, string liveGuid, out RecordingTree matchedTree)
+            => TryFindCommittedTreeMatchingVessel(pid, liveGuid, SafeCurrentUtForResumeAnchor, out matchedTree);
+
+        internal static bool TryFindCommittedTreeMatchingVessel(
+            uint pid, string liveGuid, Func<double> readLiveUT, out RecordingTree matchedTree)
         {
             matchedTree = null;
             if (pid == 0u) return false;
             var trees = RecordingStore.CommittedTrees;
             if (trees == null) return false;
             int refusedOtherLaunchStamps = 0;
-            for (int i = 0; i < trees.Count; i++)
+            bool severalMatch = false;
+            for (int i = 0; i < trees.Count && !severalMatch; i++)
             {
                 var tree = trees[i];
                 if (tree == null || tree.Recordings == null) continue;
                 foreach (var rec in tree.Recordings.Values)
                 {
                     if (rec == null) continue;
-                    if (rec.VesselPersistentId == pid
-                        && VesselLaunchIdentity.LiveVesselIsRecordedLaunch(rec, pid, liveGuid))
-                    {
-                        matchedTree = tree;
-                        ParsekFlightSwitchContinuation.LogRefusedOtherLaunchSpawnStamps(
-                            "TryFindCommittedTreeMatchingVessel", pid, liveGuid, refusedOtherLaunchStamps);
-                        return true;
-                    }
                     // Bug 5: also match recordings whose Parsek-spawned vessel
                     // is the focused one. SpawnedVesselPersistentId is set by
                     // the spawn-at-end pipeline at the new live PID minted on
                     // spawn; VesselPersistentId still carries the original
                     // recording PID.
-                    if (IsCommittedSpawnStampMatch(rec, pid, liveGuid))
+                    if ((rec.VesselPersistentId == pid
+                            && VesselLaunchIdentity.LiveVesselIsRecordedLaunch(rec, pid, liveGuid))
+                        || IsCommittedSpawnStampMatch(rec, pid, liveGuid))
                     {
-                        matchedTree = tree;
-                        ParsekFlightSwitchContinuation.LogRefusedOtherLaunchSpawnStamps(
-                            "TryFindCommittedTreeMatchingVessel", pid, liveGuid, refusedOtherLaunchStamps);
-                        return true;
+                        severalMatch = matchedTree != null;
+                        matchedTree = matchedTree ?? tree;
+                        break;
                     }
                     if (IsOtherLaunchSpawnStamp(rec, pid, liveGuid))
                         refusedOtherLaunchStamps++;
                 }
             }
+            // Two saved missions recorded the vessel: the one the restore goes on in, or the first
+            // when the restore takes none of them.
+            if (severalMatch && TryFindCommittedTreeForSpawnedVessel(
+                    trees, pid, out RecordingTree goesOn, out _, liveGuid, readLiveUT()))
+                matchedTree = goesOn;
             ParsekFlightSwitchContinuation.LogRefusedOtherLaunchSpawnStamps(
                 "TryFindCommittedTreeMatchingVessel", pid, liveGuid, refusedOtherLaunchStamps);
-            return false;
+            return matchedTree != null;
         }
 
         /// <summary>

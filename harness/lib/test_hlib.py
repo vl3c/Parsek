@@ -5957,9 +5957,9 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # `gloops-airshow` (the bare capsule) for the two that only need a real vessel
         # to exist, and `gs2-orbital-stack` for the one that needs an ORBITING host.
         "H61-autorecord-isolated": ("AutoRecord", 10),
-        # Events of one frame (todo SHIPS-LOST-UNPROVEN-SHAPES): all seven `SplitMoments` cells are
+        # Events of one frame (todo SHIPS-LOST-UNPROVEN-SHAPES): all 14 `SplitMoments` cells are
         # batch-disabled with a restore, because each couples spawned parts into the active vessel.
-        "DKN-15-events-of-one-frame": ("SplitMoments", 7),
+        "DKN-15-events-of-one-frame": ("SplitMoments", 14),
         # THREE MORE `AutoRecord` HOSTS, authored 2026-09-07 and LIVE-PROVEN the same
         # day (H68 `2026-09-07_1618` 10/3/0/7, H69 `_1619` 10/4/0/6, H70 `_1621`
         # 10/5/0/5, each PASS on attempt 1; all three pinned whole with their run-time
@@ -6025,6 +6025,10 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # isolated-only (it records, warps and lowers the flown ship). No run-time skip on
         # this host, so it is pinned whole. Authored 2026-12-29, never flown.
         "H80-small-replay-faults": ("SmallReplayFaults", 3),
+        # Part states that swing at every step of 1000x: one FLIGHT cell, isolated-only because
+        # it records the pad ship and warps. Wholly batch-disabled, no run-time skip on this
+        # host, so it is pinned whole. Authored 2027-01-01, never flown.
+        "WSP-1-swinging-parts-in-warp": ("SwingingPartStates", 1),
     }
 
     # Members whose category is only PARTLY batch-disabled, i.e. the ordinary path
@@ -7394,9 +7398,13 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         "EasyVesselSwitch": "loaded-vessel",
         # Two of the three SmallReplayFaults cells skip unless the flown ship is ORBITING.
         "SmallReplayFaults": "orbiting",
+        # Records and warps the flown ship where it stands; the lamp and the heat glow it drives
+        # are on the host's Kerbal X. It never stages.
+        "SwingingPartStates": "loaded-vessel",
         # The orbit cell moves the flown ship beside the replay it orbits with; the landed one
         # reads where the flown ship stands.
         "JumpAlarmOrbit": "orbiting",
+        "JumpAlarmDocking": "orbiting",
         "JumpAlarmLanded": "loaded-vessel",
         "JumpWheels": "loaded-vessel",
         "JumpLossSpawnControl": "loaded-vessel",
@@ -8439,9 +8447,10 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # its map-focus cell (todo WATCH-MAP-FOCUS-GHOST-LOOKUP) needs a live orbiting
         # ghost near the active vessel, which this host's preset has. GhostCommNetLive
         # stays pinned whole off reading run 2026-09-26_2030; Watch off 2026-11-29_1344.
-        # 2026-12-31: TargetMarker needs the same live orbiting ghost.
+        # 2026-12-31: TargetMarker and MapMenus need a live orbiting ghost near a real vessel too.
         "CN-2-ghost-commnet-live-probe": ("FLIGHT", {
             "GhostCommNetLive": 3,
+            "MapMenus": 1,
             "TargetMarker": 1,
             "Watch": 3,
         }),
@@ -11401,7 +11410,9 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
                                        "its questions answered YES - the `Set Parent "
                                        "Group` picker resolved the auto-generated "
                                        "group name, and the link picker opened with "
-                                       "no arming click. ONE OPERATOR CALL REMAINS: "
+                                       "no arming click (both pickers are gone "
+                                       "from the game since, so the lane takes 12 "
+                                       "of each). ONE OPERATOR CALL REMAINS: "
                                        "the layout review of the 14 captures, one of "
                                        "which (the tooltip strip) is a picture of an "
                                        "UN-hovered window - see "
@@ -11906,6 +11917,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "SCN-1-scansat-map-across-rewind.toml": "tier=operator by PURPOSE, NOT debt: a SCANsat map across a Rewind-to-Launch (todo SCANSAT-SCANNERS-AND-MAPS, owner request 2026-12-22) on modded-parts: a strip of the Mun scanned in a pad flight is off the map at the rewind point and back on the date it was scanned at. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0138)",
         "CI-13-found-rover-destroyed-base-missing-part.toml": "tier=operator by the calibration discipline (the put-back second and everything after the first rewind are unmeasured), NOT debt; todo DESIGN-REVIEW-2026-12-23 (S1-G1, S14-G1, S2-G1) on MINE-13's host plus the spawn-missing-part preset: an unowned rover is recorded when driven, a ship with a part not installed is held, a base another flight destroyed stays destroyed; AUTHORED 2026-12-23, flown twice (2026-12-23_0438 and _0439), INVALID at step 17 of 43 on a wrong recording index; LIVE-PROVEN 2026-12-23 (2026-12-23_0700); owed: the ordinary promotion call",
         "LAB-15-lab-visit-kept-relaunched-craft.toml": "tier=operator by the calibration discipline (its pins were corrected off its one flight), NOT debt; todo DESIGN-REVIEW-2026-12-23 (S3-G1) on RC-7's host: a visit that only transmitted lab science is kept, and after a rewind the lab comes back beside a relaunch of its craft; AUTHORED 2026-12-23, flown once (2026-12-23_0435), PARSEK-FAIL on pins that asked for one recording where the kept visit makes two; LIVE-PROVEN 2026-12-23 (2026-12-23_0703); owed: the ordinary promotion call",
+        "IR-20-station-back-inside-a-warp.toml": "tier=operator by the calibration discipline (green 2027-01-01_0522), NOT debt; todo RUNS-LOST-WHILE-A-WARP-KEEPS-THE-STATION-AWAY on IR-15's host: base A comes back in the middle of a warp and the run due after that waits for it",
         "IR-15-route-end-held-for-saved-flight.toml": "tier=operator by the calibration discipline (the date the held destination is back and the way the route finds it again are unmeasured, first run is a calibration reading), NOT debt; todo DESIGN-REVIEW-2026-12-23 (X1-G1) on IR-12's host rover-relay-c-recorded: a flight of the route's own destination is recorded and rewound, the run that comes due meanwhile is held until that flight ends, and the next one delivers; AUTHORED 2026-12-23, 2026-12-23_0846 PARSEK-FAIL on a real miss, fixed; LIVE-PROVEN 2026-12-23 (2026-12-23_0858); owed: the ordinary promotion call",
         "SCN-2-mod-added-after-launch-rewind.toml": "tier=operator by PURPOSE, NOT debt: a Rewind-to-Launch to a launch from before SCANsat was installed wakes SCANsat (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND) on modded-parts. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0213)",
         "SCN-3-mod-added-after-separation-refly.toml": "tier=operator by PURPOSE, NOT debt: a Re-Fly of a split saved before SCANsat was installed, and its discard, wake SCANsat (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND) on modded-parts. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0217)",
@@ -16142,6 +16154,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-30-probe-carrier-rewatched",
         # A tug's mission through its dock with a station held back: the save comes back as it was.
         "MRW-31-rewatch-a-mission-that-docks",
+        # A flight saved as two missions, over its seam and into its dock: the save comes back as it was.
+        "MRW-35-rewatch-a-flight-saved-as-two-missions",
         # A visit that watches a kerbal walk, plant a flag and play golf: the save comes back as it was.
         "EVA-27-kerbals-move-in-replays",
         # A visit that watches a kerbal walk with his helmet lamp on: the save comes back as it was.
@@ -16177,6 +16191,29 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         self.assertEqual(sorted(self.CAREERCMP_ARMED_SPECS & existing), armed,
                          "the set of specs arming careerCompare gating changed; add the "
                          "spec to CAREERCMP_ARMED_SPECS in the same commit that arms it")
+
+    def test_no_kerbal_floor_counts_more_than_the_crew_of_the_start_save_and_the_hires(self):
+        """A stand-in comes and goes with what Parsek books (todo
+        CAREER-COMPARE-FLOORS-COUNT-A-STAND-IN), so no floor may count on one."""
+        rosters, read = {}, 0
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
+            block = (spec.get("expectations") or {}).get(careercmp.CAREER_COMPARE_BLOCK) or {}
+            floor = (block.get("minCompared") or {}).get("kerbals")
+            save = os.path.join(HARNESS_ROOT, spec["fixture"].get("saveTemplate", ""),
+                                "persistent.sfs")
+            if floor is None or not os.path.isfile(save):
+                continue  # no floor, or the owner's own save, which is not committed
+            if save not in rosters:
+                with open(save, encoding="utf-8-sig") as fh:
+                    root = saveparse.parse_sfs(fh.read()).root
+                rosters[save] = len(careercmp.extract_career(root).kerbals)
+            hires = sum((step.get("args") or {}).get("action") == "hire-kerbal"
+                        for step in spec["driver"]["steps"])
+            read += 1
+            with self.subTest(lane=name):
+                self.assertLessEqual(floor, rosters[save] + hires)
+        self.assertGreater(read, 20)
 
     def test_gating_mismatch_classifies_career_compare_parsek_fail(self):
         d, v = _clean_pass_facts()
@@ -19734,7 +19771,7 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
                   "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken",
                   "JettisonToken", "WildBlueTransmitToken", "MenuToken", "RepaintToken",
-                  "DeployLimitToken")
+                  "DeployLimitToken", "DrainValveToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
@@ -25263,6 +25300,91 @@ class DeployLimitInFlightLaneTests(unittest.TestCase):
         self.assertEqual(["mk3CargoBayM"] * 3, presses)
 
 
+class DrainValveLaneTests(unittest.TestCase):
+    """DRV-1 (todo DRAINED-FUEL-BACK-AFTER-A-REWIND): the log patterns against the lines the code writes."""
+
+    def test_the_patterns_read_a_kept_visit_and_its_replay(self):
+        spec = load_spec("DRV-1-fuel-let-out-through-a-drain-valve.toml")
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        contracts = spec["expectations"]["logContracts"]
+        rec = "bd3035b2-b783-484a-b524-52dc2ed540b4"  # the appended visit's id has dashes
+        opened = "[Parsek][INFO][Recorder] Part event: DrainValveOpened 'ReleaseValve' pid=7 ut=%s rate=10.0 plume=1 by=player"
+        closed = "[Parsek][INFO][Recorder] Part event: DrainValveClosed 'ReleaseValve' pid=7 ut=%s by=%s"
+        shown = ("[Parsek][VERBOSE][GhostPartEvents] apply family=DrainValve%s surface=drain-valve rec=1 pid=7 "
+                 "applied=%d skipped=0 reason=applied")
+        tanks = ("readvesselresources vessel index=%d rec=%s found=true pid=%d name='Drain Tank' loaded=%s parts=5 "
+                 "LiquidFuel=%s/45.0000 Oxidizer=0.0000/55.0000")
+        keep = ("[Parsek][VERBOSE][SwitchSegment] TryClassifyActiveSwitchSegmentNoOp: sessionId=s segId=%s "
+                "disposition=CommittedRestoreClone subtreeCount=1 hasDescendants=False noOp=False "
+                "reason=part-event:DrainValveOpened" % rec)
+        spawn = "[Parsek][INFO][Spawner] Orbital vessel spawn for #1 (Drain Tank) pid=99 lat=0.0000"
+        lines = (["MISSIONMARK label=drv1-committed-1 ut=127"]
+                 + [opened % "135.04"] * 2 + [closed % ("138.02", "player")] * 2
+                 + [opened % "141.02"] * 2 + [closed % ("143.02", "empty")] * 2
+                 + [tanks % (0, "-", 5, "true", "0.0000"), "MISSIONMARK label=drv1-leaving ut=166", keep,
+                    "MISSIONMARK label=drv1-left-2 ut=166", "invokerewindtolaunch complete rec=" + rec,
+                    "MISSIONMARK label=drv1-beside ut=110",
+                    "Drain valve 'ReleaseValve': plumes built=2 of 2",
+                    shown % ("Opened", 2), shown % ("Closed", 2), shown % ("Opened", 2), shown % ("Closed", 1),
+                    shown % ("Closed", 1), spawn, tanks % (1, rec, 99, "false", "0.0000"),
+                    "MISSIONMARK label=drv1-real ut=176"])
+        met = lambda text: [bool(re.search(p, text)) for p in contracts["required"]]
+        broken = lambda text: any(re.search(p, text) for p in contracts["forbidden"])
+        good = "\n".join(lines)
+        self.assertEqual([True] * 7, met(good))
+        self.assertFalse(broken(good))
+        # One opening not recorded, no keep, one recording, the ship real before the last closings, a full tank.
+        self.assertFalse(met("\n".join(lines[:1] + lines[2:]))[0])
+        self.assertFalse(met(good.replace(keep, ""))[2])
+        self.assertFalse(met(good.replace("drv1-left-2", "drv1-left-1"))[3])
+        early = [l for l in lines if l != spawn]
+        early.insert(early.index(shown % ("Opened", 2)) + 1, spawn)
+        self.assertFalse(met("\n".join(early))[4])
+        self.assertFalse(met(good.replace(tanks % (1, rec, 99, "false", "0.0000"),
+                                          tanks % (1, rec, 99, "false", "45.0000")))[6])
+        self.assertTrue(broken(good + "\n" + spawn))
+        self.assertTrue(broken(good.replace("applied=2 skipped=0", "applied=1 skipped=1", 1)))
+        presses = [s["args"] for s in spec["driver"]["steps"] if s["cmd"] == "PartAction"]
+        self.assertEqual([{"button": "drainvalve", "part": "ReleaseValve", "all": "true"}] * 3, presses)
+
+
+class DrainValveFirstActLaneTests(unittest.TestCase):
+    """DRV-2: the log patterns against the lines the code writes."""
+
+    def test_the_patterns_read_a_flight_kept_for_its_valves(self):
+        spec = load_spec("DRV-2-valve-is-the-only-thing-used-on-a-parked-ship.toml")
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        contracts = spec["expectations"]["logContracts"]
+        taken = ("[Parsek][INFO][Recorder] Drain valve used before the recording started: pid=5 events=2 "
+                 "first=DrainValveOpened 'ReleaseValve' last=DrainValveOpened - counted as the player's, dated at the start")
+        kept = ("[Parsek][INFO][Flight] IsActiveTreeIdleOnPad: not idle - tree has 2 converter or valve toggle(s) "
+                "tree='Drain Tank'")
+        closed = "[Parsek][INFO][Recorder] Part event: DrainValveClosed 'ReleaseValve' pid=7 ut=45.02 by=empty"
+        good = "\n".join([
+            "MISSIONMARK label=drv2-at-the-tank ut=31",
+            "partaction drain valve: part='ReleaseValve' pid=7 open=False->True rate=10 resources=2",
+            "[Parsek][INFO][Flight] Post-switch trigger accepted: vessel='Drain Tank' pid=5 trigger=ResourceChange "
+            "decision=StartFreshRecording",
+            taken, closed, closed,
+            "readvesselresources vessel index=0 rec=- found=true pid=5 name='Drain Tank' loaded=true parts=5 "
+            "LiquidFuel=0.0000/45.0000 Oxidizer=0.0000/55.0000",
+            "MISSIONMARK label=drv2-leaving ut=55", kept, "MISSIONMARK label=drv2-left-1 ut=55"])
+        met = lambda text: [bool(re.search(p, text)) for p in contracts["required"]]
+        broken = lambda text: any(re.search(p, text) for p in contracts["forbidden"])
+        self.assertEqual([True] * 5, met(good))
+        self.assertFalse(broken(good))
+        # The defect: the recorder finds the valves open, and the flight is dropped.
+        self.assertFalse(met(good.replace(taken, ""))[1])
+        self.assertFalse(met(good.replace("drv2-left-1", "drv2-left-0"))[4])
+        self.assertTrue(broken(good + "\n[Recorder] Part event: DrainValveOpened 'ReleaseValve' pid=7 ut=40.30 "
+                                      "rate=10.0 plume=1 by=found-open"))
+        self.assertTrue(broken(good + "\nIsActiveTreeIdleOnPad: all 1 recordings within 30m - idle on pad"))
+
+
 class PartParityNerteaLanesShapeTests(unittest.TestCase):
     """PP-53 to PP-56 (todo NERTEA-PARTS-2): Nertea's engine and tank packs stowed, deployed, at
     work and in motion, report-only."""
@@ -27076,6 +27198,38 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
 
     # ---- op=warp window=timeline: the "Warp to time" button ----
 
+    def test_a_lane_opens_the_main_window_before_the_spawn_window(self):
+        # In flight every other window draws only while the main one is open; a load closes it.
+        for path in sorted(glob.glob(os.path.join(SCENARIOS_DIR, "*.toml"))):
+            steps = (load_toml(path).get("driver") or {}).get("steps") or []
+            shown = False
+            for i, step in enumerate(steps):
+                cmd, args = step.get("cmd") or "", step.get("args") or {}
+                if cmd in ("LoadGame", "InvokeRewindToLaunch"):
+                    shown = False
+                elif cmd == "UiAction" and args.get("op") in ("open", "close"):
+                    if args.get("window") == "main":
+                        shown = args["op"] == "open"
+                    elif args.get("window") == "spawncontrol" and args["op"] == "open":
+                        self.assertTrue(shown, "%s step %d opens spawncontrol with the main window closed"
+                                        % (os.path.basename(path), i))
+
+    def test_the_slow_press_mirrors_the_c_sharp_and_is_the_spawn_window_s_alone(self):
+        """Reads OUTSIDE harness/: TestCommandUiWarpSlow's key and range."""
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", "TestCommandUiWarpSlow.cs")
+        with open(path, encoding="utf-8-sig") as fh:
+            text = fh.read()
+        self.assertIn('SlowArg = "%s"' % hlib.UIWARP_SLOW_KEY, text)
+        self.assertIn("MinMs = %d;" % hlib.UIWARP_SLOW_RANGE[0], text)
+        self.assertIn("MaxMs = %d;" % hlib.UIWARP_SLOW_RANGE[1], text)
+        for args, bad in (
+                ({"op": "warp", "window": "spawncontrol", "slow": "100"}, 0),
+                ({"op": "warp", "window": "spawncontrol", "slow": "10"}, 1),
+                ({"op": "warp", "window": "spawncontrol", "slow": "a"}, 1),
+                ({"op": "open", "window": "spawncontrol", "slow": "100"}, 1)):
+            errors = hlib.validate_ui_action_step(0, args)
+            self.assertEqual(bad, len([e for e in errors if "args.slow" in e]), args)
+
     def test_the_timeline_warp_vocabulary_mirrors_the_c_sharp(self):
         """Reads OUTSIDE harness/. The four date keys, the confirm key and its two tokens,
         and every refusal reason of TestCommandUiWarpTime, read off its const declarations
@@ -28030,13 +28184,15 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         actions = re.findall(r"\bAction([A-Z]\w*)", block)
         self.assertEqual(
             ["Create", "SendOnce", "Pause", "Activate", "Link", "Unlink", "SetCadence",
-             "Rescan", "Delete", "Trim", "Sections", "GoTo", "Watch", "Cancel", "Cargo"],
+             "Rescan", "Delete", "Trim", "Sections", "GoTo", "Watch", "Cancel", "Cargo",
+             "WarpNext"],
             actions,
             "the C# KnownActions order moved; hlib's comment at ROUTECOMMAND_ACTIONS_DOC "
             "and harness/README.md name this set")
         self.assertEqual(
             ("create", "send-once", "pause", "activate", "link", "unlink", "set-cadence",
-             "rescan", "delete", "trim", "sections", "goto", "watch", "cancel", "cargo"),
+             "rescan", "delete", "trim", "sections", "goto", "watch", "cancel", "cargo",
+             "warp-next"),
             hlib.ROUTECOMMAND_ACTIONS)
 
     def test_every_new_routecommand_refusal_maps_to_a_finer_subkind(self):
@@ -28125,19 +28281,14 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
     def test_uiaction_recording_arg_is_flagged_on_ops_that_ignore_it(self):
         """The mirror direction of the cell above: `recording=` is read by op=playback
         ONLY, so anywhere else it is sent and silently ignored - the failure this
-        validator exists to catch before a KSP boot. op=picker names it only to refuse it
-        (its own block reports the window or the conflict, once)."""
+        validator exists to catch before a KSP boot."""
         errors = hlib.validate_ui_action_step(
             0, {"op": "open", "window": "missions", "recording": "rec_17"})
         self.assertTrue(
             any("only op=playback reads it" in e for e in errors), errors)
-        picker = hlib.validate_ui_action_step(
-            1, {"op": "picker", "window": "missions", "recording": "first"})
-        self.assertEqual(1, len(picker), picker)
-        self.assertIn("picker-unsupported-window", picker[0])
         # And the owner is silent about it.
         self.assertEqual([], hlib.validate_ui_action_step(
-            2, {"op": "playback", "state": "true", "recording": "first"}))
+            1, {"op": "playback", "state": "true", "recording": "first"}))
 
     def test_uiaction_target_takes_a_mission_on_the_structure_window(self):
         self.assertTrue(any(
@@ -28172,26 +28323,6 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
                     for e in hlib.validate_ui_action_step(1, args)))
         self.assertEqual([], hlib.validate_ui_action_step(
             2, {"op": "target", "window": "profile", "mission": "Kerbal X #2"}))
-
-    def test_uiaction_picker_selectors_are_per_window(self):
-        self.assertTrue(any(
-            "picker-arg-missing" in e for e in hlib.validate_ui_action_step(
-                0, {"op": "picker", "window": "logistics"})))
-        self.assertTrue(any(
-            "picker-arg-conflict" in e for e in hlib.validate_ui_action_step(
-                1, {"op": "picker", "window": "logistics", "group": "G"})))
-        self.assertTrue(any(
-            "picker-unsupported-window" in e for e in hlib.validate_ui_action_step(
-                2, {"op": "picker", "window": "settings", "group": "G"})))
-        # The Missions window's folder picker went with the manual folders (2026-12-09).
-        for args in ({"op": "picker", "window": "missions", "group": "Apollo"},
-                     {"op": "picker", "window": "missions", "recording": "first"}):
-            with self.subTest(args=args):
-                self.assertTrue(any(
-                    "picker-unsupported-window" in e
-                    for e in hlib.validate_ui_action_step(3, args)))
-        self.assertEqual([], hlib.validate_ui_action_step(
-            4, {"op": "picker", "window": "logistics", "route": "Mun Depot"}))
 
     def test_uiaction_pointer_takes_a_pair_or_park_and_names_no_window(self):
         self.assertTrue(any(
@@ -29065,6 +29196,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # SGH-2, 2026-12-16. The same local fixture; its subject is the ghost handed over at a
         # piece change, compared in game with a fresh build.
         "SGH-2-seam-ghost-handover-career.toml",
+        # RSC-19, 2026-12-31. The host is the owner's whole career (`warp-to-real-station`); its
+        # subject is where a Warp to Real puts his ship, and it adds no recording.
+        "RSC-19-heavy-station-from-the-owners-game.toml",
         # CLG-1, 2026-12-27. The host is the owner's whole career (`career-loops`); its subject is
         # the ghosts of a loop and a rewatch, and it adds no recording.
         "CLG-1-career-mun-landing-loop-and-rewatch.toml",
@@ -29075,6 +29209,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # LLS-1, 2026-12-26. MWS-1's sibling on the same save, for the Timeline, the Kerbals
         # flights and the Recordings tab.
         "LLS-1-long-lists-scroll-steam-career.toml",
+        # MINE-19, 2026-12-31. The operator-local `hot-miner-minmus`; its subject is what high warp
+        # adds to a recording, in a career whose recording was flooded before the fix.
+        "MINE-19-hot-radiators-high-warp-steam.toml",
         # SVC-1, 2026-12-26. The operator-local `steam-c1-save42`; its subject is what a save and
         # a flight frame cost in that career.
         "SVC-1-save-and-frame-cost-steam-career.toml",

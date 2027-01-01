@@ -28,6 +28,7 @@ namespace Parsek
 
             internal override string Tag => "Recorder";
             internal override List<PartEvent> Events => owner.PartEvents;
+            internal override PartStateFlickerGate Flicker => owner.partStateFlicker;
             internal override Dictionary<uint, int> KerbalHelmets => owner.kerbalHelmets;
             internal override string EventSuffix() => "";
             internal override string DeployableBrokenSuffix(ModuleDeployablePart.DeployState ds) =>
@@ -1147,10 +1148,6 @@ namespace Parsek
                     break;
             }
 
-            ParsekLog.Verbose("Recorder",
-                $"[Recording][AnimateHeat] Part '{partName}' pid={partPersistentId}: " +
-                $"heat level {current} -> {target} (normalizedHeat={normalizedHeat.ToString("F3", CultureInfo.InvariantCulture)})");
-
             return new PartEvent
             {
                 ut = ut,
@@ -1477,7 +1474,11 @@ namespace Parsek
             return p.FindModuleImplementing<ModuleDeployablePart>() != null || HasFixedDeployHandler(p);
         }
 
-        /// <summary>A handler that always moves something: gear, ladder, animation group, surface, arm.</summary>
+        /// <summary>
+        /// A handler that always plays a clip: gear, ladder, animation group, arm. A control surface or
+        /// airbrake is none (<see cref="HasDeploySurface"/>): it turns its own transform, and an animation
+        /// beside it is another motion with a button of its own (a wing that folds).
+        /// </summary>
         private static bool HasFixedDeployHandler(Part p)
         {
             if (p.FindModuleImplementing<ModuleWheels.ModuleWheelDeployment>() != null) return true;
@@ -1488,9 +1489,20 @@ namespace Parsek
                 if (module == null) continue;
                 if (string.Equals(module.moduleName, "RetractableLadder", StringComparison.Ordinal)) return true;
                 if (string.Equals(module.moduleName, "ModuleAnimationGroup", StringComparison.Ordinal)) return true;
-                if (string.Equals(module.moduleName, "ModuleAeroSurface", StringComparison.Ordinal)) return true;
-                if (string.Equals(module.moduleName, "ModuleControlSurface", StringComparison.Ordinal)) return true;
                 if (string.Equals(module.moduleName, "ModuleRobotArmScanner", StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Whether the part has a stock control surface or airbrake, by the names their pollers read.</summary>
+        private static bool HasDeploySurface(Part p)
+        {
+            for (int m = 0; m < p.Modules.Count; m++)
+            {
+                PartModule module = p.Modules[m];
+                if (module == null) continue;
+                if (string.Equals(module.moduleName, "ModuleAeroSurface", StringComparison.Ordinal)
+                    || string.Equals(module.moduleName, "ModuleControlSurface", StringComparison.Ordinal)) return true;
             }
             return false;
         }
@@ -1503,7 +1515,7 @@ namespace Parsek
         /// </summary>
         internal static bool StockPosesDeploy(Part p)
         {
-            if (HasFixedDeployHandler(p)) return true;
+            if (HasFixedDeployHandler(p) || HasDeploySurface(p)) return true;
             if (p.FindModuleImplementing<ModuleCargoBay>() != null
                 && p.FindModuleImplementing<ModuleAnimateGeneric>() != null) return true;
             var deployable = p.FindModuleImplementing<ModuleDeployablePart>();
@@ -1536,13 +1548,31 @@ namespace Parsek
         private static int FindBayModuleBesideStandaloneAnimations(Part p)
         {
             var bay = p.FindModuleImplementing<ModuleCargoBay>();
-            if (bay == null || bay.DeployModuleIndex < 0 || bay.DeployModuleIndex >= p.Modules.Count
-                || !(p.Modules[bay.DeployModuleIndex] is ModuleAnimateGeneric)) return -1;
+            int door = BayDoorIndex(p, bay);
+            if (door < 0 || door >= p.Modules.Count || !(p.Modules[door] is ModuleAnimateGeneric)) return -1;
             bool any = false;
             for (int m = 0; m < p.Modules.Count; m++)
-                any |= m != bay.DeployModuleIndex && p.Modules[m] is ModuleAnimateGeneric other
+                any |= m != door && p.Modules[m] is ModuleAnimateGeneric other
                     && !string.IsNullOrEmpty(other.animationName);
-            return any && !HasDedicatedAnimateHandlerBesideBay(p) ? bay.DeployModuleIndex : -1;
+            return any && !HasDedicatedAnimateHandlerBesideBay(p) ? door : -1;
+        }
+
+        /// <summary>
+        /// The module whose clip moves the bay's doors: the one <c>DeployModuleIndex</c> names, else the
+        /// part's first ModuleAnimateGeneric when that one is no door at all. Stock takes only an
+        /// IScalarModule there (decompiled ModuleCargoBay.findModule), so a part file that names a wrong
+        /// module still opens in the game, by the animation's own button. The replay falls back the same
+        /// way (GhostVisualBuilder.ResolvePrefabCargoAnimateGeneric). -1 without a bay.
+        /// </summary>
+        internal static int BayDoorIndex(Part p, ModuleCargoBay bay)
+        {
+            if (bay == null) return -1;
+            int named = bay.DeployModuleIndex;
+            if (p.Modules == null || named < 0 || named >= p.Modules.Count
+                || p.Modules[named] == null || p.Modules[named] is IScalarModule) return named;
+            for (int m = 0; m < p.Modules.Count; m++)
+                if (p.Modules[m] is ModuleAnimateGeneric door && !string.IsNullOrEmpty(door.animationName)) return m;
+            return named;
         }
 
         private void CheckAnimateGenericState(Vessel v)
@@ -1603,6 +1633,32 @@ namespace Parsek
                 double.IsNaN(stopUT) ? ReadUniversalTimeForHeldPart() : stopUT, ActiveTreeRecording(), PartEvents, "Recorder");
         }
 
+        /// <summary>What the player did to this ship's valves before the recording started
+        /// (<see cref="DrainValvePoll.Acts"/>). Called before the first poll, which reads the events.</summary>
+        internal void TakeDrainValveActs(List<PartEvent> acts)
+        {
+            if (acts.Count == 0) return;
+            PartEvents.AddRange(acts);
+            ParsekLog.Info("Recorder",
+                $"Drain valve used before the recording started: pid={RecordingVesselId} events={acts.Count} first={acts[0].eventType} " +
+                $"'{acts[0].partName}' last={acts[acts.Count - 1].eventType} - counted as the player's, dated at the start");
+        }
+
+        private void CheckDrainValves(Vessel v)
+        {
+            if (drainValvePoll.HasValves)
+                drainValvePoll.Poll(v, Planetarium.GetUniversalTime(), ActiveTreeRecording(), PartEvents, "Recorder");
+        }
+
+        /// <summary>The recording ends or goes to the background, as <see cref="FinishPaint"/>: a valve still
+        /// open is closed there, and the next recorder states it open again.</summary>
+        private void FinishDrainValves(double stopUT)
+        {
+            if (!drainValvePoll.HasValves) return;
+            drainValvePoll.Finish(FindVesselByPid(RecordingVesselId),
+                double.IsNaN(stopUT) ? ReadUniversalTimeForHeldPart() : stopUT, ActiveTreeRecording(), PartEvents, "Recorder");
+        }
+
         private Recording ActiveTreeRecording()
         {
             string id = ActiveTree?.ActiveRecordingId;
@@ -1612,6 +1668,19 @@ namespace Parsek
 
         internal void WritePendingModPoses()
             => ModPartModulePoll.WritePendingPoses(cachedModPartModules, modPoseTargets, ActivePollSink);
+
+        /// <summary>The recording ends or goes to the background: a state held while it swung is
+        /// written as it now stands.</summary>
+        internal void FinishPartStateFlicker()
+        {
+            if (partStateFlicker.Finish(ActivePollSink) > 0) KeepStandingPointsAtLastEvent();
+        }
+
+        /// <summary>Before a save takes the events: what a held part is in now is written with them.</summary>
+        internal void SettlePartStateFlickerForSave()
+        {
+            if (partStateFlicker.SettleForSave(ActivePollSink) > 0) KeepStandingPointsAtLastEvent();
+        }
 
         private void CheckAnimateHeatState(Vessel v)
         {

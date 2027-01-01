@@ -401,9 +401,10 @@ namespace Parsek
             out string reason)
         {
             reason = "";
-            if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId))
+            string takenOverBy = JoinedFlight.TakenOverBy(rec);
+            if (takenOverBy != null)
             {
-                reason = SpawnRejectReasonText.SupersededBy(rec.TerminalSpawnSupersededByRecordingId);
+                reason = SpawnRejectReasonText.SupersededBy(takenOverBy);
                 return true;
             }
 
@@ -862,7 +863,7 @@ namespace Parsek
         {
             if (rec == null)
                 return false;
-            if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId))
+            if (JoinedFlight.TakenOverBy(rec) != null)
                 return false;
             if (rec.IsDebris || rec.ChainBranch > 0)
                 return false;
@@ -1070,7 +1071,8 @@ namespace Parsek
         internal static bool IsNearbySpawnCandidateEligible(
             Recording rec, double currentUT, Dictionary<uint, GhostChain> chains)
         {
-            if (rec == null || rec.EndUT <= currentUT)
+            double realAtUT = rec != null ? BecomesRealAtUT(rec) : double.NaN;
+            if (!(realAtUT > currentUT))
                 return false;
             if (rec.IsDebris)
                 return false;
@@ -1080,7 +1082,7 @@ namespace Parsek
                 return false;
             var (needsSpawn, _) = ShouldSpawnAtRecordingEnd(
                 rec, isActiveChainMember: false, treeContext: null,
-                ResolveRewindSuppressionLiveLaunchPresence(rec), nowUT: rec.EndUT);
+                ResolveRewindSuppressionLiveLaunchPresence(rec), nowUT: realAtUT);
             if (!needsSpawn)
                 return false;
             // Held for missing parts (VesselSpawner.TryHoldEndSpawnForMissingParts): same reason.
@@ -1405,7 +1407,8 @@ namespace Parsek
         /// <summary>
         /// Does a later flight own the end of <paramref name="rec"/>, so that no real vessel comes there and
         /// the ship waits as a ghost until that flight takes it on? Either the end spawn carries the mark
-        /// (<see cref="Recording.TerminalSpawnSupersededByRecordingId"/>), or the recording's own switch link
+        /// (<see cref="Recording.TerminalSpawnSupersededByRecordingId"/>), or its flight was saved as several missions and
+        /// goes on in the next (<see cref="JoinedFlight.TakenOverBy"/>), or the recording's own switch link
         /// names the later flight. The link alone is what a ship has that was flown on before Parsek ever took
         /// a real vessel for the one it left (<see cref="TreeCommitService.ShouldMarkSupersededTerminalSpawn"/>
         /// marks inside one tree only by that vessel's PID); its end spawn is refused as a non-leaf's. The
@@ -1414,7 +1417,7 @@ namespace Parsek
         internal static bool LaterFlightOwnsTheEnd(Recording rec)
         {
             return rec != null
-                && (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+                && (JoinedFlight.TakenOverBy(rec) != null
                     || TryFindSwitchContinuationOfSameLaunch(rec, null, out _, out _, out _));
         }
 
@@ -1445,6 +1448,16 @@ namespace Parsek
                 || GhostChainWalker.LiveChainHoldingTheEndOf(rec)?.IsTerminated == false)
                 return double.NaN;
             return ut;
+        }
+
+        /// <summary>
+        /// When the end spawn of <paramref name="rec"/> puts its ship into the world: its end, or the last hit another
+        /// flight does to the ship after that (<see cref="DamagedLaterAtUT"/>). The date a Warp to Real goes to.
+        /// </summary>
+        internal static double BecomesRealAtUT(Recording rec)
+        {
+            double hitUT = DamagedLaterAtUT(rec);
+            return double.IsNaN(hitUT) ? rec.EndUT : hitUT;
         }
 
         /// <summary>

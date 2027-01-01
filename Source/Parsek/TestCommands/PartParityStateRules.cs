@@ -20,6 +20,8 @@ namespace Parsek.TestCommands
         /// <c>PartModule</c>. A <c>FindModuleImplementing&lt;T&gt;</c> or an <c>as T</c> poller
         /// matches when <c>T</c>'s name is in it. Empty reads as the name alone.</summary>
         internal List<string> TypeChain = new List<string>();
+        /// <summary>Whether stock takes the module for a bay's door (IScalarModule).</summary>
+        internal bool Scalar;
 
         /// <summary>The module's MODULE node of the part config; null when it has none.</summary>
         internal ConfigNode Config;
@@ -767,7 +769,7 @@ namespace Parsek.TestCommands
             int bayDeploy = -1;
             if (bay >= 0)
             {
-                bayDeploy = ParseInt(mods[bay].Value(KeyDeployModuleIndex), 0);
+                bayDeploy = BayDoorIndex(mods, ParseInt(mods[bay].Value(KeyDeployModuleIndex), 0));
                 PartParityStateModule target = bayDeploy >= 0 && bayDeploy < mods.Count ? mods[bayDeploy] : null;
                 if (target != null && target.Implements(TypeProceduralFairing))
                     acc.Exclude(FamilyCargoBay, mods[bay], ExcludeFairingBay);
@@ -805,6 +807,16 @@ namespace Parsek.TestCommands
             foreach (PartParityStateModule m in mods)
                 if (m != null && m.Named(ModuleAeroSurface))
                     acc.Case(FamilyAirbrake, m, StateDeployed, ActionToggleBrakes, true);
+        }
+
+        /// <summary>FlightRecorder.BayDoorIndex over the plan's modules.</summary>
+        private static int BayDoorIndex(List<PartParityStateModule> mods, int named)
+        {
+            if (named < 0 || named >= mods.Count || mods[named] == null || mods[named].Scalar
+                || mods[named].Implements(TypeAnimateGeneric)) return named;
+            int door = mods.FindIndex(m => m != null && m.Implements(TypeAnimateGeneric)
+                && !(m.Config != null && m.Config.HasValue(KeyAnimationName) && string.IsNullOrEmpty(m.Value(KeyAnimationName))));
+            return door >= 0 ? door : named;
         }
 
         /// <summary>The button of a row on this part, and the module that has it (-1: the row's own). Null
@@ -1136,8 +1148,7 @@ namespace Parsek.TestCommands
         /// <summary>The <c>moduleName</c>s it compares exactly, in its order.</summary>
         internal static readonly string[] DedicatedHandlerModuleNames =
         {
-            ModuleRetractableLadder, ModuleAnimationGroup, ModuleAeroSurface, ModuleControlSurface,
-            ModuleRobotArmScanner,
+            ModuleRetractableLadder, ModuleAnimationGroup, ModuleRobotArmScanner,
         };
 
         private static int FirstImplementing(IList<PartParityStateModule> mods, string typeName)

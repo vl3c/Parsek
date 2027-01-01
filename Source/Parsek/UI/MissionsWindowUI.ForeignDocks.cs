@@ -171,6 +171,7 @@ namespace Parsek
                     KeptGUILayout.FullHeight(ColW_Index));
                 if (toggled != included)
                 {
+                    MissionFlight.BeforeSettingChange(mission);
                     if (toggled) mission.IncludedForeignDockLinkIds.Add(link.LinkId);
                     else mission.IncludedForeignDockLinkIds.Remove(link.LinkId);
                     ParsekLog.Info("Mission",
@@ -191,6 +192,7 @@ namespace Parsek
                             "PartnerJourneyInclude");
                         AnnounceClearedLoops(mission, wereLooping);
                     }
+                    MissionFlight.AfterSettingChange(mission);
                     included = toggled;
                 }
             }

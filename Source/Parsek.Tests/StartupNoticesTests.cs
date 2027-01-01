@@ -84,6 +84,7 @@ namespace Parsek.Tests
         [InlineData("VesselEndCapturePatch", "the multiplayer rules")]
         [InlineData("DebugActionPressPatch", "the multiplayer rules")]
         [InlineData("FxMongerGhostVolumePatch", "the volume of explosions on ghosts")]
+        [InlineData("WatchedShipMapFilterPatch", "the watched ship on the map")]
         [InlineData("HackGravityPatch", "the Hack Gravity cheat block")]
         [InlineData("HackGravityTogglePatch", "the Hack Gravity cheat block")]
         [InlineData("HackGravitySliderPatch", "the Hack Gravity cheat block")]

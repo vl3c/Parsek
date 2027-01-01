@@ -673,7 +673,7 @@ namespace Parsek
                         flightRows.BeginTiming();
                         DrawFlightsColumnHeader();
                         GUILayout.BeginVertical(parentUI.GetTableBodyBoxStyle());
-                        flightRows.BeginRows(kerbalsScrollPos.y, 0, drawAll: false);
+                        flightRows.BeginRows(kerbalsScrollPos.y, kerbalsWindowRect.height, 0, drawAll: false);
                         for (int i = 0; i < vm.Flights.Count; i++)
                             DrawFlightGroup(vm.Flights[i]);
                         flightRows.EndRows();
@@ -1215,7 +1215,7 @@ namespace Parsek
         }
 
         /// <summary>Recording id -> the mission name that recording belongs to, through
-        /// its tree's original mission. A recording with no tree or no mission is absent
+        /// the mission whose row shows its tree. A recording with no tree or no mission is absent
         /// from the map, and the row then falls back to the recorded vessel name.</summary>
         private static Dictionary<string, string> GatherMissionNames(
             IReadOnlyList<Recording> recordings)
@@ -1228,7 +1228,7 @@ namespace Parsek
                 Recording rec = recordings[i];
                 if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) continue;
                 if (string.IsNullOrEmpty(rec.TreeId)) continue;
-                Mission mission = MissionStore.FindOriginalMission(rec.TreeId);
+                Mission mission = MissionFlight.RowOfTree(rec.TreeId);
                 if (mission == null || string.IsNullOrEmpty(mission.Name)) continue;
                 map[rec.RecordingId] = mission.Name;
                 named++;

@@ -91,7 +91,7 @@ namespace Parsek
 
         /// <summary>How far the station is so long after <paramref name="recordedUT"/> from where it was in the recording then, turned by
         /// <paramref name="angle"/> (radians). Pure.</summary>
-        internal double GapMeters(double recordedUT, double offsetSeconds, double angle)
+        internal virtual double GapMeters(double recordedUT, double offsetSeconds, double angle)
         {
             orbit.GetStateAtUT(recordedUT + offsetSeconds, out Vector3d at, out _);
             orbit.GetStateAtUT(recordedUT - biasSeconds, out Vector3d was, out _);
@@ -160,6 +160,8 @@ namespace Parsek
         internal override bool IsWhereAPathBegins(double offsetSeconds, double angle) => station.IsWhereAPathBegins(offsetSeconds, angle);
 
         internal override StationTurn LeftWithin(double meters) => new NoTurn(station.LeftWithin(meters));
+
+        internal override double GapMeters(double recordedUT, double offsetSeconds, double angle) => station.GapMeters(recordedUT, offsetSeconds, angle);
 
         internal override double ShareOfTheGround(double offsetSeconds, double daySeconds) => 0.0;
 

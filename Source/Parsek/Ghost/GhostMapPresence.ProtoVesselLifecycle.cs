@@ -59,6 +59,7 @@ namespace Parsek
                 return null;
             }
 
+            GiveChainItsNumber(chain);
             // Already have a ghost vessel for this chain?
             if (vesselsByChainPid.ContainsKey(chain.OriginalVesselPid))
             {
@@ -158,6 +159,9 @@ namespace Parsek
                     string.Format(ic, "UpdateGhostOrbit: no ghost vessel for chain pid={0}", chainPid));
                 return;
             }
+            // A held ship's own map vessel under this number follows its copy's orbit, not the chain's.
+            if (IsHeldShipListed(chainPid))
+                return;
             ApplyOrbitToVessel(vessel, segment, string.Format(ic, "chain pid={0}", chainPid));
             lifecycleUpdatedThisTick++;
 
@@ -2205,7 +2209,7 @@ namespace Parsek
                 if (!GhostMapVessels.TryLoadGhostProtoVessel(
                         orbit,
                         ComposeGhostVesselName(traj.VesselName, null),
-                        ResolveVesselType(traj.VesselSnapshot, traj.RecordingId),
+                        ResolveShownType(traj),
                         GhostMapVesselOwner.OwnTimeline,
                         logContext,
                         out load))
@@ -2299,15 +2303,24 @@ namespace Parsek
             => GhostMapVessels.IsUnderFlightCamera(t);
 
         /// <summary>
-        /// The type a ghost of <paramref name="recordingId"/> shows (ruling 11): the ship's chosen
-        /// type when its decision's type row covers the leg
-        /// (<see cref="VesselNameStore.TryGetDisplayType"/>, O(1)), else the snapshot's.
+        /// The type a replayed ship shows, in its icon, its markers and the map's type filters:
+        /// the ship's chosen type when its decision's type row covers the leg (ruling 11,
+        /// <see cref="VesselNameStore.TryGetDisplayType"/>, O(1)), else the type it was recorded
+        /// with. Only a flight's last piece has a vessel snapshot, and a crashed one has none, so
+        /// the ghost snapshot answers for the others. Ship when neither names a type.
         /// </summary>
-        internal static VesselType ResolveVesselType(ConfigNode vesselSnapshot, string recordingId)
+        internal static VesselType ResolveShownType(IPlaybackTrajectory ship)
+            => TryResolveShownType(ship, out VesselType type) ? type : VesselType.Ship;
+
+        /// <summary><see cref="ResolveShownType"/>; false when nothing recorded names a type.</summary>
+        internal static bool TryResolveShownType(IPlaybackTrajectory ship, out VesselType type)
         {
-            if (VesselNameStore.TryGetDisplayType(ShipRowId.Recorded(recordingId), out VesselType chosen))
-                return chosen;
-            return ResolveVesselType(vesselSnapshot);
+            type = VesselType.Ship;
+            if (ship == null)
+                return false;
+            return VesselNameStore.TryGetDisplayType(ShipRowId.Recorded(ship.RecordingId), out type)
+                || VesselNameStore.TryParseSnapshotType(ship.VesselSnapshot, out type)
+                || VesselNameStore.TryParseSnapshotType(ship.GhostVisualSnapshot, out type);
         }
 
         /// <summary>Forwards to <see cref="GhostMapVessels.ResolveVesselType(ConfigNode)"/>.</summary>

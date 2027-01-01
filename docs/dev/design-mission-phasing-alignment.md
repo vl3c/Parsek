@@ -790,6 +790,9 @@ flight is part of the flight, and a later Fly in the same tree is the player's o
   undock is aimed so that it starts at the real station and ends on the ship's own path
   (`StationLeaveCoast`, at most 100 m/s over up to four coasts); the seconds before it, and a burn, move along
   with the station. Where no coast joins the flown path the ship slides back to it (2026-12-30). When the flight ends on that coast it is flown on from the station, at no cost.
+  - A recording that ends beside the station (the player switched away and flew the ship on later) has no coast of its
+    own to aim: the ship's next recordings are read on behind it, eight at the most, and the gap between two is flown
+    too (`BesideStationPaths.TryReadPathOn`, 2027-01-01).
   - It is put last on whatever path the launch has (as recorded, aimed at a moon or a station, a re-aimed
     window; only the way over to a new path after a push, `PathCrossOver`, goes on top), by `GhostPlaybackLogic.LeaveOf`: the flight scene through `SubstituteLeaves`, the map through
     `ResolveEffectiveMapOrbitSegments` and `DrawnRecording`. A new reader of a launch's path takes it from one of these.
@@ -874,7 +877,9 @@ the route's stops): "Supply route <route> paused: <station> was moved off the or
 was recorded to. Put it back to resume deliveries." (the other causes as in the hold clause,
 with ". Put it back on its recorded orbit to resume deliveries.", Gone with ". The route cannot
 deliver without it.") and "Supply route <route> resumed: <station> is back on its recorded
-orbit.". The first tick after a load, or after the route stopped running (paused, broken), seeds
+orbit.". The paused message, the Status hover and the route's details name the orbit the route expects the
+station on, the last two also the one it is on (owner, 2027-01-01; `StationOrbitShape`, the rule in
+logistics design 7.2, "The limits and the messages of the station holds"). The first tick after a load, or after the route stopped running (paused, broken), seeds
 without a message (`ForgetRouteHold`); a route never held never posts; a change of cause while
 held posts nothing. Logs: `Station route hold seeded:`, `Station route hold screen message:` /
 `... suppressed`, `Station route hold reading changed:`, `Station route hold memory dropped:`. The route runs again at the first crossing after the station matches (Q2). The route clock

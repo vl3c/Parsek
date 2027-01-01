@@ -103,15 +103,10 @@ namespace Parsek.Logistics
             // points at (that child started mid-flight at the dock, so it has no
             // launch site). Resolve the root recording for origin discovery; fall
             // back to the source recording when the tree has no resolvable root.
-            Recording originRec = source;
+            Recording originRec = RouteAnalysisEngine.ResolveOriginRecording(committedTree, source);
             Recording rootRec = null;
-            if (committedTree?.Recordings != null
-                && !string.IsNullOrEmpty(committedTree.RootRecordingId)
-                && committedTree.Recordings.TryGetValue(committedTree.RootRecordingId, out rootRec)
-                && rootRec != null)
-            {
-                originRec = rootRec;
-            }
+            if (committedTree?.Recordings != null && !string.IsNullOrEmpty(committedTree.RootRecordingId))
+                committedTree.Recordings.TryGetValue(committedTree.RootRecordingId, out rootRec);
 
             var ic = CultureInfo.InvariantCulture;
 
@@ -600,7 +595,8 @@ namespace Parsek.Logistics
                 CurrentSegmentIndex = -1,
                 PendingStopIndex = -1,
                 // Backing-mission definition (design §0; Phase 5 capture).
-                BackingMissionTreeId = source.TreeId,
+                // A flight saved as several missions is named by all of them (JoinedFlight).
+                BackingMissionTreeId = JoinedTreeId.IsJoinedId(committedTree?.Id) ? committedTree.Id : source.TreeId,
                 ExcludedIntervalKeys = excludedIntervalKeys,
                 RecordedDockUT = recordedDockUT,
                 LastUsedUndockUT = RouteLastUndock.OfStop(lastAnalysisStop),
@@ -1047,9 +1043,17 @@ namespace Parsek.Logistics
             if (originCarrier != null && !string.IsNullOrEmpty(originCarrier.RecordingId)
                 && seenMembers.Add(originCarrier.RecordingId))
                 memberRecs.Add(originCarrier);
+            // A joined flight's line is named by its launch alone: without a ref of its own a mission
+            // in the middle would not be held by the route (RouteTreeGuard reads the refs' trees).
+            foreach (Recording laterRoot in JoinedFlight.LaterRoots(committedTree))
+                if (seenMembers.Add(laterRoot.RecordingId))
+                    memberRecs.Add(laterRoot);
             memberRecs.Sort((a, b) =>
             {
-                int byOrder = a.TreeOrder.CompareTo(b.TreeOrder);
+                int byOrder = JoinedTreeId.PartIndex(committedTree?.Id, a.TreeId)
+                    .CompareTo(JoinedTreeId.PartIndex(committedTree?.Id, b.TreeId));
+                if (byOrder == 0)
+                    byOrder = a.TreeOrder.CompareTo(b.TreeOrder);
                 return byOrder != 0
                     ? byOrder
                     : string.Compare(a.RecordingId, b.RecordingId, StringComparison.Ordinal);

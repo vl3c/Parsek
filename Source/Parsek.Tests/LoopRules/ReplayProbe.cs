@@ -561,7 +561,11 @@ namespace Parsek.Tests.LoopRules
         /// <summary>The trajectory one copy plays: <c>SubstituteReaimTrajectories</c> for the running copy,
         /// <c>SelectReaimCopyTrajectory</c> for the next one; a launch aimed at a moon on the way has its own coasts.</summary>
         internal IPlaybackTrajectory Trajectory(int i, double live, long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
-            => GhostPlaybackLogic.LeavingTrajectory(units, i, WithoutLeave(i, live, copyCycle), live, copyCycle);
+            => OnItsOwnPath ? WithoutLeave(i, live, copyCycle)
+                : GhostPlaybackLogic.LeavingTrajectory(units, i, WithoutLeave(i, live, copyCycle), live, copyCycle);
+
+        /// <summary>Draws the ship as if no station had moved it off its own path.</summary>
+        internal bool OnItsOwnPath { get; set; }
 
         // SubstituteLeaves and ResolveCopyTrajectory put the coast from a real station on last of all.
         private IPlaybackTrajectory WithoutLeave(int i, double live, long copyCycle)

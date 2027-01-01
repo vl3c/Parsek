@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using UnityEngine;
 using Xunit;
@@ -190,7 +191,7 @@ namespace Parsek.Tests
             Assert.Equal(34.0, tip.SegmentEvents[0].ut);
             Assert.Equal(SegmentEventType.HeldPartPose, tip.SegmentEvents[0].type);
             Assert.Equal(rec.SegmentEvents[0].details, tip.SegmentEvents[0].details);
-            HeldPartAtUT at = HeldPartTrack.Evaluate(HeldPartTrack.ReadSamples(tip.SegmentEvents, out _), 34.0);
+            HeldPartAtUT at = HeldPartTrack.Evaluate(HeldPartTrack.ReadSamples(tip.SegmentEvents, out _, out _), 34.0);
             Assert.True(at.held);
             Assert.Equal("DeployedSeismicSensor", at.part);
         }
@@ -1535,6 +1536,58 @@ namespace Parsek.Tests
                 Assert.Equal(PartEventType.InventoryPartRemoved, e.eventType);
                 Assert.Equal(34.0, e.ut);
             });
+        }
+
+        // Both halves keep one ghost snapshot, and the Placed event that hides an attached part until
+        // its moment goes to the second half: without a seed the first half shows the part all along.
+        [Fact]
+        public void SplitAtUT_PartAttachedAfterTheCut_IsHiddenInTheFirstHalf()
+        {
+            ConfigNode Ship(params uint[] pids)
+            {
+                var v = new ConfigNode("VESSEL");
+                foreach (uint pid in pids)
+                {
+                    ConfigNode p = v.AddNode("PART");
+                    p.AddValue("name", "part" + pid);
+                    p.AddValue("persistentId", pid.ToString(CultureInfo.InvariantCulture));
+                    p.AddValue("parent", "0");
+                    p.AddValue("position", pid + ",0,0");
+                    p.AddValue("rotation", "0,0,0,1");
+                }
+                return v;
+            }
+            var rec = MakeSimpleRecording(8.0, 53.0, "rec-eva-late", midUT: 34.0);
+            rec.GhostVisualSnapshot = Ship(41);
+            Assert.True(ConstructionGhostShape.Apply(rec, Ship(41, 42), true, 42, "battery", 40.0).EventWritten);
+
+            var tip = RecordingOptimizer.SplitAtUT(rec, 34.0);
+
+            Assert.NotNull(tip);
+            PartEvent hide = Assert.Single(rec.PartEvents);
+            Assert.Equal(42u, hide.partPersistentId);
+            Assert.Equal(PartEventType.InventoryPartRemoved, hide.eventType);
+            Assert.Equal(8.0, hide.ut);
+            PartEvent shown = Assert.Single(tip.PartEvents);
+            Assert.Equal(PartEventType.InventoryPartPlaced, shown.eventType);
+            Assert.Equal(40.0, shown.ut);
+        }
+
+        [Fact]
+        public void SplitAtUT_PartTakenOffAndPutBackBeforeTheCut_IsNotHiddenAfterIt()
+        {
+            PartEvent Ev(double ut, uint pid, PartEventType type) => new PartEvent
+                { ut = ut, partPersistentId = pid, partName = "battery", eventType = type };
+            var rec = MakeSimpleRecording(8.0, 53.0, "rec-eva-back", midUT: 34.0);
+            rec.PartEvents.Add(Ev(12.0, 42, PartEventType.Decoupled));
+            rec.PartEvents.Add(Ev(12.0, 42, PartEventType.InventoryPartRemoved));
+            rec.PartEvents.Add(Ev(20.0, 42, PartEventType.InventoryPartPlaced));
+            rec.PartEvents.Add(Ev(12.5, 43, PartEventType.Decoupled));
+            rec.PartEvents.Sort((a, b) => a.ut.CompareTo(b.ut));
+
+            var tip = RecordingOptimizer.SplitAtUT(rec, 34.0);
+
+            Assert.Equal(43u, Assert.Single(tip.PartEvents).partPersistentId);
         }
 
         [Fact]

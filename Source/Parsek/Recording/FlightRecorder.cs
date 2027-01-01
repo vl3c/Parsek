@@ -202,7 +202,9 @@ namespace Parsek
         private Dictionary<ulong, float> modLamps = new Dictionary<ulong, float>();
         private readonly PartPaintPoll paintPoll = new PartPaintPoll();
         private readonly DeployLimitPoll deployLimitPoll = new DeployLimitPoll();
+        private readonly DrainValvePoll drainValvePoll = new DrainValvePoll();
         private Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
+        private readonly PartStateFlickerGate partStateFlicker = new PartStateFlickerGate();
 
         /// <summary>
         /// Minimum change in recorded engine power that emits an <see cref="PartEventType.EngineThrottle"/>.
@@ -372,6 +374,14 @@ namespace Parsek
         public bool IsBackgrounded => IsRecording && Patches.PhysicsFramePatch.ActiveRecorder != this;
 
         public Recording CaptureAtStop { get; private set; }
+
+        /// <summary>
+        /// The route bookkeeping of a stop that builds no <see cref="CaptureAtStop"/> (a forced
+        /// stop at a scene exit or a commit, a hand-over to the background): the harvest windows
+        /// and, where the leg ends there, the run manifest's end half. The flush applies it when
+        /// there is no capture. Null when the leg carries neither.
+        /// </summary>
+        internal Recording LogisticsAtForcedStop { get; private set; }
 
         /// <summary>
         /// The UT this recorder last stopped at (the clock read of the stop itself: every
@@ -813,6 +823,11 @@ namespace Parsek
         private readonly List<RouteHarvestWindow> recorderHarvestWindows = new List<RouteHarvestWindow>();
         private RouteHarvestWindow openHarvestWindow;
         private RouteHarvestWindow lastStopClosedHarvestWindow;
+
+        /// <summary>Whether a far watch started now would cost the recorded supply run its proof
+        /// (<see cref="RouteProofCapture.FarWatchVoidsForMining"/>).</summary>
+        internal bool FarWatchWouldLoseMinedRun() => RouteProofCapture.FarWatchVoidsForMining(
+            ActiveTree, ActiveTree?.ActiveRecordingId, recorderHarvestWindows.Count, openHarvestWindow != null);
         // Rails-exit funnel (plan D4 / round-2 nit 8): isOnRails flips false at
         // ~5 sites, so rails-ENTRY arms this flag and the FIRST poll after the
         // recorder is off rails again consumes it (poll runs only off-rails),
@@ -1628,18 +1643,10 @@ namespace Parsek
             if (openHarvestWindow != null)
             {
                 MarkOpenHarvestWindowIfFreeInputsCheat("recording-stop");
-                double stopUT = Planetarium.GetUniversalTime();
-                Dictionary<string, ResourceAmount> endManifest =
-                    VesselSnapshotOps.ExtractResourceManifest(capture.VesselSnapshot);
-                RouteHarvestCapture.CloseWindow(openHarvestWindow, stopUT, endManifest,
-                    atRecordingStop: true);
-                lastStopClosedHarvestWindow = openHarvestWindow;
-                openHarvestWindow = null;
-
-                ParsekLog.Info("Recorder",
-                    $"Harvest window closed: window={lastStopClosedHarvestWindow.WindowId} " +
-                    $"ut={stopUT.ToString("F2", CultureInfo.InvariantCulture)} " +
-                    $"res={endManifest?.Count ?? 0} atStop=1 trigger=recording-stop");
+                CloseOpenHarvestWindowAtStop(
+                    Planetarium.GetUniversalTime(),
+                    VesselSnapshotOps.ExtractResourceManifest(capture.VesselSnapshot),
+                    "recording-stop");
             }
 
             if (recorderHarvestWindows.Count > 0)
@@ -1650,6 +1657,108 @@ namespace Parsek
                     $"BuildCaptureRecording: forwarded {recorderHarvestWindows.Count} harvest window(s) " +
                     $"recording={capture.RecordingId ?? "<none>"}");
             }
+        }
+
+        private void CloseOpenHarvestWindowAtStop(
+            double stopUT, Dictionary<string, ResourceAmount> endManifest, string trigger)
+        {
+            RouteHarvestCapture.CloseWindow(openHarvestWindow, stopUT, endManifest,
+                atRecordingStop: true);
+            lastStopClosedHarvestWindow = openHarvestWindow;
+            openHarvestWindow = null;
+
+            ParsekLog.Info("Recorder",
+                $"Harvest window closed: window={lastStopClosedHarvestWindow.WindowId} " +
+                $"ut={stopUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                $"res={endManifest?.Count ?? 0} atStop=1 trigger={trigger}");
+        }
+
+        /// <summary>
+        /// Builds <see cref="LogisticsAtForcedStop"/>. The tanks are read from the live recorded
+        /// vessel: unlike at a dock, no other vessel has merged into it here. When it cannot be
+        /// read (destroyed, gone or unloaded) the windows closed before are kept and the open one
+        /// is left out, since nobody measured its end, and the run manifest is forwarded without
+        /// an end, so the route analysis falls back to its rule for unmeasured legs.
+        /// <paramref name="legEnds"/> is false where the leg goes on unrecorded or in the
+        /// background after this stop: its run manifest is then left as it is.
+        /// </summary>
+        private void CaptureLogisticsAtForcedStop(
+            Vessel recordedVessel, double stopUT, bool legEnds, string trigger)
+        {
+            LogisticsAtForcedStop = null;
+            bool hasManifest = legEnds && pendingRouteRunManifest != null
+                && pendingRouteRunManifest.HasStartHalf;
+            if (!hasManifest && recorderHarvestWindows.Count == 0)
+                return;
+
+            bool readable = recordedVessel != null && recordedVessel.loaded
+                && !VesselDestroyedDuringRecording
+                && recordedVessel.parts != null && recordedVessel.parts.Count > 0;
+            var logistics = new Recording();
+            if (openHarvestWindow != null)
+            {
+                MarkOpenHarvestWindowIfFreeInputsCheat(trigger);
+                if (readable)
+                {
+                    CloseOpenHarvestWindowAtStop(stopUT,
+                        LiveVesselSnapshot.ExtractLiveResourceManifest(recordedVessel), trigger);
+                }
+                else
+                {
+                    ParsekLog.Warn("Recorder",
+                        $"Harvest window dropped: window={openHarvestWindow.WindowId} trigger={trigger} " +
+                        $"pid={RecordingVesselId} (the vessel cannot be read, so its end is unmeasured)");
+                    recorderHarvestWindows.Remove(openHarvestWindow);
+                    openHarvestWindow = null;
+                }
+            }
+            if (recorderHarvestWindows.Count > 0)
+                logistics.RouteHarvestWindows =
+                    RouteProofMetadata.CloneHarvestWindows(recorderHarvestWindows);
+            if (hasManifest)
+                RouteProofCapture.CompleteRunCargoManifestAtForcedStop(
+                    logistics,
+                    pendingRouteRunManifest,
+                    readable,
+                    readable
+                        ? LiveVesselSnapshot.ExtractLiveResourceManifest(
+                            recordedVessel, pendingRouteRunManifest.TransportPartPersistentIds)
+                        : null);
+            LogisticsAtForcedStop = logistics;
+            ParsekLog.Info("Recorder",
+                $"Route bookkeeping kept at {trigger}: pid={RecordingVesselId} " +
+                $"harvestWindows={logistics.RouteHarvestWindows?.Count ?? 0} " +
+                $"runManifest={(logistics.RouteRunManifest == null ? "none" : logistics.RouteRunManifest.EndCaptured ? "complete" : "start-only")}");
+        }
+
+        /// <summary>
+        /// This leg's harvest windows as a save made now has to hold them: clones, with the open
+        /// one closed at <paramref name="ut"/> on the live tanks. The recorder keeps its own open
+        /// window; the stop's window has the same id and replaces the saved one. An open window
+        /// whose vessel cannot be read is left out. Null when the leg has none.
+        /// </summary>
+        internal List<RouteHarvestWindow> BuildHarvestWindowsForSave(double ut)
+        {
+            if (recorderHarvestWindows.Count == 0)
+                return null;
+            var saved = new List<RouteHarvestWindow>(recorderHarvestWindows.Count);
+            for (int i = 0; i < recorderHarvestWindows.Count; i++)
+            {
+                RouteHarvestWindow window = recorderHarvestWindows[i];
+                if (window == null)
+                    continue;
+                RouteHarvestWindow clone = window.DeepClone();
+                if (ReferenceEquals(window, openHarvestWindow))
+                {
+                    Vessel v = FindVesselByPid(RecordingVesselId);
+                    if (v == null || !v.loaded)
+                        continue;
+                    RouteHarvestCapture.CloseWindow(clone, ut,
+                        LiveVesselSnapshot.ExtractLiveResourceManifest(v), atRecordingStop: true);
+                }
+                saved.Add(clone);
+            }
+            return saved.Count > 0 ? saved : null;
         }
 
         /// <summary>
@@ -1764,6 +1873,8 @@ namespace Parsek
             // section's samples, so the open section is closed first, as every other stop does.
             double vesselSwitchStopUT = ReadStopUT();
             LastStopUT = vesselSwitchStopUT;
+            FinishPartStateFlicker();
+            FinishDrainValves(vesselSwitchStopUT);
             CloseOpenTrackSectionForVesselSwitchStop(vesselSwitchStopUT);
 
             // A vessel-switch / pid-change stop is a CHAIN BOUNDARY too: the pair may be
@@ -2229,7 +2340,9 @@ namespace Parsek
         /// <param name="sampleFinalPoint">False where the vessel can no longer be read (scene
         /// teardown) or the data is discarded; otherwise the stop takes a final physics sample
         /// from the recorded vessel.</param>
-        public void ForceStop(bool sampleFinalPoint = true)
+        /// <param name="legEnds">False where the recording goes on after this stop (a vessel
+        /// switch that carries the live tree along): its run manifest stays without an end.</param>
+        public void ForceStop(bool sampleFinalPoint = true, bool legEnds = true)
         {
             Vessel recordedVessel = sampleFinalPoint && RecordingVesselId != 0
                 ? FindVesselByPid(RecordingVesselId)
@@ -2252,6 +2365,8 @@ namespace Parsek
                 logTag: "force stop",
                 recordedVessel: recordedVessel,
                 sampleFinalPhysicsPoint: sampleFinalPoint);
+            if (sampleFinalPoint)
+                CaptureLogisticsAtForcedStop(recordedVessel, LastStopUT, legEnds, "forced-stop");
             pendingJointChildPartOriginSeeds.Clear();
 
             double duration = Recording.Count > 0
@@ -2278,8 +2393,10 @@ namespace Parsek
             // The background recorder samples no held part: close an open hold here.
             CloseHeldPartAtStop("to-background");
             WritePendingModPoses();
+            FinishPartStateFlicker();
             FinishDeployLimits(double.NaN);
             FinishPaint(double.NaN);
+            FinishDrainValves(double.NaN);
 
             Vessel v = FindVesselByPid(RecordingVesselId);
             if (v == null)
@@ -2359,20 +2476,10 @@ namespace Parsek
                 recorderHarvestWindows.Count,
                 openHarvestWindow != null);
             pendingRouteRunManifest = null;
-            // Harvest windows die with the backgrounded leg: they only land on
-            // a recording through an active-stop capture, which a BG transit
-            // never produces (the flush runs with CaptureAtStop == null). The
-            // voided manifest already degrades this tree to legacy analysis.
-            if (recorderHarvestWindows.Count > 0 || openHarvestWindow != null)
-            {
-                ParsekLog.Warn("Recorder",
-                    $"Harvest windows discarded on background transition: " +
-                    $"recording={ActiveTree?.ActiveRecordingId ?? "(none)"} " +
-                    $"windows={recorderHarvestWindows.Count} " +
-                    $"open={(openHarvestWindow != null ? "1" : "0")}");
-                recorderHarvestWindows.Clear();
-                openHarvestWindow = null;
-            }
+            // What was mined up to the switch was measured and stays with the recording; what
+            // the ship mines in the background is not, and the voided manifest says so.
+            CaptureLogisticsAtForcedStop(v, Planetarium.GetUniversalTime(), legEnds: false,
+                trigger: "background-transition");
 
             // The backgrounded leg takes no snapshots (stock computes for the active vessel
             // only); a later switch back binds a new recorder, which records SwitchIn.

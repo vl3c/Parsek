@@ -173,6 +173,8 @@ namespace Parsek
         internal static System.Func<bool> HasActiveUncommittedTreeProviderForTesting;
         /// <summary>Test hook for <see cref="IsLiveFlightVessel"/>.</summary>
         internal static System.Func<uint, bool> LiveFlightVesselProviderForTesting;
+        /// <summary>Test hook for <see cref="ResolveWaitingFlownRecordingTag"/>.</summary>
+        internal static System.Func<string> WaitingFlownRecordingProviderForTesting;
 
         /// <summary>
         /// #431: central funnel for every <see cref="GameStateEvent"/> the recorder produces.
@@ -352,13 +354,39 @@ namespace Parsek
         /// belong to the outgoing recording. While a Re-Fly session's provisional has no recorder
         /// bound, an in-flight tag that is empty or names the superseded origin is replaced by the
         /// provisional (<see cref="ReFlyAwardTagging"/>), so the award belongs to the attempt.
+        /// With neither, the tag is the recording of the ship or kerbal the player flies while it
+        /// waits for its first change (<see cref="ResolveWaitingFlownRecordingTag"/>).
         /// </summary>
         internal static string ResolveCurrentRecordingTag()
         {
             if (TagResolverForTesting != null)
                 return TagResolverForTesting() ?? "";
 
-            return ReFlyAwardTagging.ApplyToLiveTag(ResolveLiveRecordingTag());
+            string tag = ReFlyAwardTagging.ApplyToLiveTag(ResolveLiveRecordingTag());
+            return string.IsNullOrEmpty(tag) ? ResolveWaitingFlownRecordingTag() : tag;
+        }
+
+        /// <summary>
+        /// The recording of the flown ship or kerbal while it waits for its first change, or
+        /// empty: the flight keeps recording it in the background, so what it earns is the
+        /// flight's (todo AWARD-RIGHT-AFTER-AN-EVA-FILED-UNDER-NO-FLIGHT).
+        /// </summary>
+        private static string ResolveWaitingFlownRecordingTag()
+        {
+            if (!ReFlyAwardTagging.IsInFlight())
+                return "";
+            var provider = WaitingFlownRecordingProviderForTesting;
+            return (provider != null ? provider() : ParsekFlight.GetWaitingFlownRecordingIdForTagging()) ?? "";
+        }
+
+        /// <summary>
+        /// True when an event no flight causes would be filed under the live flight unless a
+        /// clock-cause scope opens around it: a recorder runs, or the flown ship waits for its
+        /// first change and lends its recording's tag.
+        /// </summary>
+        internal static bool LiveFlightClaimsEvents()
+        {
+            return HasLiveRecorder() || ResolveWaitingFlownRecordingTag().Length > 0;
         }
 
         /// <summary>
@@ -438,15 +466,15 @@ namespace Parsek
         /// <summary>
         /// Pure (todo LEDGER-EVENTS-OF-MOD-BACKGROUND-SOURCES-TAGGED-TO-THE-FLIGHT): true when
         /// an event a known vessel causes belongs to no flight, so it is filed untagged. Only
-        /// while a live recorder would otherwise claim it, never inside a recovery (the
-        /// recovery scope names its own owner), and only for an UNLOADED vessel the live flight
-        /// does not record: a background vessel's transmission under a mod. A loaded vessel
+        /// while the live flight would otherwise claim it (<see cref="LiveFlightClaimsEvents"/>),
+        /// never inside a recovery (the recovery scope names its own owner), and only for an
+        /// UNLOADED vessel the live flight does not record: a background vessel's transmission under a mod. A loaded vessel
         /// outside the tree stays the flight's, since the flight's EVA kerbal can act on it.
         /// </summary>
         internal static bool IsVesselEventOutsideTheFlight(
-            bool hasLiveRecorder, bool recoveryScopeOpen, bool vesselLoaded, bool vesselInFlight)
+            bool flightClaimsEvents, bool recoveryScopeOpen, bool vesselLoaded, bool vesselInFlight)
         {
-            return hasLiveRecorder && !recoveryScopeOpen && !vesselLoaded && !vesselInFlight;
+            return flightClaimsEvents && !recoveryScopeOpen && !vesselLoaded && !vesselInFlight;
         }
 
         /// <summary>
@@ -596,6 +624,7 @@ namespace Parsek
             HasLiveRecorderProviderForTesting = null;
             HasActiveUncommittedTreeProviderForTesting = null;
             LiveFlightVesselProviderForTesting = null;
+            WaitingFlownRecordingProviderForTesting = null;
             ReFlyAwardTagging.ResetForTesting();
             ClearPendingMilestoneEvents("ResetForTesting");
             ClearContractCompletionDedup("ResetForTesting");

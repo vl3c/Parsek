@@ -1389,7 +1389,8 @@ in `PartParityStateRules.ExclusionReasons`, mirrored as `partparity.STATE_EXCLUS
 - `fairing-bay`: a `ModuleCargoBay` whose deploy module is a `ModuleProceduralFairing` (every
   fairing base); the fairing family owns it.
 - `bay-deploy-not-animated`: a `ModuleCargoBay` whose deploy module is not a `ModuleAnimateGeneric`
-  (the service modules' `ModuleServiceModule`): `PollCargoBays` skips it.
+  (the service modules' `ModuleServiceModule`): `PollCargoBays` skips it. A bay that names a module
+  stock does not take for a door takes the part's first animation (`FlightRecorder.BayDoorIndex`).
 - `cs-deploy-sign`: control-surface deploy (`moduleName == "ModuleControlSurface"`, 24 parts,
   blades included). Its deflection has no Animation: it moves by `Mathf.MoveTowards` at
   `actuatorSpeed`, and on a lone part its direction is `deflectionDirection`, the sign of the

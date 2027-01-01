@@ -662,6 +662,114 @@ namespace Parsek.Tests
                 && l.Contains("materializeOriginal=1") && l.Contains("materializeSpawnedHolder=1") && l.Contains("latchTotal=2"));
         }
 
+        // ---- The flags of a flight the save never knew and that the plan does not bring back ----
+
+        private static Recording Planter(string id, uint pid = 90u, string guid = null)
+        {
+            Recording rec = Ended(id, TerminalState.Landed, pid, guid);
+            rec.FlagEvents.Add(Flag("Flag " + id, 150.0));
+            return rec;
+        }
+
+        private static List<string> OwedFlags(RewindSpawnScope.RewindMaterializePlan plan)
+        {
+            var ids = new List<string>(plan.FlagsOwedIds);
+            ids.Sort(StringComparer.Ordinal);
+            return ids;
+        }
+
+        // catches: rewind to after a flag flight, then further back to a save older than that flight:
+        // the kerbal is held or stands there from elsewhere, and its flags were lost for good
+        // (SECOND-REWIND-LOSES-HELD-SHIPS).
+        [Fact]
+        public void FlagsOfAFlightTheSaveNeverKnew_AreOwed_WhenItsShipIsNotBroughtBack()
+        {
+            const string shipGuid = "dddddddd00000000dddddddd00000092";
+            var present = Planter("present", 92u, shipGuid);    // the save, or a hold, has the ship
+            var recovered = Planter("recovered", 93u);
+            var broughtBack = Planter("brought-back", 94u);
+            var noFlags = Ended("no-flags", TerminalState.Landed, 92u, shipGuid);
+            var all = new List<Recording> { present, recovered, broughtBack, noFlags };
+            var inv = Inventory(true, "known");
+            inv.Vessels.Add((92u, shipGuid));
+
+            var plan = RewindSpawnScope.ResolveRestoredWorldPlan(
+                all, 1000, inv, null, r => r == recovered, null, null, RewindSpawnScope.RestoredWorldContextDiscardReFly);
+
+            Assert.Equal(new[] { "present" }, OwedFlags(plan));
+            Assert.Contains("brought-back", plan.LatchRecordingIds);
+            Assert.DoesNotContain("present", plan.LatchRecordingIds);
+            Assert.Contains("recovered", plan.LatchRecordingIds);   // no end spawn to run, so its replay plants them
+            Assert.Contains(logLines, l => l.Contains("Rewind materialize: re-plant only the flags of 'Craft present' (id=present) flagEvents=1"));
+            Assert.Contains(logLines, l => l.Contains("Restored-world reconcile (discard-refly): landingUT=1000.0")
+                && l.Contains("flagsOwed=1"));
+        }
+
+        [Fact]
+        public void FlagsAreNotOwed_ByAKnown_Inactive_LaterOrExemptFlight()
+        {
+            var known = Planter("known");
+            var laterCut = Planter("later-cut", 95u);
+            laterCut.TreeId = "t-known";
+            laterCut.ChainId = "chain";
+            var inactive = Planter("inactive", 96u);
+            var exempt = Planter("exempt", 97u);
+            exempt.TreeId = "sessionTree";
+            var ahead = Planter("ahead", 98u);
+            ahead.ExplicitStartUT = 1100.0;
+            ahead.ExplicitEndUT = 1200.0;
+            var underWay = Planter("under-way", 99u);
+            underWay.ExplicitEndUT = 1200.0;
+            var inv = Inventory(true, "known");
+            inv.KnownChainKeys.Add(RewindSpawnScope.RewindSaveInventory.ChainKey("t-known", "chain", 95u));
+
+            var plan = RewindSpawnScope.ResolveRestoredWorldPlan(
+                new List<Recording> { known, laterCut, inactive, exempt, ahead, underWay }, 1000, inv,
+                new HashSet<string> { "inactive" }, null, null, "sessionTree",
+                RewindSpawnScope.RestoredWorldContextReFlyStart);
+
+            Assert.Empty(OwedFlags(plan));
+        }
+
+        [Fact]
+        public void PlainRewind_HandsTheOwedFlagsToTheCatchUp()
+        {
+            Shape s = BuildShape();
+            // The station's own flag flight: a later flight, so the save knows nothing of it but has the ship.
+            var later = Rec("old-station-later", "Probodobodyne Station", "treeLater", 27000000, 27100000, OldStationPid, OldStationGuid);
+            later.TerminalStateValue = TerminalState.Orbiting;
+            later.FlagEvents.Add(Flag("Station Flag", 27050000));
+            Commit(Tree("treeLater", later));
+
+            RewindLauncher.PreProcessRewindSave(
+                WriteRewindSave(true, "old-station"), new HashSet<string> { "Mun 5 - SPL" },
+                RewindSpawnScope.ResolveRewindStripSpawnedPids, RecordingStore.RewindToLaunchLeadTimeSeconds);
+
+            Assert.Equal(new[] { "old-station-later" }, RewindContext.RewindFlagsOwedRecordingIds);
+            Assert.DoesNotContain("old-station-later", RewindContext.RewindMaterializeRecordingIds);
+            Assert.Contains("kerbal", RewindContext.RewindMaterializeRecordingIds);
+            RewindContext.EndRewind();
+            Assert.Null(RewindContext.RewindFlagsOwedRecordingIds);
+        }
+
+        [Fact]
+        public void ReconcileRestoredWorld_OwesTheFlags_WithoutReplayingTheShip()
+        {
+            const string shipGuid = "dddddddd00000000dddddddd00000092";
+            var present = Planter("present", 92u, shipGuid);
+            var inv = RewindSpawnScope.RewindSaveInventory.FromScenarioNode(
+                ConfigNode.Parse("SCENARIO\n{\n  name = ParsekScenario\n}\n").GetNode("SCENARIO"), null);
+            var world = new List<(uint pid, string guid)> { (92u, shipGuid) };
+
+            ParsekScenario.ReconcileRestoredWorld(
+                new List<Recording> { present }, inv, world, world, 1000, null,
+                RewindSpawnScope.RestoredWorldContextDiscardReFly, null, null, null);
+
+            Assert.True(PlaybackScopeTracker.OwesFlags("present"));
+            Assert.False(PlaybackScopeTracker.IsInReplayScope("present"));
+            Assert.Contains(logLines, l => l.Contains("Restored-world reconcile (discard-refly): flags owed by 1 recording(s), new=1"));
+        }
+
         [Fact]
         public void ReconcileRestoredWorld_ResetsTheAbsentHolder_LatchesThePlan()
         {

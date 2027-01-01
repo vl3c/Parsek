@@ -1,0 +1,70 @@
+# RSC-22-alarm-during-a-docking
+#
+# Real Spawn Control's Warp stopped by an alarm at a moment the ship beside the player uses its RCS, as in a
+# docking (todo WARP-TO-REAL-LEFTOVERS, flight recorder design 14.6.1). No recorded coast covers that moment;
+# the two places recorded around it stand in, and the player is put where they stood beside the ship.
+#
+# Host and preset are H81's. Its replay only coasts, so the cell (category `JumpAlarmDocking`) gives it 8 s of
+# RCS flight along its own orbit, in memory, for the one press: the orbit is then the truth the player's place
+# is held to. Without the fix Warp is refused (`alarm-not-coasting`) and the clock stays.
+#
+# FAST LANE: no WarpToUT; the dwell is the second before the alarm; the cell fails at once when it starts too
+# late; exact count 1. Takes no mouse and no focus. Flown green, run `2027-01-01_0415`, 60 s.
+
+schema = 1
+id = "RSC-22-alarm-during-a-docking"
+tier = "operator"
+description = "Real Spawn Control Warp in orbit with a stock alarm at a moment the replay ship uses its RCS, on eva2-lko-crewed plus the spawn-room preset: the jump ends one second before the alarm with the player where they stood beside the ship, and stock rings the alarm."
+instanceProfile = "stock-minimal"
+tags = ["RSC-22", "ingame-batch", "time-jump", "real-spawn-control", "alarm-clock", "injected-recordings", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "spawn-room"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "JumpAlarmDocking" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# The injected recording only: nothing records.
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=JumpAlarmDocking scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[JumpAlarm\\] Jump end \\(WarpToRecordingEnd\\): now=[0-9.]+ requested=481\\.2 alarms=1 stop=alarm end=[0-9.]+ alarmUT=[0-9.]+ alarmId=[0-9]+ title='docking stop'",
+  "\\[TimeJump\\] Placement jump: ref=srm-target-rec kind=AlarmStop T0=4[0-9]{2}\\.[0-9] T1=4[0-9]{2}\\.[0-9] placeUT=4[0-9]{2}\\.[0-9]{2} group=2 moved=3620499050,2614652043 ",
+  "\\[JumpAlarmTest\\] cell=docking from=[0-9.]+ alarm=[0-9.]+ stoppedAt=[0-9.]+ coast=\\S+ distanceBefore=[0-9.]+m distanceAtAlarm=[0-9.]+m rang=True",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Placement jump refused",
+  "Placement jump dropped",
+  "Epoch-shifted vessel",
+]
+
+[runtime]
+# LoadGame 660, RunTests 300 + 60, the other four steps at 60.
+budgetSeconds = 1260
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

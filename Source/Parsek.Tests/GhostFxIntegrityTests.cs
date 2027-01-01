@@ -118,7 +118,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ExpectedPower_Destroyed_ZeroesOnlyThatPart_AndALaterIgnitionRelights()
+        public void ExpectedPower_Destroyed_ZeroesOnlyThatPart_AndALaterIgnitionDoesNotRelight()
         {
             var events = new List<PartEvent>
             {
@@ -129,8 +129,28 @@ namespace Parsek.Tests
             };
             Assert.Equal(0f, GhostFxIntegrity.ExpectedEnginePower(events, 3, Mainsail, 0, null));
             Assert.Equal(0.5f, GhostFxIntegrity.ExpectedEnginePower(events, 3, Poodle, 0, null));
-            // Mirrors the applier: events apply in order, whatever came before.
-            Assert.Equal(0.7f, GhostFxIntegrity.ExpectedEnginePower(events, 4, Mainsail, 0, null));
+            // Mirrors the applier: a part that left stays dark.
+            Assert.Equal(0f, GhostFxIntegrity.ExpectedEnginePower(events, 4, Mainsail, 0, null));
+        }
+
+        [Fact]
+        public void ExpectedPower_ADroppedStage_StaysDarkUntilItIsPutBack()
+        {
+            var tree = new Dictionary<uint, List<uint>> { [7u] = new List<uint> { Mainsail } };
+            var events = new List<PartEvent>
+            {
+                Ev(1, PartEventType.Decoupled, 7u),
+                Ev(1, PartEventType.EngineIgnited, Mainsail, 1f),
+                Ev(1, PartEventType.EngineIgnited, Poodle, 1f),
+                Ev(2, PartEventType.InventoryPartPlaced, Mainsail),
+                Ev(3, PartEventType.EngineIgnited, Mainsail, 0.6f),
+                Ev(4, PartEventType.InventoryPartRemoved, Mainsail),
+                Ev(5, PartEventType.EngineThrottle, Mainsail, 1f),
+            };
+            Assert.Equal(0f, GhostFxIntegrity.ExpectedEnginePower(events, 3, Mainsail, 0, tree));
+            Assert.Equal(1f, GhostFxIntegrity.ExpectedEnginePower(events, 3, Poodle, 0, tree));
+            Assert.Equal(0.6f, GhostFxIntegrity.ExpectedEnginePower(events, 5, Mainsail, 0, tree));
+            Assert.Equal(0.6f, GhostFxIntegrity.ExpectedEnginePower(events, 7, Mainsail, 0, tree));
         }
 
         [Fact]

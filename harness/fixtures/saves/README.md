@@ -995,6 +995,29 @@ trimmed to a mining start whose delivery is smaller than the flown one. Host of
 `MINE-17-launched-miner-mining-start-clamp`. Built and drift-gated by
 `harness/tools/build_miner_rover_pad.py` (`--check`) and `harness/lib/test_miner_rover_pad.py`.
 
+## miner-pad-neighbour (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from rover-crash-watched)
+
+`rover-crash-watched` for a miner that is LAUNCHED: no miner stands in the save, it comes from
+`Ships/VAB/Pad Miner.craft` (V's mining rover with every cargo tank empty and a Clamp-O-Tron Jr on
+its front). `Ore Depot` stands on the launch pad 1.5 m ahead of where that craft appears, ports
+facing, with `landedAt` empty (stock recovers what stands on a pad by that key when a craft is
+launched there). `Miner Watcher`, index 0 and active, stands on the start of the runway, 1.8 km off:
+loaded but packed as seen from the pad. The builder's header has the stock code behind each
+placement. Host of `MINE-20-launched-miner-looks-at-another-ship`. Built and drift-gated by
+`harness/tools/build_miner_pad_neighbour.py` (`--check`) and
+`harness/lib/test_miner_pad_neighbour.py`.
+
+## depot-route-two-missions (GAME Mode = SANDBOX, 3 VESSELS and asteroids, 22 recordings, derived from depot-route-recorded)
+
+`depot-route-recorded` as a build up to 1.0.6 saved a flight whose player looked at another ship and
+came back: the launch and its boosters are one mission, the rest of the flight, from 1734.52 on, is
+another (`2b7c1d5e90f34a6c8d1e4f7a0b3c6d92`), and nothing links them but the ship's launch id. The
+cut is made by the builder, at the place where the flight's two recordings meet; no trajectory
+changes. No stored route, and room in the orbiting `Depot`. Host of
+`MINE-21-route-of-a-flight-saved-as-two-missions` and of `JoinedFlightReplayTests`. Built and
+drift-gated by `harness/tools/build_depot_route_two_missions.py` (`--check`) and
+`harness/lib/test_build_depot_route_two_missions.py`.
+
 ## miner-rover-watched (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from miner-rover-landed)
 
 `miner-rover-landed` with its index-1 `Observer Probe` swapped for `Miner Watcher`, a crewless
@@ -1345,7 +1368,7 @@ orbit, which moves C up to about 3.3 km by the end of STY-1's three laps at Stat
 first two docks. The builder's module comment has the bounds. Never loaded in the game yet.
 Drift-gated by `--check` and `harness/lib/test_station_pair_lko.py`.
 
-## The dkn-* hosts: dkn-claw-lko, dkn-drift-dock-lko, dkn-drift-dock-descent, dkn-drift-dock-depot, dkn-dead-base-lko, dkn-drift-dock-tug-keeps (GAME Mode = SANDBOX, derived from lab-lko-sandbox)
+## The dkn-* hosts: dkn-claw-lko, dkn-drift-dock-lko, dkn-drift-dock-descent, dkn-drift-dock-depot, dkn-dead-base-lko, dkn-drift-dock-tug-keeps, dkn-magnets-blocked-lko (GAME Mode = SANDBOX, derived from lab-lko-sandbox)
 
 `harness/tools/build_dock_neighbours_fixtures.py`, over the Klaw hosts' writer (same base, same
 save edits, UT 355.83). Ships about to join, for three docking cases no recorded flight holds:
@@ -1368,6 +1391,10 @@ save edits, UT 355.83). Ships about to join, for three docking cases no recorded
 - `dkn-drift-dock-tug-keeps` (DKN-14): the depot of `dkn-drift-dock-depot` with type Probe, the tug (active)
   and the watcher of `dkn-drift-dock-lko`. Equal types go by mass in stock, so the tug absorbs the depot and
   an undock lets the DEPOT go as the new vessel. Never loaded in the game yet.
+- `dkn-magnets-blocked-lko` (DKN-17): the ships of `dkn-drift-dock-lko` with both ports sunk into their probe
+  cores. The cores touch with the ports 0.36 m apart: inside stock's 0.5 m pull, outside its 0.06 m
+  capture, so they pull and can never dock. The tug starts 60 m up at 1.2 m/s and arrives at about
+  UT 405. Flown green `2027-01-01_0618`.
 
 The tug's elements come from the station's state vector with the offset and the speed added
 along world up, so the approach is a straight line on the port axis. Part bodies are donor text
@@ -2201,6 +2228,14 @@ Recorded by lane `MINE-17-launched-miner-mining-start-clamp` on `miner-rover-pad
 as a launch with 40 Ore aboard, mines for half an hour, docks with the Ore depot, hands everything over and
 undocks. 4 recordings in one committed tree; the route the lane made is not in it. Harvested with
 `--keep-parsek`.
+
+### miner-launch-lost-record (GAME Mode = SANDBOX, derived from miner-launch-recorded)
+
+`miner-launch-recorded` as a build up to 1.0.6 could save it: without the `ROUTE_HARVEST_WINDOWS` node of its
+launch recording, so the 3.06 Ore it mined have no record but the drill's own events. Nothing else differs.
+Host of `MINE-23-mining-site-start-of-a-lost-mining-record` and of `LostMiningFixtureTests`. Built and
+drift-gated by `harness/tools/build_miner_launch_lost_record.py` (`--check`) and
+`harness/lib/test_build_miner_launch_lost_record.py`.
 
 ### rover-two-flights-unmarked (GAME Mode = SANDBOX, recorded, one line edited)
 

@@ -330,6 +330,16 @@ Looped missions:
 
 ### 5.4 Supply routes
 
+- 2027-01-01 17:07 his time, on a station that his docking had raised by 3 km: "make sure that in case that blocks the route, we have a clear message about
+  why and what the expected orbit parameters are for that route". 17:08: "should be visible as the pause reason but also give more details about
+  expected parameters when hovering / expanding the route info". Built: the reason in the Status cell, the expected orbit and the orbit now in its
+  hover and in the route's details, the expected orbit in the paused message (design 7.2).
+- 2027-01-01 15:37 his time, on a picture of the Create Route window of his Minmus harvester: "create route for the minmus harverster is not good -
+  i expected to have more sections so i can start the route from when it started mining landed on minmus and end when it delivered and undocked
+  from the station". Built: a flight whose mining record was lost, and a flight saved as several missions, have their mining section; the last line
+  reads "Docked at <station>, then undocked" (design 6.8). A run ended there already (12-27 below), and docked time is still not part of it.
+- 2027-01-01 01:10 his time, when told to fly the run again to get his route: ":))) no... fix the bug so i get the correct route candidate".
+  Built: a flight that was saved as several missions is offered as one candidate, and its recordings stay as they are (design 5.2.1).
 - 2026-12-30 18:22 his time, on a picture of the Create Route window: "we already enumerate what cargo we deliver in the list Cargo column entry -
   no need to repeat it at the bottom text". Built for the create and the trim form (design 6.8, "The UI").
 - 2026-12-30 18:25 his time, on a picture of a route's row without its buttons: "i want to be able to clock anywhere in this area (excluding buttons from
@@ -416,7 +426,7 @@ Loops, stations and layout (2026-12-10 to 12-12):
   2026-12-12 ran and its fixes are #3168 and #3172.
 - Send on a paused route restarts the run at the press; a phase-locked route waits for its window.
 - Route row: Go to | Watch; details: Rename | Delete, Log, Add docked modules (confirm window listing
-  the changes), Link round-trip.
+  the changes). (Link round-trip stood last until 2027-01-01, see below.)
 - Missions window: a mission a route repeats shows a Route button that opens Logistics.
 - 2026-12-12 19:24Z (PR #3186): a route's interval in the Logistics window uses the game time
   format y d h m s with zero parts hidden, and the cell drops "every" (the header says it). The
@@ -489,6 +499,21 @@ Owner cards of 2026-12-19 (route plans audit, PR #3313 and its follow-up):
 - Depot routes with several stops created before the depot charge fix (#3296) keep their old
   charge; the 1.0.6 changelog tells players to create such a route again.
 - Route PR descriptions keep the "Requested by" line.
+
+Owner request of 2027-01-01 (17:51 UTC), to check routes by watching them from start to end:
+
+- A route's details have a button `Warp to next...`: "it needs to be a soft time warp like we use for Rewatch,
+  stopping at 1x right before the route run starts". Then `Watch` in flight follows the whole run
+  (logistics design section 8, "Warp to next..."; todo ROUTE-WARP-TO-NEXT-RUN). Its place (18:30 UTC):
+  "put it under Rename / Delete"; `Log`, `Trim...` and `Add docked modules` follow it.
+
+Owner ruling of 2027-01-01 (18:36 and 18:37 UTC), on linking two routes into a round trip:
+
+- "'Link round-trip...' ..do we really need it? usually supply runs are limited by available resources and trip
+  cadence; does it have any actually useful functionality except for 'syncing' ghost animations?" It had none
+  beyond making one route wait for the other. "ok, remove it": the button and its partner window are gone in
+  1.0.7. Pairs in older saves keep taking turns and keep `Unlink`, so nobody's deliveries change with the update
+  (logistics design section 9; todo ROUTE-LINK-REMOVED).
 
 ## 6. Build order
 

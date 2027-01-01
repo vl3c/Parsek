@@ -1459,7 +1459,8 @@ namespace Parsek
                         + "copy (PlaybackScopeTracker.UnionFromScenarios over the parsed save; the OnLoad node is "
                         + "persistent.sfs carrying the session's node), and ParsekScenario.LatchRewindMaterializedHistory "
                         + "latches the committed history that save does not hold (the restored-world reconcile, "
-                        + "PlaybackScopeTracker.LatchForRewindMaterialize)");
+                        + "PlaybackScopeTracker.LatchForRewindMaterialize) and notes those "
+                        + "of which only the flags are missing (PlaybackScopeTracker.OweFlags)");
                 case LoadKind.ReFlyStart:
                     return Today(LoadReconcileAction.Memory,
                         "PlaybackScopeTracker is static memory, kept across the load; "

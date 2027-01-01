@@ -1639,7 +1639,7 @@ namespace Parsek
         /// #445: Searches the ledger for an unclaimed rollout-tagged
         /// <see cref="FundsSpendingSource.VesselBuild"/> action within
         /// <see cref="RolloutAdoptionWindowSeconds"/> game seconds before
-        /// <paramref name="startUT"/>. If found, transfers ownership to
+        /// <paramref name="startUT"/>, or of the same launch guid at any gap. If found, transfers ownership to
         /// <paramref name="recordingId"/> by setting
         /// <see cref="GameAction.RecordingId"/> and clearing
         /// <see cref="GameAction.DedupKey"/>. Returns the adopted action or <c>null</c>.

@@ -1363,7 +1363,7 @@ namespace Parsek.Patches
             __instance.drawIcons = icons;
             LogOrbitLineDecision(
                 pid,
-                held ? MapPictureHold.Reason : filtered ? "map-filter" : d.Reason,
+                held ? MapPictureHold.Reason : filtered ? GhostMapFilter.Reason : d.Reason,
                 line.active,
                 __instance.drawIcons,
                 GhostMapPresence.IsIconSuppressed(pid),

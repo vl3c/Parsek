@@ -1276,6 +1276,43 @@ namespace Parsek.Tests
             Assert.Equal(callsAtGiveUp, spawnCalls);
         }
 
+        // catches: the ship at the end of a chain given up after 5 s because something stood in its place and no
+        // ghost of it was drawn: it then stayed away until the next scene load (design 13.5, ruling 2026-10-01).
+        [Fact]
+        public void NoGhostRetry_OfABlockedChainTip_NeverGivesUp_AndSpawnsWhenThePlaceIsFree()
+        {
+            var rec = LandedEndRecording("rec-noghost-blocked");
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            int index = CommittedIndexOf(rec);
+            bool placeTaken = true;
+            int spawnCalls = 0;
+            float now = 10f;
+            var engine = new GhostPlaybackEngine(null) { DestroyGhostResourcesOverrideForTesting = st => { } };
+            var policy = NoGhostPolicy(engine, rec, () => now, r => { spawnCalls++; r.VesselSpawned = !placeTaken; });
+            policy.IsSpawnBlockedChainTipOverrideForTesting = r => placeTaken && ReferenceEquals(r, rec);
+            var flags = new TrajectoryPlaybackFlags
+            {
+                recordingId = rec.RecordingId, needsSpawn = true, chainEndUT = rec.EndUT,
+            };
+
+            engine.RunPastEndFrameTailForTesting(index, rec, flags, rec.EndUT + 1.0, queueCompletion: true);
+            for (int k = 0; k < 60; k++)
+            {
+                now += 1.1f;
+                policy.RetryHeldGhostSpawns();
+            }
+            Assert.Equal(61, spawnCalls);
+            Assert.True(policy.ghostlessSpawnRetries.ContainsKey(rec.RecordingId));
+            Assert.DoesNotContain(logLines, l => l.Contains("Spawn retry with no ghost gave up"));
+
+            placeTaken = false;
+            policy.IsSpawnBlockedChainTipOverrideForTesting = r => true;
+            now += 1.1f;
+            policy.RetryHeldGhostSpawns();
+            Assert.True(rec.VesselSpawned);
+            Assert.Empty(policy.ghostlessSpawnRetries);
+        }
+
         // catches: the ship a rewatch's camera is leaving given up after the timeout, so its real
         // vessel never comes (design-mission-rewatch.md 14.1 rule 3).
         [Fact]

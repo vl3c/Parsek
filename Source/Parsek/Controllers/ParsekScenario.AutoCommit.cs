@@ -349,9 +349,23 @@ namespace Parsek
         /// pending-outside-flight paths. <paramref name="cutShortSaveUT"/> is the loaded save's time
         /// on a cold load: a flight it holds in progress takes its missing endings from the save's
         /// ships before the commit (<see cref="TakeEndingsFromLoadedSave"/>).
+        /// <para>A finished flight parked beside the one the save was flying
+        /// (<see cref="PendingTreeSlot.SavedPendingTreeDuringActiveRestore"/>) is committed in the
+        /// same pass: outside flight no restore will come back for it, and left parked it was
+        /// written into every save as a flight still to decide.</para>
         /// </summary>
-        private static void AutoCommitPendingTreeOutsideFlight(
+        internal static void AutoCommitPendingTreeOutsideFlight(
             string context, bool uninstallGap = false, double cutShortSaveUT = double.NaN)
+        {
+            AutoCommitPendingSlotOutsideFlight(context, uninstallGap, cutShortSaveUT);
+            // A commit that threw keeps its tree in the slot; the parked one then waits with it.
+            if (!PendingTreeSlot.HasPendingTree
+                && PendingTreeSlot.PromoteSavedPendingTreeAfterActiveRestore("outside-flight commit"))
+                AutoCommitPendingSlotOutsideFlight(context + " parked", uninstallGap, cutShortSaveUT);
+        }
+
+        private static void AutoCommitPendingSlotOutsideFlight(
+            string context, bool uninstallGap, double cutShortSaveUT)
         {
             if (!PendingTreeSlot.HasPendingTree)
             {

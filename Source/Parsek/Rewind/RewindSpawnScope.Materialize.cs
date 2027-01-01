@@ -368,7 +368,7 @@ namespace Parsek
                 return KeptHolderVerdict.Present;
             if (!inventory.HasParsekScenario || inventory.KnowsRecording(holder.RecordingId))
                 return KeptHolderVerdict.KnownToSave;
-            if (!string.IsNullOrEmpty(holder.TerminalSpawnSupersededByRecordingId))
+            if (JoinedFlight.TakenOverBy(holder) != null)
                 return KeptHolderVerdict.SupersededSpawn;
             if (IsInSet(timelineInactiveIds, holder.RecordingId))
                 return KeptHolderVerdict.TimelineInactive;
@@ -560,7 +560,7 @@ namespace Parsek
                 reason = "no recording";
                 return true;
             }
-            if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId))
+            if (JoinedFlight.TakenOverBy(rec) != null)
                 reason = "terminal spawn superseded";
             else if (rec.ChainBranch > 0)
                 reason = "chain branch";
@@ -641,6 +641,13 @@ namespace Parsek
             /// <summary>Recordings still under way at the landing UT, latched to replay from there.</summary>
             internal readonly HashSet<string> SpanningIds = new HashSet<string>(StringComparer.Ordinal);
 
+            /// <summary>
+            /// Recordings whose flags alone are planted again: the restored save lacks them, but the
+            /// ship stands there already, a hold brings it over, or it left the world since. Never
+            /// latched into replay scope, which would also run their end spawn.
+            /// </summary>
+            internal readonly HashSet<string> FlagsOwedIds = new HashSet<string>(StringComparer.Ordinal);
+
             internal int LatchFlags;
             internal int WithFlags;
             internal int SkippedPresent;
@@ -715,6 +722,7 @@ namespace Parsek
                 DecideUnknownHistory(rec, recordings, adjustedUT, inventory, timelineInactiveIds,
                     isRecoveredByLedger, isTerminatedByLedger, plan);
             }
+            OweFlagsOfUnseenFlights(recordings, adjustedUT, inventory, timelineInactiveIds, plan);
 
             LogRestoredWorldSummary(context, adjustedUT, inventory, plan);
             return plan;
@@ -777,6 +785,7 @@ namespace Parsek
                     string.Format(CultureInfo.InvariantCulture,
                         "Restored-world reconcile ({0}): {1} recording(s) of the Re-Fly session's tree {2} left to the session",
                         context, exempt, exemptTreeId));
+            OweFlagsOfUnseenFlights(recordings, landingUT, inventory, timelineInactiveIds, plan);
             LogRestoredWorldSummary(context, landingUT, inventory, plan);
             return plan;
         }
@@ -810,13 +819,13 @@ namespace Parsek
                     "materializeSpawnedHolder={3} latchSpanning={4} latchFlags={5} withFlags={6} " +
                     "chainMembersLatched={7} skippedPresent={8} skippedKnownChain={9} " +
                     "skippedRecoveredOrTerminated={10} keptPresent={11} keptAbsentKnownToSave={12} " +
-                    "keptAbsentExcluded={13} nothingToRestore={14} latchTotal={15} save=[{16}]",
+                    "keptAbsentExcluded={13} nothingToRestore={14} latchTotal={15} flagsOwed={16} save=[{17}]",
                     context, landingUT.ToString("F1", CultureInfo.InvariantCulture),
                     plan.MaterializedOriginalIds.Count, plan.MaterializedHolderIds.Count,
                     plan.SpanningIds.Count, plan.LatchFlags, plan.WithFlags, plan.ChainMembersLatched,
                     plan.SkippedPresent, plan.SkippedKnownChain, plan.SkippedRecoveredOrTerminated,
                     plan.KeptPresent, plan.KeptAbsentKnownToSave, plan.KeptAbsentExcluded,
-                    plan.NothingToRestore, plan.LatchRecordingIds.Count,
+                    plan.NothingToRestore, plan.LatchRecordingIds.Count, plan.FlagsOwedIds.Count,
                     inventory.Describe()));
         }
 
@@ -917,6 +926,36 @@ namespace Parsek
                     string.Format(ic,
                         "Rewind materialize: leave '{0}' (id={1}) {2}: {3}",
                         name, rec.RecordingId, verdict, reason ?? "?"));
+        }
+
+        /// <summary>
+        /// The flags of every recording the restored save was written before, that is over at the
+        /// landing and that the plan does not bring back itself: a hold brings its ship over, the save
+        /// has the ship as it was before that flight, or the ship left the world since. Planting is left
+        /// to the flag catch-up, which leaves a standing flag and one the player removed alone. A later
+        /// cut of a flight the save knew has its flags there already.
+        /// </summary>
+        private static void OweFlagsOfUnseenFlights(
+            IReadOnlyList<Recording> recordings, double landingUT, RewindSaveInventory inventory,
+            ICollection<string> timelineInactiveIds, RewindMaterializePlan plan)
+        {
+            for (int i = 0; i < recordings.Count; i++)
+            {
+                Recording rec = recordings[i];
+                if (!ReplayedFlagCatchUp.HasFlagHistory(rec) || string.IsNullOrEmpty(rec.RecordingId)
+                    || plan.LatchRecordingIds.Contains(rec.RecordingId)
+                    || (!string.IsNullOrEmpty(plan.ExemptTreeId)
+                        && string.Equals(rec.TreeId, plan.ExemptTreeId, StringComparison.Ordinal))
+                    || inventory.KnowsRecording(rec.RecordingId) || inventory.KnowsChainOf(rec)
+                    || IsInSet(timelineInactiveIds, rec.RecordingId)
+                    || !IsHistoricalAtLanding(rec, landingUT) || rec.EndUT > landingUT
+                    || !plan.FlagsOwedIds.Add(rec.RecordingId) || RecordingStore.SuppressLogging)
+                    continue;
+                ParsekLog.Info("Rewind", string.Format(CultureInfo.InvariantCulture,
+                    "Rewind materialize: re-plant only the flags of '{0}' (id={1}) flagEvents={2} landingUT={3:F1}: " +
+                    "flown after the restored save was written, and its own replay does not bring its ship back",
+                    rec.VesselName ?? "<unnamed>", rec.RecordingId, rec.FlagEvents?.Count ?? 0, landingUT));
+            }
         }
 
         private static void DecideKeptHolder(

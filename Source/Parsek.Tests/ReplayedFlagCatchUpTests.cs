@@ -246,6 +246,12 @@ namespace Parsek.Tests
             Assert.False(ParsekFlightPlaybackHost.ReplaysItsFlags(new GhostCommNetEligibilityInput(), true));
             Assert.False(ParsekFlightPlaybackHost.ReplaysItsFlags(
                 new GhostCommNetEligibilityInput { HistoricalNeverReplayed = true }, false));
+            Assert.True(ParsekFlightPlaybackHost.ReplaysItsFlags(
+                new GhostCommNetEligibilityInput { HistoricalNeverReplayed = true }, false, owesFlags: true));
+            Assert.False(ParsekFlightPlaybackHost.ReplaysItsFlags(
+                new GhostCommNetEligibilityInput { HistoricalNeverReplayed = true }, true, owesFlags: true));
+            Assert.False(ParsekFlightPlaybackHost.ReplaysItsFlags(
+                new GhostCommNetEligibilityInput { HistoricalNeverReplayed = true, RewindRetired = true }, false, owesFlags: true));
             Assert.False(ParsekFlightPlaybackHost.ReplaysItsFlags(
                 new GhostCommNetEligibilityInput { SupersededByRelation = true }, false));
             Assert.False(ParsekFlightPlaybackHost.ReplaysItsFlags(
@@ -265,7 +271,7 @@ namespace Parsek.Tests
             int dispatch = ksc.IndexOf("KscStructuralDispatch structuralDispatch = DecideKscStructuralDispatch(", StringComparison.Ordinal);
             Assert.True(inactive > 0 && call > inactive && dispatch > call,
                 "the Space Center must ask after the timeline-inactive exit and before any draw decision");
-            Assert.Contains("replays: !replayScope.HoldsSpawn", ksc.Substring(call, dispatch - call));
+            Assert.Contains("replays: (!replayScope.HoldsSpawn || PlaybackScopeTracker.OwesFlags(rec.RecordingId))", ksc.Substring(call, dispatch - call));
 
             string flight = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers", "ParsekFlightPlaybackHost.cs")));
             int engine = flight.IndexOf("host.engine.UpdatePlayback(cachedTrajectories, rowFlags, ctx);", StringComparison.Ordinal);

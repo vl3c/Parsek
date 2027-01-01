@@ -147,7 +147,7 @@ namespace Parsek.Logistics
         /// </summary>
         internal static RouteTrimSectionSet BuildSections(Route route)
         {
-            RecordingTree tree = route != null ? RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId) : null;
+            RecordingTree tree = SourceTreeOf(route);
             if (tree == null)
             {
                 ParsekLog.Info(Tag, $"Trim sections: route={RouteIds.Short(route?.Id)} refused reason={RouteTrimRefusals.SourceMissing}");
@@ -156,6 +156,17 @@ namespace Parsek.Logistics
             RouteTrimChoice current = CurrentChoice(route);
             return BuildSections(tree, RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
                 storedWhole: current == null), current);
+        }
+
+        /// <summary>
+        /// The committed flight <paramref name="route"/> was made from, read along the line its stops
+        /// are on (<see cref="RouteAnalysisEngine.AlongLineOf"/>); null when it is gone. Everything that
+        /// trims a stored route reads the flight from here.
+        /// </summary>
+        internal static RecordingTree SourceTreeOf(Route route)
+        {
+            RecordingTree tree = route != null ? RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId) : null;
+            return tree != null ? RouteAnalysisEngine.AlongLineOf(tree, route.RecordedDockUT) : null;
         }
 
         /// <summary>The trim <paramref name="route"/> carries now; null when untrimmed.</summary>
@@ -596,7 +607,8 @@ namespace Parsek.Logistics
                 if (!(t >= row.StartUT && t < arrivalUT))
                     continue;
 
-                double departureUT = MiningDepartureUT(tree, t, arrivalUT);
+                double departureUT = Math.Max(MiningDepartureUT(tree, t, arrivalUT),
+                    Math.Min(probe.FirstHarvestWindow?.EndUT ?? t, arrivalUT));
                 RouteTrimSection mining = new RouteTrimSection
                 {
                     Kind = RouteTrimSectionKind.Mining,

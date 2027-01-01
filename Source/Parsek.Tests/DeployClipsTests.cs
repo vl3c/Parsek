@@ -568,6 +568,99 @@ namespace Parsek.Tests
             Assert.Equal(0, GhostPlaybackLogic.PickSharedChannelClip(turns.clips, clips, Scale));
         }
 
+        // ------------------------------------------------------------- a surface beside a clip
+
+        // Stock writes a surface's transform every physics step and an enabled clip writes over it: as
+        // loaded the fold poses the elevon, and once the fold has moved and released, the elevon turns.
+        [Theory]
+        [InlineData(1, 2)]
+        [InlineData(2, 1)]
+        public void ASurface_PosesASharedTransform_OnlyWhileNoClipHoldsIt(int foldIndex, int surfaceIndex)
+        {
+            Transform t = FakeTransform();
+            DeployableGhostInfo fold = Clip(foldIndex, 1f, 0), surface = Clip(surfaceIndex, 1f, 0);
+            surface.surfaceComposition = SurfaceDeflectionComposition.Fixed;
+            fold.transforms.Add(Ts(t, 1f, 2f));
+            surface.transforms.Add(Ts(t, 1f, 3f));
+            GhostPlaybackState state = foldIndex < surfaceIndex ? Group(fold, surface) : Group(surface, fold);
+            GhostPlaybackLogic.BindSharedDeployTransforms(fold.clips);
+
+            Move(state, surface, 100.0, true);
+            Assert.True(double.IsNaN(fold.poseReleasedUT));
+            Assert.True(double.IsNaN(surface.poseReleasedUT));
+            Assert.Equal(1f, BoxScale(fold));
+
+            Move(state, fold, 200.0, true);
+            Assert.Equal(200.0, fold.poseReleasedUT);
+            Assert.True(double.IsNaN(surface.poseReleasedUT));
+            Assert.Equal(3f, BoxScale(fold));
+
+            GhostPlaybackLogic.RestoreDeployClipHolds(state);
+            GhostPlaybackLogic.ReplayEndedDeployClipMotion(state, surface, 100.0);
+            Assert.True(double.IsNaN(surface.poseReleasedUT));
+            Assert.Equal(2f, BoxScale(fold));
+        }
+
+        // ------------------------------------------------------------- an engine clip beside a deploy clip
+
+        /// <summary>Critter Crawler: the walker's fold (module 4) and the hatch over its engines (module 9).</summary>
+        private static GhostPlaybackState Crawler(out DeployableGhostInfo fold, out DeployableGhostInfo hatch)
+        {
+            fold = new DeployableGhostInfo
+            {
+                partPersistentId = Pid, transforms = new List<DeployableTransformState>(), clipLengthSeconds = 3f,
+            };
+            hatch = new DeployableGhostInfo
+            {
+                partPersistentId = Pid, transforms = new List<DeployableTransformState>(), clipLengthSeconds = 2f,
+                engineClip = EngineClipLink.AnyEngine,
+            };
+            GhostPlaybackLogic.JoinClips(fold, 4, hatch, 9);
+            return new GhostPlaybackState { deployableInfos = new Dictionary<uint, DeployableGhostInfo> { [Pid] = fold } };
+        }
+
+        [Fact]
+        public void TheEngineEvents_MoveTheHatch_AndTheDeployEventsTheFold()
+        {
+            GhostPlaybackState state = Crawler(out DeployableGhostInfo fold, out DeployableGhostInfo hatch);
+            PartEvent Engine(double ut, PartEventType type) => new PartEvent
+            {
+                ut = ut, partPersistentId = Pid, moduleIndex = 0, eventType = type, value = 1f,
+            };
+
+            GhostPlaybackLogic.ApplyEngineLinkedMods(state, Engine(100.0, PartEventType.EngineIgnited), 0.0);
+            Assert.True(hatch.currentDeployed && hatch.transitionActive);
+            Assert.False(fold.currentDeployed || fold.transitionActive);
+            GhostPlaybackLogic.ApplyDeployableStateWithOutcome(state, Evt(110.0, true, 4), true, immediate: false);
+            Assert.True(fold.currentDeployed);
+            GhostPlaybackLogic.ApplyEngineLinkedMods(state, Engine(120.0, PartEventType.EngineShutdown), 0.0);
+            Assert.False(hatch.currentDeployed);
+            Assert.True(fold.currentDeployed);
+
+            GhostPlaybackLogic.ApplyEngineLinkedMods(state, Engine(130.0, PartEventType.EngineIgnited), 0.0);
+            Assert.NotEqual(0, hatch.engineRunMask);
+            GhostPlaybackLogic.ResetModPartMotion(state);
+            Assert.Equal(0, hatch.engineRunMask);
+        }
+
+        [Fact]
+        public void TheSavedFold_StartsTheFoldNotTheHatch()
+        {
+            GhostPlaybackState state = Crawler(out DeployableGhostInfo fold, out DeployableGhostInfo hatch);
+            state.snapshotBaselines = new Dictionary<uint, SnapshotPartBaseline>
+            {
+                [Pid] = new SnapshotPartBaseline { animateGenericDeployed = true },
+            };
+            GhostPlaybackLogic.ApplySnapshotBaselines(state);
+            Assert.True(fold.currentDeployed);
+            Assert.False(hatch.currentDeployed);
+            Assert.Same(hatch, GhostPlaybackLogic.EngineClipOf(fold));
+            // One clip answers to any index; a part whose clips follow no engine keeps index 0.
+            Assert.Equal(0, GhostPlaybackLogic.SavedDeployClipIndex(Group(Clip(3, 1f), Clip(5, 1f)), Pid));
+            Assert.Null(GhostPlaybackLogic.EngineClipOf(Clip(3, 1f)));
+            Assert.Null(GhostPlaybackLogic.EngineClipOf(null));
+        }
+
         // ------------------------------------------------------------- a clip stock stops at start
 
         private static GhostVisualBuilder.ClipStart Sets(int animation, string clip)

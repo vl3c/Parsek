@@ -33,6 +33,12 @@ id = "FW-25-far-watch-snap-back-unsafe-ship"
 #      far watch's one screen message names the refusal
 #      (`snap-back screen message: Watch ended at 200 km: <reason>`).
 #
+#   3. (2027-01-01, todo WATCH-LANDED-GHOST-FAR-FROM-SHIP) Before that the ghost is under 10 km
+#      over the ground and over 40 km away, so the near watch asks for the far watch for the
+#      ground's sake (`for=ground`). The same unsafe ship refuses it, and it is not asked again
+#      (`near watch goes on over a low ghost`): asked each second, the view would jump by
+#      itself the moment the ship became safe to leave.
+#
 # NOT COVERED: a NOT_IN_ATMOSPHERE snap-back (a ship flying inside the air lives too short
 # on this host for the ghost to reach 200 km; FW-3 proves that refusal on a direct start).
 #
@@ -96,6 +102,9 @@ required = [
   "missionconfig applied:",
   "MissionLoopUnit: mission='Kerbal X' tree=c05c834cd2754892b4588e7ce9220c3f members=3 .*phaseAnchor=21583\\.96518",
   "enterwatchmode initiated:",
+  # The ghost is low over the ground 114 km away: that takeover is refused once and not asked again.
+  "\\[FarWatch\\] takeover requested rec=#[0-9]+ id=\\S+ distToShipKm=1[0-8][0-9]\\.[0-9] for=ground",
+  "\\[FarWatch\\] near watch goes on over a low ghost: its takeover was refused rec=#[0-9]+",
   "\\[FarWatch\\] takeover requested rec=#[0-9]+ id=\\S+ distToShipKm=19[0-9]\\.[0-9]",
   "\\[FarWatchSafety\\] verdict=Refused reason=ReturnTooClose ",
   "\\[FarWatch\\] takeover refused reason=unsafe:ReturnTooClose rec=#[0-9]+",

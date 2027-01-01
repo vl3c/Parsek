@@ -7,6 +7,7 @@ namespace Parsek
     // in flight keeps one ship per number (VesselGhoster, the ghost chains, reFlyInvokeHolds). A ship that waits while
     // another launch has its number in this scene, as a waiting ship or as the real one the player launched again, is
     // drawn here from its rewind hold (flight recorder design 14.1): model, map vessel and relay, until its first use.
+    // So is a ship whose first use is over and was a hidden flight, when this scene began after it: nothing else holds it.
     internal sealed partial class ParsekFlightPlaybackHost
     {
         /// <summary>The stand-in ghosts of those ships, by number and launch (<see cref="SiblingKey"/>).</summary>
@@ -55,7 +56,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The rewind holds this scene draws beside another launch of the same craft now, into
+        /// The rewind holds this scene draws beside another launch of the same craft now, or past a hidden flight, into
         /// <paramref name="wanted"/>. The Tracking Station's rule (<see cref="GhostMapPresence.DecideHeldShipHideReason"/>)
         /// ends them. One that is drawn stays when the other launch goes: nothing else takes it up in this scene.
         /// </summary>
@@ -75,11 +76,22 @@ namespace Parsek
                 if (entry == null || entry.Pid == 0u || holds[i].Snapshot == null)
                     continue;
                 string key = SiblingKey(entry);
-                if ((siblingHoldGhosts.ContainsKey(key) || AnotherLaunchHasTheNumber(entry))
+                if ((siblingHoldGhosts.ContainsKey(key) || AnotherLaunchHasTheNumber(entry)
+                        || WaitsPastItsFirstUseUnheld(entry, currentUT))
                     && GhostMapPresence.DecideHeldShipHideReason(
                         holds[i], currentUT, GhostPlaybackLogic.RealVesselOfLaunchExists, Drawn) == null)
                     wanted[key] = holds[i];
             }
+        }
+
+        /// <summary>
+        /// Is the first use of this ship over and does the scene keep no copy of it, as in one that began after it
+        /// (<see cref="ReFlyInvokeHold.DecideReloadAction"/>, claim-passed)? Whether it still waits is the caller's question.
+        /// </summary>
+        private bool WaitsPastItsFirstUseUnheld(ReFlyHoldEntry entry, double currentUT)
+        {
+            return currentUT >= entry.FirstClaimUT
+                && (host.vesselGhoster == null || !host.vesselGhoster.IsGhosted(entry.Pid));
         }
 
         private void UpdateSiblingHoldGhosts(double currentUT)
@@ -103,12 +115,15 @@ namespace Parsek
                     RewindVesselHold.Hold hold = kv.Value;
                     ParsekLog.Info(ClaimedVesselHoldGhost.Tag, string.Format(
                         System.Globalization.CultureInfo.InvariantCulture,
-                        "Waiting ship drawn beside another launch of its craft: pid={0} launch={1} name='{2}' firstClaimUT={3:F1}",
+                        currentUT >= hold.Entry.FirstClaimUT
+                            ? "Waiting ship drawn past its hidden flight: pid={0} launch={1} name='{2}' firstClaimUT={3:F1}"
+                            : "Waiting ship drawn beside another launch of its craft: pid={0} launch={1} name='{2}' firstClaimUT={3:F1}",
                         hold.Entry.Pid, hold.Entry.LaunchGuid ?? "(none)", hold.VesselName ?? "(unnamed)", hold.Entry.FirstClaimUT));
                     s = CaptureClaimedVesselHoldGhost(null, hold.Entry.ToClaim(),
                         hold.VesselName ?? hold.Snapshot.GetValue("name"), hold.Snapshot, currentUT);
                     siblingHoldGhosts[kv.Key] = s;
                 }
+                s.mapHold.Entry.FirstClaimUT = HiddenFlightLookPast.HeldShipStandsUntil(kv.Value.Entry, currentUT);
                 PositionClaimedVesselHoldGhost(s, currentUT);
             }
             siblingHoldWanted.Clear();
@@ -137,9 +152,13 @@ namespace Parsek
         private void OfferSiblingHoldsToCommNet(List<GhostCommNetCandidate> candidates, double currentUT)
         {
             foreach (var kv in siblingHoldGhosts)
-                if (kv.Value.mapHold?.Entry != null)
-                    GhostCommNetDerivation.AddHeldShip(candidates, kv.Value.mapHold.Entry.ToClaim(), kv.Value.visual,
-                        kv.Value.vesselName, currentUT);
+            {
+                if (kv.Value.mapHold?.Entry == null || currentUT >= kv.Value.relaysUntilUT)
+                    continue;
+                ChainClaimedVessel claim = kv.Value.mapHold.Entry.ToClaim();
+                claim.FirstClaimUT = kv.Value.relaysUntilUT;
+                GhostCommNetDerivation.AddHeldShip(candidates, claim, kv.Value.visual, kv.Value.vesselName, currentUT);
+            }
         }
 
         private void ClearSiblingHoldGhosts(string reason, double currentUT)

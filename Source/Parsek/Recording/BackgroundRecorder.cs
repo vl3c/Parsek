@@ -186,6 +186,9 @@ namespace Parsek
         // split check that follows in the same frame: only these prove a rock was let go and not
         // spawned by stock in that instant.
         private readonly Dictionary<uint, uint> undockOriginByNewPid = new Dictionary<uint, uint>();
+        // Kerbals who came off a background vessel's seat or claw in this frame, by the kerbal's pid.
+        // Each is an EVA of his own, apart from whatever else leaves that ship in the same frame.
+        private readonly Dictionary<uint, KerbalWhoLeft> kerbalsWhoLeft = new Dictionary<uint, KerbalWhoLeft>();
         // The vessels a part of which is dying in the physics frame at dyingPartVesselsUT.
         private readonly HashSet<uint> dyingPartVessels = new HashSet<uint>();
         private double dyingPartVesselsUT = double.NaN;
@@ -873,6 +876,8 @@ namespace Parsek
 
                 if (hasFlushRec)
                 {
+                    FinishPartStateFlicker(loadedState, flushRec);
+                    FinishDrainValves(loadedState, flushRec, ut.Value);
                     FlushTrackSectionsToRecording(loadedState, flushRec);
 
                     // Sample a final boundary point
@@ -1071,6 +1076,8 @@ namespace Parsek
                 || rec == null)
                 return;
 
+            FinishPartStateFlicker(loadedState, rec);
+            FinishDrainValves(loadedState, rec, ut);
             var terminalEvents = FlightRecorder.EmitTerminalEngineAndRcsEvents(
                 loadedState.activeEngineKeys, loadedState.activeRcsKeys, loadedState.activeRoboticKeys,
                 loadedState.lastRoboticPosition, ut, "BgRecorder");
@@ -1514,6 +1521,8 @@ namespace Parsek
 
                 if (hasFlushRec)
                 {
+                    FinishPartStateFlicker(loadedState, flushRec);
+                    FinishDrainValves(loadedState, flushRec, ut);
                     FlushTrackSectionsToRecording(loadedState, flushRec);
                     // Final sample at the destroy UT, as the active recorder's destroy handler
                     // takes one: the last adaptive sample can be metres above the impact point.
@@ -1661,6 +1670,8 @@ namespace Parsek
                 Recording flushRec;
                 if (tree.Recordings.TryGetValue(state.recordingId, out flushRec))
                 {
+                    FinishPartStateFlicker(state, flushRec);
+                    FinishDrainValves(state, flushRec, ut);
                     FlushTrackSectionsToRecording(state, flushRec);
                     // Bug #280: persist flushed data immediately (see PersistFinalizedRecording docs).
                     PersistFinalizedRecording(flushRec, $"Shutdown pid={state.vesselPid}");

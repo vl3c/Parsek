@@ -35,11 +35,13 @@ namespace Parsek
             if (!ReferenceEquals(state.heldPartSamplesSource, events)
                 || state.heldPartSamplesSourceCount != events.Count)
             {
-                state.heldPartSamples = HeldPartTrack.ReadSamples(events, out int unreadable);
+                state.heldPartSamples = HeldPartTrack.ReadSamples(events, out int unreadable, out int outOfReach);
                 state.heldPartSamplesSource = events;
                 state.heldPartSamplesSourceCount = events.Count;
                 if (unreadable > 0)
                     ParsekLog.Warn(Tag, $"rec={traj?.RecordingId ?? "?"} {unreadable} held-part sample(s) unreadable; skipped");
+                if (outOfReach > 0)
+                    ParsekLog.Verbose(Tag, $"rec={traj?.RecordingId ?? "?"} {outOfReach} held-part sample(s) out of the kerbal's reach; skipped");
             }
             if (state.heldPartSamples == null)
                 return;

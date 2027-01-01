@@ -219,7 +219,7 @@ namespace Parsek.Tests
         /// <summary>
         /// Every undock in the recorded flights: the focused half is the station everywhere but at
         /// the ones listed, where the player kept the ship. The listed station is the vessel that
-        /// stood there before the flight, told by the dock.
+        /// stood there before the flight, told by the dock, but for the flight cut in two.
         /// </summary>
         [Fact]
         public void RecordedFlights_TheStationIsFoundAtEveryUndock()
@@ -260,8 +260,12 @@ namespace Parsek.Tests
             Assert.Equal(new[]
             {
                 "bdock-relative-recorded: Kerbal X <- Kerbal X" + dock,
+                // depot-route-recorded cut in two missions: there the ship is the root of its
+                // mission, so it is the half that joined the tree first. Uncut, the depot is.
+                "depot-route-two-missions: Transporter <- Depot (" + UndockStationHalf.RuleDockOrder + ")",
                 "duna-two-stations-recorded: Duna Station II <- Duna Supply 1" + dock,
                 "ike-station-recorded: Ike Station <- Duna Supply 1" + dock,
+                "miner-launch-lost-record: Ore Depot <- Mining Rover RC" + dock,
                 "miner-launch-recorded: Ore Depot <- Mining Rover RC" + dock,
                 "minmus-station-recorded: Minmus Station <- Kerbal X" + dock,
                 "rover-relay-c-parts-only: A <- C" + dock,

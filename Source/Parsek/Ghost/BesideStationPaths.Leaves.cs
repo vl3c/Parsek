@@ -23,11 +23,14 @@ namespace Parsek
             internal List<TrackSection> Own;
             internal List<Piece> Pieces;
             internal double StartUT, EndUT;
+            // Whether the ship is drawn on from the end of its recording (IsDrawnOn).
+            internal bool FliesOn;
         }
 
         private sealed class AimedLeave
         {
             internal StationLeaveCoast Coast;
+            internal LeaveStretch Stretch;
             internal string RecordingId;
             internal uint StationPid;
             internal string StationGuid;
@@ -43,6 +46,8 @@ namespace Parsek
             internal Vector3d Aside;
             internal CelestialBody Body;
             internal double BesideMeters;
+            // The rest of it, by the recordings of the ship that follow; null where it ends in its own.
+            internal Dictionary<string, LaunchPathChange> GoesOn;
 
             internal bool Circles => !double.IsNaN(WaitUT);
             // When the ship is on a way of its own, whatever the station does then.
@@ -57,19 +62,23 @@ namespace Parsek
         private Dictionary<(string id, double launchUT, object launches), AimedLeave> ahead;
         private double aheadNowUT;
 
-        /// <summary>Whether row <paramref name="index"/> starts with a stretch beside a station, so that a launch may have
-        /// its first coast after it aimed (<see cref="LeaveOf"/>).</summary>
-        internal bool LeavesAStation(int index)
+        /// <summary>Whether row <paramref name="index"/> starts with a stretch beside a station, or goes on from one that does, so that
+        /// a launch may have its first coast after it aimed (<see cref="LeaveOf"/>).</summary>
+        internal bool LeavesAStation(in GhostPlaybackLogic.LoopUnit unit, int index) => LeavesAStation(index) || LeftInRow(unit, index) >= 0;
+
+        private bool LeavesAStation(int index)
             => rows != null && index >= 0 && index < rows.Count && rows[index] != null && StretchOf(rows[index]) != null;
 
         private LeaveStretch StretchOf(Recording rec)
         {
             string id = rec.RecordingId ?? "";
-            if (leaveStretches.TryGetValue(id, out LeaveStretch known) && ReferenceEquals(known.Own, rec.TrackSections))
+            bool fliesOn = rec.TrackSections?.Count > 0 && rec.TrackSections[rec.TrackSections.Count - 1].referenceFrame == ReferenceFrame.Relative
+                && IsDrawnOn(rec);
+            if (leaveStretches.TryGetValue(id, out LeaveStretch known) && ReferenceEquals(known.Own, rec.TrackSections) && known.FliesOn == fliesOn)
                 return known.Pieces == null ? null : known;
-            var stretch = new LeaveStretch { Own = rec.TrackSections };
+            var stretch = new LeaveStretch { Own = rec.TrackSections, FliesOn = fliesOn };
             leaveStretches[id] = stretch;
-            List<Piece> all = Find(new Pieces { Own = rec.TrackSections }, rec, null).List;
+            List<Piece> all = Find(new Pieces { Own = rec.TrackSections, FliesOn = fliesOn }, rec, null).List;
             double start = rec.TrackSections != null && rec.TrackSections.Count > 0 ? rec.TrackSections[0].startUT : double.NaN;
             foreach (Piece piece in all ?? new List<Piece>())
                 if (piece.Station != null && !double.IsInfinity(piece.HandOverEndUT)
@@ -124,7 +133,10 @@ namespace Parsek
             if (ahead != null)
                 return AheadOf(units, index, unit, rec, cycle, launchUT);
             (string, double) key = (rec.RecordingId, launchUT);
-            if (leaves.TryGetValue(key, out AimedLeave leave) && !IsDue(leave, liveUT))
+            LeaveStretch stretch = StretchOf(rec);
+            if (leaves.TryGetValue(key, out AimedLeave leave) && !ReferenceEquals(leave.Stretch, stretch))
+                leave = null;
+            if (leave != null && !IsDue(leave, liveUT))
                 return leave;
             if (leave != null && Stands(leave, liveUT))
             {
@@ -314,8 +326,8 @@ namespace Parsek
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, Recording rec, long cycle,
             double launchUT, double liveUT, bool isAhead = false)
         {
-            var leave = new AimedLeave { RecordingId = rec.RecordingId, MadeUT = liveUT };
             LeaveStretch stretch = StretchOf(rec);
+            var leave = new AimedLeave { RecordingId = rec.RecordingId, MadeUT = liveUT, Stretch = stretch };
             Piece last = stretch.Pieces[stretch.Pieces.Count - 1];
             leave.StationPid = last.Station.VesselPersistentId;
             leave.StationGuid = last.Station.RecordedVesselGuid;
@@ -379,8 +391,8 @@ namespace Parsek
             // A part of the flight that the launch hands out turned into the station's orbit (MoonTurn).
             Recording flown = GhostPlaybackLogic.TryGetAimedLaunch(unit, stretch.StartUT + offset, cycle, out IAimedLaunch aim, out double aimedOffset, out _)
                 ? aim.DrawnRecording(rec, aimedOffset) : rec;
-            TrajectoryMath.AxisTurn asRecorded = StationLeaveCoast.SampleTurnBetween(
-                rec.TrackSections, flown.TrackSections, stretch.StartUT, stretch.EndUT, s.Rotation).Inverse();
+            TrajectoryMath.AxisTurn samples = StationLeaveCoast.SampleTurnBetween(
+                rec.TrackSections, flown.TrackSections, stretch.StartUT, stretch.EndUT, s.Rotation), asRecorded = samples.Inverse();
             var own = new Vector3d[3];
             for (int i = 0; i < 3; i++)
                 if (!TryOwnAnchor(stretch, rec, s, times[i], out own[i]))
@@ -393,8 +405,6 @@ namespace Parsek
             if (!leftAlready && s.Visits == false && StationLeaveBlend.IsOutOfDockingRange(gap))
                 return "the ship is not at the station on this launch";
             StationLiveOrbit live = source.ReadStationOrbit(last.Station.VesselPersistentId, last.Station.RecordedVesselGuid);
-            double partsUT = Math.Min(rec.EndUT, FirstPartingUT(rec, stretch.EndUT));
-            double untilUT = LastOnTheClock(unit, cycle, stretch.EndUT, offset, partsUT);
             var ask = new StationLeaveCoast.LeaveAsk
             {
                 Ship = rec,
@@ -402,35 +412,67 @@ namespace Parsek
                     index, rec.RecordingId, rec.OrbitSegments, stretch.EndUT + offset, units, out _, cycle),
                 Body = s.Rotation,
                 LowestRadius = s.Rotation.Radius + (live.BodyHasAtmosphere ? live.BodyAtmosphereDepth : 0.0),
-                StartUT = stretch.StartUT, EndUT = stretch.EndUT, UntilUT = untilUT,
+                StartUT = stretch.StartUT, EndUT = stretch.EndUT,
                 EndsThere = EndsThere(unit, index, rec),
                 Now = now, Then = then, OffsetSeconds = offset,
-                Limits = unit.Limits, MaySlide = true,
+                Limits = unit.Limits, MaySlide = true, SampleTurn = samples,
             };
+            double gone = Math.Min(rec.EndUT, FirstPartingUT(rec, stretch.EndUT));
+            ask.UntilUT = LastOnTheClock(unit, cycle, ask.EndUT, offset, gone);
+            List<LaterRow> later = LaterRows(units, index, unit, cycle, offset, gap, ref ask);
+            StationLeaveCoast coast = Leave(unit, cycle, launchUT, offset, index, aim, ask, gone, gap, _ => index, out string outcome);
+            leave.GoesOn = GoesOnIn(coast, later);
+            // Its recording ends beside the station, or too soon to be back on its own path: it goes on in the next one.
+            if ((coast == null || coast.Slides) && TryReadPathOn(units, index, unit, cycle, offset, ref ask, out List<PathRow> on, out gone))
+            {
+                StationLeaveCoast longer = Leave(unit, cycle, launchUT, offset, index, aim, ask, gone, gap,
+                    ut => on.FindLast(r => r.Ship.StartUT <= ut).Index, out string how);
+                if (longer != null && (coast == null || (coast.Slides && (!longer.Slides || longer.CostMetersPerSecond < coast.CostMetersPerSecond))))
+                {
+                    coast = longer.In(on[0].Ship, on[0].UntilUT);
+                    leave.GoesOn = new Dictionary<string, LaunchPathChange>(StringComparer.Ordinal);
+                    for (int i = 1; i < on.Count && on[i].Ship.StartUT < longer.JoinUT; i++)
+                        leave.GoesOn[rows[on[i].Index].RecordingId] = longer.In(on[i].Ship, on[i].UntilUT);
+                    outcome = how + ", over " + (leave.GoesOn.Count + 1).ToString(CultureInfo.InvariantCulture) + " recording(s)";
+                }
+                else if (coast == null)
+                    outcome = how;
+            }
+            leave.Coast = coast;
+            return outcome;
+        }
+
+        // The leave of ask up to where the ship waits or is not alone any more. rowAt: the row that a recorded time is flown in.
+        private StationLeaveCoast Leave(
+            in GhostPlaybackLogic.LoopUnit unit, long cycle, double launchUT, double offset, int index, IAimedLaunch aim,
+            StationLeaveCoast.LeaveAsk ask, double partsUT, double gap, Func<double, int> rowAt, out string outcome)
+        {
+            double untilUT = ask.UntilUT;
             StationLeaveCoast coast = StationLeaveCoast.TrySolve(ask, out string reason);
             string notAside = "";
             // It circles before it is back on its own path.
             if ((coast == null || (coast.Slides && coast.CostMetersPerSecond > StationApproachCoast.SlideMetersPerSecond))
                 && gap > StationApproachCoast.SmallestGapMeters
-                && TryReadStand(unit, cycle, launchUT, Math.Max(untilUT, stretch.EndUT - BeforeWaitSeconds), partsUT, offset, 0.0, out Stand stand)
+                && TryReadStand(unit, cycle, launchUT, Math.Max(untilUT, ask.EndUT - BeforeWaitSeconds), partsUT, offset, 0.0, out Stand stand)
                 && GhostPlaybackLogic.CirclesNow(unit, stand.AtUT + 0.5 * (offset + stand.Offset), stand.AtUT, out LoopInsert circles)
                 && string.Equals(circles.Orbit.bodyName, ask.Body.BodyName, StringComparison.Ordinal)
                 // A tour turns that orbit too (LoopCircling.InSpace), and the ship would be told beside the unturned one.
                 && !(unit.DrawsEachLaunch && unit.LaunchCutAt(stand.AtUT + 0.5 * (offset + stand.Offset))?.TurnAt(stand.AtUT) != null))
             {
                 ask.CirclesOn = circles.Orbit;
+                ask.CirclesAside = circles.BeginsAside;
                 ask.StandsAtUT = stand.AtUT;
                 ask.StandsSeconds = stand.EndLeadSeconds;
-                ask.LeftOn = unit.Launches.AimsItsWaysDown ? aim?.OrbitLeftOn(rec.RecordingId, stand.AtUT) : null;
+                ask.LeftOn = unit.Launches.AimsItsWaysDown ? aim?.OrbitLeftOn(rows[rowAt(stand.AtUT)].RecordingId, stand.AtUT) : null;
                 ask.UntilUT = UntilWhen(
-                    unit, index, cycle, stand.AtUT, stand.Offset, StationApproachCoast.SlideSecondsFor(gap), double.NegativeInfinity, partsUT);
+                    unit, rowAt(stand.AtUT), cycle, stand.AtUT, stand.Offset, StationApproachCoast.SlideSecondsFor(gap), double.NegativeInfinity, partsUT);
                 StationLeaveCoast waits = StationLeaveCoast.TryWaitAside(ask, out string why);
                 if (waits != null && (coast == null || waits.CostMetersPerSecond < coast.CostMetersPerSecond))
                     coast = waits;
                 notAside = why == null ? "" : ", did not wait aside: " + why;
             }
-            leave.Coast = coast;
-            return (coast?.Describe() ?? reason) + notAside;
+            outcome = (coast?.Describe() ?? reason) + notAside;
+            return coast;
         }
 
         // The clock of the launch still runs then.
@@ -568,7 +610,7 @@ namespace Parsek
 
         // The first instant after the stretch at which the path is not the ship's alone: beside another vessel, or where
         // something leaves it.
-        private double FirstPartingUT(Recording rec, double afterUT)
+        private double FirstPartingUT(Recording rec, double afterUT, string goesOnIn = null)
         {
             Recording of = rec.ShipRowOf ?? rec;
             double first = double.PositiveInfinity;
@@ -577,7 +619,9 @@ namespace Parsek
                     first = Math.Min(first, s.startUT);
             List<BranchPoint> branches = TreeOf(of.RecordingId)?.BranchPoints;
             for (int i = 0; branches != null && i < branches.Count; i++)
-                if (branches[i].UT > afterUT && branches[i].ParentRecordingIds != null && branches[i].ParentRecordingIds.Contains(of.RecordingId))
+                if (branches[i].UT > afterUT && branches[i].ParentRecordingIds != null && branches[i].ParentRecordingIds.Contains(of.RecordingId)
+                    && !(goesOnIn != null && branches[i].Type == BranchPointType.VesselSwitchContinuation
+                        && branches[i].ChildRecordingIds?.Contains(ShipRowId.Recorded(goesOnIn)) == true))
                     first = Math.Min(first, branches[i].UT);
             return first;
         }
@@ -591,12 +635,29 @@ namespace Parsek
         // Three sample times at the end of the stretch, a few seconds apart where the recording is that long.
         private static bool TryReadOwnAnchors(LeaveStretch stretch, Recording rec, out List<double> times)
         {
-            const double span = 10.0;
             var all = new List<double>();
             foreach (Piece piece in stretch.Pieces)
-                foreach (TrajectoryPoint p in SamplesOf(rec, piece))
-                    if (p.ut >= Math.Max(piece.StartUT, stretch.StartUT) && p.ut <= piece.EndUT && (all.Count == 0 || p.ut > all[all.Count - 1] + 0.05))
-                        all.Add(p.ut);
+                AddTimes(all, SamplesOf(rec, piece), Math.Max(piece.StartUT, stretch.StartUT), piece.EndUT);
+            return TryThreeTimes(all, out times);
+        }
+
+        private static bool TryThreeTimes(List<TrajectoryPoint> samples, double fromUT, double untilUT, out List<double> times)
+        {
+            var all = new List<double>();
+            AddTimes(all, samples, fromUT, untilUT);
+            return TryThreeTimes(all, out times);
+        }
+
+        private static void AddTimes(List<double> all, List<TrajectoryPoint> samples, double fromUT, double untilUT)
+        {
+            foreach (TrajectoryPoint p in samples)
+                if (p.ut >= fromUT && p.ut <= untilUT && (all.Count == 0 || p.ut > all[all.Count - 1] + 0.05))
+                    all.Add(p.ut);
+        }
+
+        private static bool TryThreeTimes(List<double> all, out List<double> times)
+        {
+            const double span = 10.0;
             times = new List<double>();
             if (all.Count < 3)
                 return false;
@@ -635,14 +696,20 @@ namespace Parsek
         }
 
         private static bool TryStationNow(in Setting s, double ut, out Vector3d place, out Vector3d speed)
+            => TryStationNow(s, s.Beside, ut, 0.0, out place, out speed);
+
+        // laterSeconds: how much later than the map's clock has it the ship is drawn at a recorded time.
+        private static bool TryStationNow(in Setting s, in LiveStation station, double ut, double laterSeconds, out Vector3d place, out Vector3d speed)
         {
             place = speed = Vector3d.zero;
-            if (!PlaceAt(s, s.Beside, ut, ut + s.OffsetSeconds, out Vector3d at)
-                || !PlaceAt(s, s.Beside, ut - 0.5, ut - 0.5 + s.OffsetSeconds, out Vector3d before)
-                || !PlaceAt(s, s.Beside, ut + 0.5, ut + 0.5 + s.OffsetSeconds, out Vector3d after))
+            double live = s.OffsetSeconds + laterSeconds;
+            BodyFixedTurn turn = s.OwnTurn.WithSeconds(s.OwnTurn.Seconds + laterSeconds);
+            if (!PlaceAt(s, station, ut, ut + live, out Vector3d at)
+                || !PlaceAt(s, station, ut - 0.5, ut - 0.5 + live, out Vector3d before)
+                || !PlaceAt(s, station, ut + 0.5, ut + 0.5 + live, out Vector3d after))
                 return false;
-            place = Lift(at, ut, s, s.OwnTurn.At(ut));
-            speed = Lift(after, ut + 0.5, s, s.OwnTurn.At(ut + 0.5)) - Lift(before, ut - 0.5, s, s.OwnTurn.At(ut - 0.5));
+            place = Lift(at, ut, s, turn.At(ut));
+            speed = Lift(after, ut + 0.5, s, turn.At(ut + 0.5)) - Lift(before, ut - 0.5, s, turn.At(ut - 0.5));
             return true;
         }
 

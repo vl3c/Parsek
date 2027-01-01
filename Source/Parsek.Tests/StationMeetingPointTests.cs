@@ -625,6 +625,27 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a station met by a flight recorded at the lowest density, a sample every 8 s, having no speed: a push of a few m/s was
+        // not allowed for then.
+        [Theory]
+        [InlineData(700000.0, 0.001)]
+        [InlineData(700000.0, 0.05)]
+        public void RobustVelocity_SamplesEightSecondsApart_AreEnough(double semiMajorAxis, double eccentricity)
+        {
+            OrbitSegment seg = Conic(semiMajorAxis, eccentricity);
+            var pts = new List<TrajectoryPoint>();
+            for (int i = 0; i < 6; i++)
+                pts.Add(SampleOn(seg, 5000.0 + 8.0 * i));
+            foreach (double ut in new[] { 5000.0, 5004.0, 5016.0 })
+            {
+                Assert.True(StationMeetingPointMath.TryRobustSampleVelocity(pts, 5000.0, 5040.0, ut,
+                    ut - StationMeetingPointMath.VelocityWindowSeconds, ut + StationMeetingPointMath.VelocityWindowSeconds,
+                    Kerbin, OwnPositions, out Vector3d v));
+                double err = Dist(v, VelocityOf(seg, ut));
+                Assert.True(err < 0.02, "ut " + ut + " error " + err + " m/s");
+            }
+        }
+
         // catches: one bad interior sample (9 m off) pulling the reading: the pairs that hold it
         // disagree with the rest and are left out.
         [Fact]

@@ -245,6 +245,27 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(Rows.Mining, set.Rows.First(r => r.Ticked).Kind);
         }
 
+        // catches: the same flight not offered when it lost its mining record (LostMiningRecord).
+        [Fact]
+        public void MinedCargoOfALostRecord_IsOfferedFromTheMiningSiteToo()
+        {
+            RecordingTree tree = RouteHarvestStartTests.BuildMinedDeliveryTree();
+            RouteConnectionWindow early = Unidentified(RouteTrimTests.DeliverAtA("w-x", 500.0, 600.0));
+            early.UndockTransportResources = new Dictionary<string, ResourceAmount>();
+            tree.Recordings["root"].RouteConnectionWindows = new List<RouteConnectionWindow> { early };
+            tree.Recordings["mine"].RouteHarvestWindows = null;
+            tree.Recordings["mine"].PartEvents.Add(new PartEvent
+            {
+                ut = 1200.0, partPersistentId = 7, partName = "RadialDrill", eventType = PartEventType.ConverterActivated
+            });
+
+            RouteCandidate offer = OfferOf(tree);
+
+            Assert.Equal("start=Harvest", RouteTrimChoice.Describe(offer.OfferedTrim));
+            Assert.Equal(1200.0, offer.Analysis.HarvestStartUT);
+            Assert.Equal(30.0, Ore(Assert.Single(offer.Analysis.Stops).ResourceDeliveryManifest), 6);
+        }
+
         // catches: a trimmed launch start judged by other rules than a flight that stopped there.
         [Theory]
         [InlineData("w-b")]

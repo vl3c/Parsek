@@ -40,12 +40,18 @@ namespace Parsek.Tests
         {
             { @"Anchor leg: rec=\S+ leg=\S+ body=Eve anchored=true basis=flown ", "Display/GhostTrajectoryPolylineRenderer.Anchoring.cs" },
             { @"Anchor leg: rec=\S+ leg=\S+ body=Duna anchored=true basis=flown ", "Display/GhostTrajectoryPolylineRenderer.Anchoring.cs" },
+            { @"farwatch vkey state=[A-Za-z]+ modeBefore=Free modeAfter=HorizonLocked", "TestCommands/ParsekTestCommandAddon.FarWatch.cs" },
+            { @"Watch camera horizon is the ghost's, not the ship's: rec=#[0-9]+ turnDeg=", "Controllers/WatchModeController.GhostHorizon.cs" },
+            { @"Watch camera horizon check: rec=#[0-9]+ level=True leanDeg=[0-9.]+ mode=[A-Za-z]+ farWatch=False", "Controllers/WatchModeController.GhostHorizon.cs" },
+            { @"Watch camera horizon check: rec=#[0-9]+ level=True leanDeg=[0-9.]+ mode=[A-Za-z]+ farWatch=True", "Controllers/WatchModeController.GhostHorizon.cs" },
+            { @"ghost low over the ground distToShipKm=[0-9.]+ heightM=", "Controllers/FarWatchController.cs" },
             { "Map orbit reseed forced by a head at the start of its next conic: ", "Ghost/GhostMapPresence.FlightMapLifecycle.cs" },
             { @"Orbit of another launch kept for the leg: cache=\S+ body=Moho [^\r\n]*orbitsOfLeg=2", "Controllers/ParsekFlightGhostPositioner.Orbit.cs" },
             { @"Older launches drawn again: #\S+ [^\r\n]* added=1 oldest=0 newest=1 ", "Ghost/GhostPlaybackEngine.LoopFalls.cs" },
             { @"warptout rate requested=[5-7] applied=[4-7] [\s\S]*Older launches drawn again: #[\s\S]*exec id=[0-9]+ cmd=LoadGame start[\s\S]*Older launches drawn again: #", "TestCommands/ParsekTestCommandAddon.WarpToUT.cs" },
             { @"Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 [\s\S]*warptout rate requested=[5-7] ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
             { @"Older launches on the map: rec=#[\s\S]*ParsekTrackingStation initialized[\s\S]*Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
+            { @"coast from the station: rec=[0-9a-f]{32} launch=[0-9.]+ undock=[0-9.]+ stationPid=2710513000 gap=2[0-9]{4}m no coast joins its own path, slides over to it until ut=164[45][0-9]{2}\.[0-9], 4[0-9]\.[0-9]m/s at most, on in its next recordings", "Ghost/BesideStationPaths.Leaves.cs" },
             { @"circling starts: scene=[\s\S]*?MISSIONMARK label=ffl158-out0 (?:(?!MISSIONMARK label=ffl158-out0b )[\s\S])*?Chain map vessel re-pointed: pid=([0-9]+) #4 [^\r\n]* -> #5 [^\r\n]* mode=conic (?:(?!MISSIONMARK label=ffl158-out0b )[\s\S])*?Orbit line decision: pid=\1 reason=director-stockconic-visible lineActive=True drawIcons=OBJ iconSuppressed=False ", "Ghost/LoopCircling.cs" },
             { @"circling starts: scene=[\s\S]*?MISSIONMARK label=ffl158-out1 (?:(?!MISSIONMARK label=ffl158-out1b )[\s\S])*?Chain map vessel re-pointed: pid=([0-9]+) #4 [^\r\n]* -> #5 [^\r\n]* mode=conic (?:(?!MISSIONMARK label=ffl158-out1b )[\s\S])*?Orbit line decision: pid=\1 reason=director-stockconic-visible lineActive=True drawIcons=OBJ iconSuppressed=False ", "Ghost/LoopCircling.cs" },
         };
@@ -102,6 +108,7 @@ namespace Parsek.Tests
             internal readonly List<(string Label, double At, long Cycle)> Launches = new List<(string, double, long)>();
             private double now;
             private bool watching, watchingNear; // a far watch, and a watch from the ship the player is on
+            private bool farForGround; // the far watch took over for the ground round a low ship, within the near watch's range
             private uint seat; // the station the player sits on
             private int watched = -1;
             private ReplayLaneModel watchedShip;
@@ -142,7 +149,7 @@ namespace Parsek.Tests
                 census = model.NewCensus();
                 shipCensus = model.FurtherShips.Select(s => s.NewCensus()).ToList();
                 drawn = LoopFlight.FromStore(model.World, "lane", model.Tree.Id);
-                drawn.SetUnit(model.Unit);
+                drawn.SetUnit(model.Unit, model.Units); // with the ways to and from its stations
             }
 
             private IEnumerable<ReplayLaneModel> EveryShip => new[] { m }.Concat(m.FurtherShips);
@@ -182,7 +189,7 @@ namespace Parsek.Tests
                 audited = launches;
                 // The coasts it draws are the ones the player sees, and the launches it searched are found for the lane too; the audit's
                 // other lines are not the lane's.
-                coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("launch worked out: ") || l.Contains("] way down after the wait: rec=")).ToList();
+                coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("[StationApproach] way in to the station: ") || l.Contains("launch worked out: ") || l.Contains("] way down after the wait: rec=")).ToList();
                 log.RemoveRange(said, log.Count - said);
             }
 
@@ -294,12 +301,23 @@ namespace Parsek.Tests
                 if (ship.Body == null || ship.Body != m.World.StationBody(seat)) return;
                 double away = (ship.Pos - m.World.StationPos(seat, now)).magnitude;
                 string where = " at " + now.ToString("F1", IC) + ", " + (away / 1000.0).ToString("F1", IC) + " km from the player's ship";
-                Assert.False(watching && FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, away),
-                    "the far watch hands back" + where);
-                if (watchingNear && away >= FarWatchDecisions.TakeoverDistanceMeters)
+                // A ship low over the ground is with the camera drone from 40 km on (design-far-watch.md 8.4). The heights
+                // here are over the body's radius, as the recorded ones are.
+                double height = (ship.Pos - m.World.BodyPos(ship.Body, now)).magnitude - m.World.Row(ship.Body).Radius;
+                if (watching && FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, away)
+                    && !FarWatchGroundView.Keeps(height, away))
                 {
-                    (watchingNear, watching) = (false, true);
-                    log.Add("[Parsek][INFO][FarWatch] takeover requested rec=#" + watched.ToString(IC) + " id=" + watchedShip.Committed[watched].RecordingId);
+                    Assert.True(farForGround, "the far watch hands back" + where);
+                    (watchingNear, watching, farForGround) = (true, false, false);
+                    log.Add("[Parsek][INFO][FarWatch] ghost came near the ship distToShipKm=" + (away / 1000.0).ToString("F1", IC)
+                        + " rec=#" + watched.ToString(IC) + "; handing back to the near watch");
+                }
+                bool ground = FarWatchGroundView.Needs(true, height, away);
+                if (watchingNear && (away >= FarWatchDecisions.TakeoverDistanceMeters || ground))
+                {
+                    (watchingNear, watching, farForGround) = (false, true, ground);
+                    log.Add("[Parsek][INFO][FarWatch] takeover requested rec=#" + watched.ToString(IC) + " id=" + watchedShip.Committed[watched].RecordingId
+                        + " distToShipKm=" + (away / 1000.0).ToString("F1", IC) + (ground ? " for=ground" : ""));
                 }
             }
 
@@ -456,6 +474,9 @@ namespace Parsek.Tests
                             log.Add("[Parsek][INFO][TestRunner] OuterPlanetsReplay (FLIGHT) bodies PASS: bodies=" + bodies.Length.ToString(IC) + " checked=3");
                             log.Add("[Parsek][INFO][TestRunner] " + InGameTestRunner.FormatBatchCompleteLine(2, 1, 0, 1, s.Args["category"], "FLIGHT"));
                             break;
+                        case "FarWatch" when s.Args["op"] == "vkey": // only the camera's mode
+                            Assert.True(watching || watchingNear, "V with no ghost watched at " + now.ToString("R", IC));
+                            break;
                         case "FarWatch":
                             Assert.True(watching != (s.Args["op"] == "start"), "far watch " + s.Args["op"] + " at " + now.ToString("R", IC)
                                 + (watching ? " while one runs" : " with none running"));
@@ -481,7 +502,7 @@ namespace Parsek.Tests
                             watchedId = s.Args.TryGetValue("rec", out string named) ? named : null;
                             Follow();
                             CheckWatchRange();
-                            Assert.True(watchingNear, "the ship is too far away for a near watch at " + now.ToString("R", IC));
+                            Assert.True(watchingNear || farForGround, "the ship is too far away for a near watch at " + now.ToString("R", IC));
                             break;
                         case "SaveGame":
                             saves[s.Args["name"]] = now;

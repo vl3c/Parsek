@@ -69,7 +69,7 @@ namespace Parsek
 
             ApplyCapturedLogisticsMetadataToRecording(
                 treeRec,
-                rec.CaptureAtStop,
+                rec.CaptureAtStop ?? rec.LogisticsAtForcedStop,
                 "FlushRecorderToTreeRecording");
 
             ApplyFinalSegmentPhaseFromCapture(
@@ -504,6 +504,9 @@ namespace Parsek
             {
                 lastLandedUT = currentUT;
             }
+
+            if (!IsRecording && PostSwitchAutoRecorder.LeavesLaunchToTheWatch(data.host, data.from, data.to))
+                return;
 
             var launchDecision = ParsekFlightPostSwitchAutoRecord.EvaluateAutoRecordLaunchDecision(
                 isRecording: IsRecording,
@@ -1221,6 +1224,7 @@ namespace Parsek
             // running orphan placement. The instance field defaults to 0 per new
             // ParsekFlight; the static must be reset explicitly.
             freshRolloutVesselPid = 0;
+            freshRolloutFlightSaved = false;
             SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid = 0;
 
             FlightDriver.StartupBehaviours startup = FlightDriver.StartupBehaviour;
@@ -1243,7 +1247,7 @@ namespace Parsek
             ParsekLog.Info("Flight",
                 $"FreshRollout: captured scene-entry vessel pid={freshRolloutVesselPid} " +
                 $"('{v.vesselName}', StartupBehaviour={startup}) — committed-tree restore " +
-                "will skip only this pid for the lifetime of this scene");
+                "will skip only this pid until the player switches back to it after its flight is saved");
         }
 
         /// <summary>
@@ -1413,6 +1417,11 @@ namespace Parsek
                 return;
             }
 
+            // Every start with no flight live comes through here, so this is where the ship flown
+            // after a crash takes over from the crashed flight (design 5.4 game rule 11).
+            if (SaveWaitingFlightAndContinueShip("recording start"))
+                return;
+
             recorder = new FlightRecorder();
 
             // Bug #271: always-tree mode. When no tree exists, wrap the new recording
@@ -1516,6 +1525,7 @@ namespace Parsek
 
         internal void PrepareSessionStateForRecorderStart(string reason)
         {
+            PostSwitchAutoRecorder.HandDrainValvesOver(recorder);
             PostSwitchAutoRecorder.DisarmPostSwitchAutoRecord(reason);
 
             // BUG #2: every recorder start resets the live-resume anchor to NaN; only

@@ -342,15 +342,22 @@ namespace Parsek
         private static bool MergeCapturedHarvestWindows(
             Recording target, Recording source, string sourcePath)
         {
-            if (source.RouteHarvestWindows == null || source.RouteHarvestWindows.Count == 0)
+            return MergeHarvestWindowsInto(
+                target, source.RouteHarvestWindows, source.RecordingId, sourcePath);
+        }
+
+        internal static bool MergeHarvestWindowsInto(
+            Recording target, List<RouteHarvestWindow> windows, string sourceId, string sourcePath)
+        {
+            if (target == null || windows == null || windows.Count == 0)
                 return false;
             int kept, replaced, added;
             target.RouteHarvestWindows = RouteProofMetadata.MergeHarvestWindows(
-                target.RouteHarvestWindows, source.RouteHarvestWindows,
+                target.RouteHarvestWindows, windows,
                 out kept, out replaced, out added);
             ParsekLog.Verbose("Flight",
                 $"Logistics metadata: harvest windows merged path={sourcePath ?? "<unknown>"} " +
-                $"target={target.RecordingId ?? "<none>"} source={source.RecordingId ?? "<none>"} " +
+                $"target={target.RecordingId ?? "<none>"} source={sourceId ?? "<none>"} " +
                 $"kept={kept.ToString(CultureInfo.InvariantCulture)} " +
                 $"replaced={replaced.ToString(CultureInfo.InvariantCulture)} " +
                 $"added={added.ToString(CultureInfo.InvariantCulture)} " +
@@ -1832,6 +1839,17 @@ namespace Parsek
                 {
                     ParsekLog.Warn("Flight", "DeferredEvaBranchFromBackgroundParent: no active tree after deferral - aborting");
                     yield break;
+                }
+
+                // Something else that left the ship in the same frame can have ended its leg since.
+                backgroundRecorder?.RunPendingSplitCheckBeforeBranchOff(sourceVesselPid);
+                if (activeTree.BackgroundMap.TryGetValue(sourceVesselPid, out string currentLegId)
+                    && currentLegId != parentRecordingId)
+                {
+                    ParsekLog.Info("Flight",
+                        $"DeferredEvaBranchFromBackgroundParent: the ship goes on in a new leg, branching off that one " +
+                        $"(sourcePid={sourceVesselPid} was={parentRecordingId ?? "null"} now={currentLegId})");
+                    parentRecordingId = currentLegId;
                 }
 
                 if (string.IsNullOrEmpty(parentRecordingId)

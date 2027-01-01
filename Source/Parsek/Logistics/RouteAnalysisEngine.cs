@@ -508,9 +508,9 @@ namespace Parsek.Logistics
                 if (rec?.RouteConnectionWindows == null)
                     continue;
 
-                for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
+                foreach (RouteConnectionWindow candidate in
+                    RouteWindowPairs.WindowsOf(tree.Recordings, rec, sourcePathIds))
                 {
-                    RouteConnectionWindow candidate = rec.RouteConnectionWindows[i];
                     if (!RouteSplitStay.IsClosedOnPath(tree, sourcePathIds, rec, candidate))
                         continue;
                     windows.Add(new WindowOnRecording { Source = rec, Window = candidate });
@@ -530,13 +530,7 @@ namespace Parsek.Logistics
             // legacy single-recording case where the source IS the root). Same
             // walk as RouteCreationFormatters.ResolveOriginIdentity so the gate
             // and the display classification cannot diverge.
-            originRec = ordered[0].Source;
-            if (!string.IsNullOrEmpty(tree.RootRecordingId)
-                && tree.Recordings.TryGetValue(tree.RootRecordingId, out Recording rootRec)
-                && rootRec != null)
-            {
-                originRec = rootRec;
-            }
+            originRec = ResolveOriginRecording(tree, ordered[0].Source);
             ordered = ReadFromTheShipsSide(ordered, originRec, logMode);
             return null;
         }
@@ -544,8 +538,8 @@ namespace Parsek.Logistics
         /// <summary>
         /// Refuses a flight that left an earlier dock without the undock being recorded on
         /// that dock's window. Capture leaves a window open when it cannot tell what the stay
-        /// moved (<see cref="RouteSplitStay"/>: another ship docked during the stay, the dock was
-        /// already committed) and flights recorded before it looked past the recording that ends
+        /// moved (<see cref="RouteSplitStay"/>: another ship docked during the stay, a ship put back
+        /// with other part ids undocked) and flights recorded before it looked past the recording that ends
         /// at the undock hold open ones too. The stop would silently drop out of the route: cargo
         /// taken on there would read as aboard from the start and cost nothing. Reads
         /// <see cref="RouteAnalysisStatus.UntrackedCargoGain"/> with its own detail.
@@ -569,9 +563,9 @@ namespace Parsek.Logistics
                 if (!tree.Recordings.TryGetValue(recordingId, out Recording rec)
                     || rec?.RouteConnectionWindows == null)
                     continue;
-                for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
+                foreach (RouteConnectionWindow open in
+                    RouteWindowPairs.WindowsOf(tree.Recordings, rec, sourcePathIds))
                 {
-                    RouteConnectionWindow open = rec.RouteConnectionWindows[i];
                     if (open == null || open.DockUT < loopStartUT
                         || RouteSplitStay.IsClosedOnPath(tree, sourcePathIds, rec, open))
                         continue;
@@ -2852,82 +2846,6 @@ namespace Parsek.Logistics
                 "quantity",
                 quantity.ToString(CultureInfo.InvariantCulture),
                 true);
-        }
-
-        internal static HashSet<string> CollectSourcePathRecordingIds(RecordingTree tree)
-        {
-            if (tree?.Recordings == null || tree.Recordings.Count == 0)
-                return null;
-
-            // When ActiveRecordingId is empty — typical after the player
-            // switches vessels before committing, which nulls
-            // activeTree.ActiveRecordingId in ParsekFlight.OnVesselSwitchComplete
-            // (line 3029, transitioning the old recorder to background) — the
-            // leaf-to-root walk from RootRecordingId finds only the root
-            // itself, so a route window on a non-root branch (e.g. a
-            // dock-merged child) is invisible. Fall back to every recording in
-            // the tree: for v0 single-route eligibility we just need to know
-            // whether ANY recording carries a complete RouteConnectionWindow,
-            // and committed trees never carry orphaned debris that would
-            // misclassify.
-            if (string.IsNullOrEmpty(tree.ActiveRecordingId))
-            {
-                var all = new HashSet<string>();
-                foreach (string id in tree.Recordings.Keys)
-                {
-                    if (!string.IsNullOrEmpty(id))
-                        all.Add(id);
-                }
-                return all.Count > 0 ? all : null;
-            }
-
-            string leafId = tree.ActiveRecordingId;
-
-            var branchPointsById = new Dictionary<string, BranchPoint>();
-            if (tree.BranchPoints != null)
-            {
-                for (int i = 0; i < tree.BranchPoints.Count; i++)
-                {
-                    BranchPoint bp = tree.BranchPoints[i];
-                    if (bp != null && !string.IsNullOrEmpty(bp.Id))
-                        branchPointsById[bp.Id] = bp;
-                }
-            }
-
-            var path = new HashSet<string>();
-            var pending = new Stack<string>();
-            pending.Push(leafId);
-
-            while (pending.Count > 0)
-            {
-                string recId = pending.Pop();
-                if (string.IsNullOrEmpty(recId) || !path.Add(recId))
-                    continue;
-
-                if (!tree.Recordings.TryGetValue(recId, out Recording rec))
-                    continue;
-
-                if (string.IsNullOrEmpty(rec.ParentBranchPointId))
-                {
-                    // A later segment of a recording split names no branch point: the way
-                    // back is the previous segment of its chain.
-                    Recording predecessor = RouteHarvestAnalysis.FindChainPredecessor(tree, rec);
-                    if (predecessor != null)
-                        pending.Push(predecessor.RecordingId);
-                    continue;
-                }
-
-                if (!branchPointsById.TryGetValue(rec.ParentBranchPointId, out BranchPoint bp) ||
-                    bp.ParentRecordingIds == null)
-                {
-                    continue;
-                }
-
-                for (int i = 0; i < bp.ParentRecordingIds.Count; i++)
-                    pending.Push(bp.ParentRecordingIds[i]);
-            }
-
-            return path;
         }
     }
 }

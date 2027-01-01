@@ -698,7 +698,7 @@ namespace Parsek
             if (cargo != null)
             {
                 cargoClosedPosition = cargo.closedPosition;
-                cargoDeployModuleIndex = cargo.DeployModuleIndex;
+                cargoDeployModuleIndex = FlightRecorder.BayDoorIndex(p, cargo);
                 if (cargoDeployModuleIndex >= 0 && cargoDeployModuleIndex < p.Modules.Count)
                     cargoAnim = p.Modules[cargoDeployModuleIndex] as ModuleAnimateGeneric;
                 fact.hasTrackedCargoBay = cargoAnim != null;

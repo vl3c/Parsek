@@ -9,13 +9,13 @@
 # reds nothing. A count may fall without a re-pin; the slack is not enforced until
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
-# 52 backward module pairs, 461 type pairs.
+# 52 backward module pairs, 463 type pairs.
 # Pinned from Parsek.dll 2027-01-01
 
 [[backward]]
 edge = "Recording -> Logistics"
 layers = "model -> features"
-count = 52
+count = 53
 pairs = [
     "BackgroundRecorder -> ResourceAmount",
     "BackgroundRecorder -> RouteSplitStay",
@@ -51,6 +51,7 @@ pairs = [
     "FlightRecorder -> RouteRunCargoManifest",
     "FlightRecorder -> SeamNodeRecord",
     "FlightRecorder -> SeamPartRecord",
+    "JoinedFlight -> ResourceAmount",
     "LiveVesselSnapshot -> ResourceAmount",
     "Recording -> ResourceAmount",
     "Recording -> RouteConnectionKind",
@@ -229,7 +230,7 @@ pairs = [
 [[backward]]
 edge = "Recording -> Rewind"
 layers = "model -> features"
-count = 39
+count = 40
 pairs = [
     "BackgroundRecorder -> ChildSlot",
     "BackgroundRecorder -> ReFlyAnchorSelection",
@@ -241,6 +242,7 @@ pairs = [
     "FlightRecorder -> ReFlyAnchorSelection",
     "FlightRecorder -> ReFlySessionMarker",
     "FlightRecorder -> ReFlySettleStabilityTracker",
+    "JoinedFlight -> EffectiveState",
     "ParsekFileCollector -> InertRecordingTrees",
     "ParsekFileCollector -> RewindContext",
     "ParsekFileCollector -> RewindPoint",
@@ -523,7 +525,7 @@ pairs = [
     "ClickReservationGate -> ContractReserveInput",
     "CommittedFutureIndexCache -> DisplayNames",
     "CommittedFutureIndexCache -> Mission",
-    "CommittedFutureIndexCache -> MissionStore",
+    "CommittedFutureIndexCache -> MissionFlight",
     "LedgerOrchestrator -> RewatchHooks",
 ]
 

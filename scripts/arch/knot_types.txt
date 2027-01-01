@@ -1,6 +1,7 @@
 ActivePartPollSink                      core
 AfterAMoon                              core
 AimedApproach                           core
+AimedArrival                            core
 AimedLeave                              core
 AimedLeg                                cut 4
 AimedMoonExit                           with AimedMoonExit
@@ -79,6 +80,7 @@ DebrisParentStateGate                   core
 DebugActions                            core
 DeferredContractPatch                   core
 DepartureTurnSolution                   cut 2
+DeployClipModule                        core
 DeployLimitPoll                         core
 DescentMemberEngineRender               core
 DescentRenderTrace                      cut 2
@@ -148,6 +150,7 @@ GhostChainWalker                        core
 GhostCommNetDerivation                  core
 GhostCommNetManager                     core
 GhostCommNetMath                        core
+GhostFirespitterThrottle                cut 2
 GhostHullCentre                         cut 2
 GhostHullMarkerPass                     cut 1
 GhostIconClickPatch                     cut 1
@@ -174,7 +177,9 @@ GhostTrackingStationSelection           core
 GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
 GhostingTriggerClassifier               core
+GoesOn                                  core
 GreyLedger                              with ButtonEntry
+GroundDepartureFinder                   core
 GroundPartPlacement                     core
 GroundTurn                              cut 4
 GroundVisit                             core
@@ -202,6 +207,7 @@ IncompleteBallisticSceneExitFinalizer   core
 InertRecordingTrees                     core
 InheritedEngineState                    core
 InventoryPayloadItem                    with InventoryPayloadItem
+JoinedFlight                            core
 KerbalDeathRepPenalty                   core
 KerbalDismissalPatch                    with FacilityMenuUpgradeBlockPatch
 KerbalRosterFacade                      core
@@ -257,7 +263,6 @@ LogisticsEndpointRescan                 core
 LogisticsFlowPresentation               core
 LogisticsHoldPresentation               core
 LogisticsIntervalPresentation           core
-LogisticsLinkPresentation               core
 LogisticsNearMissPresentation           core
 LogisticsRejectPresentation             core
 LogisticsRoutePresentation              core
@@ -270,6 +275,7 @@ LoopSeamMarkerRuntime                   cut 2
 LoopTails                               core
 LoopUnit                                core
 LoopUnitSet                             core
+LostMiningRecord                        core
 LostSwitchLinkRepair                    cut 3
 LostSwitchLinkRepairContext             cut 3
 LowLaunch                               core
@@ -297,6 +303,7 @@ MissionCountingFlight                   core
 MissionCountingRows                     core
 MissionCrossTreeDock                    core
 MissionEventDigest                      core
+MissionFlight                           core
 MissionGroupLink                        core
 MissionLoopUnitBuilder                  core
 MissionMemberWindows                    core
@@ -367,6 +374,8 @@ ParsekTrackingStationRivalLane          core
 ParsekUI                                cut 1
 ParsekWindowSet                         core
 PartLoaderPrecondition                  core
+PartPollSink                            with PartPollSink
+PartStateFlickerGate                    with PartPollSink
 PartStatePoller                         core
 PartStateSeeder                         core
 PartedLaunches                          core
@@ -381,7 +390,6 @@ PhaseFactory                            core
 PhasingKnobConfig                       cut 2
 PhasingKnobInput                        cut 2
 PhysicsFramePatch                       core
-PickerWindowLayout                      core
 PlacementPlan                           core
 PlanetTie                               cut 4
 PlannedLoops                            core
@@ -577,6 +585,7 @@ RouteRunPrompt                          core
 RouteRunRoom                            core
 RouteRunRoomReader                      core
 RouteRunTable                           core
+RouteRunWarp                            cut 3
 RouteSaveWindow                         core
 RouteSendOncePresentation               core
 RouteSplitStay                          core
@@ -620,6 +629,7 @@ SettingsWindowPresentation              cut 1
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
 ShipDamage                              core
+ShipDepartureFinder                     core
 ShipInTheAir                            core
 ShipLaunches                            core
 ShipPlan                                core
@@ -644,6 +654,7 @@ StationApproachCoast                    core
 StationApproachGuide                    cut 4
 StationApproachInversion                core
 StationApproachPlanBuilder              core
+StationArriveSlide                      core
 StationDockedHoldBuilder                core
 StationEnd                              cut 4
 StationHop                              cut 4
@@ -734,6 +745,7 @@ TourLaunch                              core
 TourLaunches                            core
 TourLeadOut                             core
 TourMoonAim                             core
+TourMoonToMoon                          core
 TourParting                             core
 TourPartings                            cut 4
 TourPath                                core

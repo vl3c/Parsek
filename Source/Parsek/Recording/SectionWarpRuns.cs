@@ -88,6 +88,16 @@ namespace Parsek
             runs.Add(new Run { Kind = kind, Count = 1, FirstUT = ut, LastUT = ut, MaxRate = rate });
         }
 
+        /// <summary>The section's last frame was moved on to a later UT instead of a new one added.</summary>
+        internal static void MoveLastOn(List<Run> runs, double ut)
+        {
+            if (runs == null || runs.Count == 0)
+                return;
+            Run r = runs[runs.Count - 1];
+            r.LastUT = ut;
+            runs[runs.Count - 1] = r;
+        }
+
         /// <summary>
         /// Re-fits the runs to a frame list that was truncated from the end (the
         /// recorder's trim-to-UT path): drops runs that now start after the last kept

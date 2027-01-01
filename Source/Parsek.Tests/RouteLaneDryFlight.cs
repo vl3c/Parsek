@@ -68,6 +68,8 @@ namespace Parsek.Tests
 
         /// <summary>The flight a lane makes its route of when its save is no committed fixture.</summary>
         internal RecordingTree Source;
+        /// <summary>The part of it the lane's <c>create</c> asks for; null is all of it.</summary>
+        internal RouteTrimChoice Trim;
 
         /// <summary>What a step <c>Do</c> with that name does: a test's own moment, which no lane has a command for.</summary>
         internal Dictionary<string, Action<RouteLaneDryFlight>> Moments;
@@ -395,12 +397,12 @@ namespace Parsek.Tests
         }
 
         // The seam's create, on the flight the game holds committed.
-        private static Route CreatePaused(RecordingTree tree, double ut)
+        private static Route CreatePaused(RecordingTree tree, double ut, RouteTrimChoice trim)
         {
-            RouteAnalysisResult whole = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
+            RouteAnalysisResult whole = RouteAnalysisEngine.AnalyzeTree(tree, trim == null ? RouteAnalysisLogMode.Quiet : RouteAnalysisLogMode.Diagnostic, trim);
             Assert.True(whole.IsEligible, whole.Status + " " + whole.RejectDetail);
             Route route = RouteCreationService.CreatePausedFromCandidate(new RouteCandidate { Tree = tree, Analysis = whole }, "Lane",
-                RouteCreationDialog.ComputeRootToUndockSpan(whole, tree), Game.Modes.SANDBOX, ut, null).Route;
+                RouteCreationDialog.ComputeRootToUndockSpan(whole, tree), Game.Modes.SANDBOX, ut, trim).Route;
             Assert.NotNull(route);
             return route;
         }
@@ -461,7 +463,7 @@ namespace Parsek.Tests
             if (action == "create")
             {
                 Now = Math.Max(Now, saveUT) + BootSeconds; // from the wait a lane begins with, if it has one
-                Route made = Source != null ? CreatePaused(Source, Now) : W.CreateAndActivate(f, Now, 0);
+                Route made = Source != null ? CreatePaused(Source, Now, Trim) : W.CreateAndActivate(f, Now, 0);
                 made.Name = name;
                 Typed(source, "TestCommands", "routecommand complete action=create tree=" + (Source ?? f.Tree).Id + " route=" + made.Id + " name='" + name
                     + "' status=Paused intervalSeconds=1 transitSeconds=1 cadence=1 stops=1 manualLoopsCleared=0",

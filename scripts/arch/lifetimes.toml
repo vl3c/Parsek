@@ -88,6 +88,11 @@ default = "scene"
 reason = "the loop units of the running scene, as the race export reads them; each scene driver notes them every frame and takes them back in OnDestroy"
 
 [[type]]
+name = "Parsek.JoinedFlight"
+default = "process"
+reason = "the flights saved as several missions, read for one state of the committed trees, dropped when the tree list is another instance or its count, RecordingStore.StateVersion or the supersede version moved, so another save never reads it"
+
+[[type]]
 name = "Parsek.ShipRowId"
 reason = "the ids of the rows of further ships"
 [type.fields]
@@ -204,6 +209,7 @@ HasLiveRecorderProviderForTesting = "test-hook"
 LiveFlightVesselProviderForTesting = "test-hook"
 ScienceGainMultiplierProviderForTesting = "test-hook"
 TagResolverForTesting = "test-hook"
+WaitingFlownRecordingProviderForTesting = "test-hook"
 recordRewardIntervalFields = "process: reflection cache per stock node type"
 recordIntervalsPaidByNode = "process: weak table keyed by live progress nodes; a load builds new nodes"
 IsReplayingActions = "scoped: SuppressionGuard flag, restored by its own Dispose"
@@ -512,6 +518,11 @@ timeJumpDrainPending = "save: a Parsek time jump raised the run budget until the
 noLoopUnitSinceUT = "save: when each route's loop unit went missing, for the no-loop-unit seed grace; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
 loopRunPool = "process: pooled per-tick scratch rows of the run queue, refilled on every tick"
 clockRate = "process: the game clock's rate, handed in by the scenario before every route tick"
+normalSpeedSinceUT = "save: when the clock went back to normal speed, for the wait on a ship that is due back; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
+lastTickWithoutWaitUT = "save: the last route tick in which no run could wait for its ship; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
+returnsSeen = "save: how many returned ships each route has seen; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
+waitingEnds = "process: scratch of the run queue, cleared at the start of every tick"
+waitingRoutes = "process: scratch of the run queue, cleared at the start of every tick"
 
 [[type]]
 name = "Parsek.GroupHierarchyStore"
@@ -543,6 +554,14 @@ name = "Parsek.SavedFlightHold"
 reason = "which saved flights use a missing ship, read from the committed timeline"
 [type.fields]
 memo = "process: the claims read for one state of the committed timeline, dropped when the effective recording list is another instance, or RecordingStore.StateVersion, the tree count, the hold count or VesselLaunchIdentity.LinkRowsVersion moved, and after 120 frames, so another save never reads it"
+
+[[type]]
+name = "Parsek.Logistics.RouteEndpointChainHold"
+reason = "when Parsek put a ship of a saved flight back into the world, for the supply runs flown late"
+[type.fields]
+returnedAt = "save: live pid to return UT; RouteStore.LoadRoutesFrom clears it through RouteOrchestrator.ResetCatchUpSessionState, and a return ahead of the clock is not read"
+returnOrder = "save: live pid to its place in the order of the returns; cleared with returnedAt"
+returnCount = "save: how many ships were put back since the route load; cleared with returnedAt"
 
 [[type]]
 name = "Parsek.RewindVesselHold"
@@ -854,6 +873,7 @@ restoringActiveTree = "scene: cleared in OnDestroy"
 name = "Parsek.TimeJumpManager"
 reason = "the time jump's record of its last clock set, read by the map render tracer and the post-switch watch"
 [type.fields]
+recordedCoastsCache = "process: the coasts of one recording, by its id, rebuilt when RecordingStore.StateVersion moved; also emptied at every placement jump"
 LastClockSetFrame = "scene: the frame the last jump set the clock; stamped by every jump path, cleared by ForgetLastClockSet on every scene switch (ParsekScenario.OnGameSceneSwitchClearEscrow, the event on which the map render probe drops its samples)"
 LastClockSetPreJumpUT = "scene: the clock before the last jump; stamped and cleared with LastClockSetFrame"
 LastClockSetUT = "scene: the clock the last jump left; stamped and cleared with LastClockSetFrame"
@@ -1512,6 +1532,21 @@ default = "process"
 reason = "the Mission Rewatch session's entry points for the far watch and the Missions window, installed once by the session's static initialiser and never changed"
 
 [[type]]
+name = "Parsek.Logistics.RouteRunWarpHooks"
+default = "process"
+reason = "the entry points of the warp to a route's next run for the Logistics window, installed once by the driver's static initialiser and never changed"
+
+[[type]]
+name = "Parsek.RouteRunWarp"
+default = "scene"
+reason = "the running warp to a supply route's next run and the press waiting for it: ends by itself with the first update under another scenario module (every load makes one), and nothing of it is written into a save"
+[type.fields]
+stockSetMode = "process"
+ShipForTesting = "test-hook"
+AlarmForTesting = "test-hook"
+AskStockForReasonForTesting = "test-hook"
+
+[[type]]
 name = "Parsek.RewatchPutBackGate"
 default = "process"
 reason = "the save folders a crashed rewatch left that are not put back yet (design-mission-rewatch.md 6.4), keyed by folder name and of no loaded save; every main menu rebuilds the list"
@@ -1655,6 +1690,23 @@ reason = "opened around one debug-menu contract handler call, closed by its Fina
 name = "Parsek.GhostIconPlacement"
 default = "scene"
 reason = "map icons step 6: the latest placement per ghost map vessel; cleared by the placement pass on a scene change, with the ghost map vessels and by GhostMapPresence.ResetForTesting"
+
+[[type]]
+name = "Parsek.GhostCommNetView"
+default = "scene"
+reason = "the stand-in connection of the map's CommNet view: its component dies with the scene and is then built anew, with its empty node"
+
+[[type]]
+name = "Parsek.GhostCommNetManager"
+reason = "one manager for each scene host; its other static is untagged"
+
+[type.fields]
+Current = "scene: the running scene host's manager; set by its constructor, cleared by its Shutdown"
+
+[[type]]
+name = "Parsek.GhostMapFilter"
+default = "scene"
+reason = "the ships whose lines the map's type filter keeps off, read only to log a change once; cleared by the polyline driver on a scene change"
 
 [[type]]
 name = "Parsek.GhostIconPlacedWriter"

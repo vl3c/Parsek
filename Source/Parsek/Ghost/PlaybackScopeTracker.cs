@@ -57,6 +57,14 @@ namespace Parsek
         private static readonly HashSet<string> recordingsSeenBeforeActivation = new HashSet<string>();
 
         /// <summary>
+        /// Recordings that stay historical (no ghost, no end spawn) but whose flags the world a
+        /// rewind landed in lacks: it was saved before they were flown, and their ship comes from
+        /// elsewhere or not at all (<see cref="RewindSpawnScope.RewindMaterializePlan.FlagsOwedIds"/>).
+        /// Only the flag catch-up reads this (<see cref="OwesFlags"/>).
+        /// </summary>
+        private static readonly HashSet<string> recordingsOwedFlags = new HashSet<string>();
+
+        /// <summary>
         /// A rewind lands the playhead on (or a few physics frames past) the target
         /// recording's launch UT, which equals that recording's activation-start to
         /// within timing jitter. Any real, spawnable mission recording is far longer
@@ -160,6 +168,23 @@ namespace Parsek
             return newlyLatched;
         }
 
+        /// <summary>Notes the recordings whose flags alone are planted again. Returns how many are new.</summary>
+        internal static int OweFlags(IEnumerable<string> recordingIds)
+        {
+            int added = 0;
+            if (recordingIds != null)
+                foreach (string id in recordingIds)
+                    if (!string.IsNullOrEmpty(id) && recordingsOwedFlags.Add(id))
+                        added++;
+            return added;
+        }
+
+        /// <summary>True when only the flags of the recording are to be planted again.</summary>
+        internal static bool OwesFlags(string recordingId)
+        {
+            return !string.IsNullOrEmpty(recordingId) && recordingsOwedFlags.Contains(recordingId);
+        }
+
         /// <summary>True when <paramref name="currentUT"/> is a loaded game clock a sweep may trust.</summary>
         internal static bool IsSweepClockReady(double currentUT)
         {
@@ -177,6 +202,7 @@ namespace Parsek
         internal const string NodeName = "PLAYBACK_REPLAY_SCOPE";
         internal const string InScopeKey = "inScope";
         internal const string SeenBeforeActivationKey = "seenBeforeActivation";
+        internal const string OwedFlagsKey = "owedFlags";
         private const string Tag = "PlaybackScope";
 
         internal static int InReplayScopeCount => recordingsInReplayScope.Count;
@@ -191,7 +217,8 @@ namespace Parsek
             if (parsekNode == null)
                 return;
             parsekNode.RemoveNodes(NodeName);
-            if (recordingsInReplayScope.Count == 0 && recordingsSeenBeforeActivation.Count == 0)
+            if (recordingsInReplayScope.Count == 0 && recordingsSeenBeforeActivation.Count == 0
+                && recordingsOwedFlags.Count == 0)
                 return;
             ConfigNode scope = parsekNode.AddNode(NodeName);
             var ids = new List<string>(recordingsInReplayScope);
@@ -202,6 +229,10 @@ namespace Parsek
             ids.Sort(StringComparer.Ordinal);
             for (int i = 0; i < ids.Count; i++)
                 scope.AddValue(SeenBeforeActivationKey, ids[i]);
+            ids = new List<string>(recordingsOwedFlags);
+            ids.Sort(StringComparer.Ordinal);
+            for (int i = 0; i < ids.Count; i++)
+                scope.AddValue(OwedFlagsKey, ids[i]);
         }
 
         /// <summary>
@@ -215,6 +246,7 @@ namespace Parsek
             int droppedSeen = recordingsSeenBeforeActivation.Count;
             recordingsInReplayScope.Clear();
             recordingsSeenBeforeActivation.Clear();
+            recordingsOwedFlags.Clear();
             int added = AddFrom(parsekNode, out int addedSeen);
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Replay scope installed from the save ({0}): inScope={1} seenBeforeActivation={2} "
@@ -249,6 +281,7 @@ namespace Parsek
         {
             internal readonly HashSet<string> InScope = new HashSet<string>(recordingsInReplayScope);
             internal readonly HashSet<string> SeenBeforeActivation = new HashSet<string>(recordingsSeenBeforeActivation);
+            internal readonly HashSet<string> OwedFlags = new HashSet<string>(recordingsOwedFlags);
         }
 
         /// <summary>
@@ -259,13 +292,16 @@ namespace Parsek
         internal static void RestoreAfterAbandonedRewind(ScopeCopy copy)
         {
             if (copy == null || (recordingsInReplayScope.SetEquals(copy.InScope)
-                    && recordingsSeenBeforeActivation.SetEquals(copy.SeenBeforeActivation)))
+                    && recordingsSeenBeforeActivation.SetEquals(copy.SeenBeforeActivation)
+                    && recordingsOwedFlags.SetEquals(copy.OwedFlags)))
                 return;
             int inScope = recordingsInReplayScope.Count;
             recordingsInReplayScope.Clear();
             recordingsInReplayScope.UnionWith(copy.InScope);
             recordingsSeenBeforeActivation.Clear();
             recordingsSeenBeforeActivation.UnionWith(copy.SeenBeforeActivation);
+            recordingsOwedFlags.Clear();
+            recordingsOwedFlags.UnionWith(copy.OwedFlags);
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Replay scope put back after an abandoned rewind: inScope={0} (was {1})",
                 recordingsInReplayScope.Count, inScope));
@@ -301,7 +337,7 @@ namespace Parsek
             return 0;
         }
 
-                private static int AddFrom(ConfigNode parsekNode, out int addedSeen)
+        private static int AddFrom(ConfigNode parsekNode, out int addedSeen)
         {
             addedSeen = 0;
             ConfigNode scope = parsekNode?.GetNode(NodeName);
@@ -324,6 +360,7 @@ namespace Parsek
                 recordingsSeenBeforeActivation.Add(seen[i]);
                 addedSeen++;
             }
+            OweFlags(scope.GetValues(OwedFlagsKey));
             return added;
         }
 
@@ -332,12 +369,14 @@ namespace Parsek
         {
             recordingsInReplayScope.Clear();
             recordingsSeenBeforeActivation.Clear();
+            recordingsOwedFlags.Clear();
         }
 
         internal static void ResetForTesting()
         {
             recordingsInReplayScope.Clear();
             recordingsSeenBeforeActivation.Clear();
+            recordingsOwedFlags.Clear();
         }
     }
 }

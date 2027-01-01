@@ -429,7 +429,7 @@ namespace Parsek
                 // the timeline must still show it.
                 bool suppressTreeSpawn = hasSamePidContinuation || (isTreeChild && !isTreeLeaf);
                 bool suppressSupersededSpawn =
-                    !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId);
+                    JoinedFlight.TakenOverBy(rec) != null;
                 if (isMidChain) midChainSkipped++;
                 else if (isDestroyedTerminal) destroyedSkipped++;
 

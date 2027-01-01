@@ -670,7 +670,7 @@ namespace Parsek
                 // skip replacing the in-memory tree with the stale .sfs version (which was
                 // written before FinalizeTreeRecordings and lacks MaxDistanceFromLaunch,
                 // terminal states, and re-snapshotted vessels). See bug #290d.
-                PendingTreeSlot.StashPendingTree(host.activeTree);
+                TreeCommitService.StashPendingTree(host.activeTree);
                 ParsekLog.Info("Flight",
                     $"CommitTreeSceneExit (autoMerge off): stashed tree '{host.activeTree.TreeName}' with snapshots preserved");
             }
@@ -985,6 +985,122 @@ namespace Parsek
                 Logistics.RouteRunPrompt.NotifyTreeCommitted(committedTree);
         }
 
+        /// <summary>What <see cref="DecideWaitingFlightSave"/> says about the pending slot.</summary>
+        internal enum WaitingFlightSave
+        {
+            /// <summary>No finished flight waits: the slot is empty, or holds a tree a restore
+            /// resumes.</summary>
+            NothingWaits = 0,
+            /// <summary>A flight is live, or a restore is about to make one: the slot is not this
+            /// scene's finished flight, or its turn comes later.</summary>
+            FlightLive = 1,
+            /// <summary>A Re-Fly session, invocation or merge journal owns the trees.</summary>
+            ReFlyLive = 2,
+            /// <summary>Its Merge / Discard question is on screen.</summary>
+            QuestionOpen = 3,
+            /// <summary>Auto-merge is off: only the player decides.</summary>
+            AutoMergeOff = 4,
+            Save = 5,
+        }
+
+        /// <summary>
+        /// Pure: whether the finished flight waiting in the pending slot (every ship of it
+        /// destroyed, design 5.4 game rule 11) may be saved now. <paramref name="playerChoseMerge"/>
+        /// is the Merge button of the pre-switch question, which answers for auto-merge off.
+        /// </summary>
+        internal static WaitingFlightSave DecideWaitingFlightSave(
+            bool hasPendingTree, PendingTreeState pendingState, bool hasActiveTree,
+            bool restoreScheduledOrRunning, bool reFlyOrJournalLive, bool questionOpen,
+            bool isAutoMerge, bool playerChoseMerge)
+        {
+            if (!hasPendingTree || pendingState != PendingTreeState.Finalized)
+                return WaitingFlightSave.NothingWaits;
+            if (hasActiveTree || restoreScheduledOrRunning)
+                return WaitingFlightSave.FlightLive;
+            if (reFlyOrJournalLive)
+                return WaitingFlightSave.ReFlyLive;
+            if (playerChoseMerge)
+                return WaitingFlightSave.Save;
+            if (questionOpen)
+                return WaitingFlightSave.QuestionOpen;
+            return isAutoMerge ? WaitingFlightSave.Save : WaitingFlightSave.AutoMergeOff;
+        }
+
+        /// <summary>Pure: a crashed flight waits for what the player does next in this scene,
+        /// auto-merge off included.</summary>
+        internal static bool IsUndecided(WaitingFlightSave read) =>
+            read == WaitingFlightSave.Save || read == WaitingFlightSave.AutoMergeOff
+            || read == WaitingFlightSave.QuestionOpen;
+
+        internal WaitingFlightSave ReadWaitingFlightSave(bool playerChoseMerge = false) =>
+            DecideWaitingFlightSave(
+                PendingTreeSlot.HasPendingTree,
+                PendingTreeSlot.PendingTreeStateValue,
+                host.activeTree != null,
+                ParsekFlight.restoringActiveTree
+                    || ParsekScenario.ScheduleActiveTreeRestoreOnFlightReady
+                        != ParsekScenario.ActiveTreeRestoreMode.None,
+                ParsekScenario.IsReFlyOrMergeJournalLive(),
+                ParsekScenario.MergeDialogPending,
+                ParsekScenario.IsAutoMerge,
+                playerChoseMerge);
+
+        /// <summary>
+        /// Saves the finished flight that waits in the pending slot, because the player goes on
+        /// with another ship (design 5.4 game rule 11): the silent full-fidelity commit a scene exit
+        /// under auto-merge runs, with the one saved message. Returns true when the flight left the
+        /// slot. When it may not be saved, or the commit throws, it goes on waiting and the caller
+        /// does what it would have done.
+        /// </summary>
+        /// <param name="trigger">What the player did, for the log.</param>
+        /// <param name="leavesFlightScene">True when the switch that saves it reloads FLIGHT, which
+        /// ends the offered revert.</param>
+        internal bool TrySaveWaitingFlight(
+            string trigger, bool leavesFlightScene = false, bool playerChoseMerge = false)
+        {
+            WaitingFlightSave decision = ReadWaitingFlightSave(playerChoseMerge);
+            if (decision == WaitingFlightSave.NothingWaits)
+                return false;
+            RecordingTree waiting = PendingTreeSlot.PendingTree;
+            if (decision != WaitingFlightSave.Save)
+            {
+                ParsekLog.Info("Flight",
+                    $"Waiting flight not saved: tree='{waiting.TreeName}' id={waiting.Id} " +
+                    $"trigger={trigger} reason={decision}");
+                return false;
+            }
+
+            bool revertOnOffer = !leavesFlightScene && host.IsRevertOnOffer();
+            try
+            {
+                Dictionary<string, bool> decisions = MergeDialog.BuildDefaultVesselDecisions(waiting);
+                int spawnCount = 0;
+                foreach (bool spawns in decisions.Values)
+                    if (spawns) spawnCount++;
+                ParsekLog.Info("Flight",
+                    $"Waiting flight saved before the player goes on: tree='{waiting.TreeName}' " +
+                    $"id={waiting.Id} trigger={trigger} " +
+                    $"recordings={waiting.Recordings.Count.ToString(CultureInfo.InvariantCulture)} " +
+                    $"spawnable={spawnCount.ToString(CultureInfo.InvariantCulture)} " +
+                    $"revertOnOffer={revertOnOffer} leavesFlightScene={leavesFlightScene}");
+                using (SettledSceneNotices.SceneChangeFollows(leavesFlightScene))
+                    MergeDialog.MergeCommit(waiting, decisions, spawnCount,
+                        refreshQuicksaveAfterCommit: false, announce: false);
+                LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineIfFutureActions(
+                    ParsekScenario.GetCurrentTimelineUTForLedgerRecalc(), "waiting-flight-commit");
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Error("Flight",
+                    $"Waiting flight: the commit threw {ex.GetType().Name}: {ex.Message} " +
+                    $"tree='{waiting.TreeName}' stillWaiting={ReferenceEquals(PendingTreeSlot.PendingTree, waiting)}");
+            }
+            if (ReferenceEquals(PendingTreeSlot.PendingTree, waiting))
+                return false;
+            ParsekLog.ScreenMessage(FormatFlightSavedMessage(revertOnOffer), revertOnOffer ? 6f : 3f);
+            return true;
+        }
+
         /// <summary>
         /// The message of a tree committed in flight (a switch to another mission's ship, or the
         /// Commit seam): the flight is on the timeline for good, so a revert offered in the same
@@ -1096,7 +1212,7 @@ namespace Parsek
 
             // Stash as pending tree -- committed by ParsekScenario.OnLoad
             // (full-fidelity MergeCommit when it qualifies, else ghost-only).
-            PendingTreeSlot.StashPendingTree(host.activeTree);
+            TreeCommitService.StashPendingTree(host.activeTree);
 
             ParsekLog.Info("Flight", $"CommitTreeSceneExit: stashed pending tree '{host.activeTree.TreeName}'");
             RecorderStateLog.RecState("CommitTreeSceneExit:post", host.CaptureRecorderState());

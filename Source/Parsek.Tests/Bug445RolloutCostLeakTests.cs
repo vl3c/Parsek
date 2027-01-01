@@ -387,6 +387,28 @@ namespace Parsek.Tests
             Assert.Null(adopted);
         }
 
+        // catches (todo LONG-PAD-WAIT-READS-CANCELLED-ROLLOUT): a ship that waited hours on the
+        // pad before its launch leaves its build cost unclaimed, which the Timeline shows as
+        // "(cancelled rollout)"; and the limit lifted for a launch nobody can prove is the same.
+        [Theory]
+        [InlineData("c74da12472dd4e209e1522eaa3e9dd84", "c74da12472dd4e209e1522eaa3e9dd84", true)]
+        [InlineData("c74da12472dd4e209e1522eaa3e9dd84", "0000a12472dd4e209e1522eaa3e9dd84", false)]
+        [InlineData("c74da12472dd4e209e1522eaa3e9dd84", null, false)]
+        [InlineData(null, "c74da12472dd4e209e1522eaa3e9dd84", false)]
+        public void TryAdoptRolloutAction_HoursOnThePad_AdoptsOnlyByTheLaunchGuid(
+            string rolloutGuid, string recordingGuid, bool adopts)
+        {
+            LedgerOrchestrator.OnVesselRolloutSpending(100.0, 5000.0, DefaultRolloutPid,
+                DefaultRolloutVesselName, DefaultRolloutLaunchSite, rolloutGuid);
+            var rec = CreateRecording("rec-A");
+            rec.RecordedVesselGuid = recordingGuid;
+
+            var adopted = LedgerOrchestrator.TryAdoptRolloutAction("rec-A", startUT: 100.0 + 5 * 3600.0, rec);
+
+            Assert.Equal(adopts, adopted != null);
+            Assert.Equal(!adopts, Ledger.Actions.Any(GameActionDisplay.IsUnclaimedRolloutAction));
+        }
+
         [Fact]
         public void TryAdoptRolloutAction_SameSiteDifferentVessel_DoesNotAdopt()
         {

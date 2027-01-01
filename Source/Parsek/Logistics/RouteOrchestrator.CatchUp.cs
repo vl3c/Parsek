@@ -90,11 +90,12 @@ namespace Parsek.Logistics
         /// A Parsek time jump just moved the clock (owner ruling R7: it delivers every run in
         /// the skipped time, the same as a warp). The ticks that follow run under the raised
         /// budget until the jump's backlog is drained, so the runs land in the first frames
-        /// after the jump. Called by both jump paths right after the clock is set.
+        /// after the jump. Called by every jump path right after the clock is set.
         /// </summary>
         internal static void NoteTimeJump(string jumpKind, double fromUT, double toUT)
         {
             timeJumpDrainPending = true;
+            normalSpeedSinceUT = double.NaN;
             ParsekLog.Info(Tag,
                 $"Route catch-up: time jump {jumpKind ?? "<none>"} from ut={fromUT.ToString("R", IC)} " +
                 $"to ut={toUT.ToString("R", IC)} - every run in the skipped time is owed; raised budget " +
@@ -114,6 +115,8 @@ namespace Parsek.Logistics
             bool hadJump = timeJumpDrainPending;
             bool hadClockOverride = CatchUpElapsedMsForTesting != null;
             noLoopUnitSinceUT.Clear();
+            ForgetReturnWaits();
+            RouteEndpointChainHold.ForgetReturned();
             catchUpBacklogOpen = false;
             timeJumpDrainPending = false;
             CatchUpElapsedMsForTesting = null;
@@ -151,7 +154,9 @@ namespace Parsek.Logistics
         internal static void ResetCatchUpStateForTesting()
         {
             clockRate = 1.0;
+            ForgetReturnWaits();
             noLoopUnitSinceUT.Clear();
+            RouteEndpointChainHold.ForgetReturned();
             catchUpBacklogOpen = false;
             timeJumpDrainPending = false;
             CatchUpElapsedMsForTesting = null;
@@ -275,15 +280,26 @@ namespace Parsek.Logistics
         }
 
         // Empties the pool after the queue. Returns how many routes the budget left something to do; with none,
-        // the tanks are those of now, and the launches just ahead are looked at for the scenes.
-        private static int CloseRunPool(int runCount, double currentUT, IRouteRuntimeEnvironment env)
+        // the tanks are those of now, and the launches just ahead are looked at for the scenes. A route that
+        // waits for a ship is counted apart: the others go on without it.
+        private static int CloseRunPool(int runCount, double currentUT, IRouteRuntimeEnvironment env, out int waiting)
         {
             int carried = 0;
+            waiting = 0;
             for (int i = 0; i < runCount; i++)
+            {
+                NoteReturnsSeen(loopRunPool[i].Route);
+                if (loopRunPool[i].Waits)
+                {
+                    waiting++;
+                    continue;
+                }
                 if (loopRunPool[i].HasWindow || loopRunPool[i].HasLaunch)
                     carried++;
+            }
             for (int i = 0; i < runCount && carried == 0; i++)
-                LookAtNextLaunch(loopRunPool[i], currentUT, env);
+                if (!loopRunPool[i].Waits)
+                    LookAtNextLaunch(loopRunPool[i], currentUT, env);
             for (int i = 0; i < runCount; i++)
                 loopRunPool[i].Clear();
             return carried;
@@ -315,6 +331,7 @@ namespace Parsek.Logistics
             int maxWindows = jumpDrain ? CatchUpJumpMaxWindowsPerTick : CatchUpMaxWindowsPerTick;
             double budgetMs = jumpDrain ? CatchUpJumpTimeBudgetMs : CatchUpTimeBudgetMs;
             long start = Stopwatch.GetTimestamp();
+            BeginReturnWaits(currentUT);
 
             for (int i = 0; i < runCount; i++)
             {
@@ -346,6 +363,13 @@ namespace Parsek.Logistics
                         budgetHit = true;
                         break;
                     }
+                    if (LaunchFollowsAWait(leaving))
+                    {
+                        leaving.Waits = true;
+                        leaving.HasWindow = false;
+                        leaving.HasLaunch = false;
+                        continue;
+                    }
                     launches++;
                     LaunchNext(leaving, currentUT, env, ref errored);
                     continue;
@@ -356,6 +380,15 @@ namespace Parsek.Logistics
                 {
                     budgetHit = true;
                     break;
+                }
+
+                // Its later launches wait with it: they are judged by what its runs leave.
+                if (WaitsForAReturn(best, currentUT, env))
+                {
+                    best.Waits = true;
+                    best.HasWindow = false;
+                    best.HasLaunch = false;
+                    continue;
                 }
 
                 OwedWindow window = best.Window;
@@ -421,16 +454,16 @@ namespace Parsek.Logistics
                 best.HasLaunch = NextLaunchToCheck(best);
                 // The last window of an earlier clock: the route goes on with today's in this tick.
                 if (!best.HasWindow && best.ClockUT < currentUT
-                    && PrepareLoopRoute(route, currentUT, best.Order, best, ref skipped))
+                    && PrepareLoopRoute(route, currentUT, best.Order, best, env, ref skipped))
                     best.HasWindow = NextOwedWindow(route, best.Unit, best.ClockUT, out best.Window);
             }
 
-            int carried = CloseRunPool(runCount, currentUT, env);
+            int carried = CloseRunPool(runCount, currentUT, env, out int waiting);
 
-            catchUpBacklogOpen = carried > 0;
-            if (!clockFast && carried == 0)
+            catchUpBacklogOpen = carried > 0 || waiting > 0;
+            if (!clockFast && !catchUpBacklogOpen)
                 RouteEventLog.EndCatchUp("clock at 1x");
-            if (jumpDrain && carried == 0)
+            if (jumpDrain && !catchUpBacklogOpen)
             {
                 timeJumpDrainPending = false;
                 ParsekLog.Info(Tag,
@@ -449,7 +482,8 @@ namespace Parsek.Logistics
                 $"ut={currentUT.ToString("R", IC)} first={firstRunUT.ToString("R", IC)} " +
                 $"last={lastRunUT.ToString("R", IC)} held={held.ToString(IC)} carried={carried.ToString(IC)} " +
                 $"budget={(budgetHit ? "hit" : "ok")} ms={ms.ToString("F2", IC)} launches={launches.ToString(IC)}" +
-                (jumpDrain ? " jump=1" : "");
+                (jumpDrain ? " jump=1" : "") +
+                (waiting > 0 ? $" waiting={waiting.ToString(IC)}" : "");
             if (flown > 1)
                 ParsekLog.InfoRateLimited(Tag, CatchUpSummaryLogKey, summary, 5.0);
             else

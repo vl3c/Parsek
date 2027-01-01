@@ -37,15 +37,22 @@ namespace Parsek
         // Where the ship is when the wait begins, less its place on Orbit, along that orbit's axes there
         // (OrbitPointJoin.ToFrame), and how long the wait is.
         private readonly Vector3d startsAside;
+        // The part of that by which the planned orbit begins beside the recorded place (LoopInsert.BeginsAside), and whether that place is
+        // told by an orbit of its own.
+        private readonly Vector3d orbitAside;
+        private readonly bool drawnFromItsPlace;
         private readonly double waitSeconds;
 
         /// <param name="beside">Not null for a ship that waits beside the planned orbit all through the wait.</param>
         /// <param name="startsAside">Not zero for a ship that is still drawn beside the real station it left when the wait
         /// begins (<see cref="BesideStationPaths.AsideAtWait"/>).</param>
         internal LoopCircling(in LoopInsert insert, double leadSeconds, LaunchSideTurn inSpace = null, OrbitSegment? drawnFrom = null,
-            OrbitSegment? beside = null, Vector3d startsAside = default(Vector3d))
+            OrbitSegment? beside = null, Vector3d startsAside = default(Vector3d), bool drawnFromItsPlace = false)
         {
-            this.startsAside = startsAside;
+            orbitAside = insert.BeginsAside;
+            this.drawnFromItsPlace = drawnFromItsPlace;
+            // An orbit beside the planned one begins where the ship is.
+            this.startsAside = beside.HasValue ? startsAside : startsAside + orbitAside;
             waitSeconds = insert.Seconds;
             InSpace = inSpace != null;
             OrbitSegment Turned(in OrbitSegment orbit) => InSpace ? inSpace.WholeOn(orbit.bodyName).Turn(orbit) : orbit;
@@ -63,9 +70,16 @@ namespace Parsek
         /// <summary>How far beside <see cref="Orbit"/> the ship is at <paramref name="orbitUT"/>, where that has it at
         /// <paramref name="position"/> with <paramref name="velocity"/> (z along the pole): all it starts with, and nothing at the
         /// end of the wait. That takes at least a lap, so the ship moves over by a few metres a second at most. Pure.</summary>
-        internal Vector3d AsideAt(double orbitUT, Vector3d position, Vector3d velocity)
-            => startsAside == Vector3d.zero || !(waitSeconds > 0.0) ? Vector3d.zero
-                : OrbitPointJoin.ToFrame(startsAside * (1.0 - LoopStationAnchor.Smoothstep((orbitUT - HoldUT) / waitSeconds)), position, velocity);
+        internal Vector3d AsideAt(double orbitUT, Vector3d position, Vector3d velocity, bool ofTheRecording = false)
+        {
+            Vector3d starts = ofTheRecording ? orbitAside : startsAside;
+            return starts == Vector3d.zero || !(waitSeconds > 0.0) ? Vector3d.zero
+                : OrbitPointJoin.ToFrame(starts * (1.0 - LoopStationAnchor.Smoothstep((orbitUT - HoldUT) / waitSeconds)), position, velocity);
+        }
+
+        /// <summary>How far beside <see cref="DrawnFrom"/> the ship's own path has it at <see cref="HoldUT"/>. Pure.</summary>
+        internal Vector3d PathAside(Vector3d position, Vector3d velocity, bool ofTheRecording = false)
+            => (drawnFromItsPlace && !ofTheRecording) || orbitAside == Vector3d.zero ? Vector3d.zero : OrbitPointJoin.ToFrame(orbitAside, position, velocity);
 
         /// <summary>The same, for whoever is told of it: the wait begins at <paramref name="fromUT"/>. Null for a ship that is on its orbit.</summary>
         internal ShipAside? AsideFrom(double fromUT)

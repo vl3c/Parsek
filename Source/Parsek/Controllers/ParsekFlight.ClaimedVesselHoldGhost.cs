@@ -29,6 +29,8 @@ namespace Parsek
             public ClaimedVesselHoldPose pose;
             public Quaternion surfaceRelativeRotation;
             public double shownSinceUT;
+            // The ship's first use. The ghost may stand on past it (a hidden flight), its relay does not.
+            public double relaysUntilUT;
             public bool inRange;
         }
 

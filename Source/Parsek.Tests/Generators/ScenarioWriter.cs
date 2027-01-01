@@ -1441,6 +1441,15 @@ namespace Parsek.Tests.Generators
             if (ts.HasValue)
                 rec.TerminalStateValue = (TerminalState)ts.Value;
 
+            if (builder.GetSpawnedPid() != 0)
+            {
+                // As the tree codec reads the key back.
+                rec.SpawnedVesselPersistentId = builder.GetSpawnedPid();
+                rec.VesselSpawned = true;
+            }
+            if (builder.GetRouteConnectionWindows() != null)
+                rec.RouteConnectionWindows = new List<RouteConnectionWindow>(builder.GetRouteConnectionWindows());
+
             // R7-FIXTURE-GAPS gap 2: opt-in MergeState authoring. Stamping the
             // FIELD (rather than hand-writing a key) is what makes the emitted node
             // the production one - RecordingTree.Save -> RecordingTreeRecordCodec

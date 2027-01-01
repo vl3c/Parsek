@@ -41,7 +41,7 @@ namespace Parsek
         /// <summary>
         /// The Event head a recorded part event reads as in the Log, or null when the event is
         /// not one the Log shows. Shown: what the player does to parts (deploy / retract, gear,
-        /// bays, lights, chutes, engines on / off, drills and converters, the jetpack, a science
+        /// bays, lights, chutes, engines on / off, drills and converters, drain valves, the jetpack, a science
         /// experiment run) and two things that happen to them (a panel or a wheel broken) with
         /// their repair. Not shown: momentary or continuous signals (throttle, RCS puffs,
         /// jetpack thrust, heat glow, a kerbal falling over), robotic motion (the recorder
@@ -78,6 +78,8 @@ namespace Parsek
                 case PartEventType.WheelBroken: return "Wheel broken";
                 case PartEventType.WheelRepaired: return "Wheel repaired";
                 case PartEventType.ScienceExperimentRun: return "Experiment";
+                case PartEventType.DrainValveOpened: return "Valve opened";
+                case PartEventType.DrainValveClosed: return "Valve closed";
                 // Which RCS nozzles fire: a continuous signal like the RCS power events.
                 case PartEventType.RCSNozzles: return null;
                 case PartEventType.PartRepainted: return null;
@@ -120,6 +122,8 @@ namespace Parsek
                 case PartEventType.EvaJetpackStowed: return 10;
                 case PartEventType.WheelBroken:
                 case PartEventType.WheelRepaired: return 11;
+                case PartEventType.DrainValveOpened:
+                case PartEventType.DrainValveClosed: return 12;
                 default: return 0;
             }
         }
@@ -173,7 +177,8 @@ namespace Parsek
                     PartEvent pe = rec.PartEvents[i];
                     string head = ActionHead(pe.eventType);
                     if (head == null) continue;
-                    if (IsActionSeed(ctx, rec, pe, continuation)
+                    if ((DrainValveEvents.IsEvent(pe.eventType) && !DrainValveEvents.HappenedToTheValve(pe))
+                        || IsActionSeed(ctx, rec, pe, continuation)
                         || IsActionRestatement(ctx, rec, i))
                     {
                         ctx.SkippedRedundantActions++;

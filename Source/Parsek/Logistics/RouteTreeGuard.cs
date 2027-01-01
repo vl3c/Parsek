@@ -101,7 +101,7 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// TRUE when <paramref name="m"/>'s loop unit spans <paramref name="treeId"/>: its own
-        /// tree, or the foreign tree of an included partner journey (a dock / board link,
+        /// tree, another tree of the flight it loops where that was saved as several missions, or the foreign tree of an included partner journey (a dock / board link,
         /// <see cref="MissionStore.ComputeSpannedTreeIds"/>). The loop-unit builder merges
         /// those foreign recordings into the mission's unit, so a mission spanning a
         /// route-bound tree claims recordings the route also replays (todo
@@ -113,15 +113,17 @@ namespace Parsek.Logistics
                 return false;
             if (string.Equals(m.TreeId, treeId, StringComparison.Ordinal))
                 return true;
-            if (m.IncludedForeignDockLinkIds == null || m.IncludedForeignDockLinkIds.Count == 0)
+            if ((m.IncludedForeignDockLinkIds == null || m.IncludedForeignDockLinkIds.Count == 0)
+                && m.FlightTreeId == null)
                 return false;
             return MissionStore.ComputeSpannedTreeIds(m, trees).Contains(treeId);
         }
 
         /// <summary>
         /// The mission-level binding the Missions window reads: the route binding the
-        /// mission's own tree, else the route binding the foreign tree of one of its included
-        /// partner journeys. FALSE (route null) when no spanned tree is bound.
+        /// mission's own tree or, on the one row of a flight saved as several missions, another of
+        /// its trees (a loop switched on there flies them all), else the route binding the foreign
+        /// tree of one of its included partner journeys. FALSE (route null) when no spanned tree is bound.
         /// </summary>
         internal static bool RouteBindingForMission(Mission m, IReadOnlyList<RecordingTree> trees, out Route route)
         {
@@ -130,7 +132,13 @@ namespace Parsek.Logistics
                 return false;
             if (RouteBindingFor(m.TreeId, out route))
                 return true;
-            if (m.IncludedForeignDockLinkIds == null || m.IncludedForeignDockLinkIds.Count == 0)
+            string shown = MissionFlight.TreeIdOf(m);
+            if (JoinedTreeId.IsJoinedId(shown))
+                foreach (string part in shown.Split(JoinedTreeId.Separator))
+                    if (RouteBindingFor(part, out route))
+                        return true;
+            if ((m.IncludedForeignDockLinkIds == null || m.IncludedForeignDockLinkIds.Count == 0)
+                && m.FlightTreeId == null)
                 return false;
             foreach (string spanned in MissionStore.ComputeSpannedTreeIds(m, trees))
             {
@@ -313,6 +321,7 @@ namespace Parsek.Logistics
                 }
             }
             if (!string.IsNullOrEmpty(route.BackingMissionTreeId)
+                && !JoinedTreeId.IsJoinedId(route.BackingMissionTreeId)
                 && seen.Add(route.BackingMissionTreeId))
             {
                 totalCleared += ForceClearManualLoopForRouteTree(route.BackingMissionTreeId, currentUT, clearedMissions);
@@ -370,20 +379,13 @@ namespace Parsek.Logistics
         // grep-gated surface (the ERS/ELS gate only fires on the raw committed-
         // recording list and the raw ledger-actions list), and walking a tree's
         // own Recordings dictionary is tree-scoped, not an ERS read.
+        // An id that names several trees (a flight saved as several missions) answers with their
+        // joined read-only view.
         // Exposed internal so other callers can reuse the one tree-by-id
         // lookup instead of duplicating the walk.
         internal static RecordingTree FindCommittedTree(string treeId)
         {
-            var trees = RecordingStore.CommittedTrees;
-            if (trees == null)
-                return null;
-            for (int i = 0; i < trees.Count; i++)
-            {
-                RecordingTree t = trees[i];
-                if (t != null && string.Equals(t.Id, treeId, StringComparison.Ordinal))
-                    return t;
-            }
-            return null;
+            return JoinedFlight.Find(RecordingStore.CommittedTrees, treeId);
         }
 
         private static string ShortId(string id)

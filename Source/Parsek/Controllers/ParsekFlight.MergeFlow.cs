@@ -237,7 +237,7 @@ namespace Parsek
             ParsekLog.Info("Flight",
                 $"ShowPostDestructionTreeMergeDialog: finalized tree '{activeTree.TreeName}'");
 
-            PendingTreeSlot.StashPendingTree(activeTree);
+            TreeCommitService.StashPendingTree(activeTree);
             ParsekLog.Info("Flight",
                 $"ShowPostDestructionTreeMergeDialog: stashed pending tree '{activeTree.TreeName}'");
 
@@ -273,13 +273,65 @@ namespace Parsek
 
             // #434: do NOT show the in-flight merge dialog or commit via auto-merge here.
             // The tree is stashed; the stock KSP crash report shows first (with Revert /
-            // Space Center). If the player reverts, ParsekScenario.OnLoad's isRevert branch
-            // auto-discards the pending tree via TreeDiscardService.DiscardPendingTree (see #431
-            // for the purge semantics). Otherwise the destination scene's OnLoad auto-commit
-            // branch commits it (no dialog: the deferred merge dialog was retired, todo GUI-D5).
+            // Space Center). It waits until the player does something with another ship
+            // (SaveWaitingFlightAndContinueShip, the map Switch-To) or leaves. If the player
+            // reverts, ParsekScenario.OnLoad's isRevert branch auto-discards the pending tree
+            // via TreeDiscardService.DiscardPendingTree (see #431 for the purge
+            // semantics). Otherwise the destination scene's OnLoad auto-commit branch commits it
+            // (no dialog: the deferred merge dialog was retired, todo GUI-D5).
             ParsekLog.Info("Flight",
                 "ShowPostDestructionTreeMergeDialog: pending tree stashed — deferring to post-report scene transition");
+            // Stock takes the next ship 0.5 s after the crash, and the wait above can last longer:
+            // that ship arrived while the crashed tree was live, where the watch may have turned
+            // itself off (a ship of another saved flight). With no ship flown yet this does nothing.
+            if (postSwitchAutoRecord == null)
+                PostSwitchAutoRecorder.ArmPostSwitchAutoRecordAtFlightReady();
         }
+
+        /// <summary>
+        /// The player does something with another ship while a crashed flight waits: saves that
+        /// flight, then lets the ship go on in its own mission when a saved flight holds it. The
+        /// 1 Hz restore is held back while a flight waits, so the restore runs here, in the same
+        /// frame as the change. Returns true when a recorder is bound; the caller then starts none.
+        /// </summary>
+        internal bool SaveWaitingFlightAndContinueShip(string trigger)
+        {
+            if (!PendingTreeSlot.HasPendingTree || activeTree != null)
+                return false;
+            if (!MergeFlow.TrySaveWaitingFlight(trigger))
+                return false;
+            TryRestoreCommittedTreeForSpawnedActiveVessel();
+            ParsekLog.Info("Flight",
+                $"Waiting flight saved: the ship {(IsRecording ? "goes on in its own mission" : "has no saved flight to go on in")} " +
+                $"trigger={trigger} tree={activeTree?.Id ?? "<none>"}");
+            return IsRecording;
+        }
+
+        /// <summary>The save of a Re-Fly start (<see cref="RewindInvoker.SettleWaitingFlight"/>).
+        /// False outside flight.</summary>
+        internal static bool SaveWaitingFlightForReFly()
+        {
+            ParsekFlight flight = Instance;
+            if (flight == null)
+                return false;
+            return flight.MergeFlow.TrySaveWaitingFlight(
+                "Re-Fly start", leavesFlightScene: true, playerChoseMerge: false);
+        }
+
+        internal bool TrySaveWaitingFlight(string trigger, bool leavesFlightScene, bool playerChoseMerge) =>
+            MergeFlow.TrySaveWaitingFlight(trigger, leavesFlightScene, playerChoseMerge);
+        internal ParsekFlightMergeFlow.WaitingFlightSave ReadWaitingFlightSave() =>
+            MergeFlow.ReadWaitingFlightSave();
+
+        /// <summary>
+        /// Every ship of the flight is destroyed and nobody decided about it yet: it waits in the
+        /// slot, or its pieces are still being counted (<see cref="ShowPostDestructionTreeMergeDialog"/>).
+        /// The first change of the next ship is judged more strictly then
+        /// (<see cref="WaitingFlightShipActs"/>).
+        /// </summary>
+        internal bool IsCrashedFlightUndecided() =>
+            (treeDestructionDialogPending && activeTree != null)
+            || ParsekFlightMergeFlow.IsUndecided(ReadWaitingFlightSave());
 
         internal static bool ApplyFinalSegmentPhaseFromCapture(
             Recording treeRec,

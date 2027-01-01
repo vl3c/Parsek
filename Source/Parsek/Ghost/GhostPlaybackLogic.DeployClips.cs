@@ -27,6 +27,9 @@ namespace Parsek
     // one that is out stands for the blend, and the later module when both are out or both in. A
     // recording begun after the press, with no load between, finds the pressed clip alone on the
     // transform (MKS's wide leg turns one way by one button and the other way by a second).
+    // A control surface or airbrake beside such clips has no clip and never releases: stock writes its
+    // transform every physics step, and a clip that is still enabled writes over it afterwards. So a
+    // surface poses a transform only while no clip that moves it holds.
     // The one-shot modules (StagedAnimation, the animated decouplers; sources read) only set their
     // clip's layer and time at OnStart, so nothing holds that clip until it is played: a launch
     // tower's staged copy of an arm leaves the arm where the arm's own button put it.
@@ -72,6 +75,36 @@ namespace Parsek
             => state?.deployableInfos != null && state.deployableInfos.TryGetValue(pid, out DeployableGhostInfo info)
                 ? SelectDeployableClip(info, moduleIndex)
                 : null;
+
+        /// <summary>Unity-free: a part's deploy clip and its engine clip as two clips of one part, each
+        /// moved by the events of its own module.</summary>
+        internal static void JoinClips(
+            DeployableGhostInfo deploy, int deployModuleIndex, DeployableGhostInfo engine, int engineModuleIndex)
+        {
+            var clips = new List<DeployableGhostInfo> { deploy, engine };
+            deploy.moduleIndex = deployModuleIndex;
+            engine.moduleIndex = engineModuleIndex;
+            deploy.clips = engine.clips = clips;
+            BindSharedDeployTransforms(clips);
+        }
+
+        /// <summary>Pure: the part's clip that follows its engines, or null.</summary>
+        internal static DeployableGhostInfo EngineClipOf(DeployableGhostInfo primary)
+        {
+            if (primary?.clips == null) return primary != null && primary.engineClip != EngineClipLink.None ? primary : null;
+            return primary.clips.Find(c => c.engineClip != EngineClipLink.None);
+        }
+
+        /// <summary>
+        /// Pure: the module a part's one saved deploy state belongs to. An engine clip has no saved state,
+        /// so beside one that is the other clip. 0, which any clip answers to, on a part with one clip.
+        /// </summary>
+        internal static int SavedDeployClipIndex(GhostPlaybackState state, uint pid)
+        {
+            if (state?.deployableInfos == null || !state.deployableInfos.TryGetValue(pid, out DeployableGhostInfo primary)
+                || primary?.clips == null || EngineClipOf(primary) == null) return 0;
+            return primary.clips.Find(c => c.engineClip == EngineClipLink.None)?.moduleIndex ?? 0;
+        }
 
         /// <summary>
         /// Puts every other clip of the part into the immediate state the primary was put in (the
@@ -192,6 +225,7 @@ namespace Parsek
         {
             bool laterHolds = HoldsPose(later), earlierHolds = HoldsPose(earlier);
             if (laterHolds != earlierHolds) return laterHolds;
+            if (IsSurface(later) != IsSurface(earlier)) return IsSurface(earlier);
             if (!laterHolds && later.poseReleasedUT != earlier.poseReleasedUT)
                 return later.poseReleasedUT > earlier.poseReleasedUT;
             if (later.clipLayer != earlier.clipLayer) return later.clipLayer > earlier.clipLayer;
@@ -200,6 +234,9 @@ namespace Parsek
                 return later.currentDeployed;
             return MovingSinceUT(later) >= MovingSinceUT(earlier);
         }
+
+        private static bool IsSurface(DeployableGhostInfo info)
+            => info.surfaceComposition != SurfaceDeflectionComposition.None;
 
         private static bool HoldsPose(DeployableGhostInfo info)
             => info.transitionActive || double.IsNaN(info.poseReleasedUT);
@@ -214,7 +251,7 @@ namespace Parsek
         /// </summary>
         internal static void EndDeployClipMotion(GhostPlaybackState state, DeployableGhostInfo info)
         {
-            if (info.sharedPoses == null) return;
+            if (info.sharedPoses == null || IsSurface(info)) return;
             double endUT = info.transitionEventUT;
             if (double.IsNaN(endUT))
                 endUT = info.transitionStartUT + ClampDeployableClipSeconds(MotionClipSeconds(info))
@@ -231,12 +268,12 @@ namespace Parsek
         internal static void ReleaseSameLayerClips(
             GhostPlaybackState state, DeployableGhostInfo moving, double startUT, double eventUT)
         {
-            if (moving.sharedPoses == null || IsStartSeedUT(state, eventUT)) return;
+            if (moving.sharedPoses == null || IsSurface(moving) || IsStartSeedUT(state, eventUT)) return;
             List<DeployableGhostInfo> clips = moving.clips;
             for (int i = 0; i < clips.Count; i++)
             {
                 DeployableGhostInfo other = clips[i];
-                if (ReferenceEquals(other, moving) || other.clipLayer != moving.clipLayer
+                if (ReferenceEquals(other, moving) || IsSurface(other) || other.clipLayer != moving.clipLayer
                     || other.transitionActive || !double.IsNaN(other.poseReleasedUT)) continue;
                 other.poseReleasedUT = startUT;
             }
@@ -248,7 +285,7 @@ namespace Parsek
         /// </summary>
         internal static void ReplayEndedDeployClipMotion(GhostPlaybackState state, DeployableGhostInfo info, double eventUT)
         {
-            if (info.sharedPoses == null || IsStartSeedUT(state, eventUT)) return;
+            if (info.sharedPoses == null || IsSurface(info) || IsStartSeedUT(state, eventUT)) return;
             // A second event of a one-shot clip that has run already: nothing plays.
             if (info.notHeldOnLoad && info.poseReleasedUT > PlayedBeforeUT) return;
             ReleaseSameLayerClips(state, info, eventUT, eventUT);

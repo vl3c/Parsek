@@ -123,8 +123,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToMoon, Route, "laythe-vall-tylo").Refused("MissingRouteProof"),
             Row(Situations.MoonToMoon, Loop, "tylo-pol").Meets(),
             Row(Situations.MoonToMoon, Route, "tylo-pol").Refused("MissingRouteProof"),
-            Row(Situations.MoonToMoon, Loop, "mun-minmus-stations-and-home").Meets()
-                .Gap(S5Stay, Wait(45000)),
+            Row(Situations.MoonToMoon, Loop, "mun-minmus-stations-and-home").Meets(),
             Row(Situations.MoonToMoon, Route, "mun-minmus-stations-and-home").Gap(S5Stay, Wait(45000)),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-duna-orbit").Meets(),
             Row(Situations.PlanetToPlanet, Route, "kerbin-duna-orbit").Refused("MissingRouteProof"),

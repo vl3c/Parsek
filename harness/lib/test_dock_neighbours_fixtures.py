@@ -1,4 +1,4 @@
-"""Fixture gates for the six `dkn-*` hosts (the DKN lanes).
+"""Fixture gates for the seven `dkn-*` hosts (the DKN lanes).
 
 DERIVED by `harness/tools/build_dock_neighbours_fixtures.py` from the committed
 `lab-lko-sandbox` plus donor part texts (`bdock-recorded`, `miner-rover-full`), so a change
@@ -12,6 +12,7 @@ Stdlib only; ASCII only; no em dashes.
 from __future__ import annotations
 
 import importlib.util
+import math
 import os
 import re
 import unittest
@@ -83,6 +84,8 @@ class DockNeighboursFixtureTests(unittest.TestCase):
             b.DEAD_BASE: ([(b.LANDER, "Lander")], b.LANDER, "ORBITING"),
             b.TUG_KEEPS: ([(b.DEPOT, "Probe"), (b.TUG, "Probe"), (b.WATCHER, "Probe")], b.TUG,
                           "ORBITING"),
+            b.BLOCKED: ([(b.STATION, "Ship"), (b.TUG, "Probe"), (b.WATCHER, "Probe")],
+                        b.WATCHER, "ORBITING"),
         }
         for name, (vessels, active, sit) in expected.items():
             with self.subTest(fixture=name):
@@ -110,7 +113,9 @@ class DockNeighboursFixtureTests(unittest.TestCase):
                                      (b.DEAD_BASE, b.LANDER, "2710526000"),
                                      (b.TUG_KEEPS, b.DEPOT, "2710525000"),
                                      (b.TUG_KEEPS, b.TUG, "2710524000"),
-                                     (b.TUG_KEEPS, b.WATCHER, "2710522000")):
+                                     (b.TUG_KEEPS, b.WATCHER, "2710522000"),
+                                     (b.BLOCKED, b.STATION, "2710523000"),
+                                     (b.BLOCKED, b.TUG, "2710524000")):
             self.assertEqual(pid, self._key(fixture, vessel, "persistentId"))
 
     def test_the_derelict_outweighs_the_klaw_and_stands_upright(self):
@@ -140,6 +145,33 @@ class DockNeighboursFixtureTests(unittest.TestCase):
             self.assertGreater(pos[2], b.DOCKED_ROOT_M - 0.3)
             self.assertLess(max(abs(pos[0]), abs(pos[1])), 0.01)
             self.assertLess(abs(vel[2]), 0.3)
+
+    def test_the_blocked_ports_pull_and_can_never_dock(self):
+        b = self.b
+        half = b.akf.PORT_TO_PORT / 2
+        depth = []
+        for vessel, up in ((b.STATION, 1), (b.TUG, -1)):
+            core, port = self._parts(b.BLOCKED, vessel)[:2]
+            self.assertEqual("probeCoreOcto.v2", b.akf._value(core[2:], P, "name"))
+            self.assertIn(P + "\tstate = Ready", port)
+            self.assertIn(P + "\tacquireForceTweak = 100", port)
+            root = float(b.akf._value(port[2:], P, "position").split(",")[1]) * up
+            depth.append(b.akf.OKTO_TO_PORT - (root + half))
+        # Inside the core's hull, and the nearest the two can come: pulled, never captured, with
+        # more room than the ships cross in one physics step of 0.04 s (2x warp) at 5 m/s.
+        for d in depth:
+            self.assertLess(d, b.akf.OKTO_TO_PORT)
+        self.assertLess(sum(depth), b.ACQUIRE_RANGE_M - 0.1)
+        self.assertGreater(sum(depth), b.CAPTURE_RANGE_M + 5.0 * 0.04)
+        # They meet on the axis at about UT 405, and half the speed is a change of orbit.
+        meet, _vel = self._offset(b.BLOCKED, b.STATION, b.TUG, 49.0)
+        past, vel = self._offset(b.BLOCKED, b.STATION, b.TUG, 50.0)
+        self.assertGreater(meet[2], 2 * b.akf.OKTO_TO_PORT)
+        self.assertLess(past[2], 2 * b.akf.OKTO_TO_PORT)
+        self.assertLess(max(abs(past[0]), abs(past[1])), 0.01)
+        _r, v = b.state_from_elements(
+            b.read_orbit(self.saves[b.BLOCKED][1][b.STATION]), 50.0)
+        self.assertGreater(math.degrees(abs(vel[2]) / 2 / b._norm(v)), 0.014)
 
     def test_the_depot_has_no_command_part_and_the_tug_meets_its_port(self):
         b = self.b

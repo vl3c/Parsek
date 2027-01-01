@@ -144,6 +144,12 @@ namespace Parsek.Tests
             {
                 Assert.Contains("count = { min = " + m.Committed.Count.ToString(IC) + ", max = " + m.Committed.Count.ToString(IC) + " }", spec);
                 Assert.All(steps.Where(s => s.Args.ContainsKey("tree")), s => Assert.Equal(m.Tree.Id, s.Args["tree"]));
+                RouteTrimChoice trim = null;
+                if (steps.Any(s => s.Cmd == "RouteCommand" && s.Args["action"] == "create" && s.Args.TryGetValue("start", out string start) && start == "mining"))
+                {
+                    trim = new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } };
+                    m.LoadSnapshots();
+                }
                 lines.Clear(); // what reading the fixture wrote
                 ParsekLog.ResetRateLimitsForTesting();
                 MissionLoopUnitBuilder.SuppressLogging = false;
@@ -170,7 +176,7 @@ namespace Parsek.Tests
                     drawn.Build();
                 }
                 else
-                    drawn = drawn.AsRoute();
+                    drawn = drawn.AsRoute(trim);
                 Assert.True(drawn.Refusal == null, drawn.Refusal);
                 RouteStore.ResetForTesting();
                 List<string> plans = lines.ToList();
@@ -184,7 +190,7 @@ namespace Parsek.Tests
                 ParsekLog.ResetRateLimitsForTesting();
                 Parsek.Reaim.ReaimPlaybackResolver.Shared.ResetForTesting(); // a window the audit solved says its lines no more
 
-                var dry = new RouteLaneDryFlight(savedRoutes, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, World = m.World, Moments = moments, BootSeconds = boot, SceneSeconds = late ? 30.0 : 4.0 };
+                var dry = new RouteLaneDryFlight(savedRoutes, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, Trim = trim, World = m.World, Moments = moments, BootSeconds = boot, SceneSeconds = late ? 30.0 : 4.0 };
                 dry.Env.Resource = "LiquidFuel";
                 if (drawn.Ships > 1)
                     dry.Drawn = new RouteShipsLaneScene(m, lines);
@@ -347,6 +353,8 @@ namespace Parsek.Tests
         [InlineData("FFL-57-mun-station-minmus-station-route.toml", true)]
         [InlineData("FFL-20-forged-minmus-base-route.toml", false)]
         [InlineData("FFL-20-forged-minmus-base-route.toml", true)]
+        [InlineData("MINE-22-fuel-made-on-minmus-for-its-own-station.toml", false)]
+        [InlineData("MINE-22-fuel-made-on-minmus-for-its-own-station.toml", true)]
         [InlineData("FFL-108-gilly-base-eve-base-route.toml", false)]
         [InlineData("FFL-108-gilly-base-eve-base-route.toml", true)]
         [InlineData("FFL-24-forged-duna-base-route.toml", false)]
@@ -361,6 +369,8 @@ namespace Parsek.Tests
         [InlineData("FFL-34-kerbin-station-duna-station-route.toml", true)]
         [InlineData("FFL-183-supply-ship-under-way-when-its-station-is-pushed.toml", false)]
         [InlineData("FFL-183-supply-ship-under-way-when-its-station-is-pushed.toml", true)]
+        [InlineData("FFL-204-supply-ship-when-the-station-it-left-is-pushed.toml", false)]
+        [InlineData("FFL-204-supply-ship-when-the-station-it-left-is-pushed.toml", true)]
         [InlineData("FFL-159-start-station-moved-behind-the-ship-route.toml", false)]
         [InlineData("FFL-159-start-station-moved-behind-the-ship-route.toml", true)]
         [InlineData("FFL-38-ground-station-duna-station-route.toml", false)]
