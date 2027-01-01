@@ -651,6 +651,16 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # purges. No RP. Consumer:
                                         # RS-1-relay-route-endpoint-lost-rescan.
                                         "rescan-substitute",
+                                        # docked-pair-visited: ONE committed tree
+                                        # APPENDED to bdock-second-dock-recorded's
+                                        # own missions: a crew ship docks to the
+                                        # Station and the Kerbal X left docked there,
+                                        # moves nothing, undocks and is recovered,
+                                        # all before the save's clock. `--filter
+                                        # InjectDockedPairVisited`; refuses a save at
+                                        # another UT. No RP. Consumer:
+                                        # RDK-9-tanker-goes-home-after-a-crew-visit.
+                                        "docked-pair-visited",
                                         # old-ground-route: no recording. The
                                         # two-stop relay route of
                                         # rover-relay-c-recorded as a build

@@ -48,5 +48,50 @@ namespace Parsek.Tests
             Assert.Equal(undockUT, read.UndockUT);
             Assert.Empty(RouteWindowPairs.WindowsOf(after.Recordings, holder, null));
         }
+
+        // catches: the depot bound by an undock within 10 s of the return lost with the live copy the
+        // commit drops, so the flight starts from nowhere.
+        [Fact]
+        public void LaterFlight_UndockFromTheDepotItStartedAt_TheAppendedRowNamesTheDepot()
+        {
+            Recording docked = Build("dep", 0, Lko(600));
+            Terminal(docked, docked.EndUT);
+            docked.RouteOriginProof = PairProof(StartDockedOriginBindState.PairPendingBinding);
+            var tree = new RecordingTree { Id = "tp-dep", TreeName = "dep", RootRecordingId = "dep", ActiveRecordingId = "dep" };
+            tree.AddOrReplaceRecording(docked);
+            CommitThroughTheRealPath(tree);
+            CommittedListOptimizer.RunOptimizationPass();
+            RecordingTree stored = Stored(tree.Id);
+            Recording row = stored.Recordings.Values.Single(r => r.RouteOriginProof != null);
+
+            RecordingTree live = LiveCopy(stored);
+            Recording liveRow = live.Recordings[row.RecordingId];
+            FlyOn(liveRow, Build("dep-later", SplitRuleV4.CommitEndOf(row), Lko(300)));
+            Terminal(liveRow, liveRow.EndUT);
+            liveRow.RouteOriginProof = PairProof(StartDockedOriginBindState.BoundAtUndock);
+            live.ActiveRecordingId = liveRow.RecordingId;
+            Assert.True(TreeCommitService.CommitTree(live));
+            CommittedListOptimizer.RunOptimizationPass();
+
+            RecordingTree after = Stored(tree.Id);
+            Assert.False(RouteAnalysisEngine.HasDockedOriginProof(after.Recordings[row.RecordingId]));
+            Recording holder = after.Recordings.Values.Single(RouteAnalysisEngine.HasDockedOriginProof);
+            Assert.NotEqual(row.RecordingId, holder.RecordingId);
+            Assert.Same(holder, RouteAnalysisEngine.ResolveOriginRecording(after, null));
+        }
+
+        private static RouteOriginProof PairProof(StartDockedOriginBindState state) => new RouteOriginProof
+        {
+            StartDockedPair = new StartDockedSeamPair
+            {
+                HalfA = new StartDockedSeamHalf { RootPartUId = 11u },
+                HalfB = new StartDockedSeamHalf { RootPartUId = 22u },
+            },
+            StartDockedOriginBindState = state,
+            StartDockedOriginRootPartUId = state == StartDockedOriginBindState.BoundAtUndock ? 22u : 0u,
+            StartDockedTransportRootPartUId = state == StartDockedOriginBindState.BoundAtUndock ? 11u : 0u,
+            StartDockedOriginPickupKind = OriginPickupKind.Gain,
+            StartDockedOriginPickupValidated = state == StartDockedOriginBindState.BoundAtUndock,
+        };
     }
 }
