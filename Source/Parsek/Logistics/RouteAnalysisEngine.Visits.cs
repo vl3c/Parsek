@@ -70,10 +70,8 @@ namespace Parsek.Logistics
             if (windows.Count < 2)
                 return null;
             windows.Sort((a, b) => a.DockUT.CompareTo(b.DockUT));
-            Recording root = null;
-            if (!string.IsNullOrEmpty(tree.RootRecordingId))
-                tree.Recordings.TryGetValue(tree.RootRecordingId, out root);
-            int[] stationWindow = RouteVisits.FindFlipped(windows, ShipEvidenceOf(root));
+            int[] stationWindow = RouteVisits.FindFlipped(
+                windows, ShipEvidenceOf(ResolveOriginRecording(tree, null)));
             if (stationWindow == null)
                 return null;
             var ids = new HashSet<string>(StringComparer.Ordinal);
