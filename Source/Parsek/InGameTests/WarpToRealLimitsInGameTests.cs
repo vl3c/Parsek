@@ -28,6 +28,10 @@ namespace Parsek.InGameTests
         private const float SpawnWaitSeconds = 30f;
         /// <summary>Physics steps between two readings of the speed (half a second).</summary>
         private const int SampleSteps = 25;
+        private const int SettleSteps = 2;
+        /// <summary>How far from the cell's distance the scan may read the ship, besides what it closes in the
+        /// five seconds at most before the scan: a wrong place must not pass for a right word.</summary>
+        private const double PlaceToleranceMeters = 2.0, MaxReadSeconds = 5.0;
 
         /// <summary>One place beside a replay and what the window must say there; a null word means no row.</summary>
         private struct Cell
@@ -138,6 +142,11 @@ namespace Parsek.InGameTests
         {
             for (int pass = 0; pass < 2; pass++)
             {
+                // GetWorldPos3D is stock's cached CoMD, which a physics step renews: read at once after the first
+                // pass's SetPosition it is the place from before the move, and the speed kilometres a second off.
+                for (int i = 0; i < SettleSteps; i++)
+                    yield return new WaitForFixedUpdate();
+                yield return null;
                 Vector3d from = Apart(flight, active, cell.Id);
                 double fromUT = Planetarium.GetUniversalTime();
                 for (int i = 0; i < SampleSteps; i++)
@@ -171,12 +180,13 @@ namespace Parsek.InGameTests
                 speed = c.relativeSpeed;
             }
             int rows = flight.NearbySpawnCandidates.Count;
-            ok = word == cell.Word && warp == cell.Warp && rows == (cell.Word == null ? 0 : 1)
+            bool placed = Math.Abs(meters - cell.Meters) <= PlaceToleranceMeters + cell.ClosingSpeed * MaxReadSeconds;
+            ok = placed && word == cell.Word && warp == cell.Warp && rows == (cell.Word == null ? 0 : 1)
                 && departure == (cell.Word == SpawnControlPresentation.StatusLeavesText);
             return string.Format(IC,
                 "cell ship={0} put={1:F1}m closing={2:F1}m/s rows={3} status='{4}' warp={5} departure={6} "
-                + "scan={7:F2}m {8:F3}m/s expected='{9}' ok={10}",
-                cell.Id, cell.Meters, cell.ClosingSpeed, rows, word ?? "none", warp, departure, meters, speed,
+                + "scan={7:F2}m {8:F3}m/s placed={9} expected='{10}' ok={11}",
+                cell.Id, cell.Meters, cell.ClosingSpeed, rows, word ?? "none", warp, departure, meters, speed, placed,
                 cell.Word ?? "none", ok);
         }
     }
