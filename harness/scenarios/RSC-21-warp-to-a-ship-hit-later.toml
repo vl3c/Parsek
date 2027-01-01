@@ -4,7 +4,7 @@
 # WARP-TO-REAL-LEFTOVERS, flight recorder design 14.6 and 12.9.6). The ship becomes real at the hit, without the
 # part it lost. Until 2027-01-01 its row read `Later` and Warp was greyed (`warp-button-disabled`).
 #
-# THE STORY. P is the player's own ship and is never recorded. S stands 30 m ahead of it and flies a short
+# THE STORY. P is the player's own ship; no flight of it is kept. S stands 30 m ahead of it and flies a short
 # recorded flight. W, 60 m further on, breaks S's parachute off in its own recorded flight. Two rewinds, each
 # followed by a Warp from P:
 #   to W's launch   S's flight is over and never plays again, so the rewind HOLDS S for the hit. Its row names no
@@ -23,7 +23,8 @@
 # FAST-LANE CHECKLIST (harness/README.md): (1) CI-21's story has no ship to press from; (2) explicit-UT waits;
 # (3) 5 s before the first press: three scans; (4)(5) none; (6) every verb fails its step at once; (7) the count
 # is a window until flown (host 34, S, W, and CI-21 had one more); (8) operator until measured; (9) owed. No
-# mouse, no focus. Not yet flown.
+# mouse, no focus. First flight `2027-01-01_0408`: the first half as written; the second rewind was refused
+# (`recording-active`, P was being recorded), so the second half has not flown.
 
 schema = 1
 id = "RSC-21-warp-to-a-ship-hit-later"
@@ -107,6 +108,9 @@ steps = [
   { cmd = "ReadVesselResources", args = { rec = "${c0.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "rsc21-held-real" }, expect = "OK" },
   # ---- to S's own launch: its end spawn waits for the hit ----
+  # The Tracking Station click is the player's switch to P, which records it; a rewind refuses while it does.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "rsc21-rewind-s" }, expect = "OK" },
   { cmd = "InvokeRewindToLaunch", args = { tree = "${c0.tree}" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
@@ -122,6 +126,8 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "185880", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "rsc21-real-own" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { rec = "${c0.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
