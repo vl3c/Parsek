@@ -179,10 +179,9 @@ namespace Parsek.Logistics
                 return;
             }
 
-            if (!env.TryResolveEndpointVessel(stop.Endpoint, out Vessel destVessel, out string endpointReason)
-                || destVessel == null
-                || RouteEndpointChainHold.AwayAtRun(
-                    env, stop.Endpoint, RouteEventLog.RunUTOr(route.Id, currentUT), true, ref endpointReason))
+            if (!RouteEndpointChainHold.ResolveVesselAtRun(
+                    env, stop.Endpoint, route.Id, out Vessel destVessel, out string endpointReason)
+                || destVessel == null)
             {
                 if (RouteEndpointChainHold.IsHold(endpointReason))
                 {

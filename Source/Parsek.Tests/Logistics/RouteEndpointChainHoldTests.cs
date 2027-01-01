@@ -150,6 +150,13 @@ namespace Parsek.Tests.Logistics
             RouteEndpointChainHold.NoteReturned(8u, null, nowUT: 9000.0);
             Assert.False(RouteEndpointChainHold.ReturnedAfter(8u, 1999.0, 9000.0, out _));
 
+            // A derelict held until its crew is picked up, or a ship held until the last hit, counts too.
+            var held = new RewindVesselHold.Hold { Entry = new ReFlyHoldEntry { Pid = 9u, FirstClaimUT = 3000.0 } };
+            Assert.Equal(0u, ParsekScenario.NoteHeldShipReturned(held, 0u));
+            Assert.Equal(9u, ParsekScenario.NoteHeldShipReturned(held, 9u));
+            Assert.True(RouteEndpointChainHold.ReturnedAfter(9u, 2999.0, 9000.0, out _));
+            Assert.False(RouteEndpointChainHold.ReturnedAfter(9u, 3000.0, 9000.0, out _));
+
             RouteOrchestrator.ResetCatchUpSessionState("test");
             Assert.False(RouteEndpointChainHold.AnyShipReturnedAfter(0.0));
         }

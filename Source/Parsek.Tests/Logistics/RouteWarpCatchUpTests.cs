@@ -582,6 +582,37 @@ namespace Parsek.Tests.Logistics
             public bool RouteHasValidSourcesInErs(Route route) => true;
         }
 
+        // catches: a later stop of a run under way is not checked again before it moves cargo, so a
+        // stop flown late took cargo from a ship that was a replay at the stop's own time.
+        [Fact]
+        public void LaterStopFlownLate_TakesNothingFromAShipThatWasAwayThen()
+        {
+            var env = new ReturningStationEnv { ReturnUT = 2000.0, InWorld = true };
+            var stop = new RouteEndpoint { VesselPersistentId = 7u };
+            var ore = new Dictionary<string, double> { ["Ore"] = 5.0 };
+            var parts = new List<InventoryPayloadItem> { new InventoryPayloadItem { PartName = "evaRepairKit", Quantity = 1 } };
+            int Away() => logLines.Count(l => l.Contains("unresolved at debit (reason=endpoint-chain-ghosted:2000)"));
+
+            // In the world now and back since before the stop: only the missing live vessel of a unit test stops it.
+            RouteEventLog.BeginRunStamp("r", 2100.0);
+            Assert.True(RouteEndpointChainHold.ResolveVesselAtRun(env, stop, "r", out _, out _));
+            RouteOrchestrator.ApplyPickupDebit(stop, ore, env, "r");
+            RouteOrchestrator.ApplyInventoryPickupDebit(stop, parts, env, "r");
+            Assert.Equal(0, Away());
+
+            RouteEventLog.BeginRunStamp("r", 1500.0);
+            Assert.False(RouteEndpointChainHold.ResolveVesselAtRun(env, stop, "r", out _, out string reason));
+            Assert.Equal("endpoint-chain-ghosted:2000", reason);
+            Assert.True(RouteOrchestrator.ApplyPickupDebit(stop, ore, env, "r").Unresolved);
+            Assert.True(RouteOrchestrator.ApplyInventoryPickupDebit(stop, parts, env, "r").Unresolved);
+            Assert.Equal(2, Away());
+
+            // Another route's run, or none under way, is checked by now.
+            Assert.True(RouteEndpointChainHold.ResolveVesselAtRun(env, stop, "other", out _, out _));
+            RouteEventLog.EndRunStamp();
+            Assert.True(RouteEndpointChainHold.ResolveVesselAtRun(env, stop, "r", out _, out _));
+        }
+
         // catches (lane RSC-20): a run that fell due while the station was still a replay delivered
         // after all, because the tick's budget ended after the run before it and the station was real
         // by the next frame. Runs 0 to 2 come before the station is back, 3 and 4 after it: with one run a

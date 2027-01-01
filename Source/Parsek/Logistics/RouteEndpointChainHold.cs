@@ -113,6 +113,22 @@ namespace Parsek.Logistics
             return !AwayAtRun(env, endpoint, runUT, found, ref reason) && found;
         }
 
+        /// <summary>
+        /// The vessel of <paramref name="endpoint"/> for the run <paramref name="routeId"/> flies now: what
+        /// every step that moves cargo asks, because only a run's first window is checked before it flies.
+        /// None, with the hold's reason, when the ship was still a replay at the run's own time.
+        /// </summary>
+        internal static bool ResolveVesselAtRun(
+            IRouteRuntimeEnvironment env, RouteEndpoint endpoint, string routeId, out Vessel vessel, out string reason)
+        {
+            if (!env.TryResolveEndpointVessel(endpoint, out vessel, out reason))
+                return false;
+            if (!AwayAtRun(env, endpoint, RouteEventLog.RunUTOr(routeId, double.NaN), true, ref reason))
+                return true;
+            vessel = null;
+            return false;
+        }
+
         /// <summary>The second half of <see cref="ResolvesAtRun"/>, for a caller that resolved the
         /// endpoint itself. <paramref name="reason"/> changes only when the ship was away.</summary>
         internal static bool AwayAtRun(
