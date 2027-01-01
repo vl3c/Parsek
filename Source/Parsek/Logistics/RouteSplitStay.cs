@@ -16,6 +16,14 @@ namespace Parsek.Logistics
     /// the dock's own exchange (a payload the ship carried on to a station, a third ship that
     /// brought or took cargo), so such an older window stays open and the route analysis refuses
     /// the flight.</para>
+    ///
+    /// <para>A committed recording is never written. When the dock's recording was saved while the
+    /// pair was docked, the completed window is a COPY (same <see cref="RouteConnectionWindow.WindowId"/>)
+    /// on the recording the undock ended, and the saved one stays open. The same pair of windows
+    /// comes from a return that records on into the saved recording: the commit keeps the saved row
+    /// and appends the rest as its next chain piece, which takes the closed window. Every reader
+    /// that asks whether or when a dock ended goes through <see cref="RouteWindowPairs.WindowsOf"/>, which reads the
+    /// two as one window on the dock's own recording.</para>
     /// </summary>
     internal static class RouteSplitStay
     {
@@ -29,10 +37,11 @@ namespace Parsek.Logistics
         /// Completes the connection window the undock of <paramref name="undocked"/> (the recording
         /// it ends) closes: the recording's own open window as always, else the open window on the
         /// earlier leg of the same docked stay. An undock that does not part the window's two sides
-        /// leaves it open. A window on a committed recording (<paramref name="isCommitted"/>) is
-        /// never written: committed rows do not change. Parts that left the pair during the stay
+        /// leaves it open. An earlier leg that is committed (<paramref name="isCommitted"/>) is never
+        /// written: the completed window goes as a copy onto <paramref name="undocked"/>, which the
+        /// flight under way made. Parts that left the pair during the stay
         /// count with what they held when they left; when that was not recorded and they could hold
-        /// cargo the window stays open. Returns the recording whose window was completed, else null.
+        /// cargo the window stays open. Returns the recording that holds the completed window, else null.
         /// </summary>
         internal static Recording TryCompleteWindowAtUndock(
             RecordingTree tree, Recording undocked, double undockUT,
@@ -40,17 +49,18 @@ namespace Parsek.Logistics
         {
             if (undocked == null)
                 return null;
-            if (FindOpenWindow(undocked) != null)
+            if (FindOpenWindow(undocked.RouteConnectionWindows) != null)
                 return RouteProofCapture.TryCompleteLatestRouteConnectionWindow(undocked, undockUT, undockSnapshots)
                     ? undocked : null;
 
             List<Recording> legs = CollectLegsBack(tree, undocked, out string end);
+            HashSet<string> legIds = IdsOf(legs);
             Recording carrier = null;
             RouteConnectionWindow window = null;
             for (int i = 1; i < legs.Count && window == null; i++)
             {
                 carrier = legs[i];
-                window = FindOpenWindow(carrier);
+                window = FindOpenWindow(RouteWindowPairs.WindowsOf(tree.Recordings, carrier, legIds));
             }
             if (window == null)
             {
@@ -67,11 +77,6 @@ namespace Parsek.Logistics
                     out _, out _, out _))
             {
                 ParsekLog.Verbose(Tag, $"Route window of a split stay stays open: undock does not part its two sides {where}");
-                return null;
-            }
-            if (isCommitted != null && isCommitted(carrier.RecordingId))
-            {
-                ParsekLog.Info(Tag, $"Route window of a split stay stays open: its recording is committed {where}");
                 return null;
             }
             if (!TryCollectDepartedParts(tree, legs, carrier, window, undockSnapshots,
@@ -92,13 +97,32 @@ namespace Parsek.Logistics
                     $"root={window.EndpointRootPartUId.ToString(CultureInfo.InvariantCulture)}");
                 return null;
             }
-            if (!RouteProofCapture.CompleteRouteConnectionWindow(window, undockUT, undockSnapshots, departed, missing))
+            bool carrierCommitted = isCommitted != null && isCommitted(carrier.RecordingId);
+            RouteConnectionWindow completed = carrierCommitted ? window.DeepClone() : window;
+            if (!RouteProofCapture.CompleteRouteConnectionWindow(completed, undockUT, undockSnapshots, departed, missing))
                 return null;
-            carrier.MarkFilesDirty();
+            Recording holder = carrier;
+            if (carrierCommitted)
+            {
+                holder = undocked;
+                if (undocked.RouteConnectionWindows == null)
+                    undocked.RouteConnectionWindows = new List<RouteConnectionWindow>();
+                undocked.RouteConnectionWindows.Add(completed);
+            }
+            holder.MarkFilesDirty();
             ParsekLog.Info(Tag,
                 $"Route window of a split stay completed: {where} legs={legs.IndexOf(carrier) + 1} " +
-                $"partsLeftDuringStay={missing.Count} departures={departed.Length}");
-            return carrier;
+                $"partsLeftDuringStay={missing.Count} departures={departed.Length} " +
+                $"writtenOn={holder.RecordingId ?? "<none>"} carrierCommitted={(carrierCommitted ? "1" : "0")}");
+            return holder;
+        }
+
+        private static HashSet<string> IdsOf(List<Recording> legs)
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Recording leg in legs)
+                ids.Add(leg.RecordingId ?? "");
+            return ids;
         }
 
         /// <summary>
@@ -189,15 +213,17 @@ namespace Parsek.Logistics
         internal static List<RouteConnectionWindow> WindowsOfStay(
             RecordingTree tree, Recording undocked, double undockUT, out Recording carrier)
         {
-            carrier = undocked;
-            if (undocked?.RouteConnectionWindows != null && undocked.RouteConnectionWindows.Count > 0)
-                return undocked.RouteConnectionWindows;
             List<Recording> legs = CollectLegsBack(tree, undocked, out _);
+            HashSet<string> legIds = IdsOf(legs);
+            carrier = undocked;
+            List<RouteConnectionWindow> own = RouteWindowPairs.WindowsOf(tree?.Recordings, undocked, legIds);
+            if (own.Count > 0)
+                return own;
             for (int i = 1; i < legs.Count; i++)
             {
-                List<RouteConnectionWindow> open = legs[i].RouteConnectionWindows?.FindAll(
+                List<RouteConnectionWindow> open = RouteWindowPairs.WindowsOf(tree.Recordings, legs[i], legIds).FindAll(
                     w => w != null && (!w.IsComplete || Math.Abs(w.UndockUT - undockUT) <= SameInstantSeconds));
-                if (open != null && open.Count > 0)
+                if (open.Count > 0)
                 {
                     carrier = legs[i];
                     return open;
@@ -207,10 +233,9 @@ namespace Parsek.Logistics
             return null;
         }
 
-        // The newest window of rec that has no undock yet.
-        private static RouteConnectionWindow FindOpenWindow(Recording rec)
+        // The newest window that has no undock yet.
+        private static RouteConnectionWindow FindOpenWindow(List<RouteConnectionWindow> windows)
         {
-            List<RouteConnectionWindow> windows = rec?.RouteConnectionWindows;
             for (int i = (windows?.Count ?? 0) - 1; i >= 0; i--)
             {
                 if (windows[i] != null && !windows[i].IsComplete)
@@ -297,9 +322,7 @@ namespace Parsek.Logistics
             if (missing.Count == 0)
                 return true;
 
-            var legIds = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < legs.Count; i++)
-                legIds.Add(legs[i].RecordingId ?? "");
+            HashSet<string> legIds = IdsOf(legs);
             var splits = tree.BranchPoints.FindAll(bp => bp?.ParentRecordingIds != null
                 && bp.ChildRecordingIds != null && bp.UT >= window.DockUT && legIds.Overlaps(bp.ParentRecordingIds));
             splits.Sort((a, b) => b.UT.CompareTo(a.UT));
@@ -411,17 +434,19 @@ namespace Parsek.Logistics
         /// order, with the undock that ended it; null when the stay was not split
         /// (<paramref name="docked"/>, the dock's own recordings, reach that undock), when it has no
         /// recorded undock, or when the legs cannot be followed back to <paramref name="docked"/>.
-        /// Pure.
+        /// <paramref name="line"/> (null: every recording) holds the legs a completed copy of the
+        /// window counts on (<see cref="RouteWindowPairs.WindowsOf"/>). Pure.
         /// </summary>
         internal static List<Recording> FindSplitStayLegs(
-            RecordingTree tree, List<Recording> docked, double dockUT, out BranchPoint undock)
+            RecordingTree tree, List<Recording> docked, double dockUT, out BranchPoint undock,
+            ICollection<string> line = null)
         {
             undock = null;
             if (tree?.BranchPoints == null || docked == null)
                 return null;
             foreach (Recording rec in docked)
             {
-                RouteConnectionWindow window = rec?.RouteConnectionWindows?.Find(
+                RouteConnectionWindow window = RouteWindowPairs.WindowsOf(tree.Recordings, rec, line).Find(
                     w => w != null && w.IsComplete && Math.Abs(w.DockUT - dockUT) <= SameInstantSeconds);
                 if (window == null)
                     continue;

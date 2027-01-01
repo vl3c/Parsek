@@ -508,9 +508,9 @@ namespace Parsek.Logistics
                 if (rec?.RouteConnectionWindows == null)
                     continue;
 
-                for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
+                foreach (RouteConnectionWindow candidate in
+                    RouteWindowPairs.WindowsOf(tree.Recordings, rec, sourcePathIds))
                 {
-                    RouteConnectionWindow candidate = rec.RouteConnectionWindows[i];
                     if (!RouteSplitStay.IsClosedOnPath(tree, sourcePathIds, rec, candidate))
                         continue;
                     windows.Add(new WindowOnRecording { Source = rec, Window = candidate });
@@ -544,8 +544,8 @@ namespace Parsek.Logistics
         /// <summary>
         /// Refuses a flight that left an earlier dock without the undock being recorded on
         /// that dock's window. Capture leaves a window open when it cannot tell what the stay
-        /// moved (<see cref="RouteSplitStay"/>: another ship docked during the stay, the dock was
-        /// already committed) and flights recorded before it looked past the recording that ends
+        /// moved (<see cref="RouteSplitStay"/>: another ship docked during the stay, a ship put back
+        /// with other part ids undocked) and flights recorded before it looked past the recording that ends
         /// at the undock hold open ones too. The stop would silently drop out of the route: cargo
         /// taken on there would read as aboard from the start and cost nothing. Reads
         /// <see cref="RouteAnalysisStatus.UntrackedCargoGain"/> with its own detail.
@@ -569,9 +569,9 @@ namespace Parsek.Logistics
                 if (!tree.Recordings.TryGetValue(recordingId, out Recording rec)
                     || rec?.RouteConnectionWindows == null)
                     continue;
-                for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
+                foreach (RouteConnectionWindow open in
+                    RouteWindowPairs.WindowsOf(tree.Recordings, rec, sourcePathIds))
                 {
-                    RouteConnectionWindow open = rec.RouteConnectionWindows[i];
                     if (open == null || open.DockUT < loopStartUT
                         || RouteSplitStay.IsClosedOnPath(tree, sourcePathIds, rec, open))
                         continue;
