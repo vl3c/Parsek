@@ -16,7 +16,7 @@ namespace Parsek
         /// where, a row per cargo item (leave it out, or set its inventory spaces), the dated hold / partial lines, the capacity context and Re-scan of a broken
         /// route, the last delivery from the route event log, the run cost, the mission the route was
         /// built from, the round-trip partner, and Rename | Delete, Log and Update parts. Advanced
-        /// adds the Every and Priority steppers, Flights used and Link round-trip. A route's runs live in
+        /// adds the Every and Priority steppers, Flights used and, on a linked route, Unlink. A route's runs live in
         /// its Route History window (the Log button), not here. Every
         /// conditional line is keyed on a CACHED legibility field (never on live route state
         /// combined with it) or on the latched drawTuning, so the IMGUI control count stays
@@ -72,14 +72,14 @@ namespace Parsek
 
             DrawRouteBuiltFromNote(route);
 
-            // Round-trip pairing note, only when linked (a fact in both modes; linking and
-            // unlinking are Advanced).
+            // Round-trip pairing note, only on a route an older save linked (a fact in both
+            // modes; unlinking is Advanced).
             DrawRouteLinkNote(route);
 
             if (drawTuning)
             {
                 GUILayout.Space(LogisticsRoutePresentation.GapAboveSteppers(
-                    detailSlotNext <= RouteDetailSlotCount(drawTuning), stepperRowHeight, detailLineHeight));
+                    detailSlotNext <= RouteDetailSlotCount(drawTuning && leg.IsLinked), stepperRowHeight, detailLineHeight));
                 DrawCadenceStepper(route, leg);
                 DrawPriorityStepper(route);
 
@@ -91,7 +91,7 @@ namespace Parsek
             // INFORMATION line - the delivered total, or "Not run yet." - before anything
             // else; only a block still short after that gets bare button lines, so every slot
             // button is always reachable.
-            int required = RouteDetailSlotCount(drawTuning);
+            int required = RouteDetailSlotCount(drawTuning && leg.IsLinked);
             if (detailSlotNext < required)
                 DetailLine(LogisticsRoutePresentation.FormatFillerInfoLine(leg.HasDeliveries, leg.CumulativeText));
             while (detailSlotNext < required)
@@ -318,19 +318,19 @@ namespace Parsek
         }
 
         /// <summary>How many slots the detail block fills: Rename | Delete, Warp to next...,
-        /// Log, Trim..., Update parts, plus Link in Advanced. Warp to next..., Trim... and Update
-        /// parts are in both modes (they change the game's clock, what a run repeats and which
-        /// parts take cargo, not when a route runs) and precede Link, so a mode switch never
-        /// moves them. Pure.</summary>
-        internal static int RouteDetailSlotCount(bool showsTuning)
+        /// Log, Trim..., Update parts, plus Unlink in Advanced on a route an older save linked
+        /// (<paramref name="showsUnlink"/>). Warp to next..., Trim... and Update parts are in both
+        /// modes (they change the game's clock, what a run repeats and which parts take cargo, not
+        /// when a route runs) and precede Unlink, so a mode switch never moves them. Pure.</summary>
+        internal static int RouteDetailSlotCount(bool showsUnlink)
         {
-            return showsTuning ? 6 : 5;
+            return showsUnlink ? 6 : 5;
         }
 
         /// <summary>What detail slot <paramref name="slot"/> holds (owner layouts 2026-12-12 and
         /// 2027-01-01): Rename | Delete first, Warp to next... under them, then Log, Trim... under
-        /// Log, then Update parts, then Link round-trip... in Advanced. Pure.</summary>
-        internal static RouteDetailSlot RouteDetailSlotAt(int slot, bool showsTuning)
+        /// Log, then Update parts, then Unlink on a linked route in Advanced. Pure.</summary>
+        internal static RouteDetailSlot RouteDetailSlotAt(int slot, bool showsUnlink)
         {
             switch (slot)
             {
@@ -339,7 +339,7 @@ namespace Parsek
                 case 2: return RouteDetailSlot.Log;
                 case 3: return RouteDetailSlot.Trim;
                 case 4: return RouteDetailSlot.UpdateParts;
-                case 5: return showsTuning ? RouteDetailSlot.Link : RouteDetailSlot.None;
+                case 5: return showsUnlink ? RouteDetailSlot.Unlink : RouteDetailSlot.None;
                 default: return RouteDetailSlot.None;
             }
         }
@@ -382,7 +382,7 @@ namespace Parsek
         private void DrawDetailSlotButton(Route route, int slot)
         {
             float w = InteractSingleWidth;
-            switch (RouteDetailSlotAt(slot, drawTuning))
+            switch (RouteDetailSlotAt(slot, drawTuning && GetLegibility(route).IsLinked))
             {
                 case RouteDetailSlot.RenameDelete:
                     // Rename and Delete side by side at the row's pair width (owner layout
@@ -469,22 +469,13 @@ namespace Parsek
                 case RouteDetailSlot.WarpToNext:
                     DrawRouteWarpToNextButton(route, w);
                     return;
-                case RouteDetailSlot.Link:
-                    // Round-trip link control (Advanced). Unlinked: "Link round-trip..." arms
-                    // the partner picker. Linked: "Unlink" breaks the pair inline, DIRECTLY in
-                    // the click branch (synchronous draw path, so the async-callback trap does
-                    // not apply). Either way the legibility cache is dirtied so the row and
-                    // detail refresh next frame.
-                    if (string.IsNullOrEmpty(route.LinkedRouteId))
-                    {
-                        if (RewatchEditLock.Button("logistics-link", new GUIContent("Link round-trip...",
-                                "Pair this route with another so they alternate: each runs only after its partner completes a run (a single reused transport flying out and back)."),
-                                detailSlotButtonStyle, GUILayout.Width(w)))
-                            OpenLinkPicker(route, ParsekUiScale.GuiPointToScaledRoot(Event.current.mousePosition));
-                    }
-                    else if (RewatchEditLock.Button("logistics-unlink", new GUIContent("Unlink",
-                                 "Break this route's round-trip pairing; both routes return to running on their own schedule."),
-                                 detailSlotButtonStyle, GUILayout.Width(w)))
+                case RouteDetailSlot.Unlink:
+                    // Breaks a pair an older save linked, DIRECTLY in the click branch
+                    // (synchronous draw path, so the async-callback trap does not apply). The
+                    // legibility cache is dirtied so the row and detail refresh next frame.
+                    if (RewatchEditLock.Button("logistics-unlink", new GUIContent("Unlink",
+                            "Break this route's round-trip pairing; both routes return to their own schedule. They can't be linked again."),
+                            detailSlotButtonStyle, GUILayout.Width(w)))
                     {
                         ParsekLog.Info("UI",
                             $"Logistics: unlink button route={ShortId(route.Id)} partner={ShortId(route.LinkedRouteId)}");

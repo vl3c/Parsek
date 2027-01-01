@@ -238,6 +238,30 @@ namespace Parsek.Tests.Logistics
             Assert.NotNull(JoinedFlight.WholeFlightOf(b, new List<RecordingTree> { a, b }, None, out string _));
         }
 
+        // A ship with no tank and no battery: both recordings store no manifest (lane MRW-35's tug).
+        [Fact]
+        public void AShipThatCarriesNothing_IsJoined_AndOneThatCarriedNothingBeforeIsNot()
+        {
+            RecordingTree a = MissionA(), b = MissionB();
+            Recording mine = a.Recordings["a-mine"], root = b.Recordings["B-root"];
+            var empty = new ConfigNode("VESSEL");
+            empty.AddNode("PART");
+            mine.EndResources = null;
+            root.StartResources = null;
+            root.GhostVisualSnapshot = empty;
+            Assert.NotNull(JoinedFlight.WholeFlightOf(b, new List<RecordingTree> { a, b }, None, out string _));
+
+            // Nobody can read the later ship: not taken for an empty one.
+            root.GhostVisualSnapshot = null;
+            RecordingStore.BumpStateVersion();
+            Assert.Equal(JoinedFlight.CargoUnknown, Refusal(a, b));
+
+            // It had nothing and starts with fuel.
+            mine.VesselSnapshot = empty;
+            root.StartResources = Fuel(80.0);
+            Assert.Equal(JoinedFlight.CargoGained, Refusal(a, b));
+        }
+
         private static ConfigNode ShipWithFuel(string amount)
         {
             var ship = new ConfigNode("VESSEL");
@@ -415,13 +439,13 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void Ids_NameTheirMissionsInOrder()
         {
-            Assert.Equal("A", JoinedFlight.FirstTreeId("A+B+C"));
-            Assert.Equal("C", JoinedFlight.LastTreeId("A+B+C"));
-            Assert.Equal(1, JoinedFlight.PartIndex("A+B+C", "B"));
-            Assert.Equal("A", JoinedFlight.LastTreeId("A"));
-            Assert.True(JoinedFlight.HasPart("A", "A"));
-            Assert.False(JoinedFlight.HasPart("A+B", "A+B"));
-            Assert.False(JoinedFlight.HasPart("AB+C", "B"));
+            Assert.Equal("A", JoinedTreeId.FirstTreeId("A+B+C"));
+            Assert.Equal("C", JoinedTreeId.LastTreeId("A+B+C"));
+            Assert.Equal(1, JoinedTreeId.PartIndex("A+B+C", "B"));
+            Assert.Equal("A", JoinedTreeId.LastTreeId("A"));
+            Assert.True(JoinedTreeId.HasPart("A", "A"));
+            Assert.False(JoinedTreeId.HasPart("A+B", "A+B"));
+            Assert.False(JoinedTreeId.HasPart("AB+C", "B"));
         }
 
         // catches: a middle mission with no source of its own, whose Loop button stays live beside the route.

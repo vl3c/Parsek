@@ -628,6 +628,9 @@ namespace Parsek
         /// <item>A mod pose the module works by itself (Firespitter's slats, by speed and angle of
         /// attack) does not count; a flap, air brake or tilt the player set does.</item>
         /// <item>A kerbal's helmet going off or on never counts, like his lamp.</item>
+        /// <item>A drain valve the player opened, set or shut counts: what it lets out leaves the ship. One
+        /// that was open before, ran its tank empty or is only closed by the end of a recording does not
+        /// (<see cref="DrainValveEvents.IsPlayerAct"/>).</item>
         /// <item>Cosmetic light / thermal-animation events never count, nor does a mod part's
         /// light that is an animation clip (<see cref="LightOnlyClips"/>).</item>
         /// </list>
@@ -692,6 +695,11 @@ namespace Parsek
                 // As the paint: DeployLimitPoll writes what a slider changed before the segment at its start.
                 case PartEventType.DeployLimitSet:
                     if (owner == null || evt.ut > owner.StartUT + DeployLimitPoll.StartSlackSeconds) return true;
+                    passive.StateSeeds++;
+                    return false;
+                case PartEventType.DrainValveOpened:
+                case PartEventType.DrainValveClosed:
+                    if (DrainValveEvents.IsPlayerAct(evt)) return true;
                     passive.StateSeeds++;
                     return false;
                 // What the kerbal's body does. Walking shows as surface motion, a flag and an

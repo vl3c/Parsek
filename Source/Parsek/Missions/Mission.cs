@@ -14,6 +14,13 @@ namespace Parsek
         public string Id;
         public string TreeId;
         public string Name;
+
+        // The flight the loop and the selection below are for, where that is a flight saved as several
+        // missions and not this mission's tree alone: the joined id (JoinedFlight). Set by a change made
+        // on that flight's one row (MissionFlight.BeforeSettingChange), cleared when the loop is off and
+        // the selection whole. Null = TreeId; saved sparse as "flightTreeId". Read it through
+        // MissionFlight.FlownTreeId, which falls back to TreeId when the join no longer holds.
+        public string FlightTreeId;
         // Interval-level start/end trim selection: the
         // set of EXCLUDED composition-interval keys (a MissionCompositionNode.HeadLegId). Dropping
         // a vessel's leading interval start-trims it (e.g. show the pod only after the decouple,
@@ -218,7 +225,7 @@ namespace Parsek
 
         internal static readonly HashSet<string> KnownKeys = new HashSet<string>(StringComparer.Ordinal)
         {
-            "id", "treeId", "name", "loopPlayback", "loopIntervalSeconds", "loopTimeUnit", "loopAnchorUT",
+            "id", "treeId", "flightTreeId", "name", "loopPlayback", "loopIntervalSeconds", "loopTimeUnit", "loopAnchorUT",
             "loopTrueWindowsFromUT", "loopRules107FromUT",
             "collapsed", "selectionSchemaGeneration", "excludedInterval", "foreignDockLink",
             // Retired 2026-11-06 (todo GUI-D6): the coarse per-through-line exclusion nothing ever
@@ -247,6 +254,7 @@ namespace Parsek
                 copy.ExcludedIntervalKeys.Add(k);
             foreach (string l in IncludedForeignDockLinkIds)
                 copy.IncludedForeignDockLinkIds.Add(l);
+            copy.FlightTreeId = FlightTreeId;
             copy.LoopPlayback = LoopPlayback;
             copy.LoopIntervalSeconds = LoopIntervalSeconds;
             copy.LoopTimeUnit = LoopTimeUnit;
@@ -271,12 +279,15 @@ namespace Parsek
         internal (MissionRelaunchSchedule Launches, double UntilUT) AwaitsSavedRun;
 
         /// <summary>This mission over the rows of its ship <paramref name="ship"/>
-        /// (<see cref="PlaybackRows"/>), for one unit build: the same tree, clock and selection. Never
-        /// stored.</summary>
-        internal Mission ForShip(int ship)
+        /// (<see cref="PlaybackRows"/>), for one unit build: the same flight, looked up in
+        /// <paramref name="trees"/>, clock and selection. Never stored.</summary>
+        internal Mission ForShip(int ship, IReadOnlyList<RecordingTree> trees = null)
         {
             Mission of = Clone(ShipRowId.Of(Id, ship));
             of.Name = Name;
+            // The rows of a further ship have ids no supersede row names: the flight is settled here.
+            of.TreeId = MissionFlight.FlownTreeId(this, trees);
+            of.FlightTreeId = null;
             CopyRouteFieldsForShip(of, ship);
             of.ExcludedIntervalKeys.Clear();
             foreach (string key in ExcludedIntervalKeys)
@@ -328,6 +339,8 @@ namespace Parsek
         {
             node.AddValue("id", Id ?? "");
             node.AddValue("treeId", TreeId ?? "");
+            if (!string.IsNullOrEmpty(FlightTreeId))
+                node.AddValue("flightTreeId", FlightTreeId);
             node.AddValue("name", Name ?? "");
             node.AddValue("loopPlayback", LoopPlayback);
             node.AddValue("loopIntervalSeconds",
@@ -373,6 +386,8 @@ namespace Parsek
                 TreeId = node.GetValue("treeId") ?? "",
                 Name = Recording.ResolveLocalizedName(node.GetValue("name") ?? "")
             };
+            string flight = node.GetValue("flightTreeId");
+            m.FlightTreeId = string.IsNullOrEmpty(flight) ? null : flight;
             if (string.IsNullOrEmpty(m.Id))
                 m.Id = Guid.NewGuid().ToString("N");
 

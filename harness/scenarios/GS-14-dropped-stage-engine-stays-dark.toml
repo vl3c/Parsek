@@ -1,0 +1,103 @@
+schema = 1
+id = "GS-14-dropped-stage-engine-stays-dark"
+# =====================================================================================
+# AN ENGINE ON A STAGE THAT WAS DROPPED LIGHTS NOTHING ON THE SHIP IT LEFT (todo
+# DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT).
+#
+# THE FLIGHT. dres-orbit-recorded's ship drops its two side stages at recorded UT 97.08, and one
+# physics step later (97.12) the eight separation motors on them fire. The ship's own recording
+# (bc4a3a6d..., row 0, the ascent) carries those eight ignitions, although the motors are on the
+# debris by then. Before the fix its replay lit all eight on the ship. It is the only committed
+# save where the rule changes anything (1011 recordings read, 2027-01-01). A later piece of a cut
+# flight, where the same fault was found, goes through the same call (ApplyPartEvents).
+#
+# THE UT ARITHMETIC. `relaunchUt` is the span start, recorded UT 26.24 (measured on LH-2
+# 2026-12-26_2143: loopUT 1684.24 at relaunchUt + 1658.0), so:
+#   three main engines lit    26.82  relaunchUt + 0.58
+#   side stages dropped       97.08  relaunchUt + 70.84
+#   eight motors fire         97.12  relaunchUt + 70.88
+#   the motors burn out      102.40  relaunchUt + 76.16
+#   the ascent row ends      about relaunchUt + 198
+# The ship is about 18.5 km up at the drop, past the 10 km around the flea on the pad where a
+# replay runs its part events at full, so the lane watches it. Entering the watch builds the ghost
+# again and applies every event so far, which is where the three main engines are read.
+#
+# FLIGHT ENTRY as LH-2: the editor's Jumping Flea on the pad, unrecorded.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): LH-2 is the only other lane
+# that plays this launch, and it jumps over it to loop 1's parking orbit; a stop at the drop there
+# would need a second watch before its far watch. Short of the drop the climb runs at up to 10x,
+# the drop itself at 1x for 20 s.
+#
+# LIVE-PROVEN 2027-01-01 on its first flight: `2027-01-01_1913` PASS attempt 1 (108 s, build e8c5dc5ebb). The ship's row skipped
+# all eight motors for flame and sound (applied=0), and the two dropped stages lit four each on their own rows
+# (rec 2 and 3). That last line was pinned after the flight, from its log.
+# =====================================================================================
+tier = "operator"
+description = "Loop dres-orbit-recorded's launch from a pad ship and watch it drop its side stages: the eight separation motors that left with them light nothing on the ship, the three main engines lit before do (todo DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT)."
+instanceProfile = "stock-minimal"
+tags = ["loop-playback", "ghost-visual", "part-events", "engine-fx", "watch-mode", "screenshots", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/dres-orbit-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" },     expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                     expect = "OK", budget = 180 },
+  { cmd = "MissionConfig", args = { tree = "f0c17a694f214fe7a759ea255ef4634a", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "f0c17a694f214fe7a759ea255ef4634a" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" },       expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "f0c17a694f214fe7a759ea255ef4634a" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+60}", maxRate = "10" },     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+72}", maxRate = "1" },      expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "gs-14-side-stages-dropped" },    expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+80}", maxRate = "1" },      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                         expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
+  "missionconfig applied:",
+  "enterwatchmode initiated: index=0 recId=bc4a3a6d361549d2a7cdd9d4eb5574c1 ",
+  # The three main engines, which are on the ship: an ignition on a part that is there still lights.
+  "\\[GhostPartEvents\\] apply family=EngineIgnited surface=engine-fx rec=0 pid=[0-9]+ applied=3 skipped=0 reason=applied",
+  # The two decouplers of the side stages, each in the order of the flight.
+  "\\[GhostPartEvents\\] apply family=Decoupled surface=visibility rec=0 pid=525224544 applied=2 skipped=0 reason=applied",
+  # The eight motors that left with them: no flame and no sound.
+  "\\[GhostPartEvents\\] apply family=EngineIgnited surface=engine-fx rec=0 pid=340191562 applied=0 skipped=8 reason=ignored-recorded-signal",
+  "\\[GhostPartEvents\\] apply family=EngineIgnited surface=engine-audio rec=0 pid=340191562 applied=0 skipped=8 reason=ignored-recorded-signal",
+  # The same motors on the stages they sit on: each dropped stage lights its own four.
+  "\\[GhostPartEvents\\] apply family=EngineIgnited surface=engine-fx rec=2 pid=1038926041 applied=4 skipped=0 reason=applied",
+  "\\[GhostPartEvents\\] apply family=EngineIgnited surface=engine-fx rec=3 pid=340191562 applied=4 skipped=0 reason=applied",
+  "capturescreenshot ok label=gs-14-side-stages-dropped bytes=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Before the fix: applied=8 on the ship's own row.
+  "\\[GhostPartEvents\\] apply family=EngineIgnited surface=engine-(fx|audio) rec=0 pid=(340191562|896462339|2474336789|1470873620|1038926041|2261585665|3247890456|3337338709) applied=[1-9]",
+  "enterwatchmode rejected reason=",
+  "capturescreenshot rejected reason=",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

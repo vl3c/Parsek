@@ -3192,7 +3192,7 @@ namespace Parsek
             Recording end = TimelineRowHover.ResolveLaunchEnd(rec, recordings);
             Mission mission = string.IsNullOrEmpty(rec.TreeId)
                 ? null
-                : MissionStore.FindOriginalMission(rec.TreeId);
+                : MissionFlight.RowOfTree(rec.TreeId);
             return TimelineRowHover.Launch(
                 crew, TimelineRowHover.LaunchEnd(end), mission != null ? mission.Name : null);
         }

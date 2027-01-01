@@ -175,6 +175,9 @@ namespace Parsek.Tests
                 "Mission rewatch / rewind - ship flying before Parsek recorded it");
             yield return Row(RewindLauncher.FlewBeforeRecordingReason, TimelineBudget,
                 "Timeline rewind - ship flying before Parsek recorded it");
+            // A later part of a flight saved as several missions, with a long mission name.
+            yield return Row(RewindLauncher.LaterPartReason(new string('W', 60)), TimelineBudget,
+                "Rewatch / rewind - later part of a mission");
             // Owner ruling 7 (2026-12-18): every way back to before a reinstall is refused
             // with one reason, on the Timeline (Rewind, Fly, Warp to time) and the
             // Recordings / Missions rows (Rewind, Re-Fly).
@@ -195,8 +198,6 @@ namespace Parsek.Tests
             yield return Row(ForwardJumpLadderGate.HoverText, RecordingsBudget, "Forward / Mission warp - ladder");
             yield return Row(ForwardJumpLadderGate.HoverText, TimelineBudget, "Timeline forward - ladder");
 
-            yield return Row(LogisticsWindowUI.LinkButtonDisabledReason(null),
-                LogisticsBudget, "Logistics link - no partner");
             yield return Row(LogisticsRoutePresentation.GoToDisabledReason(false),
                 LogisticsBudget, "Logistics go to - mission gone");
             yield return Row(LogisticsRoutePresentation.SendDisabledReason(true, false),
@@ -316,7 +317,6 @@ namespace Parsek.Tests
             Assert.Equal(string.Empty, MissionsWindowUI.MissionWatchDisabledReason(true, true));
             Assert.Equal(string.Empty,
                 MissionsWindowUI.MissionWarpToDisabledReason(true, true, false, true, true));
-            Assert.Equal(string.Empty, LogisticsWindowUI.LinkButtonDisabledReason("route-7"));
             Assert.Equal(string.Empty, LogisticsRoutePresentation.GoToDisabledReason(true));
             Assert.Equal(string.Empty, LogisticsRoutePresentation.SendDisabledReason(false, false));
         }

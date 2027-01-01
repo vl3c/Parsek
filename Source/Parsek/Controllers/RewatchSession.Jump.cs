@@ -475,7 +475,7 @@ namespace Parsek
             for (int i = 0; ers != null && i < ers.Count; i++)
             {
                 Recording r = ers[i];
-                if (r == null || r.IsDebris || !string.Equals(r.TreeId, treeId, StringComparison.Ordinal))
+                if (r == null || r.IsDebris || !JoinedTreeId.HasPart(treeId, r.TreeId))
                     continue;
                 double end = r.EndUT;
                 if (!double.IsNaN(end) && !double.IsInfinity(end) && !seams.Contains(end))

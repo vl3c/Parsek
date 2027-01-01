@@ -109,13 +109,13 @@ namespace Parsek
         /// <summary>
         /// The Logistics window's route TUNING controls: the Every (interval) stepper in
         /// the row and in the detail block, the Runs column, the Priority stepper, the
-        /// round-trip Link / Unlink control and its picker, the Recent runs lines, the
+        /// Unlink control of a round-trip pair from an older save, the Recent runs lines, the
         /// "Flights used" line, and the manual-looping clause of the "Built from mission"
         /// note. Basic keeps the route itself: its row (with a read-only Every cell), the
         /// merged Status, Next, Activate / Pause, Send, Log, Rename and Delete.
         /// <para>One key for all of them because they are one decision: they tune HOW a
         /// route that already runs is scheduled, which a Basic player reads (Every, Next)
-        /// but does not author. A route linked or retimed in Advanced keeps that schedule
+        /// but does not author. A linked route, or one retimed in Advanced, keeps that schedule
         /// after the switch (philosophy 1: visibility only, never behavior).</para>
         /// </summary>
         LogisticsRouteTuning,
@@ -197,7 +197,7 @@ namespace Parsek
         /// (<c>ParsekUI.FormatHiddenSurfaces</c>, printed by
         /// <c>ApplyPendingUiComplexityModeIfAny</c>), plus the scope tests. It is NOT the
         /// close set - that is the hand-written <c>ParsekUI.BuildGatedWindowCloseSet</c>,
-        /// which carries two entries mapping to no <see cref="UiSurface"/>; the doc comment
+        /// whose entry maps to no <see cref="UiSurface"/>; the doc comment
         /// there explains why. This used to say "consumed by the mode-change close handler",
         /// which was never true and left the method with no production consumer at all.</para>
         /// <para>Derived by walking the <see cref="UiSurface"/> values through

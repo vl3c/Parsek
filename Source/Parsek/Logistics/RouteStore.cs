@@ -137,7 +137,7 @@ namespace Parsek.Logistics
         internal static bool DismissCandidateTree(string treeId, string displayName)
         {
             // A flight saved as several missions is offered, and dismissed, by its last one.
-            treeId = JoinedFlight.LastTreeId(treeId);
+            treeId = JoinedTreeId.LastTreeId(treeId);
             if (string.IsNullOrEmpty(treeId))
             {
                 ParsekLog.Warn(Tag, "DismissCandidateTree: null or empty tree id - ignored");
@@ -616,8 +616,8 @@ namespace Parsek.Logistics
         /// pair is an idempotent no-op success that PRESERVES the live cursors.</para>
         ///
         /// <para>Edge case: linking two routes that have BOTH already completed cycles
-        /// (e.g. via the API; the UI excludes already-linked routes but a route may be
-        /// linked while mid-flight) resets both cursors to 0 while neither is at
+        /// (the player can no longer link routes, owner ruling 2027-01-01; a dormant pair
+        /// coming back and the test seam still do) resets both cursors to 0 while neither is at
         /// CompletedCycles 0, so the deadlock seed does not fire and both routes are
         /// momentarily un-gated — the pair may run one overlapping cycle before
         /// alternation self-corrects (the dispatch advance snaps each cursor up). This
