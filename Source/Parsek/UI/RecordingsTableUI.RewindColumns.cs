@@ -664,6 +664,7 @@ namespace Parsek
             // Resolve the rewind save owner — may be the tree root for branch recordings.
             var owner = RecordingStore.GetRewindRecording(rec);
             if (owner == null) return;
+            if (RewindLauncher.RefuseRewindFromFlightNow()) return;
             bool isTreeBranch = owner != rec;
 
             int futureCount = RecordingStore.CountRecordingsWithLaterFlights(owner);
@@ -673,6 +674,9 @@ namespace Parsek
                 KSPUtil.PrintDateCompact(owner.StartUT, true),
                 isTreeBranch ? rec.VesselName : null,
                 futureCount);
+            string savedFirst = RewindLauncher.DescribeFlightSavedFirst();
+            if (savedFirst != null)
+                message += "\n\n" + savedFirst;
             ParsekLog.Verbose("Rewind",
                 $"Rewind question shown: \"{owner.VesselName}\" branch={(isTreeBranch ? "true" : "false")} " +
                 $"futureRecordings={futureCount.ToString(CultureInfo.InvariantCulture)}");
@@ -690,7 +694,7 @@ namespace Parsek
                     {
                         ParsekLog.Info("Rewind",
                             $"User confirmed Rewind-to-Launch for \"{capturedOwner.VesselName}\" at UT {capturedOwner.StartUT} (not a Re-Fly)");
-                        RewindLauncher.InitiateRewind(capturedOwner);
+                        RewindLauncher.LeaveFlightAndRewind(capturedOwner);
                     }),
                     new DialogGUIButton("Cancel", () =>
                     {

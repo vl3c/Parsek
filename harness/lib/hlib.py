@@ -3867,6 +3867,7 @@ INVOKEREWIND_FAULT_INVALID_REASON = "refly-fault-arg-invalid"
 
 # `InvokeRewind liveFlight=save` (lane RDC-3): the Re-Fly starts from a running recording, as a
 # player's click does, and the flight is saved first. Without it the verb answers recording-active.
+# `InvokeRewindToLaunch` takes the same arg for the Rewind button.
 INVOKEREWIND_LIVE_FLIGHT_KEY = "liveFlight"
 INVOKEREWIND_LIVE_FLIGHT_VALUES: Tuple[str, ...] = ("save",)
 INVOKEREWIND_LIVE_FLIGHT_INVALID_REASON = "live-flight-arg-invalid"
@@ -11594,6 +11595,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # validate_refly_revert_step checks it.
             if cmd == REFLYREVERT_VERB and arg_key == INVOKEREWIND_FAULT_KEY:
                 continue
+            # InvokeRewindToLaunch takes InvokeRewind's `liveFlight=save`; the value is the row's.
+            if cmd == "InvokeRewindToLaunch" and arg_key == INVOKEREWIND_LIVE_FLIGHT_KEY:
+                owner_verb = cmd
             # MapCamera reads its own `focus=` (a body name) and `copy=` (oldest|newest; UiAction owns the table row
             # for op=pointer's true/false); validate_map_camera_step checks it.
             if cmd == MAPCAMERA_VERB and arg_key in MAPCAMERA_KEYS:

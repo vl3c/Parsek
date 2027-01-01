@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Re-Fly, Rewind and Warp to time save the flight you are flying first,** and refuse in KSP's own
+  words where KSP would not let you switch ships, as in the air. (LIVE-FLIGHT-AT-A-REWIND)
 - **Forward works in the middle of a flight:** the clock jumps and your flight goes on, as with a
   mission's Warp to. (FORWARD-REFUSED-IN-FLIGHT)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only

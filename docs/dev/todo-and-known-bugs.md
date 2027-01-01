@@ -21,6 +21,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LIVE-FLIGHT-AT-A-REWIND: a Re-Fly drops the flight being flown, a Rewind refuses it, a Warp to time saves it in any state~~ [FOUND 2027-01-01 by the owner's question on a Re-Fly started in mid-flight; rewind, high; DONE 2027-01-01, unit tests; lanes owed]
+
+- Owner, 2027-01-01 20:48: "save it, but same limitations as stock game puts on exiting / switching during flight or while driving etc. with the same dialog / notifications about crashing etc." 20:49: "compare the scenarios exhaustively, maybe we need a common solution". On the card, 21:07: "Refuse, in KSP's words".
+- Was: a Re-Fly loaded its rewind point over the running flight, which was gone, launch cost and all. A Rewind said "Leave the flight first, then rewind". A Warp to time left the flight whatever it was doing, so a ship in the air was saved with a crash as its end.
+- Now one rule for the three (`LeaveFlightSettle`): where stock refuses to switch ships (in the air, under thrust, moving on the ground, about to crash, on a ladder) nothing starts and the message is stock's own ("Cannot rewind while flying in atmosphere."). Else the flight goes on the timeline as flown so far, or is dropped when it holds nothing. It is asked at the click and again after the question, because the game runs on behind it. The question names the saved flight, and a course that ends in the ground.
+- A crashed flight that waits is saved first by a Rewind too; "Merge or discard your last flight first" is left for auto-merge off.
+- Order: gate, stock, the empty flight, whether the save would close the picked separation, the commit, then `persistent.sfs`, then the rewind. The write comes after the commit because a rewind carries over the Parsek node of that file. When the trip does not start after the save, the ship flies on in its saved mission.
+- Unchanged: a running Re-Fly is never saved by this rule (its Merge or Discard is the player's), and a Rewind after a crashed attempt still ends the attempt. Restart leaves only the attempt.
+- Left: a Mission Rewatch starts at the Space Center only, so it meets no live flight.
+- Tests: `LeaveFlightSettleTests`, `RewindFromFlightTests`, `ReFlyStartWaitingFlightTests`.
+
 ## ~~FORWARD-REFUSED-IN-FLIGHT: the Forward button is refused while a flight is recorded, a mission's Warp to... is not~~ [FOUND 2027-01-01 by the comparison of every way out of a flight, asked by the owner; timeline, low; DONE 2027-01-01, unit tests]
 
 - Was: "Leave the flight first, then fast-forward", and after a crash "Merge or discard your last flight first", a question that auto-merge never asks. Both came with the first rewind button (2026-03-07) as a copy of the rewind's own gate; no ruling asks for them.

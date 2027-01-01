@@ -219,7 +219,7 @@ namespace Parsek.Tests
             var flow = new ParsekFlightMergeFlow(new FakeMergeFlowHost());
 
             Assert.True(RewindInvoker.SettleWaitingFlight(
-                () => flow.TrySaveWaitingFlight("Re-Fly start", leavesFlightScene: true)));
+                () => flow.TrySaveWaitingFlight("Re-Fly start", leavesFlightScene: true), "Re-Fly start"));
 
             Assert.True(Committed("a"));
             Assert.False(PendingTreeSlot.HasPendingTree);

@@ -729,6 +729,15 @@ the updates below record how each verb arrived.
 > after its load, and the step ends `ERROR reflyrevert-wrong-destination` at the Space Center. With another
 > `choice` it is `REJECTED msg=refly-fault-arg-invalid`.
 
+> Update (`liveFlight=save`, 2027-01-01): no new verb. `InvokeRewind` and `InvokeRewindToLaunch`
+> gain an OPTIONAL `liveFlight=save`: the step runs while a flight is being recorded, as a player's
+> click does, and the product saves that flight first (`LeaveFlightSettle`, recorder design 14.1).
+> It lifts `recording-active` and nothing else. Where stock refuses a switch the step ends
+> `ERROR rewind-failed`, and KSP.log has the `[LeaveFlight] Leaving the flight refused:` line with
+> stock's status. Absent, nothing changes. Any other value is `REJECTED msg=live-flight-arg-invalid`.
+> Mirrored by `InvokeRewindLiveFlightSourceSyncTests`. A ship whose recording a lane ended with
+> `StopRecording`, `CommitTree` or `DiscardTree` is not asked for stock's word.
+
 > Update (CycleVessel, 2026-10-22): one ADDITIVE verb, taking the table to **54 implemented / 4
 > reserved**, to live-prove GC-4 (PR #2156: inside physics range a ghost map marker is a LOADED
 > vessel, and stock's `[` / `]` vessel cycle switched to it with `ForceSetActiveVessel`).

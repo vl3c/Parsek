@@ -2971,6 +2971,7 @@ namespace Parsek.TestCommands
             }
 
             flight.CommitTreeFlight();
+            flight.FlightEndedByCommand = true;
             ParsekLog.Info(Tag, "committree committed=true");
             SetExecResult("OK", TestCommandRecordingVerbs.BuildCommitPayload(), null);
         }
@@ -3025,6 +3026,7 @@ namespace Parsek.TestCommands
             // until a live tree or recorder exists, the active vessel changes, or the
             // scene ends.
             flight.SuppressCommittedSpawnedRestoreForActiveVessel("test-command-discard");
+            flight.FlightEndedByCommand = true;
 
             if (reapSkipReason != null)
             {

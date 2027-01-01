@@ -3,17 +3,10 @@ namespace Parsek
     // The flight being flown when a Re-Fly starts: on the timeline first, or the Re-Fly does not start.
     internal static partial class RewindInvoker
     {
-        internal const string ReFlyStartTrigger = "Re-Fly start";
-
-        /// <summary>The sentence of the confirmation while a flight is live.</summary>
-        internal const string FlightSavedFirstText =
-            "The flight you are flying now is saved first, as flown so far. "
-            + "If it never left the pad, it is not kept.";
-
         private static LeaveFlightResult LeaveFlightForReFly(RewindPoint rp, ChildSlot selected)
         {
             LeaveFlightResult left = LeaveFlightSettle.Run(
-                ParsekFlight.FlightBeingLeft(), ReFlyStartTrigger,
+                ParsekFlight.FlightBeingLeft(), LeaveFlightTrip.ReFly,
                 () => WhySavingClosesSlot(rp, selected, ParsekFlight.FlushedLiveTree()), out string message);
             if (left == LeaveFlightResult.Refused)
                 ShowUserError(message);

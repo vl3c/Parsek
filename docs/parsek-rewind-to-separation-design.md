@@ -1922,7 +1922,7 @@ RP marked Corrupted via `HandleQuicksaveMissing` at CanInvoke time (file missing
 One-frame defer + root-save-then-move + KSP's serial save pipeline. Auto-save is blocked during the synchronous `GamePersistence.SaveGame` inside the deferred body. **Shipped (integration)**.
 
 ### 7.36 Rewind while unrelated new mission in-flight
-CanInvoke gate rejects if a session is already active; if the player is flying a new unrelated mission outside any session, they must first Revert-to-Launch / return-to-Space-Center that mission. **Shipped (integration)**: `RewindTests`.
+CanInvoke gate rejects if a session is already active. A mission being flown outside any session goes on the timeline first, as flown so far, or is dropped when it never left the pad; where KSP refuses to switch ships (in the air, under thrust, moving over the ground, about to crash, on a ladder) the Re-Fly does not start and KSP's own sentence is shown (owner ruling 2027-01-01; one rule with the Rewind and the Warp to time, recorder design 14.1). When that flight on the timeline would close the picked separation (it docked with the ship, used it or flew its kerbal), nothing is saved and the seal's reason is shown. A Restart leaves only the cancelled attempt, which is never saved. **Shipped (unit)**: `LeaveFlightSettleTests`, `ReFlyStartWaitingFlightTests`.
 
 ### 7.37 Pre-existing vessel reservation conflict during re-fly
 `CrewReservationManager.IsLiveReFlyCrew` carve-out exempts the live re-fly crew from reservation lock for the session duration. **Shipped (test)**: `SessionSuppressionWiringTests` + in-game `KerbalDualResidenceCarveOutTest`.

@@ -172,7 +172,9 @@ namespace Parsek
 
             // A refused Re-Fly settles nothing, so this runs past the gate. The flight it saves can
             // close this separation (it used the ship, or earned with it), so the gate is asked again.
-            bool settledAFlight = SettleWaitingFlight(ParsekFlight.SaveWaitingFlightForReFly)
+            bool settledAFlight = SettleWaitingFlight(
+                    () => ParsekFlight.SaveWaitingFlightToLeave(LeaveFlightTrip.ReFly.Trigger),
+                    LeaveFlightTrip.ReFly.Trigger)
                 || left == LeaveFlightResult.Saved;
             if (settledAFlight && !CanInvoke(rp, selected, out canInvokeReason))
             {

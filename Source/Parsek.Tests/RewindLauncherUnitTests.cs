@@ -259,12 +259,20 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void RewindPreCheck_Recording_WinsOverPendingTree()
+        public void RewindPreCheck_ARecordedReFly_WinsOverPendingTree()
         {
             PendingTreeSlot.StashPendingTree(new RecordingTree());
-
-            Assert.False(RewindLauncher.CanRewindPreFileCheck("s", out string reason, true));
-            Assert.Equal("Leave the flight first, then rewind", reason);
+            ParsekScenario.SetInstanceForTesting(new ParsekScenario
+                { ActiveReFlySessionMarker = new ReFlySessionMarker { SessionId = "s" } });
+            try
+            {
+                Assert.False(RewindLauncher.CanRewindPreFileCheck("s", out string reason, true));
+                Assert.Equal("Leave the flight first, then rewind", reason);
+            }
+            finally
+            {
+                ParsekScenario.ResetInstanceForTesting();
+            }
         }
 
         [Fact]

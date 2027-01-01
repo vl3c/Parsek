@@ -873,6 +873,8 @@ name = "Parsek.WarpToTimeController"
 reason = "the save Warp to Time makes before it leaves a flight"
 [type.fields]
 SaveBeforeLeaving = "process: dependency-inversion rule installed once by ClaimedVesselJumpHoldInstaller.Install"
+"<RefusedBeforeLeaving>k__BackingField" = "process: dependency-inversion rule installed once by ClaimedVesselJumpHoldInstaller.Install"
+"<SavedFirstText>k__BackingField" = "process: dependency-inversion rule installed once by ClaimedVesselJumpHoldInstaller.Install"
 
 [[type]]
 name = "Parsek.GhostAudioCensus"
