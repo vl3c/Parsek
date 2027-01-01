@@ -28,8 +28,8 @@ id = "WSH-13-ship-waits-through-a-hidden-flight"
 # measured. (9) owed. No mouse, no focus.
 # =====================================================================================
 # STATUS: flown 2026-12-31_1453. Red only by this lane's id patterns (no dashes allowed for B and C); corrected,
-# every pattern passes on that flight's log with the harness's own check. The two lines on the map vessel that stays
-# came later (2027-01-01) and wait for a flight.
+# every pattern passes on that flight's log with the harness's own check. Live-proven
+# 2027-01-01_0412 (PASS, 320 s) with the two lines on the map vessel that stays.
 tier = "operator"
 description = "A ship with three flights whose second one has its playback box unticked: after a rewind to the first, its map ghost waits from the first flight's end through the hidden flight until the third takes it, in the Tracking Station and on the flight map as in the flight scene, and after the third the real ship is there once."
 instanceProfile = "stock-minimal"

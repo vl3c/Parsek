@@ -24,7 +24,7 @@ id = "WSH-14-held-ship-waits-through-a-hidden-flight"
 # and the ends. (4)(5) none. (6) retry none. (7) exact counts. (8) operator until measured. (9) owed. No mouse,
 # no focus.
 # =====================================================================================
-# STATUS: never flown.
+# STATUS: live-proven 2027-01-01_0406 (PASS, 278 s, first flight).
 tier = "operator"
 description = "A ship a rewind holds back for a flight whose playback box is unticked: its stand-in ghost waits through the hidden flight until the next drawn one takes it, in the Tracking Station, in flight and on the flight map, also after a quicksave made during the wait is loaded, and after that flight the real ship is there once."
 instanceProfile = "stock-minimal"
