@@ -31,6 +31,8 @@ tier = "operator"
 # THIRD FLIGHT `2027-01-01_2019` (562e071ad7): both cells passed and the pictures are right, PARSEK-FAIL(expectation) on a word of the lane's own:
 # it asked for commNet=True in map view, whose CommNet button stands by the clock and not in the bar. The pattern reads that run's log now.
 #
+# LIVE-PROVEN `2027-01-01_2030` (0c476fc1f2): PASS, 3 of 3 patterns.
+#
 # WHAT IT DOES NOT PROVE. The mouse itself: the cells call what stock's button calls. That a choice is there again in the
 # next scene and after a start of the game (RaceRuntimeTests).
 #

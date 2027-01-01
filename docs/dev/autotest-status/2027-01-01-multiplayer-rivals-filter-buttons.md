@@ -10,8 +10,10 @@ First flight 2027-01-01_1928 on f83b8a0e0c: PARSEK-FAIL, a product defect. The b
 
 Second flight 2027-01-01_2004 on 114b840ec6: PARSEK-FAIL. Places, clicks and type filters were right at both window sizes. A button showed KSP's own picture until its first click (product defect, fixed), and the cell asked too much of the top edge and left the map's bar folded up (mended).
 
-Third flight 2027-01-01_2019 on 562e071ad7: both cells passed and the eight pictures are right; PARSEK-FAIL(expectation) on the lane's own pattern, which asked for the CommNet button in map view's bar, where it is not. The pattern was mended and reads that run's log.
+Third flight 2027-01-01_2019 on 562e071ad7: both cells passed and the eight pictures are right; PARSEK-FAIL(expectation) on the lane's own pattern, which asked for the CommNet button in map view's bar, where it is not. The pattern was mended.
+
+Fourth flight 2027-01-01_2030 on 0c476fc1f2, the same game code: PASS, 3 of 3 patterns.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RACE-65-rivals-filter-buttons | operator by the calibration discipline (stock-tree) | Authored 2027-01-01, its first flight found the buttons without a width, its second without their colors before a click; in its third (2027-01-01_2019) both cells passed and only a pattern of the lane was wrong (multiplayer R7-18). One filter button per rival behind the CommNet button, in map view and in the Tracking Station, and the type filters over rivals' ships | D19 join, rival-filters, ingame |
+| RACE-65-rivals-filter-buttons | operator by the calibration discipline (stock-tree) | **LIVE-PROVEN 2027-01-01** (`2027-01-01_2030` PASS on `0c476fc1f2`; `total=1 passed=1`, `total=2 passed=2`) (multiplayer R7-18). One filter button per rival behind the CommNet button, in map view and in the Tracking Station, and the type filters over rivals' ships | D19 join, rival-filters, ingame |
