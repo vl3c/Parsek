@@ -28,12 +28,15 @@ id = "GS-14-dropped-stage-engine-stays-dark"
 # that plays this launch, and it jumps over it to loop 1's parking orbit; a stop at the drop there
 # would need a second watch before its far watch. Short of the drop the climb runs at up to 10x,
 # the drop itself at 1x for 20 s.
-# NEVER FLOWN.
+#
+# LIVE-PROVEN 2027-01-01 on its first flight: `2027-01-01_1913` PASS attempt 1 (108 s, build e8c5dc5ebb). The ship's row skipped
+# all eight motors for flame and sound (applied=0), and the two dropped stages lit four each on their own rows
+# (rec 2 and 3). That last line was pinned after the flight, from its log.
 # =====================================================================================
 tier = "operator"
 description = "Loop dres-orbit-recorded's launch from a pad ship and watch it drop its side stages: the eight separation motors that left with them light nothing on the ship, the three main engines lit before do (todo DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT)."
 instanceProfile = "stock-minimal"
-tags = ["loop-playback", "ghost-visual", "part-events", "engine-fx", "watch-mode", "screenshots"]
+tags = ["loop-playback", "ghost-visual", "part-events", "engine-fx", "watch-mode", "screenshots", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/dres-orbit-recorded"
@@ -76,6 +79,9 @@ required = [
   # The eight motors that left with them: no flame and no sound.
   "\\[GhostPartEvents\\] apply family=EngineIgnited surface=engine-fx rec=0 pid=340191562 applied=0 skipped=8 reason=ignored-recorded-signal",
   "\\[GhostPartEvents\\] apply family=EngineIgnited surface=engine-audio rec=0 pid=340191562 applied=0 skipped=8 reason=ignored-recorded-signal",
+  # The same motors on the stages they sit on: each dropped stage lights its own four.
+  "\\[GhostPartEvents\\] apply family=EngineIgnited surface=engine-fx rec=2 pid=1038926041 applied=4 skipped=0 reason=applied",
+  "\\[GhostPartEvents\\] apply family=EngineIgnited surface=engine-fx rec=3 pid=340191562 applied=4 skipped=0 reason=applied",
   "capturescreenshot ok label=gs-14-side-stages-dropped bytes=",
 ]
 forbidden = [
