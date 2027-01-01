@@ -20,8 +20,8 @@ Not released yet.
   you do something, and that ship continues its own mission. (CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP)
 - **Discard Re-fly and Retry after a crash leave nothing of that try behind:** its debris stayed
   in the mission as extra recordings. (REFLY-DISCARD-AFTER-A-CRASH-KEEPS-THE-DEBRIS)
-- **A ship left docked and undocked in a later visit makes a supply route:** leaving it at the
-  station for the Space Center or another ship no longer spoils it. (ROUTE-SAVED-WHILE-DOCKED)
+- **A ship left docked and undocked in a later visit makes a supply route:** leaving it there, or
+  a crew ship calling meanwhile, no longer spoils it. (ROUTE-SAVED-WHILE-DOCKED)
 - **A docked pair you come back to goes on in the mission that recorded it last,** so a tanker
   undocked later keeps its supply route. (DOCKED-PAIR-GOES-ON-IN-THE-WRONG-MISSION)
 - **A tanker docked before you recorded it keeps its route from that depot** when you quickload or
