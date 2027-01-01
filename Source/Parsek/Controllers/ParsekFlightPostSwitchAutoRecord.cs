@@ -1579,7 +1579,9 @@ namespace Parsek
                 resourceChanged = resourceDeltaKeys > 0;
                 if (state.CrashedFlightWaits)
                 {
-                    resourceChanged = WaitingFlightShipActs.ResourcesMovedByPlayer(v, state.ShipPicture);
+                    // A valve can be opened and its tank empty between two comparisons.
+                    resourceChanged = WaitingFlightShipActs.ResourcesMovedByPlayer(v, state.ShipPicture)
+                        || DrainValvePoll.PlayerOpenedOne(state.ValveEvents);
                     // Followed, so that what the base made meanwhile is no change afterwards either.
                     state.BaselineResources = currentResources;
                     state.BaselineCrew = currentCrew;

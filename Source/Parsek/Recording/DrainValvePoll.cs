@@ -293,6 +293,15 @@ namespace Parsek
                 value = how,
             };
 
+        /// <summary>Pure: the player opened a valve, or set one that was open.</summary>
+        internal static bool PlayerOpenedOne(List<PartEvent> events)
+        {
+            for (int i = 0; i < events.Count; i++)
+                if (events[i].eventType == PartEventType.DrainValveOpened && DrainValveEvents.IsPlayerAct(events[i]))
+                    return true;
+            return false;
+        }
+
         /// <summary>
         /// Pure: what the player did to the valves of a ship before its recording started, as events of the
         /// start. <paramref name="watched"/> is what a poll wrote until then. A parked ship no saved flight owns

@@ -1369,7 +1369,8 @@ DRAIN-VALVE-VENTS-NOTHING-ON-A-REPLAY, owner 2027-01-01.)
 - **A valve used before the recording starts.** A parked ship no saved flight owns, and any ship while a crashed flight
   waits, starts its recording at its first change (Section 5.4). The watch before it reads the valves too, and hands what
   the player did over as events of the start (`DrainValvePoll.Acts`), also when the tank is empty by then. So a visit in
-  which the valve is the first and only thing used is kept.
+  which the valve is the first and only thing used is kept. While a crashed flight waits, a valve the player opened is a
+  first change even when it has shut itself again before the watch compares.
 - **Known limits.** A valve opened in the first second of a scene that opens on a saved ship reads as found open. A ship
   in the background that goes on rails near you drains on for a while without an event.
 - **Log:** `Part event: DrainValveOpened '<part>' pid= ut= rate= plume= by=player|found-open` and
