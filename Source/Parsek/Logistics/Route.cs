@@ -153,14 +153,12 @@ namespace Parsek.Logistics
         public int CadenceMultiplier = 1;
 
         /// <summary>
-        /// Player-facing dispatch priority (M1, design D8). Lower value
-        /// dispatches FIRST when several routes contend in the same orchestrator
-        /// tick (e.g. simultaneous dock crossings against a shared origin):
-        /// <see cref="RouteOrchestrator.CompareRoutesForTick"/> sorts the per-tick
-        /// snapshot ascending on this, then <see cref="NextDispatchUT"/>, then
-        /// ordinal <see cref="Id"/>. Default 0 = the highest priority; floor 0
-        /// (clamp via <see cref="ClampPriority"/> on every write: UI, codec).
-        /// Sparse in the codec: omitted when 0 so it never bloats a default save.
+        /// How important the route is at a depot it shares (design 6.5 rule 9). The LOWER number is
+        /// the more important one and goes first when two runs are due at one instant
+        /// (<see cref="RouteOrchestrator.CompareRoutesForTick"/>); the window shows it with the sign
+        /// turned (<see cref="RoutePriority.Shown"/>), because saves of 1.0 count this way. Default 0,
+        /// within <see cref="MaxPriority"/> either way (<see cref="ClampPriority"/> on every write).
+        /// Sparse in the codec. A build before 1.0.7 reads a negative number as 0.
         /// </summary>
         public int DispatchPriority;
 
@@ -1085,16 +1083,16 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// Clamps a dispatch priority to the floor (<c>&gt;= 0</c>). The single
-        /// place the <c>priority &gt;= 0</c> invariant is enforced; every writer
-        /// (UI stepper, codec) routes through this so a negative input can never
-        /// land a sub-floor priority. Default 0 is the HIGHEST priority (lower
-        /// value dispatches first; see <see cref="DispatchPriority"/>).
+        /// Keeps a dispatch priority within <see cref="MaxPriority"/> of 0. Every writer (UI stepper,
+        /// codec) goes through it.
         /// </summary>
         internal static int ClampPriority(int p)
         {
-            return p < 0 ? 0 : p;
+            return p < -MaxPriority ? -MaxPriority : p > MaxPriority ? MaxPriority : p;
         }
+
+        /// <summary>How far <see cref="DispatchPriority"/> goes from 0 either way.</summary>
+        internal const int MaxPriority = 99;
 
         /// <summary>
         /// Canonical save shape — writes every Route field into <paramref name="node"/>

@@ -193,7 +193,7 @@ namespace Parsek.Logistics
                 node.AddValue("runsWhenBack", route.RunsWhenBack.ToString());
             node.AddValue("completedCycles", route.CompletedCycles.ToString(ic));
             node.AddValue("skippedCycles", route.SkippedCycles.ToString(ic));
-            // Sparse dispatch priority (M1): 0 (the floor / default) writes nothing.
+            // Sparse dispatch priority (M1): 0, the default, writes nothing.
             if (route.DispatchPriority != 0)
                 node.AddValue("dispatchPriority",
                     Route.ClampPriority(route.DispatchPriority).ToString(ic));
@@ -524,8 +524,7 @@ namespace Parsek.Logistics
             bool.TryParse(node.GetValue("runsWhenBack") ?? "", out route.RunsWhenBack);
             TryParseInt(node.GetValue("completedCycles"), ic, 0, out route.CompletedCycles);
             TryParseInt(node.GetValue("skippedCycles"), ic, 0, out route.SkippedCycles);
-            // Sparse dispatch priority: absent -> the floor (0). Clamp on read so a
-            // hand-edited negative save never lands a sub-floor priority.
+            // Sparse dispatch priority: absent -> 0. Clamp on read: the window turns the sign.
             TryParseInt(node.GetValue("dispatchPriority"), ic, 0, out int priority);
             route.DispatchPriority = Route.ClampPriority(priority);
 

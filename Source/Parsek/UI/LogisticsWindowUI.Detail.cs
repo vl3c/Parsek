@@ -983,30 +983,28 @@ namespace Parsek
             }
         }
 
-        // Priority stepper (M1 dispatch priority): "- N +" where N is the route's
-        // dispatch priority (>= 0). Lower values dispatch first when several routes
-        // contend in the same orchestrator tick; 0 is the floor (and the default).
-        // Records the edit into the deferred-mutation fields; ApplyPendingActions
-        // commits it via RoutePriority.Apply.
+        // Priority stepper: "- N +" where a higher N is the more important route
+        // (RoutePriority.Shown; the saved number has the other sign). Records the edit into the
+        // deferred-mutation fields; ApplyPendingActions commits it via RoutePriority.Apply.
         private void DrawPriorityStepper(Route route)
         {
             int p = Route.ClampPriority(route.DispatchPriority);
+            int shown = RoutePriority.Shown(route);
 
             GUILayout.BeginHorizontal(GUILayout.Height(stepperRowHeight));
             GUILayout.Space(24f);
             GUILayout.Label(
                 new GUIContent("Priority:",
-                    "When several routes are due at once, the lower number runs first. 0 is the highest priority (and the default)."),
+                    "The higher number is the more important route. A depot keeps one full load for it: other routes take only what is above that. 0 is the default."),
                 detailStyle, GUILayout.Width(LogisticsRoutePresentation.StepperLabelWidth));
 
-            // "-" decrements (no-op + greyed at the 0 floor).
-            bool atFloor = p <= 0;
-            const string priorityAtFloorReason = "Already at the highest priority (0)";
             bool rewatchLocked = RewatchEditLock.IsLocked;
-            bool minusEnabled = !atFloor && !rewatchLocked;
+            bool minusAtEnd = shown <= -Route.MaxPriority;
+            const string priorityAtFloorReason = "Already the lowest number";
+            bool minusEnabled = !minusAtEnd && !rewatchLocked;
             GUI.enabled = minusEnabled;
             bool priorityDownClicked = GUILayout.Button(new GUIContent("-",
-                    atFloor ? priorityAtFloorReason : "Run earlier when routes are due at once"),
+                    minusAtEnd ? priorityAtFloorReason : "Less important: leaves a load in the depot for routes with a higher number"),
                     GUI.skin.button, GUILayout.Width(LogisticsRoutePresentation.StepperButtonWidth));
             DisabledHoverEcho.CarryLastControl(minusEnabled,
                 RewatchEditLock.ReasonFirst(rewatchLocked, priorityAtFloorReason));
@@ -1017,9 +1015,10 @@ namespace Parsek
             }
             GUI.enabled = true;
 
-            GUILayout.Label(p.ToString(CultureInfo.InvariantCulture), stepperValueStyle, GUILayout.Width(stepperValueWidth));
+            GUILayout.Label(RoutePriority.Format(shown), stepperValueStyle, GUILayout.Width(stepperValueWidth));
 
-            if (RewatchEditLock.Button("logistics-priority", new GUIContent("+", "Run later when routes are due at once"), GUI.skin.button,
+            if (RewatchEditLock.Button("logistics-priority", new GUIContent("+",
+                    "More important: its depots keep a load for it from routes with a lower number"), GUI.skin.button,
                     GUILayout.Width(LogisticsRoutePresentation.StepperButtonWidth)))
             {
                 pendingPriorityRoute = route;
