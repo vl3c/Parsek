@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~MINER-ROUTE-NOT-OFFERED: a miner that launched, mined and docked at a station is never offered as a supply route after you looked at another ship on the way~~ [FOUND 2026-12-31 in the owner's playtest; recorder and supply routes, high; FIXED 2026-12-31, unit tests; lanes MINE-20, MINE-21 and MINE-12 to fly]
+## ~~MINER-ROUTE-NOT-OFFERED: a miner that launched, mined and docked at a station is never offered as a supply route after you looked at another ship on the way~~ [FOUND 2026-12-31 in the owner's playtest; recorder and supply routes, high; FIXED 2026-12-31, unit tests; proven in game 2027-01-01, lanes MINE-20, MINE-21 and MINE-12]
 
 Two faults, each enough by itself.
 
