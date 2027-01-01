@@ -91,12 +91,14 @@ namespace Parsek
         /// Takeover from the near watch (8.4): the watched ghost has reached 190 km from the ship
         /// while no far watch runs. The switch completes before 200 km. Since step 4 the body
         /// does not matter: a near-watched ghost that crosses into another SOI before 190 km is
-        /// taken over as soon as its distance qualifies.
+        /// taken over as soon as its distance qualifies. A ghost low over the ground is taken over
+        /// nearer (<paramref name="needsGround"/>, <see cref="FarWatchGroundView.Needs"/>).
         /// </summary>
-        internal static bool ShouldTakeOver(bool watchingGhost, FarWatchState state, double distanceToShip)
+        internal static bool ShouldTakeOver(bool watchingGhost, FarWatchState state, double distanceToShip,
+            bool needsGround = false)
         {
             return watchingGhost && state == FarWatchState.Idle
-                && IsFinite(distanceToShip) && distanceToShip >= TakeoverDistanceMeters;
+                && IsFinite(distanceToShip) && (needsGround || distanceToShip >= TakeoverDistanceMeters);
         }
 
         /// <summary>
@@ -173,11 +175,14 @@ namespace Parsek
         /// leaves by its own controls), and a ghost with no reading is refused. A ghost that is
         /// not a vessel of the rewatched mission (<paramref name="rewatchMember"/> false) is
         /// refused first (design-mission-rewatch.md 2: only the mission's vessels can be watched).
+        /// A near ghost that needs the ground round it (<paramref name="needsGround"/>,
+        /// <see cref="FarWatchGroundView.Needs"/>) takes the far watch where it may run and the near
+        /// watch everywhere else: it is never refused for it.
         /// </remarks>
         internal static FarWatchWatchRequest DecideWatchRequest(
             FarWatchState state, bool followingGhost, bool ghostResolvable, bool isWatchedIndex,
             bool ghostOnShipBody, double distanceToShip, bool startAllowed, bool rewatch = false,
-            bool rewatchMember = true)
+            bool rewatchMember = true, bool needsGround = false)
         {
             if (rewatch)
             {
@@ -199,11 +204,11 @@ namespace Parsek
                     return FarWatchWatchRequest.RefusedWatchSettling;
                 if (!ghostResolvable || !finite)
                     return FarWatchWatchRequest.RefusedNoReading;
-                if (near)
+                if (near && !(needsGround && followingGhost))
                     return FarWatchWatchRequest.HandBackThenNearWatch;
                 return followingGhost ? FarWatchWatchRequest.FollowInFarWatch : FarWatchWatchRequest.RefusedHoldWatch;
             }
-            if (!ghostResolvable || !finite || near)
+            if (!ghostResolvable || !finite || (near && !(needsGround && startAllowed)))
                 return FarWatchWatchRequest.NearWatch;
             return startAllowed ? FarWatchWatchRequest.FarWatchDirect : FarWatchWatchRequest.RefusedUnsafe;
         }
