@@ -71,11 +71,12 @@ namespace Parsek.InGameTests
                 var when = new List<double> { Planetarium.GetUniversalTime() };
                 var poses = new List<Dictionary<string, JointTurnGhostTests.Pose>>
                     { JointTurnGhostTests.LivePoses(ship, kept) };
-                yield return new WaitForSeconds(1f);
 
                 GameEvents.onPartDie.Add(died);
                 foreach (Action<Part[]> press in presses)
                 {
+                    // A press in the frame of the pose before it has that pose's time: the ghost has moved by then.
+                    yield return new WaitForSeconds(1f);
                     press(all);
                     yield return new WaitForSeconds(2f);
                     InGameAssert.IsTrue(kept.All(p => p != null), "no other part is gone");

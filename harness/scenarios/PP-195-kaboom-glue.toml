@@ -3,7 +3,11 @@ id = "PP-195-kaboom-glue"
 # =====================================================================================
 # PP-195: KABOOM!'S GLUE KEEPS A SHIP WHOLE IN A RECORDING AND ON ITS REPLAY.
 # AUTHORED 2027-01-01 (todo KABOOM-GLUE-HIDES-HALF-THE-SHIP; docs/dev/mod-compatibility-notes.md
-# "Kaboom!"). NEVER FLOWN.
+# "Kaboom!").
+#
+# FIRST FLIGHT 2027-01-01 (`2027-01-01_2104`): PARSEK-FAIL(results), a fault of the test. Cell 2 passed.
+# Cell 1 pressed the second glue in the frame it had just measured the ship in, so the ghost of that
+# time had the second move too, 0.200 m. It waits before each press now.
 #
 # THE HOST. PP-147's save and install, `modded-usi`, which pins the mod (1.4.2.0, our own build from
 # the public source: seed the artifact cache with its zip first, see its pin).
@@ -22,7 +26,7 @@ id = "PP-195-kaboom-glue"
 # flight. 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2027-01-01, never flown (todo KABOOM-GLUE-HIDES-HALF-THE-SHIP). On eva2-lko-crewed with Kaboom!, a ship that loses two docked ports and a battery to the mod's glue stands on the replay as the real one does before, between and after, and the glue on the recorded ship and in the background is recorded without a separation."
+description = "AUTHORED 2027-01-01, first flight red by a fault of the test (todo KABOOM-GLUE-HIDES-HALF-THE-SHIP). On eva2-lko-crewed with Kaboom!, a ship that loses two docked ports and a battery to the mod's glue stands on the replay as the real one does before, between and after, and the glue on the recorded ship and in the background is recorded without a separation."
 instanceProfile = "modded-usi"
 tags = ["PP-195", "kaboom", "docking", "modded-usi", "ghost-visual", "ingame-batch", "kerbin", "sandbox"]
 
