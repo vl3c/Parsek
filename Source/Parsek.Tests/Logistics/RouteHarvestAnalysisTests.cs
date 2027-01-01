@@ -528,13 +528,20 @@ namespace Parsek.Tests.Logistics
 
         // The flight of the playtest: mine, switch away while the drills run, switch back 50 s
         // later (the continuation leg starts), mine on, dock. Both legs measured, so the run is
-        // covered: 50 + 30 while away + 40.
-        [Fact]
-        public void CheckTransportGains_SwitchAwayAndBackWhileMining_Covered()
+        // covered: 50 + 30 while away + 40. The same when the ship dropped a stage in its first
+        // leg, whose manifest names the parts of the launch.
+        // catches: the bridge wanting equal part sets where the anchor walk takes fewer parts,
+        // which refused such a flight as an untracked gain.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void CheckTransportGains_SwitchAwayAndBackWhileMining_Covered(bool droppedAStage)
         {
             RecordingTree tree = BuildChainKscTree(
                 out Recording leg1, out Recording leg2, out Recording merge,
                 leg1EndOre: 50.0, leg2StartOre: 80.0);
+            if (droppedAStage)
+                leg1.RouteRunManifest.TransportPartPersistentIds.Add(777u);
             leg2.ParentRecordingId = null;
             leg2.ParentBranchPointId = "bp-switch";
             leg2.ExplicitStartUT = 350.0;
@@ -852,19 +859,20 @@ namespace Parsek.Tests.Logistics
             Assert.Null(result.FirstHarvestWindow);
         }
 
-        // BLOCKER-1 scope pin: two pre-dock legs with DIFFERING pid scopes
-        // (a part was lost across the seam) must not bridge their boundary
-        // delta even with the boundary witness flags set.
+        // BLOCKER-1 scope pin: a later leg with a part the earlier one lacks (something
+        // came aboard across the seam, and its cargo with it) must not bridge the boundary
+        // delta even with the boundary witness flags set. The mirror, a part dropped before
+        // the seam, can only lower the delta and bridges
+        // (CheckTransportGains_SwitchAwayAndBackWhileMining_Covered).
         [Fact]
         public void CheckTransportGains_MismatchedPidScopeSeam_NotBridged()
         {
             RecordingTree tree = BuildChainKscTree(
                 out Recording leg1, out Recording leg2, out Recording merge,
                 leg1EndOre: 0.0, leg2StartOre: 100.0);
-            // Leg 1 carried an extra part (150) that is gone on leg 2: the
-            // scopes differ, so the +100 boundary delta is unbridgeable.
-            leg1.RouteRunManifest = CompleteManifest(
-                new[] { TransportPid, 150u }, Ore(0.0), Ore(0.0));
+            // Leg 2 carries an extra part (150): the +100 may have come with it.
+            leg2.RouteRunManifest = CompleteManifest(
+                new[] { TransportPid, 150u }, Ore(100.0), Ore(100.0));
             leg2.RouteHarvestWindows = new List<RouteHarvestWindow>
             {
                 HarvestWindow(300.0, 450.0, Ore(100.0), Ore(100.0), openedAtStart: true)

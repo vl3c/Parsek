@@ -1314,12 +1314,11 @@ namespace Parsek.Logistics
                 if (!(legN1.StartUT < dockUT))
                     continue;
 
-                // (b) both legs' pid scopes MATCH (same-scope manifests; a
+                // (b) the later leg is the same transport (BridgeScopesMatch; a
                 // merge/board seam with differing scopes is unbridgeable and
                 // any positive delta there stays unaccounted - fails closed).
-                if (!ScopeEquals(
-                        ToScopeSet(mN.TransportPartPersistentIds),
-                        ToScopeSet(mN1.TransportPartPersistentIds)))
+                if (!BridgeScopesMatch(mN, mN1, lineage[i + 1].ChainSeam
+                        || lineage[i + 1].SeamType == BranchPointType.VesselSwitchContinuation))
                     continue;
 
                 // (c) a converter was witnessed active at the boundary.
@@ -1449,6 +1448,21 @@ namespace Parsek.Logistics
             return gains;
         }
 
+        // The transports of two legs a bridge may join: the same parts or, across a chain or
+        // switch-continuation seam, fewer in the later leg, the rule the anchor walk crosses
+        // such a seam by (FindGainAnchorIndex). A manifest's scope is the parts at the leg's
+        // start, and a stage dropped later starts no new leg, so a launched ship's first leg
+        // names parts it no longer has. What the earlier leg ended with is read over all of
+        // them, so a part lost at the seam lowers the gain and never makes one.
+        private static bool BridgeScopesMatch(
+            RouteRunCargoManifest earlier, RouteRunCargoManifest later, bool seamIsChainOrContinuation)
+        {
+            HashSet<uint> earlierScope = ToScopeSet(earlier.TransportPartPersistentIds);
+            HashSet<uint> laterScope = ToScopeSet(later.TransportPartPersistentIds);
+            return ScopeEquals(earlierScope, laterScope)
+                || (seamIsChainOrContinuation && ScopeCovers(earlierScope, laterScope));
+        }
+
         /// <summary>
         /// Stock converters catch up the time a ship was not simulated in the first frames
         /// after it loads, so what they made between two legs lands either before the later
@@ -1496,7 +1510,7 @@ namespace Parsek.Logistics
             RouteRunCargoManifest mN1 = legN1.RouteRunManifest;
             if (mN == null || mN1 == null || mN1.StartTransportResources == null)
                 return null;
-            if (!ScopeEquals(ToScopeSet(mN.TransportPartPersistentIds), ToScopeSet(mN1.TransportPartPersistentIds)))
+            if (!BridgeScopesMatch(mN, mN1, seamIsChainOrContinuation: true))
                 return null;
             if (!WindowOpenAtBoundary(legN, legN1) || BoundaryWindowFreeInputsCheat(legN, legN1))
                 return null;
