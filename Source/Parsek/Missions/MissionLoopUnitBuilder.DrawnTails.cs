@@ -80,7 +80,7 @@ namespace Parsek
         /// <paramref name="windows"/> with the moment between two recordings of one ship, at a dock, undock, EVA or boarding or
         /// between two pieces of a chain, on each member that ends there (<see cref="SeamCarry.BuildLinks"/>). A member the
         /// mission cuts short is not at its seam, and a recording the mission leaves out takes nothing over. Each member also
-        /// names those that take its ship over where its window ends, if they have begun by then. The given
+        /// names those that take its ship over where its window ends, if all have begun by then. The given
         /// windows themselves when there is no seam. Pure.
         /// </summary>
         internal static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> WithSeams(
@@ -96,6 +96,9 @@ namespace Parsek
             void TakesOver(int from, int[] next)
             {
                 double endUT = windows[from].EndUT;
+                // One of them begins a moment later: until then this one alone shows that ship.
+                if (Array.Exists(next, s => windows[s].StartUT > endUT + LoopTiming.BoundaryEpsilon))
+                    return;
                 next = Array.FindAll(next, s => s != from && windows[s].StartUT <= endUT + LoopTiming.BoundaryEpsilon
                     && windows[s].EndUT > endUT + LoopTiming.BoundaryEpsilon);
                 if (next.Length == 0 || endUT < committed[from].EndUT - LoopTiming.BoundaryEpsilon)

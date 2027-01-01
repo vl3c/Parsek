@@ -35,7 +35,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 - What the player sees: a looped ship waits in orbit for its next start, for 6 hours in lane FFL-196. Its lamps light twice as bright. The hulls cover each other. The Space Center has the same fault.
 - Cause: the end of a recording is inside its window and inside the next one's (`GhostPlaybackLogic.IsLoopUTInMemberWindow`), which is right for a clock that runs on, but a launch can wait on that very moment. In FFL-196 it is a place where the optimizer cut one flight. The map chooses the later one by itself.
-- Fix: each window names the recordings that take its ship over (`MemberWindow.TakenOverBy`, `MissionLoopUnitBuilder.WithSeams`), and a ghost whose clock stands at its end goes off once they are drawn (`SeamCarry.IsTakenOver`), in flight and at the Space Center. A watch goes on to the next recording when the wait begins; where it cannot, it stays and the watched ghost with it.
+- Fix: each window names the recordings that take its ship over (`MemberWindow.TakenOverBy`, `MissionLoopUnitBuilder.WithSeams`), and a ghost whose clock stands at its end goes off once they are drawn (`GhostPlaybackLogic.IsTakenOverAtItsEnd`), in flight and at the Space Center. A watch goes on to the next recording when the wait begins; where it cannot, it stays and the watched ghost with it.
 - The dry replay had it for 22,800 s of launch 0 of FFL-196's flight, rows 8 and 9; now row 9 alone. Tests: `SeamHoldMatrixTests.AShipThatWaitsWhereTwoRecordingsMeet_IsDrawnOnce`, `SeamCarryTests`, `WatchAcrossDockTests.LoopUnit_WaitAtTheVeryEnd_*`, `UnitMemberPlaybackCharacterizationTests.UnitMember_AtTheVeryEndOfItsWindow_*`.
 
 ---

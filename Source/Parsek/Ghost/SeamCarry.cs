@@ -129,38 +129,6 @@ namespace Parsek
             return false;
         }
 
-        /// <summary>
-        /// Is member <paramref name="i"/> of a loop, whose window ends exactly where the clock stands, drawn by the members that
-        /// take its ship over (<see cref="GhostPlaybackLogic.LoopUnit.TakenOverAtItsEnd"/>)? A ship can wait there for hours,
-        /// and both would be drawn at one place. While it is itself drawn (<paramref name="isDrawnNow"/>) it stays until all
-        /// of them are, so that there is no gap while they are built. Never a docking ship or a member on the
-        /// landing's own clock: those have their own rules for the end.
-        /// </summary>
-        internal static bool IsTakenOver(
-            in GhostPlaybackLogic.LoopUnit unit, int i, double currentUT, double loopUT,
-            IReadOnlyList<IPlaybackTrajectory> trajectories, IStationApproachLiveQuery live, bool isDrawnNow, Func<int, bool> isSkipped, Func<int, bool> isDrawn)
-        {
-            int[] next = unit.TakenOverAtItsEnd(i, loopUT);
-            if (next == null || GhostPlaybackLogic.UnitMemberOverlaps(unit) || unit.StationApproachOf(i) != null
-                || (unit.HasDescentTrigger && unit.IsDescentMember(i)))
-                return false;
-            bool any = false;
-            foreach (int s in next)
-            {
-                if (s < 0 || s >= trajectories.Count || trajectories[s] == null || (isSkipped != null && isSkipped(s))
-                    || (unit.HasDescentTrigger && unit.IsDescentMember(s))
-                    || !GhostPlaybackLogic.IsLoopUTInMemberWindow(loopUT,
-                        unit.MemberStartUT(s, trajectories[s].StartUT), unit.MemberEndUT(s, trajectories[s].EndUT))
-                    || loopUT < PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(trajectories[s])
-                    || GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(unit, s, currentUT, loopUT, live))
-                    continue;
-                if (isDrawnNow && !isDrawn(s))
-                    return false;
-                any = true;
-            }
-            return any;
-        }
-
         /// <summary>The way the ghost has gone <paramref name="carrySeconds"/> after <paramref name="atBase"/>, at the
         /// speed it had over the <paramref name="baselineSeconds"/> before.</summary>
         internal static Vector3d Offset(

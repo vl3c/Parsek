@@ -251,7 +251,7 @@ namespace Parsek.Tests.LoopRules
                 shown.Add(NextCopy(i, live, nextUT, nextCycle));
 
             LoopStationApproachFrame approach = BeforeHide(i, live, ref loopUT, ref decision, out bool held);
-            if (decision == Render && SeamCarry.IsTakenOver(unit, i, live, loopUT, recorded,
+            if (decision == Render && GhostPlaybackLogic.IsTakenOverAtItsEnd(unit, i, live, loopUT, recorded,
                     GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting, isDrawnNow: false, isSkipped: null, isDrawn: null))
                 return;
             if (decision != Render || loopUT < firstOwnSample)

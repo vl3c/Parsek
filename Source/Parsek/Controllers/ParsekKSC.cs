@@ -1924,7 +1924,7 @@ namespace Parsek
         // Called only for a member whose window ends where the clock stands: the lambda allocates.
         private bool IsKscMemberTakenOver(
             int i, GhostPlaybackLogic.LoopUnit unit, double currentUT, double spanLoopUT, IReadOnlyList<Recording> committed)
-            => SeamCarry.IsTakenOver(unit, i, currentUT, spanLoopUT, committed, GhostPlaybackLogic.SceneStationApproachLiveQuery,
+            => GhostPlaybackLogic.IsTakenOverAtItsEnd(unit, i, currentUT, spanLoopUT, committed, GhostPlaybackLogic.SceneStationApproachLiveQuery,
                 IsKscGhostShown(i), isSkipped: s => !ShouldShowInKSC(committed[s]), isDrawn: IsKscGhostShown);
 
         [MethodImpl(MethodImplOptions.NoInlining)]

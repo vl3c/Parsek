@@ -8,7 +8,7 @@ namespace Parsek
     /// The kerbals aboard a recorded ship by their own names, for the view through a kerbal's eyes, which
     /// stays with one kerbal (docs/dev/design-far-watch.md 7.12). The ship snapshots write a stand-in's seat
     /// under the name of the kerbal it is held for and keep the pair beside the seats
-    /// (<see cref="KerbalsModule.ReadSeatRecord(ConfigNode)"/>), without saying which seat it was. Pure; the
+    /// (<see cref="StandInSeatRecord.Read(ConfigNode)"/>), without saying which seat it was. Pure; the
     /// snapshots and the recorded seats it reads are never changed.
     /// </summary>
     internal static class CrewOwnNames
@@ -21,7 +21,7 @@ namespace Parsek
         internal static List<CrewSeating> Seatings(List<CrewSeating> list, ConfigNode start, ConfigNode end)
         {
             if (list == null || !list.Exists(IsWithoutOwnNames)) return list;
-            List<KeyValuePair<string, string>> record = KerbalsModule.ReadSeatRecord(start, end);
+            List<KeyValuePair<string, string>> record = StandInSeatRecord.Read(start, end);
             return record.Count == 0 ? list
                 : list.ConvertAll(layout => IsWithoutOwnNames(layout) ? Named(layout, record) : layout);
         }
@@ -37,7 +37,7 @@ namespace Parsek
                 UT = layout.UT,
                 Seats = layout.Seats.ConvertAll(seat =>
                 {
-                    string standIn = KerbalsModule.TakeStandInOf(left, seat.Kerbal);
+                    string standIn = StandInSeatRecord.TakeFor(left, seat.Kerbal);
                     return standIn == null ? seat
                         : new CabinSeat { PartPid = seat.PartPid, Seat = seat.Seat, Kerbal = standIn, StandsInFor = seat.Kerbal };
                 })
@@ -51,7 +51,7 @@ namespace Parsek
         /// </summary>
         internal static Func<ConfigNode, string[]> OfSnapshot(ConfigNode snapshot, CrewSeating opening)
         {
-            List<KeyValuePair<string, string>> record = KerbalsModule.ReadSeatRecord(snapshot);
+            List<KeyValuePair<string, string>> record = StandInSeatRecord.Read(snapshot);
             if (record.Count == 0) return part => part.GetValues("crew");
 
             ConfigNode[] parts = snapshot.GetNodes("PART");
@@ -83,7 +83,7 @@ namespace Parsek
             {
                 string[] crew = crews[parts[p]];
                 for (int i = 0; i < crew.Length; i++)
-                    if (!named[p][i]) crew[i] = KerbalsModule.TakeStandInOf(record, crew[i]) ?? crew[i];
+                    if (!named[p][i]) crew[i] = StandInSeatRecord.TakeFor(record, crew[i]) ?? crew[i];
             }
             return part => crews.TryGetValue(part, out string[] crew) ? crew : part.GetValues("crew");
         }

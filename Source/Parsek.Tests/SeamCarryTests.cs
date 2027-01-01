@@ -402,6 +402,9 @@ namespace Parsek.Tests
             Assert.Null(TakersOf(0, cut, (100, 200), (250, 300)));
             var later = new List<Recording> { Parent("stack", 100, 200, "bp"), Child("ship", 200.04, 300, "bp") };
             Assert.Null(TakersOf(0, later, (100, 200), (200.04, 300)));
+            // The kerbal who climbed out has begun, the ship not yet.
+            var climbsOut = new List<Recording> { Parent("stack", 100, 200, "bp"), Child("kerbal", 200, 300, "bp"), Child("ship", 200.02, 300, "bp") };
+            Assert.Null(TakersOf(0, climbsOut, (100, 200), (200, 300), (200.02, 300)));
             var lost = new List<Recording> { Parent("stack", 100, 200, "bp"), Child("ship", 200, 300, "bp") };
             lost[0].TerminalStateValue = TerminalState.Destroyed;
             lost[1].Points = new List<TrajectoryPoint> { Pt(200), Pt(300) };
@@ -443,7 +446,7 @@ namespace Parsek.Tests
         {
             GhostPlaybackLogic.LoopUnit unit = UndockUnit(out List<Recording> recs);
             bool Has(string rows, int row) => rows.Split(',').Contains(row.ToString());
-            Assert.Equal(expected, SeamCarry.IsTakenOver(unit, 0, 5100.0, loopUT, recs, null, itself,
+            Assert.Equal(expected, GhostPlaybackLogic.IsTakenOverAtItsEnd(unit, 0, 5100.0, loopUT, recs, null, itself,
                 row => Has(notPlayed, row), row => Has(drawn, row)));
         }
 
@@ -452,10 +455,10 @@ namespace Parsek.Tests
         public void AMemberAtItsEnd_IsNotTakenOver_BeforeTheNextOneHasItsFirstSample()
         {
             GhostPlaybackLogic.LoopUnit unit = UndockUnit(out List<Recording> recs);
-            foreach (int row in new[] { 1, 2 })
-                recs[row].Points = new List<TrajectoryPoint> { Pt(200.5), Pt(300) };
-            Assert.True(PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(recs[1]) > 200.0);
-            Assert.False(SeamCarry.IsTakenOver(unit, 0, 5100.0, 200.0, recs, null, false, null, null));
+            // One of the two is enough.
+            recs[2].Points = new List<TrajectoryPoint> { Pt(200.5), Pt(300) };
+            Assert.True(PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(recs[2]) > 200.0);
+            Assert.False(GhostPlaybackLogic.IsTakenOverAtItsEnd(unit, 0, 5100.0, 200.0, recs, null, false, null, null));
         }
 
         // catches: a mission launched again before it is over, whose copies each have a clock that never stands.
@@ -464,7 +467,7 @@ namespace Parsek.Tests
         {
             GhostPlaybackLogic.LoopUnit unit = UndockUnit(out List<Recording> recs, overlapCadence: 50.0);
             Assert.True(GhostPlaybackLogic.UnitMemberOverlaps(unit));
-            Assert.False(SeamCarry.IsTakenOver(unit, 0, 5100.0, 200.0, recs, null, false, null, null));
+            Assert.False(GhostPlaybackLogic.IsTakenOverAtItsEnd(unit, 0, 5100.0, 200.0, recs, null, false, null, null));
         }
 
         // catches: the rows of a further ship asked about the committed rows in their old places.

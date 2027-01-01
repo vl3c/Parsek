@@ -159,11 +159,11 @@ namespace Parsek
             return false;
         }
 
-        /// <summary><see cref="SeamCarry.IsTakenOver"/> of this frame's ghosts.</summary>
+        /// <summary><see cref="GhostPlaybackLogic.IsTakenOverAtItsEnd"/> of this frame's ghosts.</summary>
         private bool IsUnitMemberTakenOver(
             in GhostPlaybackLogic.LoopUnit unit, int i, double currentUT, double loopUT,
             IReadOnlyList<IPlaybackTrajectory> trajectories, bool isDrawnNow)
-            => SeamCarry.IsTakenOver(unit, i, currentUT, loopUT, trajectories, this, isDrawnNow,
+            => GhostPlaybackLogic.IsTakenOverAtItsEnd(unit, i, currentUT, loopUT, trajectories, this, isDrawnNow,
                 isSkippedThisFrame ?? (isSkippedThisFrame = IsSkippedThisFrame), isGhostDrawnNow ?? (isGhostDrawnNow = IsGhostDrawnNow));
 
         /// <summary>Does this member go off because others draw its ship where the clock stands? The watched one stays until the
