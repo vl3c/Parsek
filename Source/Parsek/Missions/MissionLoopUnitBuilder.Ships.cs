@@ -620,7 +620,7 @@ namespace Parsek
             }
 
             bool finishesRuns = !asks && !plan.IsOf106 && !TripTiming.KnowsItsStations(plan.Mission);
-            bool ofRoute = !asks && KeepsRunsOfRoute(plan);
+            bool ofRoute = KeepsRunsOfRoute(plan, asks);
             List<SavedRun> saved = null;
             if (finishesRuns || ofRoute)
             {

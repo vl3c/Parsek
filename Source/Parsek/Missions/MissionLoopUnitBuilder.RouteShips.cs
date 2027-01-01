@@ -176,7 +176,7 @@ namespace Parsek
             return kept ? unit.WithShipOnItsWay(now.Finishing) : unit;
         }
 
-        private static bool KeepsRunsOfRoute(ShipPlan plan) => !plan.IsOf106 && plan.Mission.IsRouteOwned;
+        private static bool KeepsRunsOfRoute(ShipPlan plan, bool asks) => !asks && !plan.IsOf106 && plan.Mission.IsRouteOwned;
 
         // A further ship whose runs no clock of the flight finishes: of a route it is kept as it left, or taken up from the save.
         private static GhostPlaybackLogic.LoopUnit KeepsShipOfRoute(
