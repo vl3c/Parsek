@@ -27,20 +27,11 @@ namespace Parsek.TestCommands
         Route = 1,
     }
 
-    /// <summary>Which popup an <c>op=picker</c> call opens, and therefore which production
-    /// opener it calls. One today: the Recordings tab's folder picker went with the manual
-    /// folders (owner ruling 2026-12-09).</summary>
-    internal enum UiPickerMode
-    {
-        /// <summary><c>LogisticsWindowUI</c>'s round-trip link picker.</summary>
-        Link = 0,
-    }
-
     /// <summary>
-    /// Pure decision / payload half of the three STATE ops - <c>expand</c>, <c>target</c>
-    /// and <c>picker</c> - that reach surfaces a window only draws after a click.
+    /// Pure decision / payload half of the two STATE ops - <c>expand</c> and
+    /// <c>target</c> - that reach surfaces a window only draws after a click.
     ///
-    /// <para><b>WHY THESE THREE, and why they poke state rather than click.</b> The GUI
+    /// <para><b>WHY THESE TWO, and why they poke state rather than click.</b> The GUI
     /// census photographed 22 of 105 surfaces. One whole class of the remainder is not
     /// missing data and not outside the recorder: it is drawn only when some set of
     /// expanded keys contains the right string, or when a window was opened THROUGH its
@@ -330,31 +321,6 @@ namespace Parsek.TestCommands
         /// frame, so a typo must not silently pick one.</summary>
         internal const string RunAwaitArgInvalidReason = "run-await-arg-invalid";
 
-        /// <summary><c>op=picker</c> against a window with no row-armed popup.</summary>
-        internal const string PickerUnsupportedWindowReason = "picker-unsupported-window";
-
-        /// <summary>No selector arg for the named window.</summary>
-        internal const string PickerArgMissingReason = "picker-arg-missing";
-
-        /// <summary>More than one selector arg.</summary>
-        internal const string PickerArgConflictReason = "picker-arg-conflict";
-
-        /// <summary>The named group / recording / route does not exist.</summary>
-        internal const string PickerTargetNotFoundReason = "picker-target-not-found";
-
-        /// <summary>The round-trip link picker was asked for while the interface-mode
-        /// setting hides its opener (the Logistics detail block's Link control), and the
-        /// mode switch's close set closes the picker. Refused rather than opened, so a
-        /// census never photographs a window over a control that mode does not offer
-        /// (<c>LogisticsWindowUI.LinkPickerAvailableForTesting</c>).</summary>
-        internal const string PickerHiddenInBasicReason = "picker-hidden-in-basic";
-
-        /// <summary>POST-SETTLE: the opener ran and the popup's own open flag is down. The
-        /// one live cause is a popup that closes itself on its first draw; reported rather
-        /// than accepted, so a census cannot photograph a scene without the popup under a
-        /// label that claims one.</summary>
-        internal const string PickerNotOpenedReason = "picker-not-opened";
-
         /// <summary>POST-SETTLE for <c>op=target</c>: the window's open flag is down after
         /// the opener ran.</summary>
         internal const string TargetNotOpenedReason = "target-not-opened";
@@ -500,55 +466,6 @@ namespace Parsek.TestCommands
         /// <summary>The wire token for a target kind.</summary>
         internal static string TargetKindToken(UiTargetKind kind) =>
             kind == UiTargetKind.Route ? "route" : "mission";
-
-        /// <summary>
-        /// Parses <c>op=picker</c>'s selector: only the Logistics window has a row-armed
-        /// popup, and it takes <c>route=</c> (the round-trip link picker). A <c>group=</c>
-        /// or <c>recording=</c> there is a conflict; every other window, the Missions
-        /// window included (its folder picker went with the manual folders), is
-        /// unsupported.
-        /// </summary>
-        internal static bool TryParsePicker(string window, string rawGroup,
-                                            string rawRecording, string rawRoute,
-                                            out UiPickerMode mode, out string value,
-                                            out string rejectReason)
-        {
-            mode = UiPickerMode.Link;
-            value = null;
-            bool hasGroup = !string.IsNullOrEmpty(rawGroup);
-            bool hasRecording = !string.IsNullOrEmpty(rawRecording);
-            bool hasRoute = !string.IsNullOrEmpty(rawRoute);
-
-            if (window == TestCommandUiAction.LogisticsWindow)
-            {
-                if (hasGroup || hasRecording)
-                {
-                    rejectReason = PickerArgConflictReason;
-                    return false;
-                }
-                if (!hasRoute)
-                {
-                    rejectReason = PickerArgMissingReason;
-                    return false;
-                }
-                mode = UiPickerMode.Link;
-                value = rawRoute;
-                rejectReason = null;
-                return true;
-            }
-            rejectReason = PickerUnsupportedWindowReason;
-            return false;
-        }
-
-        /// <summary>The windows with a row-armed popup, comma-joined for the reject
-        /// message.</summary>
-        internal static string PickerWindowNames => TestCommandUiAction.LogisticsWindow;
-
-        /// <summary>The wire token for a picker mode.</summary>
-        internal static string PickerModeToken(UiPickerMode mode)
-        {
-            return "link";
-        }
 
         // ----- candidate lists for the reject messages -----
 
@@ -808,18 +725,5 @@ namespace Parsek.TestCommands
                 new KeyValuePair<string, string>("open", open ? "true" : "false"),
             };
         }
-
-        /// <summary>OK payload for <c>picker</c>:
-        /// <c>op=picker window= picker= target= open=</c>.</summary>
-        internal static List<KeyValuePair<string, string>> BuildPickerPayload(
-            string window, UiPickerMode mode, string target, bool open)
-            => new List<KeyValuePair<string, string>>
-            {
-                new KeyValuePair<string, string>("op", TestCommandUiAction.PickerOpToken),
-                new KeyValuePair<string, string>("window", window ?? string.Empty),
-                new KeyValuePair<string, string>("picker", PickerModeToken(mode)),
-                new KeyValuePair<string, string>("target", target ?? string.Empty),
-                new KeyValuePair<string, string>("open", open ? "true" : "false"),
-            };
     }
 }

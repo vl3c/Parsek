@@ -254,7 +254,6 @@ LogisticsEndpointRescan                 core
 LogisticsFlowPresentation               core
 LogisticsHoldPresentation               core
 LogisticsIntervalPresentation           core
-LogisticsLinkPresentation               core
 LogisticsNearMissPresentation           core
 LogisticsRejectPresentation             core
 LogisticsRoutePresentation              core
@@ -378,7 +377,6 @@ PhaseFactory                            core
 PhasingKnobConfig                       cut 2
 PhasingKnobInput                        cut 2
 PhysicsFramePatch                       core
-PickerWindowLayout                      core
 PlacementPlan                           core
 PlanetTie                               cut 4
 PlaybackRows                            core

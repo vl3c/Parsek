@@ -1521,6 +1521,7 @@ namespace Parsek
 
         internal void PrepareSessionStateForRecorderStart(string reason)
         {
+            PostSwitchAutoRecorder.HandDrainValvesOver(recorder);
             PostSwitchAutoRecorder.DisarmPostSwitchAutoRecord(reason);
 
             // BUG #2: every recorder start resets the live-resume anchor to NaN; only
