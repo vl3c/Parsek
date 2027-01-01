@@ -21,6 +21,17 @@ namespace Parsek.Tests
         private static string Val(List<KeyValuePair<string, string>> p, string key)
             => p.First(kv => kv.Key == key).Value;
 
+        // ----- NeedsGetUpKey -----
+
+        [Theory]
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        public void GetUpKey_HeldOnlyForTheFallenActiveKerbal(bool ragdoll, bool active, bool expected)
+        {
+            Assert.Equal(expected, TestCommandPlantFlag.NeedsGetUpKey(ragdoll, active));
+        }
+
         // ----- DecidePlantGateWait -----
 
         [Fact]

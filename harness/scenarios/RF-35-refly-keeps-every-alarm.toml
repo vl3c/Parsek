@@ -114,8 +114,9 @@ D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "warp-1x", "warp-r
 allowedAnomalies = []
 
 [expectations.recordings]
-# DERIVED from ESP-2's first half: the lab, the tender, the merged attempt.
-count = { min = 3, max = 3 }
+# DERIVED from ESP-2's first half: the lab, the tender's first half second (kept since PR 4074), its
+# replaced rest, the merged attempt.
+count = { min = 4, max = 4 }
 
 [expectations.logContracts]
 required = [
