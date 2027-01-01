@@ -2,7 +2,7 @@ schema = 1
 id = "RSC-18-base-on-the-mun"
 # =====================================================================================
 # RSC-18: WARP TO REAL BESIDE A BASE ON A MOON (flight recorder design 14.5, "Surface case", and 14.6).
-# Not flown yet (authored 2026-12-31). RSC-1 and RSC-8 have the launch pad: flat, on Kerbin, one part. No lane
+# Authored 2026-12-31. RSC-1 and RSC-8 have the launch pad: flat, on Kerbin, one part. No lane
 # has a ship of several parts, a slope, another body or a jump of a day on the ground.
 #
 # THE HOST. H88's: `mun-landing-recorded`, a Kerbal X landed on ground of about 7.6 degrees. Nothing is

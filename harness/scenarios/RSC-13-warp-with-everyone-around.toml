@@ -13,7 +13,7 @@
 # when it still hangs at the hatch; a kerbal out and let go; Warp to "Group Second", which takes "Group First",
 # real by now, along as the fifth ship.
 #
-# NOT FLOWN YET (authored 2026-12-31).
+# Authored 2026-12-31; flights in docs/dev/autotest-status/2026-12-31-warp-to-real-stress.md.
 #
 # FAST LANE: explicit-UT waits; 430 four seconds past the two early ships and two proximity sightings, 1026 and
 # 22026 five seconds past a spawn.

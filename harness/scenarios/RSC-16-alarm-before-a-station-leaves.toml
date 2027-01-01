@@ -2,7 +2,7 @@ schema = 1
 id = "RSC-16-alarm-before-a-station-leaves"
 # =====================================================================================
 # RSC-16: ALARMS ON THE WAY OF A WARP TO DEPARTURE (flight recorder design 14.6 and 14.6.1 together).
-# Not flown yet (authored 2026-12-31). H81 has an alarm before a spawn; no lane has one before a departure.
+# Authored 2026-12-31. H81 has an alarm before a spawn; no lane has one before a departure.
 #
 # THE HOST. RSC-7's: `eva2-lko-crewed` plus `station-raised`. The station's first flight ends at UT 451.2, it
 # waits until 466.2, and its second flight raises it at UT 721.19.

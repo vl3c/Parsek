@@ -2,7 +2,7 @@ schema = 1
 id = "RSC-17-warp-over-career-events"
 # =====================================================================================
 # RSC-17: WARP TO REAL IN A CAREER, OVER MONEY, SCIENCE AND A CONTRACT'S DEADLINE (flight recorder design 14.6).
-# Not flown yet (authored 2026-12-31). FFC-1 crosses committed Space Center rows with the seam's plain time jump
+# Authored 2026-12-31. FFC-1 crosses committed Space Center rows with the seam's plain time jump
 # and RW-20 a deadline with rails warp; no lane does either with the Warp of Real Spawn Control, where a ship
 # becomes real in the same moment.
 #

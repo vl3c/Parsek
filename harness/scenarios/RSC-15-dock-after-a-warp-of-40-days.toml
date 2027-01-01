@@ -19,7 +19,7 @@
 #      X's replay; Real Spawn Control's first row warps to the moment the docked pair is real. The pair appears
 #      once, no station on its own.
 #
-# NOT FLOWN YET (authored 2026-12-31). The words of step 5's lines are held loosely: which of the two replays is
+# Authored 2026-12-31. The words of step 5's lines are held loosely: which of the two replays is
 # the nearer row, and the distance after the jump, are read off the first flight.
 #
 # FAST LANE: explicit-UT waits; 428 two proximity sightings, 864431 ten seconds past the spawn. The dock is

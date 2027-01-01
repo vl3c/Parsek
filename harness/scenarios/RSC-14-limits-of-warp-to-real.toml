@@ -2,7 +2,7 @@ schema = 1
 id = "RSC-14-limits-of-warp-to-real"
 # =====================================================================================
 # RSC-14: THE LIMITS OF REAL SPAWN CONTROL, JUST INSIDE AND JUST OUTSIDE EACH.
-# Not flown yet (authored 2026-12-31).
+# Authored 2026-12-31; flights in docs/dev/autotest-status/2026-12-31-warp-to-real-stress.md.
 #
 # THE HOST. `eva2-lko-crewed` plus `stations-at-the-limits`: three replayed ships 2 km ahead, 5 km ahead and
 # 3 km behind on the Kerbal X's orbit. The first is real an hour after the save; the other two are pushed after
