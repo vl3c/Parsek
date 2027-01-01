@@ -43,6 +43,7 @@ steps = [
   # ---- on the ladder ----
   { cmd = "EvaExit",    args = { settleSeconds = "5" }, label = "out1", expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "rsc13-ladder" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "open", window = "spawncontrol" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "rsc13-ladder" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
@@ -52,6 +53,7 @@ steps = [
   # ---- floating free ----
   { cmd = "EvaExit",    args = { release = "true", settleSeconds = "5" }, label = "out2", expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "rsc13-free" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "open", window = "spawncontrol" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT",   args = { ut = "22026", maxRate = "1" }, expect = "OK", budget = 120 },

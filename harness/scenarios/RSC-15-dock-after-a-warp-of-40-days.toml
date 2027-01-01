@@ -50,6 +50,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   # ---- 1: the Warp ----
   { cmd = "WarpToUT",   args = { ut = "428", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "open", window = "spawncontrol" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT",   args = { ut = "864431", maxRate = "1" }, expect = "OK", budget = 120 },
@@ -77,6 +78,7 @@ steps = [
   { cmd = "MissionMark", args = { label = "rsc15-rewound" }, expect = "OK" },
   # ---- 5: the second Warp. Two proximity sightings and the ghosts' first frames: 25 s past the rewind's landing. ----
   { cmd = "WarpToUT",   args = { ut = "864441", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "open", window = "spawncontrol" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "rsc15-again" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },

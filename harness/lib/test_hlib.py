@@ -26595,6 +26595,22 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
 
     # ---- op=warp window=timeline: the "Warp to time" button ----
 
+    def test_a_lane_opens_the_main_window_before_the_spawn_window(self):
+        # In flight every other window draws only while the main one is open; a load closes it.
+        for path in sorted(glob.glob(os.path.join(SCENARIOS_DIR, "*.toml"))):
+            steps = (load_toml(path).get("driver") or {}).get("steps") or []
+            shown = False
+            for i, step in enumerate(steps):
+                cmd, args = step.get("cmd") or "", step.get("args") or {}
+                if cmd in ("LoadGame", "InvokeRewindToLaunch"):
+                    shown = False
+                elif cmd == "UiAction" and args.get("op") in ("open", "close"):
+                    if args.get("window") == "main":
+                        shown = args["op"] == "open"
+                    elif args.get("window") == "spawncontrol" and args["op"] == "open":
+                        self.assertTrue(shown, "%s step %d opens spawncontrol with the main window closed"
+                                        % (os.path.basename(path), i))
+
     def test_the_slow_press_mirrors_the_c_sharp_and_is_the_spawn_window_s_alone(self):
         """Reads OUTSIDE harness/: TestCommandUiWarpSlow's key and range."""
         path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", "TestCommandUiWarpSlow.cs")

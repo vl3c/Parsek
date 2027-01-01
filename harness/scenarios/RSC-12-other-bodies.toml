@@ -31,6 +31,7 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "480", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "PlaceBeside", args = { targetPid = "1012802252", distance = "60" }, label = "pb1", expect = "OK", budget = 60 },
   { cmd = "WarpToUT", args = { ut = "491", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "rsc12-mun" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },

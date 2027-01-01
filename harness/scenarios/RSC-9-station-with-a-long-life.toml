@@ -32,6 +32,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "428", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "find", window = "spawncontrol", text = "Leaves" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "find", window = "spawncontrol", text = "follow it there to warp to its spawn" }, expect = "OK" },
