@@ -190,7 +190,7 @@ namespace Parsek.Tests
 
         // Each recorder's joint break handler asks before it writes the event that hides the parts.
         [Theory]
-        [InlineData("FlightRecorder.PartEvents.cs", "private void OnPartJointBreak(PartJoint joint, float breakForce)",
+        [InlineData("FlightRecorder.PartEvents.cs", "internal void OnPartJointBreak(PartJoint joint, float breakForce)",
             "MarkJointChildDecoupled(")]
         [InlineData("BackgroundRecorder.GameEventHandlers.cs",
             "internal void OnBackgroundPartJointBreak(PartJoint joint, float breakForce)", "BuildDecoupledPartEvent(")]
