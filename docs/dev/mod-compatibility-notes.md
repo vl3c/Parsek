@@ -847,6 +847,27 @@ Known gaps. A model's own animation that no module drives (the rings in B9's HX1
 
 **Status:** xUnit-proven (`GhostSmokeScreenPlumeTests`, `GhostB9ClipDriveTests`, `GhostReStockConstraintTests`). In-game cells `B9AeroParts` (4, FLIGHT, each over every loaded part that carries its modules) and lanes PP-58 to PP-61 on the install `modded-b9aero`; PP-59 (`2026-12-25_0431`, `B9AeroParts` 4 of 4) and PP-60 (`2026-12-25_0450`) are green with the fixes, PP-61 (`2026-12-25_0526`: jets, propellers and parachutes in air) is green, PP-58 (`2026-12-25_1406`) is green. The docking port doors were fixed after it and match in PP-59 (`2026-12-25_1444`) and PP-58 (`2026-12-25_1504`); the first of these also shows B9's VS1 and VA1 tilted as the real ones. The photo sweeps do not press the mods' own modules; those are checked by the in-game cells.
 
+## Stockalike Mining Extension - drills, pumps, legs and wheels (read on 2027-01-01)
+
+Version 2.0.0.2 (SuicidalInsanity, kept up by linuxgurugamer; CC BY-NC-SA 4.0; needs only Module Manager).
+39 parts and no plugin: every part runs on stock modules, which Parsek replays on any part. One fix came of it: the
+2.5 m drill's model has three sibling pieces of one name (`HousingBase`), each with a flap below it, and only the first
+one's flap opened. The walk along a clip's path now tries every sibling of a name (`GhostVisualBuilder.FindByPath`).
+
+| The mod's parts | Stock module | What Parsek does |
+| --- | --- | --- |
+| seven surface drills, 0.625 m to 3.75 m and Mk2 | `ModuleResourceHarvester`, `ModuleAnimationGroup` | folds out with the recorded deploy, turns from the drill's start to its stop, counts the ore as mined at that place |
+| three ocean pumps, two air condensers | the same, `HarvesterType` 1 and 2, no running clip | folds out; a pump counts as a drill, a condenser collects from the air, which Parsek counts as mined without checking it against a rate. Not flown |
+| four refineries, four generators | `ModuleResourceConverter`; the three larger refineries also `ModuleAnimationGroup` | what a refinery makes counts as made there, as with stock's; the 3.75 m one's working clip runs while it works |
+| pillar legs, landing gear, podded wheels | `ModuleWheelBase`, `ModuleWheelDeployment`, suspension, steering, motor | as stock's |
+| claws, the asteroid docking port and the asteroid habitat | `ModuleGrappleNode`, `ModuleAnimateGeneric`, `ModuleDockingNode` on the port | as stock's |
+| ore tanks | none that moves | as stock's |
+| small engines and thrusters | `ModuleEnginesFX`, `ModuleRCSFX` | as stock's |
+
+It has its own optional patches for TweakScale and OSE Workshop, which the test install does not carry. Lanes
+PP-188 (all parts, and the drills at work) and MINE-24 (a supply route from a mining site with its small
+drill), install `modded-wheels`; todo STOCKALIKE-MINING-EXTENSION.
+
 ## KIU Pack - Chinese launch vehicles, crewed ships and the booster net (read on 2026-12-28)
 Read from its public source (Armo00/KIU-Pack, commit 7466cc9 of 2026-12-28; CC BY-NC-SA 4.0, so nothing of it is copied) after the owner's question. Three part packs (launch vehicles, crewed ships, deep space) with four plugins. The four DLLs in the repository are the code of its sources (built, decompiled and compared; the only differences are the compiler's). No network, file or process access.
 
@@ -1041,6 +1062,26 @@ Todo FLEXIBLE-DOCKING-TUBE, version 8.0.1.1 (DMagic, now linuxgurugamer, MIT, ne
 - **Speeds.** The module moves by drawn frames, so the real tube is faster at 100 frames a second than at 50. The ghost runs at the speed of 60, or as fast as the recorded events follow each other when that is faster.
 
 **Status:** xUnit (`FlexoTubeTests`). In-game cells `FlexoTube` (2, FLIGHT, each skips without the mod) pass in lane PP-126 on `modded-parts` (run `2026-12-28_2123`), which also photographs the parts beside their ghosts. In the picture comparison, report only, all meshes pair and `dmFlexoTubeJr` passes, `dmFlexoTubeSr` warns (`event:color-blob-px:side-b=249`) and `dmFlexoTube` fails (`start:color-blob-px:side-a=377`). On `dmFlexoTube` the length, folds and end rings look the same and the shade differs slightly; the cause was not traced.
+
+## CommNet Antennas Extension - six antennas, and the signal of a replayed ship
+Todo COMMNET-ANTENNAS-EXTENSION, version 2.1.9 (yalov, GPL-3.0, configs and models only), read in full 2027-01-01. It needs RemoteTech Redev Antennas (0.1.1, GPL-3.0, parts only, folder `RemoteTechRedev`) and ModuleManager, and cannot be installed with RemoteTech. It renames and retunes five of that mod's parts, removes the sixth (`RTLongAntenna2`) and adds one of its own.
+
+| Part | Kind | Power | Folds | Clip |
+| --- | --- | --- | --- | --- |
+| `caeDeployableAntenna` (HG-32) | relay | 32M | yes | `LongAntennaDeploy` |
+| `RTLongAntenna3` (EXP-VR-2T) | direct | 5M | yes | `EXTantenna` |
+| `RTShortDish2` (RA-7) | relay | 7G | no | |
+| `RTLongDish2` (RA-25) | relay | 25G | no | |
+| `RTGigaDish1` ("Tigger") | direct | 500G | yes | `Default Take` |
+| `RTGigaDish2` (RelayTech One) | relay | 500G | no | |
+
+- **Stock modules throughout.** The dishes fold on stock's `ModuleDeployableAntenna` and the signal is stock's `ModuleDataTransmitter`, both recorded and replayed like stock antennas.
+- **No code of ours is needed.** One dish looked as if it did. The model of `RTGigaDish1` is built unfolded (up to 0.93 m and 158 degrees from the folded end of its clip), and stock's `ModuleDeployablePart.startFSM` stops a RETRACTED part's clip in the step that enables it, as the light does to the doors of Ven's docking ports. But the real dish stands folded from the start (PP-187 `2027-01-01_2131`, flown with a rule that showed the replay open: the real part a closed drum, the replay a whole dish). The rule is taken back: a folded deployable shows the folded end of its clip, whatever its model's own pose.
+- **With Near Future Exploration** the five RemoteTech parts transmit through `ModuleDataTransmitterFeedeable` (so do that mod's own antennas and five stock ones). It hides stock's `CommPowerUnloaded` with one that answers `savedAntennaPower` from the saved part. The class names `ICommAntenna` again, so a call through the interface, which is how `GhostCommNetDerivation.DeriveSpec` asks, reaches the mod's answer. A dish fed by an extended reflector therefore relays with its raised power.
+- **Known gaps.** The power is the one saved when the recording starts: a reflector unfolded later in the flight does not raise it. The tip lights of the HG-32 blink while it sends (`LongAntennaTransmitPulse`, a `ProgressFxModules` clip); a part that folds on `ModuleDeployablePart` has no other clip recorded, so they stay dark on the replay.
+- **CommNet Antennas Consumptor** (3.5.8, by the same author, a plugin) is another mod and not supported. Its `ModuleAntennaToggler` gives every antenna that does not fold an on / off button, by standing in as the module the transmitter waits for (`DeployFxModules`), and `ModuleGeneratorAntenna` drains charge while the antenna can send. Parsek reads the state at the start of a recording right (stock saves `canComm`), but not a press of the button during it. To support it: record a change of `AntennaEnabled` as the deploy event of that module's index (a row of `ModPartModuleTable` with no clip), which `GhostCommNetMath.DeployGatedCanCommAt` already follows.
+
+**Status:** install `modded-parts` (pins `commnetantennasextension` and `remotetechredevantennas`). Lane PP-187 photographs the six antennas beside their ghosts, as built, out and in motion, and runs the in-game cell `ModAntennas` (skips without the mod): each real antenna's relay and transmit power from stock's own `CommNetVessel`, the replay's and the config's are one number, folded and out, and the dish of a recording stands, folds out and folds in to where the real one does (place, turn and size). It compares Near Future Exploration's three relay dishes too. Green 2027-01-01 (`2027-01-01_2218`): 12 of 12 pictures match, every signal equal.
 
 ## KSP Tethers - EVA lines and cables between ships
 KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are recorded and drawn on replays (`docs/parsek-flight-recorder-design.md` 4.17, todo KSP-TETHERS-NOT-ON-REPLAYS).

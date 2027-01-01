@@ -126,7 +126,7 @@ namespace Parsek
             if (snapshot == null || !(nowUT < firstClaimUT) || snapshot.GetValue("sit") == "PRELAUNCH") return;
             List<string> aboard = VesselSnapshotOps.ExtractCrewNamesFromSnapshot(snapshot);
             // A snapshot Parsek took names the owner in a seat his stand-in sits in.
-            foreach (KeyValuePair<string, string> seat in ReadSeatRecord(snapshot))
+            foreach (KeyValuePair<string, string> seat in StandInSeatRecord.Read(snapshot))
             {
                 int at = aboard.IndexOf(seat.Key);
                 if (at >= 0) aboard[at] = seat.Value;

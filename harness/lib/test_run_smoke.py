@@ -1159,6 +1159,37 @@ class FakeKspSmokeTests(unittest.TestCase):
                 self.assertEqual(declared, lv["recStopSuppressed"])
                 self.assertFalse(lv["recRulesSuppressed"])
 
+    def test_the_stacks_are_taken_before_a_budget_kill_and_only_then(self):
+        """Runtime.capture_hang runs while the game still lives, once, with the reason of the
+        kill, and the record names the folder; a run that ends by itself never asks."""
+        class Watching(FakeRuntime):
+            def __init__(self, mode):
+                super().__init__(mode)
+                self.captured, self.live, self.proc = [], None, None
+
+            def launch(self, *args, **kwargs):
+                self.proc = super().launch(*args, **kwargs)
+                return self.proc
+
+            def capture_hang(self, pid, instance_dir, umbrella_root, label, reason, logger):
+                self.live = self.proc.poll() is None and self.proc.pid == pid
+                self.captured.append((instance_dir, label, reason))
+                return "EVIDENCE"
+
+        for mode, step_budget, run_budget, reason in (("hang", 1, 2, "run"), ("pass", 30, 600, None)):
+            spec = _make_spec(self.template, step_budget, run_budget)
+            rt = Watching(mode)
+            result = run.run_attempt(spec, self.instance, self.tmp, rt, attempt=1,
+                                     prior_boot_crashed=False, logger=self.logger)
+            if reason is None:
+                self.assertEqual([], rt.captured)
+                self.assertNotIn("hangEvidence", result["driver"])
+                continue
+            self.assertEqual([(self.instance, result["runId"], reason)], rt.captured)
+            self.assertTrue(rt.live)
+            self.assertEqual("EVIDENCE", result["driver"]["hangEvidence"])
+            self.assertEqual(hlib.VERDICT_KILLED, result["verdict"])
+
     def test_hang_is_killed_within_budget(self):
         """KILLED: the stub wedges on RunTests; the run-budget watchdog must kill
         the process tree within budget and classify KILLED with the killed-run
@@ -7410,11 +7441,14 @@ class BootStallWatchdogSmokeTests(unittest.TestCase):
         # KILLED(budget) here instead of waiting out a 600 s LoadGame step.
         spec = _make_spec(self.template, 30, 25)
         rt = _FastBootWatchRuntime("boothang")
+        reasons = []
+        rt.capture_hang = lambda *args: reasons.append(args[4])
         started = time.time()
         result = run._run_scenario_with_retry(spec, self.instance, self.tmp, rt, self.logger)
         wall = time.time() - started
 
         self.assertEqual(2, rt.launch_count, "boot-hang must be retried once")
+        self.assertEqual(["boot-hang", "boot-hang"], reasons)
         self.assertEqual(hlib.VERDICT_INVALID, result["verdict"], result.get("subkind"))
         self.assertEqual(hlib.BOOT_HANG_SUBKIND, result["subkind"])
         self.assertEqual(2, result["attempt"])

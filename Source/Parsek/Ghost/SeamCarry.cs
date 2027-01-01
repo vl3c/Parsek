@@ -148,13 +148,13 @@ namespace Parsek
         /// (<see cref="IsShipPiece"/>), never in a chain piece
         /// (one whose predicted crash a later flight flew past does, <see cref="LinkedOldTip"/>).
         /// <paramref name="seamless"/> gets the rows whose next chain piece starts at their very end, as where the
-        /// optimizer cut one flight: there is nothing to carry there, but the ship goes on.
+        /// optimizer cut one flight, each with that piece: there is nothing to carry there, but the ship goes on.
         /// </summary>
         /// <param name="laterMissionSeam">The seam into the later mission of a flight saved as several
         /// (<see cref="JoinedFlight.SeamAfter(Recording)"/>), or null where only the saved links count: a loop's
         /// windows do not move by it.</param>
         internal static List<SeamCarryLink> BuildLinks(
-            IReadOnlyList<Recording> recordings, HashSet<int> seamless = null, Func<Recording, BranchPoint> laterMissionSeam = null)
+            IReadOnlyList<Recording> recordings, Dictionary<int, int> seamless = null, Func<Recording, BranchPoint> laterMissionSeam = null)
         {
             var links = new List<SeamCarryLink>();
             var openedBy = new Dictionary<string, List<int>>(StringComparer.Ordinal);
@@ -182,7 +182,7 @@ namespace Parsek
                     double startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(recordings[next]);
                     double pause = startUT - rec.EndUT;
                     if (pause <= Epsilon && pause >= -MaxGapSeconds)
-                        seamless?.Add(i);
+                        seamless?.Add(i, next);
                     if (pause > Epsilon && (pause <= MaxStandingPauseSeconds || EndsOnTheGround(rec)))
                         links.Add(new SeamCarryLink
                         {
@@ -297,7 +297,7 @@ namespace Parsek
         private int count = -1;
         private object ships;
         private List<SeamCarryLink> links = new List<SeamCarryLink>();
-        private readonly HashSet<int> seamless = new HashSet<int>();
+        private readonly Dictionary<int, int> seamless = new Dictionary<int, int>();
 
         private static readonly SeamCarryTable OfRows = new SeamCarryTable();
 
@@ -333,7 +333,7 @@ namespace Parsek
         internal static bool GoesOn(int row)
         {
             OfRows.FindRows();
-            if (OfRows.seamless.Contains(row))
+            if (OfRows.seamless.ContainsKey(row))
                 return true;
             for (int k = 0; k < OfRows.links.Count; k++)
                 if (OfRows.links[k].From == row)

@@ -767,7 +767,7 @@ Done:
   Continued, Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration
   Technologies, Universal Storage 2, USI Exploration Pack, Freight Transport Technologies,
   Karbonite, Kerbal Foundries, Buffalo 2, DSEV and Airships, and Firespitter's own flaps, slats, air brake and tilting engines. In
-  1.0.7 also Sunk Works Maritime, REKT, Recycled Parts, Retro Future, PLANA, Critter Crawler, Sterling Systems, Modular Launch Pads, Raidernick's seven packs, FASA, Knes, Fuel Tanks
+  1.0.7 also Sunk Works Maritime, REKT, Recycled Parts, Retro Future, PLANA, Critter Crawler, Stockalike Mining Extension, Sterling Systems, Modular Launch Pads, Raidernick's seven packs, FASA, Knes, Fuel Tanks
   Plus, Munar Industries, Rational Resources Parts, Asteroid Recycling Technologies, Malemute, USI
   Nuclear and Sounding Rockets, HabTech Robotics, Kerbal Aircraft Expansion, Mk2 Lobes, Moldavite
   Machines, Tea Kettle RCS, Impulse Party (without Blueshift), Heat Control, KARE, Kerbonov, Lithobrake

@@ -121,6 +121,9 @@ required = [
   "MISSIONMARK label=cx6-exit[\\s\\S]*(?:IsTreeIdleOnPad|IsActiveTreeIdleOnPad|IsTreePadFailure): not idle - Dock with a vessel outside the flight \\(bp=[^ ]+ targetPid=1871615455\\) tree=",
   "MISSIONMARK label=cx6-exit[\\s\\S]*full-fidelity auto-commit \\(scene-exit[^\\r\\n]*\\): tree='[^']+' recordings=2 ",
   "exittospacecenter complete scene=SPACECENTER ",
+  # The exit takes no capture: the rover's biome and what is aboard come from its ending
+  # (todo END-FACTS-NOT-SAVED).
+  "MISSIONMARK label=cx6-exit[\\s\\S]*\\[EndFacts\\] End biome: rec=([0-9a-f]{32}) '[^'\\r\\n]*' terminal=Landed biome='[^'\\r\\n]+' body=Kerbin[\\s\\S]*End amounts from the end snapshot: rec=\\1 '[^'\\r\\n]*' terminal=Landed resources=[1-9][0-9]* ",
   # (4) Both recordings committed.
   "MISSIONMARK label=cx6-committed-count-2 ",
 ]

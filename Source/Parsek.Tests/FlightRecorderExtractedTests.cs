@@ -390,6 +390,21 @@ namespace Parsek.Tests
 
         #endregion
 
+        #region Timed backup
+
+        [Theory]
+        [InlineData(false, true, false)] // a ship: every stop, dock and destruction takes its own copy
+        [InlineData(true, true, true)]   // a kerbal who boards is gone when the capture is built
+        [InlineData(false, false, true)] // the copy at the start failed: try again
+        [InlineData(true, false, true)]
+        public void PeriodicBackupIsNeeded_OnlyForAKerbal_OrWithNoCopyYet(
+            bool startedAsEva, bool hasBackup, bool expected)
+        {
+            Assert.Equal(expected, FlightRecorder.PeriodicBackupIsNeeded(startedAsEva, hasBackup));
+        }
+
+        #endregion
+
         #region ShouldRefreshSnapshot guard
 
         [Fact]

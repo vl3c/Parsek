@@ -23,21 +23,29 @@ namespace Parsek
         private readonly WatchHeadLook look = new WatchHeadLook();
         private GhostKerbalHead head;
 
-        /// <summary>The kerbals who are parts of their own in a ghost's snapshot, as entries of V's round.</summary>
+        /// <summary>The kerbals who are parts of their own in a ghost's snapshot, as entries of V's round.
+        /// <paramref name="opening"/>: the first recorded seats of the flight, which tell a kerbal in a cabin
+        /// from his stand-in outside.</summary>
         internal static List<WatchMountedCamera> ReadKerbalCameras(ConfigNode snapshot, Func<string, string> partNameOf,
-            string vesselName, float lens)
+            string vesselName, float lens, CrewSeating opening = null)
         {
+            Func<ConfigNode, string[]> crewOf = CrewOwnNames.OfSnapshot(snapshot, opening);
             return WatchMountedCameraRules.ReadShipCameras(snapshot, partNameOf, (name, part) =>
-                !GhostKerbalHead.IsKerbalPart(name) ? null : new[]
+            {
+                if (!GhostKerbalHead.IsKerbalPart(name)) return null;
+                string[] crew = crewOf(part);
+                string kerbal = crew.Length > 0 ? crew[0] : null;
+                return new[]
                 {
                     new WatchMountedCamera
                     {
                         ModuleIndex = WatchMountedCamera.EyesModuleIndex,
-                        Name = ViewName(part.GetValue("crew"), vesselName),
-                        Kerbal = part.GetValue("crew"),
+                        Name = ViewName(kerbal, vesselName),
+                        Kerbal = kerbal,
                         NearClip = NearClip
                     }.WithEyeLens(lens)
-                });
+                };
+            });
         }
 
         /// <summary>A camera mod's cameras without the one it puts on a kerbal, which his own eyes replace.</summary>

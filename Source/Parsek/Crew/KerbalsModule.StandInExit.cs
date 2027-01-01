@@ -78,7 +78,7 @@ namespace Parsek
 
         private static void AddSeatedStandIns(ConfigNode snapshot, ref List<string> names)
         {
-            foreach (KeyValuePair<string, string> seat in ReadSeatRecord(snapshot))
+            foreach (KeyValuePair<string, string> seat in StandInSeatRecord.Read(snapshot))
             {
                 if (names == null) names = new List<string>();
                 if (!names.Contains(seat.Value)) names.Add(seat.Value);

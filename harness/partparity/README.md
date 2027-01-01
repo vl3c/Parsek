@@ -85,6 +85,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-125 | modded-parts | `pp125` (Feline Utility Rovers, deployed states) | read list |
 | PP-116 | modded-parts | `pp116` (Orbital Material Science, stowed, every skin) | no |
 | PP-126 | modded-parts | `pp126` (Flexible Docking, three docking tubes out) | read list |
+| PP-187 | modded-parts | `pp187` (CommNet Antennas Extension, six antennas as built), `pp187s` (the three that fold, out), `pp187m` (in motion) | no |
 | PP-142 | modded-paint | `pp142` (every part Textures Unlimited can paint, in loud colours, `skins=painted`), `pp142v` (Making History panels, every variant), `pp142d` (pods as they come) | read list |
 | PP-143 | modded-paint | `pp143st` (painted parts, deployed states), `pp143fx` (painted parts, plumes and glow) | read list |
 | PP-157 | modded-paint | `pp157` (Procedural Parts, B9 Procedural Wings, Decoupler Shroud, in loud colours), `pp157s` (the same and Procedural Fairings, reshaped), `pp157f` (stock fairings with a test set, closed and open) | read list |
@@ -99,6 +100,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-182 | modded-wheels | `pp182` (the same packs, deployed states) | no |
 | PP-183 | modded-wheels | `pp183` (the same packs, motion) | no |
 | PP-184 | modded-wheels | `pp184` (the same packs, effects) | no |
+| PP-188 | modded-wheels | `pp188` (Stockalike Mining Extension, stowed, every skin), `pp188s` (deployed states), `pp188m` (motion), `pp188f` (effects) | no |
 | PP-113 | modded-pbr | `pp113` (every part Technicolor paints, in loud colours, `skins=painted`), `pp113v` (ReStockPBR's parts, every variant), `pp113f` (stock fairings in their config's paint, closed and open), `pp113fx` (painted engines at work) | no |
 | PP-152 | modded-wildblue | `pp152` (MOLE, Pathfinder, Mk-33, stowed, every skin) | no |
 | PP-153 | modded-wildblue | `pp153` (the same packs, deployed states) | no |
