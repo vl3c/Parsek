@@ -145,12 +145,15 @@ namespace Parsek.Logistics
         /// that took fuel off another while KSP kept the other's vessel), so
         /// <see cref="RouteProofCapture.ResolveTransportHalfAtUndock"/> picks the transport from
         /// the run's ACTIONS with that side as the last resort.</para>
+        ///
+        /// <para>A stay of several recordings with no recorded dock is measured from the first of
+        /// them (<see cref="FindPairAtStartOfStay"/>).</para>
         /// </summary>
         internal static bool TryBindStartDockedOrigin(
             RecordingTree tree, Recording undocked, double undockUT,
             uint firstLivePid, string firstLiveGuid, ConfigNode firstSnapshot,
             uint otherLivePid, string otherLiveGuid, ConfigNode otherSnapshot,
-            string logTag)
+            string logTag, Func<string, bool> isCommitted = null)
         {
             RouteOriginProof proof = undocked?.RouteOriginProof;
             if (proof == null)
@@ -177,6 +180,16 @@ namespace Parsek.Logistics
 
             List<RouteConnectionWindow> stayWindows =
                 WindowsOfStay(tree, undocked, undockUT, out Recording windowCarrier);
+            // Without a dock's window the pair the stay's first recording found is the witness: a
+            // later one opens with what was loaded before it already aboard. Bound on a copy, because
+            // the cargo may turn out not to be the two ships' own.
+            List<Recording> stay = null;
+            StartDockedSeamPair first = stayWindows == null ? FindPairAtStartOfStay(tree, undocked, out stay) : null;
+            if (first != null)
+            {
+                proof = proof.DeepClone();
+                proof.StartDockedPair = first.DeepClone();
+            }
             bool bound = RouteProofCapture.TryBindStartDockedOriginAtUndock(
                 proof,
                 firstPids,
@@ -199,6 +212,9 @@ namespace Parsek.Logistics
                 stayWindowRecordingId: windowCarrier != null && windowCarrier != undocked
                     ? windowCarrier.RecordingId : null);
 
+            if (bound && first != null)
+                bound = AcceptWholeStay(tree, undocked, stay, first, proof, undockUT,
+                    isCommitted ?? RecordingStore.IsCommittedRecordingId, logTag, firstSnapshot, otherSnapshot);
             if (bound)
                 undocked.MarkFilesDirty();
 

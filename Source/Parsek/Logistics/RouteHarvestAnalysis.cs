@@ -1367,8 +1367,9 @@ namespace Parsek.Logistics
                 // (b) the later leg is the same transport (BridgeScopesMatch; a
                 // merge/board seam with differing scopes is unbridgeable and
                 // any positive delta there stays unaccounted - fails closed).
-                if (!BridgeScopesMatch(mN, mN1, lineage[i + 1].ChainSeam
-                        || lineage[i + 1].SeamType == BranchPointType.VesselSwitchContinuation))
+                bool chainOrContinuation = lineage[i + 1].ChainSeam
+                    || lineage[i + 1].SeamType == BranchPointType.VesselSwitchContinuation;
+                if (!BridgeScopesMatch(mN, mN1, chainOrContinuation))
                     continue;
 
                 // (c) a converter was witnessed active at the boundary.
@@ -1386,13 +1387,7 @@ namespace Parsek.Logistics
                 // Positive deltas, routable names only (admission direction:
                 // an undefined-name boundary delta must NOT count as
                 // harvested).
-                if (mN1.StartTransportResources == null)
-                    continue;
-                BridgedHarvestGain bridge = TryBridge(legN, legN1);
-                CreditGapToResumedWindow(
-                    FirstWindowByStartUT(legN1.RouteHarvestWindows), bridge,
-                    BoundaryPlausibleRates(legN, legN1), legN1.StartUT - legN.EndUT,
-                    plausible, plausibleConverted);
+                BridgedHarvestGain bridge = TryBridge(legN, legN1, chainOrContinuation);
                 if (bridge == null)
                     continue;
                 AddAllTo(harvested, bridge.Witnessed);
@@ -1409,6 +1404,8 @@ namespace Parsek.Logistics
         {
             /// <summary>Where the gain lands: the later leg's StartUT.</summary>
             public double BoundaryUT;
+            /// <summary>Where the gap it was made in began: the earlier leg's end.</summary>
+            public double GapStartUT;
             public Dictionary<string, double> Witnessed;
             public Dictionary<string, double> Plausible;
             /// <summary>The input the converters used across the seam to make <see cref="Witnessed"/>.</summary>
@@ -1419,14 +1416,16 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The D5 bridged boundary gains of a mining-site start
-        /// (plan-route-loop-start-choice.md 2.4): every chain seam leg N -> N+1
-        /// where both legs are on <paramref name="carrierLine"/> (the transport's own
+        /// (plan-route-loop-start-choice.md 2.4): every seam leg N -> N+1 (a chain
+        /// seam, or the branch point leg N+1 starts at, which is what a switch to
+        /// another ship and back leaves) where both legs are on
+        /// <paramref name="carrierLine"/> (the transport's own
         /// line, <see cref="CollectCarrierLineIds"/>, so a seam of another vessel never
         /// credits the transport), the seam lies
         /// at or after <paramref name="fromUT"/> (leg N ended at or after it, so
         /// both legs' sides of the seam are inside the loop), both legs carry a
-        /// run manifest of the same pid scope, a converter was open at the
-        /// boundary and its window was not under the free-inputs cheat. The same
+        /// run manifest of the same transport (leg N's with its end read), a converter was
+        /// open at the boundary and its window was not under the free-inputs cheat. The same
         /// gates as <see cref="ComputeHarvestedTotals"/>; an optimizer-cut piece
         /// carries no run manifest, so a cut seam never bridges (the split keeps
         /// a straddling window whole on the first half instead). Pure.
@@ -1438,22 +1437,48 @@ namespace Parsek.Logistics
             if (tree?.Recordings == null || carrierLine == null || carrierLine.Count == 0)
                 return gains;
 
-            var ids = new List<string>(tree.Recordings.Keys);
+            var ids = new List<string>(carrierLine);
             ids.Sort(StringComparer.Ordinal);
             for (int r = 0; r < ids.Count; r++)
             {
-                Recording legN1 = tree.Recordings[ids[r]];
-                Recording legN = FindChainPredecessor(tree, legN1);
-                if (legN == null || legN.RecordingId == null || legN1?.RecordingId == null
-                    || !carrierLine.Contains(legN.RecordingId) || !carrierLine.Contains(legN1.RecordingId))
+                if (!tree.Recordings.TryGetValue(ids[r], out Recording legN1) || legN1 == null)
                     continue;
-                if (legN.EndUT < fromUT)
+                Recording legN = PreviousLegOnLine(tree, carrierLine, legN1, out bool chainOrContinuation);
+                if (legN == null || legN.EndUT < fromUT)
                     continue;
-                BridgedHarvestGain gain = TryBridge(legN, legN1);
+                BridgedHarvestGain gain = TryBridge(legN, legN1, chainOrContinuation);
                 if (gain != null)
                     gains.Add(gain);
             }
             return gains;
+        }
+
+        // The leg of the line that leg ends and this one goes on from, over the links
+        // CollectCarrierLineIds walks; null when it is off the line or not the only one there.
+        private static Recording PreviousLegOnLine(
+            RecordingTree tree, HashSet<string> carrierLine, Recording leg, out bool chainOrContinuation)
+        {
+            chainOrContinuation = true;
+            Recording predecessor = FindChainPredecessor(tree, leg);
+            if (predecessor != null)
+                return carrierLine.Contains(predecessor.RecordingId ?? string.Empty) ? predecessor : null;
+
+            BranchPoint bp = (string.IsNullOrEmpty(leg.ParentBranchPointId)
+                    ? null
+                    : tree.BranchPoints?.Find(b => b != null && b.Id == leg.ParentBranchPointId))
+                ?? FindBranchPointByChild(tree, leg.RecordingId);
+            if (bp == null)
+            {
+                return !string.IsNullOrEmpty(leg.ParentRecordingId) && carrierLine.Contains(leg.ParentRecordingId)
+                    && tree.Recordings.TryGetValue(leg.ParentRecordingId, out Recording chainParent)
+                    ? chainParent
+                    : null;
+            }
+            chainOrContinuation = bp.Type == BranchPointType.VesselSwitchContinuation;
+            List<string> onLine = bp.ParentRecordingIds?.FindAll(id => id != null && carrierLine.Contains(id));
+            return onLine != null && onLine.Count == 1 && tree.Recordings.TryGetValue(onLine[0], out Recording parent)
+                ? parent
+                : null;
         }
 
         /// <summary>
@@ -1489,7 +1514,7 @@ namespace Parsek.Logistics
                     continue;
                 BridgedHarvestGain gain = BuildBridgedGain(
                     before.EndTransportResources, after.StartTransportResources,
-                    after.StartUT, after.StartUT - before.EndUT,
+                    before.EndUT, after.StartUT,
                     RouteHarvestCapture.MergePlausibleRates(before.PlausibleRates, after.PlausibleRates),
                     RouteHarvestCapture.MergeConverterInputs(before.ConverterInputs, after.ConverterInputs));
                 if (gain != null)
@@ -1554,31 +1579,62 @@ namespace Parsek.Logistics
                 RouteHarvestCapture.PlausibleShare(made, extra), first.ConverterInputs));
         }
 
-        private static BridgedHarvestGain TryBridge(Recording legN, Recording legN1)
+        /// <summary>
+        /// What the converters made between two legs, as a bridge: the rise between leg N's
+        /// last tank reading and leg N+1's first one, plus what stock's catch-up put into leg
+        /// N+1's first window (<see cref="CreditGapToResumedWindow"/>; plausible only, that
+        /// window's own manifests witness it). Leg N's manifest must have its end: without one
+        /// everything aboard at leg N+1's start would read as made in between. Null when the
+        /// gates of a bridge are not met or nothing was made.
+        /// </summary>
+        private static BridgedHarvestGain TryBridge(Recording legN, Recording legN1, bool chainOrContinuation)
         {
             RouteRunCargoManifest mN = legN.RouteRunManifest;
             RouteRunCargoManifest mN1 = legN1.RouteRunManifest;
-            if (mN == null || mN1 == null || mN1.StartTransportResources == null)
+            if (mN == null || !mN.IsComplete || mN1 == null || mN1.StartTransportResources == null)
                 return null;
-            if (!BridgeScopesMatch(mN, mN1, seamIsChainOrContinuation: true))
+            if (!BridgeScopesMatch(mN, mN1, chainOrContinuation))
                 return null;
             if (!WindowOpenAtBoundary(legN, legN1) || BoundaryWindowFreeInputsCheat(legN, legN1))
                 return null;
 
-            return BuildBridgedGain(
+            double gapSeconds = legN1.StartUT - legN.EndUT;
+            Dictionary<string, double> rates = BoundaryPlausibleRates(legN, legN1);
+            BridgedHarvestGain gain = BuildBridgedGain(
                 mN.EndTransportResources, mN1.StartTransportResources,
-                legN1.StartUT, legN1.StartUT - legN.EndUT,
-                BoundaryPlausibleRates(legN, legN1), BoundaryConverterInputs(legN, legN1));
+                legN.EndUT, legN1.StartUT, rates, BoundaryConverterInputs(legN, legN1));
+
+            var caughtUp = new Dictionary<string, double>(StringComparer.Ordinal);
+            var caughtUpConverted = new Dictionary<string, double>(StringComparer.Ordinal);
+            CreditGapToResumedWindow(
+                FirstWindowByStartUT(legN1.RouteHarvestWindows), gain, rates, gapSeconds,
+                caughtUp, caughtUpConverted);
+            if (caughtUp.Count == 0)
+                return gain;
+            gain = gain ?? new BridgedHarvestGain
+            {
+                BoundaryUT = legN1.StartUT,
+                GapStartUT = legN.EndUT,
+                Witnessed = new Dictionary<string, double>(StringComparer.Ordinal),
+                Plausible = new Dictionary<string, double>(StringComparer.Ordinal),
+                Converted = new Dictionary<string, double>(StringComparer.Ordinal),
+                PlausibleConverted = new Dictionary<string, double>(StringComparer.Ordinal)
+            };
+            AddAllTo(gain.Plausible, caughtUp);
+            gain.PlausibleConverted = gain.PlausibleConverted
+                ?? new Dictionary<string, double>(StringComparer.Ordinal);
+            AddAllTo(gain.PlausibleConverted, caughtUpConverted);
+            return gain;
         }
 
-        // The routable gains between two tank readings gapSeconds apart, each limited to the
+        // The routable gains between two tank readings at the ends of a gap, each limited to the
         // converters' rate (null rates: unlimited), with the converter input used for them.
         // Null when nothing was gained.
         private static BridgedHarvestGain BuildBridgedGain(
             Dictionary<string, ResourceAmount> before,
             Dictionary<string, ResourceAmount> after,
+            double gapStartUT,
             double boundaryUT,
-            double gapSeconds,
             Dictionary<string, double> rates,
             List<string> inputNames)
         {
@@ -1587,6 +1643,7 @@ namespace Parsek.Logistics
             var gain = new BridgedHarvestGain
             {
                 BoundaryUT = boundaryUT,
+                GapStartUT = gapStartUT,
                 Witnessed = new Dictionary<string, double>(StringComparer.Ordinal),
                 Plausible = new Dictionary<string, double>(StringComparer.Ordinal)
             };
@@ -1599,7 +1656,7 @@ namespace Parsek.Logistics
                     continue;
                 AddTo(gain.Witnessed, kvp.Key, delta);
                 AddTo(gain.Plausible, kvp.Key,
-                    Math.Min(delta, RouteHarvestCapture.ComputePlausibleLimit(rates, kvp.Key, gapSeconds)));
+                    Math.Min(delta, RouteHarvestCapture.ComputePlausibleLimit(rates, kvp.Key, boundaryUT - gapStartUT)));
             }
             if (gain.Witnessed.Count == 0)
                 return null;
