@@ -8,6 +8,10 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **The map's vessel type filters hide a replay's trajectory too,** not only its icon, in the map
+  and the Tracking Station. Your target stays visible. (MAP-FILTER-LEAVES-REPLAY-LINES)
+- **A replayed probe, station or rover keeps its own icon and filter button for its whole flight:**
+  parts of a longer flight and crashed ships showed as a "Ship". (GHOST-TYPE-SHIP-ON-EARLIER-PIECES)
 - **A kerbal who leaves an outside seat is shown once on replays:** he could stand there twice when
   you had just switched to his rover. (SEAT-LEFT-UNRECORDED-KERBAL-TWICE)
 - **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as

@@ -1655,6 +1655,11 @@ default = "scene"
 reason = "map icons step 6: the latest placement per ghost map vessel; cleared by the placement pass on a scene change, with the ghost map vessels and by GhostMapPresence.ResetForTesting"
 
 [[type]]
+name = "Parsek.GhostMapFilter"
+default = "scene"
+reason = "the ships whose lines the map's type filter keeps off, read only to log a change once; cleared by the polyline driver on a scene change"
+
+[[type]]
 name = "Parsek.GhostIconPlacedWriter"
 default = "scene"
 reason = "map icons step 6: the Placed writer's per-ghost pose and held conic, and the pid the pass is classifying; cleared by the placement pass on a scene change"

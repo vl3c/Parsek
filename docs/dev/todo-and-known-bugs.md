@@ -21,6 +21,39 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~MAP-FILTER-LEAVES-REPLAY-LINES: the map's vessel type filters hide a replay's icon and row, but not its lines~~ [FOUND 2027-01-01 while the multiplayer branch put rivals under the filters; map, medium; FIXED 2027-01-01, unit tests; lane MTF-1 not flown yet]
+
+- Should: a replay follows the filters like a real ship (owner ruling 2026-11-29). Stock switches a filtered ship's orbit line off in `OrbitRenderer.DrawOrbit`. Only the active vessel and the flight target are let through, and in the Tracking Station nobody is (`MapViewFiltering.checkAgainstFilter`, no active vessel there).
+- Was: `GhostOrbitLinePatch.PostfixCore` runs after stock and switched the orbit line on again; the flight paths, orbits ahead and bridges Parsek draws, and its plain markers, never asked.
+- Fix: the orbit line Postfix asks stock again. `GhostMapFilter.Hides` asks it for the rest: stock's own answer for the ship's map vessel, else the recorded type against the filter. The polyline walk decides as before and only marks a hidden ship's lines (`TagFilteredLines`), so icon places and line owners do not move; the draw pass skips them. A hidden marker in the Tracking Station still carries the camera that follows it.
+- A watched replay is hidden like any other for now: entry WATCHED-SHIP-HIDDEN-BY-THE-MAP-FILTER.
+- Tests: `GhostMapFilterTests`; lane MTF-1 reads the lines themselves in both scenes.
+
+## ~~GHOST-TYPE-SHIP-ON-EARLIER-PIECES: a replayed probe, station, rover or relay shows as a Ship on every piece of its flight but the last, and after most crashes~~ [FOUND 2027-01-01 by the audit of the map filters; map, medium; FIXED 2027-01-01, unit tests]
+
+- Should: a replay has its ship's type for its whole flight, in its icon and under its filter button.
+- Was: the type came from the vessel snapshot alone, and no snapshot meant Ship. Only a flight's last piece has one, and a crashed ship has none. In the committed test saves 54 of 161 such recordings are not ships (30 probes, 13 relays, 8 stations, 3 rovers).
+- Fix: `GhostMapPresence.ResolveShownType` is the one place that says it: the type the player chose, else the vessel snapshot's, else the ghost snapshot's. Saved games need no change.
+- Tests: `GhostMapFilterTests.TheShownType_*`, `VesselTypesTests.GhostType_*`.
+
+## ~~MAP-FILTER-SMALL-FAULTS-2027-01-01: three small faults where replays meet the map filters~~ [FOUND 2027-01-01 by the same audit, by reading the code; map, cosmetic; FIXED 2027-01-01; lanes MTF-1 and FW-20 not flown yet]
+
+- The numbers on the filter buttons stayed old after a ghost changed type: stock counts again on `onVesselRename`, which a ghost's rename does not fire. Now Parsek has it count (`GhostMapFilter.RefreshCounts`).
+- The row of a selected ghost lost its light when the Tracking Station built its list again (any filter click, any ship made or removed). Stock lights only its own selection, which Parsek clears for a ghost. Now the row is lit again (`GhostListHiddenTrackingListPatch`).
+- The camera of a far watch or Mission Rewatch was counted as one unknown object. Now it is taken out (`GhostListHiddenFilterCountPatch`).
+
+## WATCHED-SHIP-HIDDEN-BY-THE-MAP-FILTER: in a far watch or Mission Rewatch the map's filters can hide the very ship you watch [FOUND 2027-01-01 by the same audit, by reading the code; map, small; decided 2027-01-01 as a default, to be built as its own PR]
+
+- Stock never hides the ship you fly. In a far watch or rewatch that exception goes to the hidden camera, so with the watched ship's type off its icon, row and lines are gone.
+- Plan: the ship being watched now is let through, in the flight map, while the far watch or rewatch runs.
+
+## COMMNET-VIEW-CHANGES-IN-A-FAR-WATCH: the map's CommNet view changes by itself in a far watch or Mission Rewatch [FOUND 2027-01-01 by the same audit, by reading the code, not seen in the game; map, small]
+
+- Example: the flight map's CommNet button is on None or Path; watch a replay far away and open the map: another view shows, often the whole network. If the Tracking Station's own view was First hop, Path or Vessel links it is changed to Network for good, with stock's message.
+- Cause: the active vessel is then the camera, which has no CommNet node (`GhostVesselLoadPatch`). Stock's `CommNetUI.UpdateDisplay` takes the Tracking Station's view for a vessel without a connection, and sets that one to Network when it needs a vessel.
+- Low twin: a click on a ghost in the Tracking Station while the view is on Path changes it to Network. Stock does the same for a real piece of debris, but not for a ship with an antenna.
+- For a fix: at least put the Tracking Station's view back after the watch. The flight map's own view while watching needs a connection for Path and First hop, and a replay's relay node (`GhostCommNetManager`) belongs to no vessel.
+
 ## ~~ROUTE-HOLD-SAYS-THE-EXPECTED-ORBIT: a route that waits for a moved station does not say which orbit to put it back on~~ [ASKED 2027-01-01 by the owner, after a docking raised his station by 3 km; supply routes, text only; DONE 2027-01-01, unit tests; the message read in game in LSD-5 `2027-01-01_1645` (green) and LSD-6 `2027-01-01_1658` (its one red line was a fault of the spec, corrected)]
 
 Before: the Status cell said "station moved off its orbit", the hover, the details and the message how far off it was, and apoapsis and periapsis were named
@@ -1369,7 +1402,7 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ## ~~TRACKING-STATION-EVOLVED-EYE-ON-REPLAYS: the eye button of Tracking Station Evolved does not hide a replay's orbit line~~ [FOUND 2026-12-28 by reading the code, not seen in the game; mod support, cosmetic; CLOSED 2026-12-29, not worth building]
 
-- The mod's eye sets the draw mode of the ship's `OrbitRenderer`. Parsek sets a replay's draw mode again every frame (`GhostIconPlacementPass.ApplyToRenderer`), so for a replay the click does nothing. Real ships are hidden as before. The map filter hides replays.
+- The mod's eye sets the draw mode of the ship's `OrbitRenderer`. Parsek sets a replay's draw mode again every frame (`GhostIconPlacementPass.ApplyToRenderer`), so for a replay the click does nothing. Real ships are hidden as before. The map filter hides replays, their lines too since 2027-01-01 (MAP-FILTER-LEAVES-REPLAY-LINES).
 - Closed: Parsek itself switches the same mode off and on as a replay goes from an orbit to a flown path, so it would have to tell the mod's click from its own, and carry it over to the flown path's line, which the mod does not know. The map filter does the job.
 
 ---

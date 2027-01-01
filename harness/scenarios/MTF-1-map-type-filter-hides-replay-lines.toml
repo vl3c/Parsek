@@ -1,0 +1,99 @@
+schema = 1
+id = "MTF-1-map-type-filter-hides-replay-lines"
+# =====================================================================================
+# THE MAP'S VESSEL TYPE FILTERS HIDE A REPLAY WITH ALL ITS LINES (todo MAP-FILTER-LEAVES-REPLAY-LINES).
+# Stock hides a filtered ship's icon, row and orbit line. For a replay Parsek switched the orbit
+# line on again every frame, and its own lines never asked the filter.
+#
+# HOST: TP-1's looped Kerbin -> Mun mission on `mun-orbit-recorded`, 142 s past the edge of the Mun's
+# space. There one leg Parsek draws, one seam bridge and the replay's own orbit line are on the map at
+# once, and stay for 4,391 s (TP-2 `2026-12-26_1130`, SML-6), so both kinds of line are on trial.
+#
+# THE PROOF is one in-game cell in each scene (MapTypeFilterInGameTests). It reads the lines
+# themselves, not the decisions: with the replay's type off none is on for ten pictures in a row, as
+# the target its orbit line is back (flight only, as in stock), with the filter back all are back. In
+# the Tracking Station it also selects the replay, has the list built again and reads the lit rows.
+#
+# Each batch counts both cells and skips the one of the other scene.
+#
+# NEVER FLOWN when written. `MapTypeFilter scene=` tells every number the cells read.
+#
+# FAST LANE: one boot, no burn, no warp; the waits are 5 s and 10 s at 1x. Item 1 not applied: TP-1 and
+# TP-2 stand at this instant too, but both are long picture lanes.
+# =====================================================================================
+tier = "operator"
+description = "With a replayed ship's type off in the map's filters its orbit line and the flight path Parsek draws are gone, in the flight map and the Tracking Station; as the target it shows again, and a selected replay's row stays lit."
+instanceProfile = "stock-minimal"
+tags = ["MTF-1", "map-filter", "map-render", "loop-playback", "tracking-station", "mun", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mun-orbit-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                              expect = "OK" },
+  { cmd = "DiscardTree",                                                                expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "EnterMapView",                                                               expect = "OK", budget = 60 },
+  { cmd = "MissionConfig",     args = { tree = "d18969d6121444c1a30e4a55ae87a442", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "TimeJump",          args = { ut = "${slp.relaunchUt+16513}" },               expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",          args = { ut = "${slp.relaunchUt+16518}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MapCamera",         args = { focus = "Mun", pitch = "90", heading = "0", distance = "5400000", hold = "1" }, expect = "OK" },
+  { cmd = "RunTests",          args = { category = "MapTypeFilter" },                   expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                              expect = "OK" },
+  { cmd = "DiscardTree",                                                                expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                          expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "mtf1-ts" }, label = "ts",              expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ts.ut+10}", maxRate = "1" },            expect = "OK", budget = 120 },
+  { cmd = "MapCamera",         args = { focus = "Mun", pitch = "90", heading = "0", distance = "5400000", hold = "1" }, expect = "OK" },
+  { cmd = "RunTests",          args = { category = "MapTypeFilter" },                   expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+D11 = ["phase-lock"]
+D14 = ["kerbin", "mun", "sandbox", "scene-flight", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 9, max = 9 }
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one category batched twice in one boot, in FLIGHT and in TRACKSTATION; one pattern requires both batch lines in order, and each scene's own numbers are required too"
+required = [
+  "(?s)BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=MapTypeFilter scene=FLIGHT.*?BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=MapTypeFilter scene=TRACKSTATION",
+  "MapTypeFilter scene=FLIGHT shown=[1-9][0-9]*\\+[1-9][0-9]* hidden=0\\+0 asTarget=1\\+[0-9]+ shownAgain=[1-9][0-9]*\\+[1-9][0-9]* ",
+  "MapTypeFilter scene=TRACKSTATION shown=[1-9][0-9]*\\+[1-9][0-9]* hidden=0\\+0 asTarget=0\\+0 shownAgain=[1-9][0-9]*\\+[1-9][0-9]* rowsLit=1 ",
+  "Orbit line decision: pid=\\d+ reason=map-filter lineActive=False ",
+  "\\[GhostMap\\] Map filter: lines off rec=\\S+ pid=",
+  "\\[GhostMap\\] Map filter: lines on rec=\\S+ pid=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused",
+  "Map filter count refresh failed",
+  "Map filter count correction failed",
+]
+
+[runtime]
+# 300 LoadGame + 60 + 300 loop + 300 jump + 120 WarpToUT + 300 tests + 120 exit + 120
+# GoToTrackingStation + 120 WarpToUT + 300 tests + the fast verbs + boot and margin.
+budgetSeconds = 2400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
