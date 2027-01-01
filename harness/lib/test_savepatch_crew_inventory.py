@@ -10,8 +10,10 @@ Runnable with the stdlib runner only::
     cd harness && python -m unittest discover -s lib -q
 """
 
+import glob
 import os
 import sys
+import tomllib
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -135,6 +137,38 @@ class ApplyCrewInventoryTests(unittest.TestCase):
         with self.assertRaises(savepatch.LiveStatePatchError):
             savepatch.apply_crew_inventory(
                 text, [{"kerbal": "Bill Kerman", "inventory": "evaChute"}])
+
+    def test_empty_pockets_get_the_key(self):
+        empty = _SYNTHETIC.replace(
+            "\t\t\tname = Bill Kerman\n\t\t\tINVENTORY\n\t\t\t{\n\t\t\t\tinventory = evaChute,evaJetpack\n",
+            "\t\t\tname = Bill Kerman\n\t\t\tINVENTORY\n\t\t\t{\n\t\t\t\tSTOREDPARTS\n\t\t\t\t{\n\t\t\t\t}\n")
+        self.assertNotEqual(empty, _SYNTHETIC)
+        bill = {"kerbal": "Bill Kerman", "inventory": "batteryBankMini"}
+        out, notes = savepatch.apply_crew_inventory(empty, [bill])
+        self.assertEqual(_SYNTHETIC.replace(
+            "name = Bill Kerman\n\t\t\tINVENTORY\n\t\t\t{\n\t\t\t\tinventory = evaChute,evaJetpack",
+            "name = Bill Kerman\n\t\t\tINVENTORY\n\t\t\t{\n\t\t\t\tinventory = batteryBankMini"), out)
+        self.assertIn("inventory -->batteryBankMini", notes[0])
+        self.assertEqual(out, savepatch.apply_crew_inventory(out, [bill])[0])
+
+    def test_every_committed_lane_takes_its_patch(self):
+        seen = 0
+        for path in sorted(glob.glob(os.path.join(HARNESS_ROOT, "scenarios", "*.toml"))):
+            with open(path, "rb") as fh:
+                raw = fh.read()
+            if b"crewInventory" not in raw:
+                continue
+            fixture = tomllib.loads(raw.decode("utf-8")).get("fixture", {})
+            entries = savepatch.declared_crew_inventory(fixture)
+            sfs = os.path.join(HARNESS_ROOT, fixture.get("saveTemplate", ""), "persistent.sfs")
+            if not entries or hlib.is_local_fixture_template(fixture.get("saveTemplate", "")):
+                continue
+            with self.subTest(lane=os.path.basename(path)):
+                with open(sfs, "rb") as fh:
+                    _, notes = savepatch.apply_crew_inventory(fh.read().decode("utf-8"), entries)
+                self.assertEqual(len(entries), len(notes))
+                seen += 1
+        self.assertGreater(seen, 1)
 
     def test_fails_closed_without_a_roster(self):
         with self.assertRaises(savepatch.LiveStatePatchError):
