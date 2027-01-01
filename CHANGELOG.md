@@ -377,6 +377,8 @@ Not released yet.
   remove it. A message on load says when a mission's files could not be read.
 - **A greyed Watch button says what stops you:** a maneuver, an alarm, a docking, another ship.
 - **A waiting supply route names the closed tank,** or says how far off its station or base is.
+- **A route paused because its station moved says which orbit to put it back on:** apoapsis,
+  periapsis and inclination, beside the station's orbit now. (ROUTE-HOLD-SAYS-THE-EXPECTED-ORBIT)
 - **The period of a looped mission shows the real time between two launches.** Many hovers in the
   Missions, Profile, Settings and main windows are clearer.
 - **A looped mission near one planet flies one ship at a time:** the next leaves when the last has
