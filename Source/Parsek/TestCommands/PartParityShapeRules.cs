@@ -48,6 +48,7 @@ namespace Parsek.TestCommands
         private const string Wing = ProceduralPartShape.WingModuleName;
         private const string Shroud = ProceduralPartShape.ShroudModuleName;
         private const string Ring = ProceduralPartShape.DecouplerSizeModuleName;
+        private const string Hull = ProceduralPartShape.HullModuleName;
         private const string Prefix = ProceduralPartShape.ShapeModulePrefix;
         private const string LongTank = GhostConfigurableTank.ModuleName;
 
@@ -114,6 +115,11 @@ namespace Parsek.TestCommands
             Case("pill-shroud", ProceduralPartKind.ProceduralPart, Shroud, 3.0, With(Prefix + "Pill.diameter=2.5",
                 With(Prefix + "Pill.length=1", ShroudFields(
                     "topWidth=1.5", "botWidth=2.5", "height=1.5", "segmentIndex=1", "segments=2", "textureName=Saturn")))),
+            // Sunk Works Maritime's boat hull.
+            HullCase("pointed-hull", 11.0, "hullLength=8", "beam=2.4", "hullDepth=1.2", "chineRadius=0.3", "sideFlare=20",
+                "bowLength=3", "bowRake=1.5", "sternTaperLength=2", "aftRunLength=2", "aftRise=0.5", "railingsEnabled=False"),
+            HullCase("round-hull", 20.0, "hullLength=18", "beam=6", "hullDepth=2.5", "roundedBow=True", "bowLength=4", "bowRake=0.5",
+                "sternTaperLength=3", "sternBeamRatio=0.5", "railingHeight=0.8", "transomRailing=False", "portRailings=False"),
             // KIU Pack's adjustable tanks. An odd number: three segments below the body, two above.
             new PartParityShapeCase
             {
@@ -155,6 +161,9 @@ namespace Parsek.TestCommands
             foreach (string f in fields) all.Add(Wing + "." + f);
             return Case(label, ProceduralPartKind.Wing, null, size, all.ToArray());
         }
+
+        private static PartParityShapeCase HullCase(string label, double size, params string[] fields)
+            => Case(label, ProceduralPartKind.BoatHull, null, size, Array.ConvertAll(fields, f => Hull + "." + f));
 
         private static PartParityShapeCase WeightCase(string label, double size, double diameter, double height)
             => new PartParityShapeCase
@@ -240,7 +249,8 @@ namespace Parsek.TestCommands
                 : kind == ProceduralPartKind.FairingBase ? Base
                 : kind == ProceduralPartKind.FairingSide ? Side
                 : kind == ProceduralPartKind.Wing ? Wing
-                : kind == ProceduralPartKind.DecouplerShroud ? Shroud : null;
+                : kind == ProceduralPartKind.DecouplerShroud ? Shroud
+                : kind == ProceduralPartKind.BoatHull ? Hull : null;
 
         /// <summary>
         /// Writes a shape option into the authored PART node, and for a tank the name its shape goes by in

@@ -94,6 +94,8 @@ Not released yet.
   part changes stopped the game for a minute. (WARP-FLICKER-SPLIT-FREEZE)
 - **A replayed ship's map menu works when stock's "Add Maneuver" menu opens with it:** both stand
   side by side and take clicks. (GHOST-MENU-DEAD-UNDER-ADD-MANEUVER)
+- **Sunk Works Maritime is supported:** replays show your boat hulls, the bubble, reverse thrust and
+  the divers' gear, and submarines come back at the depth you left them. (SUNK-WORKS-MARITIME)
 - **REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler are supported:** wheels, walking
   legs, folding wings, bay doors and nozzles move on replays. (KSPWHEEL-PACKS)
 - **Stockalike Mining Extension is supported:** its drills, legs and wheels move on replays, and its

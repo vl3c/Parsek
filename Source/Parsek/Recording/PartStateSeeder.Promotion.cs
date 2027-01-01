@@ -664,7 +664,8 @@ namespace Parsek
                 partName = p.partInfo?.name ?? "unknown",
                 hasChute = chute != null,
                 hasRealChute = PartStatePoller.FindRealChuteModule(p) != null,
-                chuteOutsideSnapshotReader = chute != null && chute.moduleName != "ModuleParachute",
+                chuteOutsideSnapshotReader = chute != null && chute.moduleName != "ModuleParachute"
+                    && chute.moduleName != ParachuteProtoModuleRead.ParafoilModuleName,
                 hasDeployable = deployable != null,
                 hasPosedDeployable = deployable != null
                     && !DeployableHasNoPoseAnimation(deployable.animationName) && !ModPartModulePoll.OwnsDeploy(p),

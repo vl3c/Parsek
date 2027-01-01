@@ -11,7 +11,7 @@ namespace Parsek
     {
         private static void BuildModPartPoses(
             Part prefab, ConfigNode partNode, Transform modelRoot, Transform modelNode,
-            Dictionary<Transform, Transform> cloneMap, uint persistentId, string partName,
+            Dictionary<Transform, Transform> cloneMap, uint persistentId, string partName, GhostPartScaleResult partSize,
             ref SynthesizedMotionGhostInfos synth)
         {
             List<string> names = ModPartModulePoll.ModuleNames(prefab);
@@ -36,6 +36,12 @@ namespace Parsek
                     string missing;
                     ModPoseGhostInfo info = pose.kind == ModPoseKind.Balloon
                         ? BindKerBalloon(module, saved, modelRoot, modelNode, cloneMap, out missing)
+                        : pose.kind == ModPoseKind.Bubble
+                        ? BindSupercavity(pose, module, saved, partNode, prefab, persistentId, partName,
+                            modelRoot, modelNode, cloneMap, partSize, out missing)
+                        : pose.kind == ModPoseKind.Effect
+                        ? BindModPoseEffect(pose, module, prefab, persistentId, partName,
+                            modelRoot, modelNode, cloneMap, partSize, out missing)
                         : pose.kind == ModPoseKind.LimitClip
                         ? BindModPoseClip(pose, module, prefab, modelRoot, modelNode, cloneMap, out missing)
                         : pose.kind == ModPoseKind.LabArm
@@ -185,6 +191,17 @@ namespace Parsek
                 && TrajectoryMath.PureRotateVector(rotation, new Vector3(1f, 0f, 0f)).x < -0.01f;
         }
 
+        /// <summary>The particles of the EFFECTS group the module's config names; null when it has none.</summary>
+        private static ModPoseGhostInfo BindModPoseEffect(
+            ModPoseRow pose, PartModule module, Part prefab, uint persistentId, string partName, Transform modelRoot,
+            Transform modelNode, Dictionary<Transform, Transform> cloneMap, GhostPartScaleResult partSize, out string missing)
+        {
+            missing = ModPartMember.ReadText(module, pose.transformField);
+            RcsGhostInfo effect = BuildEffectGroup(
+                prefab, missing, persistentId, partName, modelRoot, modelNode, cloneMap, partSize);
+            return effect == null ? null : new ModPoseGhostInfo { effect = effect };
+        }
+
         /// <summary>A pose that is a place in one of the model's clips; null when the model lacks the clip
         /// or it moves nothing.</summary>
         private static ModPoseGhostInfo BindModPoseClip(
@@ -273,7 +290,8 @@ namespace Parsek
             }
             if (!info.slides)
             {
-                if (!ModPartMember.TryReadVector(module, pose.axisField, out Vector3 axis)) axis = new Vector3(1f, 0f, 0f);
+                if (!ModPartMember.TryReadVector(module, pose.axisField, out Vector3 axis))
+                    axis = pose.aboutY ? new Vector3(0f, 1f, 0f) : new Vector3(1f, 0f, 0f);
                 bool round = left || pose.roundWhenXPointsBack && Vector3.Dot(source.right, prefab.transform.right) <= 0f;
                 info.anglesPerDegree = axis * ((round ? -pose.sign : pose.sign) * ModPoseShare(pose, module));
                 if (pose.kind == ModPoseKind.Turn) info.before = source.localRotation;

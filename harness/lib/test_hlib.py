@@ -23550,6 +23550,78 @@ class BuffaloLanesShapeTests(unittest.TestCase):
                     self.assertEqual(1, sum(bool(re.search(p, line)) for p in required), cell)
 
 
+class SunkWorksLanesShapeTests(unittest.TestCase):
+    """PP-190 to PP-193 (todo SUNK-WORKS-MARITIME): Sunk Works Maritime on modded-sunkworks."""
+
+    STOWED = "PP-190-part-parity-sunkworks-stowed.toml"
+    STATES = "PP-191-part-parity-sunkworks-states.toml"
+    DIVER = "PP-192-sunkworks-divers-gear.toml"
+    DIVE = "PP-193-sunkworks-submarine-dive.toml"
+
+    def test_every_lane_is_valid_and_on_its_install(self):
+        for name in (self.STOWED, self.STATES, self.DIVER, self.DIVE):
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual("modded-sunkworks", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+                self.assertTrue(any(re.search(p, "[Parsek][WARN][Mods] Sunk Works Maritime")
+                                    for p in spec["expectations"]["logContracts"]["forbidden"]))
+
+    def test_the_two_sweeps_cover_the_pack_in_resumable_steps(self):
+        for name, label, axis in ((self.STOWED, "pp190", "skins"), (self.STATES, "pp191", "states")):
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual([label], partparity.sweep_labels(spec))
+                self.assertEqual(
+                    [{"label": label, "op": "reset"}]
+                    + [{"label": label, "op": "run", "source": "WildBlueIndustries", axis: "all",
+                        "controls": "true", "maxSeconds": "480"}] * 2,
+                    [s["args"] for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB])
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+
+    def test_the_two_batches_require_every_cell(self):
+        source = os.path.join(REPO_ROOT, "Source", "Parsek", "InGameTests", "SunkWorksGhostTests.cs")
+        with open(source, encoding="utf-8-sig") as fh:
+            cells = re.findall(r"\[InGameTest\(Category = (\w+),.*?\)\]\s+public (?:void|IEnumerator) (\w+)\(",
+                               fh.read(), re.S)
+        for lane, constant, category, count in ((self.STATES, "Category", "SunkWorksParts", 4),
+                                                (self.DIVER, "DiverCategory", "SunkWorksDiver", 1)):
+            with self.subTest(lane=lane):
+                spec = load_spec(lane)
+                self.assertEqual([{"category": category}],
+                                 [s["args"] for s in spec["driver"]["steps"] if s["cmd"] == "RunTests"])
+                required = spec["expectations"]["logContracts"]["required"]
+                self.assertIn("BATCH_COMPLETE v1 total=%d passed=%d failed=0 skipped=0 category=%s scene=FLIGHT"
+                              % (count, count, category), required)
+                own = [name for c, name in cells if c == constant]
+                self.assertEqual(count, len(own))
+                for cell in own:
+                    line = "PASSED: SunkWorksGhostTests." + cell + " (12.3ms)"
+                    self.assertEqual(1, sum(bool(re.search(p, line)) for p in required), cell)
+        line = "[Parsek][INFO][TestRunner] SunkWorks diver: pieces=%d wrong=%d"
+        required = load_spec(self.DIVER)["expectations"]["logContracts"]["required"]
+        self.assertTrue(any(re.search(p, line % (10, 0)) for p in required))
+        self.assertFalse(any(re.search(p, line % bad) for p in required for bad in ((3, 0), (10, 2))))
+
+    def test_the_dive_is_sub_1_with_the_mods_two_buttons(self):
+        sub1, dive = load_spec("SUB-1-submarine-dive-ksc-end-spawn.toml"), load_spec(self.DIVE)
+        self.assertEqual("fixtures/saves/psub-sunkworks", dive["fixture"]["saveTemplate"])
+        self.assertEqual(sub1["driver"]["missionParams"], dive["driver"]["missionParams"])
+        presses = [s["args"] for s in dive["driver"]["steps"] if s.get("cmd") == "PartAction"]
+        self.assertEqual([("wbiEbbTide", "ToggleReverseThrust"), ("wbiBallastControlValve", "VentBallast")],
+                         [(a["part"], a["event"]) for a in presses])
+        required = dive["expectations"]["logContracts"]["required"]
+        event = "[Parsek][VERBOSE][Recorder] Part event: ModulePoseSet '%s' pid=1700090028 midx=0 value=%s ut=31.2"
+        log = "\n".join((event % ("wbiEbbTide", "1"), event % ("wbiBallastControlValve", "1"),
+                         event % ("wbiBallastControlValve", "0")))
+        self.assertEqual(2, sum(bool(re.search(p, log)) for p in required))
+        early = "\n".join(log.split("\n")[:2])
+        self.assertEqual(1, sum(bool(re.search(p, early)) for p in required))
+
+
 class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
     """PP-78 to PP-81 on modded-sterling and PP-82 to PP-85 on modded-raidernick (todo
     STERLING-AND-SMALL-PACKS): one lane per kind of sweep over the packs of an install,
@@ -24015,11 +24087,11 @@ class WildBlueLanesShapeTests(unittest.TestCase):
         """Without `WBIOmniScenario` in the game no ship with a `WBIOmniStorage` tank can be saved, and only
         a load through the Space Center adds it to a save made without the mods."""
         lanes = [n for n in sorted(os.listdir(SCENARIOS_DIR)) if n.startswith("PP-")
-                 if load_spec(n)["instanceProfile"] in ("modded-wildblue", "modded-buffalo")]
+                 if load_spec(n)["instanceProfile"] in ("modded-wildblue", "modded-buffalo", "modded-sunkworks")]
         self.assertGreaterEqual(len(lanes), 3)
         for name in lanes:
             with self.subTest(lane=name):
-                loads = [s["args"] for s in load_spec(name)["driver"]["steps"] if s["cmd"] == "LoadGame"]
+                loads = [s["args"] for s in load_spec(name)["driver"]["steps"] if s.get("cmd") == "LoadGame"]
                 self.assertEqual("spacecenter", loads[0].get("scene"))
 
     def test_the_landing_light_line_matches_its_pin(self):
