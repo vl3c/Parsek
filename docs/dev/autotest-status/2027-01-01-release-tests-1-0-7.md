@@ -18,3 +18,5 @@ No new lane here.
 - `MRW-29-whole-mun-mission-to-its-end` stopped twice at its flag (`2027-01-01_0829`, `_0851`): the lander stood on a slope and the kerbal
   fell over. Stock lets the kerbal you control up only while a movement key is pressed, and the step pressed none. `PlantFlag` holds one
   now while he lies there.
+- `RVR-29-route-ended-at-earlier-stop` (`2027-01-01_1124`, `_1130`): both runs delivered at their times, 44279.10 and 65828.52. The line its
+  launch grid was read from is no longer written for a route that has run nothing yet; the lane reads the grid from the waiting line now.
