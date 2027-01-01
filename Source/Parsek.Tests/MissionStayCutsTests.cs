@@ -625,7 +625,7 @@ namespace Parsek.Tests
             }
             Assert.Equal(new[]
             {
-                "miner-launch-recorded", "rover-relay-c-parts-only", "rover-relay-c-recorded", "rover-relay-c-recorded-career", "rover-relay-c-trimmed-only",
+                "miner-launch-lost-record", "miner-launch-recorded", "rover-relay-c-parts-only", "rover-relay-c-recorded", "rover-relay-c-recorded-career", "rover-relay-c-trimmed-only",
                 "rover-relay-recorded", "rover-route-recorded", "rover-route-recorded-career"
             }.SelectMany(f => new[] { f + " 10", f + " 100000" }), changed);
         }

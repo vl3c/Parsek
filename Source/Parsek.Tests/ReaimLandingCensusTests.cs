@@ -382,7 +382,9 @@ namespace Parsek.Tests
             // the other 158 read c6034803a126c5fa unchanged.
             // 162 units since the derived fixture depot-route-two-missions (a unit for each of its three trees);
             // without it the other 159 read b4fa88a95d2cccfe unchanged.
-            Assert.Equal("162 units digest=23271da4eb8ede86", Got(0));
+            // 163 units since the derived fixture miner-launch-lost-record (miner-launch-recorded without its mining
+            // record); without it the other 162 read 23271da4eb8ede86 unchanged.
+            Assert.Equal("163 units digest=882e94ce2a2ba323", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch); the route clock reads that clock too
             // (9c8970cf06b233d2 with the route readings on the even windows).

@@ -105,6 +105,10 @@ A Re-Fly from that undock on is free, also while the route exists; one from befo
 Since 12-29 the run must end by delivering: a flight that only took cargo is not offered, and one whose last stop only loads is offered up to its last
 delivery. Routes that exist keep running as they are.
 
+**Where a mining run can start** (2027-01-01 15:37; routes only): "start the route from when it started mining landed on minmus and end when it
+delivered and undocked from the station". Every flight that mined what it delivers has that start, also one saved as several missions, and one
+recorded before 1.0.7 that lost its record of the mining, as far as the rest of the recording shows what was made (design 6.8).
+
 **A flight that comes home** (12-25 21:13): "we have to assume that it means that we come back to the space center and dock to some kind of depot
 there". So a supply route that ends at the Space Center, or anywhere on Kerbin's ground, ends docked with a depot that stands there and hands its
 cargo over, like at a base anywhere else. It is timed like a flight to a base. A loop that ends docked at such a depot is timed like the same loop
