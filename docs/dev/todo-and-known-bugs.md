@@ -28,8 +28,8 @@ only for a station round the same body. No inclination anywhere, and nothing abo
 
 Done: `StationOrbitShape` reads the recorded orbit from the meeting point (the orbit on which the recordings leave the station, else the one at the dock) and the live
 one from the station's elements, both in stock's numbers. The Status hover and the route's details show both, the paused message the expected one, and the
-log line `Station route reading changed:` has `expectedOrbit='...' orbitNow='...'`. LAN and argument of periapsis are named where that angle alone could
-take the station farther off than a push of 5 m/s can. No rule reads any of it. Tests: `StationOrbitShapeTests`, and
+log line `Station route reading changed:` has `expectedOrbit='...' orbitNow='...'`. LAN and argument of periapsis are named where a wrong one could
+take the station farther off, or to another speed, than a push of 5 m/s can. The hover and the details read the orbit now at each refresh. No rule reads any of it. Tests: `StationOrbitShapeTests`, and
 `PushedStationTests.APushFartherThanTheShipReaches_HoldsARoute` on computed flights (the named orbit is the one before the push).
 Not done: a base on the ground says how far away it is, not the coordinates of its place.
 

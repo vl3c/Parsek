@@ -9,7 +9,8 @@ hover reads `Held: station moved off its orbit (20.0 km off, the ship can follow
 Pe 148.9 km, inclination 0.1 deg. Now: Ap 172.1 km, Pe 150.9 km, inclination 0.1 deg.`, without the `Now` part where the strip has no room
 for it. The route's details have two more yellow lines under the hold, `Expected orbit of <station>: ...` and `Its
 orbit now: ...`. The paused screen message has the expected orbit inside its bracket. `LAN` and `argument of Pe` join
-where they count. The game prints the degree sign.
+where they count, and `round <body>` after the Pe for a station that may be at another body. The orbit now is read at each
+refresh of the row. The game prints the degree sign.
 
 SURFACE CHANGE 2026-12-31, a ship that a later flight moves to another orbit (3.9, todo
 WARP-TO-REAL-CARRIES-THE-PLAYER-TO-A-NEW-ORBIT): wording and state only. Its row reads `Leaves` (it read `Ready` for

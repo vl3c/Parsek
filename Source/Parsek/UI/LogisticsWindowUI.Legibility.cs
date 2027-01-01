@@ -257,9 +257,19 @@ namespace Parsek
                 ? LogisticsHoldPresentation.FormatHoldDetailLine(leg.HoldShort, route.LastHoldUT, formatDate)
                 : LogisticsHoldPresentation.FormatStandingHoldLine(leg.HoldShort);
             leg.HoldCellText = LogisticsHoldPresentation.StatusCellText(kind, detail, 0.0, null, formatDate);
+            string orbitNow = station.Expected.Known ? StationOrbitShape.Describe(
+                StationOrbitShape.Live(ReadStationLive(station)), station.Expected, false) : null;
             leg.HoldHover = LogisticsHoldPresentation.StationOrbitHover(
-                leg.HoldCellText, station, TooltipEchoBox.BudgetChars(DefaultWindowWidth, TooltipEchoBox.SingleLine));
-            LogisticsHoldPresentation.StationOrbitLines(station, out leg.ExpectedOrbitLine, out leg.OrbitNowLine);
+                leg.HoldCellText, station, orbitNow, TooltipEchoBox.BudgetChars(DefaultWindowWidth, TooltipEchoBox.SingleLine));
+            LogisticsHoldPresentation.StationOrbitLines(station, orbitNow, out leg.ExpectedOrbitLine, out leg.OrbitNowLine);
+        }
+
+        // Read at every refresh of the row, not kept with the reading: a route rebuilds only when the station's distance from
+        // the meeting point changes, and a burn there changes the far side of its orbit alone.
+        private static StationLiveOrbit ReadStationLive(in StationLoopReading station)
+        {
+            var source = (RouteOrchestrator.LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance) as IStationGeometrySource;
+            return source == null ? default(StationLiveOrbit) : source.ReadStationOrbit(station.StationPid, station.StationGuid);
         }
 
         // Kept out of line so mono never JITs a FlightGlobals read into a caller the tests run.

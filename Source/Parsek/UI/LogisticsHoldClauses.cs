@@ -518,8 +518,7 @@ namespace Parsek
         /// (<see cref="StationLoopReading.ExpectedOrbit"/>).</summary>
         internal const string ExpectedOrbitLine = "Expected orbit of {0}: {1}.";
 
-        /// <summary>The line under that one: the orbit the station is on
-        /// (<see cref="StationLoopReading.OrbitNow"/>).</summary>
+        /// <summary>The line under that one: the orbit the station is on, read when the row is refreshed.</summary>
         internal const string OrbitNowLine = "Its orbit now: {0}.";
 
         /// <summary>The same two in the Status hover, which is one line.</summary>

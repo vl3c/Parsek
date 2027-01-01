@@ -45,9 +45,11 @@ namespace Parsek
         /// <summary>How far off it is, for the player's text ("3.2 km off"),
         /// or null when that is not known or does not apply (gone, on another body).</summary>
         public string HowFarOff;
-        /// <summary>The orbit the route expects it on and the one it is on now, for the player's text
-        /// (<see cref="StationOrbitShape.Describe"/>), or null when not known or not in orbit.</summary>
-        public string ExpectedOrbit, OrbitNow;
+        /// <summary>The orbit the route expects it on, for the player's text. The one it is on now is not kept: between two
+        /// builds it changes without a new reading, above all while the player flies the station back.</summary>
+        public StationOrbitShape Expected;
+        /// <summary><see cref="Expected"/> in words, or null. Names the body unless the station is surely round it.</summary>
+        public string ExpectedOrbit => StationOrbitShape.Describe(Expected, Expected, Class != StationOrbitClass.Moved);
     }
 
     internal static class StationLoopCancel
@@ -461,7 +463,7 @@ namespace Parsek
             uint pid = result.Candidate.StationPid;
             string guid = result.Candidate.StationGuid;
             string howFarOff = notMatched ? FormatHowFarOff(result.Match) : null;
-            DescribeOrbits(result.Match, out string expected, out string orbitNow);
+            StationOrbitShape expected = notMatched ? result.Match.ExpectedOrbit : default(StationOrbitShape);
 
             bool seeded = !map.TryGetValue(key, out StationLoopReading prev);
             if (!seeded
@@ -469,15 +471,9 @@ namespace Parsek
                 && prev.MovedBySpeed == movedBySpeed && prev.StationPid == pid && string.Equals(prev.StationGuid, guid, StringComparison.Ordinal))
             {
                 // The player's text alone follows a smaller change; no line, no rule reads it.
-                if (!string.Equals(prev.HowFarOff, howFarOff, StringComparison.Ordinal)
-                    || !string.Equals(prev.ExpectedOrbit, expected, StringComparison.Ordinal)
-                    || !string.Equals(prev.OrbitNow, orbitNow, StringComparison.Ordinal))
-                {
-                    prev.HowFarOff = howFarOff;
-                    prev.ExpectedOrbit = expected;
-                    prev.OrbitNow = orbitNow;
-                    map[key] = prev;
-                }
+                prev.HowFarOff = howFarOff;
+                prev.Expected = expected;
+                map[key] = prev;
                 return;
             }
 
@@ -491,8 +487,7 @@ namespace Parsek
                 StationGuid = guid,
                 StationName = ResolveStationName(result, committed),
                 HowFarOff = howFarOff,
-                ExpectedOrbit = expected,
-                OrbitNow = orbitNow,
+                Expected = expected,
             };
             map[key] = reading;
             string text = $": mission='{mission.Name}' station={pid.ToString(CultureInfo.InvariantCulture)}" +
@@ -745,7 +740,9 @@ namespace Parsek
         internal static string FormatMatch(in StationOrbitMatchResult m, bool haveMeeting, in StationMeetingPoint meeting)
         {
             var ic = CultureInfo.InvariantCulture;
-            DescribeOrbits(m, out string expected, out string orbitNow);
+            // Both null for a station that matches or is gone (StationOrbitMatch.Classify fills neither).
+            string expected = StationOrbitShape.Describe(m.ExpectedOrbit, m.ExpectedOrbit, m.Class != StationOrbitClass.Moved);
+            string orbitNow = m.ExpectedOrbit.Known ? StationOrbitShape.Describe(m.OrbitNow, m.ExpectedOrbit, false) : null;
             return "class=" + m.Class.ToString() +
                 " miss=" + (double.IsNaN(m.MissDistanceMeters) ? "n/a" : m.MissDistanceMeters.ToString("F0", ic) + "m") +
                 " limit=" + (double.IsNaN(m.MoveLimitMeters) ? "n/a" : m.MoveLimitMeters.ToString("F0", ic) + "m") +
@@ -756,14 +753,6 @@ namespace Parsek
                 " speedFrom=" + (haveMeeting ? meeting.VelocitySource.ToString() : "n/a") + FormatAsLeft(m, meeting)
                 + (expected == null ? "" : " expectedOrbit='" + expected + "'")
                 + (orbitNow == null ? "" : " orbitNow='" + orbitNow + "'");
-        }
-
-        // Both null for a station that matches or is gone (StationOrbitMatch.Classify fills neither).
-        private static void DescribeOrbits(in StationOrbitMatchResult m, out string expected, out string now)
-        {
-            bool otherBody = m.Class == StationOrbitClass.OtherBody;
-            expected = StationOrbitShape.Describe(m.ExpectedOrbit, m.ExpectedOrbit, otherBody);
-            now = StationOrbitShape.Describe(m.OrbitNow, m.ExpectedOrbit, otherBody);
         }
 
         /// <summary>How it stands to the orbit on which the recordings leave it, where that was asked

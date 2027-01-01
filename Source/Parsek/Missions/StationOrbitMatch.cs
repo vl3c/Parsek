@@ -299,10 +299,22 @@ namespace Parsek
             shape.InclinationDegrees = orbit.Inclination * toDegrees;
             shape.NodeDegrees = orbit.LongitudeOfAscendingNode * toDegrees;
             shape.PeriapsisDegrees = orbit.ArgumentOfPeriapsis * toDegrees;
-            ReachOfAPush(orbit, gravParameter, orbit.SemiMajorAxis, out double inPlace, out _);
-            shape.NodeCounts = 2.0 * orbit.SemiMajorAxis * Math.Sin(orbit.Inclination) > inPlace;
-            shape.PeriapsisCounts = orbit.ApoapsisRadius - orbit.PeriapsisRadius > inPlace;
+            NoteAnglesThatCount(orbit, gravParameter, orbit.PeriapsisRadius, ref shape);
+            NoteAnglesThatCount(orbit, gravParameter, orbit.ApoapsisRadius, ref shape);
             return shape;
+        }
+
+        // The plane turned half round moves the place at that height by 2 r sin(i) and the velocity there by 2 v sin(i); the long
+        // axis turned half round moves them by rApo - rPeri and 2 e mu / h. Square to each other, so both angles left out of the
+        // text stay inside the limits together when each alone is inside them by the square root of 2.
+        private static void NoteAnglesThatCount(in TwoBodyOrbit orbit, double mu, double radius, ref StationOrbitShape shape)
+        {
+            ReachOfAPush(orbit, mu, radius, out double meters, out double speed);
+            double share = Math.Sqrt(0.5), tilt = Math.Abs(Math.Sin(orbit.Inclination)), a = orbit.SemiMajorAxis, e = orbit.Eccentricity;
+            shape.NodeCounts |= 2.0 * radius * tilt > meters * share
+                || 2.0 * Math.Sqrt(mu * (2.0 / radius - 1.0 / a)) * tilt > speed * share;
+            shape.PeriapsisCounts |= orbit.ApoapsisRadius - orbit.PeriapsisRadius > meters * share
+                || 2.0 * e * Math.Sqrt(mu / (a * (1.0 - e * e))) > speed * share;
         }
 
         private static StationOrbitMatchResult ClassifyCore(

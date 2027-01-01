@@ -324,28 +324,28 @@ namespace Parsek
         /// to the detail lines when the line would pass <paramref name="maxChars"/>. Null without an expected orbit
         /// (a station that is gone, a base on the ground): the hover is the detail line then. Pure.
         /// </summary>
-        internal static string StationOrbitHover(string heldShort, in StationLoopReading reading, int maxChars)
+        internal static string StationOrbitHover(string heldShort, in StationLoopReading reading, string orbitNow, int maxChars)
         {
-            if (string.IsNullOrEmpty(heldShort) || string.IsNullOrEmpty(reading.ExpectedOrbit))
+            if (string.IsNullOrEmpty(heldShort) || !reading.Expected.Known)
                 return null;
             string text = WithHowFarOff(heldShort, reading.HowFarOff) + "."
                 + Fmt(LogisticsHoldClauses.HoverExpectedOrbit, reading.ExpectedOrbit);
-            string now = string.IsNullOrEmpty(reading.OrbitNow) ? "" : Fmt(LogisticsHoldClauses.HoverOrbitNow, reading.OrbitNow);
+            string now = string.IsNullOrEmpty(orbitNow) ? "" : Fmt(LogisticsHoldClauses.HoverOrbitNow, orbitNow);
             return text.Length + now.Length <= maxChars ? text + now : text;
         }
 
         /// <summary>The detail panel's two lines under that hold: the orbit the route expects the station on and the
         /// one it is on; null for each that is not known. Pure.</summary>
-        internal static void StationOrbitLines(in StationLoopReading reading, out string expected, out string now)
+        internal static void StationOrbitLines(in StationLoopReading reading, string orbitNow, out string expected, out string now)
         {
             expected = now = null;
-            if (string.IsNullOrEmpty(reading.ExpectedOrbit))
+            if (!reading.Expected.Known)
                 return;
             expected = Fmt(LogisticsHoldClauses.ExpectedOrbitLine,
                 string.IsNullOrEmpty(reading.StationName) ? StationLoopCancel.StationFallbackName : reading.StationName,
                 reading.ExpectedOrbit);
-            if (!string.IsNullOrEmpty(reading.OrbitNow))
-                now = Fmt(LogisticsHoldClauses.OrbitNowLine, reading.OrbitNow);
+            if (!string.IsNullOrEmpty(orbitNow))
+                now = Fmt(LogisticsHoldClauses.OrbitNowLine, orbitNow);
         }
 
         /// <summary>

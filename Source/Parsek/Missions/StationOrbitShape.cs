@@ -39,19 +39,20 @@ namespace Parsek
         }
 
         /// <summary>
-        /// "Ap 152.1 km, Pe 148.9 km, inclination 0.3 (degree sign)", with the LAN and the argument of Pe where they count
+        /// "Ap 152.1 km, Pe 148.9 km, inclination 0.1 (degree sign)", with the LAN and the argument of Pe where they count
         /// for <paramref name="expected"/>, the recorded orbit (pass it as <paramref name="orbit"/> too for its own text).
-        /// On a flat orbit only the two together say where the Pe is. Names the body when the two differ. Null when
-        /// <paramref name="orbit"/> is not known. Pure.
+        /// On a flat orbit only the two together say where the Pe is. An orbit round another body than the recorded one
+        /// always names its body, and no angle that says nothing there. Null when <paramref name="orbit"/> is not known. Pure.
         /// </summary>
         internal static string Describe(in StationOrbitShape orbit, in StationOrbitShape expected, bool nameBody)
         {
             if (!orbit.Known)
                 return null;
-            string text = "Ap " + FormatKm(orbit.ApoapsisMeters) + " km, Pe "
-                + FormatKm(orbit.PeriapsisMeters) + " km, inclination " + Angle(orbit.InclinationDegrees);
-            if (nameBody)
-                return text + " round " + orbit.BodyName;
+            bool elsewhere = !string.Equals(orbit.BodyName, expected.BodyName, StringComparison.Ordinal);
+            string text = "Ap " + FormatKm(orbit.ApoapsisMeters) + " km, Pe " + FormatKm(orbit.PeriapsisMeters) + " km"
+                + (nameBody || elsewhere ? " round " + orbit.BodyName : "") + ", inclination " + Angle(orbit.InclinationDegrees);
+            if (elsewhere)
+                return text;
             if (expected.NodeCounts)
                 text += ", LAN " + Angle(orbit.NodeDegrees);
             if (expected.PeriapsisCounts && expected.NodeCounts)
