@@ -3,7 +3,7 @@
 The live proof of LIVE-FLIGHT-AT-A-REWIND, FORWARD-REFUSED-IN-FLIGHT, LEAVE-ANYWAY-AT-THE-ALTIMETER-KEEPS-THE-FLIGHT
 and PAD-SHIP-LOST-BY-A-REWIND-STAYS-PAID. WTT-3 changed with them: its press in the air, which it was proven with, is
 now refused, and it warps from orbit. Its older row in `../autotest-status.md` stands for the first proof; the new
-steps flew on 2027-01-01_2102, product right, red on a window for the press's clock that was 2 s off, re-flight owed.
+steps are LIVE-PROVEN in 2027-01-01_2122 (`_2102` was red on a window for the press's clock that was 2 s off).
 RDC-2 (green on this branch, 2027-01-01_2049) is the same Re-Fly with a crashed flight that waits.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |

@@ -4,8 +4,9 @@ tier = "operator"
 # =====================================================================================
 # WTT-3: "WARP TO TIME" PRESSED IN FLIGHT: REFUSED IN THE AIR, KEEPS THE FLIGHT IN ORBIT.
 # LIVE-PROVEN 2026-12-22 on its first flight (build d18f8d5a9) with the press in the air, which is
-# refused since 2027-01-01. The steps below flew once, 2027-01-01_2102: every step met and the product right,
-# red because three patterns asked for a press from UT 630 on and it comes at 628. STATUS: re-flight owed.
+# refused since 2027-01-01. The first flight of the steps below (`2027-01-01_2102`) was red only because
+# three patterns asked for a press from UT 630 on; it comes at 628.
+# STATUS: LIVE-PROVEN 2027-01-01 (`2027-01-01_2122`, 104 s).
 # =====================================================================================
 #
 # WHAT IT PROVES. (a) Todo LIVE-FLIGHT-AT-A-REWIND: where stock refuses to switch ships, the warp is

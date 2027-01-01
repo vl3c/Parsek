@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~LIVE-FLIGHT-AT-A-REWIND: a Re-Fly drops the flight being flown, a Rewind refuses it, a Warp to time saves it in any state~~ [FOUND 2027-01-01 by the owner's question on a Re-Fly started in mid-flight; rewind, high; DONE 2027-01-01, unit tests; lanes LVF-1 (`2027-01-01_2107`) and LVF-2 (`2027-01-01_2054`) green, the changed WTT-3 owed]
+## ~~LIVE-FLIGHT-AT-A-REWIND: a Re-Fly drops the flight being flown, a Rewind refuses it, a Warp to time saves it in any state~~ [FOUND 2027-01-01 by the owner's question on a Re-Fly started in mid-flight; rewind, high; DONE 2027-01-01, unit tests; lanes LVF-1 (`2027-01-01_2107`), LVF-2 (`2027-01-01_2054`) and WTT-3 (`2027-01-01_2122`) green]
 
 - Owner, 2027-01-01 20:48: "save it, but same limitations as stock game puts on exiting / switching during flight or while driving etc. with the same dialog / notifications about crashing etc." 20:49: "compare the scenarios exhaustively, maybe we need a common solution". On the card, 21:07: "Refuse, in KSP's words".
 - Was: a Re-Fly loaded its rewind point over the running flight, which was gone, launch cost and all. A Rewind said "Leave the flight first, then rewind". A Warp to time left the flight whatever it was doing, so a ship in the air was saved with a crash as its end.
