@@ -50,7 +50,7 @@ or late. Saving early cannot miss the launch; saving late can, and then costs a 
 | --- | --- | --- |
 | Today | 34% / 98%, in half the depots the important one never flies | 42% / 92%, never in 23% |
 | **Proposed** | 97% / 54% | 91% / 50% |
-| Kept only from half-way to the launch on | 89% / 63% | 81% / 57% |
+| Kept only from half-way to the launch on | 86% / 66% | 81% / 60% |
 
 No important route is shut out for good by the proposal; the frequent one never flies in about 1%, where the tanks or the refill are too small.
 The price: when the depot is nearly empty and the important launch is far off, the frequent route waits until the depot has filled up once. Then it runs as before.
