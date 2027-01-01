@@ -52,7 +52,8 @@ namespace Parsek
         /// Copies permanent visual state events from the first half to the start of
         /// the second half as seed events at splitUT. This ensures the ghost for the
         /// second segment reflects the vessel's visual state at the split point
-        /// (e.g., shroud already jettisoned, parts already decoupled).
+        /// (e.g., shroud already jettisoned, parts already decoupled). A part a kerbal took off and
+        /// put back before the cut is on the ship again, so its Decoupled is not copied.
         /// </summary>
         internal static void ForwardPermanentStateEvents(
             List<PartEvent> firstHalf, List<PartEvent> secondHalf, double splitUT)
@@ -66,6 +67,10 @@ namespace Parsek
                 if (!IsPermanentVisualStateEvent(firstHalf[i].eventType)) continue;
 
                 var seed = firstHalf[i];
+                if (seed.eventType == PartEventType.Decoupled
+                    && firstHalf.FindIndex(i + 1, e => e.partPersistentId == seed.partPersistentId
+                        && e.eventType == PartEventType.InventoryPartPlaced) >= 0)
+                    continue;
                 seed.ut = splitUT;
                 secondHalf.Insert(forwarded, seed);
                 forwardedSeeds.Add(seed);
@@ -118,6 +123,45 @@ namespace Parsek
                 $"Seeded {removed.Count.ToString(CultureInfo.InvariantCulture)} removed part(s) at the cut " +
                 $"UT={splitUT.ToString("F1", CultureInfo.InvariantCulture)}: {FormatForwardedSeedList(removed)}");
             return removed.Count;
+        }
+
+        /// <summary>
+        /// Hides, from its start, every part the first half's ghost carries only because a kerbal
+        /// attached it after the cut: both halves keep the one snapshot, and the Placed event that
+        /// hid the part until then is in the second half now. A part with an event of its own in
+        /// the first half was there already and is left alone.
+        /// </summary>
+        internal static int HidePartsPlacedAfterTheCut(Recording first, List<PartEvent> secondHalf)
+        {
+            if (first == null || first.PartEvents == null || secondHalf == null) return 0;
+
+            ConfigNode[] ghostParts = null;
+            var decided = new HashSet<uint>();
+            var hidden = new List<PartEvent>();
+            for (int i = 0; i < secondHalf.Count; i++)
+            {
+                PartEvent evt = secondHalf[i];
+                if (!IsInventoryPartEvent(evt.eventType) || !decided.Add(evt.partPersistentId)
+                    || evt.eventType != PartEventType.InventoryPartPlaced
+                    || first.PartEvents.Exists(e => e.partPersistentId == evt.partPersistentId
+                        && IsInventoryPartEvent(e.eventType)))
+                    continue;
+                if (ghostParts == null)
+                    ghostParts = first.GhostVisualSnapshot != null
+                        ? first.GhostVisualSnapshot.GetNodes("PART") : new ConfigNode[0];
+                string pid = evt.partPersistentId.ToString(CultureInfo.InvariantCulture);
+                if (!Array.Exists(ghostParts, p => p.GetValue("persistentId") == pid)) continue;
+                evt.eventType = PartEventType.InventoryPartRemoved;
+                evt.ut = first.StartUT;
+                hidden.Add(evt);
+            }
+            if (hidden.Count == 0) return 0;
+
+            first.PartEvents.InsertRange(0, hidden);
+            ParsekLog.Info("Optimizer",
+                $"Hid {hidden.Count.ToString(CultureInfo.InvariantCulture)} part(s) attached after the cut in the first piece " +
+                $"rec={first.RecordingId}: {FormatForwardedSeedList(hidden)}");
+            return hidden.Count;
         }
 
         private static bool IsInventoryPartEvent(PartEventType type)

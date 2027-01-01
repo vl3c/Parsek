@@ -330,6 +330,10 @@ Looped missions:
 
 ### 5.4 Supply routes
 
+- 2027-01-01 17:07 his time, on a station that his docking had raised by 3 km: "make sure that in case that blocks the route, we have a clear message about
+  why and what the expected orbit parameters are for that route". 17:08: "should be visible as the pause reason but also give more details about
+  expected parameters when hovering / expanding the route info". Built: the reason in the Status cell, the expected orbit and the orbit now in its
+  hover and in the route's details, the expected orbit in the paused message (design 7.2).
 - 2027-01-01 15:37 his time, on a picture of the Create Route window of his Minmus harvester: "create route for the minmus harverster is not good -
   i expected to have more sections so i can start the route from when it started mining landed on minmus and end when it delivered and undocked
   from the station". Built: a flight whose mining record was lost, and a flight saved as several missions, have their mining section; the last line
