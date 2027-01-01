@@ -1851,7 +1851,7 @@ namespace Parsek
 
             // Stash as pending-Limbo. NO FinalizeTreeRecordings — terminal state deferred
             // to OnLoad's dispatch once it knows whether this is a revert or a quickload.
-            PendingTreeSlot.StashPendingTree(activeTree, PendingTreeState.Limbo);
+            TreeCommitService.StashPendingTree(activeTree, PendingTreeState.Limbo);
 
             ParsekLog.Info("Flight",
                 $"StashActiveTreeAsPendingLimbo: stashed tree '{activeTree.TreeName}' as Limbo " +
@@ -2910,7 +2910,7 @@ namespace Parsek
 
             // 4. Stash as LimboVesselSwitch. The OnLoad dispatch routes this state to
             //    the vessel-switch restore coroutine.
-            PendingTreeSlot.StashPendingTree(activeTree, PendingTreeState.LimboVesselSwitch);
+            TreeCommitService.StashPendingTree(activeTree, PendingTreeState.LimboVesselSwitch);
 
             ParsekLog.Info("Flight",
                 $"StashActiveTreeForVesselSwitch: stashed tree '{activeTree.TreeName}' as " +

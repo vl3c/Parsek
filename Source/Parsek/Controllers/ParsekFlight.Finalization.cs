@@ -34,6 +34,15 @@ namespace Parsek
             bool reFlyOwnsPendingTree =
                 ParsekScenario.IsReFlyInPlaceContinuationActive()
                 || RewindInvokeContext.Pending;
+            // A quicksave made after a crash brings the crashed flight back as it was: undecided
+            // until the player does something with a ship or leaves. No question (design 5.4 rule 11).
+            if (ReadWaitingFlightSave() == ParsekFlightMergeFlow.WaitingFlightSave.Save)
+            {
+                ParsekLog.Info("Flight",
+                    $"Pending tree '{PendingTreeSlot.PendingTree.TreeName}' reached OnFlightReady - " +
+                    "it goes on waiting for the player's next change, no question");
+                return;
+            }
             if (ShouldShowOnFlightReadyMergeDialog(
                     hasPendingTree: PendingTreeSlot.HasPendingTree,
                     restoringActiveTree: restoringActiveTree,

@@ -466,6 +466,20 @@ namespace Parsek.Patches
             if (scenario == null)
                 return PreSwitchTake.NotTaken;
 
+            // A crashed flight waits and the player picks another ship: that flight is settled
+            // first (Case D), and with it any switch segment it was flying. A plain vessel cycle
+            // press is only a look at the other ship and settles nothing.
+            if (!cycleSwitch)
+            {
+                WaitingFlightSwitchStep step = SettleWaitingFlightBeforeSwitch(vessel);
+                if (step == WaitingFlightSwitchStep.Settled)
+                    return PreSwitchTake.NotTaken;
+                // A crashed switch segment is Case A below, whose Discard ends the segment too.
+                if (step == WaitingFlightSwitchStep.AskFirst && scenario.ActiveSwitchSegmentSession == null
+                    && TryOpenWaitingFlightDialog(vessel))
+                    return PreSwitchTake.DialogOpened;
+            }
+
             // Rapid-switch interception (post-#876 playtest 2026-05-17):
             // when a SwitchSegmentSession is already armed and the new target
             // is a different vessel, open a pre-switch Merge/Discard dialog
@@ -671,6 +685,84 @@ namespace Parsek.Patches
             }
 
             return PreSwitchTake.NotTaken;
+        }
+
+        /// <summary>What a deliberate switch does about a crashed flight that waits.</summary>
+        internal enum WaitingFlightSwitchStep
+        {
+            /// <summary>Nothing waits, or the switch settles nothing: the other cases go on.</summary>
+            None = 0,
+            /// <summary>It is on the timeline now; the switch goes on by the plain path.</summary>
+            Settled = 1,
+            /// <summary>Auto-merge is off: the pre-switch question decides.</summary>
+            AskFirst = 2,
+        }
+
+        /// <summary>
+        /// Pure: Case D, a crashed flight waits (<c>ParsekFlightMergeFlow.TrySaveWaitingFlight</c>)
+        /// and the player deliberately switches. A switch to the ship already flown, one stock is
+        /// about to refuse, and any switch while a Re-Fly, a live flight or an open question owns
+        /// the decision settle nothing.
+        /// </summary>
+        internal static WaitingFlightSwitchStep DecideWaitingFlightSwitch(
+            ParsekFlightMergeFlow.WaitingFlightSave save, bool targetIsFlownShip, bool stockWillRefuse)
+        {
+            if (targetIsFlownShip || stockWillRefuse)
+                return WaitingFlightSwitchStep.None;
+            if (save == ParsekFlightMergeFlow.WaitingFlightSave.Save)
+                return WaitingFlightSwitchStep.Settled;
+            return save == ParsekFlightMergeFlow.WaitingFlightSave.AutoMergeOff
+                ? WaitingFlightSwitchStep.AskFirst
+                : WaitingFlightSwitchStep.None;
+        }
+
+        /// <summary>
+        /// Case D of the pre-switch handling: saves the crashed flight that waits, before the
+        /// switch. Before, because the ship then continues its own mission at once, and because a
+        /// far switch reloads the scene, where the flight would come back undecided. Shared with
+        /// the <c>SimulateStockSwitchClick</c> seam verb.
+        /// </summary>
+        internal static WaitingFlightSwitchStep SettleWaitingFlightBeforeSwitch(Vessel target)
+        {
+            ParsekFlight flight = ParsekFlight.Instance;
+            if (target == null || flight == null || !PendingTreeSlot.HasPendingTree)
+                return WaitingFlightSwitchStep.None;
+            Vessel flown = FarWatchPlayerVessel.Resolve();
+            string clearToSave = ReadClearToSaveStatus();
+            ParsekFlightMergeFlow.WaitingFlightSave save = flight.ReadWaitingFlightSave();
+            WaitingFlightSwitchStep step = DecideWaitingFlightSwitch(
+                save,
+                targetIsFlownShip: flown != null && flown.persistentId == target.persistentId,
+                stockWillRefuse: SwitchWillBeRefused(false, target.packed, clearToSave));
+            if (save != ParsekFlightMergeFlow.WaitingFlightSave.NothingWaits)
+                ParsekLog.Info("SwitchIntentPatch",
+                    $"pre-switch case=D-waiting-flight step={step} save={save} targetPid={target.persistentId} " +
+                    $"targetLoaded={target.loaded} clearToSave={clearToSave ?? "<unread>"} " +
+                    $"tree={PendingTreeSlot.PendingTree?.Id ?? "<none>"}");
+            if (step == WaitingFlightSwitchStep.Settled
+                && !flight.TrySaveWaitingFlight("switch to another ship",
+                    leavesFlightScene: PreSwitchMergeLeavesFlightScene(target.loaded), playerChoseMerge: false))
+                return WaitingFlightSwitchStep.None;
+            return step;
+        }
+
+        private static bool TryOpenWaitingFlightDialog(Vessel target)
+        {
+            return MergeDialog.ShowPreSwitchDecisionDialog(
+                target,
+                mergeAction: () =>
+                {
+                    ParsekFlight.Instance?.TrySaveWaitingFlight("pre-switch question: merge",
+                        leavesFlightScene: PreSwitchMergeLeavesFlightScene(target != null && target.loaded),
+                        playerChoseMerge: true);
+                    ArmIntentAndSwitchTo(target, cycleSwitch: false);
+                },
+                discardAction: () =>
+                {
+                    ParsekScenario.DiscardPendingTreeAndRecalculate("pre-switch question: waiting flight discarded");
+                    ArmIntentAndSwitchTo(target, cycleSwitch: false);
+                },
+                priorTreeOverride: PendingTreeSlot.PendingTree);
         }
 
         /// <summary>
@@ -1173,6 +1265,10 @@ namespace Parsek.Patches
                 ParsekLog.Info("SwitchIntentPatch",
                     $"pre-switch-dialog merge: no active tree to commit " +
                     $"priorSessionId={priorSessionIdStr} - clearing session and switching");
+                // The segment's ship was destroyed: its flight waits in the pending slot.
+                flight?.TrySaveWaitingFlight("switch away from a crashed switch segment",
+                    leavesFlightScene: PreSwitchMergeLeavesFlightScene(target != null && target.loaded),
+                    playerChoseMerge: true);
                 // Defensive clear in case the active tree disappeared but the
                 // session marker is still armed (degenerate state).
                 if (scenario != null && scenario.ActiveSwitchSegmentSession != null)
