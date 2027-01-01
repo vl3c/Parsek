@@ -822,6 +822,27 @@ Known gaps. A model's own animation that no module drives (the rings in B9's HX1
 
 **Status:** xUnit-proven (`GhostSmokeScreenPlumeTests`, `GhostB9ClipDriveTests`, `GhostReStockConstraintTests`). In-game cells `B9AeroParts` (4, FLIGHT, each over every loaded part that carries its modules) and lanes PP-58 to PP-61 on the install `modded-b9aero`; PP-59 (`2026-12-25_0431`, `B9AeroParts` 4 of 4) and PP-60 (`2026-12-25_0450`) are green with the fixes, PP-61 (`2026-12-25_0526`: jets, propellers and parachutes in air) is green, PP-58 (`2026-12-25_1406`) is green. The docking port doors were fixed after it and match in PP-59 (`2026-12-25_1444`) and PP-58 (`2026-12-25_1504`); the first of these also shows B9's VS1 and VA1 tilted as the real ones. The photo sweeps do not press the mods' own modules; those are checked by the in-game cells.
 
+## Stockalike Mining Extension - drills, pumps, legs and wheels (read on 2027-01-01)
+
+Version 2.0.0.2 (SuicidalInsanity, kept up by linuxgurugamer; CC BY-NC-SA 4.0; needs only Module Manager).
+39 parts and no plugin: every part runs on stock modules, which Parsek replays on any part. One fix came of it: the
+2.5 m drill's model has three sibling pieces of one name (`HousingBase`), each with a flap below it, and only the first
+one's flap opened. The walk along a clip's path now tries every sibling of a name (`GhostVisualBuilder.FindByPath`).
+
+| The mod's parts | Stock module | What Parsek does |
+| --- | --- | --- |
+| seven surface drills, 0.625 m to 3.75 m and Mk2 | `ModuleResourceHarvester`, `ModuleAnimationGroup` | folds out with the recorded deploy, turns from the drill's start to its stop, counts the ore as mined at that place |
+| three ocean pumps, two air condensers | the same, `HarvesterType` 1 and 2, no running clip | folds out; a pump counts as a drill, a condenser collects from the air, which Parsek counts as mined without checking it against a rate. Not flown |
+| four refineries, four generators | `ModuleResourceConverter`; the three larger refineries also `ModuleAnimationGroup` | what a refinery makes counts as made there, as with stock's; the 3.75 m one's working clip runs while it works |
+| pillar legs, landing gear, podded wheels | `ModuleWheelBase`, `ModuleWheelDeployment`, suspension, steering, motor | as stock's |
+| claws, the asteroid docking port and the asteroid habitat | `ModuleGrappleNode`, `ModuleAnimateGeneric`, `ModuleDockingNode` on the port | as stock's |
+| ore tanks | none that moves | as stock's |
+| small engines and thrusters | `ModuleEnginesFX`, `ModuleRCSFX` | as stock's |
+
+It has its own optional patches for TweakScale and OSE Workshop, which the test install does not carry. Lanes
+PP-188 (all parts, and the drills at work) and MINE-24 (a supply route from a mining site with its small
+drill), install `modded-wheels`; todo STOCKALIKE-MINING-EXTENSION.
+
 ## KIU Pack - Chinese launch vehicles, crewed ships and the booster net (read on 2026-12-28)
 Read from its public source (Armo00/KIU-Pack, commit 7466cc9 of 2026-12-28; CC BY-NC-SA 4.0, so nothing of it is copied) after the owner's question. Three part packs (launch vehicles, crewed ships, deep space) with four plugins. The four DLLs in the repository are the code of its sources (built, decompiled and compared; the only differences are the compiler's). No network, file or process access.
 
@@ -1556,7 +1577,7 @@ Tracking Station Evolved 1.0.9.2 (linuxgurugamer, after DMagic's Better Tracking
 
 **The two frames of a rebuild (the mod's own, with or without Parsek).** Stock destroys its old rows at once and the mod makes its new ones two frames later. In between the mod's rows are blank and a click on one does nothing, with no error. Parsek has the list rebuilt only when a replay enters or leaves it: measured, once in a loop run of 20 s, with one blank frame in 1239. Leaving the Tracking Station inside those two frames logs one `NullReferenceException` from the mod's `WidgetListReset`, whose list is gone; the scene is closing and the next visit makes a new list, so nothing follows from it.
 
-**Known gap.** The mod's eye button does not hide a replay's orbit line, which Parsek sets every frame (todo TRACKING-STATION-EVOLVED-EYE-ON-REPLAYS). The map filter does hide it.
+**Known gap.** The mod's eye button does not hide a replay's orbit line, which Parsek sets every frame (todo TRACKING-STATION-EVOLVED-EYE-ON-REPLAYS). The map filter does hide it, with the path Parsek draws (todo MAP-FILTER-LEAVES-REPLAY-LINES).
 
 **Status:** read, with one in-game cell (`TrackingStationEvolved`, skips without the mod); lane PP-133 on `modded-parts`, green 2026-12-28 (2026-12-28_2318).
 
@@ -1694,6 +1715,17 @@ Read from its public source (github.com/linuxgurugamer/KRASH e208075, version 0.
 - **A quit or a crash in the middle.** KRASH puts its save back at the next Space Center it sees and has lost its price by then, so the practice is free. That is the mod's own way.
 - **When KRASH's own save is gone** (`KRASHRevert.sfs` deleted, or the mod removed in the middle of a practice), nothing ends the practice. Parsek stays off in that save and says to load one from before the practice.
 - **Not together with a Re-Fly or a Rewatch.** A practice starts from the editor only, where neither is open.
+
+## Kaboom! (read on 2027-01-01)
+Read from its public source (github.com/zer0Kerbal/Kaboom, tag 1.4.2.0-release of December 2022, GPL-2.0 with GPL-3.0 welding code) after the owner's question. CKAN lists 1.4.0.1, whose welding code is the same but for one null check. The finished zips are on SpaceDock and CurseForge alone, so the test install carries our own build of the source. No Harmony, no network, no files of its own.
+
+**Supported since 1.0.7** (owner go 2027-01-01; todo KABOOM-GLUE-HIDES-HALF-THE-SHIP; lane PP-195, green 2027-01-01).
+
+- **What it does.** `ModuleKaboom` sits on every part: a button and an action group blow the part up, at once or after up to 30 s. It saves only the delay and whether its glue is on.
+- **Without glue** it calls stock's `Part.explode`. Recorded and replayed like any part that explodes; nothing was needed.
+- **With glue** the parts on both sides are joined and the gap closes (`Welding.PerformWeld`, a copy of Konstruction's weld). Recording and replay: `docs/dev/dock-undock-recording-structure.md` 2.3. The mod's method is patched by name (`Patches/KaboomWeldPatch.cs`); with another version whose names differ, the main menu notice says that flight recording may miss it. The mod refuses the root part, and a part that is not held between exactly two others.
+- **As the only act of a visit.** A part blown up on a parked ship of a saved flight is a change, so the visit is kept (`SwitchSegmentNoOpClassifier`).
+- **Limit.** Pressed from outside, by a kerbal or a ship close by, on a parked ship that is not being recorded, the glue leaves no note on that ship's own timeline, as with Konstruction (`RecordedShipDamage.SkipReason`).
 
 ## Kerbal OverEngineering (read on 2026-12-28)
 Read in version 0.18.5 (rockmeowstar/KSP_koe, MIT with a GPL-3.0 part) after the owner's question. A performance mod for KSP 1.12.5: faster loading, less memory, faster flight physics. The source was read, the shipped DLLs were decompiled and compared with it, and nothing of it was run or flown with Parsek. **Not recommended for now, not supported; its one clash with replays is fixed on Parsek's side.**

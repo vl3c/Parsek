@@ -11,6 +11,10 @@ instanceDir = "automation/modded-wheels"   # created by CLONE
 # WATERFALL IS HERE, the dev install's copy, as an optional mod without a pin: PLANA draws its plumes
 # with it. None of its config packs for stock engines comes with it.
 #
+# STOCKALIKE MINING EXTENSION IS HERE TOO (2027-01-01, todo STOCKALIKE-MINING-EXTENSION): it brings drills,
+# legs and wheels, needs nothing but Module Manager and has no plugin, so it gets no install of its own.
+# Lanes PP-188 and MINE-24.
+#
 # LEFT OUT: B9 and ASET props and RasterPropMonitor, which Recycled Parts asks for and only its cabins show,
 # and Patch Manager, which only offers optional patches.
 #
@@ -147,6 +151,12 @@ name = "CritterCrawler"
 required = true
 pin = "crittercrawler"
 reason = "Owner go 2026-12-31 (yes, ok): Critter Crawler 1.3.6.2, pinned in pins.toml; lanes PP-181 to PP-184."
+
+[[optionalMods]]
+name = "StockalikeMiningExtension"
+required = true
+pin = "stockalikeminingextension"
+reason = "Owner 2027-01-01 (short test and add to list of supported): Stockalike Mining Extension 2.0.0.2, pinned in pins.toml; lanes PP-188 and MINE-24."
 
 [[optionalMods]]
 name = "Waterfall"

@@ -252,6 +252,7 @@ namespace Parsek
 
             FinishDeployLimits(stopUT);
             FinishPaint(stopUT);
+            FinishDrainValves(stopUT);
 
             // Sort part/flag events chronologically with STABLE semantics so same-UT
             // events retain their insertion order. See #263/#287 for the root-cause
@@ -523,6 +524,7 @@ namespace Parsek
 
         public void StopRecording()
         {
+            StoppedByCommand = true;
             Vessel recordedVessel = ResolveRecordedVesselForStop("StopRecording");
             FinalizeRecordingState(
                 emitTerminalEvents: true,

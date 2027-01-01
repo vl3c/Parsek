@@ -1533,6 +1533,9 @@ namespace Parsek.Display
                 public Recording rec;        // for the conic anchor
                 public bool ownedByTreatment;
                 public uint ghostPid;        // for TryDrawOwnedLeg
+                // The map's vessel type filter hides the ship this line belongs to
+                // (TagFilteredLines): decided like any other, never drawn.
+                public bool filteredOut;
                 // Step 3 B' (forward additive pass): a leg enqueued as part of the FORWARD chain ahead of
                 // the icon. The forward legs draw identically (same TryDrawLeg) but are EXCLUDED from the
                 // anyDrawn / ownership accounting, so they NEVER flip drewNonOrbitalLegRecordings (the
@@ -1684,6 +1687,9 @@ namespace Parsek.Display
                 // not for it: IsRunArcDecidedAtSelection).
                 public string memberRecordingId;
                 public string arcCacheKey;
+                // The map's vessel type filter hides the ship this line belongs to
+                // (TagFilteredLines): decided like any other, never drawn.
+                public bool filteredOut;
             }
             private readonly List<PendingForwardArcDraw> pendingForwardArcs =
                 new List<PendingForwardArcDraw>();
@@ -1709,6 +1715,9 @@ namespace Parsek.Display
                 // Recorded seconds between the leg's seam UT and the conic's seam UT (>= 0): the
                 // conic's travel over it lengthens the bridge (ComputeBridgeJoinLength).
                 public double seamTimeGapSeconds;
+                // The map's vessel type filter hides the ship this line belongs to
+                // (TagFilteredLines): decided like any other, never drawn.
+                public bool filteredOut;
             }
             private readonly List<PendingBridgeDraw> pendingBridges = new List<PendingBridgeDraw>();
             private int pendingBridgeFrame = -1;
@@ -1948,6 +1957,7 @@ namespace Parsek.Display
                 // The ghost-visibility answers are logged once per recording per scene, and the
                 // flight suppression set is recomputed on the next FLIGHT frame.
                 mapLineHideLogged.Clear();
+                GhostMapFilter.ForgetLines();
                 mapLineHideSceneEntryPending = true;
                 flightSuppressedStateVersion = int.MinValue;
 
@@ -2022,6 +2032,7 @@ namespace Parsek.Display
                 pendingBridgeFrame = -1;
                 // Chain-run dedupe set is per-frame: each chain's run is decided once per LateUpdate.
                 chainRunProcessedThisFrame.Clear();
+                BeginFilterTags();
                 runLegClips.Clear();
                 leglessRunScratch.Clear();
                 // The published heads (map icons plan step 5) live one frame: dropped here, before
@@ -2497,6 +2508,8 @@ namespace Parsek.Display
                     }
                     }
 
+                    TagFilteredLines(ghostPid, rec);
+
                     // BOUNDARY-OVERLAP second head (docs/dev/plan-launch-boundary-overlap.md 4.1/4.2): the
                     // early-launching instance N+1's in-SOI ascent leg, drawn ADDITIVELY beside the primary leg
                     // during the borrow window. The primary head (instance N, far downstream / near the destination)
@@ -2591,6 +2604,8 @@ namespace Parsek.Display
                             }
                         }
                     }
+
+                    TagFilteredLines(secondaryGhostPid, rec);
 
                     // Diagnostic (multi-leg / re-aim recordings): the head's position vs the leg windows,
                     // so a non-orbital phase that should draw a polyline but does not (head in a gap
@@ -2722,6 +2737,7 @@ namespace Parsek.Display
                             scene, recordingIndex, rec, set, headUT, currentUT, loopUnits,
                             ghostPid, drawFrame, surface, committed, suppressed,
                             ref frameForwardLegs, ref frameForwardArcs, ref frameForwardSkippedGapHold);
+                        TagFilteredRunLines(ghostPid, rec, headUT);
                     }
 
                     // ---- BOUNDARY-OVERLAP SECONDARY forward pass (launch->escape seam render fix) ----
@@ -2740,6 +2756,7 @@ namespace Parsek.Display
                             secondaryGhostPid, drawFrame, surface, committed, suppressed,
                             ref frameForwardLegs, ref frameForwardArcs, ref frameForwardSkippedGapHold,
                             copyCycle: secondaryHeadCycle, boundaryOverlapSecondary: true);
+                        TagFilteredLines(secondaryGhostPid, rec);
                     }
                 }
 
@@ -2756,6 +2773,7 @@ namespace Parsek.Display
                         committed, suppressed,
                         ref frameForwardLegs, ref frameForwardArcs, ref frameForwardSkippedGapHold,
                         leglessEntry: true);
+                    TagFilteredRunLines(GhostMapPresence.GetGhostVesselPidForRecording(c.Index), c.Rec, c.HeadUT);
                 }
 
                 // Pan-stability (FIX 1): hand the decided legs to the onPreCull draw pass. Stamp the
@@ -2858,6 +2876,7 @@ namespace Parsek.Display
                 for (int i = 0; i < pendingDraws.Count; i++)
                 {
                     var p = pendingDraws[i];
+                    if (p.filteredOut) continue;
                     bool fwd = p.forward;
                     if (fwd) runEnq++;
                     if (string.IsNullOrEmpty(p.recordingId)) { if (fwd) runSkipNoCache++; continue; }
@@ -2971,6 +2990,7 @@ namespace Parsek.Display
                     for (int b = 0; b < pendingBridges.Count; b++)
                     {
                         var bridge = pendingBridges[b];
+                        if (bridge.filteredOut) continue;
                         if (!TryDrawSeamBridge(fwdScene, bridge, frame, out int joinIndex,
                                 out bool joinBetweenSamples, out Vector3d joinPoint)) continue;
                         bridgeDrawn++;
@@ -3009,7 +3029,7 @@ namespace Parsek.Display
                 for (int i = 0; i < pendingForwardArcs.Count; i++)
                 {
                     var fp = pendingForwardArcs[i];
-                    if (string.IsNullOrEmpty(fp.recordingId)) continue;
+                    if (fp.filteredOut || string.IsNullOrEmpty(fp.recordingId)) continue;
                     if (fp.currentArcPid != 0u)
                     {
                         // The head's own arc of a map vessel: the placement pass has decided this

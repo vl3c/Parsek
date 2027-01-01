@@ -11345,7 +11345,9 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
                                        "its questions answered YES - the `Set Parent "
                                        "Group` picker resolved the auto-generated "
                                        "group name, and the link picker opened with "
-                                       "no arming click. ONE OPERATOR CALL REMAINS: "
+                                       "no arming click (both pickers are gone "
+                                       "from the game since, so the lane takes 12 "
+                                       "of each). ONE OPERATOR CALL REMAINS: "
                                        "the layout review of the 14 captures, one of "
                                        "which (the tooltip strip) is a picture of an "
                                        "UN-hovered window - see "
@@ -15926,6 +15928,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
     # allowlisted id with no spec file yet is tolerated, an allowlisted spec that
     # exists must arm, and a spec arming outside the roster reds.
     CAREERCMP_ARMED_SPECS = {
+        # A pad ship a rewind takes away costs nothing: the career after its launch date is the one before it.
+        "LVF-3-pad-ship-lost-by-a-rewind-is-not-paid",
         # A plain rewind keeps every alarm: the save after the replay has the list of the save before.
         "RF-34-rewind-keeps-every-alarm",
         # Design review item 5: a rewind takes back what a supply route moved, fuel and stored parts.
@@ -16000,6 +16004,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-30-probe-carrier-rewatched",
         # A tug's mission through its dock with a station held back: the save comes back as it was.
         "MRW-31-rewatch-a-mission-that-docks",
+        # A flight saved as two missions, over its seam and into its dock: the save comes back as it was.
+        "MRW-35-rewatch-a-flight-saved-as-two-missions",
         # A visit that watches a kerbal walk, plant a flag and play golf: the save comes back as it was.
         "EVA-27-kerbals-move-in-replays",
         # A visit that watches a kerbal walk with his helmet lamp on: the save comes back as it was.
@@ -18994,7 +19000,7 @@ class SafeWriteCrashSourceSyncTests(unittest.TestCase):
 
 class ExitQuitWithoutSavingSourceSyncTests(unittest.TestCase):
     """`ExitToSpaceCenter quitWithoutSaving=true`. Reads OUTSIDE harness/: the arg key, its
-    one value and its arg-invalid reason in the comment-stripped
+    values and its refusal reasons in the comment-stripped
     TestCommands/TestCommandExitToSpaceCenter.cs."""
 
     def _source(self):
@@ -19008,7 +19014,11 @@ class ExitQuitWithoutSavingSourceSyncTests(unittest.TestCase):
         text = self._source()
         self.assertIn('internal const string QuitWithoutSavingKey = "%s";'
                       % hlib.EXIT_QUIT_WITHOUT_SAVING_KEY, text)
-        self.assertEqual(("true",), hlib.EXIT_QUIT_WITHOUT_SAVING_VALUES)
+        self.assertEqual(("true", "altimeter"), hlib.EXIT_QUIT_WITHOUT_SAVING_VALUES)
+        self.assertIn('internal const string QuitWithoutSavingAltimeterValue = "%s";'
+                      % hlib.EXIT_QUIT_WITHOUT_SAVING_VALUES[1], text)
+        self.assertIn('internal const string AltimeterDialogMissingReason = "%s";'
+                      % hlib.EXIT_ALTIMETER_DIALOG_MISSING_REASON, text)
         self.assertIn('internal const string QuitWithoutSavingTrueValue = "%s";'
                       % hlib.EXIT_QUIT_WITHOUT_SAVING_VALUES[0], text)
         self.assertIn('internal const string QuitWithoutSavingArgInvalidReason = "%s";'
@@ -19615,7 +19625,7 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
                   "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken",
                   "JettisonToken", "WildBlueTransmitToken", "MenuToken", "RepaintToken",
-                  "DeployLimitToken")
+                  "DeployLimitToken", "DrainValveToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
@@ -20037,6 +20047,25 @@ class InvokeRewindFaultSourceSyncTests(unittest.TestCase):
         step["args"][hlib.INVOKEREWIND_FAULT_KEY] = "ship-gone"
         self.assertTrue(any(hlib.INVOKEREWIND_FAULT_KEY in e
                             for e in hlib.validate_spec(spec, load_registry()).errors))
+
+
+class InvokeRewindLiveFlightSourceSyncTests(unittest.TestCase):
+    """`InvokeRewind liveFlight=save` (lane LVF-1). Reads OUTSIDE harness/:
+    TestCommands/TestCommandInvokeRewind.cs and the dispatcher."""
+
+    def test_the_key_value_and_reason_mirror_the_c_sharp(self):
+        def source(name):
+            with open(os.path.join(PARSEK_SOURCE_DIR, "TestCommands", name), encoding="utf-8-sig") as fh:
+                return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+        text = source("TestCommandInvokeRewind.cs")
+        self.assertIn('internal const string LiveFlightKey = "%s";' % hlib.INVOKEREWIND_LIVE_FLIGHT_KEY, text)
+        self.assertIn('internal const string LiveFlightSaveValue = "%s";'
+                      % hlib.INVOKEREWIND_LIVE_FLIGHT_VALUES[0], text)
+        self.assertIn('internal const string LiveFlightArgInvalidReason = "%s";'
+                      % hlib.INVOKEREWIND_LIVE_FLIGHT_INVALID_REASON, text)
+        self.assertIn("TestCommandInvokeRewind.TryParseLiveFlight(", source("TestCommandDispatcher.cs"))
+        self.assertEqual("driver-arg",
+                         hlib._SEAM_REFUSAL_SUBKINDS.get(hlib.INVOKEREWIND_LIVE_FLIGHT_INVALID_REASON))
 
 
 class LoadGameLoadFaultSourceSyncTests(unittest.TestCase):
@@ -24292,6 +24321,50 @@ class PartParityWheelPacksLanesShapeTests(unittest.TestCase):
                     self.assertFalse(any(re.search(p, line) for p in contracts["forbidden"]))
 
 
+class PartParityMiningExtensionLaneShapeTests(unittest.TestCase):
+    """PP-188 (todo STOCKALIKE-MINING-EXTENSION): one boot, four labels over the pack on modded-wheels,
+    report-only, then the batch over its drills at work."""
+
+    NAME = "PP-188-stockalike-mining-extension-parts.toml"
+    LABELS = {"pp188": ({"skins": "all"}, 1), "pp188s": ({"states": "all"}, 2),
+              "pp188m": ({"motion": "all"}, 2), "pp188f": ({"fx": "all"}, 1)}
+
+    def test_it_sweeps_the_pack_four_ways_and_runs_the_drills(self):
+        spec = load_spec(self.NAME)
+        self.assertEqual("modded-wheels", spec["instanceProfile"])
+        self.assertEqual("operator", spec["tier"])
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertEqual(list(self.LABELS), partparity.sweep_labels(spec))
+        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        steps = spec["driver"]["steps"]
+        for label, (selection, runs) in self.LABELS.items():
+            mine = [s for s in steps if s.get("args", {}).get("label") == label]
+            reset = selection if "motion" in selection else {}
+            self.assertEqual(dict(reset, label=label, op="reset"), mine[0]["args"])
+            self.assertEqual([dict(selection, source="MiningExpansion", label=label, op="run",
+                                   controls="true", maxSeconds="480")] * runs, [s["args"] for s in mine[1:]])
+        self.assertEqual(["MiningParts"], [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"])
+        total = sum(int(s.get("budget", 0) or 0) for s in steps)
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        self.assertEqual("none", spec["retry"]["policy"])
+
+    def test_every_pin_matches_one_line_of_a_good_run(self):
+        contracts = load_spec(self.NAME)["expectations"]["logContracts"]
+        lines = ["[Parsek][INFO][PartParity] %s cases: %s=all contexts=none install=40 (" % kind
+                 for kind in (("state", "states"), ("motion", "motion"), ("fx", "fx"))]
+        lines += ["BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=MiningParts scene=FLIGHT",
+                  "[Parsek][INFO][TestRunner] MiningParts drills: 7 surface drills, 8 parts run"]
+        for label in self.LABELS:
+            lines += ["[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true label=%s done=true "
+                      "next=78 cases=78 complete=78 crashed=0 setupFaults=0 controls=ok wall=301.4" % (label, label),
+                      "[Parsek][INFO][TestCommands] partparitysweep complete label=%s elapsed=301.6s label=%s "
+                      "done=true next=78" % (label, label)]
+        self.assertEqual(len(lines), len(contracts["required"]))
+        for line in lines:
+            self.assertEqual(1, sum(bool(re.search(p, line)) for p in contracts["required"]), line)
+            self.assertFalse(any(re.search(p, line) for p in contracts["forbidden"]))
+
+
 class PartParityKiuLanesShapeTests(unittest.TestCase):
     """PP-144 to PP-146 (todo KIU-PACK-SUPPORT): the parts of the KIU Pack on modded-kiu, stowed,
     with longer tanks, opened, in motion and at work, report-only."""
@@ -24827,6 +24900,91 @@ class DeployLimitInFlightLaneTests(unittest.TestCase):
         self.assertTrue(any(re.search(p, other) for p in contracts["forbidden"]))
         presses = [s["args"]["part"] for s in spec["driver"]["steps"] if s.get("args", {}).get("button") == "deploylimit"]
         self.assertEqual(["mk3CargoBayM"] * 3, presses)
+
+
+class DrainValveLaneTests(unittest.TestCase):
+    """DRV-1 (todo DRAINED-FUEL-BACK-AFTER-A-REWIND): the log patterns against the lines the code writes."""
+
+    def test_the_patterns_read_a_kept_visit_and_its_replay(self):
+        spec = load_spec("DRV-1-fuel-let-out-through-a-drain-valve.toml")
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        contracts = spec["expectations"]["logContracts"]
+        rec = "bd3035b2-b783-484a-b524-52dc2ed540b4"  # the appended visit's id has dashes
+        opened = "[Parsek][INFO][Recorder] Part event: DrainValveOpened 'ReleaseValve' pid=7 ut=%s rate=10.0 plume=1 by=player"
+        closed = "[Parsek][INFO][Recorder] Part event: DrainValveClosed 'ReleaseValve' pid=7 ut=%s by=%s"
+        shown = ("[Parsek][VERBOSE][GhostPartEvents] apply family=DrainValve%s surface=drain-valve rec=1 pid=7 "
+                 "applied=%d skipped=0 reason=applied")
+        tanks = ("readvesselresources vessel index=%d rec=%s found=true pid=%d name='Drain Tank' loaded=%s parts=5 "
+                 "LiquidFuel=%s/45.0000 Oxidizer=0.0000/55.0000")
+        keep = ("[Parsek][VERBOSE][SwitchSegment] TryClassifyActiveSwitchSegmentNoOp: sessionId=s segId=%s "
+                "disposition=CommittedRestoreClone subtreeCount=1 hasDescendants=False noOp=False "
+                "reason=part-event:DrainValveOpened" % rec)
+        spawn = "[Parsek][INFO][Spawner] Orbital vessel spawn for #1 (Drain Tank) pid=99 lat=0.0000"
+        lines = (["MISSIONMARK label=drv1-committed-1 ut=127"]
+                 + [opened % "135.04"] * 2 + [closed % ("138.02", "player")] * 2
+                 + [opened % "141.02"] * 2 + [closed % ("143.02", "empty")] * 2
+                 + [tanks % (0, "-", 5, "true", "0.0000"), "MISSIONMARK label=drv1-leaving ut=166", keep,
+                    "MISSIONMARK label=drv1-left-2 ut=166", "invokerewindtolaunch complete rec=" + rec,
+                    "MISSIONMARK label=drv1-beside ut=110",
+                    "Drain valve 'ReleaseValve': plumes built=2 of 2",
+                    shown % ("Opened", 2), shown % ("Closed", 2), shown % ("Opened", 2), shown % ("Closed", 1),
+                    shown % ("Closed", 1), spawn, tanks % (1, rec, 99, "false", "0.0000"),
+                    "MISSIONMARK label=drv1-real ut=176"])
+        met = lambda text: [bool(re.search(p, text)) for p in contracts["required"]]
+        broken = lambda text: any(re.search(p, text) for p in contracts["forbidden"])
+        good = "\n".join(lines)
+        self.assertEqual([True] * 7, met(good))
+        self.assertFalse(broken(good))
+        # One opening not recorded, no keep, one recording, the ship real before the last closings, a full tank.
+        self.assertFalse(met("\n".join(lines[:1] + lines[2:]))[0])
+        self.assertFalse(met(good.replace(keep, ""))[2])
+        self.assertFalse(met(good.replace("drv1-left-2", "drv1-left-1"))[3])
+        early = [l for l in lines if l != spawn]
+        early.insert(early.index(shown % ("Opened", 2)) + 1, spawn)
+        self.assertFalse(met("\n".join(early))[4])
+        self.assertFalse(met(good.replace(tanks % (1, rec, 99, "false", "0.0000"),
+                                          tanks % (1, rec, 99, "false", "45.0000")))[6])
+        self.assertTrue(broken(good + "\n" + spawn))
+        self.assertTrue(broken(good.replace("applied=2 skipped=0", "applied=1 skipped=1", 1)))
+        presses = [s["args"] for s in spec["driver"]["steps"] if s["cmd"] == "PartAction"]
+        self.assertEqual([{"button": "drainvalve", "part": "ReleaseValve", "all": "true"}] * 3, presses)
+
+
+class DrainValveFirstActLaneTests(unittest.TestCase):
+    """DRV-2: the log patterns against the lines the code writes."""
+
+    def test_the_patterns_read_a_flight_kept_for_its_valves(self):
+        spec = load_spec("DRV-2-valve-is-the-only-thing-used-on-a-parked-ship.toml")
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        contracts = spec["expectations"]["logContracts"]
+        taken = ("[Parsek][INFO][Recorder] Drain valve used before the recording started: pid=5 events=2 "
+                 "first=DrainValveOpened 'ReleaseValve' last=DrainValveOpened - counted as the player's, dated at the start")
+        kept = ("[Parsek][INFO][Flight] IsActiveTreeIdleOnPad: not idle - tree has 2 converter or valve toggle(s) "
+                "tree='Drain Tank'")
+        closed = "[Parsek][INFO][Recorder] Part event: DrainValveClosed 'ReleaseValve' pid=7 ut=45.02 by=empty"
+        good = "\n".join([
+            "MISSIONMARK label=drv2-at-the-tank ut=31",
+            "partaction drain valve: part='ReleaseValve' pid=7 open=False->True rate=10 resources=2",
+            "[Parsek][INFO][Flight] Post-switch trigger accepted: vessel='Drain Tank' pid=5 trigger=ResourceChange "
+            "decision=StartFreshRecording",
+            taken, closed, closed,
+            "readvesselresources vessel index=0 rec=- found=true pid=5 name='Drain Tank' loaded=true parts=5 "
+            "LiquidFuel=0.0000/45.0000 Oxidizer=0.0000/55.0000",
+            "MISSIONMARK label=drv2-leaving ut=55", kept, "MISSIONMARK label=drv2-left-1 ut=55"])
+        met = lambda text: [bool(re.search(p, text)) for p in contracts["required"]]
+        broken = lambda text: any(re.search(p, text) for p in contracts["forbidden"])
+        self.assertEqual([True] * 5, met(good))
+        self.assertFalse(broken(good))
+        # The defect: the recorder finds the valves open, and the flight is dropped.
+        self.assertFalse(met(good.replace(taken, ""))[1])
+        self.assertFalse(met(good.replace("drv2-left-1", "drv2-left-0"))[4])
+        self.assertTrue(broken(good + "\n[Recorder] Part event: DrainValveOpened 'ReleaseValve' pid=7 ut=40.30 "
+                                      "rate=10.0 plume=1 by=found-open"))
+        self.assertTrue(broken(good + "\nIsActiveTreeIdleOnPad: all 1 recordings within 30m - idle on pad"))
 
 
 class PartParityNerteaLanesShapeTests(unittest.TestCase):
@@ -27635,19 +27793,14 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
     def test_uiaction_recording_arg_is_flagged_on_ops_that_ignore_it(self):
         """The mirror direction of the cell above: `recording=` is read by op=playback
         ONLY, so anywhere else it is sent and silently ignored - the failure this
-        validator exists to catch before a KSP boot. op=picker names it only to refuse it
-        (its own block reports the window or the conflict, once)."""
+        validator exists to catch before a KSP boot."""
         errors = hlib.validate_ui_action_step(
             0, {"op": "open", "window": "missions", "recording": "rec_17"})
         self.assertTrue(
             any("only op=playback reads it" in e for e in errors), errors)
-        picker = hlib.validate_ui_action_step(
-            1, {"op": "picker", "window": "missions", "recording": "first"})
-        self.assertEqual(1, len(picker), picker)
-        self.assertIn("picker-unsupported-window", picker[0])
         # And the owner is silent about it.
         self.assertEqual([], hlib.validate_ui_action_step(
-            2, {"op": "playback", "state": "true", "recording": "first"}))
+            1, {"op": "playback", "state": "true", "recording": "first"}))
 
     def test_uiaction_target_takes_a_mission_on_the_structure_window(self):
         self.assertTrue(any(
@@ -27682,26 +27835,6 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
                     for e in hlib.validate_ui_action_step(1, args)))
         self.assertEqual([], hlib.validate_ui_action_step(
             2, {"op": "target", "window": "profile", "mission": "Kerbal X #2"}))
-
-    def test_uiaction_picker_selectors_are_per_window(self):
-        self.assertTrue(any(
-            "picker-arg-missing" in e for e in hlib.validate_ui_action_step(
-                0, {"op": "picker", "window": "logistics"})))
-        self.assertTrue(any(
-            "picker-arg-conflict" in e for e in hlib.validate_ui_action_step(
-                1, {"op": "picker", "window": "logistics", "group": "G"})))
-        self.assertTrue(any(
-            "picker-unsupported-window" in e for e in hlib.validate_ui_action_step(
-                2, {"op": "picker", "window": "settings", "group": "G"})))
-        # The Missions window's folder picker went with the manual folders (2026-12-09).
-        for args in ({"op": "picker", "window": "missions", "group": "Apollo"},
-                     {"op": "picker", "window": "missions", "recording": "first"}):
-            with self.subTest(args=args):
-                self.assertTrue(any(
-                    "picker-unsupported-window" in e
-                    for e in hlib.validate_ui_action_step(3, args)))
-        self.assertEqual([], hlib.validate_ui_action_step(
-            4, {"op": "picker", "window": "logistics", "route": "Mun Depot"}))
 
     def test_uiaction_pointer_takes_a_pair_or_park_and_names_no_window(self):
         self.assertTrue(any(
@@ -27908,7 +28041,7 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
                 and not line.strip().startswith("///"))
         # An AnyButton row permits every button it declares; a SafeButtonOnly row permits
         # only its SafeButton. Both are simple assignments in the table.
-        permitted = set(re.findall(r'SafeButton = "([^"]+)"', code))
+        permitted = set(re.findall(r'(?:SafeButton|LaneButton) = "([^"]+)"', code))
         for buttons in re.findall(r"Buttons = new\[\] \{ ([^}]+) \}", code):
             labels = re.findall(r'"([^"]+)"', buttons)
             if len(labels) == 1:
@@ -28445,6 +28578,8 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # RSC-19, 2026-12-31. The host is the owner's whole career (`warp-to-real-station`); its
         # subject is where a Warp to Real puts his ship, and it adds no recording.
         "RSC-19-heavy-station-from-the-owners-game.toml",
+        # HCL-1, 2027-01-01. The same host; its subject is whether the game goes on after a load.
+        "HCL-1-heavy-career-loaded-again-and-again.toml",
         # CLG-1, 2026-12-27. The host is the owner's whole career (`career-loops`); its subject is
         # the ghosts of a loop and a rewatch, and it adds no recording.
         "CLG-1-career-mun-landing-loop-and-rewatch.toml",

@@ -288,7 +288,11 @@ namespace Parsek
             bool beforeReinstall = !allowBeforeReinstall && !string.IsNullOrEmpty(resolvedSave)
                 && IsLaunchRewindBeforeReinstall(rec);
             if (!CanRewindPreFileCheck(resolvedSave, out reason, isRecording, flewBeforeRecording, beforeReinstall))
+            {
+                if (flewBeforeRecording && reason == FlewBeforeRecordingReason)
+                    reason = WithoutLaunchReason(rec);
                 return false;
+            }
 
             // The stored save is <name>.sfs.gz or, written before compression or by the plain
             // fallback, <name>.sfs.
@@ -353,6 +357,10 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>The refusals of <see cref="InFlightRefusal"/>.</summary>
+        internal const string LeaveFlightFirstReason = "Leave the flight first, then rewind";
+        internal const string DecideLastFlightFirstReason = "Merge or discard your last flight first";
+
         /// <summary>The refusal when no rewind save resolves for a recording.</summary>
         internal const string NoRewindSaveReason = "No rewind save available";
 
@@ -365,6 +373,20 @@ namespace Parsek
         /// </summary>
         internal const string FlewBeforeRecordingReason =
             "This ship was already flying before Parsek recorded it, so there is no launch to go back to";
+
+        /// <summary>
+        /// Why <paramref name="rec"/>, whose line began in flight, has no launch to go back to: it
+        /// belongs to the later part of a flight saved as several missions, whose launch is in another
+        /// one, else <see cref="FlewBeforeRecordingReason"/>.
+        /// </summary>
+        internal static string WithoutLaunchReason(Recording rec)
+        {
+            Mission launch = MissionFlight.LaunchOfLaterPart(rec?.TreeId);
+            return launch == null ? FlewBeforeRecordingReason : LaterPartReason(launch.Name);
+        }
+
+        internal static string LaterPartReason(string launchMissionName)
+            => "A later part of mission \"" + launchMissionName + "\": the launch is there";
 
         /// <summary>
         /// The recording that starts <paramref name="rec"/>'s recorded line: its tree's root
@@ -392,33 +414,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether a recording's start shows no launch: no launch site was captured, and the
-        /// start situation is known and is not Prelaunch. A launch start always carries its
-        /// site (<c>FlightRecorder.ShouldCaptureLaunchSite</c>), so a launch whose save was lost
-        /// or pruned keeps the plain "no rewind save" wording. An unknown situation (a recording
-        /// written before start locations were captured) and an EVA start are not claimed.
-        /// Pure.
-        /// </summary>
-        internal static bool IsStartWithoutLaunch(Recording start)
-        {
-            if (start == null) return false;
-            if (!string.IsNullOrEmpty(start.LaunchSiteName)) return false;
-            if (string.IsNullOrEmpty(start.StartSituation)) return false;
-            if (string.Equals(start.StartSituation, "Prelaunch", StringComparison.Ordinal)) return false;
-            if (string.Equals(start.StartSituation, "EVA", StringComparison.Ordinal)) return false;
-            return true;
-        }
-
-        /// <summary>
         /// Whether <paramref name="rec"/>'s recorded line began without a launch (see
-        /// <see cref="IsStartWithoutLaunch"/> on <see cref="ResolveLineStartRecording"/>), so
+        /// <see cref="Recording.StartsWithoutLaunch"/> on <see cref="ResolveLineStartRecording"/>), so
         /// a missing rewind save is explained by <see cref="FlewBeforeRecordingReason"/>.
         /// Logs the decision rate-limited per line start, since UI gates read it every frame.
         /// </summary>
         internal static bool LineStartedWithoutLaunch(Recording rec, IList<RecordingTree> trees)
         {
             Recording start = ResolveLineStartRecording(rec, trees);
-            bool result = IsStartWithoutLaunch(start);
+            bool result = start != null && start.StartsWithoutLaunch;
             if (start != null)
             {
                 ParsekLog.VerboseRateLimited("Rewind",
@@ -433,6 +437,29 @@ namespace Parsek
                         result ? "line began in flight, no launch to rewind to" : "launch line, save missing"));
             }
             return result;
+        }
+
+        /// <summary>
+        /// The gate's in-flight half. A flight being flown, or a crashed one that waits, does not
+        /// refuse a rewind: <see cref="LeaveFlightAndRewind"/> saves it first. What still refuses is
+        /// a Re-Fly attempt, which only the player's own Merge or Discard ends, and a waiting flight
+        /// that is not saved without a question (auto-merge off).
+        /// </summary>
+        private static string InFlightRefusal(bool isRecording)
+        {
+            if (isRecording && ParsekScenario.IsReFlyOrMergeJournalLive())
+                return LeaveFlightFirstReason;
+            if (PendingTreeSlot.HasPendingTree && !IsWaitingFlightSavedFirst())
+                return DecideLastFlightFirstReason;
+            return null;
+        }
+
+        private static bool IsWaitingFlightSavedFirst()
+        {
+            return PendingTreeSlot.PendingTreeStateValue == PendingTreeState.Finalized
+                && ParsekFlight.Instance != null
+                && ParsekScenario.IsAutoMerge
+                && !ParsekScenario.IsReFlyOrMergeJournalLive();
         }
 
         internal static bool CanRewindPreFileCheck(string resolvedSave, out string reason, bool isRecording,
@@ -466,16 +493,10 @@ namespace Parsek
                 return false;
             }
 
-            if (isRecording)
+            string inFlight = InFlightRefusal(isRecording);
+            if (inFlight != null)
             {
-                reason = "Leave the flight first, then rewind";
-                // Per-frame logging removed (was 3.7% of all log output); reason returned to caller
-                return false;
-            }
-
-            if (PendingTreeSlot.HasPendingTree)
-            {
-                reason = "Merge or discard your last flight first";
+                reason = inFlight;
                 // Per-frame logging removed (was 3.7% of all log output); reason returned to caller
                 return false;
             }
@@ -487,29 +508,30 @@ namespace Parsek
 
         /// <summary>
         /// Validates whether the player can fast-forward to a future recording's start.
-        /// Subset of CanRewind — no save file required (FF advances UT, doesn't load a save).
+        /// No save file is required (FF advances UT, doesn't load a save), and a running or a just
+        /// crashed flight does not refuse it: the clock moves on in place as at a mission's Warp
+        /// to..., and the flight goes on.
         /// </summary>
-        internal static bool CanFastForward(Recording rec, out string reason, bool isRecording)
+        internal static bool CanFastForward(Recording rec, out string reason)
         {
-            if (!CanFastForwardPreRuntime(rec, out reason, isRecording))
+            if (!CanFastForwardPreRuntime(rec, out reason))
                 return false;
 
-            return CanFastForwardAtUT(rec, Planetarium.GetUniversalTime(), out reason, isRecording);
+            return CanFastForwardAtUT(rec, Planetarium.GetUniversalTime(), out reason);
         }
 
         /// <summary>
         /// Testable core of <see cref="CanFastForward"/> with the current UT supplied by the caller.
         /// </summary>
-        internal static bool CanFastForwardAtUT(Recording rec, double now, out string reason, bool isRecording)
+        internal static bool CanFastForwardAtUT(Recording rec, double now, out string reason)
         {
-            return CanFastForwardAtUT(rec, now, out reason, isRecording, ForwardJumpLadderGate.KerbalOnLadderNow());
+            return CanFastForwardAtUT(rec, now, out reason, ForwardJumpLadderGate.KerbalOnLadderNow());
         }
 
         /// <summary>The whole gate, with the ladder reading supplied by the caller.</summary>
-        internal static bool CanFastForwardAtUT(Recording rec, double now, out string reason, bool isRecording,
-            bool kerbalOnLadder)
+        internal static bool CanFastForwardAtUT(Recording rec, double now, out string reason, bool kerbalOnLadder)
         {
-            if (!CanFastForwardPreRuntime(rec, out reason, isRecording))
+            if (!CanFastForwardPreRuntime(rec, out reason))
                 return false;
 
             if (now >= rec.StartUT)
@@ -530,7 +552,7 @@ namespace Parsek
             return true;
         }
 
-        internal static bool CanFastForwardPreRuntime(Recording rec, out string reason, bool isRecording)
+        internal static bool CanFastForwardPreRuntime(Recording rec, out string reason)
         {
             if (CameraDroneIdentity.Exists)
             {
@@ -563,20 +585,6 @@ namespace Parsek
                     object.ReferenceEquals(null, scenario) ? null : scenario.RecordingRewindRetirements))
             {
                 reason = "This recording was removed by a rewind";
-                return false;
-            }
-
-            if (isRecording)
-            {
-                reason = "Leave the flight first, then fast-forward";
-                // Per-frame logging removed (was 20% of all log output); reason returned to caller
-                return false;
-            }
-
-            if (PendingTreeSlot.HasPendingTree)
-            {
-                reason = "Merge or discard your last flight first";
-                // Per-frame logging removed (was 20% of all log output); reason returned to caller
                 return false;
             }
 

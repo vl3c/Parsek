@@ -9,8 +9,8 @@ namespace Parsek.Tests
     /// <c>RewindInvoker</c> is one partial class. The text that was <c>RewindInvoker.cs</c>
     /// before it was split by <c>scripts/refactor/split_rewindinvoker.py</c> is now
     /// <c>RewindInvoker.cs</c> (every field and constant, plus <c>StartInvoke</c>, the temp
-    /// quicksave delete and the error handlers) and the nine <c>RewindInvoker.&lt;Area&gt;.cs</c>
-    /// files that script writes. A source gate that read "RewindInvoker.cs" as a whole reads
+    /// quicksave delete and the error handlers) and the <c>RewindInvoker.&lt;Area&gt;.cs</c>
+    /// files beside it. A source gate that read "RewindInvoker.cs" as a whole reads
     /// exactly that set as one text: the main file first, then the area files in ordinal
     /// file-name order, each file whole, so a member's body is never split across the join.
     /// A gate that reads ONE method (or an anchored span inside one method) reads the file
@@ -28,16 +28,18 @@ namespace Parsek.Tests
         internal const string ForkIdentity = "RewindInvoker.ForkIdentity.cs";
         internal const string Gate = "RewindInvoker.Gate.cs";
         internal const string InPlaceDebris = "RewindInvoker.InPlaceDebris.cs";
+        internal const string LiveFlight = "RewindInvoker.LiveFlight.cs";
         internal const string MarkerWrite = "RewindInvoker.MarkerWrite.cs";
         internal const string PostLoad = "RewindInvoker.PostLoad.cs";
         internal const string QuicksaveScrub = "RewindInvoker.QuicksaveScrub.cs";
         internal const string SlotStrip = "RewindInvoker.SlotStrip.cs";
         internal const string StripActivate = "RewindInvoker.StripActivate.cs";
+        internal const string WaitingFlight = "RewindInvoker.WaitingFlight.cs";
 
         internal static readonly string[] SplitFileNames =
         {
-            Advisory, ForkIdentity, Gate, InPlaceDebris, MarkerWrite, PostLoad, QuicksaveScrub,
-            SlotStrip, StripActivate,
+            Advisory, ForkIdentity, Gate, InPlaceDebris, LiveFlight, MarkerWrite, PostLoad,
+            QuicksaveScrub, SlotStrip, StripActivate, WaitingFlight,
         };
 
         /// <summary>

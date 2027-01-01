@@ -583,7 +583,9 @@ key equal to modded-restock's. kRPC port base 50400. Lanes PP-66 to PP-69 and PP
 Since 2026-12-28 (todo STERLING-AND-SMALL-PACKS) it also takes Asteroid Recycling Technologies, Malemute
 Rover, USI Nuclear Rockets and USI Sounding Rockets (all 112.0.1) and Animated Decouplers 1.5.0, 0.14 GB
 of zips more. Since the same day also Procedural Tiled Heatshield 2.0.0 (todo TILED-HEAT-SHIELDS), which
-draws with Textures Unlimited when it is there, lane PP-140.
+draws with Textures Unlimited when it is there, lane PP-140. Since 2027-01-01 also Kaboom! 1.4.2.0 (todo
+KABOOM-GLUE-HIDES-HALF-THE-SHIP), lane PP-195. Its zip is our own build from the public source, so the
+artifact cache is seeded with it (`seedOnly`), as with Extraplanetary Launchpads.
 
 `modded-sterling.toml` (2026-12-28, todo STERLING-AND-SMALL-PACKS) is `modded-compat` plus Sterling
 Systems 0.7 with the Community Resource Pack 112.0.1 and SystemHeat it needs, Modular Launch Pads 2.9.1,
@@ -746,7 +748,8 @@ provision stops, and the copy in the shared artifact cache still serves. Zip 1.1
 on KSPWheel (REKT, Recycled Parts, Retro Future, PLANA, Critter Crawler), the plugins they need and the dev
 install's own Waterfall. Critter Crawler and BDAnimationModules both install into `BahaSP`, so their pins name
 the files. `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
-50940. Lanes PP-181 to PP-184.
+50940. Lanes PP-181 to PP-184. Since 2027-01-01 it also holds Stockalike Mining Extension 2.0.0.2 (todo
+STOCKALIKE-MINING-EXTENSION; parts alone, needs only Module Manager): lanes PP-188 and MINE-24.
 
 `modded-wildblue.toml` (2026-12-28, todos WILD-BLUE-LAB-SCIENCE-TWICE and WILD-BLUE-LOOKS-ON-REPLAYS) is
 `stock-minimal` plus MOLE 1.31.2, Pathfinder 1.45.1, Mk-33 1.3.2 and (since 2026-12-31) Decals 0.5.3 of Wild Blue

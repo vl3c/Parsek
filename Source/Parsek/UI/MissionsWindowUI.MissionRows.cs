@@ -107,9 +107,9 @@ namespace Parsek
                     interactButtonStyle, KeptGUILayout.Width(LoopGridColumnCWidth)))
             {
                 ParsekLog.Info("UI",
-                    $"Mission Profile button: tree={mission.TreeId ?? "<null>"} mission={mission.Id ?? "<null>"} " +
+                    $"Mission Profile button: tree={MissionFlight.TreeIdOf(mission) ?? "<null>"} mission={mission.Id ?? "<null>"} " +
                     $"name='{mission.Name ?? ""}'");
-                parentUI.OpenProfileWindowForMission(mission.TreeId, mission.Id, mission.Name);
+                parentUI.OpenProfileWindowForMission(MissionFlight.TreeIdOf(mission), mission.Id, mission.Name);
             }
         }
 
@@ -120,9 +120,9 @@ namespace Parsek
             if (GUILayout.Button("Log", interactButtonStyle, KeptGUILayout.Width(LoopGridColumnCWidth)))
             {
                 ParsekLog.Info("UI",
-                    $"Mission Log button: tree={mission.TreeId ?? "<null>"} mission={mission.Id ?? "<null>"} " +
+                    $"Mission Log button: tree={MissionFlight.TreeIdOf(mission) ?? "<null>"} mission={mission.Id ?? "<null>"} " +
                     $"name='{mission.Name ?? ""}'");
-                parentUI.OpenStructureWindowForMission(mission.TreeId, mission.Id, mission.Name);
+                parentUI.OpenStructureWindowForMission(MissionFlight.TreeIdOf(mission), mission.Id, mission.Name);
             }
         }
 

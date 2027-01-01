@@ -158,13 +158,29 @@ namespace Parsek
             // `CanInvoke`; this call is the integration point.
             if (!CanInvoke(rp, selected, out string canInvokeReason))
             {
-                ParsekLog.Warn(InvokeTag,
-                    $"StartInvoke: precondition failed after dialog confirm — {canInvokeReason} " +
-                    $"(rp={rp.RewindPointId}, slot={selected.SlotIndex})");
-                ShowUserError(
-                    string.IsNullOrEmpty(canInvokeReason)
-                        ? "Rewind failed: precondition check failed"
-                        : $"Rewind failed: {UnfinishedFlightClassifier.PlayerReason(canInvokeReason)}");
+                RefuseInvoke(rp, selected, canInvokeReason);
+                return;
+            }
+
+            // The flight being flown is left here. A Restart leaves only the cancelled attempt's
+            // tree, which is never saved.
+            LeaveFlightResult left = saveRunningGame
+                ? LeaveFlightForReFly(rp, selected)
+                : LeaveFlightResult.NothingFlown;
+            if (left == LeaveFlightResult.Refused)
+                return;
+
+            // A refused Re-Fly settles nothing, so this runs past the gate. The flight it saves can
+            // close this separation (it used the ship, or earned with it), so the gate is asked again.
+            bool settledAFlight = SettleWaitingFlight(
+                    () => ParsekFlight.SaveWaitingFlightToLeave(LeaveFlightTrip.ReFly.Trigger),
+                    LeaveFlightTrip.ReFly.Trigger)
+                || left == LeaveFlightResult.Saved;
+            if (settledAFlight && !CanInvoke(rp, selected, out canInvokeReason))
+            {
+                RefuseInvoke(rp, selected, canInvokeReason);
+                if (left == LeaveFlightResult.Saved)
+                    ParsekFlight.SavedFlightGoesOn();
                 return;
             }
 
@@ -180,8 +196,21 @@ namespace Parsek
             {
                 if (saveRunningGame)
                     ReFlyReturnSave.Drop("the Re-Fly did not start");
+                if (left == LeaveFlightResult.Saved)
+                    ParsekFlight.SavedFlightGoesOn();
                 TakeAutomationShipMissingFault();
             }
+        }
+
+        private static void RefuseInvoke(RewindPoint rp, ChildSlot selected, string reason)
+        {
+            ParsekLog.Warn(InvokeTag,
+                $"StartInvoke: precondition failed after dialog confirm - {reason} " +
+                $"(rp={rp.RewindPointId}, slot={selected.SlotIndex})");
+            ShowUserError(
+                string.IsNullOrEmpty(reason)
+                    ? "Rewind failed: precondition check failed"
+                    : $"Rewind failed: {UnfinishedFlightClassifier.PlayerReason(reason)}");
         }
 
         /// <summary>

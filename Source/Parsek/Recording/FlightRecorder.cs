@@ -202,6 +202,7 @@ namespace Parsek
         private Dictionary<ulong, float> modLamps = new Dictionary<ulong, float>();
         private readonly PartPaintPoll paintPoll = new PartPaintPoll();
         private readonly DeployLimitPoll deployLimitPoll = new DeployLimitPoll();
+        private readonly DrainValvePoll drainValvePoll = new DrainValvePoll();
         private Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
         private readonly PartStateFlickerGate partStateFlicker = new PartStateFlickerGate();
 
@@ -343,6 +344,9 @@ namespace Parsek
         public uint RecordingVesselId { get; private set; }
         public bool RecordingStartedAsEva { get; private set; }
         public bool VesselDestroyedDuringRecording { get; set; }
+        /// <summary>Stopped by <see cref="StopRecording"/>, which only the command seam calls: no
+        /// control of the player ends a recording and leaves its tree live.</summary>
+        internal bool StoppedByCommand { get; private set; }
         public bool ChainToVesselPending { get; internal set; }
 
         // Tree mode: set by ParsekFlight when a recording tree is active
@@ -1873,6 +1877,7 @@ namespace Parsek
             double vesselSwitchStopUT = ReadStopUT();
             LastStopUT = vesselSwitchStopUT;
             FinishPartStateFlicker();
+            FinishDrainValves(vesselSwitchStopUT);
             CloseOpenTrackSectionForVesselSwitchStop(vesselSwitchStopUT);
 
             // A vessel-switch / pid-change stop is a CHAIN BOUNDARY too: the pair may be
@@ -2393,6 +2398,7 @@ namespace Parsek
             FinishPartStateFlicker();
             FinishDeployLimits(double.NaN);
             FinishPaint(double.NaN);
+            FinishDrainValves(double.NaN);
 
             Vessel v = FindVesselByPid(RecordingVesselId);
             if (v == null)

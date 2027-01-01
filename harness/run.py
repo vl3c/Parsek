@@ -237,6 +237,8 @@ RP_SIDECAR_BY_PRESET = {
     "rescan-substitute": None,
     # RDK-9's visit by a crew ship: one committed tree APPENDED to a recorded host, no RP.
     "docked-pair-visited": None,
+    # WSH-15's visit that is over before the rewind: one committed tree APPENDED to dkn-drift-dock-lko, no RP.
+    "drift-station-visited": None,
     # RVR-28's old supply route: a ROUTE and its event log APPENDED to a recorded host, no
     # recording and no RP.
     "old-ground-route": None,
@@ -322,6 +324,7 @@ SAVE_TOKEN_BY_METADATA_ONLY_PRESET = {
 SIDECAR_BY_APPENDED_PRESET = {
     "rescan-substitute": "rs1-substitute-rec.prec",
     "docked-pair-visited": "rdk9-pair.prec",
+    "drift-station-visited": "wsh15-station.prec",
 }
 
 # Per-step wait default when a step names no budget (a non-deferred verb resolves
@@ -597,6 +600,15 @@ class Runtime:
     def unity_prefs_end(self, umbrella_root: str, logger) -> str:
         return _load_unity_prefs_module().end(
             umbrella_root, lambda level, msg: getattr(logger, level.lower())("UnityPrefs", msg))
+
+    def capture_hang(self, pid: int, instance_dir: str, umbrella_root: str, label: str,
+                     reason: str, logger) -> Optional[str]:
+        """The stacks of a game that went silent, taken right before its kill
+        (tools/hang_dump.py: nothing off Windows, nothing for a game that still logs,
+        never raises). Returns the folder with the evidence or None."""
+        return _load_hang_dump_module().capture_if_frozen(
+            pid, instance_dir, umbrella_root, label, reason,
+            lambda level, msg: getattr(logger, level.lower())("Hang", msg))
 
     def keep_muted(self, proc, logger) -> None:
         """Mute this KSP in Windows' volume mixer until it exits (a mod can play
@@ -986,6 +998,25 @@ def _load_audio_mute_module():
         spec.loader.exec_module(module)
         _audio_mute_module = module
     return _audio_mute_module
+
+
+_hang_dump_module = None
+
+
+def _load_hang_dump_module():
+    """Load harness/tools/hang_dump.py by FILE PATH (the contact-sheet rule)."""
+    global _hang_dump_module
+    if _hang_dump_module is not None:
+        return _hang_dump_module
+    import importlib.util
+    path = os.path.join(TOOLS_DIR, "hang_dump.py")
+    spec = importlib.util.spec_from_file_location("parsek_hang_dump", path)
+    if spec is None or spec.loader is None:
+        raise ImportError("cannot load hang_dump from %s" % path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    _hang_dump_module = module
+    return module
 
 
 _unity_prefs_module = None
@@ -1784,10 +1815,71 @@ def _acquire_mini_lock(lock_path: str, now_fn, sleep_fn, logger, label: str,
         return True
 
 
-def spaced_launch(umbrella_root: str, runtime: Runtime, logger, launch_fn):
+def _shares_stock_files(instance_a: str, instance_b: str) -> bool:
+    """True when two copies read one and the same stock folder (junctions to the
+    dev install). One copy never waits for itself: it runs one game at a time."""
+    return not slots.same_instance_dir(instance_a, instance_b) and any(slots.same_instance_dir(os.path.join(instance_a, "GameData", name),
+                                       os.path.join(instance_b, "GameData", name))
+               for name in slots.SHARED_STOCK_DIRS)
+
+
+def _boot_log_reached_file_step(instance_dir: str, started_epoch: float) -> bool:
+    """Whether the game started at ``started_epoch`` has logged the shared-file
+    step. Player.log is read beside KSP.log because stock writes KSP.log in
+    batches. A log last written before the start is the run before's."""
+    for name in ("KSP.log", "Player.log"):
+        path = os.path.join(instance_dir, name)
+        try:
+            if os.path.getmtime(path) < started_epoch:
+                continue
+            with open(path, "rb") as fh:
+                if slots.boot_reached_file_step(fh.read()):
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def _read_launch_records(umbrella_root: str, now_epoch: float) -> List[dict]:
+    try:
+        with open(slots.launch_record_path(umbrella_root), "r", encoding="utf-8") as fh:
+            return slots.launch_records_to_wait_for(json.load(fh), now_epoch)
+    except (OSError, ValueError):
+        return []
+
+
+def _wait_for_previous_boot_file_step(umbrella_root: str, instance_dir: str,
+                                      runtime: Runtime, logger) -> None:
+    """Hold this start until every KSP started shortly before it is at the loading
+    step that opens a shared stock file alone (slots.BOOT_FILE_STEP_MARKERS). A
+    game whose copy shares no stock folder with this one is not waited for; the
+    wait ends at once when a game is gone, and at the latest
+    slots.BOOT_FILE_STEP_LIMIT_SECONDS after its start."""
+    for record in _read_launch_records(umbrella_root, runtime.now()):
+        if not _shares_stock_files(record["instance"], instance_dir):
+            continue
+        began = runtime.now()
+        outcome = "its time limit is over"
+        while slots.launch_records_to_wait_for([record], runtime.now()):
+            if not runtime.pid_alive(record["pid"]):
+                outcome = "that game is gone"
+                break
+            if _boot_log_reached_file_step(record["instance"], record["epoch"]):
+                outcome = "it is there"
+                break
+            runtime.sleep(0.5)
+        logger.info("Launch", "shared stock file: waited %.1fs for the KSP started before "
+                              "(pid=%s instance=%s), %s"
+                    % (runtime.now() - began, record["pid"], record["instance"], outcome))
+
+
+def spaced_launch(umbrella_root: str, runtime: Runtime, logger, launch_fn,
+                  instance_dir: str = ""):
     """Run ``launch_fn`` (it starts KSP) at least ``runtime.launch_spacing_seconds``
-    after the previous KSP start on the machine (slots.launch_stamp_path), and
-    stamp this start right after it. Slot children and ``--lease`` runs only: a
+    after the previous KSP start on the machine (slots.launch_stamp_path) and not
+    before that game is at the step two copies must not do at once
+    (``_wait_for_previous_boot_file_step``), and stamp this start right after it.
+    Slot children and ``--lease`` runs only: a
     serial run is the one KSP on the machine. Retries pass through here too."""
     if not (_CTX.slot_mode or _CTX.lease_mode):
         return launch_fn()
@@ -1803,14 +1895,21 @@ def spaced_launch(umbrella_root: str, runtime: Runtime, logger, launch_fn):
             deadline = runtime.now() + wait
             while runtime.now() < deadline:
                 runtime.sleep(min(1.0, max(0.0, deadline - runtime.now())))
+        _wait_for_previous_boot_file_step(umbrella_root, instance_dir, runtime, logger)
         proc = launch_fn()
-        try:
-            tmp = "%s.tmp-%d" % (stamp, os.getpid())
-            with open(tmp, "w", encoding="utf-8") as fh:
-                fh.write("%.3f\n" % runtime.now())
-            os.replace(tmp, stamp)
-        except OSError as exc:
-            logger.warn("Launch", "launch stamp write FAILED %s (%s)" % (stamp, exc))
+        # The stamp stays a bare number: worktrees without the record read it too.
+        epoch = runtime.now()
+        records = _read_launch_records(umbrella_root, epoch) + [
+            slots.build_launch_record(epoch, instance_dir, getattr(proc, "pid", None))]
+        for path, text in ((stamp, "%.3f\n" % epoch),
+                           (slots.launch_record_path(umbrella_root), json.dumps(records))):
+            try:
+                tmp = "%s.tmp-%d" % (path, os.getpid())
+                with open(tmp, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+                os.replace(tmp, path)
+            except OSError as exc:
+                logger.warn("Launch", "launch stamp write FAILED %s (%s)" % (path, exc))
         return proc
     finally:
         if held:
@@ -2807,6 +2906,15 @@ def _response_has_terminal(lines: Sequence[str], step_id: str) -> Optional[str]:
     return None
 
 
+def _evidence_before_kill(result: "DriveResult", proc, instance_dir: str,
+                          reason: str, runtime: "Runtime", logger: "HarnessLogger") -> None:
+    """Call right before killing a game for outliving its budget: a frozen game's stacks
+    are the only record of what it stood in."""
+    result.hang_evidence = runtime.capture_hang(
+        proc.pid, instance_dir, _CTX.umbrella_root or DEFAULT_UMBRELLA_ROOT,
+        result.run_id or "run", reason, logger)
+
+
 def _wait_for_killed_exit(proc, runtime: "Runtime", logger: "HarnessLogger",
                           tag: str, bound: float = KILL_EXIT_WAIT_SECONDS) -> bool:
     """Wait (bounded) for a killed process to be gone, through the runtime seam
@@ -3021,6 +3129,10 @@ class DriveResult:
         self.pending_step_id: Optional[str] = None
         self.exit_code: Optional[int] = None
         self.killed_pids: List[int] = []
+        # The folder with the stacks of a game that had gone silent when its budget ran
+        # out (Runtime.capture_hang), or None. Never part of a verdict. run_id names it.
+        self.hang_evidence: Optional[str] = None
+        self.run_id: Optional[str] = None
         # The open handle of a relaunch step's `relaunchHoldFile` (hold_file), or None.
         self.held_file = None
         # M-B1: the one mission-kind step's outcome row (design "Mission result"
@@ -3313,6 +3425,8 @@ def _drive_mission_step(result: DriveResult, step: Dict, step_id: str, step_inde
             runtime.kill_tree(mproc)
             result.killed = True
             result.kill_scope = "run"
+            _evidence_before_kill(result, proc, mission_ctx.cwd,
+                                  "run budget during the mission", runtime, logger)
             result.killed_pids = runtime.kill_tree(proc)
             logger.info("Budget", "kill complete pids=%s" % result.killed_pids)
             _forward_mission_stdout(stdout_path, logger)
@@ -3586,6 +3700,7 @@ def _relaunch_between_boots(result: "DriveResult", step: Dict, step_id: str, ver
                                                        getattr(proc, "pid", "?")))
                 result.killed = True
                 result.kill_scope = scope
+                _evidence_before_kill(result, proc, instance_dir, scope, runtime, logger)
                 result.killed_pids = runtime.kill_tree(proc)
                 logger.info("Budget", "kill complete pids=%s" % result.killed_pids)
                 _wait_for_killed_exit(proc, runtime, logger, "Budget")
@@ -3640,6 +3755,7 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
     ``stay_after_flush`` (run.py --shared-boot, a lane another one follows in this KSP):
     the closing FlushAndQuit saves and stays, and the drive returns with KSP running."""
     result = DriveResult()
+    result.run_id = run_id
     steps = (spec.get("driver", {}) or {}).get("steps", []) or []
     commands_path = os.path.join(instance_dir, "parsek-test-commands.txt")
     responses_path = os.path.join(instance_dir, "parsek-test-responses.txt")
@@ -3894,6 +4010,8 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                                             "elapsedSeconds": int(round(elapsed)),
                                             "kspLogBytes": boot_watch.size,
                                             "lastLine": last_line}
+                        _evidence_before_kill(result, proc, instance_dir, "boot-hang", runtime,
+                                              logger)
                         result.killed_pids = runtime.kill_tree(proc)
                         logger.info("Boot-Wait", "kill complete pids=%s" % result.killed_pids)
                         _wait_for_killed_exit(proc, runtime, logger, "Boot-Wait")
@@ -3911,6 +4029,7 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                             % (now - run_start, proc.pid))
                 result.killed = True
                 result.kill_scope = "run"
+                _evidence_before_kill(result, proc, instance_dir, "run", runtime, logger)
                 result.killed_pids = runtime.kill_tree(proc)
                 logger.info("Budget", "kill complete pids=%s" % result.killed_pids)
                 _wait_for_killed_exit(proc, runtime, logger, "Budget")
@@ -3920,6 +4039,8 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                             % (verb, now - step_start, proc.pid))
                 result.killed = True
                 result.kill_scope = "step:%s" % verb
+                _evidence_before_kill(result, proc, instance_dir, result.kill_scope, runtime,
+                                      logger)
                 result.killed_pids = runtime.kill_tree(proc)
                 logger.info("Budget", "kill complete pids=%s" % result.killed_pids)
                 _wait_for_killed_exit(proc, runtime, logger, "Budget")
@@ -6119,7 +6240,8 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
             return runtime.launch(exe, launch_args, env, instance_dir)
 
         proc = (joined.proc if joined is not None
-                else spaced_launch(umbrella_root, runtime, logger, _launch_now))
+                else spaced_launch(umbrella_root, runtime, logger, _launch_now,
+                                   instance_dir))
         if joined is None:
             mute_fn = getattr(runtime, "keep_muted", None)
             if mute_fn is not None:
@@ -6155,7 +6277,8 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
         # Two-boot lanes: a later boot of THIS attempt, launched exactly as the first
         # (same env, args, launch spacing and window handling) with no staging.
         def _relaunch():
-            new_proc = spaced_launch(umbrella_root, runtime, logger, _launch_now)
+            new_proc = spaced_launch(umbrella_root, runtime, logger, _launch_now,
+                                   instance_dir)
             new_on_ready = None
             if _CTX.window_mode != slotrun.WINDOW_NORMAL:
                 def new_on_ready(p=new_proc, path=ksp_log_path):
@@ -8109,6 +8232,8 @@ def _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict
     # run's record is unchanged.
     if drive is not None and drive.boot_hang is not None:
         driver_rec["bootHang"] = dict(drive.boot_hang)
+    if drive is not None and drive.hang_evidence:
+        driver_rec["hangEvidence"] = drive.hang_evidence
     # HARNESS-MIDMISSION-COMMIT-BYPASS (report-only): the route-1 writes the tail gate
     # never sees. Emitted only when the mission actually wrote some, so every existing
     # run's record -- including every seam-only driver's -- is byte-identical.

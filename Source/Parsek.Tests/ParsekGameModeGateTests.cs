@@ -342,6 +342,7 @@ namespace Parsek.Tests
             "Parsek.Patches.HaystackList+CountPatch.Postfix",
             "Parsek.Patches.HaystackList+FilterPatch.Postfix",
             "Parsek.Patches.HaystackTerminate+ConfirmPatch.Prefix",
+            "Parsek.Patches.KaboomWeldPatch.Prefix",
             "Parsek.Patches.KerbalSackPatch.Postfix",
             "Parsek.Patches.KerbalSackPatch.Prefix",
             "Parsek.Patches.KonstructionShipyardPatch.NoteBuild",

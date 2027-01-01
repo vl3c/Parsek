@@ -418,7 +418,7 @@ namespace Parsek.Tests
             });
 
             bool canFastForward = RewindLauncher.CanFastForwardAtUT(
-                rec, now: 10.0, out string reason, isRecording: false);
+                rec, now: 10.0, out string reason);
 
             Assert.False(canFastForward);
             Assert.Contains("removed by a rewind", reason);

@@ -19,7 +19,8 @@ namespace Parsek.TestCommands
 
     /// <summary>
     /// Pure decision / payload half of the ADDITIVE, automation-only
-    /// <c>CaptureScreenshot label=&lt;name&gt; [superSize=&lt;1-4&gt;]</c> seam verb. The applier
+    /// <c>CaptureScreenshot label=&lt;name&gt; [superSize=&lt;1-4&gt;] [distance=] [pitch=]
+    /// [heading=]</c> seam verb (the last three set the flight camera for the pictures after it). The applier
     /// (<c>ParsekTestCommandAddon.CaptureScreenshot.cs</c>) owns the one Unity call
     /// (<c>UnityEngine.ScreenCapture.CaptureScreenshot</c>) and the file stats; the arg parse, the poll
     /// decision and the payload shape live here so a spec's <c>expect</c> has xUnit cells
@@ -75,6 +76,9 @@ namespace Parsek.TestCommands
         /// captured at 1x would put an unreadable image in a review folder and read as a
         /// resolution problem.</summary>
         internal const string SuperSizeArgInvalidReason = "supersize-arg-invalid";
+
+        /// <summary>A <c>distance=</c> / <c>pitch=</c> / <c>heading=</c> outside flight.</summary>
+        internal const string NoFlightCameraReason = "no-flight-camera";
 
         /// <summary>PRE-CALL gate: the target directory could not be resolved or created
         /// (an empty <c>KSPUtil.ApplicationRootPath</c>, or an I/O failure creating

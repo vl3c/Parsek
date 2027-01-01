@@ -112,6 +112,21 @@ namespace Parsek
             }
         }
 
+        /// <summary>The map vessel of the ship being watched: its own launch of a loop with several
+        /// under way, else the recording's. 0 = none is watched, or it has none now.</summary>
+        internal uint WatchedMapVesselPid
+        {
+            get
+            {
+                if (watchedRecordingIndex < 0)
+                    return 0u;
+                uint copy = watchedOverlapCycleIndex >= 0
+                    ? GhostMapPresence.TryGetOverlapInstancePidForCycle(watchedRecordingIndex, watchedOverlapCycleIndex)
+                    : 0u;
+                return copy != 0u ? copy : GhostMapPresence.GetGhostVesselPidForRecording(watchedRecordingIndex);
+            }
+        }
+
         private void ResetMapFocusHold()
         {
             playerHoldsMapFocus = false;

@@ -156,7 +156,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # PP-65 (todo STATION-PACKS).
 # modded-usi is modded-restock plus USI Exploration Pack, Freight Transport Technologies,
 # Karbonite and Kerbal Foundries, the host of the part parity lanes PP-66 to PP-69, PP-77 (todo
-# USI-FOUNDRIES-PARTS), and since 2026-12-28 four more USI packs.
+# USI-FOUNDRIES-PARTS), and since 2026-12-28 four more USI packs; Kaboom! for PP-195
+# (todo KABOOM-GLUE-HIDES-HALF-THE-SHIP).
 # modded-sterling is modded-compat plus Sterling Systems, Modular Launch Pads, Fuel Tanks Plus,
 # Munar Industries, Rational Resources Parts and Knes, the host of the part parity lanes PP-78 to
 # PP-81, and four packs of JadeOfMaar, PP-109 to PP-111 (todo JADEOFMAAR-PACKS), and Heat Control,
@@ -216,7 +217,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-kiu is modded-restock plus the KIU Pack, RealChute and the dev install's Waterfall, the
 # host of the part parity lanes PP-144 to PP-146 and of PP-156 (todo KIU-PACK-SUPPORT).
 # modded-wheels is modded-restock plus REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler, the host
-# of the part parity lanes PP-181 to PP-184 (todo KSPWHEEL-PACKS).
+# of the part parity lanes PP-181 to PP-184 (todo KSPWHEEL-PACKS), and Stockalike Mining Extension, the host
+# of PP-188 and MINE-24 (todo STOCKALIKE-MINING-EXTENSION).
 # modded-jnsq is stock-minimal plus JNSQ, whose planets replace stock's, with Kopernicus and
 # Kronometer, the host of the lanes PP-165 to PP-168 (todo RESCALED-SYSTEMS-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
@@ -661,6 +663,14 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # another UT. No RP. Consumer:
                                         # RDK-9-tanker-goes-home-after-a-crew-visit.
                                         "docked-pair-visited",
+                                        # drift-station-visited: ONE committed tree
+                                        # APPENDED to dkn-drift-dock-lko: a crew ship
+                                        # docks to the DKN Station and leaves it, all
+                                        # before the save's clock. `--filter
+                                        # InjectDriftStationVisited`; refuses a save
+                                        # at another UT. No RP. Consumer:
+                                        # WSH-15-station-waits-between-two-dockings.
+                                        "drift-station-visited",
                                         # old-ground-route: no recording. The
                                         # two-stop relay route of
                                         # rover-relay-c-recorded as a build
@@ -1279,7 +1289,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     refusals deployable-not-found / wheel-not-found)|jettison (a shroud's own "Jettison",
     #     ModuleJettison's or ModuleDecouplerShroud's)|repaint (Textures Unlimited's own
     #     enableTextureSet / setSectionColors: magenta, then yellow)|deploylimit (the Deploy
-    #     Limit slider of a ModuleAnimateGeneric: 100, 20, 0, 100 percent ...)|takedata|collectall|takeall (the EVA
+    #     Limit slider of a ModuleAnimateGeneric: 100, 20, 0, 100 percent ...)|drainvalve (a
+    #     ModuleResourceDrain opened for all its tank holds, or shut)|takedata|collectall|takeall (the EVA
     #     kerbal's "Take Data" on another vessel's experiment, ModuleScienceExperiment.
     #     CollectDataExternalEvent with the kerbal active; a container's "Collect All",
     #     ModuleScienceContainer.CollectAllAction on the active vessel; takeall is the EVA
@@ -3875,6 +3886,13 @@ INVOKEREWIND_FAULT_KEY = "reflyFault"
 INVOKEREWIND_FAULT_VALUES: Tuple[str, ...] = ("ship-missing",)
 INVOKEREWIND_FAULT_INVALID_REASON = "refly-fault-arg-invalid"
 
+# `InvokeRewind liveFlight=save` (lane LVF-1): the Re-Fly starts from a running recording, as a
+# player's click does, and the flight is saved first. Without it the verb answers recording-active.
+# `InvokeRewindToLaunch` takes the same arg for the Rewind button.
+INVOKEREWIND_LIVE_FLIGHT_KEY = "liveFlight"
+INVOKEREWIND_LIVE_FLIGHT_VALUES: Tuple[str, ...] = ("save",)
+INVOKEREWIND_LIVE_FLIGHT_INVALID_REASON = "live-flight-arg-invalid"
+
 # S4.4 `RecordingState awaitRecorderLive=`: a named-condition WAIT on the read verb.
 # With `refly` the seam DEFERS the read (`refly-recorder-not-live`) until a recorder is
 # live AND a re-fly session marker is live - the state in which a bare LoadGame refuses
@@ -4025,10 +4043,9 @@ UIACTION_OP_VALUES: Tuple[str, ...] = (
     # test runs (hover styles, GUI.tooltip, the tooltip echo strip, the disabled-hover
     # echo); `find` turns a control's TEXT into a rect + centre a pointer step can chain;
     # `expand` drives a window's own set-of-expanded-keys; `target` opens a window ON a
-    # target through its production opener instead of raising a bare IsOpen; `picker`
-    # opens a popup a ROW arms; `dialog` reports the live uGUI PopupDialog, which
-    # DumpGuiTree structurally cannot see.
-    "pointer", "find", "expand", "target", "picker", "dialog",
+    # target through its production opener instead of raising a bare IsOpen; `dialog`
+    # reports the live uGUI PopupDialog, which DumpGuiTree structurally cannot see.
+    "pointer", "find", "expand", "target", "dialog",
     # GUI-P1: `playback` flips the per-recording ghost-playback tick box of the
     # Recordings tab, through RecordingStore.SetRecordingPlaybackEnabled - the single
     # writer every tick-box affordance routes through. It names NO window (the flag
@@ -4301,7 +4318,7 @@ UIACTION_PRESET_VALUES: Tuple[str, ...] = (
 UIACTION_SORT_COLUMNS: Dict[str, Tuple[str, ...]] = {
     "missions": ("index", "name", "start", "phase", "site", "launch", "duration",
                  "status"),
-    "logistics": ("name", "origin", "destination", "interval", "cycles", "next",
+    "logistics": ("name", "origin", "destination", "cycles", "next",
                   "status", "delivery"),
     # One token per sortable header, each on its own key. The Spawn date column shows
     # the same moment as Spawns, so it is a plain header with no token.
@@ -4392,14 +4409,6 @@ UIACTION_DRAFT_KEY = "draft"
 UIACTION_COMMIT_KEY = "commit"
 UIACTION_COMMIT_VALUES: Tuple[str, ...] = ("true", "false")
 
-# The windows each row-armed popup belongs to, mirroring
-# TestCommandUiState.TryParsePicker: `logistics` takes route= (the round-trip link
-# picker). The Missions window's folder picker (group= / recording=) went with the manual
-# folders (2026-12-09), so op=picker there answers picker-unsupported-window.
-UIACTION_PICKER_ARGS: Dict[str, Tuple[str, ...]] = {
-    "logistics": ("route",),
-}
-
 # `AnswerMergeDialog dialog=`: WHICH popup the verb answers. One value today and
 # deliberately a closed SET rather than a bare default - the arg exists so the verb
 # states its target, and a value outside the set must fail pre-launch instead of
@@ -4467,16 +4476,16 @@ UIACTION_POPUP_VALUES: Tuple[str, ...] = (
 # ABSENT IS THE DEFAULT AND MEANS "dismiss without pressing", because most of these
 # confirms MUTATE the save - a route delete is permanent, a seal is permanent, a warp
 # moves UT - so a census lane that pressed them would destroy the fixture it is
-# photographing. The seam refuses every mutating confirm (`press-not-allowed`), which is
-# why this closed set is exactly the two harmless labels.
+# photographing. The seam refuses every mutating confirm (`press-not-allowed`) but
+# `Fast-Forward`, which only moves the clock (lane LVF-2).
 #
-# Both happen to be single words, and that is NOT load-bearing - an earlier version of this
+# All happen to be single words, and that is NOT load-bearing - an earlier version of this
 # comment said it was. The wire percent-encodes the space, % and = alike (TestCommandProtocol
 # on the C# side, the identical byte test in run.py's encoder), so a future row whose safe
 # button reads "No, cancel" needs no encoder work. The set is closed only because it is small
 # and fixed, which is what lets a typo'd press= fail pre-launch instead of after a KSP boot.
 UIACTION_PRESS_KEY = "press"
-UIACTION_PRESS_VALUES: Tuple[str, ...] = ("OK", "Cancel")
+UIACTION_PRESS_VALUES: Tuple[str, ...] = ("OK", "Cancel", "Fast-Forward")
 
 # Per-window tab vocabularies. A window absent from this map has NO tab selector, and
 # `op=tab` against it is the seam's `window-has-no-tabs` REJECTED - which is why the
@@ -4502,7 +4511,7 @@ UIACTION_WINDOW_TABS: Dict[str, Tuple[str, ...]] = {
 # other three are about uGUI PopupDialogs, which no window-table row can name - those
 # three take `popup=` instead (UIACTION_POPUP_KEY).
 UIACTION_OPS_NEEDING_WINDOW: Tuple[str, ...] = (
-    "open", "close", "tab", "rect", "find", "expand", "target", "picker", "run",
+    "open", "close", "tab", "rect", "find", "expand", "target", "run",
     "state", "sort", "select", "edit", "warp", "trim")
 
 # The windows `op=warp` is defined for, mirroring TestCommandUiAction.WindowHasWarpButton:
@@ -4873,11 +4882,13 @@ RECOVER_MERGE_DIALOG_VALUES: Tuple[str, ...] = ("refly",)
 
 # `ExitToSpaceCenter quitWithoutSaving=true`: drive stock's Esc-menu "Quit without saving"
 # (onSceneConfirmExit, then LoadScene, no save) instead of the saving Space Center exit.
-# Closed, one value; a VERB_SCOPED_CLOSED_ARGS row (ExitQuitWithoutSavingSourceSyncTests
-# keeps the key, value and reason byte-equal to TestCommandExitToSpaceCenter).
+# `altimeter` presses the altimeter's Space Center button and Leave Anyway in the dialog stock
+# opens on a ladder. Closed; a VERB_SCOPED_CLOSED_ARGS row (ExitQuitWithoutSavingSourceSyncTests
+# keeps the key, values and reasons byte-equal to TestCommandExitToSpaceCenter).
 EXIT_QUIT_WITHOUT_SAVING_VERB = "ExitToSpaceCenter"
 EXIT_QUIT_WITHOUT_SAVING_KEY = "quitWithoutSaving"
-EXIT_QUIT_WITHOUT_SAVING_VALUES: Tuple[str, ...] = ("true",)
+EXIT_QUIT_WITHOUT_SAVING_VALUES: Tuple[str, ...] = ("true", "altimeter")
+EXIT_ALTIMETER_DIALOG_MISSING_REASON = "exittospacecenter-altimeter-dialog-missing"
 EXIT_QUIT_WITHOUT_SAVING_INVALID_REASON = "exittospacecenter-quitwithoutsaving-arg-invalid"
 
 # ExitToMainMenu: mirrored from TestCommands/TestCommandExitToMainMenu.cs
@@ -5153,7 +5164,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
     "collectall", "takeall", "jettison", "wildbluetransmit", "menu", "repaint",
-    "deploylimit",
+    "deploylimit", "drainvalve",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")
@@ -8813,9 +8824,8 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
         # `recording=` is OPTIONAL and open-valued. Absent means EVERY recording, which is
         # the only form a committed spec can write (a RecordingId is save-specific), so
         # there is nothing to check beyond its presence being legal.
-    elif op != "picker" and UIACTION_RECORDING_KEY in step_args:
-        # The one op that reads it is op=playback (op=picker refuses it as a conflict,
-        # checked in its own block below). Anywhere else the arg is sent and silently
+    elif UIACTION_RECORDING_KEY in step_args:
+        # The one op that reads it is op=playback. Anywhere else the arg is sent and silently
         # ignored, which is the failure this whole validator exists to catch pre-launch.
         errors.append(
             "driver.steps[%d].args.%s: only op=playback reads it, but this "
@@ -9095,32 +9105,6 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
                 "driver.steps[%d].args: op=target REQUIRES mission=; the seam answers "
                 "REJECTED target-arg-missing" % index)
 
-    if op == "picker":
-        window_name = str(window) if window is not None else None
-        if window_name in UIACTION_WINDOW_VALUES:
-            allowed = UIACTION_PICKER_ARGS.get(window_name)
-            if not allowed:
-                errors.append(
-                    "driver.steps[%d].args.%s: window %r has no row-armed popup, so "
-                    "op=picker answers REJECTED picker-unsupported-window. The ones "
-                    "that do are %s"
-                    % (index, UIACTION_WINDOW_KEY, window_name,
-                       ", ".join(sorted(UIACTION_PICKER_ARGS))))
-            else:
-                named = [k for k in ("group", "recording", "route")
-                         if step_args.get(k) is not None]
-                if not named:
-                    errors.append(
-                        "driver.steps[%d].args: op=picker on window %r REQUIRES one of "
-                        "%s; the seam answers REJECTED picker-arg-missing"
-                        % (index, window_name, ",".join(allowed)))
-                elif len(named) > 1 or named[0] not in allowed:
-                    errors.append(
-                        "driver.steps[%d].args: op=picker on window %r takes exactly "
-                        "one of %s (given: %s); the seam answers REJECTED "
-                        "picker-arg-conflict"
-                        % (index, window_name, ",".join(allowed), ",".join(named)))
-
     if op == "pointer":
         park = step_args.get(UIACTION_PARK_KEY)
         has_x = step_args.get("x") is not None
@@ -9263,6 +9247,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     LOADGAME_BACKUP_FAULT_KEY: ("LoadGame", LOADGAME_BACKUP_FAULT_VALUES),
     LOADGAME_LOAD_FAULT_KEY: ("LoadGame", LOADGAME_LOAD_FAULT_VALUES),
     INVOKEREWIND_FAULT_KEY: ("InvokeRewind", INVOKEREWIND_FAULT_VALUES),
+    INVOKEREWIND_LIVE_FLIGHT_KEY: ("InvokeRewind", INVOKEREWIND_LIVE_FLIGHT_VALUES),
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
@@ -11598,6 +11583,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # validate_refly_revert_step checks it.
             if cmd == REFLYREVERT_VERB and arg_key == INVOKEREWIND_FAULT_KEY:
                 continue
+            # InvokeRewindToLaunch takes InvokeRewind's `liveFlight=save`; the value is the row's.
+            if cmd == "InvokeRewindToLaunch" and arg_key == INVOKEREWIND_LIVE_FLIGHT_KEY:
+                owner_verb = cmd
             # MapCamera reads its own `focus=` (a body name) and `copy=` (oldest|newest; UiAction owns the table row
             # for op=pointer's true/false); validate_map_camera_step checks it.
             if cmd == MAPCAMERA_VERB and arg_key in MAPCAMERA_KEYS:
@@ -16447,6 +16435,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # does not start at the main menu (only that load is Cold), both the SPEC's.
     "load-fault-arg-invalid": "driver-arg",
     "refly-fault-arg-invalid": "driver-arg",
+    "live-flight-arg-invalid": "driver-arg",
     "load-fault-not-from-main-menu": "driver-arg",
     # LoadGame focusPid= (vessel names): a malformed pid and a scene= beside it are the
     # SPEC's fault, and so are a pid the save does not carry and one it carries twice.
@@ -17836,7 +17825,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "partaction-event-arg-unexpected",
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
-    "partaction-tolerance-arg-invalid", "picker-arg-conflict", "picker-arg-missing",
+    "partaction-tolerance-arg-invalid",
     "older-clock-arg-invalid", "pid-arg-invalid", "pointer-arg-conflict",
     "pointer-arg-invalid",
     "pointer-arg-missing", "popup-arg-missing",

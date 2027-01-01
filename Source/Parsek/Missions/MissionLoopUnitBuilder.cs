@@ -377,8 +377,8 @@ namespace Parsek
             unit = default;
             memberArray = System.Array.Empty<int>();
 
-            // 1. Resolve its tree by TreeId.
-            RecordingTree tree = FindTree(trees, mission.TreeId);
+            // 1. Resolve the tree it flies.
+            RecordingTree tree = FindTree(trees, MissionFlight.FlownTreeId(mission, trees));
             if (tree == null)
             {
                 ParsekLog.Verbose("Mission",
@@ -1967,7 +1967,8 @@ namespace Parsek
                         continue;
                     loopingCount++;
                     sb.Append(m.Id ?? "<noid>").Append('|');
-                    sb.Append(m.TreeId ?? "<notree>").Append('|');
+                    string flownTreeId = MissionFlight.FlownTreeId(m, trees);
+                    sb.Append(flownTreeId ?? "<notree>").Append('|');
                     sb.Append(m.LoopIntervalSeconds.ToString("R", ic)).Append('|');
                     sb.Append(m.LoopTimeUnit.ToString()).Append('|');
                     // Phase anchor: re-enabling the loop re-anchors the span clock, so a changed
@@ -1996,7 +1997,7 @@ namespace Parsek
                     // members or span without adding/renaming any committed RecordingId, so the
                     // committed hash below would not move. Fold this looping tree's branch +
                     // recording counts in so a topology change still forces a rebuild.
-                    RecordingTree loopTree = FindTree(trees, m.TreeId);
+                    RecordingTree loopTree = FindTree(trees, flownTreeId);
                     sb.Append((loopTree?.BranchPoints?.Count ?? 0).ToString(ic)).Append('/');
                     sb.Append((loopTree?.Recordings?.Count ?? 0).ToString(ic)).Append('#');
                     MissionCountingFlight.AppendSignature(sb, loopTree, supersedes, supersedeVersion);
@@ -2019,7 +2020,7 @@ namespace Parsek
                             for (int t = 0; t < trees.Count; t++)
                             {
                                 RecordingTree other = trees[t];
-                                if (other == null || string.Equals(other.Id, m.TreeId, StringComparison.Ordinal))
+                                if (other == null || JoinedTreeId.HasPart(flownTreeId, other.Id))
                                     continue;
                                 sb.Append(other.Id ?? "").Append(':');
                                 sb.Append((other.BranchPoints?.Count ?? 0).ToString(ic)).Append('/');
@@ -2794,7 +2795,7 @@ namespace Parsek
                 Mission m = missions[i];
                 if (m != null && string.Equals(m.TreeId, treeId, StringComparison.Ordinal)
                     && !string.IsNullOrEmpty(m.Name))
-                    return m.Name;
+                    return MissionFlight.RowOf(m).Name ?? m.Name;
             }
             return null;
         }
@@ -2831,7 +2832,7 @@ namespace Parsek
                     continue;
                 bool linked = cr.LoopSyncParentIdx >= 0 && members.Contains(cr.LoopSyncParentIdx);
                 bool treeDebris = cr.IsDebris && !string.IsNullOrEmpty(tree?.Id)
-                    && JoinedFlight.HasPart(tree.Id, cr.TreeId)
+                    && JoinedTreeId.HasPart(tree.Id, cr.TreeId)
                     && cr.RecordingId != null && tree.Recordings.ContainsKey(cr.RecordingId);
                 if ((linked || treeDebris) && (memberWindows == null || !IsNeverDrawn(cr, linked, memberWindows)))
                     riders.Add(cr);

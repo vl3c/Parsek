@@ -132,7 +132,7 @@ namespace Parsek
                 return false;
 
             bool uniqueSpawnPid = pid != holder.VesselPersistentId;
-            string supersededBy = holder.TerminalSpawnSupersededByRecordingId;
+            string supersededBy = JoinedFlight.TakenOverBy(holder);
 
             for (int i = 0; i < recordings.Count; i++)
             {
@@ -140,10 +140,16 @@ namespace Parsek
                 if (IsHolderOrNoCandidate(holder, other))
                     continue;
 
-                bool fliesAdoptedVessel = FliesTransferAdoptedVessel(other, recordings, transferMemberIds);
+                // The route first: an adopted vessel only ever takes a route away, and the answer for
+                // it walks the whole list, which for every recording is quadratic (a 5 s freeze in a
+                // career of 800 recordings, todo REWIND-STRIP-CHECK-FREEZE).
                 string reason = ClassifyReproductionRoute(
-                    holder, other, pid, uniqueSpawnPid, supersededBy, fliesAdoptedVessel,
-                    out bool adoptedContinuation);
+                    holder, other, pid, uniqueSpawnPid, supersededBy, false, out bool adoptedContinuation);
+                if (reason == null)
+                    continue;
+                if (FliesTransferAdoptedVessel(other, recordings, transferMemberIds))
+                    reason = ClassifyReproductionRoute(
+                        holder, other, pid, uniqueSpawnPid, supersededBy, true, out adoptedContinuation);
                 if (adoptedContinuation)
                 {
                     if (!RecordingStore.SuppressLogging)
@@ -202,7 +208,7 @@ namespace Parsek
         {
             if (!WillReplayAfterRewind(holder, adjustedUT))
                 return false;
-            if (string.IsNullOrEmpty(holder.TerminalSpawnSupersededByRecordingId)
+            if (JoinedFlight.TakenOverBy(holder) == null
                 && !IsEndSpawnRefusedByLedgerRow(holder, out _)
                 && !HandsItsShipToHistory(holder, adjustedUT, recordings))
                 return true;

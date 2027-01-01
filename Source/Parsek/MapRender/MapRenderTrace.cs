@@ -291,6 +291,9 @@ namespace Parsek
 
             /// <summary>Skipped: a loop member is outside its render window this cycle.</summary>
             SkippedLoopHidden = 8,
+
+            /// <summary>Skipped: the map's vessel type filter hides the ship (<c>GhostMapFilter</c>).</summary>
+            SkippedMapFilter = 9,
         }
 
         internal static string MarkerOutcomeToken(MarkerOutcome outcome)
@@ -305,6 +308,7 @@ namespace Parsek
                 case MarkerOutcome.SkippedDecisionFalse: return "skipped-decision-false";
                 case MarkerOutcome.SkippedPositionFail: return "skipped-position-fail";
                 case MarkerOutcome.SkippedLoopHidden: return "skipped-loop-hidden";
+                case MarkerOutcome.SkippedMapFilter: return "skipped-map-filter";
                 default: return "unknown";
             }
         }

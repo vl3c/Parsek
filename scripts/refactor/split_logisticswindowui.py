@@ -84,7 +84,7 @@ AREAS = collections.OrderedDict([
             "DrawCandidateColumnHeader", "DrawInteractHeaderCell", "DrawRouteSortableHeader",
             "DrawRouteSortColumn", "RouteSection", "DrawRouteRow", "DrawRouteInteractCell",
             "DrawRouteGoToButton", "DrawIntervalCell", "CommitIntervalEdit", "ClearIntervalEdit",
-            "FormatIntervalFieldValue", "ShouldShowSendingButton", "LinkButtonDisabledReason",
+            "FormatIntervalFieldValue", "ShouldShowSendingButton",
             "ArmedSendKind", "ClassifyArmedSend", "ResolveArmedKind", "TooltipForArmedState",
             "DrawCandidateRow", "DrawCandidateInteractCell",
         ])),
@@ -101,11 +101,6 @@ AREAS = collections.OrderedDict([
             "ClearRouteRename", "DrawFlightsUsedLine", "GetFlightsUsedVesselNames",
             "BuildFlightsUsedContent", "DrawCadenceStepper", "DrawPriorityStepper",
             "DrawCandidateDetail", "DetailLine",
-        ])),
-    ("LinkPicker", (
-        "The Link picker window: opening it and drawing its frame and contents.",
-        [
-            "OpenLinkPicker", "DrawLinkPicker", "DrawLinkPickerContents",
         ])),
     ("Actions", (
         "Deferred actions and confirmations: the pending action queue, the delete and "
@@ -145,7 +140,7 @@ AREAS = collections.OrderedDict([
 # members a newer base added.
 MAIN_MEMBERS = [
     "IsRowExpandedForTesting", "SetRowExpandedForTesting", "EnumerateRowKeysForTesting",
-    "CandidateRowKey", "OpenLinkPickerForTesting", "CloseLinkPickerForModeChange",
+    "CandidateRowKey",
     "SpawnDeleteRouteConfirmationForTesting", "SpawnDeleteDormantRouteConfirmationForTesting",
     "SpawnCreateRouteConfirmationForTesting", "CandidateDisplay", "DirtyLegibilityCacheForTesting",
     "RouteLegibility", "DrawIfOpen", "ReleaseInputLock", "DrawWindow",

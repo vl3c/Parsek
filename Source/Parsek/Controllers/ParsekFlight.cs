@@ -4522,6 +4522,10 @@ namespace Parsek
             public bool CrashedFlightWaits;
             public ShipActPicture ShipPicture;
             public HashSet<uint> PartsTornOff = new HashSet<uint>();
+            // The ship's drain valves, read from the baseline on and under warp too: a valve can be
+            // opened and the tank empty before the recording starts.
+            public readonly DrainValvePoll DrainValves = new DrainValvePoll();
+            public readonly List<PartEvent> ValveEvents = new List<PartEvent>();
             public bool ModuleCachesDirty;
             public int CachedPartCount;
             public List<(Part part, ModuleEngines engine, int moduleIndex)> CachedEngines

@@ -2,7 +2,7 @@
 
 The one list of how a replayed flight is timed and shaped. The owner decides here and on the
 [simulator](https://vl3c.github.io/Parsek/); then the design docs are updated, then the game is built.
-Last changed: 2026-12-27.
+Last changed: 2027-01-01.
 
 How to read it:
 
@@ -115,6 +115,9 @@ cargo over, like at a base anywhere else. It is timed like a flight to a base. A
 that only lands there (built 2026-12-26, `HomeToADepotTests`). A flight that only lands and hands nothing over is still no route.
 The simulator's test flights that end on Kerbin all dock at such a depot. Where the way home does not come down at the Space Center, the depot stands
 where it does.
+
+**A flight saved as several missions** (2027-01-01; loops). A loop switched on from its one row in the Missions window flies the whole flight, as a route
+of it does. A loop that one of its missions had before keeps flying that mission alone, with the same times (missions design 7.7, `MissionFlightTests`).
 
 One launch planner serves both (12-23 19:09). Recordings themselves are never changed.
 

@@ -49,15 +49,14 @@ namespace Parsek.Tests
             ParsekLog.SuppressLogging = true;
         }
 
-        // Every gated, lock-owning window plus the review additions that map to no
-        // launcher UiSurface (design 7.2: the Settings-launched test runner, then the
-        // Logistics round-trip link picker, whose opener is LogisticsRouteTuning; the
-        // Recordings tab's folder picker left the set with the manual folders, owner
-        // ruling 2026-12-09). Kerbals left the set with the 2026-09-22 owner
+        // Every gated, lock-owning window plus the review addition that maps to no
+        // launcher UiSurface (design 7.2: the Settings-launched test runner). The two
+        // pickers left the set with what they were for: the Recordings tab's folder picker
+        // (owner ruling 2026-12-09) and the Logistics round-trip link picker (2027-01-01). Kerbals left the set with the 2026-09-22 owner
         // re-ruling: it draws in Basic. Real Spawn Control left it with the 2026-12-31 one.
         private static readonly string[] ExpectedCloseSet =
         {
-            "TestRunner", "LogisticsLinkPicker"
+            "TestRunner"
         };
 
         // ------------------------------------------------------------------
@@ -66,7 +65,7 @@ namespace Parsek.Tests
 
         /// <summary>
         /// Design 13.1: pins the section 7.2 close set. Every lock-owning window whose
-        /// launcher Basic hides must be in the handler's list, plus the link picker close.
+        /// launcher Basic hides must be in the handler's list.
         /// This guards against a window left out of the list, and it fails in BOTH directions -
         /// adding a window to the set without updating the design, or silently dropping one.
         /// </summary>
@@ -89,8 +88,7 @@ namespace Parsek.Tests
                     Assert.NotNull(target.CloseAndReleaseLock);
                 }
 
-                // The test runner owns a KSP input lock; the link picker owns none
-                // (a reachability rule, not a lock rule).
+                // The test runner owns a KSP input lock.
                 string[] lockOwners = set.Where(t => t.OwnsInputLock).Select(t => t.Name).ToArray();
                 Assert.Equal(
                     new[] { "TestRunner" },
@@ -98,7 +96,6 @@ namespace Parsek.Tests
                 // The Kerbals window is visible in Basic, so nothing may close it on the switch.
                 Assert.DoesNotContain(KerbalsWindowUI.KerbalsInputLockId,
                     set.Where(t => t.OwnsInputLock).Select(t => t.InputLockId));
-                Assert.Null(set.Single(t => t.Name == "LogisticsLinkPicker").InputLockId);
 
                 string[] lockIds = set.Where(t => t.OwnsInputLock).Select(t => t.InputLockId).ToArray();
                 Assert.Equal(lockIds.Length, lockIds.Distinct(StringComparer.Ordinal).Count());
@@ -125,7 +122,7 @@ namespace Parsek.Tests
         /// (design 13.3 states this rule for the in-game tests; it applies here too).
         /// </summary>
         [Fact]
-        public void ApplyingBasicClosesEveryGatedWindowAndTheLinkPicker()
+        public void ApplyingBasicClosesEveryGatedWindow()
         {
             var settings = new ParsekSettings { uiComplexityMode = (int)UiComplexityMode.Advanced };
             ParsekSettings.CurrentOverrideForTesting = settings;
@@ -500,9 +497,6 @@ namespace Parsek.Tests
         private static void OpenEveryGatedSurface(ParsekUI ui)
         {
             ParsekWindowSet.Of(ui).GetTestRunnerUI().IsOpen = true;
-            // Opened through the production opener the detail block's Link control uses.
-            Assert.True(ParsekWindowSet.Of(ui).GetLogisticsUI().OpenLinkPickerForTesting(
-                new Parsek.Logistics.Route { Id = "route-close-set", Name = "Close set route" }));
         }
 
         // ParsekUI.Cleanup resets cached Unity GUI styles, which headless xUnit cannot do

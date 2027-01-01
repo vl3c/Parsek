@@ -101,7 +101,6 @@ namespace Parsek.TestCommands
         internal const string ColumnStatusToken = "status";
         internal const string ColumnOriginToken = "origin";
         internal const string ColumnDestinationToken = "destination";
-        internal const string ColumnIntervalToken = "interval";
         internal const string ColumnCyclesToken = "cycles";
         internal const string ColumnNextToken = "next";
         internal const string ColumnDeliveryToken = "delivery";
@@ -142,14 +141,13 @@ namespace Parsek.TestCommands
         };
 
         // LogisticsRouteSortColumn, whose members carry EXPLICIT numbers (Name = 0 ..
-        // Delivery = 7). ONE sort state drives BOTH route tables (Active and Paused), which
+        // Delivery = 7; 3 is free). ONE sort state drives BOTH route tables (Active and Paused), which
         // is what the header click does too, so there is no per-table token.
         private static readonly UiSortColumnSpec[] LogisticsColumns = new[]
         {
             NewColumn(ColumnNameToken, 0),         // Name         ("Name")
             NewColumn(ColumnOriginToken, 1),       // Origin       ("Origin")
             NewColumn(ColumnDestinationToken, 2),  // Destination  ("Destination")
-            NewColumn(ColumnIntervalToken, 3),     // Interval     ("Interval")
             NewColumn(ColumnCyclesToken, 4),       // Cycles       ("Cycle")
             NewColumn(ColumnNextToken, 5),         // NextDelivery ("Next")
             NewColumn(ColumnStatusToken, 6),       // Status       ("Status")

@@ -599,6 +599,44 @@ namespace Parsek.Tests
             Assert.Equal(new[] { false, true, false }, first);
         }
 
+        private sealed class Node
+        {
+            internal readonly string Name;
+            internal readonly Node[] Children;
+            internal Node(string name, params Node[] children) { Name = name; Children = children; }
+        }
+
+        private static Node Find(Node root, params string[] path)
+            => GhostVisualBuilder.FindByPath(root, path, 0, n => n.Children.Length, (n, i) => n.Children[i], n => n.Name);
+
+        [Fact]
+        public void PathWalk_TriesEverySiblingOfAName()
+        {
+            // Stockalike Mining Extension's Size2SDrill.mu: three siblings named HousingBase.
+            Node flap3 = new Node("Housing3"), flap1 = new Node("Housing1"), flap2 = new Node("Housing2");
+            var root = new Node("model", new Node("Base",
+                new Node("HousingBase", new Node("Actuator3", flap3)),
+                new Node("HousingBase", new Node("Actuator1", flap1)),
+                new Node("HousingBase", new Node("Actuator2", flap2))));
+
+            Assert.Same(flap3, Find(root, "Base", "HousingBase", "Actuator3", "Housing3"));
+            Assert.Same(flap1, Find(root, "Base", "HousingBase", "Actuator1", "Housing1"));
+            Assert.Same(flap2, Find(root, "Base", "HousingBase", "Actuator2", "Housing2"));
+        }
+
+        [Fact]
+        public void PathWalk_FullNamesakesStandForTheFirst_AndAMissingPathIsNull()
+        {
+            Node firstDoor = new Node("Door"), firstHatch = new Node("Hatch", firstDoor);
+            var root = new Node("model", firstHatch, new Node("Hatch", new Node("Door")));
+
+            Assert.Same(firstHatch, Find(root, "Hatch"));
+            Assert.Same(firstDoor, Find(root, "Hatch", "Door"));
+            Assert.Null(Find(root, "Hatch", "Handle"));
+            Assert.Null(Find(root, "Door"));
+            Assert.Null(Find(root, "Hatch", "Door", "Handle"));
+        }
+
         #endregion
     }
 }

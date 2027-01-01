@@ -777,6 +777,9 @@ class PinnedModArtifactTests(unittest.TestCase):
                 ["BahaSP/Parts", "BahaSP/Plugins/CritterCrawler.dll"]),
             "deployableengines": ("1.3.1", "3e47c135062a8f5f4d95f8514b83b4b3cc985c4baf48177eec378ea83280f375",
                 ["DeployableEngines"]),
+            # Hashed 2027-01-01, equal to CKAN's checksum (todo STOCKALIKE-MINING-EXTENSION).
+            "stockalikeminingextension": ("2.0.0.2",
+                "efbbd29c7ecbfc1bd02a0c17dbf1c0c3258f84e41c3e9ace6dc16429369e12c3", ["MiningExpansion"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]
@@ -871,7 +874,7 @@ class PinnedModArtifactTests(unittest.TestCase):
     def test_the_ksc_enhanced_packs_are_seeded_never_downloaded(self):
         seeded = {k for k, pin in self.pins.items() if isinstance(pin, dict) and pin.get("seedOnly")}
         packs = {"kscenhanced", "stockalikestructures", "ordinarykonstruction", "tundraspacecenter"}
-        self.assertEqual(packs | {"extraplanetarylaunchpads", "contrails"}, seeded)
+        self.assertEqual(packs | {"extraplanetarylaunchpads", "contrails", "kaboom"}, seeded)
         self.assertEqual(seeded, {a.comp for a in provlib.all_pinned_artifacts(self.pins) if a.seed_only})
         self.assertEqual(packs, {a.comp for a in provlib.pinned_mod_artifacts(
             self.pins, _load("profiles/modded-sites.toml")) if a.seed_only})

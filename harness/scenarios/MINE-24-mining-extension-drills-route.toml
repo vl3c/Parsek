@@ -1,0 +1,162 @@
+schema = 1
+id = "MINE-24-mining-extension-drills-route"
+tier = "operator"
+# A SUPPLY ROUTE FROM A MINING SITE WITH THE DRILLS OF STOCKALIKE MINING EXTENSION (todo
+# STOCKALIKE-MINING-EXTENSION). The owner asked for a short test (2027-01-01). MINE-5b's flight step
+# for step on `miner-rover-mining-extension`, V's mining rover with the mod's four small drills in the
+# place of the stock ones: fold out, mine for half an hour on rails, stop, fold in, drive into the
+# landed `Ore Depot` until the ports couple, move the Ore over, undock, commit, create a route from the
+# recording (its origin is the mining site: every unit delivered was mined), send it once and read the
+# depot. MINE-5b's header explains each step and the two seam modes it uses.
+#
+# WHAT THE FIRST FLIGHT MUST WATCH.
+#   * THE PRESS. `count=4` on the deploy and start lines: four drills of the mod, or the save lost parts
+#     on load (the install lacks the mod, or a joint did not hold).
+#   * THE MINED AMOUNT, rm's Ore. MINE-5b's stock drills brought up about 3.06 Ore; the mod's config
+#     says efficiency 0.3 and 2.5 electric charge a second. No pattern pins the amount. Zero refuses the transfer (`transfer-nothing-moved`,
+#     INVALID): read whether the drills reach the ground (`no contact`), a fixture matter.
+#   * THE DOCK. The chassis, ports and masses are MINE-5b's, but this install draws the parts with
+#     ReStock. An ERROR `drivevessel-did-not-dock` is a driver INVALID.
+#   * THE ROUTE. `eligible=True` with `harvestOrigin=1`; a refusal is a finding of Parsek's, file it.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) Reuse a flight: MINE-5b's steps, no shorter host has a
+# mod drill. (2) Explicit-UT waits only, MINE-5b's. (3) Minimal dwells, the half hour on rails. (4)/(5)
+# No burns, no coasts. (6) Fail fast: dock, transfer and create refuse at once. (7) Counts are
+# MINE-5b's measured ones. (8) Tier: operator, a mod install. (9) flight_efficiency.py owed after the
+# first green flight.
+#
+# AUTHORED 2027-01-01. First flight green, 2027-01-01_2045: 3.0638 Ore mined, 3.06376 delivered.
+description = "MINE-24: the mining rover with four small drills of Stockalike Mining Extension mines for half an hour, docks with a landed Ore depot, moves its Ore over, undocks and commits; the recording gives a supply route that starts at the mining site, and its one sent ship delivers Ore into the depot (todo STOCKALIKE-MINING-EXTENSION)."
+instanceProfile = "modded-wheels"
+tags = ["mining", "logistics", "harvest", "route", "dock", "modded-wheels", "MINE-24"]
+
+[fixture]
+saveTemplate = "fixtures/saves/miner-rover-mining-extension"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # Miner (110406740) and depot (3950359723) start with no Ore.
+  { cmd = "ReadVesselResources", args = { pid = "110406740,3950359723", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "PartAction",          args = { button = "deploy", part = "SMX.0mStackDrill", all = "true" },   expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "startconverter", part = "SMX.0mStackDrill", converter = "Surface Harvester", all = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "75", maxRate = "1" },                     expect = "OK", budget = 120 },
+  # Half an hour of mining on rails.
+  { cmd = "WarpToUT",            args = { ut = "1800", maxRate = "100" },                 expect = "OK", budget = 300 },
+  { cmd = "PartAction",          args = { button = "stopconverter", part = "SMX.0mStackDrill", converter = "Surface Harvester", all = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore,ElectricCharge" }, label = "rm", expect = "OK" },
+  { cmd = "PartAction",          args = { button = "retract", part = "SMX.0mStackDrill", all = "true" },  expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "1815", maxRate = "1" },                   expect = "OK", budget = 120 },
+  # Drive into the depot until the ports couple.
+  { cmd = "MissionMark",         args = { label = "mine24-dock" },                        expect = "OK" },
+  { cmd = "DriveVessel",         args = { wheelThrottle = "0.5", seconds = "20", untilDocked = "true", maxSpeed = "0.25" }, label = "dk", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "1840", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:${rm.Ore}", tolerance = "0.01" }, label = "rd", expect = "OK" },
+  # The depot's first ore tank (build_miner_rover_depot.py prints it).
+  { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "864846284", resource = "Ore" }, label = "tr", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:${rm.Ore}", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine24-undock" },                      expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "1850", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "110406740,${und.newPid}", resources = "Ore", expect = "Ore:${rm.Ore}", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "Ore", expect = "Ore:${tr.destAfter}", tolerance = "0.01" }, label = "rdep", expect = "OK" },
+  # Commit; CommitTree on the still-active miner re-takes the committed tree (a
+  # copy-on-write clone); stop and discard the clone, the committed original stays.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine24-committed-${c0.count}" },       expect = "OK" },
+  # The route: harvest origin, one cycle.
+  { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "MINE24 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "send-once", route = "MINE24 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump",            args = { ut = "8000" },                                  expect = "OK", budget = 300 },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine24-delivered" },                   expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "Ore", expect = "Ore:${rdep.Ore}", tolerance = "0.01" }, label = "rdel", expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D5 = ["cross-tree-foreign-dock", "undock-split"]
+D7 = ["dock-undock"]
+D10 = ["harvest-provenance", "dock-producer", "delivery", "resource-cargo"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings.structure]
+# One tree, one dock and one undock. Report-only: MINE-5b gates the same structure.
+gating = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+branchPoints   = { Dock = { min = 1, max = 1 }, Undock = { min = 1, max = 1 } }
+
+[expectations.routes]
+# One route, one completed cycle, paused after it. Report-only, as above.
+gating          = false
+count           = { min = 1, max = 1 }
+completedCycles = { min = 1, max = 1 }
+statuses        = { Paused = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "readvesselresources complete vessels=2 missing=0 uidCollisions=0 [^\\r\\n]*match=true",
+  "partaction applied button=deploy pid=110406740 part='SMX\\.0mStackDrill' [^\\r\\n]*count=4",
+  "partaction applied button=startconverter pid=110406740 part='SMX\\.0mStackDrill' [^\\r\\n]*count=4",
+  "Harvest window opened: window=[^ \\r\\n]+ ut=[0-9.]+ converters=\\[[^\\]\\r\\n]+\\] res=[0-9]+ atStart=0 trigger=toggle",
+  # The dock: the miner's one Ready port couples with the depot's, the miner stays active.
+  "drivevessel dock start: vessel=Mining Rover RC pid=110406740 wheelThrottle=0\\.50 seconds=20\\.0 maxSpeed=0\\.25 readyPorts=1 ",
+  "drivevessel dock couple: port='dockingPort3' partnerPart='dockingPort3' partnerPid=3950359723 partnerName='Ore Depot' ut=",
+  "drivevessel dock end: outcome=docked vessel=Mining Rover RC pid=110406740 [^\\r\\n]*activePid=110406740 activeName='Mining Rover RC' activeParts=52",
+  # The transfer into the depot's tank, and the undock splitting the depot off.
+  "partaction applied button=transfer pid=110406740 part='RadialOreTank' [^\\r\\n]* resource=Ore moved=[0-9]+\\.[0-9]{4} sources=[12] destBefore=0\\.0000 destAfter=[0-9]+\\.[0-9]{4} destMax=75\\.0000",
+  "(?s)MISSIONMARK label=mine24-undock (?:(?!partaction applied button=).)*?partaction applied button=undock pid=110406740 part='dockingPort3' partId=[0-9]+ event=Undock newPid=[1-9][0-9]* newName='[^'\\r\\n]*' vessels=[0-9]+->[0-9]+ activePid=110406740 ",
+  # Ore conserved: the docked vessel, the transfer and the undock all hold the mined total.
+  "(?s)MISSIONMARK label=mine24-dock (?:(?!MISSIONMARK label=mine24-undock).)*?readvesselresources expect resource=Ore expected=[0-9]+\\.[0-9]{4} actual=[0-9]+\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=mine24-undock (?:(?!MISSIONMARK label=mine24-committed).)*?readvesselresources complete vessels=2 missing=0 uidCollisions=0 [^\\r\\n]*match=true",
+  # The route: the committed tree is eligible as a harvest origin and the one cycle delivers.
+  "sealslot complete mode=tree tree=[0-9a-f]{32} ",
+  "routecommand create gate tree=[0-9a-f]{32} treeFound=True dismissed=False sealed=True eligible=True status=Eligible alreadyPromoted=False refusal=None",
+  "RouteAnalysis: undocked start fully harvest-covered -> harvest origin originRec=[0-9a-f]{32} resources=1",
+  "RouteAnalysis eligible: source=[0-9a-f]{32} window=[^ \\r\\n]+ stops=1 resources=1 [^\\r\\n]*harvestData=1 harvestOrigin=1 midTreeOrigin=0",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='MINE24 Ore Run' status=Paused ",
+  "Delivery write: route=[^ \\r\\n]+ dest=[^\\r\\n]+ pid=[0-9]+ resource=Ore requested=[0-9][0-9.E+-]* written=[0-9][0-9.E+-]* [^\\r\\n]*path=loaded",
+  "(?s)MISSIONMARK label=mine24-delivered (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources expect resource=Ore expected=[0-9]+\\.[0-9]{4} actual=[0-9]+\\.[0-9]{4} diff=(?:0\\.(?:0[1-9]|[1-9][0-9])[0-9]{2}|[1-9][0-9]{0,2}\\.[0-9]{4}) tolerance=0\\.0100 match=false",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "routecommand rejected",
+  "BLOCKED kind=DestinationFull",
+  "Built route .* mode=CAREER",
+  # HARVEST-WINDOW-EDGE-FRAME mirror direction: the tank's one-frame excess over the
+  # witnessed harvest is trimmed inside the edge slack, never reported as a cap.
+  "harvest-origin delivery capped to plausible harvest",
+]
+
+[runtime]
+# One LoadGame (300 s), StartRecording (180 s), about 100 s of 1x, the half hour at 100x
+# (about 18 s), the drive (20 game s), a commit, a seal, a route create, a TimeJump and a
+# save (120 to 300 s each). Expected wall about 5 min and the slower boot of the modded install.
+budgetSeconds = 2400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
