@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Parsek
@@ -114,6 +115,71 @@ namespace Parsek
                 return flightBefore;
             own = today[0];
             return new GhostPlaybackLogic.FlightShips(today, numbersToday, flightBefore, last);
+        }
+
+        /// <summary>
+        /// One ship of a supply route that has several under way, as it left where a pushed station changed its launch so that the
+        /// ship would be somewhere else at once (<see cref="IsLostIn"/>). Its launch keeps its number and its window, so the
+        /// others count on and its cargo is handed over once, when <paramref name="unit"/> docks: up to a lap from when it is
+        /// seen to. Until both runs of that launch are over nothing of <paramref name="unit"/>'s is drawn. What it left by is
+        /// saved with it (<see cref="SaveRuns"/>).
+        /// </summary>
+        private static GhostPlaybackLogic.LoopUnit KeepsShipOfSeveral(
+            Mission mission, in GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> rows, double nowUT, IStationGeometrySource source)
+        {
+            if (!(nowUT > 0.0) || (unit.EarlierRun != null && nowUT < unit.EarlierRun.UntilUT))
+                return unit;
+            string flight = RowsKey(mission, unit, rows);
+            StationLaunchCommitment.LoopRun last = StationLaunchCommitment.RunOf(mission.Id, flight)?.OnRowsOf(unit.OwnerIndex);
+            var now = new StationLaunchCommitment.LoopRun
+            {
+                Flight = flight, Unit = unit, OwnClock = unit, Stations = ReadStations(unit, source), By = source as StationReadings,
+            };
+            bool kept = last?.LeftBy != null && nowUT < last.Finishing?.UntilUT;
+            StationLaunchCommitment.LoopRun left = kept ? last.LeftBy : last;
+            double launchUT = double.NaN, untilUT = double.NaN, recordedUT = double.NaN;
+            bool flies = left != null && TryGetRunUnderWay(left.Unit, nowUT, out launchUT, out untilUT, out recordedUT);
+            if (kept && flies && IsBetweenPlanets(left.Unit, recordedUT) && !SameArrivalStation(left.Unit, unit))
+                // On its way to a station that has moved it is aimed anew.
+                kept = false;
+            if (kept)
+                (launchUT, untilUT) = (last.WayFromUT, last.Finishing.UntilUT);
+            else if (left != null && !flies)
+            {
+                // Its run is over, and the other timing would have it on its way again.
+                launchUT = GhostPlaybackLogic.LastLoopLaunchUT(left.Unit, nowUT);
+                untilUT = nowUT;
+                kept = TryGetRunUnderWay(unit, nowUT, out double againUT, out _) && Math.Abs(againUT - launchUT) < SameWindowSeconds(unit, left.Unit);
+            }
+            else if (left != null)
+                kept = IsLostIn(left.Unit, launchUT, untilUT, recordedUT, unit, nowUT)
+                    || (OnlyItsStartMoved(left.Unit, unit, recordedUT) && !SameStartStation(left.Unit, unit));
+            if (kept)
+            {
+                if (left != last.LeftBy)
+                {
+                    untilUT = Math.Max(untilUT, EndOfLaunchNear(unit, launchUT, SameWindowSeconds(unit, left.Unit)));
+                    if (!SuppressLogging)
+                        ParsekLog.Info("Mission",
+                            $"MissionLoopUnit: mission='{mission.Name}' a station moved while ship {ShipRowId.ShipOf(mission.Id).ToString(CultureInfo.InvariantCulture)} of its route is on its way: " +
+                            $"the ship launched at {launchUT.ToString("F1", CultureInfo.InvariantCulture)} flies on as it left, until {untilUT.ToString("F1", CultureInfo.InvariantCulture)}");
+                }
+                left.LeftBy = null;
+                now.LeftBy = left;
+                now.WayFromUT = launchUT;
+                now.Finishing = MarkStations(new GhostPlaybackLogic.EarlierLoopRun(left.Unit, untilUT, untilUT), mission, source, left.Stations, nowUT);
+            }
+            StationLaunchCommitment.KeepRun(mission.Id, now);
+            return kept ? unit.WithShipOnItsWay(now.Finishing) : unit;
+        }
+
+        // When the run of the launch of `unit` within nearSeconds of launchUT is over; NegativeInfinity where it has none.
+        private static double EndOfLaunchNear(in GhostPlaybackLogic.LoopUnit unit, double launchUT, double nearSeconds)
+        {
+            long cycle = Math.Max(0L, (long)Math.Round((launchUT - unit.PhaseAnchorUT) / unit.CadenceSeconds));
+            double leavesUT = unit.Launches.LaunchUT(cycle);
+            return Math.Abs(leavesUT - launchUT) < nearSeconds && TryGetRunUnderWay(unit, leavesUT + SameClockSeconds, out _, out double endsUT)
+                ? endsUT : double.NegativeInfinity;
         }
 
         private static void LogRouteShips(ShipPlan plan, double fromUT, long last, string keepsBecause)

@@ -116,9 +116,9 @@ namespace Parsek
                 return null;
             node.AddValue("launchUT", launchUT.ToString("R", ic));
             node.AddValue("untilUT", run.Finishing.UntilUT.ToString("R", ic));
-            node.AddValue("shipFromUT", (kind == RunKind.Way ? 0.0
-                // A further ship is built from a window on (TryBuildShip).
-                : ShipRowId.ShipOf(missionId) > 0 ? WindowStartUT(run.Finishing.Unit) : run.FinishingFromUT).ToString("R", ic));
+            // A further ship is built from a window on (TryBuildShip).
+            node.AddValue("shipFromUT", (ShipRowId.ShipOf(missionId) > 0 ? WindowStartUT(run.Finishing.Unit)
+                : kind == RunKind.Way ? 0.0 : run.FinishingFromUT).ToString("R", ic));
             var asRecorded = new List<string>();
             for (LoopStationApproachPlan dock = run.Finishing.Unit.StationApproach; dock != null; dock = dock.Next)
                 if (dock.AsRecorded)

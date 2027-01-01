@@ -127,6 +127,7 @@ namespace Parsek
                     Finishing = Finishing?.WithRowsMoved(by), Stations = Stations, FinishingStations = FinishingStations,
                     StationsAtLaunch = StationsAtLaunch, InTheAirFromUT = InTheAirFromUT,
                     By = By, FinishingBy = FinishingBy, Kept = Kept, FinishingKept = FinishingKept, FinishingFromUT = FinishingFromUT,
+                    LeftBy = LeftBy?.OnRowsOf(ownerIndex), WayFromUT = WayFromUT,
                 };
             }
         }

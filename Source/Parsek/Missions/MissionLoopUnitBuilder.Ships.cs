@@ -620,8 +620,9 @@ namespace Parsek
             }
 
             bool finishesRuns = !asks && !plan.IsOf106 && !TripTiming.KnowsItsStations(plan.Mission);
+            bool ofRoute = !asks && !plan.IsOf106 && plan.Mission.IsRouteOwned;
             List<SavedRun> saved = null;
-            if (finishesRuns)
+            if (finishesRuns || ofRoute)
             {
                 bodyInfo = StationReadings.Noting(bodyInfo);
                 // Its launches take no search, so it never waits for them.
@@ -653,9 +654,15 @@ namespace Parsek
                 return refused;
             if (!finishesRuns)
             {
-                if (refused == null)
-                    StationLaunchCommitment.KeepDockedShips(mission.Id, unit, BuildClock(mission, bodyInfo));
-                return refused;
+                if (refused != null)
+                    return refused;
+                if (ofRoute)
+                {
+                    KeepSavedRuns(mission, unit, rows, bodyInfo as StationReadings, saved);
+                    unit = KeepsShipOfSeveral(mission, unit, rows, BuildClock(plan.Mission, bodyInfo), bodyInfo as IStationGeometrySource);
+                }
+                StationLaunchCommitment.KeepDockedShips(mission.Id, unit, BuildClock(mission, bodyInfo));
+                return null;
             }
             if (refused != null)
             {
