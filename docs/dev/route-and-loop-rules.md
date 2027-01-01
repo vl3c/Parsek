@@ -98,6 +98,21 @@ leave out of delivery", and for each stored part "a number of inventory spaces t
 
 Built 12-27 (design 6.5, "the cargo settings"), lane RVR-35 green. The row reads "Slots" (12-27 23:50: "not "Spaces", "Slots""). The timing of the ships does not change.
 
+**Several routes at one depot** (2027-01-01 21:27 and 21:48; routes only). "if we have a high cadence route which takes all the fuel from a depot.. and a low cadence
+but important route that never gets to run.. i think priority is needed". Decided, out of two ways: the depot keeps the load "Always", not only from half-way to the launch on.
+
+1. Every route starts at priority 0. A higher number is more important. Equal numbers: first come, first served, as before.
+2. The depot keeps one full load of each more important route; a less important ship leaves only when its load fits in what is above that. Each resource and each
+   kind of stored part on its own. A ship that has left keeps its cargo.
+3. Free in the first half of the wait for the next important launch: the whole depot, when its tanks cannot hold everything at once or that route's stations are
+   full. Not after an important ship had to stay home because this depot had too little: then the load is kept until one has left.
+4. Nothing is kept for a route that will not fly (paused, broken, a station lost or moved, no further launch), nor from a route that brings the depot more of that
+   resource than it takes. Of a load larger than the tanks, what its stations have room for is kept, or nothing when that does not fit either.
+5. The route that waits names the depot, the resource and the more important route.
+
+Simulator tab "Shared depot"; 13 examples, the numbers behind the choice and the build in `docs/dev/plans/plan-route-priority.md`. Not built yet: until then the number
+decides only between two runs due at the same instant.
+
 **What a supply run is** (12-27 19:45; routes only): "there's the part from launch to undock which is the supply run which should be offered as a
 candidate route; that part is sealed, it ended at the undocking". What the ship does after it "stays re-fly-able, but it does not affect the supply
 route, its not part of it". With several stops the run ends at the last undock the route uses. The flight is offered when it is saved, without Seal.

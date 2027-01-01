@@ -1082,6 +1082,79 @@ body > .band:first-child {
 #ptab thead tr:first-child th:last-child {
   border-left: 1px solid var(--line);
 }
+/* the tab "Shared depot" */
+#dex {
+  max-width: 100%;
+}
+.sf input,
+#drt input,
+#drt select {
+  display: block;
+  font:
+    600 16px Overpass,
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1.5px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  min-height: 44px;
+  width: 112px;
+  padding: 0 8px;
+  margin-top: 3px;
+}
+#drt input,
+#drt select {
+  margin: 0 0 0 auto;
+}
+#drt select {
+  width: 76px;
+}
+#drt {
+  width: auto;
+}
+#drt td {
+  border: 0;
+  padding: 4px 10px;
+}
+#drt td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+#drt i {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  margin-right: 8px;
+  vertical-align: -1px;
+}
+.dh {
+  margin-top: 26px;
+}
+#d0,
+#d1 {
+  cursor: pointer;
+  margin-top: 6px;
+}
+.ax2 {
+  font-size: 13px;
+  font-weight: 400;
+  fill: var(--soft);
+}
+#dsay0,
+#dsay1 {
+  min-height: 2.8em;
+  margin-inline: auto;
+}
+#dtab b {
+  font-weight: 800;
+}
+#dtab td {
+  font-weight: 400;
+}
+#dtab tr.on td {
+  background: color-mix(in srgb, var(--ship) 18%, transparent);
+}
 
     </style>
   </head>
@@ -1370,6 +1443,80 @@ body > .band:first-child {
               <li>The push shown is one forward on the other side of the orbit. That moves the station farthest from where the ship meets it.</li>
               <li>All of it happens in one flat plane here, and the ship comes from a lower orbit.</li>
               <li>The changes of speed were checked against the game's own code, in seven cases.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div id="vD" hidden>
+      <section class="band sea">
+        <p>
+          <span
+            >Several routes load from one depot. A busy one can take everything, so that a rare and important one never leaves. This tab shows who gets
+            the cargo today, and with priority.</span
+          >
+        </p>
+        <div class="sf"><label>Example<select id="dex"></select></label></div>
+        <div class="sf" id="dset"></div>
+        <div class="scroll"><table id="drt"></table></div>
+        <p class="lk"><button type="button">Copy a link to this setup</button><span aria-live="polite"></span></p>
+      </section>
+      <section class="band" id="dstage">
+        <h2 id="dttl" aria-live="polite"></h2>
+        <p><span id="dwhy"></span></p>
+        <div class="ctl">
+          <fieldset>
+            <legend>What the pictures show</legend>
+            <div class="seg" id="dspan"></div>
+          </fieldset>
+        </div>
+        <div class="ctl">
+          <div class="btn"><button type="button" id="dprev">Previous launch</button><button type="button" id="dnext">Next launch</button></div>
+          <div style="flex: 1 1 260px">
+            <label class="l" for="dt">Time: <output id="dto"></output></label
+            ><input type="range" id="dt" min="0" max="1000" step="any" value="0" style="width: 100%" />
+          </div>
+        </div>
+        <div class="key sq">
+          <span><i style="background: var(--a); opacity: 0.55"></i>Free for every route</span
+          ><span><i style="background: var(--b); opacity: 0.75"></i>Kept for a more important route</span
+          ><span><i style="background: var(--soft); opacity: 0.45"></i>Promised to ships under way, paid when they dock</span>
+        </div>
+        <h3 class="dh">Today's game: who comes first takes it</h3>
+        <div class="key" id="dl0"></div>
+        <svg id="d0" role="img" aria-label="What is in the depot and which ships leave, in today's game"></svg>
+        <p class="say" id="dsay0" aria-live="off"></p>
+        <h3 class="dh">With priority: one load is kept for the more important route</h3>
+        <div class="key" id="dl1"></div>
+        <svg id="d1" role="img" aria-label="What is in the depot and which ships leave, with priority"></svg>
+        <p class="say" id="dsay1" aria-live="off"></p>
+        <p class="note">Under each picture: a tall line is a ship that leaves, a short grey one a launch that is left out. Click a picture to jump to a moment.</p>
+        <h2 style="margin-top: 36px">Every example at once</h2>
+        <p class="l">How many ships of each route leave. Bold: not as in today's game. Click one to see it above.</p>
+        <div class="scroll"><table id="dtab"></table></div>
+      </section>
+      <section class="band sea">
+        <div class="two short">
+          <div>
+            <h3>The rule</h3>
+            <p class="note">Decided on 2027-01-01. Not built yet.</p>
+            <ul>
+              <li>Every route starts at 0. A higher number is more important, a lower one less. Equal numbers: as today.</li>
+              <li>The depot keeps one full load for each more important route. A less important ship takes only what is above that.</li>
+              <li>A ship that has left keeps its cargo.</li>
+              <li>Nothing is kept for a route that is paused or broken, or from a route that brings the depot more than it takes.</li>
+              <li>When the tanks are too small for everything at once, or the station of the important route is full, the others may use the whole depot in the first half of the wait for its next launch.</li>
+              <li>When the important ship had to stay home for want of cargo, its load is kept until one has left.</li>
+              <li>A load larger than the tanks: what its station has room for is kept, or nothing when that does not fit either.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Good to know</h3>
+            <ul>
+              <li>Over 2,500 made-up depots that a route fills, the important route makes 97% of the flights it would make alone, today 34%. The busy one makes 54%, today 98%.</li>
+              <li>When the depot is nearly empty, the busy route waits until one load is saved. Then it runs as before.</li>
+              <li>Each resource is kept on its own. Here there is only one.</li>
+              <li>The Space Center and mining starts have no depot, so nothing is kept there.</li>
             </ul>
           </div>
         </div>
@@ -9328,6 +9475,380 @@ function read1(h) {
 return { show: show1, halt, link, read: read1 };
 
 });
+const shared = (() => {
+// A depot that several supply routes load from, and which ship may leave when it does not hold enough for all of them. Times in days from the
+// start, cargo in units. As in the game, a ship leaves when the depot has its whole load less what ships on their way still take, and the depot
+// pays when the ship docks. kept: false as in today's game, true when the depot keeps one load of a more important route (owner, 2027-01-01).
+// docs/dev/route-and-loop-rules.md has the rule in words.
+// s: { end, cap, start, feed: [{ first, every, amount }], once: [{ t, amount }], routes: [{ name, p, first, every, load, flight, burn, back,
+// station, used: [{ t, amount }], off }] }. A higher p is more important. burn: units the ship itself uses up, back: units it brings to the depot, station: the room
+// its stations have at the start, used: room that comes free there. seen gets every moment at which something changed at the depot.
+function share(s, keeps, seen) {
+  const EPS = 1e-6,
+    all = s.routes.map((r) => ({ burn: 0, back: 0, used: [], ...r, room: r.station ?? Infinity, left: 0, home: 0, short: false, air: [], last: null })),
+    low = Math.min(...all.map((r) => r.p)),
+    total = (list, f) => list.reduce((x, o) => x + f(o), 0),
+    coming = (r) => total(r.air, (a) => a.load),
+    promised = () => total(all, coming),
+    wants = (r) => Math.min(r.load, r.room - coming(r)),
+    flies = (r, t) => !(r.off && r.off(t));
+  let stock = s.start || 0,
+    kept = 0;
+  const list = [],
+    add = (t, order, e) => t <= s.end && list.push({ t, order, ...e });
+  for (const f of s.feed || []) for (let n = 0; f.first + n * f.every <= s.end; n++) add(f.first + n * f.every, 0, { in: f.amount });
+  for (const o of s.once || []) add(o.t, 0, { in: o.amount });
+  for (const r of all) {
+    for (let n = 0; r.first + n * r.every <= s.end; n++) {
+      const t = r.first + n * r.every;
+      add(t, 2 - r.p / 1e3, { go: r });
+      add(t + r.flight, 1, { dock: r, of: t });
+    }
+    for (const u of r.used) add(u.t, 0, { use: r, amount: u.amount });
+  }
+  list.sort((a, b) => a.t - b.t || a.order - b.order);
+  // what stays in the depot for the more important route o: its full load, or what its stations have room for when the tanks cannot hold that
+  function whole(o) {
+    const now = Math.max(0, wants(o)) + o.burn;
+    return o.load + o.burn <= s.cap ? o.load + o.burn : wants(o) > EPS && now <= s.cap ? now : 0;
+  }
+  function keep(r, t, want) {
+    const above = !keeps ? [] : all.filter((o) => o.p > r.p && flies(o, t) && r.back <= r.load && whole(o) > 0),
+      tight = promised() + total(above, whole) + want > s.cap;
+    return total(above, (o) => {
+      const next = o.first + Math.max(0, Math.ceil((t - o.first) / o.every - 1e-9)) * o.every,
+        from = Math.max(next - o.every, o.air.length || o.last == null ? -Infinity : o.last),
+        early = (t - from) / (next - from) < 0.5;
+      return (tight || wants(o) <= EPS) && early && !o.short ? 0 : whole(o);
+    });
+  }
+  const note = (t, what, r, more) => seen && seen({ t, what, r, stock, promised: promised(), kept, ...more });
+  for (const e of list) {
+    if (e.in) {
+      stock = Math.min(s.cap, stock + e.in);
+      note(e.t, "fill");
+    } else if (e.use) e.use.room += e.amount;
+    else if (e.dock) {
+      const r = e.dock,
+        i = r.air.findIndex((a) => a.of == e.of);
+      if (i < 0) continue;
+      const [a] = r.air.splice(i, 1);
+      stock = Math.min(s.cap, stock - a.load + r.back);
+      r.room -= a.load - r.burn;
+      r.last = e.t;
+      note(e.t, "dock", r, { load: a.load });
+    } else {
+      const r = e.go,
+        cargo = wants(r),
+        want = cargo + r.burn,
+        k = keep(r, e.t, want),
+        free = stock - promised() - k,
+        open = flies(r, e.t),
+        go = open && cargo > EPS && free >= want - EPS;
+      if (r.p == low) kept = k;
+      if (go) {
+        r.left++;
+        r.short = false;
+        r.air.push({ of: e.t, load: want });
+        r.last = e.t;
+      } else {
+        r.home++;
+        if (open && cargo > EPS) r.short = true;
+      }
+      note(e.t, go ? "go" : "stay", r, { load: want, k, free: Math.max(0, free), why: go ? "" : !open ? "paused" : cargo <= EPS ? "full" : k > 0 && free + k >= want - EPS ? "kept" : "empty" });
+    }
+  }
+  return all;
+}
+// how often each route left, out of its launches, and the longest time without a ship of the first one
+function tally(s, keeps, seen) {
+  let last = 0,
+    stop = 0;
+  const all = share(s, keeps, (e) => {
+    if (e.what == "go" && e.r.name == s.routes[0].name) {
+      stop = Math.max(stop, e.t - last);
+      last = e.t;
+    }
+    if (seen) seen(e);
+  });
+  return { all, stop: Math.max(stop, s.end - last) };
+}
+// ---- the examples of the plan
+const HOP = { name: "Mun hop", p: 0, every: 1, first: 1, load: 300, flight: 0.2 },
+  DUNA = { name: "Duna supply", p: 1, every: 400, first: 400, load: 2000, flight: 300 },
+  TANKER = { first: 2, every: 3, amount: 500 },
+  DEPOT = (o) => ({ end: 4000, cap: 6000, start: 0, feed: [TANKER], routes: [HOP, DUNA], ...o }),
+  uses = (amount, from) => [...Array(9)].map((_, i) => ({ t: 400 * i + from, amount })),
+  SHARED = [
+    ["A daily hop and a rare flight to Duna", DEPOT()],
+    ["Tanks for 4,000", DEPOT({ cap: 4000 })],
+    ["Tanks for 2,000, no more than Duna takes", DEPOT({ cap: 2000 })],
+    ["Filled by hand, 2,500 every 400 days", DEPOT({ feed: [{ first: 20, every: 400, amount: 2500 }] })],
+    ["Too little comes in, 1,500 in 400 days", DEPOT({ feed: [{ first: 2, every: 10, amount: 37.5 }] })],
+    ["Never filled again, 2,800 in it", DEPOT({ feed: [], start: 2800 })],
+    ["Duna takes 7,000, tanks for 6,000", DEPOT({ routes: [HOP, { ...DUNA, load: 7000 }] })],
+    ["The same, its station has room for 1,500 each time", DEPOT({ routes: [HOP, { ...DUNA, load: 7000, station: 1500, used: uses(1500, 750) }] })],
+    ["Duna's station is always full", DEPOT({ routes: [HOP, { ...DUNA, station: 0 }] })],
+    ["Two routes round Kerbin", DEPOT({ end: 400, feed: [{ first: 0.5, every: 1, amount: 300 }], routes: [HOP, { ...DUNA, name: "Minmus supply", every: 10, first: 10, load: 900, flight: 4 }] })],
+    ["Three routes, one more important than the other", DEPOT({ routes: [HOP, { ...DUNA, name: "Minmus supply", every: 30, first: 30, load: 1000, flight: 5 }, { ...DUNA, p: 2 }] })],
+    ["Two routes to planets, tanks for 5,000", DEPOT({ cap: 5000, routes: [{ ...DUNA, name: "Eve supply", p: 0, first: 401 }, DUNA] })],
+    ["The less important route fills the depot", DEPOT({ feed: [], start: 1500, routes: [{ name: "Mine run", p: 0, every: 10, first: 10, load: 100, back: 3000, flight: 5 }, DUNA] })],
+  ];
+
+// ---- the tab "Shared depot": which ship may leave when a depot does not hold enough for all of its routes (depot.js)
+const SIDES = [false, true], // today's game, and one load kept
+  INK = ["var(--a)", "var(--b)", "var(--s3)"];
+let which = 0, // the example
+  D = SHARED[0][1], // what is shown
+  L = [], // what happened under each rule
+  sum = [],
+  span = "two", // how much of it the pictures show
+  at = 0; // the moment, in days
+const U = (v) => nf(v, Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0),
+  days = (v) => `${U(v)} day${Math.abs(v - 1) < 0.05 ? "" : "s"}`,
+  signed = (p) => (p > 0 ? "+" + p : p < 0 ? "-" + -p : "0"),
+  // the last route but one is drawn in the third colour, so that the most important one keeps its own
+  ink = (i) => INK[i == 0 ? 0 : i == D.routes.length - 1 ? 1 : 2],
+  often = () => Math.min(...D.routes.map((r) => r.every)),
+  rare = () => Math.max(...D.routes.map((r) => r.every)),
+  spans = () => {
+    const near = Math.min(D.end, 40 * often()),
+      two = Math.min(D.end, 2.2 * rare());
+    return [["near", `The first ${days(near)}`, near], ["two", `Two launches of ${D.routes.find((r) => r.every == rare()).name}`, two], ["all", `All ${days(D.end)}`, D.end]].filter(([, , t], i, a) => i == 2 || t < 0.9 * a[2][2]);
+  },
+  till = () => (spans().find(([k]) => k == span) || spans().slice(-1)[0])[2];
+function play2() {
+  L = SIDES.map(() => []);
+  sum = SIDES.map((keeps, i) => tally(D, keeps, (e) => L[i].push(e)));
+}
+// what the depot was like at a moment: the last thing that happened before it
+const state = (l, t) => l.findLast((e) => e.t <= t + 1e-9) || { stock: D.start || 0, promised: 0, kept: 0 };
+// ---- what is said
+const important = (e) => D.routes.filter((o) => o.p > e.r.p).map((o) => o.name);
+function told(e) {
+  const n = e.r.name;
+  if (e.what == "go") return `${n} leaves with ${U(e.load)}.`;
+  if (e.why == "kept") return `${n} waits: the depot keeps ${U(e.k)} for ${list(important(e))}. It needs ${U(e.load)}, and ${U(e.free)} is free.`;
+  if (e.why == "full") return `${n} waits: its station is full.`;
+  if (e.why == "paused") return `${n} is paused.`;
+  return `${n} waits: it needs ${U(e.load)}, and ${U(e.free)} is free.`;
+}
+function saying(i) {
+  const now = L[i].filter((e) => Math.abs(e.t - at) < 1e-6 && e.r && e.what != "dock"),
+    s = state(L[i], at),
+    parts = [`${U(s.stock)} in the depot`];
+  if (s.promised > 0.05) parts.push(`${U(s.promised)} of it promised to ships under way`);
+  return [...now.map(told), parts.join(", ") + "."].join(" ");
+}
+function verdict() {
+  const top = D.routes.reduce((a, r) => (r.p > a.p ? r : a)),
+    k = D.routes.indexOf(top),
+    [a, b] = sum.map((s) => s.all[k]),
+    of = (r) => `${nf(r.left)} of ${nf(r.left + r.home)}`;
+  if (D.routes.every((r) => r.p == top.p)) return ["Equal priority: nothing changes", `Every route has ${signed(top.p)}, so the ship that comes first takes what it needs, as today.`];
+  const first = sum.map((s) => s.all[0]),
+    other = k ? D.routes[0].name : "";
+  return [
+    a.left == b.left ? `${top.name} leaves as often as today` : `${top.name} leaves ${of(b)} times instead of ${nf(a.left)}`,
+    (other ? `${other} makes ${nf(first[1].left)} flights instead of ${nf(first[0].left)}, and its longest wait for a ship is ${days(Math.round(sum[1].stop))} instead of ${days(Math.round(sum[0].stop))}. ` : "") +
+      (D.cap < top.load + (top.burn || 0) && a.left == b.left ? `The tanks cannot hold a load of ${top.name}, so nothing is kept for it.` : ""),
+  ];
+}
+// ---- the pictures
+const LEFT = 64,
+  TOP = 12,
+  HIGH = 150,
+  LANE = 24;
+let WIDE = 1160;
+const X = (t) => LEFT + (t / till()) * (WIDE - LEFT - 12),
+  Y = (v) => TOP + HIGH * (1 - v / D.cap);
+// A band between two heights. In a long picture thousands of moments fall on one point of the screen: the last one of each half point is drawn.
+function bands(l) {
+  const pts = [];
+  let seen = -1;
+  for (const e of [{ t: 0, stock: D.start || 0, promised: 0, kept: 0 }, ...l]) {
+    if (e.t > till()) break;
+    const x = Math.round(X(e.t) * 2) / 2,
+      low = Math.min(e.promised, e.stock),
+      mid = low + Math.min(e.kept, e.stock - low),
+      p = [x, low, mid, e.stock];
+    if (x == seen) pts[pts.length - 1] = p;
+    else pts.push(p);
+    seen = x;
+  }
+  const end = X(till()),
+    run = (k) => pts.flatMap((p, i) => [[p[0], p[k]], [i + 1 < pts.length ? pts[i + 1][0] : end, p[k]]]).map(([x, v]) => `${x.toFixed(1)} ${Y(v).toFixed(1)}`),
+    floor = [`${end} ${Y(0)}`, `${LEFT} ${Y(0)}`];
+  return [floor, run(1), run(2), run(3)].map((b, i, all) => (i ? `M${b.join("L")}L${(i == 1 ? floor : [...all[i - 1]].reverse()).join("L")}Z` : "")).slice(1);
+}
+function picture(i) {
+  const l = L[i],
+    lanes = D.routes.length,
+    high = TOP + HIGH + 26 + lanes * LANE,
+    [prom, kept, free] = bands(l),
+    step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((s) => till() / s < WIDE / 90) || 1e4,
+    ticks = [];
+  for (let t = 0; t <= till() + 1e-9; t += step) ticks.push(`<text x="${X(t).toFixed(1)}" y="${TOP + HIGH + 16}" text-anchor="${t ? "middle" : "start"}" class="ax2">${t ? nf(t) : "Day 0"}</text>`);
+  const lane = (r, j) => {
+    const y = TOP + HIGH + 26 + j * LANE,
+      left = { go: new Set(), stay: new Set() };
+    for (const e of l) if (e.r && left[e.what] && e.r.name == r.name && e.t <= till()) left[e.what].add(X(e.t).toFixed(till() / r.every > WIDE / 4 ? 0 : 1));
+    const line = (s, a, b) => [...s].map((x) => `M${x} ${y + a}V${y + b}`).join(""),
+      w = Math.max(1, Math.min(4, (WIDE / (till() / r.every)) * 0.4));
+    return `<circle cx="${LEFT - 14}" cy="${y + 11}" r="5" fill="${ink(j)}"/><path d="${line(left.stay, 14, 19)}" stroke="var(--soft)" stroke-width="${w}" opacity=".7"/><path d="${line(left.go, 2, 19)}" stroke="${ink(j)}" stroke-width="${w}"/>`;
+  };
+  E("d" + i).setAttribute("viewBox", `0 0 ${WIDE} ${high}`);
+  E("d" + i).innerHTML =
+    [0, 0.5, 1].map((f) => `<path d="M${LEFT} ${Y(f * D.cap)}H${WIDE - 12}" stroke="var(--line)"/><text x="${LEFT - 8}" y="${Y(f * D.cap) + 4}" text-anchor="end" class="ax2">${nf(f * D.cap)}</text>`).join("") +
+    `<path d="${free}" fill="var(--a)" opacity=".55"/><path d="${kept}" fill="var(--b)" opacity=".75"/><path d="${prom}" fill="var(--soft)" opacity=".45"/>` +
+    ticks.join("") +
+    D.routes.map(lane).join("") +
+    `<path id="dm${i}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  E("dl" + i).innerHTML = D.routes.map((r, j) => `<span><i style="background:${ink(j)}"></i>${r.name}: <b>${nf(sum[i].all[j].left)}</b> of ${nf(sum[i].all[j].left + sum[i].all[j].home)}</span>`).join("");
+}
+function moment() {
+  for (const i of [0, 1]) {
+    E("dm" + i).setAttribute("d", `M${X(at).toFixed(1)} ${TOP - 6}V${TOP + HIGH + 26 + D.routes.length * LANE}`);
+    E("dsay" + i).textContent = saying(i);
+  }
+  E("dt").value = (1000 * at) / till();
+  E("dto").textContent = `day ${U(at)}`;
+}
+// the next launch of any route, or the one before: both rows have the same launches
+function jump(way) {
+  const all = L[0].filter((e) => (e.what == "go" || e.what == "stay") && e.t <= till() && (way > 0 ? e.t > at + 1e-6 : e.t < at - 1e-6)).map((e) => e.t);
+  if (all.length) at = way > 0 ? all[0] : all[all.length - 1];
+  moment();
+}
+E("dnext").onclick = () => jump(1);
+E("dprev").onclick = () => jump(-1);
+E("dt").oninput = (e) => {
+  at = Math.round(((till() * e.target.value) / 1000) * 10) / 10;
+  moment();
+};
+for (const i of [0, 1])
+  E("d" + i).onclick = (e) => {
+    const b = E("d" + i).getBoundingClientRect(),
+      x = ((e.clientX - b.left) / b.width) * WIDE;
+    at = Math.round(Math.min(till(), Math.max(0, ((x - LEFT) / (WIDE - LEFT - 12)) * till())) * 10) / 10;
+    moment();
+  };
+// ---- the choices
+const field = (k, v, min, step, unit) => `<input type="number" data-k="${k}" value="${v}" min="${min}" step="${step}" aria-label="${unit}">`;
+function choices2() {
+  E("dex").innerHTML = SHARED.map(([name], i) => `<option value="${i}" ${i == which ? "selected" : ""}>${name}</option>`).join("");
+  const f = (D.feed || [])[0];
+  E("dset").innerHTML =
+    `<label>Tanks hold${field("cap", D.cap, 100, 100, "Units that the tanks hold")}</label><label>In it at the start${field("start", D.start || 0, 0, 100, "Units at the start")}</label>` +
+    `<label>A tanker brings${field("in", f ? f.amount : 0, 0, 50, "Units that a tanker brings")}</label><label>every (days)${field("inEvery", f ? f.every : 10, 0.5, 0.5, "Days between two tankers")}</label>`;
+  E("drt").innerHTML =
+    `<thead><tr><th>Route</th><th>Priority</th><th>Takes</th><th>Leaves every (days)</th><th>Docks after (days)</th></tr></thead><tbody>` +
+    D.routes
+      .map(
+        (r, i) =>
+          `<tr><td><i style="background:${ink(i)}"></i>${r.name}</td><td><select data-k="p" data-i="${i}" aria-label="Priority of ${r.name}">${[-2, -1, 0, 1, 2].map((p) => `<option value="${p}" ${p == r.p ? "selected" : ""}>${signed(p)}</option>`).join("")}</select></td>` +
+          [["load", 1, 50, "Units that it takes"], ["every", 0.5, 0.5, "Days between two launches"], ["flight", 0, 0.1, "Days until it docks"]].map(([k, min, step, l]) => `<td>${field(k, r[k], min, step, `${l}: ${r.name}`).replace("<input", `<input data-i="${i}"`)}</td>`).join("") +
+          "</tr>",
+      )
+      .join("") +
+    "</tbody>";
+  if (!spans().some(([k]) => k == span)) span = spans()[0][0];
+  seg("dspan", spans().map(([k, l]) => [k, l]), span, (v) => {
+    span = v;
+    at = Math.min(at, till());
+    draw2();
+  });
+}
+// a value of the setup; out of range it is brought back into it
+function put(k, v, i) {
+  const least = { cap: 100, start: 0, in: 0, inEvery: 0.5, load: 1, every: 0.5, flight: 0, p: -2 }[k],
+    most = { start: D.cap, p: 2, inEvery: D.end, every: D.end, flight: 20 * D.end }[k] ?? 1e6;
+  if (!isFinite(v) || least == null) return;
+  v = Math.min(most, Math.max(least, v));
+  const f = (D.feed || [])[0] || { first: 2, every: 10, amount: 0 };
+  if (k == "cap") D = { ...D, cap: v, start: Math.min(v, D.start || 0) };
+  else if (k == "start") D = { ...D, start: v };
+  else if (k == "in") D = { ...D, feed: v ? [{ ...f, amount: v }] : [] };
+  else if (k == "inEvery") D = { ...D, feed: f.amount ? [{ ...f, every: v, first: Math.min(f.first, v) }] : [] };
+  else if (D.routes[i]) D = { ...D, routes: D.routes.map((r, j) => (j != i ? r : { ...r, [k]: v, ...(k == "every" ? { first: v } : {}) })) };
+}
+const change = (e) => {
+  const { k, i } = e.target.dataset;
+  if (!k || e.target.value === "") return;
+  put(k, +e.target.value, +i);
+  show2();
+};
+E("dset").onchange = change;
+E("drt").onchange = change;
+const take = (i) => {
+  which = i;
+  D = SHARED[i][1];
+  at = 0;
+  span = "two";
+};
+E("dex").onchange = (e) => {
+  take(+e.target.value);
+  show2();
+};
+// ---- every example at once
+const ROWS = SHARED.map(([, s]) => SIDES.map((keeps) => tally(s, keeps)));
+function table2() {
+  const cell = (s, i, k) => `<td>${s.routes.map((r, j) => `${ROWS[i][k].all[j].left == ROWS[i][0].all[j].left ? "" : "<b>"}${nf(ROWS[i][k].all[j].left)}${ROWS[i][k].all[j].left == ROWS[i][0].all[j].left ? "" : "</b>"}`).join(" / ")}</td>`;
+  E("dtab").innerHTML =
+    "<thead><tr><th>Depot</th><th>Flights of</th><th>Today's game</th><th>With priority</th><th>Longest wait for the first one</th></tr></thead><tbody>" +
+    SHARED.map(
+      ([name, s], i) =>
+        `<tr${i == which && D == s ? ' class="on"' : ""}><td><button type="button" class="ln" data-i="${i}">${name}</button></td><td>${s.routes.map((r) => r.name).join(" / ")}</td>${cell(s, i, 0)}${cell(s, i, 1)}<td>${days(Math.round(ROWS[i][1].stop))}</td></tr>`,
+    ).join("") +
+    "</tbody>";
+}
+E("dtab").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  take(+b.dataset.i);
+  show2();
+  E("dstage").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+};
+// ---- the whole tab
+function draw2() {
+  WIDE = Math.max(340, Math.min(1160, E("d0").clientWidth || 1160));
+  picture(0);
+  picture(1);
+  moment();
+}
+function show2() {
+  play2();
+  const [title, why] = verdict();
+  E("dttl").textContent = title;
+  E("dwhy").textContent = why;
+  choices2();
+  at = Math.min(at, till());
+  draw2();
+  table2();
+  if (toLink.on) toLink();
+}
+addEventListener("resize", () => E("vD").hidden || draw2());
+// ---- the address: #depot&ex=2&tank=6000,0&in=500,3&r0=0,300,1,0.2&r1=1,2000,400,300. Only what differs from the example is written.
+function link2() {
+  const was = SHARED[which][1],
+    store = (s) => `&tank=${s.cap},${s.start || 0}`,
+    feed = (s) => ((f) => `&in=${f ? f.amount : 0},${f ? f.every : 10}`)((s.feed || [])[0]),
+    route = (s, i) => ((r) => `&r${i}=${r.p},${r.load},${r.every},${r.flight}`)(s.routes[i]),
+    ifNew = (f, ...a) => (f(D, ...a) == f(was, ...a) ? "" : f(D, ...a));
+  return (which ? `&ex=${which + 1}` : "") + ifNew(store) + ifNew(feed) + D.routes.map((r, i) => ifNew(route, i)).join("");
+}
+function read2(h) {
+  const got = (k) => ((m) => m && m[1].split(",").map(Number))(new RegExp(`&${k}=(-?[\\d.,-]+)`).exec(h)),
+    ex = got("ex");
+  take(ex && SHARED[ex[0] - 1] ? ex[0] - 1 : 0);
+  const all = (k, names, i) => (got(k) || []).forEach((v, j) => names[j] && put(names[j], v, i));
+  all("tank", ["cap", "start"]);
+  all("in", ["in", "inEvery"]);
+  D.routes.forEach((r, i) => all("r" + i, ["p", "load", "every", "flight"], i));
+}
+return { show: show2, link: link2, read: read2 };
+
+});
 // ---- whole routes: the page part
 const E = (i) => document.getElementById(i),
   MO = [
@@ -10999,6 +11520,7 @@ function leave() {
 function toLink() {
   if (tab == "t") return address("#trips" + tripAddress());
   if (tab == "p") return address("#pushed" + PUSHED.link() + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : "") + (mo == "old" ? "&today" : ""));
+  if (tab == "d") return address("#depot" + DEPOTS.link());
   if (tab == "e") return address("#examples" + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : ""));
   const bit = (v) => (v == null ? "" : +v);
   const s = ST.map((s) =>
@@ -11017,9 +11539,9 @@ function fromLink() {
   return goTo(h);
 }
 // h: an address. The number of an example alone, as in #59, or with &loop, &today, &two= and other planets, as in #5&x25; one of the lists, #examples or #trips; the
-// pushed station, #pushed; or a whole setup
+// pushed station, #pushed; the shared depot, #depot; or a whole setup
 function goTo(h) {
-  if (/^#(trips|examples|pushed)(&|$)/.test(h)) return listFrom(h);
+  if (/^#(trips|examples|pushed|depot)(&|$)/.test(h)) return listFrom(h);
   let m = /^#(\d+)(&|$)/.exec(h);
   if (m && NUM[m[1] - 1]) {
     REP = /&loop(&|$)/.test(h) ? "loop" : "route";
@@ -11045,7 +11567,7 @@ function goTo(h) {
   system(was);
   return false;
 }
-// #examples, #trips or #pushed, with &loop, &opm (or another planet system) and what the trips are narrowed to or what became of the station
+// #examples, #trips, #pushed or #depot, with &loop, &opm (or another planet system) and what the trips are narrowed to or what became of the station
 function listFrom(h) {
   const y = (history.state || {}).y || 0;
   system(Object.keys(SYSTEMS).find((k) => new RegExp(`&${k}(&|$)`).test(h)) || STOCK);
@@ -11060,7 +11582,8 @@ function listFrom(h) {
     modes();
     PUSHED.read(h);
   }
-  open(h.startsWith("#trips") ? "t" : h.startsWith("#pushed") ? "p" : "e");
+  if (h.startsWith("#depot")) DEPOTS.read(h);
+  open({ "#trips": "t", "#pushed": "p", "#depot": "d" }[h.split("&")[0]] || "e");
   scrollTo(0, y);
   return true;
 }
@@ -11135,7 +11658,8 @@ const copy = async (e) => {
 };
 document.querySelectorAll(".lk button").forEach((b) => (b.onclick = copy));
 let tab = "r";
-const PUSHED = pushed();
+const PUSHED = pushed(),
+  DEPOTS = shared();
 // which rules the ships fly by: those of loops only for the route part of the page (route.js has them when it has useReplay)
 const engine = () => typeof useReplay == "function" && useReplay(loop() ? "loop" : "route"),
   replays = () =>
@@ -11161,14 +11685,17 @@ const engine = () => typeof useReplay == "function" && useReplay(loop() ? "loop"
 function view(v) {
   tab = v;
   engine();
-  E("rep").parentNode.hidden = v == "s";
-  for (const [i, k] of [["vR", "r"], ["vE", "e"], ["vT", "t"], ["vP", "p"], ["vS", "s"]]) E(i).hidden = v != k;
+  E("rep").parentNode.hidden = v == "s" || v == "d";
+  E("sys").parentNode.hidden = v == "d"; // a depot is the same round every planet
+  E("sysn").hidden = v == "d" || !E("sysn").textContent;
+  for (const [i, k] of [["vR", "r"], ["vE", "e"], ["vT", "t"], ["vP", "p"], ["vD", "d"], ["vS", "s"]]) E(i).hidden = v != k;
   stopR();
   stop();
   PUSHED.halt();
   if (v == "r") show();
   else if (v == "t") tripsShow();
   else if (v == "p") PUSHED.show();
+  else if (v == "d") DEPOTS.show();
   else if (v == "s") use(now2());
   if (toLink.on) toLink();
 }
@@ -11180,6 +11707,7 @@ const tabs = () =>
       ["e", "Examples"],
       ["t", "All trips"],
       ["p", "Pushed station"],
+      ["d", "Shared depot"],
       ["s", "Two stations in detail"],
     ],
     tab,
@@ -11259,6 +11787,9 @@ if (!fromLink()) load(first());
 setTimeout(() => (toLink.on = true), 400); // the plain address stays until something is changed
 window.RT = {
   blind: false,
+  get depot() {
+    return { link: DEPOTS.link() };
+  },
   get trips() {
     return allTrips();
   },

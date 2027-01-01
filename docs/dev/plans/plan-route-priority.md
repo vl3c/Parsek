@@ -1,6 +1,7 @@
 # Priority of supply routes: the rule and the plan
 
-Status: DRAFT 2027-01-01. The rule is a proposal and waits for the owner. Nothing here is built.
+Status: DECIDED 2027-01-01. The owner picked "Always" (21:48 his time): the depot keeps one load for the more important route all the time, with the exceptions in points 5 to 7.
+Simulator tab "Shared depot" built (step B). The game is not built yet (step C).
 Settled already: Priority is shown in Basic mode too (owner, 2027-01-01 21:27 his time).
 
 ## 1. What the owner asked for
@@ -18,7 +19,7 @@ cadence but important route that never gets to run.. i think priority is needed;
 - So the frequent route takes each 300 as soon as it is there, the depot never collects 2,000, and the rare ship finds too little
   at every launch. A held run is used up: for a route to Duna the next chance is a window later.
 
-## 3. The rule, as the player meets it (proposal)
+## 3. The rule, as the player meets it
 
 1. Every route starts at 0. `+` makes a route more important, `-` less. The higher number is the more important one.
 2. **One full load of the more important route stays in the depot.** A less important ship leaves only when its own load
@@ -49,17 +50,17 @@ or late. Saving early cannot miss the launch; saving late can, and then costs a 
 | Rule | Depot filled by a route | Filled by hand now and then |
 | --- | --- | --- |
 | Today | 34% / 98%, in half the depots the important one never flies | 42% / 92%, never in 23% |
-| **Proposed** | 97% / 54% | 91% / 50% |
-| Kept only from half-way to the launch on | 86% / 66% | 81% / 60% |
+| **Decided: always** | 97% / 54% | 91% / 50% |
+| Kept only from half-way to the launch on | 86% / 66% | 80% / 60% |
 
-No important route is shut out for good by the proposal; the frequent one never flies in about 1%, where the tanks or the refill are too small.
+No important route is shut out for good by the rule; the frequent one never flies in about 1%, where the tanks or the refill are too small.
 The price: when the depot is nearly empty and the important launch is far off, the frequent route waits until the depot has filled up once. Then it runs as before.
 
 ## 4. Examples, played step by step
 
 Hop: every day, 300 of fuel. Duna: every 400 days, 2,000, 300 days under way, at +1. 4,000 days, 10 Duna windows. A tanker brings 500 every 3 days where nothing else is said.
 
-| Depot | Today: Hop / Duna | Proposed: Hop / Duna | Longest stop of Hop |
+| Depot | Today: Hop / Duna | With the rule: Hop / Duna | Longest stop of Hop |
 | --- | --- | --- | --- |
 | **The owner's case**, tanks for 6,000 | 2,221 / 0 | 2,155 / 10 | 15 days |
 | Tanks for 4,000 | 2,221 / 0 | 1,706 / 10 | 105 days |
@@ -97,13 +98,14 @@ Hop waits up to 15 days for that. The 66 trips Hop loses are the 20,000 that Dun
 
 ## 6. Plan
 
-Order: the simulator first, then the owner's answer, then the game.
+Order: the simulator first, then the game.
 
 Step A, settled and on its own: Priority shown in Basic. The thread that moves "Every" out of the Advanced gate changes the same gate. Design-ui-basic-advanced 4.6, GUI inventory, user guide, CHANGELOG.
 
-Step B, simulator: a tab "Shared depot" with two routes, tank size and refill, today and the rule side by side. Its source is the model behind section 4, with the rows of that table as its check.
+Step B, simulator, built 2027-01-01: the tab "Shared depot" (`tools/route-simulator/src/depot.js`, `#depot`), today and the rule side by side. `check/depot.js` holds it to the rows of section 4 and to the
+made-up depots of section 3.
 
-Step C, after the owner has answered:
+Step C, the game:
 
 1. **Number.** `Route.DispatchPriority` stays the saved key `dispatchPriority`, lower first, and may now be negative; the window shows it with the sign turned. No new key and no format
    step. Clamped to 0 today in `Route.ClampPriority`, `RouteCodec` (write and read), `RoutePriority.Step` / `Apply` and the window. An older build reads a negative number as 0 and saves it so.
