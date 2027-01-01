@@ -358,7 +358,7 @@ class PartPackProfileTests(unittest.TestCase):
     KABOOM-GLUE-HIDES-HALF-THE-SHIP, PP-195), modded-raidernick (todo
     STERLING-AND-SMALL-PACKS, PP-82 to PP-85), modded-starship
     (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122), modded-kiu (todo KIU-PACK-SUPPORT, PP-144 to PP-146),
-    modded-wheels (todo KSPWHEEL-PACKS, PP-181 to PP-184) and modded-paint
+    modded-wheels (todos KSPWHEEL-PACKS, PP-181 to PP-184, and STOCKALIKE-MINING-EXTENSION, PP-188 and MINE-24) and modded-paint
     (todo TEXTURES-UNLIMITED-SUPPORT, PP-142, PP-143, PP-157 and PP-158) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
@@ -390,7 +390,8 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-kiu": ["realchute", "kiupack", None],
         "modded-wheels": ["kspwheel", "retractableliftingsurface", "bdanimationmodules", "firespitter",
                           "b9proceduralwings", "kspcommunitypartmodules", "deployableengines", "rekt",
-                          "recycledparts", "retrofuture", "plana", "crittercrawler", None],
+                          "recycledparts", "retrofuture", "plana", "crittercrawler",
+                          "stockalikeminingextension", None],
         "modded-paint": ["texturesunlimited", "restockrecolour", "proceduralparts", "proceduralfairings",
                          "b9proceduralwings", "routils", "serializationfix", "decouplershroud", None],
         "modded-pbr": ["shabby", "deferred", "resurfaced", "restockpbr"],
@@ -416,7 +417,8 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-kiu": {"RealChute"},
         "modded-wheels": {"KSPWheel", "RetractableLiftingSurface", "BahaSP/Plugins/BDAnimationModules.dll",
                           "BahaSP/Plugins/CritterCrawler.dll", "Firespitter", "B9_Aerospace_ProceduralWings",
-                          "KSPCommunityPartModules", "DeployableEngines", "SHED/REKT", "SpaceTuxIndustries"},
+                          "KSPCommunityPartModules", "DeployableEngines", "SHED/REKT", "SpaceTuxIndustries",
+                          "MiningExpansion"},
         "modded-paint": {"000_TexturesUnlimited", "TURD/TU_Restock", "ROUtils", "000_SerializationFix",
                          "SpaceTuxLibrary"},
         "modded-pbr": {"Shabby", "zzz_Deferred", "Resurfaced", "Technicolor/Plugins/Technicolor.dll",

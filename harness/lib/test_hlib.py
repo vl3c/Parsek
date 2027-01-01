@@ -24321,6 +24321,50 @@ class PartParityWheelPacksLanesShapeTests(unittest.TestCase):
                     self.assertFalse(any(re.search(p, line) for p in contracts["forbidden"]))
 
 
+class PartParityMiningExtensionLaneShapeTests(unittest.TestCase):
+    """PP-188 (todo STOCKALIKE-MINING-EXTENSION): one boot, four labels over the pack on modded-wheels,
+    report-only, then the batch over its drills at work."""
+
+    NAME = "PP-188-stockalike-mining-extension-parts.toml"
+    LABELS = {"pp188": ({"skins": "all"}, 1), "pp188s": ({"states": "all"}, 2),
+              "pp188m": ({"motion": "all"}, 2), "pp188f": ({"fx": "all"}, 1)}
+
+    def test_it_sweeps_the_pack_four_ways_and_runs_the_drills(self):
+        spec = load_spec(self.NAME)
+        self.assertEqual("modded-wheels", spec["instanceProfile"])
+        self.assertEqual("operator", spec["tier"])
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertEqual(list(self.LABELS), partparity.sweep_labels(spec))
+        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        steps = spec["driver"]["steps"]
+        for label, (selection, runs) in self.LABELS.items():
+            mine = [s for s in steps if s.get("args", {}).get("label") == label]
+            reset = selection if "motion" in selection else {}
+            self.assertEqual(dict(reset, label=label, op="reset"), mine[0]["args"])
+            self.assertEqual([dict(selection, source="MiningExpansion", label=label, op="run",
+                                   controls="true", maxSeconds="480")] * runs, [s["args"] for s in mine[1:]])
+        self.assertEqual(["MiningParts"], [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"])
+        total = sum(int(s.get("budget", 0) or 0) for s in steps)
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        self.assertEqual("none", spec["retry"]["policy"])
+
+    def test_every_pin_matches_one_line_of_a_good_run(self):
+        contracts = load_spec(self.NAME)["expectations"]["logContracts"]
+        lines = ["[Parsek][INFO][PartParity] %s cases: %s=all contexts=none install=40 (" % kind
+                 for kind in (("state", "states"), ("motion", "motion"), ("fx", "fx"))]
+        lines += ["BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=MiningParts scene=FLIGHT",
+                  "[Parsek][INFO][TestRunner] MiningParts drills: 7 surface drills, 8 parts run"]
+        for label in self.LABELS:
+            lines += ["[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true label=%s done=true "
+                      "next=78 cases=78 complete=78 crashed=0 setupFaults=0 controls=ok wall=301.4" % (label, label),
+                      "[Parsek][INFO][TestCommands] partparitysweep complete label=%s elapsed=301.6s label=%s "
+                      "done=true next=78" % (label, label)]
+        self.assertEqual(len(lines), len(contracts["required"]))
+        for line in lines:
+            self.assertEqual(1, sum(bool(re.search(p, line)) for p in contracts["required"]), line)
+            self.assertFalse(any(re.search(p, line) for p in contracts["forbidden"]))
+
+
 class PartParityKiuLanesShapeTests(unittest.TestCase):
     """PP-144 to PP-146 (todo KIU-PACK-SUPPORT): the parts of the KIU Pack on modded-kiu, stowed,
     with longer tanks, opened, in motion and at work, report-only."""
