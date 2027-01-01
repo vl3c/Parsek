@@ -135,6 +135,51 @@ namespace Parsek.Tests
             Assert.False(GhostPlaybackEngine.IsPartsChangeFrame(Rec(Evt(10, PartEventType.LightOn, 1)), state, 21));
         }
 
+        // A cut states a dropped stage's engine as burning again at the start of the later piece. The
+        // part is gone by then; its sound hangs on the camera pivot and would play all the same.
+        [Fact]
+        public void AnIgnitionOnAPartThatLeft_LightsNothing()
+        {
+            var gone = new AudioGhostInfo { partPersistentId = 1 };
+            var aboard = new AudioGhostInfo { partPersistentId = 2 };
+            var state = new GhostPlaybackState
+            {
+                ghost = FakeLiveGhost(),
+                audioMuted = true,
+                logicalPartIds = new HashSet<uint> { 2, 3 },
+                audioInfos = new Dictionary<ulong, AudioGhostInfo>
+                {
+                    [FlightRecorder.EncodeEngineKey(1, 0)] = gone,
+                    [FlightRecorder.EncodeEngineKey(2, 0)] = aboard,
+                },
+            };
+            PartEvent Burn(uint pid, PartEventType type, float value)
+            {
+                PartEvent evt = Evt(10, type, pid);
+                evt.value = value;
+                return evt;
+            }
+            var rec = Rec(Burn(1, PartEventType.EngineIgnited, 1f), Burn(1, PartEventType.EngineThrottle, 0.5f),
+                Burn(2, PartEventType.EngineIgnited, 1f));
+
+            GhostPlaybackLogic.ApplyPartEvents(0, rec, 11, state);
+
+            Assert.Equal(3, state.partEventIndex);
+            Assert.Equal(0f, gone.currentPower);
+            Assert.Equal(1f, aboard.currentPower);
+        }
+
+        [Theory]
+        [InlineData(1u, 1f, true)]
+        [InlineData(1u, 0f, false)]
+        [InlineData(2u, 1f, false)]
+        public void IsFiringOnAPartThatLeft_OnlyAFiringPartTheGhostNoLongerHas(uint pid, float power, bool expected)
+        {
+            var state = new GhostPlaybackState { logicalPartIds = new HashSet<uint> { 2 } };
+            Assert.Equal(expected, GhostPlaybackLogic.IsFiringOnAPartThatLeft(state, pid, power));
+            Assert.False(GhostPlaybackLogic.IsFiringOnAPartThatLeft(new GhostPlaybackState(), pid, power));
+        }
+
         private static readonly MethodInfo FrameVisuals = typeof(GhostPlaybackEngine).GetMethod(
             "ApplyFrameVisuals", BindingFlags.Instance | BindingFlags.NonPublic);
 
