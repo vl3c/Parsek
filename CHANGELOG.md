@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Sunk Works Maritime is supported:** replays show your boat hulls, the bubble, reverse thrust and
+  the divers' gear, and submarines come back at the depth you left them. (SUNK-WORKS-MARITIME)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
   when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**

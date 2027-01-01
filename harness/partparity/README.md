@@ -93,6 +93,8 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-146 | modded-kiu | `pp146` (KIU Pack, effects) | no |
 | PP-159 | modded-buffalo | `pp159` (Buffalo 2, DSEV, Airships, stowed, every skin) | no |
 | PP-160 | modded-buffalo | `pp160` (the same packs, deployed states) | no |
+| PP-190 | modded-sunkworks | `pp190` (Sunk Works Maritime, stowed, every skin) | no |
+| PP-191 | modded-sunkworks | `pp191` (the same pack, deployed states) | no |
 | PP-181 | modded-wheels | `pp181` (REKT, Recycled Parts, Retro Future, PLANA, Critter Crawler, stowed, every skin) | no |
 | PP-182 | modded-wheels | `pp182` (the same packs, deployed states) | no |
 | PP-183 | modded-wheels | `pp183` (the same packs, motion) | no |

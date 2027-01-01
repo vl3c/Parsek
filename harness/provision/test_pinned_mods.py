@@ -1057,6 +1057,15 @@ class PinnedModArtifactTests(unittest.TestCase):
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
         self.assertEqual([], provlib.pinned_mod_conflicts(self.pins, _load("profiles/modded-buffalo.toml")))
 
+    def test_the_sunk_works_pin_is_the_build_whose_source_was_read(self):
+        # Downloaded and hashed 2027-01-01.
+        pin = self.pins["sunkworks"]
+        self.assertEqual(
+            ("1.4.4", "1f7fe232fdc851d2490f9378ceedf28ed465c2623018d854ce4924a1312e865a",
+             ["WildBlueIndustries/00WildBlueCore", "WildBlueIndustries/SunkWorks"]),
+            (pin["version"], pin["sha256"], pin["gamedataFolders"]))
+        self.assertEqual([], provlib.pinned_mod_conflicts(self.pins, _load("profiles/modded-sunkworks.toml")))
+
     def test_the_kronometer_pin_carries_ckans_newest_1_12_build(self):
         # Downloaded and hashed on the owner's PC 2026-12-22, equal to CKAN's recorded digest.
         pin = self.pins["kronometer"]

@@ -258,6 +258,31 @@ Angel-125's Buffalo 2 1.12.1, DSEV 3.35.2 and Airships 2.22.0 (folder `Heisenber
 
 **Status:** xUnit-proven (`WildBlueMotionTests`, over stand-in modules). PP-159 to PP-161 flew on `modded-buffalo` on 2026-12-29 and found six faults, which are fixed (todo WILD-BLUE-MOTIONS); all three flew green the same day.
 
+## Sunk Works Maritime (read on 2027-01-01)
+
+Angel-125's Sunk Works Maritime 1.4.4, read from its public source after the owner's go of 2027-01-01 (todo SUNK-WORKS-MARITIME). Code GPL-3; art all rights reserved, sounds licensed to the mod alone: Parsek carries nothing of it. The zip holds its own WildBlueCore 1.7.1, byte for byte Buffalo 2's. It needs ModuleManager and, for WildBlueCore, Harmony.
+
+- **No clash found.** Nothing of it pays, charges or saves data of its own beside the parts. Its boats and submarines are stock vessels in stock's water.
+- **Under water.** A submarine is SPLASHED at any depth, so it is recorded and replayed like a boat. The real one comes back at its recorded depth, never below the sea floor. Buoyancy and tank contents are in the part's saved modules, which the mod applies itself on load.
+- **Divers.** The mod adds its gear and its faster swimming to a kerbal from what he carries. Replayed kerbals follow the recorded path and clips, so the speed needs nothing.
+
+**How the parts replay.** Rows of `ModPartModuleTable` and the classes named here, read by reflection; no new event type.
+
+| Module | Recorded as | On the ghost |
+| --- | --- | --- |
+| `WBIModuleProceduralHull` (boat hull) | nothing (shaped in the editor) | the hull, deck and railings as the mod's own builders make them from the saved numbers (`ProceduralPartCopy`) |
+| `WBIModulePartSubvariants` (its colours) | nothing | the chosen pictures on each named piece (`GhostMeshSwitches`) |
+| `WBIAquaticEngine` | as `ModuleEnginesFX`; `isReverseThrust`: ModulePoseSet | the thrust transform turned by 180 degrees at once, the jet with it |
+| `WBIAquaticRCS` | as `ModuleRCSFX` | the screw turns at `propellerRPM` and the nozzle's power, above 0.1 of it (`GhostModSpin`) |
+| `WBISupercavitator` + `WBISupercavitatorFX` | `CavityScale`, in tenths: ModulePoseSet, below 0 while the bubble is hidden | `GhostSupercavity`: a bubble of the same outline in the colours of the config, foam running along it, the jets at the nose |
+| `WBIBallastTank` | `ventState` VentingBallast: ModulePoseSet | the particles of `ventBallastEffect` |
+| `WBIModuleWearableItem` (WildBlueCore; scuba gear, liquid breathing pack, fins) | nothing (the inventory in the snapshot) | `GhostWornGear`: each model on its bone, stock's packs hidden where it asks for it |
+| `ModuleParafoil` (WildBlueCore) | as a stock parachute | as a stock parachute |
+
+- Known gaps: foam switched in flight keeps its look from the start; the sounds of pumps, flooding, sonar and the dive computer are not replayed; gear changed during a flight shows from the next recording on.
+
+**Status:** xUnit-proven (`SunkWorksTests`). Lanes PP-190 to PP-193 on `modded-sunkworks` have not flown yet.
+
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod
 gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).

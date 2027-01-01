@@ -1104,6 +1104,24 @@ class ModdedBuffaloProfileTests(unittest.TestCase):
                 self.assertEqual(sm.get(key), mb.get(key), key)
 
 
+class ModdedSunkWorksProfileTests(unittest.TestCase):
+    """modded-sunkworks (todo SUNK-WORKS-MARITIME) is stock-minimal plus EXACTLY Sunk Works Maritime."""
+
+    def test_it_adds_exactly_the_mod_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-sunkworks.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, sw = loaded
+        self.assertEqual(["sunkworks"], [o.get("pin") for o in sw["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in sw["optionalMods"]))
+        self.assertEqual("modded-sunkworks", sw["name"])
+        self.assertEqual("automation/modded-sunkworks", sw["instanceDir"])
+        for key in set(sm) | set(sw):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), sw.get(key), key)
+
+
 class C1CareerProfileTests(unittest.TestCase):
     """c1-career mirrors V's play install for the lanes that replay his career
     (RFF-1 / RFF-2 on the operator-local fixture parsek-c1): modded-compat minus

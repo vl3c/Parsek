@@ -21,6 +21,18 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~SUNK-WORKS-MARITIME: the parts of Sunk Works Maritime replay as in the real flight~~ [asked by the owner 2027-01-01, "yes" to full support in 1.0.7; BUILT 2027-01-01, unit tests; lanes PP-190 to PP-193 on the new install `modded-sunkworks`, flights owed]
+
+- Sunk Works Maritime 1.4.4 with its WildBlueCore 1.7.1, read from source. None of its code, models or pictures are in Parsek: the bubble's look and the gear are read from the installed mod at run time.
+- Was: a player-shaped boat hull would have stood in its default shape and colours, the supercavitator without its bubble and jets, a reversed engine with its jet the wrong way, the thruster's screw still, a ballast tank without its vent, divers without fins, tanks and breathing packs.
+- Boat hull (`WBIModuleProceduralHull`): a kind of its own in `ProceduralPartShape` / `ProceduralPartCopy`, drawn by the mod's own mesh builders on a copy of the part. Its colours are `WBIModulePartSubvariants` choices. The spawn check and the standing-ship note read its real size.
+- Recorded as poses of `ModPartModuleTable`, no new event type: reverse thrust, the bubble's size (`SupercavityModule`, negative while the player hides it), the venting of a ballast tank. The screw (`WBIAquaticRCS`) follows the recorded thruster, so old flights have it too.
+- Divers' gear (`WBIModuleWearableItem`, WildBlueCore's, so any mod that uses it): `GhostWornGear`, from the inventory in the snapshot, on the same bones, with stock's packs hidden where the mod hides them.
+- Also WildBlueCore's `ModuleParafoil`, a stock parachute by another name: its saved state is read like one.
+- Under water nothing new was needed: a flight that ends there comes back at its recorded depth, never below the sea floor (`ResolveSplashedSpawnAltitude`, SUB-1), and the swimming clips of kerbals are recorded. The mod puts its ballast back from the save by itself.
+- Tests: `SunkWorksTests`, rows in `GhostSeamHandoverStateTests` and `ProceduralPartShapeTests`; the in-game cells `SunkWorksGhostTests`.
+- Left, low: foam switched on or off in flight shows as it was at the start; the sounds of pumps, flooding and sonar are not replayed; gear put on or taken off during a flight shows from the next recording on, as stock's packs do.
+
 ## ~~WATCH-LANDED-GHOST-FAR-FROM-SHIP: a watched ship on the ground, far from the player's own, is shown with a leaning, turning picture and no real ground~~ [FOUND 2027-01-01 by the owner, pressing Watch on a harvester route on Minmus from a depot in orbit; watch, high; FIXED 2027-01-01, unit tests; lanes FXC-1 `2027-01-01_1724` and PP-74 `2027-01-01_1741` and FFL-43 `2027-01-01_1759` PASS, near and far watch level in all three; FW-25 changed for the refused case, flight owed]
 
 - The log is on the PC, `logs\steam-playtest-2027-01-01_1744\` (17:34:40). The miner stood on Minmus. The player sat in a depot in a 50 km orbit, 50 to 170 km away, so the near watch was used and the far watch (from 190 km) never was.

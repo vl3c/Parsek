@@ -241,8 +241,9 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # modded-buffalo (stock-minimal plus Buffalo 2, DSEV and Airships, operator lanes PP-159 to PP-161
 # only), modded-pbr (modded-restock plus ReStockPBR, operator lanes PP-113 / PP-114
 # only), modded-scrapyard (stock-tree plus ScrapYard, operator lane PP-170 only), modded-jnsq
-# (stock-minimal with JNSQ's planets, operator lanes PP-165 to PP-168 only) and modded-wheels
-# (modded-restock plus five KSPWheel part packs, operator lanes PP-181 to PP-184 only) are last.
+# (stock-minimal with JNSQ's planets, operator lanes PP-165 to PP-168 only), modded-wheels
+# (modded-restock plus five KSPWheel part packs, operator lanes PP-181 to PP-184 only) and modded-sunkworks
+# (stock-minimal plus Sunk Works Maritime, operator lanes PP-190 to PP-193 only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",
@@ -258,7 +259,8 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-avalanche", "modded-seamless", "modded-krash", "modded-kiu",
                                            "modded-funding", "modded-paint", "modded-wildblue",
                                            "modded-buffalo", "modded-pbr",
-                                           "modded-scrapyard", "modded-jnsq", "modded-wheels")
+                                           "modded-scrapyard", "modded-jnsq", "modded-wheels",
+                                           "modded-sunkworks")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

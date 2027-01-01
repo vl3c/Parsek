@@ -1,0 +1,166 @@
+schema = 1
+id = "PP-193-sunkworks-submarine-dive"
+tier = "operator"
+# A SUBMARINE WITH SUNK WORKS MARITIME PARTS DIVES AND COMES BACK AT ITS DEPTH (todo SUNK-WORKS-MARITIME).
+# SUB-1's flight and checks on modded-sunkworks. The host `psub-sunkworks` is SUB-1's with a ballast control
+# valve and an Ebb Tide water jet on the hull, which the valve makes a half full ballast tank
+# (tools/build_psub_sunkworks.py).
+#
+# WHAT IT ADDS TO SUB-1. The recorder notes the jet's reverse button and the vent of the ballast tank, opened by
+# its button and closed by the mod when the tank is empty. The real sub comes back with the mod's modules aboard
+# at its recorded depth, never clamped, with the water pressure the mod allows.
+#
+# WHAT THE FIRST FLIGHT READS. The sub carries 0.27 t more than PSUB-1 and is at most half a hull less buoyant
+# until the vent is done, so it sinks faster than SUB-1's 1.6 m/s; the mission measures it. The mod's parts are
+# added to the save by hand: the buttons and their events prove that they loaded.
+#
+# FAST-LANE CHECKLIST: SUB-1's, whose mission, waits and ends these are. (7) The count window is open until the
+# first flight. (9) flight_efficiency.py after the first green flight.
+#
+# NEVER FLOWN (authored 2027-01-01).
+description = "NEVER FLOWN (todo SUNK-WORKS-MARITIME): SUB-1's dive on modded-sunkworks with two parts of the mod on the hull: the reversed water jet and the ballast vent are recorded, the sub dives to 40 m, and after commit and rewind the real one spawns at its recorded depth (no clamp), read by LeafVesselPlacement."
+instanceProfile = "modded-sunkworks"
+tags = ["SUB", "submarine", "water", "splashed", "underwater", "surface-mobile", "ksc-ghost", "rewind-to-launch",
+        "leaf-placement", "ingame-batch", "wild-blue", "modded-sunkworks", "pending-flight", "PP-193"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/psub-sunkworks"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "psub_dive"
+steps = [
+  # Through the Space Center first, so the mod's scenario modules join a save made without them (PP-161).
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },          expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                            expect = "OK" },
+  { cmd = "DiscardTree",                                                              expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "StartRecording",                                                           expect = "OK", budget = 180 },
+  # The mod's two buttons, pressed afloat. The half full ballast tank is empty after 5 s and its vent closes
+  # by itself, inside the mission's first 10 s settle.
+  { cmd = "PartAction", args = { button = "menu", part = "wbiEbbTide", event = "ToggleReverseThrust" }, expect = "OK" },
+  { cmd = "PartAction", args = { button = "menu", part = "wbiBallastControlValve", event = "VentBallast" }, expect = "OK" },
+  { phase = "mission",  expect = "MISSION-OK", budget = 900 },
+  { cmd = "StopRecording",                                                            expect = "OK" },
+  { cmd = "CommitTree",                                                               expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                            expect = "OK" },
+  { cmd = "MissionMark", args = { label = "pp193-committed" },                         expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                         expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
+  { cmd = "MissionMark", args = { label = "pp193-rewound" },                           expect = "OK" },
+  # CALIBRATION SEED (see the header): past the dive's end, at most 10x so the KSC ghost
+  # stays drawn.
+  { cmd = "WarpToUT",   args = { ut = "627", maxRate = "10" },                        expect = "OK", budget = 400 },
+  { cmd = "MissionMark", args = { label = "pp193-past-end" },                          expect = "OK" },
+  { cmd = "RunTests",   args = { category = "LeafVesselPlacement" },                  expect = "OK", budget = 300 },
+  { cmd = "SaveGame",                                                                 expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                             expect = "OK" },
+]
+
+[driver.missionParams]
+expectedVesselName    = "PSUB-1"
+handoffDebounceFrames = 3
+handoffMaxFrames      = 60
+floatStages           = 3
+ballastStages         = 3
+settleSeconds         = 10.0
+measureSeconds        = 10.0
+sinkRateMps           = 0.2
+riseRateMps           = 0.2
+dropConfirmFrames     = 40
+noSinkTimeoutSeconds  = 60.0
+targetDepthMeters     = 40.0
+floorClearanceMeters  = 5.0
+maxDepthMeters        = 150.0
+sinkTimeoutSeconds    = 300.0
+holdSeconds           = 10.0
+logIntervalSeconds    = 5.0
+riseAfterTarget       = false
+offWaterFrames        = 10
+
+[dimensionsCovered]
+D1  = ["commit-revert-merge"]
+D4  = ["surface-mobile"]
+D6  = ["basic-playback"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "warp-1x", "scene-flight", "scene-ksc", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# One when the sub sinks as delivered, as in SUB-1; a dropped float pair adds its debris. To be pinned off the
+# first flight.
+count = { min = 1, max = 7 }
+
+[expectations.logContracts]
+required = [
+  # ParsekTestCommandAddon.cs (LoadGame applier).
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  # ParsekTestCommandAddon.cs (StartRecording applier).
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  # ModPartPoses: the reversed engine, then the vent opened by the button and closed by the empty tank.
+  "Part event: ModulePoseSet 'wbiEbbTide' pid=[0-9]+ midx=0 value=1[^0-9.]",
+  "Part event: ModulePoseSet 'wbiBallastControlValve' pid=[0-9]+ midx=0 value=1[^0-9.][\\s\\S]*?Part event: ModulePoseSet 'wbiBallastControlValve' pid=[0-9]+ midx=0 value=0[^0-9.]",
+  # FlightRecorder.StartRecording.cs (CaptureRewindSave) + RewindLauncher.cs (the plain
+  # rewind's initiated line): the rewind goes back to the sub afloat.
+  "Captured rewind save at UT ([0-9.]+): vessel \"PSUB-1\" in SPLASHED \\(save: (parsek_rw_[0-9a-f]+)\\)[\\s\\S]*Rewind-to-Launch initiated to UT \\1 \\(save: \\2\\)",
+  # FlightRecorder.EnvironmentAndTrackSections.cs (CloseTrackSection, [Recorder] tag = the
+  # ACTIVE recorder): a SurfaceMobile section with frames, recorded in the water.
+  "\\[Recorder\\] TrackSection closed: env=SurfaceMobile ref=\\w+ frames=[1-9][0-9]* ",
+  # ParsekFlight.MergeFlow.cs (FormatCommitTerminalLine): a Splashed terminal on Kerbin.
+  "CommitTreeFlight terminal: rec=[0-9a-f]+ terminalState=Splashed terminalOrbitBody=Kerbin",
+  # ParsekTestCommandAddon.cs (CommitTree applier).
+  "committree committed=true",
+  # ParsekTestCommandAddon.InvokeRewindToLaunch.cs.
+  "invokerewindtolaunch target resolved tree=[0-9a-f]{32} resolvedBy=LatestKeyword arg=latest committedTrees=1",
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  # LoadReconcilePolicy.cs (FormatClassifiedLine).
+  "MISSIONMARK label=pp193-committed ut=[\\s\\S]*?Load classified: early=PlainRewind refined=PlainRewind ",
+  # ParsekKSC.cs (the KSC ghost's range lines, Verbose): the sub's ghost replays.
+  "MISSIONMARK label=pp193-rewound ut=[\\s\\S]*?\\[KSCGhost\\] Ghost #[0-9]+ \"PSUB-1\" entered range: targetUT=[0-9.]+ recUT=\\[[0-9.]+,[0-9.]+\\] cycle=-?[0-9]+ loop=False terminal=Splashed",
+  "\\[KSCGhost\\] Ghost #[0-9]+ \"PSUB-1\" exited range at UT ",
+  # VesselSpawner.EndOfRecording.cs (ResolveSplashedSpawnAltitude, VerboseRateLimited, the
+  # endpoint site ResolveSpawnPosition passes) + ParsekKSC.cs (the end spawn), tied by the
+  # recording index: the real PSUB-1 spawns SPLASHED at its recorded (negative) depth.
+  "Splashed spawn #([0-9]+) \\(PSUB-1\\) keeps its recorded depth alt=-[0-9.]+ \\(seaFloor=(-[0-9.]+|unknown), site=endpoint\\)[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #\\1 \"PSUB-1\" pid=[0-9]+ sit=SPLASHED ",
+  # LeafVesselPlacement.cs (FormatSurfaceLine, FormatHeightLine, FormatHeightSummary,
+  # FormatSummary) + InGameTestRunner.cs (BATCH_COMPLETE).
+  "MISSIONMARK label=pp193-past-end ut=[\\s\\S]*?LeafPlacement: rec=[0-9a-f]+ vessel='PSUB-1' pid=[0-9]+ kind=surface body=Kerbin liveBody=Kerbin distM=[0-9.]+ verdict=ok",
+  "LeafPlacement height: rec=[0-9a-f]+ vessel='PSUB-1' pid=[0-9]+ terminal=Splashed body=Kerbin altM=-[0-9.]+ refM=-[0-9.]+ deltaM=-?[0-9.]+ floorM=-?[0-9.]+ heightVerdict=ok",
+  "LeafPlacement height summary: scene=SPACECENTER checked=1 ok=1 bad=0 unsupported=0",
+  "LeafPlacement summary: scene=SPACECENTER compared=1 ok=1 bad=0 absent=0 duplicate=0 unsupported=0 bodies=\\[Kerbin\\]",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=SPACECENTER",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A member Parsek reads that the installed mod lacks (SupportedMods).
+  "\\[Parsek\\]\\[WARN\\]\\[Mods\\]",
+  "invokerewindtolaunch refused",
+  "invokerewindtolaunch failed",
+  "warptout refused",
+  # VesselSpawner.EndOfRecording.cs (ResolveSplashedSpawnAltitude): any clamp of PSUB-1's
+  # spawn depth (above-sea-level, below-sea-floor or non-finite) is the finding.
+  "Clamped altitude for SPLASHED spawn #[0-9]+ \\(PSUB-1\\)",
+  # ParsekKSC.cs: one end spawn, not two.
+  "\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"PSUB-1\"[\\s\\S]*\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"PSUB-1\"",
+  "Spawn FAILED for #[0-9]+ \"PSUB-1\"",
+  "LeafPlacement: [^\\r\\n]*verdict=(?!ok)",
+]
+
+[runtime]
+# 600 loads + 180 start + 900 mission + 120 commit + 300 rewind + 400 warp + 300 tests +
+# 120 save + margin.
+budgetSeconds = 3300
+
+[retry]
+# One retry prices a kRPC flake; a wrong handoff, a dead stage click, k out of range or
+# leaving the water reproduces and names itself.
+policy = "once"
+
+[expectedFail]
+bugId = ""
