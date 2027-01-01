@@ -985,10 +985,10 @@ namespace Parsek.Tests
             Assert.Contains("PlaceSwitchCameraCarried(cam, pivot);", body);
             string carry = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
             string write = FarWatchSource.Body(carry, "private bool TryWriteCarriedView(");
-            Assert.Contains("FlightGlobals.GetFoR(", write);
+            Assert.Contains("host.ReadWatchCameraFrame(", write);
             Assert.Contains("SetFrameBlendDone(cam);", write);
             int blend = write.IndexOf("SetFrameBlendDone(cam);", StringComparison.Ordinal);
-            int frame = write.IndexOf("FlightGlobals.GetFoR(", StringComparison.Ordinal);
+            int frame = write.IndexOf("host.ReadWatchCameraFrame(", StringComparison.Ordinal);
             Assert.True(blend < frame);
         }
 

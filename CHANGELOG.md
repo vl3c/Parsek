@@ -132,6 +132,9 @@ Not released yet.
   path; it raced up to 60 km sideways. (LOOP-SLIDES-HOME-FROM-A-TILTED-STATION-IN-SECONDS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+- **Watching a low or landed ship far from yours shows real ground under a level horizon:** the view
+  leaned and turned, over a flat picture of the ground. (WATCH-LANDED-GHOST-FAR-FROM-SHIP)
+- **The Logistics window's watch button reads Watching** while you watch that route, no longer W*.
 - **A watched looped ship stays in view when it leaves a station that was moved meanwhile:** the
   watch ended by itself at that undock. (FAR-WATCH-ENDS-AT-A-GHOST-STATIONS-UNDOCK)
 - **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when

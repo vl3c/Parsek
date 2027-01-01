@@ -487,6 +487,23 @@ namespace Parsek.Tests
                 && l.Contains("reason=background-transition"));
         }
 
+        // catches: a near watch over low ground starting a far watch by itself and so voiding the
+        // proof of a supply run that has mined, which the near watch keeps.
+        [Fact]
+        public void FarWatchVoidsForMining_OnlyWhenMiningIsWhatCostsTheProof()
+        {
+            RecordingTree good = TreeWith(new Recording { RecordingId = "g", RouteRunManifest = StartOnlyManifest() });
+            Assert.True(RouteProofCapture.FarWatchVoidsForMining(good, "g", 1, false));
+            Assert.True(RouteProofCapture.FarWatchVoidsForMining(good, "g", 0, true));
+            Assert.False(RouteProofCapture.FarWatchVoidsForMining(good, "g", 0, false));
+            Assert.False(RouteProofCapture.FarWatchVoidsForMining(good, "other", 1, false));
+            Assert.False(RouteProofCapture.FarWatchVoidsForMining(null, "g", 1, false));
+            RecordingTree voided = TreeWith(new Recording { RecordingId = "v", RunManifestVoided = true });
+            Assert.False(RouteProofCapture.FarWatchVoidsForMining(voided, "v", 1, true));
+            RecordingTree noStart = TreeWith(new Recording { RecordingId = "n" });
+            Assert.False(RouteProofCapture.FarWatchVoidsForMining(noStart, "n", 1, false));
+        }
+
         [Fact]
         public void KeepDecision_Reasons()
         {
