@@ -522,6 +522,8 @@ Owner rulings of 2027-01-01 (19:43 and 19:46 UTC), on how a route says how often
   misinterpreted as 10x more often". Of the wordings offered he chose "Show the time only": `Runs every: 6h (fastest: 2h)`,
   and on transfer windows `Runs every: 2nd window (about 4y 84d)`; no multiple anywhere (logistics design section 0.9;
   todo ROUTE-EVERY-COLUMN-REMOVED).
+- On typing that time (21:17 and 21:18 UTC): "we enforce the formatting? make sure to mention it in the hover text", "don't
+  accept any other input if not proper formatting, sanitate string", "center that text in the box".
 - On a route's priority, the same evening: "i think priority is needed; we should probably show it also in Basic UI mode".
 
 ## 6. Build order

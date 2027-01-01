@@ -903,7 +903,7 @@ namespace Parsek
             }
             else
             {
-                DrawIntervalField(route, lockedReason);
+                DrawIntervalField(route, lockedReason, leg.EveryTooltip);
             }
 
             DrawCadenceStep(route, n, "+", +1, "Run less often", lockedReason);
@@ -940,11 +940,13 @@ namespace Parsek
         /// The Runs every line's text field: the time between two runs, which the player can type over
         /// (<see cref="RouteCadence.ParseAndSnapInterval"/> reads it). It takes the edit when it gains
         /// the focus and commits on Enter here, or on a click outside in
-        /// <see cref="HandleLogisticsDefocus"/>; Escape drops it. Greyed while
+        /// <see cref="HandleLogisticsDefocus"/>; Escape drops it. It holds only the characters of a
+        /// time (<see cref="RouteCadence.SanitizeDurationText"/>), and a text that is not one leaves the
+        /// route as it was. Its hover (<paramref name="tooltip"/>) says the form. Greyed while
         /// <paramref name="lockedReason"/> says why, and an edit still open then is dropped. Exactly
         /// one field in every state.
         /// </summary>
-        private void DrawIntervalField(Route route, string lockedReason)
+        private void DrawIntervalField(Route route, string lockedReason, string tooltip)
         {
             if (!string.IsNullOrEmpty(lockedReason))
             {
@@ -952,7 +954,7 @@ namespace Parsek
                     ClearIntervalEdit();
                 bool prev = GUI.enabled;
                 GUI.enabled = false;
-                GUILayout.TextField(FormatIntervalFieldValue(route.DispatchInterval), GUILayout.Width(stepperValueWidth));
+                GUILayout.TextField(FormatIntervalFieldValue(route.DispatchInterval), stepperFieldStyle, GUILayout.Width(stepperValueWidth));
                 DisabledHoverEcho.CarryLastControl(false, lockedReason);
                 GUI.enabled = prev;
                 return;
@@ -963,7 +965,8 @@ namespace Parsek
             {
                 GUI.SetNextControlName(controlName);
                 string typed = GUILayout.TextField(
-                    FormatIntervalFieldValue(route.DispatchInterval), GUILayout.Width(stepperValueWidth));
+                    FormatIntervalFieldValue(route.DispatchInterval), stepperFieldStyle, GUILayout.Width(stepperValueWidth));
+                DisabledHoverEcho.CarryTextField(tooltip);
                 if (GUI.GetNameOfFocusedControl() == controlName)
                 {
                     intervalEditRouteId = route.Id;
@@ -982,8 +985,10 @@ namespace Parsek
                 && Event.current.keyCode == KeyCode.Escape;
 
             GUI.SetNextControlName(controlName);
-            intervalEditText = GUILayout.TextField(intervalEditText, GUILayout.Width(stepperValueWidth));
+            intervalEditText = RouteCadence.SanitizeDurationText(
+                GUILayout.TextField(intervalEditText, stepperFieldStyle, GUILayout.Width(stepperValueWidth)));
             EditFieldClickAway.CaptureLastControl(ref intervalEditRect);
+            DisabledHoverEcho.CarryTextField(tooltip);
 
             if (!intervalEditFocused)
             {

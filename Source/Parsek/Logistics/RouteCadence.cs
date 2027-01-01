@@ -1,3 +1,6 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
 namespace Parsek.Logistics
 {
     /// <summary>
@@ -18,13 +21,11 @@ namespace Parsek.Logistics
         /// nearest whole multiple of <paramref name="span"/> (the route's natural run
         /// duration, <see cref="Route.RunSeconds"/>). The text is read by
         /// <see cref="TryParseDurationText"/>: the window's own game-time form
-        /// ("4m 42s", "1y 3d 2h"), or one number with an optional trailing unit
-        /// (<c>s</c>, <c>m</c>/<c>min</c>, <c>h</c>, <c>d</c>, <c>y</c>; a day and a year
+        /// ("4m 42s", "1y 3d 2h"), every number with its unit
+        /// (<c>y</c>, <c>d</c>, <c>h</c>, <c>m</c>, <c>s</c>; a day and a year
         /// follow the game's calendar, <see cref="ParsekTimeFormat.SecsPerDay"/>:
         /// 21600 s on the Kerbin calendar, 86400 s on the Earth calendar, a mod's own
-        /// day under a calendar mod); a plain
-        /// number is read as seconds. So "4m 42s", "30m", "2 h",
-        /// "1d", "90s", and "1800" are all accepted:
+        /// day under a calendar mod):
         /// <c>N = ceil(target / span)</c>, floored at 1 via
         /// <see cref="Route.ClampCadenceMultiplier"/>. CEIL (not round) is the
         /// contract: a typed time always snaps up to the next full run-multiple
@@ -70,9 +71,8 @@ namespace Parsek.Logistics
                 return false;
             }
 
-            // Accept the window's displayed game-time form ("4m 42s", "1y 3d 2h") and a
-            // single number with an optional trailing unit ("30m", "2 h", "1d", "90s", "14.0m",
-            // or a plain number = seconds). "d" and "y" follow the player's calendar
+            // Accept the window's displayed game-time form ("4m 42s", "1y 3d 2h", "30m").
+            // "d" and "y" follow the player's calendar
             // (ParsekTimeFormat: 6 h days / 426 d years on Kerbin, 24 h / 365 d on Earth, or
             // a calendar mod's own); the result is seconds, so the route stores no unit.
             double target;
@@ -102,71 +102,66 @@ namespace Parsek.Logistics
             return true;
         }
 
+        /// <summary>The most characters the Runs every field holds.</summary>
+        internal const int DurationTextMaxLength = 32;
+
+        // Each part is a number and its unit, every unit once and the longest first.
+        private static readonly Regex DurationText = new Regex(
+            @"^\s*(?:([0-9]+(?:\.[0-9]+)?)\s*(y)\s*)?(?:([0-9]+(?:\.[0-9]+)?)\s*(d)\s*)?(?:([0-9]+(?:\.[0-9]+)?)\s*(h)\s*)?"
+            + @"(?:([0-9]+(?:\.[0-9]+)?)\s*(m(?:in)?)\s*)?(?:([0-9]+(?:\.[0-9]+)?)\s*(s)\s*)?$",
+            RegexOptions.CultureInvariant);
+
         /// <summary>
-        /// Reads a typed duration into seconds: either a single number with an optional
-        /// trailing unit (<c>s</c>, <c>m</c>/<c>min</c>, <c>h</c>, <c>d</c>, <c>y</c>; a plain
-        /// number is seconds), or several space-separated parts that each carry a unit, the
-        /// house game-time form <see cref="ParsekTimeFormat.FormatDurationFull"/> writes
-        /// ("1y 3d 2h 4m 5s"). A day and a year follow the player's calendar. False on
-        /// anything else, or when the total is not a positive finite number. Pure.
+        /// What the Runs every field keeps of a typed or pasted text (owner ruling 2027-01-01): the
+        /// digits 0 to 9, the units y d h m s, single spaces between them and a dot; a capital unit
+        /// becomes small and a comma a dot, so "1,5H" stays one and a half hours. Everything else is
+        /// left out, and what goes past <see cref="DurationTextMaxLength"/>. Pure.
+        /// </summary>
+        internal static string SanitizeDurationText(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return string.Empty;
+            var kept = new StringBuilder(text.Length);
+            for (int i = 0; i < text.Length && kept.Length < DurationTextMaxLength; i++)
+            {
+                char c = char.ToLowerInvariant(text[i]);
+                if (c == ',')
+                    c = '.';
+                bool space = c == ' ' && kept.Length > 0 && kept[kept.Length - 1] != ' ';
+                if (space || c == '.' || (c >= '0' && c <= '9') || "ydhms".IndexOf(c) >= 0)
+                    kept.Append(c);
+            }
+            return kept.ToString();
+        }
+
+        /// <summary>
+        /// Reads a typed duration into seconds, in one form only (owner ruling 2027-01-01): numbers
+        /// each with its unit (<c>y</c>, <c>d</c>, <c>h</c>, <c>m</c> or <c>min</c>, <c>s</c>), every
+        /// unit once and the longest first, as <see cref="ParsekTimeFormat.FormatDurationFull"/>
+        /// writes them ("1y 3d 2h 4m 5s"); the spaces are free ("2 h", "1h30m"). A number with no unit
+        /// is refused: it does not say what it counts. A day and a year follow the player's calendar.
+        /// False on anything else, or when the total is not a positive finite number. Pure.
         /// </summary>
         internal static bool TryParseDurationText(string text, out double seconds)
         {
             seconds = 0.0;
-            if (string.IsNullOrWhiteSpace(text))
+            Match match = string.IsNullOrWhiteSpace(text) ? null : DurationText.Match(text.ToLowerInvariant());
+            if (match == null || !match.Success)
                 return false;
-            string[] words = text.Trim().Split(
-                new[] { ' ', '\t' }, System.StringSplitOptions.RemoveEmptyEntries);
-            // A number and its unit may be split by a space ("2 h", "1d 20 min"): a bare
-            // unit joins the unitless number before it.
-            var parts = new System.Collections.Generic.List<string>(words.Length);
-            for (int i = 0; i < words.Length; i++)
-            {
-                if (parts.Count > 0 && UnitFactor(words[i].ToLowerInvariant()) > 0.0
-                    && !EndsWithUnit(parts[parts.Count - 1]))
-                    parts[parts.Count - 1] += words[i];
-                else
-                    parts.Add(words[i]);
-            }
-            string[] tokens = parts.ToArray();
-
             double total = 0.0;
-            for (int i = 0; i < tokens.Length; i++)
+            for (int i = 1; i + 1 < match.Groups.Count; i += 2)
             {
-                string raw = tokens[i];
-                string lower = raw.ToLowerInvariant();
-                double factor = 1.0;
-                int unitLength = 0;
-                if (lower.EndsWith("min")) { factor = UnitFactor("min"); unitLength = 3; }
-                else if (lower.Length > 0 && UnitFactor(lower.Substring(lower.Length - 1)) > 0.0)
-                {
-                    factor = UnitFactor(lower.Substring(lower.Length - 1));
-                    unitLength = 1;
-                }
-                // Only a lone number may leave its unit out (it reads as seconds).
-                if (unitLength == 0 && tokens.Length > 1)
+                if (!match.Groups[i].Success)
+                    continue;
+                if (!double.TryParse(match.Groups[i].Value, System.Globalization.NumberStyles.AllowDecimalPoint,
+                        System.Globalization.CultureInfo.InvariantCulture, out double number))
                     return false;
-                double number;
-                if (!double.TryParse(
-                        raw.Substring(0, raw.Length - unitLength),
-                        System.Globalization.NumberStyles.Float,
-                        System.Globalization.CultureInfo.InvariantCulture,
-                        out number)
-                    || double.IsNaN(number) || double.IsInfinity(number) || number < 0.0)
-                    return false;
-                total += number * factor;
+                total += number * UnitFactor(match.Groups[i + 1].Value);
             }
             if (double.IsNaN(total) || double.IsInfinity(total) || total <= 0.0)
                 return false;
             seconds = total;
             return true;
-        }
-
-        private static bool EndsWithUnit(string token)
-        {
-            string lower = token.ToLowerInvariant();
-            return lower.EndsWith("min")
-                || (lower.Length > 0 && UnitFactor(lower.Substring(lower.Length - 1)) > 0.0);
         }
 
         private static double UnitFactor(string unit)

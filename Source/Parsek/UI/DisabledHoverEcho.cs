@@ -100,6 +100,15 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The hover of the text field that was JUST drawn, enabled or not: a
+        /// <c>GUILayout.TextField</c> takes no tooltip of its own.
+        /// </summary>
+        internal static void CarryTextField(string tooltip)
+        {
+            CarryLastControl(false, tooltip);
+        }
+
+        /// <summary>
         /// <see cref="CarryLastControl"/> for a control whose rect the caller already
         /// holds (a manually placed control, or one of a pair drawn inside one cell).
         /// </summary>

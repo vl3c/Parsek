@@ -471,7 +471,7 @@ namespace Parsek.Tests.Logistics
         public void RunsEveryHover_SaysWhatAPressDoes()
         {
             ParsekTimeFormat.KerbinTimeOverrideForTesting = true;
-            Assert.Equal("Time between two runs. Type it (30m, 2h, 1d) or press - / +, which moves it by the length of one run, 2h.",
+            Assert.Equal("Time between two runs. Type numbers with y, d, h, m or s, like 2h or 1d 6h, rounded up to whole runs; anything else is not taken. - / + moves it by one run, 2h.",
                 LogisticsRoutePresentation.EveryTooltip(RouteWindowBasis.FlatInterval, null, null, 7200.0));
             Assert.Equal("Runs on launch windows (Duna transfer), about every 2y. Press + to skip more windows between runs, - to skip fewer.",
                 LogisticsRoutePresentation.EveryTooltip(RouteWindowBasis.ReaimWindows, "(Duna transfer)", "about every 2y", 7200.0));

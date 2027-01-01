@@ -571,7 +571,7 @@ namespace Parsek
             RouteWindowBasis basis, string basisLabel, string runGap, double runSeconds)
         {
             if (basis == RouteWindowBasis.FlatInterval)
-                return "Time between two runs. Type it (30m, 2h, 1d) or press - / +, which moves it by the length of one run"
+                return "Time between two runs. Type numbers with y, d, h, m or s, like 2h or 1d 6h, rounded up to whole runs; anything else is not taken. - / + moves it by one run"
                     + (IsUsableSpan(runSeconds) ? ", " + ParsekTimeFormat.FormatDurationFull(runSeconds) : string.Empty) + ".";
             return "Runs on launch windows " + (basisLabel ?? string.Empty)
                 + (string.IsNullOrEmpty(runGap) ? string.Empty : ", " + runGap) + ". "

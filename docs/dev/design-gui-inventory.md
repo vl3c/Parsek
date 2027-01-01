@@ -1828,8 +1828,9 @@ RouteCargoDelivered rows in the route event log; routes write no ledger rows sin
 the cost/run line went with route money), `Built from mission 'X'.` and the round-trip note
 when linked, and since 2027-01-01 in both modes (before, Advanced only) the `Runs every:` and `Priority:`
 steppers. `Runs every:` on a fixed time holds a text field with the time between two runs (game time, every
-non-zero y d h m s part; type `30m`, `2h` or `1d`: Enter or a click elsewhere takes it, rounded up to whole runs,
-Escape drops it) and after `+` the note `(fastest: 2h)`, the length of one run, by which a press moves the time. On
+non-zero y d h m s part, centred; type `30m`, `2h` or `1d 6h`: Enter or a click elsewhere takes it, rounded up to whole runs,
+Escape drops it; it holds only digits, those units, spaces and a dot, a text that is not a time, such as `90`, leaves the
+old one, and the field has the line's hover, which says the form) and after `+` the note `(fastest: 2h)`, the length of one run, by which a press moves the time. On
 transfer windows the value is `window`, `2nd window`, `3rd window`, and the note the usual time between runs,
 `(about 4y 84d)`, `, at times only after ...` when some gaps are much longer. On a list of launch windows the value stays
 `window` and a raised setting reads as the least time between runs, `(about 1d, at least 4h 0m apart)`. The hover says what

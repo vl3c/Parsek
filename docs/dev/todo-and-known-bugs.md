@@ -27,7 +27,8 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Built: the column, its sort and the seam's sort token `interval` are gone. `Runs every:` in the details (`LogisticsWindowUI.Detail.cs`, `DrawCadenceStepper`) holds the text field the column had, so a time can still be typed; on launch windows it names the windows. It and `Priority:` draw in Basic too; `LogisticsRouteTuning` keeps Runs, Unlink, Flights used and the manual-looping clause.
 - Found on the side and fixed: on a list of launch windows (`ZeroDriftSchedule`) the old `2x (every 2nd window)` was wrong. There the setting is the least time between two runs, and a route at 2x could still take every window. The line says `window` and `at least 4h 0m apart`.
 - Found in GUI-25's pictures and fixed: a paused route on launch windows named the old time between two runs for about a second after a click, because its row reads the launches of the last look and the next look waited for the route tick. `RouteCadence.ApplyMultiplier` now looks at once (`RouteStaySwitch.SwitchIdle`).
-- `RouteCadence` and the saved keys are unchanged, so no save format step.
+- The time box takes one form only, `1y 3d 2h 4m 5s` with any part left out (`RouteCadence.TryParseDurationText`), keeps no other characters (`SanitizeDurationText`), is centred, and has the line's hover, which says the form. Before, a number without a unit read as seconds, and the box had no hover.
+- The saved keys are unchanged, so no save format step.
 - Rules: `docs/parsek-logistics-supply-routes-design.md` section 0.9 ("Default N = 1").
 
 ## ~~ROUTE-LINK-REMOVED: no more linking of two supply routes into a round trip~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in GUI-25 `2027-01-01_2033`]
