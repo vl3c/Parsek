@@ -3672,7 +3672,8 @@ namespace Parsek
                     List<ChainClaimedVessel> held = chain.HeldBackVessels();
                     for (int h = 0; h < held.Count; h++)
                     {
-                        ChainClaimedVessel claim = LookPastHiddenFlights(WithFirstUseOfTheHold(held[h]), currentUT, held[h].FirstClaimUT);
+                        ChainClaimedVessel claim = LookPastHiddenFlights(WithFirstUseOfTheHold(held[h]), currentUT,
+                            held[h].FirstClaimUT, held[h].RecordingId);
                         if (claim.Pid == 0 || claimedVesselHoldDesiredScratch.ContainsKey(claim.Pid))
                             continue;
                         var info = host.vesselGhoster.GetGhostedInfo(claim.Pid);
@@ -3779,7 +3780,7 @@ namespace Parsek
         /// <paramref name="ownUseUT"/>, the later use (a docking) the claim itself is for.
         /// </summary>
         internal static ChainClaimedVessel LookPastHiddenFlights(
-            ChainClaimedVessel claim, double currentUT, double ownUseUT = double.NaN)
+            ChainClaimedVessel claim, double currentUT, double ownUseUT = double.NaN, string ownUseRecordingId = null)
         {
             if (claim.Pid == 0 || !(currentUT >= claim.FirstClaimUT))
                 return claim;
@@ -3790,8 +3791,10 @@ namespace Parsek
                 if (entry == null || entry.Pid != claim.Pid || entry.FirstClaimUT != claim.FirstClaimUT
                     || VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(entry.LaunchGuid, claim.LaunchGuid))
                     continue;
-                double until = HiddenFlightLookPast.HeldShipStandsUntil(entry, currentUT);
-                claim.FirstClaimUT = ownUseUT > claim.FirstClaimUT && ownUseUT < until ? ownUseUT : until;
+                double until = HiddenFlightLookPast.HeldShipStandsUntil(entry, currentUT, out string useRecordingId);
+                bool ownUse = ownUseUT > claim.FirstClaimUT && ownUseUT < until;
+                claim.FirstClaimUT = ownUse ? ownUseUT : until;
+                claim.RecordingId = ownUse ? ownUseRecordingId : useRecordingId;
                 return claim;
             }
             return claim;

@@ -83,7 +83,11 @@ namespace Parsek
             if (RelativeAnchorResolution.ShouldSkipPostPositionPipeline(state.anchorRetiredThisFrame))
                 hiddenBy = "no-place";
             else if (leftOutOn != null)
+            {
+                // Hidden, but Watch and the far watch still read how far it is.
+                ReadStandingGhostDistances(i, traj, state);
                 hiddenBy = "launch-site";
+            }
             else if (!StandsPastItsEnd(i, traj, currentUT) && IsWarpHidingGhostMesh(i, traj, currentUT))
                 hiddenBy = "warp";
             else if (IsStandingGhostTooFar(i, traj, state))

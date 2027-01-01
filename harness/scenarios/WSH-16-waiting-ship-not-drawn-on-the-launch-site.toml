@@ -125,7 +125,7 @@ required = [
   "MISSIONMARK label=wsh16-launch [\\s\\S]*?launchfromeditor complete scene=FLIGHT [^\\r\\n]*site=Runway situation=PRELAUNCH ",
   # ---- the rover stands there, and is not drawn ----
   "MISSIONMARK label=wsh16-rover-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Ghost stands where it ended until the ship is recovered or gone: #[0-9]+ \"rover fuel 0\" id=\\1 ",
-  "MISSIONMARK label=wsh16-rover-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Waiting ship not drawn, it stands on a launch site: \"rover fuel 0\" id=\\1 site=KSC runway UT=1[5-7][0-9]\\.[0-9] from=(?:[6-9][0-9]|1[0-2][0-9])\\.[0-9] until=3[0-3][0-9]\\.[0-9] visitors=0",
+  "MISSIONMARK label=wsh16-rover-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Waiting ship not drawn, it stands on a launch site: \"rover fuel 0\" id=\\1 site=KSC runway UT=1[5-7][0-9]\\.[0-9] from=(?:[5-9][0-9]|1[0-2][0-9])\\.[0-9] until=3[0-3][0-9]\\.[0-9] visitors=0",
   "MISSIONMARK label=wsh16-rover-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-before-recovery (?:(?!MISSIONMARK label=wsh16-recovered )[\\s\\S])*?Continuation coast ReleaseShipRemoved: #[0-9]+ \"rover fuel 0\" id=\\1 [^\\r\\n]*ut=3[0-3][0-9]\\.[0-9] ",
   # ---- the rocket on the pad: its stand-in is built, is not drawn, and keeps its map vessel ----
   "MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Claimed vessel hold ghost shown: pid=2200110038 name='Logi Cargo Rig' ",

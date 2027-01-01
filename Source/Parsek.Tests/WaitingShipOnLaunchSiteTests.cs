@@ -141,6 +141,21 @@ namespace Parsek.Tests
                 && l.Contains("not drawn, it stands on a launch site: ") && l.Contains("site=KSC pad")));
         }
 
+        // catches: Watch and the far watch go by the distance the ship had when it was last drawn.
+        [Fact]
+        public void AShipThatIsLeftOut_KeepsItsDistanceCurrent()
+        {
+            Recording rec = RecoveredLater(10);
+            GhostPlaybackEngine engine = NewScene(out ParsekPlaybackPolicy policy);
+            var state = new GhostPlaybackState { ghost = ChainPauseCoastTests.FakeLoadedGhost(), lastDistance = 300 };
+            engine.ghostStates[0] = state;
+            world.Distance = 300;
+            Frame(engine, policy, rec, 200.5, completes: true);
+            world.Distance = 900000;
+            Assert.Equal("shown=False", Frame(engine, policy, rec, 3000));
+            Assert.Equal(900000, state.lastDistance);
+        }
+
         // catches: a model built, and taken apart again, for a ship nobody sees.
         [Fact]
         public void ASceneThatBeginsInTheWait_BuildsNoModelForIt()
