@@ -2702,7 +2702,8 @@ namespace Parsek.Logistics
                 }
                 cur = FindChainSuccessor(tree, cur);
             }
-            List<Recording> splitStay = RouteSplitStay.FindSplitStayLegs(tree, docked, dockUT, out BranchPoint lastUndock);
+            List<Recording> splitStay = RouteSplitStay.FindSplitStayLegs(
+                tree, docked, dockUT, out BranchPoint lastUndock, transporterLine);
             if (splitStay != null)
             {
                 docked = splitStay;

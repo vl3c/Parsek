@@ -492,8 +492,8 @@ namespace Parsek.Logistics
                 {
                     if (id == null || !recordings.TryGetValue(id, out Recording rec) || rec?.RouteConnectionWindows == null)
                         continue;
-                    for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
-                        AddWindow(entries, seen, rec.RouteConnectionWindows[i], rec);
+                    foreach (RouteConnectionWindow window in RouteWindowPairs.WindowsOf(recordings, rec, path))
+                        AddWindow(entries, seen, window, rec);
                 }
             }
             for (int i = 0; i < stops.Count; i++)

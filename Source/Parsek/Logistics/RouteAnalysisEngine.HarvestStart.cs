@@ -170,9 +170,8 @@ namespace Parsek.Logistics
             {
                 if (!tree.Recordings.TryGetValue(id, out Recording rec) || rec?.RouteConnectionWindows == null)
                     continue;
-                for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
+                foreach (RouteConnectionWindow open in RouteWindowPairs.WindowsOf(tree.Recordings, rec, carrierLine))
                 {
-                    RouteConnectionWindow open = rec.RouteConnectionWindows[i];
                     if (open == null || double.IsNaN(open.DockUT)
                         || RouteSplitStay.IsClosedOnPath(tree, carrierLine, rec, open))
                         continue;
