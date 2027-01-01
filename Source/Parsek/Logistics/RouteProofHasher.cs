@@ -226,8 +226,8 @@ namespace Parsek.Logistics
             // INTENTIONAL EXCLUSION (the M1 / D5 precedent above): the
             // open-time location fields (BodyName/Latitude/Longitude/Altitude/
             // SituationAtOpen), the ActiveConverters strings, the
-            // PlausibleRates bound (fixed at capture, read only for the
-            // per-run credit), the FreeInputsCheat mark (fixed at capture,
+            // PlausibleRates bound and the UncappedRates (fixed at capture, read only
+            // for the per-run credit), the FreeInputsCheat mark (fixed at capture,
             // read only by the gain check) and the ConverterInputs names (fixed at
             // capture, read only by the converted-input charge) are diagnostic / endpoint-resolution / credit
             // metadata, deliberately NOT

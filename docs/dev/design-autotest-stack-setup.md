@@ -555,7 +555,8 @@ Technologies 1.4.2, with SpaceDust 0.5.5 and SystemHeat 0.9.1, which Far Future 
 pin also owns the CommunityResourcePack, DeployableEngines and DynamicBatteryStorage folders every one of
 these zips bundles. Its plumes need Waterfall 0.10.3 or newer, which comes from the dev install. Zips 490
 MB. `test_provlib.ModdedNerteaProfileTests` asserts every other key equal to modded-compat's. kRPC port
-base 50340. Lanes PP-53 to PP-56.
+base 50340. Lanes PP-53 to PP-56. Since 2027-01-01 (todo SPACEDUST-SCOOPS-NO-ROUTE) also SpaceDustNext at
+commit `17050f0`, 159 KB of configs that give SpaceDust's scoops more gases. Lane MINE-25.
 
 `modded-b9aero.toml` (2026-12-24, todo B9-SXT-VEN-PARTS) is `modded-restock` without ReStock and
 ReStockPlus (Ven's Stock Revamp conflicts with ReStock) plus ten pinned mods: B9 Aerospace 6.6.0 with
