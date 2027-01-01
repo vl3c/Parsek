@@ -18,6 +18,8 @@ Not released yet.
   it stands where it was, also in a Mission Rewatch. (REWIND-STRIPS-AN-EARLIER-LAUNCH)
 - **A rewind in a long career starts without a freeze:** it could stand still for five seconds with
   hundreds of recordings. (REWIND-STRIP-CHECK-FREEZE)
+- **A dropped stage's engine no longer sounds on a later part of the replay** when it was still
+  burning as it left. (DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT)
 - **A kerbal who leaves an outside seat is shown once on replays:** he could stand there twice when
   you had just switched to his rover. (SEAT-LEFT-UNRECORDED-KERBAL-TWICE)
 - **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as
