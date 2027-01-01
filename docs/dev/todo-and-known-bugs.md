@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~ROUTE-HOLD-SAYS-THE-EXPECTED-ORBIT: a route that waits for a moved station does not say which orbit to put it back on~~ [ASKED 2027-01-01 by the owner, after a docking raised his station by 3 km; supply routes, text only; DONE 2027-01-01, unit tests]
+## ~~ROUTE-HOLD-SAYS-THE-EXPECTED-ORBIT: a route that waits for a moved station does not say which orbit to put it back on~~ [ASKED 2027-01-01 by the owner, after a docking raised his station by 3 km; supply routes, text only; DONE 2027-01-01, unit tests; the message read in game in LSD-5 `2027-01-01_1645` (green) and LSD-6 `2027-01-01_1658` (its one red line was a fault of the spec, corrected)]
 
 Before: the Status cell said "station moved off its orbit", the hover, the details and the message how far off it was, and apoapsis and periapsis were named
 only for a station round the same body. No inclination anywhere, and nothing about the orbit the station is on now.

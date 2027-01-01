@@ -238,10 +238,11 @@ required = [
   # the destination reading turns Moved, the paused message, the blocked crossing and its
   # history row at stop 0, and neither station's Ore moved.
   "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD6 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
-  "(?s)MISSIONMARK label=lsd6-active (?:(?!MISSIONMARK label=lsd6-move ).)*?Station route hold seeded: route='LSD6 Ore Run' id=[^ \\r\\n]+ held=false ",
+  # The seed is the first tick after the activation (1 Hz), so it can land before or after the lsd6-active mark.
+  "(?s)routecommand complete action=activate route=[^ \\r\\n]+ name='LSD6 Ore Run' (?:(?!MISSIONMARK label=lsd6-move ).)*?Station route hold seeded: route='LSD6 Ore Run' id=[^ \\r\\n]+ held=false ",
   "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?setvesselorbit applied: op=shift pid=2710513000 vessel='Station B' body=Kerbin ut=42[0-9]{2}\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=60000\\.0 dInc=0\\.000 smaBefore=6997[0-9]{2}\\.[0-9] smaAfter=7597[0-9]{2}\\.[0-9] incBefore=[0-9.]+ incAfter=[0-9.]+ ecc=0\\.010[0-9]{3} peAfter=15[12][0-9]{3} apAfter=16[78][0-9]{3} posDelta=(?:59[0-9]|60[0-9])[0-9]{2}\\.[0-9] memory=new",
   "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?Station route reading changed: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=true class=Moved [^\\r\\n]* lock=NotMatched -> the route holds its runs and hides its ghost until the station matches again",
-  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?Station route hold screen message: route='LSD6 Ore Run' id=[^ \\r\\n]+ held text='Supply route LSD6 Ore Run paused: Station B (?:was moved off the orbit the route was recorded to \\((?:59|60)\\.[0-9] km off(?:, the ship can follow it up to [0-9.]+ k?m)?[^)]*\\)\\. Put it back to resume deliveries|now passes the docking point at a different speed\\. Put it back on its recorded orbit to resume deliveries)\\.'",
+  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?Station route hold screen message: route='LSD6 Ore Run' id=[^ \\r\\n]+ held text='Supply route LSD6 Ore Run paused: Station B (?:was moved off the orbit the route was recorded to \\((?:59|60)\\.[0-9] km off(?:, the ship can follow it up to [0-9.]+ k?m)?; expected orbit Ap 107\\.1 km, Pe 92\\.4 km, inclination 0\\.1[^)]*\\)\\. Put it back to resume deliveries|now passes the docking point at a different speed\\. Put it back on its recorded orbit to resume deliveries)\\.'",
   "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED kind=EndpointLost reason=stop-0-endpoint-station-off-orbit:Moved(?::speed)? shortfall=0 - no run, holdRow=1, ",
   "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-held ).)*?RouteHeld: route [^ \\r\\n]+ kind=EndpointLost detail=stop-0-endpoint-station-off-orbit:Moved(?::speed)? shortfall=0 cycle=cycle-[0-9]+ ut=[0-9.E+]+ - hold row written",
   "(?s)MISSIONMARK label=lsd6-held (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=150\\.0000 actual=1(?:49|50)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=45\\.0000 actual=4[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
@@ -283,8 +284,8 @@ forbidden = [
   "origin-endpoint-station-off-orbit",
   # No run between the activation and the held read-back: a crossing before the move, or a
   # hold that failed, would fire (and debit and deliver) here.
-  "(?s)MISSIONMARK label=lsd6-active (?:(?!MISSIONMARK label=lsd6-held ).)*?FIRED full cycle",
-  "(?s)MISSIONMARK label=lsd6-active (?:(?!MISSIONMARK label=lsd6-held ).)*?Delivery write: ",
+  "(?s)routecommand complete action=activate route=[^ \\r\\n]+ name='LSD6 Ore Run' (?:(?!MISSIONMARK label=lsd6-held ).)*?FIRED full cycle",
+  "(?s)routecommand complete action=activate route=[^ \\r\\n]+ name='LSD6 Ore Run' (?:(?!MISSIONMARK label=lsd6-held ).)*?Delivery write: ",
   # Seeded HELD means the move's reading landed before the hold memory seeded: no message.
   "Station route hold seeded: route='LSD6 Ore Run' id=[^ \\r\\n]+ held=true",
   # The route met two stations (today's MultipleStations on a two-station route).
