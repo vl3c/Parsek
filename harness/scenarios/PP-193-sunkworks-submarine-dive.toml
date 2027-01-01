@@ -17,8 +17,8 @@ tier = "operator"
 # FAST-LANE CHECKLIST: SUB-1's, whose mission, waits and ends these are. (7) The count window is open until the
 # first flight. (9) flight_efficiency.py after the first green flight.
 #
-# NEVER FLOWN (authored 2027-01-01).
-description = "NEVER FLOWN (todo SUNK-WORKS-MARITIME): SUB-1's dive on modded-sunkworks with two parts of the mod on the hull: the reversed water jet and the ballast vent are recorded, the sub dives to 40 m, and after commit and rewind the real one spawns at its recorded depth (no clamp), read by LeafVesselPlacement."
+# Authored 2027-01-01. Green run 2027-01-01_2230, 166 s, commit 4f6b85f5.
+description = "GREEN 2027-01-01_2230 (todo SUNK-WORKS-MARITIME): SUB-1's dive on modded-sunkworks with two parts of the mod on the hull: the reversed water jet and the ballast vent are recorded, the sub dives to 40 m, and after commit and rewind the real one spawns at its recorded depth (no clamp), read by LeafVesselPlacement."
 instanceProfile = "modded-sunkworks"
 tags = ["SUB", "submarine", "water", "splashed", "underwater", "surface-mobile", "ksc-ghost", "rewind-to-launch",
         "leaf-placement", "ingame-batch", "wild-blue", "modded-sunkworks", "pending-flight", "PP-193"]

@@ -89,7 +89,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Lanes make a pair with `RouteCommand action=link` (GUI-25, IR-16). Without `partner=` it takes the first other route with no partner (`TestCommandRouteCommand.FirstUnlinkedPartner`).
 - Rules: `docs/parsek-logistics-supply-routes-design.md` section 9.
 
-## ~~SUNK-WORKS-MARITIME: the parts of Sunk Works Maritime replay as in the real flight~~ [asked by the owner 2027-01-01, "yes" to full support in 1.0.7; BUILT 2027-01-01, unit tests; lanes PP-190 to PP-193 on the new install `modded-sunkworks`, flights owed]
+## ~~SUNK-WORKS-MARITIME: the parts of Sunk Works Maritime replay as in the real flight~~ [asked by the owner 2027-01-01, "yes" to full support in 1.0.7; BUILT 2027-01-01, unit tests; lanes PP-190 to PP-193 on the new install `modded-sunkworks`, green 2027-01-01]
 
 - Sunk Works Maritime 1.4.4 with its WildBlueCore 1.7.1, read from source. None of its code, models or pictures are in Parsek: the bubble's look and the gear are read from the installed mod at run time.
 - Was: a player-shaped boat hull would have stood in its default shape and colours, the supercavitator without its bubble and jets, a reversed engine with its jet the wrong way, the thruster's screw still, a ballast tank without its vent, divers without fins, tanks and breathing packs.

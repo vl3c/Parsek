@@ -15,8 +15,8 @@ tier = "operator"
 # burns, no coasts. (6) No retry. (7) Recording count pinned
 # at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
 #
-# NEVER FLOWN (authored 2027-01-01).
-description = "NEVER FLOWN (todo SUNK-WORKS-MARITIME): a kerbal on EVA in LKO on modded-sunkworks is given each piece of Sunk Works Maritime's diving gear, without and with a jetpack; on the ghost every piece hangs on the same bone at the same place and the same stock packs show."
+# Authored 2027-01-01. Green run 2027-01-01_2251, 105 s, commit d0903a8b.
+description = "GREEN 2027-01-01_2251 (todo SUNK-WORKS-MARITIME): a kerbal on EVA in LKO on modded-sunkworks is given each piece of Sunk Works Maritime's diving gear, without and with a jetpack; on the ghost every piece hangs on the same bone at the same place and the same stock packs show."
 instanceProfile = "modded-sunkworks"
 tags = ["ingame-batch", "ghost-visual", "eva", "wild-blue", "modded-sunkworks", "pending-flight", "PP-192"]
 

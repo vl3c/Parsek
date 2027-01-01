@@ -316,7 +316,7 @@ per row:
 | Feline Utility Rovers | Its own part motions |
 | Buffalo 2, DSEV, Airships (Wild Blue) | DONE 2026-12-29, flown green (todo WILD-BLUE-MOTIONS, install `modded-buffalo`, lanes PP-159 to PP-161) |
 | Flexible Docking | The tube that extends |
-| Sunk Works Maritime (asked 2027-01-01) | Boat hulls, the supercavitation bubble, divers' gear. Built 2027-01-01 (todo SUNK-WORKS-MARITIME, install `modded-sunkworks`, lanes PP-190 to PP-193), flights owed |
+| Sunk Works Maritime (asked 2027-01-01) | Boat hulls, the supercavitation bubble, divers' gear. Built 2027-01-01 (todo SUNK-WORKS-MARITIME, install `modded-sunkworks`, lanes PP-190 to PP-193 green) |
 | REKT, Recycled Parts, Retro Future, PLANA, Critter Crawler (picked 2026-12-31) | The KSPWheel wheels beside Kerbal Foundries. Built 2026-12-31 (todo KSPWHEEL-PACKS, install `modded-wheels`, lanes PP-181 to PP-184 green); the small differences left are in the todo entry |
 | Kerbal Aircraft Expansion | Done 2026-12-28 (PP-127): only Firespitter modules, nothing of its own needed |
 | State Funding, Bureaucracy, Mission Controller 3 | Money paid on the mod's own calendar, which a rewind may count twice |

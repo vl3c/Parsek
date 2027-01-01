@@ -281,7 +281,7 @@ Angel-125's Sunk Works Maritime 1.4.4, read from its public source after the own
 
 - Known gaps: a vent left open out of the water, or with the flow switched off, sprays on (the mod stops the spray, not the vent); foam switched in flight keeps its look from the start; the sounds of pumps, flooding, sonar and the dive computer are not replayed; gear changed during a flight shows from the next recording on.
 
-**Status:** xUnit-proven (`SunkWorksTests`). Lanes PP-190 to PP-193 on `modded-sunkworks` have not flown yet.
+**Status:** xUnit-proven (`SunkWorksTests`). Lanes PP-190 to PP-193 on `modded-sunkworks` are green (2027-01-01): every part stowed and deployed, all 8 hull colour choices, the bubble, reverse thrust, the vent and the screw beside real parts, every piece of diving gear on a real kerbal, and a submarine that came back at its recorded depth.
 
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod

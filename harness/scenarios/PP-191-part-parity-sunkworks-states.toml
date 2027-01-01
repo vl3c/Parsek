@@ -17,8 +17,8 @@ tier = "operator"
 # burns, no coasts. (6) No retry. (7) Recording count pinned
 # at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
 #
-# NEVER FLOWN (authored 2027-01-01).
-description = "NEVER FLOWN (todo SUNK-WORKS-MARITIME): part ghost parity of Sunk Works Maritime on modded-sunkworks: every transforming part in its end state beside its Parsek ghosts in LKO (report-only), then the four SunkWorksParts cells beside real parts: hull colours, the supercavitation bubble, reverse thrust and ballast vents, the thruster's screw."
+# Authored 2027-01-01. Green run 2027-01-01_2248, 122 s, commit d0903a8b.
+description = "GREEN 2027-01-01_2248 (todo SUNK-WORKS-MARITIME): part ghost parity of Sunk Works Maritime on modded-sunkworks: every transforming part in its end state beside its Parsek ghosts in LKO (report-only), then the four SunkWorksParts cells beside real parts: hull colours, the supercavitation bubble, reverse thrust and ballast vents, the thruster's screw."
 instanceProfile = "modded-sunkworks"
 tags = ["ingame-batch", "part-parity", "ghost-visual", "wild-blue", "modded-sunkworks", "pending-flight", "PP-191"]
 
