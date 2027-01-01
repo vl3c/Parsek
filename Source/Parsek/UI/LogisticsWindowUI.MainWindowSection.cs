@@ -82,7 +82,6 @@ namespace Parsek
                         RouteRunPrompt.ClearPendingPrompt("dismissed-from-banner");
                     }
                     GUILayout.EndHorizontal();
-                    GUILayout.Space(ParsekUI.SpacingSmall);
                 }
             }
 

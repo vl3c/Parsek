@@ -40,7 +40,7 @@ id = "RDK-8-undock-of-a-dock-saved-while-docked"
 tier = "operator"
 description = "RDK-8 (todo ROUTE-SAVED-WHILE-DOCKED): a launched Kerbal X docked with the Station and was saved docked. The save is loaded, 10 LiquidFuel go to the Station, the pair undocks and the flight is committed; the dock's cargo window gets its undock on the later recording and the launch becomes a one-stop supply route."
 instanceProfile = "stock-minimal"
-tags = ["RDK-8", "dock", "undock", "logistics", "route", "route-proof", "kerbin", "sandbox", "pending-flight"]
+tags = ["RDK-8", "dock", "undock", "logistics", "route", "route-proof", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-second-dock-recorded"

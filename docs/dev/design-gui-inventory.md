@@ -1194,8 +1194,8 @@ Both modes draw the same buttons: five (`Timeline`, `Missions`, `Logistics`, `Ke
 leaves a double gap.
 
 Pictures: `ksc-main-basic` / `ksc-main-advanced` (GUI-1, `2026-10-01_1221`),
-`bd-main-basic` / `bd-main-advanced` (GUI-4). No picture: the Supply Route candidate banner,
-the red Logistics tint, a populated tooltip strip.
+`bd-main-basic` / `bd-main-advanced` (GUI-4), the Supply Route candidate banner `rdk8-offered`
+(RDK-8, `2027-01-01_1722`). No picture: the red Logistics tint, a populated tooltip strip.
 
 ### 3.2 Parsek - Missions (chrome, Missions tab, Recordings tab)
 
