@@ -59,6 +59,7 @@ namespace Parsek
                 return null;
             }
 
+            GiveChainItsNumber(chain);
             // Already have a ghost vessel for this chain?
             if (vesselsByChainPid.ContainsKey(chain.OriginalVesselPid))
             {
@@ -158,6 +159,9 @@ namespace Parsek
                     string.Format(ic, "UpdateGhostOrbit: no ghost vessel for chain pid={0}", chainPid));
                 return;
             }
+            // A held ship's own map vessel under this number follows its copy's orbit, not the chain's.
+            if (IsHeldShipListed(chainPid))
+                return;
             ApplyOrbitToVessel(vessel, segment, string.Format(ic, "chain pid={0}", chainPid));
             lifecycleUpdatedThisTick++;
 

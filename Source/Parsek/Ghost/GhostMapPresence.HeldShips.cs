@@ -81,6 +81,36 @@ namespace Parsek
                 if (!VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(takenLaunch(entry.Pid), entry.LaunchGuid))
                     return 0u;
             }
+            return FreeHeldShipKey(listed, isTaken);
+        }
+
+        /// <summary>
+        /// A ghost chain is about to get its own map vessel, and a held ship of another launch of the same craft is
+        /// listed under the number they share: the held ship's goes under a free one, as it would have had the chain
+        /// been there first (<see cref="HeldShipKeyFor"/>). Only the key changes, not the vessel. The chain's own
+        /// held ship keeps it, and shows the chain. Returns whether it moved.
+        /// </summary>
+        internal static bool GiveChainItsNumber(GhostChain chain)
+        {
+            uint pid = chain.OriginalVesselPid;
+            if (!IsHeldShipListed(pid))
+                return false;
+            ReFlyHoldEntry held = heldShipPids[pid];
+            if (!VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(held.LaunchGuid, chain.LaunchGuid))
+                return false;
+            uint free = FreeHeldShipKey(heldShipPids, IsChainKeyTaken);
+            heldShipPids.Remove(pid);
+            heldShipPids[free] = held;
+            vesselsByChainPid[free] = vesselsByChainPid[pid];
+            vesselsByChainPid.Remove(pid);
+            ParsekLog.Info(Tag, string.Format(ic,
+                "Held ship makes room on the map for a ghost chain of another launch: pid={0} held launch={1} ghostPid={2} " +
+                "chain launch={3}", pid, held.LaunchGuid, vesselsByChainPid[free].persistentId, chain.LaunchGuid));
+            return true;
+        }
+
+        private static uint FreeHeldShipKey(IReadOnlyDictionary<uint, ReFlyHoldEntry> listed, Func<uint, bool> isTaken)
+        {
             uint key = uint.MaxValue;
             while (listed.ContainsKey(key) || isTaken(key))
                 key--;
@@ -93,8 +123,9 @@ namespace Parsek
 
         /// <summary>
         /// Why the map does not show the held ship of <paramref name="hold"/> now, or null when it
-        /// does: the flight scene's own hold rule (<see cref="ClaimedVesselHoldGhost.DecideHideReason"/>), and
-        /// never beside the real ship. Pure over its two questions, each asked with the ship's pid and launch guid.
+        /// does: the flight scene's own hold rule (<see cref="ClaimedVesselHoldGhost.DecideHideReason"/>), until
+        /// <see cref="HiddenFlightLookPast.HeldShipStandsUntil"/>, and
+        /// never beside the real ship. Its two questions are each asked with the ship's pid and launch guid.
         /// </summary>
         internal static string DecideHeldShipHideReason(
             RewindVesselHold.Hold hold, double currentUT,
@@ -107,7 +138,7 @@ namespace Parsek
                 return "real-ship-there";
             return ClaimedVesselHoldGhost.DecideHideReason(
                 hasSnapshot: hold.Snapshot != null, chainActive: true, currentUT: currentUT,
-                firstClaimUT: entry.FirstClaimUT,
+                firstClaimUT: HiddenFlightLookPast.HeldShipStandsUntil(entry, currentUT),
                 coveredByRecording: isDrawnByARecording != null && isDrawnByARecording(entry.Pid, entry.LaunchGuid));
         }
 

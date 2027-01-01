@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Reflection;
 using System.Runtime.CompilerServices;
+using HarmonyLib;
 
 namespace Parsek
 {
@@ -25,13 +27,21 @@ namespace Parsek
     /// would otherwise write the drills off, and the KSC reloads persistent.sfs from disk, so
     /// <see cref="CarryIntoSavedFlightState"/> marks them running in the saved snapshot too.
     /// A time jump before the restore is working time all the same: stock works a jump off on the
-    /// next fixed update, and only for a drill that is on then, so
+    /// next fixed updates, and only for a drill that is on then, so
     /// <see cref="CarryThroughJump"/> starts them again right after the clock moves.
+    /// Stock time warp before the restore is too, but its steps count as steps of normal length
+    /// (<c>deltaTime / 2 &lt; fixedDeltaTime</c> with the warped <c>fixedDeltaTime</c>), so a drill
+    /// started then would stop again. The restore gives each drill its clock back to where it stopped
+    /// (<see cref="NoteStopped"/>), and stock works the time off in long steps, as after a jump.
     /// </summary>
     internal static class SpawnedHarvesterRestore
     {
         private const string Tag = "Spawner";
         internal const string HarvesterModuleName = "ModuleResourceHarvester";
+
+        /// <summary>Stock's clock of a converter, the field and its saved key (equal to
+        /// <c>ConverterJumpPolicy.TimestampKey</c>, not read from there: that type calls this one).</summary>
+        internal const string StockClockKey = "lastUpdateTime";
         internal const double SettleSeconds = 2.0;
         internal const double GiveUpSeconds = 120.0;
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
@@ -65,6 +75,8 @@ namespace Parsek
             internal Guid VesselGuid;
             internal string VesselName;
             internal List<HarvesterKey> Harvesters;
+            /// <summary>Per harvester, the UT up to which it had worked when it was seen off; NaN while it is on.</summary>
+            internal double[] StoppedAt;
             internal double ArmedAt;
             internal double SettledSince = double.NaN;
         }
@@ -156,6 +168,46 @@ namespace Parsek
             return now - settledSince >= SettleSeconds ? Step.Restore : Step.Wait;
         }
 
+        /// <summary>Pure: a drill's own clock when it is first seen off (up to there it has worked), kept
+        /// until it is on again.</summary>
+        internal static double NoteStopped(double stoppedAt, bool running, double clock)
+        {
+            if (running) return double.NaN;
+            return double.IsNaN(stoppedAt) ? clock : stoppedAt;
+        }
+
+        /// <summary>Pure: the clock a drill is started again with. Only ever set back, never forward,
+        /// and never to 0, which is stock's "never ran".</summary>
+        internal static double ClockForRestart(double stoppedAt, double clock)
+        {
+            return stoppedAt > 0.0 && stoppedAt < clock ? stoppedAt : clock;
+        }
+
+        /// <summary>Pure: a warp on rails does not use up <see cref="GiveUpSeconds"/>: the ship cannot
+        /// settle before it ends.</summary>
+        internal static double ArmedAtAfterFrame(double armedAt, double now, bool loaded, bool packed, bool warping)
+        {
+            return loaded && packed && warping ? now : armedAt;
+        }
+
+        /// <summary>Stock's <c>BaseConverter.lastUpdateTime</c> (protected, decompiled KSP 1.12.5).</summary>
+        private static readonly FieldInfo clockField = AccessTools.Field(typeof(BaseConverter), StockClockKey);
+
+        private static double ReadClock(ModuleResourceHarvester harvester)
+        {
+            return clockField != null ? (double)clockField.GetValue(harvester) : double.NaN;
+        }
+
+        private static void NoteStoppedDrills(Vessel v, Pending p)
+        {
+            for (int h = 0; h < p.Harvesters.Count; h++)
+            {
+                ModuleResourceHarvester harvester = FindHarvester(v, p.Harvesters[h]);
+                if (harvester != null)
+                    p.StoppedAt[h] = NoteStopped(p.StoppedAt[h], harvester.IsActivated, ReadClock(harvester));
+            }
+        }
+
         /// <summary>Runtime: arms a just-spawned vessel whose snapshot had harvesters running.</summary>
         internal static void Arm(Vessel v, List<HarvesterKey> harvesters, string context)
         {
@@ -167,11 +219,20 @@ namespace Parsek
                 VesselGuid = v.id,
                 VesselName = Recording.ResolveLocalizedName(v.vesselName),
                 Harvesters = harvesters,
+                StoppedAt = NoneStopped(harvesters.Count),
                 ArmedAt = UnityEngine.Time.realtimeSinceStartup
             });
             ParsekLog.Verbose(Tag,
                 string.Format(ic, "Spawned harvester restore armed: {0} vessel={1} pid={2} harvesters={3}",
                     context ?? "?", Recording.ResolveLocalizedName(v.vesselName), v.persistentId, harvesters.Count));
+        }
+
+        private static double[] NoneStopped(int count)
+        {
+            var stoppedAt = new double[count];
+            for (int i = 0; i < count; i++)
+                stoppedAt[i] = double.NaN;
+            return stoppedAt;
         }
 
         /// <summary>Runtime, once per frame in FLIGHT.</summary>
@@ -183,6 +244,10 @@ namespace Parsek
             {
                 Pending p = pending[i];
                 Vessel v = FindVessel(p.VesselPid);
+                if (v != null && v.loaded)
+                    NoteStoppedDrills(v, p);
+                p.ArmedAt = ArmedAtAfterFrame(p.ArmedAt, now, v != null && v.loaded, v != null && v.packed,
+                    TimeWarp.CurrentRate > 1f);
                 Step step = Decide(v != null, v != null && v.loaded, v != null && v.packed,
                     v != null && v.Landed, now, p.ArmedAt, ref p.SettledSince);
                 if (step == Step.Wait) continue;
@@ -214,8 +279,8 @@ namespace Parsek
         /// <c>MaxDeltaTime</c>, and the ground-contact raycast only counts on a step of normal length
         /// (decompiled <c>PrepareRecipe</c>, class summary). A full tank makes the steps normal again
         /// (<c>GetBestDeltaTime</c>), and then a missed raycast still stops the drill. A drill that is off moves its clock on without
-        /// working (<c>GetDeltaTime</c> runs before the <c>IsActivated</c> test), so a later start
-        /// cannot make the jump up. The vessel stays armed: the check may switch the drills off again
+        /// working (<c>GetDeltaTime</c> runs before the <c>IsActivated</c> test), so a start also puts
+        /// the clock back to where the drill stopped. The vessel stays armed: the check may switch the drills off again
         /// on the step after.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -238,11 +303,13 @@ namespace Parsek
         /// <summary>
         /// Pure: marks each noted harvester running in a saved vessel's part modules
         /// (<paramref name="partPids"/> and <paramref name="partModules"/> are parallel, one entry
-        /// per part in save order). Matches a part by persistent id, else by index.
+        /// per part in save order). Matches a part by persistent id, else by index. One that was off
+        /// since <paramref name="stoppedAt"/> gets its saved clock back to there, so the load after
+        /// works that time off.
         /// </summary>
         internal static void MarkSavedHarvestersActive(List<uint> partPids, List<List<SavedModule>> partModules,
             List<HarvesterKey> harvesters, Func<string, bool> isHarvesterModule,
-            out int marked, out int alreadyOn, out int missing)
+            out int marked, out int alreadyOn, out int missing, IList<double> stoppedAt = null)
         {
             marked = 0;
             alreadyOn = 0;
@@ -286,6 +353,10 @@ namespace Parsek
                     values.SetValue("IsActivated", "True");
                 else
                     values.AddValue("IsActivated", "True");
+                double clock;
+                if (stoppedAt != null && h < stoppedAt.Count
+                    && double.TryParse(values.GetValue(StockClockKey), NumberStyles.Float, ic, out clock))
+                    values.SetValue(StockClockKey, ClockForRestart(stoppedAt[h], clock).ToString("R", ic));
                 marked++;
             }
         }
@@ -342,7 +413,7 @@ namespace Parsek
                 }
                 int marked, alreadyOn, missing;
                 MarkSavedHarvestersActive(partPids, partModules, p.Harvesters, IsHarvesterModuleName,
-                    out marked, out alreadyOn, out missing);
+                    out marked, out alreadyOn, out missing, p.StoppedAt);
                 ParsekLog.Info(Tag,
                     string.Format(ic,
                         "Spawned harvester restore saved: context={0} vessel={1} pid={2} marked={3} alreadyOn={4} missing={5}",
@@ -373,6 +444,7 @@ namespace Parsek
         private static void RestoreOnVessel(Vessel v, Pending p, string when)
         {
             int restored = 0, alreadyOn = 0, missing = 0;
+            double owedSeconds = 0.0;
             for (int h = 0; h < p.Harvesters.Count; h++)
             {
                 HarvesterKey key = p.Harvesters[h];
@@ -388,12 +460,20 @@ namespace Parsek
                     continue;
                 }
                 harvester.StartResourceConverter();
+                double clock = ReadClock(harvester);
+                double from = ClockForRestart(p.StoppedAt[h], clock);
+                if (from < clock)
+                {
+                    clockField.SetValue(harvester, from);
+                    owedSeconds = Math.Max(owedSeconds, clock - from);
+                }
+                p.StoppedAt[h] = double.NaN;
                 restored++;
             }
             ParsekLog.Info(Tag,
                 string.Format(ic,
-                    "Spawned harvester restore: vessel={0} pid={1} restored={2} alreadyOn={3} missing={4} when={5}",
-                    p.VesselName, p.VesselPid, restored, alreadyOn, missing, when));
+                    "Spawned harvester restore: vessel={0} pid={1} restored={2} alreadyOn={3} missing={4} when={5} workedOff={6:F1}s",
+                    p.VesselName, p.VesselPid, restored, alreadyOn, missing, when, owedSeconds));
         }
 
         private static ModuleResourceHarvester FindHarvester(Vessel v, HarvesterKey key)
