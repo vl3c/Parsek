@@ -6,8 +6,8 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// Pins the main Parsek window's content top to bottom: the Real Spawn Control launcher,
-    /// Timeline, Missions, the Supply Route candidate banner (Open Logistics / Dismiss), the
-    /// Logistics launcher, Kerbals, Settings, then the Close row. IMGUI draws in source order,
+    /// Timeline, Missions, the Supply Route candidate banner (Open Logistics / Dismiss) or, with
+    /// none pending, the Logistics launcher, Kerbals, Settings, then the Close row. IMGUI draws in source order,
     /// so the order of these draw calls IS the window's layout; a reordered launcher or a
     /// banner drawn after its launcher reads as a different window.
     ///
@@ -66,6 +66,27 @@ namespace Parsek.Tests
                 Assert.True(text.IndexOf(token, first + 1, StringComparison.Ordinal) < 0,
                     "main window: " + token + " drawn twice");
             }
+        }
+
+        // catches: the launcher drawn under the banner again (two buttons that open the same
+        // window; owner, 2027-01-01), and the launcher reading the live prompt instead of the
+        // latched flag: a click clears the prompt in its own pass, and a launcher that appears in
+        // that pass is a control its Layout never laid out.
+        [Fact]
+        public void TheLogisticsLauncherIsHiddenWhileTheBannerIsDrawn()
+        {
+            string text = MainWindowDrawText();
+            const string latch = "bannerDrawn = RouteRunPrompt.HasPendingPrompt;";
+            int latched = text.IndexOf(latch, StringComparison.Ordinal);
+            int banner = text.IndexOf("\"Supply Route candidate:", StringComparison.Ordinal);
+            Assert.True(latched >= 0 && latched < banner,
+                "main window: the banner flag is not latched before the banner draws");
+            string afterBanner = text.Substring(banner);
+            string launcher = afterBanner.Substring(0,
+                afterBanner.IndexOf("\"Logistics\"", StringComparison.Ordinal));
+            Assert.Contains("if (!bannerDrawn", launcher);
+            Assert.DoesNotContain("HasPendingPrompt", launcher);
+            Assert.DoesNotContain("bannerDrawn =", launcher);
         }
 
         // The comment-stripped text of the main window's draw body, with the Logistics
