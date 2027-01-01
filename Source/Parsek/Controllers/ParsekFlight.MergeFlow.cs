@@ -307,6 +307,17 @@ namespace Parsek
             return IsRecording;
         }
 
+        /// <summary>The save of a Re-Fly start (<see cref="RewindInvoker.SettleWaitingFlight"/>).
+        /// False outside flight.</summary>
+        internal static bool SaveWaitingFlightForReFly()
+        {
+            ParsekFlight flight = Instance;
+            if (flight == null)
+                return false;
+            return flight.MergeFlow.TrySaveWaitingFlight(
+                "Re-Fly start", leavesFlightScene: true, playerChoseMerge: false);
+        }
+
         internal bool TrySaveWaitingFlight(string trigger, bool leavesFlightScene, bool playerChoseMerge) =>
             MergeFlow.TrySaveWaitingFlight(trigger, leavesFlightScene, playerChoseMerge);
         internal ParsekFlightMergeFlow.WaitingFlightSave ReadWaitingFlightSave() =>

@@ -158,13 +158,16 @@ namespace Parsek
             // `CanInvoke`; this call is the integration point.
             if (!CanInvoke(rp, selected, out string canInvokeReason))
             {
-                ParsekLog.Warn(InvokeTag,
-                    $"StartInvoke: precondition failed after dialog confirm — {canInvokeReason} " +
-                    $"(rp={rp.RewindPointId}, slot={selected.SlotIndex})");
-                ShowUserError(
-                    string.IsNullOrEmpty(canInvokeReason)
-                        ? "Rewind failed: precondition check failed"
-                        : $"Rewind failed: {UnfinishedFlightClassifier.PlayerReason(canInvokeReason)}");
+                RefuseInvoke(rp, selected, canInvokeReason);
+                return;
+            }
+
+            // A refused Re-Fly settles nothing, so this runs past the gate. The flight it saves can
+            // close this separation (it used the ship, or earned with it), so the gate is asked again.
+            if (SettleWaitingFlight(ParsekFlight.SaveWaitingFlightForReFly)
+                && !CanInvoke(rp, selected, out canInvokeReason))
+            {
+                RefuseInvoke(rp, selected, canInvokeReason);
                 return;
             }
 
@@ -182,6 +185,17 @@ namespace Parsek
                     ReFlyReturnSave.Drop("the Re-Fly did not start");
                 TakeAutomationShipMissingFault();
             }
+        }
+
+        private static void RefuseInvoke(RewindPoint rp, ChildSlot selected, string reason)
+        {
+            ParsekLog.Warn(InvokeTag,
+                $"StartInvoke: precondition failed after dialog confirm - {reason} " +
+                $"(rp={rp.RewindPointId}, slot={selected.SlotIndex})");
+            ShowUserError(
+                string.IsNullOrEmpty(reason)
+                    ? "Rewind failed: precondition check failed"
+                    : $"Rewind failed: {UnfinishedFlightClassifier.PlayerReason(reason)}");
         }
 
         /// <summary>
