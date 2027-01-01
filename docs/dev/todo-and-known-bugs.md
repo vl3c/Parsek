@@ -112,6 +112,10 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Not as small as the way home: `MoonBend.EarlyBurn`, `TryAim` and the drawn segments all run forward from the moon's edge, so this one has to be flown backward from it.
 - The same gap just under the limit, on both ways: a burn of some 100 to 143 m/s within an hour of the edge is not kept, and such a flight leaves every 25 days or more rarely where 11 to 17 would do.
 
+## ~~DISCARD-NAMES-DELIVERIES-OF-THE-WHOLE-MISSION: the log line about route deliveries during a discarded flight lists every delivery since the mission's first launch~~ [FOUND 2027-01-01 in the log of the owner's playtest (18:19:11 and 18:42:17); log only, low; FIXED 2027-01-01, unit test]
+
+The teardown of a resumed mission measured its window over all its recordings, also the committed ones, which stay. **Fix:** only the recordings that are discarded count (`RouteDiscardObservability.SelectDiscarded`), as the two other discards already did. Left: a visit that writes on into a committed recording, with no switch segment of its own, now reports nothing.
+
 ## ~~DISCARD-DELETES-OLDER-BUNDLED-EVENTS: discarding a visit in which nothing happened also deletes older career events of that mission~~ [FOUND 2027-01-01 in the log of the owner's playtest (18:19:11); career record, medium, nothing lost in the game; FIXED 2027-01-01, unit tests, not flown]
 
 - Should: a discard removes what the discarded flight captured and nothing older (recorder design: committed value only grows).
