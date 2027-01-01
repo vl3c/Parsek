@@ -126,27 +126,30 @@ namespace Parsek
 
         /// <summary>
         /// Hangs the gear on the bones of the ghost kerbal, which carry it as he moves. The mod sets a piece at the
-        /// bone's place and turn and in the gear's own size, then moves and turns the mesh inside it. Returns how
-        /// many meshes were made.
+        /// bone's place and turn and in the gear's own size, then moves and turns the mesh inside it. The skeleton
+        /// stands beside <paramref name="modelRoot"/>, not in it. Returns how many meshes were made.
         /// </summary>
         private static int AddWornGear(
-            List<WornPart> worn, Part kerbalPrefab, uint persistentId, Transform modelRoot, Transform modelNode,
+            List<WornPart> worn, Part kerbalPrefab, string kerbalName, uint persistentId, Transform modelRoot, Transform modelNode,
             Transform partRoot, Dictionary<Transform, Transform> cloneMap)
         {
             int meshes = 0;
             foreach (WornPart gear in worn)
             {
-                int made = 0, missing = 0;
+                int made = 0, missing = 0, boneless = 0;
                 foreach (WornGearPiece piece in gear.plan.pieces)
                 {
                     Transform anchor = gear.prefab.FindModelTransform(piece.anchorName);
-                    List<Transform> bones = FindTransformsRecursive(modelRoot, piece.boneName);
-                    if (anchor == null || bones.Count == 0)
+                    List<Transform> bones = FindTransformsRecursive(kerbalPrefab.transform, piece.boneName);
+                    bool viaPartRoot = false;
+                    Transform bone = bones.Count == 0 ? null
+                        : ResolveGhostBone(bones[0], modelRoot, modelNode, partRoot, kerbalPrefab, cloneMap, ref viaPartRoot);
+                    if (anchor == null || bone == null)
                     {
-                        missing++;
+                        if (bone == null) boneless++;
+                        else missing++;
                         continue;
                     }
-                    Transform bone = MirrorTransformChain(bones[0], modelRoot, modelNode, cloneMap);
                     var holder = new GameObject(piece.anchorName).transform;
                     holder.SetParent(bone, false);
                     Vector3 size = bone.lossyScale, whole = partRoot.lossyScale;
@@ -168,8 +171,8 @@ namespace Parsek
                 meshes += made;
                 ParsekLog.VerboseRateLimited("GhostVisual",
                     "worn-gear-" + persistentId.ToString(CultureInfo.InvariantCulture) + "-" + gear.partName,
-                    $"  Kerbal '{kerbalPrefab.partInfo?.name}' pid={persistentId} wears '{gear.partName}': pieces={gear.plan.pieces.Count} " +
-                    $"meshes={made} missing={missing} hidesPacks={gear.plan.hidesPacks} chute={gear.plan.chuteModel ?? "-"}", 60.0);
+                    $"  Kerbal '{kerbalName}' pid={persistentId} wears '{gear.partName}': pieces={gear.plan.pieces.Count} " +
+                    $"meshes={made} missing={missing} boneless={boneless} hidesPacks={gear.plan.hidesPacks} chute={gear.plan.chuteModel ?? "-"}", 60.0);
             }
             return meshes;
         }

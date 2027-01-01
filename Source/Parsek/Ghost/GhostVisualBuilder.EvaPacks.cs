@@ -168,7 +168,7 @@ namespace Parsek
                     meshes += CloneEvaPack(prefab, pack, canopyName, partName, persistentId, partRootTransform, cloneMap);
             }
             int gear = AddWornGear(
-                worn, prefab, persistentId, modelRoot, modelNode, partRootTransform, cloneMap);
+                worn, prefab, partName, persistentId, modelRoot, modelNode, partRootTransform, cloneMap);
             meshCount += meshes + gear;
             if (meshes + gear > 0)
                 added = true;
