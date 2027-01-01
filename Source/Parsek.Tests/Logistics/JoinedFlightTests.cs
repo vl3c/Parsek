@@ -238,6 +238,30 @@ namespace Parsek.Tests.Logistics
             Assert.NotNull(JoinedFlight.WholeFlightOf(b, new List<RecordingTree> { a, b }, None, out string _));
         }
 
+        // A ship with no tank and no battery: both recordings store no manifest (lane MRW-35's tug).
+        [Fact]
+        public void AShipThatCarriesNothing_IsJoined_AndOneThatCarriedNothingBeforeIsNot()
+        {
+            RecordingTree a = MissionA(), b = MissionB();
+            Recording mine = a.Recordings["a-mine"], root = b.Recordings["B-root"];
+            var empty = new ConfigNode("VESSEL");
+            empty.AddNode("PART");
+            mine.EndResources = null;
+            root.StartResources = null;
+            root.GhostVisualSnapshot = empty;
+            Assert.NotNull(JoinedFlight.WholeFlightOf(b, new List<RecordingTree> { a, b }, None, out string _));
+
+            // Nobody can read the later ship: not taken for an empty one.
+            root.GhostVisualSnapshot = null;
+            RecordingStore.BumpStateVersion();
+            Assert.Equal(JoinedFlight.CargoUnknown, Refusal(a, b));
+
+            // It had nothing and starts with fuel.
+            mine.VesselSnapshot = empty;
+            root.StartResources = Fuel(80.0);
+            Assert.Equal(JoinedFlight.CargoGained, Refusal(a, b));
+        }
+
         private static ConfigNode ShipWithFuel(string amount)
         {
             var ship = new ConfigNode("VESSEL");

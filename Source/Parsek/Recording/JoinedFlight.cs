@@ -412,13 +412,15 @@ namespace Parsek
         internal static string CargoAtTheSeam(Recording tip, Recording root)
         {
             bool storedParts = root.StartInventory != null && root.StartInventory.Count > 0;
+            Dictionary<string, ResourceAmount> has = root.StartResources ?? ResourcesAboard(root.GhostVisualSnapshot);
+            if (has == null)
+                return CargoUnknown;
+            if (has.Count == 0 && !storedParts)
+                return null;
             ConfigNode ended = tip.EndResources == null || (storedParts && tip.EndInventory == null)
                 ? RecordingSidecarStore.ReadVesselSnapshotWithoutKeeping(tip) : null;
-            Dictionary<string, ResourceAmount> had = tip.EndResources
-                ?? VesselSnapshotOps.ExtractResourceManifest(ended);
-            Dictionary<string, ResourceAmount> has = root.StartResources
-                ?? VesselSnapshotOps.ExtractResourceManifest(root.GhostVisualSnapshot);
-            if (had == null || has == null)
+            Dictionary<string, ResourceAmount> had = tip.EndResources ?? ResourcesAboard(ended);
+            if (had == null && has.Count > 0)
                 return CargoUnknown;
             foreach (KeyValuePair<string, ResourceAmount> kv in has)
             {
@@ -444,6 +446,12 @@ namespace Parsek
             }
             return null;
         }
+
+        // A ship with no tank and no battery has an empty manifest, which a recording stores as none at all: the
+        // ship itself tells that from a ship nobody can read, which is null here.
+        private static Dictionary<string, ResourceAmount> ResourcesAboard(ConfigNode ship)
+            => ship == null || ship.GetNodes("PART").Length == 0 ? null
+                : VesselSnapshotOps.ExtractResourceManifest(ship) ?? new Dictionary<string, ResourceAmount>();
 
         // The loop clocks and the map ask for the view every frame.
         private static RecordingTree ViewOf(RecordingTree[] parts, string viewId)

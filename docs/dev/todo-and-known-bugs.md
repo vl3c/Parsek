@@ -30,6 +30,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Built, the watch between two missions: the saved flights hold no link there, so nothing told the watch that the ship goes on. It now asks the joined view (`JoinedFlight.SeamAfter`, `TakenOverBy`): the ship coasts, the camera stays on it, and no real ship comes at the first mission's end, in a Rewatch and in an ordinary watch. Tests: `JoinedFlightSeamFollowTests`, `JoinedFlightReplayTests`.
 - Also fixed: the row and the Log of a ship that was already flying when its recording began said `Launch`.
 - Fixed before it landed (review): the parts were matched by vessel number too. A ship a replay put back and the player flew on has another one, so the flight fell apart again and a loop of it flew only its first mission. The launch id alone decides now.
+- Fixed before it landed (first flight of lane MRW-35): a ship with no tank and no battery stores no cargo manifest, and that read as "cargo unknown", so its missions were never joined, also not for a supply route. The ship itself now says that it carries nothing. Test: `AShipThatCarriesNothing_IsJoined_AndOneThatCarriedNothingBeforeIsNot`.
 
 ## MAP-STAND-IN-NAMED-AFTER-THE-LAST-FLIGHT: the map shows a waiting ship under the name and on the orbit of the ship that takes it last [FOUND 2027-01-01 in the same log; map, low]
 
