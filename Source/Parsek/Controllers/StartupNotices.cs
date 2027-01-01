@@ -81,6 +81,7 @@ namespace Parsek
             (new[] { "PhysicsRangeExtender" }, "Physics Range Extender while recording and watching"),
             (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
             (new[] { "RaceSuitPicker" }, "the multiplayer suit lock"),
+            (new[] { "RivalMapFilter" }, "the rivals' filter buttons on the map"),
             (new[] { "RaceSuitDye" }, "the multiplayer suit colors"),
             (new[] { "Race", "VesselEndCapture", "DebugActionPress", "DebugObjectThrower", "DebugHeatSwitch", "DebugMilestoneComplete" }, "the multiplayer rules"),
             (new[] { "StockInputSettingsPatches." }, "the Parsek menus key setting"),

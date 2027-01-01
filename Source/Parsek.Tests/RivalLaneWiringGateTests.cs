@@ -23,6 +23,8 @@ namespace Parsek.Tests
         {
             LaneFile,
             "Source/Parsek/Controllers/ParsekTrackingStationRivalLane.cs",
+            "Source/Parsek/Patches/RivalMapFilterPatch.cs",
+            "Source/Parsek/RaceCore/RivalMapFilter.cs",
             "Source/Parsek/RaceWorld/RivalBreakups.cs",
             "Source/Parsek/RaceWorld/RivalFlags.cs",
             "Source/Parsek/RaceWorld/RivalFlight.Beside.cs",

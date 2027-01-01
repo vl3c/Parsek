@@ -51,6 +51,7 @@ namespace Parsek.Tests
             { "Parsek.ParsekUI::CreateRuleLineStyle new Texture2D x1", "not a ghost's: a window style" },
             { "Parsek.ParsekUI::MakeOpaqueCopy new Texture2D x1", "not a ghost's: a window style" },
             { "Parsek.RaceSuitPictures::SetUp new RenderTexture x2", "not a ghost's: the setup window's pictures, freed with the scene" },
+            { "Parsek.RivalFilterButtons::Square new Texture2D x1", "not a ghost's: two squares per filter button, destroyed by RivalFilterButtons.Drop" },
             { "Parsek.SpaceObjectGhostVisual::CaptureVisual Instantiate<Mesh> x1", "the generated rock, cached per seed" },
         };
 
