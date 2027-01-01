@@ -29,12 +29,13 @@ id = "MRW-35-rewatch-a-flight-saved-as-two-missions"
 # A missing `missions=2` line means the two missions were not read as one flight: look for
 # `[JoinedFlight] Whole flight of tree=` and its reason. No such line for a mission: its
 # root was read as a launch of its own.
-# READ ON THE FIRST FLIGHT: the recording count (the tug twice and the joined ship; one more if
-# the recorder CommitTree re-takes got two frames in before the stop, as in MRW-31).
+# THE RECORDING COUNT: 3 as flown (the tug twice and the joined ship); one more if the recorder
+# CommitTree re-takes got two frames in before the stop, as in MRW-31.
+# STATUS: live-proven, PASS 2027-01-01_1942 (206 s).
 #
 # FAST-LANE CHECKLIST: DKN's host, no launch and no mission; explicit-UT waits; about 75 s of
 # 1x flown and 70 s of 1x watched, which are the subject; retry `none`, the drift is
-# deterministic; operator until flown. Expected wall: about 5 min.
+# deterministic. Measured wall: 206 s.
 # =====================================================================================
 # Budget: one load 300 + two starts 360 + commits and saves 480 + waits 480 + exit 120 + the
 # visit's start and stop 840 + its waits 480 + small steps; runtime 3300.

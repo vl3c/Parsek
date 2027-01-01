@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS: a Mission Rewatch of a flight saved as several missions ends before its dockings~~ [FOUND 2027-01-01 by the owner (log on the PC, `logs\steam-playtest-2027-01-01_1705`); missions and rewatch, medium; FIXED 2027-01-01, unit tests; lane MRW-35 not flown yet]
+## ~~REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS: a Mission Rewatch of a flight saved as several missions ends before its dockings~~ [FOUND 2027-01-01 by the owner (log on the PC, `logs\steam-playtest-2027-01-01_1705`); missions and rewatch, medium; FIXED 2027-01-01, lane MRW-35 green]
 
 - Should: a flight is one flight, however many missions an older version saved it in. The Missions window lists it once, and a Rewatch plays it from the launch to its last end.
 - Was: each mission had its own row, and the Rewatch of the launch ended where its first mission ended, before the ship docked.
