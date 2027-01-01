@@ -55,6 +55,15 @@ namespace Parsek
             string names = $"waiting='{waiting.TreeName}' id={waiting.Id} state={waitingState} " +
                 $"recordings={waiting.Recordings.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"incoming='{incoming?.TreeName}' id={incoming?.Id} state={incomingState}";
+            // A stock revert is leaving this scene: it undoes the flight that waits as it undoes the
+            // one that takes the slot, which the load drops.
+            if (ParsekScenario.IsStockRevertPending(out string revert))
+            {
+                ParsekLog.Info("RecordingStore",
+                    $"Pending slot taken over: a revert ({revert}) undoes the waiting flight too, not committed {names}");
+                PendingTreeSlot.UnstashPendingTreeOnRevert();
+                return;
+            }
             bool reFlyLive = ParsekScenario.IsReFlyOrMergeJournalLive();
             if (reFlyLive && PendingTreeSlot.TryParkPendingTree("another flight takes the slot during a Re-Fly"))
             {

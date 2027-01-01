@@ -312,6 +312,16 @@ namespace Parsek
         internal ParsekFlightMergeFlow.WaitingFlightSave ReadWaitingFlightSave() =>
             MergeFlow.ReadWaitingFlightSave();
 
+        /// <summary>
+        /// Every ship of the flight is destroyed and nobody decided about it yet: it waits in the
+        /// slot, or its pieces are still being counted (<see cref="ShowPostDestructionTreeMergeDialog"/>).
+        /// The first change of the next ship is judged more strictly then
+        /// (<see cref="WaitingFlightShipActs"/>).
+        /// </summary>
+        internal bool IsCrashedFlightUndecided() =>
+            (treeDestructionDialogPending && activeTree != null)
+            || ParsekFlightMergeFlow.IsUndecided(ReadWaitingFlightSave());
+
         internal static bool ApplyFinalSegmentPhaseFromCapture(
             Recording treeRec,
             string activeRecordingId,

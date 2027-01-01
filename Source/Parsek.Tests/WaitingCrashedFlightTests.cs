@@ -333,6 +333,31 @@ namespace Parsek.Tests
                 read, targetIsFlownShip, stockWillRefuse).ToString());
         }
 
+        // catches: the crashed flight is a switch segment whose session is still armed; `]` took the
+        // segment's own case and saved it, though a cycle press is only a look.
+        [Fact]
+        public void ACyclePress_IsOnlyALook_AlsoWithASwitchSessionArmed()
+        {
+            HighLogic.LoadedScene = GameScenes.FLIGHT;
+            ParsekFlight flight = BackgroundRecorderCharacterizationSupport.Alive<ParsekFlight>();
+            Assert.False(Patches.MapFocusObjectOnSelectPatch.CycleOnlyLooks(flight));
+            Assert.False(Patches.MapFocusObjectOnSelectPatch.CycleOnlyLooks(null));
+
+            TreeCommitService.StashPendingTree(Flight("a", 100, 150));
+            foreach (bool autoMerge in new[] { true, false })
+            {
+                AutoMerge(autoMerge);
+                Assert.True(Patches.MapFocusObjectOnSelectPatch.CycleOnlyLooks(flight));
+            }
+
+            // It is asked before the cases that save, and only for a cycle press.
+            string code = SourceScanText.ReadCode(SourcePath("../Patches/MapFocusObjectOnSelectPatch.cs"));
+            int take = code.IndexOf("PreSwitchTake TryTakePreSwitch(", StringComparison.Ordinal);
+            int look = code.IndexOf("else if (CycleOnlyLooks(ParsekFlight.Instance))", take, StringComparison.Ordinal);
+            int cases = code.IndexOf("DecidePreSwitchDialogAction(", take, StringComparison.Ordinal);
+            Assert.True(take >= 0 && look > take && cases > look);
+        }
+
         // ================= the slot =================
 
         [Fact]
@@ -349,6 +374,26 @@ namespace Parsek.Tests
             Assert.Equal(new[] { TreeCommitService.FlightSavedMessage }, shown);
             Assert.True(Logged("RecordingStore", "Pending slot taken over: the waiting flight is committed first",
                 "id=tree-a", "id=tree-b"));
+        }
+
+        // catches: with auto-merge off A waits while B flies; a revert then saved A although it undoes
+        // both, because B's finish takes the slot before the revert's load drops what is in it.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ARevertUndoesTheWaitingFlightToo(bool autoMerge)
+        {
+            AutoMerge(autoMerge);
+            TreeCommitService.StashPendingTree(Flight("a", 100, 150));
+            RevertDetector.SetPendingForTesting(RevertKind.Prelaunch);
+
+            TreeCommitService.StashPendingTree(Flight("b", 160, 300));
+
+            Assert.False(Committed("a"));
+            Assert.Equal("tree-b", PendingTreeSlot.PendingTree?.Id);
+            Assert.True(Logged("RecordingStore", "a revert (Prelaunch) undoes the waiting flight too", "id=tree-a"));
+            PendingTreeSlot.UnstashPendingTreeOnRevert();
+            Assert.Empty(RecordingStore.CommittedTrees);
         }
 
         // A Limbo tree is a flight too; the state of the waiting one does not matter.

@@ -250,8 +250,8 @@ namespace Parsek.Tests
             string step = MethodBody(file, "bool StepJumpSteadying(");
             Assert.Contains("state.ActiveRcsKeys.Clear();", step);
             Assert.Contains("state.RcsFrameCountMap.Clear();", step);
-            int burned = MethodBody(file, "void EvaluatePostSwitchManifestChanges(").IndexOf("TakeBurnedRcsPropellant(", StringComparison.Ordinal);
-            int delta = MethodBody(file, "void EvaluatePostSwitchManifestChanges(").IndexOf("ComputeResourceDelta(", StringComparison.Ordinal);
+            int burned = MethodBody(file, "static void CompareShipWithBaseline(").IndexOf("TakeBurnedRcsPropellant(", StringComparison.Ordinal);
+            int delta = MethodBody(file, "static void CompareShipWithBaseline(").IndexOf("ComputeResourceDelta(", StringComparison.Ordinal);
             Assert.True(burned > 0 && delta > burned);
         }
 

@@ -505,6 +505,9 @@ namespace Parsek
                 lastLandedUT = currentUT;
             }
 
+            if (!IsRecording && PostSwitchAutoRecorder.LeavesLaunchToTheWatch(data.host, data.from, data.to))
+                return;
+
             var launchDecision = ParsekFlightPostSwitchAutoRecord.EvaluateAutoRecordLaunchDecision(
                 isRecording: IsRecording,
                 isActiveVessel: data.host == BorrowedFocus.FlownVessel(),

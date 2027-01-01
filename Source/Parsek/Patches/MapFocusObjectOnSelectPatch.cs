@@ -479,6 +479,15 @@ namespace Parsek.Patches
                     && TryOpenWaitingFlightDialog(vessel))
                     return PreSwitchTake.DialogOpened;
             }
+            else if (CycleOnlyLooks(ParsekFlight.Instance))
+            {
+                // With a crashed switch segment Case A would save it here, for a look.
+                ParsekLog.Info("SwitchIntentPatch",
+                    $"vessel cycle press is only a look: targetPid={vessel.persistentId} " +
+                    $"tree={PendingTreeSlot.PendingTree?.Id ?? "<none>"} " +
+                    $"switchSession={scenario.ActiveSwitchSegmentSession != null} - a crashed flight waits");
+                return PreSwitchTake.NotTaken;
+            }
 
             // Rapid-switch interception (post-#876 playtest 2026-05-17):
             // when a SwitchSegmentSession is already armed and the new target
@@ -686,6 +695,12 @@ namespace Parsek.Patches
 
             return PreSwitchTake.NotTaken;
         }
+
+        /// <summary>A crashed flight waits and no flight is live: a cycle press decides nothing, also
+        /// when the crashed flight is a switch segment whose session is still armed.</summary>
+        internal static bool CycleOnlyLooks(ParsekFlight flight) =>
+            flight != null && !flight.HasActiveTree
+            && ParsekFlightMergeFlow.IsUndecided(flight.ReadWaitingFlightSave());
 
         /// <summary>What a deliberate switch does about a crashed flight that waits.</summary>
         internal enum WaitingFlightSwitchStep

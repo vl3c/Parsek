@@ -1026,6 +1026,12 @@ namespace Parsek
             return isAutoMerge ? WaitingFlightSave.Save : WaitingFlightSave.AutoMergeOff;
         }
 
+        /// <summary>Pure: a crashed flight waits for what the player does next in this scene,
+        /// auto-merge off included.</summary>
+        internal static bool IsUndecided(WaitingFlightSave read) =>
+            read == WaitingFlightSave.Save || read == WaitingFlightSave.AutoMergeOff
+            || read == WaitingFlightSave.QuestionOpen;
+
         internal WaitingFlightSave ReadWaitingFlightSave(bool playerChoseMerge = false) =>
             DecideWaitingFlightSave(
                 PendingTreeSlot.HasPendingTree,

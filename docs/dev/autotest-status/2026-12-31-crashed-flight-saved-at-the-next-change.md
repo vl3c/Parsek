@@ -7,7 +7,8 @@ which makes the same two stock calls as stock's own switch after an impact: `Par
 start that one, and no seam verb makes a sure impact.
 
 Not flown yet. Owed: the first flight, then the recording count, the structure block and the tier.
-The decisions are in xUnit `WaitingCrashedFlightTests`.
+The decisions are in xUnit `WaitingCrashedFlightTests` and `WaitingCrashedFlightWatchTests`. A rover that
+creeps while the player only looks is no first change, so the lane needs no settle step.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

@@ -39,12 +39,16 @@ id = "SURV-3-crashed-flight-saved-at-the-next-ships-first-change"
 #
 # READ ON THE FIRST FLIGHT: (1) the switch: `cyclevessel result ... after=3179797026 switched=true`. (2) the watcher
 # has no lane that drove it on this save (its donor `rover fuel 0` drives in RVR-21). (3) what the
-# first change is (LandedMotion on CI-13). (4) how many of the rover's pieces are recorded. (5) a watcher that creeps
-# 0.5 m downhill between 110 and 118 has made its first change by itself (the forbidden line): then a
-# settle step after the switch, not a fault.
+# first change is (LandedMotion on CI-13). (4) how many of the rover's pieces are recorded.
+#
+# A WATCHER THAT CREEPS DOWNHILL between 110 and 118 is no first change: while a crashed flight waits, place
+# counts only from the first use of a control (design 5.4, `WaitingFlightShipActs`). So the lane needs no
+# settle step, and a save before the `surv3-looked-` mark is a fault. The drive's wheel throttle is that
+# first control: `Post-switch ship controls used: pid=3179797026` comes before the trigger.
 #
 # NOT HERE: Switch To instead of a drive, a far switch, `[` / `]`, an EVA, a revert while undecided,
-# auto-merge off, a Re-Fly. xUnit `WaitingCrashedFlightTests` has the decisions.
+# auto-merge off, a Re-Fly, a base that runs by itself. xUnit `WaitingCrashedFlightTests`
+# and `WaitingCrashedFlightWatchTests` have the decisions.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) SURV-2 has no other ship in reach and CI-13's crash is of
 # a ship nobody flies, so neither can carry it. (2) explicit-UT waits. (3) 1x: 14 s, the drive's start,
@@ -145,7 +149,7 @@ required = [
   # ---- undecided while nothing is done: still the one saved recording, and nothing recorded ----
   "MISSIONMARK label=surv3-looked-1-end ",
   # ---- the first drive saves it, and the watcher goes on in the mission it had ----
-  "MISSIONMARK label=surv3-looked-1-end (?:(?!MISSIONMARK label=surv3-acted-)[\\s\\S])*?Post-switch trigger accepted: vessel='Miner Watcher' pid=3179797026 (?:(?!MISSIONMARK label=surv3-acted-)[\\s\\S])*?Waiting flight saved before the player goes on: tree='[^'\\r\\n]*' id=[0-9a-f]{32} trigger=recording start recordings=[1-9]",
+  "MISSIONMARK label=surv3-looked-1-end (?:(?!MISSIONMARK label=surv3-acted-)[\\s\\S])*?Post-switch ship controls used: pid=3179797026 (?:(?!MISSIONMARK label=surv3-acted-)[\\s\\S])*?Post-switch trigger accepted: vessel='Miner Watcher' pid=3179797026 (?:(?!MISSIONMARK label=surv3-acted-)[\\s\\S])*?Waiting flight saved before the player goes on: tree='[^'\\r\\n]*' id=[0-9a-f]{32} trigger=recording start recordings=[1-9]",
   "MISSIONMARK label=surv3-own-1-tree-([0-9a-f]{32})-end [\\s\\S]*Waiting flight saved: the ship goes on in its own mission trigger=recording start tree=\\1[\\s\\S]*MISSIONMARK label=surv3-acted-[2-9]-tree-\\1-end ",
   # ---- leaving commits the watcher's drive ----
   "MISSIONMARK label=surv3-acted-(?:(?!MISSIONMARK label=surv3-left )[\\s\\S])*?exittospacecenter complete scene=SPACECENTER ",
