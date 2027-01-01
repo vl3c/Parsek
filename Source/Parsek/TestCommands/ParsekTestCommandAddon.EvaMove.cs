@@ -31,6 +31,8 @@ namespace Parsek.TestCommands
         private Vessel evaMoveRef;
         private uint evaMoveRefPid;
         private double evaMoveRefDistStart;
+        // The ship whose hull he stands on, the frame his move is measured in; null off a hull.
+        private Vessel evaMoveHull;
 
         private void EvaMoveImpl(ParsedCommand cmd)
         {
@@ -60,12 +62,13 @@ namespace Parsek.TestCommands
             bool hasJetpack = isEva && evaCtl.HasJetpack;
             double fuel = isEva ? ReadEvaFuel(evaCtl) : 0.0;
             bool onGround = active != null && active.LandedOrSplashed;
-            string refusal = TestCommandEvaMove.DecideArmRefusal(args.Mode, isEva, ragdoll, hasJetpack, fuel, onGround);
+            bool onHull = isEva && IsOnHullNow(evaCtl);
+            string refusal = TestCommandEvaMove.DecideArmRefusal(args.Mode, isEva, ragdoll, hasJetpack, fuel, onGround, onHull);
             if (refusal != null)
             {
                 RejectEvaMove(refusal, $"active={(active != null ? active.vesselName : "none")} "
                     + $"isEva={Bool(isEva)} ragdoll={Bool(ragdoll)} hasJetpack={Bool(hasJetpack)} "
-                    + $"fuel={fuel.ToString("F3", CultureInfo.InvariantCulture)} onGround={Bool(onGround)}");
+                    + $"fuel={fuel.ToString("F3", CultureInfo.InvariantCulture)} onGround={Bool(onGround)} onHull={Bool(onHull)}");
                 return;
             }
 
@@ -126,11 +129,33 @@ namespace Parsek.TestCommands
             evaMoveStartUT = Planetarium.GetUniversalTime();
             evaMoveEndUT = evaMoveStartUT + args.Seconds;
             evaMoveReleasedUT = evaMoveEndUT;
-            evaMoveStartBodyRel = BodyRelativePosition(active);
             evaMoveRef = FindEvaMoveReference(active, out evaMoveRefDistStart);
             evaMoveRefPid = evaMoveRef != null ? evaMoveRef.persistentId : 0u;
+            if (args.Mode == EvaMoveMode.Hull && !TryPutOnHull(evaCtl, active, evaMoveRef, f, r, u))
+            {
+                RejectEvaMove(TestCommandEvaMove.NoHullReason,
+                    $"kerbal={active.vesselName} ship={(evaMoveRef != null ? evaMoveRef.vesselName : "none")}");
+                return;
+            }
+            evaMoveHull = onHull || args.Mode == EvaMoveMode.Hull ? evaMoveRef : null;
+            evaMoveStartBodyRel = EvaMovePosition(active);
 
-            EvaMoveInputPatch.Arm(evaCtl.part.flightID, args.Mode == EvaMoveMode.Jetpack, worldDir);
+            switch (args.Mode)
+            {
+                case EvaMoveMode.Hull: break;
+                case EvaMoveMode.Jump:
+                    EvaMoveInputPatch.Arm(evaCtl.part.flightID, false, Vector3.zero,
+                        GameSettings.EVA_Jump, GameSettings.EVA_Run);
+                    break;
+                case EvaMoveMode.Walk when onHull:
+                    EvaMoveInputPatch.Arm(evaCtl.part.flightID, false, worldDir,
+                        f > 0 ? GameSettings.EVA_forward : f < 0 ? GameSettings.EVA_back
+                            : r > 0 ? GameSettings.EVA_right : GameSettings.EVA_left);
+                    break;
+                default:
+                    EvaMoveInputPatch.Arm(evaCtl.part.flightID, args.Mode == EvaMoveMode.Jetpack, worldDir);
+                    break;
+            }
             ParsekLog.Info(Tag, TestCommandEvaMove.FormatStartLine(evaMoveKerbalName, evaMovePid, args,
                 evaMoveStartUT, packBefore, evaMoveRefPid, evaMoveRefDistStart));
             SetExecResult(PendingVerdict, null, null);
@@ -147,11 +172,12 @@ namespace Parsek.TestCommands
             bool ragdoll = alive && k.isRagdoll;
             bool packDeployed = alive && k.JetpackDeployed;
             double ut = Planetarium.GetUniversalTime();
-            double moved = alive ? (BodyRelativePosition(v) - evaMoveStartBodyRel).magnitude : double.NaN;
+            double moved = alive ? (EvaMovePosition(v) - evaMoveStartBodyRel).magnitude : double.NaN;
             if (alive && !evaMoveEffectSeen)
             {
-                evaMoveEffectSeen = evaMoveArgs.Mode == EvaMoveMode.Jetpack
-                    ? k.JetpackIsThrusting
+                evaMoveEffectSeen = evaMoveArgs.Mode == EvaMoveMode.Jetpack ? k.JetpackIsThrusting
+                    : evaMoveArgs.Mode == EvaMoveMode.Hull ? EvaStateName(k) == EvaMotionRules.HullIdleStateName
+                    : evaMoveArgs.Mode == EvaMoveMode.Jump ? EvaStateName(k) == EvaMotionRules.HullJumpStateName
                     : TestCommandEvaMove.WalkMoved(moved);
             }
             if (evaMoveStowFires > 0) evaMovePollsSinceStow++;
@@ -274,6 +300,62 @@ namespace Parsek.TestCommands
             return best;
         }
 
+        private static string EvaStateName(KerbalEVA k)
+            => k.fsm != null && k.fsm.CurrentState != null ? k.fsm.CurrentState.name : string.Empty;
+
+        private static bool IsOnHullNow(KerbalEVA k) => EvaMotionRules.IsOnHull(EvaStateName(k), false);
+
+        /// <summary>
+        /// Puts the kerbal's feet on the side of the ship the signs name, in the ship's own frame: on the
+        /// first part a ray from outside towards its centre of mass meets, upright on it, facing the nose
+        /// and moving with it. The boots take hold by themselves. False with nothing touched when there is
+        /// no ship or the ray meets none of it.
+        /// </summary>
+        private static bool TryPutOnHull(KerbalEVA eva, Vessel kerbal, Vessel ship, int f, int r, int u)
+        {
+            const float reach = 60f;
+            const int partsLayer = 1;
+            if (ship == null || ship.packed || kerbal.packed || eva.footPivot == null || eva.part.rb == null)
+                return false;
+            Transform s = ship.transform;
+            Vector3 side = s.forward * f + s.right * r + s.up * u;
+            RaycastHit[] hits = Physics.RaycastAll(ship.CoM + side * reach, -side, reach, partsLayer,
+                QueryTriggerInteraction.Ignore);
+            Part hull = null;
+            RaycastHit at = default(RaycastHit);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Part p = hits[i].collider.GetComponentInParent<Part>();
+                if (p == null || p.vessel != ship || p.rb == null || (hull != null && hits[i].distance >= at.distance))
+                    continue;
+                hull = p;
+                at = hits[i];
+            }
+            if (hull == null) return false;
+
+            // Boots that took hold by themselves as he let go of the ladder have joined him to the part there.
+            Joint[] holds = eva.part.GetComponents<Joint>();
+            for (int i = 0; i < holds.Length; i++)
+                if (holds[i].connectedBody != null && holds[i].connectedBody.GetComponentInParent<Part>()?.vessel == ship)
+                    DestroyImmediate(holds[i]);
+
+            Vector3 facing = Vector3.ProjectOnPlane(u == 0 ? s.up : s.forward, at.normal);
+            kerbal.SetRotation(Quaternion.LookRotation(facing, at.normal));
+            kerbal.SetPosition(kerbal.transform.position + (at.point + at.normal * 0.05f - eva.footPivot.position));
+            eva.part.rb.velocity = hull.rb.GetPointVelocity(at.point);
+            eva.part.rb.angularVelocity = hull.rb.angularVelocity;
+            kerbal.ActionGroups.SetGroup(KSPActionGroup.Gear, true);
+            ParsekLog.Info(Tag, $"evamove put on hull kerbal='{kerbal.vesselName}' ship='{ship.vesselName}' "
+                + $"part={hull.partInfo?.name ?? "?"} pid={hull.persistentId.ToString(CultureInfo.InvariantCulture)}");
+            return true;
+        }
+
+        // On a hull the ship is the frame, turning or not; else the body.
+        private Vector3d EvaMovePosition(Vessel v)
+            => evaMoveHull != null && evaMoveHull.transform != null
+                ? (Vector3d)evaMoveHull.transform.InverseTransformPoint(v.GetWorldPos3D())
+                : BodyRelativePosition(v);
+
         // Body-relative position: immune to the floating-origin shifts a world position takes.
         private static Vector3d BodyRelativePosition(Vessel v)
             => v.mainBody != null ? v.GetWorldPos3D() - v.mainBody.position : v.GetWorldPos3D();
@@ -312,6 +394,7 @@ namespace Parsek.TestCommands
             evaMoveRef = null;
             evaMoveRefPid = 0u;
             evaMoveRefDistStart = -1.0;
+            evaMoveHull = null;
         }
 
         private void RejectEvaMove(string reason, string detail)

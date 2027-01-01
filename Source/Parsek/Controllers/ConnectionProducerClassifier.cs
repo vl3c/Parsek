@@ -112,6 +112,26 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>
+        /// A planted flag a mod makes a part of the ship it stands on (G3 Magnet Boots'
+        /// <c>flag.part.Couple(hullPart)</c>): stock fires <c>onPartCouple</c>, but no ship docked.
+        /// A claw that grabs a flag is a grab like any other.
+        /// </summary>
+        internal static bool IsFlagSetOnShip(Part from, Part to)
+        {
+            return from != null && from.vessel != null && from.vessel.vesselType == VesselType.Flag
+                && to != null && to.vessel != null
+                && Classify(from, to) == RouteConnectionKind.Unknown;
+        }
+
+        /// <summary>
+        /// Pure: the flag <paramref name="flagPart"/> is a part of a ship by the time stock reports it
+        /// named, so its vessel's name and place are the ship's and no replay may plant it from them.
+        /// </summary>
+        internal static bool FlagIsPartOfShip(Part flagPart, Part vesselRoot)
+            => !ReferenceEquals(flagPart, null) && !ReferenceEquals(vesselRoot, null)
+                && !ReferenceEquals(flagPart, vesselRoot);
+
         private static bool HasDockingNode(Part part)
         {
             return DockingPortModules.PartHasPort(part);

@@ -1017,6 +1017,23 @@ Todo FLEXIBLE-DOCKING-TUBE, version 8.0.1.1 (DMagic, now linuxgurugamer, MIT, ne
 
 **Status:** xUnit (`FlexoTubeTests`). In-game cells `FlexoTube` (2, FLIGHT, each skips without the mod) pass in lane PP-126 on `modded-parts` (run `2026-12-28_2123`), which also photographs the parts beside their ghosts. In the picture comparison, report only, all meshes pair and `dmFlexoTubeJr` passes, `dmFlexoTubeSr` warns (`event:color-blob-px:side-b=249`) and `dmFlexoTube` fails (`start:color-blob-px:side-a=377`). On `dmFlexoTube` the length, folds and end rings look the same and the shade differs slightly; the cause was not traced.
 
+## G3 Magnet Boots - kerbals who stand and walk on a ship's hull
+G3 Magnet Boots 0.8.2 (misterblusky9, CC BY-NC-ND 4.0, on CKAN, needs Module Manager and Harmony), read 2027-01-01 from its public source and from the released DLL. Safe to install, no serious clash. The licence allows no changed copies, so nothing of it is in Parsek.
+
+With the boots in his inventory (17 l) a kerbal holds on to a hull in space: he stands, walks, plays golf, builds and jumps off. The landing gear key switches them.
+
+| What happens in the game | What KSP and Parsek see |
+| --- | --- |
+| He stands, walks or jumps on a hull | three more states of `KerbalEVA` (`Idle (On Hull)`, `Walk (On Hull)`, `Jumping (On Hull)`) with stock's own clips. Recorded as what he does (`EvaMotionRules`, recorder design 4.16) |
+| The boots hold | while he stands, a Unity joint between him and the part; else forces. No `Part.Couple`, no dock event, still two vessels. His place is recorded against the ship, turning or not |
+| Golf and welding | stock's own states, entered from the hull. Recorded as on the ground |
+| A flag on the hull (option, off by default, "WIP" in the mod's own words) | `flag.part.Couple(hullPart)`: the flag becomes a part of the ship. No dock, no flag event (`ConnectionProducerClassifier.IsFlagSetOnShip`, `FlagIsPartOfShip`) |
+| The switch | the Gear action group of the kerbal. Parsek records no action groups, so nothing replays it |
+
+- **Fault of the mod, leave its flag option off.** Stock's `FlagSite.PickUp` and `TakeDown` end in `vessel.Die()` (decompiled), and a flag on a hull has the ship as its vessel. Taking such a flag would delete the whole ship. The mod does not guard it. Read in the code, not tried.
+- **Replayed ships are left alone.** The boots look for a real `Part` under his feet, and a ghost has none.
+- **Status:** xUnit (`EvaMotionRecordingTests`, `CoupleEventRecordedVesselTests`); lane EVA-33 on `modded-parts`, not flown yet.
+
 ## KSP Tethers - EVA lines and cables between ships
 KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are recorded and drawn on replays (`docs/parsek-flight-recorder-design.md` 4.17, todo KSP-TETHERS-NOT-ON-REPLAYS).
 

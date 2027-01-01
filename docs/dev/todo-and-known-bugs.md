@@ -21,6 +21,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~G3-MAGNET-BOOTS-ON-HULLS: on a replay a kerbal in magnetic boots keeps the pose he had before he stood on the hull~~ [2027-01-01, the owner installs the mod and asked what it needs from us; recorder, medium, looks only; FIXED 2027-01-01, unit tests; lane EVA-33 NEVER FLOWN]
+
+- The mod: G3 Magnet Boots 0.8.2 lets a kerbal stand, walk, golf, weld and jump on a ship's hull in space. What it does and how Parsek sees it: `docs/dev/mod-compatibility-notes.md` -> "G3 Magnet Boots".
+- Should: what the kerbal did is what the replay shows (recorder design 4.16).
+- Was: the mod's three states of `KerbalEVA` were unknown to `EvaMotionRules.ByState`, so nothing was recorded on the hull and his ghost floated on with waving arms. Welding from a hull was recorded as welding afloat, because he is not landed there. His place was right: it is kept against the ship near him, also while that turns or burns.
+- Fix: the three states are recorded as standing, walking (in the direction he walks) and jumping, and the stock construction states he enters from a hull as those of a kerbal on his feet (`EvaMotionRules.IsOnHull`).
+- Also fixed, a flag on a hull (an option of the mod, off by default, which it calls work in progress): it makes the flag a part of the ship with `Part.Couple`. That read as a docking, and would have ended the ship's recording as Docked and given the replay a flag with the ship's name. Both are left alone now (`ConnectionProducerClassifier.IsFlagSetOnShip`, `FlagIsPartOfShip`). The flag then shows on replays of the ship's later recordings, as one of its parts.
+- Left, low: the flag does not show on the ship's replay before its next recording starts. A kerbal on a second ship beside his own can be kept against his own ship, which shows only when the second one turns.
+- Flights recorded before this keep the floating pose: their recording does not say he stood.
+- Tests: `EvaMotionRecordingTests`, `CoupleEventRecordedVesselTests`; lane EVA-33.
+
 ## ~~WATCH-LANDED-GHOST-FAR-FROM-SHIP: a watched ship on the ground, far from the player's own, is shown with a leaning, turning picture and no real ground~~ [FOUND 2027-01-01 by the owner, pressing Watch on a harvester route on Minmus from a depot in orbit; watch, high; FIXED 2027-01-01, unit tests; lanes FXC-1 `2027-01-01_1724` and PP-74 `2027-01-01_1741` and FFL-43 `2027-01-01_1759` PASS, near and far watch level in all three; FW-25 changed for the refused case, flight owed]
 
 - The log is on the PC, `logs\steam-playtest-2027-01-01_1744\` (17:34:40). The miner stood on Minmus. The player sat in a depot in a 50 km orbit, 50 to 170 km away, so the near watch was used and the far watch (from 190 km) never was.

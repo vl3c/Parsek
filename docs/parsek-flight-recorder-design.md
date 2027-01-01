@@ -1229,6 +1229,10 @@ their kerbals move too, by a movement worked out while they play.
   `isHelmetEnabled` and `isNeckRingEnabled`, not from the meshes, which a mod may hide for a view from his eyes. The look at
   the start comes from the snapshot, so an older recording keeps it to the end. The lamp and its flares sit on the helmet and
   go with it. Like the lamp's, the event is for the eyes only.
+- **On a ship's hull (the mod G3 Magnet Boots).** He stands, walks, plays golf, welds and jumps there as on the ground. The
+  mod adds three states to `KerbalEVA` that play stock's own clips, and `EvaMotionRules` names their motions like stock's. A
+  kerbal on a hull is not landed, so the recorder keeps whether he went into a stock construction state from there
+  (`EvaMotionRules.IsOnHull`): then he welds on his feet and not afloat. Lane EVA-33.
 - **Older flights.** `KerbalMotionInference` works the motions out from speed, height above the ground, flags,
   experiments, parachute and falls. Such a recording holds no trace of a ladder: holding still or creeping up or
   down in the air without a jetpack is read as one. Only a kerbal alone in his recording gets this; one who is a

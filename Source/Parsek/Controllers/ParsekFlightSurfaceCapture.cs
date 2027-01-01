@@ -33,6 +33,13 @@ namespace Parsek
             ParsekLog.Verbose("Flight",
                 $"Flag planted: '{flagSite.vessel.vesselName}' by '{flagSite.placedBy}' — date stamped");
 
+            if (ConnectionProducerClassifier.FlagIsPartOfShip(flagSite.part, flagSite.vessel.rootPart))
+            {
+                ParsekLog.Info("Flight",
+                    $"Flag by '{flagSite.placedBy}' is a part of '{flagSite.vessel.vesselName}' - no flag event");
+                return;
+            }
+
             // Recording-specific: capture FlagEvent. The planting kerbal may be the
             // foreground recorder's vessel OR a background-tracked tree member: an EVA
             // kerbal re-controlled after a vessel switch stays in the tree's

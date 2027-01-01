@@ -33,14 +33,26 @@ namespace Parsek.TestCommands
         private static bool driveIsJetpack;
         private static Vector3 driveWorldDir;
         private static int framesApplied;
+        private static KeyBinding[] heldKeys;
 
         internal static bool IsArmed => drivePartFlightId != 0u;
 
         /// <summary>Physics frames the held input was written on since the arm.</summary>
         internal static int FramesApplied => framesApplied;
 
-        internal static void Arm(uint partFlightId, bool jetpack, Vector3 worldDir)
+        internal static bool HoldsKey(KeyBinding key)
         {
+            KeyBinding[] keys = heldKeys;
+            if (keys == null) return false;
+            for (int i = 0; i < keys.Length; i++)
+                if (ReferenceEquals(keys[i], key)) return true;
+            return false;
+        }
+
+        /// <summary><paramref name="keys"/>: what a mod that reads the keys itself is to see held.</summary>
+        internal static void Arm(uint partFlightId, bool jetpack, Vector3 worldDir, params KeyBinding[] keys)
+        {
+            heldKeys = keys != null && keys.Length > 0 ? keys : null;
             drivePartFlightId = partFlightId;
             driveIsJetpack = jetpack;
             driveWorldDir = worldDir;
@@ -52,6 +64,7 @@ namespace Parsek.TestCommands
             drivePartFlightId = 0u;
             driveIsJetpack = false;
             driveWorldDir = Vector3.zero;
+            heldKeys = null;
         }
 
         static bool Prepare()
@@ -68,7 +81,7 @@ namespace Parsek.TestCommands
             {
                 if (driveIsJetpack)
                     ___packTgtRPos = driveWorldDir;
-                else
+                else if (driveWorldDir != Vector3.zero)
                     __instance.SetWaypoint(__instance.transform.position + driveWorldDir);
                 framesApplied++;
             }
@@ -77,6 +90,26 @@ namespace Parsek.TestCommands
                 ParsekLog.Warn(Tag, $"evamove input write threw, drive disarmed: {ex.GetType().Name}: {ex.Message}");
                 Disarm();
             }
+        }
+    }
+
+    /// <summary>
+    /// Automation only: the keys an <c>EvaMove</c> step holds on a ship's hull. G3 Magnet Boots reads
+    /// <c>GameSettings.EVA_*</c> itself in its hull states, after the fields
+    /// <see cref="EvaMoveInputPatch"/> writes. Patched under the same gate.
+    /// </summary>
+    [HarmonyPatch(typeof(KeyBinding), nameof(KeyBinding.GetKey))]
+    internal static class EvaMoveKeyPatch
+    {
+        static bool Prepare()
+        {
+            return ParsekTestCommandAddon.IsArmed(
+                Environment.GetEnvironmentVariable(ParsekTestCommandAddon.EnvVarName));
+        }
+
+        static void Postfix(KeyBinding __instance, ref bool __result)
+        {
+            if (!__result && EvaMoveInputPatch.HoldsKey(__instance)) __result = true;
         }
     }
 }

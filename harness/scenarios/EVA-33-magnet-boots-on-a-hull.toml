@@ -1,0 +1,162 @@
+# =============================================================================
+# EVA-33: A KERBAL IN MAGNETIC BOOTS STANDS, WALKS, PLAYS GOLF AND JUMPS ON A TURNING SHIP.
+#
+# WHAT IT PROVES (todo G3-MAGNET-BOOTS-ON-HULLS). The mod G3 Magnet Boots adds three states to stock's
+# kerbal (`Idle (On Hull)`, `Walk (On Hull)`, `Jumping (On Hull)`). BEFORE: the recorder did not know
+# them, so on a replay he kept the motion he had before, floating arms and all, while he moved along
+# the hull. FIXED: each is recorded as what he does, and his ghost plays stock's own clip for it, as
+# the mod itself does. His place is kept against the ship, which turns under him.
+#
+# HOST: EVA-30's. Kerbal X (pid 3620499050) in low Kerbin orbit with Valentina and Bob, `Kerbal X Probe`
+# 16 m beside it. Valentina carries the boots (17 l, without them 0.8.2 does nothing) and the EVA
+# experiments kit for the golf, and no jetpack. Kerbal X rolls at 0.05 rad/s: 6 cm/s where she stands.
+#
+# THE SPOT: `EvaMove mode=hull dir=forward` puts her on the +z side of the ship at its centre of mass,
+# the middle of the fuel tank: the hatch and the ladders are on the other side. She faces the nose. Back
+# before forward: the next thruster block up is 1.2 m away, the next one down 1.3 m.
+#
+# GOLF: in space the mod offers stock's golf on a hull only, and ahead of stock's wingnut. So
+# `motion=Golf` says by itself that the boots held her when it began.
+#
+# READING A RED. `evamove error reason=evamove-no-effect` at mode=hull: the boots did not take hold (not
+# in her inventory, or the part under her feet does not count as a hull). `evamove-not-on-hull` at the
+# jump: she came off before it. `EvaMotionChanged` lines with state='... (On Hull)' and another motion:
+# the recorder's table. The events recorded and no `Kerbal motion shown`: the replay.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) EVA-30's host; no lane has the mod, and its boots change
+# what a floating kerbal does near a ship, so no other lane's flight can carry it; (2) explicit-UT waits
+# only; (3) dwells are the clips' lengths; (4)(5) no burns or coasts; (6) every verb refuses at once;
+# (7) count exact; (8) operator until a p50 exists; (9) owed. No mouse, no focus.
+#
+# STATUS: AUTHORED 2027-01-01, NEVER FLOWN.
+# =============================================================================
+# Budget: load 300, warps and EVA verbs 1300, commit and exit 240, rewatch 420 + 420, its waits 540.
+schema = 1
+id = "EVA-33-magnet-boots-on-a-hull"
+tier = "operator"
+description = "EVA-33 (todo G3-MAGNET-BOOTS-ON-HULLS): with the mod G3 Magnet Boots Valentina stands, walks, plays golf and jumps off the hull of the slowly rolling Kerbal X in orbit; each is on her recording, and a Mission Rewatch shows her doing each of them on the ship."
+instanceProfile = "modded-parts"
+tags = ["EVA-33", "eva", "kerbal-motions", "g3-magnet-boots", "mod-support", "rewatch", "far-watch", "watch-mode",
+        "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (GA-1's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[[fixture.crewInventory]]
+kerbal    = "Valentina Kerman"
+inventory = "evaScienceKit,G3.EVAMagnetBoots"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnEva", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "424", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "SpinVessel",        args = { rate = "0.05" },                                   expect = "OK" },
+  { cmd = "EvaExit",           args = { kerbal = "Valentina Kerman", release = "true", settleSeconds = "3" }, label = "ex", expect = "OK", budget = 120 },
+  # ---- on the hull: stand, back, forward, golf, jump ----
+  { cmd = "MissionMark",       args = { label = "eva33-hull" },                            expect = "OK" },
+  { cmd = "EvaMove",           args = { mode = "hull", dir = "forward", seconds = "4" }, label = "on", expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "eva33-live-stand" },                      expect = "OK" },
+  { cmd = "EvaMove",           args = { mode = "walk", dir = "back", seconds = "1" },    label = "bk", expect = "OK", budget = 90 },
+  { cmd = "WarpToUT",          args = { ut = "${bk.endUT+2}", maxRate = "1" },             expect = "OK", budget = 60 },
+  { cmd = "EvaMove",           args = { mode = "walk", dir = "forward", seconds = "1.5" }, label = "fw", expect = "OK", budget = 90 },
+  { cmd = "WarpToUT",          args = { ut = "${fw.endUT+3}", maxRate = "1" },             expect = "OK", budget = 60 },
+  { cmd = "PartAction",        args = { button = "experiment", part = "kerbalEVA", experiment = "evaScience" }, label = "gf", expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${gf.ut+3}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva33-live-golf" },                       expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${gf.ut+22}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "EvaMove",           args = { mode = "jump", dir = "up", seconds = "1" },      label = "jp", expect = "OK", budget = 90 },
+  { cmd = "WarpToUT",          args = { ut = "${jp.endUT+2}", maxRate = "1" },             expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "eva33-hull-done" },                       expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active kerbal; drop that.
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ListHandles",       args = { kind = "committed" }, label = "ca",                expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # ---- the replay ----
+  { cmd = "Rewatch",           args = { op = "start", tree = "${ca.rec0tree}" },           expect = "OK", budget = 420 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+2}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "eva33-replay" },                          expect = "OK" },
+  # EVA-27's step: ] moves the watch from the ship to the kerbal, then close enough to see her feet.
+  { cmd = "Rewatch",           args = { op = "probe", check = "nextkey" }, label = "w",    expect = "OK", budget = 60 },
+  { cmd = "EnterWatchMode",    args = { index = "${w.watchedAfter}", distance = "6", pitch = "20", heading = "60" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${on.endUT-0.5}", maxRate = "1" },           expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva33-replay-stand" },                    expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${fw.startUT+0.7}", maxRate = "1" },         expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva33-replay-walk" },                     expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${gf.ut+3}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva33-replay-golf" },                     expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${jp.startUT+1}", maxRate = "1" },           expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva33-replay-jump" },                     expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                                     expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["eva-branch"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The ship, the ship without her, and her (EVA-1's 4 without the boarding).
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "spinvessel applied: vessel=Kerbal X pid=3620499050 rate=0\\.0500 ",
+  "evamove put on hull kerbal='Valentina Kerman' ship='Kerbal X' part=\\S+ pid=[0-9]+",
+  "evamove complete kerbal='Valentina Kerman' evaPid=[0-9]+ mode=hull dir=forward effect=true ",
+  "evamove complete kerbal='Valentina Kerman' evaPid=[0-9]+ mode=walk dir=back effect=true ",
+  "evamove complete kerbal='Valentina Kerman' evaPid=[0-9]+ mode=walk dir=forward effect=true ",
+  "evamove complete kerbal='Valentina Kerman' evaPid=[0-9]+ mode=jump dir=up effect=true ",
+  # RECORDED: each of the boots' states as what she does in it.
+  "Part event: EvaMotionChanged 'kerbalEVA[A-Za-z]*' pid=[0-9]+ motion=Idle ut=[0-9.]+ elapsed=[0-9.]+ state='Idle \\(On Hull\\)'",
+  "Part event: EvaMotionChanged 'kerbalEVA[A-Za-z]*' pid=[0-9]+ motion=WalkBack ut=[0-9.]+ elapsed=[0-9.]+ state='Walk \\(On Hull\\)'",
+  "Part event: EvaMotionChanged 'kerbalEVA[A-Za-z]*' pid=[0-9]+ motion=WalkForward ut=[0-9.]+ elapsed=[0-9.]+ state='Walk \\(On Hull\\)'",
+  "Part event: EvaMotionChanged 'kerbalEVA[A-Za-z]*' pid=[0-9]+ motion=Golf ut=",
+  "Part event: EvaMotionChanged 'kerbalEVA[A-Za-z]*' pid=[0-9]+ motion=JumpStill ut=[0-9.]+ elapsed=[0-9.]+ state='Jumping \\(On Hull\\)'",
+  # Her place and the ship's are kept against each other.
+  "MISSIONMARK label=eva33-hull [\\s\\S]*TrackSection closed: env=ExoBallistic ref=Relative frames=[1-9][0-9]+ [\\s\\S]*committree committed=true",
+  # REPLAYED: the same five, from the record.
+  "\\[Rewatch\\] Adopted drone=",
+  "MISSIONMARK label=eva33-replay [\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=Idle [^\\n]*source=recorded",
+  "MISSIONMARK label=eva33-replay [\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=WalkBack [^\\n]*source=recorded",
+  "MISSIONMARK label=eva33-replay [\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=WalkForward [^\\n]*source=recorded",
+  "MISSIONMARK label=eva33-replay [\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=Golf [^\\n]*source=recorded",
+  "MISSIONMARK label=eva33-replay [\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=JumpStill [^\\n]*source=recorded",
+  "\\[Rewatch\\] Leave reason=Seam",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "evamove rejected reason=",
+  "has no motion to replay",
+  "Kerbal prop not drawn",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "enterwatchmode rejected",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

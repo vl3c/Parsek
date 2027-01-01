@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **G3 Magnet Boots is supported:** a replayed kerbal stands, walks, golfs, welds and jumps on the
+  ship's hull as he did. (G3-MAGNET-BOOTS-ON-HULLS)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
   when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**
