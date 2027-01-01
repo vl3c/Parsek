@@ -44,21 +44,86 @@ namespace Parsek
 
         private OrbitWaitArrivalAim(IWaitedFor moon, LowOrbitWait orbit, in BodyRotation planet, string shipRecordingId,
             OrbitSegment? stayOrbit = null, Func<double, double, double> waitAtTheEdge = null,
-            LandingTurnHold.PlaceAtMoon place = default(LandingTurnHold.PlaceAtMoon))
+            LandingTurnHold.PlaceAtMoon place = default(LandingTurnHold.PlaceAtMoon), WholeLaps wholeLaps = null)
         {
             this.place = place;
+            this.wholeLaps = wholeLaps;
             ShipRecordingId = shipRecordingId;
             StayOrbit = stayOrbit;
             this.waitAtTheEdge = waitAtTheEdge;
             this.moon = moon;
             this.orbit = orbit;
             this.planet = planet;
-            searchedSeconds = MeetsAPlace ? MostLapsForAPlace * moon.LapSeconds
+            searchedSeconds = wholeLaps != null ? wholeLaps.LongestSeconds : MeetsAPlace ? MostLapsForAPlace * moon.LapSeconds
                 : IsDocked ? LongestDockedWait(moon, orbit) : moon.LapSeconds;
         }
 
         // The waits looked at.
         private readonly double searchedSeconds;
+
+        // A station on a stretched orbit: the ship leaves it where it left it in the recording, and flies on as recorded from there. So it waits whole
+        // laps, until what comes next is where it was then too. Null for a round one, which the way on is turned with.
+        private sealed class WholeLaps
+        {
+            // Its orbit at the recorded times.
+            internal OrbitSegment Station;
+            internal StationLap Lap;
+            internal double LapSeconds, LongestSeconds;
+        }
+
+        private readonly WholeLaps wholeLaps;
+
+        // So many laps are looked through for the one at which the least lacks. Of two stations some 200 km over Duna the second is then within 10 km.
+        private const int MostWholeLaps = 200;
+        // At this distance the next station is taken to be in place: the slide to it lasts the usual 5 minutes (route-and-loop-rules.md section 2). And how far
+        // the one at the moon may be from it, as a share of its lap.
+        private const double NextInPlaceMeters = 5000.0, PlaceShare = 0.005, MostPlaceShare = 0.03;
+
+        // The ship comes to the station `ahead` of where it left it, and leaves it there after whole laps.
+        private Answer InWholeLaps(double arrivalShiftSeconds, double laterSeconds, double pathDeg)
+        {
+            double ahead = wholeLaps.Lap.ClockDegrees(pathDeg) / 360.0 * wholeLaps.LapSeconds;
+            if (ahead < 0.0)
+                ahead += wholeLaps.LapSeconds;
+            var found = new Answer { MoonShiftSeconds = arrivalShiftSeconds, Moon = moon, FurtherDeg = Math.IEEERemainder(ReaimPlaybackResolver.NextToNoTurnDeg - pathDeg, 360.0) };
+            double farDeg = pathDeg + found.FurtherDeg, lacks = double.PositiveInfinity;
+            for (double seconds = wholeLaps.LapSeconds - ahead; seconds < searchedSeconds && lacks > 1.0; seconds += wholeLaps.LapSeconds)
+            {
+                double share = Lacks(laterSeconds + seconds, farDeg);
+                if (!(seconds > 0.0) || !(share < lacks))
+                    continue;
+                lacks = share;
+                found.Found = true;
+                found.InReach = share <= 1.0;
+                found.WaitSeconds = seconds;
+                found.MoonShiftSeconds = laterSeconds + seconds;
+            }
+            if (!found.Found)
+                return found;
+            OrbitSegment beside = wholeLaps.Station;
+            beside.epoch -= ahead;
+            beside.startUT = StandUT;
+            beside.endUT = orbit.LeaveUT;
+            // The turn of the arrival is still to come.
+            found.Circle = new List<OrbitSegment> { ReaimSegmentAssembler.TurnLaunchConic(beside, -pathDeg, wholeLaps.Lap.Axis) };
+            return found;
+        }
+
+        // What is not in place when the ship leaves so much later than recorded, as a share of what may lack; infinite where it cannot go on.
+        private double Lacks(double laterSeconds, double farDeg)
+        {
+            if (moon.MoonName == null)
+            {
+                double radius = Math.Pow(planet.GravParameter * Math.Pow(moon.LapSeconds / (2.0 * Math.PI), 2.0), 1.0 / 3.0);
+                return Math.Abs(moon.PathDegrees(laterSeconds / moon.LapSeconds % 1.0 * 360.0)) * Degree * radius / NextInPlaceMeters;
+            }
+            IMoonWindowAim atMoon = moon.InWindow(laterSeconds);
+            if (!atMoon.Reaches(farDeg))
+                return double.PositiveInfinity;
+            double off = MeetsAPlace ? Math.Abs(Math.IEEERemainder(laterSeconds + place.AheadSeconds, place.PeriodSeconds)) / place.PeriodSeconds : 0.0;
+            return off > MostPlaceShare ? double.PositiveInfinity
+                : Math.Max(off / PlaceShare, atMoon.Meets(farDeg) ? 0.0 : 2.0 + Math.Max(0.0, atMoon.OverTheLimit(farDeg)));
+        }
 
         // The wait for the moon alone, for a window that finds none for the place there too.
         private OrbitWaitArrivalAim alone;
@@ -131,9 +196,11 @@ namespace Parsek
         internal static OrbitWaitArrivalAim TryReadDocked(IWaitedFor moon, IReadOnlyList<MoonTrip.Piece> pieces,
             double dockUT, double undockUT, in OrbitSegment stationOrbit, double lapSeconds, in BodyRotation planet,
             Func<double, double, double> waitAtTheEdge, out string reason,
-            LandingTurnHold.PlaceAtMoon place = default(LandingTurnHold.PlaceAtMoon), double pushedShare = 0.0)
+            LandingTurnHold.PlaceAtMoon place = default(LandingTurnHold.PlaceAtMoon), double pushedShare = 0.0,
+            StationLap lap = null, double roomSeconds = 0.0, bool onlyInWholeLaps = false)
         {
-            if (!LowOrbitWait.IsRound(stationOrbit, pushedShare) || !LowOrbitWait.IsLevel(stationOrbit, pushedShare))
+            bool inWholeLaps = onlyInWholeLaps || lap?.Axis != null || !LowOrbitWait.IsRound(stationOrbit, pushedShare);
+            if (inWholeLaps ? lap == null : !LowOrbitWait.IsLevel(stationOrbit, pushedShare))
             {
                 reason = "the station's orbit is stretched or tilted";
                 return null;
@@ -144,6 +211,13 @@ namespace Parsek
             LowOrbitWait orbit = LowOrbitWait.AtTheEndOf(docked.Last, docked.Ship, planet.GravParameter, lapSeconds);
             if (orbit == null)
                 reason = "the orbit of the station does not propagate";
+            else if (inWholeLaps)
+            {
+                double longest = Math.Min(MostWholeLaps * lapSeconds, roomSeconds - lapSeconds);
+                reason = longest >= lapSeconds ? null : "the next launch leaves too soon for the wait at the station";
+                return reason != null ? null : new OrbitWaitArrivalAim(moon, orbit, planet, docked.RecordingId, docked.StayOrbit, waitAtTheEdge, place,
+                    new WholeLaps { Station = stationOrbit, Lap = lap, LapSeconds = lapSeconds, LongestSeconds = longest });
+            }
             if (orbit != null && !GainsALapOn(moon, orbit.Rate))
                 reason = moon.MoonName == null ? "the two stations go round nearly together"
                     : "the station goes round too slowly to come by the moon's path once in every lap of the moon";
@@ -185,7 +259,7 @@ namespace Parsek
         public double LongestWaitSeconds => Math.Max(searchedSeconds, alone?.LongestWaitSeconds ?? 0.0);
 
         /// <summary>How fast the orbit is read while the clock waits (<see cref="LowOrbitWait.ReadShare"/>).</summary>
-        public double ReadShare => orbit.ReadShare;
+        public double ReadShare => wholeLaps != null ? 1.0 : orbit.ReadShare;
 
         /// <summary>The recorded instant the ship leaves the orbit at, and the clock waits at.</summary>
         public double LeaveUT => orbit.LeaveUT;
@@ -222,6 +296,11 @@ namespace Parsek
             var found = new Answer { MoonShiftSeconds = arrivalShiftSeconds, Moon = moon };
             // The moon goes on through the wait at the edge too.
             arrivalShiftSeconds += waitAtTheEdge?.Invoke(arrivalShiftSeconds, pathDeg) ?? 0.0;
+            if (wholeLaps != null)
+            {
+                found = InWholeLaps(shift, arrivalShiftSeconds, pathDeg);
+                return answers[key] = !found.Found && alone != null ? alone.For(shift, pathDeg) : found;
+            }
             double lap = 2.0 * Math.PI / Math.Abs(orbit.Rate), gained = LapsGainedOn(moon, orbit.Rate);
             // One that goes round nearly as fast as the ship comes by once in many laps: a try in each finds one moment again.
             // Whole laps, after which the ship is back at its place.
@@ -400,6 +479,9 @@ namespace Parsek
             {
                 double further = WayOnExtraDegrees(pathDeg, out _);
                 IWaitedFor waitedFor = pathDeg == 0.0 ? owner.moon : owner.For(shift, pathDeg).Moon;
+                if (pathDeg != 0.0 && owner.wholeLaps != null)
+                    return new TurnedBodies(planet, owner.moon.MoonName, Math.IEEERemainder(
+                        further + owner.AtTheMoon(owner.For(shift, pathDeg), shift).BodiesAt(planet, pathDeg + further).MoonExtraDegrees, 360.0)) { Axis = owner.wholeLaps.Lap.Axis };
                 return new TurnedBodies(planet, owner.moon.MoonName,
                     Math.IEEERemainder(further + waitedFor.MoonExtraDegrees(pathDeg + further), 360.0));
             }
@@ -426,12 +508,35 @@ namespace Parsek
                 return AtTheMoon(a, arrivalShiftSeconds).PutInto(turned, recordingId, pathDeg);
             if (Circles(turned))
                 turned = AimedCoast.Replace(turned,
-                    a.Circle.ConvertAll(c => ReaimSegmentAssembler.RotateLanForParkRephase(c, pathDeg)),
+                    a.Circle.ConvertAll(c => ReaimSegmentAssembler.TurnLaunchConic(c, pathDeg, wholeLaps?.Lap.Axis)),
                     double.NegativeInfinity, double.PositiveInfinity);
-            return AtTheMoon(a, arrivalShiftSeconds).PutInto(
-                OrbitArrivalTurn.TurnPieceSurface(
-                    turned, null, planet.BodyName, a.FurtherDeg, fromUT: FarSideUT).Segments,
-                recordingId, pathDeg + a.FurtherDeg);
+            turned = OrbitArrivalTurn.TurnPieceSurface(turned, null, AboutTheStation, a.FurtherDeg, fromUT: FarSideUT).Segments;
+            if (IsGroundOfAMoonAfterATiltedStation)
+                turned = AboutThePoleAtTheMoon(turned, null, MoonDegrees(a, arrivalShiftSeconds, pathDeg), true).Segments;
+            return AtTheMoon(a, arrivalShiftSeconds).PutInto(turned, recordingId, pathDeg + a.FurtherDeg);
+        }
+
+        // The arrival at a tilted station is turned about that one's axis, with all that is flown at the moon; but the ground of the moon goes round the pole.
+        private bool IsGroundOfAMoonAfterATiltedStation => wholeLaps?.Lap.Axis != null && moon.MoonName != null && !MeetsAPlace;
+
+        private double MoonDegrees(Answer a, double arrivalShiftSeconds, double pathDeg)
+        {
+            double farDeg = pathDeg + a.FurtherDeg;
+            return farDeg + AtTheMoon(a, arrivalShiftSeconds).BodiesAt(planet.BodyName, farDeg).MoonExtraDegrees;
+        }
+
+        // isTurned: about the axis already, which is taken back; else that turn is still to come, and undone beforehand.
+        private OrbitArrivalTurn.TurnedPieceSurface AboutThePoleAtTheMoon(List<OrbitSegment> orbits, List<TrackSection> sections, double degrees, bool isTurned)
+        {
+            var aboutTheAxis = new TurnedBodies(moon.MoonName, null) { Axis = wholeLaps.Lap.Axis };
+            TurnedBodies aboutThePole = moon.MoonName;
+            OrbitArrivalTurn.TurnedPieceSurface first = OrbitArrivalTurn.TurnPieceSurface(
+                orbits, sections, isTurned ? aboutTheAxis : aboutThePole, isTurned ? -degrees : degrees, fromUT: FarSideUT);
+            OrbitArrivalTurn.TurnedPieceSurface both = OrbitArrivalTurn.TurnPieceSurface(
+                first.Segments, first.Sections ?? sections, isTurned ? aboutThePole : aboutTheAxis, isTurned ? degrees : -degrees, fromUT: FarSideUT);
+            both.Sections = both.Sections ?? first.Sections;
+            both.Points = both.Points ?? first.Points;
+            return both;
         }
 
         // Whether the ship is on these orbits when the clock stands: a later one starts with the wait behind it.
@@ -440,6 +545,9 @@ namespace Parsek
         private static bool Circles(List<OrbitSegment> orbits, string planet, double standUT, double farSideUT)
             => orbits != null && orbits.Exists(o => !o.isPredicted && o.startUT < standUT && o.endUT >= farSideUT
                 && string.Equals(o.bodyName, planet, StringComparison.Ordinal));
+
+        // What is flown there is turned about the planet's pole, or about the axis of a tilted station.
+        private TurnedBodies AboutTheStation => new TurnedBodies(planet.BodyName, null) { Axis = wholeLaps?.Lap.Axis };
 
         private double StandUT => LeaveUT - GhostPlaybackLogic.AimedArrivalStandSeconds;
         private double FarSideUT => LeaveUT - TrajectoryMath.EdgeHoleSeconds;
@@ -467,9 +575,15 @@ namespace Parsek
                     points = AimedCoast.Replace(points, a.Circle, planet) ?? points;
                 }
                 OrbitArrivalTurn.TurnedPieceSurface s = OrbitArrivalTurn.TurnPieceSurface(
-                    orbits, sections, planet.BodyName, a.FurtherDeg, fromUT: FarSideUT);
+                    orbits, sections, AboutTheStation, a.FurtherDeg, fromUT: FarSideUT);
                 s.Sections = s.Sections ?? sections;
                 s.Points = s.Points ?? points;
+                if (IsGroundOfAMoonAfterATiltedStation)
+                {
+                    OrbitArrivalTurn.TurnedPieceSurface at = AboutThePoleAtTheMoon(s.Segments, s.Sections, MoonDegrees(a, arrivalShiftSeconds, pathDeg), false);
+                    s.Segments = at.Segments;
+                    s.Sections = at.Sections ?? s.Sections;
+                }
                 surface.Recorded = recorded;
                 surface.Aimed = new ReaimedPieceTrajectory(recorded, s, 0.0, default(TurnedBodies));
             }
@@ -477,7 +591,9 @@ namespace Parsek
         }
 
         public IEnumerable<double> TellsApart => moon.TellsApart.Concat(new[] { LeaveUT, orbit.Rate, waitAtTheEdge == null ? 0.0 : 1.0, StayOrbit.HasValue ? 1.0 : 0.0,
-            place.PeriodSeconds, place.AheadSeconds });
+            place.PeriodSeconds, place.AheadSeconds }).Concat(wholeLaps == null ? new double[0] : new[] { wholeLaps.LapSeconds, wholeLaps.LongestSeconds,
+            wholeLaps.Station.semiMajorAxis, wholeLaps.Station.inclination, wholeLaps.Station.eccentricity, wholeLaps.Station.longitudeOfAscendingNode, wholeLaps.Station.argumentOfPeriapsis,
+            wholeLaps.Station.meanAnomalyAtEpoch, wholeLaps.Station.epoch });
 
         private string Describe(double arrivalShiftSeconds, double pathDeg)
         {

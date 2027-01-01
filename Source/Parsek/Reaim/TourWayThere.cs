@@ -61,7 +61,7 @@ namespace Parsek.Reaim
         {
             onward = null;
             int first = run.FindIndex(s => s.bodyName != whole.Planet);
-            if (first <= 0 && !atHome || alone == null)
+            if (first < (atEachStop ? 0 : 1) && !atHome || alone == null)
                 return null;
             var flight = new Flight(plan, whole, run, atEachStop, groundTouches, moonsMetByOthers, stations, alone, bodies);
             foreach (TourWayThere way in StopsIn(whole, run, atHome ? plan.StartUT : run[first].startUT, whole.ExitUT, atHome, groundTouches, stations, stands, alone, bodies, placeAt))
@@ -278,10 +278,18 @@ namespace Parsek.Reaim
                 return FindOverLaps(aimer, aim, latestUT, notBeforeUT, orNearest);
             if (Before != null)
             {
-                aim.WayThere = Before.Find(new TourAimer(Before.Plan, aimer.Bodies), side.LaunchUT(aim) + Before.Stay.MostCutSeconds, notBeforeUT, orNearest);
+                FlownWay BeforeIt() => Before.Find(new TourAimer(Before.Plan, aimer.Bodies), side.LaunchUT(aim) + Before.Stay.MostCutSeconds, notBeforeUT, orNearest);
+                aim.WayThere = BeforeIt();
+                // With both stations in place it may be too early to have come to the first one.
+                if (aim.WayThere == null && side.WaitsForAPartner)
+                {
+                    aim = side.Last(aimer, latestUT, notBeforeUT, orNearest, waitsForThePartner: false);
+                    aim.WayThere = BeforeIt();
+                }
                 if (aim.WayThere == null)
                     return null;
                 aim.CornerDeg = Math.Max(aim.CornerDeg, aim.WayThere.Aim.CornerDeg);
+                aim.Lacks = Math.Max(aim.Lacks, aim.WayThere.Aim.Lacks);
             }
             return new FlownWay { Aim = aim, StopUT = side.StopUT(aim) };
         }
