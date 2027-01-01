@@ -271,12 +271,7 @@ namespace Parsek
                 return null;
             return (meters < 1000.0
                 ? meters.ToString("F0", CultureInfo.InvariantCulture) + " m"
-                : FormatKm(meters) + " km") + suffix;
-        }
-
-        internal static string FormatKm(double meters)
-        {
-            return (meters / 1000.0).ToString(Math.Abs(meters) < 1e6 ? "F1" : "F0", CultureInfo.InvariantCulture);
+                : StationOrbitShape.FormatKm(meters) + " km") + suffix;
         }
 
         /// <summary>The screen message when a supply route's station hold ends. Pure.</summary>

@@ -271,10 +271,38 @@ namespace Parsek
             // A station at another body says nothing of the one it belongs to.
             bool sameBody = string.Equals(live.Elements.bodyName, meeting.BodyName, StringComparison.Ordinal);
             result.ExpectedOrbit = meeting.BodyGravParameter > 0.0
-                ? StationOrbitShape.Recorded(meeting, meeting.BodyGravParameter, meeting.BodyRadius)
-                : sameBody ? StationOrbitShape.Recorded(meeting, live.BodyGravParameter, live.BodyRadius) : default(StationOrbitShape);
+                ? RecordedOrbit(meeting, meeting.BodyGravParameter, meeting.BodyRadius)
+                : sameBody ? RecordedOrbit(meeting, live.BodyGravParameter, live.BodyRadius) : default(StationOrbitShape);
             result.OrbitNow = StationOrbitShape.Live(live);
             return result;
+        }
+
+        /// <summary>The orbit to put the station back on: the one the recordings leave it on when that is known, else
+        /// the one at the meeting. Not known without a recorded velocity, or when it is no closed orbit clear of the
+        /// surface. Pure.</summary>
+        internal static StationOrbitShape RecordedOrbit(in StationMeetingPoint meeting, double gravParameter, double bodyRadius)
+        {
+            var shape = default(StationOrbitShape);
+            if (!(gravParameter > 0.0) || !meeting.HasLeft && !meeting.HasVelocity)
+                return shape;
+            Vector3d place = meeting.HasLeft ? meeting.LeftInertial : meeting.Inertial;
+            Vector3d velocity = meeting.HasLeft ? meeting.LeftVelocity
+                : meeting.HasSettledVelocity ? meeting.SettledVelocity : meeting.InertialVelocity;
+            if (!TwoBodyOrbit.TryCreate(place, velocity, gravParameter, meeting.HasLeft ? meeting.LeftUT : meeting.UT, out TwoBodyOrbit orbit)
+                || !(orbit.Eccentricity < 1.0) || !(orbit.PeriapsisRadius > bodyRadius) || !IsFinite(orbit.ApoapsisRadius))
+                return shape;
+            const double toDegrees = 180.0 / Math.PI;
+            shape.Known = true;
+            shape.BodyName = meeting.BodyName;
+            shape.ApoapsisMeters = orbit.ApoapsisRadius - bodyRadius;
+            shape.PeriapsisMeters = orbit.PeriapsisRadius - bodyRadius;
+            shape.InclinationDegrees = orbit.Inclination * toDegrees;
+            shape.NodeDegrees = orbit.LongitudeOfAscendingNode * toDegrees;
+            shape.PeriapsisDegrees = orbit.ArgumentOfPeriapsis * toDegrees;
+            ReachOfAPush(orbit, gravParameter, orbit.SemiMajorAxis, out double inPlace, out _);
+            shape.NodeCounts = 2.0 * orbit.SemiMajorAxis * Math.Sin(orbit.Inclination) > inPlace;
+            shape.PeriapsisCounts = orbit.ApoapsisRadius - orbit.PeriapsisRadius > inPlace;
+            return shape;
         }
 
         private static StationOrbitMatchResult ClassifyCore(

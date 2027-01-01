@@ -1142,8 +1142,8 @@ namespace Parsek.Tests.LoopRules
             // catches: an orbit to put the station back on that is not the one it was on before it was pushed (owner, 2027-01-01).
             OrbitSegment was = beforeThePush[reading.StationPid];
             string body = was.bodyName;
-            string expected = "Ap " + StationLoopCancel.FormatKm(was.semiMajorAxis * (1.0 + was.eccentricity) - world[body].Radius)
-                + " km, Pe " + StationLoopCancel.FormatKm(was.semiMajorAxis * (1.0 - was.eccentricity) - world[body].Radius)
+            string expected = "Ap " + StationOrbitShape.FormatKm(was.semiMajorAxis * (1.0 + was.eccentricity) - world[body].Radius)
+                + " km, Pe " + StationOrbitShape.FormatKm(was.semiMajorAxis * (1.0 - was.eccentricity) - world[body].Radius)
                 + " km, inclination " + was.inclination.ToString("F1", CultureInfo.InvariantCulture) + "\u00B0";
             Assert.StartsWith(expected, reading.ExpectedOrbit);
             Assert.NotNull(reading.OrbitNow);

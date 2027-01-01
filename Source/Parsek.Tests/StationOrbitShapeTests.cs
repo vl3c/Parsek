@@ -35,7 +35,7 @@ namespace Parsek.Tests
 
         private static string Expected(in StationMeetingPoint meeting)
         {
-            StationOrbitShape r = StationOrbitShape.Recorded(meeting, M.KerbinMu, M.KerbinRadius);
+            StationOrbitShape r = StationOrbitMatch.RecordedOrbit(meeting, M.KerbinMu, M.KerbinRadius);
             return StationOrbitShape.Describe(r, r, false);
         }
 
@@ -57,7 +57,7 @@ namespace Parsek.Tests
             StationMeetingPoint meeting = MetOn(e);
             Assert.Equal(text, Expected(meeting));
             // The station put back by these numbers reads the same.
-            StationOrbitShape recorded = StationOrbitShape.Recorded(meeting, M.KerbinMu, M.KerbinRadius);
+            StationOrbitShape recorded = StationOrbitMatch.RecordedOrbit(meeting, M.KerbinMu, M.KerbinRadius);
             Assert.Equal(text, StationOrbitShape.Describe(StationOrbitShape.Live(D.LiveStation(e)), recorded, false));
         }
 

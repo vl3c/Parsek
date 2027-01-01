@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek
 {
@@ -20,34 +19,6 @@ namespace Parsek
         /// <summary>Turning the plane, or the long axis in it, can alone take a station on this orbit out of
         /// its place, so the text names that angle. Read for a recorded orbit only.</summary>
         public bool NodeCounts, PeriapsisCounts;
-
-        /// <summary>The orbit to put the station back on: the one the recordings leave it on when that is known, else
-        /// the one at the meeting. Not known without a recorded velocity, or when it is no closed orbit clear of the
-        /// surface. Pure.</summary>
-        internal static StationOrbitShape Recorded(in StationMeetingPoint meeting, double gravParameter, double bodyRadius)
-        {
-            var shape = default(StationOrbitShape);
-            if (!(gravParameter > 0.0) || !meeting.HasLeft && !meeting.HasVelocity)
-                return shape;
-            Vector3d place = meeting.HasLeft ? meeting.LeftInertial : meeting.Inertial;
-            Vector3d velocity = meeting.HasLeft ? meeting.LeftVelocity
-                : meeting.HasSettledVelocity ? meeting.SettledVelocity : meeting.InertialVelocity;
-            if (!TwoBodyOrbit.TryCreate(place, velocity, gravParameter, meeting.HasLeft ? meeting.LeftUT : meeting.UT, out TwoBodyOrbit orbit)
-                || !(orbit.Eccentricity < 1.0) || !(orbit.PeriapsisRadius > bodyRadius) || !StationOrbitMatch.IsFinite(orbit.ApoapsisRadius))
-                return shape;
-            const double toDegrees = 180.0 / Math.PI;
-            shape.Known = true;
-            shape.BodyName = meeting.BodyName;
-            shape.ApoapsisMeters = orbit.ApoapsisRadius - bodyRadius;
-            shape.PeriapsisMeters = orbit.PeriapsisRadius - bodyRadius;
-            shape.InclinationDegrees = orbit.Inclination * toDegrees;
-            shape.NodeDegrees = orbit.LongitudeOfAscendingNode * toDegrees;
-            shape.PeriapsisDegrees = orbit.ArgumentOfPeriapsis * toDegrees;
-            StationOrbitMatch.ReachOfAPush(orbit, gravParameter, orbit.SemiMajorAxis, out double inPlace, out _);
-            shape.NodeCounts = 2.0 * orbit.SemiMajorAxis * Math.Sin(orbit.Inclination) > inPlace;
-            shape.PeriapsisCounts = orbit.ApoapsisRadius - orbit.PeriapsisRadius > inPlace;
-            return shape;
-        }
 
         /// <summary>The orbit the station is on now; not known for one that is on the surface or on its way out.</summary>
         internal static StationOrbitShape Live(in StationLiveOrbit live)
@@ -77,8 +48,8 @@ namespace Parsek
         {
             if (!orbit.Known)
                 return null;
-            string text = "Ap " + StationLoopCancel.FormatKm(orbit.ApoapsisMeters) + " km, Pe "
-                + StationLoopCancel.FormatKm(orbit.PeriapsisMeters) + " km, inclination " + Angle(orbit.InclinationDegrees);
+            string text = "Ap " + FormatKm(orbit.ApoapsisMeters) + " km, Pe "
+                + FormatKm(orbit.PeriapsisMeters) + " km, inclination " + Angle(orbit.InclinationDegrees);
             if (nameBody)
                 return text + " round " + orbit.BodyName;
             if (expected.NodeCounts)
@@ -92,11 +63,19 @@ namespace Parsek
             return text;
         }
 
+        internal static string FormatKm(double meters)
+        {
+            return (meters / 1000.0).ToString(Math.Abs(meters) < 1e6 ? "F1" : "F0", CultureInfo.InvariantCulture);
+        }
+
+        // Its own, not ProfileLabels': that would tie the station types to the Profile window.
+        private const string Degree = "\u00B0";
+
         // 0.0 to 359.9, as stock prints it.
         private static string Angle(double degrees)
         {
             double tenths = Math.Round(degrees * 10.0) % 3600.0;
-            return ((tenths < 0.0 ? tenths + 3600.0 : tenths) / 10.0).ToString("F1", CultureInfo.InvariantCulture) + ProfileLabels.Degree;
+            return ((tenths < 0.0 ? tenths + 3600.0 : tenths) / 10.0).ToString("F1", CultureInfo.InvariantCulture) + Degree;
         }
     }
 }
