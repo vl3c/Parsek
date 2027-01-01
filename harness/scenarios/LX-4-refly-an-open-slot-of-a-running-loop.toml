@@ -64,7 +64,8 @@ steps = [
   { cmd = "MissionMark",       args = { label = "lx4-merged" }, label = "mg",       expect = "OK" },
   # ---- watch the loop's next run from the pad ----
   { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
-  { cmd = "GoToEditor",        args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  # A probe: all four kerbals of this save are aboard ships or lost, and since PR 4106 nobody stands in for one who is away.
+  { cmd = "GoToEditor",        args = { facility = "VAB", craft = "Settings Probe" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                                       expect = "OK", budget = 180 },
   { cmd = "WarpToUT",          args = { ut = "${mg.ut+90}", maxRate = "10" },       expect = "OK", budget = 180 },
   { cmd = "WarpToUT",          args = { ut = "${mg.ut+95}", maxRate = "1" },        expect = "OK", budget = 120 },
@@ -106,7 +107,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # RF-13 measured 10 to 11 on the same Re-Fly (the split and the cut of the new flight at the top of
-# the atmosphere); the watching Flea is not recorded. Read on the first flight.
+# the atmosphere); the watching probe is not recorded. Read on the first flight.
 count = { min = 10, max = 12 }
 
 # Report-only until the first green flight: RF-13's measured pair.

@@ -22,3 +22,6 @@ No new lane here.
   launch grid was read from is no longer written for a route that has run nothing yet; the lane reads the grid from the waiting line now.
 - `LSD-23-mission-loop-two-stations` (`2027-01-01_1218`, `_1225`): same launch, same method; since PR 4155 the plan asks one more method first
   (ground-on-the-way) and names why it does not apply. The pin lists both.
+- `LX-4-refly-an-open-slot-of-a-running-loop` (`2027-01-01_1328`): the Re-Fly and its merge went as before; the watching Jumping Flea then had
+  no pilot (`0 are available`), and stock asked about a ship without control. Since PR 4106 nobody stands in for a kerbal who is away, and no
+  other kerbal of this save is at home. The lane watches from a probe now.
