@@ -187,13 +187,15 @@ The deliveries stay after a discard, and that is the ratified rule (logistics de
 
 ---
 
-## WARP-TO-REAL-LEFTOVERS: rare ghosts beside the player that Real Spawn Control lists but cannot warp to [FOUND 2026-12-31 by the two reviews of PR 4205, by reading; Real Spawn Control, low]
+## ~~WARP-TO-REAL-LEFTOVERS: rare ghosts beside the player that Real Spawn Control lists but cannot warp to~~ [FOUND 2026-12-31 by the two reviews of PR 4205, by reading; Real Spawn Control, low; FIXED 2027-01-01, unit tests; lanes RSC-21 and RSC-22 flown green, runs 2027-01-01_0429 and _0415]
 
-- A ship that another ship's flight still damages, or takes a kerbal out of, becomes real at that date and not at a recording's end. Its row says `Later` and its Warp is greyed. Fix idea: let the row warp to the date (`GhostPlaybackLogic.DamagedLaterAtUT`, the hold's `FirstClaimUT`).
-- An alarm that stops the jump at a moment the ship's flights recorded only relative to another ship refuses the move (`Degenerate`).
-- A chain's last flight whose end was never drawn and whose spawn is blocked keeps no ghost to stand beside (`RetryGhostlessSpawns`), so it has no row.
-- A ship that waits beside another launch of the same craft (`siblingHoldGhosts`, PR 4211) is listed like any other. Its target marker still sits on its orbit, not on the hull: `GhostHullMarkerPass` finds a stand-in by its vessel number, which the two launches share.
-- A flight recorded only relative to another ship says nothing about its orbit on the way, so a burn inside it is a departure at the end of the last coast that is known.
+Each was checked against the code and the design first; two turned out to be another fault than the one noted.
+
+- ~~A ship that another ship's flight still damages, or takes a kerbal out of, reads `Later` with a greyed Warp.~~ Fix: its row and its Warp go to that moment (`GhostPlaybackLogic.BecomesRealAtUT`; for a ship only a rewind's hold brings back `RewindVesselHold.ReleaseUT`, with a stand-in recording for the jump to read). The hold waits until the jump has put the player down. `Later` stays where no date is known: a ship held by a running Re-Fly, or kept on for a flight of its own after the hit. Lane RSC-21.
+- ~~An alarm that stops the jump at a moment the ship's flights recorded only relative to another ship refuses the move (`Degenerate`).~~ The recorder writes the place over the ground beside every relative one, so that was not it. The refusal came when the alarm rang while the ship used its engines or RCS, or between two sections (`not-coasting-at-t0`), as in a docking. Fix: the two places recorded around that moment, at most 3 s apart (`TimeJumpPlacement.TryFindManeuverPair`). Lane RSC-22.
+- ~~A chain's last flight whose end was never drawn and whose spawn is blocked has no row.~~ With nothing drawn there is nothing to stand beside, so no row is right. The fault was behind it: the ship was given up after 5 s until the next scene load, against design 13.5. Fix: it is retried for as long as its place is taken (`RetryGhostlessSpawns`). Unit-tested only.
+- ~~The target marker of a ship that waits beside another launch of the same craft sits on its orbit, not on the hull.~~ Fix: `GhostHullMarkerPass` finds the map vessel by launch, not by vessel number alone. Unit-tested only.
+- Not a fault, known limit: a flight whose record shows no coast for a while (a long docking) says nothing about its orbit in between, so a burn inside it counts as a departure at the end of the last coast that is known.
 
 ## ~~TARGET-MARKER-BESIDE-THE-HULL: the target marker of a replayed ship floats beside its hull~~ [REPORTED 2026-12-31 by the owner with a picture: a station 20.6 m off, its marker well below the hull; flight scene, visual, medium; FIXED 2026-12-31, unit tests; proven in game, lane CN-2, run 2026-12-31_1349]
 

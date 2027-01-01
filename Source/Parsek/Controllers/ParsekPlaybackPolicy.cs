@@ -75,7 +75,7 @@ namespace Parsek
         /// nothing retried it in this scene. Same decision and the same limits as a held ghost
         /// (<see cref="DecideHeldGhostAction"/>: a retry every
         /// <see cref="HeldGhostRetryIntervalSeconds"/>, given up after
-        /// <see cref="HeldGhostTimeoutSeconds"/>), but kept apart from <see cref="heldGhosts"/>:
+        /// <see cref="HeldGhostTimeoutSeconds"/>, a chain tip whose place is taken never), but kept apart from <see cref="heldGhosts"/>:
         /// the engine reads that set as "a ghost is held here" and a release destroys the slot's
         /// ghost, neither of which may happen to a looping ghost or an empty slot. Keyed by
         /// recording id, so a committed-list shift needs no reindex.
@@ -1913,7 +1913,8 @@ namespace Parsek
                         HeldGhostRetryIntervalSeconds,
                         timelineInactiveIds,
                         currentUT,
-                        spawnBlockedChainTip: false,
+                        // Its blocker can move away at any time: the ship comes when the place is free (13.5).
+                        spawnBlockedChainTip: IsSpawnBlockedChainTipForHold(committed[index]),
                         holdForWarpWatch: false,
                         spawnDeferredForPlacement: rewatchHold
                             || TimeJumpManager.IsSpawnDeferredForPendingPlacement(id));

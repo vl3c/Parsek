@@ -36,6 +36,10 @@ Not released yet.
   43 m farther along the orbit. (WARP-TO-REAL-ONE-STEP-OFF)
 - **Real Spawn Control sees when a later flight takes a ship to another orbit or place:** Warp
   goes to its departure; follow it there to warp to the real one.
+- **Real Spawn Control also warps to a ship that a later flight hits or takes a kerbal from,** and
+  an alarm that rings during a docking no longer stops Warp from working. (WARP-TO-REAL-LEFTOVERS)
+- **A ship whose place is taken when it should appear comes as soon as the place is free,** also
+  when nothing was drawn there; it could stay away until the next scene change.
 - **A supply run due while its station was still a replay never delivers after a Warp to Real:**
   it could take the cargo and bring it after all. (LATE-RUN-SEES-THE-STATION-OF-NOW)
 - **The Real Spawn Control window stays open after a Warp** while the ship is still beside you.

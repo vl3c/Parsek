@@ -167,8 +167,8 @@ namespace Parsek.Tests
             Recording rec = Rec("a", 0, 500);
             Assert.Equal(NeverRealReason.Recovered, NearbySpawnTargetResolver.ClassifyEnd(rec, Now, true, true, true, true, GhostPlaybackLogic.HasSpawnableTerminal(rec)));
             Assert.Equal(NeverRealReason.Lost, NearbySpawnTargetResolver.ClassifyEnd(rec, Now, false, true, true, true, GhostPlaybackLogic.HasSpawnableTerminal(rec)));
-            Assert.Equal(NeverRealReason.AfterAnotherFlight, NearbySpawnTargetResolver.ClassifyEnd(rec, Now, false, false, true, true, GhostPlaybackLogic.HasSpawnableTerminal(rec)));
-            Assert.Equal(NeverRealReason.MissingParts, NearbySpawnTargetResolver.ClassifyEnd(rec, Now, false, false, false, true, GhostPlaybackLogic.HasSpawnableTerminal(rec)));
+            Assert.Equal(NeverRealReason.AfterAnotherFlight, NearbySpawnTargetResolver.ClassifyEnd(rec, Now, false, false, true, false, GhostPlaybackLogic.HasSpawnableTerminal(rec)));
+            Assert.Equal(NeverRealReason.MissingParts, NearbySpawnTargetResolver.ClassifyEnd(rec, Now, false, false, true, true, GhostPlaybackLogic.HasSpawnableTerminal(rec)));
             Assert.Equal(NeverRealReason.NothingLeft, NearbySpawnTargetResolver.ClassifyEnd(null, Now, false, false, false, false, GhostPlaybackLogic.HasSpawnableTerminal(null)));
         }
 

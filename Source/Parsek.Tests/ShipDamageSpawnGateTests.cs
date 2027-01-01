@@ -155,6 +155,58 @@ namespace Parsek.Tests
             Assert.False(EndSpawn(first, 6000).needsSpawn);
         }
 
+        // ---------- Real Spawn Control ----------
+
+        // catches: the row of a ship another flight hits reading Later with a greyed Warp, though its date is known
+        // (todo WARP-TO-REAL-LEFTOVERS), or its Warp going to the recording's end, where nothing spawns.
+        [Theory]
+        [InlineData(150.0, true)]
+        [InlineData(300.0, true)]
+        [InlineData(4999.0, true)]
+        [InlineData(5000.0, false)]
+        public void ItsWarpToReal_GoesToTheLastHit(double now, bool offered)
+        {
+            Recording rec = DamagedLater(TerminalState.Orbiting);
+            Assert.Equal(LastHitUT, GhostPlaybackLogic.BecomesRealAtUT(rec));
+            Assert.Equal(offered, GhostPlaybackLogic.IsNearbySpawnCandidateEligible(rec, now, null));
+        }
+
+        [Fact]
+        public void TheWarpToReal_OfAShipNobodyHits_GoesToItsEnd()
+        {
+            Recording rec = LandedShipBetweenFlightsTests.Flight("first", 100, EndUT, TerminalState.Landed);
+            rec.VesselSnapshot = Snapshot(TerminalState.Landed);
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            Assert.Equal(EndUT, GhostPlaybackLogic.BecomesRealAtUT(rec));
+            Assert.True(GhostPlaybackLogic.IsNearbySpawnCandidateEligible(rec, 199, null));
+            Assert.False(GhostPlaybackLogic.IsNearbySpawnCandidateEligible(rec, EndUT, null));
+        }
+
+        // catches: one place of the warp left on the recording's end while the others go to the hit.
+        [Fact]
+        public void EveryStepOfTheWarp_ReadsTheSameDate()
+        {
+            foreach (string file in new[]
+                     { "Controllers/TimeJumpManager.Placement.cs", "Controllers/ParsekFlightSpawnHost.NearbyScan.cs" })
+            {
+                string source = FarWatchMunFixTests.Read(file);
+                Assert.DoesNotContain("Preview(currentUT, rec.EndUT)", source);
+                Assert.DoesNotContain("t1 = rec.EndUT", source);
+                Assert.DoesNotContain("TryResolveReadyEnd(rec, rec.EndUT", source);
+                Assert.DoesNotContain("rec.EndUT > currentUT", source);
+                Assert.Contains("GhostPlaybackLogic.BecomesRealAtUT(rec)", source);
+            }
+            // A moon can bend the orbit between the ship's end and the hit: the orbit it becomes real on is asked
+            // for that moment, and only the wait before it is on the orbit of its end.
+            string departure = FarWatchMunFixTests.Read("Controllers/TimeJumpManager.Departure.cs");
+            Assert.Contains("GetReadyEndEstimateForScan(target, realAtUT)", departure);
+            Assert.Contains("GetReadyEndEstimateForScan(rec, rec.EndUT)", departure);
+            string host = FarWatchMunFixTests.Read("Controllers/ParsekFlightSpawnHost.cs");
+            int warp = host.IndexOf("void WarpToRecordingEnd(int recordingIndex, string drawnKey)", StringComparison.Ordinal);
+            int date = host.IndexOf("double targetUT = ", warp, StringComparison.Ordinal);
+            Assert.StartsWith("double targetUT = GhostPlaybackLogic.BecomesRealAtUT(rec);", host.Substring(date));
+        }
+
         // ---------- the Space Center ----------
 
         [Fact]

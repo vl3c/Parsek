@@ -751,6 +751,8 @@ namespace Parsek
         private static void ReleaseDueRescuePods(double currentUT)
         {
             if (!RewindVesselHold.HasDueRescuePod(RewindVesselHold.Holds, currentUT)) return;
+            // A Warp to Real has moved the clock here and puts the player beside the ship in the next frame.
+            if (TimeJumpManager.HasPendingPlacement) return;
             List<ProtoVessel> protoVessels = HighLogic.CurrentGame?.flightState?.protoVessels;
             if (protoVessels == null) return;
             if (HighLogic.LoadedSceneIsFlight && !ReadFlightGlobalsReadyCore()) return;
@@ -809,6 +811,14 @@ namespace Parsek
             // A chain is keyed on the pid, which every launch of one craft shares.
             scan.ChainEntries.RemoveAll(e => VesselLaunchIdentity.GuidsConclusivelyDiffer(e.LaunchGuid, guid));
             return RewindVesselHold.Merge(scan.ChainEntries, scan.FutureEntries).Find(e => e.Pid == pid);
+        }
+
+        /// <summary>Does a flight use the ship of <paramref name="hold"/> itself after the date it waits for? It is
+        /// then held on for that flight (<see cref="RewindVesselHold.HoldForLaterUses"/>).</summary>
+        internal static bool IsHeldShipUsedItselfNext(RewindVesselHold.Hold hold)
+        {
+            ReFlyHoldEntry use = NextUseOfHeldShip(hold, hold.Entry.FirstClaimUT);
+            return use != null && !string.Equals(use.Evidence, ReFlyInvokeHold.EvidenceRescue, StringComparison.Ordinal);
         }
 
         /// <summary>The recording whose damaged ship <paramref name="hold"/> puts back; null for any other hold.</summary>

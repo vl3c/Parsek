@@ -70,10 +70,9 @@ namespace Parsek
         internal static uint HeldShipKeyFor(ReFlyHoldEntry entry, IReadOnlyDictionary<uint, ReFlyHoldEntry> listed,
             Func<uint, bool> isTaken, Func<uint, string> takenLaunch)
         {
-            foreach (KeyValuePair<uint, ReFlyHoldEntry> kv in listed)
-                if (kv.Value.Pid == entry.Pid
-                    && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(kv.Value.LaunchGuid, entry.LaunchGuid))
-                    return kv.Key;
+            uint own = ListedKeyOf(entry.Pid, entry.LaunchGuid, listed);
+            if (own != 0u)
+                return own;
             if (!listed.ContainsKey(entry.Pid))
             {
                 if (!isTaken(entry.Pid))
@@ -115,6 +114,37 @@ namespace Parsek
             while (listed.ContainsKey(key) || isTaken(key))
                 key--;
             return key;
+        }
+
+        private static uint ListedKeyOf(uint pid, string launchGuid, IReadOnlyDictionary<uint, ReFlyHoldEntry> listed)
+        {
+            foreach (KeyValuePair<uint, ReFlyHoldEntry> kv in listed)
+                if (kv.Value.Pid == pid
+                    && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(kv.Value.LaunchGuid, launchGuid))
+                    return kv.Key;
+            return 0u;
+        }
+
+        /// <summary>
+        /// The key of the map vessel that shows the ship (<paramref name="pid"/>, <paramref name="launchGuid"/>) now,
+        /// as a held ship's or a ghost chain's: zero when the number belongs to another launch of its craft. Every
+        /// reader that goes from a drawn stand-in to its map vessel asks here, never by the number alone. Pure.
+        /// </summary>
+        internal static uint ShownKeyOf(uint pid, string launchGuid, IReadOnlyDictionary<uint, ReFlyHoldEntry> listed,
+            Func<uint, string> takenLaunch)
+        {
+            uint own = ListedKeyOf(pid, launchGuid, listed);
+            if (own != 0u)
+                return own;
+            return listed.ContainsKey(pid)
+                || VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(takenLaunch(pid), launchGuid) ? 0u : pid;
+        }
+
+        /// <summary>The map vessel of the stand-in drawn for this launch, or null when the map shows none.</summary>
+        internal static Vessel MapVesselOfStandIn(uint pid, string launchGuid)
+        {
+            uint key = ShownKeyOf(pid, launchGuid, heldShipPids, LaunchOfChainStandIn);
+            return key == 0u ? null : GetGhostVessel(key);
         }
 
         private static readonly Func<uint, bool> IsChainKeyTaken = key => vesselsByChainPid.ContainsKey(key);
