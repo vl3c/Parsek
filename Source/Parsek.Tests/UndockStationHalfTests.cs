@@ -265,6 +265,7 @@ namespace Parsek.Tests
                 "depot-route-two-missions: Transporter <- Depot (" + UndockStationHalf.RuleDockOrder + ")",
                 "duna-two-stations-recorded: Duna Station II <- Duna Supply 1" + dock,
                 "ike-station-recorded: Ike Station <- Duna Supply 1" + dock,
+                "miner-launch-lost-record: Ore Depot <- Mining Rover RC" + dock,
                 "miner-launch-recorded: Ore Depot <- Mining Rover RC" + dock,
                 "minmus-station-recorded: Minmus Station <- Kerbal X" + dock,
                 "rover-relay-c-parts-only: A <- C" + dock,

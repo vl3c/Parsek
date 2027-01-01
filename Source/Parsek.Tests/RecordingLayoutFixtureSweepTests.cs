@@ -211,6 +211,7 @@ namespace Parsek.Tests
             "fw24-switch-link-105",
             "ike-station-recorded", // the hop to Ike and the dock there
             "ike-first-station", // the hop to Ike again
+            "miner-launch-lost-record",
             "miner-launch-recorded",
             "minmus-dock-ship-recorded",
             "minmus-duna-recorded",

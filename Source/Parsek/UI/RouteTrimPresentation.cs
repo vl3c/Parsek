@@ -82,8 +82,8 @@ namespace Parsek
         internal const string TrimButtonTooltip =
             "Choose which part of the recorded flight this route repeats.";
 
-        internal const string TailCargo = "always left out: a route ends at its last dock";
-        internal const string TailReason = "The time after the last dock is never part of a route.";
+        internal const string TailCargo = "a run ends when it has delivered and undocked";
+        internal const string TailReason = "The run ends when the ship has delivered and undocked; this time is not part of it.";
         internal const string DockedReason = "Time docked is waiting time: it cannot be chosen.";
         internal const string DockedCargo = "waiting time";
         internal const string DockedHoverRule = "Time docked is waiting time: it cannot start or end a route.";
@@ -124,7 +124,8 @@ namespace Parsek
         /// <c>"Launch from KSC, load by docking at Depot A"</c>, <c>"Deliver by docking at
         /// Depot B"</c>, <c>"Deliver and load by grappling Station"</c>; a leg that ends at the
         /// mining site <c>"Fly to the mining site"</c>; <c>"Load by mining on Minmus"</c>;
-        /// <c>"Docked at Depot B"</c>; <c>"After docking at Depot A"</c>.
+        /// <c>"Docked at Depot B"</c>; <c>"Docked at Depot A, then undocked"</c> for
+        /// the time from the last dock on.
         /// <paramref name="endpointName"/> names a stop (null or a blank answer: its place).
         /// Pure.
         /// </summary>
@@ -147,7 +148,7 @@ namespace Parsek
                         ? "Load by mining"
                         : "Load by mining on " + row.BodyName;
                 case RouteTrimSectionKind.Tail:
-                    return "After docking at " + Name(row.FromEndpoint, endpointName);
+                    return "Docked at " + Name(row.FromEndpoint, endpointName) + ", then undocked";
                 default:
                     return string.Empty;
             }

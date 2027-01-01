@@ -1,0 +1,161 @@
+version = 0
+recordingSchemaGeneration = 4
+takeBackFromCseq = 1
+allowNegativeLocked = 1
+GAME_ACTION
+{
+	ut = 30.539999999999988
+	type = 4
+	actionId = act_96f342fb61284cfbbb4ddf28e68c4b45
+	seq = 1
+	cseq = 1
+	insideRepSeed = True
+	milestoneId = Kerbin/Orbit
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+	milestoneVesselName = Observer Probe
+	milestoneVesselFlag = 
+	milestoneCrew = 
+}
+GAME_ACTION
+{
+	ut = 30.539999999999988
+	type = 43
+	actionId = act_b4035935e03e4ea6a3bb3739b38552cf
+	seq = 2
+	cseq = 2
+	milestoneId = Kerbin/Orbit
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 1840.1361644744536
+	type = 44
+	actionId = act_f7ee13962714406f8b00e0129bd01e27
+	seq = 3
+	cseq = 7
+	milestoneId = RecordsAltitude
+	milestoneRecordReach = 65.714555154554546
+}
+GAME_ACTION
+{
+	ut = 1840.1361644744536
+	type = 44
+	actionId = act_4153d994d5824ece91086813a22b85a4
+	seq = 4
+	cseq = 8
+	milestoneId = RecordsSpeed
+	milestoneRecordReach = 0.58041056614644482
+}
+GAME_ACTION
+{
+	ut = 1840.1361644744536
+	type = 4
+	actionId = act_c06af7e55a7d40d59b70c895ca51350f
+	seq = 5
+	cseq = 9
+	insideRepSeed = True
+	milestoneId = RecordsDistance
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordBand = 1:0:0:0
+}
+GAME_ACTION
+{
+	ut = 1840.1361644744536
+	type = 4
+	actionId = act_356f082cbb834524be20673594d31852
+	seq = 6
+	cseq = 10
+	insideRepSeed = True
+	milestoneId = Kerbin/Landing
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+	milestoneVesselName = Ore Depot
+	milestoneVesselFlag = Squad/Flags/default
+	milestoneCrew = 
+}
+GAME_ACTION
+{
+	ut = 1840.1361644744536
+	type = 43
+	actionId = act_b9a0971f31614d91a56cc586c358f66c
+	seq = 7
+	cseq = 11
+	milestoneId = Kerbin/Landing
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 1819.2161644744726
+	type = 4
+	actionId = act_0fa6195eb872471a907551baad04637d
+	recordingId = 30f79907f66749e48e5c3d50505996bf
+	seq = 1
+	cseq = 3
+	insideRepSeed = True
+	milestoneId = Kerbin/BaseConstruction
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+	milestoneVesselName = Mining Rover RC
+	milestoneVesselFlag = Squad/Flags/default
+}
+GAME_ACTION
+{
+	ut = 1819.2161644744726
+	type = 43
+	actionId = act_7a2a2172bcfc4a06bf02925c677bfe4c
+	recordingId = 30f79907f66749e48e5c3d50505996bf
+	seq = 2
+	cseq = 4
+	milestoneId = Kerbin/BaseConstruction
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 1819.2161644744726
+	type = 4
+	actionId = act_716f3d37914f48bc9ea8b03a1bc81c73
+	recordingId = 30f79907f66749e48e5c3d50505996bf
+	seq = 3
+	cseq = 5
+	insideRepSeed = True
+	milestoneId = Kerbin/Docking
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+}
+GAME_ACTION
+{
+	ut = 1819.2161644744726
+	type = 43
+	actionId = act_ff62693eccb54dbea33b66c6ac4201f4
+	recordingId = 30f79907f66749e48e5c3d50505996bf
+	seq = 4
+	cseq = 6
+	milestoneId = Kerbin/Docking
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 1840.6761644744531
+	type = 44
+	actionId = act_d6f8d2bece95430f9c3862ca1ffb673f
+	recordingId = 1c5d890385d340dcb44bbb7c51ddc40e
+	seq = 1
+	cseq = 12
+	milestoneId = RecordsAltitude
+	milestoneRecordReach = 65.762377801002
+}
+PROGRESS_SEED
+{
+	captured = True
+}
