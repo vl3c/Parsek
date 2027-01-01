@@ -46,6 +46,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - The time box takes one form only, `1y 3d 2h 4m 5s` with any part left out (`RouteCadence.TryParseDurationText`), keeps no other characters (`SanitizeDurationText`), is centred, and has the line's hover, which says the form. Before, a number without a unit read as seconds, and the box had no hover.
 - The saved keys are unchanged, so no save format step.
 - Rules: `docs/parsek-logistics-supply-routes-design.md` section 0.9 ("Default N = 1").
+
 ## ~~MAP-FILTER-LEAVES-REPLAY-LINES: the map's vessel type filters hide a replay's icon and row, but not its lines~~ [FOUND 2027-01-01 while the multiplayer branch put rivals under the filters; map, medium; FIXED 2027-01-01, unit tests; lane MTF-1 green `2027-01-01_1952`]
 
 - Should: a replay follows the filters like a real ship (owner ruling 2026-11-29). Stock switches a filtered ship's orbit line off in `OrbitRenderer.DrawOrbit`. Only the active vessel and the flight target are let through, and in the Tracking Station nobody is (`MapViewFiltering.checkAgainstFilter`, no active vessel there).
