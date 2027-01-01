@@ -209,14 +209,14 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Cause: leaving the ship stops the recorder with no capture (`ForceStop`), and `EndBiome`, the start and end resources and inventory and `EndCrew` are copied from a capture only. `EndBiome` is not copied by `AppendCapturedDataToRecording` even with one. After a quickload the start amounts are those of the reload.
 - Fix idea: write the start amounts at the recorder's start, as the run manifest does, and the end facts at the finalize from the ship's snapshot. Do not read a biome from a Relative-frame point (`FlatPointFrameDispatch`), and leave the end amounts out for a destroyed ship or one with no snapshot.
 
-## ~~SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION: undocking or decoupling within a second after `[` or `]` onto a ship of a saved mission starts a second mission for it~~ [FOUND 2026-12-31 by the same review (finding F3, checked twice); recorder, low, rare; FIXED 2027-01-01, unit tests; lane SWK-3 written, first flight owed]
+## ~~SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION: undocking or decoupling within a second after `[` or `]` onto a ship of a saved mission starts a second mission for it~~ [FOUND 2026-12-31 by the same review (finding F3, checked twice); recorder, low, rare; FIXED 2027-01-01 with PR 4264, unit tests; lane SWK-3 written, first flight owed]
 
 - Should: the ship goes on in its own mission (design 5.4, row 1).
 - Today: with nothing being recorded, the separation was a first change and started a new tree; the ship's own mission was never looked for again.
 - Cause: the restore ran once a second and a switch did not reset its timer (`nextCommittedSpawnedRestoreRetryAt`); the watcher's `StartFreshRecording` asks for a saved owner only while a tree is live.
-- Fix: `OnVesselSwitchComplete` makes the restore due on the next frame (`ParsekFlightSwitchContinuation.NoteShipChanged`), on a real change of ship only: the missed-switch recovery repeats that call every frame with the same ship. A restore inside `StartFreshRecording` would come after the split, when the ids may have changed.
+- Fix: `OnVesselSwitchComplete` makes the restore due on the next frame (`ParsekFlightSwitchContinuation.NoteVesselChange`, PR 4264, which met the same gap from the supply routes), on a real change of ship only: the missed-switch recovery repeats that call every frame with the same ship. A restore inside `StartFreshRecording` would come after the split, when the ids may have changed.
 - It also closes the same gap for anything else done in that second, such as an experiment.
-- Tests: `MissedVesselSwitchRecoveryTests` (`NoteShipChanged_MakesTheCommittedRestoreDueAtOnce`, `TheVesselSwitchTellsTheCommittedRestoreTheShipItLeft`).
+- Tests: `CommittedSpawnedRestoreSuppressionTests`.
 
 ## CUT-SHORT-FLIGHT-RUN-MANIFEST-HAS-NO-END: a flight ended by a crash or a killed game keeps a run manifest with no end amounts [FOUND 2026-12-31 by the same review (what is left of finding B1); recorder, low, no lost route shown; not fixed, for after 1.0.7]
 

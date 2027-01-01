@@ -28,27 +28,7 @@ namespace Parsek
 
         private const float CommittedSpawnedRestoreRetryIntervalSeconds = 1.0f;
 
-        // Internal for the tests of NoteShipChanged.
-        internal float nextCommittedSpawnedRestoreRetryAt;
-
-        /// <summary>
-        /// The player is on another ship: the committed-tree restore asks on the next frame instead
-        /// of up to <see cref="CommittedSpawnedRestoreRetryIntervalSeconds"/> later. In that gap
-        /// nothing recorded the ship, so a separation started a second mission for it (todo
-        /// SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION). A call that names the ship already
-        /// flown changes nothing: the missed-switch recovery repeats
-        /// <see cref="ParsekFlight.OnVesselSwitchComplete"/> every frame while it is stuck. Returns
-        /// whether a wait was cut short.
-        /// </summary>
-        internal bool NoteShipChanged(uint previousPid, uint newPid)
-        {
-            if (newPid == 0u || newPid == previousPid || nextCommittedSpawnedRestoreRetryAt <= 0f)
-                return false;
-            nextCommittedSpawnedRestoreRetryAt = 0f;
-            ParsekLog.Verbose("Flight", string.Format(CultureInfo.InvariantCulture,
-                "Committed-tree restore due on the next frame: ship changed pid={0} -> {1}", previousPid, newPid));
-            return true;
-        }
+        private float nextCommittedSpawnedRestoreRetryAt;
 
         /// <summary>
         /// The next restore try of the 1 Hz retry after a vessel change. Another ship took the

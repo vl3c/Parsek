@@ -1,7 +1,7 @@
 # LAB-16 and SWK-3: short visits to parked ships
 
 For todos EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND and SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION.
-Authored on branch `agent/project-thread-2xb0jb`, not flown yet. Owed: the first flights, then the exact
+The second fault was fixed by PR 4264; SWK-3 flies it. Authored on branch `agent/project-thread-2xb0jb`, not flown yet. Owed: the first flights, then the exact
 recording count of SWK-3.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |

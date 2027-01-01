@@ -7,10 +7,10 @@
 # THE FAULT. A parked ship of a saved mission records again by itself, by a look Parsek took once a
 # second. A switch did not ask for a look, so for up to a second nothing recorded the ship, and a
 # separation in that gap was "the first change" of a ship nobody saved: a new mission. Now the
-# look is due on the frame after the switch.
+# look is due on the frame after the switch (PR 4264).
 #
-# WHAT IT PROVES, and how it reads on the code before the fix: the line `Committed-tree restore due on
-# the next frame: ship changed pid=<probe> -> <Kerbal X>` (missing before), then the restore, then the
+# WHAT IT PROVES, and how it reads on the code before the fix: the line `Vessel change
+# <probe> -> <Kerbal X>: the saved flight of this ship is looked for at once` (missing before), then the restore, then the
 # press of the decoupler, and every recording is in the one tree. Before the fix the two steps raced:
 # the decoupler is pressed a few frames after the key, so most runs would have started the second
 # mission, not all. The required first line is what makes the lane red on the old code every time.
@@ -107,7 +107,7 @@ required = [
   # Nothing records on the probe when the key is pressed.
   "recordingstate recording=false tree= [^\\r\\n]*[\\s\\S]*?MISSIONMARK label=swk3-press-1-[0-9a-f]{32} ",
   # THE SUBJECT: the look for the saved mission is due at once, and it is taken before the decoupler.
-  "(?s)MISSIONMARK label=swk3-press-1-[0-9a-f]{32} (?:(?!partaction applied button=decouple ).)*?Committed-tree restore due on the next frame: ship changed pid=2614652043 -> 3620499050(?:(?!partaction applied button=decouple ).)*?TryRestoreCommittedTreeForSpawnedActiveVessel: restored tree '[^'\\r\\n]*' for vessel 'Kerbal X' pid=3620499050 .*?partaction applied button=decouple pid=3620499050 part='Decoupler\\.2' ",
+  "(?s)MISSIONMARK label=swk3-press-1-[0-9a-f]{32} (?:(?!partaction applied button=decouple ).)*?Vessel change 2614652043 -> 3620499050: the saved flight of this ship is looked for at once(?:(?!partaction applied button=decouple ).)*?TryRestoreCommittedTreeForSpawnedActiveVessel: restored tree '[^'\\r\\n]*' for vessel 'Kerbal X' pid=3620499050 .*?partaction applied button=decouple pid=3620499050 part='Decoupler\\.2' ",
   "cyclevessel result direction=next outcome=key-press detail=key-read before=2614652043 after=3620499050 switched=true ",
   # One mission: the recordings listed after it carry the saved one's tree.
   "(?s)MISSIONMARK label=swk3-press-1-([0-9a-f]{32}) .*?MISSIONMARK label=swk3-left-[2-5]-\\1-\\1 ",

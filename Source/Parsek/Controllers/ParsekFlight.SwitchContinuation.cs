@@ -200,7 +200,6 @@ namespace Parsek
 
             // Before the intent consume below, which may restore the vessel's saved flight.
             NoteSwitchBackToFreshRollout(newVessel);
-            SwitchContinuation.NoteShipChanged(previousChangePid, newVessel.persistentId);
 
             // A piece that came off a background vessel less than a coalescing window ago is
             // not a background member yet: emit its window so the switch finds its recording.
