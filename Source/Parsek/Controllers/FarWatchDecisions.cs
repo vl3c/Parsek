@@ -689,21 +689,19 @@ namespace Parsek
         private string refusalToken;
         private string refusalHover;
         private bool refusedForGround;
-        private string groundRefusedRecordingId;
+        private bool groundRefusalStands;
 
         /// <summary>
-        /// Whether a takeover of this ghost for the ground's sake (<see cref="FarWatchGroundView"/>) is not asked again:
+        /// Whether a takeover for the ground's sake (<see cref="FarWatchGroundView"/>) is not asked again:
         /// the player's ship could not be left when the ghost came low. Asked again each second it would
         /// take the view over by itself the moment the ship's engine stops. It stands until the ghost no
         /// longer needs the ground or the player presses Watch (<see cref="ForgetGroundRefusal"/>); the
-        /// 190 km takeover does not read it.
+        /// 190 km takeover does not read it. Not kept per recording: a ship that lands goes on in its
+        /// next recording, and the watch moves there without a press.
         /// </summary>
-        internal bool GroundRefusalStands(string recordingId)
-        {
-            return groundRefusedRecordingId != null && groundRefusedRecordingId == recordingId;
-        }
+        internal bool GroundRefusalStands => groundRefusalStands;
 
-        internal void ForgetGroundRefusal() => groundRefusedRecordingId = null;
+        internal void ForgetGroundRefusal() => groundRefusalStands = false;
 
         /// <summary>
         /// Whether a refusal says that the player's ship cannot be left. A window that is over in a moment
@@ -738,7 +736,7 @@ namespace Parsek
             bool changed = IsFirstAttempt(recordingId, forGround) || refusalToken != token;
             refusedForGround = forGround;
             if (forGround && IsLastingRefusal(token))
-                groundRefusedRecordingId = recordingId;
+                groundRefusalStands = true;
             refusedRecordingId = recordingId;
             refusedAtRealTime = realNow;
             refusalToken = token;
@@ -753,7 +751,7 @@ namespace Parsek
             refusalToken = null;
             refusalHover = null;
             refusedForGround = false;
-            groundRefusedRecordingId = null;
+            groundRefusalStands = false;
         }
 
         /// <summary>

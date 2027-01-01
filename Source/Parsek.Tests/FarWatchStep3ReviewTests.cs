@@ -174,14 +174,14 @@ namespace Parsek.Tests
         {
             var g = new FarWatchTakeoverGate();
             g.RecordRefusal("rec", 1.0, token, "y", forGround: true);
-            Assert.Equal(stands, g.GroundRefusalStands("rec"));
-            Assert.False(g.GroundRefusalStands("other"));
+            // Read without a recording: at touchdown the watch moves to the ship's next recording.
+            Assert.Equal(stands, g.GroundRefusalStands);
             g.ForgetGroundRefusal();
-            Assert.False(g.GroundRefusalStands("rec"));
+            Assert.False(g.GroundRefusalStands);
             // The 190 km takeover keeps asking, and its refusal never stands.
             g.Clear();
             g.RecordRefusal("rec", 1.0, token, "y");
-            Assert.False(g.GroundRefusalStands("rec"));
+            Assert.False(g.GroundRefusalStands);
             Assert.True(g.ShouldAttempt("rec", 2.0));
         }
 
@@ -201,7 +201,7 @@ namespace Parsek.Tests
         {
             string check = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.cs")),
                 "internal void CheckTakeover(");
-            int stands = check.IndexOf("if (needsGround && takeoverGate.GroundRefusalStands(recordingId))", StringComparison.Ordinal);
+            int stands = check.IndexOf("if (needsGround && takeoverGate.GroundRefusalStands)", StringComparison.Ordinal);
             Assert.True(stands >= 0 && check.IndexOf("EvaluateFarStart(", StringComparison.Ordinal) > stands);
             Assert.Contains("farWatch?.ForgetGroundRefusal();",
                 FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.GhostPositioner.cs")));

@@ -439,7 +439,7 @@ namespace Parsek
             double real = Time.realtimeSinceStartup;
             if (!takeoverGate.ShouldAttempt(recordingId, real))
                 return;
-            if (needsGround && takeoverGate.GroundRefusalStands(recordingId))
+            if (needsGround && takeoverGate.GroundRefusalStands)
             {
                 ParsekLog.VerboseRateLimited(Tag, "takeover-ground-stands",
                     "near watch goes on over a low ghost: its takeover was refused rec=#" + recordingIndex.ToString(ic), 30.0);

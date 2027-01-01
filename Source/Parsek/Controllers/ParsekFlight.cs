@@ -3531,7 +3531,10 @@ namespace Parsek
             ParsekLog.Info("FarWatch", string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "watch request rec=#{0} decision={1} state={2}", index, d, stateBefore));
             if (farWatch.ActOnWatchRequest(d, index, recordingId))
+            {
+                farWatch.ForgetGroundRefusal();
                 return;
+            }
             if (d == FarWatchWatchRequest.FollowInFarWatch)
             {
                 // A follow switch during a far watch: the drone moves to the new ghost, so the
