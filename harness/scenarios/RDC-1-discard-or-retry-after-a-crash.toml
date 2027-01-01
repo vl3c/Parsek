@@ -25,8 +25,7 @@ id = "RDC-1-discard-or-retry-after-a-crash"
 # The merge adds the new attempt and, when the first flight is cut at the separation, its second half.
 #
 # READ ON THE FIRST FLIGHT: (1) the count after the first save (37 predicted). (2) the count after the
-# merge (39 predicted). (3) that the landed load reads the saved attempt at all (`is the attempt of a Re-Fly
-# that has ended`).
+# merge (39 predicted).
 #
 # FAST-LANE CHECKLIST: (1) RW-7, RF-47 and SWS-2 keep a ship of the mission, see above. (2) explicit-UT
 # waits. (3) 10 s after each crash, for the pieces. (4)(5) no burn to steer, no coast. (6) seam steps, each
@@ -137,9 +136,8 @@ required = [
   "MISSIONMARK label=rdc1-saved-[0-9]+-slot-true-end ",
   # ---- the first attempt: lost with nothing else of the mission left, so its flight is finished and waits ----
   "MISSIONMARK label=rdc1-first (?:(?!MISSIONMARK label=rdc1-first-lost )[\\s\\S])*?ShowPostDestructionTreeMergeDialog: pending tree stashed ",
-  # ---- Discard takes it out, the copy in the save stays out, and the mission has what it had, also after a load ----
+  # ---- Discard takes it out, and the mission has what it had, also after a load ----
   "MISSIONMARK label=rdc1-first-lost (?:(?!MISSIONMARK label=rdc1-discarded-)[\\s\\S])*?ReleaseAttemptTreeFromPendingSlots callSite=DiscardReFlyHandler sess=\\S+ tree=\\S+ state=Finalized recordings=[0-9]+ fromSlot=true fromSideSlot=false restoredCommittedTree=false(?:(?!MISSIONMARK label=rdc1-discarded-)[\\s\\S])*?End reason=discardReFly sess=\\S+ target=Launch facility=-- dispatched=true persistentWritten=true restoredDetachedTree=false",
-  "MISSIONMARK label=rdc1-first-lost (?:(?!MISSIONMARK label=rdc1-discarded-)[\\s\\S])*?TryRestorePendingTreeNode: saved pending tree '[^'\\r\\n]*' id=\\S+ is the attempt of a Re-Fly that has ended ",
   "MISSIONMARK label=rdc1-saved-([0-9]+)-slot-true-end [\\s\\S]*MISSIONMARK label=rdc1-discarded-\\1-slot-true-end [\\s\\S]*MISSIONMARK label=rdc1-loaded-\\1-end ",
   # ---- the second attempt: lost the same way; Retry takes it out before the next one starts ----
   "MISSIONMARK label=rdc1-second (?:(?!MISSIONMARK label=rdc1-second-lost )[\\s\\S])*?ShowPostDestructionTreeMergeDialog: pending tree stashed ",

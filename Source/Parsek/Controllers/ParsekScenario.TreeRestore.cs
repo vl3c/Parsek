@@ -99,9 +99,6 @@ namespace Parsek
                     "because all recordings were rejected by the schema gate");
                 return false;
             }
-            // Before hydration: the discard deleted the attempt's trajectory files.
-            if (TryDeclinePendingCopyOfEndedReFlyAttempt(tree))
-                return false;
             int sidecarHydrationFailures = 0;
             int syntheticFixtureFailures = 0;
             foreach (var rec in tree.Recordings.Values)

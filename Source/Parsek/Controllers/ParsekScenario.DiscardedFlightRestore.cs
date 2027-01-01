@@ -261,48 +261,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A save written between the crash of a re-flown ship and its Discard Re-fly holds the
-        /// attempt's finished tree as pending, and the discard keeps that save's Parsek node for
-        /// the load it lands on. The session has ended and its mission is on the timeline, so the
-        /// copy is declined; restored, the same load would commit it over the mission. Returns true
-        /// when the caller must return false without restoring.
-        /// </summary>
-        private static bool TryDeclinePendingCopyOfEndedReFlyAttempt(RecordingTree tree)
-        {
-            bool committedCopy = RecordingStore.FindCommittedTreeById(tree.Id) != null;
-            if (!IsCopyOfEndedReFlyAttempt(tree, committedCopy, IsReFlyOrMergeJournalLive(), out string forkId))
-                return false;
-            ParsekLog.Info("Scenario",
-                $"TryRestorePendingTreeNode: saved pending tree '{tree.TreeName}' id={tree.Id} is the attempt of a " +
-                $"Re-Fly that has ended (fork={forkId} " +
-                $"recordings={tree.Recordings.Count.ToString(CultureInfo.InvariantCulture)}) - not restoring it");
-            return true;
-        }
-
-        /// <summary>
-        /// Pure: true when <paramref name="tree"/> holds a Re-Fly attempt no session owns any more:
-        /// a <see cref="MergeState.NotCommitted"/> recording stamped by a session (a merge ends that
-        /// state), no session or journal live, and the mission committed under the same id.
-        /// </summary>
-        internal static bool IsCopyOfEndedReFlyAttempt(
-            RecordingTree tree, bool committedCopyExists, bool reFlyOrJournalLive, out string forkId)
-        {
-            forkId = null;
-            if (tree?.Recordings == null || !committedCopyExists || reFlyOrJournalLive)
-                return false;
-            foreach (Recording rec in tree.Recordings.Values)
-            {
-                if (rec != null && rec.MergeState == MergeState.NotCommitted
-                    && !string.IsNullOrEmpty(rec.CreatingSessionId))
-                {
-                    forkId = rec.RecordingId;
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /// <summary>
         /// Pure gate for the flight-ready consume of an armed fresh recording. A scheduled or
         /// running restore, a live recorder or an already installed active tree each own the
         /// flight, so starting would double-start or bind a second tree.

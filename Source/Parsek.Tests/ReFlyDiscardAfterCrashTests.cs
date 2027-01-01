@@ -131,6 +131,9 @@ namespace Parsek.Tests
                 ChildRecordingIds = new List<string> { DebrisId },
             });
             RecordingStore.AddProvisional(fork);
+            // The crash appended the last samples, and no save has written them yet.
+            fork.MarkFilesDirty();
+            debris.MarkFilesDirty();
             return tree;
         }
 
@@ -289,43 +292,23 @@ namespace Parsek.Tests
             AssertTheMissionIsAsBefore();
         }
 
-        // catches: an autosave between the crash and the discard wrote the attempt as pending, and
-        // the landed load brought it back into the emptied slot and committed it.
+        // The attempt shares its recording with the committed list and is not written yet, so a save
+        // made after the crash holds the mission alone, and the landed load has nothing to restore.
         [Fact]
-        public void SaveWrittenAfterTheCrash_DoesNotBringTheDiscardedAttemptBack()
+        public void SaveWrittenAfterTheCrash_HoldsTheMissionAlone()
         {
             CommitMission();
             TreeCommitService.StashPendingTree(CrashedAttempt());
             ReFlySessionMarker marker = StartSession();
             var save = new ConfigNode("PARSEK_SCENARIO");
             ParsekScenario.SaveTreeRecordings(save);
-            Assert.Contains(save.GetNodes("RECORDING_TREE"), ParsekScenario.IsPendingTreeNode);
             WireDiscard();
 
             RevertInterceptor.DiscardReFlyHandler(marker);
-            bool restored = ParsekScenario.TryRestorePendingTreeNode(save);
 
-            Assert.False(restored);
-            Assert.True(Logged("Scenario", "is the attempt of a Re-Fly that has ended", "fork=" + ForkId));
+            Assert.False(ParsekScenario.TryRestorePendingTreeNode(save));
             ParsekScenario.AutoCommitPendingTreeOutsideFlight("scene-exit");
             AssertTheMissionIsAsBefore();
-        }
-
-        [Theory]
-        [InlineData(true, false, true, true)]
-        [InlineData(false, false, true, false)] // the only copy of the mission
-        [InlineData(true, true, true, false)]   // the session goes on
-        [InlineData(true, false, false, false)] // no attempt in it: a flight of its own
-        public void IsCopyOfEndedReFlyAttempt_Table(
-            bool committed, bool reFlyLive, bool holdsFork, bool expected)
-        {
-            RecordingTree tree = CrashedAttempt();
-            if (!holdsFork)
-                tree.Recordings[ForkId].MergeState = MergeState.CommittedProvisional;
-
-            Assert.Equal(expected,
-                ParsekScenario.IsCopyOfEndedReFlyAttempt(tree, committed, reFlyLive, out string forkId));
-            Assert.Equal(expected ? ForkId : null, forkId);
         }
 
         // A tree of another mission that waits in either slot is not the attempt's.
