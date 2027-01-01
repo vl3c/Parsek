@@ -18,6 +18,8 @@ Not released yet.
   you had just switched to his rover. (SEAT-LEFT-UNRECORDED-KERBAL-TWICE)
 - **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as
   you do something, and that ship continues its own mission. (CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP)
+- **Discard Re-fly and Retry after a crash leave nothing of that try behind:** its debris stayed
+  in the mission as extra recordings. (REFLY-DISCARD-AFTER-A-CRASH-KEEPS-THE-DEBRIS)
 - **A ship left docked and undocked in a later visit makes a supply route:** leaving it at the
   station for the Space Center or another ship no longer spoils it. (ROUTE-SAVED-WHILE-DOCKED)
 - **A docked pair you come back to goes on in the mission that recorded it last,** so a tanker
