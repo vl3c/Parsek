@@ -111,6 +111,9 @@ namespace Parsek
         /// <summary>How far the ship of this meeting can follow the station when it is farther off than a push may bring
         /// it; null when its recording is not known.</summary>
         public IStationReach Reach;
+        /// <summary>Of <see cref="BodyName"/>; 0 when not read. For the player's text
+        /// (<see cref="StationOrbitShape"/>), which names this orbit also for a station that is at another body now.</summary>
+        public double BodyGravParameter, BodyRadius;
     }
 
     internal static class StationMeetingPointMath

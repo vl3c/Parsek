@@ -24,6 +24,8 @@ Not released yet.
   such as its booster. (ROUTE-OFFER-GONE-AFTER-ANOTHER-PIECE)
 - **A miner that returns to the station it left is offered as a supply route from its mining site:**
   a kerbal outside at the site does not lose the mining. (MINER-BACK-AT-ITS-STATION-NOT-OFFERED)
+- **Create Route has a mining section also for miners you have already flown,** so the route can
+  start at the mining site. (MINER-ROUTE-HAS-NO-MINING-SECTION)
 - **A miner is offered as a supply route also when you flew another ship on the way,** and so is
   a flight already saved in several missions because of it. (MINER-ROUTE-NOT-OFFERED)
 - **A ship that waits over half an hour on the pad before launch is no longer listed as "cancelled
@@ -377,6 +379,8 @@ Not released yet.
   remove it. A message on load says when a mission's files could not be read.
 - **A greyed Watch button says what stops you:** a maneuver, an alarm, a docking, another ship.
 - **A waiting supply route names the closed tank,** or says how far off its station or base is.
+- **A route paused because its station moved says which orbit to put it back on:** apoapsis,
+  periapsis and inclination, beside the station's orbit now. (ROUTE-HOLD-SAYS-THE-EXPECTED-ORBIT)
 - **The period of a looped mission shows the real time between two launches.** Many hovers in the
   Missions, Profile, Settings and main windows are clearer.
 - **A looped mission near one planet flies one ship at a time:** the next leaves when the last has
