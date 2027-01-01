@@ -27,7 +27,8 @@ id = "MRW-35-rewatch-a-flight-saved-as-two-missions"
 #
 # READING A RED: no dock before `mrw35-docked` means the setup outran the drift, not Parsek.
 # A missing `missions=2` line means the two missions were not read as one flight: look for
-# `[JoinedFlight] Whole flight of tree=` and its reason.
+# `[JoinedFlight] Whole flight of tree=` and its reason. No such line for a mission: its
+# root was read as a launch of its own.
 # READ ON THE FIRST FLIGHT: the recording count (the tug twice and the joined ship; one more if
 # the recorder CommitTree re-takes got two frames in before the stop, as in MRW-31).
 #

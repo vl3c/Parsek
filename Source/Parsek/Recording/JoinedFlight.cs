@@ -127,6 +127,9 @@ namespace Parsek
             memo.TreeCount = trees.Count;
             memo.Whole = whole;
             memo.Refusal = refusal;
+            // The map and every ghost ask this for each tree: a mission that starts with its own launch says nothing.
+            if (refusal == NotAContinuation)
+                return null;
             ParsekLog.VerboseRateLimited(Tag, "whole-" + tree.Id + "|" + (whole?.Id ?? refusal),
                 $"Whole flight of tree={tree.Id}: " + (whole != null
                     ? $"joined={whole.Id} recordings={whole.Recordings.Count.ToString(CultureInfo.InvariantCulture)}" +
