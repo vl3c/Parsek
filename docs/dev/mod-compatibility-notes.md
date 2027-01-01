@@ -1038,6 +1038,26 @@ Todo FLEXIBLE-DOCKING-TUBE, version 8.0.1.1 (DMagic, now linuxgurugamer, MIT, ne
 
 **Status:** xUnit (`FlexoTubeTests`). In-game cells `FlexoTube` (2, FLIGHT, each skips without the mod) pass in lane PP-126 on `modded-parts` (run `2026-12-28_2123`), which also photographs the parts beside their ghosts. In the picture comparison, report only, all meshes pair and `dmFlexoTubeJr` passes, `dmFlexoTubeSr` warns (`event:color-blob-px:side-b=249`) and `dmFlexoTube` fails (`start:color-blob-px:side-a=377`). On `dmFlexoTube` the length, folds and end rings look the same and the shade differs slightly; the cause was not traced.
 
+## CommNet Antennas Extension - six antennas, and the signal of a replayed ship
+Todo COMMNET-ANTENNAS-EXTENSION, version 2.1.9 (yalov, GPL-3.0, configs and models only), read in full 2027-01-01. It needs RemoteTech Redev Antennas (0.1.1, GPL-3.0, parts only, folder `RemoteTechRedev`) and ModuleManager, and cannot be installed with RemoteTech. It renames and retunes five of that mod's parts, removes the sixth (`RTLongAntenna2`) and adds one of its own.
+
+| Part | Kind | Power | Folds | Clip |
+| --- | --- | --- | --- | --- |
+| `caeDeployableAntenna` (HG-32) | relay | 32M | yes | `LongAntennaDeploy` |
+| `RTLongAntenna3` (EXP-VR-2T) | direct | 5M | yes | `EXTantenna` |
+| `RTShortDish2` (RA-7) | relay | 7G | no | |
+| `RTLongDish2` (RA-25) | relay | 25G | no | |
+| `RTGigaDish1` ("Tigger") | direct | 500G | yes | `Default Take` |
+| `RTGigaDish2` (RelayTech One) | relay | 500G | no | |
+
+- **Stock modules throughout.** The dishes fold on stock's `ModuleDeployableAntenna` and the signal is stock's `ModuleDataTransmitter`, both recorded and replayed like stock antennas.
+- **No code of ours is needed.** One dish looked as if it did. The model of `RTGigaDish1` is built unfolded (up to 0.93 m and 158 degrees from the folded end of its clip), and stock's `ModuleDeployablePart.startFSM` stops a RETRACTED part's clip in the step that enables it, as the light does to the doors of Ven's docking ports. But the real dish stands folded from the start (PP-187 `2027-01-01_2131`, flown with a rule that showed the replay open: the real part a closed drum, the replay a whole dish). The rule is taken back: a folded deployable shows the folded end of its clip, whatever its model's own pose.
+- **With Near Future Exploration** the five RemoteTech parts transmit through `ModuleDataTransmitterFeedeable` (so do that mod's own antennas and five stock ones). It hides stock's `CommPowerUnloaded` with one that answers `savedAntennaPower` from the saved part. The class names `ICommAntenna` again, so a call through the interface, which is how `GhostCommNetDerivation.DeriveSpec` asks, reaches the mod's answer. A dish fed by an extended reflector therefore relays with its raised power.
+- **Known gaps.** The power is the one saved when the recording starts: a reflector unfolded later in the flight does not raise it. The tip lights of the HG-32 blink while it sends (`LongAntennaTransmitPulse`, a `ProgressFxModules` clip); a part that folds on `ModuleDeployablePart` has no other clip recorded, so they stay dark on the replay.
+- **CommNet Antennas Consumptor** (3.5.8, by the same author, a plugin) is another mod and not supported. Its `ModuleAntennaToggler` gives every antenna that does not fold an on / off button, by standing in as the module the transmitter waits for (`DeployFxModules`), and `ModuleGeneratorAntenna` drains charge while the antenna can send. Parsek reads the state at the start of a recording right (stock saves `canComm`), but not a press of the button during it. To support it: record a change of `AntennaEnabled` as the deploy event of that module's index (a row of `ModPartModuleTable` with no clip), which `GhostCommNetMath.DeployGatedCanCommAt` already follows.
+
+**Status:** install `modded-parts` (pins `commnetantennasextension` and `remotetechredevantennas`). Lane PP-187 photographs the six antennas beside their ghosts, as built, out and in motion, and runs the in-game cell `ModAntennas` (skips without the mod): each real antenna's relay and transmit power from stock's own `CommNetVessel`, the replay's and the config's are one number, folded and out, and the dish of a recording stands, folds out and folds in to where the real one does (place, turn and size). It compares Near Future Exploration's three relay dishes too. Green 2027-01-01 (`2027-01-01_2218`): 12 of 12 pictures match, every signal equal.
+
 ## KSP Tethers - EVA lines and cables between ships
 KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are recorded and drawn on replays (`docs/parsek-flight-recorder-design.md` 4.17, todo KSP-TETHERS-NOT-ON-REPLAYS).
 

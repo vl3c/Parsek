@@ -85,6 +85,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-125 | modded-parts | `pp125` (Feline Utility Rovers, deployed states) | read list |
 | PP-116 | modded-parts | `pp116` (Orbital Material Science, stowed, every skin) | no |
 | PP-126 | modded-parts | `pp126` (Flexible Docking, three docking tubes out) | read list |
+| PP-187 | modded-parts | `pp187` (CommNet Antennas Extension, six antennas as built), `pp187s` (the three that fold, out), `pp187m` (in motion) | no |
 | PP-142 | modded-paint | `pp142` (every part Textures Unlimited can paint, in loud colours, `skins=painted`), `pp142v` (Making History panels, every variant), `pp142d` (pods as they come) | read list |
 | PP-143 | modded-paint | `pp143st` (painted parts, deployed states), `pp143fx` (painted parts, plumes and glow) | read list |
 | PP-157 | modded-paint | `pp157` (Procedural Parts, B9 Procedural Wings, Decoupler Shroud, in loud colours), `pp157s` (the same and Procedural Fairings, reshaped), `pp157f` (stock fairings with a test set, closed and open) | read list |
