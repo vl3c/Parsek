@@ -181,13 +181,17 @@ namespace Parsek.Reaim
         {
             internal double LaunchUT, RunSeconds;
             internal StationReadings By;
+            // It left by the timing of 1.0.6.
+            internal bool IsOf106;
         }
 
         // The ships in the air of a loaded save, still to be found again: each with the flight as it was read then.
-        private readonly List<(MissionTour tour, StationReadings by)> leftSince = new List<(MissionTour tour, StationReadings by)>();
+        private readonly List<(MissionTour tour, StationReadings by, bool isOf106)> leftSince = new List<(MissionTour tour, StationReadings by, bool isOf106)>();
+        // The first time and the spacing that launches of 1.0.6 were found by.
+        private double firstUTOf106, spacingOf106;
 
-        /// <summary>The launches that had left by <paramref name="nowUT"/>, for a save. Null while they are not all known again since the last load, for a flight
-        /// that ships part from, and while a run of 1.0.6 is in the air.</summary>
+        /// <summary>The launches that had left by <paramref name="nowUT"/>, for a save. Null while they are not all known again since the last load. A flight that
+        /// ships part from is never asked: it meets no station (<see cref="MissionTour.Read"/>), so nothing moves its launches.</summary>
         internal List<Left> LeftBy(double nowUT)
         {
             int last = IndexAt(nowUT);
@@ -198,9 +202,9 @@ namespace Parsek.Reaim
             {
                 TourLaunch ship = found[i].Ships[0];
                 bool mayBeDrawn = i > last - Ships;
-                if (mayBeDrawn && (found[i].By == null || found[i].IsOf106))
+                if (mayBeDrawn && found[i].By == null)
                     return null;
-                left.Add(new Left { LaunchUT = ship.LaunchUT, RunSeconds = ship.Timing.EffectiveSpanSeconds, By = mayBeDrawn ? found[i].By : null });
+                left.Add(new Left { LaunchUT = ship.LaunchUT, RunSeconds = ship.Timing.EffectiveSpanSeconds, By = mayBeDrawn ? found[i].By : null, IsOf106 = found[i].IsOf106 });
             }
             return left;
         }
@@ -208,11 +212,14 @@ namespace Parsek.Reaim
         internal double ChangedUT => changedUT;
 
         /// <summary>The launches of a loaded save: those that are over by their times, and after them those in the air, found again (<see cref="Step"/>) by
-        /// what the stations answered then (<paramref name="readBy"/>). Null when the flight cannot be read so.</summary>
-        internal static TourLaunches Resumed(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, bool oneShip, bool handsOver, double changedUT, List<Left> left,
+        /// what the stations answered then (<paramref name="readBy"/>), one of 1.0.6 by its spacing. Null when the flight cannot be read so.</summary>
+        internal static TourLaunches Resumed(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, double spacingOf106, bool oneShip, bool handsOver, double changedUT, List<Left> left,
             Func<StationReadings, MissionTour> readBy)
         {
-            var all = new TourLaunches(tour, firstNotBeforeUT, spacingSeconds, oneShip) { HasMoved = true, HandsOver = handsOver, changedUT = changedUT };
+            var all = new TourLaunches(tour, firstNotBeforeUT, spacingSeconds, oneShip)
+            {
+                HasMoved = true, HandsOver = handsOver, changedUT = changedUT, firstUTOf106 = firstNotBeforeUT, spacingOf106 = spacingOf106,
+            };
             all.notBeforeUT = Math.Max(all.notBeforeUT, changedUT);
             foreach (Left one in left)
             {
@@ -223,7 +230,7 @@ namespace Parsek.Reaim
                     all.notBeforeUT = all.NextNotBefore();
                 }
                 else if (readBy(one.By) is MissionTour then)
-                    all.leftSince.Add((then, one.By));
+                    all.leftSince.Add((then, one.By, one.IsOf106));
                 else
                     return null;
             }
@@ -242,10 +249,15 @@ namespace Parsek.Reaim
         {
             if (inTheAir == null)
             {
-                (MissionTour then, StationReadings by) = leftSince[0];
-                inTheAir = new TourLaunches(then, notBeforeUT, spacingSeconds, Ships == 1) { By = by, changedUT = changedUT };
+                (MissionTour then, StationReadings by, bool isOf106) = leftSince[0];
+                // One of 1.0.6 followed those before it alone: the rules of 1.0.7 began while it was under way.
+                inTheAir = isOf106 ? new TourLaunches(then.AsItWas, firstUTOf106, spacingOf106, Ships == 1) { By = by }
+                    : new TourLaunches(then, notBeforeUT, spacingSeconds, Ships == 1) { By = by, changedUT = changedUT };
                 inTheAir.found.AddRange(found);
-                inTheAir.notBeforeUT = notBeforeUT;
+                if (!isOf106)
+                    inTheAir.notBeforeUT = notBeforeUT;
+                else if (found.Count > 0)
+                    inTheAir.notBeforeUT = inTheAir.NextNotBefore();
             }
             if (!inTheAir.Step())
                 return false;
@@ -253,7 +265,9 @@ namespace Parsek.Reaim
             {
                 if ((inTheAir.Count - 1) % Ships == 0)
                     inTheAir.PathOf(inTheAir.Count - 1);
-                found.Add(inTheAir.found[inTheAir.Count - 1].Copy());
+                Run run = inTheAir.found[inTheAir.Count - 1].Copy();
+                run.IsOf106 = leftSince[0].isOf106;
+                found.Add(run);
                 notBeforeUT = NextNotBefore();
             }
             inTheAir = null;

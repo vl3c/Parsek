@@ -14,6 +14,8 @@ namespace Parsek
         private const string SavedTourNode = "TOUR", SavedShipNode = "SHIP";
         // Names launches that a save cannot keep: a load in the same session finds them in memory.
         private const string KeptInMemoryKey = "inMemory";
+        // A ship that left by the timing of 1.0.6, before the update.
+        private const string Of106Key = "asOf106";
         // So many launches that are over keep their times. Of those before, their number is kept, by which a route counts its runs.
         private const int MostTimesKept = 50, MostCounted = 1000000;
         // The clock of the load while a ship of it is timed by an earlier one (TimeAgain), -infinity for one that is over; NaN else.
@@ -79,6 +81,8 @@ namespace Parsek
             {
                 ConfigNode ship = node.AddNode(SavedShipNode);
                 ship.AddValue("launchUT", one.LaunchUT.ToString("R", ic));
+                if (one.IsOf106)
+                    ship.AddValue(Of106Key, "True");
                 one.By.SaveInto(ship);
             }
             NoteSavedAt(node, nowUT);
@@ -153,7 +157,7 @@ namespace Parsek
                 StationReadings by = now.AskedAgain(ship);
                 if (by == null)
                     return null;
-                left.Add(new TourLaunches.Left { By = by });
+                left.Add(new TourLaunches.Left { By = by, IsOf106 = ship.GetValue(Of106Key) == "True" });
             }
             return left;
         }
