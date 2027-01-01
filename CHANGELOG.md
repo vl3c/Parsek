@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Warp to next... in a supply route's details** warps to just before its next run starts, so you
+  can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**
   it stands where it was, also in a Mission Rewatch. (REWIND-STRIPS-AN-EARLIER-LAUNCH)
 - **A kerbal who leaves an outside seat is shown once on replays:** he could stand there twice when

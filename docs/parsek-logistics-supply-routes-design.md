@@ -1344,6 +1344,41 @@ Status 2026-12-24: built, rules 7 and 8 without a flight yet. Sums, drawing and 
 
 Status 2026-12-24: built. Sums and drawing: `docs/dev/plans/plan-route-catch-up-hop.md` sections 10 and 11.
 
+### Warp to next... (owner request 2027-01-01)
+
+**What the player sees.** A route's details have the button `Warp to next...`, in Basic and Advanced. A press
+warps the game to just before the route's next run starts, and it is at 1x there, so the run can be watched from
+its start to its last stop with `Watch`. It works wherever the Logistics window opens: in flight, on the map and
+at the Space Center. The warp is the rewatch's soft one: it goes up at once, comes down one rate at a time with a
+moment at each, and its last step ends at 1x.
+
+**Rules.**
+
+1. The warp goes to the route's next launch, the one its countdown names, and ends 5 seconds before it
+   (`RewatchJumpRows.LeadSeconds`). The launch is read again twice a second: when it moves, the stop moves.
+2. It is an ordinary time warp. It writes nothing into the save, and every route, mission and alarm on the way
+   does what it does in any warp.
+3. It stops earlier for what the player must not miss: just before an alarm that stops time warp, as every jump of
+   Parsek's does; 3 minutes before the next maneuver of the ship they fly; 5 minutes before that ship meets
+   air or ground (the leads a far watch hands the ship back with). A message says why.
+4. The player can always take over. A second press (`Stop warp`) ends it at 1x; the game's warp keys and
+   buttons end it and set the rate they ask for.
+5. KSP's own limits hold, such as the highest warp in a low orbit. A rate the game grants lower is asked for again
+   every 2 seconds, so the warp speeds up as the ship rises. When the game allows none for 5 seconds the warp gives
+   up with the game's reason.
+6. A ship that will stay home is no reason to refuse. Whether a run is held for cargo, room or a moved station is
+   decided when it is due, and that can change until then; the hover says when the last run was held.
+7. Greyed, with the reason in the hover: a paused or broken route, one that pauses after the run under way, a
+   launch not known yet or only seconds away, a ship that stock allows no warp for, an alarm or maneuver too close,
+   and a Mission Rewatch, which owns the clock.
+8. It ends with a load, a scene change, a rewatch, and when the clock is set back. One warp runs at a
+   time: a press on another route turns it to that one.
+
+**Code.** `RouteOrchestrator.TryGetNextLaunchUT` is the one answer to "when does the next ship leave", for every
+kind of schedule. `RouteRunWarpPlanner` (pure) says where the warp stops, `RouteRunWarp` drives it on the rewatch
+jump's `RewatchJumpDrive.DecideTick`, `RouteRunWarpHooks` joins the window to it. Tests `RouteRunWarpTests`, lane
+RVR-37.
+
 ---
 
 ## 9. Round-Trip Linking

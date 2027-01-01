@@ -1094,8 +1094,8 @@ namespace Parsek
 
         // ----- The detail block's Interact column -----
         //
-        // Rename | Delete (a pair, the row's Pause / Send widths), Log, Update parts and
-        // (Advanced) Link round-trip... / Unlink sit at the right of the detail
+        // Rename | Delete (a pair, the row's Pause / Send widths), Log, Trim..., Update parts,
+        // Warp to next... and (Advanced) Link round-trip... / Unlink sit at the right of the detail
         // block's first lines, one 100 px slot per line, under the row's Activate / Pause:
         // there is no button row of their own. Every route-detail line
         // ends in one slot cell of the same width (a button, or a same-width space), so
@@ -1109,14 +1109,15 @@ namespace Parsek
         private int detailSlotNext;
 
         /// <summary>What a detail slot holds (owner layouts 2026-12-12): Rename and Delete side
-        /// by side, Log under them, Trim... under Log, then Update parts, then Link
-        /// round-trip... in Advanced.</summary>
+        /// by side, Log under them, Trim... under Log, then Update parts, then Warp to next...
+        /// (owner request 2027-01-01), then Link round-trip... in Advanced.</summary>
         internal enum RouteDetailSlot
         {
             RenameDelete,
             Log,
             Trim,
             UpdateParts,
+            WarpToNext,
             Link,
             None,
         }

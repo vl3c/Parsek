@@ -21,6 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~ROUTE-WARP-TO-NEXT-RUN: warp to the start of a supply route's next run~~ [ASKED 2027-01-01 by the owner, to check routes by watching them from start to end; supply routes; BUILT 2027-01-01, unit tests; lane RVR-37 written, not flown yet]
+
+- Asked: a button `Warp to next...` among a route's details buttons, "a soft time warp like we use for Rewatch, stopping at 1x right before the route run starts"; then `Watch` follows the run.
+- Before: the details named the next run's date, and the player warped there by hand and had to slow down in time.
+- Built: `RouteRunWarp` (driver, `Controllers/`), on the rewatch jump's own drive (`RewatchJumpDrive.DecideTick`), ticked by `ParsekScenario.Update`, so it works in every scene the Logistics window opens in. `RouteRunWarpPlanner` (pure) says where it stops. `RouteRunWarpHooks` (`Logistics/`) is the window's way to it. The next launch comes from one place, `RouteOrchestrator.TryGetNextLaunchUT`, and is read again twice a second, so a launch that moves moves the stop.
+- Rules: `docs/parsek-logistics-supply-routes-design.md` section 8, "Warp to next...".
+- Known small case: a Send on a route with a flat schedule may still offer the warp while its one ship is on its way; the warp then ends by itself with `the route has no next run any more`.
+- Tests: `RouteRunWarpTests`. Seam `RouteCommand action=warp-next`. Lane RVR-37.
+
 ## ~~REWIND-STRIPS-AN-EARLIER-LAUNCH: a rewind takes a real ship out of the world because the same craft was launched again later~~ [FOUND 2027-01-01 in the owner's Mission Rewatch of a Minmus miner (Steam, main 74dfce2f6a; log on the PC, `logs\steam-playtest-2027-01-01_1705`); rewind, high; FIXED 2027-01-01, lane RLH-12 green]
 
 - Should: the rewound world holds every ship that stood in it then. A station a later flight docks with is held and drawn until that docking (recorder design, ghost chains).

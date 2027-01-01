@@ -500,6 +500,12 @@ Owner cards of 2026-12-19 (route plans audit, PR #3313 and its follow-up):
   charge; the 1.0.6 changelog tells players to create such a route again.
 - Route PR descriptions keep the "Requested by" line.
 
+Owner request of 2027-01-01 (17:51 UTC), to check routes by watching them from start to end:
+
+- A route's details have a button `Warp to next...`: "it needs to be a soft time warp like we use for Rewatch,
+  stopping at 1x right before the route run starts". Then `Watch` in flight follows the whole run
+  (logistics design section 8, "Warp to next..."; todo ROUTE-WARP-TO-NEXT-RUN).
+
 ## 6. Build order
 
 `docs/dev/plans/plan-one-launch-planner.md` section 4, for loops and routes together. The feature order

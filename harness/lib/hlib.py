@@ -1065,7 +1065,7 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     RouteCreationService funnel) plus the three row operations, dispatched by an
     #     `action=` arg the way KscAction dispatches its sub-actions:
     #     create / send-once / pause / activate / link / unlink / set-cadence / rescan /
-    #     delete / trim / sections / goto / watch / cancel / cargo (create also takes the optional
+    #     delete / trim / sections / goto / watch / cancel / cargo / warp-next (create also takes the optional
     #     trim args `start=` / `end=`)
     #     (ROUTECOMMAND_ACTIONS is the mirrored tuple, pinned against the C# KnownActions).
     # Both SINGLE-PHASE (synchronous state mutation, read-back is a final answer), so
@@ -4334,13 +4334,14 @@ UIACTION_AWAIT_VALUES: Tuple[str, ...] = ("true", "false")
 # only when Unity's focused control name ALREADY matches, so writing their two fields
 # would draw an unfocused text box - a picture no click can produce. Filed in
 # docs/dev/todo-and-known-bugs.md rather than faked.
-# `RouteCommand action=`: the fifteen the C# KnownActions carries, in its order. NOT a
+# `RouteCommand action=`: the sixteen the C# KnownActions carries, in its order. NOT a
 # VERB_SCOPED_CLOSED_ARGS row - that table admits one owner verb per arg key and `action`
 # is also KscAction's - so nothing else would catch a spec naming an action the seam does
 # not know. Mirrored here so a cell can compare the two mechanically.
 ROUTECOMMAND_ACTIONS: Tuple[str, ...] = (
     "create", "send-once", "pause", "activate", "link", "unlink", "set-cadence", "rescan",
-    "delete", "trim", "sections", "goto", "watch", "cancel", "cargo")
+    "delete", "trim", "sections", "goto", "watch", "cancel", "cargo",
+    "warp-next")
 
 # `KscAction action=`: the sub-actions the C# `TestCommandKscAction.ParseKind` accepts, in
 # its order. NOT a VERB_SCOPED_CLOSED_ARGS row for the same reason as ROUTECOMMAND_ACTIONS

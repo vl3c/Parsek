@@ -1,0 +1,160 @@
+schema = 1
+id = "RVR-37-route-warp-to-next-run"
+tier = "operator"
+# =====================================================================================
+# RVR-37: THE ROUTE DETAIL'S "Warp to next..." BUTTON, THEN THE RUN WATCHED (owner request
+# 2027-01-01, todo ROUTE-WARP-TO-NEXT-RUN).
+#
+# WHAT THE PLAYER DOES. He has a route that runs every fifth time. He opens it, presses "Warp to
+# next...", presses it again (the warp stops), presses it once more and lets it go: the game
+# warps, slows down by itself and is at 1x about 5 seconds before the next ship leaves. He
+# presses Watch and follows that ship to its delivery.
+#
+# THE HOST: RVR-24's and RVR-30's `rover-relay-c-recorded`, the relay trimmed to B -> A, one run
+# 61.64 s (212.54 to 274.18). Every fifth run: a ship leaves each 308.20 s. Tanks staged so that two
+# runs fit: B 400 / 400, A 50 / 400; the three stored parts are left out (B holds one of each).
+#
+# THE CLOCK, from the press P of Activate: run 1 leaves at P and delivers at P + 61.64, under warp.
+# The next ship leaves at P + 308.20, so the warp ends at P + 303.20. About 300 s take about 10 real
+# seconds: the climb to 100x, then 50x, 10x and 5x held 1 s each after 1 s of easing.
+# `FrameProbe frames=1500` is the wait that touches no warp: 12 s at 120 frames a second, 25 s at
+# 60, 37 s at 40. Then a 1x wait to P + 333 (the ship is under way until P + 369.84), Watch, and at
+# P + 385 run 2 has delivered: B 400 -> 245.6 -> 91.2, A 50 -> 204.4 -> 358.8.
+#
+# The Logistics window stays open through the warp: with the pointer over it KSP locks the time
+# warp keys, and the warp has to run all the same.
+#
+# WHAT IT GATES: the second press stops the warp at 1x; the third arrives for the launch, within
+# a quarter second before its stop and with about 5 s left; the rate went to at least 50x; the run
+# after it is watched and delivers.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 RVR-30's drive has no room
+# for it (its next ship leaves as the last one delivers); 2 explicit-UT waits but the one wait
+# under the button's own warp; 3 about 90 s at 1x to 10x; 4/5 no burn or coast; 6 retry once;
+# 7 recordings 10..10, amounts exact; 8 tier operator (about 2 min); 9 flight_efficiency.py owed
+# after the first green flight.
+# STATUS: NOT FLOWN YET.
+# =====================================================================================
+description = "RVR-37 (todo ROUTE-WARP-TO-NEXT-RUN): on rover-relay-c-recorded, the relay trimmed to B -> A and set to every fifth run; Warp to next... starts a warp, pressed again stops it at 1x, pressed once more warps to 5 seconds before the next ship leaves and is back at 1x; that ship is watched and delivers (B 400 -> 91.2, A 50 -> 358.8 LiquidFuel over two runs)."
+instanceProfile = "stock-minimal"
+tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery", "route-watch",
+        "gui", "recorded-fixture", "RVR-37"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.liveState]]
+pid       = 90564594
+resources = { LiquidFuel = 400 }
+
+[[fixture.liveState]]
+pid       = 4280917262
+resources = { LiquidFuel = 50 }
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "DiscardTree",                                                      expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "trim", route = "relay-c", start = "stop:1" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "cargo", route = "relay-c", item = "evaChute", deliver = "false" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "cargo", route = "relay-c", item = "evaScienceKit", deliver = "false" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "cargo", route = "relay-c", item = "DeployedCentralStation", deliver = "false" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "set-cadence", route = "relay-c", cadence = "5" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "open", window = "logistics" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "expand", window = "logistics", key = "all" }, expect = "OK" },
+  # Paused: greyed.
+  { cmd = "RouteCommand", args = { action = "warp-next", route = "relay-c" }, expect = "REJECTED", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",  args = { label = "rvr37-active" }, label = "act", expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rvr37-details" }, expect = "OK" },
+  # Pressed, then pressed again: the warp stops.
+  { cmd = "RouteCommand", args = { action = "warp-next", route = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "FrameProbe",   args = { label = "rvr37-first", frames = "60" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rvr37-warping" }, expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "warp-next", route = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "FrameProbe",   args = { label = "rvr37-stopped", frames = "30" }, expect = "OK" },
+  # Pressed once more: all the way.
+  { cmd = "RouteCommand", args = { action = "warp-next", route = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "FrameProbe",   args = { label = "rvr37-warp", frames = "1500" }, expect = "OK" },
+  { cmd = "MissionMark",  args = { label = "rvr37-there" }, expect = "OK" },
+  # The ship that left is watched to its delivery.
+  { cmd = "WarpToUT",     args = { ut = "${act.ut+333}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "RouteCommand", args = { action = "watch", route = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "rvr37-watch" }, expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "watch", route = "relay-c" }, expect = "OK", budget = 120 },
+  # A window under the mouse pointer locks the seam's own warp; closing it frees the lock.
+  { cmd = "UiAction", args = { op = "close", window = "logistics" }, expect = "OK" },
+  { cmd = "WarpToUT",     args = { ut = "${act.ut+385}", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:91.2", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:358.8", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only (CLAIM-IS-NOT-GATE): no D10 value is claimed before the first flight.
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required  = [
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  "routecommand rejected reason=press-greyed action=warp-next route=[0-9a-f]{32} greyed='The route is paused: Activate it or Send one run first'",
+  # The first press, and the second one that stops it.
+  "(?s)MISSIONMARK label=rvr37-active .*?\\[RouteWarp\\] Warp to next pressed route=[0-9a-f]{8} 'relay-c' .*?routecommand complete action=warp-next route=[0-9a-f]{32} name='relay-c' match=name status=[A-Za-z]+ warp=start.*?\\[RouteWarp\\] Warp start route=[0-9a-f]{8} 'relay-c' launchUT=[0-9.]+ .*?\\[RouteWarp\\] Stop pressed route=[0-9a-f]{8} 'relay-c' .*?routecommand complete action=warp-next route=[0-9a-f]{32} name='relay-c' match=name status=[A-Za-z]+ warp=stop.*?\\[RouteWarp\\] Warp ended route=[0-9a-f]{8} reason=player-stop [^\\r\\n]*: time warp back to 1x",
+  # The third: at 1x about 5 s before the ship leaves.
+  "(?s)reason=player-stop .*?\\[RouteWarp\\] Warp start route=[0-9a-f]{8} 'relay-c' .*?\\[RouteWarp\\] Warp arrived route=[0-9a-f]{8} 'relay-c' stop=Launch ut=[0-9.]+ targetUT=[0-9.]+ errS=-?0\\.[0-9]{2} launchInS=(?:4\\.[5-9]|5\\.[0-3]) maxRate=(?:50|100) .*?MISSIONMARK label=rvr37-there ",
+  "capturescreenshot ok label=rvr37-details",
+  "capturescreenshot ok label=rvr37-warping",
+  "capturescreenshot ok label=rvr37-watch",
+  # Watch, then Watch again.
+  "(?s)MISSIONMARK label=rvr37-there .*?Entering watch mode for recording #[0-9]+ .*?routecommand complete action=watch route=[0-9a-f]{32} name='relay-c' match=name status=[A-Za-z]+ watching=true.*?routecommand complete action=watch route=[0-9a-f]{32} name='relay-c' match=name status=[A-Za-z]+ watching=false",
+  # Run 1 under the warp, run 2 after it.
+  "readvesselresources expect resource=LiquidFuel expected=91\\.2000 actual=91\\.2000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+  "readvesselresources expect resource=LiquidFuel expected=358\\.8000 actual=358\\.8000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[RouteWarp\\] Not started",
+  "\\[RouteWarp\\] Warp ended route=\\S+ reason=(?!player-stop)",
+  "\\[RouteWarp\\] [^\\r\\n]*threw",
+  "route watch pressed but nothing to watch",
+  "BLOCKED kind=",
+  "RouteHeld: route ",
+]
+
+[expectations.routes]
+# Report-only until a reading run matches every window.
+gating          = false
+count           = { min = 1, max = 1 }
+dormant         = { min = 0, max = 0 }
+stops           = { min = 1, max = 1 }
+completedCycles = { min = 2, max = 2 }
+skippedCycles   = { min = 0, max = 0 }
+statuses        = { Active = { min = 1, max = 1 } }
+
+[runtime]
+# LoadGame 300 + the route verbs + about 30 s under the button's warp + 90 s at 1x to 10x + SaveGame 120.
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

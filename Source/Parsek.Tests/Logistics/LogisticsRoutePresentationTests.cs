@@ -494,20 +494,21 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void DetailSlots_RenameDeleteThenLogThenTrimThenUpdatePartsThenLinkInAdvanced()
         {
-            Assert.Equal(4, LogisticsWindowUI.RouteDetailSlotCount(false));
-            Assert.Equal(5, LogisticsWindowUI.RouteDetailSlotCount(true));
+            Assert.Equal(5, LogisticsWindowUI.RouteDetailSlotCount(false));
+            Assert.Equal(6, LogisticsWindowUI.RouteDetailSlotCount(true));
             foreach (bool tuning in new[] { false, true })
             {
                 Assert.Equal(LogisticsWindowUI.RouteDetailSlot.RenameDelete, LogisticsWindowUI.RouteDetailSlotAt(0, tuning));
                 Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Log, LogisticsWindowUI.RouteDetailSlotAt(1, tuning));
                 Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Trim, LogisticsWindowUI.RouteDetailSlotAt(2, tuning));
                 Assert.Equal(LogisticsWindowUI.RouteDetailSlot.UpdateParts, LogisticsWindowUI.RouteDetailSlotAt(3, tuning));
+                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.WarpToNext, LogisticsWindowUI.RouteDetailSlotAt(4, tuning));
                 for (int i = 0; i < LogisticsWindowUI.RouteDetailSlotCount(tuning); i++)
                     Assert.NotEqual(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(i, tuning));
             }
-            Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Link, LogisticsWindowUI.RouteDetailSlotAt(4, true));
-            Assert.Equal(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(4, false));
-            Assert.Equal(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(5, true));
+            Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Link, LogisticsWindowUI.RouteDetailSlotAt(5, true));
+            Assert.Equal(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(5, false));
+            Assert.Equal(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(6, true));
         }
 
         // The route row's Watch (owner request 2026-12-12): always drawn, live in flight when
