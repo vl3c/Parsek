@@ -57,6 +57,7 @@ CommittedMilestoneReach                 core
 CommittedTreeRestoreAttempt             core
 ConstructionGhostShape                  cut 1
 Contents                                cut 4
+ContinuationCoast                       core
 ContractEarlyFailPatch                  core
 ContractGoalKeyReader                   core
 ContractOfferExpiredCapturePatch        core
@@ -739,6 +740,7 @@ VesselNameSpawn                         core
 VesselNameStore                         core
 VesselRenameWriter                      core
 VesselSpawner                           core
+WaitingShipOnLaunchSite                 core
 WalkOrder                               core
 WarpToTimeConsumer                      core
 WarpToTimeController                    core

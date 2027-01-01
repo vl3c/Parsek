@@ -1034,6 +1034,6 @@ namespace Parsek
         public bool LaterDamage;
 
         internal ChainClaimedVessel ToClaim() =>
-            new ChainClaimedVessel { Pid = Pid, LaunchGuid = LaunchGuid, FirstClaimUT = FirstClaimUT };
+            new ChainClaimedVessel { Pid = Pid, LaunchGuid = LaunchGuid, FirstClaimUT = FirstClaimUT, RecordingId = RecordingId };
     }
 }

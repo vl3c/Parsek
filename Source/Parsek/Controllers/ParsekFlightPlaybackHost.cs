@@ -3723,6 +3723,7 @@ namespace Parsek
                     claimedVesselHoldGhosts[kv.Key] = s;
                 }
                 s.mapHold.Entry.FirstClaimUT = kv.Value.Value.FirstClaimUT;
+                s.mapHold.Entry.RecordingId = kv.Value.Value.RecordingId;
                 PositionClaimedVesselHoldGhost(s, currentUT);
             }
             claimedVesselHoldDesiredScratch.Clear();
@@ -3741,11 +3742,11 @@ namespace Parsek
                 return claim;
             claim = PastTheClaimsBeforeTheHold(claim);
             if (host.reFlyInvokeHolds.TryGetValue(claim.Pid, out ChainClaimedVessel invoke))
-                claim.FirstClaimUT = EarlierUse(claim, invoke);
+                claim = WithEarlierUse(claim, invoke);
             IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
             for (int i = 0; i < holds.Count; i++)
                 if (holds[i]?.Entry != null && holds[i].Entry.Pid == claim.Pid)
-                    claim.FirstClaimUT = EarlierUse(claim, holds[i].Entry.ToClaim());
+                    claim = WithEarlierUse(claim, holds[i].Entry.ToClaim());
             return claim;
         }
 
@@ -3765,6 +3766,7 @@ namespace Parsek
                     && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(entry.LaunchGuid, claim.LaunchGuid))
                 {
                     claim.FirstClaimUT = entry.FirstClaimUT;
+                    claim.RecordingId = entry.RecordingId;
                     return claim;
                 }
             }
@@ -3795,12 +3797,16 @@ namespace Parsek
             return claim;
         }
 
-        /// <summary>Pure: the earlier first use of two claims on one ship; the first claim's own when the other is another launch's.</summary>
-        internal static double EarlierUse(ChainClaimedVessel claim, ChainClaimedVessel other)
+        /// <summary>Pure: the claim at the earlier first use of two claims on one ship; unchanged when the other is another launch's.</summary>
+        internal static ChainClaimedVessel WithEarlierUse(ChainClaimedVessel claim, ChainClaimedVessel other)
         {
-            return other.Pid == claim.Pid && other.FirstClaimUT < claim.FirstClaimUT
-                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(other.LaunchGuid, claim.LaunchGuid)
-                ? other.FirstClaimUT : claim.FirstClaimUT;
+            if (other.Pid == claim.Pid && other.FirstClaimUT < claim.FirstClaimUT
+                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(other.LaunchGuid, claim.LaunchGuid))
+            {
+                claim.FirstClaimUT = other.FirstClaimUT;
+                claim.RecordingId = other.RecordingId;
+            }
+            return claim;
         }
 
         private readonly List<RewindVesselHold.Hold> heldShipsOnMapScratch = new List<RewindVesselHold.Hold>();
@@ -4017,6 +4023,7 @@ namespace Parsek
                 Entry = new ReFlyHoldEntry
                 {
                     Pid = claim.Pid, LaunchGuid = claim.LaunchGuid, FirstClaimUT = claim.FirstClaimUT,
+                    RecordingId = claim.RecordingId,
                     Evidence = chain != null ? RewindVesselHold.EvidenceChain : "hold",
                 },
                 VesselName = vesselName,
@@ -4111,9 +4118,13 @@ namespace Parsek
             Vessel active = BorrowedFocus.FlownVessel();
             bool inRange = active == null
                 || Vector3d.Distance(active.GetWorldPos3D(), pos) <= DistanceThresholds.GhostVisualRangeMeters;
-            if (inRange != s.inRange || s.ghost.activeSelf != inRange)
+            ReFlyHoldEntry held = s.mapHold?.Entry;
+            bool drawn = inRange && (!s.pose.Landed || held == null || s.onLaunchSite.LeftOutOn(
+                s.body, lat, lon, s.vesselName, s.pid, held.LaunchGuid, held.RecordingId,
+                held.FirstClaimUT, currentUT) == null);
+            if (inRange != s.inRange || s.ghost.activeSelf != drawn)
             {
-                s.ghost.SetActive(inRange);
+                s.ghost.SetActive(drawn);
                 if (inRange != s.inRange)
                     ParsekLog.Verbose(ClaimedVesselHoldGhost.Tag, string.Format(
                         System.Globalization.CultureInfo.InvariantCulture,
@@ -4121,7 +4132,7 @@ namespace Parsek
                         inRange ? "in visual range" : "out of visual range", s.pid, currentUT));
                 s.inRange = inRange;
             }
-            if (!inRange)
+            if (!drawn)
                 return;
 
             s.ghost.transform.position = pos;

@@ -36,6 +36,7 @@ namespace Parsek
         public bool EncodeEndAttitude;
         /// <summary>The ship ended on the ground or the water: no orbit, the ghost stands there.</summary>
         public bool Stands;
+        public readonly WaitingShipOnLaunchSite OnLaunchSite = new WaitingShipOnLaunchSite();
         public long OrbitCacheKey;
         public GhostPlaybackState State;
         public float ReachedTakeoverRealTime = float.NaN;
@@ -1533,7 +1534,9 @@ namespace Parsek
                             engine.ReadStandingGhostDistances(index, committed[index], coast.State);
                             continue;
                         }
-                        engine.DrawStandingGhost(index, committed[index], coast.State, currentUT);
+                        engine.DrawStandingGhost(index, committed[index], coast.State, currentUT,
+                            leftOutOn: coast.OnLaunchSite.LeftOutOn(committed[index], coast.TakeoverRecordingId,
+                                coast.TakeoverUT, currentUT, watched: index == watchedIndex));
                         continue;
                     }
                     PositionContinuationCoast(coast, index, currentUT);

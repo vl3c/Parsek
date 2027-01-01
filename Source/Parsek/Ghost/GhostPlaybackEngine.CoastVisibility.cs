@@ -61,10 +61,17 @@ namespace Parsek
         /// One frame of a ghost that stands where its recording ended until the next piece of its chain
         /// or the next flight of its ship starts: placed again, because the world's origin moves with the player's ship, and shown or hidden by the rules of a ghost
         /// inside its recording. No draw path runs for it, so a warp or a distance that hid it once would otherwise keep
-        /// it hidden for the rest of a pause of any length.
+        /// it hidden for the rest of a pause of any length. <paramref name="leftOutOn"/> names the launch site it is not
+        /// drawn on, or null; its model is then not built for it.
         /// </summary>
-        internal void DrawStandingGhost(int i, IPlaybackTrajectory traj, GhostPlaybackState state, double currentUT)
+        internal void DrawStandingGhost(int i, IPlaybackTrajectory traj, GhostPlaybackState state, double currentUT,
+            string leftOutOn = null)
         {
+            if (leftOutOn != null && positioner != null && state != null && !HasLoadedGhostVisuals(state))
+            {
+                ReadStandingGhostDistances(i, traj, state);
+                return;
+            }
             if (positioner == null || state == null
                 || (!HasLoadedGhostVisuals(state)
                     && !TryLoadGhostKeptPastEnd(i, traj, state, ReadStandingGhostDistances(i, traj, state))))
@@ -75,6 +82,8 @@ namespace Parsek
             string hiddenBy = null;
             if (RelativeAnchorResolution.ShouldSkipPostPositionPipeline(state.anchorRetiredThisFrame))
                 hiddenBy = "no-place";
+            else if (leftOutOn != null)
+                hiddenBy = "launch-site";
             else if (!StandsPastItsEnd(i, traj, currentUT) && IsWarpHidingGhostMesh(i, traj, currentUT))
                 hiddenBy = "warp";
             else if (IsStandingGhostTooFar(i, traj, state))

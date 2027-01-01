@@ -22,6 +22,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~WAITING-SHIP-STANDS-IN-THE-NEXT-LAUNCH: after a rewind a new rocket on the pad stands inside the picture of a ship that waits there~~ [FOUND 2027-01-02 while checking the multiplayer record for the nearest landing to one's own pad; ghosts in flight, low, looks only; FIXED 2027-01-02, unit tests; lane WSH-16 written, flight owed]
+
+- Should: a waiting ship on the launchpad or at the start of a runway "does not interfere visually with other launches and flights" (owner, 2026-12-31). Built that day for the Space Center view only.
+- Was: a ship left on the pad and recovered, terminated or flown later stood there as a ghost in flight until then. It has no colliders, so nothing broke; the new ship stood in it.
+- Fix: `WaitingShipOnLaunchSite` leaves its model out of the flight view, for the ghost whose replay ended (`ContinuationCoast`) and for the stand-in of a held ship (`ClaimedVesselHoldGhost`). The rule case by case: recorder design 14.1.
+- Not covered: a ship further than 50 m from the spot is drawn, also when the new one is wide enough to reach it.
+
 ## ~~REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS: a Mission Rewatch of a flight saved as several missions ends before its dockings~~ [FOUND 2027-01-01 by the owner (log on the PC, `logs\steam-playtest-2027-01-01_1705`); missions and rewatch, medium; FIXED 2027-01-01, lane MRW-35 green]
 
 - Should: a flight is one flight, however many missions an older version saved it in. The Missions window lists it once, and a Rewatch plays it from the launch to its last end.
