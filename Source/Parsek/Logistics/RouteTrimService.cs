@@ -607,7 +607,8 @@ namespace Parsek.Logistics
                 if (!(t >= row.StartUT && t < arrivalUT))
                     continue;
 
-                double departureUT = MiningDepartureUT(tree, t, arrivalUT);
+                double departureUT = Math.Max(MiningDepartureUT(tree, t, arrivalUT),
+                    Math.Min(probe.FirstHarvestWindow?.EndUT ?? t, arrivalUT));
                 RouteTrimSection mining = new RouteTrimSection
                 {
                     Kind = RouteTrimSectionKind.Mining,

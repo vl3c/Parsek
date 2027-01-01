@@ -92,8 +92,10 @@ namespace Parsek
         {
             if (trees == null || string.IsNullOrEmpty(treeId))
                 return null;
-            if (!IsJoinedId(treeId))
-                return FindPlain(trees, treeId);
+            // A caller that tries one flight hands over the view itself (the trim's loop probe).
+            RecordingTree whole = FindPlain(trees, treeId);
+            if (whole != null || !IsJoinedId(treeId))
+                return whole;
             string[] ids = treeId.Split(Separator);
             var parts = new RecordingTree[ids.Length];
             for (int i = 0; i < ids.Length; i++)
