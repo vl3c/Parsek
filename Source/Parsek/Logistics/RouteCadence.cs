@@ -271,8 +271,21 @@ namespace Parsek.Logistics
         /// the old interval and is forgotten once the chain has a base, and the next build searches
         /// for it from its own clock (<c>MissionRelaunchSchedule.LadderEarliest</c>). Starting the
         /// chain over from the kept loop anchor would put launches in the past.</para>
+        ///
+        /// <para><b>A paused route is looked at again at once</b>, not at the next tick: its row reads
+        /// the launches of the last look, so it would name the old time between two runs until
+        /// then.</para>
         /// </summary>
         internal static bool ApplyMultiplier(Route route, int newMultiplier, double currentUT)
+        {
+            if (!ChangeMultiplier(route, newMultiplier, currentUT))
+                return false;
+            if (route.Status == RouteStatus.Paused && currentUT > 0.0)
+                RouteStaySwitch.SwitchIdle(route, currentUT, "cadence");
+            return true;
+        }
+
+        private static bool ChangeMultiplier(Route route, int newMultiplier, double currentUT)
         {
             if (route == null)
             {
@@ -287,7 +300,7 @@ namespace Parsek.Logistics
                     $"RouteCadence.ApplyMultiplier: route {ShortId(route.Id)} N unchanged={clamped} — no-op");
                 return false;
             }
-            // A paused route's row reads the launches it was last looked at with: the next tick looks again.
+            // The next tick looks at a paused route again where `ApplyMultiplier` could not (a run still on its way).
             if (route.StaySwitch != null)
                 route.StaySwitch.IdleChecked = false;
 

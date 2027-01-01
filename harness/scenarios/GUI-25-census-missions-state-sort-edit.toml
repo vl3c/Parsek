@@ -243,8 +243,11 @@ steps = [
   { cmd = "RouteCommand", args = { action = "link", route = "8f644e71b1164df3bb735330127d2ee7", partner = "71a983a16dc04d78bc2a2b90f1d184b0" }, expect = "OK" },
   { cmd = "RouteCommand", args = { action = "set-cadence", route = "8f644e71b1164df3bb735330127d2ee7", cadence = "2" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "open", window = "logistics" }, expect = "OK" },
-  { cmd = "UiAction", args = { op = "rect", window = "logistics", x = "0", y = "8", w = "1410", h = "700" }, expect = "OK" },
+  # Tall enough for both open routes, down to the Mun route's Runs every line.
+  { cmd = "UiAction", args = { op = "rect", window = "logistics", x = "0", y = "8", w = "1410", h = "940" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "expand", window = "logistics", key = "all" }, expect = "OK" },
+  # The paused Mun route names the time of its new multiplier at once, not after the next route tick.
+  { cmd = "UiAction", args = { op = "find", window = "logistics", text = "(about 8d" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "ib-logistics-linked-cadence-advanced" }, expect = "OK" },
   { cmd = "DumpGuiTree", args = { label = "ib-logistics-linked-cadence-advanced" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "find", window = "logistics", text = "Unlink" }, expect = "OK" },
@@ -327,6 +330,8 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction find window=logistics text=Unlink ctrl=\\w+ match=exact ",
   "\\[Parsek\\]\\[ERROR\\]\\[TestCommands\\] uiaction error reason=control-not-found window=logistics text=Unlink ",
   "\\[Parsek\\]\\[ERROR\\]\\[TestCommands\\] uiaction error reason=control-not-found window=logistics text=Link round-trip\\.\\.\\. ",
+  # --- 4d at the fastest, 8d right after set-cadence 2 (flown 2027-01-01_2033: 4d for about a second) ---
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction find window=logistics text=\\(about 8d[^\\r\\n]* ctrl=label match=prefix ",
   # --- the route details in Basic: both steppers, no Every column, no multiple ---
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction find window=logistics text=Runs every: ctrl=label match=exact ",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction find window=logistics text=Priority: ctrl=label match=exact ",
