@@ -1633,6 +1633,21 @@ namespace Parsek
                 double.IsNaN(stopUT) ? ReadUniversalTimeForHeldPart() : stopUT, ActiveTreeRecording(), PartEvents, "Recorder");
         }
 
+        private void CheckDrainValves(Vessel v)
+        {
+            if (drainValvePoll.HasValves)
+                drainValvePoll.Poll(v, Planetarium.GetUniversalTime(), ActiveTreeRecording(), PartEvents, "Recorder");
+        }
+
+        /// <summary>The recording ends or goes to the background, as <see cref="FinishPaint"/>: a valve still
+        /// open is closed there, and the next recorder states it open again.</summary>
+        private void FinishDrainValves(double stopUT)
+        {
+            if (!drainValvePoll.HasValves) return;
+            drainValvePoll.Finish(FindVesselByPid(RecordingVesselId),
+                double.IsNaN(stopUT) ? ReadUniversalTimeForHeldPart() : stopUT, ActiveTreeRecording(), PartEvents, "Recorder");
+        }
+
         private Recording ActiveTreeRecording()
         {
             string id = ActiveTree?.ActiveRecordingId;

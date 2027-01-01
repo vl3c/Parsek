@@ -1,0 +1,153 @@
+# =============================================================================
+# DRV-1: FUEL LET OUT THROUGH A DRAIN VALVE STAYS OUT AFTER A REWIND, AND THE REPLAY SHOWS IT LEAVE.
+#
+# THE STORY. A tank with a probe core is in orbit, its first flight saved. The player visits it and only
+# empties the tank through its drain valves, then leaves. He rewinds and flies a probe up beside the replay:
+# the valves vent at the right moments, and the ship that comes back at the end has an empty tank.
+#
+# WHAT IT PROVES (todo DRAINED-FUEL-BACK-AFTER-A-REWIND, DRAIN-VALVE-VENTS-NOTHING-ON-A-REPLAY, design 4.19).
+#   The visit. BEFORE: `no-op committed-restore resume detected` (forbidden), one recording, and the tank is
+#   full again after the rewind. NOW: kept for `part-event:DrainValveOpened`, two recordings.
+#   The ending. The 25 s after the draining are quiet and may be cut; the draining before them may not, so
+#   both closings play before the ship is real.
+#   The plume. `apply family=DrainValveOpened surface=drain-valve ... applied=2`, and two pictures.
+#
+# WHY TWO VALVES. What one lets out pushes the ship (about 10 kN), and a changed orbit keeps a visit by itself.
+# The two stand on opposite sides of the tank and are pressed together, so the events are what keeps it.
+#
+# HOST: `fresh-sandbox` with the craft `Drain Tank` (committed there; this lane is its only user): an OKTO2, a
+# Z-200 battery, a full FL-T100 (45 / 55), two FTE-1 valves at stock's 10 percent a second each. Together
+# they empty it in 5 s: 3 s open, shut by the player, then about 2 s more until they shut themselves.
+#
+# THE CLOCK. 106 teleport to a 750 km circle (the day side), 112 to 127 the first flight, 135 the first press
+# (v1), v1+3 shut, +3 open again (v3), v3+25 leave. The rewind lands about 97. The probe goes to the same
+# point of the same orbit at 110, 4 s later, so the replay is about 8.7 km ahead: in visual range, and far
+# enough that the ship does not come back into the probe.
+#
+# READING A RED. `${c1.rec1}` does not resolve: the visit was not kept, read `drv1-left-` (2 is right).
+# `applied=0`: the ghost has no plume, read `Drain valve 'ReleaseValve': plumes built=`.
+#
+# READ ON THE FIRST FLIGHT: which closings read `by=empty`, and the two pictures (outward, gas).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) no lane has a drain valve aboard; (2) explicit-UT waits;
+# (3) 1x only where something happens, about 120 s in all; (4)(5) no burn, no coast; (6) seam steps, retry
+# once; (7) count exact; (8) operator until read; (9) owed. No mouse, no focus.
+#
+# STATUS: not flown yet.
+# =============================================================================
+schema = 1
+id = "DRV-1-fuel-let-out-through-a-drain-valve"
+tier = "operator"
+description = "Fuel let out through drain valves is something the player did: a visit to a ship in orbit that only empties its tank through two FTE-1 valves is kept, after a Rewind to Launch the replay shows both valves venting at the recorded moments, and the ship that comes back at the end has an empty tank."
+instanceProfile = "stock-minimal"
+tags = ["DRV-1", "part-events", "drain-valve", "ghost-render", "no-op-visit", "rewind-to-launch", "spawn-at-end", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The exit with a live flight needs it (ExitToSpaceCenter refuses `dialog-required`).
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- the ship's first flight, in orbit ----
+  { cmd = "WarpToUT", args = { ut = "100", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Drain Tank" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "a", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "106", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "112", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "127", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  # The visit is CommitTree's own re-take of the saved ship (LAB-15).
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "drv1-committed-${c0.count}" }, expect = "OK" },
+  # ---- the visit: the tank is emptied, in two goes ----
+  { cmd = "WarpToUT", args = { ut = "135", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "drainvalve", part = "ReleaseValve", all = "true" }, label = "v1", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${v1.ut+1}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "drv1-live-open" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${v1.ut+3}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "PartAction", args = { button = "drainvalve", part = "ReleaseValve", all = "true" }, label = "v2", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${v2.ut+3}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "PartAction", args = { button = "drainvalve", part = "ReleaseValve", all = "true" }, label = "v3", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${v3.ut+25}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "ReadVesselResources", args = { pid = "${a.pid}", resources = "LiquidFuel,Oxidizer" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "drv1-leaving" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "drv1-left-${c1.count}" }, expect = "OK" },
+  # ---- the rewind, and a probe flown up beside the replay ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Settings Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "110", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "drv1-beside" }, expect = "OK" },
+  # The second recording plays from about 127.
+  { cmd = "WarpToUT", args = { ut = "131", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "latest", distance = "5", pitch = "10", heading = "30" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${v1.ut+1}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "drv1-replay-open" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${v3.ut+35}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The one that came back is the visit's; the first flight's has no ship of its own.
+  { cmd = "ReadVesselResources", args = { rec = "${c1.rec0},${c1.rec1}", resources = "LiquidFuel,Oxidizer" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "drv1-real" }, expect = "OK" },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D6  = ["basic-playback"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-editor", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The first flight and the visit, appended to it at the exit; the probe is not recorded.
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  # ---- the visit: open, shut by the player, open again, shut by themselves ----
+  "MISSIONMARK label=drv1-committed-1 (?:(?!MISSIONMARK)[\\s\\S])*?(?:Part event: DrainValveOpened 'ReleaseValve' pid=[0-9]+ ut=[0-9.]+ rate=10\\.0 plume=1 by=player\\b[\\s\\S]*?){2}(?:Part event: DrainValveClosed 'ReleaseValve' pid=[0-9]+ ut=[0-9.]+ by=player\\b[\\s\\S]*?){2}(?:Part event: DrainValveOpened 'ReleaseValve' pid=[0-9]+ ut=[0-9.]+ rate=10\\.0 plume=1 by=player\\b[\\s\\S]*?){2}(?:Part event: DrainValveClosed 'ReleaseValve' pid=[0-9]+ ut=[0-9.]+ by=empty\\b[\\s\\S]*?){2}MISSIONMARK label=drv1-leaving ",
+  "readvesselresources vessel index=0 rec=- found=true pid=[0-9]+ name='Drain Tank' loaded=true parts=5 LiquidFuel=0\\.0[0-9]{3}/45\\.0000 Oxidizer=0\\.0[0-9]{3}/55\\.0000(?:(?!MISSIONMARK)[\\s\\S])*?MISSIONMARK label=drv1-leaving ",
+  # ---- it is kept, for the valve ----
+  "MISSIONMARK label=drv1-leaving (?:(?!MISSIONMARK)[\\s\\S])*?TryEvaluateNoSessionCommittedResumeNoOp: treeId=[0-9a-f]{32} keep reason=member:[0-9a-f]{32}:part-event:DrainValveOpened",
+  "MISSIONMARK label=drv1-left-2 [\\s\\S]*?invokerewindtolaunch complete rec=",
+  # ---- the replay: both plumes are built, and both go on and off twice before the ship is real ----
+  "MISSIONMARK label=drv1-beside [\\s\\S]*?apply family=DrainValveOpened surface=drain-valve rec=[0-9]+ pid=[0-9]+ applied=2 skipped=0 [\\s\\S]*?apply family=DrainValveClosed surface=drain-valve rec=[0-9]+ pid=[0-9]+ applied=[12] skipped=0 [\\s\\S]*?apply family=DrainValveOpened surface=drain-valve rec=[0-9]+ pid=[0-9]+ applied=2 skipped=0 [\\s\\S]*?apply family=DrainValveClosed surface=drain-valve rec=[0-9]+ pid=[0-9]+ applied=[12] skipped=0 [\\s\\S]*?essel spawn for #[0-9]+ \\(Drain Tank\\) ",
+  "Drain valve 'ReleaseValve': plumes built=2 of 2",
+  # ---- and the ship that comes back is empty ----
+  "essel spawn for #[0-9]+ \\(Drain Tank\\) pid=([0-9]+) [\\s\\S]*?readvesselresources vessel index=[01] rec=[0-9a-f]{32} found=true pid=\\1 name='Drain Tank' loaded=(?:true|false) parts=5 LiquidFuel=0\\.0[0-9]{3}/45\\.0000 Oxidizer=0\\.0[0-9]{3}/55\\.0000(?:(?!MISSIONMARK)[\\s\\S])*?MISSIONMARK label=drv1-real ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "no-op committed-restore resume detected",
+  # A valve nobody touched, or a recorder's own hand-over, is not what this flight holds.
+  "Part event: DrainValveClosed '[^']*' pid=[0-9]+ ut=[0-9.]+ by=recorder-stop",
+  "apply family=DrainValve(?:Opened|Closed) surface=[a-z-]+ rec=[0-9]+ pid=[0-9]+ applied=[0-9]+ skipped=[1-9]",
+  "essel spawn for #[0-9]+ \\(Drain Tank\\) pid=[\\s\\S]*essel spawn for #[0-9]+ \\(Drain Tank\\) pid=",
+]
+
+[runtime]
+budgetSeconds = 3300
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

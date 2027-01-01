@@ -152,7 +152,7 @@ namespace Parsek.Tests
 
             Assert.False(ParsekFlight.IsTreeIdleOnPad(tree));
             Assert.Contains(logLines, l => l.Contains("[Flight]")
-                && l.Contains("IsTreeIdleOnPad: not idle - tree has 1 converter toggle(s) tree='Pad Lab'"));
+                && l.Contains("IsTreeIdleOnPad: not idle - tree has 1 converter or valve toggle(s) tree='Pad Lab'"));
             // The converter veto short-circuits; the lab veto is ordered after it.
             Assert.DoesNotContain(logLines, l => l.Contains("lab payout(s)"));
         }

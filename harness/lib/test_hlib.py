@@ -19615,7 +19615,7 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
                   "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken",
                   "JettisonToken", "WildBlueTransmitToken", "MenuToken", "RepaintToken",
-                  "DeployLimitToken")
+                  "DeployLimitToken", "DrainValveToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
@@ -24827,6 +24827,55 @@ class DeployLimitInFlightLaneTests(unittest.TestCase):
         self.assertTrue(any(re.search(p, other) for p in contracts["forbidden"]))
         presses = [s["args"]["part"] for s in spec["driver"]["steps"] if s.get("args", {}).get("button") == "deploylimit"]
         self.assertEqual(["mk3CargoBayM"] * 3, presses)
+
+
+class DrainValveLaneTests(unittest.TestCase):
+    """DRV-1 (todo DRAINED-FUEL-BACK-AFTER-A-REWIND): the log patterns against the lines the code writes."""
+
+    def test_the_patterns_read_a_kept_visit_and_its_replay(self):
+        spec = load_spec("DRV-1-fuel-let-out-through-a-drain-valve.toml")
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        contracts = spec["expectations"]["logContracts"]
+        rec, tree = "a" * 32, "b" * 32
+        opened = "[Parsek][INFO][Recorder] Part event: DrainValveOpened 'ReleaseValve' pid=7 ut=%s rate=10.0 plume=1 by=player"
+        closed = "[Parsek][INFO][Recorder] Part event: DrainValveClosed 'ReleaseValve' pid=7 ut=%s by=%s"
+        shown = ("[Parsek][VERBOSE][GhostPartEvents] apply family=DrainValve%s surface=drain-valve rec=1 pid=7 "
+                 "applied=%d skipped=0 reason=applied")
+        tanks = ("readvesselresources vessel index=%d rec=%s found=true pid=%d name='Drain Tank' loaded=%s parts=5 "
+                 "LiquidFuel=%s/45.0000 Oxidizer=0.0000/55.0000")
+        keep = ("[Parsek][VERBOSE][SwitchSegment] TryEvaluateNoSessionCommittedResumeNoOp: treeId=%s "
+                "keep reason=member:%s:part-event:DrainValveOpened" % (tree, rec))
+        spawn = "[Parsek][INFO][Spawner] Orbital vessel spawn for #1 (Drain Tank) pid=99 lat=0.0000"
+        lines = (["MISSIONMARK label=drv1-committed-1 ut=127"]
+                 + [opened % "135.04"] * 2 + [closed % ("138.02", "player")] * 2
+                 + [opened % "141.02"] * 2 + [closed % ("143.02", "empty")] * 2
+                 + [tanks % (0, "-", 5, "true", "0.0000"), "MISSIONMARK label=drv1-leaving ut=166", keep,
+                    "MISSIONMARK label=drv1-left-2 ut=166", "invokerewindtolaunch complete rec=" + rec,
+                    "MISSIONMARK label=drv1-beside ut=110",
+                    "Drain valve 'ReleaseValve': plumes built=2 of 2",
+                    shown % ("Opened", 2), shown % ("Closed", 2), shown % ("Opened", 2), shown % ("Closed", 1),
+                    shown % ("Closed", 1), spawn, tanks % (1, rec, 99, "false", "0.0000"),
+                    "MISSIONMARK label=drv1-real ut=176"])
+        met = lambda text: [bool(re.search(p, text)) for p in contracts["required"]]
+        broken = lambda text: any(re.search(p, text) for p in contracts["forbidden"])
+        good = "\n".join(lines)
+        self.assertEqual([True] * 7, met(good))
+        self.assertFalse(broken(good))
+        # One opening not recorded, no keep, one recording, the ship real before the last closings, a full tank.
+        self.assertFalse(met("\n".join(lines[:1] + lines[2:]))[0])
+        self.assertFalse(met(good.replace(keep, ""))[2])
+        self.assertFalse(met(good.replace("drv1-left-2", "drv1-left-1"))[3])
+        early = [l for l in lines if l != spawn]
+        early.insert(early.index(shown % ("Opened", 2)) + 1, spawn)
+        self.assertFalse(met("\n".join(early))[4])
+        self.assertFalse(met(good.replace(tanks % (1, rec, 99, "false", "0.0000"),
+                                          tanks % (1, rec, 99, "false", "45.0000")))[6])
+        self.assertTrue(broken(good + "\n" + spawn))
+        self.assertTrue(broken(good.replace("applied=2 skipped=0", "applied=1 skipped=1", 1)))
+        presses = [s["args"] for s in spec["driver"]["steps"] if s["cmd"] == "PartAction"]
+        self.assertEqual([{"button": "drainvalve", "part": "ReleaseValve", "all": "true"}] * 3, presses)
 
 
 class PartParityNerteaLanesShapeTests(unittest.TestCase):
