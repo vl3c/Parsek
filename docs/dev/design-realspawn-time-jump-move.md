@@ -230,6 +230,13 @@ layout and its velocities in the local frame are unchanged. The slide is logged 
 distance. The ordinary spawn collision check still runs at the spawn and stays the backstop;
 after a slide it should find nothing.
 
+What the player sees today: both boxes are cubes that hold the ship at any attitude, with 5 m around
+each and 5 m more after the slide. A player who stands nearer than that, along, across and above the
+orbit alike, ends at least the station's reach, half his own ship and 15 m away along the orbit:
+about 26 m from a small station, 43 m from one of more than a hundred parts (lane RSC-19, he stood
+14.7 m from its middle). One who stands farther out in any one of the three directions is not moved.
+Free space beside a long arm counts as taken; todo WARP-TO-REAL-ROOM-LARGER-THAN-THE-STATION.
+
 ### 4.5 Other ghosts (ruling Q3)
 
 No other ghost is shifted, held or moved. A ghost that stays a ghost is drawn at its recorded

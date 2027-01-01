@@ -195,6 +195,14 @@ The deliveries stay after a discard, and that is the ratified rule (logistics de
 - A ship that waits beside another launch of the same craft (`siblingHoldGhosts`, PR 4211) is listed like any other. Its target marker still sits on its orbit, not on the hull: `GhostHullMarkerPass` finds a stand-in by its vessel number, which the two launches share.
 - A flight recorded only relative to another ship says nothing about its orbit on the way, so a burn inside it is a departure at the end of the last coast that is known.
 
+## WARP-TO-REAL-ROOM-LARGER-THAN-THE-STATION: a player parked close beside a station is moved tens of metres away by Warp to Real, though nothing overlaps [FOUND 2027-01-01 by lane RSC-19, run 2027-01-01_0439; Real Spawn Control, medium]
+
+- In that run the ship stood 14.7 m from the middle of a station of more than a hundred parts, in free space. Warp moved it 35 m along the orbit and the station became real 42.6 m away. The move itself is exact (0.1 m at the press, 0.0 m at the spawn) and the ship does not drift, so the player flies the rest again.
+- Meant is: compare the boxes, and only where the ships would overlap slide the player back along the orbit until clear by a few metres (`design-realspawn-time-jump-move.md` 4.4, ruling Q7b). The direction is the ruling's; the size is not. `TimeJumpPlacement.OverlapsSpawnAtShift` takes a cube with the station's whole reach as half its side, in any attitude (20.3 m here), another for the player's ship, 5 m around both, and the slide adds 5 m.
+- Not a one-line fix: the check at the spawn (`SpawnCollisionDetector.ResolveOrbitSpawnClearance`) keeps 5 m around the station's box as well, and where a ship stands in it it moves the station. With a shorter slide alone the station would become real somewhere else. Both have to read the same smaller shape.
+- Fix idea: both test the station part by part in the attitude it gets (`StandingShape`, as a landed ship is tested since 2026-12-29), with about 2 m of air, and no slide where nothing is in it. First needed: the part boxes are folded, so an open solar panel or arm is not in them; take the reach of open ones from the drawn replay or from the part's animation. Until then the large cube is the safe side: no two ships overlap.
+- Tests to write: a ship between two arms is not moved, one inside an arm is, one in front of an open panel is, and the spawn check agrees in all three. Lane RSC-19 pins 35 m and 42.6 m until then.
+
 ## ~~TARGET-MARKER-BESIDE-THE-HULL: the target marker of a replayed ship floats beside its hull~~ [REPORTED 2026-12-31 by the owner with a picture: a station 20.6 m off, its marker well below the hull; flight scene, visual, medium; FIXED 2026-12-31, unit tests; proven in game, lane CN-2, run 2026-12-31_1349]
 
 - Asked by the owner: put the point the marker hangs on inside the ghost, at its centre.
