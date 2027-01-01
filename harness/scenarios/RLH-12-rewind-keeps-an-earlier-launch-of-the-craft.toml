@@ -36,6 +36,8 @@ tags = ["RLH-12", "rewind-to-launch", "rewind-strip", "same-craft-relaunch", "cr
 saveTemplate       = "fixtures/saves/cs-career-mun4"
 injectedRecordings = "none"
 craft              = []
+# Stock's first Tracking Station visit would hold TIMEWARP (CI-16), and the lane warps there at 10x.
+trackingStationIntroDone = true
 
 [driver]
 kind = "seam"
