@@ -132,9 +132,21 @@ namespace Parsek.Tests
             Assert.Contains("BorrowedFocus.FlownVessel()?.isEVA == true", undock);
 
             string branch = MethodBody(src, "private bool TryBranchKerbalOffBackgroundSeat(");
-            int leaveOut = branch.IndexOf("LeaveOutOfPendingSplitCheck(vehicle.persistentId, kerbal.persistentId)", StringComparison.Ordinal);
+            int leaveOut = branch.IndexOf("LeaveOutOfPendingSplitCheck(", StringComparison.Ordinal);
             int start = branch.IndexOf("StartDeferredSplit(host.DeferredEvaBranchFromBackgroundParent(", StringComparison.Ordinal);
             Assert.True(leaveOut > 0 && start > leaveOut);
+        }
+
+        // catches: his EVA written off the leg that another piece of the same frame ended, or given up.
+        [Fact]
+        public void Wiring_TheBranchOffABackgroundShipTakesItsLegOfNow()
+        {
+            string step = MethodBody(SourceScanText.StripCSharpComments(ReadParsekFlight()),
+                "internal IEnumerator DeferredEvaBranchFromBackgroundParent(");
+            int check = step.IndexOf("RunPendingSplitCheckBeforeBranchOff(sourceVesselPid)", StringComparison.Ordinal);
+            int leg = step.IndexOf("parentRecordingId = currentLegId;", StringComparison.Ordinal);
+            int branch = step.IndexOf("SplitBrancher.CreateSplitBranchFromBackgroundParent(", StringComparison.Ordinal);
+            Assert.True(check > 0 && leg > check && branch > leg);
         }
 
         [Fact]

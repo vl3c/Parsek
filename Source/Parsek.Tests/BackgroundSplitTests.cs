@@ -145,10 +145,8 @@ namespace Parsek.Tests
         [Fact]
         public void BackgroundUndockBranchType_OnlyADockedPairIsAnUndock()
         {
-            Assert.Equal(BranchPointType.Undock, BackgroundRecorder.BackgroundUndockBranchType(42u, false));
-            Assert.Equal(BranchPointType.JointBreak, BackgroundRecorder.BackgroundUndockBranchType(0u, false));
-            Assert.Equal(BranchPointType.EVA, BackgroundRecorder.BackgroundUndockBranchType(42u, true));
-            Assert.Equal(BranchPointType.JointBreak, BackgroundRecorder.BackgroundUndockBranchType(0u, true));
+            Assert.Equal(BranchPointType.Undock, BackgroundRecorder.BackgroundUndockBranchType(42u));
+            Assert.Equal(BranchPointType.JointBreak, BackgroundRecorder.BackgroundUndockBranchType(0u));
         }
 
         // catches: a kerbal thrown off a background ship's seat written as an undock, which gives an
@@ -157,9 +155,8 @@ namespace Parsek.Tests
         public void KerbalOffABackgroundShip_IsAnEvaBranchWithHisNameAndNoRewindPoint()
         {
             var left = new List<(uint pid, string name, bool hasController)> { (400, "Jebediah Kerman", true) };
-            BranchPointType type = BackgroundRecorder.BackgroundUndockBranchType(42u, onlyKerbalsLeft: true);
             var (bp, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "parent_rec", "tree_1", 1000.0, type, 100, left, 0, splitCause: null);
+                "parent_rec", "tree_1", 1000.0, BranchPointType.EVA, 100, left, 0, splitCause: null);
 
             BackgroundRecorder.StampKerbalsWhoLeft(children, new List<string> { "Jebediah Kerman" }, "ship_leg");
 

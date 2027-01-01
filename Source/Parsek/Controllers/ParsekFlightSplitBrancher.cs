@@ -3611,7 +3611,8 @@ namespace Parsek
 
             // The seat's joint broke a moment ago and the background recorder looks for what came
             // off: the kerbal is not a piece.
-            host.backgroundRecorder?.LeaveOutOfPendingSplitCheck(vehicle.persistentId, kerbal.persistentId);
+            host.backgroundRecorder?.LeaveOutOfPendingSplitCheck(
+                vehicle.persistentId, kerbal.persistentId, kerbalLeavingSeatPartPid);
             double ut = Planetarium.GetUniversalTime();
             host.backgroundRecorder?.AppendStructuralEventSnapshot(
                 ut, new List<Vessel>(2) { vehicle, kerbal }, "EVA");

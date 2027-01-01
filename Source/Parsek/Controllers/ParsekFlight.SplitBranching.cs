@@ -1841,6 +1841,17 @@ namespace Parsek
                     yield break;
                 }
 
+                // Something else that left the ship in the same frame can have ended its leg since.
+                backgroundRecorder?.RunPendingSplitCheckBeforeBranchOff(sourceVesselPid);
+                if (activeTree.BackgroundMap.TryGetValue(sourceVesselPid, out string currentLegId)
+                    && currentLegId != parentRecordingId)
+                {
+                    ParsekLog.Info("Flight",
+                        $"DeferredEvaBranchFromBackgroundParent: the ship goes on in a new leg, branching off that one " +
+                        $"(sourcePid={sourceVesselPid} was={parentRecordingId ?? "null"} now={currentLegId})");
+                    parentRecordingId = currentLegId;
+                }
+
                 if (string.IsNullOrEmpty(parentRecordingId)
                     || !activeTree.Recordings.ContainsKey(parentRecordingId))
                 {

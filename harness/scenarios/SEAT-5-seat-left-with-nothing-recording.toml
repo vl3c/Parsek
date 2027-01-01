@@ -23,13 +23,13 @@ id = "SEAT-5-seat-left-with-nothing-recording"
 #   6 fail fast: seam verbs refuse in one frame. 7 count: 6, derived (pod, pod and kerbal after the
 #   hatch, pod with him seated, pod and kerbal after the seat); the red run had 8.
 #   8 tier: operator. 9 run tools/flight_efficiency.py on the first green flight. No mouse, no focus.
-# STATUS: AUTHORED 2027-01-01, not flown.
+# STATUS: AUTHORED 2027-01-01; green on its first flight, `2027-01-01_0936`.
 # =====================================================================================
 tier = "operator"
 description = "SEAT-5 (todo SEAT-LEFT-UNRECORDED-KERBAL-TWICE): on seat-pad, with the first-change watch off, Jebediah climbs out, stands on the ground, takes the pod's outside seat and leaves it while nothing records. He must get one EVA branch and one recording, no undock and no rewind point; after a Rewind to Launch the SeatGhostKerbal category sees him drawn exactly once across the leave."
 instanceProfile = "stock-minimal"
 tags = ["SEAT5", "SEAT4", "eva", "seat", "external-command-seat", "ghost-render",
-        "rewind-to-launch", "auto-record", "ingame-batch", "pending-flight"]
+        "rewind-to-launch", "auto-record", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/seat-pad"
@@ -74,14 +74,14 @@ steps = [
 ]
 
 [dimensionsCovered]
-# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+# The seat leave itself has no dimension value.
 D14 = ["kerbin", "sandbox", "scene-flight"]
 
 [expectations]
 allowedAnomalies = []
 
 [expectations.recordings]
-# Derived (header, item 7); the rewind adds none.
+# Derived (header, item 7), held in `2027-01-01_0936`; the rewind adds none.
 count = { min = 6, max = 6 }
 
 [expectations.logContracts]

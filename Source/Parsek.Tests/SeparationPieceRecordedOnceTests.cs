@@ -571,6 +571,31 @@ namespace Parsek.Tests
             Assert.Contains("GameEvents.onVesselsUndocking.Remove(OnBackgroundVesselsUndocking)", events);
         }
 
+        // Todo SEAT-LEFT-UNRECORDED-KERBAL-TWICE. catches: the check a kerbal's own joint break
+        // scheduled kept after he is out of it, so the next piece of that frame was written as his
+        // port's undock and the leg his EVA branches off ended first; or a port's check dropped with him.
+        [UnityEntryFact]
+        public void AKerbalWhoLeavesTakesOnlyHisOwnSplitCheckAway()
+        {
+            const uint kerbalPid = 7400u, kerbalPartPid = 7401u, portPid = 7402u;
+            Planetarium saved = BackgroundRecorderCharacterizationSupport.InstallPlanetarium(150.0);
+            try
+            {
+                var bg = new BackgroundRecorder(Flight());
+                bg.InjectPendingSplitCheckForTesting(StationPid, 150.0, "station", undockedPortPid: kerbalPartPid);
+                bg.LeaveOutOfPendingSplitCheck(StationPid, kerbalPid, kerbalPartPid);
+                Assert.Equal(0, bg.PendingSplitCheckCount);
+
+                bg.InjectPendingSplitCheckForTesting(StationPid, 150.0, "station", undockedPortPid: portPid);
+                bg.NoteKerbalWhoLeft(StationPid, kerbalPid, kerbalPartPid, ownBranch: false);
+                Assert.Equal(1, bg.PendingSplitCheckCount);
+            }
+            finally
+            {
+                Planetarium.fetch = saved;
+            }
+        }
+
         // What loops and routes time the flight by: as if the half had never been recorded, its re-dock
         // with the ship included.
         [Fact]
