@@ -209,6 +209,7 @@ namespace Parsek
                 piece.ChainIndex = (unchained ? 0 : oldTip.ChainIndex) + 1;
                 piece.TreeId = incoming.Id;
                 piece.SegmentRole = null;
+                piece.TakeBoundOriginProof(oldTip, live);
                 SplitRuleV4.StartAppendedPiece(piece);
                 links.Add(new LaterFlightLink
                 {

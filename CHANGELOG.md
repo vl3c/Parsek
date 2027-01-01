@@ -22,12 +22,16 @@ Not released yet.
   you had just switched to his rover. (SEAT-LEFT-UNRECORDED-KERBAL-TWICE)
 - **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as
   you do something, and that ship continues its own mission. (CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP)
-- **A ship left docked and undocked in a later visit makes a supply route:** leaving it at the
-  station for the Space Center or another ship no longer spoils it. (ROUTE-SAVED-WHILE-DOCKED)
+- **Discard Re-fly and Retry after a crash leave nothing of that try behind:** its debris stayed
+  in the mission as extra recordings. (REFLY-DISCARD-AFTER-A-CRASH-KEEPS-THE-DEBRIS)
+- **A ship left docked and undocked in a later visit makes a supply route:** leaving it there, or
+  a crew ship calling meanwhile, no longer spoils it. (ROUTE-SAVED-WHILE-DOCKED)
 - **A docked pair you come back to goes on in the mission that recorded it last,** so a tanker
   undocked later keeps its supply route. (DOCKED-PAIR-GOES-ON-IN-THE-WRONG-MISSION)
-- **A tanker docked before you recorded it keeps its route from that depot** when you quickload
-  between loading and undocking. (START-DOCKED-LOADING-LOST-BY-A-QUICKLOAD)
+- **A tanker docked before you recorded it keeps its route from that depot** when you quickload or
+  leave it between loading and undocking. (START-DOCKED-LOADING-LOST-BY-A-QUICKLOAD)
+- **A route that starts at the mining site delivers all the ship mined,** also what it made while
+  you flew another ship. (MINING-START-SKIPS-ORE-MADE-WHILE-AWAY)
 - **A flight stays offered as a route** when you fly or re-fly another piece of it afterwards,
   such as its booster. (ROUTE-OFFER-GONE-AFTER-ANOTHER-PIECE)
 - **A miner that returns to the station it left is offered as a supply route from its mining site:**

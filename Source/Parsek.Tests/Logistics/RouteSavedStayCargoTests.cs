@@ -150,6 +150,49 @@ namespace Parsek.Tests.Logistics
             Assert.Contains(log, l => l.Contains("other=tug-docked") && l.Contains("otherDockUT=500"));
         }
 
+        private static RouteConnectionWindow Visit(
+            double undockUT, (double ore, double ec) before, (double ore, double ec) after, uint storedAfter = 0u)
+        {
+            Dictionary<string, ResourceAmount> Held((double ore, double ec) a) => new Dictionary<string, ResourceAmount>
+            {
+                ["Ore"] = new ResourceAmount { amount = a.ore, maxAmount = 1000.0 },
+                ["ElectricCharge"] = new ResourceAmount { amount = a.ec, maxAmount = 1000.0 },
+            };
+            RouteConnectionWindow w = OtherDock(500.0, undockUT, new[] { TugTank }, new[] { Ship, DepotA });
+            w.DockEndpointResources = Held(before);
+            w.UndockEndpointResources = Held(after);
+            if (storedAfter > 0u)
+                w.UndockEndpointInventory = new List<InventoryPayloadItem>
+                    { new InventoryPayloadItem { IdentityHash = "kit", PartName = "kit", Quantity = (int)storedAfter, SlotsTaken = 1 } };
+            return w;
+        }
+
+        // catches: a crew ship that came and went costing the tanker its offer. What the two ships
+        // moved between themselves meanwhile, and the power they used, is no cargo of the visitor.
+        [Fact]
+        public void AVisitThatLeftTheCargoAsItWas_DoesNotCount()
+        {
+            Visit(600.0, (500, 900), (500, 100));
+            AssertDelivers(Delivery(), 400.0);
+        }
+
+        // Mirrors: cargo or a stored part came or went, the visitor is still there, nobody read the amounts.
+        [Theory]
+        [InlineData(600.0, 490.0, 0u)]
+        [InlineData(600.0, 510.0, 0u)]
+        [InlineData(600.0, 500.0, 1u)]
+        [InlineData(double.NaN, 500.0, 0u)]
+        [InlineData(600.0, double.NaN, 0u)]
+        public void AVisitThatMovedCargo_OrMayHave_IsNoRoute(double leftUT, double oreAfter, uint storedAfter)
+        {
+            RouteConnectionWindow w = Visit(leftUT, (500, 0), (oreAfter, 0), storedAfter);
+            if (double.IsNaN(oreAfter))
+                w.UndockEndpointResources = null;
+            Flown f = Delivery();
+            f.Undock(1100.0, Vessel((Ship, 100)), Vessel((DepotA, 400)));
+            AssertLeftOpen(f, "a ship of another flight docked during the stay");
+        }
+
         private static Flown Delivery()
         {
             var f = new Flown();
