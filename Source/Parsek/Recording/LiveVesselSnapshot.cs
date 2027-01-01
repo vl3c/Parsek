@@ -77,21 +77,26 @@ namespace Parsek
         /// and returns summed amount/maxAmount per resource name, excluding
         /// ElectricCharge and IntakeAir (same noise filter as
         /// <see cref="VesselSnapshotOps.ExtractResourceManifest(ConfigNode)"/>). Used only at
-        /// MID-recording harvest-window transitions, where no fresh snapshot
-        /// exists; recording start/stop manifests keep extracting from
+        /// MID-recording harvest-window transitions and at forced stops, where no
+        /// fresh snapshot exists; recording start/stop manifests keep extracting from
         /// snapshots. Returns null if the vessel/parts are unavailable or no
-        /// resources are found.
+        /// resources are found. With <paramref name="partPersistentIds"/> only those
+        /// parts are summed.
         /// </summary>
-        internal static Dictionary<string, ResourceAmount> ExtractLiveResourceManifest(Vessel v)
+        internal static Dictionary<string, ResourceAmount> ExtractLiveResourceManifest(
+            Vessel v, ICollection<uint> partPersistentIds = null)
         {
             if (v == null || v.parts == null || v.parts.Count == 0)
                 return null;
+            HashSet<uint> scope = partPersistentIds != null ? new HashSet<uint>(partPersistentIds) : null;
 
             var manifest = new Dictionary<string, ResourceAmount>();
             for (int i = 0; i < v.parts.Count; i++)
             {
                 Part p = v.parts[i];
                 if (p == null || p.Resources == null)
+                    continue;
+                if (scope != null && !scope.Contains(p.persistentId))
                     continue;
 
                 for (int j = 0; j < p.Resources.Count; j++)

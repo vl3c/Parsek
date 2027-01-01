@@ -2509,17 +2509,20 @@ namespace Parsek
                 flagCatchUp.Tick(rec, currentUT, ReplaysItsFlags(
                     ghostCommNetInputs[i],
                     GhostPlaybackLogic.IsLiveFlownRecording(
-                        rec.RecordingId, activeReFlyRecordingId, liveRecorderRecordingId)));
+                        rec.RecordingId, activeReFlyRecordingId, liveRecorderRecordingId),
+                    PlaybackScopeTracker.OwesFlags(rec.RecordingId)));
             }
         }
 
-        /// <summary>Pure: the end spawn's gates without its vessel half.</summary>
-        internal static bool ReplaysItsFlags(GhostCommNetEligibilityInput input, bool liveFlownRecording)
+        /// <summary>Pure: the end spawn's gates without its vessel half. A historical recording whose
+        /// flags a rewind's world lacks (<paramref name="owesFlags"/>) passes too.</summary>
+        internal static bool ReplaysItsFlags(
+            GhostCommNetEligibilityInput input, bool liveFlownRecording, bool owesFlags = false)
         {
             return !input.SupersededByRelation
                 && !input.RewindRetired
                 && !input.SessionSuppressed
-                && !input.HistoricalNeverReplayed
+                && (!input.HistoricalNeverReplayed || owesFlags)
                 && !liveFlownRecording;
         }
 

@@ -40,6 +40,12 @@ namespace Parsek.Reaim
         internal double LowOrbitDeg;
         /// <summary>By how much more what is flown at the moon is turned than the way there (<see cref="TourSide"/>).</summary>
         internal double TurnedMoreAtTheMoonDeg;
+        /// <summary>The same where the coast to that moon or from it is aimed to go with it.</summary>
+        internal double AimedMoreAtTheMoonDeg(TourPlan plan) => plan.TurnsFreelyAtItsMoon ? TurnedMoreAtTheMoonDeg : 0.0;
+        /// <summary>How far what is flown at the aimed one of two moons is turned (<see cref="TourMoonToMoon"/>).</summary>
+        internal double TurnedAtTheAimedDeg;
+        /// <summary>Of the times it was looked for none has the aimed moon in reach, and this one asks least.</summary>
+        internal bool AsNearAsItComes;
         /// <summary>The way to the stop near home it begins with (<see cref="TourPlan.WayThere"/>), null on every other flight.</summary>
         internal TourWayThere.FlownWay WayThere;
         /// <summary>The largest corner at an edge or bend on the way, or miss of a moon, degrees.</summary>
@@ -702,11 +708,16 @@ namespace Parsek.Reaim
         /// <summary>True when no moon is out of reach of the burn a ship may make on its coasts to and from it.</summary>
         internal bool ReachesItsMoons(TourAim aim)
         {
+            if (Plan.MoonToMoon != null && !aim.AsNearAsItComes && !Plan.MoonToMoon.CoastsOf(Plan.Pieces[0], aim).Meets(aim.TurnDeg[0]))
+                return false;
             for (int i = 0; i < Plan.Pieces.Count; i++)
-                if (Plan.MoonAims[i] != null && Plan.MoonAims[i].LimitsTheLaunch && !Plan.MoonAims[i].CoastsOf(Plan.Pieces[i], aim.AnchorUT[i]).Meets(aim.TurnDeg[i]))
+                if (Plan.MoonAims[i] != null && Plan.MoonAims[i].LimitsTheLaunch && !Plan.MoonAims[i].CoastsOf(Plan.Pieces[i], aim.AnchorUT[i], aim.AimedMoreAtTheMoonDeg(Plan)).Meets(aim.TurnDeg[i]))
                     return false;
             return true;
         }
+
+        /// <summary>How many times what a ship may do on its way from one moon to the other this one asks (<see cref="IMoonWindowAim.OverTheLimit"/>).</summary>
+        internal double OverItsReach(TourAim aim) => Plan.MoonToMoon.CoastsOf(Plan.Pieces[0], aim).OverTheLimit(aim.TurnDeg[0]);
 
         // A moon's place against the piece's planet, through every level between them.
         private Vector3d MoonPlace(int piece, string moon, double ut)

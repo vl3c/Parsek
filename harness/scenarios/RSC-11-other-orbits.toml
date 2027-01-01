@@ -1,0 +1,123 @@
+# RSC-11-other-orbits
+#
+# Warp to Real on orbits that are not RSC-5's round one: an ellipse from 75 to 2,100 km, a polar one, and one 1 km
+# above the air.
+#
+# Host: `eva2-lko-crewed` (Kerbal X, UT 421.19) and the preset `stations-other-orbits`: per orbit a station and a
+# buoy 140 m behind it that is real from 5 s after the save on. `PlaceBeside` puts the Kerbal X 60 m ahead of the
+# buoy, 80 m behind the station. On the ellipse the Warp is pressed about 10 s past the lowest point, at 3 km/s,
+# and the station is real near the highest, at 0.75 km/s: the distance stays the same, though the two orbits alone
+# would bring the ships four times as close.
+#
+# FAST LANE: explicit-UT waits; 11 s after each PlaceBeside for stock's unpack and two proximity sightings.
+
+schema = 1
+id = "RSC-11-other-orbits"
+tier = "operator"
+description = "Real Spawn Control on an elliptic, a polar and a very low orbit: over eva2-lko-crewed plus the stations-other-orbits preset, put the Kerbal X beside a station on each, press Warp, and require the station real once and at the distance it had."
+instanceProfile = "stock-minimal"
+tags = ["RSC-11", "real-spawn-control", "ghost-chain", "time-jump", "ui-seam", "injected-recordings",
+        "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "stations-other-orbits"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "480", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "PlaceBeside", args = { targetPid = "668006126", distance = "60" }, label = "pb1", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "491", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc11-ellipse" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "4031", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "rsc11-ellipse-real" }, expect = "OK" },
+  { cmd = "PlaceBeside", args = { targetPid = "849612404", distance = "60" }, label = "pb2", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "4042", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc11-polar" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "11231", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "rsc11-polar-real" }, expect = "OK" },
+  { cmd = "PlaceBeside", args = { targetPid = "3253080142", distance = "60" }, label = "pb3", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "11242", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc11-low" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "97631", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "rsc11-low-real" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# A further witness of D13 real-spawn-control: orbits of other shapes.
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# The injected recordings alone: nothing records (auto-record off, no StartRecording).
+[expectations.recordings]
+count = { min = 12, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "\\[ChainWalker\\] Chain built: vessel=3437598629 links=1 tip=rsc-ellipse-station spawnUT=4021\\.2 terminated=False",
+  "\\[ChainWalker\\] Chain built: vessel=1041360395 links=1 tip=rsc-polar-station spawnUT=11221\\.2 terminated=False",
+  "\\[ChainWalker\\] Chain built: vessel=1328460165 links=1 tip=rsc-low-station spawnUT=97621\\.2 terminated=False",
+  "placebeside applied: vessel=Kerbal X pid=3620499050 target=Buoy ellipse targetPid=668006126 ",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Real Spawn Control: warp to 'Station ellipse' recording #[0-9]+ ",
+  "WarpToRecordingEnd: jumping to UT=4021\\.2 for 'Station ellipse' \\(delta=[0-9]+\\.[0-9]s, mode=placement\\)",
+  "\\[TimeJump\\] Placement jump: ref=rsc-ellipse-station kind=Ready T0=[0-9]+\\.[0-9] T1=4021\\.2 placeUT=[0-9.]+ group=[0-9]+ moved=3620499050[0-9,]* refGapToDrawn=[0-9]{1,2}\\.[0-9]m slide=0\\.0m ",
+  "\\[Ghoster\\] Chain tip spawn: pid=3437598629 vessel=Station ellipse preserveIdentity=true",
+  "\\[TimeJump\\] Placement spawn check: ref=rsc-ellipse-station pid=3437598629 ut=[0-9.]+ toActive=(?:[67][0-9]|[89][0-9])\\.[0-9]m expected=(?:[67][0-9]|[89][0-9])\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+  "placebeside applied: vessel=Kerbal X pid=3620499050 target=Buoy polar targetPid=849612404 ",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Real Spawn Control: warp to 'Station polar' recording #[0-9]+ ",
+  "WarpToRecordingEnd: jumping to UT=11221\\.2 for 'Station polar' \\(delta=[0-9]+\\.[0-9]s, mode=placement\\)",
+  "\\[TimeJump\\] Placement jump: ref=rsc-polar-station kind=Ready T0=[0-9]+\\.[0-9] T1=11221\\.2 placeUT=[0-9.]+ group=[0-9]+ moved=3620499050[0-9,]* refGapToDrawn=[0-9]{1,2}\\.[0-9]m slide=0\\.0m ",
+  "\\[Ghoster\\] Chain tip spawn: pid=1041360395 vessel=Station polar preserveIdentity=true",
+  "\\[TimeJump\\] Placement spawn check: ref=rsc-polar-station pid=1041360395 ut=[0-9.]+ toActive=(?:[67][0-9]|[89][0-9])\\.[0-9]m expected=(?:[67][0-9]|[89][0-9])\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+  "placebeside applied: vessel=Kerbal X pid=3620499050 target=Buoy low targetPid=3253080142 ",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Real Spawn Control: warp to 'Station low' recording #[0-9]+ ",
+  "WarpToRecordingEnd: jumping to UT=97621\\.2 for 'Station low' \\(delta=[0-9]+\\.[0-9]s, mode=placement\\)",
+  "\\[TimeJump\\] Placement jump: ref=rsc-low-station kind=Ready T0=[0-9]+\\.[0-9] T1=97621\\.2 placeUT=[0-9.]+ group=[0-9]+ moved=3620499050[0-9,]* refGapToDrawn=[0-9]{1,2}\\.[0-9]m slide=0\\.0m ",
+  "\\[Ghoster\\] Chain tip spawn: pid=1328460165 vessel=Station low preserveIdentity=true",
+  "\\[TimeJump\\] Placement spawn check: ref=rsc-low-station pid=1328460165 ut=[0-9.]+ toActive=(?:[67][0-9]|[89][0-9])\\.[0-9]m expected=(?:[67][0-9]|[89][0-9])\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+  "\\[TimeJump\\] Placement capture: pid=3620499050 name=Kerbal X captured=[0-9]+\\.[0-9]m drawn=[0-9]+\\.[0-9]m off=[0-4]\\.[0-9]m refGapToDrawn=[0-9]{1,2}\\.[0-9]m orbitBehind=0\\.0[1-9][0-9]s ",
+  "(?m)listhandles kind=committed count=12 truncated=false$",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warp-button-disabled",
+  "warp-no-candidate-row",
+  "window-self-closed",
+  "the jump changes this distance",
+  "Placement jump refused",
+  "Placement jump dropped",
+  "outcome=no-spawn",
+  # Each station is real once.
+  "Chain tip spawn: pid=3437598629[\\s\\S]*Chain tip spawn: pid=3437598629",
+  "Chain tip spawn: pid=1041360395[\\s\\S]*Chain tip spawn: pid=1041360395",
+  "Chain tip spawn: pid=1328460165[\\s\\S]*Chain tip spawn: pid=1328460165",
+]
+
+[runtime]
+# The deferred worst case run.py waits: 1 LoadGame at max(300,600)+60 = 660, 7 WarpToUT at
+# max(budget,600)+60 = 660, plus 780 for the non-deferred steps -> 6060.
+budgetSeconds = 6060
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

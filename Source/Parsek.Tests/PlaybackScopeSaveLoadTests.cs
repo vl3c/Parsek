@@ -112,6 +112,38 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void OwedFlags_RoundTrip_WithoutEnteringReplayScope()
+        {
+            Assert.Equal(2, PlaybackScopeTracker.OweFlags(new[] { "b", "a", "", null, "a" }));
+            ConfigNode saved = SaveNow();
+            Assert.Equal(new[] { "a", "b" },
+                saved.GetNode(PlaybackScopeTracker.NodeName).GetValues(PlaybackScopeTracker.OwedFlagsKey));
+
+            PlaybackScopeTracker.Reset();
+            Assert.False(PlaybackScopeTracker.OwesFlags("a"));
+            PlaybackScopeTracker.InstallFromSave(saved, "load Cold");
+
+            Assert.True(PlaybackScopeTracker.OwesFlags("a"));
+            Assert.False(PlaybackScopeTracker.OwesFlags(null));
+            Assert.True(PlaybackScopeTracker.IsHistoricalNeverReplayed("a", SaveUT, RelayStartUT));
+
+            // An older save without them drops them.
+            PlaybackScopeTracker.InstallFromSave(new ConfigNode("SCENARIO"), "load Cold");
+            Assert.False(PlaybackScopeTracker.OwesFlags("a"));
+        }
+
+        [Fact]
+        public void OwedFlags_ComeBackAfterAnAbandonedRewind()
+        {
+            PlaybackScopeTracker.OweFlags(new[] { "a" });
+            var before = new PlaybackScopeTracker.ScopeCopy();
+            PlaybackScopeTracker.OweFlags(new[] { "b" });
+            PlaybackScopeTracker.RestoreAfterAbandonedRewind(before);
+            Assert.True(PlaybackScopeTracker.OwesFlags("a"));
+            Assert.False(PlaybackScopeTracker.OwesFlags("b"));
+        }
+
+        [Fact]
         public void SaveInto_WritesSortedIdsAndReplacesAnOlderCopy()
         {
             var node = new ConfigNode("SCENARIO");

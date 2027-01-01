@@ -120,6 +120,7 @@ namespace Parsek
                 $"OnLoad: resetting playback state for {standaloneCount} recordings + {treeCount} trees");
 
             LatchRewindMaterializedHistory(RewindContext.RewindMaterializeRecordingIds);
+            OweFlagsOfUnseenFlights(RewindContext.RewindFlagsOwedRecordingIds, RewindSpawnScope.RestoredWorldContextPlainRewind);
 
             // Mark only the active/source recording that plain Rewind-to-Launch stripped
             // from flightState. Same-tree future recordings remain spawn-eligible so
@@ -245,6 +246,19 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Hands the recordings of which the load plants only the flags to the flag catch-up
+        /// (<see cref="PlaybackScopeTracker.OwesFlags"/>).
+        /// </summary>
+        private static void OweFlagsOfUnseenFlights(HashSet<string> recordingIds, string context)
+        {
+            if (recordingIds == null || recordingIds.Count == 0)
+                return;
+            ParsekLog.Info("Rewind", string.Format(CultureInfo.InvariantCulture,
+                "Restored-world reconcile ({0}): flags owed by {1} recording(s), new={2}",
+                context, recordingIds.Count, PlaybackScopeTracker.OweFlags(recordingIds)));
+        }
+
+        /// <summary>
         /// Parks what a rewind point's quicksave knew for the restored-world reconcile of the load
         /// it starts: <paramref name="parsekScenarioNode"/> is that quicksave's Parsek scenario
         /// node (null when it had none, which makes the reconcile skip). The world's vessels are
@@ -354,6 +368,7 @@ namespace Parsek
                 isRecoveredByLedger, isTerminatedByLedger, exemptTreeId, context);
             ResetSpawnStateForRestoredWorld(plan, recordings, worldVessels, context);
             LatchRewindMaterializedHistory(plan.LatchRecordingIds, context);
+            OweFlagsOfUnseenFlights(plan.FlagsOwedIds, context);
             return plan;
         }
 

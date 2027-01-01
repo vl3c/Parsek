@@ -1018,6 +1018,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", false)]
         [InlineData("docked-kerbin-station-mun-station-same-station-and-another", true)]
         [InlineData("docked-tilted-kerbin-station-mun-station-same-station-and-another", true)]
+        [InlineData("kerbin-mun-minmus-mun-stations-home", false)]
+        [InlineData("kerbin-mun-minmus-mun-stations-home", true)]
+        [InlineData("kerbin-station-minmus-ground-mun-station-home", true)]
         public void APushOf5MetersPerSecond_StopsNothingAndIsFollowed(string name, bool route)
         {
             AssertFollowed(Pushed(name, route, 5.0, across: false), name, route);

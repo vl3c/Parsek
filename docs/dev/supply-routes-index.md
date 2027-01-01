@@ -330,6 +330,8 @@ Looped missions:
 
 ### 5.4 Supply routes
 
+- 2027-01-01 01:10 his time, when told to fly the run again to get his route: ":))) no... fix the bug so i get the correct route candidate".
+  Built: a flight that was saved as several missions is offered as one candidate, and its recordings stay as they are (design 5.2.1).
 - 2026-12-30 18:22 his time, on a picture of the Create Route window: "we already enumerate what cargo we deliver in the list Cargo column entry -
   no need to repeat it at the bottom text". Built for the create and the trim form (design 6.8, "The UI").
 - 2026-12-30 18:25 his time, on a picture of a route's row without its buttons: "i want to be able to clock anywhere in this area (excluding buttons from

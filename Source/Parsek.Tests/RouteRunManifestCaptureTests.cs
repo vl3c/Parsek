@@ -126,6 +126,59 @@ namespace Parsek.Tests
             Assert.Equal("not-at-birth", reason);
         }
 
+        private static Recording SwitchSegment(double switchUT)
+        {
+            var parent = new Recording { RecordingId = "parent", VesselPersistentId = 42u, VesselName = "Miner" };
+            var tree = new RecordingTree
+            {
+                Id = "tree-switch", RootRecordingId = "parent", ActiveRecordingId = "parent"
+            };
+            tree.AddOrReplaceRecording(parent);
+            var made = SwitchSegmentBuilder.CreateSwitchContinuationSegment(
+                tree, "parent", 42u, "Miner", switchUT, SwitchSegmentEntryReason.ResumedSpawnedVessel,
+                System.Guid.Empty, System.Guid.NewGuid(), "segment", "bp-segment",
+                ut => new TrajectoryPoint { ut = ut, bodyName = "Kerbin" }, 0u);
+            Assert.True(made.Created, made.FailureReason);
+            return tree.Recordings["segment"];
+        }
+
+        // catches (todo MINER-ROUTE-NOT-OFFERED, MINE-20's first flight): the boundary
+        // sample a switch segment is made with read as a past, so the leg flown after every
+        // switch back had no run manifest and its mined cargo no witness.
+        [Fact]
+        public void ShouldCapture_SwitchSegmentAtItsOwnStart_True()
+        {
+            Recording rec = SwitchSegment(1899.9834637451079);
+            Assert.Single(rec.Points);
+
+            Assert.True(RouteProofCapture.ShouldCaptureRunManifestStartHalf(
+                rec, out string reason, 1899.9834637451079), reason);
+        }
+
+        // The mirror: the same segment promoted later, resumed with more samples, voided in the
+        // background, or read by a caller that names no start, is no birth.
+        [Theory]
+        [InlineData("later", "not-at-birth")]
+        [InlineData("sampled", "not-at-birth")]
+        [InlineData("orbit", "not-at-birth")]
+        [InlineData("no-start", "not-at-birth")]
+        [InlineData("not-a-segment", "not-at-birth")]
+        [InlineData("voided", "manifest-voided")]
+        public void ShouldCapture_SwitchSegmentAfterItsStart_False(string kind, string expected)
+        {
+            Recording rec = SwitchSegment(500.0);
+            double startUT = 500.0;
+            if (kind == "later") startUT = 500.02;
+            if (kind == "no-start") startUT = double.NaN;
+            if (kind == "sampled") rec.Points.Add(new TrajectoryPoint { ut = 500.0 });
+            if (kind == "orbit") rec.OrbitSegments.Add(new OrbitSegment { startUT = 500.0, endUT = 510.0 });
+            if (kind == "not-a-segment") rec.SwitchSegmentSessionId = null;
+            if (kind == "voided") rec.RunManifestVoided = true;
+
+            Assert.False(RouteProofCapture.ShouldCaptureRunManifestStartHalf(rec, out string reason, startUT));
+            Assert.Equal(expected, reason);
+        }
+
         // catches (D3 rule 2 pin): re-capture on a recording that already has a
         // START half. A quickload back to the recording's first sample can trim
         // the recording empty again - the write-once guard must still block.

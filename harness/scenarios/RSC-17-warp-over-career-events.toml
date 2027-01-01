@@ -1,0 +1,147 @@
+schema = 1
+id = "RSC-17-warp-over-career-events"
+# =====================================================================================
+# RSC-17: WARP TO REAL IN A CAREER, OVER MONEY, SCIENCE AND A CONTRACT'S DEADLINE (flight recorder design 14.6).
+# Authored 2026-12-31. FFC-1 crosses committed Space Center rows with the seam's plain time jump
+# and RW-20 a deadline with rails warp; no lane does either with the Warp of Real Spawn Control, where a ship
+# becomes real in the same moment.
+#
+# THE HOST. L10's `career-earned-pad` (UT 409.56, a Flea on the pad, 536,558 funds, one Active part test
+# 07c8e34d with the deadline UT 9,201,960 and a penalty of 27,225 funds and 12 reputation) plus the preset
+# `parked-for-years`: `Parked First`, 75 m from the pad, real at UT 900, and `Parked Second`, 79 m from it, real at
+# UT 9,500,409.56 (440 days on). Their replays stand 8 m farther out, and a Warp measures to those.
+# They are added beside the host's own two recordings, which its ledger has rows of.
+#
+# THE FLIGHT
+#   A          the Flea recorded on the pad from 409.56 to 440, committed and recovered.
+#   KSC        at 600 the Tracking Station is upgraded (-150,000), at 1200 basicRocketry researched (-5 science).
+#   rewind     to A's launch: both purchases lie ahead, on each side of the first ship's becoming real.
+#   B          the Settings Probe on the pad, not recorded; 470, after A's ship has left the pad.
+#   Warp 1     to UT 900: the upgrade is applied once, the research not yet; `Parked First` is real.
+#   Warp 2     to UT 9,500,409.56: the research is applied once; the deadline passes in the jump: Parsek leaves the
+#              contract to stock, which fails it and charges the penalty once; `Parked Second` is real.
+#   check      the save, then LedgerGroundTruth: Parsek's ledger against KSP's own save.
+#
+# The crossing line of the second Warp also counts the five part purchases that come with the tech
+# (6 rows in all), so only the tech row is pinned.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: the host and the flight of L10. 2 explicit
+# UTs. 3 dwells: two scans before each press. 4/5 no burns, no coasts. 6 retry once. 7 recordings exact. 8 operator
+# until measured. 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "Real Spawn Control in a career: on career-earned-pad plus the parked-for-years preset, a facility upgrade and a tech bought at the Space Center lie ahead after a rewind, one on each side of the first parked ship's becoming real; the first Warp applies the upgrade alone, the second, over 440 days, the tech and an active contract's deadline, whose penalty stock charges once; both ships are real and LedgerGroundTruth closes the career."
+instanceProfile = "stock-minimal"
+tags = ["RSC-17", "real-spawn-control", "time-jump", "career", "ledger", "contracts", "deadline", "rewind-to-launch", "injected-recordings", "ground-truth", "ingame-batch", "ui-seam"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/career-earned-pad"
+injectedRecordings = "parked-for-years"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- flight A ----
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "440" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  # Not the in-flight Recover: its summary dialog refuses the warp (`warp-locked holders=MissionSummaryDialog`).
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "1846203977" }, expect = "OK", budget = 60 },
+  # ---- the two purchases, on each side of UT 900 ----
+  { cmd = "WarpToUT",   args = { ut = "600" }, expect = "OK", budget = 120 },
+  { cmd = "KscAction",  args = { action = "upgrade-facility", facility = "SpaceCenter/TrackingStation" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "1200" }, expect = "OK", budget = 120 },
+  { cmd = "KscAction",  args = { action = "research-node", node = "basicRocketry" }, expect = "OK", budget = 60 },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "rsc17-rewound" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # ---- flight B, beside the two parked ships ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Settings Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "470" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "476", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction",   args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc17-both" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rsc17-warp1" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "906", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The window stays open over the Warp; opening it again changes nothing.
+  { cmd = "UiAction",   args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rsc17-warp2" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "9500420", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rsc17-after" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc17-after" }, expect = "OK" },
+  { cmd = "SaveGame",   expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "LedgerGroundTruth" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["funds", "science", "reputation", "contracts", "facilities", "recalc-engine"]
+D9  = ["rewind-to-launch"]
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's two, the two parked ships and flight A; B is not recorded.
+count = { min = 5, max = 5 }
+
+[expectations.logContracts]
+required = [
+  "kscaction action=upgrade-facility target=SpaceCenter/TrackingStation applied=true",
+  "kscaction action=research-node target=basicRocketry applied=true",
+  "\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=rsc17-rewound ut=(?:39|40)[0-9]\\.",
+  # ---- Warp 1: the upgrade alone ----
+  "MISSIONMARK label=rsc17-warp1 ut=(?:(?!MISSIONMARK label=rsc17-warp2 )[\\s\\S])*?WarpToRecordingEnd: jumping to UT=900\\.0 for 'Parked First'",
+  "MISSIONMARK label=rsc17-warp1 ut=(?:(?!MISSIONMARK label=rsc17-warp2 )[\\s\\S])*?Clock-crossing reached committed-future rows: crossed=1 \\[FacilityUpgrade@(?:599|60[0-9])",
+  "MISSIONMARK label=rsc17-warp1 ut=(?:(?!MISSIONMARK label=rsc17-warp2 )[\\s\\S])*?Vessel spawn for #[0-9]+ \\(Parked First\\) pid=[0-9]+ sit=LANDED",
+  # ---- Warp 2: the tech, and the deadline left to stock ----
+  "MISSIONMARK label=rsc17-warp2 ut=(?:(?!MISSIONMARK label=rsc17-after )[\\s\\S])*?WarpToRecordingEnd: jumping to UT=9500409\\.6 for 'Parked Second'",
+  "MISSIONMARK label=rsc17-warp2 ut=(?:(?!MISSIONMARK label=rsc17-after )[\\s\\S])*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* \\[[^\\]\\r\\n]*ScienceSpending@(?:1199|120[0-9])",
+  "MISSIONMARK label=rsc17-warp2 ut=(?:(?!MISSIONMARK label=rsc17-after )[\\s\\S])*?PatchContracts: left 1 Active contract\\(s\\) past their deadline for stock to expire and charge: \\[07c8e34d-",
+  "MISSIONMARK label=rsc17-warp2 ut=(?:(?!MISSIONMARK label=rsc17-after )[\\s\\S])*?Game state: ContractFailed '[^\\r\\n]*' \\(fundsPenalty=27225, repPenalty=12, deadline expiry, filed untagged\\)",
+  "MISSIONMARK label=rsc17-warp2 ut=(?:(?!MISSIONMARK label=rsc17-after )[\\s\\S])*?Vessel spawn for #[0-9]+ \\(Parked Second\\) pid=[0-9]+ sit=LANDED",
+  # ---- the ground truth ----
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warp-button-disabled",
+  "warp-no-candidate-row",
+  "window-self-closed",
+  "result: hardFailures=[1-9]",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "filed StockPoolAdjustment amount=",
+  "ABORTING rewind ledger patch",
+  "invokerewindtolaunch refused",
+  "Time jump ledger recalculation failed",
+  # The first Warp stops before the research.
+  "MISSIONMARK label=rsc17-warp1 ut=(?:(?!MISSIONMARK label=rsc17-warp2 )[\\s\\S])*?ScienceSpending@(?:1199|120[0-9])",
+  # Each is charged once.
+  "Game state: ContractFailed [\\s\\S]*Game state: ContractFailed ",
+  "MISSIONMARK label=rsc17-rewound [\\s\\S]*Clock-crossing [^\\r\\n]*FacilityUpgrade@(?:599|60[0-9])[\\s\\S]*Clock-crossing [^\\r\\n]*FacilityUpgrade@(?:599|60[0-9])",
+]
+
+[runtime]
+# Load 660; three in flight and two Space Center warps, and three more after the presses, 660 each at worst; the
+# rewind 360, the launch 300, the batch 600, the rest at 60 to 180.
+budgetSeconds = 7200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

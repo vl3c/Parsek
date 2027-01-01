@@ -269,6 +269,44 @@ namespace Parsek.Tests
             AssertLeftForTheHold(Rewind(WriteSave()));
         }
 
+        // A ship flown there without a recording, so that no flight of it is over at the rewind.
+        [Theory]
+        [InlineData(ShipPid)]  // its flight ended with the ship standing in the world
+        [InlineData(0u)]       // its flight ended with the ship gone
+        public void ShipWhoseFirstRecordedFlightIsAhead_IsLeftAndHeldUntilThatFlight(uint spawnedPid)
+        {
+            var only = Flight("only", 185960.34, 186010.0, spawnedPid: spawnedPid);
+            Commit(only);
+            List<string> pids = Rewind(WriteSave());
+
+            Assert.Contains(ShipPid.ToString(), pids);
+            Assert.Contains(ShipPid, RewindContext.RewindQuicksaveVesselPids);
+            var hold = Assert.Single(HoldFinds(AdjustedUT, (ShipPid, ShipGuid)));
+            Assert.Equal(ReFlyInvokeHold.EvidenceFlies, hold.Evidence);
+            Assert.Equal(185960.34, hold.FirstClaimUT, 6);
+
+            RewindLauncher.ResetAllPlaybackState(RewindContext.RewindHistoricalSpawnKeepRecordingIds);
+            Assert.False(only.VesselSpawned);
+            Assert.Equal(0u, only.SpawnedVesselPersistentId);
+            if (spawnedPid == 0)
+                return; // no strip route names it, so there is nothing to leave
+            AssertLeftForTheHold(pids);
+            Assert.Contains(logLines, l => l.Contains("in the rewind save for the vessel hold: "
+                + "it was there with no flight of it recorded yet and its next one only is still ahead (startUT=185960.3)"));
+        }
+
+        [Fact]
+        public void RewindToBeforeTheFirstOfTwoFlights_LeavesTheShipForTheFirst()
+        {
+            var first = Flight("first", 185950.0, 185955.0);
+            var second = Flight("second", 185960.34, 186010.0);
+            TakeOver(first, second);
+            Commit(first, second);
+            AssertLeftForTheHold(Rewind(WriteSave()));
+            var hold = Assert.Single(HoldFinds(AdjustedUT, (ShipPid, ShipGuid)));
+            Assert.Equal(185950.0, hold.FirstClaimUT, 6);
+        }
+
         // ---- The mirror cases: the strip stays ----
 
         [Fact]
@@ -286,14 +324,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void RewindToBeforeTheFirstFlight_StaysStripped()
+        public void FirstRecordedFlightThatBeganInTheSavesWorld_StaysStripped()
         {
-            var first = Flight("first", 185950.0, 185955.0);
-            var second = Flight("second", 185960.34, 186010.0);
-            TakeOver(first, second);
-            Commit(first, second);
+            // It starts in the lead time, before the save's own clock: that flight may have made the
+            // ship, which then must not stand there before its launch.
+            var only = Flight("only", SaveUT - 5.0, 186010.0);
+            Commit(only);
             AssertStripped(Rewind(WriteSave()));
-            Assert.Contains(logLines, l => l.Contains("is not left to the vessel hold: no flight of it is over"));
+            Assert.Contains(logLines, l => l.Contains(
+                "is not left to the vessel hold: no flight of it is over and its first one has begun in the save's world"));
         }
 
         [Fact]
@@ -358,11 +397,12 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ShipWithOneFlightThatIsAhead_StaysStripped()
+        public void TheOwnersOwnLaterFlight_DoesNotLeaveTheOwner()
         {
-            var only = Flight("only", 185960.34, 186010.0);
-            Commit(only);
-            AssertStripped(Rewind(WriteSave()));
+            // The rewind takes back the launch itself, whatever else of that ship is still ahead.
+            var padFlight = Flight("pad", 185960.34, 186010.0, pid: PadPid, guid: PadGuid, spawnedPid: PadPid);
+            Commit(padFlight);
+            Assert.DoesNotContain(PadPid.ToString(), Rewind(WriteSave()));
         }
 
         // ---- The question itself ----
@@ -394,9 +434,10 @@ namespace Parsek.Tests
             // The effective set lacks a replaced flight.
             Assert.False(RewindSpawnScope.TryFindShipWaitingForLaterFlight(
                 ShipPid, Inventory(), new List<Recording> { first }, AdjustedUT, out _, out _));
-            Assert.False(RewindSpawnScope.TryFindShipWaitingForLaterFlight(
-                ShipPid, Inventory(), new List<Recording> { second }, AdjustedUT, out _, out string refused));
-            Assert.Equal("no flight of it is over", refused);
+            Assert.True(RewindSpawnScope.TryFindShipWaitingForLaterFlight(
+                ShipPid, Inventory(), new List<Recording> { second }, AdjustedUT, out ship, out _));
+            Assert.Null(ship.Ended);
+            Assert.Same(second, ship.Ahead);
         }
 
         [Fact]

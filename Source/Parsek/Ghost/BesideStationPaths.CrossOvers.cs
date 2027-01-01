@@ -36,7 +36,7 @@ namespace Parsek
         internal LaunchPathChange ChangeOf(
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, double liveUT, long copyCycle)
         {
-            LaunchPathChange leave = LeaveOf(units, index, unit, liveUT, copyCycle);
+            LaunchPathChange leave = LeaveOf(units, index, unit, liveUT, copyCycle) ?? GoesOnOf(units, index, unit, liveUT, copyCycle);
             if (crossOvers.Count == 0 || aiming || readsWithout || rows == null || index < 0 || index >= rows.Count
                 || !crossOvers.TryGetValue(rows[index]?.RecordingId ?? "", out CrossOver over)
                 || !IsOnLaunch(unit, liveUT, copyCycle, over.LaunchUT))
