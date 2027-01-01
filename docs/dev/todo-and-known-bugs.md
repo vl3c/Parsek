@@ -28,7 +28,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Built: takeover 50 km, hand-back 30 km, the near watch's own exit 55 km (`FarWatchDecisions`, `WatchModeController`), `design-far-watch.md` 8.4. Docks are seen by the near camera as before, which has the ship from 30 km.
 - A replayed ship that only flies past yours keeps the far watch down to 5 km (30 km before, `FarWatchPass`), else the view would change hands twice on every pass.
 - A ship that records a supply run with mining is refused the far watch (`records-mined-run`): the watch ends at 50 km and the run keeps its proof. Before, the hand-over at 190 km cost the run its proof without a word. See MINED-RUN-PROOF-THROUGH-FAR-WATCH.
-- Tests: `FarWatchStep3Tests`, `FarWatchPassTests`, `FarWatchGroundViewTests`, `FarWatchTakeoverGateTests`, `FarWatchOverlapCopyWTests`; 36 lanes re-timed and the new MINE-24 (`autotest-status/2027-01-01-near-camera-50km.md`).
+- Tests: `FarWatchStep3Tests`, `FarWatchPassTests`, `FarWatchGroundViewTests`, `FarWatchTakeoverGateTests`, `FarWatchOverlapCopyWTests`; 36 lanes re-timed and the new MINE-26 (`autotest-status/2027-01-01-near-camera-50km.md`).
 
 ## MINED-RUN-PROOF-THROUGH-FAR-WATCH: a supply run that has mined cannot be left for a far watch [FOUND 2027-01-01 while building NEAR-CAMERA-50KM; watch and supply routes, medium; next pull request]
 

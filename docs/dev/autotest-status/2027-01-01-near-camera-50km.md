@@ -6,4 +6,4 @@ row says what changed. One lane is new: a watch from a ship that records a suppl
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| MINE-24-watch-from-a-mining-supply-run | operator by the calibration discipline (stock-minimal, `miner-rover-pad` + preset `forged-kerbin-mun-landing`) | **AUTHORED 2027-01-01, flight owed.** A rover that records a supply run and mines watches a replayed ship climb away: at 50 km the far watch is refused (`records-mined-run`), the watch ends with its reason on screen, the mission's Watch button is greyed with the same reason, and the run keeps its proof | D14 kerbin, sandbox, scene-flight |
+| MINE-26-watch-from-a-mining-supply-run | operator by the calibration discipline (stock-minimal, `miner-rover-pad` + preset `forged-kerbin-mun-landing`) | **AUTHORED 2027-01-01, flight owed.** A rover that records a supply run and mines watches a replayed ship climb away: at 50 km the far watch is refused (`records-mined-run`), the watch ends with its reason on screen, the mission's Watch button is greyed with the same reason, and the run keeps its proof | D14 kerbin, sandbox, scene-flight |

@@ -1,5 +1,5 @@
 # =====================================================================================
-# MINE-24: A REPLAYED SHIP IS WATCHED FROM A SHIP THAT RECORDS A SUPPLY RUN AND MINES. AT 50 KM THE WATCH ENDS WITH
+# MINE-26: A REPLAYED SHIP IS WATCHED FROM A SHIP THAT RECORDS A SUPPLY RUN AND MINES. AT 50 KM THE WATCH ENDS WITH
 # ITS REASON AND THE RUN KEEPS ITS PROOF.
 #
 # AUTHORED 2027-01-01 (design docs/dev/design-far-watch.md 7.4 and 8.4, owner 2027-01-01: the near camera ends at
@@ -31,11 +31,11 @@
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 schema = 1
-id = "MINE-24-watch-from-a-mining-supply-run"
+id = "MINE-26-watch-from-a-mining-supply-run"
 tier = "operator"
-description = "MINE-24: a mining rover on the pad records a supply run and mines while the player watches a looped flight to the Mun climb away. At 50 km the far watch is refused, the watch ends with its reason, the Watch button is greyed, and the run keeps its proof."
+description = "MINE-26: a mining rover on the pad records a supply run and mines while the player watches a looped flight to the Mun climb away. At 50 km the far watch is refused, the watch ends with its reason, the Watch button is greyed, and the run keeps its proof."
 instanceProfile = "stock-minimal"
-tags = ["MINE-24", "mining", "harvest", "far-watch", "watch-mode", "loop-playback", "forged-flight", "kerbin"]
+tags = ["MINE-26", "mining", "harvest", "far-watch", "watch-mode", "loop-playback", "forged-flight", "kerbin"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/miner-rover-pad"
@@ -59,20 +59,20 @@ steps = [
   { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
   { cmd = "WarpToUT",            args = { ut = "${s0.relaunchUt+30}", maxRate = "1" },    expect = "OK", budget = 120 },
   { cmd = "PartAction",          args = { button = "startconverter", part = "MiniDrill", converter = "Surface Harvester", all = "true" }, expect = "OK" },
-  { cmd = "MissionMark",         args = { label = "mine24-mining" },                      expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine26-mining" },                      expect = "OK" },
   # (c) The watch, and the crossing of 50 km.
   { cmd = "EnterWatchMode",      args = { tree = "c41df53f4baa71c05602ed239d59b9b5" },    expect = "OK", budget = 120 },
   { cmd = "WarpToUT",            args = { ut = "${s0.relaunchUt+50}", maxRate = "10" },   expect = "OK", budget = 120 },
   { cmd = "WarpToUT",            args = { ut = "${s0.relaunchUt+150}", maxRate = "1" },   expect = "OK", budget = 300 },
   { cmd = "FarWatch",            args = { op = "status" },                                expect = "OK" },
-  { cmd = "MissionMark",         args = { label = "mine24-past-50-km" },                  expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine26-past-50-km" },                  expect = "OK" },
   # (d) The button and the direct start.
   { cmd = "FarWatch",            args = { op = "start", tree = "c41df53f4baa71c05602ed239d59b9b5", via = "missions" }, expect = "REJECTED" },
   { cmd = "FarWatch",            args = { op = "start", tree = "c41df53f4baa71c05602ed239d59b9b5", mode = "follow" }, expect = "REJECTED" },
   # (e) The run goes on and is whole.
   { cmd = "RecordingState",                                                               expect = "OK" },
   { cmd = "PartAction",          args = { button = "stopconverter", part = "MiniDrill", converter = "Surface Harvester", all = "true" }, expect = "OK" },
-  { cmd = "MissionMark",         args = { label = "mine24-stop" },                        expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine26-stop" },                        expect = "OK" },
   { cmd = "StopRecording",                                                                expect = "OK" },
   { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
   # CommitTree takes the committed tree up again for the active rover; that copy is dropped.
@@ -94,12 +94,12 @@ required = [
   "RouteRunManifest start: recId=110406740 vessel='Mining Rover RC' ",
   "Harvest window opened: window=[^ \\r\\n]+ ut=[0-9.]+ converters=\\[[^\\]\\r\\n]+\\] res=[0-9]+ atStart=0 trigger=(?:toggle|rails-exit)",
   # At 50 km: asked once, refused for the mining run, then the watch ends and says why.
-  "(?s)MISSIONMARK label=mine24-mining .*?enterwatchmode complete: index=[0-9]+ .*?\\[FarWatch\\] takeover requested rec=#[0-9]+ id=eb7dab295a327abf7bfa02e2d25cdb76 distToShipKm=5[0-2]\\.[0-9][\\r\\n].*?\\[FarWatch\\] takeover refused reason=records-mined-run rec=#[0-9]+.*?\\[FarWatch\\] snap-back screen message: Watch ended at 50 km: Your ship is recording a supply run that mines.*?farwatch status state=Idle .*?MISSIONMARK label=mine24-past-50-km ",
+  "(?s)MISSIONMARK label=mine26-mining .*?enterwatchmode complete: index=[0-9]+ .*?\\[FarWatch\\] takeover requested rec=#[0-9]+ id=eb7dab295a327abf7bfa02e2d25cdb76 distToShipKm=5[0-2]\\.[0-9][\\r\\n].*?\\[FarWatch\\] takeover refused reason=records-mined-run rec=#[0-9]+.*?\\[FarWatch\\] snap-back screen message: Watch ended at 50 km: Your ship is recording a supply run that mines.*?farwatch status state=Idle .*?MISSIONMARK label=mine26-past-50-km ",
   # The button, greyed with the same reason, and the direct start.
   "farwatch button entry via=missions index=-?[0-9]+ label=Watch enabled=False watching=False reason=Your ship is recording a supply run that mines",
   "farwatch rejected reason=records-mined-run ",
   # The run is whole: its end is on record.
-  "(?s)MISSIONMARK label=mine24-stop .*?RouteRunManifest end: recording=",
+  "(?s)MISSIONMARK label=mine26-stop .*?RouteRunManifest end: recording=",
   "committree committed=true",
 ]
 forbidden = [
