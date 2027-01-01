@@ -3,7 +3,7 @@ id = "FFL-200-loop-of-1-0-6-station-pushed-save-and-load"
 tier = "operator"
 # =====================================================================================
 # A LOOPED SHIP THAT LEFT BEFORE THE UPDATE TO 1.0.7 KEEPS ITS PLACE WHEN ITS STATION IS PUSHED AND THE GAME IS SAVED AND LOADED.
-# AUTHORED 2027-01-01, not green yet.
+# AUTHORED 2027-01-01, green the same day (run 2027-01-01_0404, 172 s).
 #
 # In gameplay terms: a loop goes by way of a station round the Mun to an orbit of Duna. 1.0.6 sent a ship, and it is on its way round
 # the Sun when the player updates. The player docks with the station, which pushes it, saves and loads: the ship was up to 1,163 km from
