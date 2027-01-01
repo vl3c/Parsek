@@ -231,7 +231,15 @@ namespace Parsek.InGameTests
             string what = prefab.partInfo.name;
             bool tank = ModPartModulePoll.ModuleNames(prefab).Contains(ModPartModuleTable.BallastTankModuleName);
             PartModule module = ModuleOf(real, tank ? ModPartModuleTable.BallastTankModuleName : ModPartModuleTable.AquaticEngineModuleName);
-            ModPartPoseEntry pose = RecordedPoses(real).First(p => p.Key == module).Value;
+            List<ModPartPoseEntry> poses = RecordedPoses(real).Where(p => p.Key == module).Select(p => p.Value).ToList();
+            if (poses.Count == 0)
+            {
+                // A boat hull or keel holds ballast too, but names no particles: the mod shows nothing there either.
+                if (!tank || !string.IsNullOrEmpty(ModPartMember.ReadText(module, "ventBallastEffect")))
+                    wrong.Add($"{what}: nothing of it is recorded");
+                yield break;
+            }
+            ModPartPoseEntry pose = poses[0];
             double t0 = Planetarium.GetUniversalTime();
             Recording rec = RecordingOf(prefab, real, t0);
             if (ModPartPoses.Read(pose, module) != 0f) wrong.Add($"{what}: reads as switched before the press");
