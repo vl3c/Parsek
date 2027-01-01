@@ -28509,6 +28509,8 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # RSC-19, 2026-12-31. The host is the owner's whole career (`warp-to-real-station`); its
         # subject is where a Warp to Real puts his ship, and it adds no recording.
         "RSC-19-heavy-station-from-the-owners-game.toml",
+        # HCL-1, 2027-01-01. The same host; its subject is whether the game goes on after a load.
+        "HCL-1-heavy-career-loaded-again-and-again.toml",
         # CLG-1, 2026-12-27. The host is the owner's whole career (`career-loops`); its subject is
         # the ghosts of a loop and a rewatch, and it adds no recording.
         "CLG-1-career-mun-landing-loop-and-rewatch.toml",

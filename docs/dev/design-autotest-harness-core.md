@@ -1457,6 +1457,13 @@ line-flushed. The H69 boot cost 660 s and no retry; the same hang now costs abou
 logging without reaching MAINMENU. A boot crash (exit) outranks it; the run budget
 still applies.
 
+Evidence before the kill (2027-01-01, todo FREEZE-ON-LOAD-ONCE): every kill of a game that outlived a
+budget or stalled its boot first goes through `_evidence_before_kill` -> `Runtime.capture_hang` ->
+`tools/hang_dump.py`. A game whose KSP.log and Player.log were silent for 60 s leaves the stacks of every
+thread, with the mods' functions named, in `<umbrella>/logs/dumps/`; a game that still logs is killed at
+once. Report-only: `driver.hangEvidence` names the folder, no verdict reads it, and a failure of the tool is
+one Warn. Contract: `harness/README.md`, "A game that stands still".
+
 Self-exit precedence (S6): "KSP exited on its own" (a process exit the harness did
 NOT cause by a watchdog kill) classifies by WHERE the run was, and the two cases do
 not overlap:

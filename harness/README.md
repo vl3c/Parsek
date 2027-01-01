@@ -255,6 +255,37 @@ Thresholds come from 115 archived boots: MAINMENU at 23.6-42.1 s (median 23.8 s)
 longest pause between two boot log lines 5.6 s. Contract:
 `docs/dev/design-autotest-harness-core.md`, "Driving the seam".
 
+### A game that stands still (`tools/hang_dump.py`)
+
+A KSP that freezes ends as `KILLED` (or `INVALID(boot-hang)`), and the kill takes every trace of the
+cause with it. So right before each such kill `run.py` looks at the instance's KSP.log and Player.log
+(`Runtime.capture_hang`): when neither was written for 60 s (`hangdump.SILENT_SECONDS`) it takes the
+evidence first, up to about 7 minutes, normally under one. A game that still logs is killed at once, as before.
+
+What it takes, into `<umbrella>/logs/dumps/<YYYY-MM-DD>/<runId>/`:
+
+- `report.txt`: read this. Whether the main thread runs (a loop) or waits, which threads used CPU or moved
+  between three listings, and every thread's stack with the functions of the mods and of KSP named.
+- `stacks-1..3.txt`: what the debugger printed (`cdb -pv`, attached without stopping the game for good). For
+  a `UnityPlayer` function the report adds the plain offset, to be looked up with Unity's symbols later.
+- `small.dmp`: threads, handles and the memory the stacks point at. `PARSEK_HARNESS_HANG_FULL_DUMP=1` asks for
+  everything instead (17 GB on the modded copy), written only when 20 GB stay free after it.
+
+The debugger knows no Mono, so a mod's function is a bare address to it. The tool reads Mono's own table of
+compiled methods out of the game's memory (read only, nothing runs inside the game) and takes the place of
+each field from the accessor functions of the `mono-2.0-bdwgc.dll` the game runs; a DLL of another shape gives
+a report without names, with the reason in its `compiled methods:` line. Below a thread's frames come the
+return addresses found in its raw stack: the debugger often loses its way at the first mod function, this does
+not, but one left behind by an earlier call can be among them.
+
+The harness log has `[Hang]` lines, the result JSON `driver.hangEvidence`. It never changes a verdict and never
+fails a run. It needs cdb (Windows SDK, "Debugging Tools for Windows"); `PARSEK_HARNESS_NO_HANG_DUMP=1`
+switches it off. A dump holds the owner's save: it stays on the PC and never goes to GitHub.
+
+By hand, on a game that runs (each listing stops it for a second or two):
+`python tools/hang_dump.py --instance <install dir> --pid <pid> --label <name> --no-dump`.
+Decisions and decoding: `lib/hangdump.py`.
+
 ### The chute-unobservable terminal (a pad hop watching the wrong parts)
 
 B1, SBR (through B1) and EVA-4 build their runner with `read_chute=True`, and the

@@ -601,6 +601,15 @@ class Runtime:
         return _load_unity_prefs_module().end(
             umbrella_root, lambda level, msg: getattr(logger, level.lower())("UnityPrefs", msg))
 
+    def capture_hang(self, pid: int, instance_dir: str, umbrella_root: str, label: str,
+                     reason: str, logger) -> Optional[str]:
+        """The stacks of a game that went silent, taken right before its kill
+        (tools/hang_dump.py: nothing off Windows, nothing for a game that still logs,
+        never raises). Returns the folder with the evidence or None."""
+        return _load_hang_dump_module().capture_if_frozen(
+            pid, instance_dir, umbrella_root, label, reason,
+            lambda level, msg: getattr(logger, level.lower())("Hang", msg))
+
     def keep_muted(self, proc, logger) -> None:
         """Mute this KSP in Windows' volume mixer until it exits (a mod can play
         past MASTER_VOLUME 0). Sound never decides a run: a failure only warns."""
@@ -989,6 +998,25 @@ def _load_audio_mute_module():
         spec.loader.exec_module(module)
         _audio_mute_module = module
     return _audio_mute_module
+
+
+_hang_dump_module = None
+
+
+def _load_hang_dump_module():
+    """Load harness/tools/hang_dump.py by FILE PATH (the contact-sheet rule)."""
+    global _hang_dump_module
+    if _hang_dump_module is not None:
+        return _hang_dump_module
+    import importlib.util
+    path = os.path.join(TOOLS_DIR, "hang_dump.py")
+    spec = importlib.util.spec_from_file_location("parsek_hang_dump", path)
+    if spec is None or spec.loader is None:
+        raise ImportError("cannot load hang_dump from %s" % path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    _hang_dump_module = module
+    return module
 
 
 _unity_prefs_module = None
@@ -2810,6 +2838,15 @@ def _response_has_terminal(lines: Sequence[str], step_id: str) -> Optional[str]:
     return None
 
 
+def _evidence_before_kill(result: "DriveResult", proc, instance_dir: str,
+                          reason: str, runtime: "Runtime", logger: "HarnessLogger") -> None:
+    """Call right before killing a game for outliving its budget: a frozen game's stacks
+    are the only record of what it stood in."""
+    result.hang_evidence = runtime.capture_hang(
+        proc.pid, instance_dir, _CTX.umbrella_root or DEFAULT_UMBRELLA_ROOT,
+        result.run_id or "run", reason, logger)
+
+
 def _wait_for_killed_exit(proc, runtime: "Runtime", logger: "HarnessLogger",
                           tag: str, bound: float = KILL_EXIT_WAIT_SECONDS) -> bool:
     """Wait (bounded) for a killed process to be gone, through the runtime seam
@@ -3024,6 +3061,10 @@ class DriveResult:
         self.pending_step_id: Optional[str] = None
         self.exit_code: Optional[int] = None
         self.killed_pids: List[int] = []
+        # The folder with the stacks of a game that had gone silent when its budget ran
+        # out (Runtime.capture_hang), or None. Never part of a verdict. run_id names it.
+        self.hang_evidence: Optional[str] = None
+        self.run_id: Optional[str] = None
         # The open handle of a relaunch step's `relaunchHoldFile` (hold_file), or None.
         self.held_file = None
         # M-B1: the one mission-kind step's outcome row (design "Mission result"
@@ -3316,6 +3357,8 @@ def _drive_mission_step(result: DriveResult, step: Dict, step_id: str, step_inde
             runtime.kill_tree(mproc)
             result.killed = True
             result.kill_scope = "run"
+            _evidence_before_kill(result, proc, mission_ctx.cwd,
+                                  "run budget during the mission", runtime, logger)
             result.killed_pids = runtime.kill_tree(proc)
             logger.info("Budget", "kill complete pids=%s" % result.killed_pids)
             _forward_mission_stdout(stdout_path, logger)
@@ -3589,6 +3632,7 @@ def _relaunch_between_boots(result: "DriveResult", step: Dict, step_id: str, ver
                                                        getattr(proc, "pid", "?")))
                 result.killed = True
                 result.kill_scope = scope
+                _evidence_before_kill(result, proc, instance_dir, scope, runtime, logger)
                 result.killed_pids = runtime.kill_tree(proc)
                 logger.info("Budget", "kill complete pids=%s" % result.killed_pids)
                 _wait_for_killed_exit(proc, runtime, logger, "Budget")
@@ -3643,6 +3687,7 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
     ``stay_after_flush`` (run.py --shared-boot, a lane another one follows in this KSP):
     the closing FlushAndQuit saves and stays, and the drive returns with KSP running."""
     result = DriveResult()
+    result.run_id = run_id
     steps = (spec.get("driver", {}) or {}).get("steps", []) or []
     commands_path = os.path.join(instance_dir, "parsek-test-commands.txt")
     responses_path = os.path.join(instance_dir, "parsek-test-responses.txt")
@@ -3897,6 +3942,8 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                                             "elapsedSeconds": int(round(elapsed)),
                                             "kspLogBytes": boot_watch.size,
                                             "lastLine": last_line}
+                        _evidence_before_kill(result, proc, instance_dir, "boot-hang", runtime,
+                                              logger)
                         result.killed_pids = runtime.kill_tree(proc)
                         logger.info("Boot-Wait", "kill complete pids=%s" % result.killed_pids)
                         _wait_for_killed_exit(proc, runtime, logger, "Boot-Wait")
@@ -3914,6 +3961,7 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                             % (now - run_start, proc.pid))
                 result.killed = True
                 result.kill_scope = "run"
+                _evidence_before_kill(result, proc, instance_dir, "run", runtime, logger)
                 result.killed_pids = runtime.kill_tree(proc)
                 logger.info("Budget", "kill complete pids=%s" % result.killed_pids)
                 _wait_for_killed_exit(proc, runtime, logger, "Budget")
@@ -3923,6 +3971,8 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                             % (verb, now - step_start, proc.pid))
                 result.killed = True
                 result.kill_scope = "step:%s" % verb
+                _evidence_before_kill(result, proc, instance_dir, result.kill_scope, runtime,
+                                      logger)
                 result.killed_pids = runtime.kill_tree(proc)
                 logger.info("Budget", "kill complete pids=%s" % result.killed_pids)
                 _wait_for_killed_exit(proc, runtime, logger, "Budget")
@@ -8112,6 +8162,8 @@ def _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict
     # run's record is unchanged.
     if drive is not None and drive.boot_hang is not None:
         driver_rec["bootHang"] = dict(drive.boot_hang)
+    if drive is not None and drive.hang_evidence:
+        driver_rec["hangEvidence"] = drive.hang_evidence
     # HARNESS-MIDMISSION-COMMIT-BYPASS (report-only): the route-1 writes the tail gate
     # never sees. Emitted only when the mission actually wrote some, so every existing
     # run's record -- including every seam-only driver's -- is byte-identical.
