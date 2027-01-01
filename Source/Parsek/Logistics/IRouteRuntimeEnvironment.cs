@@ -80,6 +80,6 @@ namespace Parsek.Logistics
         /// <paramref name="runUT"/>, with the hold's reason and return date.
         /// <paramref name="found"/>: a ship was found for the endpoint now.
         /// </summary>
-        bool WasAwayAt(RouteEndpoint endpoint, double runUT, bool found, out string reason);
+        bool WasAwayAt(RouteEndpoint endpoint, double runUT, bool found, out string reason, out double returnUT);
     }
 }

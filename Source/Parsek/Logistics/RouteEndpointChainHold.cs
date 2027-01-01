@@ -134,7 +134,7 @@ namespace Parsek.Logistics
         internal static bool AwayAtRun(
             IRouteRuntimeEnvironment env, RouteEndpoint endpoint, double runUT, bool found, ref string reason)
         {
-            if (!(env is IRouteShipAwayProbe probe) || !probe.WasAwayAt(endpoint, runUT, found, out string away))
+            if (!(env is IRouteShipAwayProbe probe) || !probe.WasAwayAt(endpoint, runUT, found, out string away, out _))
                 return false;
             if (found)
                 ParsekLog.VerboseRateLimited(Tag, "endpoint-away-at-run-" + RouteEndpointResolver.EndpointLogKey(endpoint),
@@ -149,10 +149,15 @@ namespace Parsek.Logistics
         /// into the world yet? A time warp in flight puts ships back only when it ends, and a time
         /// jump in the frames after it. False for a run due while the ship was still away.
         /// </summary>
-        internal static bool IsReturnOutstanding(IRouteRuntimeEnvironment env, RouteEndpoint endpoint, double runUT)
+        internal static bool IsReturnOutstanding(
+            IRouteRuntimeEnvironment env, RouteEndpoint endpoint, double runUT, out double returnUT)
         {
-            return !ResolvesAtRun(env, endpoint, runUT, out string reason)
-                && IsHold(reason) && !TryParseUntil(reason, out _);
+            returnUT = double.NaN;
+            if (env.TryResolveEndpoint(endpoint, out string reason) || !IsHold(reason))
+                return false;
+            return !(env is IRouteShipAwayProbe probe)
+                || !probe.WasAwayAt(endpoint, runUT, false, out reason, out returnUT)
+                || !TryParseUntil(reason, out _);
         }
 
         /// <summary>The resolver's reason for a held endpoint. <paramref name="untilUT"/> is NaN

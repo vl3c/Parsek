@@ -95,7 +95,7 @@ namespace Parsek.Logistics
         internal static void NoteTimeJump(string jumpKind, double fromUT, double toUT)
         {
             timeJumpDrainPending = true;
-            clockLastFastUT = toUT;
+            normalSpeedSinceUT = double.NaN;
             ParsekLog.Info(Tag,
                 $"Route catch-up: time jump {jumpKind ?? "<none>"} from ut={fromUT.ToString("R", IC)} " +
                 $"to ut={toUT.ToString("R", IC)} - every run in the skipped time is owed; raised budget " +
@@ -115,7 +115,7 @@ namespace Parsek.Logistics
             bool hadJump = timeJumpDrainPending;
             bool hadClockOverride = CatchUpElapsedMsForTesting != null;
             noLoopUnitSinceUT.Clear();
-            clockLastFastUT = double.NaN;
+            ForgetReturnWaits();
             RouteEndpointChainHold.ForgetReturned();
             catchUpBacklogOpen = false;
             timeJumpDrainPending = false;
@@ -154,7 +154,7 @@ namespace Parsek.Logistics
         internal static void ResetCatchUpStateForTesting()
         {
             clockRate = 1.0;
-            clockLastFastUT = double.NaN;
+            ForgetReturnWaits();
             noLoopUnitSinceUT.Clear();
             RouteEndpointChainHold.ForgetReturned();
             catchUpBacklogOpen = false;
@@ -287,10 +287,16 @@ namespace Parsek.Logistics
             int carried = 0;
             waiting = 0;
             for (int i = 0; i < runCount; i++)
+            {
                 if (loopRunPool[i].Waits)
+                {
                     waiting++;
-                else if (loopRunPool[i].HasWindow || loopRunPool[i].HasLaunch)
+                    continue;
+                }
+                if (loopRunPool[i].HasWindow || loopRunPool[i].HasLaunch)
                     carried++;
+                returnWaitedForUT.Remove(loopRunPool[i].Route.Id ?? string.Empty);
+            }
             for (int i = 0; i < runCount && carried == 0; i++)
                 if (!loopRunPool[i].Waits)
                     LookAtNextLaunch(loopRunPool[i], currentUT, env);
@@ -356,6 +362,13 @@ namespace Parsek.Logistics
                     {
                         budgetHit = true;
                         break;
+                    }
+                    if (LaunchFollowsAWait(leaving))
+                    {
+                        leaving.Waits = true;
+                        leaving.HasWindow = false;
+                        leaving.HasLaunch = false;
+                        continue;
                     }
                     launches++;
                     LaunchNext(leaving, currentUT, env, ref errored);

@@ -73,20 +73,23 @@ namespace Parsek.Logistics
             => RouteEndpointResolver.TryResolveEndpoint(endpoint, out _, out string reason, ownShipOnly: true)
                 || RouteEndpointChainHold.IsHold(reason);
 
-        public bool WasAwayAt(RouteEndpoint endpoint, double runUT, bool found, out string reason)
+        public bool WasAwayAt(
+            RouteEndpoint endpoint, double runUT, bool found, out string reason, out double returnUT)
         {
             reason = string.Empty;
+            returnUT = double.NaN;
             if (!found)
             {
                 if (!RouteEndpointChainHold.IsEndpointHeldLive(endpoint, runUT, out SavedFlightHold.Answer hold))
                     return false;
                 reason = RouteEndpointChainHold.FormatReason(hold.UntilUT);
+                returnUT = hold.ReturnUT;
                 return true;
             }
             if (!RouteEndpointChainHold.AnyShipReturnedAfter(runUT)
                 || !RouteEndpointResolver.TryResolveEndpoint(endpoint, out Vessel vessel, out _) || vessel == null
                 || !RouteEndpointChainHold.ReturnedAfter(
-                    vessel.persistentId, runUT, Planetarium.GetUniversalTime(), out double returnUT))
+                    vessel.persistentId, runUT, Planetarium.GetUniversalTime(), out returnUT))
                 return false;
             reason = RouteEndpointChainHold.FormatReason(returnUT);
             return true;

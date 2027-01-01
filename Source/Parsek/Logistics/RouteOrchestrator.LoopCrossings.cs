@@ -194,7 +194,7 @@ namespace Parsek.Logistics
                 // A route of 1.0.5 that takes today's clock as it is has no run of 1.0.6 to finish. The launches of a flight
                 // past several planets are told apart by the date itself.
                 bool of105 = !route.CountsTodaysLaunches && !double.IsNaN(route.TrueWindowsFromUT);
-                ReconcileCursorClock(route, unit, clockUT);
+                ReconcileCursorClock(route, unit, clockUT, ClockChangeUT(route, unit, clockUT));
                 if (route.HasBackingClock || route.CountsTodaysLaunches)
                 {
                     if (of105 && !unit.DrawsEachLaunch)
@@ -266,7 +266,14 @@ namespace Parsek.Logistics
             // FlatInterval + marker false = steady-state None; no field writes,
             // no logs).
             RouteWindowBasis basis = RouteLoopClock.DeriveWindowBasis(unit);
-            ApplyWindowBasisTransition(route, basis, loopUT, cycleIndex, clockUT, unit);
+            double changedUT = handingOver ? clockUT : ClockChangeUT(route, unit, clockUT);
+            double changedLoopUT = loopUT;
+            long changedCycle = cycleIndex;
+            if (changedUT < clockUT)
+                RouteLoopClock.TryGetRouteLoopState(unit, changedUT, out changedLoopUT, out changedCycle, out _);
+            if (ApplyWindowBasisTransition(route, basis, changedLoopUT, changedCycle, changedUT, unit)
+                    != WindowBasisTransitionKind.None && changedUT < clockUT)
+                route.CursorSeedFromUT = changedUT;
 
             // Warp catch-up (plan 4.2): a reset that kept the anchor (a cadence change, a
             // rewind not restored, a basis flip, a recovery, a long stretch with no unit)
@@ -799,12 +806,13 @@ namespace Parsek.Logistics
         /// flies is neither owed nor delivered, nor is one a shorter cadence would have flown since
         /// the last delivery (<see cref="RouteLoopClock.OldestCursorAfterClockChange"/>); a cycle
         /// half-fired on the old clock resumes under its own cycle id at the next flown window.
-        /// Same cadence: only the stamp is kept in step.
+        /// Same cadence: only the stamp is kept in step. <paramref name="changedUT"/>: when the clock changed, if
+        /// that was before now (<see cref="ClockChangeUT"/>); a schedule owes every launch after it.
         /// Idempotent: a second call finds the stamp equal and changes nothing. Returns true when
         /// the cursors were converted.
         /// </summary>
         internal static bool ReconcileCursorClock(
-            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT = double.NaN)
+            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT = double.NaN, double changedUT = double.NaN)
         {
             if (route == null || !route.IsLoopRoute)
                 return false;
@@ -843,7 +851,7 @@ namespace Parsek.Logistics
             // plain clock while a station was moved) are clamped into the schedule's current
             // launch the way an unstamped save is, never converted through the lattice formula.
             if (route.HasBackingClock && listed && !unit.IsCadenceReserved)
-                return ClampStampedCursorsIntoSchedule(route, unit, currentUT);
+                return ClampStampedCursorsIntoSchedule(route, unit, double.IsNaN(changedUT) ? currentUT : changedUT);
 
             double fromCadence, fromAnchor;
             string fromKind;
