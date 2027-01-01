@@ -38,11 +38,10 @@
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) no lane has a drain valve aboard; (2) explicit-UT waits;
 # (3) 1x only where something happens, about 120 s in all; (4)(5) no burn, no coast; (6) seam steps, retry
-# once; (7) count exact; (8) operator until read; (9) owed. No mouse, no focus.
+# once; (7) count exact; (8) operator, read once; (9) owed. No mouse, no focus.
 #
-# STATUS: `2027-01-01_1954` read PARSEK-FAIL(expectation) on the lane's own last pattern (it asked for an id without
-# dashes); the game did all of the above, both tanks came back empty. Owed: one flight with the repaired pattern and
-# the closer camera. `_1930` and `_1934` read INVALID (driver-gate), see "why the scene is left first".
+# STATUS: PASS `2027-01-01_2025`, pictures read: the same two plumes on the ship and on its replay. Before it `_1954`
+# read PARSEK-FAIL(expectation) on the lane's own last pattern (it refused an id with dashes), repaired. `_1930` and `_1934` read INVALID (driver-gate), see "why the scene is left first".
 # =============================================================================
 schema = 1
 id = "DRV-1-fuel-let-out-through-a-drain-valve"
