@@ -100,6 +100,14 @@ def citation_stamps(text: str) -> Set[str]:
     return {"%s_%s%s" % m for m in _CITATION_RE.findall(text or "")}
 
 
+def select_uncited(names: Sequence[str], cited: Optional[Set[str]]) -> List[str]:
+    """``names`` of ``<runId>_*`` dirs without those whose minute is ``cited``, for run.py's
+    passes that bound by count. None (the documents could not be read) keeps every dated one;
+    a name with no date in it cannot be cited and is returned."""
+    return [n for n in names
+            if not (citation_stamps(n) if cited is None else citation_stamps(n) & cited)]
+
+
 @dataclass(frozen=True)
 class RunFacts:
     run_id: str

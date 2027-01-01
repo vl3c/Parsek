@@ -2020,6 +2020,7 @@ namespace Parsek
             InsertTransientStateSeeds(transientStateSeeds, second.PartEvents, splitUT);
             ForwardPermanentStateEvents(original.PartEvents, second.PartEvents, splitUT);
             SeedRemovedInventoryParts(original.PartEvents, second.PartEvents, splitUT);
+            HidePartsPlacedAfterTheCut(original, second.PartEvents);
 
             // 4. Partition SegmentEvents by UT. A part the kerbal still holds at the cut is
             // re-stated at the cut on the second piece (HeldPartTrack, design section 4.14), and so
