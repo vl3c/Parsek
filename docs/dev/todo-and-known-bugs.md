@@ -21,6 +21,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~ROUTE-EVERY-COLUMN-REMOVED: a route says how often it runs in its details only, as a time~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; lanes RVR-30 and GUI-25 read it, not flown yet]
+
+- Asked: "i think the Every column is not useful and we should remove it; we let Every in the dropdown area of the route - and I think we should show it there in Basic also; but we need to clarify what 2x, 10x etc. means; because it can be misinterpreted as 10x more often". Of the wordings offered: "Show the time only". On priority: "we should probably show it also in Basic UI mode".
+- Built: the column, its sort and the seam's sort token `interval` are gone. `Runs every:` in the details (`LogisticsWindowUI.Detail.cs`, `DrawCadenceStepper`) holds the text field the column had, so a time can still be typed; on launch windows it names the windows. It and `Priority:` draw in Basic too; `LogisticsRouteTuning` keeps Runs, Unlink, Flights used and the manual-looping clause.
+- Found on the side and fixed: on a list of launch windows (`ZeroDriftSchedule`) the old `2x (every 2nd window)` was wrong. There the setting is the least time between two runs, and a route at 2x could still take every window. The line says `window` and `at least 4h 0m apart`.
+- `RouteCadence` and the saved keys are unchanged, so no save format step.
+- Rules: `docs/parsek-logistics-supply-routes-design.md` section 0.9 ("Default N = 1").
+
 ## ~~ROUTE-LINK-REMOVED: no more linking of two supply routes into a round trip~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; lane GUI-25 reads the buttons, not flown yet]
 
 - Asked: "do we really need it? usually supply runs are limited by available resources and trip cadence", then "ok, remove it".

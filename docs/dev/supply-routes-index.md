@@ -515,6 +515,15 @@ Owner ruling of 2027-01-01 (18:36 and 18:37 UTC), on linking two routes into a r
   1.0.7. Pairs in older saves keep taking turns and keep `Unlink`, so nobody's deliveries change with the update
   (logistics design section 9; todo ROUTE-LINK-REMOVED).
 
+Owner rulings of 2027-01-01 (19:43 and 19:46 UTC), on how a route says how often it runs:
+
+- "i think the Every column is not useful and we should remove it; we let Every in the dropdown area of the route - and I
+  think we should show it there in Basic also; but we need to clarify what 2x, 10x etc. means; because it can be
+  misinterpreted as 10x more often". Of the wordings offered he chose "Show the time only": `Runs every: 6h (fastest: 2h)`,
+  and on transfer windows `Runs every: 2nd window (about 4y 84d)`; no multiple anywhere (logistics design section 0.9;
+  todo ROUTE-EVERY-COLUMN-REMOVED).
+- On a route's priority, the same evening: "i think priority is needed; we should probably show it also in Basic UI mode".
+
 ## 6. Build order
 
 `docs/dev/plans/plan-one-launch-planner.md` section 4, for loops and routes together. The feature order

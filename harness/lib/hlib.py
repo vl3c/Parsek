@@ -4290,7 +4290,7 @@ UIACTION_PRESET_VALUES: Tuple[str, ...] = (
 UIACTION_SORT_COLUMNS: Dict[str, Tuple[str, ...]] = {
     "missions": ("index", "name", "start", "phase", "site", "launch", "duration",
                  "status"),
-    "logistics": ("name", "origin", "destination", "interval", "cycles", "next",
+    "logistics": ("name", "origin", "destination", "cycles", "next",
                   "status", "delivery"),
     # One token per sortable header, each on its own key. The Spawn date column shows
     # the same moment as Spawns, so it is a plain header with no token.
