@@ -1464,12 +1464,13 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     "ExitToMainMenu",
     # ADDITIVE (64 -> 65 implemented, reserved unchanged at 4), the EVA-17 host (a live
     # jetpack flight recorded and replayed after a rewind).
-    #   EvaMove mode=jetpack|walk|hull|jump|flag dir=forward|back|left|right|up|down seconds=<0.1..30>
+    #   EvaMove mode=jetpack|walk|hull|jump|flag|hold dir=forward|back|left|right|up|down seconds=<0.1..30>
     #     [stow=true|false], FLIGHT, TWO-PHASE, 90 s: drives the active EVA kerbal with the
     #     player's own movement input (the jetpack deployed through stock's ToggleJetpack
     #     first) for `seconds` game seconds, the direction frozen in world space at the arm;
     #     up / down and stow are jetpack only. `hull` (G3 Magnet Boots) puts him on that side of
     #     the nearest ship and `jump` dir=up is the jump off it; a walk may start from a hull.
+    #     `hold` proves that the boots hold him for a second and puts him there when they do not.
     #     `flag` dir=forward plants a flag on it and presses its Take Down. OK `kerbal= evaPid= mode= dir= seconds=
     #     startUT= endUT= effect= deployed= refPid= refDistStart= refDistEnd= refSpeed=` once
     #     the input was released, a requested stow took and the scene settled.
@@ -5758,7 +5759,7 @@ EVAMOVE_LAMP_KEY = "lamp"
 EVAMOVE_HELMET_KEY = "helmet"
 EVAMOVE_ARG_KEYS: Tuple[str, ...] = ("mode", "dir", "seconds", "stow", "lamp", "helmet")
 EVAMOVE_LAMPS: Tuple[str, ...] = ("on", "off")
-EVAMOVE_MODES: Tuple[str, ...] = ("jetpack", "walk", "hull", "jump", "flag")
+EVAMOVE_MODES: Tuple[str, ...] = ("jetpack", "walk", "hull", "jump", "flag", "hold")
 EVAMOVE_DIRS: Tuple[str, ...] = ("forward", "back", "left", "right", "up", "down")
 EVAMOVE_JETPACK_ONLY_DIRS: Tuple[str, ...] = ("up", "down")
 EVAMOVE_MIN_SECONDS = 0.1

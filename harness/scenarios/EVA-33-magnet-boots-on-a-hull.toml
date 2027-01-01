@@ -13,7 +13,12 @@
 #
 # THE SPOT: `EvaMove mode=hull dir=forward` puts her on the +z side of the ship at its centre of mass,
 # the middle of the fuel tank: the hatch and the ladders are on the other side. She faces the nose. Back
-# before forward: the next thruster block up is 1.2 m away, the next one down 1.3 m.
+# before forward: the next thruster block up is 1.2 m away, the next one down 1.3 m. Every step on the hull
+# starts from a proven hold (`mode=hull` and `mode=hold`: a second on the hull without a break).
+#
+# THE BOOTS MAY HOLD HER BEFORE THAT. As she lets go of the ladder the mod looks for a hull within metres for a
+# second, so some flights find her already standing at the hatch, others afloat. `mode=hull` therefore switches
+# the boots off and moves her only once she floats.
 #
 # THE FLAG, last, so nothing before it hangs on it: put back on the hull after the jump, she plants a flag
 # on the ship (the mod's option, off by default; the seam makes the two calls of its button). With 0.8.2 it
@@ -45,8 +50,9 @@
 # only; (3) dwells are the clips' lengths; (4)(5) no burns or coasts; (6) every verb refuses at once;
 # (7) count exact; (8) operator until a p50 exists; (9) owed. No mouse, no focus.
 #
-# STATUS: first flight `2027-01-01_2243` PASS (264 s), with windows over her in the pictures; the
-# portraits are NEVER FLOWN.
+# STATUS: first flight `2027-01-01_2243` PASS (264 s), with windows over her in the pictures. Second,
+# `2027-01-01_2310`, INVALID: the seam had moved her while the boots held her at the hatch, and she was thrown
+# off a second later. The put with a proven hold is NEVER FLOWN.
 # =============================================================================
 # Budget: load 300, warps and EVA verbs 1300, commit and exit 240, rewatch 420 + 420, its waits 540.
 schema = 1
@@ -87,13 +93,14 @@ steps = [
   { cmd = "EvaMove",           args = { mode = "hull", dir = "forward", seconds = "4" }, label = "on", expect = "OK", budget = 90 },
   { cmd = "CaptureScreenshot", args = { label = "eva33-live-stand", distance = "4", side = "40", above = "25" }, expect = "OK" },
   { cmd = "EvaMove",           args = { mode = "walk", dir = "back", seconds = "1" },    label = "bk", expect = "OK", budget = 90 },
-  { cmd = "WarpToUT",          args = { ut = "${bk.endUT+2}", maxRate = "1" },             expect = "OK", budget = 60 },
+  { cmd = "EvaMove",           args = { mode = "hold", dir = "forward", seconds = "2" },   expect = "OK", budget = 90 },
   { cmd = "EvaMove",           args = { mode = "walk", dir = "forward", seconds = "1.5" }, label = "fw", expect = "OK", budget = 90 },
-  { cmd = "WarpToUT",          args = { ut = "${fw.endUT+3}", maxRate = "1" },             expect = "OK", budget = 60 },
+  { cmd = "EvaMove",           args = { mode = "hold", dir = "forward", seconds = "3" },   expect = "OK", budget = 90 },
   { cmd = "PartAction",        args = { button = "experiment", part = "kerbalEVAfemale", experiment = "evaScience" }, label = "gf", expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${gf.ut+3}", maxRate = "1" },                expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "eva33-live-golf", distance = "4", side = "40", above = "25" }, expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${gf.ut+22}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "EvaMove",           args = { mode = "hold", dir = "forward", seconds = "2" },   expect = "OK", budget = 90 },
   { cmd = "EvaMove",           args = { mode = "jump", dir = "up", seconds = "1" },      label = "jp", expect = "OK", budget = 90 },
   { cmd = "CaptureScreenshot", args = { label = "eva33-live-jump", distance = "4", side = "40", above = "25" }, expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${jp.endUT+2}", maxRate = "1" },             expect = "OK", budget = 60 },
@@ -142,6 +149,7 @@ count = { min = 3, max = 3 }
 required = [
   "spinvessel applied: vessel=Kerbal X pid=3620499050 rate=0\\.0500 ",
   "evamove put on hull kerbal='Valentina Kerman' ship='Kerbal X' part=\\S+ pid=[0-9]+",
+  "evamove held kerbal='Valentina Kerman' since=[0-9.]+ puts=[12] refDist=1\\.[0-9]{2} refSpeed=0\\.",
   "evamove complete kerbal='Valentina Kerman' evaPid=[0-9]+ mode=hull dir=forward effect=true ",
   "evamove complete kerbal='Valentina Kerman' evaPid=[0-9]+ mode=walk dir=back effect=true ",
   "evamove complete kerbal='Valentina Kerman' evaPid=[0-9]+ mode=walk dir=forward effect=true ",

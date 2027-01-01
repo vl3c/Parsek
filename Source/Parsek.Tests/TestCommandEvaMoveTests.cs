@@ -149,6 +149,41 @@ namespace Parsek.Tests
             Assert.Null(TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Hull, true, false, false, 0, false, false));
         }
 
+        // ----- The boots' hold -----
+
+        [Fact]
+        public void Held_NeedsASecondWithoutABreak()
+        {
+            double since = double.NaN;
+            Assert.False(TestCommandEvaMove.IsHeld(true, 0.1, 100.0, ref since));
+            Assert.False(TestCommandEvaMove.IsHeld(true, 0.1, 100.9, ref since));
+            Assert.True(TestCommandEvaMove.IsHeld(true, 0.1, 101.0, ref since));
+            Assert.False(TestCommandEvaMove.IsHeld(false, 0.1, 101.1, ref since));
+            Assert.True(double.IsNaN(since));
+            Assert.False(TestCommandEvaMove.IsHeld(true, 0.1, 101.2, ref since));
+            // On the hull by its state, and already on his way off.
+            Assert.False(TestCommandEvaMove.IsHeld(true, 3.0, 102.5, ref since));
+            Assert.False(TestCommandEvaMove.IsHeld(true, double.NaN, 102.6, ref since));
+            Assert.True(double.IsNaN(since));
+        }
+
+        [Theory]
+        [InlineData(true, 105, 1, false)]
+        [InlineData(false, 100.5, 1, false)]
+        [InlineData(false, 101, 1, true)]
+        [InlineData(false, 101, 2, false)]
+        public void PutAgain_OnceAndOnlyOffTheHull(bool onHull, double ut, int puts, bool expected)
+            => Assert.Equal(expected, TestCommandEvaMove.ShouldPutAgain(onHull, ut, 100, puts));
+
+        [Fact]
+        public void Parse_Hold()
+        {
+            Assert.Null(TestCommandEvaMove.TryParseArgs("hold", "forward", "2", null, out var a));
+            Assert.Equal(EvaMoveMode.Hold, a.Mode);
+            Assert.Equal("hold", TestCommandEvaMove.ModeToken(a.Mode));
+            Assert.Null(TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Hold, true, false, false, 0, false, false));
+        }
+
         // ----- Decide -----
 
         private static EvaMoveDecision D(EvaMovePhase phase, bool alive = true, bool ragdoll = false,

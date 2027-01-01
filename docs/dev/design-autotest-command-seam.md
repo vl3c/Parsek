@@ -6862,9 +6862,12 @@ is the one the FSM reads that frame. `ToggleJetpack()` is a silent no-op outside
 `st_idle_b_gr`, `st_idle_fl` and `st_weldAcquireHeading`. `SetWaypoint(Vector3)` drives the walk.
 `JetpackIsThrusting` is recomputed every frame.
 
-**Grammar.** `cmd=EvaMove mode=jetpack|walk|hull|jump|flag dir=forward|back|left|right|up|down
+**Grammar.** `cmd=EvaMove mode=jetpack|walk|hull|jump|flag|hold dir=forward|back|left|right|up|down
 seconds=<0.1..30> [stow=true|false] [lamp=on|off] [helmet=on|off]`, issued in FLIGHT. `walk` takes no `up` / `down`.
-The last three are for the mod G3 Magnet Boots: `hull` puts him on that side of the nearest ship, boots on; `jump dir=up` jumps off
+The last four are for the mod G3 Magnet Boots: `hull` puts him on that side of the nearest ship, boots on, and proves that they hold him:
+a second on the hull without a break, at no more than 1 m/s against the ship (`evamove held since= puts= refDist= refSpeed=`). Boots that
+hold him elsewhere are switched off and he is moved once he floats; off again, he is put back once (`evamove not held, put back`), then
+`evamove-no-effect`. `hold` is the same proof where he stands, and puts him on side `dir` only when he is off the hull. `jump dir=up` jumps off
 it; `flag dir=forward` plants a flag on it, couples it to the ship and presses the flag's Take Down, with the ship and the flag still there as its proof
 (`evamove flag take down pressed ship= pid= partsBefore= parts= kept=`). `jump` and `flag` refuse `evamove-not-on-hull` off a hull.
 `lamp` switches the helmet lamp as he sets off, by the lights key's own call (`KerbalEVA.ToggleLamp()`),
