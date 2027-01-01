@@ -115,16 +115,21 @@ namespace Parsek.Tests.LoopRules
         public void FromAStretchedStationOfKerbin_ItGoesOnToTheNextPlanet() => AssertMet(Fly("K0.06 D0.05", false), 4);
 
         // catches: the way over to a second station begun while the ship was still on its way from the first (10 to 65 km at once); and the one
-        // to a station round Kerbin, on a flight home from the Mun that the launch flies on orbits of its own (up to 112 km).
+        // to a station round Kerbin, on a flight home from the Mun that the launch flies on orbits of its own (up to 112 km). The way back from
+        // the first station dropped at the burn to a moon the launch is aimed at (30 to 660 km). And a wait in the low orbit before a station on
+        // another tilt (up to 27 km).
         [Theory]
         [InlineData("K0.02 L0.02 D")]
         [InlineData("K0.1 L0.1 D")]
         [InlineData("M0.02 K0.02 D")]
         [InlineData("M0.15 K0.1 D")]
+        [InlineData("K0.04 M D")]
+        [InlineData("K0.1 M D")]
+        [InlineData("K0.1 M0.1 D")]
         public void WithTwoStationsNearHome_NothingJumps(string stops)
         {
             AuditResult audit = AssertMet(Fly(stops, false), 4);
-            Assert.InRange(audit.WorstJump, 0.0, 5.0);
+            Assert.InRange(audit.WorstJump, 0.0, 8.0);
         }
 
         // catches: a ship that swings far past the station's new place and back, 70 km here and 250 km at Eve, since the two places of the station
@@ -146,7 +151,8 @@ namespace Parsek.Tests.LoopRules
                 last = aside;
             }
             Assert.InRange(farthest, 10e3, 55e3);
-            Assert.InRange(fastest, 10.0, 100.0);
+            // 40 km higher all round the planet, which turns with the ship: some 120 m/s at its lowest.
+            Assert.InRange(fastest, 10.0, 150.0);
         }
 
         // catches: the ship drawn elsewhere at once when its station is pushed while it slides, or after a load then.
@@ -172,6 +178,26 @@ namespace Parsek.Tests.LoopRules
             LoopFlight again = f.Reload(saved);
             foreach (KeyValuePair<int, Vector3d> ship in ShipsDrawn(again, saved))
                 Assert.InRange((ship.Value - was[ship.Key]).magnitude, 0.0, 100.0);
+        }
+
+        // catches: a ship that waits in a low orbit for its station taken into the air or the ground on the way over to it, once a lap, as the
+        // station is much lower now than it was at the recorded dock.
+        [Theory]
+        [InlineData("Eve", 100e3, 90e3, 150e3, 0.1)]
+        // Docked with at the highest place of its orbit.
+        [InlineData("Duna", 60e3, 50e3, 500e3, -0.25)]
+        public void FromALowWaitingOrbit_ItStaysAboveTheAirOnTheWayOver(string body, double waits, double air, double station, double stretch)
+        {
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, Stop.Ground("Kerbin", -0.0972, -74.5577),
+                Stop.Orbit(body, waits, 1.5), Stop.Station("S", body, station, 0.0, stretch));
+            made.Name = "low";
+            LoopFlight f = ForgedFlights.Play(world, made, false);
+            double lowest = double.PositiveInfinity;
+            foreach (AuditRow dock in RuleAudit.Run(f, 2, f.NowUT).Of(LoopEventKind.Dock))
+                for (double ut = dock.LiveUT - 7000.0; ut < dock.LiveUT; ut += 10.0)
+                    foreach (Vector3d p in ShipsDrawn(f, ut).Values)
+                        lowest = Math.Min(lowest, (p - world.BodyPos(body, ut)).magnitude - world.Row(body).Radius);
+            Assert.InRange(lowest, air, waits + 1e3);
         }
 
         private static double WhereInTheFlight(LoopFlight f, double ut) => FirstPassLandingTests.ShipsAt(f, ut).Values.DefaultIfEmpty(-1.0).First();

@@ -173,11 +173,18 @@ namespace Parsek
             GapMeters = whole.GapMeters;
             pathKey = whole.pathKey;
             movesSamplesAlone = OwnRecorded().Count == 0;
+            List<ShipCoast> recorded = whole.OwnRecorded(), coasts =
+                ShipCoast.ReadCoasts(whole.ask.Orbits, ask.Body.BodyName, ask.Body.GravParameter, ask.EndUT, ask.UntilUT);
+            if (recorded.Count > 0 && coasts.Count > 0 && TryTurnBetween(whole.ask, recorded[0], coasts[0], out TrajectoryMath.AxisTurn turn, out _))
+                turnOfAll = turn;
         }
 
         /// <summary>This leave as <paramref name="ship"/> flies it, one of the recordings it goes over, drawn until
         /// <paramref name="untilUT"/>.</summary>
         internal StationLeaveCoast In(Recording ship, double untilUT) => new StationLeaveCoast(this, ship, untilUT);
+
+        // The turn the launch flies all the recordings of this leave with.
+        private readonly TrajectoryMath.AxisTurn? turnOfAll;
 
         // A recording that ends beside the station has no orbit of its own.
         private readonly bool movesSamplesAlone;
@@ -530,7 +537,16 @@ namespace Parsek
             List<ShipCoast> theirs =
                 ShipCoast.ReadCoasts(drawn, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
             List<ShipCoast> own = OwnRecorded();
-            return theirs.Count > 0 && own.Count > 0 && TryTurnBetween(ask, own[0], theirs[0], out turn, out _);
+            if (theirs.Count == 0 || own.Count == 0)
+                return false;
+            if (TryTurnBetween(ask, own[0], theirs[0], out turn, out _))
+                return true;
+            // After its burn the launch may fly an orbit of its own, as to a moon it is aimed at, from the recorded place.
+            double at = Math.Max(own[0].StartUT, theirs[0].StartUT);
+            if (!turnOfAll.HasValue || (turnOfAll.Value.Rotate(own[0].First.GetPositionAtUT(at)) - theirs[0].First.GetPositionAtUT(at)).magnitude > SamePlaceMeters)
+                return false;
+            turn = turnOfAll.Value;
+            return true;
         }
 
         // The aimed coasts as segments of a path turned by turn; the last one to the end of the drawn list when it flies free.
