@@ -7111,15 +7111,16 @@ CLEANVESSEL_ERROR_REASONS: Tuple[str, ...] = (
 
 
 # CheatTeleport: mirrored from TestCommands/TestCommandCheatTeleport.cs
-# (CheatTeleportSourceSyncTests). `op=orbit|orbit-direct`, `body=` and `sma=` REQUIRED;
-# `confirm=` 0 or 1 (`orbit-direct`: 0 only, it opens no dialog).
+# (CheatTeleportSourceSyncTests). `op=orbit|orbit-direct|escape-direct`, `body=` and `sma=`
+# REQUIRED; `confirm=` 0 or 1 (the direct ops: 0 only, they open no dialog).
 CHEATTELEPORT_VERB = "CheatTeleport"
 CHEATTELEPORT_OP_KEY = "op"
 CHEATTELEPORT_BODY_KEY = "body"
 CHEATTELEPORT_SMA_KEY = "sma"
 CHEATTELEPORT_CONFIRM_KEY = "confirm"
-CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit", "orbit-direct")
 CHEATTELEPORT_DIRECT_OP = "orbit-direct"
+CHEATTELEPORT_ESCAPE_OP = "escape-direct"
+CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit", CHEATTELEPORT_DIRECT_OP, CHEATTELEPORT_ESCAPE_OP)
 CHEATTELEPORT_ARG_KEYS: Tuple[str, ...] = ("op", "body", "sma", "confirm")
 CHEATTELEPORT_REASONS: Tuple[str, ...] = (
     "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
@@ -7573,9 +7574,9 @@ def validate_krash_practice_step(index: int, step_args: Dict) -> List[str]:
 
 
 def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
-    """Pre-launch shape check for one ``CheatTeleport`` step: ``op=orbit|orbit-direct``, a
-    non-blank ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present
-    (``orbit-direct``: 0 only), and no other key."""
+    """Pre-launch shape check for one ``CheatTeleport`` step:
+    ``op=orbit|orbit-direct|escape-direct``, a non-blank ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present
+    (the direct ops: 0 only), and no other key."""
     errors: List[str] = []
     op = step_args.get(CHEATTELEPORT_OP_KEY)
     if op is None or str(op) == "":
@@ -7608,10 +7609,10 @@ def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
     if confirm is not None and str(confirm) not in ("0", "1"):
         errors.append("driver.steps[%d].args.%s: %r is not 0 or 1; the seam answers REJECTED "
                       "cheatteleport-confirm-arg-invalid" % (index, CHEATTELEPORT_CONFIRM_KEY, confirm))
-    elif confirm is not None and str(confirm) == "1" and str(op) == CHEATTELEPORT_DIRECT_OP:
+    elif confirm is not None and str(confirm) == "1" and str(op) in (CHEATTELEPORT_DIRECT_OP, CHEATTELEPORT_ESCAPE_OP):
         errors.append("driver.steps[%d].args.%s: op=%s opens no dialog to confirm; the seam "
                       "answers REJECTED cheatteleport-confirm-arg-invalid"
-                      % (index, CHEATTELEPORT_CONFIRM_KEY, CHEATTELEPORT_DIRECT_OP))
+                      % (index, CHEATTELEPORT_CONFIRM_KEY, op))
     known = CHEATTELEPORT_ARG_KEYS
     extra = sorted(str(k) for k in step_args if k not in known)
     if extra:

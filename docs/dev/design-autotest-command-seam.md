@@ -6305,6 +6305,11 @@ call is made before it, as a mod's would be). SINGLE-PHASE: once the call return
 bodyIndex= sma= ut=` (Info) and answers OK with the payload `op body sma vessel from to ut`
 (`from` / `to` the active vessel's main body before and after the call).
 
+**op=escape-direct** (additive, 2027-01-02, todo ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS, lane
+WSH-16). `orbit-direct` onto an open orbit: eccentricity 3, the ship at the low point and on its way
+out. `sma` is the length of the semi-major axis (stock gets it negative), so the low point is twice
+`sma`. Same args, refusals, line (its `sma=` is the negative one) and payload.
+
 #### Alarms (additive; alarms of the stock Alarm Clock added, deleted, read)
 
 **Why.** A Rewind, a Warp back and a Re-Fly keep every alarm (`docs/parsek-flight-recorder-design.md`

@@ -134,6 +134,10 @@ Not released yet.
   also between two dockings, as a ghost until the next one. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
 - **A rewind no longer removes a ship for good** when its flights are all over and one of them was
   very short. (REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT)
+- **A ship that left the Sun for good stays in sight until its next flight,** in flight, on the map
+  and in the Tracking Station. (ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS)
+- **A ship that waits for a docking has its own name and orbit on the map,** not those of the ship
+  that docks with it later. (MAP-STAND-IN-NAMED-AFTER-THE-LAST-FLIGHT)
 - **Loading a save while a ship waits for a later docking** no longer adds a second, real copy
   of it. (WAITING-SHIP-REAL-AFTER-A-LOAD)
 - **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**

@@ -46,6 +46,9 @@ namespace Parsek.TestCommands
     /// SINGLE-PHASE: OK <c>op=orbit-direct body= sma= vessel= from= to= ut=</c> once the call
     /// returned, logged as <c>cheatteleport direct:</c>. <c>confirm=1</c> is refused
     /// (<c>cheatteleport-confirm-arg-invalid</c>: there is no dialog to press).</para>
+    /// <para><b>op=escape-direct</b> (lane WSH-16): <c>orbit-direct</c> onto an OPEN orbit, the ship at
+    /// its low point and on its way out: eccentricity <see cref="EscapeEccentricity"/>, <c>sma</c> the
+    /// length of the (negative) semi-major axis, so the low point is twice <c>sma</c>.</para>
     /// </summary>
     internal static class TestCommandCheatTeleport
     {
@@ -56,6 +59,8 @@ namespace Parsek.TestCommands
         internal const string ConfirmKey = "confirm";
         internal const string OrbitOp = "orbit";
         internal const string DirectOrbitOp = "orbit-direct";
+        internal const string DirectEscapeOp = "escape-direct";
+        internal const double EscapeEccentricity = 3.0;
 
         /// <summary>The scope label the seam opens (the Set Orbit button's, marked as the seam's).</summary>
         internal const string ScopeLabel = "Set Orbit button (seam)";
@@ -113,7 +118,7 @@ namespace Parsek.TestCommands
             sma = 0.0;
             confirm = false;
             if (string.IsNullOrEmpty(rawOp)) return OpArgMissingReason;
-            bool direct = string.Equals(rawOp, DirectOrbitOp, StringComparison.Ordinal);
+            bool direct = IsDirect(rawOp);
             if (!direct && !string.Equals(rawOp, OrbitOp, StringComparison.Ordinal)) return OpArgInvalidReason;
             if (string.IsNullOrEmpty(rawBody) || rawBody.Trim().Length == 0) return BodyArgMissingReason;
             if (string.IsNullOrEmpty(rawSma)) return SmaArgMissingReason;
@@ -184,12 +189,23 @@ namespace Parsek.TestCommands
                 + " ut=" + ut.ToString("F1", ic);
         }
 
-        /// <summary>True for <c>op=orbit-direct</c> (call only after <see cref="ParseArgs"/>
-        /// accepted the op).</summary>
+        /// <summary>True for <c>op=orbit-direct</c> and <c>op=escape-direct</c>.</summary>
         internal static bool IsDirect(string rawOp)
         {
-            return string.Equals(rawOp, DirectOrbitOp, StringComparison.Ordinal);
+            return string.Equals(rawOp, DirectOrbitOp, StringComparison.Ordinal) || IsEscape(rawOp);
         }
+
+        /// <summary>True for <c>op=escape-direct</c>.</summary>
+        internal static bool IsEscape(string rawOp)
+        {
+            return string.Equals(rawOp, DirectEscapeOp, StringComparison.Ordinal);
+        }
+
+        /// <summary>The eccentricity a direct op hands to stock.</summary>
+        internal static double DirectEccentricity(string rawOp) => IsEscape(rawOp) ? EscapeEccentricity : 0.0;
+
+        /// <summary>The semi-major axis a direct op hands to stock: negative for an open orbit.</summary>
+        internal static double DirectSma(string rawOp, double sma) => IsEscape(rawOp) ? -sma : sma;
 
         /// <summary>The line logged once a direct (unscoped) Set Orbit call returned.</summary>
         internal static string FormatDirectLine(string vesselName, string fromBody, string toBody, int bodyIndex,
@@ -205,14 +221,14 @@ namespace Parsek.TestCommands
                 + " ut=" + ut.ToString("F1", ic);
         }
 
-        /// <summary>The OK payload of <c>op=orbit-direct</c>.</summary>
-        internal static List<KeyValuePair<string, string>> BuildDirectOkPayload(string body, double sma,
+        /// <summary>The OK payload of a direct op.</summary>
+        internal static List<KeyValuePair<string, string>> BuildDirectOkPayload(string op, string body, double sma,
             string vesselName, string fromBody, string toBody, double ut)
         {
             CultureInfo ic = CultureInfo.InvariantCulture;
             return new List<KeyValuePair<string, string>>
             {
-                new KeyValuePair<string, string>("op", DirectOrbitOp),
+                new KeyValuePair<string, string>("op", op ?? string.Empty),
                 new KeyValuePair<string, string>("body", body ?? string.Empty),
                 new KeyValuePair<string, string>("sma", sma.ToString("R", ic)),
                 new KeyValuePair<string, string>("vessel", vesselName ?? string.Empty),
