@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~ROUTE-EVERY-COLUMN-REMOVED: a route says how often it runs in its details only, as a time~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in RVR-30 `2027-01-01_2017` and GUI-25 `2027-01-01_2033`]
+## ~~ROUTE-EVERY-COLUMN-REMOVED: a route says how often it runs in its details only, as a time~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in RVR-30 `2027-01-01_2052` and GUI-25 `2027-01-01_2058`]
 
 - Asked: "i think the Every column is not useful and we should remove it; we let Every in the dropdown area of the route - and I think we should show it there in Basic also; but we need to clarify what 2x, 10x etc. means; because it can be misinterpreted as 10x more often". Of the wordings offered: "Show the time only". On priority: "we should probably show it also in Basic UI mode".
 - Built: the column, its sort and the seam's sort token `interval` are gone. `Runs every:` in the details (`LogisticsWindowUI.Detail.cs`, `DrawCadenceStepper`) holds the text field the column had, so a time can still be typed; on launch windows it names the windows. It and `Priority:` draw in Basic too; `LogisticsRouteTuning` keeps Runs, Unlink, Flights used and the manual-looping clause.
