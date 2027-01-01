@@ -22,7 +22,7 @@
 # (6) retry none, the drift is deterministic. (7) exact counts. (8) operator until measured.
 # (9) flight_efficiency.py owed. No mouse, no focus.
 # =====================================================================================
-# STATUS: NEVER FLOWN.
+# STATUS: live-proven, run 2027-01-01_2013 (PASS on the first flight).
 schema = 1
 id = "WSH-15-station-waits-between-two-dockings"
 tier = "operator"

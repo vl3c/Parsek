@@ -167,7 +167,7 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
   - ~~A return by `[` or `]` whose undock comes at once.~~ FIXED 2027-01-01, unit test. Not the missing second sample, as noted before: the undock writes a sample of its own, so a running recorder always leaves two. The recorder was not running: after a switch the ship's saved flight is looked for once a second, and the wait left of the ship before it held for up to that second. A vessel change now makes it due at once (`ParsekFlightSwitchContinuation.NoteVesselChange`).
   - A flight that was already undocked in a later visit before this fix keeps its open window and is not offered.
 
-## ~~REWIND-BETWEEN-TWO-DOCKINGS-SHOWS-NO-STATION: after a rewind to between two dockings at a station, nothing is drawn where the station waits~~ [FOUND 2027-01-01 by the review of ROUTE-SAVED-WHILE-DOCKED, measured headless; rewind, visual, medium; FIXED 2027-01-01, unit tests, lane WSH-15 (never flown)]
+## ~~REWIND-BETWEEN-TWO-DOCKINGS-SHOWS-NO-STATION: after a rewind to between two dockings at a station, nothing is drawn where the station waits~~ [FOUND 2027-01-01 by the review of ROUTE-SAVED-WHILE-DOCKED, measured headless; rewind, visual, medium; FIXED 2027-01-01, unit tests, lane WSH-15 green]
 
 - Should: a ship the rewind takes out of the world is drawn where it stands until the next saved flight that uses it (REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING).
 - Was: a station is docked to at 3000 and again at 4000, and the rewind lands at 3500. The station was held, but its hold was dated 3000, which is past, so it counted as in use: no stand-in ghost, no held row, no relay, its crew not aboard. It was there again from 4000.
