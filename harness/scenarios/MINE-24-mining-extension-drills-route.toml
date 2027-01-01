@@ -25,7 +25,7 @@ tier = "operator"
 # MINE-5b's measured ones. (8) Tier: operator, a mod install. (9) flight_efficiency.py owed after the
 # first green flight.
 #
-# AUTHORED 2027-01-01, NEVER FLOWN.
+# AUTHORED 2027-01-01. First flight green, 2027-01-01_2045: 3.0638 Ore mined, 3.06376 delivered.
 description = "MINE-24: the mining rover with four small drills of Stockalike Mining Extension mines for half an hour, docks with a landed Ore depot, moves its Ore over, undocks and commits; the recording gives a supply route that starts at the mining site, and its one sent ship delivers Ore into the depot (todo STOCKALIKE-MINING-EXTENSION)."
 instanceProfile = "modded-wheels"
 tags = ["mining", "logistics", "harvest", "route", "dock", "modded-wheels", "MINE-24"]

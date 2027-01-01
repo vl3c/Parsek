@@ -21,14 +21,6 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## STOCKALIKE-MINING-EXTENSION: support for the parts pack Stockalike Mining Extension [ASKED 2027-01-01 by the owner ("short test and add to list of supported"); mod support, low; built 2027-01-01, lanes PP-188 and MINE-24 not flown yet]
-
-- What it is: version 2.0.0.2, 39 parts on stock modules (drills, pumps, refineries, legs, wheels, claws, small engines), no plugin. Parsek reads stock's drill, animation, wheel and engine modules on any part, so no code was needed; what each part uses is in `docs/dev/mod-compatibility-notes.md`.
-- Test install: `modded-wheels`, which gets the mod pinned beside the other wheel packs.
-- PP-188: every part as built, folded out, in motion and at work beside its ghost, then the in-game batch `MiningParts`: each of the seven surface drills folds out, stands still, turns while it mines and stops (the sweeps do not photograph the turning).
-- MINE-24: MINE-5b's flight with four of the mod's small drills: mine, dock with a depot, move the ore, undock, commit, create a route that starts at the mining site, send it once.
-- Limit of the test: the other six drills are not flown in a route, and no whole mission with the pack is recorded.
-
 ## ~~ROUTE-LINK-REMOVED: no more linking of two supply routes into a round trip~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; lane GUI-25 reads the buttons, not flown yet]
 
 - Asked: "do we really need it? usually supply runs are limited by available resources and trip cadence", then "ok, remove it".
@@ -458,6 +450,14 @@ The deliveries stay after a discard, and that is the ratified rule (logistics de
 - Fix: after a time jump, while SAS alone steadies the ship, the RCS firing, the propellant it burns and the orbit it moves are no change (`ParsekFlightPostSwitchAutoRecord.StepJumpSteadying`). It lasts 5 s, longer while the thrusters still fire. It ends at the player's first steering: a turn or a push by key, stick, trim, a changed SAS mode or an autopilot mod, or an open throttle. What fires from then on starts the recording as before. A ship the recorded flight already follows, a kerbal and a ship on the ground are left as they were.
 - 2027-01-01, by reading: a load and the end of a time warp set the ship down in physics the same way, so both open the same window now (`ArmSteadying`). After a warp everything is compared once first, so what the player burned or turned under physics warp still starts a recording (his first steering under warp is where the turn is measured from, `NoteWarpFrame`), and a player who steers in that moment gets no window. Lane SPW-11 reads both, green `2027-01-01_0451`.
 - Left as it is: propellant that SAS burns with RCS while physics warp runs still counts at the end of the warp. The watch does not look during a warp, so it cannot tell it from the player's.
+
+## STOCKALIKE-MINING-EXTENSION: support for the parts pack Stockalike Mining Extension [ASKED 2027-01-01 by the owner ("short test and add to list of supported"); mod support, low; built 2027-01-01, lane MINE-24 green, PP-188 not flown yet]
+
+- What it is: version 2.0.0.2, 39 parts on stock modules (drills, pumps, refineries, legs, wheels, claws, small engines), no plugin. Parsek reads stock's drill, animation, wheel and engine modules on any part, so no code was needed; what each part uses is in `docs/dev/mod-compatibility-notes.md`.
+- Test install: `modded-wheels`, which gets the mod pinned beside the other wheel packs.
+- PP-188: every part as built, folded out, in motion and at work beside its ghost, then the in-game batch `MiningParts`: each of the seven surface drills folds out, stands still, turns while it mines and stops (the sweeps do not photograph the turning).
+- MINE-24: MINE-5b's flight with four of the mod's small drills: mine, dock with a depot, move the ore, undock, commit, create a route that starts at the mining site, send it once. Green on its first flight, `2027-01-01_2045`: 3.064 Ore mined by four drills in 29 minutes, as with the stock ones, and the route delivered all of it.
+- Limit of the test: the other six drills are not flown in a route, and no whole mission with the pack is recorded.
 
 ## KSPWHEEL-PACKS: the part packs whose wheels run on KSPWheel, beside Kerbal Foundries [ASKED by the owner 2026-12-30, go 2026-12-31; recording and ghosts, low; DONE for the player 2026-12-31 (PRs 4200 and 4220), unit tests, lanes PP-181 to PP-184 and PP-59 green; only the small points under "Open" are left]
 
