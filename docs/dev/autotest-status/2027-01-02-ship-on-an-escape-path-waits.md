@@ -1,4 +1,4 @@
-# WSH-16: a ship that left the Sun for good waits in sight
+# WSH-17: a ship that left the Sun for good waits in sight
 
 Todo ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS. WSH-4's story and host with an open orbit around the Sun,
 plus a visit to the Tracking Station during the wait. The orbit comes from a new seam op,
@@ -9,4 +9,4 @@ it needs a ship that nothing else draws.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| WSH-16-ship-on-its-way-out-of-the-sun-waits | operator by the calibration discipline (stock-minimal, `b17-duna-pad`) | not flown yet. A relay probe on an open path around the Sun, terminated later, flies on along that path after a rewind in flight, on the map and in the Tracking Station, and keeps its signal node, until it was terminated | D6 basic-playback, commnet-relay; D9 rewind-to-launch |
+| WSH-17-ship-on-its-way-out-of-the-sun-waits | operator by the calibration discipline (stock-minimal, `b17-duna-pad`) | not flown yet. A relay probe on an open path around the Sun, terminated later, flies on along that path after a rewind in flight, on the map and in the Tracking Station, and keeps its signal node, until it was terminated | D6 basic-playback, commnet-relay; D9 rewind-to-launch |

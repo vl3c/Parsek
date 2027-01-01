@@ -1,7 +1,7 @@
 schema = 1
-id = "WSH-16-ship-on-its-way-out-of-the-sun-waits"
+id = "WSH-17-ship-on-its-way-out-of-the-sun-waits"
 # =====================================================================================
-# WSH-16: A SHIP THAT LEFT THE SUN FOR GOOD STAYS IN SIGHT UNTIL IT IS TERMINATED.
+# WSH-17: A SHIP THAT LEFT THE SUN FOR GOOD STAYS IN SIGHT UNTIL IT IS TERMINATED.
 #
 # THE STORY. A probe flies out of the solar system. The player terminates it in the Tracking
 # Station minutes later, rewinds to its launch and flies another ship. The replay ends; the probe
@@ -28,7 +28,7 @@ id = "WSH-16-ship-on-its-way-out-of-the-sun-waits"
 tier = "operator"
 description = "A ship that left the Sun for good stays in sight until it is terminated: a relay probe is put on an open path around the Sun, recorded, and terminated in the Tracking Station minutes later; after a Rewind to Launch its replay flies on along that path in flight, on the map and in the Tracking Station, and keeps its signal node, until the termination"
 instanceProfile = "stock-minimal"
-tags = ["WSH-16", "waiting-ship", "escape", "sun", "terminate", "tracking-station", "rewind-to-launch", "ghost-commnet", "commnet-relay", "sandbox"]
+tags = ["WSH-17", "waiting-ship", "escape", "sun", "terminate", "tracking-station", "rewind-to-launch", "ghost-commnet", "commnet-relay", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/b17-duna-pad"
@@ -59,12 +59,12 @@ steps = [
   { cmd = "CommitTree", expect = "OK", budget = 120 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
-  { cmd = "MissionMark", args = { label = "wsh16-a-${a.activeRec}-end" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh17-a-${a.activeRec}-end" }, expect = "OK" },
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "300", maxRate = "50" }, expect = "OK", budget = 180 },
   { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
   { cmd = "TrackingStationTerminate", args = { pid = "2200110044" }, expect = "OK", budget = 60 },
-  { cmd = "MissionMark", args = { label = "wsh16-terminated" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh17-terminated" }, expect = "OK" },
   { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
   # ---- back to its launch, and a flight that sees the wait ----
   { cmd = "InvokeRewindToLaunch", args = { tree = "${a.tree}" }, expect = "OK", budget = 300 },
@@ -73,29 +73,29 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "GoToEditor", args = { facility = "SPH", craft = "Settings Probe" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
-  { cmd = "MissionMark", args = { label = "wsh16-start" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh17-start" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "85", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "SaveGame", args = { name = "wsh16-waits" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "wsh17-waits" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "285", maxRate = "50" }, expect = "OK", budget = 180 },
-  { cmd = "MissionMark", args = { label = "wsh16-pause" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh17-pause" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "330", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "MissionMark", args = { label = "wsh16-done" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh17-done" }, expect = "OK" },
   # ---- a scene that begins while it waits ----
-  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh16-waits" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh17-waits" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "95", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "MissionMark", args = { label = "wsh16-scene-pause" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh17-scene-pause" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "285", maxRate = "50" }, expect = "OK", budget = 180 },
   { cmd = "WarpToUT", args = { ut = "330", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "MissionMark", args = { label = "wsh16-scene-done" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh17-scene-done" }, expect = "OK" },
   # ---- the Tracking Station while it waits ----
-  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh16-waits", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh17-waits", scene = "trackstation" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "95", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "MissionMark", args = { label = "wsh16-ts-done" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh17-ts-done" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -116,21 +116,21 @@ committedTrees = { min = 1, max = 1 }
 [expectations.logContracts]
 required = [
   # ---- terminated after its flight, on its recording ----
-  "MISSIONMARK label=wsh16-a-([0-9a-f]{32})-end [\\s\\S]*?Vessel terminated recorded: vessel='DD1 Duna Direct Probe' pid=2200110044 terminateUT=3[0-3][0-9](?:\\.[0-9]+)? recordingId=\\1 terminal=SubOrbital [\\s\\S]*?MISSIONMARK label=wsh16-terminated ",
+  "MISSIONMARK label=wsh17-a-([0-9a-f]{32})-end [\\s\\S]*?Vessel terminated recorded: vessel='DD1 Duna Direct Probe' pid=2200110044 terminateUT=3[0-3][0-9](?:\\.[0-9]+)? recordingId=\\1 terminal=SubOrbital [\\s\\S]*?MISSIONMARK label=wsh17-terminated ",
   # ---- it flies on along its orbit and relays, until it was terminated ----
-  "MISSIONMARK label=wsh16-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-start (?:(?!MISSIONMARK label=wsh16-pause )[\\s\\S])*?Ghost coasts past its end until the ship is recovered or gone: #[0-9]+ \"DD1 Duna Direct Probe\" id=\\1 endUT=(?:6|7)[0-9]\\.[0-9] until=3[0-3][0-9]\\.[0-9] [^\\r\\n]*body=Sun watched=False",
-  "MISSIONMARK label=wsh16-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-start (?:(?!MISSIONMARK label=wsh16-pause )[\\s\\S])*?Continuation hold: key=\\1 vessel=\"DD1 Duna Direct Probe\" scene=FLIGHT endUT=(?:6|7)[0-9]\\.[0-9] until=3[0-3][0-9]\\.[0-9] takeover=ship-removed ",
-  "MISSIONMARK label=wsh16-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-start (?:(?!MISSIONMARK label=wsh16-pause )[\\s\\S])*?Registered ghost node: key=\\1 [^\\r\\n]* relay=[1-9](?:(?!Removed ghost node: key=\\1 )[\\s\\S])*?MISSIONMARK label=wsh16-pause ",
-  "MISSIONMARK label=wsh16-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-pause (?:(?!MISSIONMARK label=wsh16-done )[\\s\\S])*?Continuation coast ReleaseShipRemoved: #[0-9]+ \"DD1 Duna Direct Probe\" id=\\1 [^\\r\\n]*ut=3[0-3][0-9]\\.[0-9] ",
-  "MISSIONMARK label=wsh16-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-pause (?:(?!MISSIONMARK label=wsh16-done )[\\s\\S])*?Removed ghost node: key=\\1 [^\\r\\n]* ut=3[0-3][0-9]\\.[0-9]",
+  "MISSIONMARK label=wsh17-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh17-start (?:(?!MISSIONMARK label=wsh17-pause )[\\s\\S])*?Ghost coasts past its end until the ship is recovered or gone: #[0-9]+ \"DD1 Duna Direct Probe\" id=\\1 endUT=(?:6|7)[0-9]\\.[0-9] until=3[0-3][0-9]\\.[0-9] [^\\r\\n]*body=Sun watched=False",
+  "MISSIONMARK label=wsh17-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh17-start (?:(?!MISSIONMARK label=wsh17-pause )[\\s\\S])*?Continuation hold: key=\\1 vessel=\"DD1 Duna Direct Probe\" scene=FLIGHT endUT=(?:6|7)[0-9]\\.[0-9] until=3[0-3][0-9]\\.[0-9] takeover=ship-removed ",
+  "MISSIONMARK label=wsh17-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh17-start (?:(?!MISSIONMARK label=wsh17-pause )[\\s\\S])*?Registered ghost node: key=\\1 [^\\r\\n]* relay=[1-9](?:(?!Removed ghost node: key=\\1 )[\\s\\S])*?MISSIONMARK label=wsh17-pause ",
+  "MISSIONMARK label=wsh17-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh17-pause (?:(?!MISSIONMARK label=wsh17-done )[\\s\\S])*?Continuation coast ReleaseShipRemoved: #[0-9]+ \"DD1 Duna Direct Probe\" id=\\1 [^\\r\\n]*ut=3[0-3][0-9]\\.[0-9] ",
+  "MISSIONMARK label=wsh17-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh17-pause (?:(?!MISSIONMARK label=wsh17-done )[\\s\\S])*?Removed ghost node: key=\\1 [^\\r\\n]* ut=3[0-3][0-9]\\.[0-9]",
   # ---- the same in a flight that begins during the wait ----
-  "MISSIONMARK label=wsh16-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-done (?:(?!MISSIONMARK label=wsh16-scene-pause )[\\s\\S])*?Ghost coasts past its end until the ship is recovered or gone: #[0-9]+ \"DD1 Duna Direct Probe\" id=\\1 endUT=(?:6|7)[0-9]\\.[0-9] until=3[0-3][0-9]\\.[0-9] [^\\r\\n]*body=Sun watched=False",
-  "MISSIONMARK label=wsh16-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-done (?:(?!MISSIONMARK label=wsh16-scene-pause )[\\s\\S])*?Registered ghost node: key=\\1 [^\\r\\n]* relay=[1-9]",
-  "MISSIONMARK label=wsh16-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-scene-pause (?:(?!MISSIONMARK label=wsh16-scene-done )[\\s\\S])*?Continuation coast ReleaseShipRemoved: #[0-9]+ \"DD1 Duna Direct Probe\" id=\\1 [^\\r\\n]*ut=3[0-3][0-9]\\.[0-9] ",
+  "MISSIONMARK label=wsh17-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh17-done (?:(?!MISSIONMARK label=wsh17-scene-pause )[\\s\\S])*?Ghost coasts past its end until the ship is recovered or gone: #[0-9]+ \"DD1 Duna Direct Probe\" id=\\1 endUT=(?:6|7)[0-9]\\.[0-9] until=3[0-3][0-9]\\.[0-9] [^\\r\\n]*body=Sun watched=False",
+  "MISSIONMARK label=wsh17-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh17-done (?:(?!MISSIONMARK label=wsh17-scene-pause )[\\s\\S])*?Registered ghost node: key=\\1 [^\\r\\n]* relay=[1-9]",
+  "MISSIONMARK label=wsh17-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh17-scene-pause (?:(?!MISSIONMARK label=wsh17-scene-done )[\\s\\S])*?Continuation coast ReleaseShipRemoved: #[0-9]+ \"DD1 Duna Direct Probe\" id=\\1 [^\\r\\n]*ut=3[0-3][0-9]\\.[0-9] ",
   # ---- it is on the map of that flight, and in the Tracking Station ----
-  "MISSIONMARK label=wsh16-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-done (?:(?!MISSIONMARK label=wsh16-scene-pause )[\\s\\S])*?Created ghost vessel 'Ghost: DD1 Duna Direct Probe' [^\\r\\n]*scene=FLIGHT",
-  "MISSIONMARK label=wsh16-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-scene-done (?:(?!MISSIONMARK label=wsh16-ts-done )[\\s\\S])*?Created ghost vessel 'Ghost: DD1 Duna Direct Probe' [^\\r\\n]*scene=TRACKSTATION",
-  "MISSIONMARK label=wsh16-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-scene-done (?:(?!MISSIONMARK label=wsh16-ts-done )[\\s\\S])*?Continuation hold: key=\\1 vessel=\"DD1 Duna Direct Probe\" scene=TRACKSTATION endUT=(?:6|7)[0-9]\\.[0-9] until=3[0-3][0-9]\\.[0-9] takeover=ship-removed ",
+  "MISSIONMARK label=wsh17-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh17-done (?:(?!MISSIONMARK label=wsh17-scene-pause )[\\s\\S])*?Created ghost vessel 'Ghost: DD1 Duna Direct Probe' [^\\r\\n]*scene=FLIGHT",
+  "MISSIONMARK label=wsh17-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh17-scene-done (?:(?!MISSIONMARK label=wsh17-ts-done )[\\s\\S])*?Created ghost vessel 'Ghost: DD1 Duna Direct Probe' [^\\r\\n]*scene=TRACKSTATION",
+  "MISSIONMARK label=wsh17-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh17-scene-done (?:(?!MISSIONMARK label=wsh17-ts-done )[\\s\\S])*?Continuation hold: key=\\1 vessel=\"DD1 Duna Direct Probe\" scene=TRACKSTATION endUT=(?:6|7)[0-9]\\.[0-9] until=3[0-3][0-9]\\.[0-9] takeover=ship-removed ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

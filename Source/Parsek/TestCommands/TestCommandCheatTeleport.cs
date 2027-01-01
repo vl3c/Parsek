@@ -46,7 +46,7 @@ namespace Parsek.TestCommands
     /// SINGLE-PHASE: OK <c>op=orbit-direct body= sma= vessel= from= to= ut=</c> once the call
     /// returned, logged as <c>cheatteleport direct:</c>. <c>confirm=1</c> is refused
     /// (<c>cheatteleport-confirm-arg-invalid</c>: there is no dialog to press).</para>
-    /// <para><b>op=escape-direct</b> (lane WSH-16): <c>orbit-direct</c> onto an OPEN orbit, the ship at
+    /// <para><b>op=escape-direct</b> (lane WSH-17): <c>orbit-direct</c> onto an OPEN orbit, the ship at
     /// its low point and on its way out: eccentricity <see cref="EscapeEccentricity"/>, <c>sma</c> the
     /// length of the (negative) semi-major axis, so the low point is twice <c>sma</c>.</para>
     /// </summary>
