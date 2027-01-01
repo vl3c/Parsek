@@ -617,27 +617,37 @@ namespace Parsek.Tests.LoopRules
 
         // catches: a looped ship that left before the update to 1.0.7 drawn up to 1,163 km from its place after a push, a save and a
         // load, or after the next load again: it is found by the orbit of then and by the rules of 1.0.6.
+        // As the loop's first ship or its second, and on the interval of 10 s that a loop has until the player sets one.
         [Theory]
-        [InlineData("kerbin-mun-station-duna-orbit")]
-        [InlineData("kerbin-minmus-station-duna-orbit")]
-        public void AShipThatLeftBeforeTheUpdate_KeepsItsPlaceOverTwoLoads(string name)
+        [InlineData("kerbin-mun-station-duna-orbit", 1, false, 2)]
+        [InlineData("kerbin-mun-station-duna-orbit", 0, false, 1)]
+        [InlineData("kerbin-minmus-station-duna-orbit", 1, false, 1)]
+        [InlineData("kerbin-minmus-station-duna-orbit", 0, true, 1)]
+        [InlineData("kerbin-duna-station-and-back", 0, true, 2)]
+        [InlineData("kerbin-duna-station-and-back", 1, true, 1)]
+        public void AShipThatLeftBeforeTheUpdate_KeepsItsPlaceOverALoad(string name, int launch, bool everyTenSeconds, int loads)
         {
             LoopFlight f = ForgedFlights.Play(world, name, false);
+            if (everyTenSeconds)
+            {
+                f.Mission.LoopTimeUnit = LoopTimeUnit.Sec;
+                f.Mission.LoopIntervalSeconds = 10.0;
+            }
             OnItsWay(f, 0.3, out double takes);
             f.Mission.LoopRules107FromUT = f.NowUT + 20.0 * takes;
             f = f.Reload(f.NowUT, savedByThisBuild: false);
             Assert.True(f.Refusal == null, f.Refusal);
-            double updated = LaunchTable.First(f.Unit.EarlierRun?.Unit ?? f.Unit, 2)[1].UT + 0.3 * takes;
+            double updated = LaunchTable.First(f.Unit.EarlierRun?.Unit ?? f.Unit, launch + 1)[launch].UT + 0.3 * takes;
             f.Mission.LoopRules107FromUT = updated;
             f = f.Reload(updated, savedByThisBuild: false);
             Assert.True(f.Refusal == null, f.Refusal);
             LookAt(f, updated + 1.0);
-            double pushed = LookAt(f, updated + 0.5 * takes);
+            double pushed = LookAt(f, updated + 0.3 * takes);
             PushAll(pushed, 5.0);
             LookAt(f, pushed + 1.0);
             double saved = LookAt(f, pushed + 0.1 * takes);
             Assert.Equal("True", Saved(saved).GetNode("LOOP_RUNS").GetNode("TOUR").GetNodes("SHIP").Last().GetValue("asOf106"));
-            for (int load = 0; load < 2; load++)
+            for (int load = 0; load < loads; load++)
             {
                 LoopFlight before = f;
                 AssertTheSameAfterALoad(before, saved, false, () => f = before.Reload(saved));

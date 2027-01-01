@@ -30,6 +30,7 @@ namespace Parsek.Reaim
         // Of a flight that never leaves its planet: it has nothing to search for, and `search` is null.
         private readonly TourAimer onAimer;
         private readonly double waitSeconds, spacingSeconds, windowSeconds;
+        private readonly bool oneShip;
         private readonly List<Run> found = new List<Run>();
         private double notBeforeUT;
         private bool searching;
@@ -113,6 +114,7 @@ namespace Parsek.Reaim
                 waitSeconds = search.WaitSeconds(tour.Bodies.HomeYearSeconds());
             }
             this.spacingSeconds = spacingSeconds;
+            this.oneShip = oneShip;
             Ships = oneShip || spacingSeconds > 0.0 || ships.Length > 1 ? 1 : ShipsFor(plan, tour.Bodies, out windowSeconds);
             notBeforeUT = firstNotBeforeUT;
         }
@@ -165,6 +167,8 @@ namespace Parsek.Reaim
             notBeforeUT = Math.Max(notBeforeUT, changedUT);
             TakeOver(before, leftByUT, false);
             leftSince.AddRange(before.leftSince);
+            firstUTOf106 = before.firstUTOf106;
+            spacingOf106 = before.spacingOf106;
             HasMoved = true;
         }
 
@@ -251,7 +255,7 @@ namespace Parsek.Reaim
             {
                 (MissionTour then, StationReadings by, bool isOf106) = leftSince[0];
                 // One of 1.0.6 followed those before it alone: the rules of 1.0.7 began while it was under way.
-                inTheAir = isOf106 ? new TourLaunches(then.AsItWas, firstUTOf106, spacingOf106, Ships == 1) { By = by }
+                inTheAir = isOf106 ? new TourLaunches(then.AsItWas, firstUTOf106, spacingOf106, oneShip) { By = by }
                     : new TourLaunches(then, notBeforeUT, spacingSeconds, Ships == 1) { By = by, changedUT = changedUT };
                 inTheAir.found.AddRange(found);
                 if (!isOf106)

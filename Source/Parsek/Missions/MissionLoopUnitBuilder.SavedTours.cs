@@ -129,7 +129,7 @@ namespace Parsek
             }
             if (!SuppressLogging)
                 ParsekLog.Info("Mission", $"MissionLoopUnit: mission='{mission.Name}' saved launches past its stops " +
-                    (launches == null ? "not taken up" : $"taken up: left={left.Count.ToString(ic)} inTheAir={left.Count(one => one.By != null).ToString(ic)}") +
+                    (launches == null ? "not taken up" : $"taken up: left={left.Count.ToString(ic)} inTheAir={left.Count(one => one.By != null).ToString(ic)} of106={left.Count(one => one.IsOf106).ToString(ic)}") +
                     $" savedUT={node.GetValue(SavedAtKey)}");
             taken = launches != null ? node : null;
             return launches;
