@@ -1175,6 +1175,23 @@ namespace Parsek
                 hasScenario ? scenario.RecordingRewindRetirements : null);
         }
 
+        /// <summary>
+        /// <see cref="ComputeLiveTimelineInactiveRecordingIds"/> for a reader of one tree that asks
+        /// about once a second. A committed tree (or a joined view of several) is answered from the
+        /// whole committed list, whose answer is kept until a row or a recording changes; a tree with
+        /// a recording that is not committed is computed afresh.
+        /// </summary>
+        internal static Dictionary<string, TimelineInactiveReason> ComputeLiveTimelineInactiveRecordingIdsFor(
+            RecordingTree tree)
+        {
+            foreach (KeyValuePair<string, Recording> kv in tree.Recordings)
+            {
+                if (RecordingStore.FindCommittedTreeOf(kv.Value)?.Recordings?.ContainsKey(kv.Key) != true)
+                    return ComputeLiveTimelineInactiveRecordingIds(new List<Recording>(tree.Recordings.Values));
+            }
+            return ComputeLiveTimelineInactiveRecordingIds(RecordingStore.CommittedRecordings);
+        }
+
         /// <summary>Whether the recording still counts: neither replaced by a Re-Fly nor retired by a rewind
         /// (<see cref="ComputeLiveTimelineInactiveRecordingIds"/>).</summary>
         internal static bool IsOnLiveTimeline(IReadOnlyList<Recording> recordings, string recordingId)

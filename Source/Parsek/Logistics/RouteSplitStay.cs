@@ -25,7 +25,7 @@ namespace Parsek.Logistics
     /// that asks whether or when a dock ended goes through <see cref="RouteWindowPairs.WindowsOf"/>, which reads the
     /// two as one window on the dock's own recording.</para>
     /// </summary>
-    internal static class RouteSplitStay
+    internal static partial class RouteSplitStay
     {
         private const string Tag = "Flight";
 
@@ -41,7 +41,9 @@ namespace Parsek.Logistics
         /// written: the completed window goes as a copy onto <paramref name="undocked"/>, which the
         /// flight under way made. Parts that left the pair during the stay
         /// count with what they held when they left; when that was not recorded and they could hold
-        /// cargo the window stays open. Returns the recording that holds the completed window, else null.
+        /// cargo the window stays open. So it does when that earlier visit was saved and the cargo may
+        /// not be the two ships' own exchange (<see cref="FindUnrecordedExchange"/>). Returns the
+        /// recording that holds the completed window, else null.
         /// </summary>
         internal static Recording TryCompleteWindowAtUndock(
             RecordingTree tree, Recording undocked, double undockUT,
@@ -104,6 +106,12 @@ namespace Parsek.Logistics
             Recording holder = carrier;
             if (carrierCommitted)
             {
+                string unrecorded = FindUnrecordedExchange(tree, legs, window, completed, missing.Count > 0);
+                if (unrecorded != null)
+                {
+                    ParsekLog.Info(Tag, $"Route window of a split stay stays open: {unrecorded} {where}");
+                    return null;
+                }
                 holder = undocked;
                 if (undocked.RouteConnectionWindows == null)
                     undocked.RouteConnectionWindows = new List<RouteConnectionWindow>();

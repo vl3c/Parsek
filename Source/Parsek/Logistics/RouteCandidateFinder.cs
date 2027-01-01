@@ -57,8 +57,8 @@ namespace Parsek.Logistics
     /// Derives Supply Run candidates from committed recording trees. A tree
     /// becomes a candidate only when it is <b>finished</b> (every recording is
     /// committed and no Re-Fly of it is running) AND <see cref="RouteAnalysisEngine"/>
-    /// finds it eligible AND its source recording is not already backing a
-    /// promoted route.
+    /// finds it eligible AND no stored route repeats the flight
+    /// (<see cref="TreeBacksRoute"/>).
     /// </summary>
     /// <remarks>
     /// The candidate's finished / eligible / dedup gates are PROOF gates, unchanged
@@ -241,7 +241,6 @@ namespace Parsek.Logistics
                 return;
             }
 
-            HashSet<string> promotedRecIds = BuildPromotedRecordingIdSet(existingRoutes);
             string reFlyTreeId = EffectiveState.CurrentReFlyTreeIdOrNull();
 
             int empty = 0;
@@ -354,9 +353,8 @@ namespace Parsek.Logistics
                 }
 
                 // Eligible from here on: never a near-miss, and a candidate unless a
-                // route already runs it.
-                string sourceId = analysis.SourceRecording?.RecordingId;
-                if (!string.IsNullOrEmpty(sourceId) && promotedRecIds.Contains(sourceId))
+                // route already runs it, or ran another line of it when that line was read.
+                if (TreeBacksRoute(tree.Id, existingRoutes))
                 {
                     alreadyPromoted++;
                     continue;
@@ -425,8 +423,8 @@ namespace Parsek.Logistics
             return false;
         }
 
-        /// <summary>True when a stored route repeats the flight <paramref name="treeId"/> or a
-        /// part of it. Pure.</summary>
+        /// <summary>True when a stored route repeats the flight <paramref name="treeId"/>, a part of
+        /// it, or a flight it is one of the missions of. Pure.</summary>
         internal static bool TreeBacksRoute(string treeId, IReadOnlyList<Route> existingRoutes)
         {
             if (string.IsNullOrEmpty(treeId) || existingRoutes == null)
@@ -436,37 +434,13 @@ namespace Parsek.Logistics
                 Route route = existingRoutes[i];
                 if (route == null)
                     continue;
-                if (string.Equals(route.BackingMissionTreeId, treeId, StringComparison.Ordinal))
+                if (JoinedFlight.HasPart(route.BackingMissionTreeId, treeId))
                     return true;
                 for (int s = 0; route.SourceRefs != null && s < route.SourceRefs.Count; s++)
                     if (string.Equals(route.SourceRefs[s]?.TreeId, treeId, StringComparison.Ordinal))
                         return true;
             }
             return false;
-        }
-
-        // Set of recording ids already referenced by a stored route's SourceRefs,
-        // so an eligible tree that has already been promoted does not also show as
-        // a candidate (no duplicate "Create Route" affordance for a live route).
-        private static HashSet<string> BuildPromotedRecordingIdSet(IReadOnlyList<Route> existingRoutes)
-        {
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            if (existingRoutes == null)
-                return ids;
-
-            for (int i = 0; i < existingRoutes.Count; i++)
-            {
-                Route route = existingRoutes[i];
-                if (route?.SourceRefs == null)
-                    continue;
-                for (int s = 0; s < route.SourceRefs.Count; s++)
-                {
-                    string id = route.SourceRefs[s]?.RecordingId;
-                    if (!string.IsNullOrEmpty(id))
-                        ids.Add(id);
-                }
-            }
-            return ids;
         }
     }
 }

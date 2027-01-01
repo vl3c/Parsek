@@ -216,7 +216,7 @@ namespace Parsek
             mode = RouteTrimWindowMode.Trim;
             routeId = route.Id;
             name = route.Name ?? "";
-            tree = RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId);
+            tree = RouteTrimService.SourceTreeOf(route);
             cadence = route.CadenceMultiplier > 0 ? route.CadenceMultiplier : 1;
             currentChoice = RouteTrimService.CurrentChoice(route);
             SetSections(built);
