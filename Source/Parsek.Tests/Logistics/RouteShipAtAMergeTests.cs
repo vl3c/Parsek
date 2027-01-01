@@ -709,8 +709,7 @@ namespace Parsek.Tests.Logistics
 
         // The player looks at another ship in the middle of the mining, and the ship docks back at
         // its own station. catches: the ore of the two halves, or what was made while he was away,
-        // counted twice. A start at the mining site leaves out what was made while he was away
-        // (todo MINING-START-SKIPS-ORE-MADE-WHILE-AWAY).
+        // counted twice, or left out at a start at the mining site.
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
@@ -753,8 +752,8 @@ namespace Parsek.Tests.Logistics
             RouteAnalysisResult mining = FromTheMiningSite(tree);
             Assert.True(mining.IsEligible, mining.Status.ToString());
             Assert.Equal(1500.0, mining.HarvestStartUT, 6);
-            Assert.Equal(50.0, mining.HarvestedManifest["Ore"], 6);
-            Assert.Equal(50.0, Assert.Single(mining.Stops).ResourceDeliveryManifest["Ore"], 6);
+            Assert.Equal(60.0, mining.HarvestedManifest["Ore"], 6);
+            Assert.Equal(60.0, Assert.Single(mining.Stops).ResourceDeliveryManifest["Ore"], 6);
         }
 
         // The route the offer builds flies from the mining site to the station and draws none of
