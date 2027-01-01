@@ -709,20 +709,6 @@ namespace Parsek.TestCommands
             }
         }
 
-        // Read the LIVE plant gate. This is deliberately NOT Events["PlantFlag"].active: that
-        // flag is an edge-triggered CACHE (decompiled KerbalEVA, KSP 1.12.5) assigned
-        // = CanPlantFlag() only at idle_OnEnter / idle_b_OnEnter (entering st_idle_gr /
-        // st_idle_b_gr), a vessel-situation change WHILE already in st_idle_gr, a
-        // construction-mode toggle, go-off-rails, or AddFlag. A kerbal that lands and stands
-        // still on the pad after an EvaExit release=true enters st_idle_gr exactly ONCE, and
-        // if the cache is computed while ground contact / ragdoll-settle is still transient it
-        // latches stale-false, then NOTHING re-fires - the button never opens even though
-        // CanPlantFlag() flips true a frame later (the 180s EVA-1 pad-flag timeout). We read
-        // the live CanPlantFlag() every poll and confirm the kerbal is in a state where
-        // PlantFlag()'s On_flagPlantStart (MANUAL_TRIGGER, registered on st_idle_gr /
-        // st_idle_b_gr only) will actually fire; otherwise PlantFlag() would decrement
-        // flagItems without planting. `diag` names the closed precondition(s) for the
-        // gate-wait / timeout log (liveness: a timeout must self-explain). Null-safe.
         // Holds a movement key for a fallen kerbal while the plant gate waits; the reason is on
         // TestCommandPlantFlag.NeedsGetUpKey. Released as soon as he gets up or the wait ends.
         private void DriveFlagGetUp(bool waiting)
@@ -738,6 +724,20 @@ namespace Parsek.TestCommands
             ParsekLog.Info(Tag, $"plantflag get-up key held={Bool(want)} frames={Int(EvaMoveInputPatch.FramesApplied)}");
         }
 
+        // Read the LIVE plant gate. This is deliberately NOT Events["PlantFlag"].active: that
+        // flag is an edge-triggered CACHE (decompiled KerbalEVA, KSP 1.12.5) assigned
+        // = CanPlantFlag() only at idle_OnEnter / idle_b_OnEnter (entering st_idle_gr /
+        // st_idle_b_gr), a vessel-situation change WHILE already in st_idle_gr, a
+        // construction-mode toggle, go-off-rails, or AddFlag. A kerbal that lands and stands
+        // still on the pad after an EvaExit release=true enters st_idle_gr exactly ONCE, and
+        // if the cache is computed while ground contact / ragdoll-settle is still transient it
+        // latches stale-false, then NOTHING re-fires - the button never opens even though
+        // CanPlantFlag() flips true a frame later (the 180s EVA-1 pad-flag timeout). We read
+        // the live CanPlantFlag() every poll and confirm the kerbal is in a state where
+        // PlantFlag()'s On_flagPlantStart (MANUAL_TRIGGER, registered on st_idle_gr /
+        // st_idle_b_gr only) will actually fire; otherwise PlantFlag() would decrement
+        // flagItems without planting. `diag` names the closed precondition(s) for the
+        // gate-wait / timeout log (liveness: a timeout must self-explain). Null-safe.
         private static bool ReadPlantGate(KerbalEVA evaCtl, out string diag)
         {
             diag = "no-eva";
