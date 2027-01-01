@@ -660,6 +660,10 @@ namespace Parsek
             return view;
         }
 
+        /// <summary>The tree a <see cref="WithoutUndockedHalves"/> view was made of; any other tree is its own.</summary>
+        internal RecordingTree WithUndockedHalves => withUndockedHalves ?? this;
+        private RecordingTree withUndockedHalves;
+
         /// <summary>
         /// The tree as if no half with no command part had been recorded at its undock
         /// (<see cref="Recording.UndockedHalf"/>): without those recordings and what broke off them, without
@@ -688,6 +692,7 @@ namespace Parsek
             }
 
             var view = (RecordingTree)MemberwiseClone();
+            view.withUndockedHalves = this;
             view.Recordings = new Dictionary<string, Recording>();
             foreach (KeyValuePair<string, Recording> kv in Recordings)
                 if (!gone.Contains(kv.Key))

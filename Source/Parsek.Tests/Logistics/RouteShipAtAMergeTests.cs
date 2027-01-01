@@ -355,6 +355,408 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(60.0, offer.Analysis.HarvestedManifest["Ore"], 6);
         }
 
+        // ----------------------------------------------------------------- docked at the start
+
+        private static RouteOriginProof StartDocked(StartDockedOriginBindState state, uint[] half = null, uint[] otherHalf = null)
+        {
+            bool bound = state == StartDockedOriginBindState.BoundAtUndock;
+            return new RouteOriginProof
+            {
+                StartDockedOriginBindState = state, StartDockedOriginBodyName = "Mun",
+                StartDockedOriginRootPartUId = bound ? StationRoot : 0u,
+                StartDockedTransportRootPartUId = bound ? MinerRoot : 0u,
+                StartDockedOriginVesselPid = bound ? StationPid : 0u,
+                StartDockedPair = half == null ? null : new StartDockedSeamPair
+                {
+                    HalfA = new StartDockedSeamHalf { PartPersistentIds = half.ToList() },
+                    HalfB = new StartDockedSeamHalf { PartPersistentIds = otherHalf.ToList() },
+                },
+            };
+        }
+
+        // The stack a flight starts as, with ore made in it from 200 to 800.
+        private static (Flight f, Recording root) StartAtAStationThatMakesOre(uint[] parts, RouteOriginProof proof)
+        {
+            var f = new Flight();
+            Recording root = f.Start(0.0, StationPid, "Station", parts);
+            root.RouteHarvestWindows = new List<RouteHarvestWindow> { Drill("h-station", 200.0, 800.0, 0.0, 500.0) };
+            root.RouteOriginProof = proof;
+            return (f, root);
+        }
+
+        // A kerbal out at 850, back aboard at 870 or left outside.
+        private static Recording KerbalOut(Flight f, Recording docked, bool boards)
+        {
+            var (kerbal, ship) = f.Split(BranchPointType.EVA, docked, 850.0,
+                (KerbalPid, "Jebediah Kerman", new[] { 99u }), (StationPid, "Station", Both), "Jebediah Kerman");
+            if (boards)
+                return f.Merge(BranchPointType.Board, kerbal, ship, 870.0, StationPid, Both);
+            Flight.Fly(kerbal, 880.0);
+            return ship;
+        }
+
+        // The player leaves the ship and flies it again later.
+        private static Recording AwayAndBack(Flight f, Recording left, double leftUT, double backUT, uint pid, uint[] parts)
+        {
+            Flight.Fly(left, leftUT);
+            var made = SwitchSegmentBuilder.CreateSwitchContinuationSegment(
+                f.Tree, left.RecordingId, pid, left.VesselName, backUT,
+                SwitchSegmentEntryReason.TrackingStationFly, Guid.NewGuid(), Guid.NewGuid(),
+                "back-" + backUT, "bp-back-" + backUT, ut => new TrajectoryPoint { ut = ut, bodyName = "Mun" });
+            Assert.True(made.Created, made.FailureReason);
+            Recording leg = f.Tree.Recordings["back-" + backUT];
+            leg.Points.Clear();
+            leg.ExplicitStartUT = backUT;
+            leg.VesselSnapshot = Snapshot(parts);
+            leg.GhostVisualSnapshot = Snapshot(parts);
+            return leg;
+        }
+
+        // The trip, with or without the mining, and what is offered: none, or the start and what it mined.
+        private static string OfferAfterTheTrip(Flight f, Recording docked, bool mines)
+        {
+            Recording back = MineAndReturn(f, docked);
+            if (!mines)
+                foreach (Recording rec in f.Tree.Recordings.Values)
+                    rec.RouteHarvestWindows = rec.RouteHarvestWindows?.Where(w => w.WindowId != "h-drill").ToList();
+            LeaveAgain(f, back);
+            return Say(OfferOf(f.Commit()));
+        }
+
+        private static string Say(RouteCandidate offer) => offer == null
+            ? "none"
+            : FormattableString.Invariant(
+                $"start {offer.Analysis.HarvestStartUT} mined {offer.Analysis.HarvestedManifest["Ore"]}");
+
+        // A start at the mining site asked for by name, whether or not it is the one offered.
+        private static RouteAnalysisResult FromTheMiningSite(RecordingTree tree)
+            => RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic,
+                new RouteTrimChoice { Start = new RouteStartChoice { Kind = RouteStartKind.Harvest } });
+
+        private static string Mined(bool mines) => mines ? "start 1500 mined 60" : "none";
+
+        // catches: a station's production before the stay was split counted as the ship's, so a
+        // flight that mined nothing is offered and nobody pays, or the loop starts at the station.
+        [Theory]
+        [InlineData("", false)]
+        [InlineData("", true)]
+        [InlineData("eva", false)]
+        [InlineData("eva", true)]
+        [InlineData("board", false)]
+        [InlineData("board", true)]
+        [InlineData("away", false)]
+        [InlineData("away", true)]
+        [InlineData("board away", false)]
+        [InlineData("board away", true)]
+        [InlineData("away board", true)]
+        public void StationMadeOreWhileDockedAtTheStart_StaySplit_IsNotTheShips(string splits, bool mines)
+        {
+            var (f, leg) = StartAtAStationThatMakesOre(Both, StartDocked(StartDockedOriginBindState.UnboundAtStop));
+            foreach (string split in splits.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+                leg = split != "away"
+                    ? KerbalOut(f, leg, split == "board")
+                    : leg.ExplicitStartUT > 0.0
+                        ? AwayAndBack(f, leg, 900.0, 950.0, StationPid, Both)
+                        : AwayAndBack(f, leg, 830.0, 840.0, StationPid, Both);
+            leg.RouteOriginProof = StartDocked(StartDockedOriginBindState.BoundAtUndock);
+
+            Assert.Equal(Mined(mines), OfferAfterTheTrip(f, leg, mines));
+        }
+
+        // A station with more than one ship docked to it gives no start-docked proof at all: the
+        // undock and the parts tell. catches: the stay read from the proof only.
+        [Theory]
+        [InlineData("", false)]
+        [InlineData("", true)]
+        [InlineData("board", false)]
+        [InlineData("away", false)]
+        [InlineData("away", true)]
+        [InlineData("away no parts", false)]
+        [InlineData("visitor", false)]
+        [InlineData("visitor", true)]
+        public void StationMadeOreWhileDockedAtTheStart_NoProof_IsNotTheShips(string split, bool mines)
+        {
+            var (f, leg) = StartAtAStationThatMakesOre(Both, null);
+            if (split == "board")
+                leg = KerbalOut(f, leg, true);
+            else if (split.StartsWith("away"))
+            {
+                // A leg whose parts were not recorded cannot be ruled out.
+                if (split != "away")
+                    leg.VesselSnapshot = leg.GhostVisualSnapshot = null;
+                leg = AwayAndBack(f, leg, 850.0, 900.0, StationPid, Both);
+            }
+            else if (split == "visitor")
+            {
+                uint[] three = Both.Concat(new uint[] { 71, 72 }).ToArray();
+                leg = f.Merge(BranchPointType.Dock, leg, null, 850.0, StationPid, three, 888);
+                Recording visitor;
+                (leg, visitor) = f.Split(BranchPointType.Undock, leg, 900.0,
+                    (StationPid, "Station", Both), (888u, "Visitor", new uint[] { 71, 72 }));
+                Flight.Fly(visitor, 950.0);
+            }
+
+            Assert.Equal(Mined(mines), OfferAfterTheTrip(f, leg, mines));
+        }
+
+        // No undock ends the stay on record (the ship let go through a decoupler): the two halves
+        // tell. A payload docked to the ship and brought along is the ship's own.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void StartDockedStayNeverBound(bool payloadComesAlong)
+        {
+            uint[] stack = payloadComesAlong ? Miner : Both;
+            var (f, root) = StartAtAStationThatMakesOre(stack, StartDocked(StartDockedOriginBindState.UnboundAtStop,
+                payloadComesAlong ? new[] { Miner[0] } : Miner, payloadComesAlong ? new[] { Miner[1] } : Station));
+            Recording ship = root;
+            if (!payloadComesAlong)
+            {
+                Recording left;
+                (ship, left) = f.Split(BranchPointType.JointBreak, root, 1000.0, MinerShip, StationShip);
+                Flight.Fly(left, 1100.0);
+            }
+            LeaveAgain(f, f.Merge(BranchPointType.Dock, ship, null, 3000.0, MinerPid, Both, StationPid,
+                AtStation("w-back", 3000.0, 3500.0, 500.0, 500.0)));
+
+            Assert.Equal(payloadComesAlong, FromTheMiningSite(f.Commit()).IsEligible);
+        }
+
+        // The kerbal went out, so the docked pair was left to itself and its leg has no proof.
+        [Fact]
+        public void StartDockedStayNeverBound_GoesOnInTheLegAfterAKerbalWentOut()
+        {
+            var (f, root) = StartAtAStationThatMakesOre(Both,
+                StartDocked(StartDockedOriginBindState.UnboundAtStop, Miner, Station));
+            Recording alone = KerbalOut(f, root, false);
+            alone.RouteHarvestWindows = new List<RouteHarvestWindow> { Drill("h-later", 900.0, 950.0, 500.0, 600.0) };
+            var (ship, left) = f.Split(BranchPointType.JointBreak, alone, 1000.0, MinerShip, StationShip);
+            Flight.Fly(left, 1100.0);
+            LeaveAgain(f, f.Merge(BranchPointType.Dock, ship, null, 3000.0, MinerPid, Both, StationPid,
+                AtStation("w-back", 3000.0, 3500.0, 500.0, 500.0)));
+
+            Assert.False(FromTheMiningSite(f.Commit()).IsEligible);
+        }
+
+        // A depot with no command part: its undock starts no new recording, so the leg runs on over
+        // the mining. catches: that mining dropped with the stay, or the depot's own ore counted.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void StartDockedToADepotWithNoCommandPart_TheStayEndsAtItsUndock(bool mines)
+        {
+            var (f, root) = StartAtAStationThatMakesOre(Both,
+                StartDocked(StartDockedOriginBindState.UnboundAtStop, Miner, Station));
+            if (mines)
+                root.RouteHarvestWindows.Add(Drill("h-drill", 1500.0, 2200.0, 0.0, 60.0));
+            // A module of the depot goes first, before the station's ore is made.
+            foreach (var (ut, parts) in new[] { (100.0, new uint[] { 23 }), (1000.0, new uint[] { 21, 22 }) })
+            {
+                var (bp, _, half) = ParsekFlight.BuildSplitBranchData(root.RecordingId, f.Tree.Id, ut,
+                    BranchPointType.JointBreak, MinerPid, "Miner", StationPid, "Station", null, 0u);
+                bp.ChildRecordingIds = new List<string> { half.RecordingId };
+                bp.SplitCause = "UNDOCK";
+                half.UndockedHalf = true;
+                half.IsDebris = true;
+                half.GhostVisualSnapshot = Snapshot(parts);
+                f.Tree.BranchPoints.Add(bp);
+                f.Tree.AddOrReplaceRecording(half);
+                Flight.Fly(half, ut + 60.0);
+            }
+            LeaveAgain(f, f.Merge(BranchPointType.Dock, root, null, 3000.0, MinerPid, Both, StationPid,
+                AtStation("w-back", 3000.0, 3500.0, 60.0, 60.0)));
+
+            RouteAnalysisResult mining = FromTheMiningSite(f.Commit());
+
+            Assert.Equal(mines, mining.IsEligible);
+            if (mines)
+                Assert.Equal(1500.0, mining.HarvestStartUT, 6);
+        }
+
+        // The station stands on the ground and the save cut its leg: the proof stays on the first
+        // piece and the ore was made in a later one.
+        // catches: the stay ended with the first piece, or stretched by a piece of another branch.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void StationMadeOreWhileDockedAtTheStart_LegCutAtTheCommit(bool mines)
+        {
+            var (f, root) = StartAtAStationThatMakesOre(Both, StartDocked(StartDockedOriginBindState.BoundAtUndock));
+            Flight.Fly(root, 1000.0, landUT: 150.0, liftUT: 850.0);
+            Recording back = MineAndReturn(f, root);
+            if (!mines)
+                foreach (Recording rec in f.Tree.Recordings.Values)
+                    rec.RouteHarvestWindows = rec.RouteHarvestWindows?.Where(w => w.WindowId != "h-drill").ToList();
+            LeaveAgain(f, back);
+            RecordingTree tree = f.Commit();
+            Recording first = tree.Recordings["root"];
+            Assert.NotNull(first.RouteOriginProof);
+            Assert.Null(first.RouteHarvestWindows);
+            Assert.False(string.IsNullOrEmpty(first.ChainId));
+            var branch = new Recording
+            {
+                RecordingId = "branch", TreeId = tree.Id, ChainId = first.ChainId, ChainBranch = first.ChainBranch + 1,
+                ChainIndex = 1, ExplicitStartUT = 10.0, ExplicitEndUT = 2900.0,
+            };
+            tree.AddOrReplaceRecording(branch);
+
+            Assert.Equal(Mined(mines), Say(OfferOf(tree)));
+        }
+
+        // Docked at the start to one depot, back at another station.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void DockedAtTheStartToAnotherVessel_ItsOreIsNotTheShips(bool mines)
+        {
+            uint[] depot = { 61, 62 };
+            var (f, root) = StartAtAStationThatMakesOre(Miner.Concat(depot).ToArray(), null);
+            var (miner, left) = f.Split(BranchPointType.Undock, root, 1000.0, MinerShip, (888u, "Depot", depot));
+            Flight.Fly(left, 1100.0);
+            if (mines)
+                miner.RouteHarvestWindows = new List<RouteHarvestWindow> { Drill("h-drill", 1500.0, 2200.0, 0.0, 60.0) };
+            Flight.Fly(miner, 3000.0, landUT: 1400.0, liftUT: 2400.0);
+            LeaveAgain(f, f.Merge(BranchPointType.Dock, miner, null, 3000.0, MinerPid, Both, StationPid,
+                AtStation("w-back", 3000.0, 3500.0, 60.0, 60.0)));
+
+            Assert.Equal(Mined(mines), Say(OfferOf(f.Commit())));
+        }
+
+        // catches: the rock the ship held at the start taken for a vessel it was docked to, which
+        // would drop the mining of that very rock.
+        [Fact]
+        public void HoldingARockAtTheStart_ItsOreIsTheShips()
+        {
+            uint[] rock = { 81 };
+            var (f, root) = StartAtAStationThatMakesOre(Miner.Concat(rock).ToArray(), null);
+            var (miner, left) = f.Split(BranchPointType.Undock, root, 1000.0, MinerShip, (888u, "Ast. ABC-123", rock));
+            left.GhostVisualSnapshot.AddValue("type", "SpaceObject");
+            Flight.Fly(left, 1100.0);
+            LeaveAgain(f, f.Merge(BranchPointType.Dock, miner, null, 3000.0, MinerPid, Both, StationPid,
+                AtStation("w-back", 3000.0, 3500.0, 500.0, 500.0)));
+
+            Assert.Equal("start 200 mined 500", Say(OfferOf(f.Commit())));
+        }
+
+        // catches: the rover a launched ship let go after the mining taken for a vessel it was docked
+        // to from the start.
+        [Theory]
+        [InlineData("LaunchPad", null)]
+        [InlineData(null, "Prelaunch")]
+        public void LaunchedWithARover_TheMiningBeforeItLeavesIsTheShips(string launchSite, string situation)
+        {
+            uint[] rover = { 61, 62 };
+            var (f, root) = StartAtAStationThatMakesOre(Miner.Concat(rover).ToArray(), null);
+            root.LaunchSiteName = launchSite;
+            root.StartSituation = situation;
+            root.StartBodyName = "Kerbin";
+            var (miner, left) = f.Split(BranchPointType.Undock, root, 1000.0, MinerShip, (888u, "Rover", rover));
+            Flight.Fly(left, 1100.0);
+            LeaveAgain(f, f.Merge(BranchPointType.Dock, miner, null, 3000.0, MinerPid, Both, StationPid,
+                AtStation("w-back", 3000.0, 3500.0, 500.0, 500.0)));
+
+            Assert.Equal(200.0, FromTheMiningSite(f.Commit()).HarvestStartUT, 6);
+        }
+
+        // A tanker of another mission docked to the ship while the player was away, and left again.
+        // catches: the mining before he went away taken for the tanker's.
+        [Fact]
+        public void DockedWhileThePlayerWasAway_TheMiningBeforeItIsTheShips()
+        {
+            uint[] tanker = { 61, 62 };
+            var f = new Flight();
+            Recording root = f.Start(0.0, MinerPid, "Miner", Miner);
+            root.RouteHarvestWindows = new List<RouteHarvestWindow> { Drill("h-drill", 200.0, 800.0, 0.0, 60.0) };
+            Recording docked = AwayAndBack(f, root, 900.0, 1200.0, MinerPid, Miner.Concat(tanker).ToArray());
+            docked.RouteOriginProof = StartDocked(StartDockedOriginBindState.BoundAtUndock, Miner, tanker);
+            docked.RouteHarvestWindows = new List<RouteHarvestWindow> { Drill("h-tanker", 1250.0, 1300.0, 60.0, 90.0) };
+            var (miner, left) = f.Split(BranchPointType.Undock, docked, 1400.0, MinerShip, (888u, "Tanker", tanker));
+            Flight.Fly(left, 1500.0);
+            LeaveAgain(f, f.Merge(BranchPointType.Dock, miner, null, 3000.0, MinerPid, Both, StationPid,
+                AtStation("w-back", 3000.0, 3500.0, 60.0, 60.0)));
+
+            Assert.Equal("start 200 mined 60", Say(OfferOf(f.Commit())));
+        }
+
+        // The ship leaves a tank at the station it docks to: the leg before the dock has a part of
+        // what it undocks from. catches: its mining before that dock dropped for it.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ATankLeftAtTheStation_TheMiningBeforeTheDockIsTheShips(bool stationPartsRecorded)
+        {
+            uint[] stationAndTank = Station.Concat(new uint[] { 13 }).ToArray();
+            var f = new Flight();
+            Recording root = f.Start(0.0, MinerPid, "Miner", Miner.Concat(new uint[] { 13 }).ToArray());
+            root.RouteHarvestWindows = new List<RouteHarvestWindow> { Drill("h-drill", 200.0, 500.0, 0.0, 90.0) };
+            RouteConnectionWindow first = AtStation("w-first", 600.0, 1000.0, 90.0, 30.0);
+            Recording docked = f.Merge(BranchPointType.Dock, root, null, 600.0, MinerPid,
+                Miner.Concat(stationAndTank).ToArray(), StationPid, first);
+            var (miner, left) = f.Split(BranchPointType.Undock, docked, 1000.0, MinerShip, (StationPid, "Station", stationAndTank));
+            if (!stationPartsRecorded)
+                left.VesselSnapshot = left.GhostVisualSnapshot = null;
+            Flight.Fly(left, 1100.0);
+            RouteConnectionWindow second = AtStation("w-back", 3000.0, 3500.0, 60.0, 60.0, 888);
+            second.EndpointPartPersistentIds = new List<uint> { 61, 62 };
+            second.EndpointRootPartUId = 8880;
+            f.Merge(BranchPointType.Dock, miner, null, 3000.0, MinerPid, Miner.Concat(new uint[] { 61, 62 }).ToArray(), 888, second);
+            Flight.Fly(f.Tree.Recordings[f.Tree.ActiveRecordingId], 3500.0);
+
+            RouteAnalysisResult mining = FromTheMiningSite(f.Commit());
+            Assert.Equal(200.0, mining.HarvestStartUT, 6);
+            Assert.Equal(90.0, mining.HarvestedManifest["Ore"], 6);
+        }
+
+        // The player looks at another ship in the middle of the mining, and the ship docks back at
+        // its own station. catches: the ore of the two halves, or what was made while he was away,
+        // counted twice. A start at the mining site leaves out what was made while he was away
+        // (todo MINING-START-SKIPS-ORE-MADE-WHILE-AWAY).
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void MiningWithALookAtAnotherShip_BackAtItsOwnStation_CountsOnce(bool startsDocked)
+        {
+            var f = new Flight();
+            Recording docked;
+            if (startsDocked)
+                docked = f.Start(0.0, StationPid, "Station", Both);
+            else
+            {
+                Recording root = f.Start(0.0, MinerPid, "Miner", Miner);
+                root.StartBodyName = "Kerbin";
+                root.LaunchSiteName = "LaunchPad";
+                root.RouteRunManifest = Manifest(Miner, 0.0, 0.0);
+                docked = f.Merge(BranchPointType.Dock, root, null, 600.0, MinerPid, Both, StationPid,
+                    AtStation("w-first", 600.0, 1000.0, 0.0, 0.0));
+            }
+            docked.RouteRunManifest = Manifest(Both, 0.0, 0.0);
+            var (miner, station) = f.Split(BranchPointType.Undock, docked, 1000.0, MinerShip, StationShip);
+            miner.RouteRunManifest = Manifest(Miner, 0.0, 30.0);
+            RouteHarvestWindow before = Drill("h-before", 1500.0, 1800.0, 0.0, 30.0);
+            before.ClosedAtRecordingStop = true;
+            miner.RouteHarvestWindows = new List<RouteHarvestWindow> { before };
+            Recording back = AwayAndBack(f, miner, 1800.0, 2000.0, MinerPid, Miner);
+            back.RouteRunManifest = Manifest(Miner, 40.0, 60.0);
+            RouteHarvestWindow after = Drill("h-after", 2000.0, 2200.0, 40.0, 60.0);
+            after.OpenedAtRecordingStart = true;
+            back.RouteHarvestWindows = new List<RouteHarvestWindow> { after };
+            Recording redocked = f.Merge(BranchPointType.Dock, back, station, 3000.0, MinerPid, Both, StationPid,
+                AtStation("w-back", 3000.0, 3500.0, 60.0, 60.0));
+            redocked.RouteRunManifest = Manifest(Both, 60.0, 60.0);
+            LeaveAgain(f, redocked);
+            RecordingTree tree = f.Commit();
+
+            HarvestGainCheckResult gain = RouteHarvestAnalysis.CheckTransportGains(
+                tree, redocked, redocked.RouteConnectionWindows[0], RouteAnalysisLogMode.Diagnostic);
+            Assert.Equal(HarvestGainOutcome.Covered, gain.Outcome);
+            Assert.Equal(60.0, gain.HarvestedManifest["Ore"], 6);
+            RouteAnalysisResult mining = FromTheMiningSite(tree);
+            Assert.True(mining.IsEligible, mining.Status.ToString());
+            Assert.Equal(1500.0, mining.HarvestStartUT, 6);
+            Assert.Equal(50.0, mining.HarvestedManifest["Ore"], 6);
+            Assert.Equal(50.0, Assert.Single(mining.Stops).ResourceDeliveryManifest["Ore"], 6);
+        }
+
         // The route the offer builds flies from the mining site to the station and draws none of
         // the station's own legs.
         [Fact]
@@ -459,6 +861,15 @@ namespace Parsek.Tests.Logistics
         {
             Assert.Equal("none", ShipOf(out string reason, Parent("ship", Miner), Parent("twin", Miner)));
             Assert.Equal("ambiguous-merge-parents bp=bp-one overlapping=0 byParts=2 unknownParts=0", reason);
+        }
+
+        // catches: the recorded parts asked where two manifests already say it is not clear.
+        [Fact]
+        public void TwoManifestsWithAPartOfTheShip_StayUnresolvedWhateverThePartsSay()
+        {
+            Assert.Equal("none", ShipOf(out string reason, Parent("ship", Miner, manifest: Miner),
+                Parent("station", Station, manifest: new[] { 11u, 21u })));
+            Assert.Equal("ambiguous-merge-parents bp=bp-one overlapping=2 byParts=0 unknownParts=0", reason);
         }
 
         // A tank the ship left at the station earlier, or a tug that carries on with another payload.
