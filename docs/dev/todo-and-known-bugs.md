@@ -208,6 +208,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: before the unpack `TimeJumpManager.DestroyWheelCollidersOfThePack` destroys at once the colliders of the wheels the pack switched off, and stock makes new ones, as after a warp. The jumps that place ships in orbit and Real Spawn Control's hold the unpack over frames and never had the fault. Every ship on wheels in range was hit, not only the one in focus.
 - Until the fix a save and a load should have cured it (not tried).
 
+## LOW-ORBIT-GROUND-CHECK-NOT-FLOWN: no lane leaves a ship in an orbit lower than the highest ground of its body [FOUND 2027-01-01 while fixing lane RSC-12; test lanes only, low]
+
+- The rule (owner, 2026-11-22, ruling Q15; `docs/parsek-recording-finalization-design.md`, edge case 39): a flight left with its low point between the ground and the highest ground of an airless body is checked against the ground at its end, and becomes a real ship when no crash is found (`Recording.GroundScanEndOrbit`, which skips the periapsis floor of the spawn).
+- Only unit tests cover it (`GroundScanEndOrbitTests`, `AbandonedStageAccuracyTests`). RSC-12 showed the other side: a written recording at 7.8 km round Gilly (highest ground 8,150 m) has no such check and is refused with `periapsis-below-safe-altitude`, as it should be.
+- **Fix:** a lane that leaves a ship at about 7 km round Gilly, goes back to the Space Center, rewinds, warps to the ship and requires it real once.
+
 ## ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS: a ship last seen leaving the Sun's reach is not shown until its next flight [FOUND 2026-12-30 by reading; flight, map and relays, very rare, low]
 
 - The owner's rule of 2026-12-30 asks for a ghost from the end of one flight to the start of the next. A ship whose recording ends on an open escape from the Sun has none. Its end is written as SubOrbital, because an open orbit is no closed one.
