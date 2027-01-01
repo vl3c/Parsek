@@ -90,7 +90,7 @@ namespace Parsek
             double lowest = Math.Min(LowestSlideMeters, LowestSlideShare * (ask.Then.GetPositionAtUT(ask.EndUT).magnitude - ask.Body.Radius));
             untilUT = UntilLow(ask.Ship, ask.Orbits, ask.EndUT, untilUT, lowest, ask);
             var later = new List<LaterRow>();
-            if (untilUT < ask.UntilUT || untilUT >= wantedUT || untilUT < ask.Ship.EndUT)
+            if (untilUT < ask.UntilUT || untilUT >= wantedUT || untilUT < ask.Ship.EndUT || PartsAtItsEnd(rows[index]))
             {
                 ask.SlidesUntilUT = untilUT;
                 return later;
@@ -109,12 +109,24 @@ namespace Parsek
                     break;
                 later.Add(new LaterRow { Rec = rec, Orbits = orbits });
                 untilUT = endUT;
-                if (endUT < rec.EndUT)
+                if (endUT < rec.EndUT || PartsAtItsEnd(rec))
                     break;
             }
             ask.SlidesUntilUT = later.Count == 0 ? untilUT
                 : Math.Max(ask.UntilUT, LastOnTheClock(unit, cycle, ask.EndUT, offset, Math.Min(untilUT, wantedUT)));
             return later;
+        }
+
+        // An undock ends the recording of the two together: what it lets go starts on the recorded path, and so must the ship.
+        private bool PartsAtItsEnd(Recording rec)
+        {
+            Recording of = rec.ShipRowOf ?? rec;
+            List<BranchPoint> branches = TreeOf(of.RecordingId)?.BranchPoints;
+            for (int i = 0; branches != null && i < branches.Count; i++)
+                if (branches[i].Type != BranchPointType.VesselSwitchContinuation && branches[i].ParentRecordingIds?.Contains(of.RecordingId) == true
+                    && Math.Abs(branches[i].UT - of.EndUT) <= LoopStationAnchor.RunGapToleranceSeconds)
+                    return true;
+            return false;
         }
 
         // The last recorded time up to untilUT at which the ship is still round the body and no lower than that.

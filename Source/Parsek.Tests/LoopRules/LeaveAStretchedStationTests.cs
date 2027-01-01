@@ -226,6 +226,83 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // catches: a ship that lets a lander go while it is still on its way over, and is drawn up to 32 km from it: the undock ends the
+        // recording of the two together, so nothing inside that recording says that they part.
+        [Theory]
+        [InlineData(30.0)]
+        [InlineData(200.0)]
+        public void AShipThatLetsALanderGoOnItsWayOver_IsOnItsOwnPathByThen(double after)
+        {
+            const uint landerPid = 77001;
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, new[] { Pad(), Stop.Station("K", "Kerbin", 80e3, 4.0), Stop.Ground("Kerbin") });
+            made.Name = "lets a lander go";
+            double undock = made.Tree.BranchPoints.Where(b => b.Type == BranchPointType.Undock).Max(b => b.UT), partUT = undock + after;
+            Recording both = made.Committed.Single(r => !r.IsDebris && r.VesselName == "Forged ship" && r.StartUT > undock - 1.0 && r.StartUT < partUT && r.EndUT > partUT);
+            LetGo(made, both, partUT, landerPid);
+
+            LoopFlight f = ForgedFlights.Play(world, made, false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            GhostPlaybackLogic.LoopUnit built = f.Unit;
+            int looked = 0;
+            foreach (LaunchTable.Launch l in LaunchTable.First(built, 8))
+            {
+                double lo = l.UT + 1.0, hi = l.EndUT;
+                while (hi - lo > 0.005)
+                {
+                    double mid = 0.5 * (lo + hi);
+                    bool before = GhostPlaybackLogic.TryComputeUnitLoopUT(built, mid, out double at, out _) && at < partUT;
+                    lo = before ? mid : lo;
+                    hi = before ? hi : mid;
+                }
+                f.SetUnit(built.At(hi + 0.2));
+                List<ProbeGhost> there = new ReplayProbe(f).Flight(hi + 0.2).Where(g => g.Placed).ToList();
+                ProbeGhost Of(uint pid) => there.Single(g => PlaybackRows.All[g.Member].VesselPersistentId == pid);
+                Assert.InRange((Of(both.VesselPersistentId).Pos - Of(landerPid).Pos).magnitude, 0.0, 5.0);
+                looked++;
+            }
+            Assert.Equal(8, looked);
+            // 30 s are too few for a slide, so there it is back on its path within ten, as before.
+            Assert.Equal(after > 60.0, log.Any(l => l.Contains("slides over to it until ut=")));
+        }
+
+        // The ship of `both` lets a lander go at partUT: one undock that ends the recording of the two and starts one of each, which
+        // fly the recorded path.
+        private static void LetGo(ForgedFlight made, Recording both, double partUT, uint landerPid)
+        {
+            string Id(int n) => ForgeIds.Id(made.Tree.Id, n);
+            var lander = new List<Recording>();
+            foreach (Recording row in made.Committed.Where(r => r.VesselPersistentId == both.VesselPersistentId && r.EndUT > partUT + 1.0).OrderBy(r => r.StartUT))
+            {
+                Recording m = LandingCompanionTests.From(row, partUT, Id(7000 + lander.Count));
+                m.VesselName = "Lander";
+                m.VesselPersistentId = landerPid;
+                m.RecordedVesselGuid = Id(7100);
+                m.ChainId = Id(7101);
+                m.ChainIndex = lander.Count;
+                m.ParentBranchPointId = m.ChildBranchPointId = null;
+                lander.Add(m);
+            }
+            Recording ship = LandingCompanionTests.From(both, partUT, Id(7200));
+            var parts = new BranchPoint { Id = "bp-lander", UT = partUT, Type = BranchPointType.Undock, SplitCause = "UNDOCK" };
+            foreach (BranchPoint b in made.Tree.BranchPoints.Where(b => b.UT > partUT && b.ParentRecordingIds.Remove(both.RecordingId)))
+                b.ParentRecordingIds.Add(ship.RecordingId);
+            ship.ChildBranchPointId = both.ChildBranchPointId;
+            LandingCompanionTests.Until(both, partUT);
+            both.TerminalStateValue = null;
+            both.TerminalPosition = null;
+            parts.ParentRecordingIds.Add(both.RecordingId);
+            parts.ChildRecordingIds.Add(ship.RecordingId);
+            parts.ChildRecordingIds.Add(lander[0].RecordingId);
+            both.ChildBranchPointId = ship.ParentBranchPointId = lander[0].ParentBranchPointId = parts.Id;
+            made.Tree.BranchPoints.Add(parts);
+            foreach (Recording r in lander.Prepend(ship))
+            {
+                made.Tree.AddOrReplaceRecording(r);
+                made.Committed.Add(r);
+            }
+            made.Tree.RebuildBackgroundMap();
+        }
+
         // Where the ship would be without its way over.
         private static Vector3d OwnPlace(LoopFlight f, double ut)
         {
