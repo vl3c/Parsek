@@ -357,7 +357,7 @@ class PartPackProfileTests(unittest.TestCase):
     (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69, and USI-KONSTRUCTION-AND-MKS, PP-147), modded-raidernick (todo
     STERLING-AND-SMALL-PACKS, PP-82 to PP-85), modded-starship
     (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122), modded-kiu (todo KIU-PACK-SUPPORT, PP-144 to PP-146),
-    modded-wheels (todos KSPWHEEL-PACKS, PP-181 to PP-184, and STOCKALIKE-MINING-EXTENSION, PP-187 and MINE-24) and modded-paint
+    modded-wheels (todos KSPWHEEL-PACKS, PP-181 to PP-184, and STOCKALIKE-MINING-EXTENSION, PP-188 and MINE-24) and modded-paint
     (todo TEXTURES-UNLIMITED-SUPPORT, PP-142, PP-143, PP-157 and PP-158) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""

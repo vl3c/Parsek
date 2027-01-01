@@ -12,8 +12,8 @@ tier = "operator"
 # WHAT THE FIRST FLIGHT MUST WATCH.
 #   * THE PRESS. `count=4` on the deploy and start lines: four drills of the mod, or the save lost parts
 #     on load (the install lacks the mod, or a joint did not hold).
-#   * THE MINED AMOUNT, rm's Ore. The mod's drill has the stock small drill's efficiency (0.3) and power
-#     use, so about 3.06 Ore as on MINE-5b. Zero refuses the transfer (`transfer-nothing-moved`,
+#   * THE MINED AMOUNT, rm's Ore. MINE-5b's stock drills brought up about 3.06 Ore; the mod's config
+#     says efficiency 0.3 and 2.5 electric charge a second. No pattern pins the amount. Zero refuses the transfer (`transfer-nothing-moved`,
 #     INVALID): read whether the drills reach the ground (`no contact`), a fixture matter.
 #   * THE DOCK. The chassis, ports and masses are MINE-5b's, but this install draws the parts with
 #     ReStock. An ERROR `drivevessel-did-not-dock` is a driver INVALID.

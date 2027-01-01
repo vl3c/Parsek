@@ -21,11 +21,11 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## STOCKALIKE-MINING-EXTENSION: support for the parts pack Stockalike Mining Extension [ASKED 2027-01-01 by the owner ("short test and add to list of supported"); mod support, low; built 2027-01-01, lanes PP-187 and MINE-24 not flown yet]
+## STOCKALIKE-MINING-EXTENSION: support for the parts pack Stockalike Mining Extension [ASKED 2027-01-01 by the owner ("short test and add to list of supported"); mod support, low; built 2027-01-01, lanes PP-188 and MINE-24 not flown yet]
 
-- What it is: version 2.0.0.2, 37 parts on stock modules (drills, pumps, refineries, legs, wheels, claws, small engines), no plugin. Parsek reads stock's drill, animation, wheel and engine modules on any part, so no code was needed; what each part uses is in `docs/dev/mod-compatibility-notes.md`.
+- What it is: version 2.0.0.2, 39 parts on stock modules (drills, pumps, refineries, legs, wheels, claws, small engines), no plugin. Parsek reads stock's drill, animation, wheel and engine modules on any part, so no code was needed; what each part uses is in `docs/dev/mod-compatibility-notes.md`.
 - Test install: `modded-wheels`, which gets the mod pinned beside the other wheel packs.
-- PP-187: every part as built, folded out, in motion and at work beside its ghost, then the in-game batch `MiningParts`: each of the seven surface drills folds out, stands still, turns while it mines and stops (the sweeps do not photograph the turning).
+- PP-188: every part as built, folded out, in motion and at work beside its ghost, then the in-game batch `MiningParts`: each of the seven surface drills folds out, stands still, turns while it mines and stops (the sweeps do not photograph the turning).
 - MINE-24: MINE-5b's flight with four of the mod's small drills: mine, dock with a depot, move the ore, undock, commit, create a route that starts at the mining site, send it once.
 - Limit of the test: the other six drills are not flown in a route, and no whole mission with the pack is recorded.
 

@@ -825,19 +825,20 @@ Known gaps. A model's own animation that no module drives (the rings in B9's HX1
 ## Stockalike Mining Extension - drills, pumps, legs and wheels (read on 2027-01-01)
 
 Version 2.0.0.2 (SuicidalInsanity, kept up by linuxgurugamer; CC BY-NC-SA 4.0; needs only Module Manager).
-37 parts and no plugin: every part runs on stock modules, so Parsek needs no code for it.
+39 parts and no plugin: every part runs on stock modules, so Parsek needs no code for it.
 
 | The mod's parts | Stock module | What Parsek does |
 | --- | --- | --- |
 | seven surface drills, 0.625 m to 3.75 m and Mk2 | `ModuleResourceHarvester`, `ModuleAnimationGroup` | folds out with the recorded deploy, turns from the drill's start to its stop, counts the ore as mined at that place |
 | three ocean pumps, two air condensers | the same, `HarvesterType` 1 and 2, no running clip | folds out; a pump counts as a drill, a condenser collects from the air, which Parsek counts as mined without checking it against a rate. Not flown |
-| refineries, generators | `ModuleResourceConverter`, `ModuleAnimationGroup` | the 3.75 m refinery's working clip runs while it runs |
+| four refineries, four generators | `ModuleResourceConverter`; the three larger refineries also `ModuleAnimationGroup` | what a refinery makes counts as made there, as with stock's; the 3.75 m one's working clip runs while it works |
 | pillar legs, landing gear, podded wheels | `ModuleWheelBase`, `ModuleWheelDeployment`, suspension, steering, motor | as stock's |
-| claws | `ModuleGrappleNode`, `ModuleAnimateGeneric` | as stock's |
+| claws, the asteroid docking port and the asteroid habitat | `ModuleGrappleNode`, `ModuleAnimateGeneric`, `ModuleDockingNode` on the port | as stock's |
+| ore tanks | none that moves | as stock's |
 | small engines and thrusters | `ModuleEnginesFX`, `ModuleRCSFX` | as stock's |
 
 It has its own optional patches for TweakScale and OSE Workshop, which the test install does not carry. Lanes
-PP-187 (all parts, and the drills at work) and MINE-24 (a supply route from a mining site with its small
+PP-188 (all parts, and the drills at work) and MINE-24 (a supply route from a mining site with its small
 drill), install `modded-wheels`; todo STOCKALIKE-MINING-EXTENSION.
 
 ## KIU Pack - Chinese launch vehicles, crewed ships and the booster net (read on 2026-12-28)

@@ -1,13 +1,13 @@
 schema = 1
-id = "PP-187-stockalike-mining-extension-parts"
+id = "PP-188-stockalike-mining-extension-parts"
 tier = "operator"
 # THE PARTS OF STOCKALIKE MINING EXTENSION ON REPLAYS, IN ONE BOOT (todo STOCKALIKE-MINING-EXTENSION).
-# The owner asked for a short test (2027-01-01). 37 parts on the modded-wheels install, pressed for
+# The owner asked for a short test (2027-01-01). 39 parts on the modded-wheels install, pressed for
 # real beside their Parsek ghosts in LKO: drills, pumps, landing legs, wheels and gear, claws,
 # refineries, small engines.
 #
-# FOUR LABELS. `pp187` the parts as they are built, `pp187s` in their end state (drills and legs
-# folded out), `pp187m` through the motion, `pp187f` engines and thrusters at work. What the sweep
+# FOUR LABELS. `pp188` the parts as they are built, `pp188s` in their end state (drills and legs
+# folded out), `pp188m` through the motion, `pp188f` engines and thrusters at work. What the sweep
 # leaves out, a drill TURNING while it mines, is the batch `MiningParts` at the end: every drill of
 # the pack folds out, stands still, turns while it works and stops.
 #
@@ -29,7 +29,7 @@ tier = "operator"
 # AUTHORED 2027-01-01, NEVER FLOWN.
 description = "Stockalike Mining Extension on modded-wheels (todo STOCKALIKE-MINING-EXTENSION): every part of the pack as built, folded out, in motion and at work beside its Parsek ghosts in LKO, over source-filtered PartParitySweep steps (instrument gates gating, part verdicts report-only), then the MiningParts batch: every drill folds out, turns while it mines and stops."
 instanceProfile = "modded-wheels"
-tags = ["part-parity", "ghost-visual", "mining", "modded-wheels", "PP-187"]
+tags = ["part-parity", "ghost-visual", "mining", "modded-wheels", "PP-188"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -48,16 +48,16 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   # Into FGV-1's sunlit window. Rails warp, explicit UT.
   { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
-  { cmd = "PartParitySweep", args = { label = "pp187", op = "reset" }, expect = "OK", budget = 120 },
-  { cmd = "PartParitySweep", args = { label = "pp187", op = "run", source = "MiningExpansion", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp187s", op = "reset" }, expect = "OK", budget = 120 },
-  { cmd = "PartParitySweep", args = { label = "pp187s", op = "run", source = "MiningExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp187s", op = "run", source = "MiningExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp187m", op = "reset", motion = "all" }, expect = "OK", budget = 120 },
-  { cmd = "PartParitySweep", args = { label = "pp187m", op = "run", source = "MiningExpansion", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp187m", op = "run", source = "MiningExpansion", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp187f", op = "reset" }, expect = "OK", budget = 120 },
-  { cmd = "PartParitySweep", args = { label = "pp187f", op = "run", source = "MiningExpansion", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp188", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp188", op = "run", source = "MiningExpansion", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp188s", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp188s", op = "run", source = "MiningExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp188s", op = "run", source = "MiningExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp188m", op = "reset", motion = "all" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp188m", op = "run", source = "MiningExpansion", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp188m", op = "run", source = "MiningExpansion", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp188f", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp188f", op = "run", source = "MiningExpansion", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   # A drill turning while it mines, which no sweep photographs.
   { cmd = "RunTests",   args = { category = "MiningParts" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -81,14 +81,14 @@ gating = false
 required = [
   # Per label: a run step that finished the sweep with every control ok and no case crashed, then
   # the seam applier's OK line for it.
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187 op=run ok=true label=pp187 done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp187 elapsed=[0-9.]+s label=pp187 done=true ",
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187s op=run ok=true label=pp187s done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp187s elapsed=[0-9.]+s label=pp187s done=true ",
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187m op=run ok=true label=pp187m done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp187m elapsed=[0-9.]+s label=pp187m done=true ",
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187f op=run ok=true label=pp187f done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp187f elapsed=[0-9.]+s label=pp187f done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp188 op=run ok=true label=pp188 done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp188 elapsed=[0-9.]+s label=pp188 done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp188s op=run ok=true label=pp188s done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp188s elapsed=[0-9.]+s label=pp188s done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp188m op=run ok=true label=pp188m done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp188m elapsed=[0-9.]+s label=pp188m done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp188f op=run ok=true label=pp188f done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp188f elapsed=[0-9.]+s label=pp188f done=true ",
   # Proof that each of these labels planned a run of its kind.
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=all contexts=none install=[1-9][0-9]* \\(",

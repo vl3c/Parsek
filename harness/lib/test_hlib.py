@@ -24293,12 +24293,12 @@ class PartParityWheelPacksLanesShapeTests(unittest.TestCase):
 
 
 class PartParityMiningExtensionLaneShapeTests(unittest.TestCase):
-    """PP-187 (todo STOCKALIKE-MINING-EXTENSION): one boot, four labels over the pack on modded-wheels,
+    """PP-188 (todo STOCKALIKE-MINING-EXTENSION): one boot, four labels over the pack on modded-wheels,
     report-only, then the batch over its drills at work."""
 
-    NAME = "PP-187-stockalike-mining-extension-parts.toml"
-    LABELS = {"pp187": ({"skins": "all"}, 1), "pp187s": ({"states": "all"}, 2),
-              "pp187m": ({"motion": "all"}, 2), "pp187f": ({"fx": "all"}, 1)}
+    NAME = "PP-188-stockalike-mining-extension-parts.toml"
+    LABELS = {"pp188": ({"skins": "all"}, 1), "pp188s": ({"states": "all"}, 2),
+              "pp188m": ({"motion": "all"}, 2), "pp188f": ({"fx": "all"}, 1)}
 
     def test_it_sweeps_the_pack_four_ways_and_runs_the_drills(self):
         spec = load_spec(self.NAME)
