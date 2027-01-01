@@ -1048,6 +1048,11 @@ namespace Parsek.Logistics
             if (originCarrier != null && !string.IsNullOrEmpty(originCarrier.RecordingId)
                 && seenMembers.Add(originCarrier.RecordingId))
                 memberRecs.Add(originCarrier);
+            // A joined flight's line is named by its launch alone: without a ref of its own a mission
+            // in the middle would not be held by the route (RouteTreeGuard reads the refs' trees).
+            foreach (Recording laterRoot in JoinedFlight.LaterRoots(committedTree))
+                if (seenMembers.Add(laterRoot.RecordingId))
+                    memberRecs.Add(laterRoot);
             memberRecs.Sort((a, b) =>
             {
                 int byOrder = JoinedFlight.PartIndex(committedTree?.Id, a.TreeId)

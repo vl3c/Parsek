@@ -128,6 +128,20 @@ namespace Parsek.Tests.Logistics
             return why;
         }
 
+        /// <summary>A plain mission between the two: the ship on the ground, looked at again.</summary>
+        private static RecordingTree MissionBetween()
+        {
+            var tree = new RecordingTree { Id = "M", TreeName = "Miner #2", RootRecordingId = "m-root" };
+            Recording root = Row("m-root", 920.0, 980.0);
+            root.TreeId = "M";
+            root.StartSituation = "Landed";
+            root.StartResources = Fuel(80.0);
+            root.EndResources = Fuel(80.0);
+            root.TerminalStateValue = TerminalState.Landed;
+            tree.AddOrReplaceRecording(root);
+            return tree;
+        }
+
         // ----------------------------------------------------------------- the rule
 
         [Fact]
@@ -408,6 +422,67 @@ namespace Parsek.Tests.Logistics
             Assert.True(JoinedFlight.HasPart("A", "A"));
             Assert.False(JoinedFlight.HasPart("A+B", "A+B"));
             Assert.False(JoinedFlight.HasPart("AB+C", "B"));
+        }
+
+        // catches: a middle mission with no source of its own, whose Loop button stays live beside the route.
+        [Fact]
+        public void ARouteOfThreeMissions_HoldsTheMiddleOneToo()
+        {
+            RecordingTree b = MissionB();
+            Route route = Create(JoinedFlight.WholeFlightOf(
+                b, new List<RecordingTree> { b, MissionBetween(), MissionA() }, None, out string _));
+            Assert.Equal("A+M+B", route.BackingMissionTreeId);
+            Assert.Equal(new[] { "A", "M", "B" }, route.SourceRefs.Select(r => r.TreeId).Distinct());
+
+            route.Status = RouteStatus.Active;
+            RouteStore.AddRoute(route);
+            Assert.All(new[] { "A", "M", "B" }, id => Assert.True(RouteTreeGuard.IsTreeBoundToActiveRoute(id), id));
+        }
+
+        // The ship was flown somewhere else between the two missions and nobody recorded it: a route would
+        // leave that flight out.
+        [Theory]
+        [InlineData(TerminalState.Orbiting, "Landed", null, 0.0, 0.0, true)]
+        [InlineData(TerminalState.Landed, "Orbiting", null, 0.0, 0.0, true)]
+        [InlineData(TerminalState.Landed, "Landed", "Mun", 0.1, 20.0, false)]
+        [InlineData(TerminalState.Landed, "Sub-orbital", "Mun", 0.1, 400.0, false)]
+        [InlineData(TerminalState.Landed, "Landed", "Mun", 2.0, 20.0, true)]
+        [InlineData(TerminalState.Landed, "Landed", "Mun", 0.0, 5000.0, true)]
+        [InlineData(TerminalState.Landed, "Landed", "Minmus", 0.0, 20.0, true)]
+        public void AShipThatStartsElsewhere_IsNotJoined(
+            TerminalState left, string starts, string body, double degrees, double meters, bool refused)
+        {
+            RecordingTree a = MissionA(), b = MissionB();
+            Recording tip = a.Recordings["a-mine"], root = b.Recordings["B-root"];
+            tip.TerminalStateValue = left;
+            root.StartSituation = starts;
+            if (body != null)
+            {
+                tip.TerminalPosition = new SurfacePosition { body = "Mun", latitude = 10.0, longitude = 179.95, altitude = 600.0 };
+                root.Points.Add(new TrajectoryPoint
+                {
+                    ut = 1000.0, bodyName = body, latitude = 10.0, longitude = -180.05 + degrees, altitude = 600.0 + meters,
+                });
+            }
+            RecordingTree whole = JoinedFlight.WholeFlightOf(b, new List<RecordingTree> { a, b }, None, out string why);
+            Assert.Equal(refused ? JoinedFlight.ShipElsewhere : null, why);
+            Assert.Equal(refused, whole == null);
+        }
+
+        // catches: the two recordings at a seam, which are copies, under the ship's old name until the next change.
+        [Fact]
+        public void ARename_ReachesTheJoinedFlight()
+        {
+            RecordingTree a = MissionA(), m = MissionBetween(), b = MissionB();
+            var trees = new List<RecordingTree> { a, m, b };
+            Assert.NotNull(JoinedFlight.Find(trees, "A+M+B"));
+            foreach (Recording rec in trees.SelectMany(t => t.Recordings.Values))
+                rec.VesselName = "Digger";
+            a.TreeName = "Dig";
+
+            RecordingTree view = JoinedFlight.Find(trees, "A+M+B");
+            Assert.Equal("Dig", view.TreeName);
+            Assert.All(view.Recordings.Values, rec => Assert.Equal("Digger", rec.VesselName));
         }
     }
 }

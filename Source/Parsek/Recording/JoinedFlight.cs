@@ -28,10 +28,18 @@ namespace Parsek
         /// <summary>A tank total written twice differs by its last digits only.</summary>
         internal const double CargoTolerance = 1e-3;
 
+        /// <summary>A ship on the ground that starts within this of where it stood has not moved:
+        /// a recording begins at the first change, so a take-off or a drive is a little under way.</summary>
+        internal const double PlaceToleranceDegrees = 0.5;
+        internal const double PlaceToleranceMeters = 1000.0;
+
+        private const string SeamIdPrefix = "joined-";
+
         internal const string NotAContinuation = "not-a-continuation";
         internal const string NoEarlierMission = "no-earlier-mission";
         internal const string EarlierMissionReplaced = "earlier-mission-replaced";
         internal const string EarlierMissionEnded = "earlier-mission-has-another-end";
+        internal const string ShipElsewhere = "ship-elsewhere-at-the-seam";
         internal const string CargoUnknown = "cargo-at-the-seam-unknown";
         internal const string CargoGained = "cargo-gained-between-missions";
 
@@ -106,8 +114,8 @@ namespace Parsek
         /// The whole flight <paramref name="tree"/> is the last part of, or null with
         /// <paramref name="refusal"/>. The earlier mission must be of the same launch (the vessel's
         /// launch id, never its craft id alone), end undocked and unwrecked before this one starts,
-        /// with nothing flying on from there, and the ship must start here with no more cargo than
-        /// it had there: what it took on in between was never recorded.
+        /// with nothing flying on from there, and the ship must start here where it was left, with no
+        /// more cargo than it had there: what it flew or took on in between was never recorded.
         /// </summary>
         internal static RecordingTree WholeFlightOf(
             RecordingTree tree, IReadOnlyList<RecordingTree> trees,
@@ -186,7 +194,7 @@ namespace Parsek
             if (!EndsFlying(tip) || !string.IsNullOrEmpty(tip.ChildBranchPointId)
                 || tip.EndUT > root.StartUT + SeamToleranceSeconds)
                 return null;
-            refusal = CargoAtTheSeam(tip, root);
+            refusal = IsElsewhere(tip, root) ? ShipElsewhere : CargoAtTheSeam(tip, root);
             return refusal == null ? earlier : null;
         }
 
@@ -196,6 +204,48 @@ namespace Parsek
             TerminalState? end = tip.TerminalStateValue;
             return end == TerminalState.Orbiting || end == TerminalState.SubOrbital
                 || end == TerminalState.Landed || end == TerminalState.Splashed;
+        }
+
+        /// <summary>True when the ship starts the later mission where the earlier one cannot have left
+        /// it: on the ground after an orbit, in orbit after a landing, or on other ground. A burn in
+        /// orbit starts a recording of its own, so an orbit is not compared; unread, it is not moved.</summary>
+        internal static bool IsElsewhere(Recording tip, Recording root)
+        {
+            bool leftDown = tip.TerminalStateValue == TerminalState.Landed
+                || tip.TerminalStateValue == TerminalState.Splashed;
+            string starts = root.StartSituation;
+            bool startsDown = string.Equals(starts, "Landed", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(starts, "Splashed", StringComparison.OrdinalIgnoreCase);
+            if (!leftDown)
+                return startsDown;
+            if (string.Equals(starts, "Orbiting", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(starts, "Escaping", StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (!tip.TerminalPosition.HasValue || root.Points == null || root.Points.Count == 0
+                || FlatPointFrameDispatch.Classify(root.TrackSections, root.Points[0], out TrajectoryPoint at)
+                    == FlatPointFrame.RelativeNoShadow)
+                return false;
+            SurfacePosition left = tip.TerminalPosition.Value;
+            if (!string.IsNullOrEmpty(left.body) && !string.IsNullOrEmpty(at.bodyName)
+                && !string.Equals(left.body, at.bodyName, StringComparison.Ordinal))
+                return true;
+            const double Rad = Math.PI / 180.0;
+            double cos = Math.Sin(left.latitude * Rad) * Math.Sin(at.latitude * Rad)
+                + Math.Cos(left.latitude * Rad) * Math.Cos(at.latitude * Rad)
+                * Math.Cos((left.longitude - at.longitude) * Rad);
+            return Math.Acos(Math.Max(-1.0, Math.Min(1.0, cos))) / Rad > PlaceToleranceDegrees
+                || Math.Abs(left.altitude - at.altitude) > PlaceToleranceMeters;
+        }
+
+        /// <summary>The first recording of each later mission in a joined view; none for a plain tree.</summary>
+        internal static IEnumerable<Recording> LaterRoots(RecordingTree view)
+        {
+            if (view?.BranchPoints == null || !IsJoinedId(view.Id))
+                yield break;
+            foreach (BranchPoint bp in view.BranchPoints)
+                if (bp?.Id != null && bp.Id.StartsWith(SeamIdPrefix, StringComparison.Ordinal)
+                    && view.Recordings.TryGetValue(bp.ChildRecordingIds[0], out Recording root))
+                    yield return root;
         }
 
         private static Recording RootOf(RecordingTree tree)
@@ -270,12 +320,35 @@ namespace Parsek
             Memo memo = last.JoinedFlightMemo ?? (last.JoinedFlightMemo = new Memo { StateVersion = -1 });
             if (memo.View != null && memo.ViewStateVersion == RecordingStore.StateVersion
                 && string.Equals(memo.ViewId, viewId, StringComparison.Ordinal) && SameParts(memo.ViewParts, parts))
+            {
+                FollowRenames(memo.View, parts);
                 return memo.View;
+            }
             memo.View = Build(parts, viewId);
             memo.ViewId = viewId;
             memo.ViewParts = parts;
             memo.ViewStateVersion = RecordingStore.StateVersion;
             return memo.View;
+        }
+
+        // A rename moves no StateVersion, and the seam recordings are copies.
+        private static void FollowRenames(RecordingTree view, RecordingTree[] parts)
+        {
+            view.TreeName = parts[0].TreeName;
+            for (int i = 0; i < view.BranchPoints.Count; i++)
+            {
+                if (view.BranchPoints[i].Id == null || !view.BranchPoints[i].Id.StartsWith(SeamIdPrefix, StringComparison.Ordinal))
+                    continue;
+                FollowName(view, parts, view.BranchPoints[i].ParentRecordingIds[0]);
+                FollowName(view, parts, view.BranchPoints[i].ChildRecordingIds[0]);
+            }
+        }
+
+        private static void FollowName(RecordingTree view, RecordingTree[] parts, string id)
+        {
+            for (int p = 0; p < parts.Length; p++)
+                if (parts[p].Recordings.TryGetValue(id, out Recording committed))
+                    view.Recordings[id].VesselName = committed.VesselName;
         }
 
         private static bool SameParts(RecordingTree[] a, RecordingTree[] b)
@@ -341,7 +414,7 @@ namespace Parsek
             var seam = new BranchPoint
             {
                 // Derived, so the interval keys a route stores name the same seam on every load.
-                Id = "joined-" + root.RecordingId,
+                Id = SeamIdPrefix + root.RecordingId,
                 UT = root.StartUT,
                 Type = BranchPointType.VesselSwitchContinuation,
                 ParentRecordingIds = new List<string> { tip.RecordingId },

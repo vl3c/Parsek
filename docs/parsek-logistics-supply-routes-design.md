@@ -837,6 +837,7 @@ The player's rule: **a flight is one supply run, however many missions it was sa
 
 - The later mission begins with a ship that was already flying: not a launch, not a kerbal on EVA, not a part that came off another ship. Its launch guid is known.
 - A committed, visible recording of the same launch (guid and pid) is the last of its ship in the earlier mission, and ends in orbit, on a suborbital path, landed or splashed. Nothing goes on from it there.
+- The ship begins where it was left: in space after an orbit, or on the same ground after a landing (within 0.5 degrees and 1 km; a recording starts at the first change, so a take-off may be a little under way). A burn in orbit always starts a recording, so two orbits are not compared.
 - It ends before the later mission begins. The time between is flown by nobody; the replay waits it out in the orbit or on the ground where the ship was.
 - The ship begins the later mission with no more of any resource or stored part than it ended the earlier one with. A gain in between has no witness, so the missions stay apart. Cargo is never made up.
 
