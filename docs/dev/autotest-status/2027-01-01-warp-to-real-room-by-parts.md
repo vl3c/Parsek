@@ -19,7 +19,7 @@ larger open than folded.
   0.98 m, which is the size the room is asked with. The cell now tells them apart as stock does
   (`ModuleDeployablePart.FindAnimations`) and lists them. **PASS 2027-01-01_1319**, 5 of 5, 22 parts.
 
-Flown beside them on 9cc0d31a, all green and with no slide: RSC-5, RSC-9, RSC-13, RSC-20, RSC-22 (_1300 to _1310).
+Flown beside them on 9cc0d31a, all green and with no slide: RSC-5, RSC-9, RSC-13, RSC-20, RSC-22, H81, CI-9 (_1300 to _1323).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
