@@ -3,7 +3,7 @@ id = "FFL-197-both-moons-second-mun-station-loop"
 tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD TO A MUN STATION, ON TO ONE ROUND MINMUS, BACK TO A SECOND MUN STATION AND HOME.
-# AUTHORED 2026-12-31, NOT FLOWN YET. Flown dry by `ReplayLaneSpecTests` (todo TWO-STATIONS-OF-ONE-MOON).
+# AUTHORED 2026-12-31, first green 2027-01-01 (2027-01-01_0238). Flown dry by `ReplayLaneSpecTests` (todo TWO-STATIONS-OF-ONE-MOON).
 #
 # In gameplay terms: one supply trip round both moons, with three docks. Until 1.0.7 nothing timed the way from the one moon to the
 # other for its stations: the ship passed hundreds of km beside them. Now it stays docked at each station until the next one is in place.
