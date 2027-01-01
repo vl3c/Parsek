@@ -1,0 +1,122 @@
+# =====================================================================================
+# MINE-24: A REPLAYED SHIP IS WATCHED FROM A SHIP THAT RECORDS A SUPPLY RUN AND MINES. AT 50 KM THE WATCH ENDS WITH
+# ITS REASON AND THE RUN KEEPS ITS PROOF.
+#
+# AUTHORED 2027-01-01 (design docs/dev/design-far-watch.md 7.4 and 8.4, owner 2027-01-01: the near camera ends at
+# 50 km). Flight owed: every token below is read from the code.
+#
+# THE RULE. Past 50 km the far watch takes a watch over, which puts the player's ship out of the scene. A supply
+# run that has mined would lose its proof there (RouteProofCapture.FarWatchVoidsForMining), so the far watch
+# refuses (`records-mined-run`), the near watch ends past 50 km with one line that says why, and the Watch
+# buttons are greyed with the same reason.
+#
+# THE HOST. `miner-rover-pad`: the mining rover (pid 110406740) PRELAUNCH near the pad, with 40 Ore and an ore
+# depot ahead of it. The preset `forged-kerbin-mun-landing` (LoopRules/ForgedSave.cs) adds a made-up flight from
+# the pad to the Mun, 2.2 km away; its ship stands 60 s on the pad, lifts off and is 50 km from the rover 76.5 s
+# later, 38 km up (computed from the injected points, as is every distance here).
+#
+# THE STEPS.
+#   (a) The drills are let down (an animation) before the jump to the launch.
+#   (b) At the launch the rover is recorded from PRELAUNCH, so the run has its start, and mines.
+#   (c) The ship on the pad is watched near; the watch crosses 50 km at 1x. The leg covers the crossing whether
+#       the loop starts with the stand on the pad (+136.5) or with the liftoff (+76.5).
+#   (d) Past it: the Watch button of the ship's row is greyed, and a direct start is refused.
+#   (e) The recording goes on, and its stop completes the run's manifest.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: MINE-17's host; its flight has no replayed ship, and a far watch lane has no mining ship.
+#   2 waits: explicit-UT.                      3 dwells: 100 s at 1x over the crossing.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: none until measured.            8 tier: operator; expected wall about 4 min.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+schema = 1
+id = "MINE-24-watch-from-a-mining-supply-run"
+tier = "operator"
+description = "MINE-24: a mining rover on the pad records a supply run and mines while the player watches a looped flight to the Mun climb away. At 50 km the far watch is refused, the watch ends with its reason, the Watch button is greyed, and the run keeps its proof."
+instanceProfile = "stock-minimal"
+tags = ["MINE-24", "mining", "harvest", "far-watch", "watch-mode", "loop-playback", "forged-flight", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/miner-rover-pad"
+injectedRecordings = "forged-kerbin-mun-landing"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "MissionConfig",       args = { tree = "c41df53f4baa71c05602ed239d59b9b5", loop = "true" }, expect = "OK" },
+  # (a) Fire and forget: the jump and its settle are longer than the animation.
+  { cmd = "PartAction",          args = { button = "deploy", part = "MiniDrill", all = "true" },   expect = "OK" },
+  { cmd = "StartLoopPlayback",   args = { tree = "c41df53f4baa71c05602ed239d59b9b5" }, label = "s0", expect = "OK", budget = 300 },
+  # (b) The run, and the mining.
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",            args = { ut = "${s0.relaunchUt+30}", maxRate = "1" },    expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "startconverter", part = "MiniDrill", converter = "Surface Harvester", all = "true" }, expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine24-mining" },                      expect = "OK" },
+  # (c) The watch, and the crossing of 50 km.
+  { cmd = "EnterWatchMode",      args = { tree = "c41df53f4baa71c05602ed239d59b9b5" },    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "${s0.relaunchUt+50}", maxRate = "10" },   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "${s0.relaunchUt+150}", maxRate = "1" },   expect = "OK", budget = 300 },
+  { cmd = "FarWatch",            args = { op = "status" },                                expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine24-past-50-km" },                  expect = "OK" },
+  # (d) The button and the direct start.
+  { cmd = "FarWatch",            args = { op = "start", rec = "eb7dab295a327abf7bfa02e2d25cdb76", via = "recordings" }, expect = "REJECTED" },
+  { cmd = "FarWatch",            args = { op = "start", tree = "c41df53f4baa71c05602ed239d59b9b5", mode = "follow" }, expect = "REJECTED" },
+  # (e) The run goes on and is whole.
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "PartAction",          args = { button = "stopconverter", part = "MiniDrill", converter = "Surface Harvester", all = "true" }, expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine24-stop" },                        expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  # CommitTree takes the committed tree up again for the active rover; that copy is dropped.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only (CLAIM-IS-NOT-GATE) until the first green flight.
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  # The run has its start half, and the drill opened a harvest window.
+  "RouteRunManifest start: recId=110406740 vessel='Mining Rover RC' ",
+  "Harvest window opened: window=[^ \\r\\n]+ ut=[0-9.]+ converters=\\[[^\\]\\r\\n]+\\] res=[0-9]+ atStart=0 trigger=(?:toggle|rails-exit)",
+  # At 50 km: asked once, refused for the mining run, then the watch ends and says why.
+  "(?s)MISSIONMARK label=mine24-mining .*?enterwatchmode complete: index=[0-9]+ .*?\\[FarWatch\\] takeover requested rec=#[0-9]+ id=eb7dab295a327abf7bfa02e2d25cdb76 distToShipKm=5[0-2]\\.[0-9][\\r\\n].*?\\[FarWatch\\] takeover refused reason=records-mined-run rec=#[0-9]+.*?\\[FarWatch\\] snap-back screen message: Watch ended at 50 km: Your ship is recording a supply run that mines.*?farwatch status state=Idle .*?MISSIONMARK label=mine24-past-50-km ",
+  # The button, greyed with the same reason, and the direct start.
+  "farwatch button entry via=recordings index=[0-9]+ label=W enabled=False watching=False reason=[^\\r\\n]*Your ship is recording a supply run that mines",
+  "farwatch rejected reason=records-mined-run ",
+  # The run is whole: its end is on record.
+  "(?s)MISSIONMARK label=mine24-stop .*?RouteRunManifest end: recording=",
+  "committree committed=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "warptout refused",
+  "FarWatch transition from=",
+  "RouteRunManifest voided: ",
+  "RouteRunManifest void tombstone set: ",
+  "timejump refused reason=",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
