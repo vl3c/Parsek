@@ -37,7 +37,8 @@ shared folder").
 | `rival-tour-route` | Ada alone, with a supply route from her pad past Eve to her station round Duna: one launch, at 216489974 s, its orbits worked out for it (`RACE-53`) | `FlownLoopFolders` |
 | `science-start` | A science game before anybody shared: Ana alone (`RACE-40`) | `RaceFixtureFolders.ScienceStart` |
 | `scoring-marks` | A normal game with "No retakes" that is over: every date that does not count and why (test tools, uncounted parts, another tech tree, a debug button, a retake, an unlisted flight, no date, after the end); Cora's first share is gone | `RaceFixtureFolders.ScoringMarks` |
-| `thirty-loops` | Ada, Bela and Cora with ten looped missions each: twelve hops, twelve ships to an orbit and six flights of Ada past the Mun (`RACE-45`, `RACE-65`) | `RaceFixtureFolders.ThirtyLoops` |
+| `thirty-loops` | Ada, Bela and Cora with ten looped missions each: twelve hops, twelve ships to an orbit and six flights of Ada past the Mun (`RACE-45`) | `RaceFixtureFolders.ThirtyLoops` |
+| `three-fleets` | A game with the communication network: one ship of Ada in orbit, two of Bela and three of Cora, a probe, a relay and a lander, each on a circle of its own (`RACE-65`) | `RaceFixtureFolders.ThreeFleets` |
 | `three-rivals` | Ada, Bela and Cora with eight flights; Bela and Cora reach space in the same second | `RaceFixtureFolders.ThreeRivals` |
 | `three-rivals-faults` | The same race with conflict copies (Ada), a newest standing that is half there (Bela), an older one changed by hand and a newer Parsek (Cora) | `RaceFixtureFolders.ThreeRivalsWithFaults` |
 | `weeks-away` | `campaign-start` with Cora and Dan, after Ana was away for weeks: Bob, Cora and Dan have flown ten missions each on days 2 to 41, hops and orbits in turn, the last one of Dan to the Mun (`RACE-38`) | `RaceFixtureFolders.WeeksAway` |

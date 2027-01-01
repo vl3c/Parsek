@@ -8,9 +8,8 @@ namespace Parsek.Tests.Race
     [Collection("Sequential")]
     public class Race65LaneLogTests : RaceLaneStage
     {
-        public Race65LaneLogTests() : base("thirty-loops", "RACE-65-rivals-filter-buttons")
+        public Race65LaneLogTests() : base("three-fleets", "RACE-65-rivals-filter-buttons")
         {
-            MostGhosts = 18;
         }
 
         private static string played;
@@ -25,13 +24,13 @@ namespace Parsek.Tests.Race
                 Sync();
                 Mark("race65-joined");
                 Scene(flight: true);
-                ListRivals(99880);
+                ListRivals(12000);
                 Worked("FLIGHT", "map", 1, 0);
                 // As RaceRuntimeTests has the line of a click.
                 Typed("Race", "Rivals filtered: off=p_" + new string('1', 32));
                 Mark("race65-map");
                 Scene(flight: false);
-                Worked("TRACKSTATION", "station", 2, 14);
+                Worked("TRACKSTATION", "station", 2, 1);
                 Mark("race65-station");
                 return played = Written;
             }
@@ -42,7 +41,7 @@ namespace Parsek.Tests.Race
         {
             Typed("RivalFilter", "buttons placed rivals=3 scene=" + scene
                 + " stockButtons=13 step=60.0 last=600.0 commNet=True commNetAt=660.0 from=660.0 backing=1815+180 screenX=900..1020 of 1280");
-            Typed("TestRunner", "RaceRivalFilter " + where + " OK: rivals=3 ships=42 lines=30 rows=" + rows + " type=Probe");
+            Typed("TestRunner", "RaceRivalFilter " + where + " OK: rivals=3 ships=6 lines=6 rows=" + rows + " type=Probe");
             Typed("TestRunner", "BATCH_COMPLETE v1 total=" + total + " passed=" + total + " failed=0 skipped=0 category=RaceRivalFilter" + (scene == "FLIGHT" ? "" : scene == "TRACKSTATION" ? "TrackingStation" : "?") + " scene=" + scene);
         }
 
@@ -59,7 +58,7 @@ namespace Parsek.Tests.Race
         [InlineData("no button in map view", ".*placed rivals=3 scene=FLIGHT[^\n]*\n", "")]
         [InlineData("the cell was skipped", ".*RaceRivalFilter map OK[^\n]*\n", "")]
         [InlineData("the cell failed", "failed=0 skipped=0 category=RaceRivalFilterTr", "failed=1 skipped=0 category=RaceRivalFilterTr")]
-        [InlineData("the list has no rows of theirs", "rows=14", "rows=0")]
+        [InlineData("the list has no rows of theirs", "rows=1", "rows=0")]
         [InlineData("a click is not kept", "filtered: off=p_1{32}", "$0 not kept, reason=rewatch")]
         [InlineData("a picture is missing", "RaceRivalFilter station OK", "RaceRivalFilter: no picture x\nRaceRivalFilter station OK")]
         public void ADefect_TurnsTheLaneRed(string defect, string from, string to)

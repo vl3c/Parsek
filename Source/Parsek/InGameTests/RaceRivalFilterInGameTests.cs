@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using CommNet;
 using HarmonyLib;
 using KSP.UI;
 using KSP.UI.Screens;
@@ -87,23 +88,19 @@ namespace Parsek.InGameTests
                 MapViewFiltering.SetFilter(MapViewFiltering.VesselTypeFilter.All);
                 yield return new WaitForSecondsRealtime(1f);
 
-                // ---- where they stand and what they say
                 IReadOnlyDictionary<string, TrackingStationObjectButton> buttons = filters.Buttons;
-                InGameAssert.AreEqual(race.Seats.Count, buttons.Count, "One button per rival");
                 var commNet = (RectTransform)AccessTools.Field(typeof(MapViewFiltering), "commNetRect").GetValue(bar);
-                List<Rect> stock = bar.FilterButtons.Where(f => f.button.isActiveAndEnabled).Select(f => OnScreen((RectTransform)f.button.transform)).ToList();
-                Rect commNetAt = commNet != null && commNet.gameObject.activeInHierarchy ? OnScreen(commNet) : default(Rect);
-                ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "RaceRivalFilter layout {0}: last stock button x={1:F0} commNet x={2:F0}..{3:F0} rivals x={4}",
-                    where, stock.Max(r => r.xMax), commNetAt.xMin, commNetAt.xMax,
-                    string.Join(",", race.Seats.Select(s => OnScreen((RectTransform)buttons[s.PlayerId].transform).center.x.ToString("F0", CultureInfo.InvariantCulture)))));
-                float left = Mathf.Max(stock.Max(r => r.center.x), commNetAt.center.x);
+                WriteBar(bar, commNet, where);
+                IEnumerator shot = Shot("rival-filter-" + where + "-1-all");
+                while (shot.MoveNext()) yield return shot.Current;
+
+                // ---- where they stand and what they say; a wrong place is told at the end, after the pictures
+                var wrong = new List<string>();
+                InGameAssert.AreEqual(race.Seats.Count, buttons.Count, "One button per rival");
+                CheckPlaces(wrong, race, bar, buttons, where);
                 foreach (RivalSeat seat in race.Seats)
                 {
                     TrackingStationObjectButton button = buttons[seat.PlayerId];
-                    Rect at = OnScreen((RectTransform)button.transform);
-                    InGameAssert.IsTrue(at.center.x > left + 1f && at.xMax <= Screen.width, "It stands behind the one before it and on the screen, at " + at);
-                    InGameAssert.IsTrue(stock.All(r => Mathf.Abs(r.center.x - at.center.x) > 0.6f * at.width), "It covers no stock button");
-                    left = at.center.x;
                     InGameAssert.IsTrue(button.state, "It is on at first");
                     InGameAssert.AreEqual(seat.Name, button.GetComponent<TooltipController_Text>().textString, "Its hover is the name");
                     InGameAssert.AreEqual(map.CountOf(seat.PlayerId).ToString(CultureInfo.InvariantCulture), button.textCount.text, "Its number");
@@ -112,8 +109,6 @@ namespace Parsek.InGameTests
                 int rowsOfOne = Rows(station, one), rowsOfOther = Rows(station, other), own = OwnShown();
                 if (station != null)
                     InGameAssert.IsTrue(rowsOfOne > 0 && rowsOfOther > 0, "Both have rows");
-                IEnumerator shot = Shot("rival-filter-" + where + "-1-all");
-                while (shot.MoveNext()) yield return shot.Current;
 
                 // ---- one rival off
                 Click(buttons[one], left: true);
@@ -170,6 +165,38 @@ namespace Parsek.InGameTests
                 yield return new WaitForSecondsRealtime(0.6f);
                 InGameAssert.IsTrue(buttons[one].state, "It is on again with the switch");
 
+                // ---- a game without CommNet has the row end one button earlier
+                CommNetUIModeButton mode = UnityEngine.Object.FindObjectOfType<CommNetUIModeButton>();
+                InGameAssert.IsTrue(mode != null, "This game has the CommNet button");
+                mode.gameObject.SetActive(false);
+                try
+                {
+                    yield return new WaitForSecondsRealtime(0.6f);
+                    CheckPlaces(wrong, race, bar, buttons, where + " without commNet");
+                }
+                finally
+                {
+                    mode.gameObject.SetActive(true);
+                }
+
+                // ---- and a larger window
+                int width = Screen.width, height = Screen.height;
+                bool full = Screen.fullScreen;
+                Screen.SetResolution(1920, 1080, false);
+                try
+                {
+                    yield return new WaitForSecondsRealtime(2f);
+                    CheckPlaces(wrong, race, bar, buttons, where + " " + Screen.width.ToString(CultureInfo.InvariantCulture) + "x" + Screen.height.ToString(CultureInfo.InvariantCulture));
+                    shot = Shot("rival-filter-" + where + "-4-large");
+                    while (shot.MoveNext()) yield return shot.Current;
+                }
+                finally
+                {
+                    Screen.SetResolution(width, height, full);
+                }
+                yield return new WaitForSecondsRealtime(1f);
+                InGameAssert.AreEqual("", string.Join("; ", wrong), "Where the buttons stand");
+
                 ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "RaceRivalFilter {0} OK: rivals={1} ships={2} lines={3} rows={4} type={5}",
                     where, buttons.Count, ShipsOfRivals().Count(), lit.Count, rowsOfOne, type));
             }
@@ -178,6 +205,50 @@ namespace Parsek.InGameTests
                 UIMasterController.Instance.DestroyCurrentTooltip();
                 race.FilterMap(new HashSet<string>(StringComparer.Ordinal));
                 MapViewFiltering.SetFilter(before);
+            }
+        }
+
+        /// <summary>Each is as large as a stock button, one step behind the button before it, and on the screen.</summary>
+        private static void CheckPlaces(List<string> wrong, RaceRuntime race, MapViewFiltering bar, IReadOnlyDictionary<string, TrackingStationObjectButton> buttons, string where)
+        {
+            CommNetUIModeButton mode = UnityEngine.Object.FindObjectOfType<CommNetUIModeButton>();
+            List<Rect> stock = bar.FilterButtons.Where(f => f.button.isActiveAndEnabled).Select(f => OnScreen((RectTransform)f.button.transform)).OrderBy(r => r.center.x).ToList();
+            Rect last = stock[stock.Count - 1], commNet = mode != null ? OnScreen((RectTransform)mode.transform) : default(Rect);
+            float step = last.center.x - stock[stock.Count - 2].center.x;
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "RaceRivalFilter layout {0}: last stock button {1} step={2:F1} commNet {3} rivals {4} screen={5}x{6}",
+                where, last, step, mode != null ? commNet.ToString() : "none", string.Join(" ", race.Seats.Select(s => OnScreen((RectTransform)buttons[s.PlayerId].transform).ToString())), Screen.width, Screen.height));
+            float before = mode != null ? Mathf.Max(last.center.x, commNet.center.x) : last.center.x;
+            foreach (RivalSeat seat in race.Seats)
+            {
+                Rect at = OnScreen((RectTransform)buttons[seat.PlayerId].transform);
+                void Want(bool right, string what)
+                {
+                    if (!right)
+                        wrong.Add(where + ": " + seat.Name + "'s button " + what + ", at " + at);
+                }
+                Want(buttons[seat.PlayerId].isActiveAndEnabled, "is off");
+                Want(Mathf.Abs(at.width - last.width) < 1f && Mathf.Abs(at.height - last.height) < 1f, "is not as large as a stock button");
+                Want(Mathf.Abs(at.center.x - before - step) < 1.5f && Mathf.Abs(at.center.y - last.center.y) < 1.5f, "is not one step behind the one before it");
+                Want(at.xMin >= 0f && at.xMax <= Screen.width && at.yMin >= 0f && at.yMax <= Screen.height, "is not on the screen");
+                before = at.center.x;
+            }
+        }
+
+        /// <summary>What stock's bar is made of, which its code does not say.</summary>
+        private static void WriteBar(MapViewFiltering bar, RectTransform commNet, string where)
+        {
+            ParsekLog.Info(Tag, "RaceRivalFilter bar " + where + ": commNetRect=" + (commNet != null ? commNet.name : "none"));
+            var todo = new Stack<KeyValuePair<Transform, int>>();
+            todo.Push(new KeyValuePair<Transform, int>(bar.transform, 0));
+            for (int lines = 0; todo.Count > 0 && lines < 150; lines++)
+            {
+                KeyValuePair<Transform, int> next = todo.Pop();
+                var rect = next.Key as RectTransform;
+                ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "RaceRivalFilter bar {0}: {1}{2} on={3} {4} [{5}]", where, new string('.', next.Value), next.Key.name,
+                    next.Key.gameObject.activeSelf, rect != null ? OnScreen(rect).ToString() + " size=" + rect.sizeDelta : "", string.Join(",", next.Key.GetComponents<Component>().Where(c => c != null).Select(c => c.GetType().Name))));
+                if (next.Value < 5)
+                    for (int i = next.Key.childCount - 1; i >= 0; i--)
+                        todo.Push(new KeyValuePair<Transform, int>(next.Key.GetChild(i), next.Value + 1));
             }
         }
 

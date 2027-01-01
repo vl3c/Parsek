@@ -43,8 +43,10 @@ namespace Parsek
         private MapViewFiltering bar;
         private TrackingStationObjectButton template;
         private RectTransform commNet, backing;
-        private Vector2 backingSize, backingPlace;
-        private bool? commNetShown;
+        private Vector2 backingSize, backingMade, backingPlace;
+        /// <summary>What the buttons were placed by.</summary>
+        private Vector4 placed = Nowhere;
+        private static readonly Vector4 Nowhere = new Vector4(float.MaxValue, 0f, 0f, 0f);
         private bool failed;
         private double nextTick = double.NegativeInfinity;
 
@@ -71,10 +73,7 @@ namespace Parsek
                     if (!TryBuild())
                         return;
                 }
-                bool commNetNow = commNet != null && commNet.gameObject.activeSelf;
-                // A bar that is folded up may have switched its buttons off: then there is nothing to measure.
-                if (commNetNow != commNetShown && StockButtons(bar).Any())
-                    Place(commNetNow);
+                Place();
                 foreach (One one in buttons)
                     Refresh(one);
             }
@@ -94,13 +93,16 @@ namespace Parsek
             commNet = Field<RectTransform>("commNetRect");
             if (commNet == null)
             {
-                var mode = found.GetComponentInChildren<CommNetUIModeButton>(true);
+                CommNetUIModeButton mode = found.GetComponentInChildren<CommNetUIModeButton>(true);
+                if (mode == null)
+                    mode = Resources.FindObjectsOfTypeAll<CommNetUIModeButton>()
+                        .FirstOrDefault(m => m.gameObject.scene.IsValid() && m.transform.root == found.transform.root);
                 commNet = mode != null ? mode.transform as RectTransform : null;
             }
             backing = Field<RectTransform>("backgroundImageRect");
             if (backing != null)
             {
-                backingSize = backing.sizeDelta;
+                backingSize = backingMade = backing.sizeDelta;
                 backingPlace = backing.anchoredPosition;
             }
             foreach (RivalSeat seat in race.Seats)
@@ -139,6 +141,8 @@ namespace Parsek
                     .Concat(Resources.FindObjectsOfTypeAll<TooltipController_Text>()).Select(t => t.prefab).FirstOrDefault(p => p != null);
             one.Tip.RequireInteractable = false;
             one.Tip.enabled = true;
+            // Nowhere until the bar has been measured.
+            made.SetActive(false);
             return one;
         }
 
@@ -168,29 +172,49 @@ namespace Parsek
 
         /// <summary>
         /// A row on with the step of stock's own buttons, from CommNet's or, in a game without CommNet, in its
-        /// place. The bar's backing is widened to the right by what they take.
+        /// place. The bar's backing is widened to the right by what they take. Measured at every tick: stock lays the
+        /// bar out some frames after it has made it (until then every button is at 0 without a width), moves the CommNet
+        /// button afterwards, and switches it on when the network is up.
         /// </summary>
-        private void Place(bool commNetNow)
+        private void Place()
         {
-            commNetShown = commNetNow;
             var row = (RectTransform)template.transform.parent;
-            float[] stock = StockButtons(bar).Select(b => CenterIn(row, (RectTransform)b.transform).x).ToArray();
-            float last = stock[stock.Length - 1];
-            float step = stock.Length > 1 ? last - stock[stock.Length - 2] : ((RectTransform)template.transform).rect.width;
+            RectTransform[] stock = StockButtons(bar).Select(b => (RectTransform)b.transform).ToArray();
+            // A bar that is folded up may have switched its buttons off: nothing to measure, and nothing to change.
+            if (stock.Length < 2)
+                return;
+            RectTransform end = stock[stock.Length - 1];
+            Vector3 level = CenterIn(row, end);
+            float last = level.x, step = last - CenterIn(row, stock[stock.Length - 2]).x;
+            Vector2 size = end.rect.size;
+            if (step < 1f || size.x < 1f || size.y < 1f)
+                return;
+            bool commNetNow = commNet != null && commNet.gameObject.activeSelf;
             float slot = commNet != null ? Mathf.Max(last, CenterIn(row, commNet).x) : last;
             float from = commNetNow ? slot : last;
-            Vector3 level = CenterIn(row, (RectTransform)template.transform);
+            bool backingChanged = backing != null && backing.sizeDelta != backingMade;
+            var measured = new Vector4(from, step, level.y, size.x);
+            if ((measured - placed).sqrMagnitude < 0.01f && !backingChanged)
+                return;
+            placed = measured;
+            foreach (One one in buttons)
+                one.Button.gameObject.SetActive(true);
             for (int i = 0; i < buttons.Count; i++)
             {
                 var at = (RectTransform)buttons[i].Button.transform;
+                at.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, size.x);
+                at.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, size.y);
                 Vector3 now = CenterIn(row, at);
                 at.localPosition += new Vector3(from + step * (i + 1) - now.x, level.y - now.y, 0f);
             }
             float more = Mathf.Max(0f, from + step * buttons.Count - slot);
             if (backing != null)
             {
+                // Stock sets the size once more when Breaking Ground is missing.
+                if (backingChanged)
+                    backingSize = backing.sizeDelta;
                 more *= row.lossyScale.x;
-                backing.sizeDelta = backingSize + new Vector2(more / backing.lossyScale.x, 0f);
+                backing.sizeDelta = backingMade = backingSize + new Vector2(more / backing.lossyScale.x, 0f);
                 backing.anchoredPosition = backingPlace + new Vector2(more / backing.parent.lossyScale.x * backing.pivot.x, 0f);
                 more /= backing.lossyScale.x;
             }
@@ -279,7 +303,7 @@ namespace Parsek
                 UnityEngine.Object.Destroy(one.Off);
             }
             buttons.Clear();
-            commNetShown = null;
+            placed = Nowhere;
             if (backing != null)
             {
                 backing.sizeDelta = backingSize;

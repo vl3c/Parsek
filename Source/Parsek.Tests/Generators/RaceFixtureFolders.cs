@@ -32,6 +32,7 @@ namespace Parsek.Tests.Generators
             { "science-start", ScienceStart },
             { "scoring-marks", ScoringMarks },
             { "thirty-loops", ThirtyLoops },
+            { "three-fleets", ThreeFleets },
             { "three-rivals", ThreeRivals },
             { "three-rivals-faults", ThreeRivalsWithFaults },
             { "weeks-away", WeeksAway },
@@ -529,6 +530,31 @@ namespace Parsek.Tests.Generators
             race.Player("Ada")
                 .Fly(PastTheMun("ada-mun", "Ada Scout")).Reaches("Mun/Flyby", MunArrivalUT, "ada-mun").Share("2026-12-22T18:30:00Z")
                 .Says(LoopsToTheMun("ada-mun", 15));
+            return race;
+        }
+
+        /// <summary>
+        /// A game with the communication network in which Ada has one ship in orbit, Bela two and Cora three, each on a circle of its own, all
+        /// left there by 8000 s (RACE-65): a probe, a relay and a lander, so that the map's type filters tell them apart.
+        /// </summary>
+        private static RaceFolderBuilder ThreeFleets()
+        {
+            RaceFolderBuilder race = Race().WithCommNet();
+            int ships = 0;
+            foreach (string who in new[] { "Ada", "Bela", "Cora" })
+            {
+                RacePlayerBuilder player = race.Player(who);
+                string id = who.ToLowerInvariant() + "-";
+                double first = 1000 + 200 * ships;
+                for (int k = 0; k <= player.Look.SiteSlot; k++, ships++)
+                {
+                    string vessel = who + " " + new[] { "Probe", "Relay", "Lander" }[k];
+                    double start = 1000 + 200 * ships;
+                    player.Fly(ToOrbit(player.Look.SiteSlot, id + k, start, start + 5000, vessel,
+                        VesselSnapshotBuilder.ProbeShip(vessel, 7).WithType(new[] { "Probe", "Relay", "Lander" }[k]), 700000 + 150000 * ships, 0.01));
+                }
+                player.Reaches("Kerbin/Orbit", first + 200, id + "0").Share("2026-12-22T18:3" + race.Players.Count + ":00Z");
+            }
             return race;
         }
 

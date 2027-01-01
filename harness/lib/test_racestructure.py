@@ -115,6 +115,7 @@ class CleanFolderTests(_Base):
             "scoring-marks": [(0, 2, 2, 2, 1, 0, 0, 0), (1, 3, 3, 3, 2, 0, 0, 0),
                               (2, 1, 2, 2, 0, 0, 0, 0)],
             "thirty-loops": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 1, 1, 1, 0, 0, 0, 0), (2, 1, 1, 1, 0, 0, 0, 0)],
+            "three-fleets": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 1, 1, 1, 0, 0, 0, 0), (2, 1, 1, 1, 0, 0, 0, 0)],
             "three-rivals": [(0, 2, 2, 2, 1, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0),
                              (2, 3, 3, 3, 2, 0, 0, 0)],
             # Ada's conflict copies are no part of the exchange. Bela's newest is half there.

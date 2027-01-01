@@ -2447,7 +2447,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-62-planet-mod-game | R7-17 | operator (modded-planets) | no (launch, teleport) | about 200 s behind a slow boot | A game with Outer Planets Mod: a save of a game with KSP's own planets is refused, an orbit of Sarnus is on both boards, the second player's space center, pad and camera stand right under Kopernicus |
 | RACE-63-rivals-ship-circles-from-beside | R7-12 | operator | no (launch) | about 260 s expected; green 2026-12-31 | The ship of a rival's route circles right after its undock: near mine behind the station it left, not 327 m to the side, and on its own orbit when its laps end |
 | RACE-64-rivals-ship-circles-aside | R7-12 | operator | no (launch) | 289 s; green 2026-12-31 | The ship of a rival's loop leaves a pushed station far from its own path: near mine while it circles beside its planned orbit, no jump as it starts back, and on its own path afterwards |
-| RACE-65-rivals-filter-buttons | R7-18 | operator | no (launch) | 150 s expected, not flown | One filter button per rival behind the CommNet button, in map view and in the Tracking Station, on the folder of RACE-45: each click, the type filters, six pictures |
+| RACE-65-rivals-filter-buttons | R7-18 | operator | no (launch) | 150 s expected, not flown | One filter button per rival behind the CommNet button, in map view and in the Tracking Station, three rivals with six ships in orbit: each click, the type filters, two window sizes, eight pictures |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3
