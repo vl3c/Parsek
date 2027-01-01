@@ -115,11 +115,13 @@ namespace Parsek
         /// <summary>
         /// A planted flag a mod makes a part of the ship it stands on (G3 Magnet Boots'
         /// <c>flag.part.Couple(hullPart)</c>): stock fires <c>onPartCouple</c>, but no ship docked.
-        /// A claw that grabs a flag is a grab like any other.
+        /// A claw that grabs a flag is a grab like any other. One part only: stock gives a ship the
+        /// highest type of its parts when they couple, so a ship with such a flag may be typed Flag itself.
         /// </summary>
         internal static bool IsFlagSetOnShip(Part from, Part to)
         {
             return from != null && from.vessel != null && from.vessel.vesselType == VesselType.Flag
+                && (from.vessel.parts == null || from.vessel.parts.Count <= 1)
                 && to != null && to.vessel != null
                 && Classify(from, to) == RouteConnectionKind.Unknown;
         }

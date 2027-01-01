@@ -72,7 +72,7 @@ steps = [
   { cmd = "WarpToUT",          args = { ut = "${bk.endUT+2}", maxRate = "1" },             expect = "OK", budget = 60 },
   { cmd = "EvaMove",           args = { mode = "walk", dir = "forward", seconds = "1.5" }, label = "fw", expect = "OK", budget = 90 },
   { cmd = "WarpToUT",          args = { ut = "${fw.endUT+3}", maxRate = "1" },             expect = "OK", budget = 60 },
-  { cmd = "PartAction",        args = { button = "experiment", part = "kerbalEVA", experiment = "evaScience" }, label = "gf", expect = "OK" },
+  { cmd = "PartAction",        args = { button = "experiment", part = "kerbalEVAfemale", experiment = "evaScience" }, label = "gf", expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${gf.ut+3}", maxRate = "1" },                expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "eva33-live-golf" },                       expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${gf.ut+22}", maxRate = "1" },               expect = "OK", budget = 60 },

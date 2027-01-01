@@ -180,6 +180,20 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("producer classified"));
         }
 
+        // Such a ship may be typed Flag from then on; when it docks by a mod's own port, it docks.
+        [UnityEntryFact]
+        public void AShipWithAFlagOnItsHull_StillDocks()
+        {
+            ParsekFlight host = StoppedKerbalHost();
+            GameEvents.FromToAction<Part, Part> ship = Couple(KerbalPid, StationPid);
+            ship.from.vessel.vesselType = VesselType.Flag;
+            ship.from.vessel.parts = new List<Part> { ship.from, Alive<Part>() };
+
+            host.SplitBrancher.OnPartCouple(ship);
+
+            Assert.True(host.pendingTreeDockMerge);
+        }
+
         [UnityEntryFact]
         public void AFlagIsAPartOfAShipWhenItIsNotTheRoot()
         {
