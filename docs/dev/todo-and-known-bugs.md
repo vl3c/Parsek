@@ -187,7 +187,7 @@ The deliveries stay after a discard, and that is the ratified rule (logistics de
 
 ---
 
-## ~~WARP-TO-REAL-LEFTOVERS: rare ghosts beside the player that Real Spawn Control lists but cannot warp to~~ [FOUND 2026-12-31 by the two reviews of PR 4205, by reading; Real Spawn Control, low; FIXED 2027-01-01, unit tests; lanes RSC-21 and RSC-22 not yet flown]
+## ~~WARP-TO-REAL-LEFTOVERS: rare ghosts beside the player that Real Spawn Control lists but cannot warp to~~ [FOUND 2026-12-31 by the two reviews of PR 4205, by reading; Real Spawn Control, low; FIXED 2027-01-01, unit tests; lanes RSC-21 and RSC-22 flown green, runs 2027-01-01_0429 and _0415]
 
 Each was checked against the code and the design first; two turned out to be another fault than the one noted.
 

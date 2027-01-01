@@ -9,7 +9,7 @@
 # is held to. Without the fix Warp is refused (`alarm-not-coasting`) and the clock stays.
 #
 # FAST LANE: no WarpToUT; the dwell is the second before the alarm; the cell fails at once when it starts too
-# late; exact count 1. Takes no mouse and no focus. Not yet flown.
+# late; exact count 1. Takes no mouse and no focus. Flown green, run `2027-01-01_0415`, 60 s.
 
 schema = 1
 id = "RSC-22-alarm-during-a-docking"

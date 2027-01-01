@@ -23,8 +23,7 @@
 # FAST-LANE CHECKLIST (harness/README.md): (1) CI-21's story has no ship to press from; (2) explicit-UT waits;
 # (3) 5 s before the first press: three scans; (4)(5) none; (6) every verb fails its step at once; (7) the count
 # is a window until flown (host 34, S, W, and CI-21 had one more); (8) operator until measured; (9) owed. No
-# mouse, no focus. First flight `2027-01-01_0408`: the first half as written; the second rewind was refused
-# (`recording-active`, P was being recorded), so the second half has not flown.
+# mouse, no focus. Flown green 2027-01-01, run `2027-01-01_0429`, 297 s.
 
 schema = 1
 id = "RSC-21-warp-to-a-ship-hit-later"
