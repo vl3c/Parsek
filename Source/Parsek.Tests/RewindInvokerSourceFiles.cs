@@ -28,6 +28,7 @@ namespace Parsek.Tests
         internal const string ForkIdentity = "RewindInvoker.ForkIdentity.cs";
         internal const string Gate = "RewindInvoker.Gate.cs";
         internal const string InPlaceDebris = "RewindInvoker.InPlaceDebris.cs";
+        internal const string LiveFlight = "RewindInvoker.LiveFlight.cs";
         internal const string MarkerWrite = "RewindInvoker.MarkerWrite.cs";
         internal const string PostLoad = "RewindInvoker.PostLoad.cs";
         internal const string QuicksaveScrub = "RewindInvoker.QuicksaveScrub.cs";
@@ -37,8 +38,8 @@ namespace Parsek.Tests
 
         internal static readonly string[] SplitFileNames =
         {
-            Advisory, ForkIdentity, Gate, InPlaceDebris, MarkerWrite, PostLoad, QuicksaveScrub,
-            SlotStrip, StripActivate, WaitingFlight,
+            Advisory, ForkIdentity, Gate, InPlaceDebris, LiveFlight, MarkerWrite, PostLoad,
+            QuicksaveScrub, SlotStrip, StripActivate, WaitingFlight,
         };
 
         /// <summary>

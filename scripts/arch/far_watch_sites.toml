@@ -72,6 +72,7 @@ members = [
 "Parsek.RewatchReturnBodyTrace::DescribeActiveCore(FlightGlobals,System.Func`2<Vessel,bool>)" = { count = 1, codes = ["CAMERA-OK"], audit = "todo REWATCH-RETURN-KSC-GROUND-BLACK: the rewatch return body trace logs whichever vessel holds focus across the scene change, with a drone flag; it reads, never acts on it" }
 "Parsek.ParsekFlight::DeferredKerbalLeftVehicleNotRecording(GameEvents/FromToAction`2<Part,Part>,Vessel)" = { count = 2, codes = ["UNREACHABLE"], audit = "A ParsekFlight.cs:3160,3166" }
 "Parsek.ParsekFlight::DispatchConsumeIntentIfArmed()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.SwitchContinuation.cs:606" }
+"Parsek.ParsekFlight::Parsek.IFlightBeingLeft.ReadStockRefusal(string,string&)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "leaving the flight for a Re-Fly, a Rewind or a Warp to time: not asked while the drone exists, the far watch holds the ship landed or on a clear orbit" }
 "Parsek.ParsekFlight::LogFlightReadyFocusCore()" = { count = 1, codes = ["UNREACHABLE"], audit = "main after ba7cd9eb: the flight-ready focus log, once per flight scene load before any drone exists (as A ParsekFlight.cs:2104)" }
 "Parsek.ParsekFlight::RetargetStockCamerasBeforeTimelineGhostCleanup(string,string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A ParsekFlight.cs:2714" }
 "Parsek.ParsekFlight::RunSceneEntryTimelineSteps(string)" = { count = 1, codes = ["UNREACHABLE"], audit = "moved out of OnFlightReady, its only caller tree: once per flight scene load before any drone exists (as A ParsekFlight.cs:2104)" }
@@ -310,6 +311,9 @@ members = [
 "Parsek.Patches.GhostOrbitDominantBodyPatch::ShouldSkipDominantBodyCheck(uint32)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostOrbitDominantBodyPatch.cs:70" }
 
 [sites.wrapper]
+"Parsek.ParsekFlight::IsAShipFlown()" = { count = 1, codes = ["CAMERA-OK"], audit = "leaving the flight for a Re-Fly, a Rewind or a Warp to time: only whether a ship is flown at all; what stock says of it is not asked while the drone exists (ReadStockRefusal)" }
+"Parsek.ParsekFlight::Parsek.IFlightBeingLeft.ReadImpactBody()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "the question's sentence on a course into the ground: none while the drone exists" }
+"Parsek.ParsekFlight::SavedFlightGoesOn()" = { count = 1, codes = ["PLAYER-SHIP"], audit = "a Re-Fly that did not start: the ship the player still flies may continue its saved mission" }
 "Parsek.TimeJumpManager::NotifyRecorder(Parsek.FlightRecorder,float64,float64)" = { count = 1, codes = ["UNREACHABLE"], audit = "A TimeJumpManager.cs:370" }
 "Parsek.PredictedCrashReconcilerHost::ReadLiveFacts(Parsek.Recording,System.Collections.Generic.Dictionary`2<string,Vessel>,float64)" = { count = 1, codes = ["PLAYER-SHIP"], audit = "A PredictedCrashReconcilerHost.cs:363; the wrapper now answers FarWatchPlayerVessel.Resolve() (step 2 review)" }
 "Parsek.WatchModeController::GetActiveVesselSafe()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.Runtime.cs:46 (the wrapper's own hand-off to ReadActiveVesselCore, passed as a delegate to the exception guard; the row decides the read behind it)" }

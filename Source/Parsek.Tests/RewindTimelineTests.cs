@@ -486,13 +486,13 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void CanRewind_RecordingInProgress_ReturnsFalse()
+        public void CanRewind_RecordingInProgress_IsNotTheReason()
         {
             var rec = new Recording { RewindSaveFileName = "parsek_rw_test" };
 
             string reason;
             Assert.False(RewindLauncher.CanRewind(rec, out reason, isRecording: true));
-            Assert.Equal("Leave the flight first, then rewind", reason);
+            Assert.Equal("Rewind save file missing", reason);
         }
 
         [Fact]
