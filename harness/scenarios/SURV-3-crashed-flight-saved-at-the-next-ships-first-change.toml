@@ -59,7 +59,7 @@ id = "SURV-3-crashed-flight-saved-at-the-next-ships-first-change"
 # 23 s undecided. (4)(5) none. (6) every verb fails its step at once, retry once. (7) the pieces are one
 # window until read. (8) operator until measured. (9) owed. No mouse, no focus.
 # =====================================================================================
-# STATUS: flown twice up to the watcher's drive, which its brakes refused (THE CLOCK); to fly again.
+# STATUS: flown green 2027-01-01_0623.
 tier = "operator"
 description = "SURV-3: the flown rover is destroyed and the player switches to a rover of a saved mission. The crashed flight stays undecided while nothing is done; the first drive of the other rover saves it to the timeline and continues that rover's own mission, and leaving commits both."
 instanceProfile = "stock-minimal"

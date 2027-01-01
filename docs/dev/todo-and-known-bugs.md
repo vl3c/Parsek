@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP: after every ship of a flight is destroyed, flying another ship on in the same scene loses the crashed flight, and that ship starts a second mission~~ [FOUND 2026-12-31 by the code review after the Minmus supply route report (lens C, checked twice); recorder, high; FIXED 2026-12-31, unit tests; lane SURV-3 not flown yet]
+## ~~CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP: after every ship of a flight is destroyed, flying another ship on in the same scene loses the crashed flight, and that ship starts a second mission~~ [FOUND 2026-12-31 by the code review after the Minmus supply route report (lens C, checked twice); recorder, high; FIXED 2026-12-31, unit tests; lane SURV-3 flew green 2027-01-01]
 
 - Should: a flight is never lost, and a ship of a saved flight goes on in its own mission (recorder design 5.4 table row 1, 14.1 "Leaving flight commits").
 - Today: the finished flight waits in the one pending slot until the scene ends. Stock hands over the nearest controllable ship 0.5 s after an impact (`FlightLogger.AttemptVesselSwitch`), or the player switches. Three things follow. The next flight stashed takes the slot with a warning only, and the crashed one is gone from the save. The full slot holds the committed-tree restore back, so the other ship starts a separate mission, and a route that needs its history is not offered. A switch to a far ship, or a save made after the crash, brings the crashed flight back as a Merge / Discard question at every flight entry.
@@ -42,7 +42,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Every function named is the same on main before the crashed-flight fix, and a crashed Re-Fly was finished into the slot there too.
 - Fix idea: the discard empties the slot when it holds the attempt's tree and the committed mission is there; when it is not (an F9 during the session), the restore already takes the slot's tree. Red test first: the handler, then the auto-commit.
 
-## ~~ROUTE-SAVED-WHILE-DOCKED: a ship that docks, is left docked (Space Center, quit, another ship) and undocks in a later visit never becomes a supply route~~ [FOUND 2026-12-31 by the code review after the Minmus supply route report (finding E1/F1, checked twice); routes, high; FIXED 2026-12-31, unit tests; lane RDK-8 not flown yet]
+## ~~ROUTE-SAVED-WHILE-DOCKED: a ship that docks, is left docked (Space Center, quit, another ship) and undocks in a later visit never becomes a supply route~~ [FOUND 2026-12-31 by the code review after the Minmus supply route report (finding E1/F1, checked twice); routes, high; FIXED 2026-12-31, unit tests; lane RDK-8 flew green 2027-01-01]
 
 - Should: leaving a docked ship and coming back is one docked stay (logistics design 5.3). The stop is the dock of the first visit with the undock of the last, the cargo what moved between the two.
 - Today: the flight reads "Did not end with an undocking". When a later stop delivers what was loaded there, it reads "Cargo gained with no recorded source".
@@ -67,7 +67,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Tests: `MissionOfAVesselTwoMissionsRecordedTests` (red before the fix; both orders of the list), also over the real save of lane RDK-8. Of the 73 ships that two or more missions of a committed save recorded, none changes its answer.
 - Not flown: in RDK-8's save the tanker's mission is the last one in the list, so the lane passes either way. A lane needs that save with the tanker's `RECORDING_TREE` before the station's.
 
-## ~~START-DOCKED-LOADING-LOST-BY-A-QUICKLOAD: a tanker that was docked before Parsek recorded it gets no route from its depot after a quickload, or a look at another ship of the same flight, between loading and undocking~~ [FOUND 2026-12-31 by the code review after the Minmus supply route report (finding A-1 = B2, checked twice); supply routes, medium, rare; FIXED 2027-01-01, unit tests; lane H57 to fly again, its pinned line changed]
+## ~~START-DOCKED-LOADING-LOST-BY-A-QUICKLOAD: a tanker that was docked before Parsek recorded it gets no route from its depot after a quickload, or a look at another ship of the same flight, between loading and undocking~~ [FOUND 2026-12-31 by the code review after the Minmus supply route report (finding A-1 = B2, checked twice); supply routes, medium, rare; FIXED 2027-01-01, unit tests; lane H57 flew green again 2027-01-01]
 
 - Should: a flight that starts docked to a depot and loads there starts at that depot, which pays for the cargo (logistics design, origin rules 1 to 3).
 - Today: with a dock no recording holds (made before Parsek, or its flight dropped), the cargo at the start is the only witness. It was kept on the recorder alone until its stop. F5 and F9, or `]` and `[`, start a new recorder, which took the full tanks as the start: nothing rose, "undocked start origin".
@@ -115,7 +115,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: `SwitchSegmentNoOpClassifier.IsNoOpSegment` counts a lab payout and does not read the visit's `ScienceDataMoves`, where a result taken is recorded.
 - Fix idea: count such a move as a change. Check first that the move is on the recording when the visit is judged.
 
-## ~~MINER-BACK-AT-ITS-STATION-NOT-OFFERED: a miner that undocks from a station, lands, mines and docks back to the same station is not offered as a supply route, or only with its two docks as one stop~~ [FOUND 2026-12-31 by reading, after MINER-ROUTE-NOT-OFFERED; supply routes, high; FIXED 2027-01-01, unit tests; lane MINE-22 to fly]
+## ~~MINER-BACK-AT-ITS-STATION-NOT-OFFERED: a miner that undocks from a station, lands, mines and docks back to the same station is not offered as a supply route, or only with its two docks as one stop~~ [FOUND 2026-12-31 by reading, after MINER-ROUTE-NOT-OFFERED; supply routes, high; FIXED 2027-01-01, unit tests; lane MINE-22 flew green 2027-01-01]
 
 - Should: a route can start at the mining site, wherever the ship came from, and mining between two docks at one station makes a new stop.
 - Was: a dock of two vessels of the same flight has two recorded vessels before it, and Parsek found the ship by the run manifest of one of them. A landing is cut into pieces when the flight is saved, and a cut piece has no run manifest, so it found neither and never saw the mining before the dock. Three shapes: (1) a flight that started docked or had the station in it from before was not offered at all; (2) a ship that docked, mined and docked again delivered its ore at the FIRST dock, before it was mined, or made one stop of two; (3) ore mined before a kerbal went outside and boarded again was not counted.

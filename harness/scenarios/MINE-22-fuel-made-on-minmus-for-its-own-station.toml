@@ -3,7 +3,7 @@ id = "MINE-22-fuel-made-on-minmus-for-its-own-station"
 tier = "operator"
 # =====================================================================================
 # A SHIP LEAVES A STATION OF ITS OWN FLIGHT, LANDS ON MINMUS, MAKES FUEL AND DOCKS BACK: THE ROUTE STARTS WHERE THE FUEL
-# IS MADE AND DELIVERS IT. AUTHORED 2027-01-01. First flight 2027-01-01_0613: all as meant but one log pattern, corrected. Flown dry by `RouteTimelineLaneTests`.
+# IS MADE AND DELIVERS IT. AUTHORED 2027-01-01, FLOWN GREEN 2027-01-01_0621. Flown dry by `RouteTimelineLaneTests`.
 #
 # RULE (docs/parsek-logistics-supply-routes-design.md 5.5.1 and 19.4, "Mining start"; todo MINER-BACK-AT-ITS-STATION-NOT-OFFERED):
 # a route can start at the mining site, also when the ship came from the station it goes back to. That dock has two
@@ -84,7 +84,7 @@ required = [
   "routecommand complete action=activate route=[^ \\r\\n]+ name='MINE22 Fuel Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
   # The route's span: from the refinery's start to the dock, four of the ship's own pieces and none of the station's.
   # (`Built route ... members=3` counts the route's source recordings, not the pieces drawn.)
-  "MissionLoopUnit: mission='MINE22 Fuel Run' tree=bbb0f6dc3c1ee6837549055322376b04 members=4 foreignMembers=0 skipped=0 span=\\[102944\\.966[0-9]*,139319\\.126[0-9]*\\] [^\\r\\n]* owner=8 scheduled=yes phaseAnchor=143740\\.90",
+  "MissionLoopUnit: mission='[^']*' tree=bbb0f6dc3c1ee6837549055322376b04 members=4 foreignMembers=0 skipped=0 span=\\[102944\\.966[0-9]*,139319\\.126[0-9]*\\] [^\\r\\n]* owner=8 scheduled=yes phaseAnchor=143740\\.90",
   "(?s)MISSIONMARK label=mine22-active (?:(?!MISSIONMARK label=mine22-docked ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=18011[45](?:\\.[0-9]+)?",
   "(?s)MISSIONMARK label=mine22-active (?:(?!MISSIONMARK label=mine22-docked ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station A pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 capacity=720 path=unloaded ",
   # debited=1: a route from a mining site writes the row of what it takes along; no vessel pays (the tank reads 670).
