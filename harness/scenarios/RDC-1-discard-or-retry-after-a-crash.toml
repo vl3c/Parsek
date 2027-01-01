@@ -1,0 +1,172 @@
+schema = 1
+id = "RDC-1-discard-or-retry-after-a-crash"
+# =============================================================================
+# RDC-1: THE RE-FLOWN SHIP CRASHES, AND THE PLAYER DISCARDS THE RE-FLY, THEN FLIES IT AGAIN, CRASHES AND RETRIES.
+#
+# THE RULE (rewind design 6.14): Discard Re-fly leaves the mission as it was before the Re-Fly, and a
+# Retry starts as if the attempt before it was never flown. A crash does not change that.
+#
+# THE STORY. A capsule and its stand let go on the pad and both are lost. Jebediah's capsule is re-flown
+# and lost again; its booster is recorded as a piece. The game is saved (what the pause menu's Space Center
+# and the autosave do), then Discard Re-fly: the mission has the recordings it had. Re-flown a second time
+# and lost again, then Retry: the third attempt stays on the pad and is merged, and brings only itself.
+#
+# WHY BOTH SHIPS ARE LOST FIRST. Parsek finishes a crashed flight while still in FLIGHT only when no other
+# ship of the mission is left (`RecordingTree.AreAllLeavesTerminal`). In RW-7 the stand stands on the pad,
+# the flight stays live after the crash, and its discard was always right.
+#
+# WHAT IT REDS ON. The finished attempt waits in the pending slot. Before the fix no
+# `ReleaseAttemptTreeFromPendingSlots` line, the Space Center load put the attempt over the mission (one
+# recording more after the discard), and the Retry attached the new attempt to the crashed one.
+#
+# HOST: RF-47's `cs-career-mun4`, craft and hop. The stand's three parts are destroyed as in SWS-2.
+#
+# NUMBERS. The host has 34 recordings; the capsule, the stand and the booster make 37 (RF-47's reading).
+# The merge adds the new attempt and, when the first flight is cut at the separation, its second half.
+#
+# READ ON THE FIRST FLIGHT: (1) the count after the first save (37 predicted). (2) the count after the
+# merge (39 predicted). (3) that the landed load reads the saved attempt at all (`is the attempt of a Re-Fly
+# that has ended`).
+#
+# FAST-LANE CHECKLIST: (1) RW-7, RF-47 and SWS-2 keep a ship of the mission, see above. (2) explicit-UT
+# waits. (3) 10 s after each crash, for the pieces. (4)(5) no burn to steer, no coast. (6) seam steps, each
+# budgeted, retry once. (7) the merge adds one or two. (8) operator, stock-tree. (9) owed.
+# =============================================================================
+# STATUS: never flown.
+tier = "operator"
+description = "The re-flown capsule crashes with no other ship of its mission left: Discard Re-fly leaves the mission's recordings as they were, also with a save made between the crash and the discard; flown and lost again, Retry starts without the crashed attempt, and the merge adds only the last one."
+instanceProfile = "stock-tree"
+tags = ["RDC-1", "career", "crash", "explode", "refly", "discard-refly", "refly-retry", "refly-merge", "rewind",
+        "pending-tree", "revert-dialog", "controlled-child", "editor-route", "timeline-ops", "reading-run"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+  # ---- the mission: the stand lost on the pad, the capsule a few hundred metres up ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" }, label = "dec", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${dec.ut+10}", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "explode", part = "probeCoreSphere.v2", pid = "${dec.newPid}" }, expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "fuelTankSmallFlat", pid = "${dec.newPid}" },  expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "radialDecoupler", pid = "${dec.newPid}" },    expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2", pid = "${a.pid}" }, label = "l0", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${l0.ut+6}", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "explode", part = "mk1pod.v2", pid = "${a.pid}" }, label = "x0", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${x0.ut+10}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "h1",                expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" },    label = "c0",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rdc1-saved-${c0.count}-slot-${h1.rp0slot0open}-end" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rdc1-saved" },                                expect = "OK", budget = 120 },
+  # ---- the first Re-Fly: crash, a save, Discard ----
+  # InvokeRewind needs FLIGHT; the save opens on one of the host's old pieces near the Mun (RW-7).
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "rdc1-saved" },           expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "InvokeRewind",   args = { rp = "${h1.rp0}", slot = "0" },                       expect = "OK", budget = 300 },
+  # The flight-ready wait (REFLY-LANES-JUMP-BEFORE-FLIGHT-READY, RF-3's order).
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rdc1-first" },                               expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" }, label = "l1", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${l1.ut+6}", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "explode", part = "mk1pod.v2" }, label = "x1", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${x1.ut+10}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rdc1-first-lost" },                          expect = "OK" },
+  { cmd = "ReFlyRevert",    args = { choice = "discard", target = "launch" },              expect = "OK", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "committed" },    label = "c1",                expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "h2",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rdc1-discarded-${c1.count}-slot-${h2.rp0slot0open}-end" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rdc1-discarded" },                            expect = "OK", budget = 120 },
+  # ---- the second Re-Fly, after a load: crash, Retry; the third attempt is merged ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "rdc1-discarded" },       expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" },    label = "c2",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rdc1-loaded-${c2.count}-end" },              expect = "OK" },
+  { cmd = "InvokeRewind",   args = { rp = "${h2.rp0}", slot = "0" },                       expect = "OK", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rdc1-second" },                              expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" }, label = "l2", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${l2.ut+6}", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "explode", part = "mk1pod.v2" }, label = "x2", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${x2.ut+10}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rdc1-second-lost" },                         expect = "OK" },
+  { cmd = "ReFlyRevert",    args = { choice = "retry", target = "launch" },                expect = "OK", budget = 300 },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rdc1-third" }, label = "t3",                 expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${t3.ut+15}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
+  { cmd = "ListHandles",    args = { kind = "committed" },    label = "c3",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rdc1-merged-${c3.count}-from-${c0.count}-end" }, expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["discard-rollback"]
+D5  = ["controlled-decoupled-child"]
+D9  = ["rewind-to-separation", "revert-during-refly-dialog"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# 37 before the Re-Flies, and one or two from the merge (NUMBERS).
+count = { min = 37, max = 40 }
+
+[expectations.logContracts]
+required = [
+  "RewindPoint begin: rp=rp_[0-9a-f]{32} bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ",
+  "MISSIONMARK label=rdc1-saved-[0-9]+-slot-true-end ",
+  # ---- the first attempt: lost with nothing else of the mission left, so its flight is finished and waits ----
+  "MISSIONMARK label=rdc1-first (?:(?!MISSIONMARK label=rdc1-first-lost )[\\s\\S])*?ShowPostDestructionTreeMergeDialog: pending tree stashed ",
+  # ---- Discard takes it out, the copy in the save stays out, and the mission has what it had, also after a load ----
+  "MISSIONMARK label=rdc1-first-lost (?:(?!MISSIONMARK label=rdc1-discarded-)[\\s\\S])*?ReleaseAttemptTreeFromPendingSlots callSite=DiscardReFlyHandler sess=\\S+ tree=\\S+ state=Finalized recordings=[0-9]+ fromSlot=true fromSideSlot=false restoredCommittedTree=false(?:(?!MISSIONMARK label=rdc1-discarded-)[\\s\\S])*?End reason=discardReFly sess=\\S+ target=Launch facility=-- dispatched=true persistentWritten=true restoredDetachedTree=false",
+  "MISSIONMARK label=rdc1-first-lost (?:(?!MISSIONMARK label=rdc1-discarded-)[\\s\\S])*?TryRestorePendingTreeNode: saved pending tree '[^'\\r\\n]*' id=\\S+ is the attempt of a Re-Fly that has ended ",
+  "MISSIONMARK label=rdc1-saved-([0-9]+)-slot-true-end [\\s\\S]*MISSIONMARK label=rdc1-discarded-\\1-slot-true-end [\\s\\S]*MISSIONMARK label=rdc1-loaded-\\1-end ",
+  # ---- the second attempt: lost the same way; Retry takes it out before the next one starts ----
+  "MISSIONMARK label=rdc1-second (?:(?!MISSIONMARK label=rdc1-second-lost )[\\s\\S])*?ShowPostDestructionTreeMergeDialog: pending tree stashed ",
+  "MISSIONMARK label=rdc1-second-lost (?:(?!MISSIONMARK label=rdc1-third )[\\s\\S])*?ReleaseAttemptTreeFromPendingSlots callSite=RetryHandler sess=\\S+ tree=\\S+ state=Finalized recordings=[0-9]+ fromSlot=true fromSideSlot=false restoredCommittedTree=false(?:(?!MISSIONMARK label=rdc1-third )[\\s\\S])*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=0 activePid=[0-9]+",
+  # ---- the merge adds the third attempt, and the second half of the first flight when it is cut ----
+  "MISSIONMARK label=rdc1-third (?:(?!MISSIONMARK label=rdc1-merged-)[\\s\\S])*?answermergedialog (?:complete )?choice=merge result=committed",
+  "MISSIONMARK label=rdc1-merged-(?:3[78]-from-36|3[89]-from-37|(?:39|40)-from-38)-end ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The attempt put over the mission.
+  "MISSIONMARK label=rdc1-first-lost (?:(?!MISSIONMARK label=rdc1-second )[\\s\\S])*?already committed with a different topology",
+  # The flight stayed live after a crash: not the case this lane is for.
+  "ShowPostDestructionTreeMergeDialog: not all leaves terminal",
+  "invokerewind refused",
+  "reflyrevert (?:rejected|error)",
+  "partaction (?:rejected|error)",
+  "warptout refused reason=",
+  "launchfromeditor refused",
+]
+
+[runtime]
+# Three loads, three Re-Fly loads and a discard (300 each), a launch, a merge, five saves, about 100 s at 1x.
+budgetSeconds = 4800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
