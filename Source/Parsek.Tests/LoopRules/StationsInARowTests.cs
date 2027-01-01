@@ -106,5 +106,34 @@ namespace Parsek.Tests.LoopRules
                 f = f.Reload(now, routeTicked: true);
             }
         }
+
+        // catches: a supply ship that is there and gone under way once more after a load, for up to 18 days: the pushed station's timing
+        // ends that launch later, and the save held no run to tell that its ship had ended it.
+        [Theory]
+        [InlineData("pad D:Dres:30 E:Dres:50:3", 0, 2, -200.0, 1.0)]
+        [InlineData("pad D:Dres:30 E:Dres:50:3", 0, 2, 60.0, 1.0)]
+        [InlineData("pad D:Duna:60 E:Duna:100:3", 0, 2, 60.0, 5.0)]
+        [InlineData("pad D:Duna:60 E:Duna:100:3", 0, 2, 60.0, -2.0)]
+        public void AShipOfARouteThatHasEndedItsRun_StaysAwayAfterALoad(
+            string stops, int which, int docksOrUndocks, double after, double metersPerSecond)
+        {
+            LoopFlight f = Fly(stops, true);
+            AuditResult audit = RuleAudit.Run(f, 2);
+            AuditLaunch run = audit.Launches[1];
+            double now = audit.Rows.Where(r => r.Launch == run.Cycle && (r.Event.Kind == LoopEventKind.Dock || r.Event.Kind == LoopEventKind.Undock))
+                .Select(r => r.LiveUT).Where(ut => !double.IsNaN(ut)).OrderBy(ut => ut).ElementAt(docksOrUndocks) + after;
+            world.ClockUT = now;
+            PushedStationTests.Build(f, now);
+            world.BurnStation(world.StationPids.OrderBy(pid => pid).ElementAt(which), now, metersPerSecond, 0.0, 0.0);
+            PushedStationTests.Build(f, now);
+            now = Math.Max(now, run.EndUT + 30.0);
+            world.ClockUT = now;
+            PushedStationTests.Build(f, now);
+            for (int loads = 0; loads < 3; loads++)
+            {
+                Assert.Empty(PushedStationTests.ShipsDrawn(f, now));
+                f = f.Reload(now, routeTicked: true);
+            }
+        }
     }
 }
