@@ -31,14 +31,15 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 RVR-30's drive has no room
 # for it (its next ship leaves as the last one delivers); 2 explicit-UT waits but the one wait
 # under the button's own warp; 3 about 90 s at 1x to 10x; 4/5 no burn or coast; 6 retry once;
-# 7 recordings 10..10, amounts exact; 8 tier operator (about 2 min); 9 flight_efficiency.py owed
-# after the first green flight.
-# STATUS: NOT FLOWN YET.
+# 7 recordings 10..10, amounts exact; 8 tier operator (about 2 min); 9 flight_efficiency.py owed.
+# STATUS: LIVE-PROVEN 2027-01-01 on its first flight (`2027-01-01_1836`, PASS attempt 1). The warp arrived 0.24 s
+# before its stop, 5.2 s before the launch, after 10 real seconds at up to 100x. At 1280x720 its pictures cut
+# off the buttons (the window scrolls sideways there), so it now flies at 1920x1080, a size owed a flight.
 # =====================================================================================
 description = "RVR-37 (todo ROUTE-WARP-TO-NEXT-RUN): on rover-relay-c-recorded, the relay trimmed to B -> A and set to every tenth run; Warp to next... starts a warp, pressed again stops it at 1x, pressed once more warps to 5 seconds before the next ship leaves and is back at 1x; that ship is watched and delivers (B 400 -> 91.2, A 50 -> 358.8 LiquidFuel over two runs)."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery", "route-watch",
-        "gui", "recorded-fixture", "RVR-37"]
+        "gui", "gui-census", "recorded-fixture", "RVR-37", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
@@ -77,6 +78,8 @@ steps = [
   { cmd = "RouteCommand", args = { action = "warp-next", route = "relay-c" }, expect = "REJECTED", budget = 120 },
   { cmd = "RouteCommand", args = { action = "activate", route = "relay-c" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark",  args = { label = "rvr37-active" }, label = "act", expect = "OK" },
+  # The details are read again once a second: the picture waits for the running route's.
+  { cmd = "FrameProbe",   args = { label = "rvr37-settle", frames = "150" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "rvr37-details" }, expect = "OK" },
   # Pressed, then pressed again: the warp stops.
   { cmd = "RouteCommand", args = { action = "warp-next", route = "relay-c" }, expect = "OK", budget = 120 },
@@ -103,7 +106,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-# Boot facts only (CLAIM-IS-NOT-GATE): no D10 value is claimed before the first flight.
+# Boot facts only (CLAIM-IS-NOT-GATE).
 D14 = ["sandbox", "scene-flight"]
 
 [expectations]
@@ -150,6 +153,9 @@ skippedCycles   = { min = 0, max = 0 }
 statuses        = { Active = { min = 1, max = 1 } }
 
 [runtime]
+# The Logistics window opens 1556 px wide: its buttons are in the picture only on a wide screen (the size
+# goes with the gui-census tag, harness/README.md).
+screenResolution = "1920x1080"
 # LoadGame 300 + the route verbs + about 30 s under the button's warp + 90 s at 1x to 10x + SaveGame 120.
 budgetSeconds = 1200
 
