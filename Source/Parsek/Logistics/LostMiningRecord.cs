@@ -11,8 +11,9 @@ namespace Parsek.Logistics
     /// (fixed for new flights by PR 4232), so such a flight holds the drill, the landing and the
     /// take-off but no window to start a route at. This rebuilds the window in memory from what
     /// the flight did record: when a drill ran (part events), what was aboard at the dock
-    /// (connection window), what was aboard at the launch or at the last undock, and the burn
-    /// time left in the tanks before and after the stay (<see cref="DeltaVSnapshot"/>).
+    /// (connection window), what was aboard at the launch or at the last undock, the burn time
+    /// left in the tanks before and after the stay (<see cref="DeltaVSnapshot"/>), and how long
+    /// and how hard the engines burned at the take-off.
     /// <para>It credits only what those readings show was added while the ship stood there, and
     /// nothing when they do not show it. The recordings, the route proof hash and the analysis of
     /// the untrimmed flight never see a rebuilt window. Pure.</para>
@@ -31,7 +32,7 @@ namespace Parsek.Logistics
         private const double PollSlackSeconds = 1.0;
 
         // The exhaust speeds of liquid fuel and oxidizer engines, m/s, with room on both sides,
-        // and how far two readings of one ship's mass may lie apart (see FuelIsNotHidden).
+        // and how far two readings of one ship's mass may lie apart (see IsSameShip).
         private const double LowExhaustSpeed = 2400.0;
         private const double HighExhaustSpeed = 4000.0;
         private const double MassTolerance = 0.005;
@@ -61,9 +62,10 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The rebuilt windows of <paramref name="line"/>, the recordings the transport itself
-        /// flew, at most one before each dock of <paramref name="cargoWindows"/>. Empty when a
-        /// recorded harvest window holds any of its drill starts: the record was then kept. A
-        /// window of a fuel cell on the way up says nothing about the mining.
+        /// flew, at most one before each dock of <paramref name="cargoWindows"/>. Empty when any
+        /// recorded harvest window lies in a stay with a drill running: the record was then kept,
+        /// or a part of it, which a rebuilt window would count again. A window of a fuel cell on
+        /// the way up says nothing about the mining.
         /// </summary>
         internal static List<Rebuilt> Rebuild(
             RecordingTree tree, ICollection<string> line, IEnumerable<RouteConnectionWindow> cargoWindows)
@@ -73,10 +75,12 @@ namespace Parsek.Logistics
             if (flown.Count == 0 || cargoWindows == null)
                 return result;
             ReadConverters(flown, out List<double> drillStarts, out List<double> refineryStarts, out List<double> stops);
-            if (drillStarts.Count == 0 || AnyRecorded(flown, drillStarts))
+            if (drillStarts.Count == 0)
+                return result;
+            List<DeltaVSnapshot> readings = ReadingsOf(flown);
+            if (AnyRecorded(flown, drillStarts, readings))
                 return result;
             List<DockEvent> docks = DocksOf(tree, line, cargoWindows);
-            List<DeltaVSnapshot> readings = ReadingsOf(flown);
             List<double> undocks = UndocksOf(tree, line);
             for (int d = 0; d < docks.Count; d++)
             {
@@ -143,7 +147,7 @@ namespace Parsek.Logistics
                 }
             }
 
-            double fuel = FuelMade(stays, refineryStarts, readings, undocks, freeFromUT, dockUT, atDock, before,
+            double fuel = FuelMade(flown, stays, refineryStarts, readings, undocks, freeFromUT, dockUT, atDock, before,
                 out double fuelStartUT, out double fuelLeftUT);
             if (fuel > RouteHarvestAnalysis.GainEpsilon)
             {
@@ -179,14 +183,16 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The liquid fuel the refinery put into the tanks on the stays before one dock, in
-        /// units; 0 when the readings do not show it. The seconds of burn left rise only when
-        /// fuel is added, so a stay made the difference between the most the ship had after the
-        /// take-off and the least it had before it. What the seconds are worth is read at the
-        /// dock, where both the tanks and the burn time are recorded, so the fuel aboard there
-        /// must be liquid fuel and oxidizer in the engines' own 9 to 11.
+        /// units; 0 when the readings do not show it. A stay made what was aboard at the take-off
+        /// less what was aboard at the landing, both in seconds of burn: at the take-off, what
+        /// the first reading after it shows plus what the engines burned up to it. What a second
+        /// is worth is read at the dock, where both the tanks and the burn time are recorded, so
+        /// the fuel aboard there must be liquid fuel and oxidizer in the engines' own 9 to 11.
+        /// A zero read at the ignition is no sign of empty tanks: the game leaves an engine that
+        /// is switched off out of its figures (<c>DeltaVStageInfo</c>, KSP 1.12.5).
         /// </summary>
         private static double FuelMade(
-            List<Stay> stays, List<double> refineryStarts, List<DeltaVSnapshot> readings,
+            List<Recording> flown, List<Stay> stays, List<double> refineryStarts, List<DeltaVSnapshot> readings,
             List<double> undocks, double freeFromUT, double dockUT, Dictionary<string, ResourceAmount> atDock,
             Dictionary<string, ResourceAmount> before, out double startUT, out double leftUT)
         {
@@ -216,38 +222,19 @@ namespace Parsek.Logistics
                 // A reading from before an undock is of another ship.
                 DeltaVSnapshot landed = LastReading(
                     readings, Math.Max(freeFromUT, LastUndock(undocks, stay.StartUT)), stay.StartUT);
+                DeltaVSnapshot climb = readings.Find(r => r.UT > stay.TakeoffUT && r.UT <= stay.NextUT + TimeEpsilon);
                 if (!IsOneStage(landed, out int landedStage, out double landedSeconds)
-                    || landedStage != stage || !(landedSeconds > 0.0))
+                    || landedStage != stage || !(landedSeconds > 0.0)
+                    || !IsOneStage(climb, out int climbStage, out double climbSeconds)
+                    || climbStage != stage || !(climbSeconds > 0.0)
+                    || !IsSameShip(landed, climb, tonsPerSecond, oreTons)
+                    || !IsSameShip(climb, arrival, tonsPerSecond, 0.0))
                     continue;
 
-                double most = 0.0;
-                DeltaVSnapshot near = null;
-                double nearSeconds = 0.0;
-                for (int r = 0; r < readings.Count; r++)
-                {
-                    DeltaVSnapshot after = readings[r];
-                    if (after.UT <= stay.TakeoffUT || after.UT > stay.NextUT + TimeEpsilon
-                        || !IsOneStage(after, out int afterStage, out double afterSeconds) || afterStage != stage)
-                        continue;
-                    most = Math.Max(most, afterSeconds);
-                    if (afterSeconds >= landedSeconds && (near == null || afterSeconds < nearSeconds))
-                    {
-                        near = after;
-                        nearSeconds = afterSeconds;
-                    }
-                }
-                if (near == null || !FuelIsNotHidden(landed, near, tonsPerSecond, oreTons))
+                double made = climbSeconds + SecondsBurned(flown, stay.TakeoffUT, climb.UT) - landedSeconds;
+                if (!(made > 0.0))
                     continue;
-
-                // The reading at the ignition is the game's last figure from before it: none
-                // left means the tanks were emptied since the landing, so all of it is new.
-                double least = landedSeconds;
-                DeltaVSnapshot ignition = ReadingAt(readings, stay.TakeoffUT);
-                if (IsOneStage(ignition, out int ignitionStage, out double ignitionSeconds) && ignitionStage == stage)
-                    least = Math.Min(least, ignitionSeconds);
-                if (!(most > least))
-                    continue;
-                seconds += most - least;
+                seconds += made;
                 if (double.IsNaN(startUT))
                     startUT = stay.StartUT;
                 leftUT = stay.TakeoffUT;
@@ -256,21 +243,69 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// Whether all the fuel aboard at the landing was in the landed reading. A tank the player
-        /// locked is left out of the game's burn time but not out of its mass, so the ship would
-        /// then read heavier, its counted fuel aside, than it does later
-        /// (<paramref name="near"/>, without the <paramref name="oreTons"/> it took on since). The
-        /// burn time and the delta-v give that mass for an exhaust speed, and the two readings
-        /// must agree for one a liquid fuel engine can have.
+        /// The seconds of burn the engines used between two moments, never more than they did: of
+        /// several engines the one that burned least, and each recorded power less the change the
+        /// recorder lets pass without an event. A lowered thrust limit makes it too small as well,
+        /// since the recorded power has the limit in it.
         /// </summary>
-        private static bool FuelIsNotHidden(
-            DeltaVSnapshot landed, DeltaVSnapshot near, double tonsPerSecond, double oreTons)
+        private static double SecondsBurned(List<Recording> flown, double fromUT, double toUT)
         {
-            double later = MassWithoutFuel(near, tonsPerSecond, LowExhaustSpeed);
-            double low = MassWithoutFuel(landed, tonsPerSecond, LowExhaustSpeed) + oreTons - later;
-            double high = MassWithoutFuel(landed, tonsPerSecond, HighExhaustSpeed) + oreTons
-                - MassWithoutFuel(near, tonsPerSecond, HighExhaustSpeed);
-            double slack = later * MassTolerance;
+            var steps = new SortedDictionary<ulong, List<PartEvent>>();
+            for (int r = 0; r < flown.Count; r++)
+            {
+                List<PartEvent> events = flown[r].PartEvents;
+                for (int i = 0; events != null && i < events.Count; i++)
+                {
+                    PartEvent e = events[i];
+                    if (e.ut < fromUT - PollSlackSeconds || e.ut >= toUT
+                        || (e.eventType != PartEventType.EngineIgnited && e.eventType != PartEventType.EngineThrottle
+                            && e.eventType != PartEventType.EngineShutdown))
+                        continue;
+                    ulong key = FlightRecorder.EncodeEngineKey(e.partPersistentId, e.moduleIndex);
+                    if (!steps.TryGetValue(key, out List<PartEvent> own))
+                        steps[key] = own = new List<PartEvent>();
+                    own.Add(e);
+                }
+            }
+
+            double least = double.NaN;
+            foreach (List<PartEvent> own in steps.Values)
+            {
+                if (!own.Exists(e => e.eventType != PartEventType.EngineShutdown))
+                    continue; // a spent stage's engine, noted as off
+                own.Sort((a, b) => a.ut.CompareTo(b.ut));
+                double burned = 0.0;
+                for (int i = 0; i < own.Count; i++)
+                {
+                    double until = i + 1 < own.Count ? own[i + 1].ut : toUT;
+                    double power = own[i].eventType == PartEventType.EngineShutdown
+                        ? 0.0
+                        : Math.Min(1.0, own[i].value) - FlightRecorder.EngineThrottleDeadband;
+                    if (power > 0.0)
+                        burned += power * (until - Math.Max(fromUT, own[i].ut));
+                }
+                if (!(burned >= least))
+                    least = burned;
+            }
+            return least > 0.0 ? least : 0.0;
+        }
+
+        /// <summary>
+        /// Whether two readings are of one ship with one engine setting and all its fuel in the
+        /// game's figures. A tank the player locked is left out of the burn time but not out of
+        /// the mass, and a changed thrust limit or an engine switched off changes the burn time
+        /// alone, so either makes the mass without the fuel, which burn time and delta-v give for
+        /// an exhaust speed, differ between the two. They must agree for a speed a liquid fuel
+        /// engine can have, after the <paramref name="oreTons"/> taken on in between.
+        /// </summary>
+        private static bool IsSameShip(
+            DeltaVSnapshot earlier, DeltaVSnapshot later, double tonsPerSecond, double oreTons)
+        {
+            double low = MassWithoutFuel(earlier, tonsPerSecond, LowExhaustSpeed) + oreTons
+                - MassWithoutFuel(later, tonsPerSecond, LowExhaustSpeed);
+            double high = MassWithoutFuel(earlier, tonsPerSecond, HighExhaustSpeed) + oreTons
+                - MassWithoutFuel(later, tonsPerSecond, HighExhaustSpeed);
+            double slack = MassWithoutFuel(later, tonsPerSecond, LowExhaustSpeed) * MassTolerance;
             return Math.Min(low, high) <= slack && Math.Max(low, high) >= -slack;
         }
 
@@ -307,7 +342,8 @@ namespace Parsek.Logistics
             return flown;
         }
 
-        private static bool AnyRecorded(List<Recording> flown, List<double> drillStarts)
+        private static bool AnyRecorded(
+            List<Recording> flown, List<double> drillStarts, List<DeltaVSnapshot> readings)
         {
             for (int r = 0; r < flown.Count; r++)
             {
@@ -315,7 +351,7 @@ namespace Parsek.Logistics
                 for (int i = 0; windows != null && i < windows.Count; i++)
                 {
                     RouteHarvestWindow w = windows[i];
-                    if (w != null && drillStarts.Exists(ut => w.StartUT <= ut + PollSlackSeconds
+                    if (w != null && drillStarts.Exists(ut => w.StartUT <= TakeoffAfter(readings, ut) + PollSlackSeconds
                             && (w.IsOpen || w.EndUT >= ut - PollSlackSeconds)))
                         return true;
                 }
@@ -468,16 +504,10 @@ namespace Parsek.Logistics
                     last.NextUT = ut;
                     stays[stays.Count - 1] = last;
                 }
-                double takeoff = dockUT;
-                for (int r = 0; r < readings.Count; r++)
+                stays.Add(new Stay
                 {
-                    if (readings[r].Trigger == DeltaVTrigger.BurnStart && readings[r].UT > ut && readings[r].UT < dockUT)
-                    {
-                        takeoff = readings[r].UT;
-                        break;
-                    }
-                }
-                stays.Add(new Stay { StartUT = ut, TakeoffUT = takeoff, NextUT = dockUT });
+                    StartUT = ut, TakeoffUT = Math.Min(TakeoffAfter(readings, ut), dockUT), NextUT = dockUT
+                });
             }
             return stays;
         }
@@ -492,8 +522,8 @@ namespace Parsek.Logistics
             return null;
         }
 
-        private static DeltaVSnapshot ReadingAt(List<DeltaVSnapshot> readings, double ut)
-            => readings.Find(r => r.UT == ut && r.Trigger == DeltaVTrigger.BurnStart);
+        private static double TakeoffAfter(List<DeltaVSnapshot> readings, double ut)
+            => readings.Find(r => r.UT > ut && r.Trigger == DeltaVTrigger.BurnStart)?.UT ?? double.PositiveInfinity;
 
         private static double LastStopBefore(List<double> stops, double startUT, double leftUT)
         {

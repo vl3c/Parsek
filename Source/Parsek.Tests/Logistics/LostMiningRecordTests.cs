@@ -264,14 +264,34 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(route.CostManifest);
         }
 
-        // catches: fuel aboard at the landing and let out before the mining taken off what was made.
+        private const uint EnginePid = 21, SpentPid = 22;
+
+        private static PartEvent Engine(double ut, uint pid, PartEventType type, float power) => new PartEvent
+        {
+            ut = ut, partPersistentId = pid, partName = "engine", eventType = type, value = power
+        };
+
+        // catches: what the climb itself burned left out, so a ship delivers less than it made.
         [Fact]
-        public void EmptyTanksAtTheIgnition_MakeAllTheFuelNew()
+        public void WhatTheTakeoffBurned_WasMadeToo()
         {
             List<RecordingTree> flight = Flight();
-            Mine(flight).DeltaVSnapshots[1] = Reading(6000.0, DeltaVTrigger.BurnStart, 0.0);
+            List<DeltaVSnapshot> readings = Mine(flight).DeltaVSnapshots;
+            readings[2] = Reading(6050.0, DeltaVTrigger.BurnEnd, 170.0);
+            Mine(flight).PartEvents.AddRange(new[]
+            {
+                Engine(6000.04, EnginePid, PartEventType.EngineIgnited, 1f),
+                Engine(6000.0, SpentPid, PartEventType.EngineShutdown, 0f),
+                Engine(6020.04, EnginePid, PartEventType.EngineThrottle, 0.55f),
+                Engine(6040.04, EnginePid, PartEventType.EngineShutdown, 0f)
+            });
+            // 20 s at 0.95 and 20 s at 0.5: the power less the 0.05 that passes without an event.
+            Assert.Equal((170.0 + 29.0 - 100.0) * LiquidFuelPerSecond, Delivered(AnalyzeMining(flight), "LiquidFuel"), 4);
 
-            Assert.Equal(150.0 * LiquidFuelPerSecond, Delivered(AnalyzeMining(flight), "LiquidFuel"), 6);
+            // Of two engines the one that burned least.
+            Mine(flight).PartEvents.Add(Engine(6030.04, 23, PartEventType.EngineIgnited, 1f));
+            Mine(flight).PartEvents.Add(Engine(6040.04, 23, PartEventType.EngineShutdown, 0f));
+            Assert.Equal((170.0 + 9.5 - 100.0) * LiquidFuelPerSecond, Delivered(AnalyzeMining(flight), "LiquidFuel"), 4);
         }
 
         // catches: the rebuilt window written into a committed recording, or read by the route
@@ -299,6 +319,52 @@ namespace Parsek.Tests.Logistics
         {
             List<RecordingTree> flight = Flight();
             Mine(flight).DeltaVSnapshots[0] = Reading(920.0, DeltaVTrigger.BurnEnd, 40.0, lockedTons: 60.0 * TonsPerSecond);
+            AssertNoMiningStart(flight);
+        }
+
+        // catches: the engine switched off at the base, which the game reads as no burn time at
+        // all, taken for empty tanks.
+        [Fact]
+        public void AnEngineThatWasOffAtTheIgnition_DoesNotMakeTheLandedFuelNew()
+        {
+            List<RecordingTree> flight = Flight();
+            Mine(flight).DeltaVSnapshots[1] = Reading(6000.0, DeltaVTrigger.BurnStart, 0.0);
+            Assert.Equal(120.0 * LiquidFuelPerSecond, Delivered(AnalyzeMining(flight), "LiquidFuel"), 6);
+        }
+
+        // catches: a lowered thrust limit, which lengthens the burn and adds no fuel, or a reserve
+        // tank opened after the climb, counted as made.
+        [Theory]
+        [InlineData(7000.0)]
+        [InlineData(6050.0)]
+        public void ALongerBurnWithoutMoreFuel_IsNotCounted(double limitedFromUT)
+        {
+            List<RecordingTree> flight = Flight();
+            List<DeltaVSnapshot> readings = Mine(flight).DeltaVSnapshots;
+            readings[2] = Reading(6050.0, DeltaVTrigger.BurnEnd, 105.0);
+            readings[3] = Reading(7000.0, DeltaVTrigger.BurnEnd, 80.0);
+            for (int i = 2; i < 4; i++)
+            {
+                if (readings[i].UT < limitedFromUT)
+                    continue;
+                DeltaVSnapshot full = readings[i];
+                readings[i] = new DeltaVSnapshot(full.UT, full.Trigger, full.Status, full.TotalVacuum, full.TotalSeaLevel,
+                    full.TotalActual, new List<DeltaVStageReading>
+                    {
+                        new DeltaVStageReading(0, full.TotalVacuum, full.Stages[0].BurnTimeSeconds * 2.0)
+                    });
+            }
+            AssertNoMiningStart(flight);
+        }
+
+        [Fact]
+        public void AReserveTankOpenedAfterTheClimb_IsNotCounted()
+        {
+            List<RecordingTree> flight = Flight();
+            List<DeltaVSnapshot> readings = Mine(flight).DeltaVSnapshots;
+            readings[0] = Reading(920.0, DeltaVTrigger.BurnEnd, 40.0, lockedTons: 0.3);
+            readings[2] = Reading(6050.0, DeltaVTrigger.BurnEnd, 50.0, lockedTons: 0.3);
+            readings[3] = Reading(7000.0, DeltaVTrigger.BurnEnd, 95.0);
             AssertNoMiningStart(flight);
         }
 
@@ -442,6 +508,21 @@ namespace Parsek.Tests.Logistics
                 }
             };
             Assert.Equal(10.0 * LiquidFuelPerSecond, Delivered(AnalyzeMining(flight), "LiquidFuel"), 6);
+
+            // The player came back to a running drill: a window with no drill start in it.
+            flight = Flight();
+            Mine(flight).PartEvents.RemoveAll(e => e.ut > 1100.0 && e.ut < 4000.0);
+            Mine(flight).RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                new RouteHarvestWindow
+                {
+                    WindowId = "the-rest", StartUT = 2500.0, EndUT = 4900.0, OpenedAtRecordingStart = true,
+                    StartTransportResources = Aboard(190.0), EndTransportResources = Aboard(220.0)
+                }
+            };
+            RouteAnalysisResult rest = AnalyzeMining(flight);
+            Assert.Equal(2500.0, rest.HarvestStartUT);
+            Assert.Equal(30.0 * LiquidFuelPerSecond, Delivered(rest, "LiquidFuel"), 6);
         }
 
         [Theory]
