@@ -34,7 +34,7 @@ tier = "operator"
 # `rvr30-next` and the Basic part of the test were added; `2026-12-30_1740` PASS with both, 99 s.
 #
 # CHANGED 2027-01-01 (todo ROUTE-EVERY-COLUMN-REMOVED), NOT FLOWN YET: the row has no Every cell any more, so the
-# click test reads the buttons as its only controls, and the open details are read for `Runs every:` and `Priority:`.
+# click test reads the buttons as its only controls, and the open details are read for `Runs every:` and `(fastest`.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 RVR-24's host, a second
 # trim there would need its route untrimmed; 2 explicit-UT waits; 3 75 s at 1x to 10x; 4/5 no
@@ -128,7 +128,7 @@ required  = [
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LogisticsRowClick scene=FLIGHT",
   "LogisticsRowClick: row=\\([^\\r\\n]*\\) interact=\\([^\\r\\n]*\\)",
   "uiaction find window=logistics text=Runs every: ctrl=label match=exact ",
-  "uiaction find window=logistics text=\\(fastest ctrl=label match=prefix ",
+  "uiaction find window=logistics text=\\(fastest: [^\\r\\n]*\\) ctrl=label match=prefix ",
   "LogisticsRowClick: click where=number at=\\([^\\r\\n]*\\) expanded=false->true",
   "LogisticsRowClick: click where=status at=\\([^\\r\\n]*\\) expanded=true->false",
   "LogisticsRowClick: click where=beside-buttons at=\\([^\\r\\n]*\\) expanded=false->false",

@@ -894,8 +894,12 @@ namespace Parsek
             {
                 if (IsIntervalEditOf(route))
                     ClearIntervalEdit();
+                bool prev = GUI.enabled;
+                GUI.enabled = editable;
                 GUILayout.Label(new GUIContent(LogisticsRoutePresentation.FormatEveryWindow(leg.Basis, n), leg.EveryTooltip ?? string.Empty),
                     stepperValueStyle, GUILayout.Width(stepperValueWidth));
+                DisabledHoverEcho.CarryLastControl(editable, lockedReason);
+                GUI.enabled = prev;
             }
             else
             {
