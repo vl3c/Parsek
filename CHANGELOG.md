@@ -125,6 +125,8 @@ Not released yet.
   nothing, even if one stopped by itself. (VISIT-TO-A-RUNNING-DRILL-IS-NEVER-IDLE)
 - **Switching the lights of any mod part no longer keeps a look at a ship as a flight,** also where
   the light is an animation of the part. (ANIMATED-LIGHT-COUNTS-AS-AN-ACTION)
+- **A flag planted seconds after stepping out counts for its flight,** and so do science and
+  contracts won in those seconds. (AWARD-RIGHT-AFTER-AN-EVA-FILED-UNDER-NO-FLIGHT)
 - **A kerbal in a cabin that left a ship stays away until the cabin's flight ends,** also when the
   ship itself stopped on the launch pad or runway.
 - **After a rewind, a wreck with two kerbals waits for both of its rescue missions,** not just the

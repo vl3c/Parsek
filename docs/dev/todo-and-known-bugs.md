@@ -21,6 +21,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~AWARD-RIGHT-AFTER-AN-EVA-FILED-UNDER-NO-FLIGHT: a flag planted within 5 seconds of stepping out pays its world first under no recording~~ [FOUND 2027-01-01 by lane WF-1, run `2027-01-01_0646` on main 15389d6e88; ledger, medium; FIXED 2027-01-01, unit tests; lane WF-1 to fly again]
+
+- Should: what a flight earns is that flight's (game actions design 3.14, flight recorder design 5.4 row 3: the flight records the ship in the background while it waits, so waiting loses nothing).
+- Was: the reward of Kerbin/FlagPlant (UT 61.3) was paid once, which is right, but its ledger row named no recording. Such a row stays when a Re-Fly merge replaces the flight that earned it.
+- Cause: after an EVA the kerbal waits for a first change, and on the ground the comparison starts after 5 s. In that time the flight has no active recording and no recorder, so the event had no tag and went straight into the ledger. A kerbal standing on the pad waits like this since PR 4122; before it his first step started the recorder at once.
+- Wider than the report: the same held for science and contracts, and for the whole wait of any ship of the flight switched to without a click, in space too, not only for 5 s.
+- Fix: with no live tag, an event in flight takes the recording of the ship or kerbal the player flies, when the flight tracks it in the background (`ParsekFlight.GetWaitingFlownRecordingIdForTagging`, asked by `GameStateRecorder.ResolveCurrentRecordingTag`). A Re-Fly attempt still comes first. The clock-cause scopes now open during the wait too, or another ship's milestone would have been lent to the kerbal. What counts as a first change is unchanged.
+- Discard: unchanged. Stock has paid the reward, so a discarded flight's row stays under no flight by design.
+- A row already saved without a recording stays as it is.
+- Tests: `WaitingShipAwardTagTests` (red without the tag, and the mirror cases red without the scope change).
+
 ## ~~CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP: after every ship of a flight is destroyed, flying another ship on in the same scene loses the crashed flight, and that ship starts a second mission~~ [FOUND 2026-12-31 by the code review after the Minmus supply route report (lens C, checked twice); recorder, high; FIXED 2026-12-31, unit tests; lane SURV-3 flew green 2027-01-01]
 
 - Should: a flight is never lost, and a ship of a saved flight goes on in its own mission (recorder design 5.4 table row 1, 14.1 "Leaving flight commits").
