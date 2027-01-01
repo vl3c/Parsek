@@ -97,10 +97,12 @@ namespace Parsek
                     ParsekLog.ScreenMessage(plan.Reason, 3f);
                     return;
                 default:
+                    if (inFlight && RefuseWarpFromFlightNow())
+                        return;
                     // Confirm dialog uses the same simple text in flight and at KSC. On confirm:
                     //  - KSC: execute now.
-                    //  - flight: defer the whole warp to the Space Center (the scene-exit
-                    //    Merge / Discard dialog handles the active recording; no auto-commit).
+                    //  - flight: defer the whole warp to the Space Center (the scene exit saves the
+                    //    active recording, or asks Merge / Discard for a Re-Fly).
                     Action onConfirm = inFlight
                         ? (Action)(() => DeferWarpToSpaceCenter(year, day, hour, minute))
                         : () => Execute(plan, targetUT, target);
@@ -144,8 +146,34 @@ namespace Parsek
             }
         }
 
+        /// <summary>The flight scene's two answers about the flight a warp leaves, each null when
+        /// there is nothing to say: stock's refusal, and the question's sentence on the saved flight.
+        /// Installed as <see cref="SaveBeforeLeaving"/> is, and for the same reason.</summary>
+        internal static Func<string> RefusedBeforeLeaving { get; private set; }
+        internal static Func<string> SavedFirstText { get; private set; }
+
+        internal static void InstallLeaveAnswers(Func<string> refusedNow, Func<string> savedFirst)
+        {
+            RefusedBeforeLeaving = refusedNow;
+            SavedFirstText = savedFirst;
+        }
+
+        /// <summary>A Warp to time leaves the flight, so it is refused where stock refuses a switch
+        /// (owner ruling 2027-01-01), with stock's own sentence.</summary>
+        private static bool RefuseWarpFromFlightNow()
+        {
+            string message = RefusedBeforeLeaving?.Invoke();
+            if (message == null)
+                return false;
+            ParsekLog.ScreenMessage(message, 5f);
+            return true;
+        }
+
         private static void DeferWarpToSpaceCenter(int year, int day, int hour, int minute)
         {
+            // The game ran on behind the question.
+            if (RefuseWarpFromFlightNow())
+                return;
             WarpToTimeRequest.SetDeferredKscWarp(year, day, hour, minute);
             ParsekLog.Info(Tag,
                 "Flight warp confirmed: saving and returning to the Space Center; the scene-exit " +
@@ -177,11 +205,9 @@ namespace Parsek
         /// <c>SpaceCenterMain.Start</c> reads the file from disk, so without it every ship and the
         /// clock go back to the last autosave: the player loses his latest course, and the jump
         /// judges orbits the confirm dialog never saw.
-        /// <para>The save is made whatever stock's <c>FlightGlobals.ClearToSave</c> says
-        /// (<paramref name="clearToSave"/> is only logged). Stock's pause menu saves in that state
-        /// too unless it can offer to leave WITHOUT saving, which is the loss to avoid here, and
-        /// every other Parsek exit saves. The saved state is the one the dialog was built
-        /// from.</para>
+        /// <para>Stock's <c>FlightGlobals.ClearToSave</c> was asked one frame ago
+        /// (<see cref="RefuseWarpFromFlightNow"/>); <paramref name="clearToSave"/> is only
+        /// logged.</para>
         /// <para>A write that failed keeps the player in flight and drops the warp. Leaving would
         /// load the old file, and the scene-exit code would read the exit as "quit without
         /// saving" and drop the recording. Returns whether the load was requested.</para>
@@ -308,6 +334,9 @@ namespace Parsek
             // one, so nothing can be said about it here.
             if (plan.Kind == WarpToTimeMath.WarpPlanKind.ForwardOnly)
                 message = TimeJumpManager.LossWarningBeforeJump(end.UT, runsAtSpaceCenter: true) + message;
+            string savedFirst = SavedFirstText?.Invoke();
+            if (savedFirst != null)
+                message += "\n\n" + savedFirst;
 
             PopupDialog.SpawnPopupDialog(
                 new Vector2(0.5f, 0.5f),
