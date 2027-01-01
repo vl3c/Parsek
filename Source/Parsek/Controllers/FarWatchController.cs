@@ -313,7 +313,8 @@ namespace Parsek
                 }
                 into.Add(v);
             }
-            ParsekLog.Verbose("FarWatchSafety", string.Format(ic,
+            // A refused start is asked again every second for as long as the ghost needs the drone.
+            ParsekLog.VerboseRateLimited("FarWatchSafety", "exposed|" + into.Count + "|" + skipped, string.Format(ic,
                 "exposed vessels collected count={0} skipped={1} loaded={2}", into.Count, skipped, loaded.Count));
             return into;
         }

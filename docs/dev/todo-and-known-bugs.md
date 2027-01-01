@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~WATCH-LANDED-GHOST-FAR-FROM-SHIP: a watched ship on the ground, far from the player's own, is shown with a leaning, turning picture and no real ground~~ [FOUND 2027-01-01 by the owner, pressing Watch on a harvester route on Minmus from a depot in orbit; watch, high; FIXED 2027-01-01, unit tests; lane FFL-43 owed again]
+## ~~WATCH-LANDED-GHOST-FAR-FROM-SHIP: a watched ship on the ground, far from the player's own, is shown with a leaning, turning picture and no real ground~~ [FOUND 2027-01-01 by the owner, pressing Watch on a harvester route on Minmus from a depot in orbit; watch, high; FIXED 2027-01-01, unit tests; lanes FFL-43, FXC-1 and PP-74 owed again]
 
 - The log is on the PC, `logs\steam-playtest-2027-01-01_1744\` (17:34:40). The miner stood on Minmus. The player sat in a depot in a 50 km orbit, 50 to 170 km away, so the near watch was used and the far watch (from 190 km) never was.
 - Should: the horizon camera is level at the ship you watch, and a ship on the ground stands on the ground.
@@ -29,7 +29,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Was, the ground: stock builds the real ground round the active vessel only (`PQSMod_CelestialBodyTransform.OnPreUpdate`, `PQ`), and switches it off with that vessel high up. Under the miner there was only the flat far picture of Minmus.
 - Fix, the picture: while the camera is on a ghost the horizon is read at the ghost (`WatchCameraHorizonPatch`, `WatchModeController.ReadWatchCameraFrame`), and every place that turns a view into camera angles reads the same frame.
 - Fix, the ground: a watched ghost under 10 km over the ground and 40 km or more from the player's ship is followed by the far watch, whose camera drone has the real ground with it (`FarWatchGroundView`, `design-far-watch.md` 8.4). It goes back to the near watch above 15 km, or within 30 km of the ship. A ship standing on the ground keeps the far watch also while the player's ship passes over it, if never nearer than 5 km. When the far watch is refused (the player's ship is not safe on rails), the near watch goes on as before.
-- Tests: `WatchGhostHorizonTests`, `FarWatchGroundViewTests`, the dry flight of `ReplayLaneSpecTests`. Lane FFL-43 is the owner's case (the player in a station 50 km over the Mun, a ship landing at a base 78 to 93 km away) and now asks for the far watch for the ground and a level picture.
+- Tests: `WatchGhostHorizonTests`, `FarWatchGroundViewTests`, the dry flight of `ReplayLaneSpecTests`. Lane FFL-43 is the owner's case (the player in a station 50 km over the Mun, a ship landing at a base 78 to 93 km away) and now asks for the far watch for the ground and a level picture. FXC-1 and PP-74 watch a splashdown 50 to 76 km from the pad, so the far watch takes their last kilometres now.
 - Left: at 1000x a watched looped ship can go in and out of the physics range each frame, and each change writes a `Watch focus` line (17:38:13 to 15 in the same log). Only log noise.
 
 ## ~~SEAT-LEFT-UNRECORDED-KERBAL-TWICE: a kerbal who leaves an outside seat of a ship nothing records yet is replayed twice, and gets a rewind point~~ [FOUND 2027-01-01 by lane SEAT-4, run `2027-01-01_0910` on main 15389d6e88 (in the run archive on the PC); recorder, high; FIXED 2027-01-01, unit tests; flown green in SEAT-5 `2027-01-01_1003`, DKN-15 `2027-01-01_1008`, SEAT-4 `2027-01-01_1012` and SEAT-1 `2027-01-01_1016`]
