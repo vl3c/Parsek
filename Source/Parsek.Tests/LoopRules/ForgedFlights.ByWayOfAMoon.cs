@@ -29,7 +29,7 @@ namespace Parsek.Tests.LoopRules
             // The stations of Kerbin go round in two planes, one of them after the Mun.
             Add("kerbin-tilted-station-mun-station-second-station-duna-orbit", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 150e3, 3.0), Stop.Station("M", "Mun", 50e3), Stop.Station("L", "Kerbin", 250e3), Low("Duna", 100e3)));
             // As recorded longer than the time between two ways to Eve, so two ships fly it in turn.
-            Add("kerbin-station-mun-station-eve-station", Way, () => S(Stop.Station("K", "Kerbin", 150e3), Stop.Station("M", "Mun", 50e3), Stop.Station("E", "Eve", 100e3)));
+            Add("kerbin-station-mun-station-eve-station", "long-wait", () => S(Stop.Station("K", "Kerbin", 150e3), Stop.Station("M", "Mun", 50e3), Stop.Station("E", "Eve", 100e3)));
             // The first station at Duna goes round on a stretched orbit: the ship waits there in whole laps of it.
             Add("kerbin-stretched-duna-station-second-duna-station", Way, () => S(Pad(), Stop.Station("D", "Duna", 100e3, 0.0, 0.05), Stop.Station("E", "Duna", 200e3)));
             Add("kerbin-stretched-mun-station-stretched-duna-station", Way, () => S(Pad(), Stop.Station("M", "Mun", 50e3, 0.2, 0.2), Stop.Station("D", "Duna", 100e3, 0.0, 0.1)));
