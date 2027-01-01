@@ -108,6 +108,7 @@ namespace Parsek
             public Dictionary<ulong, float> modLamps = new Dictionary<ulong, float>();
             public readonly PartPaintPoll paintPoll = new PartPaintPoll();
             public readonly DeployLimitPoll deployLimitPoll = new DeployLimitPoll();
+            public readonly DrainValvePoll drainValvePoll = new DrainValvePoll();
             public Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
             public readonly PartStateFlickerGate partStateFlicker = new PartStateFlickerGate();
 

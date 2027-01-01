@@ -839,12 +839,7 @@ namespace Parsek
 
         private static RecordingTree FindTree(string id)
         {
-            if (string.IsNullOrEmpty(id)) return null;
-            var trees = RecordingStore.CommittedTrees;
-            for (int i = 0; i < trees.Count; i++)
-                if (trees[i] != null && string.Equals(trees[i].Id, id, StringComparison.Ordinal))
-                    return trees[i];
-            return null;
+            return JoinedFlight.Find(RecordingStore.CommittedTrees, id);
         }
 
         // The first row's date: the Log's formatter.

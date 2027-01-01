@@ -61,7 +61,8 @@ namespace Parsek.InGameTests
         /// The power the ghost engine (<paramref name="pid"/>, <paramref name="moduleIndex"/>)
         /// should hold after the first <paramref name="appliedCount"/> events of the recording
         /// were applied. A null event list starts at zero (the ghost build auto-starts only when
-        /// it has a list to read).
+        /// it has a list to read). A part that left stays dark whatever fires on it later
+        /// (<see cref="GhostPlaybackLogic.IsFiringOnAPartThatLeft"/>), until it is put back.
         /// </summary>
         internal static float ExpectedEnginePower(
             IList<PartEvent> events, int appliedCount, uint pid, int moduleIndex,
@@ -69,6 +70,7 @@ namespace Parsek.InGameTests
         {
             if (events == null) return 0f;
             float power = HasAnyEngineEvent(events) ? 0f : 1f;
+            bool left = false;
             int n = Math.Min(Math.Max(appliedCount, 0), events.Count);
             for (int i = 0; i < n; i++)
             {
@@ -77,7 +79,7 @@ namespace Parsek.InGameTests
                 {
                     case PartEventType.EngineIgnited:
                     case PartEventType.EngineThrottle:
-                        if (e.partPersistentId == pid && e.moduleIndex == moduleIndex)
+                        if (e.partPersistentId == pid && e.moduleIndex == moduleIndex && !(left && e.value > 0f))
                             power = e.value;
                         break;
                     case PartEventType.EngineShutdown:
@@ -86,11 +88,22 @@ namespace Parsek.InGameTests
                         break;
                     case PartEventType.Decoupled:
                         if (GhostPlaybackLogic.CollectSubtreePids(e.partPersistentId, tree).Contains(pid))
+                        {
                             power = 0f;
+                            left = true;
+                        }
                         break;
                     case PartEventType.Destroyed:
                         if (e.partPersistentId == pid)
+                        {
                             power = 0f;
+                            left = true;
+                        }
+                        break;
+                    case PartEventType.InventoryPartPlaced:
+                    case PartEventType.InventoryPartRemoved:
+                        if (e.partPersistentId == pid)
+                            left = e.eventType == PartEventType.InventoryPartRemoved;
                         break;
                 }
             }

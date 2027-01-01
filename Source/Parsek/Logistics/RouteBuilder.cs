@@ -596,7 +596,7 @@ namespace Parsek.Logistics
                 PendingStopIndex = -1,
                 // Backing-mission definition (design §0; Phase 5 capture).
                 // A flight saved as several missions is named by all of them (JoinedFlight).
-                BackingMissionTreeId = JoinedFlight.IsJoinedId(committedTree?.Id) ? committedTree.Id : source.TreeId,
+                BackingMissionTreeId = JoinedTreeId.IsJoinedId(committedTree?.Id) ? committedTree.Id : source.TreeId,
                 ExcludedIntervalKeys = excludedIntervalKeys,
                 RecordedDockUT = recordedDockUT,
                 LastUsedUndockUT = RouteLastUndock.OfStop(lastAnalysisStop),
@@ -1050,8 +1050,8 @@ namespace Parsek.Logistics
                     memberRecs.Add(laterRoot);
             memberRecs.Sort((a, b) =>
             {
-                int byOrder = JoinedFlight.PartIndex(committedTree?.Id, a.TreeId)
-                    .CompareTo(JoinedFlight.PartIndex(committedTree?.Id, b.TreeId));
+                int byOrder = JoinedTreeId.PartIndex(committedTree?.Id, a.TreeId)
+                    .CompareTo(JoinedTreeId.PartIndex(committedTree?.Id, b.TreeId));
                 if (byOrder == 0)
                     byOrder = a.TreeOrder.CompareTo(b.TreeOrder);
                 return byOrder != 0

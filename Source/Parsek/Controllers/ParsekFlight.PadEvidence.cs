@@ -360,10 +360,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Counts the converter part events (drills, ISRU, any BaseConverter) the player caused
+        /// Counts the converter part events (drills, ISRU, any BaseConverter) and drain valves the player caused
         /// across every recording of <paramref name="tree"/>: ConverterActivated /
         /// ConverterDeactivated / ConvertersChanged after the recording's start seed, but not one that a
-        /// converter made itself (<see cref="ConverterSet.SwitchedThemselves"/>). Pure, null-safe.
+        /// converter made itself (<see cref="ConverterSet.SwitchedThemselves"/>); a valve's event says itself
+        /// whether the player made it (<see cref="DrainValveEvents.IsPlayerAct"/>). Pure, null-safe.
         /// </summary>
         internal static int CountPlayerConverterToggles(RecordingTree tree)
         {
@@ -376,7 +377,8 @@ namespace Parsek
                 for (int i = 0; i < rec.PartEvents.Count; i++)
                 {
                     PartEvent ev = rec.PartEvents[i];
-                    if ((ev.eventType == PartEventType.ConverterActivated
+                    if (DrainValveEvents.IsPlayerAct(ev)) count++;
+                    else if ((ev.eventType == PartEventType.ConverterActivated
                             || ev.eventType == PartEventType.ConverterDeactivated
                             || ev.eventType == PartEventType.ConvertersChanged)
                         && ev.ut > seedUT && !ConverterSet.SwitchedThemselves(ev))
@@ -397,7 +399,7 @@ namespace Parsek
             if (toggles <= 0) return false;
             ParsekLog.Info("Flight",
                 string.Format(CultureInfo.InvariantCulture,
-                    "{0}: not idle - tree has {1} converter toggle(s) tree='{2}'",
+                    "{0}: not idle - tree has {1} converter or valve toggle(s) tree='{2}'",
                     caller, toggles, tree?.TreeName ?? "<unnamed>"));
             return true;
         }

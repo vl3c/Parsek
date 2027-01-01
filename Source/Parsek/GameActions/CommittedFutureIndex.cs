@@ -1010,7 +1010,7 @@ namespace Parsek
             Recording rec = RecordingStore.FindRecordingById(recordingId);
             if (rec == null) return null;
             Mission mission = !string.IsNullOrEmpty(rec.TreeId)
-                ? MissionStore.FindOriginalMission(rec.TreeId)
+                ? MissionStore.RowMissionOfTree(rec.TreeId)
                 : null;
             if (mission != null && !string.IsNullOrEmpty(mission.Name)) return mission.Name;
             return string.IsNullOrEmpty(rec.VesselName) ? null : rec.VesselName;

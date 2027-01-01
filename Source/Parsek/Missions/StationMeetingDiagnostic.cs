@@ -505,7 +505,7 @@ namespace Parsek
             {
                 Recording rec = committed[i];
                 if (rec == null || rec.IsDebris || rec.VesselPersistentId != bp.TargetVesselPersistentId
-                    || JoinedFlight.HasPart(tree.Id, rec.TreeId)
+                    || JoinedTreeId.HasPart(tree.Id, rec.TreeId)
                     || rec.StartUT > bp.UT + WindowEpsilonSeconds || rec.EndUT < bp.UT - WindowEpsilonSeconds)
                     continue;
                 if (VesselLaunchIdentity.GuidsConclusivelyDiffer(rec.RecordedVesselGuid, partnerGuid))
