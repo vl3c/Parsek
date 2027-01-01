@@ -37,16 +37,6 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: `RouteOrchestrator.ReserveForEarlierShips` reserves only for ships whose checks pass now (`WillFly`), and a short pickup fails the whole run, not only its load at E. So since 2026-12-24, with any priority.
 - Fix to try: a pickup source that is short drops only the ship's share there, while it is still on its way; the dock judges it.
 
-## ~~ROUTE-EVERY-COLUMN-REMOVED: a route says how often it runs in its details only, as a time~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in RVR-30 `2027-01-01_2129` and GUI-25 `2027-01-01_2135`; the refused texts and the hover are unit-tested only]
-
-- Asked: "i think the Every column is not useful and we should remove it; we let Every in the dropdown area of the route - and I think we should show it there in Basic also; but we need to clarify what 2x, 10x etc. means; because it can be misinterpreted as 10x more often". Of the wordings offered: "Show the time only". On priority: "we should probably show it also in Basic UI mode".
-- Built: the column, its sort and the seam's sort token `interval` are gone. `Runs every:` in the details (`LogisticsWindowUI.Detail.cs`, `DrawCadenceStepper`) holds the text field the column had, so a time can still be typed; on launch windows it names the windows. It and `Priority:` draw in Basic too; `LogisticsRouteTuning` keeps Runs, Unlink, Flights used and the manual-looping clause.
-- Found on the side and fixed: on a list of launch windows (`ZeroDriftSchedule`) the old `2x (every 2nd window)` was wrong. There the setting is the least time between two runs, and a route at 2x could still take every window. The line says `window` and `at least 4h 0m apart`.
-- Found in GUI-25's pictures and fixed: a paused route on launch windows named the old time between two runs for about a second after a click, because its row reads the launches of the last look and the next look waited for the route tick. `RouteCadence.ApplyMultiplier` now looks at once (`RouteStaySwitch.SwitchIdle`).
-- The time box takes one form only, `1y 3d 2h 4m 5s` with any part left out (`RouteCadence.TryParseDurationText`), keeps no other characters (`SanitizeDurationText`), is centred, and has the line's hover, which says the form. Before, a number without a unit read as seconds, and the box had no hover.
-- The saved keys are unchanged, so no save format step.
-- Rules: `docs/parsek-logistics-supply-routes-design.md` section 0.9 ("Default N = 1").
-
 ## ~~MAP-FILTER-LEAVES-REPLAY-LINES: the map's vessel type filters hide a replay's icon and row, but not its lines~~ [FOUND 2027-01-01 while the multiplayer branch put rivals under the filters; map, medium; FIXED 2027-01-01, unit tests; lane MTF-1 green `2027-01-01_1952`]
 
 - Should: a replay follows the filters like a real ship (owner ruling 2026-11-29). Stock switches a filtered ship's orbit line off in `OrbitRenderer.DrawOrbit`. Only the active vessel and the flight target are let through, and in the Tracking Station nobody is (`MapViewFiltering.checkAgainstFilter`, no active vessel there).
@@ -99,6 +89,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Seen once: in the visit a depot that a miner docks with much later had the map row `Ghost: <the miner>` on the miner's last orbit, built before the first docking (`Chain map stand-in built before the first claim: ... evidence=recorded`).
 - Cause: `CreateChainMapStandIn` draws the chain's last recording. Before the first docking that is another ship on another orbit. Where the rewind holds the ship, its own hull and row are shown and this one is not built (`ShowsHeldShipOfChainOnMap`); here the rewind had lost the depot (REWIND-STRIPS-AN-EARLIER-LAUNCH), so with that fixed it should not come up.
 - Left: a ship that exists by a recording only, with no hold. Show its own last recording before the first claim, or nothing.
+
+## ~~ROUTE-EVERY-COLUMN-REMOVED: a route says how often it runs in its details only, as a time~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in RVR-30 `2027-01-01_2129` and GUI-25 `2027-01-01_2135`; the refused texts and the hover are unit-tested only]
+
+- Asked: "i think the Every column is not useful and we should remove it; we let Every in the dropdown area of the route - and I think we should show it there in Basic also; but we need to clarify what 2x, 10x etc. means; because it can be misinterpreted as 10x more often". Of the wordings offered: "Show the time only". On priority: "we should probably show it also in Basic UI mode".
+- Built: the column, its sort and the seam's sort token `interval` are gone. `Runs every:` in the details (`LogisticsWindowUI.Detail.cs`, `DrawCadenceStepper`) holds the text field the column had, so a time can still be typed; on launch windows it names the windows. It and `Priority:` draw in Basic too; `LogisticsRouteTuning` keeps Runs, Unlink, Flights used and the manual-looping clause.
+- Found on the side and fixed: on a list of launch windows (`ZeroDriftSchedule`) the old `2x (every 2nd window)` was wrong. There the setting is the least time between two runs, and a route at 2x could still take every window. The line says `window` and `at least 4h 0m apart`.
+- Found in GUI-25's pictures and fixed: a paused route on launch windows named the old time between two runs for about a second after a click, because its row reads the launches of the last look and the next look waited for the route tick. `RouteCadence.ApplyMultiplier` now looks at once (`RouteStaySwitch.SwitchIdle`).
+- The time box takes one form only, `1y 3d 2h 4m 5s` with any part left out (`RouteCadence.TryParseDurationText`), keeps no other characters (`SanitizeDurationText`), is centred, and has the line's hover, which says the form. Before, a number without a unit read as seconds, and the box had no hover.
+- The saved keys are unchanged, so no save format step.
+- Rules: `docs/parsek-logistics-supply-routes-design.md` section 0.9 ("Default N = 1").
 
 ## ~~ROUTE-LINK-REMOVED: no more linking of two supply routes into a round trip~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in GUI-25 `2027-01-01_2033`]
 
