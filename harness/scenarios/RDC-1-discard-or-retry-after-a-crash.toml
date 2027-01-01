@@ -21,22 +21,20 @@ id = "RDC-1-discard-or-retry-after-a-crash"
 #
 # HOST: RF-47's `cs-career-mun4`, craft and hop. The stand's three parts are destroyed as in SWS-2.
 #
-# NUMBERS. The host has 34 recordings; the capsule, the stand and the booster make 37 (RF-47's reading).
-# The merge adds the new attempt and, when the first flight is cut at the separation, its second half.
-#
-# READ ON THE FIRST FLIGHT: (1) the count after the first save (37 predicted). (2) the count after the
-# merge (39 predicted).
+# NUMBERS (read 2027-01-01_1754). The host has 34 recordings; the capsule, the stand and the booster make 37,
+# also after the discard and after a load. The merge makes 39: the new attempt, and the second half of the first
+# flight, which is cut at the separation.
 #
 # FAST-LANE CHECKLIST: (1) RW-7, RF-47 and SWS-2 keep a ship of the mission, see above. (2) explicit-UT
 # waits. (3) 10 s after each crash, for the pieces. (4)(5) no burn to steer, no coast. (6) seam steps, each
-# budgeted, retry once. (7) the merge adds one or two. (8) operator, stock-tree. (9) owed.
+# budgeted, retry once. (7) exact counts. (8) operator, stock-tree. (9) owed (246 s).
 # =============================================================================
-# STATUS: never flown.
+# STATUS: flown green 2027-01-01_1754 (246 s, on 9a8bd4af), first attempt.
 tier = "operator"
 description = "The re-flown capsule crashes with no other ship of its mission left: Discard Re-fly leaves the mission's recordings as they were, also with a save made between the crash and the discard; flown and lost again, Retry starts without the crashed attempt, and the merge adds only the last one."
 instanceProfile = "stock-tree"
 tags = ["RDC-1", "career", "crash", "explode", "refly", "discard-refly", "refly-retry", "refly-merge", "rewind",
-        "pending-tree", "revert-dialog", "controlled-child", "editor-route", "timeline-ops", "reading-run"]
+        "pending-tree", "revert-dialog", "controlled-child", "editor-route", "timeline-ops"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"
@@ -127,8 +125,8 @@ D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# 37 before the Re-Flies, and one or two from the merge (NUMBERS).
-count = { min = 37, max = 40 }
+# 37 before the Re-Flies, and two from the merge (NUMBERS).
+count = { min = 39, max = 39 }
 
 [expectations.logContracts]
 required = [
@@ -144,7 +142,7 @@ required = [
   "MISSIONMARK label=rdc1-second-lost (?:(?!MISSIONMARK label=rdc1-third )[\\s\\S])*?ReleaseAttemptTreeFromPendingSlots callSite=RetryHandler sess=\\S+ tree=\\S+ state=Finalized recordings=[0-9]+ fromSlot=true fromSideSlot=false restoredCommittedTree=false(?:(?!MISSIONMARK label=rdc1-third )[\\s\\S])*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=0 activePid=[0-9]+",
   # ---- the merge adds the third attempt, and the second half of the first flight when it is cut ----
   "MISSIONMARK label=rdc1-third (?:(?!MISSIONMARK label=rdc1-merged-)[\\s\\S])*?answermergedialog (?:complete )?choice=merge result=committed",
-  "MISSIONMARK label=rdc1-merged-(?:3[78]-from-36|3[89]-from-37|(?:39|40)-from-38)-end ",
+  "MISSIONMARK label=rdc1-merged-39-from-37-end ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
