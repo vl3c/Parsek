@@ -65,7 +65,7 @@ namespace Parsek
                 exemptVesselPid, spawningRecording, site, logContext, blockerName);
         }
 
-        private static float RecordedSpotMargin(SpawnBox spawnBox, float padding)
+        internal static float RecordedSpotMargin(SpawnBox spawnBox, float padding)
             => spawnBox.OrbitShapeKnown ? OrbitShapeMarginMeters : padding;
 
         /// <summary>

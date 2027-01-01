@@ -362,6 +362,39 @@ namespace Parsek.Tests
                     - TrajectoryMath.PureRotateVector(stock, axis)).magnitude < 1e-3f);
         }
 
+        // catches: one of the ships left standing as at the click, or put beside the station in other
+        // axes. A quarter of an orbit and of a turn of the body pass, so any of it moves an arm by metres.
+        [Fact]
+        public void BothShipsStandAsTheyWillAtTheSpawn()
+        {
+            const double period = 21549.425, click = 1000.0, spawn = click + period / 4.0;
+            CelestialBody kerbin = TestBodyRegistry.CreateBody("Kerbin", 600000.0, 3.5316e12);
+            kerbin.rotationPeriod = period;
+            kerbin.rotates = true;
+            // Zup, x and y in the plane of the orbit; the world has y and z the other way round.
+            var stand = new SpawnRoomCheck.Stand(
+                new Vector3d(700000, 0, 0), new Vector3d(0, 2200, 0), click,
+                new Vector3d(0, 700000, 0), new Vector3d(-2200, 0, 0), spawn);
+            Near(new Vector3(-1f, 0f, 0f), stand.AlongTrack);
+
+            // An arm 10 m out from the middle, away from the planet at the click; the ship 14 m ahead of the
+            // station, 5 m above it and 3 m to the side.
+            var arm = new StandingShape();
+            arm.Boxes.Add(new ShapeBox
+            {
+                Center = new Vector3(10f, 0f, 0f), HalfExtents = Vector3.one, Rotation = Quaternion.identity,
+            });
+            Near(new Vector3(-14f, 3f, 15f), stand.Member(arm, Quaternion.identity, new Vector3d(5, 14, 3))[0].Center);
+
+            Quaternion overTheBody = TrajectoryMath.PureNormalize(new Quaternion(0.3f, -0.4f, 0.5f, 0.7f));
+            Near(TrajectoryMath.PureRotateVector(
+                    TrajectoryMath.PureMultiply(StockBodyRotation(spawn, period), overTheBody), new Vector3(10f, 0f, 0f)),
+                stand.Station(arm, StockBodyRotation(click, period), overTheBody, kerbin)[0].Center);
+        }
+
+        private static void Near(Vector3 expected, Vector3 actual) => Assert.True(
+            (expected - actual).magnitude < 0.02f, "expected " + expected + ", was " + actual);
+
         // CBUpdate: PlanetaryFrame(0, 90, angle).Rotation.swizzle, whose frame has its x axis at the
         // body's prime meridian: in Unity's axes that is a turn of -angle about the pole.
         private static Quaternion StockBodyRotation(double ut, double period)
@@ -389,11 +422,13 @@ namespace Parsek.Tests
             string click = SourceScanText.ReadCode(ParsekPath("Controllers", "TimeJumpManager.Placement.cs"));
             Assert.Contains("SpawnCollisionDetector.ReadOrbitShape(rec.VesselSnapshot)", click);
             Assert.Contains("VesselSpawner.ResolveSurfaceRelativeSpawnRotation(", click);
-            Assert.Contains("SpawnCollisionDetector.ReadLiveShape(v)", click);
+            Assert.Contains("stand.Member(SpawnCollisionDetector.ReadLiveShape(v), v.transform.rotation, m.Offset)", click);
+            Assert.Contains("new SpawnRoomCheck.Stand(rRef0, vRef0, t0, rRef1, vRef1, t1)", click);
             string box = SourceScanText.ReadCode(ParsekPath("Ghost", "SpawnCollisionDetector.SpawnBox.cs"));
             Assert.Contains("placedByOrbit ? ReadOrbitShape(vesselSnapshot) : ReadStandingShape(vesselSnapshot)", box);
             string clearance = SourceScanText.ReadCode(ParsekPath("Ghost", "SpawnCollisionDetector.OrbitClearance.cs"));
             Assert.Equal(2, clearance.Split(new[] { "byOwnShape: spawnBox.OrbitShapeKnown" }, StringSplitOptions.None).Length - 1);
+            Assert.Contains("clear.WorldPos, spawnBox, RecordedSpotMargin(spawnBox, padding), exemptVesselPid", clearance);
             Assert.Contains("? PartCollidersInShape(spawnPos, spawnBox, padding)", clearance);
         }
 

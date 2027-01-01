@@ -103,6 +103,46 @@ namespace Parsek
             => TrajectoryMath.PureMultiply(bodyRotationNow,
                 TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(overTheBody, -secondsAhead, body));
 
+        /// <summary>
+        /// Where the ships stand at the spawn, from the reference's state at the click and at the spawn
+        /// (body-relative, Zup): everything in the world axes of now, about the reference.
+        /// </summary>
+        internal sealed class Stand
+        {
+            private readonly Vector3d refPos0, refVel0, refPos1, refVel1;
+            private readonly double clickUT, spawnUT;
+            private readonly LocalFrame atSpawn;
+
+            internal Stand(
+                Vector3d refPos0, Vector3d refVel0, double clickUT, Vector3d refPos1, Vector3d refVel1, double spawnUT)
+            {
+                this.refPos0 = refPos0;
+                this.refVel0 = refVel0;
+                this.clickUT = clickUT;
+                this.refPos1 = refPos1;
+                this.refVel1 = refVel1;
+                this.spawnUT = spawnUT;
+                TimeJumpPlacement.TryBuildFrame(refPos1, refVel1, out atSpawn);
+            }
+
+            /// <summary>Unit direction of a slide of +1 m.</summary>
+            internal Vector3 AlongTrack => (Vector3)TrajectoryMath.SwizzleZupBodyRelativeToWorld(atSpawn.ut);
+
+            internal List<ShapeBox> Station(
+                StandingShape shape, Quaternion bodyRotationNow, Quaternion overTheBody, CelestialBody body)
+                => Place(shape, AttitudeAhead(bodyRotationNow, overTheBody, spawnUT - clickUT, body), Vector3.zero);
+
+            /// <summary>A ship of the group: at its offset, turned with the orbit as the placement turns it.</summary>
+            internal List<ShapeBox> Member(StandingShape shape, Quaternion attitudeNow, Vector3d offset)
+            {
+                TimeJumpPlacement.Place(atSpawn, Vector3d.zero, Vector3d.zero,
+                    new RelativeState { Offset = offset }, out Vector3d at, out _);
+                Quaternion attitude = TimeJumpPlacement.DecodeAttitude(
+                    TimeJumpPlacement.EncodeAttitude(attitudeNow, refPos0, refVel0), refPos1, refVel1);
+                return Place(shape, attitude, (Vector3)TrajectoryMath.SwizzleZupBodyRelativeToWorld(at));
+            }
+        }
+
         /// <summary>A ship's boxes where its centre of mass is at <paramref name="at"/> with this attitude.</summary>
         internal static List<ShapeBox> Place(StandingShape shape, Quaternion attitude, Vector3 at)
         {

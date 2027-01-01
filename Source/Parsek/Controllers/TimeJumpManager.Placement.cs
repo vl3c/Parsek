@@ -910,7 +910,7 @@ namespace Parsek
                     });
                 }
                 SpawnRoomCheck check = BuildSpawnRoomCheck(
-                    end, body1, members, room, rRef0, vRef0, f1, rRef1, vRef1, t1 - t0, forClick);
+                    end, body1, members, room, new SpawnRoomCheck.Stand(rRef0, vRef0, t0, rRef1, vRef1, t1), forClick);
                 check.Overlaps(0.0, out firstOverlap);
                 slide = check.Slide(members[0].CapturedRelative.Offset.y);
                 if (forClick)
@@ -993,17 +993,12 @@ namespace Parsek
         /// </summary>
         private static SpawnRoomCheck BuildSpawnRoomCheck(
             ReadyEndEstimate end, CelestialBody body, List<PlacementMember> members, List<SpawnRoomMember> room,
-            Vector3d rRef0, Vector3d vRef0, LocalFrame f1, Vector3d rRef1, Vector3d vRef1, double secondsAhead,
-            bool forClick)
+            SpawnRoomCheck.Stand stand, bool forClick)
         {
-            Vector3 alongTrack = (Vector3)TrajectoryMath.SwizzleZupBodyRelativeToWorld(f1.ut);
             List<ShapeBox> station = null;
             if (end.Shape != null && end.AttitudeOverBody.HasValue && body.bodyTransform != null)
             {
-                station = SpawnRoomCheck.Place(end.Shape,
-                    SpawnRoomCheck.AttitudeAhead(
-                        body.bodyTransform.rotation, end.AttitudeOverBody.Value, secondsAhead, body),
-                    Vector3.zero);
+                station = stand.Station(end.Shape, body.bodyTransform.rotation, end.AttitudeOverBody.Value, body);
                 for (int i = 0; i < members.Count; i++)
                 {
                     Vessel v = members[i].Vessel;
@@ -1015,16 +1010,11 @@ namespace Parsek
                         room[i] = m;
                         continue;
                     }
-                    TimeJumpPlacement.Place(f1, Vector3d.zero, Vector3d.zero,
-                        new RelativeState { Offset = m.Offset }, out Vector3d at, out _);
-                    Quaternion attitude = TimeJumpPlacement.DecodeAttitude(
-                        TimeJumpPlacement.EncodeAttitude(v.transform.rotation, rRef0, vRef0), rRef1, vRef1);
-                    m.Boxes = SpawnRoomCheck.Place(SpawnCollisionDetector.ReadLiveShape(v), attitude,
-                        (Vector3)TrajectoryMath.SwizzleZupBodyRelativeToWorld(at));
+                    m.Boxes = stand.Member(SpawnCollisionDetector.ReadLiveShape(v), v.transform.rotation, m.Offset);
                     room[i] = m;
                 }
             }
-            return new SpawnRoomCheck(room, end.SpawnHalfExtent, (float)DestinationPaddingMeters, station, alongTrack);
+            return new SpawnRoomCheck(room, end.SpawnHalfExtent, (float)DestinationPaddingMeters, station, stand.AlongTrack);
         }
 
         private const double ScanRoomMeters = 10.0;
