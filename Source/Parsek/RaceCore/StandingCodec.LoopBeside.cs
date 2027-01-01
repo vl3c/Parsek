@@ -123,17 +123,8 @@ namespace Parsek
                     return Bad(slides, out reason);
                 if (of.HasValue(KeyCirclesAside) && !TryReadAside(of.GetValue(KeyCirclesAside), beside, out reason))
                     return false;
-                if (of.HasValue(KeyWayIn))
-                {
-                    string[] words = of.GetValue(KeyWayIn).Split(' ');
-                    if (words.Length != 2)
-                        return Bad(KeyWayIn, out reason);
-                    if (!TryReadNumbers(KeyWayIn, words, 0, 2, out double[] way, out reason))
-                        return false;
-                    if (!beside.SlidesFromUT.HasValue || beside.SlidesBack || beside.Aside.HasValue || !(way[0] > beside.SlidesFromUT.Value) || !(way[1] > 0.0) || RacePayloadLimits.IsBad(way[1]))
-                        return Bad(KeyWayIn, out reason);
-                    beside.WayIn = new StationWayIn { MeetingUT = way[0], LowestRadius = way[1] };
-                }
+                if (of.HasValue(KeyWayIn) && !TryReadWayIn(of.GetValue(KeyWayIn), beside, out reason))
+                    return false;
                 if (of.HasValue(KeyAhead))
                 {
                     if (!TryReadNumbers(KeyAhead, of.GetValue(KeyAhead).Split(' '), 0, 1, out double[] ahead, out reason))
@@ -165,6 +156,20 @@ namespace Parsek
                     return Refuse(RaceLinkCodec.MissingPrefix + KeyAt, out reason);
                 ship.Besides.Add(beside);
             }
+            return true;
+        }
+
+        private static bool TryReadWayIn(string text, StandingLoopBeside beside, out string reason)
+        {
+            string[] words = text.Split(' ');
+            if (words.Length != 2)
+                return Bad(KeyWayIn, out reason);
+            if (!TryReadNumbers(KeyWayIn, words, 0, 2, out double[] n, out reason))
+                return false;
+            if (!beside.SlidesFromUT.HasValue || beside.SlidesBack || beside.Aside.HasValue || !(n[0] > beside.SlidesFromUT.Value)
+                || !(n[1] > 0.0) || RacePayloadLimits.IsBad(n[1]))
+                return Bad(KeyWayIn, out reason);
+            beside.WayIn = new StationWayIn { MeetingUT = n[0], LowestRadius = n[1] };
             return true;
         }
 

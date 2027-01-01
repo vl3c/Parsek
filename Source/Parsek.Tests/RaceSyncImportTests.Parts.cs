@@ -30,7 +30,7 @@ namespace Parsek.Tests
                 real = new PayloadPathNodes(race.Content, race.Manifest.PartSets);
             }
 
-            public UncountedPathWalk Walk => real.Walk;
+            public UncountedPathWalk PathWalk => real.PathWalk;
 
             public IEnumerator<string> Read(RaceFileKind kind, string id, byte[] file, PayloadPaths into)
             {
@@ -101,7 +101,7 @@ namespace Parsek.Tests
                 foreach (IGrouping<string, RivalFile> flight in named.Where(f => f.TreeName == tree.Name).GroupBy(f => f.Id))
                     flights[flight.Key] = flight.Select(f => Read(reader, f.FileKind, f.Id, files["payload/" + f.Name])).ToList();
                 Assert.All(flights.Values.SelectMany(f => f), f => Assert.Null(f.Reason));
-                foreach (KeyValuePair<string, List<StandingMark>> marks in RivalImport.Shown(mission, flights, reader.Walk))
+                foreach (KeyValuePair<string, List<StandingMark>> marks in RivalImport.Shown(mission, flights, reader.PathWalk))
                     shown.Add(marks.Key, marks.Value);
             }
             return shown;
@@ -670,10 +670,10 @@ namespace Parsek.Tests
             for (uint i = 0; i < 169; i++)
                 moves.Moves.Add(new PartMove { Name = "mod.x" + i, PartId = i, UT = 1.5, IsPlaced = true });
             var files = mission.Flights.ToDictionary(f => f.Node.Id, f => new List<PayloadPaths> { moves });
-            Assert.NotNull(RivalImport.Shown(mission, files.Take(400).ToDictionary(f => f.Key, f => f.Value), reader.Walk));
+            Assert.NotNull(RivalImport.Shown(mission, files.Take(400).ToDictionary(f => f.Key, f => f.Value), reader.PathWalk));
             mission.Flights.ForEach(f => f.Moves = new PartMove[0]);
             moves.Moves.Add(moves.Moves[0]);
-            Assert.Null(RivalImport.Shown(mission, files, reader.Walk));
+            Assert.Null(RivalImport.Shown(mission, files, reader.PathWalk));
             Assert.All(mission.Flights, f => Assert.Empty(f.Moves));
         }
 
@@ -721,11 +721,11 @@ namespace Parsek.Tests
             for (uint i = 0; i < 40; i++)
                 aboard.Aboard.Add(new OutsidePart { Name = "mod.x" + i, PartId = i });
             var files = all.Flights.ToDictionary(f => f.Node.Id, f => new List<PayloadPaths> { aboard });
-            Assert.Equal(RacePayloadLimits.MaxTreeFlights, RivalImport.Shown(all, files, reader.Walk).Count);
+            Assert.Equal(RacePayloadLimits.MaxTreeFlights, RivalImport.Shown(all, files, reader.PathWalk).Count);
             // More than a mission of a game ever has: left alone.
             for (uint i = 0; i < PayloadPathNodes.MaxParts; i++)
                 aboard.Aboard.Add(new OutsidePart { Name = "mod.y" + i, PartId = i });
-            Assert.Null(RivalImport.Shown(all, files, reader.Walk));
+            Assert.Null(RivalImport.Shown(all, files, reader.PathWalk));
         }
 
         /// <summary>The owner's game knew every launch, and then only the way of the ship that went on is followed.</summary>

@@ -260,7 +260,7 @@ namespace Parsek
         /// <summary>Holds the standing's rows of one mission against it. False when that would take too long.</summary>
         private bool Compare(PartsCheck check, PayloadPaths mission, Dictionary<string, List<PayloadPaths>> files)
         {
-            Dictionary<string, List<StandingMark>> shown = Shown(mission, files, ports.Payload.Walk);
+            Dictionary<string, List<StandingMark>> shown = Shown(mission, files, ports.Payload.PathWalk);
             // The files' own lists are kept, no second copy of them.
             foreach (PathFlight flight in mission.Flights)
             {

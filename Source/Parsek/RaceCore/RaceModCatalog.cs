@@ -198,15 +198,15 @@ namespace Parsek
         /// <summary>The name and the version of a KSP-AVC <c>.version</c> file; false when it says no version.</summary>
         internal static bool TryReadVersion(string text, out string title, out string version)
         {
-            title = GameplayFingerprint.Clean(VersionFileName.Match(text).Groups[1].Value);
-            GroupCollection found = VersionFileText.Match(text).Groups;
-            version = GameplayFingerprint.Clean(found[1].Value);
-            if (version.Length == 0 && found[2].Success)
+            title = GameplayFingerprint.Clean(Piece(VersionFileName.Match(text), 1));
+            Match found = VersionFileText.Match(text);
+            version = GameplayFingerprint.Clean(Piece(found, 1));
+            if (version.Length == 0 && Piece(found, 2).Length > 0)
             {
                 var numbers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                MatchCollection parts = VersionFileNumber.Matches(found[2].Value);
+                MatchCollection parts = VersionFileNumber.Matches(Piece(found, 2));
                 for (int i = 0; i < parts.Count; i++)
-                    numbers[parts[i].Groups[1].Value] = parts[i].Groups[2].Value;
+                    numbers[Piece(parts[i], 1)] = Piece(parts[i], 2);
                 foreach (string name in VersionNumbers)
                 {
                     string number;
@@ -218,6 +218,12 @@ namespace Parsek
             if (version.Length == 0)
                 version = null;
             return version != null;
+        }
+
+        /// <summary>What a pair of brackets of the pattern took; empty for nothing.</summary>
+        private static string Piece(Match match, int number)
+        {
+            return match.Success ? match.Result("$" + number) : "";
         }
 
         /// <summary>
