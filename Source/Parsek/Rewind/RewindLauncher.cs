@@ -487,29 +487,30 @@ namespace Parsek
 
         /// <summary>
         /// Validates whether the player can fast-forward to a future recording's start.
-        /// Subset of CanRewind — no save file required (FF advances UT, doesn't load a save).
+        /// No save file is required (FF advances UT, doesn't load a save), and a running or a just
+        /// crashed flight does not refuse it: the clock moves on in place as at a mission's Warp
+        /// to..., and the flight goes on.
         /// </summary>
-        internal static bool CanFastForward(Recording rec, out string reason, bool isRecording)
+        internal static bool CanFastForward(Recording rec, out string reason)
         {
-            if (!CanFastForwardPreRuntime(rec, out reason, isRecording))
+            if (!CanFastForwardPreRuntime(rec, out reason))
                 return false;
 
-            return CanFastForwardAtUT(rec, Planetarium.GetUniversalTime(), out reason, isRecording);
+            return CanFastForwardAtUT(rec, Planetarium.GetUniversalTime(), out reason);
         }
 
         /// <summary>
         /// Testable core of <see cref="CanFastForward"/> with the current UT supplied by the caller.
         /// </summary>
-        internal static bool CanFastForwardAtUT(Recording rec, double now, out string reason, bool isRecording)
+        internal static bool CanFastForwardAtUT(Recording rec, double now, out string reason)
         {
-            return CanFastForwardAtUT(rec, now, out reason, isRecording, ForwardJumpLadderGate.KerbalOnLadderNow());
+            return CanFastForwardAtUT(rec, now, out reason, ForwardJumpLadderGate.KerbalOnLadderNow());
         }
 
         /// <summary>The whole gate, with the ladder reading supplied by the caller.</summary>
-        internal static bool CanFastForwardAtUT(Recording rec, double now, out string reason, bool isRecording,
-            bool kerbalOnLadder)
+        internal static bool CanFastForwardAtUT(Recording rec, double now, out string reason, bool kerbalOnLadder)
         {
-            if (!CanFastForwardPreRuntime(rec, out reason, isRecording))
+            if (!CanFastForwardPreRuntime(rec, out reason))
                 return false;
 
             if (now >= rec.StartUT)
@@ -530,7 +531,7 @@ namespace Parsek
             return true;
         }
 
-        internal static bool CanFastForwardPreRuntime(Recording rec, out string reason, bool isRecording)
+        internal static bool CanFastForwardPreRuntime(Recording rec, out string reason)
         {
             if (CameraDroneIdentity.Exists)
             {
@@ -563,20 +564,6 @@ namespace Parsek
                     object.ReferenceEquals(null, scenario) ? null : scenario.RecordingRewindRetirements))
             {
                 reason = "This recording was removed by a rewind";
-                return false;
-            }
-
-            if (isRecording)
-            {
-                reason = "Leave the flight first, then fast-forward";
-                // Per-frame logging removed (was 20% of all log output); reason returned to caller
-                return false;
-            }
-
-            if (PendingTreeSlot.HasPendingTree)
-            {
-                reason = "Merge or discard your last flight first";
-                // Per-frame logging removed (was 20% of all log output); reason returned to caller
                 return false;
             }
 

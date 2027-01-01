@@ -3717,8 +3717,7 @@ namespace Parsek
 
         private bool CanFastForwardAtCurrentUT(Recording rec, double currentUT, out string reason)
         {
-            bool isRecording = parentUI.InFlightMode && parentUI.Flight != null && parentUI.Flight.IsRecording;
-            return RewindLauncher.CanFastForwardAtUT(rec, currentUT, out reason, isRecording: isRecording);
+            return RewindLauncher.CanFastForwardAtUT(rec, currentUT, out reason);
         }
 
         private bool CanRewindWithResolvedSaveState(Recording rec)

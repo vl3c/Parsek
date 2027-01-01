@@ -21,6 +21,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~FORWARD-REFUSED-IN-FLIGHT: the Forward button is refused while a flight is recorded, a mission's Warp to... is not~~ [FOUND 2027-01-01 by the comparison of every way out of a flight, asked by the owner; timeline, low; DONE 2027-01-01, unit tests]
+
+- Was: "Leave the flight first, then fast-forward", and after a crash "Merge or discard your last flight first", a question that auto-merge never asks. Both came with the first rewind button (2026-03-07) as a copy of the rewind's own gate; no ruling asks for them.
+- Both jumps are the same in-place clock jump (`TimeJumpManager.ExecuteForwardJump`), and the code behind the button always told the recorder about it.
+- Now: a running or a waiting crashed flight does not refuse it. Left: a flight that is not ahead, one a rewind removed, a kerbal on a ladder, a far watch.
+
 ## ~~WATCH-LANDED-GHOST-FAR-FROM-SHIP: a watched ship on the ground, far from the player's own, is shown with a leaning, turning picture and no real ground~~ [FOUND 2027-01-01 by the owner, pressing Watch on a harvester route on Minmus from a depot in orbit; watch, high; FIXED 2027-01-01, unit tests; lanes FXC-1 `2027-01-01_1724` and PP-74 `2027-01-01_1741` and FFL-43 `2027-01-01_1759` PASS, near and far watch level in all three; FW-25 changed for the refused case, flight owed]
 
 - The log is on the PC, `logs\steam-playtest-2027-01-01_1744\` (17:34:40). The miner stood on Minmus. The player sat in a depot in a 50 km orbit, 50 to 170 km away, so the near watch was used and the far watch (from 190 km) never was.

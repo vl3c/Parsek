@@ -2523,7 +2523,7 @@ The player is at UT=6000 and rewinds to Recording B's launch at UT=2000:
 4. Player resumes at UT=2000 with correct state.
 ```
 
-**What the question says (owner, 2026-12-29).** `Confirm: Rewind` opens with the date it is now, then the date the clock goes back to, that the player arrives at the Space Center 15 seconds before it, and how many recordings replay after the launch. Then: "What you bought since then stays on the timeline and arrives on its date." It is true because a purchase is a ledger row at its own time. `Confirm: Warp to Time` ends the same way when it goes back. Nothing is said about lost progress: a rewind takes no committed flight away. While a flight is being recorded the button is greyed: "Leave the flight first, then rewind" (Fast-Forward: "... then fast-forward"). Code: `RewindLauncher.ComposeRewindQuestion`, `WarpToTimeController.BuildConfirmMessage`.
+**What the question says (owner, 2026-12-29).** `Confirm: Rewind` opens with the date it is now, then the date the clock goes back to, that the player arrives at the Space Center 15 seconds before it, and how many recordings replay after the launch. Then: "What you bought since then stays on the timeline and arrives on its date." It is true because a purchase is a ledger row at its own time. `Confirm: Warp to Time` ends the same way when it goes back. Nothing is said about lost progress: a rewind takes no committed flight away. While a flight is being recorded the button is greyed: "Leave the flight first, then rewind". Code: `RewindLauncher.ComposeRewindQuestion`, `WarpToTimeController.BuildConfirmMessage`.
 
 ### 14.3 Spawn at Recording End
 
@@ -2532,6 +2532,8 @@ At each recording's end UT: if the vessel doesn't exist in the game world, spawn
 ### 14.4 Fast-Forward (Time Warp with Ghost Playback)
 
 After rewinding, the player can time warp forward. All committed recording ghosts play at their recorded UTs. The player can drop out of time warp at any point and start flying. Ghosts continue playing around them.
+
+**The Forward button works in flight (2027-01-01).** Going forward takes nobody out of the ship they fly, so a running flight does not refuse it: the clock jumps in place, the recorder is told (`TimeJumpManager.NotifyRecorder`), the flight and its recording go on, and a crashed flight that waits stays as it is. It is the same jump as a mission's `Warp to...`, with the same one refusal, a kerbal on a ladder. Code: `RewindLauncher.CanFastForward`, `ParsekFlightSpawnHost.FastForwardToRecording`.
 
 ### 14.5 Relative-State Time Jump
 

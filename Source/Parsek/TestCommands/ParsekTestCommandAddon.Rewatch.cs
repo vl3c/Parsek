@@ -708,7 +708,7 @@ namespace Parsek.TestCommands
                     Recording root = RewatchSession.ResolveRoot(RewatchSession.MissionTreeId);
                     bool rewindOpen = RewindLauncher.CanRewindPreFileCheck(root != null ? "probe" : null,
                         out string rewindReason, false);
-                    bool ffOpen = RewindLauncher.CanFastForwardPreRuntime(root, out string ffReason, false);
+                    bool ffOpen = RewindLauncher.CanFastForwardPreRuntime(root, out string ffReason);
                     bool rewatching = RewatchHooks.CallIsRunning();
                     string warpTo = MissionsWindowUI.MissionWarpToDisabledReason(true, true, false, true, true, rewatching);
                     string timeline = TimelineWindowUI.WarpToTimeDisabledReason(true, null, false, false, rewatching);

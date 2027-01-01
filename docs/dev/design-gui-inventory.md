@@ -120,8 +120,8 @@ control; one screen message producer leaves (3.14, **108**, was 109). What reads
   how many flights replay after it, and that what you bought since then stays on the timeline and arrives on
   its date; the two Warp to time questions that go back end with that last sentence too, and none of them
   warns that "uncommitted progress will be lost". The Re-Fly question starts with today's date, and names a
-  ship without a name `an unnamed ship`, never a slot number. The two refusals read
-  `Leave the flight first, then rewind` / `... then fast-forward`.
+  ship without a name `an unnamed ship`, never a slot number. The refusal reads
+  `Leave the flight first, then rewind` (Fast-Forward had its own; it is not refused in flight since 2027-01-01).
 - The Seal question gives the ending in words and on its date (`Seal "Lander" (landed on Y1, D06, 14:05)?`),
   never a raw UT; it, the merge dialog and the hovers and messages around them say `flight`, never `slot`.
 - A flight saved while you fly on reads `Flight saved to the timeline.`, with ` Revert will no longer remove
@@ -1684,8 +1684,9 @@ The rewind gate is five preconditions evaluated in this order, and the failing o
 becomes both the hover and the disabled-hover echo: `Rewind already in progress`,
 `No rewind save available`, `Leave the flight first, then rewind`, `Merge or discard your last
 flight first`, `Rewind save file missing` (`RewindLauncher.CanRewind`). Precondition 2 also removes
-the button, so only 1, 3, 4 and 5 are reachable as greyed states. The FF gate is a
-six-condition near-mirror (`RewindLauncher.CanFastForward`).
+the button, so only 1, 3, 4 and 5 are reachable as greyed states. The FF gate
+(`RewindLauncher.CanFastForward`) asks neither 3 nor 4: the clock moves on in place and the flight goes on,
+as at a mission's `Warp to...`. It refuses a flight that is not ahead and a kerbal on a ladder.
 
 Warp row: a 186 px `Warp to time` button (twice the filter-cell floor) plus four 36 px
 Year / Day / Hour / Minute fields; the plan comes from `WarpToTimeMath.DecideWarpPlan`, the

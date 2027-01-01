@@ -415,7 +415,7 @@ namespace Parsek
                 var mainRec = committed[forwardIdx];
 
                 string ffReason;
-                bool canFF = RewindLauncher.CanFastForward(mainRec, out ffReason, isRecording: isRecording);
+                bool canFF = RewindLauncher.CanFastForward(mainRec, out ffReason);
                 GUI.enabled = canFF;
                 string tooltip = canFF ? "Fast-forward to this launch" : ffReason;
                 if (DrawRewindColumnButton(new GUIContent(FastForwardActionLabel, tooltip)))

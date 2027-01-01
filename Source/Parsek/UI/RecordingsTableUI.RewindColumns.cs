@@ -45,7 +45,7 @@ namespace Parsek
                 // Future recording: Forward button advances UT to recording start.
                 string ffReason;
                 bool canFF = RewindLauncher.CanFastForward(
-                    rec, out ffReason, isRecording: isRecording);
+                    rec, out ffReason);
                 bool prevFF;
                 if (!lastCanFF.TryGetValue(ri, out prevFF) || prevFF != canFF)
                 {
@@ -155,7 +155,7 @@ namespace Parsek
 
             if (ShouldShowForwardButton(rec, now))
             {
-                bool canFF = RewindLauncher.CanFastForward(rec, out string ffReason, isRecording: isRecording);
+                bool canFF = RewindLauncher.CanFastForward(rec, out string ffReason);
                 GUI.enabled = canFF;
                 if (GUILayout.Button(
                         new GUIContent("Forward", canFF ? "Fast-forward to this launch" : ffReason),
@@ -740,8 +740,7 @@ namespace Parsek
                             if (!RewindLauncher.CanFastForwardAtUT(
                                     capturedRec,
                                     preJumpUT,
-                                    out string ffReason,
-                                    isRecording: false))
+                                    out string ffReason))
                             {
                                 ParsekLog.Warn("FastForward",
                                     $"Non-flight FF blocked for \"{capturedRec.VesselName}\" " +
