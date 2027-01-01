@@ -21,6 +21,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## FREEZE-ON-LOAD-ONCE: the game stood still right after a large career came up in flight, once [FOUND 2027-01-01 by lane RSC-19 on the modded copy; cause unknown, high while open]
+
+- Should: a save that loads goes on to play.
+- Seen: run `2027-01-01_0347` (commit 0a8d73756b). The flight scene came up and the first ghost, 93 parts, was being built in slices of 4 ms. 12 parts were started, then nothing more was logged, and the harness ended the game after its time budget. No Parsek error, no crash, no display driver event (two errors of FreeIva about a missing airlock transform came 2 s before the last line); memory grew to 10.5 GB within a minute and then stayed the same, with 6.6 GB of the PC free. The last block of the log never reached the disk, so the real stop may be a little later.
+- The same save loaded normally on the next flight (`2027-01-01_0439`, commit 99e3eb307f), and another career of this size did too (`2027-01-01_0208`). One freeze in two loads, never on a stock copy.
+- Not known: whether Parsek, another mod or the graphics side stopped, and whether it was an endless loop or a wait. Nothing measured the CPU.
+- Next: a dump taker (stacks of every thread, then a full dump) runs beside every lane on that copy, and the save is loaded a few more times. Close this only with a cause or after many clean loads.
+
+---
+
 ## ~~MINER-ROUTE-NOT-OFFERED: a miner that launched, mined and docked at a station is never offered as a supply route after you looked at another ship on the way~~ [FOUND 2026-12-31 in the owner's playtest; recorder and supply routes, high; FIXED 2026-12-31, unit tests; proven in game 2027-01-01, lanes MINE-20, MINE-21 and MINE-12]
 
 Two faults, each enough by itself.
