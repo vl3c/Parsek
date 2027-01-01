@@ -209,7 +209,7 @@ namespace Parsek
                 piece.ChainIndex = (unchained ? 0 : oldTip.ChainIndex) + 1;
                 piece.TreeId = incoming.Id;
                 piece.SegmentRole = null;
-                TakeBoundOriginProof(oldTip, live, piece);
+                piece.TakeBoundOriginProof(oldTip, live);
                 SplitRuleV4.StartAppendedPiece(piece);
                 links.Add(new LaterFlightLink
                 {
@@ -236,20 +236,6 @@ namespace Parsek
                     $"CommitTree: split rules v4 append summary tree={committed.Id} appended={appended} " +
                     $"keptWhole={keptWhole} refused={refused} headMismatch={mismatched} remnantsDropped={remnants}");
             return kept;
-        }
-
-        /// <summary>
-        /// The depot an undock of the later flight bound goes with the appended piece: a cut keeps the
-        /// start-docked proof on the first half, and here that half is dropped for the committed row,
-        /// which was saved while docked and is not written. A row whose own undock is on record keeps
-        /// the only answer. Pure.
-        /// </summary>
-        internal static void TakeBoundOriginProof(Recording oldTip, Recording live, Recording piece)
-        {
-            if (piece.RouteOriginProof == null
-                && live.RouteOriginProof?.StartDockedOriginBindState == StartDockedOriginBindState.BoundAtUndock
-                && oldTip.RouteOriginProof?.StartDockedOriginBindState != StartDockedOriginBindState.BoundAtUndock)
-                piece.RouteOriginProof = live.RouteOriginProof.DeepClone();
         }
 
         /// <summary>

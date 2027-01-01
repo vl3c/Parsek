@@ -455,10 +455,11 @@ namespace Parsek.Tests
                 {
                     StartDockedOriginBindState = bound ? StartDockedOriginBindState.BoundAtUndock
                         : StartDockedOriginBindState.PairPendingBinding,
+                    StartDockedOriginRootPartUId = bound ? 42u : 0u,
                 },
             };
             var piece = new Recording();
-            TreeCommitService.TakeBoundOriginProof(With(row), With(live), piece);
+            piece.TakeBoundOriginProof(With(row), With(live));
             Assert.Equal(takes, piece.RouteOriginProof != null);
         }
 
