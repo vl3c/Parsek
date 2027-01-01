@@ -303,7 +303,7 @@ As built, farther than a push (`StationReach`, read once when the launches are w
   or a trip to the main menu finds them where they were. After a load of an earlier save the clock is behind theirs, and none is taken up.
 - A pushed orbit is a little stretched and tilted. The rules for a round, level orbit (2% and 2 degrees, `LowOrbitWait`) allow for that much more, or a route to two stations round Duna would miss the second.
 - The paused message says how far off the station is, how far the ship can follow it and which orbit the route expects it on: "(57 km off, the ship can
-  follow it up to 13 km; expected orbit Ap 101.9 km, Pe 97.6 km, inclination 0.1 deg)". The route's hover and its details say the same and the orbit it is on
+  follow it up to 13 km; expected orbit Ap 152.1 km, Pe 148.9 km, inclination 0.1 deg)". The route's hover and its details say the same and the orbit it is on
   now (owner, 2027-01-01: "a clear message about why and what the expected orbit parameters are for that route"). The LAN and the argument of periapsis are
   named where a wrong one could hold the route.
 - Lanes LSD-3, LSD-5 and LSD-6 move their station by 60 km: a ship with a long coast reaches the 20 km they used before.
