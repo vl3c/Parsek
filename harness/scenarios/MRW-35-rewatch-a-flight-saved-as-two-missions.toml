@@ -78,7 +78,10 @@ steps = [
   { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
   { cmd = "ListHandles",    args = { kind = "committed" }, label = "cb",                   expect = "OK" },
   { cmd = "MissionMark",    args = { label = "mrw35-rows-before-${cb.count}" },            expect = "OK" },
+  # A window opens only while the main one shows, and a scene change closes that.
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
   { cmd = "UiAction",       args = { op = "open", window = "missions" },                   expect = "OK" },
+  { cmd = "UiAction",       args = { op = "tab", window = "missions", tab = "missions" },  expect = "OK" },
   { cmd = "UiAction",       args = { op = "describe" },                                    expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "mrw35-one-row" },                         expect = "OK" },
   { cmd = "SaveGame",       args = { name = "mrw35-ref" },                                 expect = "OK", budget = 120 },
