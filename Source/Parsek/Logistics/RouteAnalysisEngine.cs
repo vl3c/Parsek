@@ -530,13 +530,7 @@ namespace Parsek.Logistics
             // legacy single-recording case where the source IS the root). Same
             // walk as RouteCreationFormatters.ResolveOriginIdentity so the gate
             // and the display classification cannot diverge.
-            originRec = ordered[0].Source;
-            if (!string.IsNullOrEmpty(tree.RootRecordingId)
-                && tree.Recordings.TryGetValue(tree.RootRecordingId, out Recording rootRec)
-                && rootRec != null)
-            {
-                originRec = rootRec;
-            }
+            originRec = ResolveOriginRecording(tree, ordered[0].Source);
             ordered = ReadFromTheShipsSide(ordered, originRec, logMode);
             return null;
         }

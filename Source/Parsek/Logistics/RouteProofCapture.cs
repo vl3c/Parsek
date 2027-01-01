@@ -2630,6 +2630,22 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether a far watch started now would void the run manifest of the recorded ship only because
+        /// it has mined (<see cref="ShouldKeepRunManifestOnBackgroundTransition"/>, harvest-windows).
+        /// </summary>
+        internal static bool FarWatchVoidsForMining(
+            RecordingTree tree, string activeRecordingId, int harvestWindowCount, bool harvestWindowOpen)
+        {
+            if (harvestWindowCount <= 0 && !harvestWindowOpen)
+                return false;
+            if (tree?.Recordings == null || string.IsNullOrEmpty(activeRecordingId)
+                || !tree.Recordings.TryGetValue(activeRecordingId, out Recording treeRec))
+                return false;
+            return !ShouldKeepRunManifestOnBackgroundTransition(true, treeRec, harvestWindowCount, harvestWindowOpen, out _)
+                && ShouldKeepRunManifestOnBackgroundTransition(true, treeRec, 0, false, out _);
+        }
+
+        /// <summary>
         /// The run-manifest step of <c>FlightRecorder.TransitionToBackground</c>: keeps the
         /// manifest across a far-watch hand-over when
         /// <see cref="ShouldKeepRunManifestOnBackgroundTransition"/> allows it (one Info line),

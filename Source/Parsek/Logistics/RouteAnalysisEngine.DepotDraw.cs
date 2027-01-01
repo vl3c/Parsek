@@ -75,7 +75,7 @@ namespace Parsek.Logistics
                 HashSet<string> carrierLine = CarrierLineOf(tree, built, logMode);
                 harvestBefore = HarvestBeforeEachStop(
                     tree, CollectHarvestWindows(tree, carrierLine), carrierLine, kept,
-                    ConnectionWindowsOf(built), harvestFromUT, plausible: true, out bridges,
+                    DockedTimes(tree, carrierLine, built), harvestFromUT, plausible: true, out bridges,
                     out convertedBefore);
             }
             else
