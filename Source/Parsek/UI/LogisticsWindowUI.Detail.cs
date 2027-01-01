@@ -79,7 +79,7 @@ namespace Parsek
             if (drawTuning)
             {
                 GUILayout.Space(LogisticsRoutePresentation.GapAboveSteppers(
-                    detailSlotNext <= RouteDetailSlotCount(drawTuning), stepperRowHeight, detailLineHeight));
+                    detailSlotNext <= RouteDetailSlotCount(drawTuning && leg.IsLinked), stepperRowHeight, detailLineHeight));
                 DrawCadenceStepper(route, leg);
                 DrawPriorityStepper(route);
 
