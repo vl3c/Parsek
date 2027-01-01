@@ -13558,8 +13558,48 @@ namespace Parsek.Tests
                     null, Path.Combine(kspRoot, "KSP.log"), out string refusalMessage))
                 throw new Xunit.Sdk.SkipException(refusalMessage);
 
+            AppendToRecordedHost(saveDir, targetSave, w => w.AddRecordingAsTree(RescanSubstituteRecording()),
+                "id = " + RescanSubstituteHostTreeId, "vesselName = " + RescanSubstituteVesselName, RescanSubstituteRecordingId);
+            Assert.True(File.Exists(Path.Combine(saveDir, "Parsek", "Recordings",
+                RescanSubstituteRecordingId + ".prec")));
+        }
+
+        /// <summary>
+        /// Injects the <c>docked-pair-visited</c> preset behind <c>RDK-9</c>
+        /// (<see cref="DockedPairVisitedFixture"/>) by APPENDING the crew ship's mission to the
+        /// host's own missions: never cleans, never purges. A target save at another UT, or without
+        /// the docked ship's mission, is refused before anything is written.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("docked-pair-visited-fixture")]
+        public void InjectDockedPairVisited()
+        {
+            string saveName = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME")
+                ?? "docked-pair-visited-fixture";
+            string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE")
+                ?? "1.sfs";
+            string kspRoot = ResolveKspRoot();
+            string saveDir = Path.Combine(kspRoot, "saves", saveName);
+            double saveUT = ReadUTFromSave(Path.Combine(saveDir, targetSave));
+            Assert.True(Math.Abs(saveUT - DockedPairVisitedFixture.HostSaveUT) < 1e-3,
+                "another host: UT " + saveUT.ToString("R", CultureInfo.InvariantCulture));
+            Assert.Contains("recordingId = " + DockedPairVisitedFixture.DockedId,
+                File.ReadAllText(Path.Combine(saveDir, targetSave)));
+            var guard = new ScenarioWriter();
+            if (!guard.TryPurgeRecordingSidecarsForInject(
+                    null, Path.Combine(kspRoot, "KSP.log"), out string refusalMessage))
+                throw new Xunit.Sdk.SkipException(refusalMessage);
+            AppendToRecordedHost(saveDir, targetSave, DockedPairVisitedFixture.PopulateWriter,
+                "recordingId = " + DockedPairVisitedFixture.DockedId, DockedPairVisitedFixture.PairId);
+            Assert.True(File.Exists(Path.Combine(saveDir, "Parsek", "Recordings",
+                DockedPairVisitedFixture.PairId + ".prec")));
+        }
+
+        private static void AppendToRecordedHost(
+            string saveDir, string targetSave, Action<ScenarioWriter> add, params string[] holds)
+        {
             var writer = new ScenarioWriter().WithV3Format();
-            writer.AddRecordingAsTree(RescanSubstituteRecording());
+            add(writer);
             foreach (string file in new[] { "persistent.sfs", targetSave })
             {
                 string savePath = Path.Combine(saveDir, file);
@@ -13571,9 +13611,8 @@ namespace Parsek.Tests
                     writer.AppendIntoSaveFile(savePath, tempPath);
                     string content = File.ReadAllText(tempPath);
                     Assert.Contains("name = ParsekScenario", content);
-                    Assert.Contains("id = " + RescanSubstituteHostTreeId, content);
-                    Assert.Contains("vesselName = " + RescanSubstituteVesselName, content);
-                    Assert.Contains(RescanSubstituteRecordingId, content);
+                    foreach (string text in holds)
+                        Assert.Contains(text, content);
                     File.Copy(tempPath, savePath, overwrite: true);
                 }
                 finally
@@ -13582,8 +13621,6 @@ namespace Parsek.Tests
                         File.Delete(tempPath);
                 }
             }
-            Assert.True(File.Exists(Path.Combine(saveDir, "Parsek", "Recordings",
-                RescanSubstituteRecordingId + ".prec")));
         }
 
         // ---------------------------------------------------------------------------------
