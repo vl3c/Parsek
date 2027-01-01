@@ -13,9 +13,12 @@ namespace Parsek.Reaim
     internal sealed class StationLap
     {
         /// <summary>The furthest the station may stand from the turned arrival, as a share of its distance from the
-        /// planet's centre: an orbit about 2.5% stretched. A choice of the build, not a ruling: the ship is drawn across
-        /// it between meeting the station and the dock.</summary>
-        internal const double MaxMissShare = 0.05;
+        /// planet's centre: an orbit about 25% stretched. A choice of the build, not a ruling: the ship slides over to the station
+        /// before the dock (<see cref="StationArriveSlide"/>).</summary>
+        internal const double MaxMissShare = 0.5;
+
+        /// <summary>The same in 1.0.6, whose launches a loop that ran then finishes.</summary>
+        internal const double MaxMissShareOf106 = 0.05;
 
         private const int LapSteps = 24;
         private const double Degree = Math.PI / 180.0;
@@ -36,6 +39,14 @@ namespace Parsek.Reaim
         /// <summary><see cref="MissShare"/> without what a push since the recorded flight made of it: that never stops a flight
         /// (<see cref="Missions.StationOrbitMatch.MostPushMetersPerSecond"/>), and the coast to the station takes it up.</summary>
         internal double StretchedShare { get; private set; }
+
+        // How much of the miss is the tilt of an orbit that is turned about the planet's pole all the same: no stretch, so
+        // the wider limit is not for it.
+        private double tiltedShare;
+
+        /// <summary>Whether a turned arrival may be timed to it, by the limit of 1.0.6 or today's.</summary>
+        internal bool IsFollowed(bool asOf106)
+            => StretchedShare <= (asOf106 || !(tiltedShare <= MaxMissShareOf106) ? MaxMissShareOf106 : MaxMissShare);
 
         /// <summary>What such a push made of it.</summary>
         internal double PushedShare => MissShare - StretchedShare;
@@ -65,14 +76,15 @@ namespace Parsek.Reaim
             var pole = new StationLap(orbit.eccentricity, mean, Math.Cos(orbit.inclination * Degree) < 0.0 ? -1 : 1);
             pole.MissShare = pole.WorstMissShare(path, passUT, new Vector3d(0.0, 0.0, 1.0));
             pole.StretchedShare = pole.MissShare - pushedShare;
-            if (aboutThePole || pole.MissShare <= LaunchStation.MaxMissShare)
+            if (pole.MissShare <= LaunchStation.MaxMissShare)
                 return pole;
             Vector3d normal = TrajectoryMath.AxisTurn.OrbitNormal(orbit.inclination, orbit.longitudeOfAscendingNode);
             var own = new StationLap(orbit.eccentricity, mean, 1)
                 { Axis = new LaunchTurnAxis(normal, planet.InitialRotationDeg, 0.0) };
             own.MissShare = own.WorstMissShare(path, passUT, normal);
             own.StretchedShare = own.MissShare - pushedShare;
-            return own;
+            pole.tiltedShare = pole.MissShare - own.MissShare;
+            return aboutThePole ? pole : own;
         }
 
         /// <summary>How far the clock lets the station go on (its share of a lap, in degrees) for it to stand over an

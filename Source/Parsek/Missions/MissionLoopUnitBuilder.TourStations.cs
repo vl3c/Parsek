@@ -151,7 +151,7 @@ namespace Parsek
                 return null;
             }
             StationLap lap = LapAt(read.Meeting, live, planet, passUT);
-            if (lap == null || lap.StretchedShare > StationLap.MaxMissShare)
+            if (lap?.IsFollowed(request.Settings.FollowsTimingOf106) != true)
                 return "no turn of the flight follows the orbit of one";
             ties.Add(new TourTie
             {

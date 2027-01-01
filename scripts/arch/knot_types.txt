@@ -1,6 +1,7 @@
 ActivePartPollSink                      core
 AfterAMoon                              core
 AimedApproach                           core
+AimedArrival                            core
 AimedLeave                              core
 AimedLeg                                cut 4
 AimedMoonExit                           with AimedMoonExit
@@ -609,6 +610,7 @@ StationApproachCoast                    core
 StationApproachGuide                    cut 4
 StationApproachInversion                core
 StationApproachPlanBuilder              core
+StationArriveSlide                      core
 StationDockedHoldBuilder                core
 StationEnd                              cut 4
 StationHop                              cut 4

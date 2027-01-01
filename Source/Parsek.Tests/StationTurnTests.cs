@@ -73,7 +73,10 @@ namespace Parsek.Tests
         [Fact]
         public void AStationOnAStretchedOrbit_StraysTooFarFromTheTurn()
         {
-            Assert.True(StationLap.TryRead(Orbit(0.0, 0.06), Planet, PassUT).MissShare > StationLap.MaxMissShare);
+            StationLap little = StationLap.TryRead(Orbit(0.0, 0.06), Planet, PassUT), far = StationLap.TryRead(Orbit(0.0, 0.6), Planet, PassUT);
+            Assert.True(little.IsFollowed(asOf106: false));
+            Assert.False(little.IsFollowed(asOf106: true));
+            Assert.False(far.IsFollowed(asOf106: false));
             Assert.Null(StationLap.TryRead(Orbit(0.0, 1.2), Planet, PassUT));
             Assert.Null(StationLap.TryRead(Orbit(0.0, 0.0), Planet, double.NaN));
         }
@@ -159,7 +162,8 @@ namespace Parsek.Tests
         [InlineData(0.0, 0.0, false, false)]
         [InlineData(30.0, 0.0, false, true)]
         [InlineData(0.0, 0.02, false, true)]
-        [InlineData(0.0, 0.06, true, false)]
+        [InlineData(0.0, 0.06, false, true)]
+        [InlineData(0.0, 0.6, true, false)]
         [InlineData(150.0, 0.0, false, true)]
         [InlineData(180.0, 0.0, false, false)]
         public void AStart_TurnsWithANearlyRoundOrbit_AndLeavesOnWholeLapsOfAnyOther(
@@ -171,6 +175,8 @@ namespace Parsek.Tests
             Assert.Equal(tilt == 0.0 && stretch == 0.0, station.GoesRoundEvenly);
             Assert.Equal(12.0, station.LateSeconds, 9);
             Assert.Equal(wholeLaps && stretch > 0.0, station.Lap.MissShare > StationLap.MaxMissShare);
+            // A loop from before the update finishes as 1.0.6 timed it.
+            Assert.Equal(stretch > 0.05, LaunchStation.TryRead(7u, "g", "Depot", Orbit(tilt, stretch), Planet, Lap, PassUT - 12.0, PassUT, asOf106: true).WholeLapsOnly);
         }
 
         [Fact]
