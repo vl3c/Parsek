@@ -219,7 +219,7 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Cause: the restore runs once a second and a switch does not reset its timer (`nextCommittedSpawnedRestoreRetryAt`); the watcher's `StartFreshRecording` asks for a saved owner only while a tree is live.
 - Fix idea: reset the timer in `OnVesselSwitchComplete`, on a real change of ship only (the missed-switch recovery replays that call). A restore inside `StartFreshRecording` comes after the split, when the ids may have changed.
 
-## ~~CUT-SHORT-FLIGHT-RUN-MANIFEST-HAS-NO-END: a flight ended by a crash or a killed game keeps a run manifest with no end amounts~~ [FOUND 2026-12-31 by the same review (what is left of finding B1); recorder, low, no lost route shown; FIXED 2027-01-01, unit tests; lane QL-23 owed]
+## ~~CUT-SHORT-FLIGHT-RUN-MANIFEST-HAS-NO-END: a flight ended by a crash or a killed game keeps a run manifest with no end amounts~~ [FOUND 2026-12-31 by the same review (what is left of finding B1); recorder, low, no lost route shown; FIXED 2027-01-01, unit tests; lane QL-23 flew green `2027-01-01_2224`]
 
 - Should: the same ending as leaving for the Space Center at that moment (`docs/dev/design-load-restores-the-save.md`), which fills the end half.
 - Was: `TakeEndingFromSavedShip` gave the recording its ship and situation, not the end half of `RouteRunManifest`.
