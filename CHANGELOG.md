@@ -92,8 +92,8 @@ Not released yet.
   map icon stays while it flies close beside another ship. (SHIP-GONE-IN-A-CHAIN-PAUSE)
 - **The Space Center view shows ships and bases near the KSC that wait for their next flight,**
   except on the launchpad or at the start of the runway.
-- **A ship that a bigger one docks with later stays in sight after a rewind to before that:**
-  a ghost until the docking, when before it was gone. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
+- **A ship that a bigger one docks with later stays in sight after a rewind to before that,**
+  also between two dockings, as a ghost until the next one. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
 - **A rewind no longer removes a ship for good** when its flights are all over and one of them was
   very short. (REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT)
 - **Loading a save while a ship waits for a later docking** no longer adds a second, real copy

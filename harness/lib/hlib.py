@@ -661,6 +661,14 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # another UT. No RP. Consumer:
                                         # RDK-9-tanker-goes-home-after-a-crew-visit.
                                         "docked-pair-visited",
+                                        # drift-station-visited: ONE committed tree
+                                        # APPENDED to dkn-drift-dock-lko: a crew ship
+                                        # docks to the DKN Station and leaves it, all
+                                        # before the save's clock. `--filter
+                                        # InjectDriftStationVisited`; refuses a save
+                                        # at another UT. No RP. Consumer:
+                                        # WSH-15-station-waits-between-two-dockings.
+                                        "drift-station-visited",
                                         # old-ground-route: no recording. The
                                         # two-stop relay route of
                                         # rover-relay-c-recorded as a build
