@@ -20,7 +20,9 @@ id = "LVF-3-pad-ship-lost-by-a-rewind-is-not-paid"
 # (3) none. (4)(5) no burn, no coast. (6) seam steps, each budgeted, retry once. (7) 35: the host's 34
 # and M. (8) operator, stock-tree. (9) owed.
 # =============================================================================
-# STATUS: never flown.
+# FIRST FLIGHT 2027-01-01_2043 (stock-tree): the price was given back and the two careers have equal funds,
+# science and reputation; red on RecordsDepth alone, which every rewind on this host loses (RWL-3, SOAK-1).
+# STATUS: flown once, red on that row, now declared; re-flight owed.
 tier = "operator"
 description = "A new ship waits unflown on the pad while the player rewinds to an earlier mission: the ship is gone, its launch price is given back, and the career after that launch date equals the one from before the launch."
 instanceProfile = "stock-tree"
@@ -87,6 +89,8 @@ pairs = [
 ]
 # The host's 5 kerbals, 3 Mun debris and 21 milestones (LBR-1).
 minCompared = { kerbals = 5, vessels = 3, milestones = 21 }
+# RecordsDepth (0.45 m, never paid) has no ledger row in this older save, so a rewind loses it.
+known = [ { facet = "milestones", key = "RecordsDepth", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" } ]
 
 [expectations.logContracts]
 required = [

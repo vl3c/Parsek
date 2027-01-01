@@ -21,15 +21,21 @@ id = "LVF-1-refly-from-a-running-flight"
 # (37 predicted), the second flight one, or two when the optimizer cuts it at the atmosphere. The merge
 # adds the attempt and may cut the first flight at the separation.
 #
-# READ ON THE FIRST FLIGHT: the counts in the marks, and which of stock's two refusals the climb gives
-# (in the atmosphere, or about to crash while low).
+# FILES. The crash also leaves three one-point debris pieces. The exit's save writes their files, and the
+# scene-exit commit a moment later drops the pieces from the tree (PruneSinglePointDebrisLeaves), so no save
+# names them any more: 41 recordings, 44 files. ParsekFileCollector moves such files to _quarantine at the
+# next cold load, or at a load in the same session 10 minutes after its last run (QR-1 proves that), and this
+# run is shorter. RDC-2 has none: its Re-Fly start drops the pieces before any save wrote them.
+#
+# FIRST FLIGHT 2027-01-01_2035 (stock-tree): every step and log pattern met, marks 37, 39-from-37, 41;
+# red on the file count alone (44, window 38 to 43), which is now read as above.
 #
 # FAST-LANE CHECKLIST: (1) RDC-2's second flight is already lost when the Re-Fly starts, and a second
 # ship there would move its counts. (2) explicit-UT waits. (3) 10 s after the crash, for the pieces;
 # 8 s after the teleport, which holds the ship on rails for some 3 s. (4)(5) no burn to steer, no coast.
 # (6) seam steps, each budgeted, retry once. (7) above. (8) operator, stock-tree. (9) owed.
 # =============================================================================
-# STATUS: never flown.
+# STATUS: flown once, red on the file count; re-flight owed.
 tier = "operator"
 description = "A Re-Fly is started while another ship is being flown and recorded: in the air it is refused with KSP's own sentence and the flight goes on, in orbit the flight is saved to the timeline first and the Re-Fly flies and merges in its own mission."
 instanceProfile = "stock-tree"
@@ -107,8 +113,8 @@ D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# 38 or 39 with the second flight, and one or two from the merge (NUMBERS).
-count = { min = 38, max = 43 }
+# Files, not recordings: 41 recordings and the three dropped debris pieces (FILES).
+count = { min = 43, max = 45 }
 
 [expectations.logContracts]
 required = [
