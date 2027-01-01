@@ -532,6 +532,11 @@ namespace Parsek
                     tally.Record(evt.eventType, GhostPartEventSurface.ConverterLoop, evt.partPersistentId,
                         GhostPartEventOutcome.IgnoredRecordedSignal);
                     break;
+                case PartEventType.DrainValveOpened:
+                case PartEventType.DrainValveClosed:
+                    tally.Record(evt.eventType, GhostPartEventSurface.DrainValve, evt.partPersistentId,
+                        ApplyDrainValveEvent(state, evt, stoppedFxFadeUT));
+                    break;
                 case PartEventType.PartRepainted:
                     tally.Record(evt.eventType, GhostPartEventSurface.Paint, evt.partPersistentId,
                         ApplyRepaintEvent(state, evt));
