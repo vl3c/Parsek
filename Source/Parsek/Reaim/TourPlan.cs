@@ -819,7 +819,7 @@ namespace Parsek.Reaim
             if (!pieces[0].HasExit)
                 return Refuse(ReasonNeverLeft, out reason);
             for (int i = 0; stations != null && i < stations.Count; i++)
-                if (stations[i].Station.Body == null && !pieces.Exists(p => HasTheDock(p, stations[i])) && !plan.WaysThere.Any(way => HasTheDock(way.Piece, stations[i])))
+                if (stations[i].Station.Body == null && !pieces.Exists(p => HasTheDock(p, stations[i])) && !plan.WaysThere.Any(way => HasTheDock(way.Piece, stations[i]) || way.Plan.ReadBetweenMoons(stations[i])))
                     return Refuse(ReasonStationFarOut, out reason);
             plan.Pieces = pieces;
             plan.Arcs = arcs;

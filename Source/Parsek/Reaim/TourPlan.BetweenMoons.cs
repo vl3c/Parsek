@@ -8,6 +8,9 @@ namespace Parsek.Reaim
         /// <summary>Set on a way from one moon to another; null on every other plan.</summary>
         internal TourMoonToMoon MoonToMoon { get; private set; }
 
+        // Such a way has every dock on it read, also the one at the moon it is aimed at, which is none of its piece's ties.
+        private bool ReadBetweenMoons(in TourTie dock) => MoonToMoon != null && dock.RecordedUT >= Pieces[0].FromUT && dock.RecordedUT <= Pieces[0].UntilUT;
+
         /// <summary>
         /// The part of <paramref name="whole"/> from the stop <paramref name="before"/> up to <paramref name="untilUT"/>, which leads to
         /// <paramref name="to"/>, as a plan of its own: <paramref name="flown"/> are its orbits. Null when more than one thing has to be in place at either moon,

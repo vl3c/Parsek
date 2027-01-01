@@ -359,7 +359,15 @@ namespace Parsek
             }
             else
                 foreach (TourWayThere way in plan.WaysThere)
-                    if (way.MoonOnTheWay != null && way.Plan.Recorded.Any(s => s.bodyName != way.MoonOnTheWay) && known.Source is IBodyInfo around && known.Find(way.MoonOnTheWay) is TourBody stopsAt
+                    if (way.Plan.MoonToMoon != null)
+                    {
+                        if (!AimsFromMoonToMoon(way.Plan, tour, committed))
+                        {
+                            reason = ReasonMoonNotAimedAt;
+                            return false;
+                        }
+                    }
+                    else if (way.MoonOnTheWay != null && way.Plan.Recorded.Any(s => s.bodyName != way.MoonOnTheWay) && known.Source is IBodyInfo around && known.Find(way.MoonOnTheWay) is TourBody stopsAt
                         // A station turns what is flown at the moon about its own axis.
                         && (way.Piece.MoonAxis.HasValue || stopsAt.StraysBy > TourPlan.NoticedShare * stopsAt.SoiRadius))
                         AimAt(way.Plan, 0, way.MoonOnTheWay, false, tour, committed, around);
@@ -437,6 +445,11 @@ namespace Parsek
         private static bool AimAt(
             int at, string moon, bool atItsOwnTime, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies, bool? passesWithThePlanet = null, bool limitsTheLaunch = true)
             => AimAt(tour.Plan, at, moon, atItsOwnTime, tour, committed, bodies, passesWithThePlanet, limitsTheLaunch);
+
+        // Both ends of the way from a stop at one moon to a stop at another, on a flight that goes on to another planet.
+        private static bool AimsFromMoonToMoon(TourPlan side, MissionTour tour, IReadOnlyList<Recording> committed)
+            => AimsBetweenItsMoons(side, tour, committed) && (!(side.MoonOfTheSideToAimAt(tour.Bodies) is string moon)
+                || tour.Bodies.Source is IBodyInfo bodies && AimAt(side, 0, moon, false, tour, committed, bodies));
 
         // The way from one moon to another, on its half of the coast between them. The aim at the one it turns with is made as on every other way.
         private static bool AimsBetweenItsMoons(TourPlan side, MissionTour tour, IReadOnlyList<Recording> committed)
