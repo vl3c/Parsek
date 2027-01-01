@@ -669,6 +669,14 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # at another UT. No RP. Consumer:
                                         # WSH-15-station-waits-between-two-dockings.
                                         "drift-station-visited",
+                                        # depot-visited: ONE committed tree APPENDED
+                                        # to miner-rover-pad: a crew ship docks to the
+                                        # Ore Depot and leaves it, all before the
+                                        # save's clock. `--filter InjectDepotVisited`;
+                                        # refuses a save at another UT. No RP.
+                                        # Consumer:
+                                        # SR-3-revert-between-two-dockings.
+                                        "depot-visited",
                                         # old-ground-route: no recording. The
                                         # two-stop relay route of
                                         # rover-relay-c-recorded as a build

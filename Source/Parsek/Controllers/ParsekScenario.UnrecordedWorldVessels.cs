@@ -306,7 +306,7 @@ namespace Parsek
         private static void NoteRecordedVesselLost(
             uint pid, string guid, string name, string typeName, double ut, string source,
             Func<uint, double, bool> isFreshSpawn, Func<bool> pieceStands, Func<string> causeTag,
-            IReadOnlyList<string> crewAboard)
+            IReadOnlyList<string> crewAboard, Func<Recording, double, bool> lossSaved = null)
         {
             string skip = typeName != null && typeName.StartsWith("Deployed", StringComparison.Ordinal)
                 ? "type-" + typeName
@@ -328,6 +328,7 @@ namespace Parsek
                     : !ResurrectionRetirementEligibility.VesselOutlivedTerminal(owner.TerminalStateValue)
                         ? "its recording left no ship"
                     : spawnDeath ? "spawn death"
+                    : lossSaved != null && lossSaved(owner, ut) ? "its loss is saved already"
                     : pieceStands != null && pieceStands()
                         ? "damaged only, a piece with crew or a command part stands" : null;
                 string written = null;
@@ -440,7 +441,18 @@ namespace Parsek
 
         private static void NoteDamagedShipLost(DamagedShip ship, double ut, IReadOnlyList<string> crewLost)
             => NoteRecordedVesselLost(ship.Pid, ship.Guid, ship.Name, ship.TypeName, ut,
-                (ship.Source ?? "?") + ", its last piece", null, null, () => RecordedShipLosses.TagOf(ship.Cause), crewLost);
+                (ship.Source ?? "?") + ", its last piece", null, null, () => RecordedShipLosses.TagOf(ship.Cause), crewLost,
+                IsLossSavedAlready);
+
+        /// <summary>
+        /// Does a saved flight, or none, already have the loss of the ship <paramref name="owner"/> left, by
+        /// <paramref name="ut"/>? After a rewind its held piece goes at that very loss. The loss of a flight
+        /// that is being flown again does not count: it may not happen.
+        /// </summary>
+        private static bool IsLossSavedAlready(Recording owner, double ut)
+            => EffectiveState.ComputeELS().Any(a => a != null && a.Type == GameActionType.VesselDestroyed
+                && a.LostRecordingId == owner.RecordingId && a.UT <= ut
+                && !SessionSuppressionState.IsSuppressed(a.RecordingId));
 
         /// <summary>
         /// <c>onPartCouple</c>, whatever the recorder state: the absorbed vessel now leaves the

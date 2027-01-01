@@ -376,6 +376,7 @@ namespace Parsek
                 els, cutoffUT, id => !byId.ContainsKey(id), out lossesSkipped,
                 id => byId.TryGetValue(id, out Recording lost) ? lost : null);
             changeClaims.AddRange(lossClaims);
+            changeClaims.AddRange(ReFlyInvokeHold.CollectPieceLossClaims(lossClaims, rootPartByPid));
             if (lossClaims.Count + lossesSkipped > 0)
                 ParsekLog.VerboseRateLimited(RewindVesselHold.Tag, "loss-claims", string.Format(
                     CultureInfo.InvariantCulture,

@@ -1,0 +1,111 @@
+# =============================================================================
+# SR-3: STOCK REVERT TO LAUNCH TO BETWEEN TWO DOCKINGS AT A DEPOT, AND THE DEPOT IS THERE
+# (todo REWIND-BETWEEN-TWO-DOCKINGS-SHOWS-NO-STATION).
+#
+# THE STORY. A crew ship has visited the ore depot near the pad and gone home. The player drives a
+# mining rover into the depot, docks, saves that flight, and then picks stock's Revert to Launch. The saved
+# docking is ahead again, so the depot is taken out of the world for it, and until then it is drawn.
+#
+# RED WITHOUT THE FIX: no rewind made a hold for it. The flight scene's chain over the two dockings takes the
+# depot away and dates it with the first one (12), which is over at 30: no hold is kept and no stand-in is built,
+# so nothing is drawn where it stands until 64, in this flight and in every scene after it.
+#
+# HOST, DRIVE AND WHY THE REVERT IS OFFERED: SR-2's header. Preset `depot-visited`
+# (Generators/DepotVisitedFixture.cs) appends the visit: docked at 12, undocked at 18, recovered at 24, all
+# before the save's clock (30). The rover couples at about UT 64 (CI-17); the revert lands at 30.
+# RewindBetweenTwoUsesTests asks the shipped code the same, over these recordings too.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) SR-2's host, with one visit more; (2) explicit-UT waits; (3) waits only
+# for the brakes and the dock; (4)(5) none; (6) retry once, the drive is physics; (7) window; (8) operator
+# until flown; (9) owed.
+# STATUS: not flown yet.
+# =============================================================================
+schema = 1
+id = "SR-3-revert-between-two-dockings"
+tier = "operator"
+description = "SR-3: a depot was visited by a crew ship before the launch, a rover docks with it in a flight that is saved, and stock's Revert to Launch lands between the two dockings. The depot is held for the docking still ahead and not for the one that is over, drawn where it stands in flight, and still held in the Tracking Station after it."
+instanceProfile = "stock-minimal"
+tags = ["SR-3", "stock-revert", "revert-to-launch", "dock", "waiting-ship", "rewind-hold", "ghost-chain",
+        "tracking-station", "two-missions", "injected-recordings", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/miner-rover-pad"
+injectedRecordings = "depot-visited"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  # ---- 1: the rover, recorded, docks with the depot, and the flight is saved ----
+  { cmd = "WarpToUT",       args = { ut = "59", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "sr3-drive" },                                expect = "OK" },
+  { cmd = "DriveVessel",    args = { wheelThrottle = "0.5", seconds = "20", untilDocked = "true", maxSpeed = "0.25" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "82", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "sr3-docked" },                               expect = "OK" },
+  # ---- 2: stock's Revert to Launch: after the visit, before the docking ----
+  { cmd = "RevertToLaunch",                                                                expect = "OK", budget = 180 },
+  # The revert loads the settings the scene started with, so they are set again.
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "42", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sr3-waits" },                                expect = "OK" },
+  # ---- 3: a scene after that flight, still before the docking ----
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "56", maxRate = "1" },                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sr3-ts" },                                   expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["cross-tree-foreign-dock"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-ts", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The visit's four, the rover, the joined ship; one more if the re-taken recorder got two frames in (ASR-9).
+count = { min = 6, max = 7 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=sr3-drive [\\s\\S]*?drivevessel dock couple: port='dockingPort3' partnerPart='dockingPort3' partnerPid=3950359723 partnerName='Ore Depot' ut=[\\s\\S]*?MISSIONMARK label=sr3-docked ",
+  "MISSIONMARK label=sr3-docked [\\s\\S]*?Load classified: early=\\w+ refined=StockRevert scene=FLIGHT[\\s\\S]*?reverttolaunch complete pid=110406740 name='Mining Rover RC' situation=PRELAUNCH [\\s\\S]*?MISSIONMARK label=sr3-waits ",
+  # THE SUBJECT: held for the docking ahead, not for the one that is over, and drawn until then.
+  "MISSIONMARK label=sr3-docked (?:(?!MISSIONMARK label=sr3-waits )[\\s\\S])*?Hold kept for the scenes after this one: pid=3950359723 name='Ore Depot' guid=[0-9a-f]{32} [^\\r\\n]*firstClaimUT=6[0-9]\\.[0-9] [^\\r\\n]*reason=flight-chain-feed",
+  "MISSIONMARK label=sr3-docked (?:(?!MISSIONMARK label=sr3-waits )[\\s\\S])*?Claimed vessel hold ghost shown: pid=3950359723 name='Ore Depot' chain=[0-9]+ source=snapshot-surface body=Kerbin parts=[1-9][0-9]* firstClaimUT=6[0-9]\\.[0-9]{2} UT=3[0-9]\\.[0-9]{2} ",
+  # On the list after that flight, as the held ship or as the visit's recording past its end.
+  "MISSIONMARK label=sr3-waits (?:(?!MISSIONMARK label=sr3-ts )[\\s\\S])*?(?:Held ship listed in the Tracking Station: pid=3950359723 name='Ore Depot' [^\\r\\n]*firstClaimUT=6[0-9]\\.[0-9] |Waiting ship kept in the Tracking Station where it landed: #[0-9]+ \"Ore Depot\" )",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "reverttolaunch (?:rejected|error)",
+  "drivevessel rejected",
+  "Held ship not listed ",
+  "Claimed vessel hold ghost not drawn",
+  "MISSIONMARK label=sr3-docked (?:(?!MISSIONMARK label=sr3-waits )[\\s\\S])*?Claimed vessel hold ghost released: pid=3950359723 ",
+]
+
+[runtime]
+# The load 300, the revert 180, one start 180, the waits, the commit and the exits 120 each, the drive; about
+# 80 s of 1x game time.
+budgetSeconds = 2400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
