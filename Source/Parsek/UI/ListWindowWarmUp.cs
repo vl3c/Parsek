@@ -36,7 +36,7 @@ namespace Parsek
         internal static readonly Type[] Types =
         {
             typeof(RecordingsTableUI), typeof(MissionsWindowUI),
-            typeof(VisibleRowWindow), typeof(VisibleRowList), typeof(FirstDrawLines),
+            typeof(VisibleRowWindow), typeof(VisibleRowList), typeof(OpenAtLastBlock), typeof(FirstDrawLines),
             typeof(KeptRowTexts), typeof(KeptLabels), typeof(KeptGUILayout), typeof(TreeCaret),
             typeof(StructureListWindowUI),
             typeof(MissionStructureBuilder), typeof(MissionThroughLineBuilder), typeof(MissionCompositionBuilder),
