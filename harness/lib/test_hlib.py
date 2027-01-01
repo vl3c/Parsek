@@ -7359,6 +7359,7 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # The orbit cell moves the flown ship beside the replay it orbits with; the landed one
         # reads where the flown ship stands.
         "JumpAlarmOrbit": "orbiting",
+        "JumpAlarmDocking": "orbiting",
         "JumpAlarmLanded": "loaded-vessel",
         "JumpWheels": "loaded-vessel",
         "JumpLossSpawnControl": "loaded-vessel",

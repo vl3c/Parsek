@@ -215,6 +215,40 @@ namespace Parsek.Tests
             Assert.Equal(Craft, Key(LaunchC));
         }
 
+        // catches: the target marker of the one launch put on the hull of the other, or on none at all
+        // (the drawn stand-in was matched to its map vessel by the craft's number alone).
+        [Fact]
+        public void ADrawnStandIn_FindsTheMapVesselOfItsOwnLaunch()
+        {
+            var listed = new Dictionary<uint, ReFlyHoldEntry>();
+            string chainLaunch = null;
+            uint Shown(string launch) => GhostMapPresence.ShownKeyOf(Craft, launch, listed, k => chainLaunch);
+
+            // Only a ghost chain's: the same launch's, or one nobody knows.
+            Assert.Equal(Craft, Shown(LaunchA));
+            chainLaunch = LaunchB;
+            Assert.Equal(0u, Shown(LaunchA));
+            Assert.Equal(Craft, Shown(LaunchB));
+
+            listed[Craft] = Hold(LaunchA, 900).Entry;
+            listed[uint.MaxValue] = Hold(LaunchB, 900).Entry;
+            Assert.Equal(Craft, Shown(LaunchA));
+            Assert.Equal(uint.MaxValue, Shown(LaunchB));
+            Assert.Equal(0u, Shown(LaunchC));
+        }
+
+        // catches: the pass fed with one of the two lists of waiting ships only.
+        [Fact]
+        public void TheMarkerPass_GetsBothListsOfWaitingShips()
+        {
+            string body = FarWatchSource.Body(
+                FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.cs")), "void LateUpdate()");
+            int at = body.IndexOf("GhostHullMarkerPass.Run(", StringComparison.Ordinal);
+            string call = body.Substring(at, body.IndexOf(");", at, StringComparison.Ordinal) - at);
+            Assert.Contains("PlaybackHost.claimedVesselHoldGhosts", call);
+            Assert.Contains("PlaybackHost.siblingHoldGhosts", call);
+        }
+
         // A ghost chain's stand-in under the number: the same ship's shows it, another launch's says nothing.
         [Theory]
         [InlineData(LaunchA, true)]

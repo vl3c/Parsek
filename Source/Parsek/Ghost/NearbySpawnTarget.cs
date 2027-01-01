@@ -19,8 +19,8 @@ namespace Parsek
         Lost,
         /// <summary>It docks to or boards a ship whose recording is not there to become real.</summary>
         JoinsAnotherShip,
-        /// <summary>Another ship's flight still damages it or takes a kerbal out of it: it becomes real
-        /// after that, a moment no recording of its own ends at. The row reads Later, not Never.</summary>
+        /// <summary>Another ship's flight still damages it or takes a kerbal out of it, and no date is known
+        /// at which that is over and the ship stands. The row reads Later, not Never.</summary>
         AfterAnotherFlight,
         /// <summary>It is built from parts this install does not have.</summary>
         MissingParts,
@@ -37,6 +37,9 @@ namespace Parsek
         public NeverRealReason NeverReal;
         /// <summary>Recordings stepped over from the drawn one; 0 when it spawns itself.</summary>
         public int Hops;
+        /// <summary>A hold puts the ship back, not a recording's end: <see cref="Recording"/> is then the stand-in of
+        /// <c>RewindVesselHold.BuildReleaseStandIn</c>, which no list holds.</summary>
+        public HeldShipRelease Release;
     }
 
     /// <summary>
@@ -175,8 +178,8 @@ namespace Parsek
 
         /// <summary>
         /// Why the end of <paramref name="rec"/> puts no ship into the world. <paramref name="recovered"/>,
-        /// <paramref name="terminated"/> and <paramref name="hitLater"/> are the timeline's rows about the
-        /// ship after its end, <paramref name="spawnableTerminal"/> is
+        /// <paramref name="terminated"/> and <paramref name="hitLater"/> (a hit still ahead) are the timeline's rows
+        /// about the ship after its end, <paramref name="spawnableTerminal"/> is
         /// <c>GhostPlaybackLogic.HasSpawnableTerminal</c>. A recording that would spawn but whose end is behind the clock answers
         /// <see cref="NeverRealReason.None"/>: its row reads Passed.
         /// </summary>
@@ -197,10 +200,10 @@ namespace Parsek
                 case TerminalState.Docked:
                 case TerminalState.Boarded: return NeverRealReason.JoinsAnotherShip;
             }
-            if (hitLater)
-                return NeverRealReason.AfterAnotherFlight;
             if (missingParts)
                 return NeverRealReason.MissingParts;
+            if (hitLater)
+                return NeverRealReason.AfterAnotherFlight;
             return rec.EndUT <= currentUT && spawnableTerminal
                 ? NeverRealReason.None
                 : NeverRealReason.NothingLeft;

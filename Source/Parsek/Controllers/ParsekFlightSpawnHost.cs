@@ -1709,7 +1709,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Executes a time jump to a recording's EndUT so it becomes a real craft.
+        /// Executes a time jump to the moment a recording's ship becomes real (its end, or the last
+        /// hit another flight does to it after that: <see cref="GhostPlaybackLogic.BecomesRealAtUT"/>).
         /// Called from ParsekUI when the player clicks a "Warp" button. An orbital player
         /// vessel moves with its group beside the ghost's recorded end state (design
         /// docs/dev/design-realspawn-time-jump-move.md 4.1); a landed, splashed or prelaunch
@@ -1740,7 +1741,8 @@ namespace Parsek
             if (RefuseWhileFarWatch("WarpToRecordingEnd"))
                 return;
             var committed = RecordingStore.CommittedRecordings;
-            if (recordingIndex < 0 || recordingIndex >= committed.Count)
+            PlacementReferencePath path = BuildReferencePathFor(recordingIndex, drawnKey, out Recording heldShip);
+            if (heldShip == null && (recordingIndex < 0 || recordingIndex >= committed.Count))
             {
                 ParsekLog.Warn("Flight",
                     string.Format(CultureInfo.InvariantCulture,
@@ -1748,8 +1750,8 @@ namespace Parsek
                 return;
             }
 
-            Recording rec = committed[recordingIndex];
-            double targetUT = rec.EndUT;
+            Recording rec = heldShip ?? committed[recordingIndex];
+            double targetUT = GhostPlaybackLogic.BecomesRealAtUT(rec);
             double currentUT = Planetarium.GetUniversalTime();
 
             if (!TimeJumpManager.IsValidJump(currentUT, targetUT))
@@ -1764,7 +1766,6 @@ namespace Parsek
             JumpEnd end = JumpAlarmStop.ForJump("WarpToRecordingEnd", currentUT, targetUT);
             if (end.AlarmDueNow)
                 return;
-            PlacementReferencePath path = BuildReferencePathFor(recordingIndex, drawnKey);
             Vessel active = BorrowedFocus.FlownVessel();
             bool moveGroup = active != null && TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation);
             // On the ground the jump moves nobody: the row's gate again at the click. A caller with no row
@@ -1848,7 +1849,8 @@ namespace Parsek
         /// </summary>
         private void ArmSpawnWarpWatch(Recording rec, double targetUT)
         {
-            if (rec == null || string.IsNullOrEmpty(rec.RecordingId))
+            // A ship its hold puts back has no recording whose spawn to watch; the hold logs how that went.
+            if (rec == null || RecordingStore.TryFindCommittedRecordingById(rec.RecordingId) == null)
                 return;
             if (spawnWarpWatchRecordingId != null)
                 ParsekLog.Info("Flight",
