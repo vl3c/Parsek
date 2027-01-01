@@ -2,7 +2,8 @@
 # when the player leaves, and after a rewind the lab comes back as the visit left it (todo
 # EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND).
 #
-# STATUS: AUTHORED 2027-01-01, never flown.
+# STATUS: LIVE-PROVEN `2027-01-01_2137`, PASS on its first flight: processed at 380.13, kept with
+# `1 science data move(s) since=372.11`.
 #
 # WHAT IT PROVES, and how it reads on the code before the fix:
 #   kept    `IsNoOpResumeTail: kept rec=<the lab's> ... - 1 science data move(s) since=<the resume>`
@@ -41,7 +42,7 @@ id = "LAB-16-lab-visit-that-only-processed-data"
 tier = "operator"
 description = "LAB-16: a recorded lab in low Kerbin orbit holds a thermometer result; during a visit the crew only processes that result in the lab, and leaving keeps the visit instead of dropping it as nothing happened; after a rewind and a time jump past it the lab comes back once, from the visit's own recording."
 instanceProfile = "stock-minimal"
-tags = ["LAB-16", "science-lab", "science", "no-op-visit", "rewind", "spawn-at-end", "time-jump"]
+tags = ["LAB-16", "science-lab", "science", "no-op-visit", "rewind", "spawn-at-end", "time-jump", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/lab-lko-science"

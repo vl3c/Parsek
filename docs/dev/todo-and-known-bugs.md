@@ -296,7 +296,7 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Cause: leaving the ship stops the recorder with no capture (`ForceStop`), and `EndBiome`, the start and end resources and inventory and `EndCrew` are copied from a capture only. `EndBiome` is not copied by `AppendCapturedDataToRecording` even with one. After a quickload the start amounts are those of the reload.
 - Fix idea: write the start amounts at the recorder's start, as the run manifest does, and the end facts at the finalize from the ship's snapshot. Do not read a biome from a Relative-frame point (`FlatPointFrameDispatch`), and leave the end amounts out for a destroyed ship or one with no snapshot.
 
-## ~~SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION: undocking or decoupling within a second after `[` or `]` onto a ship of a saved mission starts a second mission for it~~ [FOUND 2026-12-31 by the same review (finding F3, checked twice); recorder, low, rare; FIXED 2027-01-01 with PR 4264, unit tests; lane SWK-3 written, first flight owed]
+## ~~SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION: undocking or decoupling within a second after `[` or `]` onto a ship of a saved mission starts a second mission for it~~ [FOUND 2026-12-31 by the same review (finding F3, checked twice); recorder, low, rare; FIXED 2027-01-01 with PR 4264, unit tests; lane SWK-3 green 2027-01-01_2144]
 
 - Should: the ship goes on in its own mission (design 5.4, row 1).
 - Today: with nothing being recorded, the separation was a first change and started a new tree; the ship's own mission was never looked for again.
@@ -312,7 +312,7 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - It costs no route that could be shown: a flight that landed and took off has no whole manifest either, and the mining start needs none.
 - Fix idea: take the end half from the saved ship, over the manifest's own parts, when it has a start half and is not voided.
 
-## ~~EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND: science data taken, sent or processed during a visit that is otherwise idle is undone by the next rewind~~ [FOUND 2026-12-31 by the same review (finding F4); recorder, low; FIXED 2027-01-01, unit tests; lane LAB-16 written, first flight owed]
+## ~~EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND: science data taken, sent or processed during a visit that is otherwise idle is undone by the next rewind~~ [FOUND 2026-12-31 by the same review (finding F4); recorder, low; FIXED 2027-01-01, unit tests; lane LAB-16 green 2027-01-01_2137]
 
 - Should: a visit in which science data came aboard or left is not idle (design 5.4, "No-op auto-discard").
 - What was found: the case first filed here, a stock experiment run and kept, was kept already (`PartEventType.ScienceExperimentRun`, since 1.0.4). Lost were the visits with no run: a result taken, stored, sent, thrown away or put into a lab, and a run that a mod (For Science!) puts straight into a container. The visit was dropped, and a later rewind put the ship back from the older snapshot: a taken or sent result was aboard again.
@@ -336,7 +336,7 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Not affected, by reading: a valve left open on a real ship (stock saves it, and it goes on only while the ship is loaded); supply routes as a rule (a stop's cargo is the lesser of what one ship lost and the other gained, and a mined amount is net, so a drain lowers it). Two rare exceptions: ore let out while an ISRU makes the cargo is charged as ore it used, and a tanker that drains while the station it is docked to makes the same fuel itself is credited with a delivery.
 - **The valve as the first and only act** (2027-01-01): a ship on the ground that no saved flight owns, and any ship while a crashed flight waits (design 5.4, game rule 11), starts its recording after its first change. The recorder then found the valve open, by nobody, and the visit was dropped as idle. Now the watch before the recording reads the valves and hands what the player did over, dated at the start (`DrainValvePoll.Acts`, `ParsekFlightPostSwitchAutoRecord.HandDrainValvesOver`). Lane DRV-2, green 2027-01-01_2002.
 - Left, small: a valve opened in the first second of a scene that opens on a saved ship reads as already open, so a visit with nothing else is dropped. A background ship that goes on rails near you drains on without an event, for 100 s at most at the slowest rate. Flights recorded before 1.0.7 have no such event.
-- EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND is the same kind of gap, still open.
+- EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND was the same kind of gap, fixed the same day.
 
 ## ~~DRAIN-VALVE-VENTS-NOTHING-ON-A-REPLAY: a replayed ship's open drain valve shows no gas or ore coming out~~ [FOUND 2027-01-01 by reading; ghosts, visual, low; FIXED 2027-01-01 with the entry above, unit tests; lane DRV-1 green 2027-01-01_2025]
 

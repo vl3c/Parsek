@@ -2,7 +2,7 @@
 # service module go at once: the flight goes on in that mission and no second one is started (todo
 # SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION).
 #
-# STATUS: AUTHORED 2027-01-01, never flown.
+# STATUS: LIVE-PROVEN `2027-01-01_2144`, PASS on its first flight.
 #
 # THE FAULT. A parked ship of a saved mission records again by itself, by a look Parsek took once a
 # second. A switch did not ask for a look, so for up to a second nothing recorded the ship, and a
@@ -30,7 +30,7 @@
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) SWC-2 records the probe, so its switch takes the
 # pre-switch road; (2) explicit-UT waits only; (3)(4)(5) none; (6) every verb fails at once; (7) count
-# READING: the saved piece, the new one and the service module, pinned after the first flight; (8)
+# READING: the saved piece, the new one and the service module, to be pinned from a flight's result file; (8)
 # operator until green; (9) owed. Takes no mouse and no focus.
 
 schema = 1
@@ -38,7 +38,7 @@ id = "SWK-3-split-right-after-a-switch-key"
 tier = "operator"
 description = "SWK-3: Kerbal X is recorded and saved, the game is loaded on the probe beside it with nothing recording, and the ] key followed at once by Kerbal X's decoupler goes on in Kerbal X's own mission: the saved mission is taken up on the next frame, before the separation, and the save ends with one mission."
 instanceProfile = "stock-minimal"
-tags = ["SWK-3", "vessel-switch", "switch-keys", "cycle-vessel", "committed-restore", "decouple", "kerbin", "sandbox"]
+tags = ["SWK-3", "vessel-switch", "switch-keys", "cycle-vessel", "committed-restore", "decouple", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
