@@ -169,6 +169,7 @@ GhostTrackingStationSelection           core
 GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
 GhostingTriggerClassifier               core
+GoesOn                                  core
 GreyLedger                              with ButtonEntry
 GroundDepartureFinder                   core
 GroundPartPlacement                     core
@@ -695,6 +696,7 @@ TourLaunch                              core
 TourLaunches                            core
 TourLeadOut                             core
 TourMoonAim                             core
+TourMoonToMoon                          core
 TourParting                             core
 TourPartings                            cut 4
 TourPath                                core

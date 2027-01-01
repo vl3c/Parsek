@@ -65,9 +65,11 @@ namespace Parsek.Reaim
 
         private void AddCoasts(TourPlan of, TourAim aim)
         {
+            if (of.MoonToMoon != null)
+                coasts.Add(new AimedCoasts { Aim = of.MoonToMoon.CoastsOf(of.Pieces[0], aim), TurnDeg = aim.TurnDeg[0], FromUT = of.Pieces[0].FromUT, UntilUT = of.Pieces[0].UntilUT });
             for (int i = 0; i < of.Pieces.Count; i++)
                 if (of.MoonAims[i] != null)
-                    coasts.Add(new AimedCoasts { Aim = of.MoonAims[i].CoastsOf(of.Pieces[i], aim.AnchorUT[i]), TurnDeg = aim.TurnDeg[i],
+                    coasts.Add(new AimedCoasts { Aim = of.MoonAims[i].CoastsOf(of.Pieces[i], aim.AnchorUT[i], aim.AimedMoreAtTheMoonDeg(of)), TurnDeg = aim.TurnDeg[i],
                         FromUT = of.Pieces[i].FromUT, UntilUT = of.Pieces[i].UntilUT });
         }
 
