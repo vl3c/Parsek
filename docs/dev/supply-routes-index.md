@@ -152,19 +152,18 @@ Project files (outside git):
 ## 4. Todo entries
 
 The todo file holds only open work; a finished entry is in the newest archive volume that has its id
-(`docs/dev/done/todo-and-known-bugs-v14.md` for the 1.0.6 work, `-v13.md` and older before that).
+(`docs/dev/done/todo-and-known-bugs-v15.md` for the 1.0.7 work, `-v14.md` for 1.0.6, `-v13.md` and older before that).
 The order to take the open ones: `plans/plan-one-launch-planner.md` 4.2.
 
 - `ROUTES-FINISH-1-0-6`: what is left to build and test for routes.
-- `ROUTE-DOCKED-TIME-IN-RUN`, `LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT`: docked time at stops in orbit (loops from station to station, and routes that go on to another station, done 2026-12-27).
-- `ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION` (between moons done 2026-12-27), `PUSHED-STATION-LONG-STAYS`: small route bugs.
+- `ROUTE-DOCKED-TIME-IN-RUN`: docked time at middle stops (done; one question for the owner is open).
+- `PUSHED-STATION-LONG-STAYS`, `SHIP-UNDER-WAY-STEPS-WHEN-ITS-STATION-IS-PUSHED`: what is left where the player pushes a station.
 - Loops and routes together: `LOOPS-FOLLOW-STATIONS`, `LOOPS-SHIP-AT-EVERY-WINDOW`, `MOON-TURN`,
   `LOOP-MOON-TOUR-DRIFTS`, `LOOP-STATIONS-OF-TWO-PLANETS`, `STATION-GROUND-STATION`, `LONGER-LOW-ORBIT`,
   `TILTED-MOON-STATION-FEW-LAUNCHES`, `REAIM-LANDING-ARRIVAL-TURN`, `FLYBY-SEAM-CENSUS-MISSES-JUMPS`,
   and the `LOOP-...` entries.
-- `LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26`: the small cases the finished entries left, and the
+- `LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26` and `-2027-01-01`: the small cases the finished entries left, and the
   recordings nobody has flown yet.
-- `NEXT-TESTS-TO-BUILD-2026-11-11`: test ideas.
 
 Lanes: `docs/dev/autotest-status.md` is the status authority. Route lanes are the RVR, IR, MINE,
 LSD, RS, RDK and AST rows, GUI-25 / GUI-26, and RCN-1, RSF-1, SSC-1, H57, H58, H59, H76, V18T,
@@ -514,6 +513,17 @@ Owner ruling of 2027-01-01 (18:36 and 18:37 UTC), on linking two routes into a r
   beyond making one route wait for the other. "ok, remove it": the button and its partner window are gone in
   1.0.7. Pairs in older saves keep taking turns and keep `Unlink`, so nobody's deliveries change with the update
   (logistics design section 9; todo ROUTE-LINK-REMOVED).
+
+Owner rulings of 2027-01-01 (19:43 and 19:46 UTC), on how a route says how often it runs:
+
+- "i think the Every column is not useful and we should remove it; we let Every in the dropdown area of the route - and I
+  think we should show it there in Basic also; but we need to clarify what 2x, 10x etc. means; because it can be
+  misinterpreted as 10x more often". Of the wordings offered he chose "Show the time only": `Runs every: 6h (fastest: 2h)`,
+  and on transfer windows `Runs every: 2nd window (about 4y 84d)`; no multiple anywhere (logistics design section 0.9;
+  todo ROUTE-EVERY-COLUMN-REMOVED).
+- On typing that time (21:17 and 21:18 UTC): "we enforce the formatting? make sure to mention it in the hover text", "don't
+  accept any other input if not proper formatting, sanitate string", "center that text in the box".
+- On a route's priority, the same evening: "i think priority is needed; we should probably show it also in Basic UI mode".
 
 ## 6. Build order
 

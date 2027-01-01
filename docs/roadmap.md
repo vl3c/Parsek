@@ -820,6 +820,7 @@ Done:
   frozen in his ship when it comes back (1.0.7).
 - **Konstruction and Extraplanetary Launchpads** - a ship built at a base in orbit is recorded from the
   build, with the base, so a rewind cannot spend the parts twice (1.0.7; pads on the ground not flown).
+- **Kaboom!** - a part taken out with its glue leaves the ship whole on the replay (1.0.7).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
   `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-lights`, `modded-background`, `modded-wildblue`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-kiu`, `modded-seamless`, `modded-funding`, `modded-paint`, `modded-buffalo`, `modded-pbr`, `modded-scrapyard`, `modded-jnsq`, `modded-wheels`, `modded-sunkworks`, and `steam-mirror`, a copy of

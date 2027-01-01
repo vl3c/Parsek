@@ -253,7 +253,6 @@ LogisticsDormantPresentation            core
 LogisticsEndpointRescan                 core
 LogisticsFlowPresentation               core
 LogisticsHoldPresentation               core
-LogisticsIntervalPresentation           core
 LogisticsNearMissPresentation           core
 LogisticsRejectPresentation             core
 LogisticsRoutePresentation              core
@@ -294,6 +293,7 @@ MissionCountingFlight                   core
 MissionCountingRows                     core
 MissionCrossTreeDock                    core
 MissionEventDigest                      core
+MissionFlight                           core
 MissionGroupLink                        core
 MissionLoopUnitBuilder                  core
 MissionMemberWindows                    core
@@ -560,7 +560,6 @@ RouteTrimSection                        core
 RouteTrimSectionSet                     core
 RouteTrimService                        core
 RouteTrimWindowUI                       core
-RouteWindowBasisPresentation            core
 RowContext                              core
 RowDeriveContext                        core
 SameStationLaunch                       core

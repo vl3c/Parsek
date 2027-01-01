@@ -3,6 +3,19 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2027-01-01, how often a route runs (owner rulings, 3.6, todo ROUTE-EVERY-COLUMN-REMOVED). The `Every`
+column is gone from the route tables in both modes; the Route column takes its width. The details say it in one line, now in
+Basic too: `Runs every: - [6h] + (fastest: 2h)`, where the time can be typed, or on transfer windows `Runs every: - 2nd window +
+(about 4y 84d)`. No multiple (`2x`) is shown any more. `Priority:` shows in Basic too. No new window or message.
+
+SURFACE CHANGE 2027-01-01, a flight saved as several missions is one row (3.2, todo
+REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS). Fewer rows, no new control: the Missions tab lists such a flight once, on the
+launch's row, with the vessels, docks, end and Log of the whole flight (missions design 7.7). Go to, the Kerbals
+window and the Timeline lead to that row. While one of its missions has a loop or a selection of its own, each keeps its
+row as before. The start event of a ship that was already flying is blank instead of `Launch`, and its Log begins with
+`Start`. `Rewatch` on the launch's row plays the whole flight; on a later mission's own row it is greyed, and its hover,
+like the Rewind hovers of the Recordings tab and the Timeline, says `A later part of mission "X": the launch is there`.
+
 SURFACE CHANGE 2027-01-01, no more `Link round-trip...` (owner ruling, 3.6, todo ROUTE-LINK-REMOVED). The button
 is gone from a route's details, and with it its window `Link round-trip partner` (window 7; the number stays unused), so the
 window count is one lower. A route that an older save linked keeps `Unlink` on the last line in Advanced, with a hover that
@@ -10,7 +23,7 @@ says the two cannot be linked again, and its note `Round-trip linked to 'X'` in 
 close set, `link-picker` the Esc table, and the seam lost `op=picker`. The shared picker look went with its last user.
 
 SURFACE CHANGE 2027-01-01, spacing in a route's details (owner, 3.6): a gap of two spaces between each cargo tick box
-and its text, and the line above `Every:` as far from it as `Every:` is from `Priority:`. No new control.
+and its text, and the line above `Runs every:` (then `Every:`) as far from it as that is from `Priority:`. No new control.
 
 SURFACE CHANGE 2027-01-01, `Warp to next...` in a route's details (owner request, 3.6, todo ROUTE-WARP-TO-NEXT-RUN).
 One new button in the details' Interact column, on line 2 under `Rename` / `Delete` (owner), in Basic and Advanced; `Log`, `Trim...`
@@ -1785,11 +1798,10 @@ state). Every row is two lines tall:
 | 1 | `#` | 30 | yes | yes | display position; not sortable |
 | 2 | Route | expand | yes | yes | line 1 caret + `route.Name`; line 2 grey (`MissionsWindowUI.MissionSummaryTextColor`, same font) `KSC [U+2192] Depot Station Duna I` (the U+2192 arrow, `LogisticsRoutePresentation.FromToArrow`; a multi-stop route `Depot (+2 stops)`; an unresolved endpoint names the place, never coordinates). Hover: origin and destination with coordinates. Sorts by name |
 | 3 | Delivers | 200 | yes | yes | per-run manifest, amount first like every Logistics cargo text (`257.8 LiquidFuel, 315.1 Oxidizer`; wraps), then what the route loads: `200.0 LiquidFuel; picks up 154.4 LiquidFuel at B`, or alone on a pure pickup route `picks up 154.4 LiquidFuel at B` (`LogisticsDeliveryPresentation.FormatRouteCargoCell`); hover the detail block's cargo line |
-| 4 | Every | 150 | read-only `4m 42s` / `2nd window` (game time, every non-zero y d h m s part) | inline `[-] field [+] Nx` stepper | a Send-armed route shows the read-only form in both modes |
-| 5 | Runs | 80 | no | yes | `3` or `3, 1 held` |
-| 6 | Next | 135 | yes | yes | the house countdown: amber `ParsekTimeFormat.FormatCountdown` (`T- 2d 4h`), ` (!)` when the last run was held; grey `-` when no run is scheduled (a Paused route). A Send-armed route counts down to its window, then to the arrival. Hover: the exact date |
-| 7 | Status | 260 | yes | yes | ONE colour-coded word + short reason (`LogisticsRoutePresentation.ClassifyStatus`): `Delivering` green, `Scheduled` white, `Held: ...` yellow (in either table), `Paused` grey, `New` cyan, `Sending one run` / `Pausing after this run` cyan, `Broken: destination lost` / `origin lost` (a stopped route, or a running one whose last run found the end gone) / `flight missing` / `flight changed` red. Hover: one dated sentence, never the raw enum |
-| 8 | Interact | measured | yes | yes | a 2x2 grid, below |
+| 4 | Runs | 80 | no | yes | `3` or `3, 1 held` |
+| 5 | Next | 135 | yes | yes | the house countdown: amber `ParsekTimeFormat.FormatCountdown` (`T- 2d 4h`), ` (!)` when the last run was held; grey `-` when no run is scheduled (a Paused route). A Send-armed route counts down to its window, then to the arrival. Hover: the exact date |
+| 6 | Status | 260 | yes | yes | ONE colour-coded word + short reason (`LogisticsRoutePresentation.ClassifyStatus`): `Delivering` green, `Scheduled` white, `Held: ...` yellow (in either table), `Paused` grey, `New` cyan, `Sending one run` / `Pausing after this run` cyan, `Broken: destination lost` / `origin lost` (a stopped route, or a running one whose last run found the end gone) / `flight missing` / `flight changed` red. Hover: one dated sentence, never the raw enum |
+| 7 | Interact | measured | yes | yes | a 2x2 grid, below |
 
 **Interact grid.** Every cell is the same width: the widest grid label (`Activate`, `Pause`,
 `Cancel`, `Delivering...`, `Pausing...`, `Send`, `Go to`, `Watch`, `Watching`) measured in the skin's
@@ -1822,14 +1834,22 @@ it`, `RouteOrchestrator.ClosedTanks.cs`; a moved station or base says how far of
 of a broken route, `Last delivered on <date>: ... Delivered so far: ...` (from the route's
 RouteCargoDelivered rows in the route event log; routes write no ledger rows since 0.10.6, and
 the cost/run line went with route money), `Built from mission 'X'.` and the round-trip note
-when linked. Advanced adds the `Every:` and `Priority:` steppers, one fixed grid: the same 70 px
-label column, 24 px `-` / `+` buttons in the same button style, and one value cell measured once
-with the block's label style from the widest Every readout (`1x (every window)` up to
-`99x (every 99th window)`, `99x (~99y 425d)`; `LogisticsRoutePresentation.StepperValueCellWidth`),
+when linked, and since 2027-01-01 in both modes (before, Advanced only) the `Runs every:` and `Priority:`
+steppers. `Runs every:` on a fixed time holds a text field with the time between two runs (game time, every
+non-zero y d h m s part, centred; type `30m`, `2h` or `1d 6h`: Enter or a click elsewhere takes it, rounded up to whole runs,
+Escape drops it; it holds only digits, those units, spaces and a dot, a text that is not a time, such as `90`, leaves the
+old one, and the field has the line's hover, which says the form) and after `+` the note `(fastest: 2h)`, the length of one run, by which a press moves the time. On
+transfer windows the value is `window`, `2nd window`, `3rd window`, and the note the usual time between runs,
+`(about 4y 84d)`, `, at times only after ...` when some gaps are much longer. On a list of launch windows the value stays
+`window` and a raised setting reads as the least time between runs, `(about 1d, at least 4h 0m apart)`. The hover says what
+a press does. While a Send makes its one run the line is greyed with its reason. Both steppers are one fixed
+grid: the same 90 px label column, 24 px `-` / `+` buttons in the same button style, and one value cell measured once
+with the block's label style from the widest value (`99th window`, `99y 425d 5h 59m 59s`;
+`LogisticsRoutePresentation.StepperValueCellWidth`),
 so both `-` buttons share a column and both `+` buttons another whatever the values; both rows
 take one height, a slot-button line's (`StepperRowHeight`), whether or not the block's slot
 column reaches them, and the line above them keeps the same distance (`GapAboveSteppers`); a `-` at its
-floor (1x / 0) is greyed with its reason on hover. Then `Flights used:` (the vessels, named as
+floor (the fastest time / 0) is greyed with its reason on hover. Advanced adds `Flights used:` (the vessels, named as
 the Missions tab names them: one number per vessel, `Name`, `Name [2]`, two legs of one vessel
 listed once) and the manual-looping clause after
 `Built from mission 'X'.`. The route's runs are the Route History's, not the block's.
@@ -1934,7 +1954,7 @@ the same `FormatFromTo` arrow: the origin in the route rows' short form, the doc
 live vessel name or its place, never coordinates; hover `From KSC to Depot Mun
 (surface) 1.00,2.00.`, cut with `...` to the strip); `Would deliver` 260 (wraps; the manifest, then `; picks up ... at
 <place>` for a run that loads cargo, or that alone for a pure pickup run; no cost, since
-supply routes carry no money); `Transit` 150 (read-only, the run without the docked time the route leaves out, under the route tables' Every column; hover `How long
+supply routes carry no money); `Transit` 150 (read-only, the run without the docked time the route leaves out; hover `How long
 one run takes, from launch to undock.`); since 2026-12-22 a candidate only a part of which can be a
 route hovers `Only part of this flight can be a route. Create route opens with that part ticked.` on
 `Would deliver` and `How long one run of that part of the flight takes.` on `Transit`; Interact, the route tables' measured column under the
@@ -2604,7 +2624,7 @@ frame can never disagree about the control count. Every draw site reads
 | `TabMissions` | `UiComplexityMode.cs` | KEEP | `TimelineWindowUI` (the `Go to` button) | nothing; `Go to` is gated by its TARGET's key, so re-pointing it at a hidden surface would hide it |
 | `MissionsLoopControls` | `UiComplexityMode.cs` | HIDE | `MissionsWindowUI.ShowsLoopAuthoringControls` (read at each draw site) | the loop grid (`Warp to...`, `Loop`, the period cell), the summary's `Next launch` piece, the include checkboxes, the per-vessel interval rows, the foreign partner-journey rows and the loop-selection styling. NOT the `Route` button, `Watch`, `Rewind` / `Forward`, `Log`, the collapse caret, `Fly` / `Seal` or `Go to` |
 | `SettingsSectionLooping` | `:110` | HIDE (`:185`) | `UI/SettingsWindowUI.cs:345`, `:378` | the Looping section |
-| `LogisticsRouteTuning` | `UI/UiComplexityMode.cs` | HIDE | `UI/LogisticsRoutePresentation.cs` (`ShowsRouteTuning`, latched once per pass in `LogisticsWindowUI.DrawWindow`) | the Every stepper (Basic reads the interval), the Runs column, Priority, a linked route's Unlink, Flights used, the manual-looping clause |
+| `LogisticsRouteTuning` | `UI/UiComplexityMode.cs` | HIDE | `UI/LogisticsRoutePresentation.cs` (`ShowsRouteTuning`, latched once per pass in `LogisticsWindowUI.DrawWindow`) | the Runs column, a linked route's Unlink, Flights used, the manual-looping clause |
 | `SettingsSectionDiagnostics` | `:113` | HIDE (`:186`) | `UI/SettingsWindowUI.cs:393` | the Diagnostics section, and with it the only reopen path to `TestRunnerUI` |
 | `SettingsSectionSampleDensity` | `UiComplexityMode.cs` | HIDE | `SettingsWindowUI.DrawSettingsWindow` | the sample-density section |
 
@@ -3262,7 +3282,7 @@ class of defect the Milestones `Rewards` overflow belongs to:
 | Missions tab | 20 / 30 / expand / 120 / 110 / 85 / 120 / 116 (`ColW_*`; Interact = `InteractButtonWidth` 100 + 2 x `InteractCellInset` 8); Interact pair halves 48 + gap 4; loop grid column B 150 (`LoopGridColumnBWidth`, also `LoopCellWidth`), column C 72 (`LoopGridColumnCWidth`); `ColHeaderHeight` 32; `CompositionRowMinHeight` 22 |
 | Timeline | `timeColumnWidth` fits the widest date in the list or the countdown label (since 2026-12-12, dates printed without commas; was measured from `Y999, D999, 00:00`, before that a fixed 160), every row action (`W`, `FF`, `R`, `Fly`, `Seal`, `Go to`) 48 (`MissionsWindowUI.InteractPairButtonWidth`), warp button 186, warp fields 36; the six filter / preset cells are responsive at `Max(93, (width - 50) / 6)` (`ComputeFilterCellWidth`) |
 | Kerbals | Roster 210 / 220 / expand; Flights 130 / expand / 110 (`KerbalsWindowUI.ColW_*`) |
-| Logistics | routes 30 / expand / 200 / 150 / 80 (Advanced only) / 135 / 260 / Interact (measured, at least 116) = 891 fixed in Basic, 971 in Advanced; candidates 30 / expand / 260 / 150 / Interact = 556 fixed (`UI/LogisticsWindowUI.cs`, `ColW_*`) |
+| Logistics | routes 30 / expand / 200 / 80 (Advanced only) / 135 / 260 / Interact (measured, at least 116) = 741 fixed in Basic, 821 in Advanced; candidates 30 / expand / 260 / 150 / Interact = 556 fixed (`UI/LogisticsWindowUI.cs`, `ColW_*`) |
 | Structure | 130 / expand / 185 / 160 (`StructureListWindowUI.ColW_*`; Log and Route History) |
 | Settings | 45 auto-loop field, 40 unit button, 85 audio label, 35 percent label |
 | Real Spawn Control | expand / 60 / 70 / 90 / 110 / 70 / 100 (`SpawnControlUI.SpawnColW_*`); `Close` 132 |

@@ -167,6 +167,8 @@ namespace Parsek
                 Type(Patches.ShipyardMods.OrbitalYardType, Patches.ShipyardMods.LaunchMethod),
                 Module(KonstructionServo.ServoModuleName, KonstructionServo.ConfigField,
                     KonstructionServo.DeltasField, KonstructionServo.ModeField)),
+            Mod("Kaboom!", Patches.KaboomWeldPatch.AssemblyName,
+                Type(Patches.KaboomWeldPatch.TypeName, Patches.KaboomWeldPatch.MethodName)),
             Mod("Extraplanetary Launchpads", Patches.ShipyardMods.PadsAssembly,
                 Type(Patches.ShipyardMods.PadControlType, Patches.ShipyardMods.PadBuildMethod,
                     Patches.ShipyardMods.PadReleaseMethod)),

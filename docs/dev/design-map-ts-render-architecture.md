@@ -1105,8 +1105,16 @@ the row click as he ruled it on 2026-12-30:
 - A crash, landing or splashdown flight gets the stock icon too, like any other ghost (step 9).
   This replaces the owner ruling of 2026-11-07 for those endings (before step 9 the terminal gate
   refused them a map vessel, so they had no stock icon).
-- Ghost icons follow the stock zoom fade and the stock vessel-type filters like real vessels, and
-  count in the map and Tracking Station filter button numbers (a `Placed` icon fades against the
+- The stock vessel-type filters hide a replay whole, as they hide a real ship: icon, list row, orbit
+  line, and everything Parsek draws for it (flight path, orbits ahead, bridges, plain marker; todo
+  MAP-FILTER-LEAVES-REPLAY-LINES). As in stock, the flight target is let through whatever its type,
+  and in the Tracking Station nothing is. What Parsek draws asks `GhostMapFilter.Hides`, right before
+  it draws: who owns a line and where the icon sits are decided as if no filter were on. The type is
+  the one the player chose, else the recorded one (`GhostMapPresence.ResolveShownType`), for the
+  ship's whole flight and after a crash too.
+- Ghosts count in the map and Tracking Station filter button numbers; the far-watch camera does not.
+  The row of a selected ghost stays lit when the list is built again.
+- Ghost icons follow the stock zoom fade like real vessels (a `Placed` icon fades against the
   planet's radius, or, when only the faded line put it there, against its own orbit,
   `GhostIconPlacedFadePatch`).
 - Set As Target works on a ghost in the air or on the ground like on a real ship (it keeps a map

@@ -375,27 +375,10 @@ namespace Parsek
                 }
             }
 
-            // Case 2: Tree branching via ChildBranchPointId
-            if (!string.IsNullOrEmpty(currentRec.ChildBranchPointId)
-                && currentRec.IsTreeRecording
-                && trees != null)
+            // Case 2: Tree branching via ChildBranchPointId, or the seam to a later mission
+            if (trees != null)
             {
-                BranchPoint bp = null;
-                for (int t = 0; t < trees.Count; t++)
-                {
-                    var tree = trees[t];
-                    if (tree.Id != currentRec.TreeId) continue;
-                    for (int b = 0; b < tree.BranchPoints.Count; b++)
-                    {
-                        if (tree.BranchPoints[b].Id == currentRec.ChildBranchPointId)
-                        {
-                            bp = tree.BranchPoints[b];
-                            break;
-                        }
-                    }
-                    break;
-                }
-
+                BranchPoint bp = FindChildBranchPoint(currentRec, trees);
                 if (bp != null)
                 {
                     int identityIdx = FindWatchedIdentityChild(
@@ -843,11 +826,14 @@ namespace Parsek
             return FindNextWatchTarget(watched, committed, trees, isLive, supersedes, watchedIdentityGuid);
         }
 
+        /// <summary>The branch point the vessel of <paramref name="rec"/> goes on past: the recording's own,
+        /// else the seam to the later mission of a flight saved as several (<see cref="JoinedFlight"/>).</summary>
         private static BranchPoint FindChildBranchPoint(Recording rec, IReadOnlyList<RecordingTree> trees)
         {
-            if (rec == null || trees == null || string.IsNullOrEmpty(rec.ChildBranchPointId)
-                || !rec.IsTreeRecording)
+            if (rec == null || trees == null || !rec.IsTreeRecording)
                 return null;
+            if (string.IsNullOrEmpty(rec.ChildBranchPointId))
+                return JoinedFlight.SeamAfter(rec);
             for (int t = 0; t < trees.Count; t++)
             {
                 if (trees[t].Id != rec.TreeId) continue;
@@ -1075,28 +1061,9 @@ namespace Parsek
             // Case 2: Tree branching via ChildBranchPointId. Mirror FindNextWatchTarget:
             // prefer same-PID continuation, otherwise allow non-debris fallback on
             // non-breakup branches.
-            if (!string.IsNullOrEmpty(currentRec.ChildBranchPointId)
-                && currentRec.IsTreeRecording
-                && trees != null)
+            if (trees != null)
             {
-                BranchPoint bp = null;
-                for (int t = 0; t < trees.Count; t++)
-                {
-                    var tree = trees[t];
-                    if (tree.Id != currentRec.TreeId)
-                        continue;
-
-                    for (int b = 0; b < tree.BranchPoints.Count; b++)
-                    {
-                        if (tree.BranchPoints[b].Id == currentRec.ChildBranchPointId)
-                        {
-                            bp = tree.BranchPoints[b];
-                            break;
-                        }
-                    }
-                    break;
-                }
-
+                BranchPoint bp = FindChildBranchPoint(currentRec, trees);
                 if (bp != null)
                 {
                     double samePidActivationUT = double.NaN;
