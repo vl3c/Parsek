@@ -24,7 +24,8 @@ An entry that is only partly done stays here with what is left, and its full tex
 ## COMMNET-ANTENNAS-EXTENSION: support the mod CommNet Antennas Extension [ASKED 2027-01-01 by the owner (answered "yes" to a short test and the list in the README); mods, ghosts and CommNet, small; BUILT 2027-01-01, lane PP-187 authored, flight owed]
 
 - Read in full at 2.1.9, with RemoteTech Redev Antennas 0.1.1, which it needs. Configs and models only: six antennas on stock's modules, or on Near Future Exploration's transmitter when that mod is installed.
-- Result of the reading: no change of Parsek's code is needed. What each module does and the two small gaps are in `mod-compatibility-notes.md`, "CommNet Antennas Extension".
+- Range and motion need no code of ours. What each module does and the small gaps are in `mod-compatibility-notes.md`, "CommNet Antennas Extension".
+- One fault of the replay, found by the review from the model and stock's code, fixed: `RTGigaDish1` is built unfolded and stock stops a folded part's clip before it is drawn, so the real dish stands open until it is first used, and the replay stood folded. A folded `ModuleDeployablePart` now starts in its model's own pose where that is not the clip's folded end (`GhostVisualBuilder.IsClipStoppedAtStart`, `DeployClipsTests`). That the real dish stands open is read from code, not seen yet: PP-187 measures it (`openAtStart=`).
 - Built: two pins on the install `modded-parts` (`gamedataRootIsFolder` is new in `provlib`: a repository that is itself the mod's folder), the in-game cell `ModAntennas`, lane PP-187.
 - Not in this: CommNet Antennas Consumptor, a plugin by the same author. What it would need is in the same note.
 

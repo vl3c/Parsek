@@ -71,16 +71,18 @@ gating = false
 [expectations.logContracts]
 required = [
   # Per label: a run step that finished the sweep with every control ok and no case crashed.
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187 op=run ok=true label=pp187 done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187s op=run ok=true label=pp187s done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187m op=run ok=true label=pp187m done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187 op=run ok=true label=pp187 done=true next=[0-9]+ cases=[1-9][0-9]* complete=[1-9][0-9]* crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187s op=run ok=true label=pp187s done=true next=[0-9]+ cases=[1-9][0-9]* complete=[1-9][0-9]* crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187m op=run ok=true label=pp187m done=true next=[0-9]+ cases=[1-9][0-9]* complete=[1-9][0-9]* crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   # Proof that the last two planned a run of their kind: the three antennas that fold.
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=all contexts=none install=[1-9][0-9]* \\(",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\([^\\n]*\\) planned=[1-9][0-9]* ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=all contexts=none install=[1-9][0-9]* \\([^\\n]*\\) planned=[1-9][0-9]* ",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ModAntennas scene=FLIGHT",
   "PASSED: ModAntennaInGameTests\\.EveryAntennaHasItsRealRangeOnAReplay ",
   # All six antennas of the mod were compared, and the three relay dishes of Near Future Exploration.
   "\\[TestRunner\\] ModAntennas signal: added=6 others=3 folding=5 wrong=0",
+  # The dish whose model is built open, which stock leaves standing open until it is first used.
+  "\\[TestRunner\\] ModAntennas dish 'RTGigaDish1': moving=[1-9][0-9]* openAtStart=[1-9][0-9]*",
   # With that mod installed the five RemoteTech ones transmit through its module.
   "\\[TestRunner\\] ModAntennas range 'RTGigaDish2' module=ModuleDataTransmitterFeedeable relay real=",
 ]

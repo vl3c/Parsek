@@ -113,7 +113,11 @@ namespace Parsek.InGameTests
                     string off = clip.transforms.Select(moved => Off(moved.t, stand)).FirstOrDefault(o => o != null);
                     if (off != null) wrong.Add($"{what} {when}: {off}");
                 }
-                ParsekLog.Info("TestRunner", $"{Category} dish '{what}': moving={clip.transforms.Count}");
+                // A dish whose model is built open stands open until it is first used: stock stops its
+                // clip before it is drawn (GhostVisualBuilder.IsClipStoppedAtStart).
+                int openAtStart = folded.Count(mesh => mesh.Value.Where((p, i) => Differ(p, foldedAgain[mesh.Key][i])).Any());
+                ParsekLog.Info("TestRunner",
+                    $"{Category} dish '{what}': moving={clip.transforms.Count} openAtStart={openAtStart}");
             });
         }
 
@@ -121,21 +125,29 @@ namespace Parsek.InGameTests
         {
             public Vector3 Position;
             public Quaternion Rotation;
+            public Vector3 Scale;
         }
 
+        private static bool Differ(Pose a, Pose b)
+            => (a.Position - b.Position).magnitude >= 0.01f || Quaternion.Angle(a.Rotation, b.Rotation) >= 1f
+                || (a.Scale - b.Scale).magnitude >= 0.01f;
+
+        private static Pose PoseOf(Transform t)
+            => new Pose { Position = t.localPosition, Rotation = t.localRotation, Scale = t.localScale };
+
         private static Dictionary<string, List<Pose>> Stand(Dictionary<string, List<Transform>> meshes)
-            => meshes.ToDictionary(m => m.Key, m => m.Value
-                .Select(t => new Pose { Position = t.localPosition, Rotation = t.localRotation }).ToList());
+            => meshes.ToDictionary(m => m.Key, m => m.Value.Select(PoseOf).ToList());
 
         private static string Off(Transform moved, Dictionary<string, List<Pose>> stand)
         {
             if (!stand.TryGetValue(moved.name, out List<Pose> same)) return $"the real part has no '{moved.name}'";
-            if (same.Any(p => (p.Position - moved.localPosition).magnitude < 0.01f
-                && Quaternion.Angle(p.Rotation, moved.localRotation) < 1f)) return null;
-            return string.Format(IC, "'{0}' stands at {1} {2}, on the real part at {3} {4}", moved.name,
-                moved.localPosition.ToString("F3"), moved.localRotation.eulerAngles.ToString("F1"),
-                same[0].Position.ToString("F3"), same[0].Rotation.eulerAngles.ToString("F1"));
+            Pose ghost = PoseOf(moved);
+            if (same.Any(p => !Differ(p, ghost))) return null;
+            return $"'{moved.name}' stands at {Text(ghost)}, on the real part at {Text(same[0])}";
         }
+
+        private static string Text(Pose p)
+            => $"{p.Position.ToString("F3")} {p.Rotation.eulerAngles.ToString("F1")} scale {p.Scale.ToString("F3")}";
 
         private static void AddDeploy(Recording rec, Part real, double ut, PartEventType type)
             => rec.PartEvents.Add(new PartEvent

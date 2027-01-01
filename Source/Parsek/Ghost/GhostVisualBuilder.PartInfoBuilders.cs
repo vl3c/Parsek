@@ -525,7 +525,11 @@ namespace Parsek
                 // PollDeployables emits at EXTENDED / RETRACTED, the end of stock's clip, which
                 // ModuleDeployablePart plays at speed 1 in flight (decompiled Extend / Retract).
                 if (deployableInfo != null)
+                {
                     StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "Deployable", 1f, 1f, 1f);
+                    CaptureStoppedStartPose(deployableInfo, prefab, deployable.animationName, partName, persistentId,
+                        onlyWhenOff: true);
+                }
 
                 // S6: the break subtree, resolved INDEPENDENTLY of the animation cascade above.
                 // A fixed (non-retractable) panel has no animationName and so produces no
