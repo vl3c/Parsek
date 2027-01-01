@@ -22,7 +22,7 @@ id = "LP-17-ike-station-three-launches"
 #   4. On launch 0, a far watch stays with a ship through 188 s nobody recorded and goes on to its next recording
 #      (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS). Added 2026-12-26.
 #   5. On launch 0, the ship flies from the real station round Duna onto its own path through those 188 s, although the
-#      recording it left the station in ends beside it (todo MOON-TURN). Added 2027-01-01, owed a flight.
+#      recording it left the station in ends beside it (todo MOON-TURN). Added 2027-01-01, green the same day (run 0300).
 # NOT READ: the edge of Ike, crossed by the ship that left the depot and not by the one the lane's dry flight follows.
 #
 # STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of

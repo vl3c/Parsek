@@ -6,7 +6,7 @@ id = "LP-6-moho-landing-two-launches"
 # the same day: `2026-12-24_0511` PASS (PR #3633 at e99c962ed, first flight). THE FIRST LANE ON THIS SAVE.
 # Since then five of its 5.4 turns round the Sun are left out (rules file section 15): new stops, a stop where they
 # are left out, and a launch every third window instead of every eighteenth.
-# Re-authored 2027-01-01 (todo LOOP-START-STILL-WAITS-AT-THE-EDGE), flight owed: a stage of this flight still falls for
+# Re-authored 2027-01-01 (todo LOOP-START-STILL-WAITS-AT-THE-EDGE), green the same day (run 0337): a stage of this flight still falls for
 # 42 minutes after the landing, and for its sake the ship stood at Kerbin's edge for 2 h on launch 0 and 4 h on
 # launch 1. Now it lifts off at its hour and passes the edge at once, so both launches have the same stops.
 #

@@ -9,4 +9,4 @@ reads the coast that takes the ship from the real station onto that next recordi
 LP-6, the owner's Moho landing, has a stage that falls for 42 minutes after the landing. For its sake the ship stood at Kerbin's edge
 for 2 h on launch 0 and 4 h on launch 1 (todo LOOP-START-STILL-WAITS-AT-THE-EDGE). It lifts off at its hour now, so every stop of the
 lane moved and is the same after both launches; two new required lines say that the launch is timed to its ground. Checked headless
-(`ReplayLaneSpecTests`). Flight owed.
+(`ReplayLaneSpecTests`). Green `2027-01-01_0337` at 72f06e80, 206 s.
