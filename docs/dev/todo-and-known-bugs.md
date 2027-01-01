@@ -139,6 +139,22 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: `SwitchSegmentNoOpClassifier.IsNoOpSegment` counts a lab payout and does not read the visit's `ScienceDataMoves`, where a result taken is recorded.
 - Fix idea: count such a move as a change. Check first that the move is on the recording when the visit is judged.
 
+## DRAINED-FUEL-BACK-AFTER-A-REWIND: fuel let out through a drain valve is not recorded as something the player did [FOUND 2027-01-01 by reading, after the owner asked about drain valves; recorder, low; not reproduced in a flight, not fixed]
+
+- Should: a visit that changed the ship is kept (design 5.4, "No-op auto-discard": only fuel pumped between the ship's own tanks changes nothing), and a shortened ending never hides a resource change (`RecordingOptimizer.FindLastResourceChangeUT`).
+- Today, a visit: you fly to a parked ship of a saved flight, empty a tank through its FTE-1 valve and leave. The fuel that goes starts the recording, but nothing in the recording says so, so the visit is dropped as idle. The ship stays empty in the running game; the next rewind puts it back from the older snapshot with the fuel in it.
+- Today, an ending: a ship at rest lets fuel out in the last stretch of its flight. That stretch still counts as quiet and is cut to 10 s, so after a rewind the ship becomes real earlier, already without the fuel.
+- Cause: no part event for `ModuleResourceDrain`. `SwitchSegmentNoOpClassifier.IsNoOpSegment` reads no amounts, and the ending's witnesses are a harvest window and a running converter. The valve takes a resource off the ship with no engine, thruster or converter event. In orbit its push can keep the visit through the orbit check, but only where two orbits were recorded (`OrbitElementsUnchangedSince` with no sample says unchanged).
+- Not affected, by reading: a valve left open (stock saves `isDraining`, `resourcesToRelease` and the rate with the part, and it goes on only while the ship is loaded, for Parsek's snapshots as for any save); the size of a recording (no event, no extra snapshot); supply routes (a stop's cargo is the lesser of what one ship lost and the other gained, and a mined amount is net, so a drain can only lower it).
+- Fix idea: one event when a valve opens and one when it closes (also by itself on an empty tank), and a closing one when the recording ends with it open. A visit then counts by the event, and the quiet ending starts after it without touching the frozen trim rule. A valve that was open when the visit began is a state seed, no act. The same event feeds DRAIN-VALVE-VENTS-NOTHING-ON-A-REPLAY. EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND is the same kind of gap.
+
+## DRAIN-VALVE-VENTS-NOTHING-ON-A-REPLAY: a replayed ship's open drain valve shows no gas or ore coming out [FOUND 2027-01-01 by reading; ghosts, visual, low; not started]
+
+- Stock: an open valve plays `fx_drainValve` (gas; fuel, oxidizer, monopropellant, xenon) or `fx_drainValve_solid` (ore), stronger with the drain rate (`FXGroup.SetPower(drainRate * 0.05)`). The part has no moving piece, no lamp and, in its config, no sound.
+- Today: the valve itself is drawn right (part parity, open or closed is the same model), the plume is not.
+- The push is real (fuel leaves at 49 m/s: about 10 kN from an FL-T400 at the default rate) and its motion is in the recorded positions. No engine or thruster event marks it, so the Mission Profile likely shows that stretch as a coast.
+- Fix idea: the plume from the valve's own two effects, switched by the events of the entry above.
+
 ## ~~MINER-BACK-AT-ITS-STATION-NOT-OFFERED: a miner that undocks from a station, lands, mines and docks back to the same station is not offered as a supply route, or only with its two docks as one stop~~ [FOUND 2026-12-31 by reading, after MINER-ROUTE-NOT-OFFERED; supply routes, high; FIXED 2027-01-01, unit tests; lane MINE-22 flew green 2027-01-01]
 
 - Should: a route can start at the mining site, wherever the ship came from, and mining between two docks at one station makes a new stop.
