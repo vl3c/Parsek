@@ -237,6 +237,8 @@ RP_SIDECAR_BY_PRESET = {
     "rescan-substitute": None,
     # RDK-9's visit by a crew ship: one committed tree APPENDED to a recorded host, no RP.
     "docked-pair-visited": None,
+    # WSH-15's visit that is over before the rewind: one committed tree APPENDED to dkn-drift-dock-lko, no RP.
+    "drift-station-visited": None,
     # RVR-28's old supply route: a ROUTE and its event log APPENDED to a recorded host, no
     # recording and no RP.
     "old-ground-route": None,
@@ -322,6 +324,7 @@ SAVE_TOKEN_BY_METADATA_ONLY_PRESET = {
 SIDECAR_BY_APPENDED_PRESET = {
     "rescan-substitute": "rs1-substitute-rec.prec",
     "docked-pair-visited": "rdk9-pair.prec",
+    "drift-station-visited": "wsh15-station.prec",
 }
 
 # Per-step wait default when a step names no budget (a non-deferred verb resolves
