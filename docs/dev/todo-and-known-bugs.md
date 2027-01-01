@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~ROUTE-WARP-TO-NEXT-RUN: warp to the start of a supply route's next run~~ [ASKED 2027-01-01 by the owner, to check routes by watching them from start to end; supply routes; BUILT 2027-01-01, unit tests; flown green in RVR-37 `2027-01-01_1836`]
+## ~~ROUTE-WARP-TO-NEXT-RUN: warp to the start of a supply route's next run~~ [ASKED 2027-01-01 by the owner, to check routes by watching them from start to end; supply routes; BUILT 2027-01-01, unit tests; flown green in RVR-37 `2027-01-01_1915`]
 
 - Asked: a button `Warp to next...` among a route's details buttons ("put it under Rename / Delete"), "a soft time warp like we use for Rewatch, stopping at 1x right before the route run starts"; then `Watch` follows the run.
 - Before: the details named the next run's date, and the player warped there by hand and had to slow down in time.
