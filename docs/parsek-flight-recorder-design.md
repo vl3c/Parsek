@@ -955,7 +955,9 @@ captured vessel the loaded world lacks (pid equal, launch guid not another launc
 its pid, guid, part ids and crew when it came into being at or before the landing (its rollout row
 in the ledger, else `lct`; stock rewrites a loaded PRELAUNCH ship's `lct` to the current UT every
 frame, so for one with no rollout row `lct` only bounds the creation from above: at or before the
-landing it is copied, past it the creation is unknown), it is
+landing it is copied, past it the creation is unknown; a PRELAUNCH ship whose rollout row is past the
+landing stays out and that row leaves the ledger, 2027-01-01, `LedgerRolloutAdoption.DropRolloutOfUnflownShip`),
+it is
 not debris or a flag, and it is not an asteroid or comet the player stopped tracking (stock's
 `DiscoveryLevels.StateVectors` bit); an unknown creation time, or a pid another vessel of the
 loaded world holds, keeps it out, and so does a vessel of the loaded world standing within 50 m of a

@@ -39,6 +39,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: `AltimeterLeaveAnywayPatch` notes the press on the dialog's buttons for `NoSaveSceneExit`, which handles the rest as for the Esc menu.
 - Tests: `NoSaveSceneExitTests`, `TestCommandExitToSpaceCenterTests`.
 
+## ~~PAD-SHIP-LOST-BY-A-REWIND-STAYS-PAID: a new ship on the pad is gone after a rewind to before its launch, its price is charged again~~ [FOUND 2027-01-01 by the comparison of every way out of a flight; career, medium; DONE 2027-01-01, unit tests; lane LVF-3 owed]
+
+- A ship waits on the pad, never flown and never recorded, and the player rewinds to an earlier mission. The ship was launched after that moment, so it is not put back (owner ruling 2026-12-11 keeps what existed by then).
+- Was: its launch price stayed in the ledger under no flight, so the clock charged it again at the launch date, for a ship nobody can get back.
+- Fix: the rewind drops that row with its captured event (`LedgerRolloutAdoption.DropRolloutOfUnflownShip`), as a stock revert to the editor does.
+- A ship that was flown without a recording keeps its price: the launch was used.
+- Tests: `Bug445RolloutCostLeakTests`.
+
 ## ~~FORWARD-REFUSED-IN-FLIGHT: the Forward button is refused while a flight is recorded, a mission's Warp to... is not~~ [FOUND 2027-01-01 by the comparison of every way out of a flight, asked by the owner; timeline, low; DONE 2027-01-01, unit tests]
 
 - Was: "Leave the flight first, then fast-forward", and after a crash "Merge or discard your last flight first", a question that auto-merge never asks. Both came with the first rewind button (2026-03-07) as a copy of the rewind's own gate; no ruling asks for them.

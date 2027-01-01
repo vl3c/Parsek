@@ -14,6 +14,8 @@ Not released yet.
   mission's Warp to. (FORWARD-REFUSED-IN-FLIGHT)
 - **Leave Anyway at the altimeter drops the flight since the last save,** as KSP does and as Quit
   without saving already did. (LEAVE-ANYWAY-AT-THE-ALTIMETER-KEEPS-THE-FLIGHT)
+- **A ship left on the pad and lost by a rewind to before its launch gives its price back,**
+  instead of being charged again. (PAD-SHIP-LOST-BY-A-REWIND-STAYS-PAID)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
   when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**
