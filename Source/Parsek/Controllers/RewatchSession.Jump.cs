@@ -508,8 +508,7 @@ namespace Parsek
         {
             try
             {
-                return GameSettings.TIME_WARP_INCREASE.GetKeyDown(true) || GameSettings.TIME_WARP_DECREASE.GetKeyDown(true)
-                    || GameSettings.TIME_WARP_STOP.GetKeyDown(true);
+                return ParsekWindowWarpKeys.StockReadsAWarpKeyNow();
             }
             catch (Exception)
             {

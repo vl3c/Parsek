@@ -1362,7 +1362,8 @@ moment at each, and its last step ends at 1x.
    Parsek's does; 3 minutes before the next maneuver of the ship they fly; 5 minutes before that ship meets
    air or ground (the leads a far watch hands the ship back with). A message says why.
 4. The player can always take over. A second press (`Stop warp`) ends it at 1x; the game's warp keys and
-   buttons end it and set the rate they ask for.
+   buttons end it and set the rate they ask for. A key the game itself ignores, such as a dot typed into a name
+   field, does not end it.
 5. KSP's own limits hold, such as the highest warp in a low orbit. A rate the game grants lower is asked for again
    every 2 seconds, so the warp speeds up as the ship rises. When the game allows none for 5 seconds the warp gives
    up with the game's reason.

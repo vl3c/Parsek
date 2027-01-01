@@ -5,21 +5,21 @@ tier = "operator"
 # RVR-37: THE ROUTE DETAIL'S "Warp to next..." BUTTON, THEN THE RUN WATCHED (owner request
 # 2027-01-01, todo ROUTE-WARP-TO-NEXT-RUN).
 #
-# WHAT THE PLAYER DOES. He has a route that runs every fifth time. He opens it, presses "Warp to
+# WHAT THE PLAYER DOES. He has a route that runs every tenth time. He opens it, presses "Warp to
 # next...", presses it again (the warp stops), presses it once more and lets it go: the game
 # warps, slows down by itself and is at 1x about 5 seconds before the next ship leaves. He
 # presses Watch and follows that ship to its delivery.
 #
 # THE HOST: RVR-24's and RVR-30's `rover-relay-c-recorded`, the relay trimmed to B -> A, one run
-# 61.64 s (212.54 to 274.18). Every fifth run: a ship leaves each 308.20 s. Tanks staged so that two
+# 61.64 s (212.54 to 274.18). Every tenth run: a ship leaves each 616.40 s. Tanks staged so that two
 # runs fit: B 400 / 400, A 50 / 400; the three stored parts are left out (B holds one of each).
 #
 # THE CLOCK, from the press P of Activate: run 1 leaves at P and delivers at P + 61.64, under warp.
-# The next ship leaves at P + 308.20, so the warp ends at P + 303.20. About 300 s take about 10 real
-# seconds: the climb to 100x, then 50x, 10x and 5x held 1 s each after 1 s of easing.
+# The next ship leaves at P + 616.40, so the warp ends at P + 611.40. The warp that is stopped takes
+# 100 to 300 s of it; the 300 to 500 s left take about 10 real seconds: the climb to 100x, then 50x, 10x and 5x held 1 s each after 1 s of easing.
 # `FrameProbe frames=1500` is the wait that touches no warp: 12 s at 120 frames a second, 25 s at
-# 60, 37 s at 40. Then a 1x wait to P + 333 (the ship is under way until P + 369.84), Watch, and at
-# P + 385 run 2 has delivered: B 400 -> 245.6 -> 91.2, A 50 -> 204.4 -> 358.8.
+# 60, 37 s at 40. Then a 1x wait to P + 641 (the ship is under way until P + 678.04), Watch, and at
+# P + 693 run 2 has delivered: B 400 -> 245.6 -> 91.2, A 50 -> 204.4 -> 358.8.
 #
 # The Logistics window stays open through the warp: with the pointer over it KSP locks the time
 # warp keys, and the warp has to run all the same.
@@ -35,7 +35,7 @@ tier = "operator"
 # after the first green flight.
 # STATUS: NOT FLOWN YET.
 # =====================================================================================
-description = "RVR-37 (todo ROUTE-WARP-TO-NEXT-RUN): on rover-relay-c-recorded, the relay trimmed to B -> A and set to every fifth run; Warp to next... starts a warp, pressed again stops it at 1x, pressed once more warps to 5 seconds before the next ship leaves and is back at 1x; that ship is watched and delivers (B 400 -> 91.2, A 50 -> 358.8 LiquidFuel over two runs)."
+description = "RVR-37 (todo ROUTE-WARP-TO-NEXT-RUN): on rover-relay-c-recorded, the relay trimmed to B -> A and set to every tenth run; Warp to next... starts a warp, pressed again stops it at 1x, pressed once more warps to 5 seconds before the next ship leaves and is back at 1x; that ship is watched and delivers (B 400 -> 91.2, A 50 -> 358.8 LiquidFuel over two runs)."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery", "route-watch",
         "gui", "recorded-fixture", "RVR-37"]
@@ -67,7 +67,7 @@ steps = [
   { cmd = "RouteCommand", args = { action = "cargo", route = "relay-c", item = "evaChute", deliver = "false" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "cargo", route = "relay-c", item = "evaScienceKit", deliver = "false" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "cargo", route = "relay-c", item = "DeployedCentralStation", deliver = "false" }, expect = "OK", budget = 120 },
-  { cmd = "RouteCommand", args = { action = "set-cadence", route = "relay-c", cadence = "5" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "set-cadence", route = "relay-c", cadence = "10" }, expect = "OK", budget = 120 },
   { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "open", window = "logistics" }, expect = "OK" },
@@ -89,13 +89,13 @@ steps = [
   { cmd = "FrameProbe",   args = { label = "rvr37-warp", frames = "1500" }, expect = "OK" },
   { cmd = "MissionMark",  args = { label = "rvr37-there" }, expect = "OK" },
   # The ship that left is watched to its delivery.
-  { cmd = "WarpToUT",     args = { ut = "${act.ut+333}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",     args = { ut = "${act.ut+641}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "RouteCommand", args = { action = "watch", route = "relay-c" }, expect = "OK", budget = 120 },
   { cmd = "CaptureScreenshot", args = { label = "rvr37-watch" }, expect = "OK" },
   { cmd = "RouteCommand", args = { action = "watch", route = "relay-c" }, expect = "OK", budget = 120 },
   # A window under the mouse pointer locks the seam's own warp; closing it frees the lock.
   { cmd = "UiAction", args = { op = "close", window = "logistics" }, expect = "OK" },
-  { cmd = "WarpToUT",     args = { ut = "${act.ut+385}", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",     args = { ut = "${act.ut+693}", maxRate = "10" }, expect = "OK", budget = 180 },
   { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:91.2", tolerance = "0.01" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:358.8", tolerance = "0.01" }, expect = "OK" },
   { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },

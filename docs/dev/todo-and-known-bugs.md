@@ -27,6 +27,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Before: the details named the next run's date, and the player warped there by hand and had to slow down in time.
 - Built: `RouteRunWarp` (driver, `Controllers/`), on the rewatch jump's own drive (`RewatchJumpDrive.DecideTick`), ticked by `ParsekScenario.Update`, so it works in every scene the Logistics window opens in. `RouteRunWarpPlanner` (pure) says where it stops. `RouteRunWarpHooks` (`Logistics/`) is the window's way to it. The next launch comes from one place, `RouteOrchestrator.TryGetNextLaunchUT`, and is read again twice a second, so a launch that moves moves the stop.
 - Rules: `docs/parsek-logistics-supply-routes-design.md` section 8, "Warp to next...".
+- Found on the side and fixed: a warp key the game ignores (a dot typed into a text field, a lock of another mod) ended Parsek's own warp and left its rate on. Both this warp and the rewatch jump now end only on a key the game acts on (`ParsekWindowWarpKeys.StockReadsAWarpKeyNow`).
 - Known small case: a Send on a route with a flat schedule may still offer the warp while its one ship is on its way; the warp then ends by itself with `the route has no next run any more`.
 - Tests: `RouteRunWarpTests`. Seam `RouteCommand action=warp-next`. Lane RVR-37.
 
