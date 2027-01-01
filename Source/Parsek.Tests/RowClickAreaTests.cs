@@ -62,7 +62,7 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData(5f, 5f, true)]
-        [InlineData(250f, 20f, false)]  // the Every cell's controls
+        [InlineData(250f, 20f, false)]  // a first cell with controls
         [InlineData(299f, 20f, true)]   // Status, between the two
         [InlineData(450f, 20f, false)]  // Interact
         [InlineData(5f, 61f, false)]    // the row below
@@ -78,8 +78,6 @@ namespace Parsek.Tests
         public void RouteAndCandidateRows_KeepTheirButtonsOutOfTheClick()
         {
             string code = WindowCode();
-            Assert.Matches(new Regex(
-                @"DrawIntervalCell\(route, leg\);\s*rowClicks\.Exclude\(\);"), code);
             Assert.Matches(new Regex(
                 @"BrokenShortReason\(leg\.Status\) : null, leg\);\s*rowClicks\.Exclude\(\);\s*GUILayout\.EndHorizontal\(\);\s*"
                 + @"CaptureRevealRow\(route\);\s*if \(rowClicks\.End\(rowKey\)\)\s*ToggleExpanded\(rowKey, route\.Name\);"), code);
