@@ -585,7 +585,7 @@ namespace Parsek.Tests.Logistics
             float pair = 83f;
             Assert.Equal(2f * pair + MissionsWindowUI.InteractButtonGap + 2f * MissionsWindowUI.InteractCellInset,
                 LogisticsRoutePresentation.InteractColumnWidth(pair));
-            foreach (string label in new[] { "Activate", "Pause", "Cancel", "Delivering...", "Pausing...", "Send", "Go to", "Watch", "W*" })
+            foreach (string label in new[] { "Activate", "Pause", "Cancel", "Delivering...", "Pausing...", "Send", "Go to", "Watch", "Watching" })
                 Assert.Contains(label, LogisticsRoutePresentation.InteractGridLabels);
         }
 
