@@ -791,7 +791,7 @@ flight is part of the flight, and a later Fly in the same tree is the player's o
   (`StationLeaveCoast`, at most 100 m/s over up to four coasts); the seconds before it, and a burn, move along
   with the station. Where no coast joins the flown path the ship slides back to it (2026-12-30). When the flight ends on that coast it is flown on from the station, at no cost.
   - A recording that ends beside the station (the player switched away and flew the ship on later) has no coast of its
-    own to aim: the ship's next recordings are read on behind it, four at the most, and the gap between two is flown
+    own to aim: the ship's next recordings are read on behind it, eight at the most, and the gap between two is flown
     too (`BesideStationPaths.TryReadPathOn`, 2027-01-01).
   - It is put last on whatever path the launch has (as recorded, aimed at a moon or a station, a re-aimed
     window; only the way over to a new path after a push, `PathCrossOver`, goes on top), by `GhostPlaybackLogic.LeaveOf`: the flight scene through `SubstituteLeaves`, the map through
