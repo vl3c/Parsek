@@ -391,7 +391,7 @@ namespace Parsek.Tests
             Assert.DoesNotContain("GhostLeftBody", src);
             Assert.Contains("FarWatchDecisions.CarryObtVelocityAcrossBodies(lastVObt", src);
             Assert.Contains("ShouldHandBackForDistance(state, onShipBody, distToShip)", src);
-            Assert.Contains("else if (!GhostOnlyPassesShip(body, r, vObt, canDifference, ut, distToShip, index))", src);
+            Assert.Contains("&& !GhostOnlyPassesShip(body, r, vObt, canDifference, ut, distToShip, index))", src);
             Assert.Contains("CameraDrone.WriteState(drone, body, world, vObt, recordingBody, attitude)", src);
             // The first follow tick seeds the finite difference before any velocity or write.
             int seed = src.IndexOf("FarWatchDecisions.ShouldSeedFollowSample(followSampled)", StringComparison.Ordinal);

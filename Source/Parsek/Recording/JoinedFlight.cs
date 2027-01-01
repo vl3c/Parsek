@@ -12,7 +12,7 @@ namespace Parsek
     /// the earlier one ends, joined by the <see cref="BranchPointType.VesselSwitchContinuation"/> a
     /// switch back within one mission writes.
     /// <para>The result is a READ-ONLY view under an id of its own, the ids of its trees in flight
-    /// order joined by <see cref="Separator"/>. The recordings are the committed ones, but for the
+    /// order joined by <see cref="JoinedTreeId.Separator"/>. The recordings are the committed ones, but for the
     /// two at a seam, which are member-wise copies with the link set. Nothing committed changes and
     /// nothing of the view is saved: a route stores the id (<c>backingMissionTreeId</c>), which
     /// names the trees to join, so the view is the same on every load.</para>
@@ -20,7 +20,6 @@ namespace Parsek
     internal static class JoinedFlight
     {
         internal const string Tag = "JoinedFlight";
-        internal const char Separator = '+';
 
         /// <summary>A later mission starts at most this long before the earlier one ends.</summary>
         internal const double SeamToleranceSeconds = 0.5;
@@ -58,32 +57,6 @@ namespace Parsek
             internal RecordingTree View;
         }
 
-        internal static bool IsJoinedId(string treeId)
-            => treeId != null && treeId.IndexOf(Separator) >= 0;
-
-        /// <summary>The tree the flight's launch is in; a plain id is its own.</summary>
-        internal static string FirstTreeId(string treeId)
-            => IsJoinedId(treeId) ? treeId.Substring(0, treeId.IndexOf(Separator)) : treeId;
-
-        /// <summary>The tree the flight ends in; a plain id is its own.</summary>
-        internal static string LastTreeId(string treeId)
-            => IsJoinedId(treeId) ? treeId.Substring(treeId.LastIndexOf(Separator) + 1) : treeId;
-
-        /// <summary>The place of <paramref name="partId"/> among the trees <paramref name="treeId"/>
-        /// names, -1 when it is none of them.</summary>
-        internal static int PartIndex(string treeId, string partId)
-        {
-            if (string.IsNullOrEmpty(treeId) || string.IsNullOrEmpty(partId))
-                return -1;
-            if (!IsJoinedId(treeId))
-                return string.Equals(treeId, partId, StringComparison.Ordinal) ? 0 : -1;
-            return Array.IndexOf(treeId.Split(Separator), partId);
-        }
-
-        /// <summary>Whether a recording or dock of tree <paramref name="partId"/> belongs to the
-        /// flight <paramref name="treeId"/>.</summary>
-        internal static bool HasPart(string treeId, string partId) => PartIndex(treeId, partId) >= 0;
-
         /// <summary>
         /// The tree of <paramref name="trees"/> with this id, or the joined view when the id names
         /// several. Null when one of them is gone or no longer holds the ship at the seam.
@@ -94,9 +67,9 @@ namespace Parsek
                 return null;
             // A caller that tries one flight hands over the view itself (the trim's loop probe).
             RecordingTree whole = FindPlain(trees, treeId);
-            if (whole != null || !IsJoinedId(treeId))
+            if (whole != null || !JoinedTreeId.IsJoinedId(treeId))
                 return whole;
-            string[] ids = treeId.Split(Separator);
+            string[] ids = treeId.Split(JoinedTreeId.Separator);
             var parts = new RecordingTree[ids.Length];
             for (int i = 0; i < ids.Length; i++)
                 if ((parts[i] = FindPlain(trees, ids[i])) == null)
@@ -124,7 +97,7 @@ namespace Parsek
             IReadOnlyList<RecordingSupersedeRelation> supersedes, out string refusal)
         {
             refusal = NotAContinuation;
-            if (tree == null || trees == null || IsJoinedId(tree.Id))
+            if (tree == null || trees == null || JoinedTreeId.IsJoinedId(tree.Id))
                 return null;
             Memo memo = tree.JoinedFlightMemo ?? (tree.JoinedFlightMemo = new Memo { StateVersion = -1 });
             int supersedeVersion = EffectiveState.CurrentSupersedeStateVersion();
@@ -147,19 +120,175 @@ namespace Parsek
                 var ids = new string[parts.Count];
                 for (int i = 0; i < ids.Length; i++)
                     ids[i] = parts[i].Id;
-                whole = ViewOf(parts.ToArray(), string.Join(Separator.ToString(), ids));
+                whole = ViewOf(parts.ToArray(), string.Join(JoinedTreeId.Separator.ToString(), ids));
             }
             memo.StateVersion = RecordingStore.StateVersion;
             memo.SupersedeVersion = supersedeVersion;
             memo.TreeCount = trees.Count;
             memo.Whole = whole;
             memo.Refusal = refusal;
+            // The map and every ghost ask this for each tree: a mission that starts with its own launch says nothing.
+            if (refusal == NotAContinuation)
+                return null;
             ParsekLog.VerboseRateLimited(Tag, "whole-" + tree.Id + "|" + (whole?.Id ?? refusal),
                 $"Whole flight of tree={tree.Id}: " + (whole != null
                     ? $"joined={whole.Id} recordings={whole.Recordings.Count.ToString(CultureInfo.InvariantCulture)}" +
                       (why != null && why != NotAContinuation && why != NoEarlierMission ? $" stoppedAt={why}" : "")
                     : $"none reason={refusal}"), 60.0);
             return whole;
+        }
+
+        /// <summary>Which committed trees are parts of one flight, and where the ship goes on over each
+        /// seam. Valid for one state of the committed set (<see cref="GroupsOf"/>).</summary>
+        internal sealed class Groups
+        {
+            internal static readonly Groups None = new Groups();
+
+            internal readonly Dictionary<string, string> FlightByPart =
+                new Dictionary<string, string>(StringComparer.Ordinal);
+            internal readonly Dictionary<string, BranchPoint> SeamByTip =
+                new Dictionary<string, BranchPoint>(StringComparer.Ordinal);
+
+            /// <summary>The joined id of the flight <paramref name="treeId"/> is a part of, else null.</summary>
+            internal string FlightOf(string treeId)
+                => treeId != null && FlightByPart.TryGetValue(treeId, out string flight) ? flight : null;
+
+            /// <summary>The branch point that leads from <paramref name="recordingId"/> into the later
+            /// mission of the same flight, else null.</summary>
+            internal BranchPoint SeamAfter(string recordingId)
+                => recordingId != null && SeamByTip.TryGetValue(recordingId, out BranchPoint seam) ? seam : null;
+        }
+
+        private static IReadOnlyList<RecordingTree> groupsTrees;
+        private static int groupsTreeCount;
+        private static int groupsStateVersion;
+        private static int groupsSupersedeVersion;
+        private static Groups groups;
+
+        internal static void ResetForTesting()
+        {
+            groupsTrees = null;
+            groups = null;
+        }
+
+        /// <summary>
+        /// The flights among <paramref name="trees"/> that were saved as several missions, each tree in
+        /// at most one of them. Of two later missions that go on from the same earlier one, the one that
+        /// starts first does; the other starts a flight of its own. Asked every frame: worked out once per
+        /// state of the committed set.
+        /// </summary>
+        internal static Groups GroupsOf(
+            IReadOnlyList<RecordingTree> trees, IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            if (trees == null || trees.Count < 2)
+                return Groups.None;
+            int supersedeVersion = EffectiveState.CurrentSupersedeStateVersion();
+            if (groups != null && ReferenceEquals(groupsTrees, trees) && groupsTreeCount == trees.Count
+                && groupsStateVersion == RecordingStore.StateVersion && groupsSupersedeVersion == supersedeVersion)
+                return groups;
+            groups = BuildGroups(trees, supersedes);
+            groupsTrees = trees;
+            groupsTreeCount = trees.Count;
+            groupsStateVersion = RecordingStore.StateVersion;
+            groupsSupersedeVersion = supersedeVersion;
+            return groups;
+        }
+
+        /// <summary>The seam at which the ship of <paramref name="rec"/> goes on in a later mission of the
+        /// same flight, among the committed trees, else null. A recording with a link of its own has none.</summary>
+        internal static BranchPoint SeamAfter(Recording rec)
+            => rec == null || rec.IsDebris || !string.IsNullOrEmpty(rec.ChildBranchPointId) ? null
+                : GroupsOf(RecordingStore.CommittedTrees, EffectiveState.CurrentSupersedesOrEmpty())
+                    .SeamAfter(rec.RecordingId);
+
+        /// <summary>
+        /// The later flight that has the ship of <paramref name="rec"/> after its end and brings it back at
+        /// its own, so that no real ship comes at this one: the recording its mark names, else the later
+        /// mission of a flight saved as several. A seam often has no mark, because the mark is written only
+        /// where a real ship Parsek had put back was flown on. Null when there is none.
+        /// </summary>
+        internal static string TakenOverBy(Recording rec)
+            => rec == null ? null
+                : !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId) ? rec.TerminalSpawnSupersededByRecordingId
+                : SeamAfter(rec)?.ChildRecordingIds[0];
+
+        private static Groups BuildGroups(
+            IReadOnlyList<RecordingTree> trees, IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            var laterOf = new Dictionary<string, RecordingTree>(StringComparer.Ordinal);
+            int forks = 0;
+            for (int i = 0; i < trees.Count; i++)
+            {
+                RecordingTree tree = trees[i];
+                Recording root = RootOf(tree);
+                if (root == null || string.IsNullOrEmpty(tree.Id)
+                    || WholeFlightOf(tree, trees, supersedes, out _) is not RecordingTree whole
+                    || !EffectiveState.IsVisible(root, supersedes))
+                    continue;
+                string[] ids = whole.Id.Split(JoinedTreeId.Separator);
+                string earlier = ids[ids.Length - 2];
+                if (laterOf.TryGetValue(earlier, out RecordingTree first))
+                {
+                    forks++;
+                    if (RootOf(first).StartUT <= root.StartUT)
+                        continue;
+                }
+                laterOf[earlier] = tree;
+            }
+            if (laterOf.Count == 0)
+                return Groups.None;
+
+            var found = new Groups();
+            var later = new HashSet<string>(StringComparer.Ordinal);
+            foreach (RecordingTree tree in laterOf.Values)
+                later.Add(tree.Id);
+            int flights = 0;
+            for (int i = 0; i < trees.Count; i++)
+            {
+                string id = trees[i]?.Id;
+                if (string.IsNullOrEmpty(id) || later.Contains(id) || !laterOf.ContainsKey(id))
+                    continue;
+                var parts = new List<string> { id };
+                while (laterOf.TryGetValue(parts[parts.Count - 1], out RecordingTree next) && !parts.Contains(next.Id))
+                    parts.Add(next.Id);
+                string flight = string.Join(JoinedTreeId.Separator.ToString(), parts.ToArray());
+                RecordingTree view = Find(trees, flight);
+                if (view == null)
+                    continue;
+                flights++;
+                foreach (string part in parts)
+                    found.FlightByPart[part] = flight;
+                foreach (BranchPoint seam in Seams(view))
+                    found.SeamByTip[seam.ParentRecordingIds[0]] = seam;
+            }
+            ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                "Flights saved as several missions: flights={0} missions={1} trees={2} forks={3}",
+                flights, found.FlightByPart.Count, trees.Count, forks));
+            return found;
+        }
+
+        /// <summary>
+        /// Whether the flight a joined id names still goes on at every seam: its trees are there and no
+        /// Re-Fly replaced the ship on either side. What else a join asks for cannot change any more.
+        /// </summary>
+        internal static bool Holds(
+            IReadOnlyList<RecordingTree> trees, string treeId, IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            RecordingTree view = JoinedTreeId.IsJoinedId(treeId) ? Find(trees, treeId) : null;
+            if (view == null)
+                return false;
+            foreach (BranchPoint seam in Seams(view))
+                if (!EffectiveState.IsVisible(view.Recordings[seam.ParentRecordingIds[0]], supersedes)
+                    || !EffectiveState.IsVisible(view.Recordings[seam.ChildRecordingIds[0]], supersedes))
+                    return false;
+            return true;
+        }
+
+        private static IEnumerable<BranchPoint> Seams(RecordingTree view)
+        {
+            foreach (BranchPoint bp in view.BranchPoints)
+                if (bp?.Id != null && bp.Id.StartsWith(SeamIdPrefix, StringComparison.Ordinal))
+                    yield return bp;
         }
 
         private static RecordingTree EarlierPart(
@@ -242,7 +371,7 @@ namespace Parsek
         /// <summary>The first recording of each later mission in a joined view; none for a plain tree.</summary>
         internal static IEnumerable<Recording> LaterRoots(RecordingTree view)
         {
-            if (view?.BranchPoints == null || !IsJoinedId(view.Id))
+            if (view?.BranchPoints == null || !JoinedTreeId.IsJoinedId(view.Id))
                 yield break;
             foreach (BranchPoint bp in view.BranchPoints)
                 if (bp?.Id != null && bp.Id.StartsWith(SeamIdPrefix, StringComparison.Ordinal)
@@ -255,7 +384,8 @@ namespace Parsek
                 && tree.Recordings.TryGetValue(tree.RootRecordingId, out Recording root) ? root : null;
 
         /// <summary>The last recording <paramref name="tree"/> has of the ship of
-        /// <paramref name="root"/> that starts before it; null for another launch's tree.</summary>
+        /// <paramref name="root"/> that starts before it; null for another launch's tree. The launch id alone
+        /// says so: a ship a replay put back and the player flew on has another vessel number.</summary>
         private static Recording TipBefore(RecordingTree tree, Recording root)
         {
             Recording tip = null;
@@ -264,7 +394,7 @@ namespace Parsek
             foreach (KeyValuePair<string, Recording> kv in tree.Recordings)
             {
                 Recording rec = kv.Value;
-                if (rec == null || rec.IsDebris || rec.VesselPersistentId != root.VesselPersistentId
+                if (rec == null || rec.IsDebris
                     || !VesselLaunchIdentity.GuidsPositivelySameIdentity(rec.RecordedVesselGuid, root.RecordedVesselGuid)
                     || !(rec.StartUT < root.StartUT))
                     continue;
@@ -282,13 +412,15 @@ namespace Parsek
         internal static string CargoAtTheSeam(Recording tip, Recording root)
         {
             bool storedParts = root.StartInventory != null && root.StartInventory.Count > 0;
+            Dictionary<string, ResourceAmount> has = root.StartResources ?? ResourcesAboard(root.GhostVisualSnapshot);
+            if (has == null)
+                return CargoUnknown;
+            if (has.Count == 0 && !storedParts)
+                return null;
             ConfigNode ended = tip.EndResources == null || (storedParts && tip.EndInventory == null)
                 ? RecordingSidecarStore.ReadVesselSnapshotWithoutKeeping(tip) : null;
-            Dictionary<string, ResourceAmount> had = tip.EndResources
-                ?? VesselSnapshotOps.ExtractResourceManifest(ended);
-            Dictionary<string, ResourceAmount> has = root.StartResources
-                ?? VesselSnapshotOps.ExtractResourceManifest(root.GhostVisualSnapshot);
-            if (had == null || has == null)
+            Dictionary<string, ResourceAmount> had = tip.EndResources ?? ResourcesAboard(ended);
+            if (had == null && has.Count > 0)
                 return CargoUnknown;
             foreach (KeyValuePair<string, ResourceAmount> kv in has)
             {
@@ -314,6 +446,12 @@ namespace Parsek
             }
             return null;
         }
+
+        // A ship with no tank and no battery has an empty manifest, which a recording stores as none at all: the
+        // ship itself tells that from a ship nobody can read, which is null here.
+        private static Dictionary<string, ResourceAmount> ResourcesAboard(ConfigNode ship)
+            => ship == null || ship.GetNodes("PART").Length == 0 ? null
+                : VesselSnapshotOps.ExtractResourceManifest(ship) ?? new Dictionary<string, ResourceAmount>();
 
         // The loop clocks and the map ask for the view every frame.
         private static RecordingTree ViewOf(RecordingTree[] parts, string viewId)

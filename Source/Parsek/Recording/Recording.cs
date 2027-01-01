@@ -644,6 +644,19 @@ namespace Parsek
         /// <summary>Root part id of the vessel the flight started docked to, 0 when it did not.</summary>
         internal uint StartDockedOriginRootPartUId => RouteOriginProof?.StartDockedOriginRootPartUId ?? 0u;
 
+        /// <summary>
+        /// For the piece a commit appends to a saved recording: takes the depot an undock of the later
+        /// flight bound. A cut keeps the start-docked proof on the first half, and here that half is
+        /// dropped for the committed row <paramref name="oldTip"/>, which was saved while docked and is
+        /// not written. A row whose own undock named the depot keeps the only answer.
+        /// </summary>
+        internal void TakeBoundOriginProof(Recording oldTip, Recording live)
+        {
+            if (RouteOriginProof == null && live.StartDockedOriginRootPartUId != 0u
+                && oldTip.StartDockedOriginRootPartUId == 0u)
+                RouteOriginProof = live.RouteOriginProof.DeepClone();
+        }
+
         // The game's own delta-v readout at launch, burns, staging, separations and the end
         // (design-mission-profile.md section 8.1), in UT order; null = none (an old flight,
         // a background-only recording, or the stock Delta-V calculation off). Display data
@@ -1727,6 +1740,17 @@ namespace Parsek
             RouteHarvestWindows = kept.Count > 0 ? kept : null;
             second.RouteHarvestWindows = moved.Count > 0 ? moved : null;
         }
+
+        /// <summary>
+        /// Whether the start shows no launch: no launch site was captured, and the start situation is known and is
+        /// not Prelaunch. A launch start always carries its site (<c>FlightRecorder.ShouldCaptureLaunchSite</c>), so
+        /// a launch whose save was lost or pruned is not claimed, nor is an unknown situation (a recording written
+        /// before start locations were captured) or an EVA start.
+        /// </summary>
+        internal bool StartsWithoutLaunch =>
+            string.IsNullOrEmpty(LaunchSiteName) && !string.IsNullOrEmpty(StartSituation)
+            && !string.Equals(StartSituation, "Prelaunch", StringComparison.Ordinal)
+            && !string.Equals(StartSituation, "EVA", StringComparison.Ordinal);
 
         /// <summary>
         /// Copies start location fields from a source recording.

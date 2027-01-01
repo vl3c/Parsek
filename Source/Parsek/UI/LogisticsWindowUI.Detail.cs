@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Parsek
 {
-    // The expanded detail: route detail and its notes, endpoint rescan, the detail slot buttons, route rename, flights used, the cadence and priority steppers, and the candidate detail lines.
+    // The expanded detail: route detail and its notes, endpoint rescan, the detail slot buttons, route rename, flights used, the Runs every line with its typed time, the priority stepper, and the candidate detail lines.
     internal partial class LogisticsWindowUI
     {
         /// <summary>
@@ -15,8 +15,9 @@ namespace Parsek
         /// or noun-first with exact dates. Basic: the next run, what each run delivers and
         /// where, a row per cargo item (leave it out, or set its inventory spaces), the dated hold / partial lines, the capacity context and Re-scan of a broken
         /// route, the last delivery from the route event log, the run cost, the mission the route was
-        /// built from, the round-trip partner, and Rename | Delete, Log and Update parts. Advanced
-        /// adds the Every and Priority steppers, Flights used and Link round-trip. A route's runs live in
+        /// built from, the round-trip partner, the Runs every and Priority steppers (owner, 2027-01-01: in
+        /// both modes), and Rename | Delete, Log and Update parts. Advanced adds Flights used and,
+        /// on a linked route, Unlink. A route's runs live in
         /// its Route History window (the Log button), not here. Every
         /// conditional line is keyed on a CACHED legibility field (never on live route state
         /// combined with it) or on the latched drawTuning, so the IMGUI control count stays
@@ -72,25 +73,24 @@ namespace Parsek
 
             DrawRouteBuiltFromNote(route);
 
-            // Round-trip pairing note, only when linked (a fact in both modes; linking and
-            // unlinking are Advanced).
+            // Round-trip pairing note, only on a route an older save linked (a fact in both
+            // modes; unlinking is Advanced).
             DrawRouteLinkNote(route);
 
-            if (drawTuning)
-            {
-                DrawCadenceStepper(route, leg);
-                DrawPriorityStepper(route);
+            GUILayout.Space(LogisticsRoutePresentation.GapAboveSteppers(
+                detailSlotNext <= RouteDetailSlotCount(drawTuning && leg.IsLinked), stepperRowHeight, detailLineHeight));
+            DrawCadenceStepper(route, leg);
+            DrawPriorityStepper(route);
 
+            if (drawTuning)
                 DrawFlightsUsedLine(route);
-            }
 
             // The buttons take detail lines and never sit on an empty one. A block short of
             // lines (no next-run line or no source mission to name) gets one more
             // INFORMATION line - the delivered total, or "Not run yet." - before anything
-            // else; only a block still short after that (Basic with neither, three slots
-            // against Delivers + this line; Advanced always has its two steppers) gets a
-            // bare button line, so every slot button is always reachable.
-            int required = RouteDetailSlotCount(drawTuning);
+            // else; only a block still short after that gets bare button lines, so every slot
+            // button is always reachable.
+            int required = RouteDetailSlotCount(drawTuning && leg.IsLinked);
             if (detailSlotNext < required)
                 DetailLine(LogisticsRoutePresentation.FormatFillerInfoLine(leg.HasDeliveries, leg.CumulativeText));
             while (detailSlotNext < required)
@@ -316,27 +316,29 @@ namespace Parsek
             return !string.IsNullOrEmpty(name) ? name : ShortId(treeId);
         }
 
-        /// <summary>How many slots the detail block fills: Rename | Delete, Log, Trim..., Update
-        /// parts, plus Link in Advanced. Trim... and Update parts are in both modes (they change
-        /// what a run repeats and which parts take cargo, not when a route runs) and precede
-        /// Link, so a mode switch never moves them. Pure.</summary>
-        internal static int RouteDetailSlotCount(bool showsTuning)
+        /// <summary>How many slots the detail block fills: Rename | Delete, Warp to next...,
+        /// Log, Trim..., Update parts, plus Unlink in Advanced on a route an older save linked
+        /// (<paramref name="showsUnlink"/>). Warp to next..., Trim... and Update parts are in both
+        /// modes (they change the game's clock, what a run repeats and which parts take cargo, not
+        /// when a route runs) and precede Unlink, so a mode switch never moves them. Pure.</summary>
+        internal static int RouteDetailSlotCount(bool showsUnlink)
         {
-            return showsTuning ? 5 : 4;
+            return showsUnlink ? 6 : 5;
         }
 
-        /// <summary>What detail slot <paramref name="slot"/> holds (owner layouts 2026-12-12):
-        /// Rename | Delete first, Log under them, Trim... under Log, then Update parts, then
-        /// Link round-trip... in Advanced. Pure.</summary>
-        internal static RouteDetailSlot RouteDetailSlotAt(int slot, bool showsTuning)
+        /// <summary>What detail slot <paramref name="slot"/> holds (owner layouts 2026-12-12 and
+        /// 2027-01-01): Rename | Delete first, Warp to next... under them, then Log, Trim... under
+        /// Log, then Update parts, then Unlink on a linked route in Advanced. Pure.</summary>
+        internal static RouteDetailSlot RouteDetailSlotAt(int slot, bool showsUnlink)
         {
             switch (slot)
             {
                 case 0: return RouteDetailSlot.RenameDelete;
-                case 1: return RouteDetailSlot.Log;
-                case 2: return RouteDetailSlot.Trim;
-                case 3: return RouteDetailSlot.UpdateParts;
-                case 4: return showsTuning ? RouteDetailSlot.Link : RouteDetailSlot.None;
+                case 1: return RouteDetailSlot.WarpToNext;
+                case 2: return RouteDetailSlot.Log;
+                case 3: return RouteDetailSlot.Trim;
+                case 4: return RouteDetailSlot.UpdateParts;
+                case 5: return showsUnlink ? RouteDetailSlot.Unlink : RouteDetailSlot.None;
                 default: return RouteDetailSlot.None;
             }
         }
@@ -379,7 +381,7 @@ namespace Parsek
         private void DrawDetailSlotButton(Route route, int slot)
         {
             float w = InteractSingleWidth;
-            switch (RouteDetailSlotAt(slot, drawTuning))
+            switch (RouteDetailSlotAt(slot, drawTuning && GetLegibility(route).IsLinked))
             {
                 case RouteDetailSlot.RenameDelete:
                     // Rename and Delete side by side at the row's pair width (owner layout
@@ -463,22 +465,16 @@ namespace Parsek
                     }
                     return;
                 }
-                case RouteDetailSlot.Link:
-                    // Round-trip link control (Advanced). Unlinked: "Link round-trip..." arms
-                    // the partner picker. Linked: "Unlink" breaks the pair inline, DIRECTLY in
-                    // the click branch (synchronous draw path, so the async-callback trap does
-                    // not apply). Either way the legibility cache is dirtied so the row and
-                    // detail refresh next frame.
-                    if (string.IsNullOrEmpty(route.LinkedRouteId))
-                    {
-                        if (RewatchEditLock.Button("logistics-link", new GUIContent("Link round-trip...",
-                                "Pair this route with another so they alternate: each runs only after its partner completes a run (a single reused transport flying out and back)."),
-                                detailSlotButtonStyle, GUILayout.Width(w)))
-                            OpenLinkPicker(route, ParsekUiScale.GuiPointToScaledRoot(Event.current.mousePosition));
-                    }
-                    else if (RewatchEditLock.Button("logistics-unlink", new GUIContent("Unlink",
-                                 "Break this route's round-trip pairing; both routes return to running on their own schedule."),
-                                 detailSlotButtonStyle, GUILayout.Width(w)))
+                case RouteDetailSlot.WarpToNext:
+                    DrawRouteWarpToNextButton(route, w);
+                    return;
+                case RouteDetailSlot.Unlink:
+                    // Breaks a pair an older save linked, DIRECTLY in the click branch
+                    // (synchronous draw path, so the async-callback trap does not apply). The
+                    // legibility cache is dirtied so the row and detail refresh next frame.
+                    if (RewatchEditLock.Button("logistics-unlink", new GUIContent("Unlink",
+                            "Break this route's round-trip pairing; both routes return to their own schedule. They can't be linked again."),
+                            detailSlotButtonStyle, GUILayout.Width(w)))
                     {
                         ParsekLog.Info("UI",
                             $"Logistics: unlink button route={ShortId(route.Id)} partner={ShortId(route.LinkedRouteId)}");
@@ -601,6 +597,87 @@ namespace Parsek
             PressRouteWatch(route);
             watching = ReadRouteWatchView(route).Watching;
             return true;
+        }
+
+        // ----- Warp to next... (owner request 2027-01-01) -----
+        //
+        // Warps the game to just before the route's next run starts, at 1x again there, so a run
+        // can be watched from its start (RouteRunWarp, reached through RouteRunWarpHooks). While
+        // it warps the button reads Stop warp. The state (a launch search and a look at the
+        // player's ship) is read at most every RouteWarpRefreshSeconds per route; a press reads
+        // it again.
+
+        private const float RouteWarpRefreshSeconds = 0.5f;
+
+        private struct RouteWarpCache
+        {
+            public float Realtime;
+            public RouteWarpView View;
+        }
+
+        private readonly Dictionary<string, RouteWarpCache> routeWarpCache =
+            new Dictionary<string, RouteWarpCache>(System.StringComparer.Ordinal);
+
+        private static RouteWarpView ReadRouteWarpView(Route route)
+        {
+            return LogisticsRoutePresentation.DecideRouteWarp(route, RouteRunWarpHooks.ReadFacts(route.Id));
+        }
+
+        private RouteWarpView GetRouteWarpView(Route route)
+        {
+            string key = route.Id ?? string.Empty;
+            bool have = routeWarpCache.TryGetValue(key, out RouteWarpCache cached);
+            float now = Time.realtimeSinceStartup;
+            if (have && now >= cached.Realtime && now - cached.Realtime < RouteWarpRefreshSeconds)
+                return cached.View;
+            RouteWarpView view = ReadRouteWarpView(route);
+            if (!have || view.Enabled != cached.View.Enabled || view.Running != cached.View.Running
+                || !string.Equals(view.Reason, cached.View.Reason, System.StringComparison.Ordinal))
+                ParsekLog.Verbose("UI",
+                    $"Logistics: route warp state route={ShortId(route.Id)} enabled={view.Enabled} " +
+                    $"running={view.Running} reason='{view.Reason}'");
+            routeWarpCache[key] = new RouteWarpCache { Realtime = now, View = view };
+            return view;
+        }
+
+        private void DrawRouteWarpToNextButton(Route route, float width)
+        {
+            RouteWarpView view = GetRouteWarpView(route);
+            // A rewatch owns the clock, so it greys this too, its reason first.
+            bool rewatchLocked = RewatchEditLock.IsLocked;
+            bool enabled = view.Enabled && !rewatchLocked;
+            bool prev = GUI.enabled;
+            GUI.enabled = enabled;
+            bool clicked = GUILayout.Button(new GUIContent(
+                    view.Running ? LogisticsRoutePresentation.RouteWarpStopButtonLabel
+                        : LogisticsRoutePresentation.RouteWarpButtonLabel, view.Tooltip),
+                detailSlotButtonStyle, GUILayout.Width(width));
+            DisabledHoverEcho.CarryLastControl(enabled,
+                RewatchEditLock.ReasonFirst(rewatchLocked, view.Reason ?? string.Empty));
+            GUI.enabled = prev;
+            if (clicked && enabled)
+                TryPressRouteWarpToNext(route, out _, out _);
+        }
+
+        /// <summary>The Warp to next... press, drawn or by the command seam: refused with the greyed
+        /// reason where the detail draws the button greyed; <paramref name="result"/> is what was
+        /// asked (<c>start</c> / <c>stop</c>).</summary>
+        internal bool TryPressRouteWarpToNext(Route route, out string result, out string greyedReason)
+        {
+            result = string.Empty;
+            if (RewatchEditLock.IsLocked)
+            {
+                RewatchEditLock.RefuseEdit("logistics-warp-next");
+                greyedReason = RewatchEditLock.DisabledReason(true);
+                return false;
+            }
+            RouteWarpView view = ReadRouteWarpView(route);
+            greyedReason = view.Reason ?? string.Empty;
+            routeWarpCache.Clear();
+            if (!view.Enabled)
+                return false;
+            result = RouteRunWarpHooks.Press(route.Id) ?? string.Empty;
+            return result.Length > 0;
         }
 
         /// <summary>
@@ -786,61 +863,213 @@ namespace Parsek
             return (LogisticsRoutePresentation.FormatFlightsUsed(names, shortIds, vesselKeys), string.Join(", ", shortIds));
         }
 
-        // Cadence stepper (Phase 6): "- N x (~human) +" where N is the dispatch
-        // cadence multiplier (>= 1) and the human duration is N x the run span.
-        // 1x is the floor (the route cannot dispatch faster). Records the edit into
-        // the deferred-mutation fields; ApplyPendingActions recomputes the interval.
+        // The Runs every line (owner, 2027-01-01: the only place that says how often a route runs, in
+        // both modes): "-", the time between two runs, "+", and a note. The time is a text field the
+        // player can type into, and the note is the fastest it can run; a route on launch windows has
+        // no fixed time, so it names the windows it takes ("2nd window") and the note the usual gap.
+        // The buttons step the run multiple N (>= 1) through the deferred-mutation fields;
+        // ApplyPendingActions recomputes the interval. While a Send makes its one run the whole
+        // line is greyed: that run ignores the schedule.
         private void DrawCadenceStepper(Route route, RouteLegibility leg)
         {
             int n = Route.ClampCadenceMultiplier(route.CadenceMultiplier);
-            // M5 (D8/OQ2): a windowed basis swaps the readout to per-window
-            // wording ("2x (every 2nd window)") - the interval arithmetic is
-            // actively misleading on synodic spacing. Flat routes unchanged.
             bool windowed = RouteWindowBasisPresentation.IsWindowedBasis(leg.Basis);
 
             GUILayout.BeginHorizontal(GUILayout.Height(stepperRowHeight));
             GUILayout.Space(24f);
-            GUILayout.Label(
-                new GUIContent("Every:",
-                    "How often the route runs, as a multiple of the run duration. 1x is the floor (the fastest the run allows); raise it to run less often."),
+            GUILayout.Label(new GUIContent(LogisticsRoutePresentation.EveryLabel, leg.EveryTooltip ?? string.Empty),
                 detailStyle, GUILayout.Width(LogisticsRoutePresentation.StepperLabelWidth));
 
-            // "-" decrements (no-op + greyed at the 1x floor).
-            bool atFloor = n <= 1;
-            const string cadenceAtFloorReason =
-                "Already at the minimum (1x = the fastest the run allows)";
             // A rewatch greys both steppers first (its save is put back when it ends).
-            bool rewatchLocked = RewatchEditLock.IsLocked;
-            bool minusEnabled = !atFloor && !rewatchLocked;
-            GUI.enabled = minusEnabled;
-            bool cadenceDownClicked = GUILayout.Button(new GUIContent("-",
-                    atFloor ? cadenceAtFloorReason : "Run more often"),
-                    GUI.skin.button, GUILayout.Width(LogisticsRoutePresentation.StepperButtonWidth));
-            DisabledHoverEcho.CarryLastControl(minusEnabled,
-                RewatchEditLock.ReasonFirst(rewatchLocked, cadenceAtFloorReason));
-            if (cadenceDownClicked && !RewatchEditLock.RefuseEdit("logistics-cadence"))
+            string lockedReason = RewatchEditLock.ReasonFirst(RewatchEditLock.IsLocked,
+                IsSendingOnce(route) ? LogisticsRoutePresentation.EverySendingReason : string.Empty);
+            bool editable = string.IsNullOrEmpty(lockedReason);
+
+            // "-" is also greyed at the floor: a route never runs more often than its run allows.
+            string downReason = !editable ? lockedReason
+                : n <= 1 ? LogisticsRoutePresentation.EveryAtFloorReason : string.Empty;
+            DrawCadenceStep(route, n, "-", -1, "Run more often", downReason);
+
+            if (windowed)
             {
-                pendingCadenceRoute = route;
-                pendingCadenceMultiplier = RouteCadence.StepMultiplier(n, -1);
+                if (IsIntervalEditOf(route))
+                    ClearIntervalEdit();
+                bool prev = GUI.enabled;
+                GUI.enabled = editable;
+                GUILayout.Label(new GUIContent(LogisticsRoutePresentation.FormatEveryWindow(leg.Basis, n), leg.EveryTooltip ?? string.Empty),
+                    stepperValueStyle, GUILayout.Width(stepperValueWidth));
+                DisabledHoverEcho.CarryLastControl(editable, lockedReason);
+                GUI.enabled = prev;
             }
-            GUI.enabled = true;
-
-            // Current N x + the resulting human cadence (windowed wording for a
-            // windowed basis), in the value cell both steppers share.
-            GUILayout.Label(
-                windowed ? RouteWindowBasisPresentation.FormatWindowedCadence(n) : FormatCadence(route),
-                stepperValueStyle, GUILayout.Width(stepperValueWidth));
-
-            if (RewatchEditLock.Button("logistics-cadence", new GUIContent("+", "Run less often"), GUI.skin.button,
-                    GUILayout.Width(LogisticsRoutePresentation.StepperButtonWidth)))
+            else
             {
-                pendingCadenceRoute = route;
-                pendingCadenceMultiplier = RouteCadence.StepMultiplier(n, +1);
+                DrawIntervalField(route, lockedReason, leg.EveryTooltip);
             }
 
-            GUILayout.FlexibleSpace();
+            DrawCadenceStep(route, n, "+", +1, "Run less often", lockedReason);
+
+            GUILayout.Label(new GUIContent(leg.EveryNote ?? string.Empty, leg.EveryTooltip ?? string.Empty),
+                detailStyle, GUILayout.ExpandWidth(true));
             DrawDetailSlotCell();
             GUILayout.EndHorizontal();
+        }
+
+        private void DrawCadenceStep(Route route, int n, string label, int delta, string tooltip, string reason)
+        {
+            bool enabled = string.IsNullOrEmpty(reason);
+            bool prev = GUI.enabled;
+            GUI.enabled = enabled;
+            bool clicked = GUILayout.Button(new GUIContent(label, enabled ? tooltip : reason),
+                GUI.skin.button, GUILayout.Width(LogisticsRoutePresentation.StepperButtonWidth));
+            DisabledHoverEcho.CarryLastControl(enabled, reason);
+            GUI.enabled = prev;
+            if (clicked && enabled && !RewatchEditLock.RefuseEdit("logistics-cadence"))
+            {
+                pendingCadenceRoute = route;
+                pendingCadenceMultiplier = RouteCadence.StepMultiplier(n, delta);
+            }
+        }
+
+        private bool IsIntervalEditOf(Route route)
+        {
+            return intervalEditRouteId != null
+                && string.Equals(intervalEditRouteId, route.Id, System.StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The Runs every line's text field: the time between two runs, which the player can type over
+        /// (<see cref="RouteCadence.ParseAndSnapInterval"/> reads it). It takes the edit when it gains
+        /// the focus and commits on Enter here, or on a click outside in
+        /// <see cref="HandleLogisticsDefocus"/>; Escape drops it. It holds only the characters of a
+        /// time (<see cref="RouteCadence.SanitizeDurationText"/>), and a text that is not one leaves the
+        /// route as it was. Its hover (<paramref name="tooltip"/>) says the form. Greyed while
+        /// <paramref name="lockedReason"/> says why, and an edit still open then is dropped. Exactly
+        /// one field in every state.
+        /// </summary>
+        private void DrawIntervalField(Route route, string lockedReason, string tooltip)
+        {
+            if (!string.IsNullOrEmpty(lockedReason))
+            {
+                if (IsIntervalEditOf(route))
+                    ClearIntervalEdit();
+                bool prev = GUI.enabled;
+                GUI.enabled = false;
+                GUILayout.TextField(FormatIntervalFieldValue(route.DispatchInterval), stepperFieldStyle, GUILayout.Width(stepperValueWidth));
+                DisabledHoverEcho.CarryLastControl(false, lockedReason);
+                GUI.enabled = prev;
+                return;
+            }
+
+            string controlName = "LogiInterval_" + (route.Id ?? "<no-id>");
+            if (renamingRouteId != null || !IsIntervalEditOf(route))
+            {
+                GUI.SetNextControlName(controlName);
+                string typed = GUILayout.TextField(
+                    FormatIntervalFieldValue(route.DispatchInterval), stepperFieldStyle, GUILayout.Width(stepperValueWidth));
+                DisabledHoverEcho.CarryTextField(tooltip);
+                if (GUI.GetNameOfFocusedControl() == controlName)
+                {
+                    intervalEditRouteId = route.Id;
+                    intervalEditText = typed;
+                    intervalEditFocused = true;
+                    intervalEditRect = default;
+                    ParsekLog.Verbose("UI",
+                        $"Logistics: interval edit started route={ShortId(route.Id)} value='{typed}'");
+                }
+                return;
+            }
+
+            bool submit = Event.current.type == EventType.KeyDown
+                && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
+            bool cancel = Event.current.type == EventType.KeyDown
+                && Event.current.keyCode == KeyCode.Escape;
+
+            GUI.SetNextControlName(controlName);
+            intervalEditText = RouteCadence.SanitizeDurationText(
+                GUILayout.TextField(intervalEditText, stepperFieldStyle, GUILayout.Width(stepperValueWidth)));
+            EditFieldClickAway.CaptureLastControl(ref intervalEditRect);
+            DisabledHoverEcho.CarryTextField(tooltip);
+
+            if (!intervalEditFocused)
+            {
+                GUI.FocusControl(controlName);
+                intervalEditFocused = true;
+            }
+
+            if (submit)
+            {
+                CommitIntervalEdit(route);
+                Event.current.Use();
+            }
+            else if (cancel)
+            {
+                ParsekLog.Verbose("UI", $"Logistics: interval edit cancelled route={ShortId(route.Id)}");
+                ClearIntervalEdit();
+                Event.current.Use();
+            }
+        }
+
+        /// <summary>
+        /// Commits the typed time of the Runs every line for <paramref name="route"/>: parses
+        /// the typed target seconds and snaps it to a cadence multiplier via
+        /// <see cref="RouteCadence.ParseAndSnapInterval"/>, then applies it through
+        /// <see cref="RouteCadence.ApplyMultiplier"/> DIRECTLY here (not via a
+        /// frame-reset pending field). A rejected parse (empty / garbage /
+        /// non-positive) leaves the route unchanged and Warn-logs (mirrors
+        /// <c>CommitAutoLoopEdit</c>'s reject branch). On a real change the legibility
+        /// cache is dirtied (<c>lastLegibilityComputeRealtime = -1f</c>) so the
+        /// route's cells refresh immediately rather than waiting out the ~1s timer.
+        /// Always clears the edit state.
+        /// </summary>
+        private void CommitIntervalEdit(Route route)
+        {
+            // An edit left open when a rewatch started is dropped, never committed.
+            if (RewatchEditLock.RefuseEdit("logistics-interval"))
+            {
+                ClearIntervalEdit();
+                return;
+            }
+            string typed = intervalEditText;
+            double span = route != null ? route.RunSeconds : 0.0;
+            if (RouteCadence.ParseAndSnapInterval(typed, span, out int multiplier))
+            {
+                bool changed = RouteCadence.ApplyMultiplier(route, multiplier);
+                ParsekLog.Info("UI",
+                    $"Logistics: interval edit committed route={ShortId(route?.Id)} typed='{typed}' " +
+                    $"N={multiplier.ToString(CultureInfo.InvariantCulture)} result={(changed ? "applied" : "unchanged")}");
+                if (changed)
+                    lastLegibilityComputeRealtime = -1f;
+            }
+            else
+            {
+                ParsekLog.Warn("UI",
+                    $"Logistics: interval edit rejected route={ShortId(route?.Id)} typed='{typed}' " +
+                    $"span={span.ToString("R", CultureInfo.InvariantCulture)} (route unchanged)");
+            }
+            ClearIntervalEdit();
+        }
+
+        private void ClearIntervalEdit()
+        {
+            intervalEditRouteId = null;
+            intervalEditText = null;
+            intervalEditFocused = false;
+            intervalEditRect = default;
+            GUIUtility.keyboardControl = 0;
+        }
+
+        /// <summary>
+        /// Formats the editable interval field's display value in the house game-time
+        /// format (e.g. "4m 42s", "1d 2h 5s") via <see cref="FormatDuration"/>. It
+        /// round-trips through the unit-aware <see cref="RouteCadence.ParseAndSnapInterval"/>,
+        /// which reads that multi-part form as well as a single "Nm"/"Nh"/"Nd"/"Ns"/plain
+        /// number. A non-positive / non-finite interval shows "0" so the field is always editable. Pure for unit testing.
+        /// </summary>
+        internal static string FormatIntervalFieldValue(double seconds)
+        {
+            if (seconds <= 0.0 || double.IsNaN(seconds) || double.IsInfinity(seconds))
+                return "0";
+            return FormatDuration(seconds);
         }
 
         // The cargo settings (owner rulings 2026-12-27): per recorded item a tick that says whether
@@ -861,7 +1090,7 @@ namespace Parsek
                 GUILayout.BeginHorizontal(GUILayout.Height(stepperRowHeight));
                 GUILayout.Space(24f);
                 bool deliver = RewatchEditLock.Toggle("logistics-cargo", row.Deliver,
-                    new GUIContent(row.Label, RouteCargoPresentation.DeliverTooltip),
+                    new GUIContent(RouteCargoPresentation.TickText(row.Label), RouteCargoPresentation.DeliverTooltip),
                     GUILayout.Width(RouteCargoPresentation.ItemWidth));
                 if (deliver != row.Deliver)
                 {

@@ -12,20 +12,48 @@ Not released yet.
   aboard, and shows each by their own name. (CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL)
 - **A looped ship that waits is drawn once:** its lamps could shine twice as bright during the
   wait, as two copies stood in one place. (LOOPED-SHIP-DRAWN-TWICE-IN-A-WAIT)
+- **The map's vessel type filters hide a replay's trajectory too,** not only its icon, in the map
+  and the Tracking Station. Your target stays visible. (MAP-FILTER-LEAVES-REPLAY-LINES)
+- **A replayed probe, station or rover keeps its own icon and filter button for its whole flight:**
+  parts of a longer flight and crashed ships showed as a "Ship". (GHOST-TYPE-SHIP-ON-EARLIER-PIECES)
+- **The ship you watch far away or in a rewatch always shows on the map,** as the ship you fly does,
+  whatever the type filters hide. (WATCHED-SHIP-HIDDEN-BY-THE-MAP-FILTER)
+- **The map's CommNet view stays as you set it while you watch a replay,** and shows the links of
+  the ship you watch. (COMMNET-VIEW-CHANGES-IN-A-FAR-WATCH)
+- **A flight that was saved as several missions is one row in the Missions window,** and its
+  Rewatch plays on to the last docking. (REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS)
+- **Fuel you let out through a drain valve stays out after a rewind,** and replays show it coming
+  out of the valve. (DRAINED-FUEL-BACK-AFTER-A-REWIND)
+- **Warp to next... in a supply route's details** warps to just before its next run starts, so you
+  can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
+- **A supply route's details say how often it runs as a time you can type,** also in Basic mode. The
+  Every column with its "2x" is gone, and Priority shows in Basic too. (ROUTE-EVERY-COLUMN-REMOVED)
+- **"Link round-trip..." is gone from supply routes:** a route runs when it has cargo and room.
+  Routes you linked before keep taking turns until you press Unlink. (ROUTE-LINK-REMOVED)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
   when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**
   it stands where it was, also in a Mission Rewatch. (REWIND-STRIPS-AN-EARLIER-LAUNCH)
+- **A rewind in a long career starts without a freeze:** it could stand still for five seconds with
+  hundreds of recordings. (REWIND-STRIP-CHECK-FREEZE)
+- **A dropped stage's engine no longer sounds on a later part of the replay** when it was still
+  burning as it left. (DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT)
 - **A kerbal who leaves an outside seat is shown once on replays:** he could stand there twice when
   you had just switched to his rover. (SEAT-LEFT-UNRECORDED-KERBAL-TWICE)
 - **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as
   you do something, and that ship continues its own mission. (CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP)
-- **A ship left docked and undocked in a later visit makes a supply route:** leaving it at the
-  station for the Space Center or another ship no longer spoils it. (ROUTE-SAVED-WHILE-DOCKED)
+- **Discard Re-fly and Retry after a crash leave nothing of that try behind:** its debris stayed
+  in the mission as extra recordings. (REFLY-DISCARD-AFTER-A-CRASH-KEEPS-THE-DEBRIS)
+- **A Re-Fly started right after a crash flies in its own mission:** the crashed flight is saved to
+  the timeline first. (REFLY-STARTED-WHILE-A-CRASHED-FLIGHT-WAITS)
+- **A ship left docked and undocked in a later visit makes a supply route:** leaving it there, or
+  a crew ship calling meanwhile, no longer spoils it. (ROUTE-SAVED-WHILE-DOCKED)
 - **A docked pair you come back to goes on in the mission that recorded it last,** so a tanker
   undocked later keeps its supply route. (DOCKED-PAIR-GOES-ON-IN-THE-WRONG-MISSION)
-- **A tanker docked before you recorded it keeps its route from that depot** when you quickload
-  between loading and undocking. (START-DOCKED-LOADING-LOST-BY-A-QUICKLOAD)
+- **A tanker docked before you recorded it keeps its route from that depot** when you quickload or
+  leave it between loading and undocking. (START-DOCKED-LOADING-LOST-BY-A-QUICKLOAD)
+- **A route that starts at the mining site delivers all the ship mined,** also what it made while
+  you flew another ship. (MINING-START-SKIPS-ORE-MADE-WHILE-AWAY)
 - **A flight stays offered as a route** when you fly or re-fly another piece of it afterwards,
   such as its booster. (ROUTE-OFFER-GONE-AFTER-ANOTHER-PIECE)
 - **A miner that returns to the station it left is offered as a supply route from its mining site:**
@@ -84,8 +112,8 @@ Not released yet.
   map icon stays while it flies close beside another ship. (SHIP-GONE-IN-A-CHAIN-PAUSE)
 - **The Space Center view shows ships and bases near the KSC that wait for their next flight,**
   except on the launchpad or at the start of the runway.
-- **A ship that a bigger one docks with later stays in sight after a rewind to before that:**
-  a ghost until the docking, when before it was gone. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
+- **A ship that a bigger one docks with later stays in sight after a rewind to before that,**
+  also between two dockings, as a ghost until the next one. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
 - **A rewind no longer removes a ship for good** when its flights are all over and one of them was
   very short. (REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT)
 - **Loading a save while a ship waits for a later docking** no longer adds a second, real copy
@@ -132,6 +160,9 @@ Not released yet.
   path; it raced up to 60 km sideways. (LOOP-SLIDES-HOME-FROM-A-TILTED-STATION-IN-SECONDS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+- **Watching a low or landed ship far from yours shows real ground under a level horizon:** the view
+  leaned and turned, over a flat picture of the ground. (WATCH-LANDED-GHOST-FAR-FROM-SHIP)
+- **The Logistics window's watch button reads Watching** while you watch that route, no longer W*.
 - **A watched looped ship stays in view when it leaves a station that was moved meanwhile:** the
   watch ended by itself at that undock. (FAR-WATCH-ENDS-AT-A-GHOST-STATIONS-UNDOCK)
 - **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when
@@ -277,6 +308,8 @@ Not released yet.
   recorded the flight. (TURNED-PORT-VISITS)
 - **Ships welded with Konstruction stay whole on the replay,** and the welded half moves up as it
   did. (KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP)
+- **Kaboom! is supported:** a part blown up with its glue on leaves the ship whole on the replay,
+  closed up as yours was. (KABOOM-GLUE-HIDES-HALF-THE-SHIP)
 - **Konstruction's arms and shipyard frames move on replays,** and so do MKS's habitat ring and
   inflatable tank. (USI-KONSTRUCTION-AND-MKS)
 - **MKS colony rewards and WOLF payments count once after a rewind,** and a Wild Blue laboratory's

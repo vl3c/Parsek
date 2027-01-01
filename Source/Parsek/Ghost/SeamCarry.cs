@@ -142,15 +142,19 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Every recording that ends at a seam: its chain's next piece, or the recordings its ending branch point
-        /// opens, start within <see cref="MaxGapSeconds"/> of its end. Debris is no successor (a stage is not the
+        /// Every recording that ends at a seam: its chain's next piece, the recordings its ending branch point
+        /// opens, or the later mission of its flight, start within <see cref="MaxGapSeconds"/> of its end. Debris is no successor (a stage is not the
         /// ship going on). A ship that was destroyed goes on only in the ships it broke into
         /// (<see cref="IsShipPiece"/>), never in a chain piece
         /// (one whose predicted crash a later flight flew past does, <see cref="LinkedOldTip"/>).
         /// <paramref name="seamless"/> gets the rows whose next chain piece starts at their very end, as where the
         /// optimizer cut one flight, each with that piece: there is nothing to carry there, but the ship goes on.
         /// </summary>
-        internal static List<SeamCarryLink> BuildLinks(IReadOnlyList<Recording> recordings, Dictionary<int, int> seamless = null)
+        /// <param name="laterMissionSeam">The seam into the later mission of a flight saved as several
+        /// (<see cref="JoinedFlight.SeamAfter(Recording)"/>), or null where only the saved links count: a loop's
+        /// windows do not move by it.</param>
+        internal static List<SeamCarryLink> BuildLinks(
+            IReadOnlyList<Recording> recordings, Dictionary<int, int> seamless = null, Func<Recording, BranchPoint> laterMissionSeam = null)
         {
             var links = new List<SeamCarryLink>();
             var openedBy = new Dictionary<string, List<int>>(StringComparer.Ordinal);
@@ -187,8 +191,12 @@ namespace Parsek
                         });
                     continue;
                 }
-                if (string.IsNullOrEmpty(rec.ChildBranchPointId)
-                    || !openedBy.TryGetValue(BranchKey(rec, rec.ChildBranchPointId), out List<int> children))
+                List<int> children;
+                if (string.IsNullOrEmpty(rec.ChildBranchPointId))
+                    children = PieceInTheLaterMission(recordings, rec, laterMissionSeam);
+                else
+                    openedBy.TryGetValue(BranchKey(rec, rec.ChildBranchPointId), out children);
+                if (children == null)
                     continue;
                 double untilUT = double.NaN, firstUT = double.PositiveInfinity;
                 List<int> near = null;
@@ -210,6 +218,21 @@ namespace Parsek
                     });
             }
             return links;
+        }
+
+        // A flight saved as several missions goes on in another tree, with no branch point between (JoinedFlight).
+        private static List<int> PieceInTheLaterMission(
+            IReadOnlyList<Recording> recordings, Recording rec, Func<Recording, BranchPoint> laterMissionSeam)
+        {
+            string child = laterMissionSeam?.Invoke(rec.ShipRowOf ?? rec)?.ChildRecordingIds[0];
+            if (child == null)
+                return null;
+            int ship = ShipRowId.ShipOf(rec.RecordingId);
+            for (int i = 0; i < recordings.Count; i++)
+                if (recordings[i] != null && ShipRowId.ShipOf(recordings[i].RecordingId) == ship
+                    && string.Equals(ShipRowId.Recorded(recordings[i].RecordingId), child, StringComparison.Ordinal))
+                    return new List<int> { i };
+            return null;
         }
 
         // A ship that ended on the ground is still there when the next piece starts, however long nobody recorded it. One
@@ -337,7 +360,7 @@ namespace Parsek
             count = recordings.Count;
             ships = shipRows;
             seamless.Clear();
-            links = SeamCarry.BuildLinks(recordings, seamless);
+            links = SeamCarry.BuildLinks(recordings, seamless, JoinedFlight.SeamAfter);
             ParsekLog.Verbose("SeamCarry", "Seams between recordings: links="
                 + links.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " recordings="
                 + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " seamless="

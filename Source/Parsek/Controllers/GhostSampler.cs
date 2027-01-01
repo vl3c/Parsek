@@ -261,7 +261,7 @@ namespace Parsek
             {
                 var line = new GhostSampleLog.Line("tree").Put("id", id);
                 foreach (Mission m in MissionStore.Missions)
-                    if (m != null && !m.IsRouteOwned && string.Equals(m.TreeId, id, StringComparison.Ordinal) && m.LoopPlayback)
+                    if (m != null && !m.IsRouteOwned && JoinedTreeId.HasPart(m.FlightTreeId ?? m.TreeId, id) && m.LoopPlayback)
                     {
                         var node = new ConfigNode("MISSION");
                         m.Save(node);

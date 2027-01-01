@@ -499,7 +499,7 @@ namespace Parsek
         // further ship's under its own ids. A ship's row repeats its recording, which is in the list too.
         private bool IsReplaced(Recording rec)
             => rec.ShipRowOf != null
-                || (JoinedFlight.HasPart(tree.Id, rec.TreeId) && !tree.TryGetNamed(rec.RecordingId, out _));
+                || (JoinedTreeId.HasPart(tree.Id, rec.TreeId) && !tree.TryGetNamed(rec.RecordingId, out _));
 
         private static void AddOrbits(Recording rec, HashSet<Recording> read, List<OrbitSegment> into)
         {

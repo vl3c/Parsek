@@ -196,6 +196,16 @@ namespace Parsek
         // starts with its tree id, so clearing both whole is cheaper than matching keys).
         private void EvictLiveTreeEntries(string liveTreeId)
         {
+            EvictTreeEntries(liveTreeId);
+            string flight = MissionFlight.Flights().FlightOf(liveTreeId);
+            if (flight != null)
+                EvictTreeEntries(flight);
+            journeyLegsCache.Clear();
+            dockPartnerTextCache.Clear();
+        }
+
+        private void EvictTreeEntries(string liveTreeId)
+        {
             missionViewCache.Remove(liveTreeId);
             compositionCache.Remove(liveTreeId);
             vesselRowsCache.Remove(liveTreeId);
@@ -203,8 +213,6 @@ namespace Parsek
             summaryFactsCache.Remove(liveTreeId);
             countingFlightCache.Remove(liveTreeId);
             partnerTreeCache.Remove(liveTreeId);
-            journeyLegsCache.Clear();
-            dockPartnerTextCache.Clear();
         }
 
         private int ReadMissionCacheFrame()
@@ -355,10 +363,10 @@ namespace Parsek
         // takes so the pure core stays free of Mission / MissionStore references. The recording
         // id is unused today: a tree's narrative custody is its original mission (clones are
         // player-made views of the same tree, and naming one of those as "the partner's mission"
-        // would be arbitrary).
+        // would be arbitrary), or the launch's where the tree is a later part of a flight that is one row.
         internal static string ResolvePartnerMissionName(string treeId, string recordingId)
         {
-            Mission m = MissionStore.FindOriginalMission(treeId);
+            Mission m = MissionFlight.RowOfTree(treeId);
             return m != null ? m.Name : null;
         }
 
@@ -375,7 +383,7 @@ namespace Parsek
                 return null;
 
             RefreshMissionCachesForFrame();
-            string key = mission.TreeId + KeySeparator + (node.HeadLegId ?? "");
+            string key = MissionFlight.TreeIdOf(mission) + KeySeparator + (node.HeadLegId ?? "");
             if (dockPartnerTextCache.TryGetValue(key, out string cached))
                 return cached;
 
@@ -400,12 +408,13 @@ namespace Parsek
             // to owned nodes removes the only ambiguity the UT match could have: a foreign node
             // resolved INTO this tree shares no interval edge with it.
             DockEventNode merge = null;
-            List<DockEventNode> candidates = graph.NodesForTree(mission.TreeId);
+            string shownTreeId = MissionFlight.TreeIdOf(mission);
+            List<DockEventNode> candidates = graph.NodesForTree(shownTreeId);
             for (int i = 0; i < candidates.Count; i++)
             {
                 DockEventNode n = candidates[i];
                 if (n.IsMerge && !n.VisibilityFlagged
-                    && string.Equals(n.TreeId, mission.TreeId, System.StringComparison.Ordinal)
+                    && JoinedTreeId.HasPart(shownTreeId, n.TreeId)
                     && System.Math.Abs(n.UT - node.StartUT) <= DockPartnerUTEpsilon)
                 {
                     merge = n;
@@ -719,7 +728,7 @@ namespace Parsek
         // RevealMissionForRecording: a tree's narrative custody is its ORIGINAL mission.
         internal static string ResolvePartnerMissionId(string treeId)
         {
-            Mission m = MissionStore.FindOriginalMission(treeId);
+            Mission m = MissionFlight.RowOfTree(treeId);
             return m != null ? m.Id : null;
         }
 
@@ -798,8 +807,10 @@ namespace Parsek
                 Mission m = missions[i];
                 inputs.Same(m);
                 inputs.Text(m?.Name);
-                inputs.Text(m?.TreeId);
-                RecordingTree tree = m != null ? FindTree(trees, m.TreeId) : null;
+                string shownTreeId = MissionFlight.TreeIdOf(m);
+                inputs.Text(shownTreeId);
+                inputs.Flag(MissionFlight.HasRow(m));
+                RecordingTree tree = m != null ? FindTree(trees, shownTreeId) : null;
                 inputs.Number(tree != null ? MissionSpanStartUT(GetMissionView(tree).view) : double.NaN);
             }
             if (inputs.End() || missionOrder == null)
@@ -817,12 +828,18 @@ namespace Parsek
             IReadOnlyList<Mission> missions, List<RecordingTree> trees, Dictionary<string, int> treeIndex)
         {
             var rows = new List<(Mission mission, int index, double startUT, int origPos)>();
+            int laterParts = 0;
             for (int i = 0; i < missions.Count; i++)
             {
                 Mission m = missions[i];
                 if (m == null)
                     continue;
-                RecordingTree tree = FindTree(trees, m.TreeId);
+                if (!MissionFlight.HasRow(m))
+                {
+                    laterParts++;
+                    continue;
+                }
+                RecordingTree tree = FindTree(trees, MissionFlight.TreeIdOf(m));
                 if (tree == null)
                     continue;
                 int idx = treeIndex.TryGetValue(m.TreeId ?? "", out int ti) ? ti : 0;
@@ -835,6 +852,10 @@ namespace Parsek
                 b.mission.Name, b.index, b.startUT, b.origPos,
                 sortColumn, sortAscending));
 
+            if (laterParts > 0)
+                ParsekLog.Verbose("Mission",
+                    $"Mission rows: {rows.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} row(s), " +
+                    $"{laterParts.ToString(System.Globalization.CultureInfo.InvariantCulture)} later mission(s) shown on the row of their launch");
             var result = new List<(Mission, int)>(rows.Count);
             for (int i = 0; i < rows.Count; i++)
                 result.Add((rows[i].mission, rows[i].index));

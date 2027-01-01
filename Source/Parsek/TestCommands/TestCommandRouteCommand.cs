@@ -48,7 +48,7 @@ namespace Parsek.TestCommands
         AlreadyLinkedElsewhere = 2,
 
         /// <summary>No <c>partner=</c> was given and
-        /// <c>LogisticsLinkPresentation.BuildLinkCandidates</c> offered nothing.</summary>
+        /// <see cref="TestCommandRouteCommand.FirstUnlinkedPartner"/> found none.</summary>
         NoCandidate = 3,
     }
 
@@ -129,6 +129,10 @@ namespace Parsek.TestCommands
         /// <summary>The route row's Watch button (a second press stops the watch).</summary>
         internal const string ActionWatch = "watch";
 
+        /// <summary>The details block's Warp to next... button: starts the warp to the route's next
+        /// run, or stops the one that runs (<c>LogisticsWindowUI.TryPressRouteWarpToNext</c>).</summary>
+        internal const string ActionWarpNext = "warp-next";
+
         /// <summary>The route row's Cancel button: takes back a Send whose run has not left
         /// (<c>RouteOrchestrator.TryCancelSendOnce</c>). The window draws the button exactly
         /// while that method accepts, so its refusal is the "not offered" answer.</summary>
@@ -145,7 +149,8 @@ namespace Parsek.TestCommands
         {
             ActionCreate, ActionSendOnce, ActionPause, ActionActivate,
             ActionLink, ActionUnlink, ActionSetCadence, ActionRescan, ActionDelete,
-            ActionTrim, ActionSections, ActionGoTo, ActionWatch, ActionCancel, ActionCargo
+            ActionTrim, ActionSections, ActionGoTo, ActionWatch, ActionCancel, ActionCargo,
+            ActionWarpNext
         };
 
         // ---- arg keys ----
@@ -154,8 +159,8 @@ namespace Parsek.TestCommands
         /// <c>action=link</c>'s partner route. OPEN valued and resolved through the SAME
         /// three-tier <see cref="ResolveRoute"/> as <c>route=</c>.
         ///
-        /// <para>A distinct key because <c>route=</c> names the SUBJECT. ABSENT means "the
-        /// first partner <c>LogisticsLinkPresentation.BuildLinkCandidates</c> offers" -
+        /// <para>A distinct key because <c>route=</c> names the SUBJECT. ABSENT means
+        /// <see cref="FirstUnlinkedPartner"/> -
         /// the <c>recording=first</c> rationale, and the only form a COMMITTED spec can
         /// write, since a route id is a fresh Guid minted at create time.</para>
         /// </summary>
@@ -261,6 +266,7 @@ namespace Parsek.TestCommands
                 || string.Equals(action, ActionSections, StringComparison.Ordinal)
                 || string.Equals(action, ActionGoTo, StringComparison.Ordinal)
                 || string.Equals(action, ActionWatch, StringComparison.Ordinal)
+                || string.Equals(action, ActionWarpNext, StringComparison.Ordinal)
                 || string.Equals(action, ActionCargo, StringComparison.Ordinal);
         }
 
@@ -369,6 +375,25 @@ namespace Parsek.TestCommands
             if (string.Equals(routeReject, RouteAmbiguousReason, StringComparison.Ordinal))
                 return PartnerAmbiguousReason;
             return UnknownPartnerReason;
+        }
+
+        /// <summary>
+        /// The partner an <c>action=link</c> without <c>partner=</c> takes: the first route
+        /// other than <paramref name="sourceId"/>, in input order, that has an id and is not
+        /// linked (a route has at most one partner). Null when there is none. Pure.
+        /// </summary>
+        internal static Route FirstUnlinkedPartner(IReadOnlyList<Route> routes, string sourceId)
+        {
+            if (routes == null || string.IsNullOrEmpty(sourceId))
+                return null;
+            for (int i = 0; i < routes.Count; i++)
+            {
+                Route r = routes[i];
+                if (r != null && !string.IsNullOrEmpty(r.Id) && string.IsNullOrEmpty(r.LinkedRouteId)
+                    && !string.Equals(r.Id, sourceId, StringComparison.Ordinal))
+                    return r;
+            }
+            return null;
         }
 
         /// <summary>
@@ -591,7 +616,7 @@ namespace Parsek.TestCommands
         /// refusal.</summary>
         internal const string LinkAlreadyLinkedReason = "link-already-linked";
 
-        /// <summary>No <c>partner=</c> and <c>BuildLinkCandidates</c> offered nothing: every
+        /// <summary>No <c>partner=</c> and no free partner: every
         /// other stored route is already linked, or there is no other route.</summary>
         internal const string LinkNoCandidateReason = "link-no-candidate";
 

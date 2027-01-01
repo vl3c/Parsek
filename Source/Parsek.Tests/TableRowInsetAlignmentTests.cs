@@ -717,17 +717,19 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// The Every and Priority steppers in the expanded detail block are one fixed grid:
+        /// The Runs every and Priority steppers in the expanded detail block are one fixed grid:
         /// the same label column, the same "-" / "+" button width and the same value cell
-        /// (measured once from the widest value the Every formatter can produce), so both
-        /// "-" buttons sit in one column and both "+" buttons in another whatever the
-        /// values. Both buttons of a stepper draw with the same explicit button style.
+        /// (measured once from the widest value either can show), so both "-" buttons sit in one
+        /// column and both "+" buttons in another whatever the values. Every button draws with the
+        /// same explicit button style. Both draw in Basic too (owner, 2027-01-01).
         /// </summary>
         [Fact]
         public void LogisticsDetailSteppersShareOneGrid()
         {
             string file = Path.Combine("UI", "LogisticsWindowUI.cs");
             string prepared = ReadPreparedSource(file);
+            const string button =
+                @"GUI\.skin\.button,\s*GUILayout\.Width\(LogisticsRoutePresentation\.StepperButtonWidth\)";
             foreach (string method in new[] { "DrawCadenceStepper", "DrawPriorityStepper" })
             {
                 string body = MethodBody(prepared, method, file);
@@ -735,13 +737,26 @@ namespace Parsek.Tests
                     @"GUILayout\.Width\(LogisticsRoutePresentation\.StepperLabelWidth\)").Count);
                 // The value is centred, and drawn with the style that measured its cell.
                 Assert.Equal(1, Regex.Matches(body, @"stepperValueStyle,\s*GUILayout\.Width\(stepperValueWidth\)").Count);
-                Assert.Equal(2, Regex.Matches(body,
-                    @"GUI\.skin\.button,\s*GUILayout\.Width\(LogisticsRoutePresentation\.StepperButtonWidth\)").Count);
-                // A "+" stepper draws through the rewatch edit lock's Button wrapper.
-                Assert.Equal(4, Regex.Matches(body, @"\b(GUILayout|RewatchEditLock)\.(Label|Button)\(").Count);
                 Assert.DoesNotMatch(@"GUILayout\.Width\(\s*\d", body);
                 Assert.Contains("GUILayout.BeginHorizontal(GUILayout.Height(stepperRowHeight))", body);
             }
+            string priority = MethodBody(prepared, "DrawPriorityStepper", file);
+            Assert.Equal(2, Regex.Matches(priority, button).Count);
+            // A "+" stepper draws through the rewatch edit lock's Button wrapper.
+            Assert.Equal(4, Regex.Matches(priority, @"\b(GUILayout|RewatchEditLock)\.(Label|Button)\(").Count);
+
+            // Runs every: label, "-", one value control (a text field or the window words), "+", note.
+            string cadence = MethodBody(prepared, "DrawCadenceStepper", file);
+            Assert.Equal(2, Regex.Matches(cadence, @"DrawCadenceStep\(route, n, [^,]*, [-+]1,").Count);
+            Assert.Equal(3, Regex.Matches(cadence, @"\bGUILayout\.Label\(").Count);
+            Assert.Equal(1, Regex.Matches(MethodBody(prepared, "DrawCadenceStep", file), button).Count);
+            string field = MethodBody(prepared, "DrawIntervalField", file);
+            int fields = Regex.Matches(field, @"GUILayout\.TextField\(").Count;
+            Assert.Equal(3, fields);
+            Assert.Equal(fields, Regex.Matches(field, @"GUILayout\.Width\(stepperValueWidth\)").Count);
+
+            string detail = MethodBody(prepared, "DrawRouteDetail", file);
+            Assert.Matches(@"DrawCadenceStepper\(route, leg\);\s*DrawPriorityStepper\(route\);\s*if \(drawTuning\)", detail);
             Assert.Contains("stepperRowHeight = LogisticsRoutePresentation.StepperRowHeight(", prepared);
             Assert.Contains("stepperValueWidth = LogisticsRoutePresentation.StepperValueCellWidth(", prepared);
             Assert.Contains("stepperValueStyle.CalcSize(", prepared);
@@ -751,7 +766,7 @@ namespace Parsek.Tests
         /// Decision 1a, as laid out 2026-10-03: Delete lives in the expanded detail block,
         /// out of the scan line, in the block's own Interact column (owner layout 2026-12-12:
         /// Rename | Delete side by side on the first line, Log on the second, Update parts on
-        /// the third, Link round-trip... on the fourth in Advanced) - never on a button row
+        /// the third) - never on a button row
         /// of its own.
         /// Every route-detail line ends in that slot cell, so the buttons take the block's
         /// first lines. The row and its Interact cell never arm Delete.
@@ -890,8 +905,7 @@ namespace Parsek.Tests
 
         /// <summary>
         /// The candidates table on the route tables' grid: # | Route (name over the grey
-        /// from/to line, in the route rows' two styles) | Would deliver | Transit (the Every
-        /// column's width) | Interact (the measured column, the shared centred header cell).
+        /// from/to line, in the route rows' two styles) | Would deliver | Transit | Interact (the measured column, the shared centred header cell).
         /// Its Interact cell is exactly two singles - Create route, then Dismiss - at the
         /// detail block's single width, with no condition around either, so the control
         /// count never depends on state. The Origin / Destination / Actions columns are gone.
@@ -908,7 +922,7 @@ namespace Parsek.Tests
             int num = header.IndexOf("GUILayout.Width(ColW_Num)", StringComparison.Ordinal);
             int route = header.IndexOf("GUILayout.ExpandWidth(true)", StringComparison.Ordinal);
             int deliver = header.IndexOf("GUILayout.Width(ColW_WouldDeliver)", StringComparison.Ordinal);
-            int transit = header.IndexOf("GUILayout.Width(ColW_Interval)", StringComparison.Ordinal);
+            int transit = header.IndexOf("GUILayout.Width(ColW_Transit)", StringComparison.Ordinal);
             int interact = header.IndexOf("DrawInteractHeaderCell()", StringComparison.Ordinal);
             Assert.True(num > 0 && route > num && deliver > route && transit > deliver && interact > transit,
                 "LogisticsWindowUI.DrawCandidateColumnHeader: columns must read # | Route | Would deliver | Transit | Interact.");
@@ -921,8 +935,8 @@ namespace Parsek.Tests
             Assert.Contains("GUILayout.Width(ColW_WouldDeliver)", row);
             Assert.True(
                 row.IndexOf("GUILayout.Width(ColW_WouldDeliver)", StringComparison.Ordinal)
-                < row.IndexOf("GUILayout.Width(ColW_Interval)", StringComparison.Ordinal)
-                && row.IndexOf("GUILayout.Width(ColW_Interval)", StringComparison.Ordinal)
+                < row.IndexOf("GUILayout.Width(ColW_Transit)", StringComparison.Ordinal)
+                && row.IndexOf("GUILayout.Width(ColW_Transit)", StringComparison.Ordinal)
                 < row.IndexOf("DrawCandidateInteractCell(", StringComparison.Ordinal),
                 "LogisticsWindowUI.DrawCandidateRow: cells must follow the header's order.");
             // The row reads its cached display (from/to, cargo); nothing resolves a vessel here.

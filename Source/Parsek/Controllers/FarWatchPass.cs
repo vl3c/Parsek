@@ -59,5 +59,38 @@ namespace Parsek
             }
             return false;
         }
+
+        /// <summary>
+        /// The mirror case: the ghost stands on the ground and turns with the body, and the player's ship
+        /// coasts past it. True when the ship is <see cref="FarWatchGroundView.EnterDistanceMeters"/> away
+        /// again within <see cref="LookAheadSeconds"/> and never nearer than
+        /// <see cref="FarWatchGroundView.MinStandingPassMeters"/> nor at or under <paramref name="airTopRadius"/>
+        /// on the way. Axes as in <see cref="Passes"/>.
+        /// </summary>
+        internal static bool ShipPassesStandingGhost(Vector3d ghostPos, Vector3d shipPos, Vector3d shipVel,
+            Vector3d bodyAngularVelocity, double mu, double airTopRadius, out double closestMeters, out double awaySeconds)
+        {
+            closestMeters = double.NaN;
+            awaySeconds = double.NaN;
+            if (!BallisticExtrapolator.TwoBodyOrbit.TryCreate(shipPos, shipVel, mu, 0.0, out var ship))
+                return false;
+            double turnRate = bodyAngularVelocity.magnitude;
+            double closest = double.MaxValue;
+            for (double t = 0.0; t <= LookAheadSeconds; t += StepSeconds)
+            {
+                ship.GetStateAtUT(t, out Vector3d s, out _);
+                double distance = (FarWatchConicMath.RotateAbout(ghostPos, bodyAngularVelocity, turnRate * t) - s).magnitude;
+                if (!(s.magnitude > airTopRadius) || !(distance >= FarWatchGroundView.MinStandingPassMeters))
+                    return false;
+                closest = Math.Min(closest, distance);
+                if (distance >= FarWatchGroundView.EnterDistanceMeters)
+                {
+                    closestMeters = closest;
+                    awaySeconds = t;
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 }

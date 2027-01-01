@@ -202,6 +202,7 @@ namespace Parsek
         private Dictionary<ulong, float> modLamps = new Dictionary<ulong, float>();
         private readonly PartPaintPoll paintPoll = new PartPaintPoll();
         private readonly DeployLimitPoll deployLimitPoll = new DeployLimitPoll();
+        private readonly DrainValvePoll drainValvePoll = new DrainValvePoll();
         private Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
         private readonly PartStateFlickerGate partStateFlicker = new PartStateFlickerGate();
 
@@ -822,6 +823,11 @@ namespace Parsek
         private readonly List<RouteHarvestWindow> recorderHarvestWindows = new List<RouteHarvestWindow>();
         private RouteHarvestWindow openHarvestWindow;
         private RouteHarvestWindow lastStopClosedHarvestWindow;
+
+        /// <summary>Whether a far watch started now would cost the recorded supply run its proof
+        /// (<see cref="RouteProofCapture.FarWatchVoidsForMining"/>).</summary>
+        internal bool FarWatchWouldLoseMinedRun() => RouteProofCapture.FarWatchVoidsForMining(
+            ActiveTree, ActiveTree?.ActiveRecordingId, recorderHarvestWindows.Count, openHarvestWindow != null);
         // Rails-exit funnel (plan D4 / round-2 nit 8): isOnRails flips false at
         // ~5 sites, so rails-ENTRY arms this flag and the FIRST poll after the
         // recorder is off rails again consumes it (poll runs only off-rails),
@@ -1868,6 +1874,7 @@ namespace Parsek
             double vesselSwitchStopUT = ReadStopUT();
             LastStopUT = vesselSwitchStopUT;
             FinishPartStateFlicker();
+            FinishDrainValves(vesselSwitchStopUT);
             CloseOpenTrackSectionForVesselSwitchStop(vesselSwitchStopUT);
 
             // A vessel-switch / pid-change stop is a CHAIN BOUNDARY too: the pair may be
@@ -2388,6 +2395,7 @@ namespace Parsek
             FinishPartStateFlicker();
             FinishDeployLimits(double.NaN);
             FinishPaint(double.NaN);
+            FinishDrainValves(double.NaN);
 
             Vessel v = FindVesselByPid(RecordingVesselId);
             if (v == null)

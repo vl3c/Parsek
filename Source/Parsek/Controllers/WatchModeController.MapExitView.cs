@@ -198,7 +198,7 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool TryReframeBetweenAutoModes(FlightCamera.Modes from, FlightCamera.Modes to,
+        private bool TryReframeBetweenAutoModes(FlightCamera.Modes from, FlightCamera.Modes to,
             ref float pitchRad, ref float hdgRad)
         {
             FarWatchCameraFrame a = FarWatchCameraCarry.ResolveFrame(FlightCamera.Modes.AUTO, from);
@@ -209,13 +209,13 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static Quaternion ReadFrameRotation(FarWatchCameraFrame frame)
+        private Quaternion ReadFrameRotation(FarWatchCameraFrame frame)
         {
-            return FlightGlobals.GetFoR(frame == FarWatchCameraFrame.SurfaceNorth ? FoRModes.SRF_NORTH : FoRModes.OBT_ABS);
+            return ReadWatchCameraFrame(frame != FarWatchCameraFrame.SurfaceNorth);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void PlaceCameraAtItsDistance(FlightCamera cam, float pitchRad, float hdgRad)
+        private void PlaceCameraAtItsDistance(FlightCamera cam, float pitchRad, float hdgRad)
         {
             cam.SetDistanceImmediate(cam.Distance);
             FarWatchCameraFrame frame = FarWatchCameraCarry.ResolveFrame(cam.mode, cam.autoMode);

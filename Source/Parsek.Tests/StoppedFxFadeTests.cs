@@ -86,6 +86,22 @@ namespace Parsek.Tests
             Assert.Equal(100.0, state.stoppedFxFadeUT);
         }
 
+        [Theory]
+        [InlineData(PartEventType.RCSActivated)]
+        [InlineData(PartEventType.RCSThrottle)]
+        public void AThrusterOnAPartThatLeftStaysDark(PartEventType type)
+        {
+            GhostPlaybackState state = ThrusterState();
+            RcsGhostInfo thruster = state.rcsInfos[FlightRecorder.EncodeEngineKey(Pid, 0)];
+            state.logicalPartIds = new HashSet<uint> { Pid + 1 };
+            Apply(state, type, 1f, 100.0, 100.0, true);
+            Assert.Equal(0f, thruster.currentPower);
+
+            state.logicalPartIds.Add(Pid);
+            Apply(state, type, 1f, 100.0, 100.0, true);
+            Assert.Equal(1f, thruster.currentPower);
+        }
+
         [Fact]
         public void ARecordedEngineStopIsWiredToTheFade()
         {

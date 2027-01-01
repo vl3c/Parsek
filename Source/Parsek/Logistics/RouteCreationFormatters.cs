@@ -123,14 +123,7 @@ namespace Parsek.Logistics
             // recording that started the flight, which carries the launch site and
             // the start-docked depot proof) when it resolves, else the analysis
             // source (the legacy single-recording case where the source IS the root).
-            Recording originRec = analysis.SourceRecording;
-            if (tree?.Recordings != null
-                && !string.IsNullOrEmpty(tree.RootRecordingId)
-                && tree.Recordings.TryGetValue(tree.RootRecordingId, out Recording rootRec)
-                && rootRec != null)
-            {
-                originRec = rootRec;
-            }
+            Recording originRec = RouteAnalysisEngine.ResolveOriginRecording(tree, analysis.SourceRecording);
 
             if (originRec == null) return id;
 

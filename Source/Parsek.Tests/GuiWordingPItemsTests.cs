@@ -75,16 +75,6 @@ namespace Parsek.Tests
             Assert.False(RecordingGroupStore.IsInvalidGroupName("Mun Lander 2"));
         }
 
-        [Fact]
-        public void P3_WindowedIntervalField_ReasonNamesTheStepperNotATypedInterval()
-        {
-            string reason = LogisticsWindowUI.WindowedIntervalFieldDisabledReason;
-
-            Assert.Contains("launch windows", reason);
-            Assert.Contains("-/+", reason);
-            Assert.Contains("Nth window", reason);
-        }
-
         private static int CountOccurrences(string text, string token)
         {
             int count = 0;
