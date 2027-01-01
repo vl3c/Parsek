@@ -1,0 +1,270 @@
+schema = 1
+id = "FFL-201-tilted-station-mun-station-second-station-duna-loop"
+tier = "operator"
+# =====================================================================================
+# A LOOPED FLIGHT FROM THE PAD TO A TILTED STATION ROUND KERBIN, ONE ROUND THE MUN, A SECOND ONE ROUND KERBIN AND ON TO DUNA.
+# AUTHORED 2027-01-01, not flown yet.
+#
+# In gameplay terms: three stops to refuel near home, in three planes, and then to Duna. The ship stays docked at each until the next one is in
+# place, and at the last until the way to Duna opens. Until then such a flight was timed for Duna alone and docked up to 1,700 km beside its stations.
+#
+# RULES (docs/dev/route-and-loop-rules.md, section 12 and "Where a wait goes", line 2): the ship waits at each stop until the next one is in
+# place, at the last one until the window, and nothing waits or steps at an edge.
+#
+# THE FLIGHT IS MADE UP: `kerbin-tilted-station-mun-station-second-station-duna-orbit` of `ForgedFlights`. The preset writes it into
+# `pad-runway-pair` through the product's own writers and stands the stations in the save, pids 2710512000, 2710513000 and 2710514000.
+#
+# WHAT IT PROVES, on launch 0 and 1, the player on the pad, and beside the station at each dock:
+#   1. no step at the edges of the Mun, Kerbin and Duna, on the map as the census measures it;
+#   2. the drawn ship reaches each live station (`dock reached ... ghostToStation=` under 100 m) both times.
+# A RED MEANS: at a dock, the small turns of the ways near home (`Reaim/TourPlan.cs`, `TurnsFreelyAtItsMoon`, `Reaim/TourSide.cs`) or the wait at the
+# stop before it (`Reaim/TourWayThere.cs`); at the edge out alone, the last docked wait or the way on.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`). `ReplayLaneSpecTests` injects the
+# same flight, flies these steps dry over the unit the real builder makes of it, runs every log pattern below over the
+# lines the code writes, and prints the new stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no recording has this shape; one boot, two launches.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop, 26 s at each dock.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 900 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "A made-up flight (preset forged-kerbin-tilted-station-mun-station-second-station-duna-orbit) from the pad to a station round Kerbin tilted by 3 degrees, one round the Mun, a second one round Kerbin and on to an orbit round Duna, looped for two launches running: a dock with each real station both times, no step at any edge."
+instanceProfile = "stock-minimal"
+tags = ["FFL-201", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "station", "docking", "kerbin", "mun", "duna", "map-render"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-tilted-station-mun-station-second-station-duna-orbit"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "873646823607fa13e71ba16fcc5199f5", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "873646823607fa13e71ba16fcc5199f5" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: its first dock, seen from beside the station. The jump is made from the pad: one beside the station would move
+  # it on its orbit.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+1145}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl201-dock0a" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl201-dock0a", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl201-near0a" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1425}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1451}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl201-docked0a" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl201-away0a" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl201-away0a", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 0: 60 s before the edge Kerbin to Mun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+228096}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+228108}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+228336}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+228348}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: its second dock, seen from beside the station. The jump is made from the pad: one beside the station would move
+  # it on its orbit.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+234163}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl201-dock0b" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl201-dock0b", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl201-near0b" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+234443}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+234469}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl201-docked0b" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl201-away0b" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl201-away0b", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 0: 60 s before the edge Mun to Kerbin, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+248399}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+248411}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+248639}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+248651}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: its third dock, seen from beside the station. The jump is made from the pad: one beside the station would move
+  # it on its orbit.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+275512}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl201-dock0c" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl201-dock0c", focusPid = "2710514000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl201-near0c" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+275792}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+275818}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl201-docked0c" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl201-away0c" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl201-away0c", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+374683}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+374695}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+374923}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+374935}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Sun to Duna, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5638538}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5638550}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5638778}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5638790}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "873646823607fa13e71ba16fcc5199f5" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: its first dock, seen from beside the station. The jump is made from the pad: one beside the station would move
+  # it on its orbit.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+1145}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl201-dock1a" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl201-dock1a", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl201-near1a" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1425}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1451}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl201-docked1a" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl201-away1a" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl201-away1a", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 1: 60 s before the edge Kerbin to Mun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+69841}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+69853}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+70081}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+70093}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: its second dock, seen from beside the station. The jump is made from the pad: one beside the station would move
+  # it on its orbit.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+75908}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl201-dock1b" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl201-dock1b", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl201-near1b" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+76188}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+76214}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl201-docked1b" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl201-away1b" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl201-away1b", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 1: 60 s before the edge Mun to Kerbin, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+90192}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+90204}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+90432}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+90444}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: its third dock, seen from beside the station. The jump is made from the pad: one beside the station would move
+  # it on its orbit.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+117305}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl201-dock1c" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl201-dock1c", focusPid = "2710514000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl201-near1c" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+117585}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+117611}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl201-docked1c" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl201-away1c" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl201-away1c", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+213878}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+213890}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+214118}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+214130}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Sun to Duna, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5766711}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5766723}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5766951}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5766963}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["reaim-lambert", "station-phase-lock"]
+D14 = ["kerbin", "mun", "duna", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 15, max = 15 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=873646823607fa13e71ba16fcc5199f5 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "MissionLoopUnit: mission='[^']*' tree=873646823607fa13e71ba16fcc5199f5 tour=Kerbin\\+docked@Kerbin-Kerbin\\+docked@Mun-Kerbin\\+docked@Kerbin-Kerbin\\*1-Duna ",
+  "Launch plan: mission='[^']*' method=tour ",
+  "launch worked out: mission=\\S+ launch=0 at=[0-9.]+ plays=[0-9]+ clean=[01] way=Kerbin-Duna ",
+  "launch worked out: mission=\\S+ launch=1 at=[0-9.]+ plays=[0-9]+ clean=[01] way=Kerbin-Duna ",
+  "station approach plan: mode=LiveApproach station=2710512000 [^\\r\\n]* dock=101435\\.05 ",
+  "station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=128145\\.67 ",
+  "station approach plan: mode=LiveApproach station=2710514000 [^\\r\\n]* dock=166674\\.91 ",
+  "(?s)MISSIONMARK label=ffl201-near0a (?:(?!MISSIONMARK label=ffl201-docked0a ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=101435\\.05 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Mun verdict=clean ",
+  "(?s)MISSIONMARK label=ffl201-near0b (?:(?!MISSIONMARK label=ffl201-docked0b ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=128145\\.67 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Mun to=Kerbin verdict=clean ",
+  "(?s)MISSIONMARK label=ffl201-near0c (?:(?!MISSIONMARK label=ffl201-docked0c ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=166674\\.91 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Duna verdict=clean ",
+  "(?s)MISSIONMARK label=ffl201-near1a (?:(?!MISSIONMARK label=ffl201-docked1a ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=101435\\.05 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Mun verdict=clean ",
+  "(?s)MISSIONMARK label=ffl201-near1b (?:(?!MISSIONMARK label=ffl201-docked1b ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=128145\\.67 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Mun to=Kerbin verdict=clean ",
+  "(?s)MISSIONMARK label=ffl201-near1c (?:(?!MISSIONMARK label=ffl201-docked1c ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=166674\\.91 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Duna verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "warptout refused",
+  "FORCED FAITHFUL",
+  "its station is not timed past other planets: ",
+  "from=Kerbin to=Mun verdict=(jump|unmeasured)",
+  "from=Mun to=Kerbin verdict=(jump|unmeasured)",
+  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Duna verdict=(jump|unmeasured)",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

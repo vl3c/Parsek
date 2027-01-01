@@ -359,9 +359,9 @@ namespace Parsek
             }
             else
                 foreach (TourWayThere way in plan.WaysThere)
-                    if (way.Plan.MoonToMoon != null)
+                    if (way.Plan.MoonToMoon != null || way.Plan.TurnsFreelyAtItsMoon)
                     {
-                        if (!AimsFromMoonToMoon(way.Plan, tour, committed))
+                        if (!AimsAtTheMoonsOf(way.Plan, tour, committed))
                         {
                             reason = ReasonMoonNotAimedAt;
                             return false;
@@ -446,9 +446,9 @@ namespace Parsek
             int at, string moon, bool atItsOwnTime, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies, bool? passesWithThePlanet = null, bool limitsTheLaunch = true)
             => AimAt(tour.Plan, at, moon, atItsOwnTime, tour, committed, bodies, passesWithThePlanet, limitsTheLaunch);
 
-        // Both ends of the way from a stop at one moon to a stop at another, on a flight that goes on to another planet.
-        private static bool AimsFromMoonToMoon(TourPlan side, MissionTour tour, IReadOnlyList<Recording> committed)
-            => AimsBetweenItsMoons(side, tour, committed) && (!(side.MoonOfTheSideToAimAt(tour.Bodies) is string moon)
+        // All that a side of a flight that waits at its stops is to be aimed at: both moons of a way from the one to the other, or its moon where a turn does not lead there.
+        private static bool AimsAtTheMoonsOf(TourPlan side, MissionTour tour, IReadOnlyList<Recording> committed)
+            => (side.MoonToMoon == null || AimsBetweenItsMoons(side, tour, committed)) && (!(side.MoonOfTheSideToAimAt(tour.Bodies) is string moon)
                 || tour.Bodies.Source is IBodyInfo bodies && AimAt(side, 0, moon, false, tour, committed, bodies));
 
         // The way from one moon to another, on its half of the coast between them. The aim at the one it turns with is made as on every other way.
