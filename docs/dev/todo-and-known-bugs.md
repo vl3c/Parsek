@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~MAP-FILTER-LEAVES-REPLAY-LINES: the map's vessel type filters hide a replay's icon and row, but not its lines~~ [FOUND 2027-01-01 while the multiplayer branch put rivals under the filters; map, medium; FIXED 2027-01-01, unit tests; lane MTF-1 not flown yet]
+## ~~MAP-FILTER-LEAVES-REPLAY-LINES: the map's vessel type filters hide a replay's icon and row, but not its lines~~ [FOUND 2027-01-01 while the multiplayer branch put rivals under the filters; map, medium; FIXED 2027-01-01, unit tests; lane MTF-1 green `2027-01-01_1952`]
 
 - Should: a replay follows the filters like a real ship (owner ruling 2026-11-29). Stock switches a filtered ship's orbit line off in `OrbitRenderer.DrawOrbit`. Only the active vessel and the flight target are let through, and in the Tracking Station nobody is (`MapViewFiltering.checkAgainstFilter`, no active vessel there).
 - Was: `GhostOrbitLinePatch.PostfixCore` runs after stock and switched the orbit line on again; the flight paths, orbits ahead and bridges Parsek draws, and its plain markers, never asked.
@@ -36,7 +36,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: `GhostMapPresence.ResolveShownType` is the one place that says it: the type the player chose, else the vessel snapshot's, else the ghost snapshot's. Saved games need no change.
 - Tests: `GhostMapFilterTests.TheShownType_*`, `VesselTypesTests.GhostType_*`.
 
-## ~~MAP-FILTER-SMALL-FAULTS-2027-01-01: three small faults where replays meet the map filters~~ [FOUND 2027-01-01 by the same audit, by reading the code; map, cosmetic; FIXED 2027-01-01; lanes MTF-1 and FW-20 not flown yet]
+## ~~MAP-FILTER-SMALL-FAULTS-2027-01-01: three small faults where replays meet the map filters~~ [FOUND 2027-01-01 by the same audit, by reading the code; map, cosmetic; FIXED 2027-01-01; lane MTF-1 green `2027-01-01_1952`, FW-20 owed]
 
 - The numbers on the filter buttons stayed old after a ghost changed type: stock counts again on `onVesselRename`, which a ghost's rename does not fire. Now Parsek has it count (`GhostMapFilter.RefreshCounts`).
 - The row of a selected ghost lost its light when the Tracking Station built its list again (any filter click, any ship made or removed). Stock lights only its own selection, which Parsek clears for a ghost. Now the row is lit again (`GhostListHiddenTrackingListPatch`).
