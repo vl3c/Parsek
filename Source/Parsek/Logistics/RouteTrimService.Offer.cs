@@ -89,6 +89,9 @@ namespace Parsek.Logistics
                         LastEnd = last
                     });
                 double minedUT = FirstHarvestUT(tree);
+                if (last >= 0)
+                    minedUT = Math.Min(minedUT, RouteAnalysisEngine.FirstLostMiningUT(tree, windows[last].LastSource,
+                        windows[last].LastWindow, windows.ConvertAll(w => w.Window)));
                 int miningEnd = windows.FindIndex(w => w.Window.DockUT >= minedUT);
                 if (miningEnd >= 0)
                     starts.Add(new OfferStart

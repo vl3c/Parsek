@@ -2131,8 +2131,9 @@ they arrive (owner ruling R15, 2026-12-13): the launch leg (`Launch from KSC, lo
 <stop>`, `... by grappling <vessel>` for a claw), a mining stretch (`Load by mining on <body>`),
 each with a tick box; and grey lines with no box (an empty Use cell): the docked time at a stop a
 leg leaves again (`Docked at <stop>`, Cargo `waiting time`, or `waiting time, kept` when the route plays the recorded wait in full; `Start depot: <stop>` / `gives <cargo>
-each run` above the first ticked leg of a stop start that can start a route) and the time from the last dock on (`After
-docking at <stop>`). A create form starts with every leg ticked (a flight that
+each run` above the first ticked leg of a stop start that can start a route) and the time from the last dock on (`Docked at
+<stop>, then undocked`, Cargo `a run ends when it has delivered and undocked`; SURFACE CHANGE 2027-01-01, before `After docking at <stop>` /
+`always left out: a route ends at its last dock`). A create form starts with every leg ticked (a flight that
 qualifies only in part: with that part ticked); a trim form with the route's
 current trim. Under the rows: `Now: ...`
 (trim form), then `After trim: ...` / `Route: ...` (origin -> destination, one run's time without the docked time it leaves out, the docked time it keeps inside its real span, and the time between two runs, `Runs about every 2y 57d.`) or the selection's refusal, then at most one amber warning (a

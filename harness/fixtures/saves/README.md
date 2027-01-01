@@ -2229,6 +2229,14 @@ as a launch with 40 Ore aboard, mines for half an hour, docks with the Ore depot
 undocks. 4 recordings in one committed tree; the route the lane made is not in it. Harvested with
 `--keep-parsek`.
 
+### miner-launch-lost-record (GAME Mode = SANDBOX, derived from miner-launch-recorded)
+
+`miner-launch-recorded` as a build up to 1.0.6 could save it: without the `ROUTE_HARVEST_WINDOWS` node of its
+launch recording, so the 3.06 Ore it mined have no record but the drill's own events. Nothing else differs.
+Host of `MINE-23-mining-site-start-of-a-lost-mining-record` and of `LostMiningFixtureTests`. Built and
+drift-gated by `harness/tools/build_miner_launch_lost_record.py` (`--check`) and
+`harness/lib/test_build_miner_launch_lost_record.py`.
+
 ### rover-two-flights-unmarked (GAME Mode = SANDBOX, recorded, one line edited)
 
 The host of `FW-44-landed-ship-stands-with-no-mark`: a mining rover recorded on the ground (UT 31.5 to 54.9),
