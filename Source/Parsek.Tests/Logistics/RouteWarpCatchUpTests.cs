@@ -556,10 +556,13 @@ namespace Parsek.Tests.Logistics
         {
             internal double ReturnUT;
             internal bool InWorld;
+            internal uint OnlyPid; // the other ends always stand; 0: every end is the station
+            private bool IsStation(RouteEndpoint endpoint) => OnlyPid == 0u || endpoint.VesselPersistentId == OnlyPid;
             public bool TryResolveEndpoint(RouteEndpoint endpoint, out string reason)
             {
-                reason = InWorld ? string.Empty : RouteEndpointChainHold.FormatReason(double.NaN);
-                return InWorld;
+                bool there = InWorld || !IsStation(endpoint);
+                reason = there ? string.Empty : RouteEndpointChainHold.FormatReason(double.NaN);
+                return there;
             }
             public bool TryResolveEndpointVessel(RouteEndpoint endpoint, out Vessel vessel, out string reason)
             {
@@ -568,7 +571,7 @@ namespace Parsek.Tests.Logistics
             }
             public bool WasAwayAt(RouteEndpoint endpoint, double runUT, bool found, out string reason)
             {
-                bool away = runUT < ReturnUT;
+                bool away = IsStation(endpoint) && runUT < ReturnUT;
                 reason = away ? RouteEndpointChainHold.FormatReason(ReturnUT) : string.Empty;
                 return away;
             }
@@ -643,6 +646,99 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(3, Live("route-warp").SkippedCycles);
             RouteEvent held = Assert.Single(Rows(RouteEventType.RouteHeld));
             Assert.Equal("stop-0-" + RouteEndpointChainHold.FormatReason(env.ReturnUT), held.RouteEndpointReason);
+        }
+
+        // catches: runs lost in a time warp in flight. The station is back from run 2 on, but stands in the
+        // world only when the warp ends, after run 5: at normal speed runs 3 to 5 would have delivered.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void StationBackInsideAWarp_TheRunsAfterItsReturnWaitForIt(bool byJump)
+        {
+            var env = new ReturningStationEnv { ReturnUT = DockInstant(2) + 10.0 };
+            RouteStore.AddRoute(SingleStop(ksc: false));
+            InstallUnit(Unit());
+            InstallFakeDelivery(null);
+            RouteOrchestrator.Tick(DockInstant(0) - 1.0, env);
+
+            if (byJump)
+                RouteOrchestrator.NoteTimeJump("test", DockInstant(0) - 1.0, DockInstant(5) + 1.0);
+            else
+                RouteOrchestrator.SetClockRate(1000.0);
+            for (long run = byJump ? 5 : 2; run <= 5; run++)
+                RouteOrchestrator.Tick(DockInstant(run) + 1.0, env);
+            Assert.Equal(2L, Live("route-warp").LastObservedLoopCycleIndex);
+            Assert.True(RouteOrchestrator.HasOpenCatchUpBacklog);
+            Assert.Empty(Rows(RouteEventType.RouteCargoDelivered));
+
+            RouteOrchestrator.SetClockRate(1.0);
+            RouteOrchestrator.Tick(DockInstant(5) + 2.0, env);
+            Assert.Equal(2L, Live("route-warp").LastObservedLoopCycleIndex);
+            env.InWorld = true;
+            RouteOrchestrator.Tick(DockInstant(5) + 2.1, env);
+
+            Assert.Equal(new[] { DockInstant(3), DockInstant(4), DockInstant(5) },
+                Rows(RouteEventType.RouteCargoDelivered).Select(e => e.RunUT).ToArray());
+            Assert.Equal(3, Live("route-warp").SkippedCycles);
+            Assert.False(RouteOrchestrator.HasOpenCatchUpBacklog);
+        }
+
+        // catches: a return that stays blocked keeping its runs owed for good. At normal speed they are held,
+        // so they are after a warp too, once the ship had its time to come back.
+        [Fact]
+        public void ReturnThatStaysBlocked_HoldsItsRunsAfterTheGrace()
+        {
+            var env = new ReturningStationEnv { ReturnUT = DockInstant(0) - 10.0 };
+            RouteStore.AddRoute(SingleStop(ksc: false));
+            InstallUnit(Unit());
+            InstallFakeDelivery(null);
+            RouteOrchestrator.SetClockRate(1000.0);
+            RouteOrchestrator.Tick(DockInstant(1) + 1.0, env);
+            RouteOrchestrator.SetClockRate(1.0);
+
+            RouteOrchestrator.Tick(DockInstant(1) + 1.0 + RouteOrchestrator.ReturnWaitGraceSeconds, env);
+            Assert.Equal(-1L, Live("route-warp").LastObservedLoopCycleIndex);
+            RouteOrchestrator.Tick(DockInstant(1) + 1.1 + RouteOrchestrator.ReturnWaitGraceSeconds, env);
+            Assert.Equal(1L, Live("route-warp").LastObservedLoopCycleIndex);
+            Assert.Equal(2, Live("route-warp").SkippedCycles);
+            Assert.False(RouteOrchestrator.HasOpenCatchUpBacklog);
+
+            // At normal speed nothing waits.
+            RouteOrchestrator.Tick(DockInstant(2) + 1.0, env);
+            Assert.Equal(2L, Live("route-warp").LastObservedLoopCycleIndex);
+        }
+
+        // catches: a waiting route holding up every other one, or a route that shares a ship or its turn with
+        // it running ahead of it and reading tanks the waiting run has not emptied or filled.
+        [Fact]
+        public void RouteThatSharesNothing_GoesOnWhileAnotherWaits()
+        {
+            var env = new ReturningStationEnv { ReturnUT = DockInstant(0) - 10.0, OnlyPid = 42u };
+            Route waits = SingleStop("a-waits", ksc: false);
+            Route sharesOrigin = SingleStop("b-shares", ksc: false);
+            sharesOrigin.Stops[0].Endpoint = new RouteEndpoint { VesselPersistentId = 43u };
+            Route free = SingleStop("c-free", ksc: false);
+            free.Origin = new RouteEndpoint { VesselPersistentId = 78u, RootPartUId = 2u };
+            free.Stops[0].Endpoint = new RouteEndpoint { VesselPersistentId = 44u };
+            Route linked = SingleStop("d-linked");
+            linked.Stops[0].Endpoint = new RouteEndpoint { VesselPersistentId = 45u };
+            linked.LinkedRouteId = "a-waits";
+            foreach (Route route in new[] { waits, sharesOrigin, free, linked })
+                RouteStore.AddRoute(route);
+            InstallUnit(Unit());
+            InstallFakeDelivery(null);
+
+            RouteOrchestrator.SetClockRate(1000.0);
+            RouteOrchestrator.Tick(DockInstant(1) + 1.0, env);
+            Assert.Equal(2, Rows(RouteEventType.RouteCargoDelivered).Count);
+            Assert.Equal(2, Rows(RouteEventType.RouteCargoDelivered, "c-free").Count);
+            Assert.Empty(Rows(RouteEventType.RouteHeld));
+
+            env.InWorld = true;
+            RouteOrchestrator.Tick(DockInstant(1) + 2.0, env);
+            Assert.Equal(2, Rows(RouteEventType.RouteCargoDelivered, "a-waits").Count);
+            Assert.Equal(2, Rows(RouteEventType.RouteCargoDelivered, "b-shares").Count);
+            Assert.NotEmpty(Rows(RouteEventType.RouteCargoDelivered, "d-linked"));
         }
 
         // catches: a jump path that sets the clock without telling the routes (Warp to Real did), so its

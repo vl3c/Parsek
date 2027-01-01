@@ -38,6 +38,8 @@ Not released yet.
   goes to its departure; follow it there to warp to the real one.
 - **A supply run due while its station was still a replay never delivers after a Warp to Real:**
   it could take the cargo and bring it after all. (LATE-RUN-SEES-THE-STATION-OF-NOW)
+- **No supply run is lost when its station becomes real in the middle of a time warp:** the runs due
+  after that deliver once the warp ends. (RUNS-LOST-WHILE-A-WARP-KEEPS-THE-STATION-AWAY)
 - **The Real Spawn Control window stays open after a Warp** while the ship is still beside you.
   (SPAWN-CONTROL-CLOSES-AFTER-A-WARP)
 - **A long replayed station is drawn on its orbit whichever way it is turned:** it could lie up to

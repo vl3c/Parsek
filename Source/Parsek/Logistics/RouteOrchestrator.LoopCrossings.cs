@@ -84,9 +84,15 @@ namespace Parsek.Logistics
             internal HashSet<uint> SourceVessels;
             /// <summary>The run whose dock is flown stayed home, and a ship after it has left since.</summary>
             internal bool LaterShipLeft;
+            /// <summary>The window waits for a ship that is due back (<see cref="WaitsForAReturn"/>).</summary>
+            internal bool Waits;
+            // Whether an end is held at all in this tick; null until asked.
+            internal bool? MayWaitForAReturn;
 
             internal void Clear()
             {
+                Waits = false;
+                MayWaitForAReturn = null;
                 HasLaunch = false;
                 DeliveryVessels = null;
                 SourceVessels = null;

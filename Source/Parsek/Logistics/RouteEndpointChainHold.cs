@@ -144,6 +144,17 @@ namespace Parsek.Logistics
             return true;
         }
 
+        /// <summary>
+        /// Is the ship of <paramref name="endpoint"/> due back before <paramref name="runUT"/>, but not put
+        /// into the world yet? A time warp in flight puts ships back only when it ends, and a time
+        /// jump in the frames after it. False for a run due while the ship was still away.
+        /// </summary>
+        internal static bool IsReturnOutstanding(IRouteRuntimeEnvironment env, RouteEndpoint endpoint, double runUT)
+        {
+            return !ResolvesAtRun(env, endpoint, runUT, out string reason)
+                && IsHold(reason) && !TryParseUntil(reason, out _);
+        }
+
         /// <summary>The resolver's reason for a held endpoint. <paramref name="untilUT"/> is NaN
         /// when the return is due but has not happened yet. Pure.</summary>
         internal static string FormatReason(double untilUT)
