@@ -2,3 +2,10 @@
 
 LP-17's ship leaves the station round Duna in a recording that ends beside it; the next one begins 188 s later. The lane now also
 reads the coast that takes the ship from the real station onto that next recording (todo MOON-TURN). Flight owed.
+
+# A looped ship leaves at its hour although a dropped stage still falls at the end
+
+LP-6, the owner's Moho landing, has a stage that falls for 42 minutes after the landing. For its sake the ship stood at Kerbin's edge
+for 2 h on launch 0 and 4 h on launch 1 (todo LOOP-START-STILL-WAITS-AT-THE-EDGE). It lifts off at its hour now, so every stop of the
+lane moved and is the same after both launches; two new required lines say that the launch is timed to its ground. Checked headless
+(`ReplayLaneSpecTests`). Flight owed.
