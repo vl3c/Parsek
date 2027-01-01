@@ -34,7 +34,7 @@ tier = "operator"
 # 7 recordings 10..10, amounts exact; 8 tier operator (about 2 min); 9 flight_efficiency.py owed.
 # STATUS: LIVE-PROVEN 2027-01-01 on its first flight (`2027-01-01_1836`, PASS attempt 1). The warp arrived 0.24 s
 # before its stop, 5.2 s before the launch, after 10 real seconds at up to 100x. At 1280x720 its pictures cut
-# off the buttons (the window scrolls sideways there), so it now flies at 1920x1080, a size owed a flight.
+# off the buttons (the window scrolls sideways there), so it now flies at 1920x1080: `2027-01-01_1915`, PASS.
 # =====================================================================================
 description = "RVR-37 (todo ROUTE-WARP-TO-NEXT-RUN): on rover-relay-c-recorded, the relay trimmed to B -> A and set to every tenth run; Warp to next... starts a warp, pressed again stops it at 1x, pressed once more warps to 5 seconds before the next ship leaves and is back at 1x; that ship is watched and delivers (B 400 -> 91.2, A 50 -> 358.8 LiquidFuel over two runs)."
 instanceProfile = "stock-minimal"
