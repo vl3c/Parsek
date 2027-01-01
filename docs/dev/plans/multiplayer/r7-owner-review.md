@@ -418,7 +418,7 @@ Owner: "we need notification messages in the color of the player when they do so
 - **The owner's words:** "for multiplayer we need 3 extra filter buttons in TS and map view - to easily toggle showing the vessels and
   trajectories of other players; buttons should show a square with the color and the player name on hover, something like that"; "i guess you can put them at the end,
   after all the other buttons; after the commnet one, i think thats the last?"; "also, the regular filters should affect also the other players vessels - like hiding by type
-  etc."; "for commnet - no need to show connections of other players, thats their own private stuff".
+  etc."; "for commnet - no need to show connections of other players, thats their own private stuff". On the pictures, the same evening: "can we hide the 1 2 3 numbers for the color filters?"; done.
 - **What the player gets:** design 7.7, "The filter buttons" and "Stock's own filters".
 - **What stock has** (decompiled KSP 1.12.5): one `MapViewFiltering` for both scenes. Its private `checkAgainstFilter` decides every orbit line, icon, hovered line
   and Tracking Station row; the active vessel and the target always pass. The CommNet button stands behind the type buttons and is missing in a game without CommNet.
@@ -429,7 +429,7 @@ Owner: "we need notification messages in the color of the player when they do so
   - `GhostOrbitLinePatch` switched a ghost's orbit line on again after stock's filter had switched it off, so no type filter ever hid one. It asks the filter now, for
     every ghost with a stock line, the player's own too.
   - `RaceRuntime.Seats` / `FilterMap` and the `map` key of a `SHOW` row (design 6.1).
-- **Filled in from the request,** for the owner to change: the right click, the number, the grey button of a rival hidden in the Space Race window, and that the choice is kept.
+- **Filled in from the request,** for the owner to change: the right click, the grey button of a rival hidden in the Space Race window, and that the choice is kept.
 - **Not here:** the lines Parsek draws itself for the player's OWN ghosts ignore the type filters, in single player too. That is main's to mend; rivals have none.
 - **Proof:** `RaceBoardPresentationTests`, `RaceRuntimeTests`, `RivalMapPresenceDecideTests`, `ForeignGhostPoseTests`, `Race65LaneLogTests`; the cells `RaceRivalFilter` and `RaceRivalFilterTrackingStation` in RACE-65.
 - **Size:** S-M. **Depends on:** R4-10. **PC:** one lane.

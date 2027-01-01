@@ -2761,8 +2761,8 @@ Rival ghosts play at the game dates they were recorded, against the local player
   Until the window exists (phase R4), every rival is shown.
 - **The filter buttons** (owner, 2027-01-01; R7-18). In map view and in the Tracking Station stock's
   filter bar ends with one button per rival, up to three, behind the CommNet button, in the order of
-  the space centers. (Map view in flight has its CommNet button by the clock; there they follow the last type button.) It is a square in the rival's color; the hover is the name, the number under it
-  how many of that rival's ships are on the map. It works as stock's buttons do: a click takes the
+  the space centers. (Map view in flight has its CommNet button by the clock; there they follow the last type button.) It is a square in the rival's color; the hover is the name. It has no
+  number, unlike stock's (owner, 2027-01-01: "can we hide the 1 2 3 numbers for the color filters?"). It works as stock's buttons do: a click takes the
   rival's icons, orbit lines and Tracking Station rows away or brings them back, a right click leaves
   that rival alone among the rivals, or brings all back. Only what the map shows changes: the ships
   themselves, what they left and their flags stay, which is what the toggle above is for. A rival

@@ -34,7 +34,7 @@ modules = [
     { name = "LogIO", headless = false, methods = 381, reachMethods = 32, directMethods = 18, instructions = 14987, reachInstructions = 1712, directInstructions = 1059 },
     { name = "Trajectory", headless = true, methods = 454, reachMethods = 65, directMethods = 52, instructions = 30721, reachInstructions = 5383, directInstructions = 2443, leaks = 87 },
     { name = "RaceExport", headless = false, methods = 193, reachMethods = 23, directMethods = 2, instructions = 14473, reachInstructions = 3386, directInstructions = 29 },
-    { name = "RaceWorld", headless = false, methods = 805, reachMethods = 178, directMethods = 123, instructions = 48135, reachInstructions = 12349, directInstructions = 7490 },
+    { name = "RaceWorld", headless = false, methods = 804, reachMethods = 178, directMethods = 123, instructions = 48087, reachInstructions = 12349, directInstructions = 7490 },
     { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9840, reachInstructions = 2549, directInstructions = 0, leaks = 5 },
     { name = "Missions", headless = true, methods = 4532, reachMethods = 652, directMethods = 71, instructions = 359806, reachInstructions = 110780, directInstructions = 5313, leaks = 234 },
     { name = "GameActions", headless = false, methods = 3236, reachMethods = 664, directMethods = 308, instructions = 223217, reachInstructions = 69338, directInstructions = 35150 },
@@ -48,9 +48,9 @@ modules = [
     { name = "Rendering", headless = false, methods = 219, reachMethods = 52, directMethods = 32, instructions = 17521, reachInstructions = 7765, directInstructions = 3587 },
     { name = "Display", headless = false, methods = 414, reachMethods = 103, directMethods = 78, instructions = 35982, reachInstructions = 17681, directInstructions = 15362 },
     { name = "Config", headless = false, methods = 157, reachMethods = 46, directMethods = 21, instructions = 4941, reachInstructions = 2670, directInstructions = 537 },
-    { name = "UI", headless = false, methods = 3096, reachMethods = 1148, directMethods = 772, instructions = 173425, reachInstructions = 97689, directInstructions = 71481 },
+    { name = "UI", headless = false, methods = 3096, reachMethods = 1148, directMethods = 772, instructions = 173391, reachInstructions = 97661, directInstructions = 71453 },
     { name = "Ghost", headless = false, methods = 7236, reachMethods = 2641, directMethods = 1806, instructions = 531200, reachInstructions = 306865, directInstructions = 233667 },
-    { name = "Controllers", headless = false, methods = 6611, reachMethods = 2935, directMethods = 1904, instructions = 476848, reachInstructions = 301975, directInstructions = 217932 },
+    { name = "Controllers", headless = false, methods = 6611, reachMethods = 2935, directMethods = 1904, instructions = 476840, reachInstructions = 301967, directInstructions = 217928 },
     { name = "Patches", headless = false, methods = 2062, reachMethods = 1287, directMethods = 913, instructions = 83683, reachInstructions = 63640, directInstructions = 51329 },
 ]
 

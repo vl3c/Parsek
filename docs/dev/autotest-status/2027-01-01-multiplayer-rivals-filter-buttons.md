@@ -1,7 +1,7 @@
 # RACE-65: a filter button for each rival (multiplayer R7-18)
 
 Stock's filter bar has one more button per rival, in map view and in the Tracking Station. The lane joins the new game `three-fleets`, in which three rivals have six ships in orbit and there is a communication network, and runs the two new cells `RaceRivalFilter` (map view) and `RaceRivalFilterTrackingStation` over the running game's own rivals.
-Each cell checks where the buttons stand, what they say and count, and what a click, a right click, stock's type button and the switch of the Space Race window take off the map and bring back: icons, orbit lines and Tracking Station rows. Both are checked with and without the CommNet button and at two window sizes. Four pictures per scene show the open bar.
+Each cell checks where the buttons stand, what they say, that they have no number (since 2027-01-01, the owner's word on the pictures), and what a click, a right click, stock's type button and the switch of the Space Race window take off the map and bring back: icons, orbit lines and Tracking Station rows. Both are checked with and without the CommNet button and at two window sizes. Four pictures per scene show the open bar.
 
 `Race65LaneLogTests` plays the lane on the disk before a flight; the cells' and the bar's own lines are typed there.
 Not seen by the lane: the mouse itself (the cells call what stock's button calls).

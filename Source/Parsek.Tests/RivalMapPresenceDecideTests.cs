@@ -347,7 +347,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ARivalWhoseFilterIsOff_KeepsItsVesselsAndIsCounted()
+        public void ARivalWhoseFilterIsOff_KeepsItsVessels()
         {
             RivalMapPresence map = NewMap(Mission(), Mission("rec2"), Mission("rec3", player: "bo"));
             Tick(map, 250);
@@ -356,7 +356,7 @@ namespace Parsek.Tests
             offMap.Add("ana");
             Tick(map, 250);
             Assert.Empty(Called());
-            Assert.Equal(new[] { 2, 1, 0 }, new[] { map.CountOf("ana"), map.CountOf("bo"), map.CountOf("cy") });
+            Assert.Equal(3, map.Count);
             Assert.True(map.IsFilteredOut(new GhostMapVesselOwner("ana", "rec1")));
             Assert.False(map.IsFilteredOut(new GhostMapVesselOwner("bo", "rec3")));
         }

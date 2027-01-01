@@ -121,16 +121,6 @@ namespace Parsek
         /// <summary>How many rivals' vessels are on the map.</summary>
         internal int Count { get; private set; }
 
-        /// <summary>How many of them are this rival's, filtered or not, as stock counts its own types.</summary>
-        internal int CountOf(string playerId)
-        {
-            int count = 0;
-            foreach (Entry entry in entries)
-                if (entry.Pid != 0u && double.IsNaN(entry.NowhereSince) && entry.Flight.Header.PlayerId == playerId)
-                    count++;
-            return count;
-        }
-
         public bool IsFilteredOut(GhostMapVesselOwner owner) => !isOnMap(owner.LaneId);
 
         /// <summary>The map vessel of a flight, 0 for none.</summary>
