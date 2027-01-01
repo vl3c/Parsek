@@ -288,7 +288,11 @@ namespace Parsek
             bool beforeReinstall = !allowBeforeReinstall && !string.IsNullOrEmpty(resolvedSave)
                 && IsLaunchRewindBeforeReinstall(rec);
             if (!CanRewindPreFileCheck(resolvedSave, out reason, isRecording, flewBeforeRecording, beforeReinstall))
+            {
+                if (flewBeforeRecording && reason == FlewBeforeRecordingReason)
+                    reason = WithoutLaunchReason(rec);
                 return false;
+            }
 
             // The stored save is <name>.sfs.gz or, written before compression or by the plain
             // fallback, <name>.sfs.
@@ -371,6 +375,20 @@ namespace Parsek
             "This ship was already flying before Parsek recorded it, so there is no launch to go back to";
 
         /// <summary>
+        /// Why <paramref name="rec"/>, whose line began in flight, has no launch to go back to: it
+        /// belongs to the later part of a flight saved as several missions, whose launch is in another
+        /// one, else <see cref="FlewBeforeRecordingReason"/>.
+        /// </summary>
+        internal static string WithoutLaunchReason(Recording rec)
+        {
+            Mission launch = MissionFlight.LaunchOfLaterPart(rec?.TreeId);
+            return launch == null ? FlewBeforeRecordingReason : LaterPartReason(launch.Name);
+        }
+
+        internal static string LaterPartReason(string launchMissionName)
+            => "A later part of mission \"" + launchMissionName + "\": the launch is there";
+
+        /// <summary>
         /// The recording that starts <paramref name="rec"/>'s recorded line: its tree's root
         /// when the tree is found among <paramref name="trees"/>, else the recording itself.
         /// Pure.
@@ -396,33 +414,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether a recording's start shows no launch: no launch site was captured, and the
-        /// start situation is known and is not Prelaunch. A launch start always carries its
-        /// site (<c>FlightRecorder.ShouldCaptureLaunchSite</c>), so a launch whose save was lost
-        /// or pruned keeps the plain "no rewind save" wording. An unknown situation (a recording
-        /// written before start locations were captured) and an EVA start are not claimed.
-        /// Pure.
-        /// </summary>
-        internal static bool IsStartWithoutLaunch(Recording start)
-        {
-            if (start == null) return false;
-            if (!string.IsNullOrEmpty(start.LaunchSiteName)) return false;
-            if (string.IsNullOrEmpty(start.StartSituation)) return false;
-            if (string.Equals(start.StartSituation, "Prelaunch", StringComparison.Ordinal)) return false;
-            if (string.Equals(start.StartSituation, "EVA", StringComparison.Ordinal)) return false;
-            return true;
-        }
-
-        /// <summary>
         /// Whether <paramref name="rec"/>'s recorded line began without a launch (see
-        /// <see cref="IsStartWithoutLaunch"/> on <see cref="ResolveLineStartRecording"/>), so
+        /// <see cref="Recording.StartsWithoutLaunch"/> on <see cref="ResolveLineStartRecording"/>), so
         /// a missing rewind save is explained by <see cref="FlewBeforeRecordingReason"/>.
         /// Logs the decision rate-limited per line start, since UI gates read it every frame.
         /// </summary>
         internal static bool LineStartedWithoutLaunch(Recording rec, IList<RecordingTree> trees)
         {
             Recording start = ResolveLineStartRecording(rec, trees);
-            bool result = IsStartWithoutLaunch(start);
+            bool result = start != null && start.StartsWithoutLaunch;
             if (start != null)
             {
                 ParsekLog.VerboseRateLimited("Rewind",

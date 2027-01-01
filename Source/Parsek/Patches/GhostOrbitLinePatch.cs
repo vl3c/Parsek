@@ -1353,13 +1353,17 @@ namespace Parsek.Patches
                 lineActive = false;
                 icons = OrbitRendererBase.DrawIcons.NONE;
             }
+            // Stock drew no line and switched it off when its map filter hides the ship; this runs after it.
+            bool filtered = lineActive && !MapViewFiltering.CheckAgainstFilter(__instance.vessel);
+            if (filtered)
+                lineActive = false;
             if (lineActive)
                 lineActive = !HoldLineAtDraw(__instance, pid, frame, d.Reason, hasPlacement);
             line.active = lineActive;
             __instance.drawIcons = icons;
             LogOrbitLineDecision(
                 pid,
-                held ? MapPictureHold.Reason : d.Reason,
+                held ? MapPictureHold.Reason : filtered ? GhostMapFilter.Reason : d.Reason,
                 line.active,
                 __instance.drawIcons,
                 GhostMapPresence.IsIconSuppressed(pid),

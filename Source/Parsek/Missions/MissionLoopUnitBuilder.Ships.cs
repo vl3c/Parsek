@@ -286,7 +286,7 @@ namespace Parsek
             // Where the ships of today's flight part, the recorded flight's unit has not all of the recordings.
             if (plan.OnlyFinishes.HasValue)
                 members.UnionWith(plan.OnlyFinishes.Value.MemberIndices);
-            RecordingTree tree = FindTree(trees, plan.Mission.TreeId);
+            RecordingTree tree = FindTree(trees, MissionFlight.FlownTreeId(plan.Mission, trees));
             var riders = new HashSet<Recording>(CollectLoopRiders(
                 committed, members.ToArray(),
                 MissionCountingFlight.Of(tree, MissionStructureBuilder.Build(tree), supersedes).TimedTree));
@@ -552,7 +552,7 @@ namespace Parsek
                 leaveFromUT = double.NegativeInfinity;
             }
 
-            Mission mission = row == 0 ? plan.Mission : plan.Mission.ForShip(row);
+            Mission mission = row == 0 ? plan.Mission : plan.Mission.ForShip(row, trees);
             IReadOnlyList<RecordingTree> shipTrees = row == 0 ? trees : TreesOfShip(plan, row, trees, rows, indexById);
             IReadOnlyList<RecordingSupersedeRelation> shipSupersedes = row == 0 ? supersedes : SupersedesOfShip(supersedes, row);
             Dictionary<string, int> counting = CountingRows(indexById, rows, shipSupersedes);
@@ -743,7 +743,7 @@ namespace Parsek
             TransitedBodyRotationMode transitedBodyRotationMode, bool forceFaithful,
             IReadOnlyList<RecordingSupersedeRelation> supersedes, out GhostPlaybackLogic.LoopUnit unit)
         {
-            Mission mission = plan.Mission.ForShip(ship);
+            Mission mission = plan.Mission.ForShip(ship, trees);
             mission.FurtherShipOf = (plan.Tour, ship);
             IReadOnlyList<RecordingSupersedeRelation> shipSupersedes = SupersedesOfShip(supersedes, ship);
             bool ok;

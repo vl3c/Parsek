@@ -66,6 +66,9 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(control != null && control.Count > 0 && PathTouches(control, c.Limb),
                 "the probe's ControlPath does not go through the limb relay ghost");
             int hops = control.Count;
+            // What the map's CommNet view draws for a watched replay.
+            int viewHops = GhostCommNetView.StandInFor(c.Limb, c.Net, withPath: true).ControlPath.Count;
+            InGameAssert.IsTrue(viewHops > 0, "the map's CommNet view finds no path for the limb relay ghost, which reaches home");
 
             bool removed = false;
             try
