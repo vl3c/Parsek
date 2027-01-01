@@ -1211,7 +1211,9 @@ RaceLocal (saves/<save>/Parsek/Race/local.cfg; this machine only, not in the sav
                               the player was told (7.10)
   endSoonTold, endPassedTold: string - the end date whose message "ends in 1 hour", and
                               whose message "time is up", is done with (7.10)
-  SHOW { RIVAL { playerId show } ... } - the show-ghosts toggles; no row means shown
+  SHOW { RIVAL { playerId show map } ... } - what the player switched off of a rival: show = the
+                              Space Race window's toggle, map = the filter button (7.7); no row
+                              or no key means shown
   Beside it: Race/race.cfg and Race/own/player.cfg, copies of the race file and of
   this player's join record. Settings rebuilds the shared files from them (7.2).
   When local.cfg is lost, the name and look are read back from the newest standing of
@@ -2573,7 +2575,8 @@ Rival ghosts play at the game dates they were recorded, against the local player
   existing ghost guards). A refused click says whose ship it is, such as "Kerbal X is Ana's ghost
   and cannot be flown", never that it is the player's own recording. They are never CommNet relays
   or control points: only the player's own ghosts relay, and a rival's network never changes the
-  player's game (owner, 2026-11-15; 6.4). A rival's flight plays at its date; a loop of his plays again, below.
+  player's game (owner, 2026-11-15; 6.4). Their connections are not drawn either: "no need to show
+  connections of other players, thats their own private stuff" (owner, 2027-01-01). A rival's flight plays at its date; a loop of his plays again, below.
   They can be targeted for navigation, like the player's own ghosts, for example to fly alongside
   one or measure a distance (owner, 2026-11-15).
 - **A rival's loops** (owner, 2026-12-26; R7-12, the plain ones and the ones to moons and planets built 2026-12-27). A mission the rival loops flies again in the
@@ -2756,8 +2759,20 @@ Rival ghosts play at the game dates they were recorded, against the local player
 - **Hiding.** The Space Race window has one show toggle per rival, for performance and for
   players who want a quiet sky. It hides that rival's ghosts, leftovers and flags alike.
   Until the window exists (phase R4), every rival is shown.
+- **The filter buttons** (owner, 2027-01-01; R7-18). In map view and in the Tracking Station stock's
+  filter bar ends with one button per rival, up to three, behind the CommNet button, in the order of
+  the space centers. It is a square in the rival's color; the hover is the name, the number under it
+  how many of that rival's ships are on the map. It works as stock's buttons do: a click takes the
+  rival's icons, orbit lines and Tracking Station rows away or brings them back, a right click leaves
+  that rival alone among the rivals, or brings all back. Only what the map shows changes: the ships
+  themselves, what they left and their flags stay, which is what the toggle above is for. A rival
+  that toggle hides has a grey button that says so. The choice is kept in the save (`local.cfg`, 6.1);
+  in a Mission Rewatch it holds for the scene.
+- **Stock's own filters** reach the rivals' ships too: "the regular filters should affect also the
+  other players vessels - like hiding by type etc." (owner, 2027-01-01). A ship is on the map when
+  the button of its type and the button of its player are on. The player's target stays, as in stock.
 - **The Tracking Station list.** Rival objects with a map presence appear there the way own
-  ghosts do, under the same filter, and follow the same toggle.
+  ghosts do, under the same filters, and follow the same toggle.
 
 ### 7.8 Milestones and the board
 

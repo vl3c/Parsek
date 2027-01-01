@@ -476,6 +476,7 @@ In the order to build them.
 | R7-15 | Achievements as extra entries of the scoring table | M | R7-12 | - | - | ruled | RACE-54 | - | merged #4009 |
 | R7-16 | The game goes on after a win: stages | L | the end-date messages | - | - | ruled | RACE-57, pictures | - | merged #4037, #4053 |
 | R7-17 | A game with the planets of a mod | M | R1-28, R2-02, R7-04 | - | - | ruled | RACE-62, RACE-16, RACE-9 | - | merged #4113 |
+| R7-18 | A filter button for each rival on the map and in the Tracking Station | S-M | R4-10 | - | - | asked for 2027-01-01 | RACE-65, pictures | - | branch `mp/rival-filters` |
 
 Total without A.12: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 224 merged, 11 spikes
 flown, 16 left in 15 pull requests; the P2a-01 specification is the one that is none of these.

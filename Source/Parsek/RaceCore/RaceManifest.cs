@@ -196,6 +196,8 @@ namespace Parsek
         /// <summary>In <see cref="NodeShow"/>, one per rival the player has set: his id and <see cref="KeyShow"/>.</summary>
         internal const string NodeShowRival = "RIVAL";
         internal const string KeyShow = "show";
+        /// <summary>Beside it: whether the rival's ships are on the map (<see cref="RivalMapFilter"/>).</summary>
+        internal const string KeyOnMap = "map";
         internal const string NodeTold = "TOLD";
         internal const string KeyEndSoonTold = "endSoonTold";
         internal const string KeyEndPassedTold = "endPassedTold";
@@ -354,20 +356,25 @@ namespace Parsek
         /// The ids of the rivals the player has hidden. Whoever has no row, or one that does not read, is
         /// shown. Never null.
         /// </summary>
-        internal static HashSet<string> ReadHiddenRivals(ConfigNode show)
+        internal static HashSet<string> ReadHiddenRivals(ConfigNode show) => ReadOff(show, KeyShow);
+
+        /// <summary>The same of the rivals whose filter button is off.</summary>
+        internal static HashSet<string> ReadRivalsOffMap(ConfigNode show) => ReadOff(show, KeyOnMap);
+
+        private static HashSet<string> ReadOff(ConfigNode show, string key)
         {
-            var hidden = new HashSet<string>(StringComparer.Ordinal);
+            var off = new HashSet<string>(StringComparer.Ordinal);
             if (show == null)
-                return hidden;
+                return off;
             foreach (ConfigNode row in show.GetNodes(NodeShowRival))
             {
                 string id, reason;
-                bool shown;
+                bool on;
                 if (TryReadId(row, RaceLinkCodec.KeyPlayerId, RaceIds.IsPlayerId, out id, out reason)
-                    && RaceLinkCodec.TryReadBool(row, KeyShow, out shown, out reason) && !shown)
-                    hidden.Add(id);
+                    && RaceLinkCodec.TryReadBool(row, key, out on, out reason) && !on)
+                    off.Add(id);
             }
-            return hidden;
+            return off;
         }
 
         /// <summary>

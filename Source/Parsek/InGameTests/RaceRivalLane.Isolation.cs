@@ -221,6 +221,8 @@ namespace Parsek.InGameTests
             {
                 return Map.TryGetPose(owner, UT, out pose);
             }
+
+            public bool IsFilteredOut(GhostMapVesselOwner owner) => Map.IsFilteredOut(owner);
         }
 
         // 1000 s round the planet and 1000 s round its moon; a landing takes the second half of the latter.

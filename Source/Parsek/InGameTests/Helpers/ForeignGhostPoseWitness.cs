@@ -51,6 +51,8 @@ namespace Parsek.InGameTests.Helpers
             return true;
         }
 
+        public bool IsFilteredOut(GhostMapVesselOwner asked) => false;
+
         /// <summary>
         /// Builds the ghost's map vessel at the place: the carrier orbit an own ghost on the pad
         /// gets, through <see cref="GhostMapVessels.TryLoadGhostProtoVessel"/> under this lane.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Parsek
@@ -267,22 +268,37 @@ namespace Parsek
         /// <summary>Whether the local player sees a rival's flights. False with a reason, and nothing changed.</summary>
         internal static bool TrySetShown(RaceSession session, string rivalId, bool shown, IRaceFolder own, out string reason)
         {
-            if (!RaceFreeze.WritesAllowed(out reason))
-                reason = RaceSetupReasons.With(RaceSetupReasons.Frozen, reason);
-            else
-            {
-                RaceLocal local;
-                ConfigNode held;
-                reason = ReadLocal(session, own, out local, out held);
-                if (reason == null)
-                {
-                    local.Show = RaceShow.With(local.Show, rivalId, shown);
-                    reason = Store(session, own, local, held);
-                }
-            }
+            reason = StoreShow(session, show => RaceShow.With(show, rivalId, RaceManifestCodec.KeyShow, shown), own);
             ParsekLog.Info(Tag, "Rival shown: player=" + rivalId + " shown=" + (shown ? "True" : "False")
                 + (reason != null ? " refused, reason=" + reason : ""));
             return reason == null;
+        }
+
+        /// <summary>Keeps which rivals' filter buttons are off, for the scenes to come. False with a reason, and nothing written.</summary>
+        /// <param name="rivals">The rivals with a button; the rows of the others stay.</param>
+        internal static bool TryStoreOffMap(RaceSession session, IEnumerable<string> rivals, ICollection<string> off, IRaceFolder own, out string reason)
+        {
+            reason = StoreShow(session, show =>
+            {
+                foreach (string id in rivals)
+                    show = RaceShow.With(show, id, RaceManifestCodec.KeyOnMap, !off.Contains(id));
+                return show;
+            }, own);
+            return reason == null;
+        }
+
+        private static string StoreShow(RaceSession session, Func<ConfigNode, ConfigNode> change, IRaceFolder own)
+        {
+            string freeze;
+            if (!RaceFreeze.WritesAllowed(out freeze))
+                return RaceSetupReasons.With(RaceSetupReasons.Frozen, freeze);
+            RaceLocal local;
+            ConfigNode held;
+            string reason = ReadLocal(session, own, out local, out held);
+            if (reason != null)
+                return reason;
+            local.Show = change(local.Show);
+            return Store(session, own, local, held);
         }
 
         private static string CheckFree(RaceSession session, string name, int look, Func<string, IRaceSharedFolder> open)

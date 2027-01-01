@@ -184,6 +184,51 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void EveryRivalHasAFilterButton_TheHiddenOneToo_InTheOrderOfTheSpaceCenters()
+        {
+            RaceRuntime race = Open("playerId=" + bo.Id + " show=False");
+            Assert.Empty(race.Seats);
+            race.SceneReady(GameScenes.FLIGHT, RivalFlightFlattenTests.Body);
+            Assert.Equal(new[] { ana.Id, bo.Id }.OrderBy(id => id, StringComparer.Ordinal), race.Seats.Select(s => s.PlayerId).OrderBy(id => id, StringComparer.Ordinal));
+            Assert.Equal(race.Seats.OrderBy(s => s.SiteSlot).Select(s => s.PlayerId), race.Seats.Select(s => s.PlayerId));
+            Assert.Equal("Ana", race.Seats.Single(s => s.PlayerId == ana.Id).Name);
+        }
+
+        [Fact]
+        public void AFilteredRival_KeepsItsFlights_AndTheNextSceneRemembers()
+        {
+            RaceRuntime race = Open("playerId=" + bo.Id + " show=False");
+            race.SceneReady(GameScenes.FLIGHT, RivalFlightFlattenTests.Body);
+            int flights = race.Rivals.Flights.Count;
+            Assert.True(race.IsRivalOnMap(ana.Id));
+            race.FilterMap(new HashSet<string> { ana.Id });
+            Assert.False(race.IsRivalOnMap(ana.Id));
+            Assert.True(race.IsRivalShown(ana.Id));
+            Assert.Contains(logLines, l => l.EndsWith("[Race] Rivals filtered: off=" + ana.Id));
+
+            RaceRuntime next = RaceSession.Open(RaceSessionTests.Link(), folder).Runtime;
+            next.SceneReady(GameScenes.TRACKSTATION, RivalFlightFlattenTests.Body);
+            Assert.False(next.IsRivalOnMap(ana.Id));
+            Assert.False(next.IsRivalShown(bo.Id));
+            Assert.Equal(flights, next.Rivals.Flights.Count);
+            next.FilterMap(new HashSet<string>());
+            Assert.True(RaceSession.Open(RaceSessionTests.Link(), folder).Runtime.IsRivalOnMap(ana.Id));
+        }
+
+        [Fact]
+        public void InAMissionRewatch_AFilterHoldsForTheScene_AndNothingIsWritten()
+        {
+            RaceRuntime race = Open();
+            race.SceneReady(GameScenes.FLIGHT, RivalFlightFlattenTests.Body);
+            object before = folder.Files["local.cfg"];
+            RaceFreeze.Install(() => true);
+            race.FilterMap(new HashSet<string> { ana.Id });
+            Assert.False(race.IsRivalOnMap(ana.Id));
+            Assert.Same(before, folder.Files["local.cfg"]);
+            Assert.Contains(logLines, l => l.Contains("Rivals filtered: off=" + ana.Id + " not kept, reason="));
+        }
+
+        [Fact]
         public void WithNoLocalCfg_EveryRivalIsShown()
         {
             RaceRuntime race = RaceSession.Open(RaceSessionTests.Link(), folder).Runtime;

@@ -19,7 +19,7 @@ namespace Parsek.Tests
 
         private readonly List<string> logLines = new List<string>();
         private readonly FakeVessels vessels = new FakeVessels();
-        private readonly HashSet<string> hidden = new HashSet<string>();
+        private readonly HashSet<string> hidden = new HashSet<string>(), offMap = new HashSet<string>();
         private double clock;
 
         public RivalMapPresenceDecideTests()
@@ -148,7 +148,7 @@ namespace Parsek.Tests
         {
             var looks = flights.Select(f => f.Header.PlayerId).Distinct()
                 .ToDictionary(p => p, p => new StandingLook { DisplayName = p.ToUpperInvariant(), Look = 1 });
-            return new RivalMapPresence(flights, new RivalStyleSource(looks), p => !hidden.Contains(p), vessels);
+            return new RivalMapPresence(flights, new RivalStyleSource(looks), p => !hidden.Contains(p), p => !offMap.Contains(p), vessels);
         }
 
         private void Tick(RivalMapPresence map, double ut)
@@ -344,6 +344,21 @@ namespace Parsek.Tests
             hidden.Clear();
             Tick(map, 250);
             Assert.Equal(new[] { "create rec1 Orbit" }, Called());
+        }
+
+        [Fact]
+        public void ARivalWhoseFilterIsOff_KeepsItsVesselsAndIsCounted()
+        {
+            RivalMapPresence map = NewMap(Mission(), Mission("rec2"), Mission("rec3", player: "bo"));
+            Tick(map, 250);
+            Tick(map, 250);
+            Called();
+            offMap.Add("ana");
+            Tick(map, 250);
+            Assert.Empty(Called());
+            Assert.Equal(new[] { 2, 1, 0 }, new[] { map.CountOf("ana"), map.CountOf("bo"), map.CountOf("cy") });
+            Assert.True(map.IsFilteredOut(new GhostMapVesselOwner("ana", "rec1")));
+            Assert.False(map.IsFilteredOut(new GhostMapVesselOwner("bo", "rec3")));
         }
 
         [Fact]

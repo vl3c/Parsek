@@ -219,6 +219,14 @@ namespace Parsek
                 && foreignPoseProvider.TryGetPose(owner, ut, out pose);
         }
 
+        /// <summary>Whether the ghost <paramref name="pid"/> is a foreign lane's and the player took it off the map.</summary>
+        internal static bool IsForeignFilteredOut(uint pid)
+        {
+            return foreignOwners.TryGetValue(pid, out GhostMapVesselOwner owner)
+                && foreignPoseProvider != null
+                && foreignPoseProvider.IsFilteredOut(owner);
+        }
+
         /// <summary>Test seam: registers <paramref name="pid"/> under a foreign lane's owner.</summary>
         internal static void RegisterForeignForTesting(uint pid, string laneId, string recordingId)
         {
@@ -807,6 +815,12 @@ namespace Parsek
         /// Station, so it must not allocate.
         /// </summary>
         bool TryGetPose(GhostMapVesselOwner owner, double ut, out ForeignGhostPose pose);
+
+        /// <summary>
+        /// Whether the player took <paramref name="owner"/>'s ghosts off the map and the Tracking Station's list.
+        /// Asked by stock's map filter for every line and icon in every frame.
+        /// </summary>
+        bool IsFilteredOut(GhostMapVesselOwner owner);
     }
 
     /// <summary>One answer of <see cref="IForeignGhostPose"/>. Fields, not properties.</summary>

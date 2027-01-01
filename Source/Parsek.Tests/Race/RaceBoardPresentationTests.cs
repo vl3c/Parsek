@@ -359,11 +359,11 @@ namespace Parsek.Tests.Race
         {
             string a = InMemoryRaceFolder.PlayerId('a');
             Assert.Empty(RaceManifestCodec.ReadHiddenRivals(null));
-            ConfigNode show = RaceShow.With(null, a, false);
+            ConfigNode show = RaceShow.With(null, a, RaceManifestCodec.KeyShow, false);
             Assert.Equal(new[] { a }, RaceManifestCodec.ReadHiddenRivals(show));
             show.AddValue("later", "kept");
             show.AddNode("OTHER").AddValue("x", "1");
-            ConfigNode again = RaceShow.With(show, a, true);
+            ConfigNode again = RaceShow.With(show, a, RaceManifestCodec.KeyShow, true);
             Assert.Empty(RaceManifestCodec.ReadHiddenRivals(again));
             Assert.Equal(new[] { a }, RaceManifestCodec.ReadHiddenRivals(show)); // a copy
             Assert.Single(again.GetNodes("RIVAL"));
@@ -371,6 +371,62 @@ namespace Parsek.Tests.Race
             Assert.Equal("1", again.GetNode("OTHER").GetValue("x"));
             again.GetNode("RIVAL").SetValue("show", "maybe");
             Assert.Empty(RaceManifestCodec.ReadHiddenRivals(again));
+        }
+
+        // ------ the filter buttons of the map ------
+
+        [Fact]
+        public void TheFilterButtonAndTheWindowsSwitch_AreKeptSideBySide()
+        {
+            string a = InMemoryRaceFolder.PlayerId('a');
+            ConfigNode show = RaceShow.With(null, a, RaceManifestCodec.KeyOnMap, false);
+            Assert.Equal(new[] { a }, RaceManifestCodec.ReadRivalsOffMap(show));
+            Assert.Empty(RaceManifestCodec.ReadHiddenRivals(show));
+            show = RaceShow.With(show, a, RaceManifestCodec.KeyShow, false);
+            Assert.Equal(new[] { a }, RaceManifestCodec.ReadRivalsOffMap(show));
+            Assert.Equal(new[] { a }, RaceManifestCodec.ReadHiddenRivals(show));
+            show = RaceShow.With(show, a, RaceManifestCodec.KeyOnMap, true);
+            Assert.Empty(RaceManifestCodec.ReadRivalsOffMap(show));
+            Assert.Equal(new[] { a }, RaceManifestCodec.ReadHiddenRivals(show));
+            Assert.Equal(3, Assert.Single(show.GetNodes("RIVAL")).CountValues);
+        }
+
+        [Theory]
+        [InlineData("", "a", "a")]
+        [InlineData("a", "a", "")]
+        [InlineData("b", "a", "ab")]
+        public void ALeftClick_TurnsOneRivalOver(string off, string clicked, string then)
+        {
+            Assert.Equal(then, Off(RivalMapFilter.Toggled(Ids(off), clicked)));
+        }
+
+        [Theory]
+        [InlineData("abc", "", "a", "bc")]
+        [InlineData("abc", "bc", "a", "")] // alone already: all of them
+        [InlineData("abc", "a", "a", "bc")]
+        [InlineData("abc", "abc", "a", "bc")]
+        [InlineData("a", "", "a", "")]
+        [InlineData("a", "a", "a", "")]
+        [InlineData("ab", "bx", "a", "x")] // x is hidden in the window: its choice stays
+        public void ARightClick_LeavesOneRivalAlone_AndTheNextBringsAllBack(string all, string off, string clicked, string then)
+        {
+            Assert.Equal(then, Off(RivalMapFilter.Alone(Ids(all), Ids(off), clicked)));
+        }
+
+        private static string[] Ids(string letters) => letters.Select(c => c.ToString()).ToArray();
+
+        private static string Off(ICollection<string> ids) => string.Concat(ids.OrderBy(id => id, StringComparer.Ordinal));
+
+        // Stock's tooltip passes its text through Localizer.Format and reads rich text.
+        [Theory]
+        [InlineData("Ana", true, "Ana")]
+        [InlineData("Ana", false, "Ana: hidden in the Space Race window")]
+        [InlineData("<b>Al", true, "<\u200Bb>Al")]
+        [InlineData("a\\new", true, "a\\\u200Bnew")]
+        [InlineData("#1", true, "\u200B#1")]
+        public void TheHover_IsTheNameAsItWasTyped(string name, bool shown, string hover)
+        {
+            Assert.Equal(hover, RivalMapFilter.Hover(name, shown));
         }
 
         // --- the end (R6-07) ---

@@ -305,6 +305,9 @@ namespace Parsek
         /// <summary>The rivals of a running race; null in single player.</summary>
         private ParsekTrackingStationRivalLane rivalLane;
 
+        /// <summary>Null outside a running race.</summary>
+        internal ParsekTrackingStationRivalLane RivalLane => rivalLane;
+
         // S9: true when this instance started in an inert game mode (ParsekGameModeGate).
         private bool inertForGameMode;
 
