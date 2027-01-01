@@ -22,6 +22,7 @@ namespace Parsek.InGameTests
     public class RaceRivalFilterInGameTests
     {
         internal const string Category = "RaceRivalFilter";
+        internal const string CategoryTrackingStation = "RaceRivalFilterTrackingStation";
         private const string Tag = "TestRunner";
         private const string NeedsRivals = "Needs a multiplayer game with two or more rivals whose ships are on the map now, at least one in orbit";
 
@@ -41,7 +42,7 @@ namespace Parsek.InGameTests
                 MapView.ExitMapView();
         }
 
-        [InGameTest(Category = Category, Scene = GameScenes.TRACKSTATION,
+        [InGameTest(Category = CategoryTrackingStation, Scene = GameScenes.TRACKSTATION,
             Description = "Tracking Station: the same buttons and clicks, and the rows of the list go and come back with the rival")]
         public IEnumerator StationButtonsFilterRivals()
         {
@@ -56,6 +57,18 @@ namespace Parsek.InGameTests
 
         private static IEnumerator Check(RivalFilterButtons filters, RivalMapPresence map, string where, SpaceTracking station)
         {
+            // The lane builds a few map vessels a tick, and the station makes its list again every three seconds meanwhile.
+            int seen = -1;
+            float still = Time.realtimeSinceStartup, giveUp = still + 40f;
+            while (map != null && Time.realtimeSinceStartup - still < 4f && Time.realtimeSinceStartup < giveUp)
+            {
+                if (map.Count != seen)
+                {
+                    seen = map.Count;
+                    still = Time.realtimeSinceStartup;
+                }
+                yield return null;
+            }
             RaceRuntime race = RaceRuntime.Current;
             MapViewFiltering bar = MapViewFiltering.Instance;
             List<Vessel> lit = ShipsOfRivals().Where(v => HasLine(v)).ToList();
@@ -70,7 +83,7 @@ namespace Parsek.InGameTests
             try
             {
                 if (bar.panel != null && !bar.panel.expanded)
-                    bar.panel.ExpandImmediate();
+                    bar.panel.Expand();
                 MapViewFiltering.SetFilter(MapViewFiltering.VesselTypeFilter.All);
                 yield return new WaitForSecondsRealtime(1f);
 

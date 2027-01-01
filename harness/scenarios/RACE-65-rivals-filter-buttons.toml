@@ -6,7 +6,7 @@ tier = "operator"
 # (multiplayer R7-18; design docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2027-01-01, never flown.
 #
 # WHAT IT PROVES. Dan joins the game of RACE-45 (`fixtures/race/thirty-loops`: three rivals with ten loops each), so
-# that at 99900 s each of the three has ships on the map, some of them in orbit. The two cells of RaceRivalFilter then
+# that at 99900 s each of the three has ships on the map, some of them in orbit. The cells of RaceRivalFilter and RaceRivalFilterTrackingStation then
 # work the bar in both scenes with the game's own rivals, lane and stock bar:
 #   - a button for each rival stands behind the CommNet button, in the order of the space centers, says the name and
 #     counts the ships; it covers no stock button and is on the screen
@@ -69,7 +69,7 @@ steps = [
   # ---- the Tracking Station ----
   { cmd = "ExitToSpaceCenter",                                                              expect = "OK", budget = 120 },
   { cmd = "GoToTrackingStation",                                                            expect = "OK", budget = 120 },
-  { cmd = "RunTests",         args = { category = "RaceRivalFilter" },                      expect = "OK", budget = 180 },
+  { cmd = "RunTests",         args = { category = "RaceRivalFilterTrackingStation" },       expect = "OK", budget = 180 },
   { cmd = "MissionMark",      args = { label = "race65-station" },                          expect = "OK" },
   { cmd = "LeaveTrackingStation",                                                           expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                   expect = "OK" },
@@ -90,15 +90,12 @@ gating = true
 
 [expectations.logContracts]
 batchVacuityOptOut = true
-batchVacuityOptOutReason = "one category batched twice in one boot, one cell per scene; each pattern requires its batch line and the line its cell writes after the last check, which a skipped cell does not write"
+batchVacuityOptOutReason = "two categories batched in one boot, each in its scene; one pattern requires both batch lines in order and the line each cell writes after its last check, which a skipped cell does not write"
 required = [
   "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=3 rival1=p_1{32},1,10,30/30 rival2=p_2{32},1,10,30/30 rival3=p_3{32},1,10,30/30\\s[\\s\\S]*?MISSIONMARK label=race65-joined ut=",
 
-  # ---- map view: three buttons behind CommNet, and the cell's own line after its last check ----
-  "MISSIONMARK label=race65-joined ut=[\\s\\S]*?\\[RivalFilter\\] buttons placed rivals=3 scene=FLIGHT [^\\n]*commNet=True [\\s\\S]*?RaceRivalFilter map OK: rivals=3 ships=[1-9]\\d* lines=[1-9]\\d* rows=0 [\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalFilter scene=FLIGHT[\\s\\S]*?MISSIONMARK label=race65-map ut=",
-
-  # ---- the Tracking Station, whose list has rows of the rivals; the tally holds the first cell too ----
-  "MISSIONMARK label=race65-map ut=[\\s\\S]*?\\[RivalFilter\\] buttons placed rivals=3 scene=TRACKSTATION [^\\n]*commNet=True [\\s\\S]*?RaceRivalFilter station OK: rivals=3 ships=[1-9]\\d* lines=[1-9]\\d* rows=[1-9]\\d* [\\s\\S]*?BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalFilter scene=TRACKSTATION[\\s\\S]*?MISSIONMARK label=race65-station ut=",
+  # ---- in each scene three buttons behind CommNet, and the cell's own line after its last check; the second tally holds the first ----
+  "MISSIONMARK label=race65-joined ut=[\\s\\S]*?\\[RivalFilter\\] buttons placed rivals=3 scene=FLIGHT [^\\n]*commNet=True [\\s\\S]*?RaceRivalFilter map OK: rivals=3 ships=[1-9]\\d* lines=[1-9]\\d* rows=0 [\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalFilter scene=FLIGHT[\\s\\S]*?MISSIONMARK label=race65-map ut=[\\s\\S]*?\\[RivalFilter\\] buttons placed rivals=3 scene=TRACKSTATION [^\\n]*commNet=True [\\s\\S]*?RaceRivalFilter station OK: rivals=3 ships=[1-9]\\d* lines=[1-9]\\d* rows=[1-9]\\d* [\\s\\S]*?BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalFilterTrackingStation scene=TRACKSTATION[\\s\\S]*?MISSIONMARK label=race65-station ut=",
 
   # ---- a click is kept in local.cfg ----
   "\\[Race\\] Rivals filtered: off=p_[123]{32}\\s",

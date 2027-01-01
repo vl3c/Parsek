@@ -45,7 +45,7 @@ namespace Parsek
         private RectTransform commNet, backing;
         private Vector2 backingSize, backingPlace;
         private bool? commNetShown;
-        private bool clickable, failed;
+        private bool failed;
         private double nextTick = double.NegativeInfinity;
 
         /// <param name="countOf">How many ships of a rival are on the map.</param>
@@ -72,9 +72,9 @@ namespace Parsek
                         return;
                 }
                 bool commNetNow = commNet != null && commNet.gameObject.activeSelf;
-                if (commNetNow != commNetShown)
+                // A bar that is folded up may have switched its buttons off: then there is nothing to measure.
+                if (commNetNow != commNetShown && StockButtons(bar).Any())
                     Place(commNetNow);
-                clickable = template == null || template.GetComponent<Button>().interactable;
                 foreach (One one in buttons)
                     Refresh(one);
             }
@@ -135,7 +135,8 @@ namespace Parsek
             one.Button.OnClickRight.AddListener(() => Clicked(id, alone: true));
             one.Tip = Own<TooltipController_Text>(made);
             if (one.Tip.prefab == null)
-                one.Tip.prefab = StockUiFacilityDecoration.FindTooltipPrefab(bar, Tag);
+                one.Tip.prefab = bar.GetComponentsInChildren<TooltipController_Text>(true)
+                    .Concat(Resources.FindObjectsOfTypeAll<TooltipController_Text>()).Select(t => t.prefab).FirstOrDefault(p => p != null);
             one.Tip.RequireInteractable = false;
             one.Tip.enabled = true;
             return one;
@@ -188,9 +189,10 @@ namespace Parsek
             float more = Mathf.Max(0f, from + step * buttons.Count - slot);
             if (backing != null)
             {
-                more *= row.lossyScale.x / ((RectTransform)backing.parent).lossyScale.x;
-                backing.sizeDelta = backingSize + new Vector2(more, 0f);
-                backing.anchoredPosition = backingPlace + new Vector2(more * backing.pivot.x, 0f);
+                more *= row.lossyScale.x;
+                backing.sizeDelta = backingSize + new Vector2(more / backing.lossyScale.x, 0f);
+                backing.anchoredPosition = backingPlace + new Vector2(more / backing.parent.lossyScale.x * backing.pivot.x, 0f);
+                more /= backing.lossyScale.x;
             }
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "buttons placed rivals={0} scene={1} stockButtons={2} step={3:F1} last={4:F1} commNet={5} commNetAt={6:F1} from={7:F1} backing={8:F0}+{9:F0} screenX={10:F0}..{11:F0} of {12}",
@@ -214,7 +216,9 @@ namespace Parsek
                 one.Shown = shown;
                 one.Tip.SetText(RivalMapFilter.Hover(one.Seat.Name, shown));
             }
-            one.Click.interactable = clickable && shown;
+            // Not as the stock button beside it: in map view and in a warp stock's are all "not interactable" and take
+            // clicks all the same (TrackingStationObjectButton.Update asks nothing, decompiled KSP 1.12.5).
+            one.Click.interactable = shown;
             bool on = shown && race.IsRivalOnMap(one.Seat.PlayerId);
             if (one.Button.state != on)
                 one.Button.SetState(on);
@@ -229,7 +233,7 @@ namespace Parsek
         {
             try
             {
-                bool may = clickable && race.IsRivalShown(playerId);
+                bool may = race.IsRivalShown(playerId);
                 if (may)
                 {
                     List<string> all = race.Seats.Select(s => s.PlayerId).Where(race.IsRivalShown).ToList();

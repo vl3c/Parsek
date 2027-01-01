@@ -504,6 +504,7 @@ RewindSpawnScope                        core
 RewindVesselHold                        core
 Rhythm                                  core
 RivalBreakups                           cut 1
+RivalFilterButtons                      core
 RivalFlightLoader                       core
 RivalGroundLift                         cut 1
 RivalMapPresence                        core

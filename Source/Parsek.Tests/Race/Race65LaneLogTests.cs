@@ -43,7 +43,7 @@ namespace Parsek.Tests.Race
             Typed("RivalFilter", "buttons placed rivals=3 scene=" + scene
                 + " stockButtons=13 step=60.0 last=600.0 commNet=True commNetAt=660.0 from=660.0 backing=1815+180 screenX=900..1020 of 1280");
             Typed("TestRunner", "RaceRivalFilter " + where + " OK: rivals=3 ships=42 lines=30 rows=" + rows + " type=Probe");
-            Typed("TestRunner", "BATCH_COMPLETE v1 total=" + total + " passed=" + total + " failed=0 skipped=0 category=RaceRivalFilter scene=" + scene);
+            Typed("TestRunner", "BATCH_COMPLETE v1 total=" + total + " passed=" + total + " failed=0 skipped=0 category=RaceRivalFilter" + (scene == "FLIGHT" ? "" : scene == "TRACKSTATION" ? "TrackingStation" : "?") + " scene=" + scene);
         }
 
         [Fact]
@@ -58,7 +58,7 @@ namespace Parsek.Tests.Race
         [InlineData("a button is missing", "placed rivals=3 scene=TRACK", "placed rivals=2 scene=TRACK")]
         [InlineData("no button in map view", ".*placed rivals=3 scene=FLIGHT[^\n]*\n", "")]
         [InlineData("the cell was skipped", ".*RaceRivalFilter map OK[^\n]*\n", "")]
-        [InlineData("the cell failed", "failed=0 skipped=0 category=RaceRivalFilter scene=TRACK", "failed=1 skipped=0 category=RaceRivalFilter scene=TRACK")]
+        [InlineData("the cell failed", "failed=0 skipped=0 category=RaceRivalFilterTr", "failed=1 skipped=0 category=RaceRivalFilterTr")]
         [InlineData("the list has no rows of theirs", "rows=14", "rows=0")]
         [InlineData("a click is not kept", "filtered: off=p_1{32}", "$0 not kept, reason=rewatch")]
         [InlineData("a picture is missing", "RaceRivalFilter station OK", "RaceRivalFilter: no picture x\nRaceRivalFilter station OK")]

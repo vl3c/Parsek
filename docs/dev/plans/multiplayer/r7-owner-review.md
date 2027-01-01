@@ -431,7 +431,7 @@ Owner: "we need notification messages in the color of the player when they do so
   - `RaceRuntime.Seats` / `FilterMap` and the `map` key of a `SHOW` row (design 6.1).
 - **Filled in from the request,** for the owner to change: the right click, the number, the grey button of a rival hidden in the Space Race window, and that the choice is kept.
 - **Not here:** the lines Parsek draws itself for the player's OWN ghosts ignore the type filters, in single player too. That is main's to mend; rivals have none.
-- **Proof:** `RaceBoardPresentationTests`, `RaceRuntimeTests`, `RivalMapPresenceDecideTests`, `ForeignGhostPoseTests`, `Race65LaneLogTests`; the cells `RaceRivalFilter` in RACE-65.
+- **Proof:** `RaceBoardPresentationTests`, `RaceRuntimeTests`, `RivalMapPresenceDecideTests`, `ForeignGhostPoseTests`, `Race65LaneLogTests`; the cells `RaceRivalFilter` and `RaceRivalFilterTrackingStation` in RACE-65.
 - **Size:** S-M. **Depends on:** R4-10. **PC:** one lane.
 
 ### R7-11 A multiplayer save opens only with Parsek
