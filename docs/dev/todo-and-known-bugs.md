@@ -21,6 +21,46 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~MISSIONS-OPENS-AT-NEWEST: the Missions window opens at the oldest mission, so a player scrolls through the whole list to reach the last flight~~ [ASKED by the owner 2026-12-31; GUI, low; DONE 2026-12-31, unit tests; proven in game, lane MWS-2, run `2026-12-31_2330`]
+
+- Owner: "make the missions window open first time at the end of the list (most recent mission) instead of at the top (oldest mission)".
+- Rule: the first time the Missions list is drawn in a scene it stands at its end, on the last mission. When that mission has more rows than fit, its title bar is at the top of the view. From then on the place in the list is the player's, also over a close and a reopen; a new scene builds new windows, so there it is the newest mission again (before, the top again). A Go to that opens the window wins, and so does a scroll or a click in the list. The Recordings tab is unchanged.
+- How: `OpenAtLastBlock` (pure) through `MissionsWindowUI.CaptureRevealAnchor`, the place a Go to measures. Every row is drawn until two passes agree on it, two or three frames.
+- Tests: `OpenAtLastBlockTests`, `TimelineGoToMissionTests`; lane MWS-2, green on its first attempt.
+
+---
+
+## ~~WARP-FLICKER-FLOODS-RECORDING: a part state that swings at every physics step in warp writes an event at every step~~ [FOUND 2026-12-31 in the log of the owner's playtest (a Minmus miner with SystemHeat); recorder, high; FIXED 2026-12-31, unit tests; lane MINE-19 (his own save) is to be flown]
+
+- Should: a landed ship with flickering part states records sensibly at every warp, and the replay looks right.
+- Today: six radiators wrote 47,752 heat events in one evening, 85,671 part events by its end, with a log line or two each (about 8,000 lines a minute). The readable text copy was 19 MB, rewritten at every save. Log: `logs/investigations/playtest-2026-12-31_2321/` on the owner's PC.
+- Cause: SystemHeat's coolant loop overshoots when a step is 20 s or more long, so its radiators' glow goes hot, cold, hot. The recorder writes each threshold crossing, and its hysteresis is in the value, not in time. Lights, deploying parts, bays, gear, converters, clips of a mod and spinning rings are polled the same way.
+- Fix: `PartStateFlickerGate`, in front of every polled write of both recorders. A state that comes back to one it just had 8 times within a window of polls (1,500 on rails, 1,000 for a glow and 100 for the rest in physics) is held: a glow stands at Medium, anything else at its on state. After 500 quiet polls, at a save, or when the recording ends or changes hands, the state it settled in is written at the time it began. A held part writes one event, not thousands. Counted in polls, not seconds, so it is the same at every warp. Never held: engines, RCS, parachutes, jettisons, wheel damage and everything that comes from a game event. The second log line per heat change is gone.
+- Recordings made before this stay as they are (a committed recording does not change). They need no thinning: with 65,000 points and 86,000 events the recording file is 0.25 MB, written in 0.14 s and read in 0.11 s, and its text copy takes 0.9 s the first time and 0.2 s after (measured in the cloud). What did cost was the cut at the commit (WARP-FLICKER-SPLIT-FREEZE, next entry) and a replay that starts in the middle: `GhostPlaybackLogic.ApplyPartEvents` set every glow it passed. It now sets each part's last one (`FindLastHeatEvents`).
+- Tests: `PartStateFlickerGateTests`, `GlowEventCatchUpTests`, `PartStatePollerCharacterizationTests.HeatSwingingAtEveryStep_BothRecordersHoldIt_AndWriteWhereItEnds`.
+
+---
+
+## ~~WARP-FLICKER-SPLIT-FREEZE: cutting a recording with very many part events stops the game for up to a minute~~ [FOUND 2026-12-31 in the same playtest; optimizer, high; FIXED 2026-12-31, unit tests; lane MINE-19 commits such a recording, to be flown]
+
+- Should: a commit never stalls, however long the recording.
+- Today: the game stood still for 60 s at 00:02:13, when the miner's recording had 137,427 part events. Log reading: `logs/playtest-2026-12-31-deep-dive/FINDINGS.md`, number 3, on the owner's PC.
+- Cause: a split moved every event past its cut to the second half one by one, each time taking it out of one list and putting it at the front of another, which shifts the whole list. Four times the events took about twenty times as long. In the cloud, 137,000 events: 15 s for the whole optimizer pass.
+- Fix: one walk over the list (`RecordingOptimizer.MoveEventsFromCut`), the same halves in the same order; the same pass now takes 0.1 s. Part, segment and flag events all go through it. No split rule changed, so no flight is cut differently, and recordings that are already flooded are helped too.
+- Tests: `OptimizerEventCutTests`; the split pins (`SplitRuleFrozenProofTests`) are unchanged.
+
+---
+
+## ~~WARP-STANDING-SHIP-POINT-PER-STEP: a ship standing in time warp records a point and a whole-ship snapshot at every physics step~~ [FOUND 2026-12-31 in the same log; recorder, high, the stutter in high warp; FIXED 2026-12-31, proven by MINE-2 `2026-12-31_2312` (an hour at 1000x: 22 points, 4 periodic snapshots); lane MINE-19 is to be flown]
+
+- Should: a landed ship in warp that does nothing costs next to nothing.
+- Today: 64,998 points for one miner, in warp nearly all of them equal digit for digit but for the time, and a snapshot of the whole ship (108 ms on average, 246 ms at worst) every 10 s of game time, which at 1000x is every step. 89 of the gaps were counted as outside rails warp.
+- Cause: a landed ship never becomes an orbit segment, so it stays on the physics sampler, whose largest gap (3 s) and the two refresh intervals (snapshot 10 s, ending 5 s) are game time. This is another cause than RECORDER-SNAPSHOT-BACKUP-SPIKES (`done/todo-and-known-bugs-v12.md`), which was garbage collection at 1x.
+- Fix: stock puts a packed ship on the surface back at the same latitude, longitude, altitude and rotation at each step (`VesselPrecalculate`, decompiled), so its stay is two points, the second moved on (`StandingShip`, `FlightRecorder.TryMoveStandingPointOn`). A new place (1 cm), attitude, flag or change of funds, science or reputation starts a new one, and the stay keeps a sample at the last thing that happened in it and one 10 s later, because the cut of an idle tail at the commit (a frozen rule) goes back to the last sample. No periodic snapshot while the ship is on rails, as in orbit already; the first unpacked sample takes one, and a snapshot that an event forces is taken as before. The ending is worked out again only where it can change. Drills and fuel are not in the points: the end snapshot has them. A gap that ends on a packed step counts as rails warp.
+- Tests: `StandingShipRecordingTests`; lane MINE-2 (an hour at 1000x) pins the points and snapshots.
+
+---
+
 ## ~~GHOST-MENU-DEAD-UNDER-ADD-MANEUVER: Set As Target in a replayed ship's map menu does nothing when stock's Add Maneuver menu is open too~~ [REPORTED 2026-12-31 by the owner in his game; flight map, medium; FIXED 2026-12-31, unit tests; proven in game, lane CN-2, run 2026-12-31_2030]
 
 - Should: the ghost menu's entries answer a press. Owner: "sometimes both appear because of how the icon and the orbit line are", "it should just register the button presses".
@@ -98,7 +138,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: after a time jump, while SAS alone steadies the ship, the RCS firing, the propellant it burns and the orbit it moves are no change (`ParsekFlightPostSwitchAutoRecord.StepJumpSteadying`). It lasts 5 s, longer while the thrusters still fire. It ends at the player's first steering: a turn or a push by key, stick, trim, a changed SAS mode or an autopilot mod, or an open throttle. What fires from then on starts the recording as before. A ship the recorded flight already follows, a kerbal and a ship on the ground are left as they were.
 - Not changed, not seen yet: the same sway right after a load or at the end of time warp, when SAS steadies the ship with RCS and nothing is being recorded.
 
-## KSPWHEEL-PACKS: the part packs whose wheels run on KSPWheel, beside Kerbal Foundries [ASKED by the owner 2026-12-30, go 2026-12-31; recording and ghosts, low; BUILT 2026-12-31, unit tests, lanes PP-181 to PP-184 green; the faults they showed FIXED 2026-12-31, the lanes green again; SXT's PP-59 still to fly]
+## KSPWHEEL-PACKS: the part packs whose wheels run on KSPWheel, beside Kerbal Foundries [ASKED by the owner 2026-12-30, go 2026-12-31; recording and ghosts, low; DONE for the player 2026-12-31 (PRs 4200 and 4220), unit tests, lanes PP-181 to PP-184 and PP-59 green; only the small points under "Open" are left]
 
 - KSPWheel's last release is of 2019, but it runs on KSP 1.12 and living packs need it. Parsek has replayed its wheels since 1.0.6 for a part of any mod (USI-FOUNDRIES-PARTS), but only Kerbal Foundries was flown.
 - Five more packs, read 2026-12-31 from their part configs and sources: REKT 0.4.9.1, Recycled Parts 0.2.5.2, Retro Future 0.3.1, PLANA 1.2.5, Critter Crawler and Retracting Vectoring Engines 1.3.6.2. Of KSPWheel they use what is replayed already, but for one module.
@@ -106,7 +146,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: `KspWheelSpec.driveClips` reads it, `KspWheelDriveClip` plays it from the recorded path, with the library's own speed rule (the mean speed of all wheels over the base's top speed). Nothing is recorded for it. Folded, folding or broken, the legs stand at the clip's start.
 - Install `modded-wheels`: the five packs and their plugins on modded-restock. Lanes PP-181 (stowed), PP-182 (deployed, then the `UsiParts` cells), PP-183 (motion), PP-184 (effects).
 - Flown 2026-12-31 on one copy (run ids in `docs/dev/autotest-status/2026-12-31-kspwheel-packs.md`). All 18 parts with KSPWheel roll, steer and press right, Critter Crawler's legs walk, and the wheels cost 2.32 us per part and frame (stock wheels 1.89). Of the 964 cases of the four sweeps 845 pass and 12 are small colour or speed warnings.
-- Found in the pictures and FIXED 2026-12-31 (PR 4220), unit tests and the same four lanes again on one copy: every part below now matches in the pictures, PLANA's swing wings but for the white plate described under "Not measured". SXT's folding wing is not flown yet (PP-59).
+- Found in the pictures and FIXED 2026-12-31 (PR 4220), unit tests and the same four lanes again on one copy: every part below now matches in the pictures, PLANA's swing wings but for the white plate described under "Not measured". SXT's folding wing (`SXTWingSmallFolding`) matches too, folded and through all 17 frames of its motion (PP-59, `2026-12-31_2334`).
   - A part whose own animation stands beside a control surface had its fold neither recorded nor replayed: REKT's fins and winglets (`rektOTAVairFins`, `rektOTAVwingletPort`, `rektOTAVwingletStbd`), Farscape's wings, PLANA's swing wings, and SXT's folding wing before them. The recorder took the surface for the animation's own handler. Now a surface is none (`HasFixedDeployHandler` / `HasDeploySurface`): the fold is recorded under its own module, and on the ghost fold and surface are two clips (`DeployClipModule.surface`).
   - `PROXI-SC-body` (PLANA's shuttle): the bay doors were not recorded. Its cargo bay names module 0, the thrusters. Stock takes only an `IScalarModule` there; else the part's first animation is the door now, for the recorder as for the ghost (`FlightRecorder.BayDoorIndex`).
   - `PROXI-DCY-VAC`: the nozzle did not extend in the vacuum mode. `ModuleMultiStateEngine` names its clip in `EngineAnimationName`; the row reads it, and `OpenJet` / `ReverseThrust` stay for the parts that name none.

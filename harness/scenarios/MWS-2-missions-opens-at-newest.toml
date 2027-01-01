@@ -1,0 +1,87 @@
+schema = 1
+id = "MWS-2-missions-opens-at-newest"
+# THE MISSIONS WINDOW OPENS AT THE NEWEST MISSION (owner, 2026-12-31; todo
+# MISSIONS-OPENS-AT-NEWEST). The first time the Missions list is drawn in a scene it stands at
+# its end, on the last mission; after that the place in the list is the player's, also over a
+# close and a reopen.
+#
+# HOST: interbody-route-recorded at the Space Center: four missions, the newest is
+# e652acda... "Duna Supply 1". The window opens on its Recordings tab and is made 250 px high
+# there, so that the Missions list is longer than its view on its very first draw.
+#
+# WHAT IT GATES.
+#  1. The open scroll settled on the newest mission, at an offset that is not 0.
+#  2. The list was scrolled in the game: `state scrollY value=0` reads the offset after a drawn
+#     frame, and `changed=true` says it was not 0.
+#  3. Nothing scrolls it again: set to 30, the window closed and opened, a second
+#     `state scrollY value=30` answers `changed=false`, and the open scroll wrote one line.
+#
+# Not covered here (xUnit `OpenAtLastBlockTests`, `TimelineGoToMissionTests`): a Go to that opens
+# the window wins over the open scroll, and so does the player's own scroll.
+#
+# FAST-LANE CHECKLIST: 1 reuse: MF-1 loads the same save, but its renames and F9 would hide the
+# first draw; no flight at all; 2 waits: none; 3 dwell: 30 frames after each draw; 6 deterministic,
+# retry once only for the boot; 7 one open scroll line; 8 daily, about 75 s like TL-2.
+tier = "daily"
+description = "The Missions window opens at the newest mission: on interbody-route-recorded at the Space Center the first draw of the Missions list settles on the last of its four missions, a scroll by the player is not undone, and a close and reopen keeps the place."
+instanceProfile = "stock-minimal"
+tags = ["MWS-2", "ui", "missions-window", "ui-action"]
+
+[fixture]
+saveTemplate = "fixtures/saves/interbody-route-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "complexity", mode = "advanced" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "missions" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "rect", window = "missions", x = "0", y = "8", w = "1355", h = "250" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "tab", window = "missions", tab = "missions" }, expect = "OK" },
+  { cmd = "FrameProbe", args = { label = "mws2-opened", frames = "30" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "mws2-opened-at-newest" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "state", window = "missions", key = "scrollY", value = "0" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "state", window = "missions", key = "scrollY", value = "30" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "close", window = "missions" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "missions" }, expect = "OK" },
+  { cmd = "FrameProbe", args = { label = "mws2-reopened", frames = "30" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "mws2-reopened-where-left" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "state", window = "missions", key = "scrollY", value = "30" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's recordings, as MF-1 reads them: this lane records nothing.
+count = { min = 45, max = 45 }
+
+[expectations.logContracts]
+required = [
+  "\\[Parsek\\]\\[VERBOSE\\]\\[UI\\] Missions open scroll: newest mission 'Duna Supply 1' id=e652acdafdfb438081972b1b15e31d1a at list offset [1-9][0-9]*px",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction state window=missions key=scrollY want=0 after=0 changed=true frames=[0-9]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction state window=missions key=scrollY want=30 after=30 changed=true frames=[0-9]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction state window=missions key=scrollY want=30 after=30 changed=false frames=[0-9]+",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Missions open scroll: newest mission [\\s\\S]*Missions open scroll: newest mission ",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

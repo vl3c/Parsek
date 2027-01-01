@@ -26,4 +26,6 @@ warn / fail / not measured, then the same for the first flight):
 - PP-181 `2026-12-31_1900`: 497 / 0 / 1 / 52, before 495 / 0 / 3 / 52
 
 Of the new cases REKT's airbrake pressed while its fins are folded and its two winglets fail; both are limits in the todo entry.
-SXT's PP-59 (`modded-b9aero`) is still to fly on it.
+PP-59 (`modded-b9aero`) flew on the same commit for SXT's folding wing: **PASS** (`2026-12-31_2334`, attempt 1, 1104 s). The replayed
+wing covers the same pixels as the real one when folded and follows it through the 17 frames of the motion. The lane's other
+results are in its row in `../autotest-status.md`.
