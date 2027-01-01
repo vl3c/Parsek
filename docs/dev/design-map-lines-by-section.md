@@ -366,6 +366,8 @@ As built (2026-12-21, `TakeLinePieces`, pure half `MapLinePieces`):
 - Unchanged: a `SurfaceOrAir` group (a stay on the ground, a drive, a flight in the air) keeps its
   chain run, and a run with no group (loops, re-aim, overlap copies, routes, an EVA recording, 2.8)
   is not extended. It is not limited to a rewatch: any non-looped ghost had the same cut.
+  For a route this leaves the run to the dock out of the line ahead when the docking recording hangs
+  on a branch point (todo MAP-ROUTE-LINE-STOPS-BEFORE-THE-DOCK, waits for a ruling).
 
 Every member of a chain run belongs to the same line, so the run takes its groups from the member
 that holds the head (falling back to the other members' answers in order); a group may cross a
