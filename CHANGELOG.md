@@ -100,6 +100,8 @@ Not released yet.
   every one; most missed a stop by up to 1,600 km. (TWO-STATIONS-OF-ONE-MOON)
 - **Loops and routes by two Kerbin stations and the Mun or Minmus** dock with every one, also when
   the orbits are tilted; they missed by up to 1,900 km. (LOOP-BACK-AT-ITS-START-AND-ON)
+- **Loops and supply routes to another planet meet stations on stretched orbits too,** and drift
+  over to them before the dock, not in a rush. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **A looped ship that heads home right after leaving a tilted station** drifts gently back to its
   path; it raced up to 60 km sideways. (LOOP-SLIDES-HOME-FROM-A-TILTED-STATION-IN-SECONDS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its

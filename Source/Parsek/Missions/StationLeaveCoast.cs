@@ -657,17 +657,24 @@ namespace Parsek
 
         private List<TrajectoryPoint> Place(
             List<TrajectoryPoint> flown, List<TrackSection> flatSections, Func<TrajectoryPoint, Vector3d> placeAt)
+            => Place(flown, flatSections, ask.Body, ask.StartUT, JoinUT, placeAt);
+
+        /// <summary>The samples from <paramref name="fromUT"/> to <paramref name="untilUT"/> put where <paramref name="placeAt"/> has
+        /// them, about the unturned planet; null where none is. Pure.</summary>
+        internal static List<TrajectoryPoint> Place(
+            List<TrajectoryPoint> flown, List<TrackSection> flatSections, in BodyRotation body, double fromUT, double untilUT,
+            Func<TrajectoryPoint, Vector3d> placeAt)
         {
             List<TrajectoryPoint> result = null;
             for (int i = 0; flown != null && i < flown.Count; i++)
             {
                 TrajectoryPoint p = flown[i];
                 // A flat sample can hold metres beside the anchor, not a place.
-                if (!(p.ut >= ask.StartUT) || !(p.ut <= JoinUT + TrajectoryMath.EdgeHoleSeconds)
-                    || !string.Equals(p.bodyName, ask.Body.BodyName, StringComparison.Ordinal)
+                if (!(p.ut >= fromUT) || !(p.ut <= untilUT + TrajectoryMath.EdgeHoleSeconds)
+                    || !string.Equals(p.bodyName, body.BodyName, StringComparison.Ordinal)
                     || FlatPointFrameDispatch.Classify(flatSections, p, out _) != FlatPointFrame.BodyFixed
                     || !TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
-                        placeAt(p), ask.Body, p.ut, out double lat, out double lon, out double alt))
+                        placeAt(p), body, p.ut, out double lat, out double lon, out double alt))
                     continue;
                 p.latitude = lat;
                 p.longitude = lon;

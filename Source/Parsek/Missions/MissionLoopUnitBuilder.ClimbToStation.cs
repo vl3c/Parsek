@@ -205,7 +205,7 @@ namespace Parsek
                 return null;
             string decline = start.Match.Class != StationOrbitClass.Match ? StationLaunchDeclineMoved : null;
             ClimbToStation climb = null;
-            if (decline == null && (station = ReadLaunchStation(geometry, start, shape.LaunchMoon)) == null)
+            if (decline == null && (station = ReadLaunchStation(geometry, start, shape.LaunchMoon, request.Settings.FollowsTimingOf106)) == null)
                 decline = StationLaunchDeclineOrbit;
             if (decline == null)
                 climb = fromAStation
@@ -246,7 +246,7 @@ namespace Parsek
             LaunchStation first = null;
             decline = start.Match.Class != StationOrbitClass.Match ? StationLaunchDeclineMoved
                 : from.StartDocks > 1 ? ClimbDeclineStops
-                : (first = ReadLaunchStation(geometry, start, start.Meeting.BodyName)) == null ? StationLaunchDeclineOrbit : null;
+                : (first = ReadLaunchStation(geometry, start, start.Meeting.BodyName, request.Settings.FollowsTimingOf106)) == null ? StationLaunchDeclineOrbit : null;
             if (decline != null)
                 return null;
             double crossingUT = CrossingBetween(request, outOfTheMoon ? moon : plan.LaunchBody, outOfTheMoon ? plan.LaunchBody : moon,
@@ -345,7 +345,7 @@ namespace Parsek
             string decline = trip == null || trip.StartDocks > 1 || trip.Stops.Exists(s => !s.OnGround && s.DockUT < moonExitUT) ? ClimbDeclineStops
                 : !start.HaveMeeting || start.Match.Class != StationOrbitClass.Match ? StationLaunchDeclineMoved : null;
             LaunchStation station = null;
-            if (decline == null && (station = ReadLaunchStation(geometry, start, moon)) == null)
+            if (decline == null && (station = ReadLaunchStation(geometry, start, moon, request.Settings.FollowsTimingOf106)) == null)
                 decline = StationLaunchDeclineOrbit;
             if (decline == null)
                 decline = ReadStayOnTheGround(request, moon, station.UndockUT, moonExitUT, transferMemberIndex, out StayOnTheGround stay)

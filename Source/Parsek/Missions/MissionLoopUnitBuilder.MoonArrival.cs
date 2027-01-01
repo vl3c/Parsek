@@ -107,7 +107,7 @@ namespace Parsek
             clock = default(ClockOfTheTurn);
             StationLockResult read = request.TargetStation;
             StationLap lap = LapToTurnTo(request, read, true);
-            if (read.Match.Class != StationOrbitClass.Match || !(lap?.StretchedShare <= StationLap.MaxMissShare))
+            if (read.Match.Class != StationOrbitClass.Match || lap?.IsFollowed(request.Settings.FollowsTimingOf106) != true)
                 return OrbitArrivalTurn.ReasonStationOffTheTurn;
             if (!LandingTurnHold.GroundComesRound(request.Bodies.OrbitPeriod(request.MoonBeforeTheStation), read.Match.PeriodSeconds))
                 return OrbitArrivalTurn.ReasonStationTooSlow;

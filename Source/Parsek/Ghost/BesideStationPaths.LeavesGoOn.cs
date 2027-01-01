@@ -72,6 +72,13 @@ namespace Parsek
                 ? next : -1;
         }
 
+        // The row the ship of row index comes from with no gap between, -1 for none.
+        private int BeforeOf(in GhostPlaybackLogic.LoopUnit unit, int index)
+        {
+            LinkRows(unit);
+            return rowsBefore.TryGetValue(index, out int before) && NextOf(unit, before) == index ? before : -1;
+        }
+
         // The row the ship of row index left a station in, so that it may still be on the way from there; -1 for none.
         private int LeftInRow(in GhostPlaybackLogic.LoopUnit unit, int index)
         {

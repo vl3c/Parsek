@@ -143,7 +143,7 @@ namespace Parsek.Tests
                 census = model.NewCensus();
                 shipCensus = model.FurtherShips.Select(s => s.NewCensus()).ToList();
                 drawn = LoopFlight.FromStore(model.World, "lane", model.Tree.Id);
-                drawn.SetUnit(model.Unit);
+                drawn.SetUnit(model.Unit, model.Units); // with the ways to and from its stations
             }
 
             private IEnumerable<ReplayLaneModel> EveryShip => new[] { m }.Concat(m.FurtherShips);
@@ -183,7 +183,7 @@ namespace Parsek.Tests
                 audited = launches;
                 // The coasts it draws are the ones the player sees, and the launches it searched are found for the lane too; the audit's
                 // other lines are not the lane's.
-                coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("launch worked out: ") || l.Contains("] way down after the wait: rec=")).ToList();
+                coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("[StationApproach] way in to the station: ") || l.Contains("launch worked out: ") || l.Contains("] way down after the wait: rec=")).ToList();
                 log.RemoveRange(said, log.Count - said);
             }
 
