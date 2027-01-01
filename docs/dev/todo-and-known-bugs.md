@@ -93,7 +93,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Checked the other way: the keep side already asks for the launch (`SaveHoldsVesselOf`), and so do the vessel holds and the ghost chains.
 - Tests: `RewindStripOtherLaunchTests`. Lane RLH-12 green 2027-01-01_1621; WSH-12 green on the same build, 2027-01-01_1628.
 
-## ~~ROUTE-STAGE-OF-THE-CLIMB-HOLDS-THE-LAUNCHES: a stage dropped on the climb, long before a route begins, takes every launch rule from it~~ [FOUND 2027-01-01 in the owner's log and save of a Minmus to Kerbin supply route (`logs/steam-playtest-2027-01-01_1845` on the PC); supply routes and mission loops, high; FIXED 2027-01-01, unit tests and a dry flight; FLIGHT OWED: lane FFL-205]
+## ~~ROUTE-STAGE-OF-THE-CLIMB-HOLDS-THE-LAUNCHES: a stage dropped on the climb, long before a route begins, takes every launch rule from it~~ [FOUND 2027-01-01 in the owner's log and save of a Minmus to Kerbin supply route (`logs/steam-playtest-2027-01-01_1845` on the PC); supply routes and mission loops, high; FIXED 2027-01-01, unit tests and a dry flight; FLIGHT OWED: lane FFL-207]
 
 - Should: the path turns with the moon and the ship docks with both real stations (rules file, section 6, "Home from the moon straight to a station round the planet").
 - Was: the route from his Minmus depot to his lab at Kerbin left every 11.94 days as recorded. It jumped at the edge of Minmus' space and docked up to 1,495 km beside the lab. The cargo was booked all the same.
@@ -103,7 +103,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause 2: without the stages the route was timed right, but its ship burns 205 m/s for home 3,800 s after the edge. Only the 3,800 s before the burn were aimed, which are too short, so it left after 210, 259, 686 and 908 days.
 - Fix 2: `TurnBothWays` keeps such a burn and aims the coast after it, as loops with no station do since LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME. His flight rebuilt leaves after 33, 45, 83, 95, 133 and 145 days; 0 m off at both docks, no step at the edge, as a route and as a loop.
 - A ship under way when the game is updated from 1.0.6 finishes as it left; later launches follow the new rules (`LaunchSettings.LeavesOutStagesNotDrawn`, `KeepsEarlyBurns`). Flights with no such stage and no such burn launch as before.
-- Tests: `StagesNotDrawnTests` (a stage before the start and after the end on seven flights, each equal to the flight without it; `HomeFromMinmus`, the owner's flight rebuilt), `RouteTimelineLaneTests` (FFL-205), `LaunchPlannerTests.TheSettings_TellALoopFromARoute`.
+- Tests: `StagesNotDrawnTests` (a stage before the start and after the end on seven flights, each equal to the flight without it; `HomeFromMinmus`, the owner's flight rebuilt), `RouteTimelineLaneTests` (FFL-207), `LaunchPlannerTests.TheSettings_TellALoopFromARoute`.
 - Left open: MOON-BIG-BURN-SHORTLY-BEFORE-THE-MOON.
 
 ## MOON-BIG-BURN-SHORTLY-BEFORE-THE-MOON: a flight with a big burn shortly before it arrives at a moon launches rarely [FILED 2027-01-01; mission loops and supply routes, low; no flight known to need it]

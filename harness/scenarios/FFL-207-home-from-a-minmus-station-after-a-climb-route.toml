@@ -1,5 +1,5 @@
 schema = 1
-id = "FFL-205-home-from-a-minmus-station-after-a-climb-route"
+id = "FFL-207-home-from-a-minmus-station-after-a-climb-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE HOME FROM A MINMUS STATION MEETS ITS STATIONS, WHATEVER FELL OFF ON THE CLIMB 27 DAYS BEFORE.
@@ -37,7 +37,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up flight (preset forged-home-from-minmus) from a station round Minmus to one round Kerbin with a big burn soon after Minmus, run as a supply route, with three stages of the climb from Kerbin in the same recording: the ship crosses the edge of Minmus' space and burns with no step on the map, and docks at the live Kerbin station on two launches running, 10 LiquidFuel each time (todo ROUTE-STAGE-OF-THE-CLIMB-HOLDS-THE-LAUNCHES)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-205", "forged-flight", "logistics", "route", "station", "docking", "return", "kerbin", "minmus", "map-render"]
+tags = ["FFL-207", "forged-flight", "logistics", "route", "station", "docking", "return", "kerbin", "minmus", "map-render"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
