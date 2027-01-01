@@ -655,6 +655,20 @@ namespace Parsek.Tests
             Assert.True(RewindInvoker.CanInvoke(rp, rp.ChildSlots[1], out reason), reason);
         }
 
+        // catches: the flight being flown saved and only then the Re-Fly of the ship it docked to
+        // refused. The live tree is not on the timeline, so the gate itself cannot see it.
+        [Fact]
+        public void Live_TheFlightBeingFlown_ClosesTheStationSlotOnceItIsSaved()
+        {
+            Commit(MissionA());
+            RecordingTree beingFlown = MissionBDocks();
+            RewindPoint rp = InstallScenario(RpA());
+            Assert.True(RewindInvoker.CanInvoke(rp, rp.ChildSlots[0], out string reason), reason);
+            Assert.Equal(SlotInteractionSeal.PlayerReason,
+                RewindInvoker.WhySavingClosesSlot(rp, rp.ChildSlots[0], beingFlown));
+            Assert.Null(RewindInvoker.WhySavingClosesSlot(rp, rp.ChildSlots[1], beingFlown));
+        }
+
         // The seal line is built only when the verdict changes: a second read of the same
         // sealed slot adds no line.
         [Fact]
