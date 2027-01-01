@@ -229,10 +229,10 @@ namespace Parsek.Tests.Race
             RacePlayerBlock ana = view.Players[Place(view, Ana)], own = view.Players[Place(view, Bogdan)];
             Assert.Equal("22 points, 1 first place", SpaceRaceText.Score(ana));
             Assert.Equal("at day 61", SpaceRaceText.Frontier(ana));
-            Assert.Equal("space center 3, 520 m", SpaceRaceText.Site(ana));
+            Assert.Equal("KSC C, 520 m", SpaceRaceText.Site(ana));
             Assert.Equal(3, ana.Look);
             Assert.False(ana.FlightsShown);
-            Assert.StartsWith("KSC, ", SpaceRaceText.Site(own));
+            Assert.StartsWith("KSC A, ", SpaceRaceText.Site(own));
             Assert.True(own.IsLocal && own.FlightsShown);
             var now = new DateTime(2026, 12, 22, 11, 0, 0, DateTimeKind.Utc);
             Assert.Equal("Synced 2 days ago. Tick to see Ana's flights after the next loading screen.", SpaceRaceText.NameHover(ana, now));
@@ -300,7 +300,7 @@ namespace Parsek.Tests.Race
                 players.Of(Ana).Look.SiteSlot = 2;
                 SpaceRaceView view = View(players);
                 Assert.Equal("22 points, 1 first place", SpaceRaceText.Score(view.Players[0]));
-                Assert.Equal("space center 3, 520 m", SpaceRaceText.Site(view.Players[0]));
+                Assert.Equal("KSC C, 520 m", SpaceRaceText.Site(view.Players[0]));
                 Assert.Contains("22 points each.", Hover(view, "Mun/Orbit", Ana));
             }
             finally

@@ -378,8 +378,7 @@ namespace Parsek
         internal static string Site(RacePlayerBlock player)
         {
             return player.SiteSlot < 0 ? ""
-                : string.Format(Ic, "{0}, {1:0} m", player.SiteSlot == 0 ? "KSC" : "space center " + (player.SiteSlot + 1).ToString(Ic),
-                    player.SiteHeightMeters);
+                : string.Format(Ic, "{0}, {1:0} m", RaceSetupText.NameOfSlot(player.SiteSlot), player.SiteHeightMeters);
         }
 
         internal const string SiteHover = "The player's space center, and how high its ground is above the sea.";

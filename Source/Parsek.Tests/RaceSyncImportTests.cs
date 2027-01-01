@@ -1766,7 +1766,7 @@ namespace Parsek.Tests
             StartGame();
             Poll();
             Assert.Equal(launched ? "Bo has the same space center as you. You both keep it."
-                : "Bo joined at the same moment and has space center 4. Yours is now space center 2, from the next scene on.", Assert.Single(messages));
+                : "Bo joined at the same moment and has KSC D. Yours is now KSC B, from the next scene on.", Assert.Single(messages));
         }
 
         /// <summary>The site that the next scene of this save is entered at.</summary>
