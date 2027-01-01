@@ -20,7 +20,7 @@
 #   (b) At the launch the rover is recorded from PRELAUNCH, so the run has its start, and mines.
 #   (c) The ship on the pad is watched near; the watch crosses 50 km at 1x. The leg covers the crossing whether
 #       the loop starts with the stand on the pad (+136.5) or with the liftoff (+76.5).
-#   (d) Past it: the Watch button of the ship's row is greyed, and a direct start is refused.
+#   (d) Past it: the mission's Watch button is greyed, and a direct start is refused.
 #   (e) The recording goes on, and its stop completes the run's manifest.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
@@ -67,7 +67,7 @@ steps = [
   { cmd = "FarWatch",            args = { op = "status" },                                expect = "OK" },
   { cmd = "MissionMark",         args = { label = "mine24-past-50-km" },                  expect = "OK" },
   # (d) The button and the direct start.
-  { cmd = "FarWatch",            args = { op = "start", rec = "eb7dab295a327abf7bfa02e2d25cdb76", via = "recordings" }, expect = "REJECTED" },
+  { cmd = "FarWatch",            args = { op = "start", tree = "c41df53f4baa71c05602ed239d59b9b5", via = "missions" }, expect = "REJECTED" },
   { cmd = "FarWatch",            args = { op = "start", tree = "c41df53f4baa71c05602ed239d59b9b5", mode = "follow" }, expect = "REJECTED" },
   # (e) The run goes on and is whole.
   { cmd = "RecordingState",                                                               expect = "OK" },
@@ -96,7 +96,7 @@ required = [
   # At 50 km: asked once, refused for the mining run, then the watch ends and says why.
   "(?s)MISSIONMARK label=mine24-mining .*?enterwatchmode complete: index=[0-9]+ .*?\\[FarWatch\\] takeover requested rec=#[0-9]+ id=eb7dab295a327abf7bfa02e2d25cdb76 distToShipKm=5[0-2]\\.[0-9][\\r\\n].*?\\[FarWatch\\] takeover refused reason=records-mined-run rec=#[0-9]+.*?\\[FarWatch\\] snap-back screen message: Watch ended at 50 km: Your ship is recording a supply run that mines.*?farwatch status state=Idle .*?MISSIONMARK label=mine24-past-50-km ",
   # The button, greyed with the same reason, and the direct start.
-  "farwatch button entry via=recordings index=[0-9]+ label=W enabled=False watching=False reason=[^\\r\\n]*Your ship is recording a supply run that mines",
+  "farwatch button entry via=missions index=-?[0-9]+ label=Watch enabled=False watching=False reason=Your ship is recording a supply run that mines",
   "farwatch rejected reason=records-mined-run ",
   # The run is whole: its end is on record.
   "(?s)MISSIONMARK label=mine24-stop .*?RouteRunManifest end: recording=",

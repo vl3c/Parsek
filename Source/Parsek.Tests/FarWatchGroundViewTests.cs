@@ -108,5 +108,16 @@ namespace Parsek.Tests
             string zone = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.GhostPositioner.cs"));
             Assert.Contains("|| GhostNeedsGroundView(recIdx, activeVesselDistance)", zone);
         }
+
+        /// <summary>V, 2027-01-01: W steps through the ships within 50 km of the one you watch.</summary>
+        [Fact]
+        public void SourceGate_WStepsOnlyToShipsNearTheWatchedOne()
+        {
+            string code = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
+            Assert.Contains("return idx == watchedRecordingIndex || IsGhostNearWatchedGhost(idx);",
+                FarWatchSource.Body(code, "internal void CycleToNextWatchable()"));
+            Assert.Contains("watched.ghost.transform, other.ghost.transform) < WatchEnterCutoffMeters",
+                FarWatchSource.Body(code, "private bool IsGhostNearWatchedGhost(int index)"));
+        }
     }
 }

@@ -21,4 +21,4 @@ LSD-2 has a line more: the coast of its ship's probe takes the attitude of the l
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FW-45-far-watch-supply-route-to-its-dock | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-ground-orbit-stretched-station`) | Green `2026-12-30_1919` after two reds, see above. The far watch keeps a ship that only passes the player's; at a dock with the live station the camera and the drone stay with the station for 3 real seconds at any warp | D9 fast-forward; D10 delivery |
+| FW-45-far-watch-supply-route-to-its-dock | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-ground-orbit-stretched-station`) | **CHANGED 2027-01-01 for the near camera that ends at 50 km, flight owed** (takeover at 50 km, hand-back at 30 km; design-far-watch.md 8.4). Green `2026-12-30_1919` after two reds, see above. The far watch keeps a ship that only passes the player's; at a dock with the live station the camera and the drone stay with the station for 3 real seconds at any warp | D9 fast-forward; D10 delivery |
