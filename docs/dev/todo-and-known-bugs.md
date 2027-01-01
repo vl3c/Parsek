@@ -238,12 +238,14 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Tests: `EndFactsTests`, `FlightCutShort_TakesTheCargoAndCrewOfTheSavedShip`.
 - Left: a flight that ends destroyed says nothing of what it used. A ship whose last kerbal left has no crew list at its end, so the hover does not name the crew it lost.
 
-## SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION: undocking or decoupling within a second after `[` or `]` onto a ship of a saved mission starts a second mission for it [FOUND 2026-12-31 by the same review (finding F3, checked twice); recorder, low, rare; not fixed, for after 1.0.7]
+## ~~SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION: undocking or decoupling within a second after `[` or `]` onto a ship of a saved mission starts a second mission for it~~ [FOUND 2026-12-31 by the same review (finding F3, checked twice); recorder, low, rare; FIXED 2027-01-01 with PR 4264, unit tests; lane SWK-3 green 2027-01-01_2144]
 
 - Should: the ship goes on in its own mission (design 5.4, row 1).
-- Today: with nothing being recorded, the separation is a first change and starts a new tree; the ship's own mission is never looked for again.
-- Cause: the restore runs once a second and a switch does not reset its timer (`nextCommittedSpawnedRestoreRetryAt`); the watcher's `StartFreshRecording` asks for a saved owner only while a tree is live.
-- Fix idea: reset the timer in `OnVesselSwitchComplete`, on a real change of ship only (the missed-switch recovery replays that call). A restore inside `StartFreshRecording` comes after the split, when the ids may have changed.
+- Today: with nothing being recorded, the separation was a first change and started a new tree; the ship's own mission was never looked for again.
+- Cause: the restore ran once a second and a switch did not reset its timer (`nextCommittedSpawnedRestoreRetryAt`); the watcher's `StartFreshRecording` asks for a saved owner only while a tree is live.
+- Fix: `OnVesselSwitchComplete` makes the restore due on the next frame (`ParsekFlightSwitchContinuation.NoteVesselChange`, PR 4264, which met the same gap from the supply routes), on a real change of ship only: the missed-switch recovery repeats that call every frame with the same ship. A restore inside `StartFreshRecording` would come after the split, when the ids may have changed.
+- It also closes the same gap for anything else done in that second, such as an experiment.
+- Tests: `CommittedSpawnedRestoreSuppressionTests`.
 
 ## ~~CUT-SHORT-FLIGHT-RUN-MANIFEST-HAS-NO-END: a flight ended by a crash or a killed game keeps a run manifest with no end amounts~~ [FOUND 2026-12-31 by the same review (what is left of finding B1); recorder, low, no lost route shown; FIXED 2027-01-01, unit tests; lane QL-23 flew green `2027-01-01_2224`]
 
@@ -253,12 +255,20 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Fix: the end half comes from the saved ship, over the manifest's own parts, when it has a start half and is not voided (`RouteProofCapture.CompleteRunCargoManifestFromSavedShip`). A flight set aside and brought back gets it the same way. A wreck that lost every recorded controller gets none.
 - Test: `FlightCutShort_TakesTheCargoAndCrewOfTheSavedShip`.
 
-## EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND: a result stored aboard during a visit that is otherwise idle is gone after the next rewind [FOUND 2026-12-31 by the same review (finding F4); recorder, low, likely by reading, not proven; not fixed, for after 1.0.7]
+## ~~EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND: science data taken, sent or processed during a visit that is otherwise idle is undone by the next rewind~~ [FOUND 2026-12-31 by the same review (finding F4); recorder, low; FIXED 2027-01-01, unit tests; lane LAB-16 green 2027-01-01_2137]
 
-- Should: a visit in which an experiment was run and kept is not idle (design 5.4, "No-op auto-discard").
-- Today: you fly to a parked ship, run an experiment without a moving part, keep the result and leave. The visit is dropped; a later rewind puts the ship back from the older snapshot, without the result. It can be run again, and transmitted science is safe.
-- Cause: `SwitchSegmentNoOpClassifier.IsNoOpSegment` counts a lab payout and does not read the visit's `ScienceDataMoves`, where a result taken is recorded.
-- Fix idea: count such a move as a change. Check first that the move is on the recording when the visit is judged.
+- Should: a visit in which science data came aboard or left is not idle (design 5.4, "No-op auto-discard").
+- What was found: the case first filed here, a stock experiment run and kept, was kept already (`PartEventType.ScienceExperimentRun`, since 1.0.4). Lost were the visits with no run: a result taken, stored, sent, thrown away or put into a lab, and a run that a mod (For Science!) puts straight into a container. The visit was dropped, and a later rewind put the ship back from the older snapshot: a taken or sent result was aboard again.
+- Cause: `SwitchSegmentNoOpClassifier` did not read `Recording.ScienceDataMoves`, where those are recorded.
+- Fix: both checks of the classifier count such a move (`ScienceDataMoved`). The tail check counts only moves later than the resume, because a shortened ending puts its later moves exactly on the end the flight is resumed from. The tracker checks once more right before a visit is judged (`ScienceHoldingsTracker.CheckBeforeTheVisitIsJudged`), since a kerbal's Take Data fires no event and the last second could be missing.
+- Left: an experiment that can be run again is emptied by stock a moment after its data went (`resetExperiment`), and the tracker writes the move only then. Leaving inside that moment still drops the visit. A ship no saved flight owns: EXPERIMENT-IS-NO-FIRST-CHANGE.
+- Tests: `ScienceVisitKeptTests`.
+
+## EXPERIMENT-IS-NO-FIRST-CHANGE: running or moving an experiment on a ship no saved flight owns does not start its recording [FOUND 2027-01-01 while fixing the entry above; recorder, low, by reading, not reproduced; not fixed]
+
+- Should, to be decided: design 5.4 lists what a first change is and names no experiment; section 12.6 counts one as a physical change of the ship.
+- Today: you reach such a ship with `[` / `]`, or a parked one, run an experiment and leave. No recording starts, unless something else changed. With no recording there is no replay to come back from, so what is at risk is only that the science has no flight on the timeline.
+- Cause: `ParsekFlightPostSwitchAutoRecord` has no science trigger.
 
 ## FREEZE-ON-LOAD-ONCE: the game stood still right after a large career came up in flight, once [FOUND 2027-01-01 by lane RSC-19 on the modded copy; cause unknown, high while open]
 

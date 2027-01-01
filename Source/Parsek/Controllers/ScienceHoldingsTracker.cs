@@ -15,8 +15,9 @@ namespace Parsek
     /// containers. Cost: one pass over the loaded vessels' part modules about once a second
     /// (and on the frame after a science, EVA, board, part-die or vessel-modified event)
     /// computing a count signature; only a changed signature reads the data and diffs it
-    /// (<see cref="ScienceHoldings"/>). Display data only: no ledger, payout, game action or
-    /// KSP state is touched.
+    /// (<see cref="ScienceHoldings"/>). No ledger, payout, game action or KSP state is touched;
+    /// besides the Log only the no-op check of a visit reads the moves
+    /// (<see cref="SwitchSegmentNoOpClassifier"/>).
     ///
     /// Lives in Controllers rather than Recording: its vessel GameEvent handlers call the
     /// ghost / drone guard directly (the far-watch handler gate), and a Recording type naming
@@ -291,6 +292,20 @@ namespace Parsek
                 ParsekLog.WarnRateLimited(Tag, "tick-failed:" + ex.GetType().Name,
                     "Science data check failed and was skipped: " + ex.GetType().Name + ": " + ex.Message, 30.0);
             }
+        }
+
+        /// <summary>
+        /// Checks at once, whatever the interval: the visit of the flown ship is about to be judged
+        /// (<see cref="ParsekFlightSwitchContinuation"/>), and a kerbal's Take Data fires no event, so
+        /// the last second could still miss from the recording. A change that a check has to wait out
+        /// (stock empties a rerunnable experiment late) stays open.
+        /// </summary>
+        internal void CheckBeforeTheVisitIsJudged(RecordingTree tree, FlightRecorder recorder)
+        {
+            int frame = ReadFrameCountCore();
+            checkRequested = true;
+            requestFrame = frame - 1;
+            Tick(tree, recorder, ReadRealtimeCore(), frame);
         }
 
         private void TickCore(RecordingTree tree, FlightRecorder recorder, float now, int frame)

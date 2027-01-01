@@ -1,0 +1,132 @@
+# SWK-3: a ship of a saved mission is reached with the ] key while nothing is recording, and lets its
+# service module go at once: the flight goes on in that mission and no second one is started (todo
+# SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION).
+#
+# STATUS: LIVE-PROVEN `2027-01-01_2144`, PASS on its first flight.
+#
+# THE FAULT. A parked ship of a saved mission records again by itself, by a look Parsek took once a
+# second. A switch did not ask for a look, so for up to a second nothing recorded the ship, and a
+# separation in that gap was "the first change" of a ship nobody saved: a new mission. Now the
+# look is due on the frame after the switch (PR 4264).
+#
+# WHAT IT PROVES, and how it reads on the code before the fix: the line `Vessel change
+# <probe> -> <Kerbal X>: the saved flight of this ship is looked for at once` (missing before), then the restore, then the
+# press of the decoupler, and every recording is in the one tree. Before the fix the two steps raced:
+# the decoupler is pressed a few frames after the key, so most runs would have started the second
+# mission, not all. The required first line is what makes the lane red on the old code every time.
+#
+# HOST: `eva2-lko-crewed` (SWC-2's): Kerbal X (pid 3620499050, 28 parts, one Decoupler.2 under the
+# pod's heat shield) in a 100 km orbit and the `Kerbal X Probe` (pid 2614652043) 16 m away, both
+# loaded, nothing committed. ] from the probe lands on Kerbal X (GC-4).
+#
+# THE FLIGHT.
+#   saved   Kerbal X is recorded 424 to 432 and committed; the recorder CommitTree starts again is
+#           dropped.
+#   probe   the save is loaded with the probe focused, and nothing records it (it only coasts, and no
+#           saved mission owns it). 446 is more than 10 s past the saved end, so the restore goes on in
+#           a new piece of the mission instead of in place.
+#   press   ] and, as the very next step, the decoupler.
+#   leave   autoMerge commits; the tree ids of the first two recordings are marked beside the saved one.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) SWC-2 records the probe, so its switch takes the
+# pre-switch road; (2) explicit-UT waits only; (3)(4)(5) none; (6) every verb fails at once; (7) count
+# pinned 3: the saved piece, the new one and the service module; (8)
+# operator until green; (9) owed. Takes no mouse and no focus.
+
+schema = 1
+id = "SWK-3-split-right-after-a-switch-key"
+tier = "operator"
+description = "SWK-3: Kerbal X is recorded and saved, the game is loaded on the probe beside it with nothing recording, and the ] key followed at once by Kerbal X's decoupler goes on in Kerbal X's own mission: the saved mission is taken up on the next frame, before the separation, and the save ends with one mission."
+instanceProfile = "stock-minimal"
+tags = ["SWK-3", "vessel-switch", "switch-keys", "cycle-vessel", "committed-restore", "decouple", "kerbin", "sandbox", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  # LOAD-BEARING: the due line is Verbose.
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # ---- Kerbal X's saved mission ----
+  { cmd = "WarpToUT",       args = { ut = "424", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "432", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  # ---- the probe, with nothing recording ----
+  { cmd = "SaveGame",       args = { name = "swk3-saved" },                          expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "swk3-saved", focusPid = "2614652043" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "446", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  # ---- ] and the decoupler ----
+  { cmd = "MissionMark",    args = { label = "swk3-press-${c0.count}-${c0.rec0tree}" }, expect = "OK" },
+  { cmd = "CycleVessel",    args = { direction = "next", key = "true" },             expect = "OK" },
+  { cmd = "PartAction",     args = { button = "decouple", part = "Decoupler.2" },    expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "452", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "swk3-leave" },                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                       expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c1",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "swk3-left-${c1.count}-${c1.rec0tree}-${c1.rec1tree}" }, expect = "OK" },
+  { cmd = "SaveGame",                                                                expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight.
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The saved piece, the new one and the service module (measured 2027-01-01_2144).
+count = { min = 3, max = 3 }
+
+# REPORT-ONLY until a reading run.
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # Nothing records on the probe when the key is pressed.
+  "recordingstate recording=false tree= [^\\r\\n]*[\\s\\S]*?MISSIONMARK label=swk3-press-1-[0-9a-f]{32} ",
+  # THE SUBJECT: the look for the saved mission is due at once, and it is taken before the decoupler.
+  "(?s)MISSIONMARK label=swk3-press-1-[0-9a-f]{32} (?:(?!partaction applied button=decouple ).)*?Vessel change 2614652043 -> 3620499050: the saved flight of this ship is looked for at once(?:(?!partaction applied button=decouple ).)*?TryRestoreCommittedTreeForSpawnedActiveVessel: restored tree '[^'\\r\\n]*' for vessel 'Kerbal X' pid=3620499050 .*?partaction applied button=decouple pid=3620499050 part='Decoupler\\.2' ",
+  "cyclevessel result direction=next outcome=key-press detail=key-read before=2614652043 after=3620499050 switched=true ",
+  # One mission: the recordings listed after it carry the saved one's tree.
+  "(?s)MISSIONMARK label=swk3-press-1-([0-9a-f]{32}) .*?MISSIONMARK label=swk3-left-3-\\1-\\1 ",
+  "exittospacecenter complete scene=SPACECENTER game-loaded=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "partaction error ",
+  # BEFORE the fix: the separation started a mission of its own.
+  "Post-switch trigger accepted: vessel='Kerbal X' pid=3620499050 trigger=[A-Za-z]+ decision=StartFreshRecording",
+]
+
+[runtime]
+# Two LoadGame (300 each budgeted), about 30 s of flight at 1x, an exit and a save; expected 2 min.
+budgetSeconds = 3000
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
