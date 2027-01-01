@@ -2,7 +2,10 @@
 # MINE-21: A FLIGHT THAT IS SAVED AS TWO MISSIONS GIVES THE ROUTE IT IS (todo
 # MINER-ROUTE-NOT-OFFERED).
 #
-# AUTHORED 2026-12-31, NEVER FLOWN.
+# AUTHORED 2026-12-31. FLOWN ONCE 2027-01-01 (run 2027-01-01_0019, commit 612759238): launch, dock
+# (2.94 m from the station, as recorded) and delivery as pinned. It was red on one pin of the lane:
+# the reload was a load within the session, which keeps the routes in memory and never reads them
+# from the save. The reload goes through the main menu since; that version is not flown yet.
 #
 # WHAT IT GUARDS. Up to 1.0.6 a look at another ship in the scene of the launch, and back, saved one
 # flight as two missions, the launch in the first and the dock in the second. MINE-20 guards that no
@@ -15,7 +18,8 @@
 #
 # THE STEPS.
 #   (a) Create the route from the SECOND mission, as the Logistics window offers it, and start it.
-#   (b) Save and load: the route is stored with the ids of both missions and must find them again.
+#   (b) Save, leave to the main menu and load, the one load that reads the routes from the save: the
+#       route is stored with the ids of both missions and must find them again.
 #       A load in the flight scene drops the ship the first mission ended as from memory, so what it
 #       had aboard is read from its file, before (a) and after (b).
 #   (c) LSD-19's jump (six whole Depot orbits, so the Depot keeps its phase) and waits, to the dock.
@@ -63,6 +67,7 @@ steps = [
   # (b)
   { cmd = "SaveGame",                                                                       expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "mine21-reload" },                        expect = "OK" },
+  { cmd = "ExitToMainMenu",                                                                 expect = "OK", budget = 120 },
   { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },       expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                                  expect = "OK" },
   { cmd = "DiscardTree",                                                                    expect = "OK" },
@@ -101,7 +106,7 @@ required = [
   "routecommand complete action=create tree=2b7c1d5e90f34a6c8d1e4f7a0b3c6d92 route=[^ \\r\\n]+ name='MINE21 Fuel Run' status=Paused ",
   "routecommand complete action=activate route=[^ \\r\\n]+ name='MINE21 Fuel Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
   # (b) The stored route finds both missions again.
-  "MISSIONMARK label=mine21-reload [\\s\\S]*?RevalidateSources reason=OnLoad routes=1 transitioned=0",
+  "(?s)MISSIONMARK label=mine21-reload (?:(?!MISSIONMARK label=).)*?\\[LoadPolicy\\] Load classified: early=Cold refined=Cold [^\\r\\n]*coldReason=main-menu (?:(?!MISSIONMARK label=).)*?RevalidateSources reason=OnLoad routes=1 transitioned=0 ",
   "(?s)MISSIONMARK label=mine21-reload (?:(?!MISSIONMARK label=mine21-approach ).)*?listhandles route index=0 id=\\S+ name='MINE21 Fuel Run' status=Active completed=0 ",
   # (c) The launch of the flight saved as one mission, and the live station's port.
   "MissionLoopUnit: mission='[^'\\r\\n]*' tree=c9ef80ee91b34de2b3717a4fb8bd1226\\+2b7c1d5e90f34a6c8d1e4f7a0b3c6d92 turns with Kerbin: [^\\r\\n]* firstLaunch=3708[78]\\.[0-9]{2} spacing=16058\\.0[0-9]s ",
