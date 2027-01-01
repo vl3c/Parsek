@@ -97,10 +97,10 @@ required = [
   "(?s)MISSIONMARK label=cx7-out (?:(?!MISSIONMARK label=cx7-stood ).)*Tree branch created: type=EVA, bp=[0-9a-f]+, [^\\r\\n]*evaCrew=Jebediah Kerman",
   # The Board point is where the recorder stopped, and the merge that follows is the board.
   "(?s)MISSIONMARK label=cx7-stood (?:(?!MISSIONMARK label=cx7-boarded ).)*Merge branch UT \\(Board\\): ut=([0-9.]+) source=stop stopUT=\\1 lastSampleUT=[0-9.]+ liveUT=[0-9.]+ lastSampleLag=[0-9.]+s(?:(?!MISSIONMARK label=cx7-boarded ).)*Tree merge created: type=Board, bp=[0-9a-f]+, parents=\\[[0-9a-f]+,[0-9a-f]+\\], child=[0-9a-f]+ \\(pid=2871960053\\)",
-  # The player's F9 takes the flight back to after the board.
   # The kerbal's recording takes the timed copy of him, which is his end snapshot once he is aboard
   # and gone (todo BIG-SHIP-SNAPSHOT-HITCH: a ship takes none).
   "(?s)MISSIONMARK label=cx7-stood (?:(?!MISSIONMARK label=cx7-boarded ).)*Snapshot backup summary \\([^)\\r\\n]*\\): pid=[0-9]+ backups=[0-9]+ periodic=[1-9][0-9]* failed=0 [^\\r\\n]*maxParts=1 ",
+  # The player's F9 takes the flight back to after the board.
   "(?s)MISSIONMARK label=cx7-f9 (?:(?!MISSIONMARK label=cx7-resumed ).)*Load classified: early=Cold refined=Cold scene=FLIGHT [^\\r\\n]*\\bcoldReason=save-file\\b",
   "(?s)MISSIONMARK label=cx7-f9 (?:(?!MISSIONMARK label=cx7-resumed ).)*Quickload resume prep: activeRec='[0-9a-f]{32}' cutoffUT=[0-9.]+ ",
   "(?s)MISSIONMARK label=cx7-resumed (?:(?!MISSIONMARK label=cx7-recovered ).)*full-fidelity auto-commit \\(scene-exit[^\\r\\n]*\\): tree='[^']+' recordings=[1-9][0-9]* ",
