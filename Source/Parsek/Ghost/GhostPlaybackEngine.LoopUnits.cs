@@ -481,9 +481,18 @@ namespace Parsek
             LoopStationApproachFrame approachFrame = ApplyStationApproachBeforeHide(
                 i, traj, unit, ctx, unitCycle, ref spanLoopUT, ref decision);
 
+            // (2e) The clock stands at the very end of this member's window and the next recordings draw its ship.
+            bool takenOver = decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render
+                && IsUnitMemberTakenOverNow(unit, i, ctx, spanLoopUT, trajectories, state, unitCycle);
+            if (takenOver)
+            {
+                decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
+                circlingLog.Note(traj?.RecordingId, null);
+            }
+
             // (3) Not in THIS member's window (the shared clock is outside [StartUT, EndUT]), or in
             // the inter-cycle tail-wait (cadence greater than span): hide / destroy THIS member's ghost.
-            if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow
+            if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow && !takenOver
                 && !approachFrame.IsActive && !descentMember && !hiddenForDescentHandoff && !hiddenAfterLanding
                 && IsUnitMemberCarriedAcrossSeam(
                     i, traj, f, trajectories, unit, spanLoopUT, memberEndUT, unitCycle, state))
@@ -1618,6 +1627,12 @@ namespace Parsek
                         || IsInDockedHold(unit, watchedIndex, currentUT, spanLoopUT))
                     && !IsUnitMemberHiddenByStationApproach(unit, watchedIndex, currentUT, spanLoopUT);
             }
+            // The clock can stand for hours at the very end of the watched member's window: the camera goes on to the recording
+            // that draws the ship there at once. Where it cannot, the member counts as drawn until its window is over.
+            bool watchedIsTakenOver = watchedIsRendering
+                && IsUnitMemberTakenOver(unit, watchedIndex, currentUT, spanLoopUT, trajectories, isDrawnNow: false);
+            if (watchedIsTakenOver)
+                watchedIsRendering = false;
 
             if (!lastUnitSelection.TryGetValue(unit.OwnerIndex, out var prev))
             {
@@ -1628,7 +1643,7 @@ namespace Parsek
                     "Engine", unitKey + "-first",
                     FormatUnitFirstEvaluation("Chain-loop", unit.OwnerIndex, liveMemberIdx, spanLoopUT, cycle),
                     5.0);
-                lastUnitSelection[unit.OwnerIndex] = (cycle, liveMemberIdx, watchedIsRendering, -1, -1);
+                lastUnitSelection[unit.OwnerIndex] = (cycle, liveMemberIdx, watchedIsRendering || watchedIsTakenOver, -1, -1);
                 return;
             }
             bool watchedWasRendering = prev.watchedRendering || watchedRowContinues;
@@ -1725,7 +1740,7 @@ namespace Parsek
                         + " instance ended - holding for its own terminal end / post-hold restart"
                         + " at loopUT=" + spanLoopUT.ToString("F2", CultureInfo.InvariantCulture),
                     5.0);
-            else if (retargetMemberIdx < 0 && !watchedRowContinues && watchedIndex >= 0 && watchedWasRendering
+            else if (retargetMemberIdx < 0 && !watchedRowContinues && !watchedIsTakenOver && watchedIndex >= 0 && watchedWasRendering
                 && !watchedIsRendering && liveMemberIdx >= 0)
                 ParsekLog.VerboseRateLimited(
                     "CameraFollow", unitKey + "-handoff-noncontinuation",
@@ -1774,7 +1789,7 @@ namespace Parsek
             // Once the transfer lands (watchedIndex == retargetMemberIdx) the real value is stored and
             // re-firing stops. cycle / liveMemberIdx always advance as-is (no duplicate wrap logs).
             bool storedWatchedRendering = GhostPlaybackLogic.ResolveUnitHandoffStoredRenderingEdge(
-                retargetFired, watchedIndex, retargetMemberIdx, watchedIsRendering);
+                retargetFired, watchedIndex, retargetMemberIdx, watchedIsRendering || (watchedIsTakenOver && !retargetFired));
 
             lastUnitSelection[unit.OwnerIndex] = (cycle, liveMemberIdx, storedWatchedRendering,
                 retargetFired ? watchedIndex : -1, retargetFired ? retargetMemberIdx : -1);

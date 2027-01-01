@@ -8,6 +8,10 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **The view through a kerbal's eyes stays with that kerbal** when they and their stand-in are both
+  aboard, and shows each by their own name. (CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL)
+- **A looped ship that waits is drawn once:** its lamps could shine twice as bright during the
+  wait, as two copies stood in one place. (LOOPED-SHIP-DRAWN-TWICE-IN-A-WAIT)
 - **A kerbal who leaves an outside seat is shown once on replays:** he could stand there twice when
   you had just switched to his rover. (SEAT-LEFT-UNRECORDED-KERBAL-TWICE)
 - **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as

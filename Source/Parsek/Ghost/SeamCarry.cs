@@ -129,6 +129,38 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>
+        /// Is member <paramref name="i"/> of a loop, whose window ends exactly where the clock stands, drawn by the members that
+        /// take its ship over (<see cref="GhostPlaybackLogic.LoopUnit.TakenOverAtItsEnd"/>)? A ship can wait there for hours,
+        /// and both would be drawn at one place. While it is itself drawn (<paramref name="isDrawnNow"/>) it stays until all
+        /// of them are, so that there is no gap while they are built. Never a docking ship or a member on the
+        /// landing's own clock: those have their own rules for the end.
+        /// </summary>
+        internal static bool IsTakenOver(
+            in GhostPlaybackLogic.LoopUnit unit, int i, double currentUT, double loopUT,
+            IReadOnlyList<IPlaybackTrajectory> trajectories, IStationApproachLiveQuery live, bool isDrawnNow, Func<int, bool> isSkipped, Func<int, bool> isDrawn)
+        {
+            int[] next = unit.TakenOverAtItsEnd(i, loopUT);
+            if (next == null || GhostPlaybackLogic.UnitMemberOverlaps(unit) || unit.StationApproachOf(i) != null
+                || (unit.HasDescentTrigger && unit.IsDescentMember(i)))
+                return false;
+            bool any = false;
+            foreach (int s in next)
+            {
+                if (s < 0 || s >= trajectories.Count || trajectories[s] == null || (isSkipped != null && isSkipped(s))
+                    || (unit.HasDescentTrigger && unit.IsDescentMember(s))
+                    || !GhostPlaybackLogic.IsLoopUTInMemberWindow(loopUT,
+                        unit.MemberStartUT(s, trajectories[s].StartUT), unit.MemberEndUT(s, trajectories[s].EndUT))
+                    || loopUT < PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(trajectories[s])
+                    || GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(unit, s, currentUT, loopUT, live))
+                    continue;
+                if (isDrawnNow && !isDrawn(s))
+                    return false;
+                any = true;
+            }
+            return any;
+        }
+
         /// <summary>The way the ghost has gone <paramref name="carrySeconds"/> after <paramref name="atBase"/>, at the
         /// speed it had over the <paramref name="baselineSeconds"/> before.</summary>
         internal static Vector3d Offset(
@@ -148,9 +180,9 @@ namespace Parsek
         /// (<see cref="IsShipPiece"/>), never in a chain piece
         /// (one whose predicted crash a later flight flew past does, <see cref="LinkedOldTip"/>).
         /// <paramref name="seamless"/> gets the rows whose next chain piece starts at their very end, as where the
-        /// optimizer cut one flight: there is nothing to carry there, but the ship goes on.
+        /// optimizer cut one flight, each with that piece: there is nothing to carry there, but the ship goes on.
         /// </summary>
-        internal static List<SeamCarryLink> BuildLinks(IReadOnlyList<Recording> recordings, HashSet<int> seamless = null)
+        internal static List<SeamCarryLink> BuildLinks(IReadOnlyList<Recording> recordings, Dictionary<int, int> seamless = null)
         {
             var links = new List<SeamCarryLink>();
             var openedBy = new Dictionary<string, List<int>>(StringComparer.Ordinal);
@@ -178,7 +210,7 @@ namespace Parsek
                     double startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(recordings[next]);
                     double pause = startUT - rec.EndUT;
                     if (pause <= Epsilon && pause >= -MaxGapSeconds)
-                        seamless?.Add(i);
+                        seamless?.Add(i, next);
                     if (pause > Epsilon && (pause <= MaxStandingPauseSeconds || EndsOnTheGround(rec)))
                         links.Add(new SeamCarryLink
                         {
@@ -274,7 +306,7 @@ namespace Parsek
         private int count = -1;
         private object ships;
         private List<SeamCarryLink> links = new List<SeamCarryLink>();
-        private readonly HashSet<int> seamless = new HashSet<int>();
+        private readonly Dictionary<int, int> seamless = new Dictionary<int, int>();
 
         private static readonly SeamCarryTable OfRows = new SeamCarryTable();
 
@@ -310,7 +342,7 @@ namespace Parsek
         internal static bool GoesOn(int row)
         {
             OfRows.FindRows();
-            if (OfRows.seamless.Contains(row))
+            if (OfRows.seamless.ContainsKey(row))
                 return true;
             for (int k = 0; k < OfRows.links.Count; k++)
                 if (OfRows.links[k].From == row)

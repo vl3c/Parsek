@@ -373,6 +373,111 @@ namespace Parsek.Tests
             Assert.Same(leftOut, MissionLoopUnitBuilder.WithSeams(leftOut, recs));
         }
 
+        // ---- a ship that waits at the very end of a recording is drawn by the next ones alone ----
+
+        private static int[] TakersOf(int row, List<Recording> recs, params (double Start, double End)[] windows)
+            => MissionLoopUnitBuilder.WithSeams(Windows(windows), recs)[row].TakenOverBy;
+
+        // catches: a wait at a cut of one flight, at a dock or at an undock that both recordings draw.
+        [Fact]
+        public void Windows_NameTheRecordingsThatHaveBegunWhereTheyEnd()
+        {
+            var cut = new List<Recording> { Piece("first", 100, 200, 0), Piece("second", 200, 300, 1) };
+            Assert.Equal(new[] { 1 }, TakersOf(0, cut, (100, 200), (200, 300)));
+            Assert.Null(TakersOf(1, cut, (100, 200), (200, 300)));
+            var undock = new List<Recording> { Parent("stack", 100, 200, "bp"), Child("ship", 200, 300, "bp"), Child("station", 200, 400, "bp") };
+            Assert.Equal(new[] { 1, 2 }, TakersOf(0, undock, (100, 200), (200, 300), (200, 400)));
+            var dock = new List<Recording> { Parent("ship", 100, 200, "bp"), Parent("station", 50, 200, "bp"), Child("both", 200, 300, "bp") };
+            Assert.Equal(new[] { 2 }, TakersOf(0, dock, (100, 200), (50, 200), (200, 300)));
+            Assert.Equal(new[] { 2 }, TakersOf(1, dock, (100, 200), (50, 200), (200, 300)));
+        }
+
+        // catches: a ship gone where the mission cut it, before the next recording begins, or in place of its explosion.
+        [Fact]
+        public void Windows_NameNone_WhereTheShipIsCut_OrTheNextHasNotBegun_OrItWasLost()
+        {
+            var cut = new List<Recording> { Piece("first", 100, 200, 0), Piece("second", 200, 300, 1) };
+            Assert.Null(TakersOf(0, cut, (100, 150), (200, 300)));
+            Assert.Null(TakersOf(0, cut, (100, 200), (200, 200)));
+            Assert.Null(TakersOf(0, cut, (100, 200), (250, 300)));
+            var later = new List<Recording> { Parent("stack", 100, 200, "bp"), Child("ship", 200.04, 300, "bp") };
+            Assert.Null(TakersOf(0, later, (100, 200), (200.04, 300)));
+            var lost = new List<Recording> { Parent("stack", 100, 200, "bp"), Child("ship", 200, 300, "bp") };
+            lost[0].TerminalStateValue = TerminalState.Destroyed;
+            lost[1].Points = new List<TrajectoryPoint> { Pt(200), Pt(300) };
+            Assert.Null(TakersOf(0, lost, (100, 200), (200, 300)));
+        }
+
+        // catches: a ship drawn past the end of its recording that stays beside the next one.
+        [Fact]
+        public void Windows_OfAShipDrawnOn_NameTheRecordingItIsDrawnUpTo()
+        {
+            var recs = new List<Recording> { Rec("first", 100, 200), Rec("second", 250, 300) };
+            var windows = Windows((100, 200), (250, 300));
+            windows[0] = new GhostPlaybackLogic.LoopUnit.MemberWindow(100, 250, 200, "second");
+            Assert.Equal(new[] { 1 }, MissionLoopUnitBuilder.WithSeams(windows, recs)[0].TakenOverBy);
+        }
+
+        private static GhostPlaybackLogic.LoopUnit UndockUnit(out List<Recording> recs, double overlapCadence = double.NaN)
+        {
+            recs = new List<Recording> { Parent("stack", 100, 200, "bp"), Child("ship", 200, 300, "bp"), Child("station", 200, 300, "bp") };
+            return new GhostPlaybackLogic.LoopUnit(0, new[] { 0, 1, 2 }, 100.0, 300.0, 1000.0, 5000.0,
+                double.IsNaN(overlapCadence) ? 1000.0 : overlapCadence,
+                MissionLoopUnitBuilder.WithSeams(Windows((100, 200), (200, 300), (200, 300)), recs));
+        }
+
+        // catches: a gap while the next ghosts are built, one of two next ships left out of the question, and a member that goes
+        // off where nobody draws its ship.
+        [Theory]
+        // clock, drawn itself, drawn next rows, rows that are not played, taken over
+        [InlineData(200.0, false, "", "", true)]
+        [InlineData(200.0, true, "", "", false)]
+        [InlineData(200.0, true, "1", "", false)]
+        [InlineData(200.0, true, "1,2", "", true)]
+        [InlineData(200.0, true, "1", "2", true)]
+        [InlineData(200.0, false, "", "1,2", false)]
+        [InlineData(199.9, false, "1,2", "", false)]
+        [InlineData(200.1, false, "1,2", "", false)]
+        public void AMemberAtItsEnd_IsTakenOver_OnceTheNextOnesAreDrawn(
+            double loopUT, bool itself, string drawn, string notPlayed, bool expected)
+        {
+            GhostPlaybackLogic.LoopUnit unit = UndockUnit(out List<Recording> recs);
+            bool Has(string rows, int row) => rows.Split(',').Contains(row.ToString());
+            Assert.Equal(expected, SeamCarry.IsTakenOver(unit, 0, 5100.0, loopUT, recs, null, itself,
+                row => Has(notPlayed, row), row => Has(drawn, row)));
+        }
+
+        // catches: a next recording whose first sample is later, which draws nothing yet.
+        [Fact]
+        public void AMemberAtItsEnd_IsNotTakenOver_BeforeTheNextOneHasItsFirstSample()
+        {
+            GhostPlaybackLogic.LoopUnit unit = UndockUnit(out List<Recording> recs);
+            foreach (int row in new[] { 1, 2 })
+                recs[row].Points = new List<TrajectoryPoint> { Pt(200.5), Pt(300) };
+            Assert.True(PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(recs[1]) > 200.0);
+            Assert.False(SeamCarry.IsTakenOver(unit, 0, 5100.0, 200.0, recs, null, false, null, null));
+        }
+
+        // catches: a mission launched again before it is over, whose copies each have a clock that never stands.
+        [Fact]
+        public void AMemberOfOverlappingCopies_IsNeverTakenOver()
+        {
+            GhostPlaybackLogic.LoopUnit unit = UndockUnit(out List<Recording> recs, overlapCadence: 50.0);
+            Assert.True(GhostPlaybackLogic.UnitMemberOverlaps(unit));
+            Assert.False(SeamCarry.IsTakenOver(unit, 0, 5100.0, 200.0, recs, null, false, null, null));
+        }
+
+        // catches: the rows of a further ship asked about the committed rows in their old places.
+        [Fact]
+        public void TheNextRows_MoveWithTheUnit()
+        {
+            GhostPlaybackLogic.LoopUnit unit = UndockUnit(out _);
+            Assert.Equal(new[] { 1, 2 }, unit.TakenOverAtItsEnd(0, 200.0));
+            Assert.Null(unit.TakenOverAtItsEnd(1, 200.0));
+            Assert.Equal(new[] { 8, 9 }, unit.WithRowsMoved(7).TakenOverAtItsEnd(7, 200.0));
+            Assert.Equal(new[] { 10, 11 }, unit.WithRowsMoved(7).WithRowsMoved(2).TakenOverAtItsEnd(9, 200.0));
+        }
+
         [Theory]
         // loop clock, hidden before, expected clock (NaN: still hidden)
         [InlineData(199.97, 199.97)]

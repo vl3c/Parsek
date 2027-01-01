@@ -188,10 +188,7 @@ namespace Parsek
             var owners = new List<string>(rawCrew);
             ReverseMapCrewNames(owners, CrewReservationManager.CrewReplacements, null);
 
-            List<KeyValuePair<string, string>> record = ReadSeatRecord(rec.GhostVisualSnapshot);
-            int atStart = record.Count;
-            foreach (KeyValuePair<string, string> atEnd in ReadSeatRecord(rec.VesselSnapshot))
-                if (record.FindIndex(0, atStart, s => s.Key == atEnd.Key) < 0) record.Add(atEnd);
+            List<KeyValuePair<string, string>> record = ReadSeatRecord(rec.GhostVisualSnapshot, rec.VesselSnapshot);
             var recordedOwners = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < record.Count; i++) recordedOwners.Add(record[i].Key);
 
@@ -223,9 +220,20 @@ namespace Parsek
             return fliers;
         }
 
+        /// <summary>The seat record of a whole flight: the start snapshot's, and of the end snapshot's
+        /// that of an owner the start has none for.</summary>
+        internal static List<KeyValuePair<string, string>> ReadSeatRecord(ConfigNode start, ConfigNode end)
+        {
+            List<KeyValuePair<string, string>> record = ReadSeatRecord(start);
+            int atStart = record.Count;
+            foreach (KeyValuePair<string, string> atEnd in ReadSeatRecord(end))
+                if (record.FindIndex(0, atStart, s => s.Key == atEnd.Key) < 0) record.Add(atEnd);
+            return record;
+        }
+
         /// <summary>The seat record of one snapshot, as owner and stand-in pairs in recorded
         /// order. Empty when there is none.</summary>
-        private static List<KeyValuePair<string, string>> ReadSeatRecord(ConfigNode snapshot)
+        internal static List<KeyValuePair<string, string>> ReadSeatRecord(ConfigNode snapshot)
         {
             var seats = new List<KeyValuePair<string, string>>();
             string[] values = snapshot?.GetNode(SeatedStandInNodeName)?.GetValues(SeatedStandInValueName);
@@ -356,7 +364,7 @@ namespace Parsek
 
         /// <summary>Takes the first stand-in recorded for <paramref name="ownerName"/> off the
         /// list, or returns null when none is left for him.</summary>
-        private static string TakeStandInOf(List<KeyValuePair<string, string>> seats, string ownerName)
+        internal static string TakeStandInOf(List<KeyValuePair<string, string>> seats, string ownerName)
         {
             for (int i = 0; i < seats.Count; i++)
             {
