@@ -30,6 +30,8 @@ Not released yet.
   out of the valve. (DRAINED-FUEL-BACK-AFTER-A-REWIND)
 - **Warp to next... in a supply route's details** warps to just before its next run starts, so you
   can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
+- **No more short stutter every 10 seconds while a very large ship is recorded.**
+  (BIG-SHIP-SNAPSHOT-HITCH)
 - **A supply route's details say how often it runs as a time you can type,** also in Basic mode. The
   Every column with its "2x" is gone, and Priority shows in Basic too. (ROUTE-EVERY-COLUMN-REMOVED)
 - **"Link round-trip..." is gone from supply routes:** a route runs when it has cargo and room.

@@ -144,10 +144,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 - On purpose so far: what the scanner collects may change with a build, and a list written by other rules could let a kept file be taken for unused. So it costs this once after each update.
 - Fix idea: key the list on a version of its own that moves only when what it holds or how it is read changes, with a test that fails when the scanner changes and the version does not.
 
-## BIG-SHIP-SNAPSHOT-HITCH: recording a ship of about 180 parts stalls 25 to 28 ms every 10 s [FOUND 2027-01-01 in the log of the owner's playtest; performance, low; not fixed]
+## ~~BIG-SHIP-SNAPSHOT-HITCH: recording a ship of about 180 parts stalls 25 to 28 ms every 10 s~~ [FOUND 2027-01-01 in the log of the owner's playtest; performance, low; FIXED 2027-01-01 (owner, 23:14 Romania, on a card: "Stop it"; it replaces his pick of 2026-12-12 to leave the copy alone, made on ships where it took 3.5 ms); lanes MINE-2 and CX-7 green]
 
-- It is the periodic whole-ship snapshot. Another cause than RECORDER-SNAPSHOT-BACKUP-SPIKES (`done/todo-and-known-bugs-v12.md`), which was garbage collection: none ran in these frames.
-- Fix idea: none decided. Stock's `Vessel.BackupVessel` is one call on the main thread, so only taking it less often on large ships helps.
+- Should: recording a large ship costs no visible stutter while nothing happens.
+- Was: every 10 s of game time the recorder copied the whole ship (`RefreshBackupSnapshot`, "periodic") in one call on the main thread. Measured in that log: 36 copies of 25 ms or more in one session, up to 56 ms, no garbage collection in any; mean 27 ms at 182 to 186 parts, 18 at 127, 17 at 107, 5 to 7 at 36 to 52. About 0.15 ms a part, 97% of it stock's `BackupVessel` and `ProtoVessel.Save`. Another cause than RECORDER-SNAPSHOT-BACKUP-SPIKES (`done/todo-and-known-bugs-v12.md`), which was garbage collection.
+- For a ship nothing read the copy. It is the end snapshot of a recorded vessel that is gone when the capture is built, and only a kerbal who boards gets there (`VesselSwitchDecision.ChainToVessel`). A destroyed ship takes its own copy in `OnVesselWillDestroy`, a dock copies both ships before they join, every other stop copies the ship that stands there.
+- Checked too: the copy is never written to a save (after F9 or a crash the ship comes from the save's vessel list and the recorder takes a new start copy); a packed ship got no timed copy before either; a split copies both halves from the live ships; a ship that breaks up part by part had its last timed copy replaced by the one at its destruction already.
+- Fix: the timed copy is taken only for a recording that started as a kerbal (1 part, under 1 ms), or while there is no copy yet (`PeriodicBackupIsNeeded`). What is recorded is the same.
+- Left: should the copy at a destruction fail (never seen: 0 of more than 1,100), the end snapshot is the one of the recording's start, not one at most 10 s old.
+- Tests: `FlightRecorderExtractedTests.PeriodicBackupIsNeeded_OnlyForAKerbal_OrWithNoCopyYet`; lanes MINE-2 (a ship: `periodic=0`) and CX-7 (a kerbal who boards: one or more).
 
 ## ~~REWIND-STRIPS-AN-EARLIER-LAUNCH: a rewind takes a real ship out of the world because the same craft was launched again later~~ [FOUND 2027-01-01 in the owner's Mission Rewatch of a Minmus miner (Steam, main 74dfce2f6a; log on the PC, `logs\steam-playtest-2027-01-01_1705`); rewind, high; FIXED 2027-01-01, lane RLH-12 green]
 
