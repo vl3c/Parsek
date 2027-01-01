@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Parsek.Logistics;
 using Parsek.Reaim;
 using static Parsek.BallisticExtrapolator;
 
@@ -38,7 +39,12 @@ namespace Parsek.Tests.LoopRules
         internal const string DunaBaseAndBackProbe = "kerbin-duna-base-and-back-probe";
         internal const string PastEveDunaBaseAndBackProbe = "kerbin-past-eve-duna-base-and-back-probe";
 
-        internal static readonly string[] Names = { LongWait, DepotAgain, DepotMoved, OutOfMoho, OutOfEve, DunaBaseAndBackProbe, PastEveDunaBaseAndBackProbe };
+        /// <summary>From a station round Minmus down to the ground, where it makes fuel, and back up to the same station, which the
+        /// flight has recorded all the while. Nothing is moved at the first dock.</summary>
+        internal const string FuelMadeForItsStation = "minmus-station-fuel-made-on-the-ground-same-station";
+        internal const double FuelMade = 60.0;
+
+        internal static readonly string[] Names = { LongWait, DepotAgain, DepotMoved, OutOfMoho, OutOfEve, DunaBaseAndBackProbe, PastEveDunaBaseAndBackProbe, FuelMadeForItsStation };
 
         private static bool LetsAProbeGo(string name) => name == DunaBaseAndBackProbe || name == PastEveDunaBaseAndBackProbe;
 
@@ -52,6 +58,7 @@ namespace Parsek.Tests.LoopRules
                 : name == OutOfEve ? ForgedFlights.Get("kerbin-eve-orbit").Stops
                 : name == DunaBaseAndBackProbe ? ForgedFlights.Get("kerbin-duna-base-and-back").Stops
                 : name == PastEveDunaBaseAndBackProbe ? (Func<Stop[]>)(() => new[] { Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.FlyBy("Eve", 120e3), Stop.AtBase("Duna Base", "Duna"), Stop.Ground("Kerbin") })
+                : name == FuelMadeForItsStation ? (Func<Stop[]>)(() => new[] { Stop.Station("A", "Minmus", 25e3), Stop.Ground("Minmus", waitSeconds: 3600.0), Stop.Again("A") })
                 : throw new ArgumentException("no such flight: " + name),
         };
 
@@ -60,10 +67,12 @@ namespace Parsek.Tests.LoopRules
             Stop[] stops = Get(name).Stops();
             ForgedFlight f;
             ForgeWriter.StationAgainAfter = name == DepotAgain || name == DepotMoved ? AgainAfterSeconds : 0.0;
+            ForgeWriter.StationStaysRecorded = name == FuelMadeForItsStation;
             try { f = FlightForge.Forge(world, ForgedFlights.FromUT, stops); }
-            finally { ForgeWriter.StationAgainAfter = 0.0; }
+            finally { ForgeWriter.StationAgainAfter = 0.0; ForgeWriter.StationStaysRecorded = false; }
             f.Name = name;
             if (name == LongWait) LeaveTheFirstOrbitAtOnce(f);
+            else if (name == FuelMadeForItsStation) MakeFuelOnTheGround(f);
             else if (LetsAProbeGo(name))
             {
                 OrbitSegment outward = f.Committed.SelectMany(r => r.OrbitSegments).Where(s => s.bodyName == "Sun").OrderBy(s => s.startUT).First();
@@ -74,6 +83,36 @@ namespace Parsek.Tests.LoopRules
                     if (name == DepotMoved) s.Lon += MovedByDegrees;
                     else s.Gone = true;
             return f;
+        }
+
+        /// <summary>The ship takes nothing on at its first dock and runs a refinery from ten minutes after its landing to ten before
+        /// it lifts off. Its parts are those of the ghost <see cref="ForgedSave"/> gives it.</summary>
+        internal static void MakeFuelOnTheGround(ForgedFlight f)
+        {
+            Dictionary<string, ResourceAmount> Fuel(double amount, double max) => new Dictionary<string, ResourceAmount>
+            { ["LiquidFuel"] = new ResourceAmount { amount = amount, maxAmount = max } };
+            Recording ground = f.Committed.Single(r => r.VesselPersistentId != f.Stations[0].Pid && r.TrackSections.Any(s => s.environment == SegmentEnvironment.SurfaceStationary));
+            TrackSection stay = ground.TrackSections.Single(s => s.environment == SegmentEnvironment.SurfaceStationary);
+            TrajectoryPoint at = stay.frames[0];
+            ground.RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                new RouteHarvestWindow
+                {
+                    WindowId = "refinery", StartUT = stay.startUT + 600.0, EndUT = stay.endUT - 600.0, BodyName = at.bodyName,
+                    Latitude = at.latitude, Longitude = at.longitude, Altitude = at.altitude, SituationAtOpen = 1,
+                    StartTransportResources = Fuel(0.0, 100.0), EndTransportResources = Fuel(FuelMade, 100.0),
+                },
+            };
+            foreach (Recording docked in f.Committed.Where(r => r.RouteConnectionWindows != null))
+                foreach (RouteConnectionWindow w in docked.RouteConnectionWindows)
+                {
+                    w.TransportPartPersistentIds = ForgedSave.ShipParts.ToList();
+                    if (docked.RouteOriginProof == null) continue;
+                    docked.RouteOriginProof.StartDockedOriginPickupValidated = false;
+                    w.DockTransportResources = Fuel(0.0, 100.0);
+                    w.UndockTransportResources = Fuel(0.0, 100.0);
+                    w.UndockEndpointResources = w.DockEndpointResources;
+                }
         }
 
         /// <summary>The ship that flew longest burns out of its last orbit, round <paramref name="planetName"/>, as its recording ends.

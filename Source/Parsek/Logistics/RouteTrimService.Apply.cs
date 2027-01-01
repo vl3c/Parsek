@@ -473,7 +473,7 @@ namespace Parsek.Logistics
             }
             return new RouteTrimApplyContext
             {
-                Tree = route != null ? RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId) : null,
+                Tree = SourceTreeOf(route),
                 IsDormant = dormant,
                 SourceState = route != null ? RouteStore.DescribeSourceState(route, null, null) : null,
                 CurrentUT = currentUT,

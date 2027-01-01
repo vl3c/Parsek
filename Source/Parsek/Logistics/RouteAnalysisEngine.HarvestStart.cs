@@ -12,7 +12,9 @@ namespace Parsek.Logistics
     /// own line (<see cref="RouteHarvestAnalysis.CollectCarrierLineIds"/>), the
     /// connection windows and, for the optional D5 bridges, the run manifests
     /// of uncut chain pieces; it never needs a run manifest, so it works on an
-    /// optimizer-cut tree whose pieces carry none.
+    /// optimizer-cut tree whose pieces carry none, also across a dock or a boarding
+    /// with another vessel of the same tree
+    /// (<see cref="RouteHarvestAnalysis.ResolveTransportParent"/>).
     /// </summary>
     internal static partial class RouteAnalysisEngine
     {
@@ -170,9 +172,8 @@ namespace Parsek.Logistics
             {
                 if (!tree.Recordings.TryGetValue(id, out Recording rec) || rec?.RouteConnectionWindows == null)
                     continue;
-                for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
+                foreach (RouteConnectionWindow open in RouteWindowPairs.WindowsOf(tree.Recordings, rec, carrierLine))
                 {
-                    RouteConnectionWindow open = rec.RouteConnectionWindows[i];
                     if (open == null || double.IsNaN(open.DockUT)
                         || RouteSplitStay.IsClosedOnPath(tree, carrierLine, rec, open))
                         continue;
@@ -333,6 +334,10 @@ namespace Parsek.Logistics
             List<RouteConnectionWindow> cargoWindows = ConnectionWindowsOf(built);
             List<RouteConnectionWindow> openStays = OpenDockStays(tree, carrierLine, ordered);
             cargoWindows.AddRange(openStays);
+            List<RouteConnectionWindow> startStays = StartDockedStays(
+                tree, carrierLine,
+                built.Count > 0 ? built[built.Count - 1].Window?.TransportPartPersistentIds : null);
+            cargoWindows.AddRange(startStays);
             // Stops are visits (todo A7); mining between two docks at one vessel already
             // splits them, so a start at T never falls inside a visit.
             List<PerWindowManifests> visitList = MergeVisits(
@@ -473,7 +478,8 @@ namespace Parsek.Logistics
                 $"clampReduced={clamp.ReducedEntries.ToString(CultureInfo.InvariantCulture)} " +
                 $"clampDropped={clamp.DroppedEntries.ToString(CultureInfo.InvariantCulture)} " +
                 $"harvest=[{FormatAmounts(plausibleHarvest)}] " +
-                $"caps={caps.Count.ToString(CultureInfo.InvariantCulture)}");
+                $"caps={caps.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"startStays={startStays.Count.ToString(CultureInfo.InvariantCulture)}");
 
             return new RouteAnalysisResult
             {

@@ -1,0 +1,110 @@
+# =============================================================================
+# RDK-8: A SHIP LEFT DOCKED, SAVED, AND UNDOCKED IN A LATER VISIT IS A SUPPLY ROUTE
+# (todo ROUTE-SAVED-WHILE-DOCKED).
+#
+# THE HOST: `bdock-second-dock-recorded`. Its active vessel is the Station with the third
+# Kerbal X docked to it (pid 3620499050). That Kerbal X was launched from the pad and docked
+# at UT 11794.68 in tree `ac9641d6...`, and the save was made while docked: the docked
+# recording `30b49a24...` is committed and its cargo window has no undock.
+#
+# THE DRIVE, a player's steps: load the save, pump 10 LiquidFuel from the Kerbal X into the
+# Station's Rockomax16.BW (part pid 3176939159, 704.2 of 720 aboard), undock, commit, create
+# the route.
+#
+# WHAT IT GATES: the undock completes a copy of the saved window on the recording it ended
+# (`writtenOn` is the undocked recording, `carrierCommitted=1`), the flight is eligible and the
+# route is built with one stop.
+# RED WITHOUT THE FIX: the undock logs "Route window of a split stay stays open: its recording
+# is committed", no "completed" line is written, and the create step is refused with
+# status=MissingRouteProof.
+#
+# The numbers were read headless over the same save bytes
+# (RouteSavedWhileDockedFixtureTests): one stop, LiquidFuel 10.
+#
+# FAST-LANE CHECKLIST: 1 reuse: RDK-7's first undock writes the same copy, but its mission
+#   docks again and its claim is the split stay; a seam-only lane on the same save is one
+#   minute. 2 no idle waits (the RecordingState steps after the undock are the frame settle the
+#   deferred undock branch needs, as in CX-1). 3 no dwells. 4-5 no burns, no coasts. 6 seam-only,
+#   a refusal is immediate. 7 count is a window until the first flight: the save's 30 plus the
+#   visit's own recording and the undock's two is 33. 8 tier operator until the first green
+#   flight. 9 flight_efficiency.py owed.
+# =============================================================================
+schema = 1
+id = "RDK-8-undock-of-a-dock-saved-while-docked"
+tier = "operator"
+description = "RDK-8 (todo ROUTE-SAVED-WHILE-DOCKED): a launched Kerbal X docked with the Station and was saved docked. The save is loaded, 10 LiquidFuel go to the Station, the pair undocks and the flight is committed; the dock's cargo window gets its undock on the later recording and the launch becomes a one-stop supply route."
+instanceProfile = "stock-minimal"
+tags = ["RDK-8", "dock", "undock", "logistics", "route", "route-proof", "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/bdock-second-dock-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # LOAD-BEARING: the window delta line is Verbose.
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },     expect = "OK" },
+  { cmd = "RecordingState",                                                         expect = "OK" },
+  { cmd = "PartAction",     args = { button = "transfer", part = "Rockomax16.BW", partPid = "3176939159", resource = "LiquidFuel", amount = "10" }, label = "tr", expect = "OK" },
+  { cmd = "PartAction",     args = { button = "undock" }, label = "und",            expect = "OK" },
+  { cmd = "RecordingState",                                                         expect = "OK" },
+  { cmd = "RecordingState",                                                         expect = "OK" },
+  { cmd = "RecordingState",                                                         expect = "OK" },
+  { cmd = "RecordingState",                                                         expect = "OK" },
+  { cmd = "CommitTree",                                                             expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rdk8-create" },                       expect = "OK" },
+  { cmd = "RouteCommand",   args = { action = "create", tree = "ac9641d6642c4853aaed10f8054995a5", name = "RDK8 Fuel Run" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "routes" },                             expect = "OK" },
+  { cmd = "SaveGame",                                                               expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                           expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["resource-cargo"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 32, max = 35 }
+
+[expectations.routes]
+# REPORT-ONLY until the first green run.
+gating                = false
+count                 = { min = 1, max = 1 }
+stops                 = { min = 1, max = 1 }
+destinationVesselPids = ["3620499050"]
+
+[expectations.logContracts]
+required = [
+  "partaction applied button=transfer pid=3620499050 [^\\r\\n]* resource=LiquidFuel moved=10\\.0000 ",
+  "partaction applied button=undock pid=3620499050 ",
+  # The saved dock's own window, completed on the recording the undock ended.
+  "Route window of a split stay completed: window=dock-11794\\.680992191488-target-3620499050 carrier=30b49a24c3214903aa9e1f61a1f3b258 undocked=([0-9a-f-]{32,36}) ut=[0-9.]+ legs=2 partsLeftDuringStay=0 departures=0 writtenOn=\\1 carrierCommitted=1",
+  "Route window delta: .* transportDelta=\\[[^\\]]*LiquidFuel=-10\\.0",
+  "Route window delta: .* endpointDelta=\\[[^\\]]*LiquidFuel=\\+10\\.0",
+  "committree committed=true",
+  "(?s)MISSIONMARK label=rdk8-create .*?RouteAnalysis eligible: source=30b49a24c3214903aa9e1f61a1f3b258 window=dock-11794\\.680992191488-target-3620499050 stops=1 resources=1 load=0 ",
+  "routecommand create gate tree=ac9641d6642c4853aaed10f8054995a5 treeFound=True dismissed=False sealed=(?:True|False) eligible=True status=Eligible alreadyPromoted=False refusal=None",
+  "routecommand complete action=create tree=ac9641d6642c4853aaed10f8054995a5 route=[^ \\r\\n]+ name='RDK8 Fuel Run' status=Paused [^\\r\\n]* stops=1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Route window of a split stay stays open",
+  "partaction rejected",
+  "routecommand rejected",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

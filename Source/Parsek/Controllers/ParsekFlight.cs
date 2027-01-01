@@ -1191,6 +1191,12 @@ namespace Parsek
             policy?.ShipLosses.NotePieceSplit(originalVessel, newVessel);
             PostSwitchAutoRecorder.OnDecoupleNewVesselForPostSwitchWatch(originalVessel, newVessel);
         }
+        private void OnPartWillDieForPostSwitchWatch(Part part) => PostSwitchAutoRecorder.NotePartDying(part);
+        private void OnPartJointBreakForPostSwitchWatch(PartJoint joint, float breakForce)
+        {
+            if (breakForce > 0f)
+                PostSwitchAutoRecorder.NotePartTornOff(joint?.Child);
+        }
         // Always subscribed too: what a recorded ship nobody records loses to this flight.
         private void OnPartWillDieForShipDamage(Part part) =>
             policy?.ShipLosses.NotePartDying(part, sceneChangeInProgress);
@@ -1452,6 +1458,8 @@ namespace Parsek
             GameEvents.onPartCouple.Add(OnPartCouple);
             GameEvents.onPartUndock.Add(OnPartUndock);
             GameEvents.onVesselsUndocking.Add(OnVesselsUndocking);
+            GameEvents.onPartWillDie.Add(OnPartWillDieForPostSwitchWatch);
+            GameEvents.onPartJointBreak.Add(OnPartJointBreakForPostSwitchWatch);
             GameEvents.onPartDeCoupleNewVesselComplete.Add(OnDecoupleNewVesselForPostSwitchWatch);
             GameEvents.onPartWillDie.Add(OnPartWillDieForShipDamage);
             GameEvents.onPartJointBreak.Add(OnPartJointBreakForShipDamage);
@@ -2082,6 +2090,8 @@ namespace Parsek
             GameEvents.onPartCouple.Remove(OnPartCouple);
             GameEvents.onPartUndock.Remove(OnPartUndock);
             GameEvents.onVesselsUndocking.Remove(OnVesselsUndocking);
+            GameEvents.onPartWillDie.Remove(OnPartWillDieForPostSwitchWatch);
+            GameEvents.onPartJointBreak.Remove(OnPartJointBreakForPostSwitchWatch);
             GameEvents.onPartDeCoupleNewVesselComplete.Remove(OnDecoupleNewVesselForPostSwitchWatch);
             GameEvents.onPartWillDie.Remove(OnPartWillDieForShipDamage);
             GameEvents.onPartJointBreak.Remove(OnPartJointBreakForShipDamage);
@@ -4416,6 +4426,10 @@ namespace Parsek
             public Dictionary<string, InventoryItem> BaselineInventory;
             public Dictionary<string, int> BaselineCrew;
             public HashSet<string> BaselinePartStateTokens = new HashSet<string>();
+            // A crashed flight is undecided (design 5.4 game rule 11): the stricter first change.
+            public bool CrashedFlightWaits;
+            public ShipActPicture ShipPicture;
+            public HashSet<uint> PartsTornOff = new HashSet<uint>();
             public bool ModuleCachesDirty;
             public int CachedPartCount;
             public List<(Part part, ModuleEngines engine, int moduleIndex)> CachedEngines

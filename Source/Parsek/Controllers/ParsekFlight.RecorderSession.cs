@@ -505,6 +505,9 @@ namespace Parsek
                 lastLandedUT = currentUT;
             }
 
+            if (!IsRecording && PostSwitchAutoRecorder.LeavesLaunchToTheWatch(data.host, data.from, data.to))
+                return;
+
             var launchDecision = ParsekFlightPostSwitchAutoRecord.EvaluateAutoRecordLaunchDecision(
                 isRecording: IsRecording,
                 isActiveVessel: data.host == BorrowedFocus.FlownVessel(),
@@ -1409,6 +1412,11 @@ namespace Parsek
                     $"tree={activeTree?.Id ?? "null"}, activeRec={activeTree?.ActiveRecordingId ?? "null"})");
                 return;
             }
+
+            // Every start with no flight live comes through here, so this is where the ship flown
+            // after a crash takes over from the crashed flight (design 5.4 game rule 11).
+            if (SaveWaitingFlightAndContinueShip("recording start"))
+                return;
 
             recorder = new FlightRecorder();
 

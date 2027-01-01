@@ -26,18 +26,19 @@
 # waits; (3) the drift is the subject; (4)(5) no burn, no coast; (6) no retry, the drift is
 # deterministic; (7) no recording at all; (8) operator; (9) about 100 s expected, one boot.
 #
-# STATUS: AUTHORED 2027-01-01. Two flights on `dkn-drift-dock-lko`, both PARSEK-FAIL(expectation) on
-# the lane, not on the watch. `2027-01-01_0447`: no dock and no recording, but the lane expected the 5 s
-# window to close while the ports still pulled (it reads the port's state now). `2027-01-01_0508`: the
-# same two ships docked at UT 402, and the dock started the recording as it should. Hence the host whose
-# ports cannot meet; not flown on it yet.
+# STATUS: AUTHORED 2027-01-01. GREEN `2027-01-01_0618`, the first flight on this host: the ports pull
+# under the warp and after it, no dock, no recording. Before that two flights on `dkn-drift-dock-lko`,
+# both PARSEK-FAIL(expectation) on the lane, not on the watch. `2027-01-01_0447`: no dock and no
+# recording, but the lane expected the 5 s window to close while the ports still pulled (it reads the
+# port's state now). `2027-01-01_0508`: the same two ships docked at UT 402, and the dock started the
+# recording as it should. Hence the host whose ports cannot meet.
 # =============================================================================
 schema = 1
 id = "DKN-17-magnets-pull-and-never-dock"
 tier = "operator"
 description = "DKN-17 (todo MAGNET-PULL-KEEPS-A-VISIT): the flight opens on a station nobody recorded, and under 2x physics warp a tug's docking magnets pull and turn it without a dock. Nobody touches the controls, so no recording may start."
 instanceProfile = "stock-minimal"
-tags = ["DKN-17", "dock", "auto-record", "physics-warp", "kerbin", "sandbox", "pending-flight"]
+tags = ["DKN-17", "dock", "auto-record", "physics-warp", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/dkn-magnets-blocked-lko"
@@ -64,7 +65,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-# Boot facts only until the first green flight.
+# Boot facts: the lane proves that nothing starts, so it claims no recording value.
 D14 = ["kerbin", "sandbox", "scene-flight"]
 
 [expectations]

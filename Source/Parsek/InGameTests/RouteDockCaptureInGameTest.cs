@@ -1067,10 +1067,10 @@ namespace Parsek.InGameTests
                     // exactly this and the finding was real
                     // (ROUTE-ORIGIN-PROOF-NEVER-REACHES-A-TREE-RECORDING: the start-time proof
                     // was attached to FlightRecorder.CaptureAtStop and nothing forwarded it
-                    // onto a tree recording in always-tree mode). The write-once adoption in
-                    // ParsekFlight.ApplyCapturedLogisticsMetadataToRecording closes it, and
-                    // this cell is the only live proof that the ORDINARY stop flush - not just
-                    // the split and the merge - reaches it.
+                    // onto a tree recording in always-tree mode). The recorder now writes the pair
+                    // onto the tree recording at its start
+                    // (RouteProofCapture.WriteStartDockedPairAtBirth), with the write-once
+                    // adoption of the stop behind it, and this cell is the live proof.
                     if (ctx.Flight.IsRecording)
                         ctx.Flight.StopRecording();
                     string proofRecordingId;
@@ -1087,10 +1087,8 @@ namespace Parsek.InGameTests
 
                     InGameAssert.IsNotNull(proof,
                         "the start-docked origin proof must reach a TREE recording. Null here is " +
-                        "ROUTE-ORIGIN-PROOF-NEVER-REACHES-A-TREE-RECORDING regressing: the proof is " +
-                        "attached to FlightRecorder.CaptureAtStop and only the write-once adoption " +
-                        "in ParsekFlight.ApplyCapturedLogisticsMetadataToRecording carries it across " +
-                        "the tree-mode stop flush");
+                        "ROUTE-ORIGIN-PROOF-NEVER-REACHES-A-TREE-RECORDING regressing: neither the " +
+                        "write at the recorder's start nor the adoption at its stop reached it");
 
                     // THE PARTNER RULE, LIVE. The rig coupled the DEPOT into the transport, so
                     // the depot is the child that LEAVES and the merged pid names the

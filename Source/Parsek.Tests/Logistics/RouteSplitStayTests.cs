@@ -18,8 +18,8 @@ namespace Parsek.Tests.Logistics
     [Collection("Sequential")]
     public class RouteSplitStayTests : IDisposable
     {
-        private const uint Ship = 100u, DepotA = 201u, DepotB = 202u;
-        private const uint ShipPid = 5000u, KerbalPid = 5001u;
+        internal const uint Ship = 100u, DepotA = 201u, DepotB = 202u;
+        internal const uint ShipPid = 5000u, KerbalPid = 5001u;
 
         private readonly List<string> log = new List<string>();
 
@@ -31,6 +31,7 @@ namespace Parsek.Tests.Logistics
 
         public void Dispose()
         {
+            ParsekScenario.SetInstanceForTesting(null);
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -38,7 +39,7 @@ namespace Parsek.Tests.Logistics
         // A part's flightID, told apart from its persistentId so that no test reads one for the other.
         private const uint FlightIdOffset = 50000u;
 
-        private static ConfigNode Vessel(params (uint pid, double ore)[] parts)
+        internal static ConfigNode Vessel(params (uint pid, double ore)[] parts)
         {
             var vessel = new ConfigNode("VESSEL");
             foreach ((uint pid, double ore) in parts)
@@ -56,7 +57,7 @@ namespace Parsek.Tests.Logistics
         }
 
         /// <summary>One flown mission, leg by leg, the way the flight scene records it.</summary>
-        private sealed class Flown
+        internal sealed class Flown
         {
             public readonly RecordingTree Tree = new RecordingTree { Id = "tree-split-stay" };
             public Recording Leg;
@@ -137,6 +138,28 @@ namespace Parsek.Tests.Logistics
                 Leg = child;
             }
 
+            /// <summary>
+            /// The player leaves the docked pair (Space Center, quit, another ship), which saves the
+            /// flight, and comes back later: the visit records in a new leg behind a switch branch
+            /// point, on a copy of the saved flight.
+            /// </summary>
+            public void LeaveAndComeBack(double leaveUT, double backUT, ConfigNode now)
+            {
+                Leg.ExplicitEndUT = leaveUT;
+                foreach (string id in Tree.Recordings.Keys)
+                    Committed.Add(id);
+                Recording before = Leg;
+                string segment = "visit-" + backUT.ToString("R", CultureInfo.InvariantCulture);
+                var made = SwitchSegmentBuilder.CreateSwitchContinuationSegment(
+                    Tree, before.RecordingId, ShipPid, "Tanker", backUT,
+                    SwitchSegmentEntryReason.TrackingStationFly, Guid.NewGuid(), Guid.NewGuid(),
+                    segment, "bp-" + segment, ut => new TrajectoryPoint { ut = ut, bodyName = "Kerbin" });
+                Assert.True(made.Created, made.FailureReason);
+                Leg = Tree.Recordings[segment];
+                Leg.GhostVisualSnapshot = now;
+                before.FilesDirty = false;
+            }
+
             /// <summary>The leg flown on is the ship's half; returns the other half.</summary>
             public Recording Undock(double ut, ConfigNode ship, ConfigNode other)
             {
@@ -178,6 +201,46 @@ namespace Parsek.Tests.Logistics
                 station.GhostVisualSnapshot = other;
                 Tree.ActiveRecordingId = Leg.RecordingId;
                 return station;
+            }
+
+            /// <summary>A piece that drops off; the ship goes on as the other child. Returns the piece.</summary>
+            public Recording Drop(double ut, uint pid, string name)
+            {
+                var (bp, ship, piece) = ParsekFlight.BuildSplitBranchData(
+                    Leg.RecordingId, Tree.Id, ut, BranchPointType.JointBreak, ShipPid, "Tanker", pid, name);
+                End(Leg, bp);
+                Add(bp, ship, piece);
+                Leg = ship;
+                Tree.ActiveRecordingId = ship.RecordingId;
+                return piece;
+            }
+
+            /// <summary>A Re-Fly of <paramref name="replaced"/> from its own separation, merged: the
+            /// new recording is the piece flown last.</summary>
+            public Recording ReFly(Recording replaced, string id, double endUT)
+            {
+                var fork = new Recording
+                {
+                    RecordingId = id, TreeId = Tree.Id, ParentBranchPointId = replaced.ParentBranchPointId,
+                    ExplicitStartUT = replaced.StartUT, ExplicitEndUT = endUT,
+                };
+                Tree.AddOrReplaceRecording(fork);
+                Tree.BranchPoints.Find(b => b.Id == replaced.ParentBranchPointId).ChildRecordingIds.Add(id);
+                Replace(replaced.RecordingId, id);
+                Tree.ActiveRecordingId = id;
+                return fork;
+            }
+
+            /// <summary>The row a merged Re-Fly writes: <paramref name="oldId"/> no longer counts.</summary>
+            public void Replace(string oldId, string newId)
+            {
+                ParsekScenario.SetInstanceForTesting(new ParsekScenario
+                {
+                    RecordingSupersedes = new List<RecordingSupersedeRelation>
+                    {
+                        new RecordingSupersedeRelation { OldRecordingId = oldId, NewRecordingId = newId },
+                    },
+                });
             }
 
             /// <summary>The recording whose window the last undock completed.</summary>
@@ -405,26 +468,274 @@ namespace Parsek.Tests.Logistics
                 Assert.Contains(log, l => l.Contains("a part that could hold cargo left unrecorded") && l.Contains("part=301"));
         }
 
-        // catches: a committed row edited. The flight stays refused, as it is without the walk.
-        [Fact]
-        public void DockAlreadyCommitted_IsLeftAloneAndTheFlightIsRefused()
+        private static string RowText(Recording rec)
+        {
+            var node = new ConfigNode("RECORDING");
+            RecordingTree.SaveRecordingInto(node, rec);
+            return node.ToString();
+        }
+
+        // catches: ROUTE-DOCK-SAVED-WHILE-DOCKED. The tanker docks, the player looks at the Space
+        // Center (the flight is saved), comes back, moves the fuel and undocks: the flight is a
+        // route, alone and with a later dock, and the saved row is as it was.
+        [Theory]
+        [InlineData(1, true)]
+        [InlineData(2, true)]
+        [InlineData(1, false)]
+        [InlineData(2, false)]
+        public void SavedWhileDockedAndUndockedLater_IsARoute(int visits, bool flown)
         {
             var f = new Flown();
-            ConfigNode pair = Vessel((Ship, 0), (DepotA, 500));
+            ConfigNode pair = Vessel((Ship, 500), (DepotA, 0));
             RouteConnectionWindow a = f.Dock(100.0, new[] { Ship }, new[] { DepotA }, pair);
             Recording carrier = f.Leg;
-            f.Board(140.0, f.Eva(120.0, pair), pair);
-            f.Committed.Add(carrier.RecordingId);
-            carrier.FilesDirty = false;
+            for (int i = 0; i < visits; i++)
+                f.LeaveAndComeBack(120.0 + 1000.0 * i, 1000.0 + 1000.0 * i, pair);
+            Recording last = f.Leg;
+            string saved = RowText(carrier);
+            if (flown)
+                f.Undock(5000.0, Vessel((Ship, 100)), Vessel((DepotA, 400)));
+            else
+                f.UndockUnflown(5000.0, Vessel((Ship, 100)), Vessel((DepotA, 400)), shipKeepsVessel: false);
 
-            f.Undock(200.0, Vessel((Ship, 500)), Vessel((DepotA, 0)));
+            Assert.Same(last, f.Closed);
+            Assert.True(last.FilesDirty);
+            Assert.Equal(saved, RowText(carrier));
+            Assert.False(carrier.FilesDirty);
+            Assert.False(a.IsComplete);
+            RouteConnectionWindow copy = Assert.Single(last.RouteConnectionWindows);
+            Assert.Equal(a.WindowId, copy.WindowId);
+            Assert.Equal(100.0, copy.DockUT);
+            Assert.Equal(5000.0, copy.UndockUT);
+            Assert.Equal(-400.0, Moved(copy, ship: true));
+            Assert.Equal(400.0, Moved(copy, ship: false));
+            Assert.Contains(log, l => l.Contains("Route window of a split stay completed:")
+                && l.Contains("carrier=" + carrier.RecordingId) && l.Contains("writtenOn=" + last.RecordingId));
+
+            f.SaveAndLoadLeg(last.RecordingId);
+            f.SaveAndLoadLeg(carrier.RecordingId);
+            RouteAnalysisResult one = RouteAnalysisEngine.AnalyzeTree(f.Tree);
+            Assert.True(one.IsEligible, "analysis " + one.Status + " " + one.RejectDetail);
+            Assert.Equal(carrier.RecordingId, one.SourceRecording.RecordingId);
+            Assert.Equal(400.0, Assert.Single(one.Stops).ResourceDeliveryManifest["Ore"]);
+
+            f.Dock(6000.0, new[] { Ship }, new[] { DepotB }, Vessel((Ship, 100), (DepotB, 0)));
+            f.Undock(6100.0, Vessel((Ship, 0)), Vessel((DepotB, 100)));
+            RouteAnalysisResult two = RouteAnalysisEngine.AnalyzeTree(f.Tree);
+            Assert.True(two.IsEligible, "analysis " + two.Status + " " + two.RejectDetail);
+            Assert.Equal(new[] { DepotA + 9000u, DepotB + 9000u },
+                two.Stops.Select(x => x.EndpointAtDock.VesselPersistentId));
+
+            // The ship's next undock (a probe it carried) closes nothing a second time.
+            f.Undock(6200.0, Vessel((Ship, 0)), Vessel((999u, 0)));
+            Assert.Null(f.Closed);
+        }
+
+        // catches: the walk back from a leg after the undock reading the saved row's open window as a
+        // dock that still stands: a second close, or an origin bound from it.
+        [Fact]
+        public void SavedWhileDocked_ALaterUndockDoesNotCloseTheDockAgain()
+        {
+            const uint module = 401u;
+            var f = new Flown();
+            ConfigNode pair = Vessel((Ship, 500), (DepotA, 0), (module, 0));
+            f.Dock(100.0, new[] { Ship }, new[] { DepotA, module }, pair);
+            f.LeaveAndComeBack(120.0, 1000.0, pair);
+            f.Undock(1100.0, Vessel((Ship, 100)), Vessel((DepotA, 400), (module, 0)));
+            Assert.NotNull(f.Closed);
+            f.Undock(1200.0, Vessel((Ship, 100)), Vessel((DepotA, 400)));
+            Assert.Null(f.Closed);
+            Assert.Null(RouteSplitStay.WindowsOfStay(f.Tree, f.Leg, 1200.0, out _));
+        }
+
+        // Mirrors of the story that stay open: nothing is written and a later dock is refused.
+        [Theory]
+        [InlineData("still-docked")]
+        [InlineData("part-gone")]
+        [InlineData("other-ship-leaves")]
+        [InlineData("second-dock")]
+        [InlineData("new-part-ids")]
+        public void SavedWhileDocked_WhatCannotBeToldStaysOpen(string what)
+        {
+            var f = new Flown();
+            uint[] far = what == "part-gone" || what == "other-ship-leaves" ? new[] { DepotA, Third } : new[] { DepotA };
+            ConfigNode pair = far.Length == 2
+                ? Vessel((Ship, 500), (DepotA, 0), (Third, 70)) : Vessel((Ship, 500), (DepotA, 0));
+            RouteConnectionWindow a = f.Dock(100.0, new[] { Ship }, far, pair);
+            f.LeaveAndComeBack(120.0, 1000.0, pair);
+            switch (what)
+            {
+                case "part-gone": // undocked by nobody's recording while the player was away
+                    f.Undock(1100.0, Vessel((Ship, 100)), Vessel((DepotA, 400)));
+                    break;
+                case "other-ship-leaves":
+                    f.Undock(1100.0, Vessel((Ship, 500), (DepotA, 0)), Vessel((Third, 70)));
+                    break;
+                case "second-dock":
+                    f.Dock(1050.0, new[] { Third }, new[] { Ship, DepotA }, Vessel((Ship, 500), (DepotA, 0), (Third, 0)));
+                    f.Undock(1100.0, Vessel((Ship, 100)), Vessel((DepotA, 400), (Third, 0)));
+                    break;
+                case "new-part-ids": // a ship Parsek put back has other part ids than its dock recorded
+                    f.Undock(1100.0, Vessel((901u, 100)), Vessel((902u, 400)));
+                    break;
+            }
 
             Assert.Null(f.Closed);
             Assert.False(a.IsComplete);
-            Assert.False(carrier.FilesDirty);
-            Assert.Contains(log, l => l.Contains("its recording is committed") && l.Contains(carrier.RecordingId));
+            Assert.DoesNotContain(f.Tree.Recordings.Values, r => r.RouteConnectionWindows != null
+                && r.RouteConnectionWindows.Any(w => w.WindowId == a.WindowId && w.IsComplete));
+            Assert.False(RouteAnalysisEngine.AnalyzeTree(f.Tree).IsEligible);
+        }
+
+        // catches: the undock of a replaced leg closing the dock of the flight that replaced it, and
+        // the pair counted twice when both attempts undocked.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void SavedWhileDocked_OnlyTheUndockOnTheFlightsOwnPathCounts(bool againUndocks)
+        {
+            var f = new Flown();
+            ConfigNode pair = Vessel((Ship, 500), (DepotA, 0), (Third, 70));
+            f.Dock(100.0, new[] { Ship }, new[] { DepotA, Third }, pair);
+            Recording carrier = f.Leg;
+            f.LeaveAndComeBack(120.0, 1000.0, pair);
+            f.Undock(1100.0, Vessel((Ship, 500), (DepotA, 0)), Vessel((Third, 70)));
+            Recording stay = f.Leg;
+            f.Undock(1200.0, Vessel((Ship, 100)), Vessel((DepotA, 400)));
+            Assert.Same(stay, f.Closed);
+
+            var again = new Recording
+            {
+                RecordingId = "again", TreeId = f.Tree.Id, ParentBranchPointId = stay.ParentBranchPointId,
+                ExplicitStartUT = 1100.0, ExplicitEndUT = 1300.0, GhostVisualSnapshot = Vessel((Ship, 500), (DepotA, 0)),
+            };
+            f.Tree.AddOrReplaceRecording(again);
+            f.Replace(stay.RecordingId, "again");
+            f.Leg = again;
+            f.Tree.ActiveRecordingId = "again";
+            if (againUndocks)
+                f.Undock(1300.0, Vessel((Ship, 300)), Vessel((DepotA, 200)));
+
+            HashSet<string> path = RouteAnalysisEngine.CollectSourcePathRecordingIds(f.Tree);
+            RouteConnectionWindow read = Assert.Single(
+                RouteWindowPairs.WindowsOf(f.Tree.Recordings, carrier, path));
+            Assert.Equal(againUndocks, RouteSplitStay.IsClosedOnPath(f.Tree, path, carrier, read));
+            if (againUndocks)
+            {
+                Assert.Equal(1300.0, read.UndockUT);
+                RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(f.Tree);
+                Assert.True(r.IsEligible, "analysis " + r.Status);
+                Assert.Equal(200.0, Assert.Single(r.Stops).ResourceDeliveryManifest["Ore"]);
+            }
+        }
+
+        // catches: ROUTE-DOCK-RESUMED-IN-PLACE. A return within seconds records on into the docked
+        // recording itself; the commit keeps the saved row and appends the rest as its next piece,
+        // which takes the closed window. The saved row's own copy stays open for good.
+        [Fact]
+        public void ResumedInPlace_TheOpenCopyOnTheSavedRowIsRead()
+        {
+            var f = new Flown();
+            ConfigNode pair = Vessel((Ship, 0), (DepotA, 500));
+            RouteConnectionWindow open = f.Dock(100.0, new[] { Ship }, new[] { DepotA }, pair);
+            Recording row = f.Leg;
+            f.Undock(200.0, Vessel((Ship, 500)), Vessel((DepotA, 0)));
+            RouteConnectionWindow closed = open;
+            var piece = new Recording
+            {
+                RecordingId = "piece", TreeId = f.Tree.Id, ExplicitStartUT = 150.0, ExplicitEndUT = 200.0,
+                ChainId = "c", ChainIndex = 1, ChildBranchPointId = row.ChildBranchPointId,
+                RouteConnectionWindows = new List<RouteConnectionWindow> { closed },
+            };
+            row.ChainId = "c";
+            row.ChainIndex = 0;
+            row.ExplicitEndUT = 150.0;
+            row.ChildBranchPointId = null;
+            RouteConnectionWindow stillOpen = closed.DeepClone();
+            stillOpen.UndockUT = double.NaN;
+            stillOpen.UndockTransportResources = stillOpen.UndockEndpointResources = null;
+            row.RouteConnectionWindows = new List<RouteConnectionWindow> { stillOpen };
+            f.Tree.BranchPoints.Single(b => b.Type == BranchPointType.Undock).ParentRecordingIds =
+                new List<string> { "piece" };
+            f.Tree.AddOrReplaceRecording(piece);
             DeliverAtB(f);
-            Assert.Equal(RouteAnalysisStatus.UntrackedCargoGain, RouteAnalysisEngine.AnalyzeTree(f.Tree).Status);
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(f.Tree);
+            Assert.True(r.IsEligible, "analysis " + r.Status + " " + r.RejectDetail);
+            Assert.Equal(new[] { DepotA + 9000u, DepotB + 9000u },
+                r.Stops.Select(x => x.EndpointAtDock.VesselPersistentId));
+        }
+
+        // catches: the station drawn twice at a middle stop saved while docked, and its stay left
+        // out of the docked stays or read as one without an end.
+        [Fact]
+        public void SavedWhileDocked_AtAMiddleStop_IsDrawnAndTimedLikeAnySplitStay()
+        {
+            var f = new Flown();
+            ConfigNode pair = Vessel((Ship, 0), (DepotA, 500));
+            f.Dock(100.0, new[] { Ship }, new[] { DepotA }, pair);
+            string docked = f.Leg.RecordingId;
+            f.LeaveAndComeBack(120.0, 180.0, pair);
+            string visit = f.Leg.RecordingId;
+            Recording station = f.Undock(200.0, Vessel((Ship, 500)), Vessel((DepotA, 0)));
+            DeliverAtB(f);
+
+            RouteIntermediateStopRender render = RouteBackingMission.ComputeIntermediateStopRender(f.Tree,
+                new List<RouteStop> { new RouteStop { RecordedDockUT = 100.0 }, new RouteStop { RecordedDockUT = 300.0 } },
+                "r-saved");
+            Assert.Equal(new[] { docked, visit }.OrderBy(x => x),
+                render.HiddenPartPidsByRecordingId.Keys.OrderBy(x => x));
+            Assert.Equal(new[] { station.RecordingId }, render.StationLegRecordingIds);
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(f.Tree);
+            RouteDockedStay stay = Assert.Single(RouteBuilder.ReadDockedStays(
+                r, f.Tree, 0.0, 300.0, b => 3.5316e12, b => 21549.425, b => 600000.0));
+            Assert.Equal(100.0, stay.StaySeconds);
+            Assert.True(stay.Split);
+        }
+
+        // catches: the completed copy lost when the visit's recording is cut, or kept by the half a
+        // Re-Fly keeps although the undock went away with the other.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void SavedWhileDocked_TheVisitCutInTwo_TheCopyGoesWithTheUndock(bool secondHalfReplaced)
+        {
+            var f = new Flown();
+            ConfigNode pair = Vessel((Ship, 500), (DepotA, 0));
+            f.Dock(100.0, new[] { Ship }, new[] { DepotA }, pair);
+            f.LeaveAndComeBack(120.0, 1000.0, pair);
+            Recording first = f.Leg;
+            f.Undock(1100.0, Vessel((Ship, 100)), Vessel((DepotA, 400)));
+            var second = new Recording { RecordingId = "second", TreeId = f.Tree.Id, ExplicitStartUT = 1050.0, ExplicitEndUT = 1100.0 };
+            first.MoveEndOfFlightFieldsTo(second, 1050.0, out _, out _);
+            first.ExplicitEndUT = 1050.0;
+            first.ChainId = second.ChainId = "c";
+            first.ChainIndex = 0;
+            second.ChainIndex = 1;
+            second.ChildBranchPointId = first.ChildBranchPointId;
+            first.ChildBranchPointId = null;
+            f.Tree.BranchPoints.Single(b => b.Type == BranchPointType.Undock).ParentRecordingIds =
+                new List<string> { "second" };
+            f.Tree.AddOrReplaceRecording(second);
+            Assert.Single(second.RouteConnectionWindows);
+            Assert.Null(first.RouteConnectionWindows);
+            if (secondHalfReplaced)
+                f.Tree.ActiveRecordingId = first.RecordingId;
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(f.Tree);
+            if (secondHalfReplaced)
+            {
+                HashSet<string> kept = new HashSet<string> { "root" };
+                foreach (Recording leg in RouteSplitStay.CollectLegsBack(f.Tree, first, out _))
+                    kept.Add(leg.RecordingId);
+                Recording carrier = f.Tree.Recordings.Values.Single(
+                    x => x.RouteConnectionWindows != null && x.RouteConnectionWindows.Any(w => !w.IsComplete));
+                Assert.False(Assert.Single(RouteWindowPairs.WindowsOf(f.Tree.Recordings, carrier, kept)).IsComplete);
+                return;
+            }
+            Assert.True(r.IsEligible, "analysis " + r.Status);
+            Assert.Single(r.Stops);
         }
 
         // catches: an open window lost, or no longer found, over a save and a load in the stay.
@@ -645,6 +956,7 @@ namespace Parsek.Tests.Logistics
                 ExplicitStartUT = 150.0, ExplicitEndUT = 260.0,
             };
             f.Tree.AddOrReplaceRecording(again);
+            f.Replace(stay.RecordingId, "again");
             f.Committed.Add(carrier.RecordingId);
             f.Leg = again;
             f.Undock(260.0, Vessel((Ship, 0)), Vessel((DepotA, 500)));

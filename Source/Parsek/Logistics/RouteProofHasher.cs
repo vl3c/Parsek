@@ -190,8 +190,9 @@ namespace Parsek.Logistics
                 }
                 // The captured PAIR's identities, sparse-appended for the same reason. They
                 // are identity, not resolution metadata: a run that started docked to a
-                // different pair of craft is a different route. The halves' transient part
-                // sets and per-half manifests are NOT hashed - they are not persisted at all.
+                // different pair of craft is a different route. The halves' part sets
+                // and per-half manifests are NOT hashed - they are saved only while the pair
+                // waits for its undock, and the bind copies what counts into the proof.
                 if (op.StartDockedPair != null)
                 {
                     AppendSeamHalf(sb, "origin.pair.halfA", op.StartDockedPair.HalfA);

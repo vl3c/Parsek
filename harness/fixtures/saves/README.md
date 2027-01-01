@@ -1394,7 +1394,7 @@ save edits, UT 355.83). Ships about to join, for three docking cases no recorded
 - `dkn-magnets-blocked-lko` (DKN-17): the ships of `dkn-drift-dock-lko` with both ports sunk into their probe
   cores. The cores touch with the ports 0.36 m apart: inside stock's 0.5 m pull, outside its 0.06 m
   capture, so they pull and can never dock. The tug starts 60 m up at 1.2 m/s and arrives at about
-  UT 405. Never loaded in the game yet.
+  UT 405. Flown green `2027-01-01_0618`.
 
 The tug's elements come from the station's state vector with the offset and the speed added
 along world up, so the approach is a straight line on the port axis. Part bodies are donor text

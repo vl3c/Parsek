@@ -39,6 +39,8 @@ namespace Parsek.Tests.LoopRules
         // The second part of VesselSnapshotBuilder.FlatProbeLander.
         private const string FlatProbeLanderEngine = "liquidEngineMini.v2";
         private const uint FlatProbeLanderEnginePid = 101111;
+        /// <summary>The parts of the ship every flight is drawn as.</summary>
+        internal static readonly uint[] ShipParts = { 100000u, FlatProbeLanderEnginePid };
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         // Three stock parts a committed save holds as the game wrote them: an X200-16 tank as root, a docking port, a probe core.
