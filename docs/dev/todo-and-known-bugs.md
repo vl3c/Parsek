@@ -21,6 +21,18 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~ROUTE-HOLD-SAYS-THE-EXPECTED-ORBIT: a route that waits for a moved station does not say which orbit to put it back on~~ [ASKED 2027-01-01 by the owner, after a docking raised his station by 3 km; supply routes, text only; DONE 2027-01-01, unit tests; the message read in game in LSD-5 `2027-01-01_1645` (green) and LSD-6 `2027-01-01_1658` (its one red line was a fault of the spec, corrected)]
+
+Before: the Status cell said "station moved off its orbit", the hover, the details and the message how far off it was, and apoapsis and periapsis were named
+only for a station round the same body. No inclination anywhere, and nothing about the orbit the station is on now.
+
+Done: `StationOrbitShape` reads the recorded orbit from the meeting point (the orbit on which the recordings leave the station, else the one at the dock) and the live
+one from the station's elements, both in stock's numbers. The Status hover and the route's details show both, the paused message the expected one, and the
+log line `Station route reading changed:` has `expectedOrbit='...' orbitNow='...'`. LAN and argument of periapsis are named where a wrong one could
+take the station farther off, or to another speed, than a push of 5 m/s can. The hover and the details read the orbit now at each refresh. No rule reads any of it. Tests: `StationOrbitShapeTests`, and
+`PushedStationTests.APushFartherThanTheShipReaches_HoldsARoute` on computed flights (the named orbit is the one before the push).
+Not done: a base on the ground says how far away it is, not the coordinates of its place.
+
 ## ~~SEAT-LEFT-UNRECORDED-KERBAL-TWICE: a kerbal who leaves an outside seat of a ship nothing records yet is replayed twice, and gets a rewind point~~ [FOUND 2027-01-01 by lane SEAT-4, run `2027-01-01_0910` on main 15389d6e88 (in the run archive on the PC); recorder, high; FIXED 2027-01-01, unit tests; flown green in SEAT-5 `2027-01-01_1003`, DKN-15 `2027-01-01_1008`, SEAT-4 `2027-01-01_1012` and SEAT-1 `2027-01-01_1016`]
 
 - Should: a kerbal leaving a seat is one EVA, never an undock, and an EVA never gets a rewind point (recorder design 5.4; owner rulings 2026-10-24 and 2026-09-27).
