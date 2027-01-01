@@ -46,6 +46,22 @@ namespace Parsek
             return own;
         }
 
+        /// <summary>For the log: what the status lines of the converters in <paramref name="changed"/> said
+        /// when they switched themselves, numbered as in <see cref="Read"/>.</summary>
+        internal static string DescribeSwitchedByThemselves(Part p, int changed)
+        {
+            string said = "";
+            int index = 0;
+            for (int m = 0; m < p.Modules.Count && index < MaxConverters; m++)
+            {
+                if (!(p.Modules[m] is BaseConverter converter)) continue;
+                if ((changed & (1 << index)) != 0)
+                    said += (said.Length > 0 ? " | " : "") + ConverterOwnSwitch.StatusWhenSwitched(converter);
+                index++;
+            }
+            return $" by-itself status='{said}'";
+        }
+
         /// <summary>Pure: every converter that differs between the two sets switched itself.</summary>
         internal static bool AllSwitchedThemselves(int before, int running, int byThemselves)
         {

@@ -77,7 +77,7 @@ namespace Parsek
         /// <summary>Absolute tolerance on eccentricity change.</summary>
         internal const double OrbitEccentricityToleranceAbs = 1e-3;
 
-        /// <summary>Tolerance on inclination / LAN / argument-of-periapsis change (degrees).</summary>
+        /// <summary>Tolerance on the turn of the orbit's plane and of its periapsis (degrees).</summary>
         internal const double OrbitAngleToleranceDeg = 0.1;
 
         private struct OrbitSample
@@ -553,17 +553,23 @@ namespace Parsek
                 reason = "orbit-ecc-change";
                 return false;
             }
-            if (AngleDeltaDeg(first.inc, last.inc) > OrbitAngleToleranceDeg)
+            // The node of a level orbit and the periapsis of a round one point anywhere: the pull of a
+            // docking magnet turns them by degrees and moves the ship by millimetres per second (todo
+            // MAGNET-PULL-KEEPS-A-VISIT). So the plane is compared as a direction, and a turned
+            // periapsis counts only where the orbit is long enough for it to move the ship.
+            TrajectoryMath.OrbitDirections(
+                first.inc, first.lan, first.aop, out Vector3d planeBefore, out Vector3d periapsisBefore);
+            TrajectoryMath.OrbitDirections(
+                last.inc, last.lan, last.aop, out Vector3d planeNow, out Vector3d periapsisNow);
+            if (AngleDeg(planeBefore, planeNow) > OrbitAngleToleranceDeg)
             {
-                reason = "orbit-inc-change";
+                reason = AngleDeltaDeg(first.inc, last.inc) > OrbitAngleToleranceDeg
+                    ? "orbit-inc-change"
+                    : "orbit-lan-change";
                 return false;
             }
-            if (AngleDeltaDeg(first.lan, last.lan) > OrbitAngleToleranceDeg)
-            {
-                reason = "orbit-lan-change";
-                return false;
-            }
-            if (AngleDeltaDeg(first.aop, last.aop) > OrbitAngleToleranceDeg)
+            if (AngleDeg(periapsisBefore, periapsisNow) > OrbitAngleToleranceDeg
+                && (periapsisNow * last.ecc - periapsisBefore * first.ecc).magnitude > OrbitEccentricityToleranceAbs)
             {
                 reason = "orbit-aop-change";
                 return false;
@@ -1149,6 +1155,11 @@ namespace Parsek
                 $"wheelRobotic={passive.WheelRobotic} stopTransitions={passive.StopTransitions} " +
                 $"ragdoll={passive.Ragdoll} jetpackSeeds={passive.JetpackSeeds} stateSeeds={passive.StateSeeds} automaticPoses={passive.AutomaticPoses} lightClips={passive.LightClips} converterSelfSwitches={passive.ConverterSelfSwitches} hitchBends={passive.HitchBends} settleSections={passive.SurfaceSettleSections} " +
                 $"surfaceMoveM={(passive.DisplacementKnown ? passive.DisplacementMeters.ToString("F2", CultureInfo.InvariantCulture) : "n/a")}");
+        }
+
+        private static double AngleDeg(Vector3d a, Vector3d b)
+        {
+            return Math.Atan2(Vector3d.Cross(a, b).magnitude, Vector3d.Dot(a, b)) * 180.0 / Math.PI;
         }
 
         /// <summary>Smallest absolute difference between two angles (degrees),

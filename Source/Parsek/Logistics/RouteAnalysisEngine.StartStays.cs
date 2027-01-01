@@ -99,8 +99,8 @@ namespace Parsek.Logistics
         /// <paramref name="entry"/>. Nothing joins at any other branch point, so there it was; at a
         /// dock, and over the time the player was away, it was when that leg holds its root part
         /// (not any part: a ship leaves a tank behind). A leg with no part list cannot be ruled
-        /// out. With no snapshot of the vessel that parted nothing tells, and the dock's own
-        /// connection window covers the stay from there.
+        /// out. With no snapshot of the vessel that parted nothing tells: the walk goes on over the time
+        /// away and stops at a dock, whose own connection window covers the stay from there.
         /// </summary>
         private static bool HeldBefore(BranchPoint entry, Recording before, ConfigNode parted)
         {
@@ -109,7 +109,7 @@ namespace Parsek.Logistics
                 return true;
             uint root = RootPartDecouple.ReadSnapshotRootPartPid(parted);
             if (root == 0u)
-                return false;
+                return entry.Type != BranchPointType.Dock;
             List<uint> parts = VesselSnapshotOps.CollectPartPersistentIds(
                 before.GhostVisualSnapshot ?? before.VesselSnapshot);
             return parts.Count == 0 || parts.Contains(root);

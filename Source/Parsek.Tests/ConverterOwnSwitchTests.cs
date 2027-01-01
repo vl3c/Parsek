@@ -96,7 +96,9 @@ namespace Parsek.Tests
             }
             Poll();
 
+            a.status = "no ground contact";
             OwnStep(a, false);
+            a.status = "Inactive";
             PartEvent evt = Assert.Single(Poll());
             Assert.Equal((PartEventType.ConvertersChanged, -2f), (evt.eventType, evt.value));
             Assert.True(ConverterSet.SwitchedThemselves(evt));
@@ -104,6 +106,8 @@ namespace Parsek.Tests
             evt = Assert.Single(Poll());
             Assert.Equal((PartEventType.ConverterDeactivated, -1f), (evt.eventType, evt.value));
             Assert.Equal(2, logLines.Count(l => l.Contains("Part event: Converter") && l.Contains(" by-itself")));
+            Assert.Single(logLines, l => l.Contains("ConvertersChanged 'drill'")
+                && l.Contains(" by-itself status='no ground contact'"));
 
             // The player starts both, then stops them one by one.
             a.IsActivated = b.IsActivated = true;

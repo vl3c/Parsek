@@ -12,7 +12,8 @@ namespace Parsek.InGameTests
     ///
     /// <para>The cells spawn single-part vessels beside the active one, join them to it, record, and
     /// call stock's own <c>Part.Couple</c> and <c>Part.Undock</c>, the calls docking ports and the
-    /// claw end in (docs/dev/research/claw-grapple-coupling-internals.md 1.2 / 2.1), so KSP raises
+    /// claw end in (docs/dev/research/claw-grapple-coupling-internals.md 1.2 / 2.1), a decoupler's
+    /// <c>Part.decouple</c> and a command seat's <c>KerbalEVA.OnDeboardSeat</c>, so KSP raises
     /// its real events in its real order. What a player's keys do is timed over several frames, so
     /// only this makes the same-frame case certain.</para>
     ///
@@ -31,6 +32,8 @@ namespace Parsek.InGameTests
         private const string DeadPartName = "strutOcto";
         private const string ClawPartName = "GrapplingDevice";
         private const string RockPartName = "PotatoRoid";
+        private const string SeatPartName = "seatExternalCmd";
+        private const string KerbalPartName = "kerbalEVA";
 
         private const float RecordingStartTimeoutSeconds = 5f;
         private const float EventTimeoutSeconds = 15f;
@@ -389,6 +392,116 @@ namespace Parsek.InGameTests
             }
         }
 
+        [InGameTest(Category = "SplitMoments", Scene = GameScenes.FLIGHT,
+            AllowBatchExecution = false,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            BatchSkipReason = IsolatedOnlyBatchSkipReason,
+            Description = "A ship docks with the recorded ship and a part with a probe core is decoupled from it in the " +
+                "same frame: the dock branch is written first and the piece gets its own recording")]
+        public IEnumerator DecoupleInTheFrameOfADock_RecordsBoth()
+        {
+            var cell = new Cell("decouple-after-dock");
+            try
+            {
+                IEnumerator step = cell.Begin();
+                while (step.MoveNext()) yield return step.Current;
+
+                step = cell.Spawn(ProbePartName, VesselType.Probe, 30.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part leaving = cell.LastPart;
+                step = cell.Spawn(ProbePartName, VesselType.Probe, 45.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part coming = cell.LastPart;
+                uint comingPid = coming.vessel.persistentId;
+
+                leaving.Couple(cell.Active.rootPart);
+                step = cell.StartRecording();
+                while (step.MoveNext()) yield return step.Current;
+
+                coming.Couple(cell.Active.rootPart);
+                // What a decoupler's Decouple() ends in.
+                leaving.decouple();
+                uint leftPid = leaving.vessel.persistentId;
+                InGameAssert.IsTrue(leftPid != cell.Active.persistentId, "setup: the part did not come off");
+
+                yield return cell.WaitFor(
+                    () => cell.CountBranches(BranchPointType.Dock) > 0 && cell.FindRecording(leftPid) != null
+                        && cell.Flight.IsRecording);
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+
+                BranchPoint dock = cell.OnlyBranch(BranchPointType.Dock);
+                cell.AssertRecorded(leftPid, "the piece that was decoupled");
+                InGameAssert.AreEqual(comingPid, dock.TargetVesselPersistentId,
+                    "the dock must name the ship that came");
+                InGameAssert.IsTrue(cell.Flight.IsRecording, "the joined ship must still be recorded");
+                cell.Pass($"leftPid={leftPid.ToString(IC)} dockedPid={comingPid.ToString(IC)}");
+            }
+            finally
+            {
+                cell.Teardown();
+            }
+        }
+
+        [InGameTest(Category = "SplitMoments", Scene = GameScenes.FLIGHT,
+            AllowBatchExecution = false,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            BatchSkipReason = IsolatedOnlyBatchSkipReason,
+            Description = "Two kerbals leave the command seats of the recorded ship in the same frame, as one action " +
+                "group key does it: each gets an EVA branch of his own, and the second one's is the live recording")]
+        public IEnumerator TwoKerbalsLeaveTheirSeatsInOneFrame_RecordsBoth()
+        {
+            var cell = new Cell("two-seats");
+            try
+            {
+                IEnumerator step = cell.Begin();
+                while (step.MoveNext()) yield return step.Current;
+
+                var kerbals = new KerbalEVA[2];
+                for (int k = 0; k < kerbals.Length; k++)
+                {
+                    step = cell.Spawn(SeatPartName, VesselType.Debris, 30.0 + 30.0 * k);
+                    while (step.MoveNext()) yield return step.Current;
+                    Part seat = cell.LastPart;
+                    step = cell.SpawnKerbal(45.0 + 30.0 * k);
+                    while (step.MoveNext()) yield return step.Current;
+                    kerbals[k] = cell.LastPart.FindModuleImplementing<KerbalEVA>();
+                    seat.Couple(cell.Active.rootPart);
+                    step = cell.BoardSeat(kerbals[k], seat.FindModuleImplementing<KerbalSeat>());
+                    while (step.MoveNext()) yield return step.Current;
+                }
+                step = cell.StartRecording();
+                while (step.MoveNext()) yield return step.Current;
+
+                // KerbalSeat.LeaveSeat, the seat's action, calls exactly this.
+                kerbals[0].OnDeboardSeat();
+                kerbals[1].OnDeboardSeat();
+                uint firstPid = kerbals[0].vessel.persistentId;
+                uint secondPid = kerbals[1].vessel.persistentId;
+                InGameAssert.IsTrue(firstPid != cell.Active.persistentId && secondPid != cell.Active.persistentId
+                    && firstPid != secondPid, "setup: the kerbals did not leave their seats");
+
+                yield return cell.WaitFor(
+                    () => cell.CountBranches(BranchPointType.EVA) > 1 && cell.Flight.IsRecording);
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+
+                InGameAssert.AreEqual(2, cell.CountBranches(BranchPointType.EVA), "each kerbal needs his own EVA branch");
+                InGameAssert.AreEqual(0, cell.CountBranches(BranchPointType.Undock), "a seat left is never an undock");
+                Recording first = cell.AssertRecorded(firstPid, "the first kerbal");
+                Recording second = cell.AssertRecorded(secondPid, "the second kerbal");
+                InGameAssert.IsTrue(!string.IsNullOrEmpty(first.EvaCrewName) && !string.IsNullOrEmpty(second.EvaCrewName),
+                    "both recordings must name their kerbal");
+                InGameAssert.IsTrue(cell.InBackground(firstPid) && cell.InBackground(cell.Active.persistentId),
+                    "the first kerbal and the ship must go on in the background");
+                InGameAssert.IsTrue(cell.Flight.IsRecording && !cell.InBackground(secondPid),
+                    "the second kerbal has the focus and must be the live recording");
+                cell.Pass($"firstPid={firstPid.ToString(IC)} secondPid={secondPid.ToString(IC)}");
+            }
+            finally
+            {
+                cell.Teardown();
+            }
+        }
+
         private static void Undock(Part part, VesselType type)
         {
             part.Undock(new DockedVesselInfo
@@ -454,12 +567,34 @@ namespace Parsek.InGameTests
                 return Tree != null && Tree.Recordings.TryGetValue(id, out rec) ? rec : null;
             }
 
-            internal IEnumerator Spawn(string partName, VesselType type, double offsetMeters)
+            internal IEnumerator SpawnKerbal(double offsetMeters)
+            {
+                ProtoCrewMember crew = HighLogic.CurrentGame.CrewRoster.GetNewKerbal(ProtoCrewMember.KerbalType.Crew);
+                crew.rosterStatus = ProtoCrewMember.RosterStatus.Assigned;
+                return Spawn(KerbalPartName, VesselType.EVA, offsetMeters, part => part.AddValue("crew", crew.name));
+            }
+
+            /// <summary>Stock's own boarding, which works from the idle states only.</summary>
+            internal IEnumerator BoardSeat(KerbalEVA kerbal, KerbalSeat seat)
+            {
+                InGameAssert.IsTrue(kerbal != null && seat != null, "setup: no kerbal or no seat was spawned");
+                yield return WaitUntil(
+                    () => kerbal.fsm != null && kerbal.fsm.Started && kerbal.fsm.CurrentState == kerbal.st_idle_fl,
+                    EventTimeoutSeconds, name + " kerbal idle");
+                InGameAssert.IsTrue(kerbal.BoardSeat(seat),
+                    $"setup: the kerbal could not take the seat (state={kerbal.fsm?.currentStateName ?? "none"})");
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+                InGameAssert.IsTrue(kerbal.vessel == Active && kerbal.part.parent == seat.part,
+                    "setup: the kerbal is not seated on the cell's ship");
+            }
+
+            internal IEnumerator Spawn(
+                string partName, VesselType type, double offsetMeters, Action<ConfigNode> editPart = null)
             {
                 LastPart = null;
                 uint pid = GrappleCaptureInGameTest.SpawnSinglePartVessel(
                     partName, $"SplitMoments {name} {partName} {offsetMeters.ToString("F0", IC)}",
-                    type, Active, offsetMeters);
+                    type, Active, offsetMeters, editPart);
                 if (pid == 0u)
                     InGameAssert.Fail($"spawn of '{partName}' failed; see the Spawner lines");
                 Vessel live = null;

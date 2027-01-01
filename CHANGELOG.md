@@ -40,8 +40,10 @@ Not released yet.
   button is there within 200 m of any ghost. (WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION)
 - **Real Spawn Control says what Warp needs:** under 100 m and 1 m/s. A ship that never becomes
   real is listed with the reason.
-- **Warping with Real Spawn Control no longer starts a recording by itself** when SAS steadies your
-  ship with RCS after the jump. (WARP-STARTS-A-RECORDING-WITH-RCS-ON)
+- **No recording starts by itself when SAS steadies your ship with RCS** after a load, a time warp
+  or a Real Spawn Control warp. (WARP-STARTS-A-RECORDING-WITH-RCS-ON)
+- **Docking magnets alone no longer start a recording** when two ships pull each other and do not
+  dock. (MAGNET-PULL-KEEPS-A-VISIT)
 - **A miner that has just become real keeps drilling through a time jump or time warp** started in
   its first seconds; that time could be lost. (JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING)
 - **Warp in Real Spawn Control keeps your distance to the ship exactly:** it could put you up to
@@ -140,8 +142,8 @@ Not released yet.
   camera that watches it. (BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP)
 - **A depot with no command part stays in the replay after you undock from it,** and comes back
   as a real vessel after a rewind. (UNDOCKED-DEPOT-NOT-RECORDED)
-- **Ships that dock, split or let go of an asteroid in the same instant all stay in the replay,**
-  and so do two ships that dock right after you take one over. (SHIPS-LOST-UNPROVEN-SHAPES)
+- **Ships that dock, split or drop a piece in the same instant all stay in the replay,** as do two
+  kerbals leaving seats on one key and docks after a takeover. (SHIPS-LOST-UNPROVEN-SHAPES)
 - **A spent stage or depot that a later flight docks with stays in sight until that dock** after a
   rewind, not only for its first minute. (DEBRIS-GONE-UNTIL-ITS-DOCK)
 - **A parked ship that a mod puts into orbit while you fly another one replays that too:** it stands
@@ -413,6 +415,10 @@ Not released yet.
   or in orbit play as seconds or a lap or two. (LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED)
 - **A supply route by way of a Mun or Minmus station to another planet delivers on time** when you
   move a station while its ship flies. (ROUTE-CARGO-EARLY-WHILE-A-STATION-IS-AWAY)
+- **A looped or supply ship with stops near home (stations, Mun, Minmus) before another planet**
+  docks at each, tilted or not, and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+- **A looped ship that goes up to a tilted station lifts off from its own pad,** not up to 750 m
+  beside it. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **A looped or supply ship to another planet no longer stands or jumps at its planet's edge** after
   stops near home, or for a dropped stage that still flies. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **Supply routes fly like loops here too: they meet Ike at Duna and make a big burn far from any

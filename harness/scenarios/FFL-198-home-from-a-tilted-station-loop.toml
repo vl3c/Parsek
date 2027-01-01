@@ -3,7 +3,7 @@ id = "FFL-198-home-from-a-tilted-station-loop"
 tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD TO A MUN STATION, BACK TO A KERBIN STATION TILTED BY 25 DEGREES AND HOME.
-# AUTHORED 2027-01-01, NOT FLOWN YET. Flown dry by `ReplayLaneSpecTests` (todo LOOP-SLIDES-HOME-FROM-A-TILTED-STATION-IN-SECONDS).
+# AUTHORED 2027-01-01, first green 2027-01-01 (2027-01-01_0307). Flown dry by `ReplayLaneSpecTests` (todo LOOP-SLIDES-HOME-FROM-A-TILTED-STATION-IN-SECONDS).
 #
 # In gameplay terms: the ship undocks from Station K 80 km up, burns for home 50 s later and lands. A launch meets the station 25 km
 # (launch 0) and 38 km (launch 1) from its recorded place. Until 1.0.7 the ship raced over to its own path in the 40 s before the

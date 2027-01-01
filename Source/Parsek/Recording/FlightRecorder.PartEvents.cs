@@ -399,7 +399,7 @@ namespace Parsek
                 DiagnosticFormatters.DescribeSurfaceAttachNode(part));
         }
 
-        private void OnPartJointBreak(PartJoint joint, float breakForce)
+        internal void OnPartJointBreak(PartJoint joint, float breakForce)
         {
             if (!IsRecording) return;
             if (joint?.Child?.vessel == null)
@@ -768,7 +768,7 @@ namespace Parsek
         /// onPartDeCouple first and never onPartUndock); see <see cref="DockingPortSeparation"/>.
         /// A staged port never arms the click note and stays a decouple.
         /// </summary>
-        private void OnPartDeCouple(Part part)
+        internal void OnPartDeCouple(Part part)
         {
             if (!IsRecording || part?.vessel == null) return;
             if (part.vessel.persistentId != RecordingVesselId) return;
