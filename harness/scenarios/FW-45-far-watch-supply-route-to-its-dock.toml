@@ -118,8 +118,8 @@ required = [
   "enterwatchmode initiated: ",
   # Run 0: near to far on the way up, and it stays far over both passes.
   "(?s)MISSIONMARK label=fw45-watch0 (?:(?!MISSIONMARK label=fw45-far0 ).)*?\\[FarWatch\\] takeover requested rec=#[0-9]+ (?:(?!MISSIONMARK label=fw45-far0 ).)*?farwatch status state=Following ",
-  "(?s)MISSIONMARK label=fw45-far0 (?:(?!MISSIONMARK label=fw45-pass1 ).)*?\\[FarWatch\\] farwatch status state=Following ",
-  "(?s)MISSIONMARK label=fw45-pass1 (?:(?!MISSIONMARK label=fw45-pass2 ).)*?\\[FarWatch\\] farwatch status state=Following ",
+  "(?s)MISSIONMARK label=fw45-far0 (?:(?!MISSIONMARK label=fw45-pass1 ).)*?\\[TestCommands\\] farwatch status state=Following ",
+  "(?s)MISSIONMARK label=fw45-pass1 (?:(?!MISSIONMARK label=fw45-pass2 ).)*?\\[TestCommands\\] farwatch status state=Following ",
   # Run 0: the dock at 10x. The camera stays with the station, for 3 real seconds, then the view goes back to the ship.
   "(?s)MISSIONMARK label=fw45-pass2 (?:(?!MISSIONMARK label=fw45-docked0 ).)*?unit watch: the watched line ended, holding at its end owner=[0-9]+ member #[0-9]+ id=048a1963199a972b5241b6a11487f610 [^\\r\\n]* end=station-dock(?:(?!MISSIONMARK label=fw45-docked0 ).)*?line end hold over: #[0-9]+ shownS=[3-9]\\.[0-9] pastDueS=[0-9.]+ station=2710512000(?:(?!MISSIONMARK label=fw45-docked0 ).)*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit (?:(?!MISSIONMARK label=fw45-docked0 ).)*?farwatch status state=Idle ",
   "(?s)MISSIONMARK label=fw45-pass2 (?:(?!MISSIONMARK label=fw45-docked0 ).)*?station hold: the camera stays with the live station pid=2710512000 after the dock of #[0-9]+ offsetM=[0-9]{1,3}\\.[0-9] from=(?:last-drawn|dock-place)",
@@ -127,7 +127,7 @@ required = [
   "(?s)MISSIONMARK label=fw45-pass2 (?:(?!MISSIONMARK label=fw45-docked0 ).)*?\\[WatchEnd\\] watch end countdown: start reason=loop-ended rec=#([0-9]+) id=048a1963199a972b5241b6a11487f610 ship='[^'\\r\\n]+' seconds=5 spawnedPid=0(?:(?!MISSIONMARK label=fw45-docked0 ).)*?watch end countdown: tick 1 reason=loop-ended rec=#\\1(?:(?!MISSIONMARK label=fw45-docked0 ).)*?watch end countdown: end reason=loop-ended rec=#\\1 elapsed=[4-6]\\.[0-9]s",
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle ",
   # Run 1: the pass and the dock at 50x.
-  "(?s)MISSIONMARK label=fw45-far1 (?:(?!MISSIONMARK label=fw45-pass3 ).)*?\\[FarWatch\\] farwatch status state=Following ",
+  "(?s)MISSIONMARK label=fw45-far1 (?:(?!MISSIONMARK label=fw45-pass3 ).)*?\\[TestCommands\\] farwatch status state=Following ",
   "(?s)MISSIONMARK label=fw45-pass3 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?station hold: the camera stays with the live station pid=2710512000 after the dock of #[0-9]+ offsetM=[0-9]{1,3}\\.[0-9] from=(?:last-drawn|dock-place)(?:(?!MISSIONMARK label=fw45-docked1 ).)*?line end hold over: #[0-9]+ shownS=[3-9]\\.[0-9] pastDueS=[0-9.]+ station=2710512000(?:(?!MISSIONMARK label=fw45-docked1 ).)*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
   "(?s)MISSIONMARK label=fw45-pass3 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?\\[WatchEnd\\] watch end countdown: start reason=loop-ended rec=#([0-9]+) id=048a1963199a972b5241b6a11487f610 ship='[^'\\r\\n]+' seconds=5 spawnedPid=0(?:(?!MISSIONMARK label=fw45-docked1 ).)*?watch end countdown: tick 1 reason=loop-ended rec=#\\1(?:(?!MISSIONMARK label=fw45-docked1 ).)*?watch end countdown: end reason=loop-ended rec=#\\1 elapsed=[4-6]\\.[0-9]s",
   # The stop at 115700 asks for warp while the ship is put back: it waits, and the parked ship stands where it stood.
