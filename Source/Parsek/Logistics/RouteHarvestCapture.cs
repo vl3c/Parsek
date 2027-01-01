@@ -207,6 +207,8 @@ namespace Parsek
             return "none";
         }
 
+        internal static string WindowIdAt(double ut) => "harvest-" + ut.ToString("R", CultureInfo.InvariantCulture);
+
         internal static RouteHarvestWindow OpenWindow(
             double ut,
             Dictionary<string, ResourceAmount> startTransportResources,
@@ -220,7 +222,7 @@ namespace Parsek
         {
             return new RouteHarvestWindow
             {
-                WindowId = "harvest-" + ut.ToString("R", CultureInfo.InvariantCulture),
+                WindowId = WindowIdAt(ut),
                 StartUT = ut,
                 OpenedAtRecordingStart = atRecordingStart,
                 StartTransportResources = startTransportResources,

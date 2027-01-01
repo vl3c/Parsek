@@ -1281,6 +1281,7 @@ namespace Parsek
         {
             if (!switchedOut || shipStructureVoided || ship == null)
                 return;
+            host.NoteFreeInputsCheatForFarWatch();
             int now = ReadShipPartCount(ship);
             if (!FarWatchTransitions.ShipStructureChanged(shipPartsAtHandover, now))
                 return;

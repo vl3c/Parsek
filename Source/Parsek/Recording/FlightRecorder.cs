@@ -824,10 +824,13 @@ namespace Parsek
         private RouteHarvestWindow openHarvestWindow;
         private RouteHarvestWindow lastStopClosedHarvestWindow;
 
-        /// <summary>Whether a far watch started now would cost the recorded supply run its proof
-        /// (<see cref="RouteProofCapture.FarWatchVoidsForMining"/>).</summary>
-        internal bool FarWatchWouldLoseMinedRun() => RouteProofCapture.FarWatchVoidsForMining(
-            ActiveTree, ActiveTree?.ActiveRecordingId, recorderHarvestWindows.Count, openHarvestWindow != null);
+        /// <summary>What was taken of the supply run at a far-watch hand-over, for the flight
+        /// controller to hold (<see cref="FarWatchRunCarry"/>); null otherwise.</summary>
+        internal FarWatchRunCarry RunCarryForFarWatch { get; private set; }
+        /// <summary>The harvest window this recorder goes on with after a far watch, set before it starts.</summary>
+        internal RouteHarvestWindow HarvestWindowToGoOnWith;
+        /// <summary>After a far watch with no window open: where a window opened at the start begins.</summary>
+        internal FarWatchRunCarry HarvestStartAfterFarWatch;
         // Rails-exit funnel (plan D4 / round-2 nit 8): isOnRails flips false at
         // ~5 sites, so rails-ENTRY arms this flag and the FIRST poll after the
         // recorder is off rails again consumes it (poll runs only off-rails),
@@ -1254,13 +1257,32 @@ namespace Parsek
         /// </summary>
         private void InitializeHarvestWindowAtStart(Vessel v)
         {
+            FarWatchRunCarry afterFarWatch = HarvestStartAfterFarWatch;
+            HarvestStartAfterFarWatch = null;
             if (v == null)
                 return;
+            if (HarvestWindowToGoOnWith != null)
+            {
+                // Open whether or not a drill still runs: one that stopped during the watch is
+                // closed by the first poll, on the tanks it filled.
+                openHarvestWindow = HarvestWindowToGoOnWith;
+                HarvestWindowToGoOnWith = null;
+                recorderHarvestWindows.Add(openHarvestWindow);
+                MarkOpenHarvestWindowIfFreeInputsCheat("after-far-watch");
+                ParsekLog.Info("Recorder",
+                    $"Harvest window goes on after the far watch: window={openHarvestWindow.WindowId} " +
+                    $"ut={Planetarium.GetUniversalTime().ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"anyActive={(IsAnyCachedConverterActive() ? "1" : "0")}");
+                return;
+            }
             if (!IsAnyCachedConverterActive())
                 return;
 
             OpenHarvestWindow(v, Planetarium.GetUniversalTime(), atRecordingStart: true,
                 trigger: "recording-start");
+            if (afterFarWatch != null && afterFarWatch.StartAtTheReturn(openHarvestWindow))
+                ParsekLog.Info("Recorder",
+                    $"Harvest window starts at the return from the far watch: window={openHarvestWindow.WindowId}");
         }
 
         /// <summary>
@@ -2468,10 +2490,12 @@ namespace Parsek
             // write-once START half when no harvest window is held (the decision
             // states why); the hand-back's promotion adopts it from the tree
             // recording, so the pending copy is dropped either way.
+            bool shipWaitsForFarWatch = farWatchHandover && CameraDroneIdentity.ShipPid == RecordingVesselId;
+            RunCarryForFarWatch = shipWaitsForFarWatch ? TakeRunCarryForFarWatch(v) : null;
             RouteProofCapture.ApplyRunManifestOnBackgroundTransition(
                 ActiveTree,
                 ActiveTree?.ActiveRecordingId,
-                farWatchHandover && CameraDroneIdentity.ShipPid == RecordingVesselId,
+                shipWaitsForFarWatch,
                 recorderHarvestWindows.Count,
                 openHarvestWindow != null);
             pendingRouteRunManifest = null;
@@ -2494,6 +2518,35 @@ namespace Parsek
             // won't fire.
             ParsekLog.Info("Recorder", $"Transitioned to background (pid={RecordingVesselId}, " +
                 $"points={Recording.Count}, orbitSegments={OrbitSegments.Count})");
+        }
+
+        /// <summary>What the far watch's hand-over takes along of this supply run, or null. An unloaded
+        /// ship has an open window nobody can measure, so it carries none.</summary>
+        private FarWatchRunCarry TakeRunCarryForFarWatch(Vessel v)
+        {
+            if (v == null || !v.loaded)
+                return null;
+            return FarWatchRunCarry.Take(
+                ResolveActiveTreeRecording(), RecordingVesselId, ReadPartPersistentIds(v), openHarvestWindow,
+                voids: RouteProofCapture.FarWatchVoidsForMining(
+                    ActiveTree, ActiveTree?.ActiveRecordingId, recorderHarvestWindows.Count, openHarvestWindow != null));
+        }
+
+        /// <summary>The live vessel's part persistentIds (zero skipped), or an empty list when the
+        /// vessel or its part list is unavailable.</summary>
+        internal static List<uint> ReadPartPersistentIds(Vessel v)
+        {
+            var ids = new List<uint>();
+            for (int i = 0; v != null && v.parts != null && i < v.parts.Count; i++)
+                if (v.parts[i] != null && v.parts[i].persistentId != 0)
+                    ids.Add(v.parts[i].persistentId);
+            return ids;
+        }
+
+        internal static bool IsFreeInputsCheatOn()
+        {
+            ReadFreeInputsCheats(out bool propellant, out bool electricity);
+            return propellant || electricity;
         }
 
         internal static string FormatTransitionToBackgroundMissingVesselWarning(

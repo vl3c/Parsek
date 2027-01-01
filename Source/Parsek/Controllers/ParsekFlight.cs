@@ -2300,10 +2300,38 @@ namespace Parsek
                 FocusBorrowed = BorrowedFocus.IsLent || BorrowedFocus.HoldsShips,
                 ShipPhysicsHold = active != null && active.HoldPhysics,
                 ReFlyActive = ParsekScenario.Instance != null && ParsekScenario.Instance.ActiveReFlySessionMarker != null,
-                RecordsMinedRun = recorder != null && recorder.FarWatchWouldLoseMinedRun(),
                 GhostResolvable = ghostResolvable,
                 FollowGhost = follow,
             };
+        }
+
+        // What a far watch took along of a recorded supply run (a mined one's proof), held from a far watch's hand-over until the ship's recording
+        // goes on (FarWatchRunCarry). It lives with the scene: a load drops it, and the run stays unproven.
+        private FarWatchRunCarry farWatchRunCarry;
+
+        /// <summary>Keeps what the recorder took at the hand-over; a recorder that took nothing changes nothing.</summary>
+        private void HoldFarWatchRunCarry()
+        {
+            FarWatchRunCarry taken = recorder?.RunCarryForFarWatch;
+            if (taken == null)
+                return;
+            farWatchRunCarry = taken;
+            ParsekLog.Info("Recorder", "RouteRunManifest held for the far watch: recording=" + taken.RecordingId);
+        }
+
+        private void DropFarWatchRunCarry(string reason)
+        {
+            if (farWatchRunCarry == null)
+                return;
+            ParsekLog.Info("Recorder", "RouteRunManifest no longer held for the far watch: recording="
+                + farWatchRunCarry.RecordingId + " reason=" + reason);
+            farWatchRunCarry = null;
+        }
+
+        /// <summary>The far watch's tick: a cheat that makes drills work for nothing counts here too.</summary>
+        internal void NoteFreeInputsCheatForFarWatch()
+        {
+            farWatchRunCarry?.NoteFreeInputsCheat(FlightRecorder.IsFreeInputsCheatOn());
         }
 
         /// <summary>
@@ -2312,6 +2340,7 @@ namespace Parsek
         /// </summary>
         internal void VoidShipRunManifestForFarWatch(uint shipPid, int partsAtHandover, int partsNow)
         {
+            DropFarWatchRunCarry("ship-changed");
             string recId = null;
             if (activeTree != null)
                 activeTree.BackgroundMap.TryGetValue(shipPid, out recId);
@@ -2328,6 +2357,7 @@ namespace Parsek
         /// </summary>
         internal void VoidShipRunManifestForEndSpawnSwitch(uint shipPid)
         {
+            DropFarWatchRunCarry("end-spawn-switch");
             string recId = null;
             if (activeTree != null)
                 activeTree.BackgroundMap.TryGetValue(shipPid, out recId);

@@ -311,7 +311,6 @@ namespace Parsek.Tests
             }
             Check(x => { x.HasActiveVessel = false; return x; }, "no-active-vessel");
             Check(x => { x.ActiveVesselIsGhostOrDrone = true; return x; }, "active-is-ghost-or-drone");
-            Check(x => { x.RecordsMinedRun = true; return x; }, FarWatchTransitions.MinedRunRefusal);
             Check(x => { x.PendingSplitRecorder = true; return x; }, "pending-split-recorder");
             Check(x => { x.DeferredJointBreakCheckInFlight = true; return x; }, "pending-joint-break-check");
             Check(x => { x.CrashCoalescerPendingBreakup = true; return x; }, "pending-breakup");

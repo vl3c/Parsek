@@ -45,7 +45,6 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData("active-is-eva", FarWatchDecisions.EvaHoverText)]
-        [InlineData(FarWatchTransitions.MinedRunRefusal, FarWatchDecisions.MinedRunHoverText)]
         [InlineData("already-active", FarWatchShipSafety.NotWhileWatchingFarHoverText)]
         [InlineData("active-is-ghost-or-drone", FarWatchDecisions.NoShipHoverText)]
         [InlineData("no-active-vessel", FarWatchDecisions.NoShipHoverText)]
@@ -167,7 +166,6 @@ namespace Parsek.Tests
         [InlineData("unsafe:NOT_UNDER_ACCELERATION", true)]
         [InlineData("unsafe:ReturnTooClose", true)]
         [InlineData("active-is-eva", true)]
-        [InlineData(FarWatchTransitions.MinedRunRefusal, true)]
         [InlineData("refly-active", true)]
         [InlineData("unsafe:Busy", false)]
         [InlineData("pending-split", false)]
@@ -209,8 +207,6 @@ namespace Parsek.Tests
                 FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.GhostPositioner.cs")));
             string flight = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.cs"));
             Assert.Contains("farWatch.ForgetGroundRefusal();", FarWatchSource.Body(flight, "internal void EnterWatchMode(int index)"));
-            Assert.Contains("RecordsMinedRun = recorder != null && recorder.FarWatchWouldLoseMinedRun(),",
-                FarWatchSource.Body(flight, "internal FarWatchEntryInputs BuildFarWatchEntryInputs("));
         }
 
         [Fact]

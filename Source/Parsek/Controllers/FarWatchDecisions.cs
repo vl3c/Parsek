@@ -242,7 +242,6 @@ namespace Parsek
 
         internal const string SettlingHoverText = "The camera is still moving, try again in a moment";
         internal const string EvaHoverText = "Board your ship first to follow this far";
-        internal const string MinedRunHoverText = "Your ship is recording a supply run that mines";
         internal const string NoShipHoverText = "Fly your own ship to follow this far";
 
         /// <summary>
@@ -272,7 +271,6 @@ namespace Parsek
             {
                 case "refly-active": return FarWatchShipSafety.ReFlyHoverText;
                 case "active-is-eva": return EvaHoverText;
-                case FarWatchTransitions.MinedRunRefusal: return MinedRunHoverText;
                 case "already-active": return FarWatchShipSafety.NotWhileWatchingFarHoverText;
                 case "not-flight":
                 case "no-active-vessel":
@@ -719,7 +717,7 @@ namespace Parsek
                 return false;
             if (token.StartsWith("unsafe:", StringComparison.Ordinal))
                 return token != "unsafe:" + FarWatchShipSafety.RefusalToken(FarWatchRefusal.Busy);
-            return token == "active-is-eva" || token == "refly-active" || token == FarWatchTransitions.MinedRunRefusal;
+            return token == "active-is-eva" || token == "refly-active";
         }
 
         /// <summary>False within <see cref="RetrySeconds"/> of a refusal of the same watch.</summary>

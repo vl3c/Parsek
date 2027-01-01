@@ -142,6 +142,8 @@ Not released yet.
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **Watching from your own ship reaches 50 km, no longer 200 km:** past that the camera flies with
   the ship you watch, or the watch ends and says why. (NEAR-CAMERA-50KM)
+- **Watching a far ship no longer costs your mining supply run its route:** what the drills make
+  while you watch counts as mined. (MINED-RUN-PROOF-THROUGH-FAR-WATCH)
 - **Watching a low or landed ship far from yours shows real ground under a level horizon:** the view
   leaned and turned, over a flat picture of the ground. (WATCH-LANDED-GHOST-FAR-FROM-SHIP)
 - **The Logistics window's watch button reads Watching** while you watch that route, no longer W*.

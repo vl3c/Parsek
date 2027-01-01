@@ -151,9 +151,6 @@ namespace Parsek
         /// </summary>
         internal bool ShipPhysicsHold;
         internal bool ReFlyActive;
-        /// <summary>The ship records a supply run that has mined, and leaving the ship would cost the run its
-        /// proof (<see cref="FlightRecorder.FarWatchWouldLoseMinedRun"/>).</summary>
-        internal bool RecordsMinedRun;
         internal bool GhostResolvable;
         /// <summary>Follow mode moves the drone with the ghost; hold mode keeps it beside the ship.</summary>
         internal bool FollowGhost;
@@ -342,9 +339,6 @@ namespace Parsek
         /// <summary>The entry refusal while the ship holds stock's post-load physics hold.</summary>
         internal const string PhysicsHoldRefusal = "pending-physics-hold";
 
-        /// <summary>The entry refusal while the ship records a supply run that has mined.</summary>
-        internal const string MinedRunRefusal = "records-mined-run";
-
         /// <summary>
         /// The far-watch entry refusal: null when entry is allowed, else the first reason in a
         /// fixed order (scene and vessel first, then the pending windows of 8.3, then the ghost).
@@ -380,7 +374,6 @@ namespace Parsek
             // about a second after the load, so it is a pending window (hover: busy).
             if (i.ShipPhysicsHold) return PhysicsHoldRefusal;
             if (i.ReFlyActive) return "refly-active";
-            if (i.RecordsMinedRun) return MinedRunRefusal;
             if (!i.GhostResolvable) return "ghost-not-resolvable";
             // Step 4: a follow watch moves the drone to the ghost at any body (6.3 step 2).
             return null;
