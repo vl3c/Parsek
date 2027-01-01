@@ -288,11 +288,12 @@ namespace Parsek.Tests
         /// <summary>
         /// Two probes parked beside the launch pad: one real between the two purchases of RSC-17, one after
         /// the deadline of its contract (UT 9,201,960).
+        /// A Warp measures to where the replay stands, which is 8 m farther out than its end.
         /// </summary>
         internal static readonly ParkedShip[] ParkedShips =
         {
-            new ParkedShip { Id = "rsc17-first", Name = "Parked First", Lat = SyntheticRecordingTests.SpawnControlTargetLat, RealSeconds = 490.44 },
-            new ParkedShip { Id = "rsc17-second", Name = "Parked Second", Lat = -0.1030, RealSeconds = 9500000.0 },
+            new ParkedShip { Id = "rsc17-first", Name = "Parked First", Lat = -0.0952, RealSeconds = 490.44 },
+            new ParkedShip { Id = "rsc17-second", Name = "Parked Second", Lat = -0.1003, RealSeconds = 9500000.0 },
         };
 
         /// <summary>

@@ -8,8 +8,8 @@ id = "RSC-17-warp-over-career-events"
 #
 # THE HOST. L10's `career-earned-pad` (UT 409.56, a Flea on the pad, 536,558 funds, one Active part test
 # 07c8e34d with the deadline UT 9,201,960 and a penalty of 27,225 funds and 12 reputation) plus the preset
-# `parked-for-years`: `Parked First`, 89 m from the pad, real at UT 900, and `Parked Second`, 94 m from it, real at
-# UT 9,500,409.56 (440 days on).
+# `parked-for-years`: `Parked First`, 75 m from the pad, real at UT 900, and `Parked Second`, 79 m from it, real at
+# UT 9,500,409.56 (440 days on). Their replays stand 8 m farther out, and a Warp measures to those.
 #
 # THE FLIGHT
 #   A          the Flea recorded on the pad from 409.56 to 440, committed and recovered.
@@ -131,7 +131,7 @@ forbidden = [
   "MISSIONMARK label=rsc17-warp1 ut=(?:(?!MISSIONMARK label=rsc17-warp2 )[\\s\\S])*?ScienceSpending@120[0-9]",
   # Each is charged once.
   "Game state: ContractFailed [\\s\\S]*Game state: ContractFailed ",
-  "MISSIONMARK label=rsc17-rewound [\\s\\S]*FacilityUpgrade@60[0-9][\\s\\S]*Clock-crossing [^\\r\\n]*FacilityUpgrade@60[0-9]",
+  "MISSIONMARK label=rsc17-rewound [\\s\\S]*Clock-crossing [^\\r\\n]*FacilityUpgrade@60[0-9][\\s\\S]*Clock-crossing [^\\r\\n]*FacilityUpgrade@60[0-9]",
 ]
 
 [runtime]

@@ -14229,6 +14229,9 @@ namespace Parsek.Tests
                 double apart = SpawnCollisionDetector.SurfaceDistance(
                     LaunchPadLat, LaunchPadLon, ship.Lat, SpawnControlTargetLon, 600000.0);
                 Assert.InRange(apart, nearer + 3.0, ParsekFlight.SpawnWarpRadius - 3.0);
+                double standing = SpawnCollisionDetector.SurfaceDistance(
+                    LaunchPadLat, LaunchPadLon, ship.Lat, rec.Points[0].longitude, 600000.0);
+                Assert.InRange(standing, apart, ParsekFlight.SpawnWarpRadius - 10.0);
                 nearer = apart;
                 RecordingStore.SuppressLogging = true;
                 RecordingStore.ResetForTesting();
