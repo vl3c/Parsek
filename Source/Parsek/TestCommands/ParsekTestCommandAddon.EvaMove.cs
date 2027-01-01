@@ -200,7 +200,8 @@ namespace Parsek.TestCommands
                         + $"endUT={evaMoveEndUT.ToString("F2", CultureInfo.InvariantCulture)} "
                         + $"effect={Bool(evaMoveEffectSeen)} moved={TestCommandEvaMove.FormatMeters(moved)} "
                         + $"pack={Bool(packDeployed)} frames={Int(EvaMoveInputPatch.FramesApplied)} "
-                        + $"stowFires={Int(evaMoveStowFires)} settled={Bool(settled)}");
+                        + $"stowFires={Int(evaMoveStowFires)} settled={Bool(settled)} "
+                        + $"state='{(alive ? EvaStateName(k) : "none")}' {DescribeEvaMoveDistance(v, alive)}");
                     return;
                 case EvaMoveDecision.ReleaseDrive:
                     int frames = EvaMoveInputPatch.FramesApplied;
@@ -259,6 +260,14 @@ namespace Parsek.TestCommands
                 + $"moved={TestCommandEvaMove.FormatMeters(moved)} "
                 + $"elapsed={elapsed.ToString("F1", CultureInfo.InvariantCulture)}s");
             EmitExecutedTerminal(id, seq, verb, "ERROR", null, reason, dequeueHead: true);
+        }
+
+        private string DescribeEvaMoveDistance(Vessel v, bool alive)
+        {
+            Vessel near = evaMoveRef;
+            if (!alive || near == null || near.state == Vessel.State.DEAD) return "refDist=none";
+            return $"refDist={TestCommandEvaMove.FormatMeters((v.GetWorldPos3D() - near.GetWorldPos3D()).magnitude)} "
+                + $"refSpeed={TestCommandEvaMove.FormatMeters((v.obt_velocity - near.obt_velocity).magnitude)}";
         }
 
         // One press of stock's own jetpack toggle to stow the pack after the input is released.

@@ -2681,10 +2681,21 @@ recorder went live. The lane pins `points=0` on the wait's own log line.
 
 #### CaptureScreenshot (additive; one PNG into the harvested directory)
 
-`CaptureScreenshot label=<filename-safe name> [superSize=<1-4>] [distance=<m>] [pitch=<deg>] [heading=<deg>]`.
+`CaptureScreenshot label=<filename-safe name> [superSize=<1-4>] [distance=<m>] [pitch=<deg>] [heading=<deg>] [side=<deg>] [above=<deg>]`.
 `distance` / `pitch` / `heading` (the `EnterWatchMode` parses and reject tokens) set the flight camera, so a real ship
 can be photographed from where its replay is. The camera glides there, so the NEXT picture has the view, not this one;
-outside flight they answer `REJECTED no-flight-camera`. Precondition
+outside flight they answer `REJECTED no-flight-camera`.
+
+`side` makes THIS picture a portrait (EVA-33): of the watched replay, or of the flown ship when nothing is
+watched, from `distance` (5 m) at `side` degrees round its own axes (0 in front, 90 at its right hand) and `above`
+(20) degrees towards its top, with its top up. So a live picture and its replay's lie side by side however the ship
+has turned. The scene's own cameras draw it into a texture, so no window of the game or a mod is in it; a weak fill
+light keeps the night side readable, and the player's camera does not move. Bad values are `REJECTED side-arg-invalid`
+/ `above-arg-invalid` (also `above` without `side`), and `pitch` or `heading` beside it
+`portrait-with-pitch-or-heading`; `superSize` is ignored. Log: `capturescreenshot portrait label= subject=watched|flown
+index= side= above= distance= cameras= ut=`.
+
+Precondition
 `AnyScene`, the `ExportRenderManifest` row: a screenshot is meaningful in every settled
 scene (a census walks KSC and FLIGHT), and the dispatcher's safe-point gate already
 refuses to dispatch during LOADING, a scene transition or the settle window - which is

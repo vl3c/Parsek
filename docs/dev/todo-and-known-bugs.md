@@ -46,7 +46,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Lanes make a pair with `RouteCommand action=link` (GUI-25, IR-16). Without `partner=` it takes the first other route with no partner (`TestCommandRouteCommand.FirstUnlinkedPartner`).
 - Rules: `docs/parsek-logistics-supply-routes-design.md` section 9.
 
-## ~~G3-MAGNET-BOOTS-ON-HULLS: on a replay a kerbal in magnetic boots keeps the pose he had before he stood on the hull~~ [2027-01-01, the owner installs the mod and asked what it needs from us; recorder, medium, looks only; FIXED 2027-01-01, unit tests; lane EVA-33 NEVER FLOWN]
+## ~~G3-MAGNET-BOOTS-ON-HULLS: on a replay a kerbal in magnetic boots keeps the pose he had before he stood on the hull~~ [2027-01-01, the owner installs the mod and asked what it needs from us; recorder, medium, looks only; FIXED 2027-01-01, unit tests; lane EVA-33 PASS `2027-01-01_2243`]
 
 - The mod: G3 Magnet Boots 0.8.2 lets a kerbal stand, walk, golf, weld and jump on a ship's hull in space. What it does and how Parsek sees it: `docs/dev/mod-compatibility-notes.md` -> "G3 Magnet Boots".
 - Should: what the kerbal did is what the replay shows (recorder design 4.16).

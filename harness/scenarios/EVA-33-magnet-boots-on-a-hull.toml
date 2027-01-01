@@ -25,6 +25,15 @@
 # GOLF: in space the mod offers stock's golf on a hull only, and ahead of stock's wingnut. So
 # `motion=Golf` says by itself that the boots held her when it began.
 #
+# THE PICTURES are portraits (`side=`): from the same place in her own axes live and replayed, without the
+# game's windows, so stand, golf and jump lie side by side. The walk has no live picture: the step that
+# walks her holds the line until she stops.
+#
+# SHE LEAVES THE HULL WHILE SHE PLANTS. Stock zeroes a planting kerbal's velocity on every physics step
+# (KerbalEVA `st_flagPlant`, ZeroRBVelocity), which is right on the ground. The mod keeps that running
+# on a hull, and its own hold can win back only a little of it on each step (4 m/s2 towards the hull), so in orbit
+# she and the ship part: 24 m/s by the end. Golf uses the mod's same hold without stock's zeroing, and she stays. No code of ours moves her there.
+#
 # READING A RED. `evamove error reason=evamove-no-effect` at mode=hull: the boots did not take hold (not
 # in her inventory, or the part under her feet does not count as a hull). `evamove-not-on-hull` at the
 # jump: she came off before it. `EvaMotionChanged` lines with state='... (On Hull)' and another motion:
@@ -36,7 +45,8 @@
 # only; (3) dwells are the clips' lengths; (4)(5) no burns or coasts; (6) every verb refuses at once;
 # (7) count exact; (8) operator until a p50 exists; (9) owed. No mouse, no focus.
 #
-# STATUS: AUTHORED 2027-01-01, NEVER FLOWN.
+# STATUS: first flight `2027-01-01_2243` PASS (264 s), with windows over her in the pictures; the
+# portraits are NEVER FLOWN.
 # =============================================================================
 # Budget: load 300, warps and EVA verbs 1300, commit and exit 240, rewatch 420 + 420, its waits 540.
 schema = 1
@@ -75,21 +85,21 @@ steps = [
   # ---- on the hull: stand, back, forward, golf, jump ----
   { cmd = "MissionMark",       args = { label = "eva33-hull" },                            expect = "OK" },
   { cmd = "EvaMove",           args = { mode = "hull", dir = "forward", seconds = "4" }, label = "on", expect = "OK", budget = 90 },
-  { cmd = "CaptureScreenshot", args = { label = "eva33-live-stand" },                      expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "eva33-live-stand", distance = "4", side = "40", above = "25" }, expect = "OK" },
   { cmd = "EvaMove",           args = { mode = "walk", dir = "back", seconds = "1" },    label = "bk", expect = "OK", budget = 90 },
   { cmd = "WarpToUT",          args = { ut = "${bk.endUT+2}", maxRate = "1" },             expect = "OK", budget = 60 },
   { cmd = "EvaMove",           args = { mode = "walk", dir = "forward", seconds = "1.5" }, label = "fw", expect = "OK", budget = 90 },
   { cmd = "WarpToUT",          args = { ut = "${fw.endUT+3}", maxRate = "1" },             expect = "OK", budget = 60 },
   { cmd = "PartAction",        args = { button = "experiment", part = "kerbalEVAfemale", experiment = "evaScience" }, label = "gf", expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${gf.ut+3}", maxRate = "1" },                expect = "OK", budget = 60 },
-  { cmd = "CaptureScreenshot", args = { label = "eva33-live-golf" },                       expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "eva33-live-golf", distance = "4", side = "40", above = "25" }, expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${gf.ut+22}", maxRate = "1" },               expect = "OK", budget = 60 },
   { cmd = "EvaMove",           args = { mode = "jump", dir = "up", seconds = "1" },      label = "jp", expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "eva33-live-jump", distance = "4", side = "40", above = "25" }, expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${jp.endUT+2}", maxRate = "1" },             expect = "OK", budget = 60 },
   { cmd = "MissionMark",       args = { label = "eva33-flag" },                            expect = "OK" },
   { cmd = "EvaMove",           args = { mode = "hull", dir = "forward", seconds = "3" },   expect = "OK", budget = 90 },
   { cmd = "EvaMove",           args = { mode = "flag", dir = "forward", seconds = "20" },  expect = "OK", budget = 90 },
-  { cmd = "CaptureScreenshot", args = { label = "eva33-live-flag" },                       expect = "OK" },
   { cmd = "MissionMark",       args = { label = "eva33-hull-done" },                       expect = "OK" },
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
@@ -102,17 +112,17 @@ steps = [
   { cmd = "Rewatch",           args = { op = "start", tree = "${ca.rec0tree}" },           expect = "OK", budget = 420 },
   { cmd = "WarpToUT",          args = { ut = "${ex.ut+2}", maxRate = "1" },                expect = "OK", budget = 60 },
   { cmd = "MissionMark",       args = { label = "eva33-replay" },                          expect = "OK" },
-  # EVA-27's step: ] moves the watch from the ship to the kerbal, then close enough to see her feet.
+  # EVA-27's step: ] moves the watch from the ship to the kerbal.
   { cmd = "Rewatch",           args = { op = "probe", check = "nextkey" }, label = "w",    expect = "OK", budget = 60 },
-  { cmd = "EnterWatchMode",    args = { index = "${w.watchedAfter}", distance = "6", pitch = "20", heading = "60" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode",    args = { index = "${w.watchedAfter}", distance = "6" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT",          args = { ut = "${on.endUT-0.5}", maxRate = "1" },           expect = "OK", budget = 60 },
-  { cmd = "CaptureScreenshot", args = { label = "eva33-replay-stand" },                    expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "eva33-replay-stand", distance = "4", side = "40", above = "25" }, expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${fw.startUT+0.7}", maxRate = "1" },         expect = "OK", budget = 60 },
-  { cmd = "CaptureScreenshot", args = { label = "eva33-replay-walk" },                     expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "eva33-replay-walk", distance = "4", side = "40", above = "25" }, expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${gf.ut+3}", maxRate = "1" },                expect = "OK", budget = 60 },
-  { cmd = "CaptureScreenshot", args = { label = "eva33-replay-golf" },                     expect = "OK" },
-  { cmd = "WarpToUT",          args = { ut = "${jp.startUT+1}", maxRate = "1" },           expect = "OK", budget = 60 },
-  { cmd = "CaptureScreenshot", args = { label = "eva33-replay-jump" },                     expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "eva33-replay-golf", distance = "4", side = "40", above = "25" }, expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${jp.endUT}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva33-replay-jump", distance = "4", side = "40", above = "25" }, expect = "OK" },
   { cmd = "Rewatch",           args = { op = "stop" },                                     expect = "OK", budget = 420 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
 ]
@@ -149,6 +159,9 @@ required = [
   "Part event: EvaMotionChanged 'kerbalEVA[A-Za-z]*' pid=[0-9]+ motion=WalkForward ut=[0-9.]+ elapsed=[0-9.]+ state='Walk \\(On Hull\\)'",
   "Part event: EvaMotionChanged 'kerbalEVA[A-Za-z]*' pid=[0-9]+ motion=Golf ut=",
   "Part event: EvaMotionChanged 'kerbalEVA[A-Za-z]*' pid=[0-9]+ motion=JumpStill ut=[0-9.]+ elapsed=[0-9.]+ state='Jumping \\(On Hull\\)'",
+  # THE PICTURES: of her, live and replayed.
+  "capturescreenshot portrait label=eva33-live-stand subject=flown ",
+  "capturescreenshot portrait label=eva33-replay-walk subject=watched ",
   # Her place and the ship's are kept against each other.
   "MISSIONMARK label=eva33-hull [\\s\\S]*TrackSection closed: env=ExoBallistic ref=Relative frames=[1-9][0-9]+ [\\s\\S]*committree committed=true",
   # REPLAYED: the same five, from the record.

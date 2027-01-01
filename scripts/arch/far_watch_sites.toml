@@ -249,6 +249,7 @@ members = [
 "Parsek.SpawnCollisionDetector::TryFindUnloadedRockBlocker(Vector3d,Parsek.SpawnBox,float32,float64,CelestialBody,Parsek.SpawnRockBlocker&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/SpawnCollisionDetector.OrbitClearance.cs:326" }
 "Parsek.TestCommands.ParsekTestCommandAddon::EvaSeatBoardImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.EvaSeat.cs:48" }
 "Parsek.TestCommands.ParsekTestCommandAddon::CoupleHullFlag(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "TestCommands/ParsekTestCommandAddon.EvaMove.cs:355, EvaMove mode=flag (EVA-33)" }
+"Parsek.TestCommands.ParsekTestCommandAddon::DrawPortrait(string,string,float32,float32,float32)" = { count = 1, codes = ["DRONE-NA"], audit = "TestCommands/ParsekTestCommandAddon.CapturePortrait.cs, read only when no replay is watched: a live picture of the flown ship (EVA-33)" }
 "Parsek.TestCommands.ParsekTestCommandAddon::FindEvaMoveReference(Vessel,float64&)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.EvaMove.cs:241" }
 "Parsek.TestCommands.ParsekTestCommandAddon::FindRealVesselByPid(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.TrackingStationRecover.cs:397" }
 "Parsek.TestCommands.ParsekTestCommandAddon::CleanVesselImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.CleanVessel.cs:44" }
