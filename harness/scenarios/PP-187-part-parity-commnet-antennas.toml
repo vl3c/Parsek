@@ -19,12 +19,12 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md). (1) PP-126's host and install. (2) One explicit-UT
 # WarpToUT on rails. (3) The dwells are each dish's own clip. (4)/(5) No burns, no coasts.
 # (6) `[retry] policy = "none"`. (7) Recording count pinned at 0. (8) Tier: operator.
-# (9) flight_efficiency.py check owed after the first green flight.
+# (9) 359 s in all on the first green flight.
 #
-# AUTHORED 2027-01-01, first flight owed.
+# FIRST GREEN 2027-01-01_2218 (commit 1760b781): 12 of 12 cases pass in every picture, all signals equal.
 description = "part ghost parity of CommNet Antennas Extension on modded-parts (todo COMMNET-ANTENNAS-EXTENSION): its six antennas as built, out and on the way out beside their Parsek ghosts in LKO over source-filtered PartParitySweep steps, then the signal of every real antenna against its replay's, folded and out, and its dish folding out and in."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "PP-187"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "PP-187", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"

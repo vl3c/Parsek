@@ -154,12 +154,12 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Tests: `SeatDismountEvaTests`, `BackgroundSplitTests`; lane SEAT-5 (the watch off, so nothing records when he leaves, every time, and he stands on the ground before he boards); DKN-15 cells `unrecorded-seat`, `thrown-off-seat`, both again with a probe that undocks in the same frame, and `two-thrown-off-front`. `SeparationPieceRecordedOnceTests` has the shared check.
 - Left, older: a kerbal whose ship is destroyed in the very frame he is thrown out gets no recording (logged as a warning).
 
-## COMMNET-ANTENNAS-EXTENSION: support the mod CommNet Antennas Extension [ASKED 2027-01-01 by the owner (answered "yes" to a short test and the list in the README); mods, ghosts and CommNet, small; BUILT 2027-01-01, lane PP-187 authored, flight owed]
+## ~~COMMNET-ANTENNAS-EXTENSION: support the mod CommNet Antennas Extension~~ [ASKED 2027-01-01 by the owner (answered "yes" to a short test and the list in the README); mods, ghosts and CommNet, small; BUILT 2027-01-01, flown green in PP-187 `2027-01-01_2218`]
 
 - Read in full at 2.1.9, with RemoteTech Redev Antennas 0.1.1, which it needs. Configs and models only: six antennas on stock's modules, or on Near Future Exploration's transmitter when that mod is installed.
 - Range and motion need no code of ours. What each module does and the small gaps are in `mod-compatibility-notes.md`, "CommNet Antennas Extension".
 - First flight of PP-187 (`2027-01-01_2131`, commit 99fea15f): every range right, folded and out, with Near Future Exploration installed; one dish wrong, by a rule of this branch. A review had read from stock's code that `RTGigaDish1`, whose model is built open, stands open until its first use, and the replay was made to. The real one stands folded, as the replay did before, so the rule is taken back (the notes say what was read and what was seen).
-- Built: two pins on the install `modded-parts` (`gamedataRootIsFolder` is new in `provlib`: a repository that is itself the mod's folder), the in-game cell `ModAntennas`, lane PP-187.
+- Built: two pins on the install `modded-parts` (`gamedataRootIsFolder` is new in `provlib`: a repository that is itself the mod's folder), the in-game cell `ModAntennas`, lane PP-187, green on its second flight (`2027-01-01_2218`).
 - Not in this: CommNet Antennas Consumptor, a plugin by the same author. What it would need is in the same note.
 
 ## ~~AWARD-RIGHT-AFTER-AN-EVA-FILED-UNDER-NO-FLIGHT: a flag planted within 5 seconds of stepping out pays its world first under no recording~~ [FOUND 2027-01-01 by lane WF-1, run `2027-01-01_0646` on main 15389d6e88; ledger, medium; FIXED 2027-01-01, unit tests; lane WF-1 flew green 2027-01-01]
