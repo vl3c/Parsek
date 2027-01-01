@@ -212,7 +212,7 @@ allowedAnomalies = []
 # `2026-10-07_0032` (recording from UT 9.60, liftoff 14.64), which split there too and
 # read 3 (`'surface' [10..15] + 'atmo' [15..347]`, then the landing split): a 0.04 s
 # margin decides the count. Widened to 2..3 on that reading (todo
-# OPTIMIZER-PAD-SPLIT-AT-FIVE-SECOND-THRESHOLD). The floor stays 2: the landing split
+# OPTIMIZER-PAD-SPLIT-AT-FIVE-SECOND-THRESHOLD). The floor stayed 2 then: the landing split
 # has fired on every flight so far. No other expectation here reads the count or a
 # recording index.
 # 1 OR 2 SINCE 2027-01-01, as on L3-career-science-recover since 2026-12-26: the landing split needs 5.0 s on the ground too,
