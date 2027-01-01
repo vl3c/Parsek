@@ -12,7 +12,9 @@ namespace Parsek.Logistics
     /// own line (<see cref="RouteHarvestAnalysis.CollectCarrierLineIds"/>), the
     /// connection windows and, for the optional D5 bridges, the run manifests
     /// of uncut chain pieces; it never needs a run manifest, so it works on an
-    /// optimizer-cut tree whose pieces carry none.
+    /// optimizer-cut tree whose pieces carry none, also across a dock or a boarding
+    /// with another vessel of the same tree
+    /// (<see cref="RouteHarvestAnalysis.ResolveTransportParent"/>).
     /// </summary>
     internal static partial class RouteAnalysisEngine
     {
@@ -212,6 +214,36 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// The stays the transport's line began already docked in, up to the undock that ended
+        /// them: no dock was recorded, so no connection window covers them, yet what the docked
+        /// pair made there may be the other vessel's (a base with drills, a station with a
+        /// refinery). Read from the start-docked proof an undock bound
+        /// (<see cref="StartDockedOriginBindState.BoundAtUndock"/>), whether or not the ship
+        /// took cargo there; the proof stays on the first piece of an optimizer-cut leg and the
+        /// undock ends the last. Pure.
+        /// </summary>
+        private static List<RouteConnectionWindow> StartDockedStays(RecordingTree tree, HashSet<string> carrierLine)
+        {
+            var stays = new List<RouteConnectionWindow>();
+            foreach (string id in carrierLine)
+            {
+                if (!tree.Recordings.TryGetValue(id, out Recording rec)
+                    || rec?.RouteOriginProof?.StartDockedOriginBindState != StartDockedOriginBindState.BoundAtUndock)
+                    continue;
+                double end = rec.EndUT;
+                foreach (Recording piece in tree.Recordings.Values)
+                {
+                    if (piece != null && !string.IsNullOrEmpty(rec.ChainId)
+                        && string.Equals(piece.ChainId, rec.ChainId, StringComparison.Ordinal)
+                        && piece.ChainBranch == rec.ChainBranch)
+                        end = Math.Max(end, piece.EndUT);
+                }
+                stays.Add(new RouteConnectionWindow { WindowId = id, DockUT = rec.StartUT, UndockUT = end });
+            }
+            return stays;
+        }
+
+        /// <summary>
         /// True for a docking-port undock in either stored form: an Undock branch point (the
         /// flown ship), or a joint break with the split cause UNDOCK (a ship in the background,
         /// <c>BackgroundRecorder.HandleBackgroundVesselSplit</c>, or a port built attached). Pure.
@@ -333,6 +365,8 @@ namespace Parsek.Logistics
             List<RouteConnectionWindow> cargoWindows = ConnectionWindowsOf(built);
             List<RouteConnectionWindow> openStays = OpenDockStays(tree, carrierLine, ordered);
             cargoWindows.AddRange(openStays);
+            List<RouteConnectionWindow> startStays = StartDockedStays(tree, carrierLine);
+            cargoWindows.AddRange(startStays);
             // Stops are visits (todo A7); mining between two docks at one vessel already
             // splits them, so a start at T never falls inside a visit.
             List<PerWindowManifests> visitList = MergeVisits(
@@ -473,7 +507,8 @@ namespace Parsek.Logistics
                 $"clampReduced={clamp.ReducedEntries.ToString(CultureInfo.InvariantCulture)} " +
                 $"clampDropped={clamp.DroppedEntries.ToString(CultureInfo.InvariantCulture)} " +
                 $"harvest=[{FormatAmounts(plausibleHarvest)}] " +
-                $"caps={caps.Count.ToString(CultureInfo.InvariantCulture)}");
+                $"caps={caps.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"startStays={startStays.Count.ToString(CultureInfo.InvariantCulture)}");
 
             return new RouteAnalysisResult
             {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Parsek.Logistics;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -162,6 +163,44 @@ namespace Parsek.Tests.LoopRules
                     output.WriteLine(s.ToString("F0", IC) + " s: " + l.Committed[g.Member].RecordingId + " " + (g.Reason ?? "at " + ((g.Pos - world.BodyPos(g.Body, live)).magnitude - world.Bodies.Radius(g.Body)).ToString("F0", IC) + " m"));
             }
             Assert.Equal(expected, string.Join(" ", drawn));
+        }
+
+        // catches: the flight of the fuel-made lane read back from the save with no dock of two parents, with a run manifest on
+        // one of them, or offered from anywhere but the ground where the fuel is made.
+        [Fact]
+        public void TheShipBackAtItsStationWithFuelItMade_IsOfferedFromTheGround()
+        {
+            string preset = ForgedSave.Prefix + RetouchedFlights.FuelMadeForItsStation;
+            using (var m = new ReplayLaneModel("pad-runway-pair", ForgedSave.TreeId(preset), forged: preset))
+            {
+                foreach (Recording r in m.Committed)
+                    output.WriteLine(r.RecordingId + " " + r.VesselName + " " + r.StartUT.ToString("R", IC) + ".." + r.EndUT.ToString("R", IC) + (r.RouteHarvestWindows != null ? " makes fuel " + r.RouteHarvestWindows[0].StartUT.ToString("R", IC) : "")
+                        + (r.RouteConnectionWindows != null ? " docked" : "") + " parts " + r.GhostVisualSnapshot?.GetNodes("PART").Length);
+                BranchPoint back = m.Tree.BranchPoints.Where(b => b.Type == BranchPointType.Dock).OrderBy(b => b.UT).Last();
+                m.LoadSnapshots();
+                Assert.Equal(2, back.ParentRecordingIds.Count);
+                Assert.All(back.ParentRecordingIds, id => Assert.Null(m.Tree.Recordings[id].RouteRunManifest));
+
+                var lines = new List<string>();
+                ParsekLog.TestSinkForTesting = lines.Add;
+                RouteAnalysisResult whole = RouteAnalysisEngine.AnalyzeTree(m.Tree, RouteAnalysisLogMode.Diagnostic);
+                Assert.False(whole.IsEligible);
+                var search = RouteTrimService.SearchOffer(m.Tree, whole);
+                int choices = 1000, builds = 1000;
+                search.Step(ref choices, ref builds);
+
+                Assert.True(search.Offer != null, string.Join("\n", lines.Where(l => l.Contains("[Route]"))));
+                output.WriteLine(string.Join("\n", lines.Where(l => l.Contains("[Route]"))));
+                Assert.Equal("start=Harvest", RouteTrimChoice.Describe(search.Offer.OfferedTrim));
+                Assert.Equal(m.Committed.Single(r => r.RouteHarvestWindows != null).RouteHarvestWindows[0].StartUT, search.Offer.Analysis.HarvestStartUT, 6);
+                Assert.Equal(10.0, Assert.Single(search.Offer.Analysis.Stops).ResourceDeliveryManifest["LiquidFuel"], 6);
+
+                LoopFlight l = LoopFlight.FromStore(m.World, preset).AsRoute(search.Offer.OfferedTrim);
+                Assert.True(l.Refusal == null, l.Refusal);
+                output.WriteLine(string.Join("\n", lines.Where(x => x.Contains("MissionLoopUnit: ") || x.Contains("Launch plan"))));
+                foreach (LaunchTable.Launch launch in LaunchTable.First(l.Unit, 3))
+                    output.WriteLine("tree " + m.Tree.Id + " now " + l.NowUT.ToString("R", IC) + " launch " + launch.UT.ToString("R", IC) + " to " + launch.EndUT.ToString("R", IC));
+            }
         }
     }
 }

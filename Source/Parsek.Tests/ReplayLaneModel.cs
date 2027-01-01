@@ -99,6 +99,9 @@ namespace Parsek.Tests
                 FurtherShips.Add(new ReplayLaneModel(this, FurtherShips.Count + 1, parted));
         }
 
+        /// <summary>Reads the recorded parts too, as the game does with every recording it loads.</summary>
+        internal void LoadSnapshots() => UndockStationHalfTests.LoadSnapshots(dir, Tree);
+
         /// <summary>Has the map show this unit, a route's over the same flight, in place of the loop's own.</summary>
         internal void Show(GhostPlaybackLogic.LoopUnit unit)
         {
