@@ -43,6 +43,8 @@ namespace Parsek
             internal Vector3d Aside;
             internal CelestialBody Body;
             internal double BesideMeters;
+            // The rest of its slide, by the recordings of the ship that follow; null where it ends in its own.
+            internal Dictionary<string, LaunchPathChange> GoesOn;
 
             internal bool Circles => !double.IsNaN(WaitUT);
             // When the ship is on a way of its own, whatever the station does then.
@@ -313,6 +315,7 @@ namespace Parsek
                 Now = now, Then = then, OffsetSeconds = offset,
                 Limits = unit.Limits, MaySlide = true,
             };
+            List<LaterRow> later = LaterRows(units, index, unit, cycle, offset, gap, ref ask);
             StationLeaveCoast coast = StationLeaveCoast.TrySolve(ask, out string reason);
             string notAside = "";
             // It circles before it is back on its own path.
@@ -337,6 +340,7 @@ namespace Parsek
                 notAside = why == null ? "" : ", did not wait aside: " + why;
             }
             leave.Coast = coast;
+            leave.GoesOn = GoesOnIn(coast, later);
             return (coast?.Describe() ?? reason) + notAside;
         }
 

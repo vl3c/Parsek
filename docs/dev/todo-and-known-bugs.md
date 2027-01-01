@@ -3019,6 +3019,18 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
+## LOOP-SLIDES-HOME-FROM-A-TILTED-STATION-IN-SECONDS: a looped ship that burns for home soon after its undock races sideways to its own path [FOUND and FIXED 2026-12-31 (1.0.7); lane FFL-198 owed; loops and routes, low]
+
+- Seen on made-up flights: a Mun station, then a Kerbin station at 80 km tilted by 4 or 25 degrees, then home. A launch meets the station up to 60 km from its recorded place. The ship undocks, burns for home 50 s later and lands. No coast leads it back to its own path in that time, so it slid over, in 40 s, at up to 2.2 km/s. From the pad to such a station and home it was 1.6 km more on each launch, up to 480 m/s on the eighth.
+- Cause: the slide after an undock may take 5 minutes and longer at 30 m/s at most (`route-and-loop-rules.md`, "The slide"), but it was only looked for to the end of the recording the ship leaves in. A flight is cut at its first burn, so that recording ended 40 s after the undock.
+- Fix: the slide goes on in the ship's next recordings (`BesideStationPaths.LeavesGoOn.cs`, `StationLeaveCoast.GoesOn.cs`), up to a wait, a separation, another ship beside it, another body, or a quarter of the station's height, at most 20 km, above the sea level of the body: what is left from there is the landing, on its own path. Now 30 to 103 m/s on the same flights. A coast that costs less than 100 m/s still comes first.
+- On a trip to another planet a launch draws each recording turned round the planet by its own angle, orbits and samples apart. The slide is therefore worked out once on the recorded path and turned with what the launch draws (`GoesOn.ArcsOn`); a recording that flies another orbit than the recorded one turned is not slid over.
+- Tests: `LeaveAStretchedStationTests.AShipThatBurnsForHomeSoonAfterTheUndock_SlidesOnInItsNextRecordings`, and the map against the flight view in the same class.
+- Log: `[StationApproach] coast from the station: ... slides over to it until ut=..., 59.0m/s at most, on in its next recordings`.
+- Left: the same the other way round. The slide TO a station begins at the ship's last burn or later, which is the rule, so a short last coast makes it faster than 30 m/s.
+
+---
+
 ## LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP: a looped ship steps onto its own path when it undocks from the second station of its flight [the 7 to 50 km FIXED 2026-12-25 (1.0.6), lane FFL-44 green; OPEN: the smaller steps below; mission loops, low]
 
 - 230 to 600 m on `station-direct-recorded`, `station-phasing-recorded` and `station-trio-recorded`: the real station's orbit is not quite the recorded one, and these flights recorded nothing beside the station to spread the difference over. Rows: `LeavesB` in `SituationMatrixTests`.

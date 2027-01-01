@@ -169,6 +169,7 @@ GhostTrackingStationSelection           core
 GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
 GhostingTriggerClassifier               core
+GoesOn                                  core
 GreyLedger                              with ButtonEntry
 GroundDepartureFinder                   core
 GroundPartPlacement                     core

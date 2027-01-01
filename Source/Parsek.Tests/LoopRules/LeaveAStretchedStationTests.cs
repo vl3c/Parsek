@@ -55,6 +55,7 @@ namespace Parsek.Tests.LoopRules
                 case "ends at a stretched one": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.02) };
                 case "stretched, to the Mun": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.01), Stop.Ground("Mun") };
                 case "stretched, down to the ground": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.01), Stop.Ground("Kerbin", 0.0, 30.0) };
+                case "tilted, and home": return new[] { Pad(), Stop.Station("M", "Mun", 50e3), Stop.Station("K", "Kerbin", 80e3, 25.0), Stop.Ground("Kerbin") };
                 case "stretched, to a more stretched one and home": return new[] { Pad(), Stop.Station("A", "Kerbin", 200e3, 0.0, 0.02), Stop.Station("B", "Kerbin", 350e3, 0.0, 0.03), Pad() };
             }
             throw new ArgumentException(name);
@@ -134,6 +135,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("tilted, to a second one", false)]
         [InlineData("ends at a stretched one", false)]
         [InlineData("stretched, to the Mun", false)]
+        [InlineData("tilted, and home", false)]
         public void OnTheMap_TheShipIsWhereTheFlightSceneHasIt(string name, bool route)
         {
             LoopFlight f = Fly(name, route);
@@ -186,6 +188,52 @@ namespace Parsek.Tests.LoopRules
             f.BuildAgain(now);
             Assert.True(f.Refusal == null, f.Refusal);
             Assert.InRange((Place(f, now) - was).magnitude, 0.0, 5.0);
+        }
+
+        // catches: a ship that burns for home 40 s after the undock and is moved the 6 to 60 km over to its own path in that time, at up to
+        // 2.2 km/s, because its recording is cut at the burn; one that is still aside as it lands; and one that steps over when its
+        // station is pushed, or its loop built anew, in a later recording.
+        [Fact]
+        public void AShipThatBurnsForHomeSoonAfterTheUndock_SlidesOnInItsNextRecordings()
+        {
+            LoopFlight f = Fly("tilted, and home", false);
+            RuleAudit.Film film = RuleAudit.Play(f, 4);
+            Assert.InRange(film.Result.WorstJump, 0.0, 2.0);
+            Assert.InRange(film.Result.Of(LoopEventKind.Landing).Max(r => r.MissMeters), 0.0, 5.0);
+            uint pid = world.StationPids.Single(p => world.StationBody(p) == "Kerbin");
+            var said = log.Where(l => l.Contains("no coast joins its own path, slides over to it until ut=")).Distinct().ToList();
+            Assert.True(said.Count >= 4, string.Join("\n", said));
+            // The furthest one has 60 km to go and 14 minutes to 20 km above the ground.
+            Assert.All(said, l => Assert.InRange(double.Parse(System.Text.RegularExpressions.Regex.Match(l, @"([0-9.]+)m/s at most").Groups[1].Value, IC), 29.0, 110.0));
+
+            double undock = film.Result.Of(LoopEventKind.Undock).Last(u => u.Event.StationPid == pid && u.Launch == 1).LiveUT;
+            Vector3d Aside(double ut) => Place(f, ut) - OwnPlace(f, ut);
+            double most = Aside(undock + 11.0).magnitude;
+            Assert.InRange(most, 5000.0, 70000.0);
+            for (double after = 21.0; after < 1000.0; after += 10.0)
+                Assert.InRange((Aside(undock + after) - Aside(undock + after - 10.0)).magnitude, 0.0, 10.0 * 160.0);
+            Assert.InRange(Aside(undock + 1000.0).magnitude, 0.0, 1.0);
+
+            foreach (double after in new[] { 30.0, 55.0, 200.0, 450.0 })
+            {
+                double now = undock + after;
+                Vector3d was = Place(f, now);
+                world.PushStationsAlong(3.0, pid);
+                world.ClockUT = now;
+                f.BuildAgain(now);
+                Assert.True(f.Refusal == null, f.Refusal);
+                Assert.InRange((Place(f, now) - was).magnitude, 0.0, 5.0);
+            }
+        }
+
+        // Where the ship would be without its way over.
+        private static Vector3d OwnPlace(LoopFlight f, double ut)
+        {
+            GhostPlaybackLogic.LoopUnit built = f.Unit;
+            f.SetUnit(built.At(ut));
+            Vector3d at = new ReplayProbe(f) { OnItsOwnPath = true }.Flight(ut).Single(g => g.Placed).Pos;
+            f.SetUnit(built);
+            return at;
         }
 
         // catches: a route's ship that begins to circle two seconds after it undocked, still drawn beside the real station, and
