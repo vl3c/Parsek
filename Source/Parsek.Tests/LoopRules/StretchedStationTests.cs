@@ -117,7 +117,7 @@ namespace Parsek.Tests.LoopRules
         // catches: the way over to a second station begun while the ship was still on its way from the first (10 to 65 km at once); and the one
         // to a station round Kerbin, on a flight home from the Mun that the launch flies on orbits of its own (up to 112 km). The way back from
         // the first station dropped at the burn to a moon the launch is aimed at (30 to 660 km). And a wait in the low orbit before a station on
-        // another tilt (up to 27 km).
+        // another tilt (up to 27 km). And two stations that go round in nearly the same time, one on a stretched orbit, that never launched.
         [Theory]
         [InlineData("K0.02 L0.02 D")]
         [InlineData("K0.1 L0.1 D")]
@@ -126,10 +126,12 @@ namespace Parsek.Tests.LoopRules
         [InlineData("K0.04 M D")]
         [InlineData("K0.1 M D")]
         [InlineData("K0.1 M0.1 D")]
+        [InlineData("K0.15 L D")]
+        [InlineData("K0.2 L0.2 D")]
         public void WithTwoStationsNearHome_NothingJumps(string stops)
         {
             AuditResult audit = AssertMet(Fly(stops, false), 4);
-            Assert.InRange(audit.WorstJump, 0.0, 8.0);
+            Assert.InRange(audit.WorstJump, 0.0, 5.0);
         }
 
         // catches: a ship that swings far past the station's new place and back, 70 km here and 250 km at Eve, since the two places of the station

@@ -364,7 +364,56 @@ namespace Parsek.Reaim
                 }
                 aim.AnchorUT[0] += lag / 360.0 * (!double.IsNaN(meetSeconds) ? meetSeconds : exact.Value.ComesBackSeconds(aimer.Bodies.Find(exact.Value.Body)));
             }
+            return !double.IsNaN(meetSeconds) && TryLookForBoth(aimer, nearUT, aim);
+        }
+
+        // How finely a lap is looked at where two stations come together by fits and starts, and how many looks that may take.
+        private const double LooksPerLap = 16.0;
+        private const int MostLooks = 4000;
+
+        // Two stations with laps nearly as long, one on a stretched orbit: each is the faster one for a part of every lap, so no time still
+        // lacking says how far off the next meeting is. It is looked for from the time on, both ways.
+        private bool TryLookForBoth(TourAimer aimer, double nearUT, TourAim aim)
+        {
+            double turnDeg = 0.0, step = exact.Value.Station.LapSeconds / LooksPerLap;
+            double LagAt(double ut) => TryTurn(aimer, ut, ref turnDeg) ? aimer.ExactLagDeg(0, exact.Value, ut, turnDeg) : double.NaN;
+            double after = LagAt(nearUT), before = after;
+            for (int k = 1; k <= MostLooks && (k - 1) * step <= Math.Abs(meetSeconds); k++)
+            {
+                double next = LagAt(nearUT + k * step), last = LagAt(nearUT - k * step);
+                double from = IsPassed(after, next) ? nearUT + (k - 1) * step : IsPassed(last, before) ? nearUT - k * step : double.NaN;
+                if (!double.IsNaN(from))
+                    return TrySettle(LagAt, from, from + step, aim) && TryTurn(aimer, aim.AnchorUT[0], ref turnDeg) && Settled(aim, turnDeg);
+                after = next;
+                before = last;
+            }
             return false;
+        }
+
+        // The lag goes through nothing between the two, not through half a lap.
+        private static bool IsPassed(double one, double other) => one <= 0.0 != other <= 0.0 && Math.Abs(one - other) < 180.0;
+
+        private static bool TrySettle(Func<double, double> lagAt, double from, double until, TourAim aim)
+        {
+            bool begins = lagAt(from) <= 0.0;
+            for (int pass = 0; pass < MostPasses; pass++)
+            {
+                double middle = aim.AnchorUT[0] = 0.5 * (from + until), lag = lagAt(middle);
+                if (Math.Abs(lag) <= SettledDeg)
+                    return true;
+                if (lag <= 0.0 == begins)
+                    from = middle;
+                else
+                    until = middle;
+            }
+            return false;
+        }
+
+        private bool Settled(TourAim aim, double turnDeg)
+        {
+            aim.TurnDeg[0] = turnDeg;
+            aim.Turn[0] = Piece.TurnBy(turnDeg);
+            return true;
         }
 
         private bool TryTurn(TourAimer aimer, double anchorUT, ref double turnDeg)

@@ -140,10 +140,24 @@ namespace Parsek
             var sorted = new List<OrbitSegment>(ask.Orbits ?? new List<OrbitSegment>());
             sorted.SortCounted((x, y) => x.startUT.CompareTo(y.startUT));
             Ask of = ask;
-            List<OrbitSegment> arcs = StationApproachCoast.SlideArcs(
-                sorted, from, untilUT, ask.Body.BodyName, ask.Body.GravParameter, (p, ut) => Moved(of, from, p, ut));
+            List<OrbitSegment> arcs = ArcsOf(ask, sorted, from, untilUT, (p, ut) => Moved(of, from, p, ut));
             reason = arcs == null || (arcs.Count > 0 && double.IsNaN(toldUT)) ? "no arcs between its places" : null;
             return reason == null ? new StationArriveSlide(ask, from, gap, untilUT, arcs, toldUT, place, speed) : null;
+        }
+
+        // In the minutes in which the ship takes up the station's speed an arc as long as on a slide of hours would fly by it.
+        private const double LastArcSeconds = 20.0;
+
+        private static List<OrbitSegment> ArcsOf(in Ask ask, List<OrbitSegment> sorted, double fromUT, double untilUT, Func<Vector3d, double, Vector3d> moved)
+        {
+            double lastFrom = Math.Min(untilUT, Math.Max(fromUT, ask.MeetingUT - TakesUpSpeedSeconds));
+            List<OrbitSegment> arcs = StationApproachCoast.SlideArcs(sorted, fromUT, lastFrom, ask.Body.BodyName, ask.Body.GravParameter, moved);
+            List<OrbitSegment> last = arcs == null ? null : StationApproachCoast.SlideArcs(sorted, lastFrom, untilUT, ask.Body.BodyName, ask.Body.GravParameter, moved,
+                Math.Max(1, (int)Math.Ceiling((untilUT - lastFrom) / LastArcSeconds)));
+            if (last == null)
+                return null;
+            arcs.AddRange(last);
+            return arcs;
         }
 
         // A station on an oval orbit goes at another speed than it was recorded with, so the farther from the meeting, the farther apart
@@ -216,8 +230,7 @@ namespace Parsek
             // A launch to another planet flies an orbit over a burn too, where the recording has only samples.
             List<OrbitSegment> between = changed.FindAll(s => s.startUT >= FromUT && s.endUT <= untilUT
                 && s.bodyName == ask.Body.BodyName && !own.Exists(arc => arc.startUT < s.endUT && arc.endUT > s.startUT));
-            List<OrbitSegment> moved = between.Count == 0 ? null : StationApproachCoast.SlideArcs(between, FromUT, untilUT, ask.Body.BodyName,
-                ask.Body.GravParameter, (p, ut) => turn.Rotate(Moved(ask, FromUT, turn.Inverse().Rotate(p), ut)));
+            List<OrbitSegment> moved = between.Count == 0 ? null : ArcsOf(ask, between, FromUT, untilUT, (p, ut) => turn.Rotate(Moved(ask, FromUT, turn.Inverse().Rotate(p), ut)));
             return moved == null ? changed : AimedCoast.Replace(changed, moved, FromUT, untilUT);
         }
 
