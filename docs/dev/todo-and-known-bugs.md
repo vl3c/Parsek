@@ -154,7 +154,7 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 
 - Read in full at 2.1.9, with RemoteTech Redev Antennas 0.1.1, which it needs. Configs and models only: six antennas on stock's modules, or on Near Future Exploration's transmitter when that mod is installed.
 - Range and motion need no code of ours. What each module does and the small gaps are in `mod-compatibility-notes.md`, "CommNet Antennas Extension".
-- One fault of the replay, found by the review from the model and stock's code, fixed: `RTGigaDish1` is built unfolded and stock stops a folded part's clip before it is drawn, so the real dish stands open until it is first used, and the replay stood folded. A folded `ModuleDeployablePart` now starts in its model's own pose where that is not the clip's folded end (`GhostVisualBuilder.IsClipStoppedAtStart`, `DeployClipsTests`). That the real dish stands open is read from code, not seen yet: PP-187 measures it (`openAtStart=`).
+- First flight of PP-187 (`2027-01-01_2131`, commit 99fea15f): every range right, folded and out, with Near Future Exploration installed; one dish wrong, by a rule of this branch. A review had read from stock's code that `RTGigaDish1`, whose model is built open, stands open until its first use, and the replay was made to. The real one stands folded, as the replay did before, so the rule is taken back (the notes say what was read and what was seen).
 - Built: two pins on the install `modded-parts` (`gamedataRootIsFolder` is new in `provlib`: a repository that is itself the mod's folder), the in-game cell `ModAntennas`, lane PP-187.
 - Not in this: CommNet Antennas Consumptor, a plugin by the same author. What it would need is in the same note.
 

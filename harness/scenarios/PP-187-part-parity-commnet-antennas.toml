@@ -81,8 +81,8 @@ required = [
   "PASSED: ModAntennaInGameTests\\.EveryAntennaHasItsRealRangeOnAReplay ",
   # All six antennas of the mod were compared, and the three relay dishes of Near Future Exploration.
   "\\[TestRunner\\] ModAntennas signal: added=6 others=3 folding=5 wrong=0",
-  # The dish whose model is built open, which stock leaves standing open until it is first used.
-  "\\[TestRunner\\] ModAntennas dish 'RTGigaDish1': moving=[1-9][0-9]* openAtStart=[1-9][0-9]*",
+  # The dish with the most moving pieces, whose model is built open and stands folded all the same.
+  "\\[TestRunner\\] ModAntennas dish 'RTGigaDish1': moving=[1-9][0-9]*",
   # With that mod installed the five RemoteTech ones transmit through its module.
   "\\[TestRunner\\] ModAntennas range 'RTGigaDish2' module=ModuleDataTransmitterFeedeable relay real=",
 ]

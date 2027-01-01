@@ -113,11 +113,7 @@ namespace Parsek.InGameTests
                     string off = clip.transforms.Select(moved => Off(moved.t, stand)).FirstOrDefault(o => o != null);
                     if (off != null) wrong.Add($"{what} {when}: {off}");
                 }
-                // A dish whose model is built open stands open until it is first used: stock stops its
-                // clip before it is drawn (GhostVisualBuilder.IsClipStoppedAtStart).
-                int openAtStart = folded.Count(mesh => mesh.Value.Where((p, i) => Differ(p, foldedAgain[mesh.Key][i])).Any());
-                ParsekLog.Info("TestRunner",
-                    $"{Category} dish '{what}': moving={clip.transforms.Count} openAtStart={openAtStart}");
+                ParsekLog.Info("TestRunner", $"{Category} dish '{what}': moving={clip.transforms.Count}");
             });
         }
 

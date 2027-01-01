@@ -24401,7 +24401,7 @@ class PartParityCommNetAntennasLaneShapeTests(unittest.TestCase):
                  for label in self.LABELS] + [
             "[Parsek][INFO][PartParity] state cases: states=all contexts=none install=3 (a=1) planned=3 excluded=0",
             "[Parsek][INFO][PartParity] motion cases: motion=all contexts=none install=3 (a=1) planned=3 excluded=0",
-            "[Parsek][INFO][TestRunner] ModAntennas dish 'RTGigaDish1': moving=148 openAtStart=148",
+            "[Parsek][INFO][TestRunner] ModAntennas dish 'RTGigaDish1': moving=134",
             "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 "
             "category=ModAntennas scene=FLIGHT",
             "[Parsek][INFO][TestRunner] PASSED: ModAntennaInGameTests.EveryAntennaHasItsRealRangeOnAReplay (90000.0ms)",

@@ -666,9 +666,6 @@ namespace Parsek.Tests
         private static GhostVisualBuilder.ClipStart Sets(int animation, string clip)
             => new GhostVisualBuilder.ClipStart { animation = animation, clip = clip };
 
-        private static GhostVisualBuilder.ClipStart Folds(int animation, string clip)
-            => new GhostVisualBuilder.ClipStart { animation = animation, clip = clip, stopsItself = true };
-
         private static GhostVisualBuilder.ClipStart Light(int animation)
             => new GhostVisualBuilder.ClipStart { animation = animation, clip = "light", stopsAll = true };
 
@@ -691,40 +688,6 @@ namespace Parsek.Tests
                 new[] { Sets(0, "door"), Light(0), Sets(0, "door") }, "door"));
             Assert.False(GhostVisualBuilder.IsClipStoppedAtStart(new[] { Light(0), Sets(0, "door") }, "door"));
             Assert.False(GhostVisualBuilder.IsClipStoppedAtStart(null, "door"));
-        }
-
-        [Fact]
-        public void AFoldedDeployable_StopsItsOwnClip_AndNoOther()
-        {
-            // The Reflectron GX-128 dish: stock's startFSM enables the clip at 0 and stops it at once.
-            Assert.True(GhostVisualBuilder.IsClipStoppedAtStart(new[] { Folds(0, "unfold") }, "unfold"));
-            var part = new[] { Sets(0, "door"), Folds(0, "unfold"), Sets(0, "hatch") };
-            Assert.True(GhostVisualBuilder.IsClipStoppedAtStart(part, "unfold"));
-            Assert.False(GhostVisualBuilder.IsClipStoppedAtStart(part, "door"));
-            Assert.False(GhostVisualBuilder.IsClipStoppedAtStart(part, "hatch"));
-            // A clip the model lacks, and one a later module enables again.
-            Assert.False(GhostVisualBuilder.IsClipStoppedAtStart(new[] { Folds(-1, "unfold") }, "unfold"));
-            Assert.False(GhostVisualBuilder.IsClipStoppedAtStart(new[] { Folds(0, "unfold"), Sets(0, "unfold") }, "unfold"));
-        }
-
-        [Fact]
-        public void AFoldedDeployable_StartsInItsModelsPose_AndOneSavedOutDoesNot()
-        {
-            foreach (bool extended in new[] { false, true })
-            {
-                DeployableGhostInfo dish = Clip(0, 2f);
-                dish.startPoses = new DeployStartPose[0];
-                var state = new GhostPlaybackState
-                {
-                    deployableInfos = new Dictionary<uint, DeployableGhostInfo> { { Pid, dish } },
-                    snapshotBaselines = new Dictionary<uint, SnapshotPartBaseline>
-                    {
-                        { Pid, new SnapshotPartBaseline { deployableExtended = extended } },
-                    },
-                };
-                GhostPlaybackLogic.ApplySnapshotBaselines(state);
-                Assert.Equal(!extended, dish.atStartPose);
-            }
         }
 
         [Fact]

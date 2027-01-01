@@ -231,26 +231,24 @@ namespace Parsek
         }
 
         /// <summary>One module start of a part that touches an Animation: a ModuleAnimateGeneric that
-        /// sets its clip, a folded ModuleDeployablePart that sets its own and stops it, or a ModuleLight
-        /// that stops every clip of its Animation.</summary>
+        /// sets its clip, or a ModuleLight that stops every clip of its Animation.</summary>
         internal struct ClipStart
         {
             /// <summary>The Animation it touches; -1 when the model has none for it.</summary>
             public int animation;
             public string clip;
             public bool stopsAll;
-            public bool stopsItself;
         }
 
         /// <summary>
-        /// Pure: whether stock stops a clip before it is drawn once (decompiled KSP 1.12.5). Modules
-        /// start in order: a <c>ModuleAnimateGeneric</c>'s <c>OnStart</c> enables the clip at
+        /// Pure: whether stock stops a <c>ModuleAnimateGeneric</c>'s clip before it is drawn once
+        /// (decompiled KSP 1.12.5). Modules start in order: its <c>OnStart</c> enables the clip at
         /// <c>animTime</c>, and the <c>OnStart</c> of a later <c>ModuleLight</c> whose own clip is on the
-        /// same Animation ends with <c>anim.Stop()</c>, which stops every clip there. A
-        /// <c>ModuleDeployablePart</c> saved RETRACTED stops its own: <c>startFSM</c> enables the clip at 0
-        /// and calls <c>anim.Stop(animationName)</c> in the same step. The part then stands in its model's
-        /// own pose until the player plays the clip: the doors of Ven's shielded docking ports, and the
-        /// Reflectron GX-128 dish of RemoteTech Redev Antennas, stand open after every load.
+        /// same Animation ends with <c>anim.Stop()</c>, which stops every clip there. The part then
+        /// stands in its model's own pose, whatever <c>animTime</c> was saved, until the player plays
+        /// the clip: the doors of Ven's shielded docking ports stand open after every load.
+        /// A folded <c>ModuleDeployablePart</c> is not such a clip, though its <c>startFSM</c> also stops what
+        /// it has just enabled: the real RTGigaDish1, whose model is built open, stands folded (measured, PP-187).
         /// </summary>
         internal static bool IsClipStoppedAtStart(IList<ClipStart> starts, string clip)
         {
@@ -262,7 +260,7 @@ namespace Parsek
                 if (!starts[i].stopsAll && string.Equals(starts[i].clip, clip, StringComparison.Ordinal))
                 {
                     animation = starts[i].animation;
-                    stopped = starts[i].stopsItself;
+                    stopped = false;
                 }
                 else if (starts[i].stopsAll && starts[i].animation == animation)
                 {
@@ -279,21 +277,16 @@ namespace Parsek
             for (int m = 0; m < prefab.Modules.Count; m++)
             {
                 var light = prefab.Modules[m] as ModuleLight;
-                var deployable = prefab.Modules[m] as ModuleDeployablePart;
-                string clip = light != null ? light.animationName
-                    : deployable != null ? deployable.animationName
-                    : (prefab.Modules[m] as ModuleAnimateGeneric)?.animationName;
+                string clip = light != null
+                    ? light.animationName : (prefab.Modules[m] as ModuleAnimateGeneric)?.animationName;
                 if (string.IsNullOrEmpty(clip)) continue;
                 if (animations == null) animations = FindModelRoot(prefab).GetComponentsInChildren<Animation>(true);
-                // All three modules take the first Animation that holds their clip.
-                int found = Array.FindIndex(animations, a => a[clip] != null);
                 starts.Add(new ClipStart
                 {
-                    animation = found,
+                    // Both modules take the first Animation that holds their clip.
+                    animation = Array.FindIndex(animations, a => a[clip] != null),
                     clip = clip,
                     stopsAll = light != null,
-                    // An Animation that plays by itself may be drawn before the module starts and stops it.
-                    stopsItself = deployable != null && found >= 0 && !animations[found].playAutomatically,
                 });
             }
             return starts;
@@ -302,12 +295,10 @@ namespace Parsek
         /// <summary>
         /// Keeps the model's own pose of a clip stock stops at start, for
         /// <see cref="GhostPlaybackLogic.ShowDeployStartPoses"/>. Runs before anything poses the ghost,
-        /// whose objects still stand where the model has them. With <paramref name="onlyWhenOff"/> a clip
-        /// whose folded end is the model's own pose, as on nearly every panel and antenna, keeps none.
+        /// whose objects still stand where the model has them.
         /// </summary>
         private static void CaptureStoppedStartPose(
-            DeployableGhostInfo info, Part prefab, string animationName, string partName, uint persistentId,
-            bool onlyWhenOff = false)
+            DeployableGhostInfo info, Part prefab, string animationName, string partName, uint persistentId)
         {
             if (!IsClipStoppedAtStart(CollectClipStarts(prefab), animationName)) return;
             info.startPoses = new DeployStartPose[info.transforms.Count];
@@ -322,14 +313,9 @@ namespace Parsek
                 if (state.t.localPosition != state.stowedPos || state.t.localRotation != state.stowedRot
                     || state.t.localScale != state.stowedScale) offStowed++;
             }
-            if (onlyWhenOff && offStowed == 0)
-            {
-                info.startPoses = null;
-                return;
-            }
             ParsekLog.VerboseRateLimited("GhostVisual", $"deploy-start-pose-{partName}-{animationName}",
-                $"    Deploy clip '{animationName}' of '{partName}' pid={persistentId}: stopped at start by stock, " +
-                $"stands in the model's own pose (transforms={info.startPoses.Length} offStowed={offStowed})", 60.0);
+                $"    Deploy clip '{animationName}' of '{partName}' pid={persistentId}: stopped at start by the part's " +
+                $"light, stands in the model's own pose (transforms={info.startPoses.Length} offStowed={offStowed})", 60.0);
         }
 
         /// <summary>
@@ -381,8 +367,6 @@ namespace Parsek
                 JoinDeployClip(clips, clip, prefab, further[i]);
                 // Also with nothing to pose: its tracker starts by the end of the motion.
                 StampEndMarkedDeployMotion(clip, partName, persistentId, "Deployable", 1f, 1f, 1f);
-                CaptureStoppedStartPose(
-                    clip, prefab, further[i].animationName, partName, persistentId, onlyWhenOff: true);
             }
             GhostPlaybackLogic.BindSharedDeployTransforms(clips);
             ParsekLog.VerboseRateLimited("GhostVisual", $"deployables-several-{partName}",
