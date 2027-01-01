@@ -196,6 +196,7 @@ IncompleteBallisticSceneExitFinalizer   core
 InertRecordingTrees                     core
 InheritedEngineState                    core
 InventoryPayloadItem                    with InventoryPayloadItem
+JoinedFlight                            core
 KerbalDeathRepPenalty                   core
 KerbalDismissalPatch                    with FacilityMenuUpgradeBlockPatch
 KerbalRosterFacade                      core

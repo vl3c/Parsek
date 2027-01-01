@@ -135,7 +135,8 @@ namespace Parsek
                 return false;
             }
 
-            if (ShouldSkipCommittedTreeRestoreForFreshLaunch(activeVesselPid, freshRolloutVesselPid))
+            if (!freshRolloutFlightSaved
+                && ShouldSkipCommittedTreeRestoreForFreshLaunch(activeVesselPid, freshRolloutVesselPid))
             {
                 // Standing condition, not an event: the per-frame Update retry re-reaches
                 // this branch for the life of the scene (111 identical Info lines in one
@@ -2183,6 +2184,62 @@ namespace Parsek
             return activeVesselPid != 0 && activeVesselPid == freshRolloutVesselPid;
         }
 
+        /// <summary>
+        /// Pure: the saved recording that proves the flight of this scene's fresh rollout is
+        /// saved, or null. The rollout guard above keeps a new launch out of the tree of an
+        /// earlier launch of the same craft, whose pid it shares, so only positive proof lifts
+        /// it: pid equal and both launch guids known and equal. An unknown guid never lifts it.
+        /// </summary>
+        internal static Recording FindSavedFlightOfFreshRollout(
+            IReadOnlyList<RecordingTree> committedTrees,
+            uint newVesselPid,
+            string newVesselGuid,
+            uint freshRolloutVesselPid)
+        {
+            if (committedTrees == null
+                || !ShouldSkipCommittedTreeRestoreForFreshLaunch(newVesselPid, freshRolloutVesselPid))
+                return null;
+            for (int t = committedTrees.Count - 1; t >= 0; t--)
+            {
+                RecordingTree tree = committedTrees[t];
+                if (tree?.Recordings == null)
+                    continue;
+                foreach (Recording rec in tree.Recordings.Values)
+                {
+                    if (VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(
+                            rec, newVesselPid, newVesselGuid))
+                        return rec;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// A vessel switch arrived. When it lands on this scene's fresh rollout and that
+        /// vessel's own flight is already saved (a ship switch settles the flight being left),
+        /// the committed-tree restore may take it from now on: it continues its mission (design
+        /// 5.4, row 1) instead of starting another one at every return. Only a switch lifts the
+        /// guard; a commit that leaves the vessel active does not.
+        /// </summary>
+        private void NoteSwitchBackToFreshRollout(Vessel newVessel)
+        {
+            if (newVessel == null || freshRolloutFlightSaved || freshRolloutVesselPid == 0
+                || newVessel.persistentId != freshRolloutVesselPid)
+                return;
+            Recording saved = FindSavedFlightOfFreshRollout(
+                RecordingStore.CommittedTrees,
+                newVessel.persistentId,
+                newVessel.id != Guid.Empty ? newVessel.id.ToString("N") : null,
+                freshRolloutVesselPid);
+            if (saved == null)
+                return;
+            freshRolloutFlightSaved = true;
+            ParsekLog.Info("Flight",
+                $"FreshRollout: switched back to '{newVessel.vesselName}' " +
+                $"pid={newVessel.persistentId.ToString(CultureInfo.InvariantCulture)} whose flight is saved " +
+                $"(rec={saved.RecordingId} tree={saved.TreeId ?? "<none>"}): it continues its own mission");
+        }
+
         // Bug (post-#876 playtest 2026-05-17): the kerbal-x-grouping-bug repro.
         // The matcher historically only recognised Parsek-spawned recordings
         // (VesselSpawned=true with SpawnedVesselPersistentId equal to the live
@@ -2862,7 +2919,7 @@ namespace Parsek
                     if (recorder.IsBackgrounded)
                         recorder.IsRecording = false;
                     else
-                        recorder.ForceStop();
+                        recorder.ForceStop(legEnds: false);
                 }
                 FlushRecorderToTreeRecording(recorder, activeTree);
 

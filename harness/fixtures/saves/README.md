@@ -995,6 +995,29 @@ trimmed to a mining start whose delivery is smaller than the flown one. Host of
 `MINE-17-launched-miner-mining-start-clamp`. Built and drift-gated by
 `harness/tools/build_miner_rover_pad.py` (`--check`) and `harness/lib/test_miner_rover_pad.py`.
 
+## miner-pad-neighbour (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from rover-crash-watched)
+
+`rover-crash-watched` for a miner that is LAUNCHED: no miner stands in the save, it comes from
+`Ships/VAB/Pad Miner.craft` (V's mining rover with every cargo tank empty and a Clamp-O-Tron Jr on
+its front). `Ore Depot` stands on the launch pad 1.5 m ahead of where that craft appears, ports
+facing, with `landedAt` empty (stock recovers what stands on a pad by that key when a craft is
+launched there). `Miner Watcher`, index 0 and active, stands on the start of the runway, 1.8 km off:
+loaded but packed as seen from the pad. The builder's header has the stock code behind each
+placement. Host of `MINE-20-launched-miner-looks-at-another-ship`. Built and drift-gated by
+`harness/tools/build_miner_pad_neighbour.py` (`--check`) and
+`harness/lib/test_miner_pad_neighbour.py`.
+
+## depot-route-two-missions (GAME Mode = SANDBOX, 3 VESSELS and asteroids, 22 recordings, derived from depot-route-recorded)
+
+`depot-route-recorded` as a build up to 1.0.6 saved a flight whose player looked at another ship and
+came back: the launch and its boosters are one mission, the rest of the flight, from 1734.52 on, is
+another (`2b7c1d5e90f34a6c8d1e4f7a0b3c6d92`), and nothing links them but the ship's launch id. The
+cut is made by the builder, at the place where the flight's two recordings meet; no trajectory
+changes. No stored route, and room in the orbiting `Depot`. Host of
+`MINE-21-route-of-a-flight-saved-as-two-missions` and of `JoinedFlightReplayTests`. Built and
+drift-gated by `harness/tools/build_depot_route_two_missions.py` (`--check`) and
+`harness/lib/test_build_depot_route_two_missions.py`.
+
 ## miner-rover-watched (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from miner-rover-landed)
 
 `miner-rover-landed` with its index-1 `Observer Probe` swapped for `Miner Watcher`, a crewless
