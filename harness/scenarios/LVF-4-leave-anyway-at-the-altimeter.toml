@@ -1,0 +1,83 @@
+schema = 1
+id = "LVF-4-leave-anyway-at-the-altimeter"
+# =============================================================================
+# LVF-4: THE SPACE CENTER BUTTON AT THE ALTIMETER, "LEAVE ANYWAY", FOLLOWS THE SAVE.
+#
+# THE RULE (recorder design 14.1, owner pick 2026-11-01 "Follow the save"). A flight left without a
+# save goes back to the last save, and its recording with it. QWS-1 proves it for the Esc menu. The
+# altimeter's button opens stock's own warning when the kerbal hangs on a ladder, and its Leave Anyway
+# saves nothing either (todo LEAVE-ANYWAY-AT-THE-ALTIMETER-KEEPS-THE-FLIGHT).
+#
+# THE STORY. EVA-2's: a kerbal leaves the ship in orbit, stays on the ladder and is recorded. The
+# lane presses the altimeter's button and Leave Anyway.
+#
+# WHAT IT REDS ON. Before the fix no `following the save` line was written and the exit saved the flight
+# to the timeline: recordings 1 or 2 instead of 0.
+#
+# FAST-LANE CHECKLIST: (1) QWS-1's exit ends its flight, and its ship has nobody outside. (2)(4)(5)
+# nothing waits, burns or coasts. (3) EVA-2's 10 s on the ladder, so that the recorder runs. (6) retry
+# once. (7) 0. (8) operator until flown. (9) owed.
+# =============================================================================
+# STATUS: never flown.
+tier = "operator"
+description = "The altimeter's Space Center button pressed with a recorded kerbal on the ladder, then stock's Leave Anyway: no merge dialog, no commit, the Space Center's reload is a Cold load and the flight since the last save is gone from the recordings with its files."
+instanceProfile = "stock-minimal"
+tags = ["LVF-4", "scene-exit", "auto-merge", "live-recording", "quit-without-saving", "altimeter", "eva", "reading-run"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnEva", value = "true" },     expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "EvaExit",           args = { settleSeconds = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                       label = "rs",         expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "lvf4-ladder-${rs.recording}-end" },    expect = "OK" },
+  { cmd = "ExitToSpaceCenter", args = { quitWithoutSaving = "altimeter" },              expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["auto-record-eva", "discard-rollback"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required  = [
+  "MISSIONMARK label=lvf4-ladder-true-end ",
+  "Altimeter leave-anyway dialog: buttons watched=[1-9]",
+  "exittospacecenter pressing the altimeter dialog's button '[^'\\r\\n]+' dest=SPACECENTER",
+  "LoadScene prefix: quit without saving dest=SPACECENTER - following the save",
+  "FinalizeTreeOnSceneChange: quit without saving out of flight \\(dest=SPACECENTER\\) - stashing the live tree",
+  "Load classified: early=Cold refined=Cold scene=SPACECENTER [^\\r\\n]*\\bcoldReason=save-file\\b",
+  "Quit-without-saving flight dropped by the reload: tree=",
+  "discard sidecar-reap: context='quit-without-saving' treeRecordings=[1-9][0-9]* knownAfterDiscard=[0-9]+ reaped=[1-9][0-9]* failed=0 ",
+  "exittospacecenter complete scene=SPACECENTER game-loaded=true elapsed=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "CommitTreeSceneExit",
+  "Silent full-fidelity auto-commit \\(scene-exit\\)",
+  "showing pre-transition dialog",
+]
+
+[runtime]
+budgetSeconds = 700
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

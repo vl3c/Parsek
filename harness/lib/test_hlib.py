@@ -15926,6 +15926,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
     # allowlisted id with no spec file yet is tolerated, an allowlisted spec that
     # exists must arm, and a spec arming outside the roster reds.
     CAREERCMP_ARMED_SPECS = {
+        # A pad ship a rewind takes away costs nothing: the career after its launch date is the one before it.
+        "LVF-3-pad-ship-lost-by-a-rewind-is-not-paid",
         # A plain rewind keeps every alarm: the save after the replay has the list of the save before.
         "RF-34-rewind-keeps-every-alarm",
         # Design review item 5: a rewind takes back what a supply route moved, fuel and stored parts.
@@ -20044,7 +20046,7 @@ class InvokeRewindFaultSourceSyncTests(unittest.TestCase):
 
 
 class InvokeRewindLiveFlightSourceSyncTests(unittest.TestCase):
-    """`InvokeRewind liveFlight=save` (lane RDC-3). Reads OUTSIDE harness/:
+    """`InvokeRewind liveFlight=save` (lane LVF-1). Reads OUTSIDE harness/:
     TestCommands/TestCommandInvokeRewind.cs and the dispatcher."""
 
     def test_the_key_value_and_reason_mirror_the_c_sharp(self):

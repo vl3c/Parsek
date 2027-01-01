@@ -3865,7 +3865,7 @@ INVOKEREWIND_FAULT_KEY = "reflyFault"
 INVOKEREWIND_FAULT_VALUES: Tuple[str, ...] = ("ship-missing",)
 INVOKEREWIND_FAULT_INVALID_REASON = "refly-fault-arg-invalid"
 
-# `InvokeRewind liveFlight=save` (lane RDC-3): the Re-Fly starts from a running recording, as a
+# `InvokeRewind liveFlight=save` (lane LVF-1): the Re-Fly starts from a running recording, as a
 # player's click does, and the flight is saved first. Without it the verb answers recording-active.
 # `InvokeRewindToLaunch` takes the same arg for the Rewind button.
 INVOKEREWIND_LIVE_FLIGHT_KEY = "liveFlight"

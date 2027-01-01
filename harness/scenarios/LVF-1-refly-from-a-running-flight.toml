@@ -1,0 +1,145 @@
+schema = 1
+id = "LVF-1-refly-from-a-running-flight"
+# =============================================================================
+# LVF-1: A RE-FLY STARTED WHILE ANOTHER FLIGHT IS BEING FLOWN.
+#
+# THE RULE (recorder design 14.1, todo LIVE-FLIGHT-AT-A-REWIND, owner 2027-01-01: "Refuse, in KSP's
+# words"). Where stock refuses to switch ships, the Re-Fly does not start and the message is stock's.
+# Else the flight goes on the timeline as flown so far, and then the Re-Fly starts.
+#
+# THE STORY. A capsule and its stand let go on the pad and the capsule is lost (RF-47's crash, whose
+# rewind point stays open). A second ship is launched from the runway and recorded. In the air the
+# Re-Fly is refused and the ship flies on. In orbit it starts, and it is merged.
+#
+# WHAT IT REDS ON. Before the change the seam refused with `recording-active`, and the player's own
+# click loaded the rewind point over the running flight: no saved-first line, no new recording.
+#
+# HOST: RF-47's `cs-career-mun4` and hop. The second ship is put into orbit by a teleport (RW-31), so
+# no ascent is flown. The stand stays on the launch pad, so the second ship takes the runway.
+#
+# NUMBERS. The host has 34 recordings, the first mission adds the capsule, the stand and the booster
+# (37 predicted), the second flight one, or two when the optimizer cuts it at the atmosphere. The merge
+# adds the attempt and may cut the first flight at the separation.
+#
+# READ ON THE FIRST FLIGHT: the counts in the marks, and which of stock's two refusals the climb gives
+# (in the atmosphere, or about to crash while low).
+#
+# FAST-LANE CHECKLIST: (1) RDC-2's second flight is already lost when the Re-Fly starts, and a second
+# ship there would move its counts. (2) explicit-UT waits. (3) 10 s after the crash, for the pieces;
+# 8 s after the teleport, which holds the ship on rails for some 3 s. (4)(5) no burn to steer, no coast.
+# (6) seam steps, each budgeted, retry once. (7) above. (8) operator, stock-tree. (9) owed.
+# =============================================================================
+# STATUS: never flown.
+tier = "operator"
+description = "A Re-Fly is started while another ship is being flown and recorded: in the air it is refused with KSP's own sentence and the flight goes on, in orbit the flight is saved to the timeline first and the Re-Fly flies and merges in its own mission."
+instanceProfile = "stock-tree"
+tags = ["LVF-1", "career", "crash", "explode", "refly", "refly-merge", "rewind", "live-recording", "two-missions",
+        "controlled-child", "editor-route", "timeline-ops", "reading-run"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+  # ---- the first mission: the capsule lost a few hundred metres up (RF-47) ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" }, label = "dec", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${dec.ut+10}", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2", pid = "${a.pid}" }, label = "l0", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${l0.ut+6}", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "explode", part = "mk1pod.v2", pid = "${a.pid}" }, label = "x0", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${x0.ut+10}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "h1",                expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" },    label = "c0",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lvf1-first-${c0.count}-slot-${h1.rp0slot0open}-end" }, expect = "OK" },
+  # ---- the second ship, flown and recorded ----
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "b",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "ListHandles",    args = { kind = "active" },       label = "br",                expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2", pid = "${b.pid}" }, label = "l1", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${l1.ut+8}", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "lvf1-in-the-air" },                          expect = "OK" },
+  { cmd = "InvokeRewind",   args = { rp = "${h1.rp0}", slot = "0", liveFlight = "save" },  expect = "ERROR", budget = 300 },
+  # Still the same flight, still recorded.
+  { cmd = "ListHandles",    args = { kind = "active" },       label = "br2",               expect = "OK" },
+  { cmd = "RecordingState",                                   label = "rs",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lvf1-refused-${br2.tree}-recording-${rs.recording}-end" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${l1.ut+20}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",  args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${l1.ut+28}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "lvf1-in-orbit-${br.tree}-end" },             expect = "OK" },
+  # ---- the first capsule is re-flown from there, and merged ----
+  { cmd = "InvokeRewind",   args = { rp = "${h1.rp0}", slot = "0", liveFlight = "save" },  expect = "OK", budget = 300 },
+  # The flight-ready wait (REFLY-LANES-JUMP-BEFORE-FLIGHT-READY, RF-3's order).
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "committed" },    label = "c1",                expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "active" },       label = "t",                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lvf1-refly-${c1.count}-from-${c0.count}-tree-${t.tree}-end" }, label = "m", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${m.ut+15}", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
+  { cmd = "ListHandles",    args = { kind = "committed" },    label = "c2",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lvf1-merged-${c2.count}-end" },              expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["auto-merge"]
+D5  = ["controlled-decoupled-child"]
+D9  = ["rewind-to-separation"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# 38 or 39 with the second flight, and one or two from the merge (NUMBERS).
+count = { min = 38, max = 43 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=lvf1-first-[0-9]+-slot-true-end ",
+  # ---- in the air: stock's own sentence, nothing saved, and the flight goes on ----
+  "MISSIONMARK label=lvf1-in-the-air (?:(?!MISSIONMARK label=lvf1-refused-)[\\s\\S])*?\\[LeaveFlight\\] Leaving the flight refused: trigger=Re-Fly start reason=(?:NOT_IN_ATMOSPHERE|NOT_WHILE_ABOUT_TO_CRASH) text='[^'\\r\\n]*\\bre-fly\\b[^'\\r\\n]*'(?:(?!MISSIONMARK label=lvf1-refused-)[\\s\\S])*?invokerewind failed reason=rewind-failed ",
+  "MISSIONMARK label=lvf1-refused-([0-9a-f]{32})-recording-true-end [\\s\\S]*?MISSIONMARK label=lvf1-in-orbit-\\1-end ",
+  # ---- in orbit: that flight is saved before the game before the Re-Fly is written ----
+  "MISSIONMARK label=lvf1-in-orbit-([0-9a-f]{32})-end (?:(?!MISSIONMARK label=lvf1-refly-)[\\s\\S])*?Flight being flown saved first: trigger=Re-Fly start tree='[^'\\r\\n]*' id=\\1(?:(?!MISSIONMARK label=lvf1-refly-)[\\s\\S])*?Game before the Re-Fly saved: ",
+  # ---- it is on the timeline beside the Re-Fly, which flies in its own mission ----
+  "MISSIONMARK label=lvf1-refly-(?:3[78]-from-36|3[89]-from-37|(?:39|40)-from-38)-tree-",
+  "MISSIONMARK label=lvf1-in-orbit-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=lvf1-refly-[0-9]+-from-[0-9]+-tree-(?!\\1)[0-9a-f]{32}-end ",
+  "Started sess=\\S+ rp=rp_[0-9a-f]{32} slot=0 [^\\r\\n]*?tree=([0-9a-f]{32}) (?:(?!MISSIONMARK label=lvf1-merged-)[\\s\\S])*?MISSIONMARK label=lvf1-refly-[0-9]+-from-[0-9]+-tree-\\1-end ",
+  "MISSIONMARK label=lvf1-refly-(?:(?!MISSIONMARK label=lvf1-merged-)[\\s\\S])*?answermergedialog (?:complete )?choice=merge result=committed",
+]
+forbidden = [
+  # The refused press answers ERROR; any other error is a red.
+  "\\[Parsek\\]\\[ERROR\\](?!\\[TestCommands\\] invokerewind failed reason=rewind-failed)",
+  "Flight being flown not saved",
+  "MISSIONMARK label=lvf1-in-the-air (?:(?!MISSIONMARK label=lvf1-in-orbit-)[\\s\\S])*?Flight being flown saved first",
+  "invokerewind refused",
+  "partaction (?:rejected|error)",
+  "warptout refused reason=",
+  "launchfromeditor refused",
+]
+
+[runtime]
+budgetSeconds = 3900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -1,0 +1,160 @@
+schema = 1
+id = "LVF-2-rewind-and-forward-from-a-running-flight"
+# =============================================================================
+# LVF-2: REWIND AND FORWARD PRESSED WHILE A SHIP IS BEING FLOWN.
+#
+# THE RULES (recorder design 14.1, todos LIVE-FLIGHT-AT-A-REWIND and FORWARD-REFUSED-IN-FLIGHT). A
+# Rewind saves the flight first, or is refused in stock's words (owner 2027-01-01). Forward only moves
+# the clock, so the flight goes on.
+#
+# THE STORY. Mission M stands on the pad for 10 s, is saved and recovered. Ship B is launched and
+# recorded. In the air a rewind to M's launch is refused. In orbit it is done, and B is on the timeline
+# although its player never left it. Back at M, past M's end, ship C is recorded on the runway, and
+# Forward on B moves the clock to 15 s before B's launch with C still recorded. B then plays, and at
+# its end its ship is real.
+#
+# WHAT IT REDS ON. Before the change both buttons were greyed while a flight was recorded ("Leave the
+# flight first").
+#
+# HOST: WTT-3's `fresh-sandbox` at UT 600, nothing recorded, and the stock Jumping Flea for all three. B
+# is put into orbit by a teleport, so no ascent is flown.
+#
+# THE QUESTIONS. InvokeRewindToLaunch runs what the Rewind question's button runs. Forward's question is
+# raised and its Fast-Forward button pressed; the raise takes the first flight that is still ahead,
+# which is B (M is over).
+#
+# NUMBERS. M one recording, B one, or two when the optimizer cuts it at the atmosphere, C one.
+#
+# FAST-LANE CHECKLIST: (1) no lane presses either button with a recording running. (2) explicit-UT
+# waits. (3) 8 s after the teleport, which holds the ship on rails for some 3 s. (4)(5) no burn to
+# steer, no coast. (6) seam steps, each budgeted, retry once. (7) 3 to 5 until read. (8) operator.
+# (9) owed.
+# =============================================================================
+# STATUS: never flown.
+tier = "operator"
+description = "Rewind and Forward pressed while a ship is flown and recorded: in the air the rewind is refused with KSP's own sentence, in orbit the flight is saved first and plays again after the rewind, and Forward from another running flight moves the clock to it while that flight goes on being recorded."
+instanceProfile = "stock-minimal"
+tags = ["LVF-2", "sandbox", "rewind", "rewind-to-launch", "fast-forward", "time-jump", "live-recording", "end-spawn",
+        "editor-route", "timeline-ops", "reading-run"]
+
+[fixture]
+saveTemplate = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "600", maxRate = "100" },                        expect = "OK", budget = 120 },
+  # ---- mission M, recorded on the pad and recovered (RW-31) ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "m",             expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "615", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "ListHandles",    args = { kind = "active" },       label = "mr",                expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "625", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  # The marker Recover: the in-flight one leaves stock's summary open, which refuses the next warp.
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${m.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "ListHandles",    args = { kind = "committed" },    label = "c0",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lvf2-m-${c0.count}-end" },                   expect = "OK" },
+  # ---- ship B, flown and recorded ----
+  { cmd = "WarpToUT",       args = { ut = "750", maxRate = "50" },                         expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "b",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "ListHandles",    args = { kind = "active" },       label = "br",                expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2", pid = "${b.pid}" }, label = "l", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${l.ut+8}", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "lvf2-in-the-air" },                          expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${mr.tree}", liveFlight = "save" },     expect = "ERROR", budget = 300 },
+  { cmd = "RecordingState",                                   label = "rs",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lvf2-refused-recording-${rs.recording}-end" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${l.ut+20}", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",  args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${l.ut+28}", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "lvf2-in-orbit-${br.tree}-end" }, label = "be", expect = "OK" },
+  # ---- the rewind from there ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${mr.tree}", liveFlight = "save" },     expect = "OK", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "committed" },    label = "c1",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lvf2-rewound-${c1.count}-end" },             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  # ---- ship C, recorded on the runway after M's end; Forward to B's launch from there ----
+  { cmd = "WarpToUT",       args = { ut = "640", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "ListHandles",    args = { kind = "active" },       label = "cr",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lvf2-before-forward-${cr.tree}-end" },       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "raise", popup = "fastforward" },                expect = "OK" },
+  { cmd = "UiAction",       args = { op = "dismiss", popup = "fastforward", press = "Fast-Forward" }, expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "active" },       label = "cr2",               expect = "OK" },
+  { cmd = "RecordingState",                                   label = "rs2",               expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lvf2-forwarded-${cr2.tree}-recording-${rs2.recording}-end" }, expect = "OK" },
+  # ---- B plays, and its ship is real at its end ----
+  { cmd = "WarpToUT",       args = { ut = "${be.ut+12}", maxRate = "1" },                  expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "lvf2-b-over" },                              expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["auto-merge"]
+D6  = ["basic-playback"]
+D9  = ["rewind-to-launch", "fast-forward"]
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 5 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=lvf2-m-1-end ",
+  # ---- in the air: stock's own sentence, and the flight goes on ----
+  "MISSIONMARK label=lvf2-in-the-air (?:(?!MISSIONMARK label=lvf2-refused-)[\\s\\S])*?\\[LeaveFlight\\] Leaving the flight refused: trigger=Rewind reason=(?:NOT_IN_ATMOSPHERE|NOT_WHILE_ABOUT_TO_CRASH) text='[^'\\r\\n]*\\brewind\\b[^'\\r\\n]*'(?:(?!MISSIONMARK label=lvf2-refused-)[\\s\\S])*?invokerewindtolaunch failed reason=rewind-failed ",
+  "MISSIONMARK label=lvf2-refused-recording-true-end ",
+  # ---- in orbit: saved, written, and then the rewind ----
+  "MISSIONMARK label=lvf2-in-orbit-([0-9a-f]{32})-end (?:(?!MISSIONMARK label=lvf2-rewound-)[\\s\\S])*?Flight being flown saved first: trigger=Rewind tree='[^'\\r\\n]*' id=\\1(?:(?!MISSIONMARK label=lvf2-rewound-)[\\s\\S])*?Rewind-to-Launch initiated to UT ",
+  "MISSIONMARK label=lvf2-rewound-[23]-end ut=6[01][0-9]\\.",
+  # ---- Forward: the clock stands 15 s before B's launch, and C is still the recorded flight ----
+  "MISSIONMARK label=lvf2-before-forward-([0-9a-f]{32})-end ut=6[4-9][0-9]\\.(?:(?!MISSIONMARK label=lvf2-forwarded-)[\\s\\S])*?User confirmed fast-forward to \"Jumping Flea\" at UT 7[5-9][0-9]\\.(?:(?!MISSIONMARK label=lvf2-forwarded-)[\\s\\S])*?FastForwardToRecording: jumping to UT=7[3-9][0-9]\\.(?:(?!MISSIONMARK label=lvf2-forwarded-)[\\s\\S])*?MISSIONMARK label=lvf2-forwarded-\\1-recording-true-end ut=7[3-9][0-9]\\.",
+  # ---- B's ship is real at its end ----
+  "MISSIONMARK label=lvf2-forwarded-(?:(?!MISSIONMARK label=lvf2-b-over )[\\s\\S])*?essel spawn for #[0-9]+ \\(Jumping Flea\\) ",
+]
+forbidden = [
+  # The refused press answers ERROR; any other error is a red.
+  "\\[Parsek\\]\\[ERROR\\](?!\\[TestCommands\\] invokerewindtolaunch failed reason=rewind-failed)",
+  "Flight being flown not saved",
+  "MISSIONMARK label=lvf2-in-the-air (?:(?!MISSIONMARK label=lvf2-in-orbit-)[\\s\\S])*?Flight being flown saved first",
+  "invokerewindtolaunch refused",
+  "FastForwardToRecording: [^\\r\\n]*blocked",
+  "uiaction (?:rejected|error) ",
+  "partaction (?:rejected|error)",
+  "warptout refused reason=",
+  "launchfromeditor refused",
+]
+
+[runtime]
+budgetSeconds = 3900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
