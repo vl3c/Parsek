@@ -23,6 +23,11 @@ tier = "operator"
 # had laid it out, so all three buttons lay at 0 without a width. That game had no communication network, so the CommNet
 # button was not there either. The cell takes its first picture before it measures since, and writes what the bar is made of.
 #
+# SECOND FLIGHT `2027-01-01_2004` (114b840ec6): PARSEK-FAIL. Places, clicks, type filters, both window sizes as they should be; a product defect:
+# a button showed stock's picture until its first click. Two faults of the cell: it asked for the whole button to be on the
+# screen, where stock's own stick out by 4 pixels at the top, and it left map view's bar folded up. The cell opens the bar
+# by its tab since, asks for the color at first, and puts the hover beside its button for two of the pictures.
+#
 # WHAT IT DOES NOT PROVE. The mouse itself: the cells call what stock's button calls. That a choice is there again in the
 # next scene and after a start of the game (RaceRuntimeTests).
 #

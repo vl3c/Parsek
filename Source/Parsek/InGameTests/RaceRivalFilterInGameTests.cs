@@ -83,8 +83,8 @@ namespace Parsek.InGameTests
             string one = PlayerOf(lit[0]), other = players.First(p => p != one);
             try
             {
-                if (bar.panel != null && !bar.panel.expanded)
-                    bar.panel.Expand();
+                IEnumerator open = Open(bar, where);
+                while (open.MoveNext()) yield return open.Current;
                 MapViewFiltering.SetFilter(MapViewFiltering.VesselTypeFilter.All);
                 yield return new WaitForSecondsRealtime(1f);
 
@@ -102,6 +102,7 @@ namespace Parsek.InGameTests
                 {
                     TrackingStationObjectButton button = buttons[seat.PlayerId];
                     InGameAssert.IsTrue(button.state, "It is on at first");
+                    InGameAssert.IsTrue(button.image.sprite == button.spriteTrue, "It shows its color at first");
                     InGameAssert.AreEqual(seat.Name, button.GetComponent<TooltipController_Text>().textString, "Its hover is the name");
                     InGameAssert.AreEqual(map.CountOf(seat.PlayerId).ToString(CultureInfo.InvariantCulture), button.textCount.text, "Its number");
                 }
@@ -123,10 +124,9 @@ namespace Parsek.InGameTests
                     InGameAssert.AreEqual(rowsOfOther, Rows(station, other), "The other's rows stay");
                 }
                 InGameAssert.IsTrue(RaceManifestCodec.ReadRivalsOffMap(race.Session.Local.Show).Contains(one), "It is kept for the next scene");
-                UIMasterController.Instance.SpawnTooltip(buttons[one].GetComponent<TooltipController_Text>());
-                shot = Shot("rival-filter-" + where + "-2-one-off");
+                InGameAssert.IsTrue(buttons[one].image.sprite == buttons[one].spriteFalse, "It shows its frame");
+                shot = Shot("rival-filter-" + where + "-2-one-off", buttons[one]);
                 while (shot.MoveNext()) yield return shot.Current;
-                UIMasterController.Instance.DestroyCurrentTooltip();
 
                 // ---- a right click: that one alone, and again all
                 Click(buttons[other], left: false);
@@ -187,7 +187,7 @@ namespace Parsek.InGameTests
                 {
                     yield return new WaitForSecondsRealtime(2f);
                     CheckPlaces(wrong, race, bar, buttons, where + " " + Screen.width.ToString(CultureInfo.InvariantCulture) + "x" + Screen.height.ToString(CultureInfo.InvariantCulture));
-                    shot = Shot("rival-filter-" + where + "-4-large");
+                    shot = Shot("rival-filter-" + where + "-4-large", buttons[race.Seats[race.Seats.Count - 1].PlayerId]);
                     while (shot.MoveNext()) yield return shot.Current;
                 }
                 finally
@@ -195,7 +195,7 @@ namespace Parsek.InGameTests
                     Screen.SetResolution(width, height, full);
                 }
                 yield return new WaitForSecondsRealtime(1f);
-                InGameAssert.AreEqual("", string.Join("; ", wrong), "Where the buttons stand");
+                InGameAssert.IsTrue(wrong.Count == 0, "Where the buttons stand: " + string.Join("; ", wrong));
 
                 ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "RaceRivalFilter {0} OK: rivals={1} ships={2} lines={3} rows={4} type={5}",
                     where, buttons.Count, ShipsOfRivals().Count(), lit.Count, rowsOfOne, type));
@@ -229,8 +229,25 @@ namespace Parsek.InGameTests
                 Want(buttons[seat.PlayerId].isActiveAndEnabled, "is off");
                 Want(Mathf.Abs(at.width - last.width) < 1f && Mathf.Abs(at.height - last.height) < 1f, "is not as large as a stock button");
                 Want(Mathf.Abs(at.center.x - before - step) < 1.5f && Mathf.Abs(at.center.y - last.center.y) < 1.5f, "is not one step behind the one before it");
-                Want(at.xMin >= 0f && at.xMax <= Screen.width && at.yMin >= 0f && at.yMax <= Screen.height, "is not on the screen");
+                // Stock's own stick out at the top by a few pixels.
+                Want(at.xMin >= 0f && at.xMax <= Screen.width && at.yMin >= 0f && at.center.y < Screen.height - 8f, "is not on the screen");
                 before = at.center.x;
+            }
+        }
+
+        /// <summary>Map view's bar is folded up at first. Its own tab opens it, as a player does.</summary>
+        private static IEnumerator Open(MapViewFiltering bar, string where)
+        {
+            for (int clicks = 0; ; clicks++)
+            {
+                foreach (UIPanelTransitionToggle toggle in bar.GetComponentsInChildren<UIPanelTransitionToggle>(true))
+                    ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "RaceRivalFilter {0}: {1} isPanel={2} index={3} expanded={4} at={5} states={6}", where, toggle.name, toggle == bar.panel,
+                        toggle.StateIndex, toggle.expanded, ((RectTransform)toggle.transform).anchoredPosition, string.Join(" ", toggle.states.Select(s => s.name + s.position))));
+                Rect last = OnScreen((RectTransform)bar.FilterButtons.Last(f => f.button.isActiveAndEnabled).button.transform);
+                if (last.center.y < Screen.height - 8f || clicks == 3 || bar.showHideButton == null)
+                    yield break;
+                bar.showHideButton.onClick.Invoke();
+                yield return new WaitForSecondsRealtime(1.5f);
             }
         }
 
@@ -304,14 +321,25 @@ namespace Parsek.InGameTests
         }
 
         // Where the harness looks for the pictures of a run.
-        private static IEnumerator Shot(string label)
+        private static IEnumerator Shot(string label, TrackingStationObjectButton hovered = null)
         {
             string dir = Path.Combine(KSPUtil.ApplicationRootPath, TestCommandCaptureScreenshot.ScreenshotsDirName);
             string path = Path.Combine(dir, TestCommandCaptureScreenshot.FileNameFor(label));
             Directory.CreateDirectory(dir);
             if (File.Exists(path))
                 File.Delete(path);
+            if (hovered != null)
+                UIMasterController.Instance.SpawnTooltip(hovered.GetComponent<TooltipController_Text>());
             yield return null;
+            // Stock puts the hover beside the mouse in every Update, and no mouse is there.
+            ITooltipController hover = UIMasterController.Instance.CurrentTooltip;
+            if (hovered != null && hover != null && hover.TooltipPrefabInstanceTransform != null)
+            {
+                RectTransform tip = hover.TooltipPrefabInstanceTransform;
+                Rect of = OnScreen((RectTransform)hovered.transform);
+                tip.pivot = Vector2.zero;
+                tip.anchoredPosition = new Vector2(of.xMin, of.yMin - 6f) / UIMasterController.Instance.uiScale - new Vector2(0f, tip.rect.height);
+            }
             ScreenCapture.CaptureScreenshot(path, TestCommandCaptureScreenshot.DefaultSuperSize);
             float giveUp = Time.realtimeSinceStartup + 10f;
             long length = -1;
@@ -320,7 +348,10 @@ namespace Parsek.InGameTests
                 yield return new WaitForSecondsRealtime(0.1f);
                 long now = File.Exists(path) ? new FileInfo(path).Length : -1;
                 if (now > 0 && now == length)
+                {
+                    UIMasterController.Instance.DestroyCurrentTooltip();
                     yield break;
+                }
                 length = now;
             }
             ParsekLog.Warn(Tag, "RaceRivalFilter: no picture " + label);

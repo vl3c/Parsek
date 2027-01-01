@@ -99,7 +99,12 @@ namespace Parsek
                         .FirstOrDefault(m => m.gameObject.scene.IsValid() && m.transform.root == found.transform.root);
                 commNet = mode != null ? mode.transform as RectTransform : null;
             }
+            // Map view's bar has the field empty and its backing among the buttons.
             backing = Field<RectTransform>("backgroundImageRect");
+            if (backing == null)
+                backing = template.transform.parent.Cast<Transform>()
+                    .Where(t => t.GetComponent<Image>() != null && t.GetComponent<Button>() == null)
+                    .Select(t => t as RectTransform).Where(t => t != null).OrderByDescending(t => t.rect.width).FirstOrDefault();
             if (backing != null)
             {
                 backingSize = backingMade = backing.sizeDelta;
@@ -132,6 +137,8 @@ namespace Parsek
             one.Button.image.color = Color.white;
             one.Button.image.type = Image.Type.Simple;
             one.Button.image.preserveAspect = true;
+            // The copy has drawn itself with stock's picture already, and it draws again only when its state changes.
+            one.Button.SetState(true);
             string id = seat.PlayerId;
             one.Button.OnClickLeft.AddListener(() => Clicked(id, alone: false));
             one.Button.OnClickRight.AddListener(() => Clicked(id, alone: true));
@@ -152,18 +159,18 @@ namespace Parsek
             return found != null ? found : of.AddComponent<T>();
         }
 
-        /// <summary>Lit it is the color; off, its dim frame.</summary>
+        /// <summary>Lit it is the color; off, its dim frame. As large as stock's pictures and in their place, so that the number beside it can be read.</summary>
         internal static Sprite Square(Color color, bool filled, out Texture2D texture)
         {
-            const int Size = 32, From = 5, To = Size - 1 - From, Frame = 3;
+            const int Size = 32, Left = 8, Bottom = 10, Side = 14, Frame = 2;
             texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             Color dim = new Color(color.r * 0.55f, color.g * 0.55f, color.b * 0.55f, 1f), inside = new Color(0f, 0f, 0f, 0.35f);
             var pixels = new Color[Size * Size];
-            for (int y = From; y <= To; y++)
-                for (int x = From; x <= To; x++)
+            for (int y = 0; y < Side; y++)
+                for (int x = 0; x < Side; x++)
                 {
-                    bool edge = x < From + Frame || y < From + Frame || x > To - Frame || y > To - Frame;
-                    pixels[y * Size + x] = filled ? color : edge ? dim : inside;
+                    bool edge = x < Frame || y < Frame || x >= Side - Frame || y >= Side - Frame;
+                    pixels[(Bottom + y) * Size + Left + x] = filled ? color : edge ? dim : inside;
                 }
             texture.SetPixels(pixels);
             texture.Apply(false, true);

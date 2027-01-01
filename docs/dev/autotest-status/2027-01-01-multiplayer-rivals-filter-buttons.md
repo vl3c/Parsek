@@ -8,6 +8,8 @@ Not seen by the lane: the mouse itself (the cells call what stock's button calls
 
 First flight 2027-01-01_1928 on f83b8a0e0c: PARSEK-FAIL, a product defect. The bar was measured before KSP had laid it out, so the three buttons lay on each other without a width. It is measured again at every tick since.
 
+Second flight 2027-01-01_2004 on 114b840ec6: PARSEK-FAIL. Places, clicks and type filters were right at both window sizes. A button showed KSP's own picture until its first click (product defect, fixed), and the cell asked too much of the top edge and left the map's bar folded up (mended).
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RACE-65-rivals-filter-buttons | operator by the calibration discipline (stock-tree) | Authored 2027-01-01, its first flight found the buttons without a width; flies again (multiplayer R7-18). One filter button per rival behind the CommNet button, in map view and in the Tracking Station, and the type filters over rivals' ships | D19 join, rival-filters, ingame |
+| RACE-65-rivals-filter-buttons | operator by the calibration discipline (stock-tree) | Authored 2027-01-01, its first flight found the buttons without a width, its second without their colors before a click; flies again (multiplayer R7-18). One filter button per rival behind the CommNet button, in map view and in the Tracking Station, and the type filters over rivals' ships | D19 join, rival-filters, ingame |
