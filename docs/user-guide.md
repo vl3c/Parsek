@@ -227,7 +227,7 @@ A recording with **Loop** checked replays on a fixed launch-to-launch period: th
 
 ### Missions
 
-Click the "Missions" button in the main Parsek window to open the Missions window. A mission groups a recording tree (a launch and everything that came off it - stages, undocks, EVAs, docks) into a single unit you can loop as a whole, instead of looping each recording on its own.
+Click the "Missions" button in the main Parsek window to open the Missions window. A mission groups a recording tree (a launch and everything that came off it - stages, undocks, EVAs, docks) into a single unit you can loop as a whole, instead of looping each recording on its own. The list opens at your newest mission, at its end; older ones are above it.
 
 - Each mission starts with a two-line bar. The first line is the mission itself under the table's column headings: its number, name (double-click to rename) with **Profile** at its right end, start time, how it started, how it ended, end time, and **Watch** in the right-hand Interact column. The second line is a one-line story (where it went, how long, who flew, how it ended and, in Advanced mode when it loops, the next launch in amber) with **Log** under Profile and **Rewind** or **Forward** under Watch. The small triangle under the number hides or shows the mission's vessel rows; its title bar stays.
 - The Interact column holds every button a row has: Watch and Rewind / Forward, Fly with Seal on a vessel you can re-fly, and Go to on a docked partner. At the Space Center a mission's Watch reads **Rewatch** (see Mission Rewatch below).

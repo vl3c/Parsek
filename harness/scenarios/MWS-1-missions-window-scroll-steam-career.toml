@@ -17,8 +17,7 @@ id = "MWS-1-missions-window-scroll-steam-career"
 #
 # READ BY HAND, never gated (a frame time in a modded game is not a contract): `frameMsAvg` /
 # `frameMsP95` of the `frameprobe label=` lines and `passMsAvg` of the `Missions tab:` lines. The
-# number without the change comes from the same lane on a build of main: `closed` and `top` are
-# timed before the first `scrollY` step, which that build refuses.
+# number without the change came from the same lane on the main of 2026-12-26.
 #
 # FLOWN 2026-12-26, PASS in 202 s: 24 of 173 rows drawn, 16.8 ms a frame at the top and in the
 # middle, as with the window closed; main took 35.4 ms at the top. The 600-frame reading holds
@@ -56,6 +55,8 @@ steps = [
   { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "open", window = "missions" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "rect", window = "missions", x = "0", y = "8", w = "1355", h = "700" }, expect = "OK" },
+  # The list opens at its newest mission (2026-12-31).
+  { cmd = "UiAction",   args = { op = "state", window = "missions", key = "scrollY", value = "0" }, expect = "OK" },
   { cmd = "FrameProbe", args = { label = "top", frames = "120" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "mws1-top" }, expect = "OK" },
 

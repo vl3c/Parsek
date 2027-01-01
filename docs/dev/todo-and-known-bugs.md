@@ -46,6 +46,15 @@ The deliveries stay after a discard, and that is the ratified rule (logistics de
 
 ---
 
+## ~~MISSIONS-OPENS-AT-NEWEST: the Missions window opens at the oldest mission, so a player scrolls through the whole list to reach the last flight~~ [ASKED by the owner 2026-12-31; GUI, low; DONE 2026-12-31, unit tests; proven in game, lane MWS-2, run `2026-12-31_2330`]
+
+- Owner: "make the missions window open first time at the end of the list (most recent mission) instead of at the top (oldest mission)".
+- Rule: the first time the Missions list is drawn in a scene it stands at its end, on the last mission. When that mission has more rows than fit, its title bar is at the top of the view. From then on the place in the list is the player's, also over a close and a reopen; a new scene builds new windows, so there it is the newest mission again (before, the top again). A Go to that opens the window wins, and so does a scroll or a click in the list. The Recordings tab is unchanged.
+- How: `OpenAtLastBlock` (pure) through `MissionsWindowUI.CaptureRevealAnchor`, the place a Go to measures. Every row is drawn until two passes agree on it, two or three frames.
+- Tests: `OpenAtLastBlockTests`, `TimelineGoToMissionTests`; lane MWS-2, green on its first attempt.
+
+---
+
 ## ~~WARP-FLICKER-FLOODS-RECORDING: a part state that swings at every physics step in warp writes an event at every step~~ [FOUND 2026-12-31 in the log of the owner's playtest (a Minmus miner with SystemHeat); recorder, high; FIXED 2026-12-31, unit tests; lane MINE-19 (his own save) is to be flown]
 
 - Should: a landed ship with flickering part states records sensibly at every warp, and the replay looks right.
@@ -154,7 +163,7 @@ The deliveries stay after a discard, and that is the ratified rule (logistics de
 - Fix: after a time jump, while SAS alone steadies the ship, the RCS firing, the propellant it burns and the orbit it moves are no change (`ParsekFlightPostSwitchAutoRecord.StepJumpSteadying`). It lasts 5 s, longer while the thrusters still fire. It ends at the player's first steering: a turn or a push by key, stick, trim, a changed SAS mode or an autopilot mod, or an open throttle. What fires from then on starts the recording as before. A ship the recorded flight already follows, a kerbal and a ship on the ground are left as they were.
 - Not changed, not seen yet: the same sway right after a load or at the end of time warp, when SAS steadies the ship with RCS and nothing is being recorded.
 
-## KSPWHEEL-PACKS: the part packs whose wheels run on KSPWheel, beside Kerbal Foundries [ASKED by the owner 2026-12-30, go 2026-12-31; recording and ghosts, low; BUILT 2026-12-31, unit tests, lanes PP-181 to PP-184 green; the faults they showed FIXED 2026-12-31, the lanes green again; SXT's PP-59 still to fly]
+## KSPWHEEL-PACKS: the part packs whose wheels run on KSPWheel, beside Kerbal Foundries [ASKED by the owner 2026-12-30, go 2026-12-31; recording and ghosts, low; DONE for the player 2026-12-31 (PRs 4200 and 4220), unit tests, lanes PP-181 to PP-184 and PP-59 green; only the small points under "Open" are left]
 
 - KSPWheel's last release is of 2019, but it runs on KSP 1.12 and living packs need it. Parsek has replayed its wheels since 1.0.6 for a part of any mod (USI-FOUNDRIES-PARTS), but only Kerbal Foundries was flown.
 - Five more packs, read 2026-12-31 from their part configs and sources: REKT 0.4.9.1, Recycled Parts 0.2.5.2, Retro Future 0.3.1, PLANA 1.2.5, Critter Crawler and Retracting Vectoring Engines 1.3.6.2. Of KSPWheel they use what is replayed already, but for one module.
@@ -162,7 +171,7 @@ The deliveries stay after a discard, and that is the ratified rule (logistics de
 - Fix: `KspWheelSpec.driveClips` reads it, `KspWheelDriveClip` plays it from the recorded path, with the library's own speed rule (the mean speed of all wheels over the base's top speed). Nothing is recorded for it. Folded, folding or broken, the legs stand at the clip's start.
 - Install `modded-wheels`: the five packs and their plugins on modded-restock. Lanes PP-181 (stowed), PP-182 (deployed, then the `UsiParts` cells), PP-183 (motion), PP-184 (effects).
 - Flown 2026-12-31 on one copy (run ids in `docs/dev/autotest-status/2026-12-31-kspwheel-packs.md`). All 18 parts with KSPWheel roll, steer and press right, Critter Crawler's legs walk, and the wheels cost 2.32 us per part and frame (stock wheels 1.89). Of the 964 cases of the four sweeps 845 pass and 12 are small colour or speed warnings.
-- Found in the pictures and FIXED 2026-12-31 (PR 4220), unit tests and the same four lanes again on one copy: every part below now matches in the pictures, PLANA's swing wings but for the white plate described under "Not measured". SXT's folding wing is not flown yet (PP-59).
+- Found in the pictures and FIXED 2026-12-31 (PR 4220), unit tests and the same four lanes again on one copy: every part below now matches in the pictures, PLANA's swing wings but for the white plate described under "Not measured". SXT's folding wing (`SXTWingSmallFolding`) matches too, folded and through all 17 frames of its motion (PP-59, `2026-12-31_2334`).
   - A part whose own animation stands beside a control surface had its fold neither recorded nor replayed: REKT's fins and winglets (`rektOTAVairFins`, `rektOTAVwingletPort`, `rektOTAVwingletStbd`), Farscape's wings, PLANA's swing wings, and SXT's folding wing before them. The recorder took the surface for the animation's own handler. Now a surface is none (`HasFixedDeployHandler` / `HasDeploySurface`): the fold is recorded under its own module, and on the ghost fold and surface are two clips (`DeployClipModule.surface`).
   - `PROXI-SC-body` (PLANA's shuttle): the bay doors were not recorded. Its cargo bay names module 0, the thrusters. Stock takes only an `IScalarModule` there; else the part's first animation is the door now, for the recorder as for the ghost (`FlightRecorder.BayDoorIndex`).
   - `PROXI-DCY-VAC`: the nozzle did not extend in the vacuum mode. `ModuleMultiStateEngine` names its clip in `EngineAnimationName`; the row reads it, and `OpenJet` / `ReverseThrust` stay for the parts that name none.
