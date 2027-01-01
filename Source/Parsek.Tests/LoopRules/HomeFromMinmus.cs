@@ -18,7 +18,11 @@ namespace Parsek.Tests.LoopRules
         internal const double FirstDockUT = 291652969.5, UndockUT = 291653126.75, EdgeUT = 291716592.525, BigBurnUT = 291720380.0;
         private const double LastDockUT = 291911133.72;
 
-        internal static ForgedFlight Make(LoopWorld world)
+        private const double HomeUT = 291905609.0;
+
+        /// <summary><paramref name="burnAfter"/>: how long after the edge of Minmus' space it burns for home, as far as the same
+        /// place at the same time; not a number for the hour it took.</summary>
+        internal static ForgedFlight Make(LoopWorld world, double burnAfter = double.NaN)
         {
             ForgeConic Orbit(string body, double inc, double ecc, double sma, double lan, double argPe, double mna, double epoch)
                 => ForgeConic.FromElements(world.Row(body).Mu, sma, ecc, inc, lan, argPe, mna, epoch);
@@ -30,6 +34,16 @@ namespace Parsek.Tests.LoopRules
                 low = Orbit("Kerbin", 0.33151775803422007, 0.11511537355509111, 851648.6788091074, 216.6651672874174, 112.18959154270762, 5.542585481369553, 291905739.28156155),
                 lower = Orbit("Kerbin", 0.33157159201239261, 0.0692410250115765, 742499.13298063667, 216.65960928141266, 24.133275544250719, 2.1107417115493297, 291908908.76906592),
                 labOrbit = Orbit("Kerbin", 0.30983915056130062, 0.00092127080380967265, 750317.33693882509, 219.00062812165316, 80.232856504632977, 2.4182808426695539, 291911463.07374561);
+            double burnUT = double.IsNaN(burnAfter) ? BigBurnUT : EdgeUT + burnAfter;
+            if (!double.IsNaN(burnAfter))
+            {
+                double mu = world.Row("Kerbin").Mu;
+                Vector3d from = high.Pos(burnUT);
+                if (!UvLambert.Solve(mu, from, wayHome.Pos(HomeUT), HomeUT - burnUT, true, Vector3d.Cross(wayHome.Pos(BigBurnUT), wayHome.Vel(BigBurnUT)),
+                        out Vector3d leaves, out _))
+                    throw new ArgumentException("no way home " + burnAfter + " s after the edge");
+                wayHome = ForgeConic.FromState(mu, from, leaves, burnUT);
+            }
             ForgedStation StationAt(string name, string body, uint number, ForgeConic orbit) => new ForgedStation
             {
                 Name = name, Body = body, Pid = 2710512000u + number, At = orbit.Pos, Conic = orbit,
@@ -65,9 +79,9 @@ namespace Parsek.Tests.LoopRules
             Coast("Minmus", depotOrbit, UndockUT, 291653200.0);
             Coast("Minmus", leaving, 291653200.0, 291653394.9, 2.0);
             Coast("Minmus", outOfMinmus, 291653394.9, EdgeUT, 100.0);
-            Coast("Kerbin", high, EdgeUT, BigBurnUT);
-            Coast("Kerbin", wayHome, BigBurnUT, 291905609.0, 250.0);
-            Coast("Kerbin", low, 291905609.0, 291908883.0, 800.0);
+            Coast("Kerbin", high, EdgeUT, burnUT);
+            Coast("Kerbin", wayHome, burnUT, HomeUT, 250.0);
+            Coast("Kerbin", low, HomeUT, 291908883.0, 800.0);
             Coast("Kerbin", lower, 291908883.0, 291910880.4, 50.0);
             Approach(lab, lower, 291910880.4, LastDockUT);
             Docked(lab, LastDockUT, LastDockUT + 110.0);
@@ -83,6 +97,32 @@ namespace Parsek.Tests.LoopRules
             foreach (double before in new[] { 2381921.0, 2381921.0, 2381730.0 })
                 AddStage(world, made, FirstDockUT - before);
             return made;
+        }
+
+        /// <summary>A stage that the ship lets go in flight at <paramref name="atUT"/>: on the ship's own orbit, with a minute on
+        /// record, and linked to nothing yet.</summary>
+        internal static Recording LetGo(ForgedFlight by, double atUT)
+        {
+            OrbitSegment on = by.Committed.Where(r => !r.IsDebris).SelectMany(r => r.OrbitSegments).First(s => s.startUT <= atUT && s.endUT > atUT);
+            string id = ForgeIds.Id(by.Tree.Id, 7900);
+            on.startUT = atUT;
+            on.endUT = atUT + 60.0;
+            var stage = new Recording
+            {
+                RecordingId = id, TreeId = by.Tree.Id, VesselName = "Stage", VesselPersistentId = 880001u, RecordedVesselGuid = ForgeIds.Id(id, 1),
+                IsDebris = true, StartBodyName = on.bodyName, StartSituation = "Orbiting", TreeOrder = 190,
+                ExplicitStartUT = atUT, ExplicitEndUT = on.endUT, TrackSections = new List<TrackSection>(),
+            };
+            stage.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.OrbitalCheckpoint, source = TrackSectionSource.Checkpoint,
+                startUT = on.startUT, endUT = on.endUT, checkpoints = new List<OrbitSegment> { on }, frames = new List<TrajectoryPoint>(),
+            });
+            stage.OrbitSegments.Add(on);
+            ForgeWriter.EndInOrbit(stage, on);
+            by.Tree.AddOrReplaceRecording(stage);
+            by.Committed.Add(stage);
+            return stage;
         }
 
         /// <summary>A stage let go in a low orbit of Kerbin at <paramref name="atUT"/> by a ship the mission does not fly: half a

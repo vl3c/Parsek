@@ -117,6 +117,23 @@ namespace Parsek
             return turn;
         }
 
+        /// <summary>Whether a ship of <paramref name="trip"/> makes a burn soon after the moon that is dearer than any on the way may
+        /// be (<see cref="MoonBend.Burn"/>). Pure.</summary>
+        internal static bool MakesAnEarlyBurn(
+            in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, in StationLiveOrbit moonOrbit, double moonGravParameter, SpeedLimits limits)
+        {
+            if (!moonOrbit.Found || !(moonOrbit.Elements.eccentricity < 1.0)
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(moonOrbit.Elements, moonOrbit.BodyGravParameter, out TwoBodyOrbit moon)
+                || !(moon.Period > 0.0))
+                return false;
+            return MoonBends.MakesAnEarlyBurn(trip, pieces, moonOrbit.BodyGravParameter, new MoonBends.Target
+            {
+                Name = trip.MoonName, GravParameter = moonGravParameter,
+                Limit = new MoonBend.Limits(MoonBends.BurnLimitFor(
+                    moonOrbit.Elements.inclination, TwoPi * moonOrbit.Elements.semiMajorAxis / moon.Period, limits)),
+            });
+        }
+
         // The moon a share of its lap after a recorded instant, and the turn of the path of a launch that
         // finds it there: on a step the path has turned as far as the moon has gone round.
         private void PlaceOnLap(

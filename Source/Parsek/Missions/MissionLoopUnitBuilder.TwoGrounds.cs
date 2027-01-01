@@ -33,7 +33,9 @@ namespace Parsek
             foreach (bool tilted in new[] { false, true })
             {
                 ends.WaitsInTiltedOrbits = tilted;
-                MoonMeeting meeting = TryMeet(request, ends, false, out string refused, out string why);
+                MoonMeeting meeting = TryMeet(request, ends, false, false, out string refused, out string why);
+                if (request.Settings.KeepsEarlyBurns && MakesAnEarlyBurn(request, trip, pieces))
+                    meeting = AfterItsBurnIfSooner(request, trip, meeting, TryMeet(request, ends, false, true, out _, out _));
                 MissionRelaunchSchedule.StayCuts cuts = null;
                 if (meeting != null)
                 {
@@ -79,12 +81,12 @@ namespace Parsek
 
         /// <summary>
         /// The mean time between the launches of <paramref name="grid"/>, one ship of <paramref name="spanSeconds"/> at a time;
-        /// infinite for none. <paramref name="leavesAfter"/> is how long after the recorded launch the one of a step leaves, not a number for
+        /// infinite for none within <paramref name="spansLookedAt"/> flights. <paramref name="leavesAfter"/> is how long after the recorded launch the one of a step leaves, not a number for
         /// one that is not flown. Pure.
         /// </summary>
-        internal static double MeanGapSeconds(ITurnedLaunchGrid grid, Func<long, double> leavesAfter, double spanSeconds)
+        internal static double MeanGapSeconds(ITurnedLaunchGrid grid, Func<long, double> leavesAfter, double spanSeconds, int spansLookedAt = 100)
         {
-            const int launches = 12, spansLookedAt = 100;
+            const int launches = 12;
             double last = 0.0, period = grid.PeriodSeconds, end = spansLookedAt * spanSeconds;
             int count = 0;
             for (long step = 1; count < launches && step * period <= end; step++)

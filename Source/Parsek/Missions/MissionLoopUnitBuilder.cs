@@ -2853,7 +2853,8 @@ namespace Parsek
         private static bool IsNeverDrawn(
             Recording debris, bool linked, IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows)
         {
-            if (debris.LoopSyncParentIdx >= 0)
+            // The row of a further ship loses its link where that ship has no row of the recording it came off: the recorded one says it.
+            if (debris.LoopSyncParentIdx >= 0 || debris.ShipRowOf?.LoopSyncParentIdx >= 0)
                 return !linked || !memberWindows.TryGetValue(debris.LoopSyncParentIdx, out GhostPlaybackLogic.LoopUnit.MemberWindow parent)
                     || !ComesOffIn(parent);
             foreach (GhostPlaybackLogic.LoopUnit.MemberWindow window in memberWindows.Values)
