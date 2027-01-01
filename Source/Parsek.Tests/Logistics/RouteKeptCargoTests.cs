@@ -577,6 +577,63 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(100.0, world[Depot], 6);
         }
 
+        // catches: a ship on its way losing what its start depot promised it, because a depot further on keeps its cargo
+        // for a more important route at that moment. Taken by that route itself, or by one with the ship's own number.
+        [Theory]
+        [InlineData(0, false)]
+        [InlineData(1, false)]
+        [InlineData(0, true)]
+        [InlineData(1, true)]
+        public void AShipThatLeftKeepsItsCargo_WhileADepotOnItsWayKeepsALoad(int more, bool thirdRoute)
+        {
+            PlaceDepot(300.0, 6000.0);
+            world.Place(Mine, 150.0, 6000.0);
+            Route ship = Add("Ship", 0, 1.0, 400.0, 300.0, Stop(Mine, 10.0, load: 100.0), Stop(HopStation, 12.0, drop: 400.0));
+            Play(1.5);
+            Assert.Equal(1, Left(ship));
+            Route major = Add("Major", more, 2.0, 400.0, thirdRoute ? (double?)null : 300.0,
+                Stop(Mine, 3.0, load: 100.0), Stop(DunaStation, 4.0, drop: thirdRoute ? 100.0 : 400.0));
+            Route other = thirdRoute ? Add("Other", 0, 2.5, 400.0, 300.0, Stop(OtherStation, 3.0, drop: 300.0)) : major;
+            On(8.0, () => world[Mine] = 1000.0);
+            Play(50.0);
+            Assert.Equal(1, ship.CompletedCycles);
+            Assert.Equal(0, other.CompletedCycles);
+            Assert.Equal(0.0, world[Depot], 6);
+        }
+
+        // catches: the ship that asks counted as filling the important route's station, which frees the load kept for it.
+        [Fact]
+        public void TheShipThatAsksDoesNotFillTheImportantStation()
+        {
+            PlaceDepot(2000.0, 6000.0);
+            world.Place(OtherStation, 1700.0, 2000.0);
+            Route small = Add("Small", 0, 1.0, 100.0, 300.0, Stop(OtherStation, 0.5, drop: 300.0));
+            Route major = Add("Major", 1, 400.5, 400.0, 2000.0, Stop(OtherStation, 5.0, drop: 2000.0));
+            On(399.0, () => world[OtherStation] = 0.0);
+            Play(410.0);
+            Assert.Equal(1, major.CompletedCycles);
+            Assert.Equal(0, small.CompletedCycles);
+        }
+
+        // catches: two routes that an older save links, which take turns, stopped for good: one waits for its partner's
+        // run, and that one for the load kept for the first.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void ALinkedPairKeepsTakingTurns(int more)
+        {
+            PlaceDepot(2200.0, 2200.0);
+            Route a = Add("A", more, 1.0, 1.0, 2000.0, Stop(DunaStation, 0.1, drop: 2000.0));
+            Route b = Add("B", 0, 1.7, 10.0, 300.0, Stop(HopStation, 0.2, drop: 300.0));
+            a.CompletedCycles = b.CompletedCycles = 1;
+            Assert.True(RouteStore.LinkRoutes("A", "B"));
+            a.LastConsumedPartnerCycle = 1;
+            b.LastConsumedPartnerCycle = 0;
+            Fill(2200.0, 0.5, 1.0, 300.0);
+            Play(300.0);
+            Assert.Equal("31 / 31", a.CompletedCycles + " / " + b.CompletedCycles);
+        }
+
         // ------------------------------------------------------------------
         // The rule alone: what the flown depots above have no tanks for
         // ------------------------------------------------------------------

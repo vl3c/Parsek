@@ -454,7 +454,7 @@ namespace Parsek.Logistics
             route.PendingCirclingFuel = null;
             if (TakeHeldLaunch(run, cycle, out RouteDispatchEvaluator.EligibilityResult held))
                 return ToldHold(route, held, runUT, env);
-            List<KeptDepot> kept = ReadKeptCargo(run, runUT, env, atLaunch: false);
+            List<KeptDepot> kept = ReadKeptCargo(run, cycle, runUT, env, atLaunch: false);
             var earlier = new List<KeyValuePair<string, string>>();
             RouteDispatchEvaluator.EligibilityResult result;
             try

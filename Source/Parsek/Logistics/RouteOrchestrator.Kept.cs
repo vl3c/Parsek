@@ -34,9 +34,10 @@ namespace Parsek.Logistics
         /// What the depots of <paramref name="self"/> keep for more important routes: its start at a launch, the
         /// depots on its way at its first dock. Null when nothing is kept, and at once when no running route has a
         /// higher number. Call it before anything is reserved for the check: it asks which ships will fly.
+        /// The ship that asks, <paramref name="cycle"/>, is none of those that fill a station on their way.
         /// </summary>
         private static List<KeptDepot> ReadKeptCargo(
-            LoopRouteRun self, double ut, IRouteRuntimeEnvironment env, bool atLaunch)
+            LoopRouteRun self, long cycle, double ut, IRouteRuntimeEnvironment env, bool atLaunch)
         {
             List<Route> above = MoreImportantRoutes(self.Route);
             if (above == null)
@@ -49,7 +50,7 @@ namespace Parsek.Logistics
             {
                 try
                 {
-                    any |= AddKeptLoads(route, depots, ut, env);
+                    any |= AddKeptLoads(route, depots, self, cycle, ut, env);
                 }
                 catch (Exception ex)
                 {
@@ -61,7 +62,8 @@ namespace Parsek.Logistics
             return any ? depots : null;
         }
 
-        // The running loop routes with a higher number, the most important first; null when there are none.
+        // The running loop routes with a higher number, the most important first; null when there are none. Not the
+        // partner of a linked pair (older saves): the two take turns, so a load kept for it could stop both for good.
         private static List<Route> MoreImportantRoutes(Route self)
         {
             List<Route> above = null;
@@ -70,6 +72,7 @@ namespace Parsek.Logistics
             {
                 Route route = routes[i];
                 if (route != null && route.DispatchPriority < self.DispatchPriority
+                    && (string.IsNullOrEmpty(self.LinkedRouteId) || route.Id != self.LinkedRouteId)
                     && route.IsLoopRoute && RouteStatusPolicy.GhostDriving(route.Status))
                     (above ?? (above = new List<Route>())).Add(route);
             }
@@ -172,7 +175,8 @@ namespace Parsek.Logistics
 
         // Adds the load of one more important route to each depot it loads at too. False when there is none, or the
         // route will send no further ship.
-        private static bool AddKeptLoads(Route route, List<KeptDepot> depots, double ut, IRouteRuntimeEnvironment env)
+        private static bool AddKeptLoads(
+            Route route, List<KeptDepot> depots, LoopRouteRun asking, long askingCycle, double ut, IRouteRuntimeEnvironment env)
         {
             LoopRouteRun run = RunOfRoute(route, ut);
             HashSet<uint> sources = run == null ? null : SourceVessels(run, env);
@@ -217,7 +221,7 @@ namespace Parsek.Logistics
                 if (RouteKeptCargo.NeedsRoomNow(claim, ut, depot.Cargo.Capacity))
                 {
                     now = now ?? RouteRunRoomReader.Forecast(route, cargo, 0, env, "kept-cargo",
-                        ClaimsToward(DeliveryVessels(run, env), null, -1L, ut, env, askKept: false, out _));
+                        ClaimsToward(DeliveryVessels(run, env), asking, askingCycle, ut, env, askKept: false, out _));
                     claim.CargoNow = LoadAt(route, now, depot, env, start: true, pickups: true);
                     claim.LoadNow = Sum(claim.CargoNow, fuel);
                 }

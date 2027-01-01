@@ -29,6 +29,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 - The number may be negative now, and the window shows the higher one as the more important. The saved key and its order are unchanged, so no format step; a build before 1.0.7 reads a negative number as 0.
 - Equal numbers, the default: the new code returns at once.
 - Rules: logistics design 6.5 rule 9; `docs/dev/route-and-loop-rules.md` "Several routes at one depot"; numbers and the plan in `docs/dev/plans/plan-route-priority.md`.
+- Found in its review and fixed before the merge: a ship on its way lost what its start depot had promised it while a later depot kept a load; the asking ship counted as filling the important route's station; a linked pair of an older save could stop for good.
+
+## ROUTE-PROMISED-CARGO-LOST-WHEN-A-PICKUP-IS-SHORT: a supply ship on its way loses the cargo its start depot promised it while a pickup further on is short [FOUND 2027-01-01 in the review of ROUTE-PRIORITY-AT-A-SHARED-DEPOT; supply routes; OPEN, read from a played case, not seen in a save]
+
+- A route starts at depot D with 300 and loads 100 more at E on its way. While its ship flies, E has less than 100. Another route launches at D in that time and takes the 300; when E has filled up again the first ship finds D empty at its dock and is held.
+- Cause: `RouteOrchestrator.ReserveForEarlierShips` reserves only for ships whose checks pass now (`WillFly`), and a short pickup fails the whole run, not only its load at E. So since 2026-12-24, with any priority.
+- Fix to try: a pickup source that is short drops only the ship's share there, while it is still on its way; the dock judges it.
 
 ## ~~ROUTE-EVERY-COLUMN-REMOVED: a route says how often it runs in its details only, as a time~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in RVR-30 `2027-01-01_2052` and GUI-25 `2027-01-01_2058`]
 

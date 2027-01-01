@@ -139,3 +139,7 @@ no free half at all. That would shut it out for good, while today's wording lets
   2027-01-01, 30 of them are kept as tests.
 - **The simulator was corrected by one launch:** at the moment the important ship was checked it still counted that launch as the next one. "Duna's station is always full" went from 2,215 to 2,216 flights of Hop.
 - **No lane of its own.** No fixture has a depot with two routes, and only a save can set up the numbers of a real one; the cell in lane H60 makes its own depot and routes.
+- **A linked pair of an older save keeps nothing for each other.** They take turns, so in small tanks one would wait for its partner's run and the partner for the load kept for the first.
+
+A second agent reviewed the code: two faults, both repaired with a test that failed before (the promised cargo of a ship whose later depot keeps a load; the asking ship counted as filling the important station).
+It also named a case that follows the rule as written: a mining route that takes some fuel at the depot and brings ore, which the depot turns into fuel, is held like any other. The player gives it the same or a higher number.
