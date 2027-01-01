@@ -398,7 +398,8 @@ namespace Parsek.Tests.Logistics
             tree.Recordings["mineA"].RouteRunManifest = new RouteRunCargoManifest
             {
                 TransportPartPersistentIds = new List<uint> { 1, 2 },
-                EndTransportResources = R(("Ore", 30.0))
+                EndTransportResources = R(("Ore", 30.0)),
+                EndCaptured = true
             };
             tree.Recordings["mineB"].RouteRunManifest = new RouteRunCargoManifest
             {
@@ -411,6 +412,121 @@ namespace Parsek.Tests.Logistics
             Assert.True(result.IsEligible, $"got {result.Status} {result.TrimRefusalReason}");
             Assert.Equal(70.0, Assert.Single(result.Stops).ResourceDeliveryManifest["Ore"], 6);
             Assert.Contains(logLines, l => l.Contains("RouteAnalysis trim eligible harvestStart") && l.Contains("bridges=1"));
+        }
+
+        // The ship mines, the player flies another ship far away for a while and comes back (a
+        // switch continuation leg), the ship mines on and delivers: the start at the mine counts
+        // what the drill made meanwhile, as the start at the launch does.
+        // catches: the mining start bridging chain seams only, which cut the delivery to the two
+        // stretches the player watched (60 of 70).
+        [Theory]
+        [InlineData(true, false, 70.0)]   // the earlier leg's tanks were read at its end
+        [InlineData(false, false, 60.0)]  // they were not: nothing says what was made, nothing is added
+        [InlineData(true, true, 60.0)]    // the gap lies inside a dock of the flight
+        public void Analyze_FlewAnotherShipWhileMining_CountsWhatWasMadeMeanwhile(
+            bool endRead, bool docked, double delivered)
+        {
+            RecordingTree tree = BuildAwayTree(oreAtReturn: 40.0, rate: 1.0);
+            tree.Recordings["mineA"].RouteRunManifest.EndCaptured = endRead;
+            if (!endRead)
+                tree.Recordings["mineA"].RouteRunManifest.EndTransportResources = null;
+            if (docked)
+            {
+                RouteConnectionWindow nothingMoved = Delivery(new[] { ("Ore", 30.0, 30.0) });
+                nothingMoved.WindowId = "w-mine";
+                nothingMoved.DockUT = 1690.0;
+                nothingMoved.UndockUT = 1720.0;
+                tree.Recordings["mineA"].RouteConnectionWindows = new List<RouteConnectionWindow> { nothingMoved };
+            }
+
+            RouteAnalysisResult result = AnalyzeMining(tree);
+
+            Assert.True(result.IsEligible, $"got {result.Status} {result.TrimRefusalReason}");
+            Assert.Equal(1200.0, result.HarvestStartUT);
+            Assert.Equal(delivered, Assert.Single(result.Stops).ResourceDeliveryManifest["Ore"], 6);
+            Assert.Contains(logLines, l => l.Contains("RouteAnalysis trim eligible harvestStart")
+                && l.Contains(delivered > 60.0 ? "bridges=1" : "bridges=0"));
+        }
+
+        // Stock lets the drill catch up in the first frames after the ship loads, so what it made
+        // meanwhile can land inside the window that opens at the return; never more than the
+        // drill's rate over the time away.
+        // catches: the catch-up cut off by that window's own rate limit.
+        [Theory]
+        [InlineData(1.0, 70.0)]    // all of it fits the rate over the 20 s away
+        [InlineData(0.2, 66.0)]    // 30 before, then 0.2/s x 1.5: 30 in the window's 100 s, 6 in the 20 s away
+        public void Analyze_FlewAnotherShipWhileMining_CatchUpAfterTheReturn(double rate, double delivered)
+        {
+            RecordingTree tree = BuildAwayTree(oreAtReturn: 30.0, rate: rate, secondEnd: 1820.0);
+
+            RouteAnalysisResult result = AnalyzeMining(tree);
+
+            Assert.True(result.IsEligible, $"got {result.Status} {result.TrimRefusalReason}");
+            Assert.Equal(delivered, Assert.Single(result.Stops).ResourceDeliveryManifest["Ore"], 6);
+        }
+
+        // catches: the seconds between two windows of ONE recording lost at a mining start (the
+        // player looked at a ship near by, or went back to a save, while the drill ran).
+        [Theory]
+        [InlineData(true, 70.0)]
+        [InlineData(false, 60.0)]  // the second window opened by itself: the drill stood still
+        public void Analyze_TwoWindowsOfOneRecording_TheSecondsBetweenCount(bool resumed, double delivered)
+        {
+            RouteHarvestWindow first = Drill(1200.0, 1700.0, 0.0, 30.0);
+            first.ClosedAtRecordingStop = true;
+            RouteHarvestWindow second = Drill(1710.0, 2000.0, 40.0, 70.0);
+            second.OpenedAtRecordingStart = resumed;
+            RecordingTree tree = BuildMiningTree(Delivery(new[] { ("Ore", 70.0, 0.0) }),
+                new List<RouteHarvestWindow> { first, second });
+
+            RouteAnalysisResult result = AnalyzeMining(tree);
+
+            Assert.True(result.IsEligible, $"got {result.Status} {result.TrimRefusalReason}");
+            Assert.Equal(delivered, Assert.Single(result.Stops).ResourceDeliveryManifest["Ore"], 6);
+        }
+
+        // mineA 1000-1700 drills 0 -> 30, the player is away until 1720, mineB drills on to 70.
+        private static RecordingTree BuildAwayTree(double oreAtReturn, double rate, double secondEnd = 2000.0)
+        {
+            var rates = new Dictionary<string, double> { ["Ore"] = rate };
+            RouteHarvestWindow first = Drill(1200.0, 1700.0, 0.0, 30.0);
+            first.ClosedAtRecordingStop = true;
+            first.PlausibleRates = rates;
+            RouteHarvestWindow second = Drill(1720.0, secondEnd, oreAtReturn, 70.0);
+            second.OpenedAtRecordingStart = true;
+            second.PlausibleRates = rates;
+            RecordingTree tree = BuildMiningTree(Delivery(new[] { ("Ore", 70.0, 0.0) }),
+                new List<RouteHarvestWindow> { first, second }, cutAtUT: 1700.0);
+            Recording mineA = tree.Recordings["mineA"];
+            Recording mineB = tree.Recordings["mineB"];
+            // A leg flown after a switch is a chain of its own.
+            mineB.ChainId = "C-away";
+            mineB.ChainIndex = 0;
+            tree.Recordings["dockedA"].ChainId = "C-away";
+            tree.Recordings["survivor"].ChainId = "C-away";
+            mineB.ExplicitStartUT = 1720.0;
+            mineB.ParentBranchPointId = "switch-bp";
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "switch-bp",
+                Type = BranchPointType.VesselSwitchContinuation,
+                UT = 1700.0,
+                ParentRecordingIds = new List<string> { "mineA" },
+                ChildRecordingIds = new List<string> { "mineB" }
+            });
+            mineA.RouteRunManifest = new RouteRunCargoManifest
+            {
+                TransportPartPersistentIds = new List<uint> { 1, 2, 777 }, // a stage dropped later
+                StartTransportResources = R(("Ore", 0.0)),
+                EndTransportResources = R(("Ore", 30.0)),
+                EndCaptured = true
+            };
+            mineB.RouteRunManifest = new RouteRunCargoManifest
+            {
+                TransportPartPersistentIds = new List<uint> { 1, 2 },
+                StartTransportResources = R(("Ore", oreAtReturn))
+            };
+            return tree;
         }
 
         // catches: a Stop start not crediting Ore mined after its start undock (the
@@ -573,7 +689,8 @@ namespace Parsek.Tests.Logistics
             tree.Recordings["mineA"].RouteRunManifest = new RouteRunCargoManifest
             {
                 TransportPartPersistentIds = new List<uint> { 1, 2 },
-                EndTransportResources = R(("Ore", 30.0))
+                EndTransportResources = R(("Ore", 30.0)),
+                EndCaptured = true
             };
             tree.Recordings["mineB"].RouteRunManifest = new RouteRunCargoManifest
             {
