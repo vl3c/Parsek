@@ -217,7 +217,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-kiu is modded-restock plus the KIU Pack, RealChute and the dev install's Waterfall, the
 # host of the part parity lanes PP-144 to PP-146 and of PP-156 (todo KIU-PACK-SUPPORT).
 # modded-wheels is modded-restock plus REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler, the host
-# of the part parity lanes PP-181 to PP-184 (todo KSPWHEEL-PACKS).
+# of the part parity lanes PP-181 to PP-184 (todo KSPWHEEL-PACKS), and Stockalike Mining Extension, the host
+# of PP-188 and MINE-24 (todo STOCKALIKE-MINING-EXTENSION).
 # modded-jnsq is stock-minimal plus JNSQ, whose planets replace stock's, with Kopernicus and
 # Kronometer, the host of the lanes PP-165 to PP-168 (todo RESCALED-SYSTEMS-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",

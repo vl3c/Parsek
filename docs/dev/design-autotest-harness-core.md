@@ -1152,7 +1152,8 @@ two and three copies all ran at full speed, so the limits are RAM, then VRAM:
 own `automation/<profile>`, copy k >= 2 is `automation/<profile>-<k>`, and the
 slot name is the directory's basename. `harness/lib/slots.py` is the one
 contract (names, kRPC ports, lock / launch-stamp / prefs-snapshot paths,
-`same_instance_dir`, `exe_belongs_to_instance`, `launch_wait_seconds`);
+`same_instance_dir`, `exe_belongs_to_instance`, `launch_wait_seconds`,
+`BOOT_FILE_STEP_MARKERS`);
 `harness/lib/slotrun.py` holds run.py's decisions over it. Both are pure.
 
 **Locks.** The machine lock stays the single PC-owner token: a serial `run.py`,
@@ -1456,6 +1457,13 @@ line-flushed. The H69 boot cost 660 s and no retry; the same hang now costs abou
 93 s (its log went silent 3 s after launch) and one retry, and at most 240 s for a boot that keeps
 logging without reaching MAINMENU. A boot crash (exit) outranks it; the run budget
 still applies.
+
+Evidence before the kill (2027-01-01, todo FREEZE-ON-LOAD-ONCE): every kill of a game that outlived a
+budget or stalled its boot first goes through `_evidence_before_kill` -> `Runtime.capture_hang` ->
+`tools/hang_dump.py`. A game whose KSP.log and Player.log were silent for 60 s leaves the stacks of every
+thread, with the mods' functions named, in `<umbrella>/logs/dumps/`; a game that still logs is killed at
+once. Report-only: `driver.hangEvidence` names the folder, no verdict reads it, and a failure of the tool is
+one Warn. Contract: `harness/README.md`, "A game that stands still".
 
 Self-exit precedence (S6): "KSP exited on its own" (a process exit the harness did
 NOT cause by a watchdog kill) classifies by WHERE the run was, and the two cases do

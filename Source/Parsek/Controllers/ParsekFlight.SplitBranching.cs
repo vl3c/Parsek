@@ -2745,11 +2745,11 @@ namespace Parsek
             // The parent keeps recording past this split (read by the vessel-line rule).
             breakupBp.ParentContinues = true;
             tree.BranchPoints.Add(breakupBp);
-            if (ShouldKeepLaterChildBranchLink(tree, activeRec, breakupBp, out double laterUT))
+            if (ShouldKeepEndingBranchLink(tree, activeRec, breakupBp, out double endingUT))
             {
                 ParsekLog.Info("Coalescer",
-                    $"WireBreakupIntoTree: parent '{activeRecId}' keeps its later child branch " +
-                    $"'{activeRec.ChildBranchPointId}' (ut={laterUT.ToString("F2", CultureInfo.InvariantCulture)}); " +
+                    $"WireBreakupIntoTree: parent '{activeRecId}' keeps the child branch it ends at " +
+                    $"'{activeRec.ChildBranchPointId}' (ut={endingUT.ToString("F2", CultureInfo.InvariantCulture)}); " +
                     $"breakup bp={breakupBp.Id} at ut={breakupBp.UT.ToString("F2", CultureInfo.InvariantCulture)} " +
                     "is linked through its parent list only");
                 return;
@@ -2758,16 +2758,18 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: true when <paramref name="parentRec"/> already links a child branch point of this
-        /// tree that sits LATER than <paramref name="breakupBp"/>. A pending split flushed after
-        /// the recording already ended at a later branch (the switch-continuation segment bind
-        /// flushes under the prior recording after the segment's branch point exists) must not
-        /// re-point the link: the later branch is where the recording ends.
+        /// Pure: true when <paramref name="parentRec"/> already ends at a child branch point of
+        /// this tree that <paramref name="breakupBp"/> must not replace: one that sits LATER (the
+        /// switch-continuation segment bind flushes a pending split under the prior recording
+        /// after the segment's branch point exists), or one at the SAME time that ends the
+        /// recording (a part torn off in the frame of a dock: the link names the joined ship).
+        /// Two breakups at one time both leave the recording running, so the newer one takes the
+        /// link as before.
         /// </summary>
-        internal static bool ShouldKeepLaterChildBranchLink(
-            RecordingTree tree, Recording parentRec, BranchPoint breakupBp, out double laterUT)
+        internal static bool ShouldKeepEndingBranchLink(
+            RecordingTree tree, Recording parentRec, BranchPoint breakupBp, out double endingUT)
         {
-            laterUT = double.NaN;
+            endingUT = double.NaN;
             if (tree == null || parentRec == null || breakupBp == null)
                 return false;
             string existing = parentRec.ChildBranchPointId;
@@ -2778,8 +2780,9 @@ namespace Parsek
                 BranchPoint bp = tree.BranchPoints[i];
                 if (bp != null && string.Equals(bp.Id, existing, StringComparison.Ordinal))
                 {
-                    laterUT = bp.UT;
-                    return bp.UT > breakupBp.UT;
+                    endingUT = bp.UT;
+                    return bp.UT > breakupBp.UT
+                        || (bp.UT == breakupBp.UT && !bp.ParentContinues);
                 }
             }
             return false;

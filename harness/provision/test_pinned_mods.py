@@ -85,6 +85,13 @@ class PinnedModPinTests(unittest.TestCase):
             self.assertIn("gamedataRoot", provlib.validate_pinned_mod_pin(
                 "x", dict(self.GOOD, gamedataRoot=root)) or "", root)
 
+    def test_a_root_that_is_the_folder_needs_a_root_and_one_folder(self):
+        good = dict(self.GOOD, gamedataRoot="Mod-1.0", gamedataRootIsFolder=True)
+        self.assertIsNone(provlib.validate_pinned_mod_pin("x", good))
+        for bad in (dict(self.GOOD, gamedataRootIsFolder=True),
+                    dict(good, gamedataFolders=["A", "B"]), dict(good, gamedataFolders=["A.dll"])):
+            self.assertIn("gamedataRootIsFolder", provlib.validate_pinned_mod_pin("x", bad) or "", bad)
+
     def test_profile_pinned_mods_keeps_profile_order_and_skips_unpinned(self):
         prof = {"optionalMods": [
             {"name": "B", "pin": "b"}, {"name": "Dev", "required": False}, {"name": "A", "pin": "a"}]}
@@ -302,6 +309,10 @@ class PinnedModArtifactTests(unittest.TestCase):
                              ["IRKinematics"]),
             "dockrotate": ("1.12.1.57", "bd8168fc57b02fd5664c373c4772fccca61db194745901b1fe70326787df5aff",
                            ["DockRotate"]),
+            "commnetantennasextension": ("2.1.9", "6ec2c948da4928aee3d952477a99b5d805daaaf10852add8e3f96794af6fb05a",
+                                         ["CommNetAntennasExtension"]),
+            "remotetechredevantennas": ("0.1.1", "274561e3c3b34bca223d992ea594867bdad3e8caffbd713b8b71a17f3646000e",
+                                        ["RemoteTechRedev"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]
@@ -777,6 +788,9 @@ class PinnedModArtifactTests(unittest.TestCase):
                 ["BahaSP/Parts", "BahaSP/Plugins/CritterCrawler.dll"]),
             "deployableengines": ("1.3.1", "3e47c135062a8f5f4d95f8514b83b4b3cc985c4baf48177eec378ea83280f375",
                 ["DeployableEngines"]),
+            # Hashed 2027-01-01, equal to CKAN's checksum (todo STOCKALIKE-MINING-EXTENSION).
+            "stockalikeminingextension": ("2.0.0.2",
+                "efbbd29c7ecbfc1bd02a0c17dbf1c0c3258f84e41c3e9ace6dc16429369e12c3", ["MiningExpansion"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]
@@ -1169,6 +1183,13 @@ class PinnedModZipPlanTests(unittest.TestCase):
         # Rooted without GameData/, the same file is wrapped.
         self.assertEqual([("999_Scale_Redist.dll", "GameData/999_Scale_Redist.dll")],
                          provlib.plan_pinned_mod_install(["999_Scale_Redist.dll"], folders))
+
+    def test_a_root_that_is_the_folder_lands_in_the_declared_folder(self):
+        names = ["Mod-1.0/", "Mod-1.0/Parts/a/part.cfg", "Mod-1.0/Mod.cfg", "Mod-1.0/../up.cfg", "Other/b.cfg"]
+        self.assertEqual([("Mod-1.0/Parts/a/part.cfg", "GameData/Real/Parts/a/part.cfg"),
+                          ("Mod-1.0/Mod.cfg", "GameData/Real/Mod.cfg")],
+                         provlib.plan_pinned_mod_install(names, ["Real"], "Mod-1.0", True))
+        self.assertEqual([], provlib.plan_pinned_mod_install(names, ["Real"], "Mod-1.0"))
 
     def test_a_nested_or_respelled_root_is_stripped_and_nothing_else_is_read(self):
         names = ["Pack-1.0/GameData/Pack/a.cfg", "Pack-1.0/GameData/B9PartSwitch/b.cfg",

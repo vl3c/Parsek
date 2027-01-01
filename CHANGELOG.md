@@ -30,6 +30,8 @@ Not released yet.
   out of the valve. (DRAINED-FUEL-BACK-AFTER-A-REWIND)
 - **Warp to next... in a supply route's details** warps to just before its next run starts, so you
   can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
+- **No more short stutter every 10 seconds while a very large ship is recorded.**
+  (BIG-SHIP-SNAPSHOT-HITCH)
 - **A supply route's details say how often it runs as a time you can type,** also in Basic mode. The
   Every column with its "2x" is gone, and Priority shows in Basic too. (ROUTE-EVERY-COLUMN-REMOVED)
 - **"Link round-trip..." is gone from supply routes:** a route runs when it has cargo and room.
@@ -62,6 +64,8 @@ Not released yet.
   you flew another ship. (MINING-START-SKIPS-ORE-MADE-WHILE-AWAY)
 - **A flight stays offered as a route** when you fly or re-fly another piece of it afterwards,
   such as its booster. (ROUTE-OFFER-GONE-AFTER-ANOTHER-PIECE)
+- **New flights say where they ended and what they used:** the biome in the Timeline, and fuel,
+  cargo and crew in the Recordings hover. (END-FACTS-NOT-SAVED)
 - **A miner that returns to the station it left is offered as a supply route from its mining site:**
   a kerbal outside at the site does not lose the mining. (MINER-BACK-AT-ITS-STATION-NOT-OFFERED)
 - **Create Route has a mining section also for miners you have already flown,** so the route can
@@ -84,6 +88,8 @@ Not released yet.
   side by side and take clicks. (GHOST-MENU-DEAD-UNDER-ADD-MANEUVER)
 - **REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler are supported:** wheels, walking
   legs, folding wings, bay doors and nozzles move on replays. (KSPWHEEL-PACKS)
+- **Stockalike Mining Extension is supported:** its drills, legs and wheels move on replays, and its
+  drills can fill a supply route. (STOCKALIKE-MINING-EXTENSION)
 - **Real Spawn Control works at a station that later flights still use, and in Basic mode too:** its
   button is there within 200 m of any ghost. (WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION)
 - **Real Spawn Control says what Warp needs:** under 100 m and 1 m/s. A ship that never becomes
@@ -260,6 +266,8 @@ Not released yet.
   good with crew respawn off. (TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND)
 - **A rewind, a warp back or a Re-Fly keeps all your alarms,** Kerbal Alarm Clock's too; one for a
   ship that is not back yet finds it when it returns. (DESIGN-REVIEW-2026-12-23)
+- **CommNet Antennas Extension is supported:** its antennas fold out on replays, and a replayed
+  relay has their real range. (COMMNET-ANTENNAS-EXTENSION)
 - **KRASH is supported:** a practice flight stays off your timeline, and only what KRASH charges
   for it stays in your career. (KRASH-PRACTICE-JOINS-THE-TIMELINE)
 - **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real
