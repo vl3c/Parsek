@@ -3531,7 +3531,10 @@ namespace Parsek
             ParsekLog.Info("FarWatch", string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "watch request rec=#{0} decision={1} state={2}", index, d, stateBefore));
             if (farWatch.ActOnWatchRequest(d, index, recordingId))
+            {
+                farWatch.ForgetGroundRefusal();
                 return;
+            }
             if (d == FarWatchWatchRequest.FollowInFarWatch)
             {
                 // A follow switch during a far watch: the drone moves to the new ghost, so the
@@ -3541,6 +3544,7 @@ namespace Parsek
             }
             if (FarWatchDecisions.RoutesToTodaysEntry(d, stateBefore))
             {
+                farWatch.ForgetGroundRefusal();
                 watchMode.EnterWatchMode(index);
                 return;
             }
@@ -3575,8 +3579,53 @@ namespace Parsek
             bool watched = inList && watchMode.WatchedRecordingIndex == index;
             bool sameBody = resolvable && IsGhostOnShipBody(index);
             double dist = resolvable ? GhostDistanceToShipForFarWatch(index) : double.NaN;
+            // The ground reading is left out for the button: with it a near ghost takes another way to
+            // the same watch, and the button is on either way.
             return farWatch.DecideWatchRequest(index, resolvable, watched, sameBody, dist,
-                forButton ? "watch-button" : "watch-request", forButton, out hover);
+                forButton ? "watch-button" : "watch-request", forButton, out hover,
+                needsGround: !forButton && resolvable && GhostNeedsGroundView(index, dist));
+        }
+
+        /// <summary>
+        /// Whether ghost <paramref name="index"/> is low over the ground and so far from the player's
+        /// ship that stock draws no ground round it (<see cref="FarWatchGroundView.Needs"/>). The
+        /// altitude is the replay's own, which no floating-origin shift or warp tick moves.
+        /// </summary>
+        internal bool GhostNeedsGroundView(int index, double distanceToShip)
+        {
+            if (!(distanceToShip >= FarWatchGroundView.EnterDistanceMeters)
+                || FarWatchDecisions.IsUnknownDistance(distanceToShip) || !IsGhostOnShipBody(index))
+                return false;
+            // A supply run that mines while it is recorded keeps its proof only in a near watch.
+            if (recorder != null && (farWatch == null || farWatch.State == FarWatchState.Idle)
+                && recorder.FarWatchWouldLoseMinedRun())
+            {
+                ParsekLog.VerboseRateLimited("FarWatch", "ground-view-mined-run",
+                    "near watch kept over a low ghost: the recorded supply run has mined", 30.0);
+                return false;
+            }
+            GhostPlaybackState gs = WatchedGhostStateForFarWatch(index);
+            if (gs == null || gs.ghost == null || string.IsNullOrEmpty(gs.lastInterpolatedBodyName))
+                return false;
+            return FarWatchGroundView.Needs(true,
+                ReadGhostHeightOverGroundCore(gs.ghost.transform, gs.lastInterpolatedBodyName, gs.lastInterpolatedAltitude),
+                distanceToShip);
+        }
+
+        /// <summary>The ghost's replayed altitude over the ground under it; NaN for a body with no ground.
+        /// Above any terrain by more than the rule's height the ground is not read.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double ReadGhostHeightOverGroundCore(Transform ghost, string bodyName, double altitude)
+        {
+            CelestialBody body = FlightGlobals.GetBodyByName(bodyName);
+            if (body == null || body.pqsController == null)
+                return double.NaN;
+            double maxTerrain = body.pqsController.radiusMax - body.pqsController.radius;
+            if (!(altitude - maxTerrain < FarWatchGroundView.EnterHeightMeters))
+                return altitude - maxTerrain;
+            Vector3d pos = ghost.position;
+            double terrain = body.TerrainAltitude(body.GetLatitude(pos), body.GetLongitude(pos), true);
+            return FarWatchGroundView.HeightOverGround(altitude, terrain, body.ocean);
         }
 
         /// <summary>
@@ -4084,6 +4133,15 @@ namespace Parsek
         /// <summary>Stock just wrote the flight camera's pivot (<see cref="FlightCameraTransformPatch"/>).</summary>
         internal void OnStockCameraTransformWritten(FlightCamera cam) => watchMode?.OnStockCameraTransformWritten(cam);
 
+        /// <summary>Stock is about to take its horizon frame (<see cref="WatchCameraHorizonPatch"/>).</summary>
+        internal void TurnStockFrameToGhostHorizon(FlightCamera cam, ref Quaternion frame) =>
+            watchMode?.TurnStockFrameToGhostHorizon(cam, ref frame);
+
+        /// <summary>The frame the watch camera's angles are read in (design-far-watch.md 7.7).</summary>
+        internal Quaternion ReadWatchCameraFrame(bool stars) => watchMode.ReadWatchCameraFrame(stars);
+
+        internal bool IsFarWatchDroneStillAtShip => farWatch != null && farWatch.IsDroneStillAtShip;
+
         /// <summary>The far watch changed its held camera frame with the view kept: the roll eases.</summary>
         internal void ArmWatchCameraRollForFarWatch(string context) => watchMode?.ArmWatchCameraRoll(context);
         internal void ArmWatchCameraRollForFarWatch(string context, Vector3 fromForward, Vector3 fromUp, float seconds)
@@ -4120,7 +4178,7 @@ namespace Parsek
             onShipBody = resolvable && IsGhostOnShipBody(index);
             distanceToShip = resolvable ? GhostDistanceToShipForFarWatch(index) : double.NaN;
             return farWatch.DecideWatchRequest(index, resolvable, false, onShipBody, distanceToShip,
-                "w-loop-copy", false, out _);
+                "w-loop-copy", false, out _, needsGround: resolvable && GhostNeedsGroundView(index, distanceToShip));
         }
 
         /// <summary>Carries out a far-watch-owned W decision for a loop copy (the hand-back).</summary>

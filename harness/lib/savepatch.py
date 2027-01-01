@@ -754,9 +754,9 @@ def apply_crew_inventory(text: str, entries: Sequence[Dict]) -> Tuple[str, List[
     """Apply the declared `[[fixture.crewInventory]]` entries to a save's text. Pure.
 
     Returns (patchedText, notes). No entries returns the text UNCHANGED. Fails closed
-    on a save without exactly one ROSTER, a kerbal named zero or several times, a
-    kerbal with no (or several) INVENTORY nodes, or an INVENTORY without an
-    `inventory` key to rewrite."""
+    on a save without exactly one ROSTER, a kerbal named zero or several times, or a
+    kerbal with no (or several) INVENTORY nodes. A kerbal with empty pockets has an
+    INVENTORY without an `inventory` key; it is added, in the place stock reads it."""
     if not entries:
         return text, []
     crlf = "\r\n" in text
@@ -782,20 +782,20 @@ def apply_crew_inventory(text: str, entries: Sequence[Dict]) -> Tuple[str, List[
                 % (kerbal, len(inv_nodes)))
         inv = inv_nodes[0]
         before = get_value(lines, inv, "inventory")
-        if before is None:
-            raise LiveStatePatchError(
-                "crewInventory: kerbal %r's INVENTORY carries no `inventory` key to rewrite"
-                % kerbal)
         stored = child_nodes(lines, inv, "STOREDPARTS")
         # Bottom-up so an earlier splice cannot shift a later span.
         for span in reversed(stored):
             del lines[span[0]:span[1]]
         inv = child_nodes(lines, _roster_kerbal_node(lines, kerbal), "INVENTORY")[0]
-        if not set_value(lines, inv, "inventory", csv):
+        if before is None:
+            brace = lines[inv[0] + 1]
+            lines.insert(inv[0] + 2, "%s\tinventory = %s"
+                         % (brace[:len(brace) - len(brace.lstrip())], csv))
+        elif not set_value(lines, inv, "inventory", csv):
             raise LiveStatePatchError(
                 "crewInventory: kerbal %r's `inventory` key could not be rewritten" % kerbal)
         notes.append("kerbal=%r inventory %s->%s storedPartsDropped=%d"
-                     % (kerbal, before, csv, len(stored)))
+                     % (kerbal, before if before is not None else "-", csv, len(stored)))
     return ("\r\n" if crlf else "\n").join(lines), notes
 
 

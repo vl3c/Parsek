@@ -14,13 +14,12 @@
 # Bill (empty pockets), falling on a 100 x 30 km ellipse, save UT 421.19 at 84 km, 70 km at UT
 # 546.2. The crewless Kerbal X Probe falls 60 m ahead of it.
 #
-# WHOSE RECORDING, AND WHY TWO PANELS. Only a ship that joined the kerbal's flight through his
-# work gets the `InventoryPartRemoved` event (ForeignInventoryTransfer.Evaluate: AppendToMember).
+# WHOSE RECORDING, AND WHY TWO PANELS. Here the ship is one that joins the kerbal's flight through
+# his work and gets the `InventoryPartRemoved` event (ForeignInventoryTransfer.Evaluate: AppendToMember).
 # So Bill goes out UNRECORDED and the recording starts on him (EVA-11's shape): his first detach
 # brings the ship into his tree, with its picture taken after the change, and the second is the
-# event under test, on the SHIP's recording. Going out of a ship that is being recorded does not
-# do it: that ship is an ordinary member (ChangedVesselIsTreeMember), and the part it loses is
-# written as a broken joint (`Decoupled`), which other code carries over the cut.
+# event under test, on the SHIP's recording. A ship that is being recorded when he goes out gets the
+# same event on its own recording since todo OWN-SHIP-CONSTRUCTION-SHOWS-LATE (lane EVA-32).
 #
 # WHY NO MISSION. The ship is a background member of Bill's tree and falls through 70 km by itself
 # in his physics range, so its recording gets an air section (DKN-3 flew that), and the split

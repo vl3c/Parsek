@@ -45,6 +45,10 @@ namespace Parsek
             // line names the last held run, never when the hold began).
             if (leg.HoldText != null)
                 DetailLine(leg.HoldText, statusStyleYellow);
+            if (leg.ExpectedOrbitLine != null)
+                DetailLine(leg.ExpectedOrbitLine, statusStyleYellow);
+            if (leg.OrbitNowLine != null)
+                DetailLine(leg.OrbitNowLine, statusStyleYellow);
 
             // Last-partial-delivery report: what the last delivery left out because the stop
             // was full or less was aboard, dated.

@@ -239,13 +239,12 @@ namespace Parsek
             if (!RouteStatusPolicy.GhostDriving(route.Status))
                 return;
             leg.EndLost = RouteLostEnd.TryGet(route, currentUT, out string detail);
-            string howFarOff = null;
+            var station = default(StationLoopReading);
             if (!leg.EndLost
                 && !RouteEndpointChainHold.TryGetStandingHold(route, currentUT, resolve, out detail))
             {
-                if (!RouteStationOrbitGate.TryGetHold(route, out detail, out _, out StationLoopReading reading))
+                if (!RouteStationOrbitGate.TryGetHold(route, out detail, out _, out station))
                     return;
-                howFarOff = reading.HowFarOff;
             }
             leg.OriginLost = leg.EndLost && RouteLostEnd.IsOriginDetail(detail);
             const RouteDispatchEvaluator.EligibilityFailureKind kind =
@@ -253,11 +252,24 @@ namespace Parsek
             bool recorded = route.LastHoldKind == kind
                 && string.Equals(route.LastHoldDetail, detail, System.StringComparison.Ordinal);
             leg.HoldShort = LogisticsHoldPresentation.WithHowFarOff(
-                LogisticsHoldPresentation.DescribeHold(kind, detail, 0.0, null, formatDate), howFarOff);
+                LogisticsHoldPresentation.DescribeHold(kind, detail, 0.0, null, formatDate), station.HowFarOff);
             leg.HoldText = recorded
                 ? LogisticsHoldPresentation.FormatHoldDetailLine(leg.HoldShort, route.LastHoldUT, formatDate)
                 : LogisticsHoldPresentation.FormatStandingHoldLine(leg.HoldShort);
             leg.HoldCellText = LogisticsHoldPresentation.StatusCellText(kind, detail, 0.0, null, formatDate);
+            string orbitNow = station.Expected.Known ? StationOrbitShape.Describe(
+                StationOrbitShape.Live(ReadStationLive(station)), station.Expected, false) : null;
+            leg.HoldHover = LogisticsHoldPresentation.StationOrbitHover(
+                leg.HoldCellText, station, orbitNow, TooltipEchoBox.BudgetChars(DefaultWindowWidth, TooltipEchoBox.SingleLine));
+            LogisticsHoldPresentation.StationOrbitLines(station, orbitNow, out leg.ExpectedOrbitLine, out leg.OrbitNowLine);
+        }
+
+        // Read at every refresh of the row, not kept with the reading: a route rebuilds only when the station's distance from
+        // the meeting point changes, and a burn there changes the far side of its orbit alone.
+        private static StationLiveOrbit ReadStationLive(in StationLoopReading station)
+        {
+            var source = (RouteOrchestrator.LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance) as IStationGeometrySource;
+            return source == null ? default(StationLiveOrbit) : source.ReadStationOrbit(station.StationPid, station.StationGuid);
         }
 
         // Kept out of line so mono never JITs a FlightGlobals read into a caller the tests run.
@@ -416,7 +428,7 @@ namespace Parsek
                 route.Status, sendingOnce, pausingAfterRun, leg.HoldCellText,
                 route.CompletedCycles, originLost, leg.EndLost);
             leg.StatusTooltip = LogisticsRoutePresentation.StatusTooltip(
-                leg.Status, route.Status, leg.HoldText, route.CompletedCycles,
+                leg.Status, route.Status, leg.HoldHover ?? leg.HoldText, route.CompletedCycles,
                 route.CreatedUT, nextUT, originLost, formatDate,
                 LogisticsDeliveryPresentation.ShouldOfferRouteEndpointRescan(route.Status, route.Stops));
             // A Send-armed run in flight: the greyed Delivering... and the Status hover
