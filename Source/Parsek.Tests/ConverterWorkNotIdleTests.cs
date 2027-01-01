@@ -77,7 +77,7 @@ namespace Parsek.Tests
             Assert.Equal(6, ParsekFlight.CountPlayerConverterToggles(tree));
             Assert.False(ParsekFlight.IsTreeIdleOnPad(tree));
             Assert.Contains(logLines, l => l.Contains("[Flight]")
-                && l.Contains("IsTreeIdleOnPad: not idle - tree has 6 converter toggle(s)")
+                && l.Contains("IsTreeIdleOnPad: not idle - tree has 6 converter or valve toggle(s)")
                 && l.Contains("tree='Mining Rover RC'"));
         }
 

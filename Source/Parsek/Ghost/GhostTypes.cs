@@ -1173,6 +1173,9 @@ namespace Parsek
         /// <summary>The emitters stock's <c>ModelMultiParticleFX</c> rule sizes
         /// (<see cref="GhostPlaybackLogic.ApplyRcsFxRules"/>).</summary>
         public List<GhostEngineFxRule> fxRules = new List<GhostEngineFxRule>();
+        /// <summary>A drain valve's plume, not a thruster: its power is stock's own, with no faint end that
+        /// is drawn dark and no floor.</summary>
+        public bool plainPower;
         /// <summary>The thruster transforms the recorded power is the mean over.</summary>
         public int recordedNozzles = 1;
         /// <summary>Those of them the recorded part variant leaves active: the ones that can fire.</summary>

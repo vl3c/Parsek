@@ -32,8 +32,8 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
-        private static EscapeCloseCandidate C(string name, long rank, bool main = false, string parent = null)
-            => new EscapeCloseCandidate { Name = name, FocusRank = rank, IsMain = main, ParentName = parent };
+        private static EscapeCloseCandidate C(string name, long rank, bool main = false)
+            => new EscapeCloseCandidate { Name = name, FocusRank = rank, IsMain = main };
 
         // ---------- Decide ----------
 
@@ -101,32 +101,6 @@ namespace Parsek.Tests
             var d = ParsekEscapeClose.Decide(false, false, false, open);
             Assert.Equal(EscapeCloseOutcome.CloseAll, d.Outcome);
             Assert.Equal("main-in-front", d.Reason);
-        }
-
-        [Fact]
-        public void OpenPickerClosesBeforeItsWindow_EvenWhenTheWindowWasClickedLast()
-        {
-            var open = new List<EscapeCloseCandidate>
-            {
-                C("main", 1, main: true), C("logistics", 7), C("link-picker", 4, parent: "logistics"),
-                C("timeline", 2),
-            };
-            var d = ParsekEscapeClose.Decide(false, false, false, open);
-            Assert.Equal(EscapeCloseOutcome.CloseWindow, d.Outcome);
-            Assert.Equal("link-picker", open[d.Target].Name);
-            Assert.Equal("picker-of-front", d.Reason);
-        }
-
-        [Fact]
-        public void PickerOfABackWindow_DoesNotJumpTheQueue()
-        {
-            var open = new List<EscapeCloseCandidate>
-            {
-                C("main", 1, main: true), C("logistics", 2), C("link-picker", 3, parent: "logistics"),
-                C("settings", 8),
-            };
-            var d = ParsekEscapeClose.Decide(false, false, false, open);
-            Assert.Equal("settings", open[d.Target].Name);
         }
 
         [Fact]
@@ -287,7 +261,7 @@ namespace Parsek.Tests
         // ---------- the close table ----------
 
         [Fact]
-        public void CloseTable_HasEverySubWindowAndPicker_WithItsDrawnId()
+        public void CloseTable_HasEverySubWindow_WithItsDrawnId()
         {
             WithUi(ui =>
             {
@@ -301,7 +275,6 @@ namespace Parsek.Tests
                     { "timeline", TimelineWindowUI.WindowIdKey.GetHashCode() },
                     { "kerbals", KerbalsWindowUI.WindowIdKey.GetHashCode() },
                     { "logistics", LogisticsWindowUI.WindowIdKey.GetHashCode() },
-                    { "link-picker", LogisticsWindowUI.LinkPickerWindowIdKey.GetHashCode() },
                     { "mission-log", StructureListWindowUI.WindowIdKey.GetHashCode() },
                     { "route-history", StructureListWindowUI.RouteHistoryWindowIdKey.GetHashCode() },
                     { "profile", MissionProfileWindowUI.WindowIdKey.GetHashCode() },
@@ -312,7 +285,6 @@ namespace Parsek.Tests
                 };
                 Assert.Equal(expected.OrderBy(k => k.Key), byName.OrderBy(k => k.Key));
                 Assert.True(table.Single(w => w.Name == "main").IsMain);
-                Assert.Equal("logistics", table.Single(w => w.Name == "link-picker").ParentName);
                 Assert.Equal(1, table.Count(w => w.IsMain));
             });
         }
@@ -371,7 +343,6 @@ namespace Parsek.Tests
             {
                 "KerbalsWindowUI.cs",             // kerbals
                 "LogTableWindowFrame.cs",         // mission-log, route-history, profile, route-trim
-                "LogisticsWindowUI.LinkPicker.cs", // link-picker
                 "LogisticsWindowUI.cs",           // logistics
                 "RecordingsTableUI.cs",           // recordings
                 "SettingsWindowUI.cs",            // settings

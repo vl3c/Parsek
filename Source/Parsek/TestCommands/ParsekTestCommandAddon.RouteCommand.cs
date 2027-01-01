@@ -33,12 +33,11 @@ namespace Parsek.TestCommands
     ///
     /// <para><b>The round-trip and cadence actions.</b> <c>link</c> / <c>unlink</c> /
     /// <c>set-cadence</c> drive <c>RouteStore.LinkRoutes</c> / <c>UnlinkRoute</c> /
-    /// <c>RouteCadence.ApplyMultiplier</c> - the same three methods the Logistics window's
-    /// link picker and cadence stepper commit through. All three share the route resolution
-    /// and the single-phase shape above. Their partner selection goes through the pure
-    /// <c>LogisticsLinkPresentation.BuildLinkCandidates</c> the picker draws from, so a
-    /// driven link picks a partner the UI would have OFFERED rather than any route the
-    /// store happens to hold.</para>
+    /// <c>RouteCadence.ApplyMultiplier</c>, sharing the route resolution and the
+    /// single-phase shape above. <c>unlink</c> and <c>set-cadence</c> are the Logistics
+    /// window's Unlink button and cadence stepper. <c>link</c> has no player counterpart: the
+    /// game stopped offering it (owner ruling 2027-01-01) while pairs made before that keep
+    /// working, so this is how a lane gets such a pair.</para>
     ///
     /// <para><b>The delete action.</b> <c>delete</c> drives <c>RouteStore.RemoveRoute</c>,
     /// the one call the Logistics window's "Confirm: Delete Route" Delete callback makes
@@ -332,6 +331,7 @@ namespace Parsek.TestCommands
                         return;
                     case TestCommandRouteCommand.ActionGoTo:
                     case TestCommandRouteCommand.ActionWatch:
+                    case TestCommandRouteCommand.ActionWarpNext:
                         RouteCommandRowPress(action, sel);
                         return;
                     case TestCommandRouteCommand.ActionCargo:
@@ -567,11 +567,12 @@ namespace Parsek.TestCommands
             SetExecResult("OK", payload, null);
         }
 
-        // ----- action=goto | watch -----
+        // ----- action=goto | watch | warp-next -----
 
         /// <summary>
-        /// The route row's Go to and Watch buttons, through the press bodies the drawn buttons
-        /// call (<c>LogisticsWindowUI.TryPressRouteGoTo</c> / <c>TryPressRouteWatch</c>). Refused
+        /// The route row's Go to and Watch buttons and the details' Warp to next..., through the
+        /// press bodies the drawn buttons call (<c>LogisticsWindowUI.TryPressRouteGoTo</c> /
+        /// <c>TryPressRouteWatch</c> / <c>TryPressRouteWarpToNext</c>). Refused
         /// while the window is closed, and where the window draws the button greyed.
         /// </summary>
         private void RouteCommandRowPress(string action, RouteSelection sel)
@@ -589,10 +590,15 @@ namespace Parsek.TestCommands
             }
 
             bool isWatch = action == TestCommandRouteCommand.ActionWatch;
+            bool isWarp = action == TestCommandRouteCommand.ActionWarpNext;
             string recordingId = string.Empty;
+            string warp = string.Empty;
             bool watching = false;
-            bool pressed = isWatch
-                ? window.TryPressRouteWatch(route, out watching, out string greyed)
+            string greyed;
+            bool pressed = isWarp
+                ? window.TryPressRouteWarpToNext(route, out warp, out greyed)
+                : isWatch
+                ? window.TryPressRouteWatch(route, out watching, out greyed)
                 : window.TryPressRouteGoTo(route, out recordingId, out greyed);
             if (!pressed)
             {
@@ -604,8 +610,8 @@ namespace Parsek.TestCommands
                 return;
             }
 
-            string resultKey = isWatch ? "watching" : "recording";
-            string result = isWatch ? Bool(watching) : recordingId ?? string.Empty;
+            string resultKey = isWarp ? "warp" : isWatch ? "watching" : "recording";
+            string result = isWarp ? warp : isWatch ? Bool(watching) : recordingId ?? string.Empty;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "routecommand complete action={0} route={1} name='{2}' match={3} status={4} {5}={6}",
                 action, route.Id ?? string.Empty, route.Name ?? string.Empty,
@@ -669,12 +675,6 @@ namespace Parsek.TestCommands
         // ----- action=link -----
 
         /// <summary>
-        /// Drives <c>RouteStore.LinkRoutes</c>. The partner is either a named
-        /// <c>partner=</c> resolved through the same three-tier selector, or - absent - the
-        /// FIRST option <c>LogisticsLinkPresentation.BuildLinkCandidates</c> would have
-        /// drawn in the picker, so a driven link can only reach a pair the UI offers.
-        /// </summary>
-        /// <summary>
         /// Dirties the Logistics window's throttled route-legibility cache, which every
         /// production handler that changes a route's NAME, LINK or CADENCE does as its last
         /// act.
@@ -694,6 +694,11 @@ namespace Parsek.TestCommands
             window.DirtyLegibilityCacheForTesting();
         }
 
+        /// <summary>
+        /// Drives <c>RouteStore.LinkRoutes</c>. The partner is either a named
+        /// <c>partner=</c> resolved through the same three-tier selector, or - absent - the
+        /// first one <see cref="TestCommandRouteCommand.FirstUnlinkedPartner"/> finds.
+        /// </summary>
         private void RouteCommandLink(ParsedCommand cmd, RouteSelection sel)
         {
             Route route = sel.Route;
@@ -704,12 +709,10 @@ namespace Parsek.TestCommands
             string partnerSource;
             if (string.IsNullOrEmpty(partnerArg))
             {
-                // The picker's own list. An empty one is a TYPED reject rather than a bare
-                // false out of the store: every other route is already linked, or there is
-                // no other route, and those send a lane to different fixes.
-                List<LogisticsLinkPresentation.LinkCandidate> candidates =
-                    LogisticsLinkPresentation.BuildLinkCandidates(routes, route.Id);
-                if (candidates.Count == 0)
+                // No free partner is a TYPED reject rather than a bare false out of the
+                // store: every other route is already linked, or there is no other route.
+                partner = TestCommandRouteCommand.FirstUnlinkedPartner(routes, route.Id);
+                if (partner == null)
                 {
                     ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
                         "routecommand rejected reason={0} action=link route={1} routes={2}",
@@ -719,9 +722,6 @@ namespace Parsek.TestCommands
                         TestCommandRouteCommand.LinkNoCandidateReason);
                     return;
                 }
-                RouteSelection pick = TestCommandRouteCommand.ResolveRoute(
-                    routes, candidates[0].Id);
-                partner = pick.Route;
                 partnerSource = "candidate-first";
             }
             else

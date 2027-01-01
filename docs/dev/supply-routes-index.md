@@ -426,7 +426,7 @@ Loops, stations and layout (2026-12-10 to 12-12):
   2026-12-12 ran and its fixes are #3168 and #3172.
 - Send on a paused route restarts the run at the press; a phase-locked route waits for its window.
 - Route row: Go to | Watch; details: Rename | Delete, Log, Add docked modules (confirm window listing
-  the changes), Link round-trip.
+  the changes). (Link round-trip stood last until 2027-01-01, see below.)
 - Missions window: a mission a route repeats shows a Route button that opens Logistics.
 - 2026-12-12 19:24Z (PR #3186): a route's interval in the Logistics window uses the game time
   format y d h m s with zero parts hidden, and the cell drops "every" (the header says it). The
@@ -499,6 +499,21 @@ Owner cards of 2026-12-19 (route plans audit, PR #3313 and its follow-up):
 - Depot routes with several stops created before the depot charge fix (#3296) keep their old
   charge; the 1.0.6 changelog tells players to create such a route again.
 - Route PR descriptions keep the "Requested by" line.
+
+Owner request of 2027-01-01 (17:51 UTC), to check routes by watching them from start to end:
+
+- A route's details have a button `Warp to next...`: "it needs to be a soft time warp like we use for Rewatch,
+  stopping at 1x right before the route run starts". Then `Watch` in flight follows the whole run
+  (logistics design section 8, "Warp to next..."; todo ROUTE-WARP-TO-NEXT-RUN). Its place (18:30 UTC):
+  "put it under Rename / Delete"; `Log`, `Trim...` and `Add docked modules` follow it.
+
+Owner ruling of 2027-01-01 (18:36 and 18:37 UTC), on linking two routes into a round trip:
+
+- "'Link round-trip...' ..do we really need it? usually supply runs are limited by available resources and trip
+  cadence; does it have any actually useful functionality except for 'syncing' ghost animations?" It had none
+  beyond making one route wait for the other. "ok, remove it": the button and its partner window are gone in
+  1.0.7. Pairs in older saves keep taking turns and keep `Unlink`, so nobody's deliveries change with the update
+  (logistics design section 9; todo ROUTE-LINK-REMOVED).
 
 ## 6. Build order
 
