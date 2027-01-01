@@ -239,9 +239,11 @@ namespace Parsek
         /// For testing: schedules a deferred split check the way the background joint-break
         /// handler does, without the live joint or the pre-break vessel snapshot.
         /// </summary>
-        internal void InjectPendingSplitCheckForTesting(uint parentPid, double branchUT, string recordingId)
+        internal void InjectPendingSplitCheckForTesting(
+            uint parentPid, double branchUT, string recordingId, uint undockedPortPid = 0u)
         {
-            pendingBackgroundSplitChecks[parentPid] = (branchUT, recordingId, (TrajectoryPoint?)null, "DECOUPLE", 0u);
+            pendingBackgroundSplitChecks[parentPid] = (branchUT, recordingId, (TrajectoryPoint?)null,
+                undockedPortPid != 0u ? "UNDOCK" : "DECOUPLE", undockedPortPid);
         }
 
         /// <summary>

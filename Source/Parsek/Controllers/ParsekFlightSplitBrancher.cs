@@ -3530,6 +3530,10 @@ namespace Parsek
 
             if (!host.IsRecording)
             {
+                // Nothing records the ship in front (the first-change watch waits), but the flight
+                // follows it in the background.
+                if (TryBranchKerbalOffBackgroundSeat(vehicleVessel, kerbalVessel, kerbalName, evaData))
+                    return;
                 host.StartCoroutine(host.DeferredKerbalLeftVehicleNotRecording(evaData, kerbalVessel));
                 return;
             }
@@ -3585,12 +3589,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A kerbal leaves the command seat of a ship the flight follows in the background, while
-        /// another vessel is recorded: the second kerbal of one key, whose ship went to the
-        /// background with the first one's branch. His focus change, still to come in this stock call,
-        /// puts the live recorder into the background, and his EVA then branches off his ship's leg.
-        /// A kerbal a bump throws out of his seat gets no focus (decompiled <c>KerbalEVA.On_stumble</c>):
-        /// he is a piece of his ship, and the background recorder's split check records him.
+        /// A kerbal leaves the command seat of a ship the flight follows in the background: the
+        /// second kerbal of one key, whose ship went to the background with the first one's branch,
+        /// or the ship in front while nothing records it. His EVA branches off his ship's leg one
+        /// frame later, when the focus stands (stock moves it to him in this same call, and his
+        /// focus change puts a live recorder into the background). The background recorder's split
+        /// check leaves him out, or he is recorded twice. From any other background ship he is a piece of
+        /// it (a bump threw him out, decompiled <c>KerbalEVA.On_stumble</c>): that check records him.
         /// </summary>
         private bool TryBranchKerbalOffBackgroundSeat(
             Vessel vehicle, Vessel kerbal, string kerbalName, GameEvents.FromToAction<Part, Part> evaData)
@@ -3598,13 +3603,16 @@ namespace Parsek
             string parentRecordingId = null;
             bool followed = host.activeTree != null
                 && host.activeTree.BackgroundMap.TryGetValue(vehicle.persistentId, out parentRecordingId);
+            bool flownShipNotRecorded = !host.IsRecording && !host.pendingSplitInProgress
+                && ReferenceEquals(BorrowedFocus.FlownVessel(), vehicle);
             if (!IsSeatLeftOnBackgroundShip(
-                    secondKerbalOffSeats, kerbalLeavingSeatPartPid, kerbal.rootPart?.persistentId ?? 0u, followed, kerbalName))
+                    secondKerbalOffSeats || flownShipNotRecorded, kerbalLeavingSeatPartPid, kerbal.rootPart?.persistentId ?? 0u, followed, kerbalName))
                 return false;
 
             // The seat's joint broke a moment ago and the background recorder looks for what came
             // off: the kerbal is not a piece.
-            host.backgroundRecorder?.LeaveOutOfPendingSplitCheck(vehicle.persistentId, kerbal.persistentId);
+            host.backgroundRecorder?.LeaveOutOfPendingSplitCheck(
+                vehicle.persistentId, kerbal.persistentId, kerbalLeavingSeatPartPid);
             double ut = Planetarium.GetUniversalTime();
             host.backgroundRecorder?.AppendStructuralEventSnapshot(
                 ut, new List<Vessel>(2) { vehicle, kerbal }, "EVA");
@@ -3619,8 +3627,8 @@ namespace Parsek
 
         /// <summary>Pure gate of <see cref="TryBranchKerbalOffBackgroundSeat"/>.</summary>
         internal static bool IsSeatLeftOnBackgroundShip(
-            bool secondKerbalOfOneKey, uint seatKerbalPartPid, uint kerbalRootPartPid, bool shipFollowedInBackground, string kerbalName)
-            => secondKerbalOfOneKey && seatKerbalPartPid != 0u && seatKerbalPartPid == kerbalRootPartPid
+            bool secondKerbalOrFlownShip, uint seatKerbalPartPid, uint kerbalRootPartPid, bool shipFollowedInBackground, string kerbalName)
+            => secondKerbalOrFlownShip && seatKerbalPartPid != 0u && seatKerbalPartPid == kerbalRootPartPid
                 && shipFollowedInBackground && !string.IsNullOrEmpty(kerbalName);
 
         /// <summary>

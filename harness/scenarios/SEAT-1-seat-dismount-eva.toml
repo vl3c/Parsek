@@ -123,16 +123,19 @@ required = [
   "Recording started",
   # (b) The hatch EVA, the ordinary branch.
   "Mid-recording EVA detected: 'Jebediah Kerman'",
+  # Both roads are ordinary here: when he lands before the first-change watch takes its baseline
+  # nothing records him live, and the background recorder writes the merge and the seat leave
+  # (`2027-01-01_0946`); else the live recorder does (`2026-12-27_1656`).
   # (c) The seat board through the seam, the couple recorded as a dock merge, then the
   # completion that held past the merge.
   "evaseatboard start kerbal='Jebediah Kerman' targetPid=[0-9]+ seatPart=seatExternalCmd seatId=[0-9]+ dist=",
-  "evaseatboard start kerbal='Jebediah Kerman'[\\s\\S]*?onPartCouple \\(tree(?:, retroactive)?\\): dock merge pending[\\s\\S]*?Tree dock merge completed",
+  "evaseatboard start kerbal='Jebediah Kerman'[\\s\\S]*?(?:onPartCouple \\(tree(?:, retroactive)?\\): dock merge pending[\\s\\S]*?Tree dock merge completed|Background tree merge created: type=Dock kind=BothMembers )[\\s\\S]*?evaseatboard complete ",
   "evaseatboard complete kerbal='Jebediah Kerman' vesselPid=[0-9]+ seatPart=seatExternalCmd seatId=[0-9]+",
   # (e) THE FIX: the dismount is classified as a kerbal leaving a vehicle and branches as an
   # EVA with Jeb as its crew, after the leave began (so the hatch EVA cannot satisfy it).
   "evaseatleave start kerbal='Jebediah Kerman' vehiclePid=[0-9]+ seatPart=seatExternalCmd",
   "evaseatleave start kerbal='Jebediah Kerman'[\\s\\S]*?OnVesselsUndocking: kerbal left vehicle, recording as EVA \\(kerbal='Jebediah Kerman'",
-  "evaseatleave start kerbal='Jebediah Kerman'[\\s\\S]*?Kerbal left vehicle through an undock: 'Jebediah Kerman' - starting deferred EVA branch",
+  "evaseatleave start kerbal='Jebediah Kerman'[\\s\\S]*?Kerbal left (?:vehicle through an undock: 'Jebediah Kerman' - starting deferred EVA branch|the seat of a background ship: 'Jebediah Kerman' )",
   "evaseatleave start kerbal='Jebediah Kerman'[\\s\\S]*?Tree branch created: type=EVA, [^\\r\\n]*evaCrew=Jebediah Kerman",
   # ...and no Rewind Point: the EVA refusal in RewindPointAuthor.Begin, or the
   # single-controllable skip before it (an uncrewed Mk1 pod may not count as controllable).

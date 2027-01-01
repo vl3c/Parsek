@@ -186,6 +186,9 @@ namespace Parsek
         // split check that follows in the same frame: only these prove a rock was let go and not
         // spawned by stock in that instant.
         private readonly Dictionary<uint, uint> undockOriginByNewPid = new Dictionary<uint, uint>();
+        // Kerbals who came off a background vessel's seat or claw in this frame, by the kerbal's pid.
+        // Each is an EVA of his own, apart from whatever else leaves that ship in the same frame.
+        private readonly Dictionary<uint, KerbalWhoLeft> kerbalsWhoLeft = new Dictionary<uint, KerbalWhoLeft>();
         // The vessels a part of which is dying in the physics frame at dyingPartVesselsUT.
         private readonly HashSet<uint> dyingPartVessels = new HashSet<uint>();
         private double dyingPartVesselsUT = double.NaN;

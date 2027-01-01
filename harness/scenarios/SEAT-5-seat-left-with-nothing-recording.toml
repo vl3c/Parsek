@@ -1,0 +1,123 @@
+schema = 1
+id = "SEAT-5-seat-left-with-nothing-recording"
+# =====================================================================================
+# SEAT-5: A KERBAL LEAVES AN OUTSIDE SEAT WHILE NOTHING RECORDS HIS SHIP, REPLAYED: DRAWN ONCE.
+#
+# WHY (todo SEAT-LEFT-UNRECORDED-KERBAL-TWICE). SEAT-4 run `2027-01-01_0910` showed him twice until
+# the end. After a switch to a ship the flight already follows, nothing records it live until its
+# first change. A kerbal who left its seat then got two recordings: the background recorder's split
+# check wrote an Undock branch with a rewind point, and the EVA route an EVA branch. SEAT-4 meets
+# that only when the first-change watch happens to take its baseline late.
+#
+# THE FLIGHT is SEAT-4's, with the first-change watch switched off before he climbs out, so nothing
+# records live from then until he leaves the seat, every time. He stands on the ground from about
+# UT 13 to 20 before he boards; the ground stop is a background dock, the leave at 45 the subject.
+# The replay half is SEAT-4's: rewind, the Mallard as the viewer, `SeatGhostKerbal` over UT 41-47.
+#
+# READING A RED. `recording=True` in the kerbal-left line: something recorded him or the pod, so the
+# lane missed its subject (not a Parsek fault by itself). 8 recordings or `type=Undock`: the fault.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse: SEAT-4's flight and replay; that lane keeps the watch on. 2 waits: explicit-UT only.
+#   3 dwells: 7 s on the ground, part of the subject. 4 burns: none. 5 coasts: none.
+#   6 fail fast: seam verbs refuse in one frame. 7 count: 6, derived (pod, pod and kerbal after the
+#   hatch, pod with him seated, pod and kerbal after the seat); the red run had 8.
+#   8 tier: operator. 9 run tools/flight_efficiency.py on the first green flight. No mouse, no focus.
+# STATUS: AUTHORED 2027-01-01; green on its first flight, `2027-01-01_0936`.
+# =====================================================================================
+tier = "operator"
+description = "SEAT-5 (todo SEAT-LEFT-UNRECORDED-KERBAL-TWICE): on seat-pad, with the first-change watch off, Jebediah climbs out, stands on the ground, takes the pod's outside seat and leaves it while nothing records. He must get one EVA branch and one recording, no undock and no rewind point; after a Rewind to Launch the SeatGhostKerbal category sees him drawn exactly once across the leave."
+instanceProfile = "stock-minimal"
+tags = ["SEAT5", "SEAT4", "eva", "seat", "external-command-seat", "ghost-render",
+        "rewind-to-launch", "auto-record", "ingame-batch", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/seat-pad"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },          expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
+  # Nothing may start a live recording of the kerbal on the ground or of the pod under him.
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "SEAT1 Seat Pod" },        expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                             expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "10" },                                         expect = "OK", budget = 120 },
+  { cmd = "StartRecording", label = "sr",                                                 expect = "OK", budget = 180 },
+  { cmd = "EvaExit",        args = { kerbal = "Jebediah Kerman", release = "true", settleSeconds = "3" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "20", maxRate = "1" },                          expect = "OK", budget = 60 },
+  { cmd = "EvaSeatBoard",                                                                 expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "45", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "seat5-leave" },                             expect = "OK" },
+  { cmd = "EvaSeatLeave",                                                                 expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "55", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  # Rewind, then the viewer on the Runway.
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                             expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Mallard" },               expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                             expect = "OK", budget = 180 },
+  # Late in the seated leg (at most 10x so the ghosts stay drawn), then the cell's
+  # 6 s window across the recorded dismount at 44.90.
+  { cmd = "WarpToUT",       args = { ut = "41", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "seat5-handoff" },                           expect = "OK" },
+  { cmd = "RunTests",       args = { category = "SeatGhostKerbal" },                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+# The seat leave itself has no dimension value.
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Derived (header, item 7), held in `2027-01-01_0936`; the rewind adds none.
+count = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "evaseatboard complete kerbal='Jebediah Kerman' vesselPid=[0-9]+ seatPart=seatExternalCmd seatId=[0-9]+",
+  "evaseatleave complete kerbal='Jebediah Kerman' kerbalPid=[0-9]+ vehiclePid=[0-9]+",
+  "committree committed=true",
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  "launchfromeditor complete scene=FLIGHT vessel=Mallard pid=[0-9]+ site=Runway situation=PRELAUNCH ",
+  # THE FLIGHT: nothing recorded when he left, and he got his own branch, kept out of the split check.
+  "MISSIONMARK label=seat5-leave ut=[\\s\\S]*?OnVesselsUndocking: kerbal left vehicle, recording as EVA \\(kerbal='Jebediah Kerman' kerbalPid=([1-9][0-9]*) [^\\r\\n]*recording=False [\\s\\S]*?leaves out childPid=\\1: [\\s\\S]*?Tree branch created: type=EVA, [^\\r\\n]*\\(pid=\\1\\)[^\\r\\n]*path=background-parent, evaCrew=Jebediah Kerman",
+  # THE REPLAY: SEAT-4's pins, one frame of each at most on the frame the pod's ghost ends.
+  "MISSIONMARK label=seat5-handoff ut=[\\s\\S]*?SeatGhostKerbal summary scene=FLIGHT frames=[0-9]+ framesWithKerbal=[1-9][0-9]* once=[1-9][0-9]* twice=[0-9]+ missing=[0-9]+ longestTwice=[0-1] longestMissing=[0-1] kerbals=Jebediah Kerman",
+  "MISSIONMARK label=seat5-handoff ut=[\\s\\S]*?\\[GhostPartEvents\\] apply family=Decoupled surface=visibility rec=[0-9]+ pid=[0-9]+ applied=[0-9]+ skipped=[1-9][0-9]* reason=held-until-ghost-end",
+  "MISSIONMARK label=seat5-handoff ut=[\\s\\S]*?Seat-dismount spawn: vessel='Jebediah Kerman'",
+  "MISSIONMARK label=seat5-handoff ut=[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SeatGhostKerbal scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Tree branch created: type=Undock",
+  "Background split branch complete: ",
+  "RewindPoint begin: ",
+  "invokerewindtolaunch refused",
+  "invokerewindtolaunch failed",
+  "warptout refused",
+  "goeditor (?:rejected|error) ",
+  "launchfromeditor refused",
+]
+
+[runtime]
+# SEAT-1's 1500 + rewind 300 + editor 120 + launch 180 + warp 120 + RunTests 120,
+# rounded up with boot margin.
+budgetSeconds = 2700
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
