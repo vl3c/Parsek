@@ -9,6 +9,9 @@ window count is one lower. A route that an older save linked keeps `Unlink` on t
 says the two cannot be linked again, and its note `Round-trip linked to 'X'` in both modes. `LogisticsLinkPicker` left the Basic
 close set, `link-picker` the Esc table, and the seam lost `op=picker`. The shared picker look went with its last user.
 
+SURFACE CHANGE 2027-01-01, spacing in a route's details (owner, 3.6): a gap of two spaces between each cargo tick box
+and its text, and the line above `Every:` as far from it as `Every:` is from `Priority:`. No new control.
+
 SURFACE CHANGE 2027-01-01, `Warp to next...` in a route's details (owner request, 3.6, todo ROUTE-WARP-TO-NEXT-RUN).
 One new button in the details' Interact column, on line 2 under `Rename` / `Delete` (owner), in Basic and Advanced; `Log`, `Trim...`
 and `Add docked modules` each move down a line. While its warp runs it reads `Stop warp`.
@@ -1825,7 +1828,7 @@ with the block's label style from the widest Every readout (`1x (every window)` 
 `99x (every 99th window)`, `99x (~99y 425d)`; `LogisticsRoutePresentation.StepperValueCellWidth`),
 so both `-` buttons share a column and both `+` buttons another whatever the values; both rows
 take one height, a slot-button line's (`StepperRowHeight`), whether or not the block's slot
-column reaches them; a `-` at its
+column reaches them, and the line above them keeps the same distance (`GapAboveSteppers`); a `-` at its
 floor (1x / 0) is greyed with its reason on hover. Then `Flights used:` (the vessels, named as
 the Missions tab names them: one number per vessel, `Name`, `Name [2]`, two legs of one vessel
 listed once) and the manual-looping clause after

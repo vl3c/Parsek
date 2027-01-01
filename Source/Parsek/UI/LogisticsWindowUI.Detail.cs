@@ -78,6 +78,8 @@ namespace Parsek
 
             if (drawTuning)
             {
+                GUILayout.Space(LogisticsRoutePresentation.GapAboveSteppers(
+                    detailSlotNext <= RouteDetailSlotCount(drawTuning), stepperRowHeight, detailLineHeight));
                 DrawCadenceStepper(route, leg);
                 DrawPriorityStepper(route);
 
@@ -937,7 +939,7 @@ namespace Parsek
                 GUILayout.BeginHorizontal(GUILayout.Height(stepperRowHeight));
                 GUILayout.Space(24f);
                 bool deliver = RewatchEditLock.Toggle("logistics-cargo", row.Deliver,
-                    new GUIContent(row.Label, RouteCargoPresentation.DeliverTooltip),
+                    new GUIContent(RouteCargoPresentation.TickText(row.Label), RouteCargoPresentation.DeliverTooltip),
                     GUILayout.Width(RouteCargoPresentation.ItemWidth));
                 if (deliver != row.Deliver)
                 {
