@@ -4,11 +4,11 @@ namespace Parsek.Logistics
     /// Pure cadence-stepper math for the Logistics window's dispatch-cadence
     /// control (plan Phase 6 task 3). Extracted so the stepper logic
     /// (clamp + recompute <c>DispatchInterval = N * span</c>) is unit-testable
-    /// without spinning up IMGUI. The window's row/detail stepper calls
+    /// without spinning up IMGUI. The window's detail stepper calls
     /// <see cref="StepMultiplier"/> for the new <c>N</c> and
     /// <see cref="ApplyMultiplier"/> to recompute the route's interval, then
     /// persists through the existing deferred-mutation pattern. M1 adds
-    /// <see cref="ParseAndSnapInterval"/> so the inline Interval text field can
+    /// <see cref="ParseAndSnapInterval"/> so the details' Runs every field can
     /// snap a typed target time to the nearest whole run-multiple.
     /// </summary>
     internal static class RouteCadence
@@ -44,7 +44,7 @@ namespace Parsek.Logistics
         /// non-finite (cannot snap). InvariantCulture is mandatory so comma-locale
         /// systems do not misparse the typed seconds.
         /// </summary>
-        /// <param name="text">The raw text typed into the Interval field.</param>
+        /// <param name="text">The raw text typed into the Runs every field.</param>
         /// <param name="span">The route's natural run duration in seconds
         /// (<see cref="Route.RunSeconds"/>).</param>
         /// <param name="multiplier">The snapped cadence multiplier on success; 0 on
