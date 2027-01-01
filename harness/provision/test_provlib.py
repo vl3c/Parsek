@@ -355,7 +355,8 @@ class PartPackProfileTests(unittest.TestCase):
     PP-93 and PP-94),
     modded-pbr (todo TECHNICOLOR-PAINT-ON-REPLAYS, PP-113 and PP-114),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
-    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69, and USI-KONSTRUCTION-AND-MKS, PP-147), modded-raidernick (todo
+    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69, USI-KONSTRUCTION-AND-MKS, PP-147, and
+    KABOOM-GLUE-HIDES-HALF-THE-SHIP, PP-195), modded-raidernick (todo
     STERLING-AND-SMALL-PACKS, PP-82 to PP-85), modded-starship
     (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122), modded-kiu (todo KIU-PACK-SUPPORT, PP-144 to PP-146),
     modded-wheels (todo KSPWHEEL-PACKS, PP-181 to PP-184) and modded-paint
@@ -381,7 +382,7 @@ class PartPackProfileTests(unittest.TestCase):
                        "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited",
                        "proceduraltiledheatshield", "asteroidrecycling", "malemuterover",
                        "usinuclearrockets", "soundingrockets", "animateddecouplers", "konstruction", "mks",
-                       "extraplanetarylaunchpads"],
+                       "extraplanetarylaunchpads", "kaboom"],
         "modded-raidernick": ["bdanimationmodules", "rnsovietrockets", "rnusrockets",
                               "rnsovietspacecraft", "rnsalyutstations", "rnskylab", "rnsovietprobes",
                               "rnusprobes", "texturesunlimited", "fasa"],

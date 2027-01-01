@@ -1,0 +1,88 @@
+schema = 1
+id = "PP-195-kaboom-glue"
+# =====================================================================================
+# PP-195: KABOOM!'S GLUE KEEPS A SHIP WHOLE IN A RECORDING AND ON ITS REPLAY.
+# AUTHORED 2027-01-01 (todo KABOOM-GLUE-HIDES-HALF-THE-SHIP; docs/dev/mod-compatibility-notes.md
+# "Kaboom!").
+#
+# FIRST FLIGHT 2027-01-01 (`2027-01-01_2104`): PARSEK-FAIL(results), a fault of the test. Cell 2 passed.
+# Cell 1 pressed the second glue in the frame it had just measured the ship in, so the ghost of that
+# time had the second move too, 0.200 m. It waits before each press now.
+# GREEN 2027-01-01 (`2027-01-01_2124`) on 7d8e8ed956.
+#
+# THE HOST. PP-147's save and install, `modded-usi`, which pins the mod (1.4.2.0, our own build from
+# the public source: seed the artifact cache with its zip first, see its pin).
+#
+# THE ACT is the in-game category KaboomGlue, two cells. The mod is asked through its own field
+# isGlued and the method its "Kaboom!" button calls:
+#   1. a ship loses two docked stock ports and then the battery behind them, both with glue, and its
+#      ghost is compared before, between, after, and in a loop's next pass;
+#   2. a battery between two parts is glued out of the recorded ship, then two docked ports out of a
+#      ship in the background: no part separates, no recording splits, the far part's way is recorded.
+#      Last a part is blown up without glue and only explodes.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: PP-147 has this host but
+# is another mod's; a red cell here should not cost it. 2 one explicit-UT WarpToUT. 3 no dwells outside
+# the cells. 4/5 no burns, no coasts. 6 retry "none". 7 exact total. 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "AUTHORED 2027-01-01, green the same day on 7d8e8ed956 (todo KABOOM-GLUE-HIDES-HALF-THE-SHIP). On eva2-lko-crewed with Kaboom!, a ship that loses two docked ports and a battery to the mod's glue stands on the replay as the real one does before, between and after, and the glue on the recorded ship and in the background is recorded without a separation."
+instanceProfile = "modded-usi"
+tags = ["PP-195", "kaboom", "docking", "modded-usi", "ghost-visual", "ingame-batch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned ship may start a recording by itself; the cells start theirs.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # PP-47's warp: rails, explicit UT, into the sunlit half of the orbit.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "KaboomGlue" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: the recordings the cells make are dropped at their end.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=KaboomGlue scene=FLIGHT",
+  # Each cell must pass, so a skip is red.
+  "PASSED: KaboomGlueTests\\.GluedShipAndItsGhostMatch ",
+  "PASSED: RouteDockCaptureInGameTest\\.AKaboomGlueIsNoSeparation ",
+  "JointTurn glue, step 1: worst [0-9.]+ m [0-9.]+ deg rings=0 misses=0 ",
+  "JointTurn glue, after: worst [0-9.]+ m [0-9.]+ deg rings=0 misses=0 ",
+  "JointTurn glue, end of the next pass: worst [0-9.]+ m [0-9.]+ deg rings=0 misses=0 ",
+  "\\[Parsek\\]\\[INFO\\]\\[JointWeld\\] Welded: part '[^']+' pid=[0-9]+ moved up by [0-9.]+ m",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Weld recorded by [^\\r\\n]*Decoupled:",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
