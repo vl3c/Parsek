@@ -22,6 +22,25 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL~~: the view through a kerbal's eyes can go over to his stand-in when both are aboard [FOUND 2027-01-01 reading the code; FIXED 2027-01-01 (1.0.7); watch, visual, low]
+
+- What the player sees: a kerbal comes back to a ship where a stand-in holds his place, so both are aboard. In the cabin view both are called by the kerbal's name, and when one of them changes cabin or climbs out the view can go with the other.
+- Cause: the recorded seats (`Recording.CrewSeatings`) and the ship snapshots write a stand-in under the name of the kerbal he stands in for. The snapshots keep the pair (`PARSEK_SEATED_STANDINS`), the seats kept nothing.
+- Fix: the seats keep a stand-in's own name too (`CabinSeat.StandsInFor`, new optional keys `standIns` and `standIn`, no format bump), and the cabin view and the follow go by own names (`CrewOwnNames`). A stand-in's view is now called by his own name.
+- Limit: a flight recorded before this has the names but not whose seat is whose. With both aboard the stand-in gets the first of the two seats.
+- Tests: `CrewSeatingTests`, `WatchKerbalFollowTests`; lanes IVA-2 `2027-01-01_2229` and EVA-30 `2027-01-01_2232` green. Design: `docs/parsek-flight-recorder-design.md` 4.15, `docs/dev/design-far-watch.md` 7.12.
+
+---
+
+## ~~LOOPED-SHIP-DRAWN-TWICE-IN-A-WAIT~~: a looped or route ship that waits where two of its recordings meet is drawn by both [FOUND 2026-12-31 in FFL-196's log; FIXED 2027-01-01 (1.0.7); mission loops and supply routes, visual, low]
+
+- What the player sees: a looped ship waits in orbit for its next start, for 6 hours in lane FFL-196. Its lamps light twice as bright. The hulls cover each other. The Space Center has the same fault.
+- Cause: the end of a recording is inside its window and inside the next one's (`GhostPlaybackLogic.IsLoopUTInMemberWindow`), which is right for a clock that runs on, but a launch can wait on that very moment. In FFL-196 it is a place where the optimizer cut one flight. The map chooses the later one by itself.
+- Fix: each window names the recordings that take its ship over (`MemberWindow.TakenOverBy`, `MissionLoopUnitBuilder.WithSeams`), and a ghost whose clock stands at its end goes off once they are drawn (`GhostPlaybackLogic.IsTakenOverAtItsEnd`), in flight and at the Space Center. A watch goes on to the next recording when the wait begins; where it cannot, it stays and the watched ghost with it.
+- The dry replay had it for 22,800 s of launch 0 of FFL-196's flight, rows 8 and 9; now row 9 alone. Lane FFL-196 green `2027-01-01_2237`. Tests: `SeamHoldMatrixTests.AShipThatWaitsWhereTwoRecordingsMeet_IsDrawnOnce`, `SeamCarryTests`, `WatchAcrossDockTests.LoopUnit_WaitAtTheVeryEnd_*`, `UnitMemberPlaybackCharacterizationTests.UnitMember_AtTheVeryEndOfItsWindow_*`.
+
+---
+
 ## ~~LIVE-FLIGHT-AT-A-REWIND: a Re-Fly drops the flight being flown, a Rewind refuses it, a Warp to time saves it in any state~~ [FOUND 2027-01-01 by the owner's question on a Re-Fly started in mid-flight; rewind, high; DONE 2027-01-01, unit tests; lanes LVF-1 (`2027-01-01_2107`), LVF-2 (`2027-01-01_2054`) and WTT-3 (`2027-01-01_2122`) green]
 
 - Owner, 2027-01-01 20:48: "save it, but same limitations as stock game puts on exiting / switching during flight or while driving etc. with the same dialog / notifications about crashing etc." 20:49: "compare the scenarios exhaustively, maybe we need a common solution". On the card, 21:07: "Refuse, in KSP's words".
@@ -129,13 +148,6 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Was: a cut restates the state of every engine at the start of the second piece, and `RecordingOptimizer.BuildTransientStateSeeds` does not read `Decoupled`. So an engine whose last event is an ignition was lit again there although its stage was gone: 15 such seeds in 9 of 794 recordings of that save. No flame showed, because the part is not drawn, but its sound hangs on the camera point and not on the part, so in air it could play. Found by reading, not heard in a game.
 - Fix, in playback, so flights already cut are right too: an engine or thruster event above zero on a part the ghost has lost is not applied (`GhostPlaybackLogic.IsFiringOnAPartThatLeft`; the apply line says `ignored-recorded-signal`). The recordings keep their seeds.
 - Tests: `PartEventApplyCharacterizationTests.AnIgnitionOnAPartThatLeft_LightsNothing`; lane GS-14, on `dres-orbit-recorded`.
-
-## CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL: with a kerbal and his stand-in both aboard, the cabin view's seat list names the same kerbal twice [FOUND 2027-01-01 in the owner's save, by the recording check after his playtest; crew and watch, low; not fixed]
-
-- Should: a stand-in's seat is written under the name of the kerbal he stands in for, as the snapshots do, and when both are aboard the two stay apart.
-- Is: `CrewSeatingTracker.ReadSeats` renames every stand-in, so the list holds the kerbal twice. The snapshots keep a record beside the seats that tells them apart (`KerbalsModule.SeatStandInsWhoFlew`); the seat list has none.
-- Seen by: the cabin view and the step from kerbal to kerbal can take one for the other. Crew, careers and who comes back are right.
-- Fix idea: leave the stand-in his own name while the kerbal he stands in for is aboard the same ship.
 
 ## FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING: the first load with a new build of Parsek takes 33 s in a career of 754 recordings and 103 saves [FOUND 2027-01-01 in the log of the owner's playtest; performance, low: once per update; not fixed]
 
@@ -665,7 +677,7 @@ Full history: `done/todo-and-known-bugs-v15.md`.
 - Measured, 15 made-up flights as loops and as routes, 8 launches each, stations tilted by 2.5 to 20 degrees or stretched by 0.05: every dock and undock in place, no step over 3.1 m, a launch every 2 to 57 days; at 200 and 360 km 134 at most, a level first and a stretched second one 206 (as before). In systems 2.5 and 10 times as large and in JNSQ too, no step over 7.3 m. 392 pushes of up to 5 m/s, of one station or all, each with a save and a load: every ship stays where it is. Tests: `TwoStationsOnTheWayTests`, `PushedStationTests.OnTheWayOut_AShipThatWaitsAtBoth_StaysWhereItIsWhenOneIsPushed` and `OnTheWayOut_AShipThatWaitsForLessThanALap_StaysWhereItIsWhenThatStationIsPushed`, two rows of the flight table.
 - Left, small: (1) a push can bring the laps of two such stations so near to a repeat that they would wait over 1,200 laps; later launches are then timed by the first alone, as the rules say. (2) With the first station gone, the map orbit of a ship moving over to its place starts 9 to 38 km from the ship (`CirclingMapSegment` does not know `BeginsAside`). (3) Planning took 3 s for a level second station followed by a 500 km orbit.
 - Open: Mun station, Kerbin station, the same Mun station, a second Mun station is timed by nothing (1,590 km, and steps at the edge of the Mun's space).
-- Open, small, not from this fix (seen in FFL-196's log): where a ship waits exactly at the seam between two of its recordings, the flight scene draws both for the whole wait, at one place (`GhostPlaybackLogic.DecideMemberRender` takes both ends of a window as inside). The two hulls cover each other, but lamps count twice, and the first one's `circling starts` line has no `circling ends`. The map draws the later one alone.
+- Found in FFL-196's log, not from this fix: a ship that waits exactly between two of its recordings was drawn by both. Fixed 2027-01-01, LOOPED-SHIP-DRAWN-TWICE-IN-A-WAIT.
 
 ---
 

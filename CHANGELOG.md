@@ -8,6 +8,10 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **The view through a kerbal's eyes stays with that kerbal** when they and their stand-in are both
+  aboard, and shows each by their own name. (CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL)
+- **A looped ship that waits is drawn once:** its lamps could shine twice as bright during the
+  wait, as two copies stood in one place. (LOOPED-SHIP-DRAWN-TWICE-IN-A-WAIT)
 - **Re-Fly, Rewind and Warp to time save the flight you are flying first,** and refuse in KSP's own
   words where KSP would not let you switch ships, as in the air. (LIVE-FLIGHT-AT-A-REWIND)
 - **Forward works in the middle of a flight:** the clock jumps and your flight goes on, as with a

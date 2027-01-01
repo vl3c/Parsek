@@ -1156,14 +1156,15 @@ alternative recording system for kerbal transfers, which is only used for their 
 not affect anything else; should be a small system."
 
 - **What is kept.** `Recording.CrewSeatings`, one entry per change, in time order. An entry is the whole
-  crew from its moment on, not the change: part, seat number and name of each kerbal (`CrewSeating`,
+  crew from its moment on, not the change: part, seat number and own name of each kerbal (`CrewSeating`,
   `CabinSeat`). An entry with nobody in it is a ship everyone left. A ship that never had a crew has no list.
 - **Who writes it.** `CrewSeatingTracker`, ticked beside the science data tracker and outside both
   recorders. It reads the crew of the loaded ships of the flight about once a second, and on the frame after
   stock reports a changed crew (`onVesselCrewWasModified`: a move in the ship, an EVA, a boarding). The first
   entry is the start layout; a recording made by a split, a dock or a switch gets its own the same way.
-  Kerbals on EVA and in outside seats are parts of their own and are left out. A stand-in is written under
-  the name of the kerbal he stands in for, as in the ship snapshots.
+  Kerbals on EVA and in outside seats are parts of their own and are left out. A stand-in is
+  kept by his own name beside that of the kerbal he stands in for, because both can be aboard. The ship
+  snapshots write him under that kerbal's name and keep the pair, but not which seat is whose.
 - **Seat numbers.** Stock's `ProtoCrewMember.seatIdx`, which it saves with the kerbal and not with the ship,
   so no snapshot has it. Stock gives the number out a moment after a move and takes it back while it rebuilds
   the interiors: a missing number is no change, and the number completes the entry when it comes.
@@ -1175,11 +1176,16 @@ not affect anything else; should be a small system."
 - **Cuts and joins.** A split gives the later piece the layout in force at the cut as its first entry, and a
   join drops that repeated entry. The quickload trim and the tail trim drop the entries after the new end.
 - **Saved** as an optional `CREW_SEATS` node of the recording's metadata, one `LAYOUT` per entry with `ut` and
-  `seat = part,seat,kerbal` lines (`CrewSeatingCodec`). Additive, no format bump. A layout this build cannot
+  `seat = part,seat,kerbal` lines (`CrewSeatingCodec`), where a stand-in's line names his kerbal as the snapshots
+  do. `standIns = <count>` says that the layout names them, one `standIn = <seat line>,<own name>` each (from 0).
+  Additive, no format bump. A layout this build cannot
   read is held and written back. At most 1000 entries a recording.
-- **Older flights** have no list: the cabin view seats the crew of the ship snapshot in stock's order.
+- **Older flights** have no list: the cabin view seats the crew of the ship snapshot in stock's order. A list
+  from before stand-ins were named gets their own names from the pairs in the snapshots when it is read
+  (`CrewOwnNames`, nothing is written back). With a kerbal and his stand-in both aboard, which of their two seats is
+  whose is not known there: the stand-in gets the first.
 - **Log** (tag `CrewSeats`): `Crew seats recorded:` and `Crew seats completed: rec= vessel= ut= layouts= crew=
-  [<kerbal> part= seat=; ...]`.
+  [<kerbal> part= seat= for='<kerbal he stands in for>'; ...]`.
 
 ### 4.16 Kerbals Move in a Replay
 
