@@ -84,5 +84,65 @@ namespace Parsek
                     next.RecordingId, drawn.TakeoverUT), 30.0);
             return true;
         }
+
+        /// <summary>How far after a hold's first use the flight that is this use may start: the joined ship of a
+        /// docking has its first sample up to 0.06 s after it.</summary>
+        private const double FirstUseToleranceSeconds = 0.1;
+
+        /// <summary>
+        /// Until when the stand-in ghost of a ship that a rewind or a Re-Fly holds is drawn: its first use, or, when that
+        /// is a flight of the ship the player hides, the start of its next drawn flight (the rule of
+        /// <see cref="TryResolve"/>, with the held ship as the flight that waits). The Tracking Station, the Space
+        /// Center view and the flight scene ask it. The relays do not (see the class). Asked every frame: before the
+        /// first use, and once no drawn flight of the ship is ahead, nothing is resolved.
+        /// <paramref name="ers"/>: the effective recordings, read when null and needed.
+        /// </summary>
+        internal static double HeldShipStandsUntil(ReFlyHoldEntry entry, double currentUT, IReadOnlyList<Recording> ers = null)
+        {
+            if (entry == null)
+                return double.NaN;
+            double firstUse = entry.FirstClaimUT;
+            if (!(currentUT >= firstUse) || entry.Evidence == ReFlyInvokeHold.EvidenceRescue)
+                return firstUse;
+            if (ers == null)
+                ers = EffectiveState.ComputeERS();
+            Recording hidden = null;
+            bool drawnAhead = false;
+            for (int i = 0; i < ers.Count; i++)
+            {
+                Recording rec = ers[i];
+                if (rec == null || rec.IsDebris)
+                    continue;
+                if (rec.GhostVisible)
+                    // Not asked whose: a flight of a ship Parsek put back has another number.
+                    drawnAhead |= rec.StartUT > currentUT;
+                else if (hidden == null && rec.StartUT >= firstUse - FirstUseToleranceSeconds
+                    && rec.StartUT <= firstUse + FirstUseToleranceSeconds
+                    && VesselLaunchIdentity.HeldShipIsRecordedShip(
+                        rec.VesselPersistentId, rec.RecordedVesselGuid, entry.Pid, entry.LaunchGuid))
+                    hidden = rec;
+            }
+            if (hidden == null || !drawnAhead)
+                return firstUse;
+            double start = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(hidden);
+            // The held ship as a flight that ends just before the hidden one: same ship, same later flights.
+            var waiting = new Recording
+            {
+                VesselName = hidden.VesselName,
+                VesselPersistentId = hidden.VesselPersistentId,
+                RecordedVesselGuid = hidden.RecordedVesselGuid,
+                TerminalSpawnSupersededByRecordingId = hidden.TerminalSpawnSupersededByRecordingId,
+                ExplicitStartUT = start - 2.0,
+                ExplicitEndUT = start - 1.0,
+            };
+            if (!TryResolve(waiting, ers, null, null, out ContinuationTakeover drawn, out Recording next, out _))
+                return firstUse;
+            ParsekLog.VerboseRateLimited("GhostMap", "held-ship-looks-past-" + hidden.RecordingId,
+                string.Format(CultureInfo.InvariantCulture,
+                    "Held ship looks past a hidden flight: pid={0} \"{1}\" firstUseUT={2:F1} hidden id={3} " +
+                    "next drawn id={4} startUT={5:F1}",
+                    entry.Pid, hidden.VesselName, firstUse, hidden.RecordingId, next.RecordingId, drawn.TakeoverUT), 30.0);
+            return drawn.TakeoverUT;
+        }
     }
 }

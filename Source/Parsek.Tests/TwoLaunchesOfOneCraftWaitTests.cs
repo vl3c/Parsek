@@ -160,6 +160,150 @@ namespace Parsek.Tests
             Assert.Empty(host.PlaybackHost.siblingHoldGhosts);
         }
 
+        private static Recording Saved(string id, double start, double end, bool shown = true,
+            TerminalState ends = TerminalState.Orbiting, string launch = LaunchA)
+        {
+            var rec = new Recording
+            {
+                RecordingId = id, VesselName = "Relay a", VesselPersistentId = Craft, RecordedVesselGuid = launch,
+                ExplicitStartUT = start, ExplicitEndUT = end, TerminalStateValue = ends, PlaybackEnabled = shown,
+            };
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            EffectiveState.ResetCachesForTesting();
+            return rec;
+        }
+
+        private static string HideReason(RewindVesselHold.Hold hold, double ut) => GhostMapPresence.DecideHeldShipHideReason(
+            hold, ut, (pid, guid) => false,
+            (pid, guid) => ClaimedVesselHoldGhost.CoveredByRecording(pid, guid, EffectiveState.ComputeERS(), ut));
+
+        // The player hides the flight the ship waits for (todo HIDDEN-FLIGHT-HIDES-THE-WAITING-SHIP). The Tracking Station
+        // and the Space Center view ask the same question.
+        // catches: the ship gone from the hidden flight's start to the next drawn one.
+        [Fact]
+        public void TheFirstUseIsAHiddenFlight_TheShipStandsUntilItsNextDrawnOne()
+        {
+            RewindVesselHold.Hold hold = Hold(LaunchA, 500);
+            Recording hidden = Saved("hidden", 500, 600, shown: false);
+            Saved("of another launch", 700, 750, launch: LaunchC);
+            Assert.Equal("claimed", HideReason(hold, 500));       // no drawn flight of this ship follows
+            Saved("next", 900, 1000);
+            foreach (double ut in new double[] { 100, 500, 550, 700, 899 })
+                Assert.Null(HideReason(hold, ut));
+            Assert.Equal("claimed", HideReason(hold, 900));
+            Assert.Contains(logLines, l => l.Contains("Held ship looks past a hidden flight: pid=2710523400 \"Relay a\" firstUseUT=500.0 hidden id=hidden next drawn id=next startUT=900.0"));
+
+            // Inside another ship from there on, which may be drawn with this one in it.
+            hidden.TerminalStateValue = TerminalState.Docked;
+            Assert.Equal("claimed", HideReason(hold, 550));
+            hidden.TerminalStateValue = TerminalState.Orbiting;
+            hold.Entry.Evidence = ReFlyInvokeHold.EvidenceRescue;
+            Assert.Equal("claimed", HideReason(hold, 550));
+            hold.Entry.Evidence = null;
+            // Shown again, it takes the ship over.
+            hidden.PlaybackEnabled = true;
+            Assert.Equal("claimed", HideReason(hold, 550));
+        }
+
+        // The ship Parsek put back flies on under a number of its own; only the hidden flight's mark names that flight.
+        [Fact]
+        public void TheNextDrawnFlight_MayBeThePutBackShips()
+        {
+            Saved("hidden", 500, 600, shown: false).TerminalSpawnSupersededByRecordingId = "next";
+            Saved("next", 900, 1000, launch: LaunchC).VesselPersistentId = 77u;
+            EffectiveState.ResetCachesForTesting();
+            Assert.Null(HideReason(Hold(LaunchA, 500), 899));
+            Assert.Equal("claimed", HideReason(Hold(LaunchA, 500), 900));
+        }
+
+        // In the flight scene: the same ghost all the way, in a scene that began before the hidden flight and in one that
+        // began during it. Its relay ends at the hidden flight, which relays where it really flew (design 15.6).
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void InFlight_TheStandInStaysThroughTheHiddenFlight(bool sceneBeganBefore)
+        {
+            Saved("hidden", 500, 600, shown: false);
+            Saved("next", 900, 1000);
+            ParsekFlight host = SceneHolding(sceneBeganBefore ? LaunchA : null, Hold(LaunchA, 500));
+            ParsekFlight.ClaimedVesselHoldGhostState[] Shown(double ut)
+            {
+                host.PlaybackHost.UpdateClaimedVesselHoldGhosts(ut);
+                return host.PlaybackHost.claimedVesselHoldGhosts.Values.Concat(host.PlaybackHost.siblingHoldGhosts.Values).ToArray();
+            }
+            int Relays(double ut)
+            {
+                var offered = new List<GhostCommNetCandidate>();
+                host.PlaybackHost.OfferHeldShipsToCommNet(offered, ut);
+                return offered.Count(c => c.Eligibility.Eligible);
+            }
+
+            ParsekFlight.ClaimedVesselHoldGhostState ghost = Assert.Single(Shown(sceneBeganBefore ? 499 : 550));
+            if (sceneBeganBefore)
+                Assert.Equal(1, Relays(499));
+            foreach (double ut in new double[] { 551, 700, 899 })
+            {
+                Assert.Same(ghost, Assert.Single(Shown(ut)));
+                Assert.Equal(900, ghost.mapHold.Entry.FirstClaimUT);
+                Assert.Equal(0, Relays(ut));
+            }
+            Assert.Empty(Shown(900));
+            Assert.Equal(!sceneBeganBefore, logLines.Any(l => l.Contains("Waiting ship drawn past its hidden flight: pid=2710523400")));
+        }
+
+        // A docking the ghost chain claims comes before the next drawn flight: the joined ship has this one in it.
+        [Theory]
+        [InlineData(700, 700)]
+        [InlineData(950, 900)]
+        [InlineData(500, 900)]
+        public void AClaimOfItsOwn_EndsTheWaitToo(double ownUse, double until)
+        {
+            Saved("hidden", 500, 600, shown: false);
+            Saved("next", 900, 1000);
+            SceneHolding(null, Hold(LaunchA, 500));
+            var claim = new ChainClaimedVessel { Pid = Craft, LaunchGuid = LaunchA, FirstClaimUT = 500 };
+            Assert.Equal(until, ParsekFlightPlaybackHost.LookPastHiddenFlights(claim, 550, ownUse).FirstClaimUT);
+            Assert.Equal(500, ParsekFlightPlaybackHost.LookPastHiddenFlights(claim, 499, ownUse).FirstClaimUT);
+            claim.LaunchGuid = LaunchB;
+            Assert.Equal(500, ParsekFlightPlaybackHost.LookPastHiddenFlights(claim, 550, ownUse).FirstClaimUT);
+        }
+
+        // catches: the icon of the docking of one launch not drawn while the other waits under their number.
+        [Fact]
+        public void AChainOfTheOtherLaunch_GetsTheNumberOnTheMap()
+        {
+            Vessel MapVessel(uint ghostPid)
+            {
+                var vessel = (Vessel)FormatterServices.GetUninitializedObject(typeof(Vessel));
+                vessel.persistentId = ghostPid;
+                return vessel;
+            }
+            T Store<T>(string name) => (T)typeof(GhostMapPresence)
+                .GetField(name, BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            var byKey = Store<Dictionary<uint, Vessel>>("vesselsByChainPid");
+            var listed = Store<Dictionary<uint, ReFlyHoldEntry>>("heldShipPids");
+            ReFlyHoldEntry waiting = Hold(LaunchB, 900).Entry;
+            Vessel held = MapVessel(4343u);
+            byKey[Craft] = held;
+            listed[Craft] = waiting;
+            Store<Dictionary<uint, ReFlyHoldEntry>>("heldShipByGhostPid")[4343u] = waiting;
+
+            // Its own chain, or one of an unknown launch: the held ship shows it.
+            Assert.False(GhostMapPresence.GiveChainItsNumber(new GhostChain { OriginalVesselPid = Craft, LaunchGuid = LaunchB }));
+            Assert.False(GhostMapPresence.GiveChainItsNumber(new GhostChain { OriginalVesselPid = Craft }));
+            Assert.False(GhostMapPresence.GiveChainItsNumber(new GhostChain { OriginalVesselPid = 77u, LaunchGuid = LaunchA }));
+            Assert.Same(held, byKey[Craft]);
+
+            Assert.True(GhostMapPresence.GiveChainItsNumber(new GhostChain { OriginalVesselPid = Craft, LaunchGuid = LaunchA }));
+            Assert.False(byKey.ContainsKey(Craft));
+            uint key = Assert.Single(listed).Key;
+            Assert.Same(held, byKey[key]);
+            Assert.True(GhostMapPresence.IsHeldShipListed(key));
+            GhostMapPresence.TrackChainStandInForTesting(Craft, LaunchA, MapVessel(4444u));
+            Assert.False(GhostMapPresence.IsHeldShipListed(Craft));
+            Assert.Equal(key, GhostMapPresence.HeldShipKeyFor(waiting, listed, k => byKey.ContainsKey(k), k => LaunchA));
+        }
+
         // catches: a docking of launch B drawn with the copy the scene keeps of launch A.
         [Fact]
         public void AChainOfTheOtherLaunch_DoesNotBorrowTheHeldCopy()

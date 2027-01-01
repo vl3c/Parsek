@@ -601,7 +601,8 @@ namespace Parsek
 
         /// <summary>
         /// Tracking Station: switch a live map vessel the refresh was about to remove for
-        /// <paramref name="fromReason"/> to Placed, when the resolver keeps the ghost Placed.
+        /// <paramref name="fromReason"/> to Placed, when the resolver keeps the ghost Placed, or onto
+        /// its end orbit when the flight ended there (<see cref="ShouldStayOnEndOrbitInPlace"/>).
         /// </summary>
         internal static bool TrySwitchTrackingStationGhostToPlaced(
             int idx, IReadOnlyList<Recording> committed, HashSet<string> suppressed,
@@ -622,9 +623,12 @@ namespace Parsek
                 return false;
             TrackingStationGhostSource source = ResolveTrackingStationPlacedSource(
                 idx, rec, suppressed, currentUT, effUT, loopUnits, "tracking-station-placed-switch",
-                out _, out _, out string skipReason);
+                out OrbitSegment segment, out _, out string skipReason);
             if (source != TrackingStationGhostSource.Placed)
             {
+                if (TryStayOnEndOrbitInPlace(
+                        idx, rec, source, segment, currentUT, effUT, loopUnits, fromReason))
+                    return true;
                 ParsekLog.VerboseRateLimited(Tag, "ts-placed-switch-declined-" + idx.ToString(ic),
                     string.Format(ic,
                         "Map ghost mode switch declined: idx={0} \"{1}\" from={2} source={3} reason={4} effUT={5:F1}",
@@ -635,6 +639,56 @@ namespace Parsek
             trackingStationPlacedTrajectories[idx] = rec;
             trackingStationStateVectorOrbitTrajectories.Remove(idx);
             MarkGhostVesselPlaced(idx, fromReason, effUT);
+            return true;
+        }
+
+        /// <summary>
+        /// PURE: does a ghost whose flight ended in orbit keep its map vessel and go onto the end
+        /// orbit, instead of being removed for the create loop of the same tick to build another
+        /// there? The row selection and the map camera stay only with the same vessel. Only outside
+        /// a loop replay, past the end, and where the create loop would draw the ghost
+        /// (<paramref name="hiddenAsNeverReplayed"/> is its own last refusal).
+        /// </summary>
+        internal static bool ShouldStayOnEndOrbitInPlace(
+            TrackingStationGhostSource source, string fromReason, double effUT, double endUT,
+            bool loopReplay, bool hiddenAsNeverReplayed)
+        {
+            return (source == TrackingStationGhostSource.TerminalOrbit
+                    || source == TrackingStationGhostSource.EndpointTail)
+                && (fromReason == "tracking-station-state-vector-expired"
+                    || fromReason == "tracking-station-expired")
+                && !loopReplay
+                && effUT >= endUT
+                && !hiddenAsNeverReplayed;
+        }
+
+        private static bool TryStayOnEndOrbitInPlace(
+            int idx, Recording rec, TrackingStationGhostSource source, OrbitSegment segment,
+            double currentUT, double effUT, GhostPlaybackLogic.LoopUnitSet loopUnits, string fromReason)
+        {
+            bool loopReplay = effUT != currentUT || rec.LoopPlayback;
+            bool neverReplayed = !loopReplay && GhostPlaybackLogic.ResolveReplayScope(
+                rec, onLoopClock: false, currentUT,
+                SessionSuppressionState.ActiveMarker, notePlayhead: false).HidesGhost;
+            if (!ShouldStayOnEndOrbitInPlace(
+                    source, fromReason, effUT, rec.EndUT, loopReplay, neverReplayed))
+                return false;
+            if (source == TrackingStationGhostSource.TerminalOrbit)
+            {
+                if (!TryApplyTerminalOrbitInPlace(idx, rec, effUT))
+                    return false;
+            }
+            else
+            {
+                DriveGhostOrbitForLoopSample(
+                    idx, rec, segment, SegmentDriveSource(source), currentUT, effUT, loopUnits);
+            }
+            trackingStationStateVectorOrbitTrajectories.Remove(idx);
+            trackingStationStateVectorCachedIndices.Remove(idx);
+            ParsekLog.Info(Tag, string.Format(ic,
+                "Map ghost stays on its end orbit: idx={0} \"{1}\" pid={2} from={3} source={4} ut={5:F1}",
+                idx, rec.VesselName ?? "(null)", vesselsByRecordingIndex[idx].persistentId,
+                fromReason, source, effUT));
             return true;
         }
 
@@ -986,7 +1040,7 @@ namespace Parsek
             ghostOrbitLoopShiftedPids.Remove(pid);
             lifecycleUpdatedThisTick++;
             ParsekLog.Info(Tag, string.Format(ic,
-                "Map ghost mode switch: idx={0} pid={1} placed -> terminal orbit in place body={2} sma={3:F0} ut={4:F1}",
+                "Map ghost mode switch: idx={0} pid={1} -> terminal orbit in place body={2} sma={3:F0} ut={4:F1}",
                 idx, pid, bodyName, sma, ut));
             return true;
         }

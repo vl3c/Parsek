@@ -60,6 +60,8 @@ Not released yet.
   to before the recovery it waits as a ghost until then. (DESIGN-REVIEW-2026-12-23)
 - **Hiding a flight no longer hides the ship that waits for it:** it stays in view, on the map too,
   until the next flight that is shown begins. (HIDDEN-FLIGHT-HIDES-THE-WAITING-SHIP)
+- **The Tracking Station camera stays on a replayed ship** when its flight ends in orbit, and its
+  row stays selected. (MAP-GHOST-MADE-ANEW-AT-THE-END)
 - **A ship that waits for its next flight stays in view when you launch the same craft again,** and
   two waiting ships of one craft are both shown.
 - **A waiting ship keeps its map icon and orbit when another launch of the same craft ends** its
