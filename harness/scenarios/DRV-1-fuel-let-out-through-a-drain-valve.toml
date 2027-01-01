@@ -33,13 +33,16 @@
 # READING A RED. `${c1.rec1}` does not resolve: the visit was not kept, read `drv1-left-` (2 is right).
 # `applied=0`: the ghost has no plume, read `Drain valve 'ReleaseValve': plumes built=`.
 #
-# READ ON THE FIRST FLIGHT: which closings read `by=empty`, and the two pictures (outward, gas).
+# THE PICTURES. The real ship and its replay from the same side, 5 m away and from above: the day side is lit,
+# and both plumes show in profile. `drv1-live-shut` only turns the camera.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) no lane has a drain valve aboard; (2) explicit-UT waits;
 # (3) 1x only where something happens, about 120 s in all; (4)(5) no burn, no coast; (6) seam steps, retry
 # once; (7) count exact; (8) operator until read; (9) owed. No mouse, no focus.
 #
-# STATUS: no result yet. `2027-01-01_1930` and `_1934` read INVALID (driver-gate): the visit was not recorded, see above.
+# STATUS: `2027-01-01_1954` read PARSEK-FAIL(expectation) on the lane's own last pattern (it asked for an id without
+# dashes); the game did all of the above, both tanks came back empty. Owed: one flight with the repaired pattern and
+# the closer camera. `_1930` and `_1934` read INVALID (driver-gate), see "why the scene is left first".
 # =============================================================================
 schema = 1
 id = "DRV-1-fuel-let-out-through-a-drain-valve"
@@ -84,9 +87,11 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
   { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "${a.pid}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "155", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Turns the camera too, which takes a moment: the next picture has the view.
+  { cmd = "CaptureScreenshot", args = { label = "drv1-live-shut", distance = "5", pitch = "60", heading = "30" }, expect = "OK" },
   { cmd = "PartAction", args = { button = "drainvalve", part = "ReleaseValve", all = "true" }, label = "v1", expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${v1.ut+1}", maxRate = "1" }, expect = "OK", budget = 60 },
-  { cmd = "CaptureScreenshot", args = { label = "drv1-live-open", superSize = "4" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "drv1-live-open", superSize = "2" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${v1.ut+3}", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "PartAction", args = { button = "drainvalve", part = "ReleaseValve", all = "true" }, label = "v2", expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${v2.ut+3}", maxRate = "1" }, expect = "OK", budget = 60 },
@@ -109,7 +114,7 @@ steps = [
   { cmd = "MissionMark", args = { label = "drv1-beside" }, expect = "OK" },
   # The visit plays from about 145.
   { cmd = "WarpToUT", args = { ut = "${v1.ut-5}", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "EnterWatchMode", args = { tree = "latest", distance = "5", pitch = "10", heading = "30" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "latest", distance = "5", pitch = "60", heading = "30" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${v1.ut+1}", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "drv1-replay-open", superSize = "2" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${v3.ut+35}", maxRate = "1" }, expect = "OK", budget = 120 },
@@ -144,7 +149,7 @@ required = [
   "MISSIONMARK label=drv1-beside [\\s\\S]*?apply family=DrainValveOpened surface=drain-valve rec=[0-9]+ pid=[0-9]+ applied=2 skipped=0 [\\s\\S]*?apply family=DrainValveClosed surface=drain-valve rec=[0-9]+ pid=[0-9]+ applied=[12] skipped=0 [\\s\\S]*?apply family=DrainValveOpened surface=drain-valve rec=[0-9]+ pid=[0-9]+ applied=2 skipped=0 [\\s\\S]*?apply family=DrainValveClosed surface=drain-valve rec=[0-9]+ pid=[0-9]+ applied=[12] skipped=0 [\\s\\S]*?essel spawn for #[0-9]+ \\(Drain Tank\\) ",
   "Drain valve 'ReleaseValve': plumes built=2 of 2",
   # ---- and the ship that comes back is empty ----
-  "essel spawn for #[0-9]+ \\(Drain Tank\\) pid=([0-9]+) [\\s\\S]*?readvesselresources vessel index=[01] rec=[0-9a-f]{32} found=true pid=\\1 name='Drain Tank' loaded=(?:true|false) parts=5 LiquidFuel=0\\.0[0-9]{3}/45\\.0000 Oxidizer=0\\.0[0-9]{3}/55\\.0000(?:(?!MISSIONMARK)[\\s\\S])*?MISSIONMARK label=drv1-real ",
+  "essel spawn for #[0-9]+ \\(Drain Tank\\) pid=([0-9]+) [\\s\\S]*?readvesselresources vessel index=[01] rec=[0-9a-f-]{32,36} found=true pid=\\1 name='Drain Tank' loaded=(?:true|false) parts=5 LiquidFuel=0\\.0[0-9]{3}/45\\.0000 Oxidizer=0\\.0[0-9]{3}/55\\.0000(?:(?!MISSIONMARK)[\\s\\S])*?MISSIONMARK label=drv1-real ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

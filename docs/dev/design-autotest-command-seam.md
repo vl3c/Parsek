@@ -2673,7 +2673,10 @@ recorder went live. The lane pins `points=0` on the wait's own log line.
 
 #### CaptureScreenshot (additive; one PNG into the harvested directory)
 
-`CaptureScreenshot label=<filename-safe name> [superSize=<1-4>]`. Precondition
+`CaptureScreenshot label=<filename-safe name> [superSize=<1-4>] [distance=<m>] [pitch=<deg>] [heading=<deg>]`.
+`distance` / `pitch` / `heading` (the `EnterWatchMode` parses and reject tokens) set the flight camera, so a real ship
+can be photographed from where its replay is. The camera glides there, so the NEXT picture has the view, not this one;
+outside flight they answer `REJECTED no-flight-camera`. Precondition
 `AnyScene`, the `ExportRenderManifest` row: a screenshot is meaningful in every settled
 scene (a census walks KSC and FLIGHT), and the dispatcher's safe-point gate already
 refuses to dispatch during LOADING, a scene transition or the settle window - which is

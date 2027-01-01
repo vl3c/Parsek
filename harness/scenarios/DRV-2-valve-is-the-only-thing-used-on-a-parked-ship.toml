@@ -23,7 +23,7 @@
 # explicit-UT waits; (3) about 35 s of 1x; (4)(5) no burn, no coast; (6) no retry, deterministic; (7) count exact;
 # (8) operator until read; (9) owed. No mouse, no focus.
 #
-# STATUS: not flown yet.
+# STATUS: PASS on its first flight, 2027-01-01_2002.
 # =============================================================================
 schema = 1
 id = "DRV-2-valve-is-the-only-thing-used-on-a-parked-ship"

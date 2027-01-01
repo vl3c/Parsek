@@ -24838,7 +24838,7 @@ class DrainValveLaneTests(unittest.TestCase):
         total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
         self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
         contracts = spec["expectations"]["logContracts"]
-        rec = "a" * 32
+        rec = "bd3035b2-b783-484a-b524-52dc2ed540b4"  # the appended visit's id has dashes
         opened = "[Parsek][INFO][Recorder] Part event: DrainValveOpened 'ReleaseValve' pid=7 ut=%s rate=10.0 plume=1 by=player"
         closed = "[Parsek][INFO][Recorder] Part event: DrainValveClosed 'ReleaseValve' pid=7 ut=%s by=%s"
         shown = ("[Parsek][VERBOSE][GhostPartEvents] apply family=DrainValve%s surface=drain-valve rec=1 pid=7 "
