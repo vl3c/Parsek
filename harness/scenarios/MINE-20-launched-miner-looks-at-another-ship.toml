@@ -2,9 +2,9 @@
 # MINE-20: A MINER LAUNCHED FROM THE EDITOR IS OFFERED AS A ROUTE ALTHOUGH THE PLAYER FLEW
 # ANOTHER SHIP IN BETWEEN (todo MINER-ROUTE-NOT-OFFERED).
 #
-# AUTHORED 2026-12-31. FLOWN ONCE, 2027-01-01 (build 612759238), red on four
-# of its patterns with everything before the route right: two pins 0.02 s too late, no ore
-# (see (b)), and one real fault, now fixed: the piece flown after the switch back had no run
+# AUTHORED 2026-12-31. FLOWN GREEN 2027-01-01 (`2027-01-01_0044`, fb0cbc5c7, 291 s). The first
+# flight (build 612759238) was red on four patterns with everything before the route right: two
+# pins 0.02 s too late, no ore (see (b)), and one real fault, now fixed: the piece flown after the switch back had no run
 # manifest, so the ore had no witness (harvestData=0).
 #
 # THE TWO FAULTS IT GUARDS, each enough to lose the route:
@@ -52,7 +52,7 @@ id = "MINE-20-launched-miner-looks-at-another-ship"
 tier = "operator"
 description = "MINE-20: a mining rover is launched on the pad, mines, the player switches to another ship for ten minutes and back, then the rover docks with an ore depot, unloads and undocks. It stays one mission, its mining is on record, and the flight is offered as a supply route from the space center."
 instanceProfile = "stock-minimal"
-tags = ["mining", "logistics", "harvest", "route", "switch", "case-c", "editor-route", "dock", "pending-flight", "MINE-20"]
+tags = ["mining", "logistics", "harvest", "route", "switch", "case-c", "editor-route", "dock", "flown", "MINE-20"]
 
 [fixture]
 saveTemplate = "fixtures/saves/miner-pad-neighbour"

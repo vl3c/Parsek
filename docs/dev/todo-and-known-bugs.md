@@ -34,7 +34,7 @@ Two faults, each enough by itself.
 
 ## MINING-START-SKIPS-ORE-MADE-WHILE-AWAY: a route that starts at the mining site does not count ore made while you flew another ship [FOUND 2026-12-31 by reading, with MINER-ROUTE-NOT-OFFERED; supply routes, low]
 
-The normal start (from the Space Center) counts it. A start at the mining site (`RouteAnalysisEngine.HarvestStart.cs`, `CollectBridgedHarvestGains`) bridges only the seams between pieces of one flight, so it delivers less than the ship brought, never more. **Fix:** feed it `CollectResumedWindowGains` as well.
+The normal start (from the Space Center) counts it. A start at the mining site (`RouteAnalysisEngine.HarvestStart.cs`, `CollectBridgedHarvestGains`) bridges only the seams between pieces of one flight, so it delivers less than the ship brought, never more. **Fix:** feed it `CollectResumedWindowGains` as well, and let `TryBridge` ask for a complete manifest of the earlier leg (the normal start has that gate, this one does not; no flight found that gets there).
 
 ## ~~LONG-PAD-WAIT-READS-CANCELLED-ROLLOUT: a launch that waited over 30 minutes on the pad is called a cancelled rollout in the Timeline~~ [FOUND 2026-12-31 in the owner's playtest; Timeline, low, the cost was right; FIXED 2026-12-31, unit test]
 

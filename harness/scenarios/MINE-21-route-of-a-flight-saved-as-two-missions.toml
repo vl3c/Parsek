@@ -5,7 +5,8 @@
 # AUTHORED 2026-12-31. FLOWN ONCE 2027-01-01 (run 2027-01-01_0019, commit 612759238): launch, dock
 # (2.94 m from the station, as recorded) and delivery as pinned. It was red on one pin of the lane:
 # the reload was a load within the session, which keeps the routes in memory and never reads them
-# from the save. The reload goes through the main menu since; that version is not flown yet.
+# from the save. The reload goes through the main menu since: FLOWN GREEN
+# 2027-01-01 (run 2027-01-01_0038, commit 3cb3cf2ee).
 #
 # WHAT IT GUARDS. Up to 1.0.6 a look at another ship in the scene of the launch, and back, saved one
 # flight as two missions, the launch in the first and the dock in the second. MINE-20 guards that no
@@ -43,7 +44,7 @@ id = "MINE-21-route-of-a-flight-saved-as-two-missions"
 tier = "operator"
 description = "MINE-21: a save from before the fix holds one supply flight as two missions, the launch in the first and the dock in the second. The route is made from the second one, starts at the space center, survives a save and a load, launches when the flight saved as one mission does, docks at the live station and unloads."
 instanceProfile = "stock-minimal"
-tags = ["logistics", "route", "joined-flight", "station", "docking", "save-load", "pending-flight", "MINE-21"]
+tags = ["logistics", "route", "joined-flight", "station", "docking", "save-load", "flown", "MINE-21"]
 
 [fixture]
 saveTemplate = "fixtures/saves/depot-route-two-missions"
