@@ -174,7 +174,8 @@ namespace Parsek.Logistics
                     eligible = RouteCandidateFinder.DeriveCandidates(
                         new List<RecordingTree> { tree },
                         RouteStore.CommittedAndDormantRoutes(),
-                        RouteStore.DismissedCandidateTreeIds).Count > 0;
+                        RouteStore.DismissedCandidateTreeIds,
+                        RecordingStore.CommittedTrees).Count > 0;
                 }
                 catch (System.Exception ex)
                 {
@@ -276,6 +277,7 @@ namespace Parsek.Logistics
         /// </summary>
         internal static void ClearPendingPromptIfTree(string treeId, string reason)
         {
+            treeId = JoinedFlight.LastTreeId(treeId);
             if (HasPendingPrompt && string.Equals(PendingPromptTreeId, treeId, System.StringComparison.Ordinal))
                 ClearPendingPrompt(reason);
         }

@@ -2049,7 +2049,7 @@ namespace Parsek
             warpFieldFocus.BeginPass();
             if (warpBoxOpen && drawAllRows && !entryRows.DrewEveryRow && Event.current.type == EventType.Layout)
                 warpFieldFocus.Take();
-            entryRows.BeginRows(timelineScrollPos.y, EntryRowHeightSignature(), drawAllRows,
+            entryRows.BeginRows(timelineScrollPos.y, timelineWindowRect.height, EntryRowHeightSignature(), drawAllRows,
                 holdRows: warpBoxOpen && mouseHeld);
 
             for (int r = 0; r < drawRowIndices.Count; r++)

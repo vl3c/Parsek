@@ -1305,7 +1305,7 @@ namespace Parsek
                         graph, bp.Id, bp.ParentRecordingIds[0], missionNameResolver, out d))
                     return null;
             }
-            bool sameTree = string.Equals(d.PartnerTreeId, treeId, StringComparison.Ordinal);
+            bool sameTree = JoinedFlight.HasPart(treeId, d.PartnerTreeId);
             return MissionChapters.FormatPartnerWithMission(
                 d.PartnerVesselName, sameTree ? null : d.PartnerMissionName);
         }

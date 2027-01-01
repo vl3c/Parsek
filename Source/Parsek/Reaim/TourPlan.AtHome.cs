@@ -55,6 +55,7 @@ namespace Parsek.Reaim
                     return null;
                 TourPlan flight = Side(whole);
                 flight.MayTurnALittle = true;
+                flight.TurnsFreelyAtItsMoon = segments.Where(s => s.bodyName != home).Select(s => s.bodyName).Distinct().Count() > 1;
                 // Back from a moon the ship may also wait for a landing or a dock in a low orbit it flew.
                 foreach (TourStay laps in LongLapsIn(flight, segments, groundTouches, stations, alone, bodies, true)
                     .Concat(PartsOfALapIn(segments, groundTouches, stations, alone, bodies)).ToList())
@@ -65,6 +66,11 @@ namespace Parsek.Reaim
                 }
                 waits.Sort((a, b) => b.Stay.AtUT.CompareTo(a.Stay.AtUT));
                 TourWayThere last = TourWayThere.SplitAtHome(flight, whole, segments, waits, groundTouches, moonsMetByOthers, stations, alone, bodies, out TourPlan onward);
+                if (last == null && !flight.TurnsFreelyAtItsMoon)
+                {
+                    flight.TurnsFreelyAtItsMoon = true;
+                    last = TourWayThere.SplitAtHome(flight, whole, segments, waits, groundTouches, moonsMetByOthers, stations, alone, bodies, out onward);
+                }
                 if (last == null)
                     return null;
                 reason = null;
@@ -270,7 +276,7 @@ namespace Parsek.Reaim
             TourPiece piece = Pieces[0];
             TourBody moon = piece.Ties.Find(tie => !tie.IsExact).Body is string name ? bodies.Find(name) : null;
             // One that never leaves the moon is flown where that is.
-            return moon != null && Between((List<OrbitSegment>)Recorded, piece).Exists(s => s.bodyName != moon.Name) && (piece.MoonAxis.HasValue || moon.StraysBy > NoticedShare * moon.SoiRadius) ? moon.Name : null;
+            return moon != null && Between((List<OrbitSegment>)Recorded, piece).Exists(s => s.bodyName != moon.Name) && (TurnsFreelyAtItsMoon && MoonToMoon == null || piece.MoonAxis.HasValue || moon.StraysBy > NoticedShare * moon.SoiRadius) ? moon.Name : null;
         }
 
         // A station and the ground of its planet may both have to be in place: a launch waits until they are.
@@ -280,5 +286,8 @@ namespace Parsek.Reaim
         /// <summary>A flight that nothing else can time is flown where a turn has a station on another tilt nearly in place (<see cref="TourSide"/>).</summary>
         internal bool MayTurnALittle { get; private set; }
         internal bool LandsTurnedWithAStation { get; private set; }
+        /// <summary>What is flown at the moon is turned to where its station or its ground is, whatever the way to it or from it is turned by: the coast
+        /// is aimed there. So on a flight that stops at two moons.</summary>
+        internal bool TurnsFreelyAtItsMoon { get; set; }
     }
 }

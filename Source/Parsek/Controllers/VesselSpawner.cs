@@ -488,6 +488,8 @@ namespace Parsek
                 // Zero velocity for surface spawns to prevent physics jitter (#239)
                 ApplyPostSpawnStabilization(pv.vesselRef, sit);
                 PutBackShips.Note(pv.vesselRef.persistentId, Planetarium.GetUniversalTime());
+                Parsek.Logistics.RouteEndpointChainHold.NoteReturned(
+                    pv.vesselRef.persistentId, nameSource, Planetarium.GetUniversalTime());
                 if (HighLogic.LoadedSceneIsFlight)
                     SpawnedHarvesterRestore.Arm(pv.vesselRef, runningHarvesters, "SpawnAtPosition");
 

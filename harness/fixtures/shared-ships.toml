@@ -97,6 +97,8 @@
 # KRASH-1 flies the probe in two practice flights and then for real; the save has no pad vessel
 # and no Ships folder of its own. The other lanes on it never open the editor.
 "career-earned-ksc" = ["Settings Probe"]
+# RSC-17 launches the probe after its rewind.
+"career-earned-pad" = ["Settings Probe"]
 # RF-9's produced save, harvested. The row is INHERITED rather than chosen: the
 # fixture is a copy of what a `gs1-two-stage-pad` run left behind, so its
 # `Ships/VAB` held the same two craft and the harvester dropped them as already

@@ -190,6 +190,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-two-mun-stations", 0.7)]
         [InlineData("kerbin-two-mun-stations-kerbin-station", 0.7)]
         [InlineData("kerbin-two-mun-stations-low-orbit-kerbin", 0.9)]
+        [InlineData("kerbin-mun-minmus-mun-stations-home", 0.4)]
+        [InlineData("kerbin-mun-minmus-mun-stations-home", 0.7)]
+        [InlineData("kerbin-station-minmus-ground-mun-station-home", 0.7)]
         public void TheShipUnderWayAtTheUpdate_FinishesAsItStarted(string name, double part)
         {
             LoopFlight l = Play(name);

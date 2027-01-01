@@ -1,0 +1,174 @@
+# RSC-15-dock-after-a-warp-of-40-days
+#
+# What a player does with Warp to Real, to the end (V, 2026-12-31: "we will need more flight tests to stress and
+# verify the Warp to Real feature"): warp to the station, dock with it, save, load, go back to before the
+# docking, and warp again. CI-9 docks after a jump of a minute and goes no further.
+#
+# HOST: RSC-9's `eva2-lko-crewed` plus `station-long-life`. "Old Station" (pid 3246441666, 78 m ahead, seven
+# flights, real at UT 864421.19) has a Clamp-O-Tron that faces the Kerbal X where it becomes real. Its type is
+# Lander: stock keeps the ship of the higher type in a docking, so the pair is the Kerbal X (a Ship).
+#
+# THE FLIGHT
+#   1. Real Spawn Control's Warp over 40 days; the station is real, once;
+#   2. record the Kerbal X from UT 864431, dock (mission ci9_tip_dock, CI-9's values), commit;
+#   3. save and load: the docked pair is one ship, nothing spawns a second time;
+#   4. Rewind to Launch of the docking flight. It goes back 15 s, to UT ~864416, which is BEFORE the station
+#      became real: the station and the Kerbal X are both replays there. That is the point of the ten seconds: a
+#      player who docks at once after a Warp lands there too;
+#   5. into flight on the Kerbal X Probe, the real ship that came along with the Warp, about 16 m from the Kerbal
+#      X's replay; Real Spawn Control's first row warps to the moment the docked pair is real. The pair appears
+#      once, no station on its own.
+#
+# Authored 2026-12-31. The words of step 5's lines are held loosely: which of the two replays is
+# the nearer row, and the distance after the jump, are read off the first flight.
+#
+# FAST LANE: explicit-UT waits; 428 two proximity sightings, 864431 ten seconds past the spawn. The dock is
+# CI-9's (351 to 354 s wall in all), so about 8 minutes.
+
+schema = 1
+id = "RSC-15-dock-after-a-warp-of-40-days"
+tier = "operator"
+description = "Real Spawn Control to the end: over eva2-lko-crewed plus the station-long-life preset, warp 40 days to a station with seven flights, dock with it, save and load, rewind to before the docking (and before the station became real), and warp again from the probe beside it; the docked pair stands once each time."
+instanceProfile = "stock-minimal"
+tags = ["RSC-15", "real-spawn-control", "ghost-chain", "time-jump", "dock", "mechjeb", "rewind", "ui-seam",
+        "injected-recordings", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "station-long-life"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "ci9_tip_dock"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # ---- 1: the Warp ----
+  { cmd = "WarpToUT",   args = { ut = "428", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "864431", maxRate = "1" }, expect = "OK", budget = 120 },
+  # ---- 2: the docking flight ----
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "rsc15-dock" }, expect = "OK" },
+  { phase = "mission", expect = "MISSION-OK", budget = 3000 },
+  { cmd = "MissionMark", args = { label = "rsc15-docked" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  # ---- 3: save and load ----
+  { cmd = "SaveGame", args = { name = "rsc15-docked" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "rsc15-docked" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rsc15-reloaded-${c1.count}" }, expect = "OK" },
+  # ---- 4: back to before the docking ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "rsc15-rewound" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "rsc15-rewound", focusPid = "2614652043" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "rsc15-rewound" }, expect = "OK" },
+  # ---- 5: the second Warp. Two proximity sightings and the ghosts' first frames: 25 s past the rewind's landing. ----
+  { cmd = "WarpToUT",   args = { ut = "864441", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc15-again" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rsc15-warped-again" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c2", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c3", expect = "OK" },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[driver.missionParams]
+targetName                  = "Old Station"
+# Rendezvous only when the spawned tip lies beyond Real Spawn Control's button radius.
+rendezvousAboveMeters       = 250
+startSettleSeconds          = 5
+targetTimeoutSeconds        = 60
+settleSeconds               = 10
+# bdock_dock_transfer's rendezvous / match / dock values (BDOCK-1 / BDOCK-2, nightly).
+approachDistanceMeters      = 100
+maxPhasingOrbits            = 5
+matchSpeedMetersPerSec      = 1.0
+matchTimeoutSeconds         = 600
+dockSpeedMetersPerSec       = 0.5
+# 1 m/s beyond 30 m from the port, 0.5 m/s from there to the contact as before: the
+# archived approaches spend 150 to 270 s of the dock cruising in from beyond 30 m.
+dockFarSpeedMetersPerSec    = 1.0
+rendezvousTimeoutSeconds    = 30000
+dockTimeoutSeconds          = 1800
+dockNoProgressSeconds       = 120
+
+[dimensionsCovered]
+# Further witnesses: a foreign dock with a station Real Spawn Control made real, and the rewind over it.
+D5  = ["cross-tree-foreign-dock"]
+D9  = ["rewind-to-launch"]
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+D18 = ["committed-interaction-claiming"]
+
+[expectations]
+allowedAnomalies = []
+
+# The 18 injected recordings and the docking flight's two (the Kerbal X before the dock, the pair after it).
+[expectations.recordings]
+count = { min = 20, max = 20 }
+
+# Report only until the first flight is read: the pair is one ship named after the Kerbal X, the station is
+# in it, and the probe stands beside it.
+[expectations.recordings.structure]
+gating       = false
+branchPoints = { Dock = { min = 1, max = 1 } }
+vesselNames  = { "Kerbal X" = { min = 1, max = 1 }, "Kerbal X Probe" = { min = 1, max = 1 }, "Old Station" = { min = 0, max = 0 } }
+
+[expectations.logContracts]
+required = [
+  # 1
+  "WarpToRecordingEnd: jumping to UT=864421\\.2 for 'Old Station' \\(delta=[0-9]+\\.[0-9]s, mode=placement\\)",
+  "\\[Ghoster\\] Chain tip spawn: pid=3246441666 vessel=Old Station preserveIdentity=true",
+  "\\[TimeJump\\] Placement spawn check: ref=rsc9-station-6 pid=3246441666 ut=[0-9.]+ toActive=[78][0-9]\\.[0-9]m expected=[78][0-9]\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+  # 2: the station of the last of its seven flights is the absorbed partner, and its end is taken over.
+  "MISSIONMARK label=rsc15-dock [\\s\\S]*?CreateMergeBranch: terminal spawn for recording 'rsc9-station-6' vessel='Old Station' superseded by dock-merge continuation '[0-9a-f]+' absorbedPid=3246441666 mergedPid=3620499050 ",
+  "MISSIONMARK label=rsc15-dock [\\s\\S]*?Tree dock merge completed[\\s\\S]*?MISSIONMARK label=rsc15-docked ",
+  # 3
+  "MISSIONMARK label=rsc15-reloaded-20 ",
+  # 4 and 5
+  "invokerewindtolaunch complete [\\s\\S]*?loadgame focus pid=2614652043 [\\s\\S]*?MISSIONMARK label=rsc15-rewound ",
+  "MISSIONMARK label=rsc15-rewound [\\s\\S]*?Real Spawn Control: warp to '(?:Kerbal X|Old Station)' recording #[0-9]+ [\\s\\S]*?\\[TimeJump\\] Placement jump: ref=[0-9a-f]+ kind=Ready T0=8644[0-9]{2}\\.[0-9] T1=86[0-9]{4}\\.[0-9] ",
+  "MISSIONMARK label=rsc15-rewound [\\s\\S]*?Chain tip spawn: pid=3620499050 vessel=Kerbal X ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warp-button-disabled",
+  "warp-no-candidate-row",
+  "Placement jump refused",
+  "Placement jump dropped",
+  "outcome=no-spawn",
+  "Spawn ABANDONED",
+  "Spawn-death detected",
+  # The station once, ever: not after the dock, not after the load, not after the rewind.
+  "Chain tip spawn: pid=3246441666[\\s\\S]*Chain tip spawn: pid=3246441666",
+  # The docked pair once.
+  "Chain tip spawn: pid=3620499050[\\s\\S]*Chain tip spawn: pid=3620499050",
+]
+
+[runtime]
+# The mission 3000 plus 60, four LoadGame / rewind at 660, four WarpToUT at 660, the rest at 60 to 180.
+budgetSeconds = 10800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

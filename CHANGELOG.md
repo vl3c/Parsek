@@ -8,6 +8,10 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A miner is offered as a supply route also when you flew another ship on the way,** and so is
+  a flight already saved in several missions because of it. (MINER-ROUTE-NOT-OFFERED)
+- **A ship that waits over half an hour on the pad before launch is no longer listed as "cancelled
+  rollout"** in the Timeline.
 - **The Missions window opens at your newest mission,** at the end of the list, instead of the
   oldest at the top. After that it stays where you scroll it. (MISSIONS-OPENS-AT-NEWEST)
 - **Smooth time warp with a landed base or miner while recording:** no more stutter, and recordings
@@ -32,6 +36,8 @@ Not released yet.
   43 m farther along the orbit. (WARP-TO-REAL-ONE-STEP-OFF)
 - **Real Spawn Control sees when a later flight takes a ship to another orbit or place:** Warp
   goes to its departure; follow it there to warp to the real one.
+- **A supply run due while its station was still a replay never delivers after a Warp to Real:**
+  it could take the cargo and bring it after all. (LATE-RUN-SEES-THE-STATION-OF-NOW)
 - **The Real Spawn Control window stays open after a Warp** while the ship is still beside you.
   (SPAWN-CONTROL-CLOSES-AFTER-A-WARP)
 - **A long replayed station is drawn on its orbit whichever way it is turned:** it could lie up to
@@ -70,6 +76,8 @@ Not released yet.
   and only physics warp was left. (JUMP-BREAKS-ROVER-WHEELS)
 - **Rewatch shows its message at once in a big career:** before, the game stood still for a moment
   first to add up the size of the save. (REWATCH-PRESS-READS-THE-SAVE-SIZE)
+- **The Recordings and Missions tabs open faster the first time,** above all in a long career.
+  (RECORDINGS-TAB-FIRST-PASSES-DRAW-EVERY-ROW)
 - **A time jump right after a load no longer starts a recording** of the parked ship you sit in.
   (JUMP-STARTS-A-RECORDING)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
@@ -78,8 +86,12 @@ Not released yet.
   the ship waits docked at each until the next is in place. (SEVERAL-MOON-STATIONS-DOCKED-WAIT)
 - **Loops and supply routes to two stations round one moon, or to one, the ground and another,**
   meet them all and leave every few days, not once a year. (TWO-STATIONS-OF-ONE-MOON)
+- **Loops and routes that stop at both the Mun and Minmus and at one more place** dock and land at
+  every one; most missed a stop by up to 1,600 km. (TWO-STATIONS-OF-ONE-MOON)
 - **Loops and routes by two Kerbin stations and the Mun or Minmus** dock with every one, also when
   the orbits are tilted; they missed by up to 1,900 km. (LOOP-BACK-AT-ITS-START-AND-ON)
+- **A looped ship that heads home right after leaving a tilted station** drifts gently back to its
+  path; it raced up to 60 km sideways. (LOOP-SLIDES-HOME-FROM-A-TILTED-STATION-IN-SECONDS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **A watched looped ship stays in view when it leaves a station that was moved meanwhile:** the
