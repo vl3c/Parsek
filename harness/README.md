@@ -2313,7 +2313,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   lanes PP-53 to PP-56 only), then `modded-b9aero` (B9 Aerospace, SXT Continued and Ven's Stock Revamp,
   operator lanes PP-58 to PP-61 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
   packs, operator lanes PP-62 to PP-65 only), then `modded-usi` (modded-restock plus the USI packs and
-  Kerbal Foundries, operator lanes PP-66 to PP-69, PP-77 and PP-140 only), then `stock-nofixes` (stock-minimal without
+  Kerbal Foundries, operator lanes PP-66 to PP-69, PP-77, PP-140, PP-147 to PP-150 and PP-195 only), then `stock-nofixes` (stock-minimal without
   KSPCommunityFixes, operator lanes NCF-1 to NCF-4 only), then `modded-minor-planets` (modded-planets plus
   Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-sterling` (modded-compat plus
   Sterling Systems, Modular Launch Pads and smaller packs, operator lanes PP-78 to PP-81, PP-95 to PP-97 and
