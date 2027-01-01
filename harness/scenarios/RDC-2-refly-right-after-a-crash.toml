@@ -19,24 +19,24 @@ id = "RDC-2-refly-right-after-a-crash"
 #
 # HOST: RF-47's `cs-career-mun4`, craft and hop.
 #
-# NUMBERS. The host has 34 recordings; each mission adds the capsule, the stand and the booster (37, then
-# 40). The merge adds the new attempt and, when the first flight is cut at the separation, its second half.
+# NUMBERS (read 2027-01-01_2037). The host has 34 recordings; each mission adds the capsule, the stand and the
+# booster: 37, still 37 while the second flight waits, 40 once it is saved. The merge makes 42: the new attempt,
+# and the second half of the first flight, which is cut at the separation.
 # Jebediah is lost with the first capsule, so stock seats another kerbal for the second flight.
 #
-# READ ON THE FIRST FLIGHT: (1) the count after the first mission (37 predicted), after the save (40) and
-# after the merge (42). (2) whether the second launch finds the pad clear: the first booster falls near it.
+# THE PAD. The first booster falls near it; the second launch found it clear on the first flight.
 #
 # FAST-LANE CHECKLIST: (1) RDC-1 re-flies from a loaded save and SURV-3 has no rewind point, and a
 # second mission in RDC-1 would move the counts it reads. (2) explicit-UT waits. (3) 10 s after each crash,
-# for the pieces. (4)(5) no burn to steer, no coast. (6) seam steps, each budgeted, retry once. (7) each
-# mission adds three, the merge one or two. (8) operator, stock-tree. (9) owed.
+# for the pieces. (4)(5) no burn to steer, no coast. (6) seam steps, each budgeted, retry once. (7) exact
+# counts. (8) operator, stock-tree. (9) owed.
 # =============================================================================
-# STATUS: never flown.
+# STATUS: flown green 2027-01-01_2037 (on a0d527ee), first attempt.
 tier = "operator"
 description = "A flight crashes with no other ship of its mission left, and a Re-Fly of an earlier mission is started in the same scene: the crashed flight is saved to the timeline first, and the Re-Fly flies and merges in its own mission."
 instanceProfile = "stock-tree"
 tags = ["RDC-2", "career", "crash", "explode", "refly", "refly-merge", "rewind", "pending-tree", "two-missions",
-        "controlled-child", "editor-route", "timeline-ops", "reading-run"]
+        "controlled-child", "editor-route", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"
@@ -109,8 +109,8 @@ D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# 40 after both missions, and one or two from the merge (NUMBERS).
-count = { min = 39, max = 44 }
+# 40 after both missions, and two from the merge (NUMBERS).
+count = { min = 42, max = 42 }
 
 [expectations.logContracts]
 required = [
@@ -124,7 +124,7 @@ required = [
   "Waiting flight saved before the player goes on: tree='[^'\\r\\n]*' id=([0-9a-f]{32}) trigger=Re-Fly start [\\s\\S]*?MISSIONMARK label=rdc2-refly-tree-(?!\\1)[0-9a-f]{32}-end ",
   # ---- both missions are on the timeline, and the merge adds the attempt ----
   "MISSIONMARK label=rdc2-refly-tree-(?:(?!MISSIONMARK label=rdc2-merged-)[\\s\\S])*?answermergedialog (?:complete )?choice=merge result=committed",
-  "MISSIONMARK label=rdc2-merged-(?:(?:39|4[01])-from-36|4[0-2]-from-37|4[1-3]-from-38)-end ",
+  "MISSIONMARK label=rdc2-merged-42-from-37-end ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
