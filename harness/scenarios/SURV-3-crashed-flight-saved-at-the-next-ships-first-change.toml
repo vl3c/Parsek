@@ -28,20 +28,24 @@ id = "SURV-3-crashed-flight-saved-at-the-next-ships-first-change"
 # comes while Parsek still waits for the pieces of the crash; no verb makes a sure impact (RVC-1).
 #
 # THE CLOCK (1x, except where it says otherwise):
-#   31-45    the watcher's own flight, committed; saved and loaded again with the rover flown
-#   75       the rover drives 5 s and stops: 30 to 35 m, ends by 95 (CI-13; a drive within ~2 s of a
+#   30-740   at 50x, nothing recorded. The save keeps an action group's cooldown as a time, and this
+#            rover's brakes read 735.7 (its donor was saved there): before it stock refuses to release them
+#            (`ActionGroupList.ToggleGroup`) and the rover does not move. Runs 2027-01-01_0607 and _0609
+#            stopped there, with everything before it as meant.
+#   740-755  the watcher's own flight, committed; saved and loaded again with the rover flown
+#   785      the rover drives 5 s and stops: 30 to 35 m, ends by 805 (CI-13; a drive within ~2 s of a
 #            FLIGHT load moves this rover 0.0 m, TSS-1)
-#   ~95      the crash; Parsek waits up to 5 s of real time for the pieces
-#   105      `]`: the watcher, 85 to 90 m away and unpacked, is the only ship to switch to (the pieces
+#   ~796     the crash; Parsek waits up to 5 s of real time for the pieces
+#   815      `]`: the watcher, 85 to 90 m away and unpacked, is the only ship to switch to (the pieces
 #            are debris, which the key passes over)
-#   118      the 5 s a ship on the ground rests before its first change is looked at are over, and
+#   828      the 5 s a ship on the ground rests before its first change is looked at are over, and
 #            nothing may have been saved; the watcher drives 3 s and stops
 #
 # READ ON THE FIRST FLIGHT: (1) the switch: `cyclevessel result ... after=3179797026 switched=true`. (2) the watcher
 # has no lane that drove it on this save (its donor `rover fuel 0` drives in RVR-21). (3) what the
 # first change is (LandedMotion on CI-13). (4) how many of the rover's pieces are recorded.
 #
-# A WATCHER THAT CREEPS DOWNHILL between 110 and 118 is no first change: while a crashed flight waits, place
+# A WATCHER THAT CREEPS DOWNHILL between 820 and 828 is no first change: while a crashed flight waits, place
 # counts only from the first use of a control (design 5.4, `WaitingFlightShipActs`). So the lane needs no
 # settle step, and a save before the `surv3-looked-` mark is a fault. The drive's wheel throttle is that
 # first control: `Post-switch ship controls used: pid=3179797026` comes before the trigger.
@@ -55,7 +59,7 @@ id = "SURV-3-crashed-flight-saved-at-the-next-ships-first-change"
 # 23 s undecided. (4)(5) none. (6) every verb fails its step at once, retry once. (7) the pieces are one
 # window until read. (8) operator until measured. (9) owed. No mouse, no focus.
 # =====================================================================================
-# STATUS: NOT FLOWN YET.
+# STATUS: flown twice up to the watcher's drive, which its brakes refused (THE CLOCK); to fly again.
 tier = "operator"
 description = "SURV-3: the flown rover is destroyed and the player switches to a rover of a saved mission. The crashed flight stays undecided while nothing is done; the first drive of the other rover saves it to the timeline and continues that rover's own mission, and leaving commits both."
 instanceProfile = "stock-minimal"
@@ -78,8 +82,10 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   # The save names no part of this rover as its control point.
   { cmd = "PartAction", args = { button = "controlfrom", part = "probeStackSmall", partPid = "3988790254" }, expect = "OK" },
+  # Past the time stock refuses to release this rover's brakes (THE CLOCK).
+  { cmd = "WarpToUT", args = { ut = "740", maxRate = "50" }, expect = "OK", budget = 120 },
   { cmd = "StartRecording", expect = "OK", budget = 180 },
-  { cmd = "WarpToUT", args = { ut = "45", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "755", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "CommitTree", expect = "OK", budget = 120 },
   # CommitTree takes the committed tree back for the still-active rover; stop it and drop the copy (RC-6).
@@ -98,16 +104,16 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "PartAction", args = { button = "controlfrom", part = "probeStackSmall", partPid = "2300437286" }, expect = "OK" },
   { cmd = "StartRecording", expect = "OK", budget = 180 },
-  { cmd = "WarpToUT", args = { ut = "75", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "785", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "DriveVessel", args = { wheelThrottle = "1", seconds = "5" }, expect = "OK" },
   { cmd = "DriveVessel", args = { settleBelow = "0.05", seconds = "15" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "surv3-crash" }, expect = "OK" },
   { cmd = "PartAction", args = { button = "explode", pid = "110406740", part = "probeStackSmall", partPid = "2300437286" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "105", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "815", maxRate = "1" }, expect = "OK", budget = 120 },
   # ---- only looking at the other ship ----
   { cmd = "MissionMark", args = { label = "surv3-switch" }, expect = "OK" },
   { cmd = "CycleVessel", args = { direction = "next", key = "true" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "118", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "828", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "w1", expect = "OK" },
   { cmd = "MissionMark", args = { label = "surv3-looked-${w1.count}-end" }, expect = "OK" },
   # ---- the first thing done with it ----
@@ -171,7 +177,7 @@ forbidden = [
 ]
 
 [runtime]
-# Two loads (300 each budgeted), 45 s and about 90 s at 1x, two recording starts, a commit, an exit, two saves.
+# Two loads (300 each budgeted), 710 s at 50x, 15 s and about 90 s at 1x, two recording starts, a commit, an exit, two saves.
 budgetSeconds = 3600
 
 [retry]
