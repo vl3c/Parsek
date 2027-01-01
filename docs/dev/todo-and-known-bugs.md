@@ -55,7 +55,7 @@ The deliveries stay after a discard, and that is the ratified rule (logistics de
 
 ---
 
-## ~~WARP-FLICKER-FLOODS-RECORDING: a part state that swings at every physics step in warp writes an event at every step~~ [FOUND 2026-12-31 in the log of the owner's playtest (a Minmus miner with SystemHeat); recorder, high; FIXED 2026-12-31, unit tests; in game: lanes WSP-1 (stock parts) and MINE-19 (his own save, corrected after a first flight in which nothing swung) are to be flown]
+## ~~WARP-FLICKER-FLOODS-RECORDING: a part state that swings at every physics step in warp writes an event at every step~~ [FOUND 2026-12-31 in the log of the owner's playtest (a Minmus miner with SystemHeat); recorder, high; FIXED 2026-12-31, unit tests; proven in game with stock parts, lane WSP-1 `2027-01-01_0506`; MINE-19 (his own save, corrected after a first flight in which nothing swung) is to be flown again]
 
 - Should: a landed ship with flickering part states records sensibly at every warp, and the replay looks right.
 - Today: six radiators wrote 47,752 heat events in one evening, 85,671 part events by its end, with a log line or two each (about 8,000 lines a minute). The readable text copy was 19 MB, rewritten at every save. Log: `logs/investigations/playtest-2026-12-31_2321/` on the owner's PC.

@@ -2,7 +2,8 @@ schema = 1
 id = "WSP-1-swinging-parts-in-warp"
 # =====================================================================================
 # WSP-1: A LAMP AND A GLOW THAT CHANGE AT EVERY PHYSICS STEP OF 1000x, ON A STANDING SHIP.
-# AUTHORED 2027-01-01 (todo WARP-FLICKER-FLOODS-RECORDING). NEVER FLOWN.
+# AUTHORED 2027-01-01 (todo WARP-FLICKER-FLOODS-RECORDING). FLOWN GREEN 2027-01-01
+# (`2027-01-01_0506`, 89 s).
 #
 # WHY. The fault came from SystemHeat's radiators, and the lane on the owner's miner (MINE-19)
 # needs the Steam copy and a start in which they swing; on its first flight they stood still. This
@@ -18,10 +19,10 @@ id = "WSP-1-swinging-parts-in-warp"
 #
 # Fast-lane checklist: 1 reuse: no committed category warps a recorded landed ship; 2 no WarpToUT;
 # 3 dwell: about 10 s at 1x, the 500 quiet polls; 4-5 no burns, no coast; 6 retry none; 7 exact
-# count 0; 8 tier operator until flown, then nightly; 9 flight_efficiency.py owed.
+# count 0; 8 tier nightly, 89 s; 9 flight_efficiency.py owed.
 # Takes no mouse and no focus.
 # =====================================================================================
-tier = "operator"
+tier = "nightly"
 description = "On the pad Kerbal X a lamp and an engine glow are switched at every physics step of 1000x while the ship is recorded: the recorder holds both, writes at most 20 events for each and a few points, and ends each in its last state at the time that state began (todo WARP-FLICKER-FLOODS-RECORDING)."
 instanceProfile = "stock-minimal"
 tags = ["WSP-1", "ingame-batch", "isolated-batch", "warp-rails", "part-events", "performance", "kerbin", "sandbox"]
