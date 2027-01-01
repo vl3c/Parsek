@@ -749,6 +749,8 @@ namespace Parsek
             for (int i = 0; i < plan.Decisions.Count; i++)
             {
                 UnrecordedWorldVessels.CopyDecision d = plan.Decisions[i];
+                if (d.Verdict == UnrecordedWorldVessels.CopyVerdict.AfterLanding && d.Vessel.IsPrelaunch)
+                    LedgerRolloutAdoption.DropRolloutOfUnflownShip(d.Vessel.Pid, d.Vessel.Guid, d.Vessel.Name, context);
                 if (d.Verdict != UnrecordedWorldVessels.CopyVerdict.BringBack)
                     continue;
                 if (CopyUnrecordedVessel(d, roster, flightState, liveWorld, context))

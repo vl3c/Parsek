@@ -162,6 +162,27 @@ namespace Parsek.Tests
             Assert.True(NoSaveSceneExit.ConsumeAtLoadScene(GameScenes.MAINMENU));
         }
 
+        // catches: a flight kept on the timeline although the altimeter's Leave Anyway went back to the
+        // last save; and one dropped although that button saved first (a game without reverts).
+        [Theory]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        public void AltimeterLeaveAnyway_ReadsAsWhatStockDid(bool stockSaves, bool followsTheSave)
+        {
+            bool followed = false;
+            var leave = new DialogGUIButton("Leave Anyway", () =>
+            {
+                if (stockSaves) NoSaveSceneExit.NoteGameSaved(frame);
+                followed = NoSaveSceneExit.ConsumeAtLoadScene(GameScenes.SPACECENTER);
+            });
+
+            Assert.Equal(1, AltimeterLeaveAnywayPatch.WatchButtons(
+                new DialogGUIBase[] { new DialogGUILabel("text"), leave }));
+            leave.onOptionSelected();
+
+            Assert.Equal(followsTheSave, followed);
+        }
+
         [Fact]
         public void Arm_IsFrameAndDestinationExact()
         {
