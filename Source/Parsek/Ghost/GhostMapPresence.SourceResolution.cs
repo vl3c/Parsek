@@ -2114,7 +2114,8 @@ namespace Parsek
             // recording (a toggled-off, superseded or rewind-retired one) is no proof the vessel
             // moved on, so an unspawned tip keeps its map vessel.
             List<Recording> lookedPast = null;
-            if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+            string takenOverBy = JoinedFlight.TakenOverBy(rec);
+            if (takenOverBy != null
                 || IsChainMidSegmentIn(rec, committed))
             {
                 ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
@@ -2125,9 +2126,8 @@ namespace Parsek
                         || (takeover.Kind == ContinuationTakeoverKind.HoldUntil
                             && sampleUT >= takeover.TakeoverUT)))
                 {
-                    bool superseding = !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
-                        && string.Equals(carrier.RecordingId, rec.TerminalSpawnSupersededByRecordingId,
-                            StringComparison.Ordinal);
+                    bool superseding = takenOverBy != null
+                        && string.Equals(carrier.RecordingId, takenOverBy, StringComparison.Ordinal);
                     reason = superseding
                         ? TrackingStationGhostSkipTerminalSpawnSuperseded
                         : TrackingStationGhostSkipChainContinued;

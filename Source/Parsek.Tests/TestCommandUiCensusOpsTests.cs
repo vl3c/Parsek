@@ -9,9 +9,9 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The pure half of the six GUI-census ops added on top of the original
+    /// The pure half of the five GUI-census ops added on top of the original
     /// <c>UiAction</c> vocabulary: <c>pointer</c>, <c>find</c>, <c>expand</c>,
-    /// <c>target</c>, <c>picker</c> and <c>dialog</c>, plus <c>op=rect</c>'s clamp to each
+    /// <c>target</c> and <c>dialog</c>, plus <c>op=rect</c>'s clamp to each
     /// window's own minimum.
     ///
     /// <para>The op registration itself (token round-trip, enum stability,
@@ -123,7 +123,7 @@ namespace Parsek.Tests
             Assert.True(TestCommandUiAction.SettleChecksHostShowUi(UiActionOp.Rect));
             foreach (UiActionOp op in new[] { UiActionOp.Pointer, UiActionOp.Find,
                                               UiActionOp.Expand, UiActionOp.Target,
-                                              UiActionOp.Picker, UiActionOp.Dialog,
+                                              UiActionOp.Dialog,
                                               // playback reads a field on the Recording,
                                               // which no window host owns - a hidden
                                               // surface cannot fake it.
@@ -907,84 +907,6 @@ namespace Parsek.Tests
             Assert.Equal("true", Value(p, "open"));
         }
 
-        // ================================================================ op=picker
-
-        [Fact]
-        public void Picker_TheMissionsWindowHasNoPickerAnyMore()
-        {
-            // The Recordings tab's folder picker (Set Parent Group / Manage Groups) went
-            // with the manual folders (owner ruling 2026-12-09): every selector on the
-            // missions window is an unsupported window now.
-            foreach (string[] args in new[]
-                     {
-                         new string[] { "Apollo", null, null }, new string[] { null, "first", null },
-                         new string[] { null, null, null },
-                     })
-            {
-                Assert.False(TestCommandUiState.TryParsePicker(
-                    TestCommandUiAction.MissionsWindow, args[0], args[1], args[2], out _, out _,
-                    out string reason));
-                Assert.Equal(TestCommandUiState.PickerUnsupportedWindowReason, reason);
-            }
-        }
-
-        [Fact]
-        public void Picker_LogisticsTakesARoute()
-        {
-            Assert.True(TestCommandUiState.TryParsePicker(
-                TestCommandUiAction.LogisticsWindow, null, null, "Mun Depot",
-                out UiPickerMode link, out string route, out _));
-            Assert.Equal(UiPickerMode.Link, link);
-            Assert.Equal("Mun Depot", route);
-            Assert.Equal("link", TestCommandUiState.PickerModeToken(link));
-        }
-
-        [Fact]
-        public void Picker_RefusesASelectorTheLogisticsWindowDoesNotOwn()
-        {
-            // group= or recording= on the logistics window is a conflict rather than
-            // "missing": the caller named a selector, just not one its popup takes.
-            Assert.False(TestCommandUiState.TryParsePicker(
-                TestCommandUiAction.LogisticsWindow, "Apollo", null, null, out _, out _,
-                out string r1));
-            Assert.Equal(TestCommandUiState.PickerArgConflictReason, r1);
-            Assert.False(TestCommandUiState.TryParsePicker(
-                TestCommandUiAction.LogisticsWindow, null, "rec-1", "Mun Depot", out _, out _,
-                out string r2));
-            Assert.Equal(TestCommandUiState.PickerArgConflictReason, r2);
-        }
-
-        [Fact]
-        public void Picker_NeedsASelector()
-        {
-            Assert.False(TestCommandUiState.TryParsePicker(
-                TestCommandUiAction.LogisticsWindow, null, null, null, out _, out _,
-                out string reason));
-            Assert.Equal(TestCommandUiState.PickerArgMissingReason, reason);
-        }
-
-        [Fact]
-        public void Picker_AnUnsupportedWindowIsNamed()
-        {
-            Assert.False(TestCommandUiState.TryParsePicker(
-                TestCommandUiAction.SettingsWindow, "Apollo", null, null, out _, out _,
-                out string reason));
-            Assert.Equal(TestCommandUiState.PickerUnsupportedWindowReason, reason);
-            Assert.Equal(TestCommandUiAction.LogisticsWindow, TestCommandUiState.PickerWindowNames);
-        }
-
-        [Fact]
-        public void PickerPayload_NamesWhichPopupOpened()
-        {
-            var p = TestCommandUiState.BuildPickerPayload(
-                "logistics", UiPickerMode.Link, "route-7", true);
-            Assert.Equal("picker", Value(p, "op"));
-            Assert.Equal("logistics", Value(p, "window"));
-            Assert.Equal("link", Value(p, "picker"));
-            Assert.Equal("route-7", Value(p, "target"));
-            Assert.Equal("true", Value(p, "open"));
-        }
-
         // ================================================================ op=dialog
 
         [Fact]
@@ -1671,11 +1593,6 @@ namespace Parsek.Tests
                 TestCommandUiState.TargetRouteRetiredReason,
                 TestCommandUiState.TargetNotFoundReason,
                 TestCommandUiState.TargetNotOpenedReason,
-                TestCommandUiState.PickerUnsupportedWindowReason,
-                TestCommandUiState.PickerArgMissingReason,
-                TestCommandUiState.PickerArgConflictReason,
-                TestCommandUiState.PickerTargetNotFoundReason,
-                TestCommandUiState.PickerNotOpenedReason,
                 TestCommandUiDialog.DialogArgInvalidReason,
                 TestCommandUiState.RunUnsupportedWindowReason,
                 TestCommandUiState.RunCategoryArgMissingReason,

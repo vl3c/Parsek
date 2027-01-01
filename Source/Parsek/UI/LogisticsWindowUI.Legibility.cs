@@ -336,6 +336,7 @@ namespace Parsek
             LogisticsDeliveryPresentation.RouteDeliverySummary summary =
                 CollectRouteDeliverySummary(route.Id, null);
             leg.HasDeliveries = summary.HasAny;
+            leg.IsLinked = !string.IsNullOrEmpty(route.LinkedRouteId);
             leg.LastCycleText = summary.HasAny
                 ? LogisticsDeliveryPresentation.FormatRealizedDelivery(summary.LastRequested, summary.LastActual)
                 : null;

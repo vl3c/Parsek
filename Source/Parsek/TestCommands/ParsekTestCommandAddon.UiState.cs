@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Parsek.TestCommands
 {
     /// <summary>
-    /// GUI-census partial: the appliers for the three STATE ops - <c>expand</c>,
-    /// <c>target</c> and <c>picker</c>. The key grammar, the selector rules and the payload
+    /// GUI-census partial: the appliers for the two STATE ops - <c>expand</c> and
+    /// <c>target</c>. The key grammar, the selector rules and the payload
     /// shapes live in the pure sibling <see cref="TestCommandUiState"/>; this file writes
     /// the live collections and calls the live openers, and nothing else.
     ///
@@ -620,7 +620,7 @@ namespace Parsek.TestCommands
                 Mission m = missions[i];
                 if (m == null || !string.Equals(m.Id, wanted, StringComparison.Ordinal))
                     continue;
-                treeId = m.TreeId;
+                treeId = MissionFlight.TreeIdOf(m);
                 missionId = m.Id;
                 title = string.IsNullOrEmpty(m.Name) ? m.TreeId : m.Name;
                 return true;
@@ -633,7 +633,7 @@ namespace Parsek.TestCommands
                 if (string.Equals(m.TreeId, wanted, StringComparison.Ordinal)
                     || string.Equals(m.Name, wanted, StringComparison.Ordinal))
                 {
-                    treeId = m.TreeId;
+                    treeId = MissionFlight.TreeIdOf(m);
                     missionId = m.Id;
                     title = string.IsNullOrEmpty(m.Name) ? m.TreeId : m.Name;
                     return true;
@@ -655,7 +655,7 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>Resolves a <c>route=</c> value to a route id: the id itself, then the
-        /// route's display name. Read by <c>op=picker window=logistics</c>.</summary>
+        /// route's display name. Read by <c>op=target</c>.</summary>
         private static bool TryResolveRouteTarget(string wanted, out string routeId,
                                                   out string title,
                                                   out List<string> candidates)
@@ -678,111 +678,6 @@ namespace Parsek.TestCommands
                 }
             }
             return false;
-        }
-
-        // ================================================================ op=picker
-
-        private void UiActionPickerOp(ParsedCommand cmd, ParsekUI ui, UiWindowSpec spec)
-        {
-            if (!TestCommandUiState.TryParsePicker(
-                    spec.Name, ArgOrNull(cmd, TestCommandUiState.GroupArg),
-                    ArgOrNull(cmd, TestCommandUiState.RecordingArg),
-                    ArgOrNull(cmd, TestCommandUiState.RouteArg),
-                    out UiPickerMode mode, out string wanted, out string reject))
-            {
-                string detail = reject == TestCommandUiState.PickerUnsupportedWindowReason
-                    ? $"{reject} window={spec.Name} "
-                      + $"valid={TestCommandUiState.PickerWindowNames}"
-                    : $"{reject} window={spec.Name}";
-                ParsekLog.Warn(Tag, $"uiaction rejected reason={reject} "
-                    + $"window={spec.Name}");
-                SetExecResult("REJECTED", null, detail);
-                return;
-            }
-
-            string target = wanted;
-            bool opened;
-            {
-                LogisticsWindowUI lw = ParsekWindowSet.Of(ui).GetLogisticsUI();
-                if (!lw.LinkPickerAvailableForTesting)
-                {
-                    ParsekLog.Warn(Tag, "uiaction rejected reason="
-                        + TestCommandUiState.PickerHiddenInBasicReason
-                        + $" picker={TestCommandUiState.PickerModeToken(mode)} wanted={wanted}");
-                    SetExecResult("REJECTED", null,
-                        $"{TestCommandUiState.PickerHiddenInBasicReason} "
-                        + $"picker={TestCommandUiState.PickerModeToken(mode)} wanted={wanted}");
-                    return;
-                }
-                if (!TryResolveRouteTarget(wanted, out string routeId, out string title,
-                                           out List<string> candidates))
-                {
-                    RejectPickerTargetNotFound(mode, wanted, candidates);
-                    return;
-                }
-                Logistics.RouteStore.TryGetRoute(routeId, out Logistics.Route route);
-                opened = lw.OpenLinkPickerForTesting(route);
-                if (!opened)
-                {
-                    // The production opener declined (a route with no id), which is a
-                    // target problem rather than a draw problem.
-                    RejectPickerTargetNotFound(mode, wanted, candidates);
-                    return;
-                }
-                target = routeId;
-            }
-
-            uiActionPending = new UiActionPending
-            {
-                Op = UiActionOp.Picker,
-                Window = spec.Name,
-                StartFrame = Time.frameCount,
-                PickerMode = mode,
-                PickerTarget = target,
-            };
-            ParsekLog.Info(Tag, $"uiaction picker initiated window={spec.Name} "
-                + $"picker={TestCommandUiState.PickerModeToken(mode)} target={target} "
-                + "(awaiting one drawn frame)");
-            SetExecResult(PendingVerdict, null, null);
-        }
-
-        private void RejectPickerTargetNotFound(UiPickerMode mode, string wanted,
-                                                List<string> candidates)
-        {
-            ParsekLog.Warn(Tag, "uiaction rejected reason="
-                + TestCommandUiState.PickerTargetNotFoundReason
-                + $" picker={TestCommandUiState.PickerModeToken(mode)} wanted={wanted} "
-                + $"known={Int(candidates != null ? candidates.Count : 0)}");
-            SetExecResult("REJECTED", null,
-                $"{TestCommandUiState.PickerTargetNotFoundReason} "
-                + $"picker={TestCommandUiState.PickerModeToken(mode)} wanted={wanted} "
-                + $"exist={TestCommandUiState.FormatCandidates(candidates, TestCommandUiState.CandidateListCap)}");
-        }
-
-        private void CompleteUiActionPicker(UiActionSettleContext ctx,
-                                            UiActionPending pending)
-        {
-            bool open = ParsekWindowSet.Of(ctx.Ui).GetLogisticsUI().LinkPickerOpenForTesting;
-            if (!open)
-            {
-                ParsekLog.Error(Tag, "uiaction error reason="
-                    + TestCommandUiState.PickerNotOpenedReason
-                    + $" picker={TestCommandUiState.PickerModeToken(pending.PickerMode)} "
-                    + $"target={pending.PickerTarget} frames={Int(ctx.Frames)}");
-                EmitExecutedTerminal(ctx.Id, ctx.Seq, ctx.Verb, "ERROR", null,
-                    $"{TestCommandUiState.PickerNotOpenedReason} "
-                    + $"target={pending.PickerTarget}",
-                    dequeueHead: true);
-                return;
-            }
-
-            ParsekLog.Info(Tag, $"uiaction picker window={pending.Window} "
-                + $"picker={TestCommandUiState.PickerModeToken(pending.PickerMode)} "
-                + $"target={pending.PickerTarget} open=true frames={Int(ctx.Frames)}");
-            EmitExecutedTerminal(ctx.Id, ctx.Seq, ctx.Verb, "OK",
-                TestCommandUiState.BuildPickerPayload(
-                    pending.Window, pending.PickerMode, pending.PickerTarget, true),
-                null, dequeueHead: true);
         }
     }
 }

@@ -5,8 +5,7 @@ namespace Parsek
 {
     /// <summary>
     /// One Parsek window the Esc key can close: its IMGUI id, whether it is open, and the
-    /// action its own Close button takes. A picker names the window it belongs to in
-    /// <see cref="ParentName"/>; the main window carries <see cref="IsMain"/>.
+    /// action its own Close button takes; the main window carries <see cref="IsMain"/>.
     /// </summary>
     internal sealed class EscClosableWindow
     {
@@ -14,17 +13,15 @@ namespace Parsek
         internal readonly Func<int> WindowId;
         internal readonly Func<bool> IsOpen;
         internal readonly Action Close;
-        internal readonly string ParentName;
         internal readonly bool IsMain;
 
         internal EscClosableWindow(string name, Func<int> windowId, Func<bool> isOpen, Action close,
-            string parentName = null, bool isMain = false)
+            bool isMain = false)
         {
             Name = name;
             WindowId = windowId;
             IsOpen = isOpen;
             Close = close;
-            ParentName = parentName;
             IsMain = isMain;
         }
     }
@@ -33,7 +30,6 @@ namespace Parsek
     internal struct EscapeCloseCandidate
     {
         internal string Name;
-        internal string ParentName;
         internal bool IsMain;
         internal long FocusRank;
     }
@@ -66,7 +62,6 @@ namespace Parsek
     /// <list type="number">
     /// <item>Each press closes one Parsek window, the one in front (last opened or clicked),
     /// exactly as its Close button does.</item>
-    /// <item>A picker closes before the window it belongs to.</item>
     /// <item>While a Parsek text field has the keyboard, Esc only leaves the field.</item>
     /// <item>When the main window is in front, or is the last Parsek window open, Esc closes
     /// it, and closing the main window closes every Parsek window.</item>
@@ -105,17 +100,6 @@ namespace Parsek
                     front = i;
             }
 
-            // A picker stays in front of the window it belongs to: when that window (or a
-            // picker of a picker) is in front, Esc closes the open picker first.
-            string reason = "front";
-            for (int guard = 0; guard < open.Count; guard++)
-            {
-                int child = FindOpenChild(open, open[front].Name);
-                if (child < 0) break;
-                front = child;
-                reason = "picker-of-front";
-            }
-
             bool onlyMainLeft = true;
             for (int i = 0; i < open.Count; i++)
             {
@@ -133,21 +117,8 @@ namespace Parsek
             {
                 Outcome = EscapeCloseOutcome.CloseWindow,
                 Target = front,
-                Reason = reason,
+                Reason = "front",
             };
-        }
-
-        private static int FindOpenChild(IList<EscapeCloseCandidate> open, string parentName)
-        {
-            int best = -1;
-            for (int i = 0; i < open.Count; i++)
-            {
-                if (open[i].ParentName == null || open[i].ParentName != parentName)
-                    continue;
-                if (best < 0 || open[i].FocusRank >= open[best].FocusRank)
-                    best = i;
-            }
-            return best;
         }
 
         private static EscapeCloseDecision None(string reason)
@@ -176,7 +147,6 @@ namespace Parsek
                 result.Add(new EscapeCloseCandidate
                 {
                     Name = w.Name,
-                    ParentName = w.ParentName,
                     IsMain = w.IsMain,
                     FocusRank = ParsekWindowFocus.RankOf(id),
                 });

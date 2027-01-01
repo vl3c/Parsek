@@ -70,6 +70,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -258,6 +261,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -446,6 +452,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -634,6 +643,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -822,6 +834,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -1010,6 +1025,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -1198,6 +1216,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -1387,6 +1408,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -1578,6 +1602,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -1771,6 +1798,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -1964,6 +1994,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -2157,6 +2190,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -2347,6 +2383,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -2539,6 +2578,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -2729,6 +2771,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -2921,6 +2966,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -3114,6 +3162,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -3306,6 +3357,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
@@ -3495,6 +3549,9 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    drainValvePoll=
+      tracks=count=0
+      valves=null
     engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False

@@ -8,12 +8,20 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A flight that was saved as several missions is one row in the Missions window,** and its
+  Rewatch plays on to the last docking. (REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS)
+- **Fuel you let out through a drain valve stays out after a rewind,** and replays show it coming
+  out of the valve. (DRAINED-FUEL-BACK-AFTER-A-REWIND)
 - **Warp to next... in a supply route's details** warps to just before its next run starts, so you
   can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
+- **"Link round-trip..." is gone from supply routes:** a route runs when it has cargo and room.
+  Routes you linked before keep taking turns until you press Unlink. (ROUTE-LINK-REMOVED)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
   when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**
   it stands where it was, also in a Mission Rewatch. (REWIND-STRIPS-AN-EARLIER-LAUNCH)
+- **A rewind in a long career starts without a freeze:** it could stand still for five seconds with
+  hundreds of recordings. (REWIND-STRIP-CHECK-FREEZE)
 - **A dropped stage's engine no longer sounds on a later part of the replay** when it was still
   burning as it left. (DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT)
 - **A kerbal who leaves an outside seat is shown once on replays:** he could stand there twice when
@@ -22,6 +30,8 @@ Not released yet.
   you do something, and that ship continues its own mission. (CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP)
 - **Discard Re-fly and Retry after a crash leave nothing of that try behind:** its debris stayed
   in the mission as extra recordings. (REFLY-DISCARD-AFTER-A-CRASH-KEEPS-THE-DEBRIS)
+- **A Re-Fly started right after a crash flies in its own mission:** the crashed flight is saved to
+  the timeline first. (REFLY-STARTED-WHILE-A-CRASHED-FLIGHT-WAITS)
 - **A ship left docked and undocked in a later visit makes a supply route:** leaving it there, or
   a crew ship calling meanwhile, no longer spoils it. (ROUTE-SAVED-WHILE-DOCKED)
 - **A docked pair you come back to goes on in the mission that recorded it last,** so a tanker
@@ -88,8 +98,8 @@ Not released yet.
   map icon stays while it flies close beside another ship. (SHIP-GONE-IN-A-CHAIN-PAUSE)
 - **The Space Center view shows ships and bases near the KSC that wait for their next flight,**
   except on the launchpad or at the start of the runway.
-- **A ship that a bigger one docks with later stays in sight after a rewind to before that:**
-  a ghost until the docking, when before it was gone. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
+- **A ship that a bigger one docks with later stays in sight after a rewind to before that,**
+  also between two dockings, as a ghost until the next one. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
 - **A rewind no longer removes a ship for good** when its flights are all over and one of them was
   very short. (REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT)
 - **Loading a save while a ship waits for a later docking** no longer adds a second, real copy
