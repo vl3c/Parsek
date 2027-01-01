@@ -71,7 +71,7 @@ What is recorded. The servo events `RoboticMotionStarted`, `RoboticPositionSampl
 | 176 to 191 | the part with the k-th `ModuleNodeRotate` (Dock Rotate) | the angle of the joint at that node |
 | 192 to 207 | a docking port's part, k-th port | the angle of its ring against the part, 0 at rest |
 | 208 to 210 | a trailer hitch of Feline Utility Rovers (`HitchBend`; `mod-compatibility-notes.md`) | the x, y and z part of its bend against the parent |
-| 211 | the part behind the second port of a weld by Konstruction | how far the weld moved it, in metres |
+| 211 | the part behind the second port of a weld by Konstruction, or behind what Kaboom!'s glue took out | how far it stands from its first place, in metres |
 
 A servo's number is its place among the servos of its part, so no part comes near 160. A build without this code looks for a servo with such a number, finds none and skips the event: its ghost keeps the shape of the snapshot.
 
@@ -92,6 +92,13 @@ A servo's number is its place among the servos of its part, so no part comes nea
 - The move is written by whichever recorder has the ship when the second port dies (`JointWeld.RecordSlide`): the mod has moved the half by then. A `RoboticMotionStarted` at 0 and a `RoboticMotionStopped` at the full way, both at the time of the weld, on number 211.
 - The ghost moves that half along the line from the second port to the first, as the mod does (`TryBuildWeldSlide`). A ghost built from a snapshot taken after the weld has no two docked ports there and needs no move.
 - Not shown: "Compress Parts (Rotate)" also turns the one part behind the second port on the spot. The replay shows that from the ship's next recording on. The small struts the mod adds at a weld are not drawn.
+
+**The glue of Kaboom!** (`Kaboom.Welding.PerformWeld`, one call; `KaboomWeldPatch`) is a copy of that weld, and the same events are written. It takes out two docked ports, or one ordinary part that is held by two nodes and carries one part.
+
+- Rule: with the glue on, the part (or both ports) explodes on the replay and the ship stays whole: what was behind it moves up into its place at that moment. Without the glue the part only explodes, and what hung on it parts as in stock.
+- A part can move up more than once, when parts before it go one after the other. The value counts from its first place, so each move starts where the last one ended (`JointWeld.MovedSoFar`).
+- The snapshot has no docked ports to show the way then. The ghost takes the part the moved one hangs on, if it died at the moment of the first move (`JointTurn.TryFindGluedPart`), and the line between that part's two nodes. In a snapshot from after the glue the moved part hangs on one that did not die then, and no move is made.
+- Not shown: a second move in another direction than the first follows the first one's line. A part that already turns on a joint of its own keeps its place. The small struts are not drawn.
 
 ---
 
