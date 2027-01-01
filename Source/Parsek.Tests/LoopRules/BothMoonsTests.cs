@@ -103,6 +103,20 @@ namespace Parsek.Tests.LoopRules
             AssertMet(f, 5, 1000.0);
         }
 
+        // Three stations to wait for, and for weeks no time at which the ship reaches Minmus with all of them.
+        // catches: the last such time taken all the same, a jump of 20 to 40 times the size of Minmus' space at its edge on one launch in ten.
+        [Theory]
+        [InlineData("MVN", 0.2, true, "Duna", 24)]
+        [InlineData("MVNO", 0.2, false, "Eve", 8)]
+        [InlineData("KMVN", 0.2, false, "Duna", 24)]
+        public void ThenOnward_WhereMinmusIsInReachAtNoTime_NoLaunchJumpsAtItsEdge(string stops, double tilt, bool route, string to, int launches)
+        {
+            LoopFlight f = Fly(stops, tilt, route, Stop.Station("D", to, 150e3, 0.0));
+            AuditResult audit = RuleAudit.Run(f, launches, f.NowUT);
+            Assert.Equal(launches, audit.Launches.Count);
+            Assert.True(audit.WorstEdgeFraction < 0.1 && audit.Worst(LoopEventKind.Dock) < 5.0 && audit.Worst(LoopEventKind.Undock) < 5.0, audit.Table());
+        }
+
         // catches: the ship on its way at the update from 1.0.6 put onto the new times in the middle of its flight.
         [Theory]
         [InlineData("mn", 0.03)]
