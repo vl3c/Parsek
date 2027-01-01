@@ -447,18 +447,7 @@ namespace Parsek
         {
             if (trackingStation)
                 GhostMapPresence.TryRefreshLiveTrackingStationVesselList("icon-list-hidden-changed");
-            MapViewFiltering filtering = MapViewFiltering.Instance;
-            if (filtering == null)
-                return;
-            try
-            {
-                HarmonyLib.AccessTools.Method(typeof(MapViewFiltering), "RefreshCounts")?.Invoke(filtering, null);
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.WarnRateLimited(Tag, "filter-refresh-error",
-                    "Map filter count refresh failed: " + ex.GetType().Name + ": " + ex.Message, 30.0);
-            }
+            GhostMapFilter.RefreshCounts("icon-list-hidden-changed");
         }
 
         /// <summary>
