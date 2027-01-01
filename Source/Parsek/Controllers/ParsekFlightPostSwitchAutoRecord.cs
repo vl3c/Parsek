@@ -1122,6 +1122,9 @@ namespace Parsek
         }
 
         private static bool IsAnyDockingPortPulling(ParsekFlight.PostSwitchAutoRecordState state)
+            => ReadPullingPortState(state) != null;
+
+        private static string ReadPullingPortState(ParsekFlight.PostSwitchAutoRecordState state)
         {
             for (int i = 0; i < state.CachedDockingPorts.Count; i++)
             {
@@ -1131,25 +1134,35 @@ namespace Parsek
                 if (port is ModuleDockingNode node)
                 {
                     if (FarWatchShipSafety.IsDockingCaptureState(node.state))
-                        return true;
+                        return node.state;
                 }
                 else if (DockingPortModules.TryReadConnectionSystemState(port, out string portState)
                     && DockingPortModules.IsConnectionSystemCaptureState(portState))
-                    return true;
+                    return portState;
             }
-            return false;
+            return null;
         }
 
         // A port in stock's "Acquire" pushes both ships toward each other (decompiled
         // ModuleDockingNode.st_acquire). The velocity shows it one physics step later, and the two may
-        // still touch after the ports let go, so the window runs on for the quiet time.
+        // still touch after the ports let go, so the window runs on for the quiet time. Two ports can
+        // hang in "Acquire" for as long as the ships drift side by side, and the window stays open that
+        // long: the player's steering, throttle, a dock or a separation still ends the watch at once.
         private static void StepMagnetPull(
             Vessel v, ParsekFlight.PostSwitchAutoRecordState state, double currentUT)
         {
             if (!CanSasSteadyAfterJump(
                     state.TrackedInActiveTree, v.isEVA, MovesOverGround(v.situation, v.isEVA)))
                 return;
-            bool pulling = IsAnyDockingPortPulling(state);
+            string portState = ReadPullingPortState(state);
+            bool pulling = portState != null;
+            if (portState != state.MagnetPortState)
+            {
+                ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                    "Post-switch docking port: pid={0} ut={1:F1} state={2} was={3}",
+                    state.VesselPid, currentUT, portState ?? "none", state.MagnetPortState ?? "none"));
+                state.MagnetPortState = portState;
+            }
             bool wasOpen = !double.IsNaN(state.JumpSteadyingUntilUt);
             state.JumpSteadyingUntilUt = NextMagnetPullUntil(
                 state.JumpSteadyingUntilUt, currentUT, pulling, state.SteeredInMagnetPull);

@@ -13,7 +13,8 @@
 # HOST: `dkn-drift-dock-lko`, UT 355.83 (see DKN-16). The ports meet at about UT 406.
 #
 # THE FLIGHT. The save is loaded a second time with the first-change setting on. 2x physics warp to
-# UT 425, then 1x to UT 440 with no input: the window after the warp (5 s) runs out in it.
+# UT 425, then 1x to UT 440 with no input. The ports still pull then, so the watch stays quiet past the
+# 5 s it waits after a warp, for as long as they do.
 #
 # READING A RED. `trigger=Dock`: the two did dock this time, which is a real change and no fault of
 # the watch; it is not forbidden, but then the last required line may be missing. Any other trigger is
@@ -23,7 +24,9 @@
 # waits; (3) the drift is the subject; (4)(5) no burn, no coast; (6) no retry, the drift is
 # deterministic; (7) no recording at all; (8) operator; (9) about 100 s expected, one boot.
 #
-# STATUS: AUTHORED 2027-01-01, never flown.
+# STATUS: AUTHORED 2027-01-01. First flight `2027-01-01_0447` PARSEK-FAIL(expectation) on one line, a
+# spec error: no recording started, but the lane expected the 5 s window to close while the ports still
+# pulled. It reads the port's state now; a re-flight is owed.
 # =============================================================================
 schema = 1
 id = "DKN-17-magnets-pull-and-never-dock"
@@ -71,11 +74,13 @@ required = [
   "Post-switch auto-record armed: vessel='DKN Station' pid=2710523000 tracked=False ",
   "MISSIONMARK label=dkn17-open [\\s\\S]*?Post-switch magnet pull under warp: pid=2710523000[\\s\\S]*?MISSIONMARK label=dkn17-met ",
   "MISSIONMARK label=dkn17-open [\\s\\S]*?Post-switch orbit taken again: pid=2710523000 [\\s\\S]*?MISSIONMARK label=dkn17-after ",
-  "Post-switch orbit taken again: pid=2710523000 [\\s\\S]*?Post-switch steadying after time warp is over: pid=2710523000 ut=4[23][0-9]\\.[0-9] playerSteers=False [\\s\\S]*?MISSIONMARK label=dkn17-after ",
+  # The ports still hang in "Acquire" after the warp (2027-01-01_0447), so the watch stays quiet.
+  "Post-switch orbit taken again: pid=2710523000 [\\s\\S]*?Post-switch docking port: pid=2710523000 ut=42[3-9]\\.[0-9] state=Acquire[^\\r\\n]* was=none[\\s\\S]*?MISSIONMARK label=dkn17-after ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "MISSIONMARK label=dkn17-open [\\s\\S]*Post-switch trigger accepted: [^\\r\\n]*trigger=(?!Dock)",
+  "Post-switch steadying after [^\\r\\n]* playerSteers=True",
 ]
 
 [runtime]

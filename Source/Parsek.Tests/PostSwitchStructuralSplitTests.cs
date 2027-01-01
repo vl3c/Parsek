@@ -313,6 +313,29 @@ namespace Parsek.Tests
             Assert.True(double.IsNaN(ParsekFlightPostSwitchAutoRecord.NextMagnetPullUntil(double.NaN, 442.0, true, true)));
         }
 
+        // Flown in DKN-17: the ports hung in "Acquire" for 15 s and the window of the warp stayed open.
+        // catches: a long pull that hides the player, or one that opens the window again over him.
+        [Fact]
+        public void LongMagnetPull_EndsInTheStepThePlayerSteers_AndStaysEnded()
+        {
+            double until = 429.0;
+            bool steered = false;
+            for (double ut = 424.0; ut < 470.0; ut += 0.02)
+            {
+                bool steersNow = ut >= 445.0 && ut < 445.1;
+                until = ParsekFlightPostSwitchAutoRecord.NextMagnetPullUntil(until, ut, true, steered);
+                if (double.IsNaN(until))
+                    continue;
+                until = ParsekFlightPostSwitchAutoRecord.NextJumpSteadyingUntil(until, ut, steersNow, false);
+                if (double.IsNaN(until))
+                {
+                    Assert.InRange(ut, 445.0, 445.03);
+                    steered = true;
+                }
+            }
+            Assert.True(steered && double.IsNaN(until));
+        }
+
         [Fact]
         public void MagnetPull_IsAskedBeforeTheSteadying()
         {

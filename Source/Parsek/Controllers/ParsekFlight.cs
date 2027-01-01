@@ -4391,6 +4391,7 @@ namespace Parsek
             // What the window above is for: a jump, a load, the end of a warp or a docking magnet.
             public string SteadyingCause;
             public bool SteeredInMagnetPull;
+            public string MagnetPortState;
             // Frames the watch did not compare: a warp ran or the ship was on rails.
             public bool BackFromWarp;
             public bool MagnetPullUnderWarp;
