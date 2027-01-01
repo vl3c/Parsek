@@ -21,8 +21,9 @@ tier = "operator"
 #
 # WHERE THE NUMBERS COME FROM. Gilly: radius 13 km, mu 8.2894e6 m3/s2, so a
 # circle of 20 km has a period of 6172.5 s. The whole circle is under the peaks, so each lap is
-# read in 30 s steps, 206 or 207 samples, and the 8192 samples last 40 laps (41 with a cut first
-# one): the end lies 246,900 to 253,100 s after the exit at about UT 440. The warp goes to 255000.
+# read in 30 s steps, 206 or 207 samples. The first lap is cut, half a lap to one and a half (two
+# passes) by where the low point falls, so the 8192 samples end 244,000 to 250,700 s after the
+# exit at about UT 440, with 40 or 41 passes counted. The warp goes to 255000.
 # A circle over the equator has the same ground under it on every lap.
 #
 # FAST-LANE CHECKLIST: 1 reuse: no lane flies round Gilly in the flight scene; the host is CHEAT-3's
@@ -92,7 +93,7 @@ count = { min = 1, max = 1 }
 required = [
   "cheatteleport direct: stock SetShipOrbit ran outside the player scope vessel=Kerbal X from=Kerbin to=Gilly bodyIndex=[0-9]+ sma=20000 ut=",
   # THE GROUND IS READ: 8192 samples, no crash, and the flight ends in orbit under the highest ground.
-  "(?s)Later-pass terrain scan budget spent: body=Gilly passes=4[01] samples=8[0-9]{3} .*?\\[Extrapolator\\] Terminal reason=ground-scan-end: body=Gilly enteredUT=4[34][0-9]\\.[0-9]+ ut=2(?:4[6-9]|5[0-4])[0-9]{3}\\.[0-9]+ ecc=0\\.0[0-9]+ sma=(?:19|20)[0-9]{3}\\.[0-9] periapsisAlt=(?:6[89]|70)[0-9]{2}\\.[0-9] floor=8[0-9]{3}\\.[0-9] endAlt=(?:69|7[01])[0-9]{2}\\.[0-9] soiTransitions=0.*?MISSIONMARK label=asr14-left ",
+  "(?s)Later-pass terrain scan budget spent: body=Gilly passes=4[01] samples=8[0-9]{3} .*?\\[Extrapolator\\] Terminal reason=ground-scan-end: body=Gilly enteredUT=4[34][0-9]\\.[0-9]+ ut=2(?:4[4-9]|5[01])[0-9]{3}\\.[0-9]+ ecc=0\\.0[0-9]+ sma=(?:19|20)[0-9]{3}\\.[0-9] periapsisAlt=(?:6[89]|70)[0-9]{2}\\.[0-9] floor=8[0-9]{3}\\.[0-9] endAlt=(?:69|7[01])[0-9]{2}\\.[0-9] soiTransitions=0.*?MISSIONMARK label=asr14-left ",
   "terminal ground-scan-end flag false->true rec=[\\w-]+ ",
   "Silent full-fidelity auto-commit \\(scene-exit\\): tree='[^'\\r\\n]*' recordings=1",
   # After the rewind no ship stands there, and the Space Center leaves the return to the next scene.
