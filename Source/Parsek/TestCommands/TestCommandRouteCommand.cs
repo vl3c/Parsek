@@ -129,6 +129,10 @@ namespace Parsek.TestCommands
         /// <summary>The route row's Watch button (a second press stops the watch).</summary>
         internal const string ActionWatch = "watch";
 
+        /// <summary>The details block's Warp to next... button: starts the warp to the route's next
+        /// run, or stops the one that runs (<c>LogisticsWindowUI.TryPressRouteWarpToNext</c>).</summary>
+        internal const string ActionWarpNext = "warp-next";
+
         /// <summary>The route row's Cancel button: takes back a Send whose run has not left
         /// (<c>RouteOrchestrator.TryCancelSendOnce</c>). The window draws the button exactly
         /// while that method accepts, so its refusal is the "not offered" answer.</summary>
@@ -145,7 +149,8 @@ namespace Parsek.TestCommands
         {
             ActionCreate, ActionSendOnce, ActionPause, ActionActivate,
             ActionLink, ActionUnlink, ActionSetCadence, ActionRescan, ActionDelete,
-            ActionTrim, ActionSections, ActionGoTo, ActionWatch, ActionCancel, ActionCargo
+            ActionTrim, ActionSections, ActionGoTo, ActionWatch, ActionCancel, ActionCargo,
+            ActionWarpNext
         };
 
         // ---- arg keys ----
@@ -261,6 +266,7 @@ namespace Parsek.TestCommands
                 || string.Equals(action, ActionSections, StringComparison.Ordinal)
                 || string.Equals(action, ActionGoTo, StringComparison.Ordinal)
                 || string.Equals(action, ActionWatch, StringComparison.Ordinal)
+                || string.Equals(action, ActionWarpNext, StringComparison.Ordinal)
                 || string.Equals(action, ActionCargo, StringComparison.Ordinal);
         }
 
