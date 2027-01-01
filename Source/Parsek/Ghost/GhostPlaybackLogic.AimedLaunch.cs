@@ -123,8 +123,7 @@ namespace Parsek
 
         internal static bool DrawsOwnOrbits(LoopUnitSet units, int memberIndex)
             => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit)
-                && (DrawsOwnOrbits(unit) || units.BesideStations?.LeavesAStation(memberIndex) == true || units.BesideStations?.GoesOver(memberIndex) == true
-                    || units.BesideStations?.GoesOnFromAStation(unit, memberIndex) == true);
+                && (DrawsOwnOrbits(unit) || units.BesideStations?.LeavesAStation(unit, memberIndex) == true || units.BesideStations?.GoesOver(memberIndex) == true);
 
         /// <summary>
         /// Puts the aimed coasts of the launch in the air into <paramref name="trajectories"/>, for the

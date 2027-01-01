@@ -40,6 +40,17 @@ namespace Parsek
         internal struct LeaveAsk
         {
             internal Recording Ship;
+            /// <summary>The orbits recorded of the ship over several recordings, and when the last of them ends; null for those of
+            /// <see cref="Ship"/> alone.</summary>
+            internal List<OrbitSegment> RecordedOrbits;
+            internal double RecordedUntilUT;
+            /// <summary>The turn the launch hands out the samples beside the station with. Those of the recordings the ship goes on in
+            /// have it too; there it is not read off their samples, as one of them may lie on a turn of its own after a wait, or be
+            /// moved onto the next station.</summary>
+            internal TrajectoryMath.AxisTurn SampleTurn;
+
+            internal List<OrbitSegment> Recorded => RecordedOrbits ?? Ship.OrbitSegments;
+            internal double ShipEndUT => RecordedOrbits != null ? RecordedUntilUT : Ship.EndUT;
             /// <summary>The orbits the launch flies without this.</summary>
             internal List<OrbitSegment> Orbits;
             internal BodyRotation Body;
@@ -138,6 +149,44 @@ namespace Parsek
             }
         }
 
+        private StationLeaveCoast(StationLeaveCoast whole, Recording ship, double untilUT)
+        {
+            ask = whole.ask;
+            ask.Ship = ship;
+            ask.RecordedOrbits = null;
+            legs = new List<LeaveLeg>();
+            foreach (LeaveLeg of in whole.legs)
+            {
+                LeaveLeg leg = of;
+                leg.StartUT = Math.Max(leg.StartUT, ship.StartUT);
+                leg.EndUT = Math.Min(leg.EndUT, untilUT);
+                if (leg.EndUT > leg.StartUT)
+                    legs.Add(leg);
+            }
+            slidesUntilUT = whole.slidesUntilUT;
+            beforeWait = whole.beforeWait;
+            afterWait = whole.afterWait;
+            wayRound = whole.wayRound;
+            FliesFree = whole.FliesFree && legs.Count > 0 && legs[legs.Count - 1].EndUT == whole.legs[whole.legs.Count - 1].EndUT;
+            JoinUT = whole.JoinUT;
+            CostMetersPerSecond = whole.CostMetersPerSecond;
+            GapMeters = whole.GapMeters;
+            pathKey = whole.pathKey;
+            movesSamplesAlone = OwnRecorded().Count == 0;
+        }
+
+        /// <summary>This leave as <paramref name="ship"/> flies it, one of the recordings it goes over, drawn until
+        /// <paramref name="untilUT"/>.</summary>
+        internal StationLeaveCoast In(Recording ship, double untilUT) => new StationLeaveCoast(this, ship, untilUT);
+
+        // A recording that ends beside the station has no orbit of its own.
+        private readonly bool movesSamplesAlone;
+
+        protected override bool MovesSamplesAlone => movesSamplesAlone;
+
+        private List<ShipCoast> OwnRecorded()
+            => ShipCoast.ReadCoasts(ask.Recorded, ask.Body.BodyName, ask.Body.GravParameter, ask.EndUT, ask.UntilUT);
+
         // How far the station stands from its recorded place when the ship is drawn at recorded time ut.
         private static Vector3d Shift(in LeaveAsk ask, double ut) => ask.Now.GetPositionAtUT(ut) - ask.Then.GetPositionAtUT(ut);
 
@@ -158,7 +207,7 @@ namespace Parsek
         {
             double mu = ask.Body.GravParameter, gap = Shift(ask, ask.EndUT).magnitude;
             double until = Math.Min(LastRoundTheBody(ask), ask.StandsAtUT + StationApproachCoast.SlideSecondsFor(gap));
-            List<ShipCoast> recorded = ShipCoast.ReadCoasts(ask.Ship.OrbitSegments, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
+            List<ShipCoast> recorded = ShipCoast.ReadCoasts(ask.Recorded, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
             List<ShipCoast> coasts = ShipCoast.ReadCoasts(ask.Orbits, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
             if (!(ask.StandsAtUT > ask.EndUT) || !(until - ask.StandsAtUT >= StationApproachCoast.ShortestCoastSeconds))
                 return Refuse("too little time after its wait", out reason);
@@ -239,7 +288,7 @@ namespace Parsek
                 return Refuse("the station stands where it was recorded", out reason);
             double mu = ask.Body.GravParameter;
             List<ShipCoast> recorded =
-                ShipCoast.ReadCoasts(ask.Ship.OrbitSegments, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
+                ShipCoast.ReadCoasts(ask.Recorded, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
             List<ShipCoast> coasts =
                 ShipCoast.ReadCoasts(ask.Orbits, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
             if (recorded.Count == 0 || coasts.Count == 0)
@@ -255,7 +304,7 @@ namespace Parsek
             bool free = false;
             for (int last = 0; last < coasts.Count && last < StationApproachCoast.MostCoasts; last++)
             {
-                bool ends = ask.EndsThere && last == coasts.Count - 1 && coasts[last].EndUT >= ask.Ship.EndUT - 1.0;
+                bool ends = ask.EndsThere && last == coasts.Count - 1 && coasts[last].EndUT >= ask.ShipEndUT - 1.0;
                 for (int k = StationApproachCoast.StartsPerCoast; k >= 1; k--)
                 {
                     double end = coasts[last].StartUT
@@ -434,7 +483,7 @@ namespace Parsek
             drawn.First.GetStateAtUT(at, out Vector3d q, out Vector3d w);
             double best = Mismatch(p, v, q, w);
             Vector3d from = p, going = v;
-            foreach (OrbitSegment piece in ask.Ship.OrbitSegments)
+            foreach (OrbitSegment piece in ask.Recorded)
                 if (piece.startUT < recorded.EndUT && piece.endUT > recorded.StartUT
                     && string.Equals(piece.bodyName, ask.Body.BodyName, StringComparison.Ordinal)
                     && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(piece, ask.Body.GravParameter, out TwoBodyOrbit orbit))
@@ -480,8 +529,7 @@ namespace Parsek
             double mu = ask.Body.GravParameter;
             List<ShipCoast> theirs =
                 ShipCoast.ReadCoasts(drawn, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
-            List<ShipCoast> own =
-                ShipCoast.ReadCoasts(ask.Ship.OrbitSegments, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
+            List<ShipCoast> own = OwnRecorded();
             return theirs.Count > 0 && own.Count > 0 && TryTurnBetween(ask, own[0], theirs[0], out turn, out _);
         }
 
@@ -570,7 +618,9 @@ namespace Parsek
         }
 
         private TrajectoryMath.AxisTurn SampleTurnOf(List<TrackSection> flown)
-            => SampleTurnBetween(ask.Ship.TrackSections, flown, ask.StartUT, ask.EndUT, ask.Body);
+            => ask.Ship.StartUT > ask.EndUT - TrajectoryMath.EdgeHoleSeconds
+                ? ask.SampleTurn
+                : SampleTurnBetween(ask.Ship.TrackSections, flown, ask.StartUT, ask.EndUT, ask.Body);
 
         /// <summary>The turn a launch hands out the samples of a recording with, between the two times: read off two of them
         /// that the recording, <paramref name="own"/>, has too.</summary>
