@@ -8,6 +8,14 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as
+  you do something, and that ship continues its own mission. (CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP)
+- **A ship left docked and undocked in a later visit makes a supply route:** leaving it at the
+  station for the Space Center or another ship no longer spoils it. (ROUTE-SAVED-WHILE-DOCKED)
+- **A flight stays offered as a route** when you fly or re-fly another piece of it afterwards,
+  such as its booster. (ROUTE-OFFER-GONE-AFTER-ANOTHER-PIECE)
+- **A miner that returns to the station it left is offered as a supply route from its mining site:**
+  a kerbal outside at the site does not lose the mining. (MINER-BACK-AT-ITS-STATION-NOT-OFFERED)
 - **The Missions window opens at your newest mission,** at the end of the list, instead of the
   oldest at the top. After that it stays where you scroll it. (MISSIONS-OPENS-AT-NEWEST)
 - **Smooth time warp with a landed base or miner while recording:** no more stutter, and recordings

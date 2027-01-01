@@ -21,6 +21,48 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP: after every ship of a flight is destroyed, flying another ship on in the same scene loses the crashed flight, and that ship starts a second mission~~ [FOUND 2026-12-31 by the code review after the Minmus supply route report (lens C, checked twice); recorder, high; FIXED 2026-12-31, unit tests; lane SURV-3 not flown yet]
+
+- Should: a flight is never lost, and a ship of a saved flight goes on in its own mission (recorder design 5.4 table row 1, 14.1 "Leaving flight commits").
+- Today: the finished flight waits in the one pending slot until the scene ends. Stock hands over the nearest controllable ship 0.5 s after an impact (`FlightLogger.AttemptVesselSwitch`), or the player switches. Three things follow. The next flight stashed takes the slot with a warning only, and the crashed one is gone from the save. The full slot holds the committed-tree restore back, so the other ship starts a separate mission, and a route that needs its history is not offered. A switch to a far ship, or a save made after the crash, brings the crashed flight back as a Merge / Discard question at every flight entry.
+- Cause: the slot's owner was the scene, but the player's decision ends earlier. Nothing between the crash and the scene change looked at it.
+- Fix: the crashed flight stays undecided while the player only looks at the other ship, so Revert to Launch still removes it. His first change to that ship saves it first and continues the ship in the same frame (`ParsekFlight.SaveWaitingFlightAndContinueShip`, before every recording start and at an EVA); a Switch To or a Jump saves it before the switch (Case D, `MapFocusObjectOnSelectPatch.SettleWaitingFlightBeforeSwitch`). Same silent merge as a scene exit, one message. Not during a Re-Fly, its invocation or a merge journal; with auto-merge off a Switch To asks as before. Design 5.4 game rule 11.
+- The slot: every stash goes through `TreeCommitService.StashPendingTree`, which keeps a different waiting flight first (`KeepFlightWaitingInSlot`: committed, or parked in the side slot during a Re-Fly; WARN `Pending slot taken over`). A flight parked in the side slot is committed by the next Space Center or Tracking Station load, and a saved pending copy of a flight that is on the timeline is not restored, so the question does not come back.
+- Tests: `WaitingCrashedFlightTests` (the four stories red before the fix); lane SURV-3 (`]` instead of stock's own switch, which `Part.explode()` does not start).
+- Left: with auto-merge off, or while a Re-Fly is live, a first change saves nothing and the other ship starts as before; the slot guard then keeps the crashed flight when the next one ends.
+
+## ~~ROUTE-SAVED-WHILE-DOCKED: a ship that docks, is left docked (Space Center, quit, another ship) and undocks in a later visit never becomes a supply route~~ [FOUND 2026-12-31 by the code review after the Minmus supply route report (finding E1/F1, checked twice); routes, high; FIXED 2026-12-31, unit tests; lane RDK-8 not flown yet]
+
+- Should: leaving a docked ship and coming back is one docked stay (logistics design 5.3). The stop is the dock of the first visit with the undock of the last, the cargo what moved between the two.
+- Today: the flight reads "Did not end with an undocking". When a later stop delivers what was loaded there, it reads "Cargo gained with no recorded source".
+- Cause: leaving the ship commits the docked recording, which holds the dock's cargo window without an undock. Committed recordings are never written, so the undock of the later visit left the window open (`RouteSplitStay`, "its recording is committed").
+- Fix: the undock writes a completed copy of the window, with the same `WindowId`, on the recording it ends, flown or in the background; the saved one stays as it is. `RouteWindowPairs.WindowsOf` reads the two as one dock on the dock's own recording, for the stops, the check for docks with no undock, the mining start, the docked stays and the drawing of a middle stop. A copy off the line read (a Re-Fly replaced the undock) closes nothing.
+- The same pair of windows came from a return within 10 s by `[` or `]`, which records on into the saved recording: the commit keeps the saved row and the appended piece takes the closed window. It is read the same way.
+- Tests: `RouteSplitStayTests` (`SavedWhileDocked_*`, `ResumedInPlace_*`), `RouteSavedWhileDockedFixtureTests` (the real save of lane RDK-8), `SplitRuleV4JudgmentTests.LaterFlight_UndockOfADockSavedWhileDocked_*` (the real commit).
+- Left, all refused with a log line or as before, never guessed:
+  - A docked ship that Parsek put back in the save has new part ids. The window names the old ones, so its undock "does not part its two sides" and the flight is not offered. Translating the window alone is not enough: the station's parts hidden at a middle stop, the later docks and the cargo check compare part ids with the recordings too.
+  - A return by `[` or `]` whose undock comes before the second sample after the switch: the commit keeps no piece for so short a flight, and the closed window goes with it.
+  - A flight that was already undocked in a later visit before this fix keeps its open window and is not offered.
+
+## ~~ROUTE-OFFER-GONE-AFTER-ANOTHER-PIECE: a flight's route offer vanishes when another piece of it is flown or re-flown afterwards~~ [FOUND 2026-12-31 by the same review (finding E2); routes, medium; FIXED 2026-12-31, unit tests]
+
+- Should: a flight is offered as soon as it is saved, also while a piece of it can still be re-flown (logistics design 5.3).
+- Today: dock, deliver, undock, then re-fly the booster or deorbit a stage left behind, and the flight reads "Did not end with an undocking". The Trim window of a route already made from it is refused too.
+- Cause: the route is read back to the launch from the piece flown last (`RecordingTree.ActiveRecordingId`). A Re-Fly merge and a later Fly both move that pointer to the other piece, whose line has no dock.
+- Fix: when that line has no undocked dock, the line of the latest undock is read (`RouteAnalysisEngine.SourcePath.cs`), one place for the analysis, the visits, the build and the trim offer. A line through a recording that a Re-Fly replaced or a rewind retired is never read, so a delivery that was re-flown and crashed is not offered. A last piece with its own dock gives the same result as before.
+- With no active piece (the player switched ships before the commit) every recording was read, and the docks of two ships of one flight made one run. Now one ship's line is read.
+- Tests: `RouteSourcePathTests`.
+
+## ~~MINER-BACK-AT-ITS-STATION-NOT-OFFERED: a miner that undocks from a station, lands, mines and docks back to the same station is not offered as a supply route, or only with its two docks as one stop~~ [FOUND 2026-12-31 by reading, after MINER-ROUTE-NOT-OFFERED; supply routes, high; FIXED 2027-01-01, unit tests; lane MINE-22 to fly]
+
+- Should: a route can start at the mining site, wherever the ship came from, and mining between two docks at one station makes a new stop.
+- Was: a dock of two vessels of the same flight has two recorded vessels before it, and Parsek found the ship by the run manifest of one of them. A landing is cut into pieces when the flight is saved, and a cut piece has no run manifest, so it found neither and never saw the mining before the dock. Three shapes: (1) a flight that started docked or had the station in it from before was not offered at all; (2) a ship that docked, mined and docked again delivered its ore at the FIRST dock, before it was mined, or made one stop of two; (3) ore mined before a kerbal went outside and boarded again was not counted.
+- **Fix:** when no run manifest tells, the ship is the one whose recorded parts are the transport's, and a kerbal is never the ship (`RouteHarvestAnalysis.ResolveTransportParent`, read by the mining start, the visits and the drawn line). Two matches (two ships of one craft file, a part that changed ships) or a vessel with no recorded parts stay unresolved, as before.
+- With it: what the station makes while the ship is still docked to it at the start of the flight is not the ship's mining (`StartDockedStays`).
+- Flights already saved are offered too: nothing in a recording changed. A route already made keeps its stops.
+- Design: `docs/parsek-logistics-supply-routes-design.md` 5.5.1, 5.6, 6.8. Tests: `RouteShipAtAMergeTests`, `RetouchedFlightsTests`, lane MINE-22 (flown dry by `RouteTimelineLaneTests`).
+- Left out: a flight that started docked and whose docked leg was cut when it was saved still makes the depot pay for mined ore (documented degrade, design 19.4, rare; not small: the start, middle and last pieces each need their own proof, with exceptions for a Re-Fly and for pieces added later).
+
 ## ~~MISSIONS-OPENS-AT-NEWEST: the Missions window opens at the oldest mission, so a player scrolls through the whole list to reach the last flight~~ [ASKED by the owner 2026-12-31; GUI, low; DONE 2026-12-31, unit tests; proven in game, lane MWS-2, run `2026-12-31_2330`]
 
 - Owner: "make the missions window open first time at the end of the list (most recent mission) instead of at the top (oldest mission)".
