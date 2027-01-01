@@ -165,6 +165,17 @@ namespace Parsek
             return (float)Math.Ceiling(h);
         }
 
+        /// <summary>
+        /// The space above the first stepper row, so that the line before it is as far from
+        /// Every as Every is from Priority (owner 2027-01-01): none when that line carried a
+        /// slot button (it is as tall as a stepper row already), else what a plain line of
+        /// <paramref name="lineHeight"/> lacks to <paramref name="stepperHeight"/>.
+        /// </summary>
+        internal static float GapAboveSteppers(bool lineCarriedButton, float stepperHeight, float lineHeight)
+        {
+            return lineCarriedButton ? 0f : Math.Max(0f, Sanitize(stepperHeight) - Sanitize(lineHeight));
+        }
+
         private static float Sanitize(float v)
         {
             return float.IsNaN(v) || float.IsInfinity(v) || v < 0f ? 0f : v;

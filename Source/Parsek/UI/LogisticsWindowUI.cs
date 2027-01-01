@@ -624,6 +624,8 @@ namespace Parsek
         private float stepperValueWidth = LogisticsRoutePresentation.StepperValueMinWidth;
         // The Every / Priority steppers' shared row height (a slot-button line's height).
         private float stepperRowHeight;
+        // One plain detail line's height, without its margins.
+        private float detailLineHeight;
         // The two-line Route cell: line 1 the caret + name, line 2 the grey from/to at the
         // same font size. Both clip rather than wrap, so every row is exactly two lines
         // tall and the grid of single-line cells beside it never shifts. The muted colour
@@ -1304,11 +1306,11 @@ namespace Parsek
                 padding = new RectOffset(
                     2, 2, GUI.skin.button.padding.top, GUI.skin.button.padding.bottom)
             };
+            detailLineHeight = detailStyle.CalcHeight(new GUIContent("Every:"), LogisticsRoutePresentation.StepperLabelWidth);
             stepperRowHeight = LogisticsRoutePresentation.StepperRowHeight(
                 detailSlotButtonStyle.CalcHeight(new GUIContent("Link round-trip..."), InteractSingleWidth)
                     + detailSlotButtonStyle.margin.vertical,
-                detailStyle.CalcHeight(new GUIContent("Every:"), LogisticsRoutePresentation.StepperLabelWidth)
-                    + detailStyle.margin.vertical);
+                detailLineHeight + detailStyle.margin.vertical);
             GUIStyle columnHeader = parentUI.GetColumnHeaderStyle();
             interactHeaderContainerStyle = new GUIStyle(columnHeader)
             {
