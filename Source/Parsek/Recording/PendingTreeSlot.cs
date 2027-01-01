@@ -251,6 +251,19 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>Empties the side slot, files untouched. Returns the tree it held, or null.</summary>
+        internal static RecordingTree DropParkedPendingTree(string context)
+        {
+            RecordingTree parked = savedPendingTreeDuringActiveRestore;
+            savedPendingTreeDuringActiveRestore = null;
+            savedPendingTreeDuringActiveRestoreSerializedForSave = false;
+            if (parked != null)
+                ParsekLog.Info("RecordingStore",
+                    $"Dropped parked pending tree '{parked.TreeName}' id={parked.Id} " +
+                    $"(files preserved, context={context ?? "<none>"})");
+            return parked;
+        }
+
         internal static bool MarkSavedPendingTreeDuringActiveRestoreSerializedForSave(string context)
         {
             if (savedPendingTreeDuringActiveRestore == null)

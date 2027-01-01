@@ -2350,7 +2350,7 @@ namespace Parsek
                     chosen = bestMatch;
                     continue;
                 }
-                bool later = IsLaterMissionOfVessel(bestMatch, chosen);
+                bool later = IsLaterMissionOfVessel(candidate, bestMatch, tree, chosen);
                 passedOver += FormatMissionOfVessel(later ? tree : candidate, later ? chosen : bestMatch);
                 if (later)
                 {
@@ -2378,7 +2378,7 @@ namespace Parsek
                         "committed-restore-several-missions-" + pidText + "-" + tree.Id,
                         $"TryFindCommittedTreeForSpawnedVessel: {matchedTrees.ToString(CultureInfo.InvariantCulture)} " +
                         $"saved missions recorded pid={pidText}:{FormatMissionOfVessel(tree, chosen)} goes on " +
-                        $"(recorded it last), passed over:{passedOver}");
+                        $"(recorded it last, or its own dock is open), passed over:{passedOver}");
                 }
             }
 
@@ -2397,8 +2397,12 @@ namespace Parsek
         /// when it alone still counts (neither superseded nor rewind-retired), else when it was
         /// recorded later; a forecast is no recorded time. A recording that no longer counts is only
         /// ranked lower, never refused, so the sole mission of a vessel is found as it always was.
+        /// A mission whose own ship still stands docked in the pair goes on before one that only
+        /// visited it later (<see cref="Logistics.RouteSplitStay.OwnsTheDockedPair"/>): a tanker's undock
+        /// belongs to the tanker's mission, whoever called at the station meanwhile.
         /// </summary>
-        internal static bool IsLaterMissionOfVessel(Recording candidate, Recording current)
+        internal static bool IsLaterMissionOfVessel(
+            RecordingTree candidateTree, Recording candidate, RecordingTree currentTree, Recording current)
         {
             bool candidateCounts = EffectiveState.IsOnLiveTimeline(
                 RecordingStore.CommittedRecordings, candidate.RecordingId);
@@ -2408,7 +2412,10 @@ namespace Parsek
                 return candidateCounts;
             double candidateEnd = PredictedEndingTakeover.ResolveRecordedEndUT(candidate);
             double currentEnd = PredictedEndingTakeover.ResolveRecordedEndUT(current);
-            return candidateEnd > currentEnd || (double.IsNaN(currentEnd) && !double.IsNaN(candidateEnd));
+            bool later = candidateEnd > currentEnd || (double.IsNaN(currentEnd) && !double.IsNaN(candidateEnd));
+            return later
+                ? !Logistics.RouteSplitStay.OwnsTheDockedPair(currentTree, current, candidateTree, candidate)
+                : Logistics.RouteSplitStay.OwnsTheDockedPair(candidateTree, candidate, currentTree, current);
         }
 
         private static string FormatMissionOfVessel(RecordingTree tree, Recording rec)

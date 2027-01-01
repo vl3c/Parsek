@@ -361,7 +361,8 @@ namespace Parsek.Logistics
             List<PerWindowManifests> later = visits.GetRange(1, visits.Count - 1);
             HashSet<string> carrierLine = CarrierLineOf(tree, built, logMode);
             List<Dictionary<string, double>> harvestBefore = HarvestBeforeEachStop(
-                tree, CollectHarvestWindows(tree, carrierLine), carrierLine, later, ConnectionWindowsOf(built),
+                tree, CollectHarvestWindows(tree, carrierLine), carrierLine, later,
+                DockedTimes(tree, carrierLine, built),
                 w.UndockUT, plausible: true, out int harvestBridges,
                 out List<Dictionary<string, double>> convertedBefore);
             List<RouteProvenanceClampStop> clampStops = ClampStops(later, harvestBefore, convertedBefore);
