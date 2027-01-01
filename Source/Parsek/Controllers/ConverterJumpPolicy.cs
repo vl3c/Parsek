@@ -21,7 +21,7 @@ namespace Parsek
     /// gap is closed (decompiled <c>BaseConverter.GetDeltaTime</c>), a loaded one on its next fixed
     /// updates and an unloaded one when it loads. The same holds for Wild Blue's part clocks and for
     /// Background Resource Processing, which works through the changes of its rates that are overdue.
-    /// Three mods need help, see <see cref="Apply"/>, and so do the drills of a ship put back a moment
+    /// Four mods need help, see <see cref="Apply"/>, and so do the drills of a ship put back a moment
     /// ago (<see cref="SpawnedHarvesterRestore.CarryThroughJump"/>).</para>
     ///
     /// <para><b>Put back.</b> Every jumped span since the last load is remembered, and the spawn
@@ -176,6 +176,22 @@ namespace Parsek
             return ships;
         }
 
+        /// <summary>SpaceDust's gas scoops, which have no clock: the jump is gathered now
+        /// (<see cref="GasScoops.WorkThroughJump"/>). Returns how many worked.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int RunGasScoops(double seconds)
+        {
+            int scoops = 0;
+            List<Vessel> vessels = FlightGlobals.Vessels;
+            for (int i = 0; vessels != null && i < vessels.Count; i++)
+            {
+                Vessel v = vessels[i];
+                if (v != null && !GhostMapPresence.IsGhostMapVessel(v.persistentId))
+                    scoops += GasScoops.WorkThroughJump(v, seconds);
+            }
+            return scoops;
+        }
+
         private static readonly Dictionary<string, bool> converterModuleNameCache =
             new Dictionary<string, bool>(StringComparer.Ordinal);
 
@@ -207,11 +223,13 @@ namespace Parsek
             int modScenarios = ScenarioRunner.Instance != null
                 ? RunModScenarios(ScenarioRunner.GetLoadedModules()) : 0;
             int backgroundShips = BackgroundResourceBridge.Available ? SettleUnloadedShips() : 0;
+            int gasScoops = RunGasScoops(postJumpUT - preJumpUT);
             ParsekLog.Info(Tag,
                 string.Format(ic,
                     "Converter jump policy ({0}): pre={1:F1} post={2:F1} working time for every ship here, " +
-                    "loadedModLabs={3} modScenarios={4} spans={5} backgroundShips={6}",
-                    jumpKind ?? "?", preJumpUT, postJumpUT, labs, modScenarios, jumpedSpans.Count, backgroundShips));
+                    "loadedModLabs={3} modScenarios={4} spans={5} backgroundShips={6} gasScoops={7}",
+                    jumpKind ?? "?", preJumpUT, postJumpUT, labs, modScenarios, jumpedSpans.Count, backgroundShips,
+                    gasScoops));
         }
 
         internal const int MaxJumpedSpans = 64;
