@@ -46,13 +46,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Should: a stand-in's seat is written under the name of the kerbal he stands in for, as the snapshots do, and when both are aboard the two stay apart.
 - Is: `CrewSeatingTracker.ReadSeats` renames every stand-in, so the list holds the kerbal twice. The snapshots keep a record beside the seats that tells them apart (`KerbalsModule.SeatStandInsWhoFlew`); the seat list has none.
 - Seen by: the cabin view and the step from kerbal to kerbal can take one for the other. Crew, careers and who comes back are right.
-- Fix idea: leave the stand-in his own name while the kerbal he stands in for is aboard the same ship.
+- Seen as 7 seat layouts of the owner's station, where a kerbal and his stand-in both live.
+- Not a one-line fix (checked 2027-01-01). With his own name in the seat list while both are aboard, the stand-in is told apart in the cabin, but his EVA row is still read by the snapshot's name (`WatchKerbalItinerary.AddStaysOn`), so the view would lose him at the hatch and go out with him while the kerbal himself is watched. The seat list, the EVA row (`EvaCrewName` can be the stand-in's own) and the snapshots have to agree on the name for the whole flight, and design 4.15 and `design-far-watch.md` 7.12 say today that the snapshots' name is used.
 
-## FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING: the first load with a new build of Parsek takes 33 s in a career of 754 recordings and 103 saves [FOUND 2027-01-01 in the log of the owner's playtest; performance, medium; not fixed]
+## FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING: the first load with a new build of Parsek takes 33 s in a career of 754 recordings and 103 saves [FOUND 2027-01-01 in the log of the owner's playtest; performance, low: once per update; not fixed]
 
 - 18.7 s went into the recordings and 13.6 s into reading all 103 saves again: the list of LOAD-SLOW-MANY-SAVES is thrown away when another build wrote it (`SaveReferenceListFile`, `reason=other-build`).
 - Later loads of the same build read only the saves that changed.
-- Fix idea: key the list on a version of its own that moves only when what it holds or how it is read changes, not on the build.
+- On purpose so far: what the scanner collects may change with a build, and a list written by other rules could let a kept file be taken for unused. So it costs this once after each update.
+- Fix idea: key the list on a version of its own that moves only when what it holds or how it is read changes, with a test that fails when the scanner changes and the version does not.
 
 ## BIG-SHIP-SNAPSHOT-HITCH: recording a ship of about 180 parts stalls 25 to 28 ms every 10 s [FOUND 2027-01-01 in the log of the owner's playtest; performance, low; not fixed]
 
