@@ -1608,6 +1608,18 @@ downloadUrl = "https://github.com/linuxgurugamer/CritterCrawlerRetractingVectori
 sha256 = "ef1876654f504c567ef5420b692b5ead42d4775ef55affda3b869bb9f0712569"
 gamedataFolders = ["BahaSP/Parts", "BahaSP/Plugins/CritterCrawler.dll"]
 
+[stockalikeminingextension]
+# Stockalike Mining Extension 2.0.0.2 (SuicidalInsanity, kept up by linuxgurugamer; CC BY-NC-SA 4.0, so
+# nothing of it is committed here): stock-style drills, ocean and air pumps, refineries, legs, wheels,
+# claws and small engines (todo STOCKALIKE-MINING-EXTENSION). Parts and models only, no plugin. Hashed
+# from the download 2027-01-01, equal to CKAN's checksum and to the public source. 11865432 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.0.2"
+downloadUrl = "https://github.com/linuxgurugamer/Stockalike-Mining-Extension/releases/download/2.0.0.2/StockalikeMiningExtension-1.12.5-2.0.0.2.zip"
+sha256 = "efbbd29c7ecbfc1bd02a0c17dbf1c0c3258f84e41c3e9ace6dc16429369e12c3"
+gamedataFolders = ["MiningExpansion"]
+
 [deployableengines]
 # DeployableEngines 1.3.1 (post-kerbin-mining-corporation), the folding nozzle plugin PLANA asks for, alone.
 # MIT. 8168 bytes.

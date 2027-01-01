@@ -317,6 +317,7 @@ per row:
 | Buffalo 2, DSEV, Airships (Wild Blue) | DONE 2026-12-29, flown green (todo WILD-BLUE-MOTIONS, install `modded-buffalo`, lanes PP-159 to PP-161) |
 | Flexible Docking | The tube that extends |
 | REKT, Recycled Parts, Retro Future, PLANA, Critter Crawler (picked 2026-12-31) | The KSPWheel wheels beside Kerbal Foundries. Built 2026-12-31 (todo KSPWHEEL-PACKS, install `modded-wheels`, lanes PP-181 to PP-184 green); the small differences left are in the todo entry |
+| Stockalike Mining Extension (asked for 2027-01-01) | Nothing: stock modules alone, no code of its own. Short test on the install `modded-wheels`, lanes PP-187 and MINE-24 (todo STOCKALIKE-MINING-EXTENSION) |
 | Kerbal Aircraft Expansion | Done 2026-12-28 (PP-127): only Firespitter modules, nothing of its own needed |
 | State Funding, Bureaucracy, Mission Controller 3 | Money paid on the mod's own calendar, which a rewind may count twice |
 | Tracking Station Evolved, Haystack | Their own ship lists and switch buttons |

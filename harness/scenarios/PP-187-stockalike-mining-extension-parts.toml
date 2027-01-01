@@ -1,0 +1,113 @@
+schema = 1
+id = "PP-187-stockalike-mining-extension-parts"
+tier = "operator"
+# THE PARTS OF STOCKALIKE MINING EXTENSION ON REPLAYS, IN ONE BOOT (todo STOCKALIKE-MINING-EXTENSION).
+# The owner asked for a short test (2027-01-01). 37 parts on the modded-wheels install, pressed for
+# real beside their Parsek ghosts in LKO: drills, pumps, landing legs, wheels and gear, claws,
+# refineries, small engines.
+#
+# FOUR LABELS. `pp187` the parts as they are built, `pp187s` in their end state (drills and legs
+# folded out), `pp187m` through the motion, `pp187f` engines and thrusters at work. What the sweep
+# leaves out, a drill TURNING while it mines, is the batch `MiningParts` at the end: every drill of
+# the pack folds out, stands still, turns while it works and stops.
+#
+# SIZING. About 40 stowed cases, 40 states, 25 motions and 10 effects at 3 to 5 s each.
+#
+# GATES. The instrument gates (controls, press, completeness, the Python recompute) and the batch
+# gate. The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
+# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. If the last
+# step of a label answers `done=false` the run reads INVALID(parity-incomplete): add run steps,
+# never a longer step.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-145's host and steps, all labels in
+# one boot. (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the
+# measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's `op=reset` would
+# clear the files a reading run keeps. (7) Recording count pinned at 0, the batch whole. (8) Tier:
+# operator, like every parity lane of a mod install. (9) flight_efficiency.py check owed after the
+# first green flight.
+#
+# AUTHORED 2027-01-01, NEVER FLOWN.
+description = "Stockalike Mining Extension on modded-wheels (todo STOCKALIKE-MINING-EXTENSION): every part of the pack as built, folded out, in motion and at work beside its Parsek ghosts in LKO, over source-filtered PartParitySweep steps (instrument gates gating, part verdicts report-only), then the MiningParts batch: every drill folds out, turns while it mines and stops."
+instanceProfile = "modded-wheels"
+tags = ["part-parity", "ghost-visual", "mining", "modded-wheels", "PP-187"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp187", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp187", op = "run", source = "MiningExpansion", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp187s", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp187s", op = "run", source = "MiningExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp187s", op = "run", source = "MiningExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp187m", op = "reset", motion = "all" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp187m", op = "run", source = "MiningExpansion", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp187m", op = "run", source = "MiningExpansion", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp187f", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp187f", op = "run", source = "MiningExpansion", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # A drill turning while it mines, which no sweep photographs.
+  { cmd = "RunTests",   args = { category = "MiningParts" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # Per label: a run step that finished the sweep with every control ok and no case crashed, then
+  # the seam applier's OK line for it.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187 op=run ok=true label=pp187 done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp187 elapsed=[0-9.]+s label=pp187 done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187s op=run ok=true label=pp187s done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp187s elapsed=[0-9.]+s label=pp187s done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187m op=run ok=true label=pp187m done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp187m elapsed=[0-9.]+s label=pp187m done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187f op=run ok=true label=pp187f done=true next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp187f elapsed=[0-9.]+s label=pp187f done=true ",
+  # Proof that each of these labels planned a run of its kind.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=all contexts=none install=[1-9][0-9]* \\(",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=all contexts=none install=[1-9][0-9]* \\(",
+  # The batch, and the count of the pack's surface drills it checked.
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=MiningParts scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] MiningParts drills: 7 surface drills, [1-9][0-9]* parts run",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets come to 4440 s (six sweep steps, four resets, the load, the warp, the batch); the rest is
+# the boot of the modded install. Expected wall about 20 min.
+budgetSeconds = 5100
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

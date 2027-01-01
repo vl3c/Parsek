@@ -2304,7 +2304,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   operator lanes PP-113 / PP-114 only), then `modded-scrapyard`
   (stock-tree plus ScrapYard, operator lane PP-170 only), then `modded-jnsq` (stock-minimal with JNSQ's planets,
   operator lanes PP-165 to PP-168 only), then `modded-wheels` (modded-restock plus REKT, Recycled Parts, Retro Future,
-  PLANA and Critter Crawler, operator lanes PP-181 to PP-184 only); inside that, spec file order. A test pins that every
+  PLANA, Critter Crawler and Stockalike Mining Extension, operator lanes PP-181 to PP-184, PP-187 and MINE-24 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local

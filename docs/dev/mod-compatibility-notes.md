@@ -822,6 +822,24 @@ Known gaps. A model's own animation that no module drives (the rings in B9's HX1
 
 **Status:** xUnit-proven (`GhostSmokeScreenPlumeTests`, `GhostB9ClipDriveTests`, `GhostReStockConstraintTests`). In-game cells `B9AeroParts` (4, FLIGHT, each over every loaded part that carries its modules) and lanes PP-58 to PP-61 on the install `modded-b9aero`; PP-59 (`2026-12-25_0431`, `B9AeroParts` 4 of 4) and PP-60 (`2026-12-25_0450`) are green with the fixes, PP-61 (`2026-12-25_0526`: jets, propellers and parachutes in air) is green, PP-58 (`2026-12-25_1406`) is green. The docking port doors were fixed after it and match in PP-59 (`2026-12-25_1444`) and PP-58 (`2026-12-25_1504`); the first of these also shows B9's VS1 and VA1 tilted as the real ones. The photo sweeps do not press the mods' own modules; those are checked by the in-game cells.
 
+## Stockalike Mining Extension - drills, pumps, legs and wheels (read on 2027-01-01)
+
+Version 2.0.0.2 (SuicidalInsanity, kept up by linuxgurugamer; CC BY-NC-SA 4.0; needs only Module Manager).
+37 parts and no plugin: every part runs on stock modules, so Parsek needs no code for it.
+
+| The mod's parts | Stock module | What Parsek does |
+| --- | --- | --- |
+| seven surface drills, 0.625 m to 3.75 m and Mk2 | `ModuleResourceHarvester`, `ModuleAnimationGroup` | folds out with the recorded deploy, turns from the drill's start to its stop, counts the ore as mined at that place |
+| three ocean pumps, two air condensers | the same, `HarvesterType` 1 and 2, no running clip | folds out; a pump counts as a drill, a condenser collects from the air, which Parsek counts as mined without checking it against a rate. Not flown |
+| refineries, generators | `ModuleResourceConverter`, `ModuleAnimationGroup` | the 3.75 m refinery's working clip runs while it runs |
+| pillar legs, landing gear, podded wheels | `ModuleWheelBase`, `ModuleWheelDeployment`, suspension, steering, motor | as stock's |
+| claws | `ModuleGrappleNode`, `ModuleAnimateGeneric` | as stock's |
+| small engines and thrusters | `ModuleEnginesFX`, `ModuleRCSFX` | as stock's |
+
+It has its own optional patches for TweakScale and OSE Workshop, which the test install does not carry. Lanes
+PP-187 (all parts, and the drills at work) and MINE-24 (a supply route from a mining site with its small
+drill), install `modded-wheels`; todo STOCKALIKE-MINING-EXTENSION.
+
 ## KIU Pack - Chinese launch vehicles, crewed ships and the booster net (read on 2026-12-28)
 Read from its public source (Armo00/KIU-Pack, commit 7466cc9 of 2026-12-28; CC BY-NC-SA 4.0, so nothing of it is copied) after the owner's question. Three part packs (launch vehicles, crewed ships, deep space) with four plugins. The four DLLs in the repository are the code of its sources (built, decompiled and compared; the only differences are the compiler's). No network, file or process access.
 
