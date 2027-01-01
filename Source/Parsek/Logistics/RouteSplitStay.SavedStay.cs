@@ -48,6 +48,8 @@ namespace Parsek.Logistics
         /// parked there), and when it left, <see cref="TryCollectDepartedParts"/> answers. The pair is
         /// told by its part ids, which a craft file repeats in every launch, so a ship that another
         /// flight docked WITH is none of the pair when its launch id is known to be neither ship's.
+        /// A visitor that left the pair's cargo as it was (<see cref="LeftTheCargoAsItWas"/>, a crew
+        /// ship) does not count.
         /// Pure.
         /// </summary>
         internal static string FindDockOfAnotherFlight(
@@ -62,15 +64,20 @@ namespace Parsek.Logistics
                 Recording rec = counted[i];
                 if (rec?.RouteConnectionWindows == null || string.Equals(rec.TreeId, tree.Id, StringComparison.Ordinal))
                     continue;
-                foreach (RouteConnectionWindow other in rec.RouteConnectionWindows)
+                // Read by mission only when a dock fell into the stay: most recordings have none.
+                bool inStay = rec.RouteConnectionWindows.Exists(
+                    w => w != null && w.DockUT > window.DockUT + SameInstantSeconds && w.DockUT < undockUT);
+                List<RouteConnectionWindow> docks = inStay
+                    ? RouteWindowPairs.WindowsOf(MissionOf(rec, counted), rec, null) : new List<RouteConnectionWindow>();
+                foreach (RouteConnectionWindow other in docks)
                 {
                     if (other == null || !(other.DockUT > window.DockUT + SameInstantSeconds && other.DockUT < undockUT))
                         continue;
                     bool flewPair = other.TransportPartPersistentIds != null && pair.Overlaps(other.TransportPartPersistentIds);
                     bool metPair = other.EndpointPartPersistentIds != null && pair.Overlaps(other.EndpointPartPersistentIds)
                         && !IsAnotherLaunch(launches, other.EndpointAtDock?.LaunchGuid);
-                    if (flewPair || metPair)
-                        return "a ship of another flight docked during the stay " +
+                    if ((flewPair || metPair) && !(flewPair != metPair && LeftTheCargoAsItWas(other, visitorWasTarget: flewPair)))
+                        return "a ship of another flight docked during the stay and may have moved cargo " +
                             $"other={rec.RecordingId ?? "<none>"} otherTree={rec.TreeId ?? "<none>"} " +
                             $"otherDockUT={other.DockUT.ToString("R", CultureInfo.InvariantCulture)}";
                 }
