@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~LIVE-FLIGHT-AT-A-REWIND: a Re-Fly drops the flight being flown, a Rewind refuses it, a Warp to time saves it in any state~~ [FOUND 2027-01-01 by the owner's question on a Re-Fly started in mid-flight; rewind, high; DONE 2027-01-01, unit tests; lane LVF-2 green (`2027-01-01_2054`), LVF-1 and the changed WTT-3 owed]
+## ~~LIVE-FLIGHT-AT-A-REWIND: a Re-Fly drops the flight being flown, a Rewind refuses it, a Warp to time saves it in any state~~ [FOUND 2027-01-01 by the owner's question on a Re-Fly started in mid-flight; rewind, high; DONE 2027-01-01, unit tests; lanes LVF-1 (`2027-01-01_2107`) and LVF-2 (`2027-01-01_2054`) green, the changed WTT-3 owed]
 
 - Owner, 2027-01-01 20:48: "save it, but same limitations as stock game puts on exiting / switching during flight or while driving etc. with the same dialog / notifications about crashing etc." 20:49: "compare the scenarios exhaustively, maybe we need a common solution". On the card, 21:07: "Refuse, in KSP's words".
 - Was: a Re-Fly loaded its rewind point over the running flight, which was gone, launch cost and all. A Rewind said "Leave the flight first, then rewind". A Warp to time left the flight whatever it was doing, so a ship in the air was saved with a crash as its end.
@@ -39,7 +39,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: `AltimeterLeaveAnywayPatch` notes the press on the dialog's buttons for `NoSaveSceneExit`, which handles the rest as for the Esc menu.
 - Tests: `NoSaveSceneExitTests`, `TestCommandExitToSpaceCenterTests`.
 
-## ~~PAD-SHIP-LOST-BY-A-REWIND-STAYS-PAID: a new ship on the pad is gone after a rewind to before its launch, its price is charged again~~ [FOUND 2027-01-01 by the comparison of every way out of a flight; career, medium; DONE 2027-01-01, unit tests; lane LVF-3 owed]
+## ~~PAD-SHIP-LOST-BY-A-REWIND-STAYS-PAID: a new ship on the pad is gone after a rewind to before its launch, its price is charged again~~ [FOUND 2027-01-01 by the comparison of every way out of a flight; career, medium; DONE 2027-01-01, unit tests; lane LVF-3 green (`2027-01-01_2112`)]
 
 - A ship waits on the pad, never flown and never recorded, and the player rewinds to an earlier mission. The ship was launched after that moment, so it is not put back (owner ruling 2026-12-11 keeps what existed by then).
 - Was: its launch price stayed in the ledger under no flight, so the clock charged it again at the launch date, for a ship nobody can get back.

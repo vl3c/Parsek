@@ -33,14 +33,14 @@ id = "LVF-1-refly-from-a-running-flight"
 # FAST-LANE CHECKLIST: (1) RDC-2's second flight is already lost when the Re-Fly starts, and a second
 # ship there would move its counts. (2) explicit-UT waits. (3) 10 s after the crash, for the pieces;
 # 8 s after the teleport, which holds the ship on rails for some 3 s. (4)(5) no burn to steer, no coast.
-# (6) seam steps, each budgeted, retry once. (7) above. (8) operator, stock-tree. (9) owed.
+# (6) seam steps, each budgeted, retry once. (7) above. (8) operator, stock-tree. (9) 168 s.
 # =============================================================================
-# STATUS: flown once, red on the file count; re-flight owed.
+# STATUS: LIVE-PROVEN 2027-01-01 (`2027-01-01_2107`, 168 s), same marks, 44 files.
 tier = "operator"
 description = "A Re-Fly is started while another ship is being flown and recorded: in the air it is refused with KSP's own sentence and the flight goes on, in orbit the flight is saved to the timeline first and the Re-Fly flies and merges in its own mission."
 instanceProfile = "stock-tree"
 tags = ["LVF-1", "career", "crash", "explode", "refly", "refly-merge", "rewind", "live-recording", "two-missions",
-        "controlled-child", "editor-route", "timeline-ops", "reading-run"]
+        "controlled-child", "editor-route", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"

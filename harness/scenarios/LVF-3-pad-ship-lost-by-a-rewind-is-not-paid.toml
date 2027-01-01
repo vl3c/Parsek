@@ -18,15 +18,15 @@ id = "LVF-3-pad-ship-lost-by-a-rewind-is-not-paid"
 #
 # FAST-LANE CHECKLIST: (1) RW-31 and the other rewinds leave no ship on the pad. (2) explicit-UT waits.
 # (3) none. (4)(5) no burn, no coast. (6) seam steps, each budgeted, retry once. (7) 35: the host's 34
-# and M. (8) operator, stock-tree. (9) owed.
+# and M. (8) operator, stock-tree. (9) 133 s.
 # =============================================================================
 # FIRST FLIGHT 2027-01-01_2043 (stock-tree): the price was given back and the two careers have equal funds,
 # science and reputation; red on RecordsDepth alone, which every rewind on this host loses (RWL-3, SOAK-1).
-# STATUS: flown once, red on that row, now declared; re-flight owed.
+# STATUS: LIVE-PROVEN 2027-01-01 (`2027-01-01_2112`, 133 s), that row declared.
 tier = "operator"
 description = "A new ship waits unflown on the pad while the player rewinds to an earlier mission: the ship is gone, its launch price is given back, and the career after that launch date equals the one from before the launch."
 instanceProfile = "stock-tree"
-tags = ["LVF-3", "career", "ledger", "rewind", "rewind-to-launch", "editor-route", "timeline-ops", "reading-run"]
+tags = ["LVF-3", "career", "ledger", "rewind", "rewind-to-launch", "editor-route", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"
