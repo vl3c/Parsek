@@ -19,6 +19,11 @@
 # THE JUMP. The scoop runs again when the clock jumps to 8000: both tanks of the rover are full after it
 # (400 of each). SpaceDust has no clock to catch up, so without Parsek's call they stay near 0.
 #
+# THE SPACE CENTER FIRST. SpaceDust reads its map of gases at the start of a scene and needs its own scenario
+# module for that. A game that goes straight from the main menu into flight has none yet: the mod logs
+# `Critical error loading SpaceDustResource` and no scoop finds anything until the next scene (flown so
+# 2027-01-01_2139: both tanks stayed at 0). A player always comes through the Space Center.
+#
 # FAST-LANE CHECKLIST (harness/README.md): (1) MINE-5b's flight, which has no such part. (2) Explicit-UT
 # WarpToUT waits. (3) 40 s of scooping, the drive, two settles. (4)/(5) No burns, no coasts. (6) A press
 # with no such button, a dock that fails, an empty transfer and a refused route each stop the flight.
@@ -38,6 +43,7 @@ craft = []
 [driver]
 kind = "seam"
 steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                                expect = "OK" },
   { cmd = "DiscardTree",                                                                  expect = "OK" },
@@ -110,9 +116,9 @@ statuses        = { Paused = { min = 1, max = 1 } }
 [expectations.logContracts]
 required = [
   "partaction applied button=menu pid=110406740 part='spacedust-atmosphere-processor-125-1' partId=626395918 event=EnableHarvester ",
-  # The scoop opens and closes a harvest window of its own, with no limit on what it may have gathered
+  # The mod finds both gases where the rover stands. The scoop opens and closes a harvest window of its own, with no limit on what it may have gathered
   # and the rate it was read at beside it.
-  "Harvest window opened: window=[^ \\r\\n]+ ut=[0-9.]+ converters=\\[3576582182:ModuleSpaceDustHarvester:\\] res=[0-9]+ atStart=0 trigger=toggle plausibleRates=\\[[^\\]\\r\\n]*LqdNitrogen:Infinity[^\\]\\r\\n]*LqdOxygen:Infinity[^\\]\\r\\n]*\\] [^\\r\\n]* uncappedRates=\\[[^\\]\\r\\n]*LqdNitrogen:[1-4](?:\\.[0-9]+)?,LqdOxygen:[01](?:\\.[0-9]+)?[^\\]\\r\\n]*\\]",
+  "Harvest window opened: window=[^ \\r\\n]+ ut=[0-9.]+ converters=\\[3576582182:ModuleSpaceDustHarvester:\\] res=[0-9]+ atStart=0 trigger=toggle plausibleRates=\\[[^\\]\\r\\n]*LqdNitrogen:Infinity[^\\]\\r\\n]*LqdOxygen:Infinity[^\\]\\r\\n]*\\] [^\\r\\n]* uncappedRates=\\[[^\\]\\r\\n]*LqdNitrogen:2\\.[0-9]+,LqdOxygen:0\\.[3-9][0-9]*[^\\]\\r\\n]*\\]",
   "Harvest window closed: window=[^ \\r\\n]+ ut=[0-9.]+ res=[1-9][0-9]* atStop=0 trigger=toggle ",
   # Both gases were gathered and handed over whole.
   "partaction applied button=transfer pid=110406740 part='RadialOreTank' [^\\r\\n]* resource=LqdNitrogen moved=[1-9][0-9]{1,2}\\.[0-9]{4} sources=[12] destBefore=0\\.0000 ",
@@ -139,7 +145,7 @@ forbidden = [
 ]
 
 [runtime]
-# One LoadGame (300 s), about 90 s of 1x, a commit, a seal, a route create, the TimeJump and a save.
+# Two LoadGames (300 s each at most), about 90 s of 1x, a commit, a seal, a route create, the TimeJump and a save.
 # Expected wall about 5 min with this install's long boot.
 budgetSeconds = 1800
 

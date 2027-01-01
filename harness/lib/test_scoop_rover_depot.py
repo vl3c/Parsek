@@ -117,6 +117,9 @@ class ScoopRoverDepotTests(unittest.TestCase):
         self.assertRegex(line % (scoop, "[LqdCO2:Infinity,LqdNitrogen:Infinity,LqdOxygen:Infinity]",
                                  rates.replace("=[", "=[LqdCO2:0.0006,")), pattern)
         self.assertNotRegex(line % (scoop, endless, ""), pattern)
+        # 2027-01-01_2139: the mod had read no map of gases
+        self.assertNotRegex(line % (scoop, endless, " uncappedRates=[LqdNitrogen:0,LqdOxygen:0]"), pattern)
+        self.assertEqual(["spacecenter", None], [s["args"].get("scene") for s in self.steps if s["cmd"] == "LoadGame"])
         self.assertNotRegex(line % (scoop, "unbounded", rates), pattern)
 
     def test_the_press_pattern_names_the_scoop(self):
