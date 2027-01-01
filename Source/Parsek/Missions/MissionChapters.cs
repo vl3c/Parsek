@@ -175,7 +175,7 @@ namespace Parsek
                     {
                         DockEventNode undock = nodes[i];
                         if (undock == null || undock.IsMerge || undock.VisibilityFlagged
-                            || !string.Equals(undock.TreeId, tree.Id, StringComparison.Ordinal)
+                            || !JoinedTreeId.HasPart(tree.Id, undock.TreeId)
                             || undock.ParentRecordingIds.Count == 0
                             || undock.ChildRecordingIds.Count < 2)
                             continue;
@@ -230,7 +230,7 @@ namespace Parsek
             {
                 DockEventNode n = nodes[i];
                 if (n == null || !n.IsMerge || n.VisibilityFlagged
-                    || !string.Equals(n.TreeId, treeId, StringComparison.Ordinal)
+                    || !JoinedTreeId.HasPart(treeId, n.TreeId)
                     || string.IsNullOrEmpty(n.MergedChildRecordingId))
                     continue;
                 if (n.Partner.Status != DockPartnerStatus.CrossTree
@@ -255,7 +255,7 @@ namespace Parsek
                 return null;
             if (missionNameResolver == null
                 || string.IsNullOrEmpty(dock.Partner.PartnerTreeId)
-                || string.Equals(dock.Partner.PartnerTreeId, treeId, StringComparison.Ordinal))
+                || JoinedTreeId.HasPart(treeId, dock.Partner.PartnerTreeId))
                 return name;
             string mission = missionNameResolver(
                 dock.Partner.PartnerTreeId, dock.Partner.PartnerRecordingId);

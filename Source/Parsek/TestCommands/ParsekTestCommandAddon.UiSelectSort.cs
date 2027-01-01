@@ -446,7 +446,7 @@ namespace Parsek.TestCommands
             string after;
             if (prefix == TestCommandUiSelectSort.VesselKeyPrefix)
             {
-                RecordingTree tree = FindCommittedTree(mission.TreeId);
+                RecordingTree tree = FindCommittedTree(MissionFlight.TreeIdOf(mission));
                 MissionVesselRow row = tree == null
                     ? null
                     : FindVesselRow(ParsekWindowSet.Of(ctx.Ui).GetMissionsUI().VesselRowsForTesting(tree), value);
@@ -530,7 +530,7 @@ namespace Parsek.TestCommands
             {
                 Mission named = MissionStore.FindById(requestedId);
                 if (named == null) return false;
-                RecordingTree namedTree = FindCommittedTree(named.TreeId);
+                RecordingTree namedTree = FindCommittedTree(MissionFlight.TreeIdOf(named));
                 // A mission over an UNCOMMITTED tree draws no vessel rows, so every key
                 // would answer select-key-unknown: refused here, where the message can say
                 // which mission was named, rather than there.
@@ -543,8 +543,8 @@ namespace Parsek.TestCommands
             for (int i = 0; i < missions.Count; i++)
             {
                 Mission m = missions[i];
-                if (m == null) continue;
-                RecordingTree t = FindCommittedTree(m.TreeId);
+                if (m == null || !MissionFlight.HasRow(m)) continue;
+                RecordingTree t = FindCommittedTree(MissionFlight.TreeIdOf(m));
                 if (t == null) continue;
                 mission = m;
                 tree = t;
@@ -555,13 +555,7 @@ namespace Parsek.TestCommands
 
         private static RecordingTree FindCommittedTree(string treeId)
         {
-            if (string.IsNullOrEmpty(treeId)) return null;
-            List<RecordingTree> trees = RecordingStore.CommittedTrees;
-            for (int i = 0; i < trees.Count; i++)
-                if (trees[i] != null
-                    && string.Equals(trees[i].Id, treeId, StringComparison.Ordinal))
-                    return trees[i];
-            return null;
+            return JoinedFlight.Find(RecordingStore.CommittedTrees, treeId);
         }
 
         private static Mission FindMissionById(string missionId)
@@ -731,8 +725,10 @@ namespace Parsek.TestCommands
         {
             bool was = mission.IncludedForeignDockLinkIds.Contains(linkId);
             if (was == include) return false;
+            MissionFlight.BeforeSettingChange(mission);
             if (include) mission.IncludedForeignDockLinkIds.Add(linkId);
             else mission.IncludedForeignDockLinkIds.Remove(linkId);
+            MissionFlight.AfterSettingChange(mission);
             ParsekLog.Info(Tag, $"uiaction select link mission={mission.Id} link={linkId} "
                 + $"include={TestCommandUiSelectSort.IncludeToken(include)}");
             return true;
