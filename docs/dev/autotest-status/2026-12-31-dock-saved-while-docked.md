@@ -3,7 +3,8 @@
 Todo ROUTE-SAVED-WHILE-DOCKED. Seam only, on RDK-7's host, whose third Kerbal X was saved while docked to
 the Station. The headless twin over the same save bytes is `RouteSavedWhileDockedFixtureTests`. RDK-7's
 first undock meets the same saved dock and now closes it too; its checks start at the redock and hold.
-To be flown.
+The other half of the change (the route offer stays when another piece of the flight is flown afterwards,
+todo ROUTE-OFFER-GONE-AFTER-ANOTHER-PIECE) has unit tests only, `RouteSourcePathTests`. To be flown.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

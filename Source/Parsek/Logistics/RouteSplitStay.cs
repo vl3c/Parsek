@@ -472,6 +472,32 @@ namespace Parsek.Logistics
             return null;
         }
 
+        /// <summary>
+        /// The recording the undock that closed <paramref name="window"/> ended:
+        /// <paramref name="holder"/>, or the later leg of its docked stay that undocked. Null when the
+        /// tree holds undocks at that time and none of them parts this stay. Pure.
+        /// </summary>
+        internal static Recording FindUndockedLeg(RecordingTree tree, Recording holder, RouteConnectionWindow window)
+        {
+            if (tree?.BranchPoints == null || holder.EndUT >= window.UndockUT - SameInstantSeconds)
+                return holder;
+            bool sawUndock = false;
+            foreach (BranchPoint bp in tree.BranchPoints)
+            {
+                if (!IsUndockAt(bp, window.UndockUT))
+                    continue;
+                sawUndock = true;
+                foreach (string parentId in bp.ParentRecordingIds)
+                {
+                    if (!string.IsNullOrEmpty(parentId)
+                        && tree.Recordings.TryGetValue(parentId, out Recording parent)
+                        && CollectLegsBack(tree, parent, out _).Contains(holder))
+                        return parent;
+                }
+            }
+            return sawUndock ? null : holder;
+        }
+
         private static bool IsUndockAt(BranchPoint bp, double ut)
             => bp != null && bp.Type == BranchPointType.Undock && bp.ParentRecordingIds != null
                 && Math.Abs(bp.UT - ut) <= SameInstantSeconds;

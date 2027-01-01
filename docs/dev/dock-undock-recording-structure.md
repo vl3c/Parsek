@@ -495,5 +495,6 @@ When modifying any code in this area, do not violate:
 | `Source/Parsek/Recording/FlightRecorder.cs` | `AppendStructuralEventSnapshot`, `StopRecordingForChainBoundary`, recorder lifecycle |
 | `Source/Parsek/Recording/FlightRecorder.LiveSnapshot.cs` | `TryBackupSnapshot` |
 | `Source/Parsek/Core/VesselSnapshotOps.cs` | `ExtractResourceManifest`, `ExtractInventoryPayloadItems`, `CollectPartPersistentIds` |
-| `Source/Parsek/Logistics/RouteAnalysisEngine.cs` | `AnalyzeTree`, `AnalyzeWindows` (the gate orchestrator; one private step per gate), `CollectSourcePathRecordingIds`, the eligibility gates |
+| `Source/Parsek/Logistics/RouteAnalysisEngine.cs` | `AnalyzeTree`, `AnalyzeWindows` (the gate orchestrator; one private step per gate), the eligibility gates |
+| `Source/Parsek/Logistics/RouteAnalysisEngine.SourcePath.cs` | `CollectSourcePathRecordingIds`: which ship's line of the flight the route is read from |
 | `Source/Parsek/Logistics/RouteWindowPairs.cs` | `WindowsOf`: a dock saved while docked and its completed copy read as one window (6.2.1) |

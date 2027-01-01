@@ -18,8 +18,8 @@ namespace Parsek.Tests.Logistics
     [Collection("Sequential")]
     public class RouteSplitStayTests : IDisposable
     {
-        private const uint Ship = 100u, DepotA = 201u, DepotB = 202u;
-        private const uint ShipPid = 5000u, KerbalPid = 5001u;
+        internal const uint Ship = 100u, DepotA = 201u, DepotB = 202u;
+        internal const uint ShipPid = 5000u, KerbalPid = 5001u;
 
         private readonly List<string> log = new List<string>();
 
@@ -31,6 +31,7 @@ namespace Parsek.Tests.Logistics
 
         public void Dispose()
         {
+            ParsekScenario.SetInstanceForTesting(null);
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -38,7 +39,7 @@ namespace Parsek.Tests.Logistics
         // A part's flightID, told apart from its persistentId so that no test reads one for the other.
         private const uint FlightIdOffset = 50000u;
 
-        private static ConfigNode Vessel(params (uint pid, double ore)[] parts)
+        internal static ConfigNode Vessel(params (uint pid, double ore)[] parts)
         {
             var vessel = new ConfigNode("VESSEL");
             foreach ((uint pid, double ore) in parts)
@@ -56,7 +57,7 @@ namespace Parsek.Tests.Logistics
         }
 
         /// <summary>One flown mission, leg by leg, the way the flight scene records it.</summary>
-        private sealed class Flown
+        internal sealed class Flown
         {
             public readonly RecordingTree Tree = new RecordingTree { Id = "tree-split-stay" };
             public Recording Leg;
@@ -200,6 +201,46 @@ namespace Parsek.Tests.Logistics
                 station.GhostVisualSnapshot = other;
                 Tree.ActiveRecordingId = Leg.RecordingId;
                 return station;
+            }
+
+            /// <summary>A piece that drops off; the ship goes on as the other child. Returns the piece.</summary>
+            public Recording Drop(double ut, uint pid, string name)
+            {
+                var (bp, ship, piece) = ParsekFlight.BuildSplitBranchData(
+                    Leg.RecordingId, Tree.Id, ut, BranchPointType.JointBreak, ShipPid, "Tanker", pid, name);
+                End(Leg, bp);
+                Add(bp, ship, piece);
+                Leg = ship;
+                Tree.ActiveRecordingId = ship.RecordingId;
+                return piece;
+            }
+
+            /// <summary>A Re-Fly of <paramref name="replaced"/> from its own separation, merged: the
+            /// new recording is the piece flown last.</summary>
+            public Recording ReFly(Recording replaced, string id, double endUT)
+            {
+                var fork = new Recording
+                {
+                    RecordingId = id, TreeId = Tree.Id, ParentBranchPointId = replaced.ParentBranchPointId,
+                    ExplicitStartUT = replaced.StartUT, ExplicitEndUT = endUT,
+                };
+                Tree.AddOrReplaceRecording(fork);
+                Tree.BranchPoints.Find(b => b.Id == replaced.ParentBranchPointId).ChildRecordingIds.Add(id);
+                Replace(replaced.RecordingId, id);
+                Tree.ActiveRecordingId = id;
+                return fork;
+            }
+
+            /// <summary>The row a merged Re-Fly writes: <paramref name="oldId"/> no longer counts.</summary>
+            public void Replace(string oldId, string newId)
+            {
+                ParsekScenario.SetInstanceForTesting(new ParsekScenario
+                {
+                    RecordingSupersedes = new List<RecordingSupersedeRelation>
+                    {
+                        new RecordingSupersedeRelation { OldRecordingId = oldId, NewRecordingId = newId },
+                    },
+                });
             }
 
             /// <summary>The recording whose window the last undock completed.</summary>
@@ -569,6 +610,7 @@ namespace Parsek.Tests.Logistics
                 ExplicitStartUT = 1100.0, ExplicitEndUT = 1300.0, GhostVisualSnapshot = Vessel((Ship, 500), (DepotA, 0)),
             };
             f.Tree.AddOrReplaceRecording(again);
+            f.Replace(stay.RecordingId, "again");
             f.Leg = again;
             f.Tree.ActiveRecordingId = "again";
             if (againUndocks)
@@ -914,6 +956,7 @@ namespace Parsek.Tests.Logistics
                 ExplicitStartUT = 150.0, ExplicitEndUT = 260.0,
             };
             f.Tree.AddOrReplaceRecording(again);
+            f.Replace(stay.RecordingId, "again");
             f.Committed.Add(carrier.RecordingId);
             f.Leg = again;
             f.Undock(260.0, Vessel((Ship, 0)), Vessel((DepotA, 500)));
