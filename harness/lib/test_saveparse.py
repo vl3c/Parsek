@@ -5349,6 +5349,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # Two derived `.pann` caches are left out: their recordings' end or start moved.
         trees=3, committedTrees=3, minAuthoritativeSidecars=84,
         terminalStates={"Destroyed": 14, "Orbiting": 4, "Docked": 2})
+    # MINE-23's host, built by harness/tools/build_miner_launch_lost_record.py: the same flight without
+    # its mining record (gated by lib/test_build_miner_launch_lost_record.py).
+    RECORDED_FIXTURES["miner-launch-lost-record"] = RECORDED_FIXTURES["miner-launch-recorded"]
     # LSD-15's host, built by harness/tools/build_depot_route_ground_stop_derived.py: a stop at a
     # depot beside the pad put before the recorded liftoff, and the stored route dropped (the lane
     # creates its own). The recordings, trees and sidecars are the source's (gated by

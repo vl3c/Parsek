@@ -65,6 +65,7 @@ import oracle  # noqa: E402
 import outsidelinks  # noqa: E402  (a copy that leads outside the umbrella is refused at ADMIT)
 import krpcdocs  # noqa: E402  (hides kRPC's doc XML from the boot: about 4 s a boot)
 import provlib  # noqa: E402
+import resultstrim  # noqa: E402  (which old results a document cites; the trim by age)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling behind the renderCompose row)
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]])
 import sharedboot  # noqa: E402
@@ -6927,9 +6928,53 @@ def _dir_size_bytes(path: str) -> int:
     return total
 
 
+# The cited minutes, read again after this long: a tier run of many hours must see the
+# documents written meanwhile, and one reading goes over every worktree on the PC.
+CITATIONS_MAX_AGE_SECONDS = 1800.0
+# (read at, umbrella, minutes); None for the minutes when they could not be read.
+_citations_cache: Optional[Tuple[float, str, Optional[Set[str]]]] = None
+
+
+def _cited_minutes(logger: HarnessLogger) -> Optional[Set[str]]:
+    """Every flight minute the documents name (tools/trim_results.py ``collect_citations``,
+    the source the trim by age uses). None when they cannot be read in full."""
+    global _citations_cache
+    umbrella = _CTX.umbrella_root or DEFAULT_UMBRELLA_ROOT
+    now = time.monotonic()
+    if (_citations_cache is not None and _citations_cache[1] == umbrella
+            and now - _citations_cache[0] < CITATIONS_MAX_AGE_SECONDS):
+        return _citations_cache[2]
+    try:
+        cited: Optional[Set[str]] = _load_trim_results_module().collect_citations(
+            WORKTREE_ROOT, umbrella)
+    except Exception as exc:  # noqa: BLE001 - unreadable documents keep every old flight
+        logger.warn("Trim", "the documents that cite flights could not be read (%s: %s)"
+                    % (type(exc).__name__, exc))
+        cited = None
+    _citations_cache = (now, umbrella, cited)
+    return cited
+
+
+def _drop_cited_runs(prune: Sequence[str], tag: str, logger: HarnessLogger) -> List[str]:
+    """``prune`` (names of ``results/<runId>_*`` dirs past a count budget) without the
+    flights that stay: marked ``<runId>.keep`` or named by a document
+    (resultstrim.select_uncited). The documents are read only when a dated dir would go."""
+    left = [n for n in prune if not any(
+        os.path.exists(os.path.join(RESULTS_DIR, run_id + resultstrim.KEEP_MARKER_SUFFIX))
+        for run_id in [(resultstrim.split_bulky_dir(n) or ("",))[0]] if run_id)]
+    if any(resultstrim.citation_stamps(n) for n in left):
+        left = resultstrim.select_uncited(left, _cited_minutes(logger))
+    if len(left) < len(prune):
+        logger.info(tag, "retention kept %d old dir(s) past the budget: cited by a document, "
+                         "marked keep, or the documents could not be read"
+                    % (len(prune) - len(left)))
+    return left
+
+
 def _prune_shots_dirs(protect_name: str, logger: HarnessLogger) -> None:
     """Remove the oldest ``results/*_shots`` dirs past the retention budget
-    (hlib.select_shots_dirs_to_prune; the current run's dir is always kept).
+    (hlib.select_shots_dirs_to_prune; the current run's dir is always kept, and so is
+    one a document cites, ``_drop_cited_runs``).
     Skipped in a ``--slot`` child: a sibling child may be writing the dir this
     would prune; the runner sweeps once at its end (``run.py --sweep-results``)."""
     if _CTX.slot_mode:
@@ -6947,7 +6992,8 @@ def _prune_shots_dirs(protect_name: str, logger: HarnessLogger) -> None:
         except OSError:
             continue
         entries.append((name, mtime, _dir_size_bytes(path)))
-    prune = hlib.select_shots_dirs_to_prune(entries, protect_name=protect_name)
+    prune = _drop_cited_runs(
+        hlib.select_shots_dirs_to_prune(entries, protect_name=protect_name), "Artifacts", logger)
     for name in prune:
         shutil.rmtree(os.path.join(RESULTS_DIR, name), ignore_errors=True)
     if prune:
@@ -7539,9 +7585,10 @@ def _scenario_id_of_snapshot_dir(name: str) -> str:
 def _prune_save_snapshot_dirs(protect_name: str, logger: HarnessLogger) -> None:
     """Remove ``results/*_save`` dirs past the PER-SCENARIO keep window
     (hlib.select_save_snapshot_dirs_to_prune; the current run's dir is always
-    kept), and sweep orphaned ``results/*_save.harness-tmp`` dirs left by a run
-    killed mid-copy (hlib.select_stale_save_snapshot_tmp_dirs_to_sweep; the
-    current run's own tmp name is never swept). Touches nothing but those two
+    kept, and so is one a document cites, ``_drop_cited_runs``), and sweep orphaned
+    ``results/*_save.harness-tmp`` dirs left by a run killed mid-copy
+    (hlib.select_stale_save_snapshot_tmp_dirs_to_sweep; the current run's own tmp
+    name is never swept). Touches nothing but those two
     name shapes directly under results/. Skipped in a ``--slot`` child (a
     sibling child's copy in progress is not stale); the runner sweeps once."""
     if _CTX.slot_mode:
@@ -7567,7 +7614,8 @@ def _prune_save_snapshot_dirs(protect_name: str, logger: HarnessLogger) -> None:
         except OSError:
             continue
         entries.append((name, _scenario_id_of_snapshot_dir(name), mtime))
-    prune = hlib.select_save_snapshot_dirs_to_prune(entries, protect_name=protect_name)
+    prune = _drop_cited_runs(
+        hlib.select_save_snapshot_dirs_to_prune(entries, protect_name=protect_name), "Snapshot", logger)
     for name in prune:
         target = os.path.join(RESULTS_DIR, name)
         # Belt-and-braces: only ever a *_save directory directly under results/.
@@ -7914,6 +7962,18 @@ def _load_run_index_module():
     return module
 
 
+def _load_trim_results_module():
+    """tools/trim_results.py by file path, no sys.path change."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "trim_results", os.path.join(TOOLS_DIR, "trim_results.py"))
+    module = importlib.util.module_from_spec(spec)
+    # dataclasses resolves annotations through sys.modules.
+    sys.modules["trim_results"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 def _trim_old_results(umbrella_root: str, logger) -> None:
     """The age-based trim of this worktree's old saves and pictures
     (tools/trim_results.py, rules in lib/resultstrim.py). Off unless the owner's switch
@@ -7921,13 +7981,7 @@ def _trim_old_results(umbrella_root: str, logger) -> None:
     if _CTX.slot_mode:
         return
     try:
-        import importlib.util
-        spec = importlib.util.spec_from_file_location(
-            "trim_results", os.path.join(TOOLS_DIR, "trim_results.py"))
-        module = importlib.util.module_from_spec(spec)
-        # dataclasses resolves annotations through sys.modules.
-        sys.modules["trim_results"] = module
-        spec.loader.exec_module(module)
+        module = _load_trim_results_module()
     except Exception as exc:  # noqa: BLE001 - never let the trim touch a verdict
         logger.warn("Trim", "old-result trim not loaded (%s: %s)" % (type(exc).__name__, exc))
         return

@@ -16037,6 +16037,29 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
                          "the set of specs arming careerCompare gating changed; add the "
                          "spec to CAREERCMP_ARMED_SPECS in the same commit that arms it")
 
+    def test_no_kerbal_floor_counts_more_than_the_crew_of_the_start_save_and_the_hires(self):
+        """A stand-in comes and goes with what Parsek books (todo
+        CAREER-COMPARE-FLOORS-COUNT-A-STAND-IN), so no floor may count on one."""
+        rosters, read = {}, 0
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
+            block = (spec.get("expectations") or {}).get(careercmp.CAREER_COMPARE_BLOCK) or {}
+            floor = (block.get("minCompared") or {}).get("kerbals")
+            save = os.path.join(HARNESS_ROOT, spec["fixture"].get("saveTemplate", ""),
+                                "persistent.sfs")
+            if floor is None or not os.path.isfile(save):
+                continue  # no floor, or the owner's own save, which is not committed
+            if save not in rosters:
+                with open(save, encoding="utf-8-sig") as fh:
+                    root = saveparse.parse_sfs(fh.read()).root
+                rosters[save] = len(careercmp.extract_career(root).kerbals)
+            hires = sum((step.get("args") or {}).get("action") == "hire-kerbal"
+                        for step in spec["driver"]["steps"])
+            read += 1
+            with self.subTest(lane=name):
+                self.assertLessEqual(floor, rosters[save] + hires)
+        self.assertGreater(read, 20)
+
     def test_gating_mismatch_classifies_career_compare_parsek_fail(self):
         d, v = _clean_pass_facts()
         v["career_compare_mismatch"] = True

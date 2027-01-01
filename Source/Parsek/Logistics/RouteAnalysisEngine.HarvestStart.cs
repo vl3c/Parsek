@@ -332,6 +332,7 @@ namespace Parsek.Logistics
             HashSet<string> carrierLine = CarrierLineOf(tree, built, logMode);
             List<HarvestOnRecording> harvests = CollectHarvestWindows(tree, carrierLine);
             List<RouteConnectionWindow> cargoWindows = ConnectionWindowsOf(built);
+            AddLostMining(harvests, tree, carrierLine, cargoWindows, logMode);
             List<RouteConnectionWindow> openStays = OpenDockStays(tree, carrierLine, ordered);
             cargoWindows.AddRange(openStays);
             List<RouteConnectionWindow> startStays = StartDockedStays(
@@ -556,6 +557,47 @@ namespace Parsek.Logistics
                 }
             }
             return result;
+        }
+
+        // The mining of a flight that lost its record, read back from the flight itself
+        // (LostMiningRecord). Only a mining start reads it.
+        private static void AddLostMining(List<HarvestOnRecording> harvests, RecordingTree tree,
+            HashSet<string> carrierLine, List<RouteConnectionWindow> cargoWindows, RouteAnalysisLogMode logMode)
+        {
+            List<LostMiningRecord.Rebuilt> rebuilt = LostMiningRecord.Rebuild(tree, carrierLine, cargoWindows);
+            for (int i = 0; i < rebuilt.Count; i++)
+            {
+                harvests.Add(new HarvestOnRecording { Source = rebuilt[i].Source, Window = rebuilt[i].Window });
+                RouteHarvestWindow w = rebuilt[i].Window;
+                string message = $"RouteAnalysis mining record lost, rebuilt from the flight: tree={tree.Id ?? "<none>"} " +
+                    $"rec={rebuilt[i].Source.RecordingId} window={w.WindowId} " +
+                    $"startUT={w.StartUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                    $"endUT={w.EndUT.ToString("R", CultureInfo.InvariantCulture)} body={w.BodyName ?? "<none>"} " +
+                    $"made=[{FormatAmounts(RouteHarvestCapture.ComputeWindowHarvestedManifest(w))}]";
+                if (logMode == RouteAnalysisLogMode.Diagnostic)
+                    ParsekLog.Info("Route", message);
+                else
+                    ParsekLog.VerboseRateLimited("Route", "lost-mining|" + w.WindowId, message);
+            }
+        }
+
+        /// <summary>
+        /// When the transport that made <paramref name="lastDock"/> first mined, for a flight
+        /// that lost its mining record (<see cref="LostMiningRecord"/>); positive infinity when
+        /// the flight does not show it. Pure.
+        /// </summary>
+        internal static double FirstLostMiningUT(RecordingTree tree, Recording lastSource,
+            RouteConnectionWindow lastDock, IEnumerable<RouteConnectionWindow> cargoWindows)
+        {
+            if (tree == null || lastSource == null)
+                return double.PositiveInfinity;
+            HashSet<string> line = RouteHarvestAnalysis.CollectCarrierLineIds(tree, lastSource,
+                RouteHarvestAnalysis.ToScopeSet(lastDock?.TransportPartPersistentIds), out _);
+            double first = double.PositiveInfinity;
+            List<LostMiningRecord.Rebuilt> rebuilt = LostMiningRecord.Rebuild(tree, line, cargoWindows);
+            for (int i = 0; i < rebuilt.Count; i++)
+                first = Math.Min(first, rebuilt[i].Window.StartUT);
+            return first;
         }
 
         private static HashSet<string> DeliveredNames(List<PerWindowManifests> windows)

@@ -96,8 +96,26 @@ namespace Parsek
         internal const float RotationThresholdDegrees = 3f;
         internal const float PositionEpsilonMeters = 0.005f;
         internal const float RotationEpsilonDegrees = 0.5f;
+        /// <summary>Added to stock's construction range before a held part counts as out of reach:
+        /// stock measures from the kerbal's reference transform, the samples from its vessel one.</summary>
+        internal const float ReachMarginMeters = 1f;
+        /// <summary>Playback skips a pose farther from its kerbal than this. Flights recorded before
+        /// the recorder held such poses back start most construction holds with one, about 1 km off.</summary>
+        internal const float PlaybackReachMeters = 200f;
 
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
+
+        /// <summary>
+        /// Pure: has stock put the construction part near the kerbal yet? A part taken from an
+        /// inventory is built wherever its snapshot says, and
+        /// <c>EVAConstructionModeEditor.UpdatePartPlacementPosition</c> moves it only once the pointer
+        /// is within <c>GameSettings.EVA_CONSTRUCTION_RANGE</c> of the kerbal (decompiled KSP 1.12.5),
+        /// so its first frames, or a whole hold with the pointer elsewhere, read about 1 km away.
+        /// </summary>
+        internal static bool IsWithinReach(Vector3 localPos, float constructionRangeMeters)
+        {
+            return localPos.magnitude <= constructionRangeMeters + ReachMarginMeters;
+        }
 
         internal static bool IsHeldPartEvent(SegmentEventType type)
         {
@@ -205,10 +223,13 @@ namespace Parsek
         }
 
         /// <summary>Pure: the held-part events of a recording, in list order (the list is kept
-        /// sorted by UT with a stable sort). An unreadable event is skipped and counted.</summary>
-        internal static List<HeldPartSample> ReadSamples(List<SegmentEvent> events, out int unreadable)
+        /// sorted by UT with a stable sort). An unreadable event is skipped and counted, and so is a
+        /// pose past <see cref="PlaybackReachMeters"/>.</summary>
+        internal static List<HeldPartSample> ReadSamples(
+            List<SegmentEvent> events, out int unreadable, out int outOfReach)
         {
             unreadable = 0;
+            outOfReach = 0;
             List<HeldPartSample> samples = null;
             if (events == null) return null;
             for (int i = 0; i < events.Count; i++)
@@ -220,6 +241,11 @@ namespace Parsek
                             out Vector3 pos, out Quaternion rot))
                     {
                         unreadable++;
+                        continue;
+                    }
+                    if (pos.magnitude > PlaybackReachMeters)
+                    {
+                        outOfReach++;
                         continue;
                     }
                     if (samples == null) samples = new List<HeldPartSample>();

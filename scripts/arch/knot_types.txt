@@ -267,6 +267,7 @@ LoopSeamMarkerRuntime                   cut 2
 LoopTails                               core
 LoopUnit                                core
 LoopUnitSet                             core
+LostMiningRecord                        core
 LostSwitchLinkRepair                    cut 3
 LostSwitchLinkRepairContext             cut 3
 LowLaunch                               core

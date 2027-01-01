@@ -85,7 +85,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal("Launch from KSC, load by docking at Depot A", RouteTrimPresentation.SectionLabel(rows[0], Names));
             Assert.Equal("Docked at Depot A", RouteTrimPresentation.SectionLabel(rows[1], Names));
             Assert.Equal("Deliver by docking at Depot B", RouteTrimPresentation.SectionLabel(rows[2], Names));
-            Assert.Equal("After docking at Depot B", RouteTrimPresentation.SectionLabel(rows[3], Names));
+            Assert.Equal("Docked at Depot B, then undocked", RouteTrimPresentation.SectionLabel(rows[3], Names));
             Assert.Equal(string.Empty, RouteTrimPresentation.SectionLabel(null, Names));
         }
 
@@ -214,7 +214,7 @@ namespace Parsek.Tests.Logistics
                 + RouteTrimPresentation.DockedHoverStillWaits, views[1].Hover);
             Assert.Equal("Deliver by docking at Depot B: delivers 200.0 Ore. Flight from Depot A to Depot B.",
                 views[2].Hover);
-            Assert.Equal("After docking at Depot B. " + RouteTrimPresentation.TailReason, views[3].Hover);
+            Assert.Equal("Docked at Depot B, then undocked. " + RouteTrimPresentation.TailReason, views[3].Hover);
 
             // One side unticked: no still-waits note; an unticked leg greys but keeps its box.
             views = RouteTrimPresentation.BuildRows(rows, new[] { true, false, false, false }, Names, null, null);

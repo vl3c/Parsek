@@ -1,0 +1,145 @@
+schema = 1
+id = "ASR-14-ship-left-in-a-low-orbit-of-gilly"
+tier = "operator"
+# =====================================================================================
+# ASR-14: A SHIP LEFT IN AN ORBIT LOWER THAN THE HIGHEST GROUND OF ITS MOON BECOMES REAL.
+# LIVE-PROVEN 2027-01-01, first attempt: 2027-01-01_1739, 113 s. (Todo LOW-ORBIT-GROUND-CHECK-NOT-FLOWN.)
+#
+# WHAT THE PLAYER DOES. The crewed Kerbal X flies 7 km above Gilly, whose highest ground is at
+# 8,150 m, and he leaves for the Space Center. Parsek reads the ground under the orbit, finds no
+# crash, and the flight ends in orbit. After a Rewind to Launch, past that end, the ship must
+# stand in the Tracking Station once, on its orbit.
+#
+# THE RULE (owner, 2026-11-22, Q15; docs/parsek-recording-finalization-design.md, edge case 39).
+# The spawn check refuses an orbit under the highest ground, except one whose ground was read
+# (`Recording.GroundScanEndOrbit`). RSC-12 saw the refusal: a written recording at 7.8 km has no
+# such mark. ASR-12 is the sibling whose path does meet the ground.
+#
+# WHAT COULD BREAK. The mark lost between the exit, the save and the rewind: the ship is refused
+# with `periapsis-below-safe-altitude` and never comes back. The ending pulled down to SubOrbital
+# by the floor: the same. Ground read wrong: the ending is a crash and the crew is lost.
+#
+# WHERE THE NUMBERS COME FROM. Gilly: radius 13 km, mu 8.2894e6 m3/s2, so a
+# circle of 20 km has a period of 6172.5 s. The whole circle is under the peaks, so each lap is
+# read in 30 s steps, 206 or 207 samples. The first lap is cut, half a lap to one and a half (two
+# passes) by where the low point falls, so the 8192 samples end 244,000 to 250,700 s after the
+# exit at about UT 440, with 40 or 41 passes counted. The warp goes to 255000.
+# A circle over the equator has the same ground under it on every lap.
+#
+# FAST-LANE CHECKLIST: 1 reuse: no lane flies round Gilly in the flight scene; the host is CHEAT-3's
+# and its teleport. 2 explicit UTs. 3 dwells 3 s and 10 s. 4 no burn. 5 none. 6 every step answers.
+# 7 count exact 1. 8 operator until measured. 9 flight_efficiency.py after the first green flight.
+# Wall time: 113 s.
+# =====================================================================================
+description = "The crewed Kerbal X is put into a circular orbit 7 km above Gilly, lower than its highest ground (8,150 m), and left for the Space Center. The ground under the orbit is read, no crash is found, and the recording ends Orbiting there; after a Rewind to Launch and a warp past that end the ship comes back once in the Tracking Station, on its orbit. Owner ruling Q15, todo LOW-ORBIT-GROUND-CHECK-NOT-FLOWN."
+instanceProfile = "stock-minimal"
+tags = ["ASR-14", "predicted-tail", "scene-exit", "ground-scan", "gilly", "end-spawn", "rewind-to-launch",
+        "tracking-station", "crewed", "sandbox", "ingame-batch"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # The exit commits by itself.
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # A teleport inside the physics hold after a load gives the ship a NaN orbit (RWL-3).
+  { cmd = "WarpToUT",       args = { ut = "427", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",  args = { op = "orbit-direct", body = "Gilly", sma = "20000" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "430", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "a",                 expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "440", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                       expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "asr14-left" },                         expect = "OK" },
+  # ---- the rewind, and a warp past the end at the Space Center ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "asr14-rewound" },                      expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}" },                  expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "255000", maxRate = "100000" },            expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "asr14-past-end" },                     expect = "OK" },
+  # ---- the Tracking Station brings it back ----
+  { cmd = "GoToTrackingStation",                                                     expect = "OK", budget = 120 },
+  # A few seconds of 0.25 s handoff ticks (1x: stock's first-visit intro lock refuses more).
+  { cmd = "WarpToUT",       args = { ut = "255012", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}" },                  expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "asr14-real" },                         expect = "OK" },
+  # The real ship against the orbit its recording ends on (KSS-2's check).
+  { cmd = "RunTests",       args = { category = "LeafVesselPlacement" },             expect = "OK", budget = 300 },
+  { cmd = "SaveGame",                                                                expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D13 = ["terminal-orbit-safety"]
+D14 = ["sandbox", "scene-flight", "scene-ksc", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "cheatteleport direct: stock SetShipOrbit ran outside the player scope vessel=Kerbal X from=Kerbin to=Gilly bodyIndex=[0-9]+ sma=20000 ut=",
+  # THE GROUND IS READ: 8192 samples, no crash, and the flight ends in orbit under the highest ground.
+  "(?s)Later-pass terrain scan budget spent: body=Gilly passes=4[01] samples=8[0-9]{3} .*?\\[Extrapolator\\] Terminal reason=ground-scan-end: body=Gilly enteredUT=4[34][0-9]\\.[0-9]+ ut=2(?:4[4-9]|5[01])[0-9]{3}\\.[0-9]+ ecc=0\\.0[0-9]+ sma=(?:19|20)[0-9]{3}\\.[0-9] periapsisAlt=(?:6[89]|70)[0-9]{2}\\.[0-9] floor=8[0-9]{3}\\.[0-9] endAlt=(?:69|7[01])[0-9]{2}\\.[0-9] soiTransitions=0.*?MISSIONMARK label=asr14-left ",
+  "terminal ground-scan-end flag false->true rec=[\\w-]+ ",
+  "Silent full-fidelity auto-commit \\(scene-exit\\): tree='[^'\\r\\n]*' recordings=1",
+  # After the rewind no ship stands there, and the Space Center leaves the return to the next scene.
+  "(?s)MISSIONMARK label=asr14-rewound ut=4[0-3][0-9]\\b.*?readvesselresources complete vessels=1 missing=1 .*?\\[KSCSpawn\\] Spawn not needed for #[0-9]+ \"Kerbal X\": orbital vessel deferred to flight scene \\(terminal=Orbiting\\).*?MISSIONMARK label=asr14-past-end ut=25[0-9]{4}\\b",
+  # THE SUBJECT: the spawn check lets it through for the ground that was read, and it is real.
+  "(?s)MISSIONMARK label=asr14-past-end .*?Terminal spawn safety decision: rec=[\\w-]+ idx=[0-9]+ vessel=\"Kerbal X\" body=Gilly decision=SpawnNow reason=ground-scan-end-orbit currentUT=25[0-9]{4}\\.[0-9]+ .*?Orbital vessel spawn for #([0-9]+) \\(Kerbal X\\) pid=([1-9][0-9]*) [^\\r\\n]*terminal=Orbiting.*?Tracking-station handoff spawned #\\1 \"Kerbal X\" pid=\\2 .*?readvesselresources complete vessels=1 missing=0 .*?MISSIONMARK label=asr14-real ",
+  "(?s)MISSIONMARK label=asr14-real .*?LeafPlacement summary: scene=TRACKSTATION compared=1 ok=1 bad=0 absent=0 duplicate=0 unsupported=0 bodies=\\[Gilly\\]",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=TRACKSTATION",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "cheatteleport rejected",
+  # The refusal a low orbit with no ground check gets, and the two wrong endings.
+  "periapsis-below-safe-altitude",
+  "terminal orbit cannot spawn safely",
+  "Terminal reason=surface-impact: body=Gilly",
+  "Later-pass terrain impact: body=Gilly",
+  # Twice.
+  "Orbital vessel spawn for #[0-9]+ \\(Kerbal X\\)[\\s\\S]*Orbital vessel spawn for #[0-9]+ \\(Kerbal X\\)",
+  "Tracking-station handoff skipped duplicate spawn for #[0-9]+ \"Kerbal X\"",
+  "Spawn ABANDONED",
+  "invokerewindtolaunch (?:refused|failed)",
+  "warptout refused",
+  "LeafPlacement: [^\\r\\n]*verdict=(?!ok)",
+]
+
+# REPORT-ONLY until the first flight.
+[expectations.recordings.endings.vessels."Kerbal X"]
+ended             = { min = 1, max = 1 }
+terminalStates    = ["Orbiting"]
+terminalPredicted = true
+
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 1, max = 1 }
+terminalStates = { Orbiting = { min = 1, max = 1 } }
+spawnedVessels = { min = 1, max = 1 }
+
+[runtime]
+# LoadGame and the rewind 1320; ExitToSpaceCenter 240; the KSC warp 660; the in-game test 360; the
+# other 20 steps 120 to 240 each.
+budgetSeconds = 6060
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

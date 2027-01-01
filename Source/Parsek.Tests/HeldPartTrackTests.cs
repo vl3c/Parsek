@@ -42,7 +42,7 @@ namespace Parsek.Tests
 
         private static List<HeldPartSample> Samples(params SegmentEvent[] events)
         {
-            return HeldPartTrack.ReadSamples(new List<SegmentEvent>(events), out _);
+            return HeldPartTrack.ReadSamples(new List<SegmentEvent>(events), out _, out _);
         }
 
         // ------------------------------------------------------------------ codec
@@ -107,13 +107,46 @@ namespace Parsek.Tests
                 new SegmentEvent { ut = 3, type = SegmentEventType.HeldPartPose, details = "garbage" },
                 HeldPartTrack.BuildReleaseEvent(4, "a"),
             };
-            List<HeldPartSample> s = HeldPartTrack.ReadSamples(events, out int unreadable);
+            List<HeldPartSample> s = HeldPartTrack.ReadSamples(events, out int unreadable, out _);
             Assert.Equal(1, unreadable);
             Assert.Equal(2, s.Count);
             Assert.False(s[0].released);
             Assert.True(s[1].released);
             Assert.Equal("a", s[1].part);
-            Assert.Null(HeldPartTrack.ReadSamples(new List<SegmentEvent>(), out _));
+            Assert.Null(HeldPartTrack.ReadSamples(new List<SegmentEvent>(), out _, out _));
+        }
+
+        [Theory]
+        [InlineData(0.8f, 1.2f, -1f, true)]
+        [InlineData(0f, 7.9f, 0f, true)]      // stock's 7 m and the margin
+        [InlineData(0f, 8.1f, 0f, false)]
+        [InlineData(-831.305f, -1085.522f, -107.967f, false)] // owner's playtest 2027-01-01
+        public void IsWithinReach_StocksConstructionRange(float x, float y, float z, bool expected)
+        {
+            Assert.Equal(expected, HeldPartTrack.IsWithinReach(new Vector3(x, y, z), 7f));
+        }
+
+        [Fact]
+        public void ReadSamples_SkipsAPoseFarFromTheKerbal_SoTheHoldStartsAtTheFirstNearOne()
+        {
+            var near = new Vector3(0.809f, 1.24f, -1.008f);
+            var events = new List<SegmentEvent>
+            {
+                Pose(6.74, "ReleaseValve", new Vector3(-831.305f, -1085.522f, -107.967f), Quaternion.identity),
+                Pose(6.86, "ReleaseValve", near, Quaternion.identity),
+                HeldPartTrack.BuildReleaseEvent(25, "ReleaseValve"),
+                Pose(26.80, "ReleaseValve", new Vector3(-821.656f, -1093.269f, -103.579f), Quaternion.identity),
+                HeldPartTrack.BuildReleaseEvent(26.84, "ReleaseValve"),
+            };
+            List<HeldPartSample> s = HeldPartTrack.ReadSamples(events, out int unreadable, out int outOfReach);
+
+            Assert.Equal(0, unreadable);
+            Assert.Equal(2, outOfReach);
+            Assert.False(HeldPartTrack.Evaluate(s, 6.80).held);
+            HeldPartAtUT at = HeldPartTrack.Evaluate(s, 6.86);
+            Assert.True(at.held);
+            Assert.Equal(near, at.pos);
+            Assert.False(HeldPartTrack.Evaluate(s, 26.82).held);
         }
 
         // ------------------------------------------------------------------ playback
@@ -254,7 +287,7 @@ namespace Parsek.Tests
                 }
             }
             Assert.InRange(events.Count, 10, 30);
-            List<HeldPartSample> samples = HeldPartTrack.ReadSamples(events, out _);
+            List<HeldPartSample> samples = HeldPartTrack.ReadSamples(events, out _, out _);
             float worst = 0f;
             foreach (var kv in truth)
             {
@@ -281,7 +314,7 @@ namespace Parsek.Tests
             Assert.Equal(20.0, second[0].ut);
             Assert.Equal(SegmentEventType.HeldPartPose, second[0].type);
             Assert.Equal(first[0].details, second[0].details);
-            Assert.True(HeldPartTrack.Evaluate(HeldPartTrack.ReadSamples(second, out _), 20).held);
+            Assert.True(HeldPartTrack.Evaluate(HeldPartTrack.ReadSamples(second, out _, out _), 20).held);
 
             // Closed before the cut: nothing to re-state.
             var closed = new List<SegmentEvent>
@@ -334,7 +367,7 @@ namespace Parsek.Tests
                 Assert.Equal(SegmentEventType.HeldPartPose, loaded.SegmentEvents[0].type);
                 Assert.Equal(rec.SegmentEvents[0].details, loaded.SegmentEvents[0].details);
                 Assert.Equal(SegmentEventType.HeldPartReleased, loaded.SegmentEvents[1].type);
-                Assert.True(HeldPartTrack.Evaluate(HeldPartTrack.ReadSamples(loaded.SegmentEvents, out _), 13).held);
+                Assert.True(HeldPartTrack.Evaluate(HeldPartTrack.ReadSamples(loaded.SegmentEvents, out _, out _), 13).held);
             }
             finally
             {

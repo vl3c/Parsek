@@ -105,6 +105,10 @@ A Re-Fly from that undock on is free, also while the route exists; one from befo
 Since 12-29 the run must end by delivering: a flight that only took cargo is not offered, and one whose last stop only loads is offered up to its last
 delivery. Routes that exist keep running as they are.
 
+**Where a mining run can start** (2027-01-01 15:37; routes only): "start the route from when it started mining landed on minmus and end when it
+delivered and undocked from the station". Every flight that mined what it delivers has that start, also one saved as several missions, and one
+recorded before 1.0.7 that lost its record of the mining, as far as the rest of the recording shows what was made (design 6.8).
+
 **A flight that comes home** (12-25 21:13): "we have to assume that it means that we come back to the space center and dock to some kind of depot
 there". So a supply route that ends at the Space Center, or anywhere on Kerbin's ground, ends docked with a depot that stands there and hands its
 cargo over, like at a base anywhere else. It is timed like a flight to a base. A loop that ends docked at such a depot is timed like the same loop
@@ -298,7 +302,10 @@ As built, farther than a push (`StationReach`, read once when the launches are w
 - **A save keeps the ships on their way** (built 2026-12-30): the orbits of the stations by which each one was timed, the launches that were announced, and how far it has gone over to a new path. So a load
   or a trip to the main menu finds them where they were. After a load of an earlier save the clock is behind theirs, and none is taken up.
 - A pushed orbit is a little stretched and tilted. The rules for a round, level orbit (2% and 2 degrees, `LowOrbitWait`) allow for that much more, or a route to two stations round Duna would miss the second.
-- The paused message says how far off the station is and how far the ship can follow it: "(57 km off, the ship can follow it up to 13 km)".
+- The paused message says how far off the station is, how far the ship can follow it and which orbit the route expects it on: "(57 km off, the ship can
+  follow it up to 13 km; expected orbit Ap 152.1 km, Pe 148.9 km, inclination 0.1 deg)". The route's hover and its details say the same and the orbit it is on
+  now (owner, 2027-01-01: "a clear message about why and what the expected orbit parameters are for that route"). The LAN and the argument of periapsis are
+  named where a wrong one could hold the route.
 - Lanes LSD-3, LSD-5 and LSD-6 move their station by 60 km: a ship with a long coast reaches the 20 km they used before.
 
 For the build (found in the code and the committed recordings, 12-24): the station's last recorded orbit equals its orbit in the save in every recording that
