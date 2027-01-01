@@ -106,6 +106,15 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(0f, LogisticsRoutePresentation.StepperRowHeight(-1f, float.PositiveInfinity));
         }
 
+        // A line without a slot button gets what it lacks to a stepper row; one with a button none.
+        [Fact]
+        public void GapAboveSteppers_MakesUpAPlainLineOnly()
+        {
+            Assert.Equal(7f, LogisticsRoutePresentation.GapAboveSteppers(false, 26f, 19f));
+            Assert.Equal(0f, LogisticsRoutePresentation.GapAboveSteppers(true, 26f, 19f));
+            Assert.Equal(0f, LogisticsRoutePresentation.GapAboveSteppers(false, 18f, 19f));
+        }
+
         // The Logistics section accent bars: green Active, soft violet Paused, cyan
         // Candidates, all named palette slots rather than inline literals.
         [Fact]

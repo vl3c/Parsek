@@ -16,6 +16,8 @@ Not released yet.
   whatever the type filters hide. (WATCHED-SHIP-HIDDEN-BY-THE-MAP-FILTER)
 - **The map's CommNet view stays as you set it while you watch a replay,** and shows the links of
   the ship you watch. (COMMNET-VIEW-CHANGES-IN-A-FAR-WATCH)
+- **Warp to next... in a supply route's details** warps to just before its next run starts, so you
+  can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
   when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**
