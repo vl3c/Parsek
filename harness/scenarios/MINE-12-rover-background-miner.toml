@@ -29,9 +29,10 @@ tier = "nightly"
 #   2. Switch to the watcher (map Switch-To, the plain arm-and-switch path; the consume
 #      defers because the target is on the surface, SwitchSegmentConsume.cs:288-289). The
 #      recorder transitions to background: the miner joins the tree's BackgroundMap, its
-#      open harvest window is DISCARDED (windows only reach a recording through an active
-#      stop, FlightRecorder.cs:12060-12075) and its run manifest is voided
-#      (RouteProofCapture.cs:2452-2484), so a later route over this leg reads degraded.
+#      open harvest window is closed on the live tanks and stays with the recording
+#      (FlightRecorder.CaptureLogisticsAtForcedStop), and its run manifest is voided
+#      (RouteProofCapture.VoidRunManifestForBackgroundTransition): what it mines in the background is not
+#      measured, so a later route over this leg reads degraded.
 #   3. While the miner is in the background and unpacked (1x), press its ISRU from the
 #      watcher: `Lf+Ox` off, then `MonoPropellant` on. The BACKGROUND recorder's converter
 #      poll writes both edges (BackgroundRecorder.PartEventPolling.cs:282-301).
@@ -72,7 +73,7 @@ tier = "nightly"
 # (4)-(5) no burns, no coast; (6) retry once (the packed press premise is MINE-6's, measured
 # on the active vessel only); (7) count window 1..2 until flight 1; (8)/(9) after the first
 # green flight.
-description = "MINE-12: V's mining rover records drilling, then the player switches to a neighbouring rover; the miner keeps recording in the background (its harvest window dropped and run manifest voided at the switch), records ISRU toggles pressed while unpacked and, through the rails-span reconcile, one pressed while packed, keeps mining through half an hour of rails warp so its Ore grows, reads the same tanks right after the switch back, is promoted back to the active recorder, and commits as one tree."
+description = "MINE-12: V's mining rover records drilling, then the player switches to a neighbouring rover; the miner keeps recording in the background (what it mined up to the switch stays on record, its run manifest is voided), records ISRU toggles pressed while unpacked and, through the rails-span reconcile, one pressed while packed, keeps mining through half an hour of rails warp so its Ore grows, reads the same tanks right after the switch back, is promoted back to the active recorder, and commits as one tree."
 instanceProfile = "stock-minimal"
 tags = ["mining", "isru", "background-recording", "vessel-switch", "warp-rails", "MINE-12", "reading-run"]
 
@@ -179,9 +180,12 @@ required = [
   # The recorder went to the background (FlightRecorder.cs:12046-12047, :12084).
   "(?s)MISSIONMARK label=mine12-switch-away .*?Background transition: surface vessel \\(sit=LANDED\\), skipping orbit segment",
   "(?s)MISSIONMARK label=mine12-switch-away .*?Transitioned to background \\(pid=110406740, points=[0-9]+, orbitSegments=0\\)",
-  # THE SWITCH DROPS THE HARVEST WINDOW: one window, open, discarded (FlightRecorder.cs:12066-12075),
+  # THE SWITCH KEEPS THE HARVEST WINDOW (FlightRecorder.CloseOpenHarvestWindowAtStop and
+  # CaptureLogisticsAtForcedStop): closed, handed to the tree recording at the flush,
   # and the run manifest voided or tombstoned (RouteProofCapture.cs:2472-2474 / :2481-2482).
-  "(?s)MISSIONMARK label=mine12-switch-away .*?Harvest windows discarded on background transition: recording=[0-9a-f]{32} windows=1 open=1",
+  "(?s)MISSIONMARK label=mine12-switch-away .*?Harvest window closed: window=[^ \\r\\n]+ ut=[0-9.]+ res=[0-9]+ atStop=1 trigger=background-transition",
+  "(?s)MISSIONMARK label=mine12-switch-away .*?Route bookkeeping kept at background-transition: pid=110406740 harvestWindows=1 runManifest=none",
+  "(?s)MISSIONMARK label=mine12-switch-away .*?Logistics metadata: harvest windows merged path=FlushRecorderToTreeRecording [^\\r\\n]*added=1",
   "(?s)MISSIONMARK label=mine12-switch-away .*?RouteRunManifest (?:voided|void tombstone set): recording=[0-9a-f]{32} reason=background-transition",
   # --- 3. Background presses at 1x and the background recorder's converter edges ---
   # The press is on the miner while the watcher is active (TestCommandPartAction.cs:626-640).

@@ -2323,9 +2323,15 @@ namespace Parsek
         /// resume must NOT (a re-captured mid-run baseline would fold prior gains
         /// into "start cargo" and bypass the gain check).
         ///
+        /// A switch segment is made with one boundary sample at its start
+        /// (<see cref="SwitchSegmentBuilder"/>), so that sample alone is still its
+        /// birth, for the recorder that starts at that very moment
+        /// (<paramref name="recorderStartUT"/>; NaN: any sample is a past).
+        ///
         /// Pure / static / testable. Logging happens at the call site.
         /// </summary>
-        internal static bool ShouldCaptureRunManifestStartHalf(Recording treeRecording, out string skipReason)
+        internal static bool ShouldCaptureRunManifestStartHalf(
+            Recording treeRecording, out string skipReason, double recorderStartUT = double.NaN)
         {
             skipReason = null;
             if (treeRecording == null)
@@ -2350,12 +2356,25 @@ namespace Parsek
             bool hasPoints = treeRecording.Points != null && treeRecording.Points.Count > 0;
             bool hasOrbitSegments = treeRecording.OrbitSegments != null && treeRecording.OrbitSegments.Count > 0;
             bool hasTrackSections = treeRecording.TrackSections != null && treeRecording.TrackSections.Count > 0;
-            if (hasPoints || hasOrbitSegments || hasTrackSections)
+            if (hasOrbitSegments || hasTrackSections
+                || (hasPoints && !HoldsOnlyItsSwitchBoundaryPoint(treeRecording, recorderStartUT)))
             {
                 skipReason = "not-at-birth";
                 return false;
             }
             return true;
+        }
+
+        // The recorder of a switch segment is bound in the same call that makes the segment,
+        // so both read one clock; a later start (a promotion from the background) does not.
+        private const double SwitchBoundaryStartToleranceSeconds = 1e-3;
+
+        private static bool HoldsOnlyItsSwitchBoundaryPoint(Recording rec, double recorderStartUT)
+        {
+            return !string.IsNullOrEmpty(rec.SwitchSegmentSessionId)
+                && rec.Points.Count == 1
+                && Math.Abs(rec.Points[0].ut - rec.ExplicitStartUT) <= SwitchBoundaryStartToleranceSeconds
+                && Math.Abs(rec.Points[0].ut - recorderStartUT) <= SwitchBoundaryStartToleranceSeconds;
         }
 
         /// <summary>
@@ -2463,6 +2482,33 @@ namespace Parsek
                 $"startRes={pending.StartTransportResources?.Count ?? 0} " +
                 $"endRes={pending.EndTransportResources?.Count ?? 0} " +
                 $"overwrite={(overwrite ? "1" : "0")}");
+        }
+
+        /// <summary>
+        /// <see cref="CompleteRunCargoManifestAtStop"/> for a stop that takes no snapshot (a
+        /// scene exit or a commit): the END half comes from the live vessel, already scoped to
+        /// the START pid set. <paramref name="measured"/> false (the vessel could not be read)
+        /// forwards the manifest WITHOUT an end, so an end left by an earlier stop of a resumed
+        /// recording never stands for this one.
+        /// </summary>
+        internal static void CompleteRunCargoManifestAtForcedStop(
+            Recording logistics,
+            RouteRunCargoManifest pending,
+            bool measured,
+            Dictionary<string, ResourceAmount> endTransportResources)
+        {
+            if (logistics == null || pending == null)
+                return;
+            pending.EndTransportResources =
+                measured && endTransportResources != null && endTransportResources.Count > 0
+                    ? endTransportResources
+                    : null; // empty as null: the codec drops empty manifests, the hash must agree
+            pending.EndCaptured = measured;
+            logistics.RouteRunManifest = pending.DeepClone();
+            ParsekLog.Verbose("Recorder",
+                $"RouteRunManifest end at forced stop: measured={(measured ? "1" : "0")} " +
+                $"startRes={pending.StartTransportResources?.Count ?? 0} " +
+                $"endRes={pending.EndTransportResources?.Count ?? 0}");
         }
 
         /// <summary>

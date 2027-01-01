@@ -1759,6 +1759,18 @@ namespace Parsek
             return view;
         }
 
+        /// <summary>
+        /// A READ-ONLY view of this recording with other branch links; as for
+        /// <see cref="CreateReadViewWithTrackSections"/>, all else is shared (<c>JoinedFlight</c>).
+        /// </summary>
+        internal Recording CreateReadViewWithLinks(string parentBranchPointId, string childBranchPointId)
+        {
+            var view = (Recording)MemberwiseClone();
+            view.ParentBranchPointId = parentBranchPointId;
+            view.ChildBranchPointId = childBranchPointId;
+            return view;
+        }
+
         /// <summary>The recording this one is a further ship's row of (<see cref="PlaybackRows"/>); null on
         /// every recording. A row is drawn and nothing else: never spawned, saved or recorded into.</summary>
         [NonSerialized] internal Recording ShipRowOf;

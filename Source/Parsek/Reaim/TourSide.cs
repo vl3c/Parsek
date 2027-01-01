@@ -189,12 +189,12 @@ namespace Parsek.Reaim
         /// <summary>
         /// The last flight of this side that comes to the stop no later than <paramref name="latestUT"/> and launches no sooner than
         /// <paramref name="notBeforeUT"/>; null when there is none. Where the moon can hardly be reached then an earlier time is looked
-        /// at. Pure.
+        /// at; with <paramref name="orNearest"/>, where none of them reaches the other one of two moons, the one that asks least as in <see cref="First"/>. Pure.
         /// </summary>
-        internal TourAim Last(TourAimer aimer, double latestUT, double notBeforeUT)
+        internal TourAim Last(TourAimer aimer, double latestUT, double notBeforeUT, bool orNearest)
         {
             TourAim last = null;
-            double at = latestUT - Piece.PlayedSinceAnchor(stopsAtUT), step = StepSeconds(aimer.Bodies);
+            double at = latestUT - Piece.PlayedSinceAnchor(stopsAtUT), step = StepSeconds(aimer.Bodies), fromUT = at, least = double.PositiveInfinity;
             for (int tried = 0, tries = Tries(aimer, step, MostTries); tried < tries; tried++, at -= step)
             {
                 if (!TryAim(aimer, at, out TourAim aim))
@@ -210,6 +210,18 @@ namespace Parsek.Reaim
                     continue;
                 if (aimer.ReachesItsMoons(aim))
                     return aim;
+                if (orNearest && Plan.MoonToMoon != null)
+                {
+                    double over = aimer.OverItsReach(aim);
+                    if (over < least)
+                    {
+                        aim.AsNearAsItComes = true;
+                        (last, least) = (aim, over);
+                    }
+                    if (least <= (fromUT - at) / WaitsForTheStationSeconds)
+                        return last;
+                    continue;
+                }
                 aim.CornerDeg = TourSearch.OutOfReachDeg;
                 last = last ?? aim;
             }

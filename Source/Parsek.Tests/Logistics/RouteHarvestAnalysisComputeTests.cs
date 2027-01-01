@@ -705,6 +705,58 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(10.0, plausible["Ore"], 6);   // the zero-length seam limits to 0
         }
 
+        // The player leaves a mining ship for 200 s and comes back. Stock catches the 200 s up
+        // in the first frames after the ship loads, so the ore lands before the later leg's
+        // first tank reading, after it, or on both sides; the credit must be the same. Gap
+        // limit 0.5 x 200 x 1.5 = 150, window limit 0.5 x 10 x 1.5 = 7.5.
+        // catches: the burst inside the window limited to the window's own 10 s.
+        [Theory]
+        [InlineData(100.0, 0.0, 100.0)]    // all before the reading: the bridge
+        [InlineData(0.0, 105.0, 105.0)]    // all after it
+        [InlineData(60.0, 45.0, 105.0)]    // split
+        [InlineData(0.0, 400.0, 157.5)]    // more than the time away could make
+        [InlineData(140.0, 40.0, 157.5)]   // the same, split: the gap is credited once
+        [InlineData(0.0, 5.0, 5.0)]        // no burst
+        public void ComputeHarvestedTotals_TimeAwayCaughtUpInsideTheWindow_CreditedLikeTheBridge(
+            double beforeReading, double insideWindow, double expectedPlausible)
+        {
+            var rates = new Dictionary<string, double> { ["Ore"] = 0.5 };
+            RouteHarvestWindow w1 = Window(100.0, 300.0, Res(("Ore", 20.0)), Res(("Ore", 20.0)), rates,
+                closedAtStop: true);
+            double atStart = 20.0 + beforeReading;
+            RouteHarvestWindow w2 = Window(500.0, 510.0, Res(("Ore", atStart)),
+                Res(("Ore", atStart + insideWindow)), rates, openedAtStart: true);
+            var lineage = BridgeLineage(300.0, 500.0, 20.0, atStart, w1, w2);
+
+            var harvested = Totals(lineage, 0, 1, 0.0, 600.0, out _, out var plausible, out _);
+
+            Assert.Equal(beforeReading + insideWindow, harvested["Ore"], 6);
+            Assert.Equal(expectedPlausible, plausible["Ore"], 6);
+        }
+
+        // A window the drills opened later in the leg, one under the free-inputs cheat and a
+        // gapless seam get nothing of the time away.
+        [Theory]
+        [InlineData("opened-later", 7.5)]
+        [InlineData("cheat", 0.0)]
+        [InlineData("no-gap", 7.5)]
+        public void ComputeHarvestedTotals_BurstWithoutTimeAwayBehindIt_StaysCapped(string kind, double expected)
+        {
+            var rates = new Dictionary<string, double> { ["Ore"] = 0.5 };
+            double start = kind == "no-gap" ? 300.0 : 500.0;
+            RouteHarvestWindow w1 = Window(100.0, 300.0, Res(("Ore", 20.0)), Res(("Ore", 20.0)), rates,
+                closedAtStop: true);
+            RouteHarvestWindow w2 = Window(start, start + 10.0, Res(("Ore", 20.0)), Res(("Ore", 120.0)), rates,
+                openedAtStart: kind != "opened-later");
+            w2.FreeInputsCheat = kind == "cheat";
+            var lineage = BridgeLineage(300.0, start, 20.0, 20.0, w1, w2);
+
+            Totals(lineage, 0, 1, 0.0, 600.0, out _, out var plausible, out _);
+
+            plausible.TryGetValue("Ore", out double ore);
+            Assert.Equal(expected, ore, 6);
+        }
+
         [Fact]
         public void ComputeHarvestedTotals_BridgeWindowWithoutRates_PlausibleUncapped()
         {

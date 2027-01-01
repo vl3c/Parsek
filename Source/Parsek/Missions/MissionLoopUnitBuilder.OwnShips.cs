@@ -18,7 +18,7 @@ namespace Parsek
             IReadOnlyList<RecordingSupersedeRelation> supersedes)
         {
             uint[] stations = StationsAsFlown.ReadAsRecorded(mission.Id);
-            RecordingTree tree = LaunchSettings.For(mission).ReadsStationsAsFlown ? trees?.FirstOrDefault(t => t != null && t.Id == mission.TreeId) : null;
+            RecordingTree tree = LaunchSettings.For(mission).ReadsStationsAsFlown ? FindTree(trees, mission.TreeId) : null;
             if (tree == null)
                 return unit.WithVesselsAsRecorded(stations, null);
             OwnShips ships = MissionCountingFlight.Of(tree, MissionStructureBuilder.Build(tree), supersedes).OwnShips;
