@@ -3,7 +3,7 @@ id = "MINE-19-hot-radiators-high-warp-steam"
 # =====================================================================================
 # A LANDED MINER WHOSE SYSTEMHEAT RADIATORS SWING HOT AND COLD AT 1000x.
 #
-# AUTHORED 2026-12-31 (todos WARP-FLICKER-FLOODS-RECORDING and WARP-STANDING-SHIP-POINT-PER-STEP,
+# AUTHORED 2026-12-31, GREEN 2027-01-01 `_0511` (todos WARP-FLICKER-FLOODS-RECORDING and WARP-STANDING-SHIP-POINT-PER-STEP,
 # PR 4228), from the owner's playtest of the same evening: one miner wrote 65,000 points and 86,000
 # part events, and high warp stuttered. The unit cells hold the rules and WSP-1 flies them with stock
 # parts; only SystemHeat's own simulation makes this swing, and only this save has a recording that

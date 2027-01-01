@@ -17,7 +17,12 @@ starts the drills before the warp. What that flight did show:
 - the jump to a minute before the load took 41.7 s, with the replay drawn on the way, so old glow events are walked in short
   runs: the one rate-limited line said 144, and the pin of 1,000 or more was wrong.
 
+The second flight (`2027-01-01_0511`) had the drills on and passed. Six radiators swung and were held: 3,186 changes held, 12 written,
+settled at Cold. The warp added 25 points and 44 events and had no frame gap; the save after it took 0.24 s. The commit cut 7 times in
+0.1 s and made one gap of 1.24 s, with a full garbage collection in it. Both drills stopped after the load and again after the warp, with
+`by-itself status='no ground contact'`.
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| MINE-19-hot-radiators-high-warp-steam | operator (calibration discipline; steam-mirror, operator-local fixture `hot-miner-minmus`) | **NOT GREEN YET.** Flown once, 2027-01-01, red (above), corrected the same day. 40,000 s at 1000x while recording with the drills on: the radiators' glow is held (`Part state swings back and forth`) and settles, the save after it adds under 1,000 points and 1,000 part events, at most 19 periodic snapshots; then the recording that was flooded before the fix commits, and a Mission Rewatch jumps back into it and passes over old glow events | none |
+| MINE-19-hot-radiators-high-warp-steam | operator (calibration discipline; steam-mirror, operator-local fixture `hot-miner-minmus`) | **LIVE-PROVEN 2027-01-01: `2027-01-01_0511` PASS on 466673f6, 552 s, on its second flight** (the first is above). 40,000 s at 1000x while recording with the drills on: the radiators' glow is held (`Part state swings back and forth`) and settles, the save after it adds under 1,000 points and 1,000 part events, at most 19 periodic snapshots; then the recording that was flooded before the fix commits, and a Mission Rewatch jumps back into it and passes over old glow events | none |
 | WSP-1-swinging-parts-in-warp | nightly (stock-minimal, `eva3-pad-3crew`) | **LIVE-PROVEN 2027-01-01: `2027-01-01_0506` PASS, attempt 1, 89 s, on 466673f6** (each settled with one written change). A stock lamp and a stock engine glow switched at each of 200 physics steps of 1000x while the pad ship is recorded: both are held, at most 20 events each and 60 points, and each ends in its last state at the time it began. Needs no mod and no Steam copy | D14 kerbin, sandbox, scene-flight, warp-rails |
