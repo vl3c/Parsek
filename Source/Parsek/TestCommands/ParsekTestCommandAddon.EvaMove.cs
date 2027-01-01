@@ -143,6 +143,10 @@ namespace Parsek.TestCommands
             switch (args.Mode)
             {
                 case EvaMoveMode.Hull: break;
+                case EvaMoveMode.Flag:
+                    evaCtl.flagItems--;
+                    evaCtl.fsm.RunEvent(evaCtl.On_flagPlantStart);
+                    break;
                 case EvaMoveMode.Jump:
                     EvaMoveInputPatch.Arm(evaCtl.part.flightID, false, Vector3.zero,
                         GameSettings.EVA_Jump, GameSettings.EVA_Run);
@@ -178,6 +182,7 @@ namespace Parsek.TestCommands
                 evaMoveEffectSeen = evaMoveArgs.Mode == EvaMoveMode.Jetpack ? k.JetpackIsThrusting
                     : evaMoveArgs.Mode == EvaMoveMode.Hull ? EvaStateName(k) == EvaMotionRules.HullIdleStateName
                     : evaMoveArgs.Mode == EvaMoveMode.Jump ? EvaStateName(k) == EvaMotionRules.HullJumpStateName
+                    : evaMoveArgs.Mode == EvaMoveMode.Flag ? HullFlagOutlivesTakeDown()
                     : TestCommandEvaMove.WalkMoved(moved);
             }
             if (evaMoveStowFires > 0) evaMovePollsSinceStow++;
@@ -304,6 +309,32 @@ namespace Parsek.TestCommands
             => k.fsm != null && k.fsm.CurrentState != null ? k.fsm.CurrentState.name : string.Empty;
 
         private static bool IsOnHullNow(KerbalEVA k) => EvaMotionRules.IsOnHull(EvaStateName(k), false);
+
+        /// <summary>
+        /// Answers the site name dialog, then presses Take Down on the flag that is now part of the ship. True
+        /// when the ship and the flag are still there after the press; stock's own code would have deleted both.
+        /// </summary>
+        private bool HullFlagOutlivesTakeDown()
+        {
+            PopupDialog popup = FindSiteRenamePopup();
+            if (popup != null)
+            {
+                TryInvokeSiteRenameDismiss(popup);
+                return false;
+            }
+            Vessel ship = evaMoveHull;
+            if (ship == null || ship.state == Vessel.State.DEAD) return false;
+            FlagSite flag = ship.FindPartModuleImplementing<FlagSite>();
+            if (flag == null) return false;
+            Part flagPart = flag.part;
+            int before = ship.parts.Count;
+            flag.Events["TakeDown"].Invoke();
+            bool kept = ship != null && ship.state != Vessel.State.DEAD && ship.parts.Contains(flagPart);
+            ParsekLog.Info(Tag, $"evamove flag take down pressed ship='{ship.vesselName}' "
+                + $"pid={ship.persistentId.ToString(CultureInfo.InvariantCulture)} partsBefore={Int(before)} "
+                + $"parts={Int(ship.parts.Count)} kept={Bool(kept)}");
+            return kept;
+        }
 
         /// <summary>
         /// Puts the kerbal's feet on the side of the ship the signs name, in the ship's own frame: on the

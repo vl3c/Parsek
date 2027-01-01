@@ -1030,9 +1030,9 @@ With the boots in his inventory (17 l) a kerbal holds on to a hull in space: he 
 | A flag on the hull (option, off by default, "WIP" in the mod's own words) | `flag.part.Couple(hullPart)`: the flag becomes a part of the ship. No dock, no flag event (`ConnectionProducerClassifier.IsFlagSetOnShip`, `FlagIsPartOfShip`) |
 | The switch | the Gear action group of the kerbal. Parsek records no action groups, so nothing replays it |
 
-- **Fault of the mod, leave its flag option off.** Stock's `FlagSite.PickUp` and `TakeDown` end in `vessel.Die()` (decompiled), and a flag on a hull has the ship as its vessel. Taking such a flag would delete the whole ship. The mod does not guard it. Read in the code, not tried.
+- **Fault of the mod, blocked by Parsek (owner, 2027-01-01).** Stock's `FlagSite.PickUp` ends in `vessel.Die()` (decompiled), and a flag on a hull has the ship as its vessel: taking it down deletes the whole ship, and the mod does not guard it. `TakeDown` and a failed planting call `PickUp` too; knocking the flag over only shows the `Pick Up` button. `FlagPickUpCapturePatch` refuses `PickUp` when the flag's vessel has more than one part, with one message, so a ground flag held by a claw is covered as well. The flag then stays on the ship for good.
 - **Replayed ships are left alone.** The boots look for a real `Part` under his feet, and a ghost has none.
-- **Status:** xUnit (`EvaMotionRecordingTests`, `CoupleEventRecordedVesselTests`); lane EVA-33 on `modded-parts`, not flown yet.
+- **Status:** xUnit (`EvaMotionRecordingTests`, `CoupleEventRecordedVesselTests`); `SurfaceCaptureUnitTests`; lane EVA-33 on `modded-parts`, not flown yet.
 
 ## KSP Tethers - EVA lines and cables between ships
 KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are recorded and drawn on replays (`docs/parsek-flight-recorder-design.md` 4.17, todo KSP-TETHERS-NOT-ON-REPLAYS).

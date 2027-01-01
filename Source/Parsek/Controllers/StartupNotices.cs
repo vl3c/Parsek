@@ -69,7 +69,7 @@ namespace Parsek
             (new[] { "MissingParts" }, "buying a ship's missing parts at launch"),
             (new[] { "CanAffordLaunchTest", "EditorLaunchButton", "VesselSpawnDialogLaunch", "LaunchSiteFlyout" }, "launch cost reservations"),
             (new[] { "AllowNegativeCurrencyLock" }, "career settings lock"),
-            (new[] { "AutomationFocusLock", "AutomationHeldLoad", "EvaMoveInput", "CycleKeyInput" }, "automated testing"),
+            (new[] { "AutomationFocusLock", "AutomationHeldLoad", "EvaMoveInput", "EvaMoveKey", "CycleKeyInput" }, "automated testing"),
             (new[] { "CameraDrone", "FarWatch", "FlightCameraTransform" }, "far watch camera"),
             (new[] { "Rewatch", "MainMenuLoadRewatch" }, "mission rewatch"),
             (new[] { "WatchWarpCap" }, "the watch time warp cap"),

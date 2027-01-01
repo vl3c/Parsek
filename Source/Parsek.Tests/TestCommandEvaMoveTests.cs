@@ -67,6 +67,7 @@ namespace Parsek.Tests
         [InlineData("walk", "up", "1", null, "evamove-dir-invalid")]
         [InlineData("walk", "down", "1", null, "evamove-dir-invalid")]
         [InlineData("jump", "forward", "1", null, "evamove-dir-invalid")]
+        [InlineData("flag", "up", "1", null, "evamove-dir-invalid")]
         [InlineData("hull", "forward", "1", "true", "evamove-stow-invalid")]
         [InlineData("jetpack", "up", null, null, "evamove-seconds-invalid")]
         [InlineData("jetpack", "up", "0.05", null, "evamove-seconds-invalid")]
@@ -142,6 +143,9 @@ namespace Parsek.Tests
             Assert.Null(TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jump, true, false, false, 0, false, true));
             Assert.Equal("evamove-not-on-hull",
                 TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jump, true, false, false, 0, true, false));
+            Assert.Null(TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Flag, true, false, false, 0, false, true));
+            Assert.Equal("evamove-not-on-hull",
+                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Flag, true, false, false, 0, true, false));
             Assert.Null(TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Hull, true, false, false, 0, false, false));
         }
 

@@ -1032,6 +1032,11 @@ after a rewind to before a pick-up and a re-plant elsewhere, the flag stands at 
 the pick-up's moment and at the new spot from the re-plant's moment: one flag, in one place. A
 Tracking Station or Space Center removal is not part of any flight: a rewind before it undoes it.
 
+**A flag that is part of a ship stays (owner ruling 2027-01-01).** Stock takes a flag down with its vessel's `Die()`.
+A flag that a mod (G3 Magnet Boots) has made a part of a ship, or that a claw holds, has the whole ship as its vessel, so the
+same prefix refuses `FlagSite.PickUp` when that vessel has more than one part, and one message says why
+(`FlagPickUp.RefuseAsPartOfShip`). Nothing is recorded.
+
 ### 4.14 Held Parts (a part a kerbal is placing)
 
 **The game rule.** While a kerbal on EVA holds a part to place it (a ground experiment dragged out of

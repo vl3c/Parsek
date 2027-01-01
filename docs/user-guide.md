@@ -668,7 +668,7 @@ The README lists the supported mods. This is what they do together with Parsek, 
 - **Ship Manifest.** The same rules hold for its transfers, its roster and its hires. What it pumps between docked ships counts for supply routes.
 - **TRP-Hire.** Its hires and their price are on your timeline, and it can't spend money a later flight needs.
 - **Crew R&R.** Rest times go back with a rewind.
-- **G3 Magnet Boots.** Replayed kerbals stand, walk, play golf, weld and jump on the hull, also while the ship turns. Flights recorded before Parsek supported the mod show them floating there. Leave the mod's option to plant flags on vessels off: the mod itself calls it unfinished, and picking such a flag up can delete the ship.
+- **G3 Magnet Boots.** Replayed kerbals stand, walk, play golf, weld and jump on the hull, also while the ship turns. Flights recorded before Parsek supported the mod show them floating there. The mod has an option, off by default and by its own words unfinished, to plant flags on ships. Such a flag becomes a part of the ship, and taking it down would make KSP delete the whole ship, so Parsek refuses that and says why. Flags on the ground are taken down as always.
 - **FreeIva.** A kerbal a later flight needs can't leave by a hatch or take a seat in another part.
 
 **Scanning, resources and building**

@@ -17,6 +17,9 @@ namespace Parsek.TestCommands
 
         /// <summary>G3 Magnet Boots: the jump off the hull he stands on.</summary>
         Jump,
+
+        /// <summary>G3 Magnet Boots: a flag planted on the hull he stands on, then its Take Down pressed.</summary>
+        Flag,
     }
 
     /// <summary>A direction in the kerbal's own frame, frozen in world space at the arm.</summary>
@@ -106,9 +109,11 @@ namespace Parsek.TestCommands
     /// and proves that he stands there, also when the boots already held him elsewhere. A walk may then start
     /// from the hull: the mod reads the movement keys themselves, so those are held
     /// (<see cref="EvaMoveKeyPatch"/>), in his own frame, and the move is measured against the ship.
-    /// <c>mode=jump dir=up</c> holds the jump and run keys.</para>
+    /// <c>mode=jump dir=up</c> holds the jump and run keys. <c>mode=flag dir=forward</c> plants a flag on the
+    /// hull with the two calls of the mod's own button (which its settings keep off by default), leaves it
+    /// unnamed, and presses the flag's Take Down: its proof is that the ship and the flag are still there.</para>
     ///
-    /// <para>GRAMMAR: <c>EvaMove mode=jetpack|walk|hull|jump dir=forward|back|left|right|up|down
+    /// <para>GRAMMAR: <c>EvaMove mode=jetpack|walk|hull|jump|flag dir=forward|back|left|right|up|down
     /// seconds=&lt;0.1..30&gt; [stow=true|false] [lamp=on|off] [helmet=on|off]</c>. <c>up</c> / <c>down</c> are jetpack only;
     /// <c>stow</c> is jetpack only (default false). <c>lamp</c> switches the helmet lamp as he sets off, by the
     /// call the lights key makes (<c>KerbalEVA.ToggleLamp</c>), unless it already is as asked. <c>helmet</c> does
@@ -136,7 +141,7 @@ namespace Parsek.TestCommands
         internal const string HelmetKey = "helmet";
 
         internal static readonly string[] ArgKeys = { "mode", "dir", "seconds", "stow", "lamp", "helmet" };
-        internal static readonly string[] ModeValues = { "jetpack", "walk", "hull", "jump" };
+        internal static readonly string[] ModeValues = { "jetpack", "walk", "hull", "jump", "flag" };
         internal static readonly string[] DirValues = { "forward", "back", "left", "right", "up", "down" };
 
         internal const double MinSeconds = 0.1;
@@ -247,12 +252,15 @@ namespace Parsek.TestCommands
             else if (mode == "walk") args.Mode = EvaMoveMode.Walk;
             else if (mode == "hull") args.Mode = EvaMoveMode.Hull;
             else if (mode == "jump") args.Mode = EvaMoveMode.Jump;
+            else if (mode == "flag") args.Mode = EvaMoveMode.Flag;
             else return ModeInvalidReason;
 
             if (!TryParseDir(dir, out args.Dir)) return DirInvalidReason;
             if (args.Mode == EvaMoveMode.Walk && (args.Dir == EvaMoveDir.Up || args.Dir == EvaMoveDir.Down))
                 return DirInvalidReason;
             if (args.Mode == EvaMoveMode.Jump && args.Dir != EvaMoveDir.Up)
+                return DirInvalidReason;
+            if (args.Mode == EvaMoveMode.Flag && args.Dir != EvaMoveDir.Forward)
                 return DirInvalidReason;
 
             if (seconds == null
@@ -324,7 +332,7 @@ namespace Parsek.TestCommands
                 return null;
             }
             if (mode == EvaMoveMode.Hull) return null;
-            if (mode == EvaMoveMode.Jump) return onHull ? null : NotOnHullReason;
+            if (mode == EvaMoveMode.Jump || mode == EvaMoveMode.Flag) return onHull ? null : NotOnHullReason;
             if (!onGround && !onHull) return NotOnGroundReason;
             return null;
         }

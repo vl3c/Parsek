@@ -21460,6 +21460,7 @@ class EvaMoveSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3"}))
         self.assertEqual([], v(0, {"mode": "hull", "dir": "left", "seconds": "3"}))
         self.assertEqual([], v(0, {"mode": "jump", "dir": "up", "seconds": "1"}))
+        self.assertEqual([], v(0, {"mode": "flag", "dir": "forward", "seconds": "20"}))
         self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3", "lamp": "off", "helmet": "on"}))
         self.assertEqual([], v(0, {"mode": "jetpack", "dir": "down", "seconds": "${hop.seconds}"}))
         bad = [
@@ -21467,6 +21468,7 @@ class EvaMoveSourceSyncTests(unittest.TestCase):
             ({"mode": "jetpack", "dir": "Up", "seconds": 1}, "evamove-dir-invalid"),
             ({"mode": "walk", "dir": "up", "seconds": 1}, "evamove-dir-invalid"),
             ({"mode": "jump", "dir": "forward", "seconds": 1}, "evamove-dir-invalid"),
+            ({"mode": "flag", "dir": "up", "seconds": 1}, "evamove-dir-invalid"),
             ({"mode": "jetpack", "dir": "up"}, "evamove-seconds-invalid"),
             ({"mode": "jetpack", "dir": "up", "seconds": 0.05}, "evamove-seconds-invalid"),
             ({"mode": "jetpack", "dir": "up", "seconds": 31}, "evamove-seconds-invalid"),
