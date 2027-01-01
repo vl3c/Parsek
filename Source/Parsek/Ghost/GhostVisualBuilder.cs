@@ -1615,6 +1615,7 @@ namespace Parsek
                 modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize,
                 damagedFilterNames, plumeRcsModules, flamelessRcsModules);
             GhostFxFingerprint.LogRcsInfos(partName, rcsInfos);
+            AddDrainValveFx(prefab, persistentId, partName, modelNode.transform, partSize, ref rcsInfos);
 
             string ladderAnimName;
             string ladderAnimRootName;

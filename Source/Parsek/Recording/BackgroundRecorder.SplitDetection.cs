@@ -899,6 +899,7 @@ namespace Parsek
             {
                 // The parent leaves this recorder here: what a held part is in goes with it.
                 FinishPartStateFlicker(parentLoaded, parentRec);
+                FinishDrainValves(parentLoaded, parentRec, branchUT);
                 TrimParentAtBranchBoundary(parentRec, parentLoaded, parentPid, branchUT);
 
                 if (parentBoundaryPoint.HasValue)
@@ -1949,6 +1950,7 @@ namespace Parsek
             }
 
             FinishPartStateFlicker(loadedState, rec);
+            FinishDrainValves(loadedState, rec, endUT);
             var terminalEvents = FlightRecorder.EmitTerminalEngineAndRcsEvents(
                 loadedState.activeEngineKeys, loadedState.activeRcsKeys, loadedState.activeRoboticKeys,
                 loadedState.lastRoboticPosition, endUT, "BgRecorder");

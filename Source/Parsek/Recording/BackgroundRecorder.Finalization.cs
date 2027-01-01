@@ -287,6 +287,7 @@ namespace Parsek
                     SampleBackgroundEndPoint(v, flushRec, closeUT, "background_commit_loaded");
 
                     FinishPartStateFlicker(state, flushRec);
+                    FinishDrainValves(state, flushRec, commitUT);
                     var terminalEvents = FlightRecorder.EmitTerminalEngineAndRcsEvents(
                         state.activeEngineKeys, state.activeRcsKeys, state.activeRoboticKeys,
                         state.lastRoboticPosition, commitUT, "BgRecorder");

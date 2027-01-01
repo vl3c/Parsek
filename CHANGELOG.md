@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Fuel you let out through a drain valve stays out after a rewind,** and replays show it coming
+  out of the valve. (DRAINED-FUEL-BACK-AFTER-A-REWIND)
 - **Warp to next... in a supply route's details** warps to just before its next run starts, so you
   can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
 - **"Link round-trip..." is gone from supply routes:** a route runs when it has cargo and room.

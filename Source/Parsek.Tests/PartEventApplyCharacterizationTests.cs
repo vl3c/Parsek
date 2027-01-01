@@ -477,6 +477,7 @@ namespace Parsek.Tests
                 PartEventType.RoboticSpinRate, PartEventType.DockedEndSwitched,
                 PartEventType.EvaMotionChanged, PartEventType.PartRepainted, PartEventType.DeployLimitSet,
                 PartEventType.KerbalHelmetSet, PartEventType.ConvertersChanged,
+                PartEventType.DrainValveOpened, PartEventType.DrainValveClosed,
             };
 
         /// <summary>ConvertersChanged (59) is read by the no-change check of a visit and drawn by nothing.</summary>
@@ -556,11 +557,13 @@ namespace Parsek.Tests
                 PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped, PartEventType.ModuleClipPlayed,
                 PartEventType.ModulePoseSet, PartEventType.EvaMotionChanged, PartEventType.PartRepainted,
                 PartEventType.DeployLimitSet, PartEventType.KerbalHelmetSet,
+                PartEventType.DrainValveOpened, PartEventType.DrainValveClosed,
             })
             {
                 string surface = type == PartEventType.EvaMotionChanged || type == PartEventType.KerbalHelmetSet ? "eva"
                     : type == PartEventType.PartRepainted ? "paint"
                     : type == PartEventType.DeployLimitSet ? "deployable"
+                    : DrainValveEvents.IsEvent(type) ? "drain-valve"
                     : type == PartEventType.ModulePoseSet ? "module-pose"
                     : type == PartEventType.ModuleClipPlayed ? "module-clip" : "module-spin";
                 var state = new GhostPlaybackState
