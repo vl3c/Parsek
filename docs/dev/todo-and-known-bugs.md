@@ -58,6 +58,15 @@ An entry that is only partly done stays here with what is left, and its full tex
   - A return by `[` or `]` whose undock comes before the second sample after the switch: the commit keeps no piece for so short a flight, and the closed window goes with it.
   - A flight that was already undocked in a later visit before this fix keeps its open window and is not offered.
 
+## ~~DOCKED-PAIR-GOES-ON-IN-THE-WRONG-MISSION: a tanker left docked at a station and undocked later goes on in the station's older mission, so the tanker's flight never becomes a supply route~~ [FOUND 2026-12-31 by the code review after the Minmus supply route report (finding F2, checked twice); recorder and routes, medium; FIXED 2027-01-01, unit tests]
+
+- Should: when several saved missions recorded the ship you come back to, the one whose recording of it ends latest goes on (design 5.4, "Where the recording goes").
+- Today: a docked pair is one ship, recorded by the station's mission and by the tanker's. The restore (`TryFindCommittedTreeForSpawnedVessel`) took the mission added to the list last, the check for "a ship of another saved flight" (`TryFindCommittedTreeMatchingVessel`) the one added first. The list keeps the order of the first save, so a station saved after the tanker was launched and saved once took the undock, and ROUTE-SAVED-WHILE-DOCKED did not help.
+- Fix: `IsLaterMissionOfVessel` compares the recordings the two missions would continue: one that counts before one a Re-Fly or a rewind took off the timeline, then the later recorded end, then the mission saved later. The launch check and the "past the clock" check come first, as before. The second lookup answers with the restore's mission when more than one matches. Two or more matches log one line with each mission's end.
+- Unchanged: a ship only one mission recorded, and the switch back to a fresh rollout (`NoteSwitchBackToFreshRollout` asks only whether the flight is saved).
+- Tests: `MissionOfAVesselTwoMissionsRecordedTests` (red before the fix; both orders of the list), also over the real save of lane RDK-8. Of the 73 ships that two or more missions of a committed save recorded, none changes its answer.
+- Not flown: in RDK-8's save the tanker's mission is the last one in the list, so the lane passes either way. A lane needs that save with the tanker's `RECORDING_TREE` before the station's.
+
 ## ~~ROUTE-OFFER-GONE-AFTER-ANOTHER-PIECE: a flight's route offer vanishes when another piece of it is flown or re-flown afterwards~~ [FOUND 2026-12-31 by the same review (finding E2); routes, medium; FIXED 2026-12-31, unit tests]
 
 - Should: a flight is offered as soon as it is saved, also while a piece of it can still be re-flown (logistics design 5.3).
