@@ -1510,6 +1510,21 @@ default = "process"
 reason = "the Mission Rewatch session's entry points for the far watch and the Missions window, installed once by the session's static initialiser and never changed"
 
 [[type]]
+name = "Parsek.Logistics.RouteRunWarpHooks"
+default = "process"
+reason = "the entry points of the warp to a route's next run for the Logistics window, installed once by the driver's static initialiser and never changed"
+
+[[type]]
+name = "Parsek.RouteRunWarp"
+default = "scene"
+reason = "the running warp to a supply route's next run and the press waiting for it: ends by itself with the first update under another scenario module (every load makes one), and nothing of it is written into a save"
+[type.fields]
+stockSetMode = "process"
+ShipForTesting = "test-hook"
+AlarmForTesting = "test-hook"
+AskStockForReasonForTesting = "test-hook"
+
+[[type]]
 name = "Parsek.RewatchPutBackGate"
 default = "process"
 reason = "the save folders a crashed rewatch left that are not put back yet (design-mission-rewatch.md 6.4), keyed by folder name and of no loaded save; every main menu rebuilds the list"

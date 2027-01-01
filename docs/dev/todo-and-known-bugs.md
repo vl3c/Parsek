@@ -21,6 +21,24 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~ROUTE-LINK-REMOVED: no more linking of two supply routes into a round trip~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; lane GUI-25 reads the buttons, not flown yet]
+
+- Asked: "do we really need it? usually supply runs are limited by available resources and trip cadence", then "ok, remove it".
+- Gone: the `Link round-trip...` button of a route's details, its partner window (`LogisticsWindowUI.LinkPicker.cs`, `PickerWindowLayout.cs`), its rows in the Esc table and the Basic close set, and the seam's `UiAction op=picker`, which had nothing else left to open.
+- Kept: a pair an older save holds takes turns as before and has `Unlink` (Advanced) and its note. The partner gate, the saved key `linkedRouteId`, the hold reason and the Trim rule for linked routes are unchanged, so no save format step.
+- Lanes make a pair with `RouteCommand action=link` (GUI-25, IR-16). Without `partner=` it takes the first other route with no partner (`TestCommandRouteCommand.FirstUnlinkedPartner`).
+- Rules: `docs/parsek-logistics-supply-routes-design.md` section 9.
+
+## ~~ROUTE-WARP-TO-NEXT-RUN: warp to the start of a supply route's next run~~ [ASKED 2027-01-01 by the owner, to check routes by watching them from start to end; supply routes; BUILT 2027-01-01, unit tests; flown green in RVR-37 `2027-01-01_1915`]
+
+- Asked: a button `Warp to next...` among a route's details buttons ("put it under Rename / Delete"), "a soft time warp like we use for Rewatch, stopping at 1x right before the route run starts"; then `Watch` follows the run.
+- Before: the details named the next run's date, and the player warped there by hand and had to slow down in time.
+- Built: `RouteRunWarp` (driver, `Controllers/`), on the rewatch jump's own drive (`RewatchJumpDrive.DecideTick`), ticked by `ParsekScenario.Update`, so it works in every scene the Logistics window opens in. `RouteRunWarpPlanner` (pure) says where it stops. `RouteRunWarpHooks` (`Logistics/`) is the window's way to it. The next launch comes from one place, `RouteOrchestrator.TryGetNextLaunchUT`, and is read again twice a second, so a launch that moves moves the stop.
+- Rules: `docs/parsek-logistics-supply-routes-design.md` section 8, "Warp to next...".
+- Found on the side and fixed: a warp key the game ignores (a dot typed into a text field, a lock of another mod) ended Parsek's own warp and left its rate on. Both this warp and the rewatch jump now end only on a key the game acts on (`ParsekWindowWarpKeys.StockReadsAWarpKeyNow`).
+- Known small case: a Send on a route with a flat schedule may still offer the warp while its one ship is on its way; the warp then ends by itself with `the route has no next run any more`.
+- Tests: `RouteRunWarpTests`. Seam `RouteCommand action=warp-next`. Lane RVR-37.
+
 ## ~~WATCH-LANDED-GHOST-FAR-FROM-SHIP: a watched ship on the ground, far from the player's own, is shown with a leaning, turning picture and no real ground~~ [FOUND 2027-01-01 by the owner, pressing Watch on a harvester route on Minmus from a depot in orbit; watch, high; FIXED 2027-01-01, unit tests; lanes FXC-1 `2027-01-01_1724` and PP-74 `2027-01-01_1741` and FFL-43 `2027-01-01_1759` PASS, near and far watch level in all three; FW-25 changed for the refused case, flight owed]
 
 - The log is on the PC, `logs\steam-playtest-2027-01-01_1744\` (17:34:40). The miner stood on Minmus. The player sat in a depot in a 50 km orbit, 50 to 170 km away, so the near watch was used and the far watch (from 190 km) never was.
@@ -45,13 +63,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Left, low: a part attached to a ship in the background is not watched for its own changes (a lamp switched, a panel opened) until the ship's next recording starts.
 - Tests: `ForeignInventoryTransferTests`, `HeldPartTrackTests`, `BackgroundPartEventAuditTests`; lanes EVA-32 (new) and EVA-11 (held part near him).
 
-## DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT: a stage dropped with its engine burning is noted as burning again in later pieces of the flight [FOUND 2027-01-01 in the owner's save, by the recording check after his playtest; optimizer and ghosts, low; not fixed]
+## ~~DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT: a stage dropped with its engine burning is noted as burning again in later pieces of the flight~~ [FOUND 2027-01-01 in the owner's save, by the recording check after his playtest; ghosts, low; FIXED 2027-01-01, live-proven by GS-14]
 
 - Should: what left the ship does nothing on its later recordings.
-- Is: a cut restates the state of every engine at the start of the second piece. `RecordingOptimizer.BuildTransientStateSeeds` does not read `Decoupled`, so an engine whose last event is an ignition is lit again there although its stage is gone. 15 such seeds in 9 of 794 recordings of that save.
-- Seen by: no flame, because the part is not drawn. By reading, its sound can play, since a ghost's sounds hang on the camera point and not on the part; in space it is silent, on a way down through air it is not. Not heard in a game.
-- Fix idea: drop the seed of an engine or RCS part that left before the cut. The `Decoupled` event names only the part whose joint broke, so the parts behind it come from the snapshot's parent links.
-- A recording already cut keeps its seeds; playback would have to ignore them (an ignition of a part that is not on the ghost any more).
+- Was: a cut restates the state of every engine at the start of the second piece, and `RecordingOptimizer.BuildTransientStateSeeds` does not read `Decoupled`. So an engine whose last event is an ignition was lit again there although its stage was gone: 15 such seeds in 9 of 794 recordings of that save. No flame showed, because the part is not drawn, but its sound hangs on the camera point and not on the part, so in air it could play. Found by reading, not heard in a game.
+- Fix, in playback, so flights already cut are right too: an engine or thruster event above zero on a part the ghost has lost is not applied (`GhostPlaybackLogic.IsFiringOnAPartThatLeft`; the apply line says `ignored-recorded-signal`). The recordings keep their seeds.
+- Tests: `PartEventApplyCharacterizationTests.AnIgnitionOnAPartThatLeft_LightsNothing`; lane GS-14, on `dres-orbit-recorded`.
 
 ## CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL: with a kerbal and his stand-in both aboard, the cabin view's seat list names the same kerbal twice [FOUND 2027-01-01 in the owner's save, by the recording check after his playtest; crew and watch, low; not fixed]
 
@@ -60,11 +77,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Seen by: the cabin view and the step from kerbal to kerbal can take one for the other. Crew, careers and who comes back are right.
 - Fix idea: leave the stand-in his own name while the kerbal he stands in for is aboard the same ship.
 
-## FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING: the first load with a new build of Parsek takes 33 s in a career of 754 recordings and 103 saves [FOUND 2027-01-01 in the log of the owner's playtest; performance, medium; not fixed]
+## FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING: the first load with a new build of Parsek takes 33 s in a career of 754 recordings and 103 saves [FOUND 2027-01-01 in the log of the owner's playtest; performance, low: once per update; not fixed]
 
 - 18.7 s went into the recordings and 13.6 s into reading all 103 saves again: the list of LOAD-SLOW-MANY-SAVES is thrown away when another build wrote it (`SaveReferenceListFile`, `reason=other-build`).
 - Later loads of the same build read only the saves that changed.
-- Fix idea: key the list on a version of its own that moves only when what it holds or how it is read changes, not on the build.
+- On purpose so far: what the scanner collects may change with a build, and a list written by other rules could let a kept file be taken for unused. So it costs this once after each update.
+- Fix idea: key the list on a version of its own that moves only when what it holds or how it is read changes, with a test that fails when the scanner changes and the version does not.
 
 ## BIG-SHIP-SNAPSHOT-HITCH: recording a ship of about 180 parts stalls 25 to 28 ms every 10 s [FOUND 2027-01-01 in the log of the owner's playtest; performance, low; not fixed]
 
@@ -4066,7 +4084,7 @@ Left by bugs that are fixed and archived (small)
 - ~~S12-G5: "Recording discarded - idle on pad" can still be lost.~~ FIXED 2026-12-30: on the way out of the flight it waits for the next scene like the other end-of-flight lines (`SettledSceneNotices`). With auto-merge on, the default, the next scene's load does the discard and never said it; found by EVA-31's first flight, now it does. `MergeFlowDecisionTests`.
 - ~~A ship put back while the player stands at the Space Center had no marker, so no Fly and no Recover, until the scene was left.~~ FIXED 2026-12-30: stock builds its markers when the scene opens and when a vessel goes, never when one is added (decompiled `KSP.UI.Screens.KSCVesselMarkers`); `KscMarkerRefresh` has it build them again. Found by CI-18's first flight. `KscMarkerRefreshTests`.
 - ~~S11-G2: a hop of over 3 s, likely in low gravity, still takes the Drive rows on both sides of it.~~ FIXED 2026-12-30: up to 10 s off the ground between two stretches on it, with no engine or RCS firing, is part of the drive (`MissionPhaseAnalyzer.IsUnpoweredHop`, design-mission-profile.md 4.3); a low hop on engines has read as ground since 2026-12-26. Display only.
-- S8-G2, second half: a linked route waits for a partner that is held by a full or empty station. Kept unless the owner objects (plan item 32).
+- S8-G2, second half: a linked route waits for a partner that is held by a full or empty station. Kept unless the owner objects (plan item 32). Since 2027-01-01 only for pairs made before 1.0.7 (ROUTE-LINK-REMOVED).
 - ~~S7-G1: no committed fixture has a stop that receives stored parts only; the pause between two stops owes its first flight.~~ DONE 2026-12-27: `rover-relay-c-parts-only` with RVR-33-parts-only-route, and RVR-32-pause-between-two-stops, both live-proven.
 - ~~Lanes:~~ green 2026-12-30 (`autotest-status/2026-12-30-design-review-leftovers.md`): CI-17 (a base that loses its last piece in a later stay), CI-18 (the lost ship in a save that holds an older copy of it), EVA-31 (S1-G1 and S12-G5). X1-G1 has no lane in orbit: a route stops for a missing ship only when a stop after the first one is gone, and no short flight was found in which such a ship is gone and then comes back; `RouteEndpointRescanRecoveryTests` covers it. S4-G4, S4-G5, S11-G2, S14-G1 and the crew of S2-G1 have unit tests only.
 
@@ -4223,7 +4241,7 @@ Not built, with the reason
 
 Still to test, each needs a flight nobody has recorded or a look in the game
 
-- B8: a true linked pair, A to B and B back to A, dispatching in turn (IR-16 links two routes of one save).
+- B8: a true linked pair, A to B and B back to A, dispatching in turn (IR-16 links two routes of one save). Low value since 2027-01-01: no new pair can be made (ROUTE-LINK-REMOVED).
 - B9: routes on the modded installs beyond MC-6 and the Outer Planets lanes, and on the copy of the owner's own game.
 - Really flown: a flight that qualifies only once it is trimmed, one that moves only stored parts, one with a ground dock before a launch to a station. All three are played today on made-up saves (RVR-26, RVR-33, LSD-15).
 - A start station with a tank for the ship's fuel, so that the circling fuel is charged in the game; a career twin of the inter-body fixture.

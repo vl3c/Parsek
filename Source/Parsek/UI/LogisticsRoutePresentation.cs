@@ -31,7 +31,7 @@ namespace Parsek
 
         /// <summary>
         /// True when the route TUNING controls draw (the Every stepper, the Runs column,
-        /// Priority, Link round-trip, Recent runs, Flights used). Derived from
+        /// Priority, a linked route's Unlink, Recent runs, Flights used). Derived from
         /// <see cref="UiSurfaceVisibility.IsVisible"/> like
         /// <c>MissionsWindowUI.ShowsLoopAuthoringControls</c>; every draw site passes the
         /// frame-latched <see cref="ParsekUI.AppliedUiComplexityMode"/>.
@@ -154,7 +154,7 @@ namespace Parsek
 
         /// <summary>
         /// The one height both stepper rows take: the taller of a detail line that carries a
-        /// slot button (<paramref name="slotRowHeight"/>, e.g. "Link round-trip...") and a
+        /// slot button (<paramref name="slotRowHeight"/>, e.g. "Add docked modules") and a
         /// plain label line (<paramref name="labelRowHeight"/>), rounded up. Whether the
         /// block's slot column reaches the Every line depends on how many lines precede it,
         /// so a fixed height keeps the two stepper rows equal in every block.
@@ -163,6 +163,17 @@ namespace Parsek
         {
             float h = Math.Max(Sanitize(slotRowHeight), Sanitize(labelRowHeight));
             return (float)Math.Ceiling(h);
+        }
+
+        /// <summary>
+        /// The space above the first stepper row, so that the line before it is as far from
+        /// Every as Every is from Priority (owner 2027-01-01): none when that line carried a
+        /// slot button (it is as tall as a stepper row already), else what a plain line of
+        /// <paramref name="lineHeight"/> lacks to <paramref name="stepperHeight"/>.
+        /// </summary>
+        internal static float GapAboveSteppers(bool lineCarriedButton, float stepperHeight, float lineHeight)
+        {
+            return lineCarriedButton ? 0f : Math.Max(0f, Sanitize(stepperHeight) - Sanitize(lineHeight));
         }
 
         private static float Sanitize(float v)
@@ -882,11 +893,70 @@ namespace Parsek
             };
         }
 
+        // ----- Warp to next... (owner request 2027-01-01) -----
+
+        /// <summary>The detail block's warp to the route's next run, in the owner's words.</summary>
+        internal const string RouteWarpButtonLabel = "Warp to next...";
+
+        /// <summary>The same button while that warp runs.</summary>
+        internal const string RouteWarpStopButtonLabel = "Stop warp";
+
+        internal const string RouteWarpTooltip =
+            "Warps to 5 seconds before this route's next run starts, then back to 1x. Press again to stop.";
+
+        /// <summary>Follows <see cref="RouteWarpTooltip"/> on a route whose last run was held back: the
+        /// next one may be too, which shows only when it is due.</summary>
+        internal const string RouteWarpHeldNote = " The last run was held back, see Status.";
+
+        internal const string RouteWarpStopTooltip = "Stops the warp to this route's next run";
+
+        internal const string RouteWarpPausedReason = "The route is paused: Activate it or Send one run first";
+        internal const string RouteWarpBrokenReason = "The route cannot run now, see Status";
+        internal const string RouteWarpLastRunReason = "The route pauses after this run, so no next run is planned";
+        internal const string RouteWarpUnknownReason = "The start of the next run is not known yet";
+        internal const string RouteWarpTooCloseReason = "The next run starts in a few seconds";
+
+        /// <summary>
+        /// The Warp to next... state: a running warp can always be stopped; else live when the route has
+        /// a next launch far enough ahead and nothing of the player's own is in the way, greyed with the
+        /// reason otherwise. A route whose last run was held stays live with a note: what it lacked can
+        /// be there by the next launch. Pure.
+        /// </summary>
+        internal static RouteWarpView DecideRouteWarp(Route route, RouteRunWarpFacts facts)
+        {
+            if (facts.Running)
+                return new RouteWarpView
+                {
+                    Enabled = true, Running = true, Tooltip = RouteWarpStopTooltip, Reason = string.Empty,
+                };
+            string reason = null;
+            if (route == null || RouteStatusPolicy.Broken(route.Status))
+                reason = RouteWarpBrokenReason;
+            else if (route.Status == RouteStatus.Paused)
+                reason = RouteWarpPausedReason;
+            else if (RouteOrchestrator.IsOnItsLastRun(route))
+                reason = RouteWarpLastRunReason;
+            else if (double.IsNaN(facts.NextLaunchUT))
+                reason = RouteWarpUnknownReason;
+            else if (!string.IsNullOrEmpty(facts.BlockedReason))
+                reason = facts.BlockedReason;
+            else if (!RewatchJumpRows.IsAhead(facts.NextLaunchUT - RewatchJumpRows.LeadSeconds, facts.NowUT))
+                reason = RouteWarpTooCloseReason;
+            bool held = route != null
+                && route.LastHoldKind != RouteDispatchEvaluator.EligibilityFailureKind.None;
+            return new RouteWarpView
+            {
+                Enabled = reason == null,
+                Tooltip = held ? RouteWarpTooltip + RouteWarpHeldNote : RouteWarpTooltip,
+                Reason = reason ?? string.Empty,
+            };
+        }
+
         // ----- Update parts (owner ruling 2026-10-07) -----
 
         /// <summary>The detail block's Update parts single: re-captures every endpoint's
         /// current parts (<see cref="RouteEndpointPartAdoption"/>). Named for the situation it
-        /// fixes (owner wording 2026-12-12); no longer than Link round-trip..., the hover explains it.</summary>
+        /// fixes (owner wording 2026-12-12); the block's longest single, the hover explains it.</summary>
         internal const string UpdatePartsButtonLabel = "Add docked modules";
 
         /// <summary>The Update parts hover: what the press counts, the size rule
@@ -1085,6 +1155,16 @@ namespace Parsek
         {
             return n.ToString(IC) + " " + (n == 1 ? one : many);
         }
+    }
+
+    /// <summary>The route detail's Warp to next... slot state
+    /// (<see cref="LogisticsRoutePresentation.DecideRouteWarp"/>).</summary>
+    internal struct RouteWarpView
+    {
+        internal bool Enabled;
+        internal bool Running;
+        internal string Tooltip;
+        internal string Reason;
     }
 
     /// <summary>The route detail's Watch slot state (<see cref="LogisticsRoutePresentation.DecideRouteWatch"/>).</summary>

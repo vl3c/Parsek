@@ -65,6 +65,20 @@ namespace Parsek.Tests
             Assert.Equal(WindowWarpKeyDecision.Typing, Decide(Locks((Main, Window)), typing: true));
         }
 
+        // A warp of Parsek's own hands the rate to the player only on a key stock acts on.
+        [Fact]
+        public void AWarpOfParseksEndsOnlyOnAKeyStockReads()
+        {
+            Assert.True(ParsekWindowWarpKeys.StockReadsTheKey(Decide(Locks())));
+            Assert.True(ParsekWindowWarpKeys.StockReadsTheKey(Decide(Locks((Main, Window)))));
+            Assert.False(ParsekWindowWarpKeys.StockReadsTheKey(Decide(Locks((Main, Window)), typing: true)));
+            Assert.False(ParsekWindowWarpKeys.StockReadsTheKey(Decide(Locks(("MechJeb", Window)))));
+            // The one reader both warps use asks it.
+            string reader = SourceScanText.ReadCode(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", "RewatchSession.Jump.cs"));
+            Assert.Contains("return ParsekWindowWarpKeys.StockReadsAWarpKeyNow();", reader);
+        }
+
         [Fact]
         public void AnotherLockOnTheWarpStands()
         {

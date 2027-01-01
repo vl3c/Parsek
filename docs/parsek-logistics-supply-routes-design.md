@@ -110,7 +110,7 @@ This document specifies how Parsek turns a player-flown Supply Run into an autom
 - The dispatch cycle: check timing, check capacity, charge or deduct origin cargo, deliver
 - Endpoint resolution: surface proximity fallback vs orbital PID matching
 - Transfer window scheduling via synodic period computation
-- Future round-trip linking for paired one-way routes
+- Round-trip linking of paired one-way routes (old pairs only, section 9)
 - Cargo modification on unloaded vessels (resources via ProtoPartResourceSnapshot, inventory via STOREDPARTS ConfigNodes)
 - Timeline integration with explicit route ledger modules and epoch isolation for revert safety
 - Module architecture: self-contained `Logistics/` directory with 4 integration seams
@@ -147,7 +147,7 @@ Before each cycle, the route evaluates whether dispatch is possible. It checks t
 | Route deleted mid-cycle (after a window took cargo, before it is delivered) | The taken cargo is lost: not delivered, not returned to its source, and the undelivered windows never fire (owner ruling 2026-11-20). The existing delete confirm says so with one added sentence while the open cycle has taken cargo (`RouteStore.HasUndeliveredCargoInOpenCycle`). |
 | Source recording rewritten/superseded | Route halted (`SourceChanged`). The player creates the route again from the current proof data (owner card 2026-12-19). |
 | Player reverts past a dispatch | Stock quicksave/load restores stock vessels and their cargo. Route cycles are real-time: every load back in time retires the later route events from the route event log; routes carry no money and write no ledger rows (owner rulings 2026-10-21, section 10.6). |
-| Two routes linked as round-trip | Linked from a route's detail panel: they alternate, Route A completes -> Route B dispatches -> B completes -> A dispatches. |
+| Two routes linked as round-trip (a pair made before 1.0.7) | They alternate, Route A completes -> Route B dispatches -> B completes -> A dispatches. |
 
 The Logistics window itself (sections, columns, the Interact grid, the detail block, the Route History window, Basic vs Advanced) is described in `docs/dev/design-gui-inventory.md` section 3.6.
 
@@ -260,7 +260,7 @@ These principles govern every design decision in the logistics system. They are 
 
 **Delivery** - the moment cargo arrives at a stop, at that stop's recorded dock. A `RouteCargoDelivered` route event is written.
 
-**Round-trip link** - a link between two one-way routes that makes them take turns (section 9).
+**Round-trip link** - a link between two one-way routes that makes them take turns. Only pairs made before 1.0.7 have one (section 9).
 
 **Route analysis engine** — pure logic that walks the committed Supply Run chain to extract the endpoint, delivery manifest, source recording IDs, and transit duration from recording data (resource/inventory manifests, stock connection target PID, connection kind, location context).
 
@@ -1344,19 +1344,63 @@ Status 2026-12-24: built, rules 7 and 8 without a flight yet. Sums, drawing and 
 
 Status 2026-12-24: built. Sums and drawing: `docs/dev/plans/plan-route-catch-up-hop.md` sections 10 and 11.
 
+### Warp to next... (owner request 2027-01-01)
+
+**What the player sees.** A route's details have the button `Warp to next...`, under `Rename` / `Delete`, in Basic and Advanced. A press
+warps the game to just before the route's next run starts, and it is at 1x there, so the run can be watched from
+its start to its last stop with `Watch`. It works wherever the Logistics window opens: in flight, on the map and
+at the Space Center. The warp is the rewatch's soft one: it goes up at once, comes down one rate at a time with a
+moment at each, and its last step ends at 1x.
+
+**Rules.**
+
+1. The warp goes to the route's next launch, the one its countdown names, and ends 5 seconds before it
+   (`RewatchJumpRows.LeadSeconds`). The launch is read again twice a second: when it moves, the stop moves.
+2. It is an ordinary time warp. It writes nothing into the save, and every route, mission and alarm on the way
+   does what it does in any warp.
+3. It stops earlier for what the player must not miss: just before an alarm that stops time warp, as every jump of
+   Parsek's does; 3 minutes before the next maneuver of the ship they fly; 5 minutes before that ship meets
+   air or ground (the leads a far watch hands the ship back with). A message says why.
+4. The player can always take over. A second press (`Stop warp`) ends it at 1x; the game's warp keys and
+   buttons end it and set the rate they ask for. A key the game itself ignores, such as a dot typed into a name
+   field, does not end it.
+5. KSP's own limits hold, such as the highest warp in a low orbit. A rate the game grants lower is asked for again
+   every 2 seconds, so the warp speeds up as the ship rises. When the game allows none for 5 seconds the warp gives
+   up with the game's reason.
+6. A ship that will stay home is no reason to refuse. Whether a run is held for cargo, room or a moved station is
+   decided when it is due, and that can change until then; the hover says when the last run was held.
+7. Greyed, with the reason in the hover: a paused or broken route, one that pauses after the run under way, a
+   launch not known yet or only seconds away, a ship that stock allows no warp for, an alarm or maneuver too close,
+   and a Mission Rewatch, which owns the clock.
+8. It ends with a load, a scene change, a rewatch, and when the clock is set back. One warp runs at a
+   time: a press on another route turns it to that one.
+
+**Code.** `RouteOrchestrator.TryGetNextLaunchUT` is the one answer to "when does the next ship leave", for every
+kind of schedule. `RouteRunWarpPlanner` (pure) says where the warp stops, `RouteRunWarp` drives it on the rewatch
+jump's `RewatchJumpDrive.DecideTick`, `RouteRunWarpHooks` joins the window to it. Tests `RouteRunWarpTests`, lane
+RVR-37.
+
 ---
 
 ## 9. Round-Trip Linking
+
+**The player can no longer link two routes (owner ruling 2027-01-01, 1.0.7, todo ROUTE-LINK-REMOVED).** He asked whether the link did anything "except for 'syncing' ghost animations", since "supply runs are limited by available resources and trip cadence", and then: "ok, remove it". In player terms:
+
+- A route's details have no `Link round-trip...` button, and its partner window is gone.
+- Two routes an older save links keep taking turns, by the rules below, so no delivery changes with the update. The details of each still say so (`Round-trip linked to 'X'`), and in Advanced they have `Unlink`. Unlinked routes each run on their own schedule and cannot be linked again.
+- A linked pair whose routes are removed by a rewind and come back later is still a pair.
+
+Why nothing is lost: what a run may take and bring is checked at its docks (6.1, 6.5), and how often a route runs is its own interval. The link added only a wait.
 
 **Status: SHIPPED (M4c, branch `logistics-m4-multistop`; see the 19.4 M4 round-trip bullet for the as-built map).** The text below was the v1 deferral rationale, now superseded by M4c. (In v1 `LinkedRouteId` was a reserved serialization field only: dispatch ignored it and tests only verified the field round-tripped.)
 
 As built (M4c):
 
-- A round trip remains two separate one-way Supply Routes, each created from its own Supply Run. So each way must deliver something: a way back that only loads makes no route since 2026-12-29 (5.3) and has nothing to link. Pairs that exist, and routes that exist, link as before.
+- A round trip remains two separate one-way Supply Routes, each created from its own Supply Run. So each way must deliver something: a way back that only loads makes no route since 2026-12-29 (5.3) and has nothing to link. Pairs that exist stay pairs.
 - A linked pair alternates dispatch eligibility: Route A completes -> Route B may dispatch -> Route B completes -> Route A may dispatch. The constraint is a thin scheduling layer, not a new resource path: route B holds `WaitingForPartner` (an evaluator failure kind, NOT a new `RouteStatus` — the route stays `Active` / `GhostDriving` / renders its loop while waiting) until the partner completes a NEW cycle, tracked by the sparse `Route.LastConsumedPartnerCycle` alternation cursor. The partner gate is ordered LAST in `CheckEligibility`, so a genuinely-blocked route surfaces its real blocker first; the M6 hold reason names the linked route.
 - Pausing (or Breaking) a partner does NOT block the other (10.14): a non-ghost-driving partner can never complete a cycle, so the constraint is bypassed and the route dispatches on its own schedule. The same holds for a partner whose last run was held at a lost end or a moved station (2026-12-23). A mutual A<->B link with neither route yet completed is broken by a deterministic deadlock seed (lower `DispatchPriority`, then ordinal `Id`) that dispatches first on its very first cycle.
 - Alternation is per-dispatch, and each partner's window is gated at its own dock instant: the route tick flies the owed windows of every route in one queue in time order (warp catch-up step 2b, 2026-12-19, section 10.7), so a pair whose dock phases differ alternates A, B, A, B even when one frame of high time warp covers both phases (`RouteWarpCatchUpTests.LinkedRoundTrip_OneBigTick_AlternatesAsAtOneSecondTicks`). Only two windows at the SAME instant (two routes with identical dock phases) are ordered by the tick's route order: the seed dispatches first, advances its `CompletedCycles`, and the partner's gate then sees that advance and also dispatches, so such a pair both-fires (consistent with the one-cycle cold-start overlap). A genuine out-and-back pair has distinct dock phases and alternates cleanly.
-- The pair is established from a route's detail panel: a `Link round-trip...` button opens a single-select picker of eligible partners (any other route not already linked), and an `Unlink` button breaks the pair. The control commits through `RouteStore.LinkRoutes` / `UnlinkRoute`, which set the link on BOTH routes (the gate resolves the partner only by the local `LinkedRouteId`, so the link must be mutual), reset both `LastConsumedPartnerCycle` to the 0 cold-start default (the deadlock seed picks the first dispatcher), reject a self-link or an already-linked route, and clear a partner's dangling back-reference when a linked route is deleted (`RemoveRoute`).
+- `Unlink` in a route's details breaks the pair through `RouteStore.UnlinkRoute`. `RouteStore.LinkRoutes` has no player control since 1.0.7 (`LogisticsLinkPresentationTests.NoPlayerCodeLinksRoutes`): a pair coming back after a rewind and the test seam (`RouteCommand action=link`) call it. The two set the link on BOTH routes (the gate resolves the partner only by the local `LinkedRouteId`, so the link must be mutual), reset both `LastConsumedPartnerCycle` to the 0 cold-start default (the deadlock seed picks the first dispatcher), reject a self-link or an already-linked route, and clear a partner's dangling back-reference when a linked route is deleted (`RemoveRoute`).
 
 ---
 

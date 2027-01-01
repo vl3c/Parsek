@@ -1703,7 +1703,7 @@ window's row buttons and the in-game `RouteRewindTimeline` cells call.
 
 | arg | values | meaning |
 |---|---|---|
-| `action` | `create` \| `send-once` \| `pause` \| `activate` \| `link` \| `unlink` \| `set-cadence` \| `rescan` \| `delete` \| `trim` \| `sections` \| `goto` \| `watch` \| `cancel` \| `cargo` | required; fail-closed and case-sensitive |
+| `action` | `create` \| `send-once` \| `pause` \| `activate` \| `link` \| `unlink` \| `set-cadence` \| `rescan` \| `delete` \| `trim` \| `sections` \| `goto` \| `watch` \| `cancel` \| `cargo` \| `warp-next` | required; fail-closed and case-sensitive |
 | `tree` | committed `RecordingTree.Id` | `create` only; the candidate tree |
 | `name` | route name (percent-encoded ON THE WIRE; a spec carries the RAW name) | `create` only; absent lets `RouteBuilder` generate one |
 | `interval` | seconds, InvariantCulture, finite and > 0 | `create` only; absent = the route's snapped minimum |
@@ -1867,6 +1867,14 @@ live in flight only, while the route's ghost flies). Payload `action`, `route`, 
 `status`, then `recording` (the recording whose mission the Missions tab opens on) or `watching`
 (read back after the press; a second press stops the watch and answers `false`). Closing line
 `Info` "routecommand complete action= route= name= match= status= recording=|watching=".
+
+**`action=warp-next route=<sel>` (added 2027-01-01, todo ROUTE-WARP-TO-NEXT-RUN).** The route
+details' Warp to next... button, through the press body the drawn button calls
+(`LogisticsWindowUI.TryPressRouteWarpToNext`), with the same two refusals. Payload as above, then
+`warp=start`, or `warp=stop` when this route's warp was running. It answers at the press: the warp
+starts with the next Update and its end is the log line `[RouteWarp] Warp arrived route= '' stop= ut=
+targetUT= errS= launchInS= maxRate= realS=` (or `Warp ended route= reason=`). A lane waits for it in real time
+with `FrameProbe`, never with `WarpToUT`, which would set the rate itself.
 
 **What v1 leaves for later:** `delete` / `dismiss` / `link` / cadence edits. Each is a
 separate production surface with its own confirmation dialog and none is on the
@@ -2756,7 +2764,7 @@ and a harness cell reads that set out of the source to keep the two from driftin
 #### UiAction (additive; drive the Parsek windows for a capture)
 
 `UiAction
-op=<open|close|tab|complexity|rect|describe|pointer|find|expand|target|picker|dialog|playback|raise|dismiss|run|state|sort|select|edit|mock>
+op=<open|close|tab|complexity|rect|describe|pointer|find|expand|target|dialog|playback|raise|dismiss|run|state|sort|select|edit|mock>
 [window=] [tab=] [mode=] [x= y= w= h=] [park=] [focus=] [nudge=] [text=] [ctrl=] [index=]
 [key=] [state=] [value=] [column=] [dir=] [include=] [field=] [draft=] [commit=]
 [mission=] [route=] [group=] [recording=] [popup=] [press=] [category=] [await=]
@@ -2777,7 +2785,7 @@ the button handler's whole body IS the field write. The seam writes the same fie
 READS THEM BACK.
 
 **EVERY OP THAT CHANGES DRAWN STATE IS TWO-PHASE** (`TestCommandUiAction.OpIsTwoPhase`):
-`open`, `rect`, the five census ops `pointer` / `find` / `expand` / `target` / `picker`,
+`open`, `rect`, the four census ops `pointer` / `find` / `expand` / `target`,
 `playback`, the two modal ops `raise` / `dismiss`, and `run`. `close`, `tab` and
 `complexity` are single-phase for the reasons below, and `describe` / `dialog` are
 single-phase because they write nothing at all.
@@ -2795,7 +2803,7 @@ WHAT THE SETTLE CHECKS is NOT uniform, and the asymmetry is deliberate
 FIELD: a frame that never reached the window compares the written value with itself. The
 eight later ops do not have that hole - `find` reads a captured TREE, in which an undrawn
 window is simply absent (`find-window-not-drawn`); `pointer` reads
-`Input.mousePosition`, which no window draws; `expand` / `target` / `picker` read a
+`Input.mousePosition`, which no window draws; `expand` / `target` read a
 collection or an open flag whose only other writer is a player click the seam never
 synthesises; `playback` reads a field on the `Recording`, which no window owns; and
 `raise` / `dismiss` read whether a NAMED `PopupDialog` stands, which is a uGUI object
@@ -2881,16 +2889,11 @@ The `windows=` count on every `op=describe` line is the seam's whole TABLE and n
 scene's drawn set, so a row added or removed re-pins every census spec's describe echo in
 the same commit.
 
-ONE WINDOW HOST REMAINS DELIBERATELY EXCLUDED, and the list comes from a grep of every
-`ClickThruBlocker.GUILayoutWindow` / `GUILayout.Window` site under `Source/Parsek` rather
-than from memory, so the table is a claim about the whole program: `LogisticsWindowUI`'s
-round-trip LINK PICKER. It is excluded because it is a popup over a SELECTION (a logistics
-row), so raising its flag with nothing armed would photograph an empty picker - the
-`GUI-CENSUS-STRUCTURE-WINDOW-HAS-NO-DRIVEABLE-TARGET` shape, and worse. It is nonetheless
-PHOTOGRAPHED, through `op=picker`, which opens it the way the row's own button does; adding
-a table ROW for it would still need a way to drive its CONTEXT. (The Recordings tab's group
-picker was the second such host until the manual folders were removed, owner ruling
-2026-12-09, todo MANUAL-FOLDERS-REMOVED.)
+NO WINDOW HOST IS EXCLUDED, by a grep of every `ClickThruBlocker.GUILayoutWindow` /
+`GUILayout.Window` site under `Source/Parsek` rather than from memory. Two were, each a popup
+over a SELECTION (a row), which a bare flag would photograph empty, and both are gone from the
+game: the Recordings tab's group picker (owner ruling 2026-12-09, todo MANUAL-FOLDERS-REMOVED)
+and the Logistics round-trip link picker (owner ruling 2027-01-01, todo ROUTE-LINK-REMOVED).
 
 **Tabs, and the two windows that only look tabbed.** Four windows carry a selector:
 `missions` (`missions`, `recordings`), `timeline` (`overview`, `details`, `rewindff`,
@@ -3185,15 +3188,10 @@ the Create route button's opener); both is `target-route-and-mission`, a tree wi
 candidate `target-not-a-candidate`, an opener refusal `target-open-refused`. Two-phase like the
 others; the completion line names `mode=trim|create`.
 
-**`op=picker` opens a popup a ROW arms.** The three windows the original table named as
-deliberate exclusions were excluded because they are popups over a SELECTION, and raising
-a bare flag would photograph an empty picker. One of them is reachable through its own
-production opener: `op=picker window=logistics route=<name>` reaches the round-trip link
-picker through a wrapper over the same private `OpenLinkPicker`. The Recordings tab's group
-picker (`op=picker window=missions group=` / `recording=`) went with the manual folders
-(owner ruling 2026-12-09, todo MANUAL-FOLDERS-REMOVED); a `window=missions` picker is now
-refused. The third exclusion, `TestRunnerShortcut`, is unchanged: it is a separate
-MonoBehaviour with no accessor.
+**`op=picker` is REMOVED (2027-01-01).** It opened a popup that a ROW arms: the Recordings
+tab's group picker until 2026-12-09 and the Logistics round-trip link picker until 2027-01-01.
+Both popups went from the game (todos MANUAL-FOLDERS-REMOVED, ROUTE-LINK-REMOVED), so the op
+had nothing to open. A step naming it answers `REJECTED op-arg-invalid`.
 
 **`op=playback` flips the per-recording playback tick box.** `state=<true|false>` is
 REQUIRED (there is no default direction: the op is driven both ways, so guessing one would
@@ -3393,9 +3391,8 @@ letting the token win silently would make a step reading "collapse everything" e
 everything). `op=target`:
 `REJECTED target-unsupported-window` / `target-arg-missing` / `target-route-retired` /
 `target-not-found` (message lists the missions or routes that exist);
-`ERROR target-not-opened`. `op=picker`: `REJECTED picker-unsupported-window` /
-`picker-arg-missing` / `picker-arg-conflict` / `picker-target-not-found`;
-`ERROR picker-not-opened`. `op=playback`: `REJECTED state-arg-missing` (REQUIRED, no
+`ERROR target-not-opened`.
+`op=playback`: `REJECTED state-arg-missing` (REQUIRED, no
 default direction) / `state-arg-invalid` (REUSED from `op=expand` - `state=` is one arg key
 with one closed vocabulary, so a per-op sibling would be a second thing to learn about the
 same refusal) / `recording-unknown` (a named id in no effective recording; the message
@@ -3493,17 +3490,6 @@ claim rather than tolerated as an absence), and
 `MergeDialog.DismissAndClearPendingFlag` dismissing BOTH dialog names through one iterated
 call site.
 
-**RESIDUE: a picker popup is photographable but not `find`-able.** `op=picker` opens a
-`PopupDialog`-hosted popup, which is uGUI - the same structural reason `op=dialog` exists
-for modals. `GuiTreeRecorder` patches `GUI.DoWindow`, the IMGUI funnel, so a picker's
-contents never enter a `DumpGuiTree` capture and `op=find window=missions text=<row>` cannot
-reach a row inside one. A census step can still PHOTOGRAPH the picker
-(`op=picker` -> `CaptureScreenshot`) and assert the window it belongs to; what it cannot do
-is pick a control out of it by text, or hover one by centre. `op=dialog` does not cover
-these either - it reports the live `MultiOptionDialog`, and a picker is not one. Not worth
-closing: a uGUI reader would be a second capture pipeline for three popups whose contents a
-PNG already shows.
-
 **RESIDUE: `op=expand` answers OK over a surface the complexity mode is not drawing.** The
 host-visibility gate is per OP (`SettleChecksHostShowUi`: `open` and `rect` alone), so in
 Basic - where the missions window's Recordings tab is hidden - a `key=group:...` expand
@@ -3590,8 +3576,7 @@ foldout in Missions Model 1), and the `Enumerate*ForTesting` walks over the SAME
 committed recordings' folder names and the folder nesting, and `EnumerateChainIdsForTesting`
 through ERS) and
 `LogisticsWindowUI` (`Set`/`Is`-RowExpanded, `EnumerateRowKeysForTesting`, the three
-published section-key constants, `OpenLinkPickerForTesting` over the same private opener,
-and `LinkPickerOpenForTesting`); `StepCountForTesting` + `TargetModeForTesting` on
+published section-key constants); `StepCountForTesting` + `TargetModeForTesting` on
 `StructureListWindowUI`; and, on the recorder,
 `GuiTreeRecorder.ArmForNextRepaint(label, writeToDisk)` + `GuiTreeRecorder.CaptureSeq`
 (the in-memory arm `op=find` needs, and its completion signal). The KSC host is found with
@@ -3706,7 +3691,7 @@ comment NAMES `pointer` and `dialog` as the two ops deliberately absent from the
 regex that read comments would report them as members and pass GREEN against a source
 saying the opposite - and a sibling synthetic-source cell keeps that half non-vacuous. The
 per-op REQUIREDNESS of the new args (`text` for find, `key` for expand, one selector for
-target / picker, a pair-or-park for pointer, `popup` for raise and dismiss) lives in
+target, a pair-or-park for pointer, `popup` for raise and dismiss) lives in
 `validate_ui_action_step` alongside
 the originals, including the one shared-key subtlety: `x` / `y` belong to BOTH `op=rect`
 and `op=pointer`, so the stray-rect-arg branch narrows to `w` / `h` on a pointer step
@@ -3937,10 +3922,11 @@ shape: that bubble only grows on a rewound save. All three are `SafeButtonOnly` 
 
 **`RouteCommand` GREW FROM FOUR ACTIONS TO SEVEN.** `link` calls
 `RouteStore.LinkRoutes(idA, idB)`, `unlink` `RouteStore.UnlinkRoute(id)`, and `set-cadence`
-`RouteCadence.ApplyMultiplier(route, N)` - the same three methods the window's own buttons
-call. `link` takes a second selector `partner=` (the same three-tier `ResolveRoute` as
-`route=`), and an ABSENT `partner=` means the first option
-`LogisticsLinkPresentation.BuildLinkCandidates` would have offered, which is the only form a
+`RouteCadence.ApplyMultiplier(route, N)`; the last two are what the window's own buttons call.
+`link` has no button since 2027-01-01 (todo ROUTE-LINK-REMOVED): it is how a lane gets the
+pair an older save may hold. It takes a second selector `partner=` (the same three-tier `ResolveRoute` as
+`route=`), and an ABSENT `partner=` means the first
+other route that has no partner (`TestCommandRouteCommand.FirstUnlinkedPartner`), which is the only form a
 committed spec can write. `set-cadence` takes `cadence=<int N >= 1>` and NOT `interval=`:
 that key already means "seconds passed to the builder" on `action=create`, and one key with
 two meanings is how a spec author picks the wrong one. All three then dirty the window's
@@ -7248,7 +7234,7 @@ parsed, N deferred), with bounded per-command Info lines (command counts are sma
 | `LoadGame` | any scene incl. MAINMENU (the BOOT CHANNEL); Reject if a recorder is live (`msg=recording-active`, unless `allowLiveRecorder=refly` is passed AND a re-fly session marker is live, or `allowLiveRecorder=quickload playerLoad=true` is passed and none is - RF-3/A1) or a load is already in flight (`msg=load-in-flight`) | long-running two-phase (like `RunTests`): journal `CLAIMED` -> initiate load (`HighLogic.SaveFolder = dir`; `GamePersistence.LoadGame(...)`; `FlightDriver.StartAndFocusVessel(...)` - the same Assembly-CSharp-only sequence as v0.5.4 `TestingTools.LoadSave`, no kRPC types); response deferred until the new scene settles (pure `TestCommandLoadGame.DecideLoadCompletion`): a settled FLIGHT scene with `HighLogic.CurrentGame != null`, Parsek's `onFlightReady` observed by the NEW scene's `ParsekFlight` and the active vessel unpacked -> journal `EXECUTED` + terminal `OK` (the waited frames / seconds logged as `loadgame flight-ready wait:`); a FLIGHT scene that does not become flight-ready and unpacked within 60 s (`TestCommandLoadGame.FlightReadyWaitMaxSeconds`) or the load budget -> `ERROR msg=load-flight-ready-timeout`; a settle-back to MAINMENU -> `ERROR msg=load-failed-returned-to-menu` (a failed flight boot, e.g. an NRE in `FlightDriver.Start` on an incompatible save); the LoadGame budget expiring -> `ERROR msg=load-timeout`. A null / incompatible game detected up front (before two-phase) is still `ERROR msg=load-failed` | `scene`, `save`, `allowLiveRecorder`, `focusPid`, `playerLoad`, `backupFault`, `loadFault` |
 | `MissionMark` | any scene | emit a stable `[Parsek][Info][TestCommands] MISSIONMARK label=<label> ut=<ut>` log line (H3-style correlation) | `label` echoed |
 | `CaptureScreenshot` | any scene (the `ExportRenderManifest` row; the safe-point gate already excludes LOADING / a transition / the settle window, which is when a capture would photograph a black frame) | pre-delete a colliding target, then the reflectively-resolved `UnityEngine.ScreenCapture.CaptureScreenshot(<KSP root>/Screenshots/<label>.png, superSize)`; TWO-PHASE, holding the head until the file reports the same non-zero size on two consecutive polls | `label`, `path` (relative), `bytes` (settled), `superSize`, `overwrote` |
-| `UiAction` | game loaded, any scene that HOSTS the Parsek UI (FLIGHT / SPACECENTER); a scene with no host is `REJECTED ui-host-unavailable`, never a defer | per `op`: write a window's `IsOpen`, write a tab selector, `ParsekUI.SetUiComplexityMode` + the production `Update` latch, write a window rect (CLAMPED to that window's own resize floor), walk the window table read-only, move the OS cursor (`user32!SetCursorPos` after `ClientToScreen`), capture one in-memory GUI tree and locate a control by text, drive a window's set-of-expanded-keys, call `StructureListWindowUI.OpenForMission`, open the Logistics link picker the way a row's button does, or report the live `PopupDialog`. Every op read-back-verified - and every op that changes drawn state TWO-PHASE, holding the head for one DRAWN frame (or, for `find`, for one CAPTURE) so the read-back describes what the game did rather than the value just written | per op: `op window open already` / `op window tab index already` / `op mode already` / `op window rect clamped minW minH` / the describe inventory (`scene complexity count` + seven keys per window) / `op x y park sx sy via` / `op window text ctrl match matches x y w h cx cy` / `op window key state changed expanded total` / `op window target id title steps open` / `op window picker target open` / `op open count name title buttons nbuttons` |
+| `UiAction` | game loaded, any scene that HOSTS the Parsek UI (FLIGHT / SPACECENTER); a scene with no host is `REJECTED ui-host-unavailable`, never a defer | per `op`: write a window's `IsOpen`, write a tab selector, `ParsekUI.SetUiComplexityMode` + the production `Update` latch, write a window rect (CLAMPED to that window's own resize floor), walk the window table read-only, move the OS cursor (`user32!SetCursorPos` after `ClientToScreen`), capture one in-memory GUI tree and locate a control by text, drive a window's set-of-expanded-keys, call `StructureListWindowUI.OpenForMission`, or report the live `PopupDialog`. Every op read-back-verified - and every op that changes drawn state TWO-PHASE, holding the head for one DRAWN frame (or, for `find`, for one CAPTURE) so the read-back describes what the game did rather than the value just written | per op: `op window open already` / `op window tab index already` / `op mode already` / `op window rect clamped minW minH` / the describe inventory (`scene complexity count` + seven keys per window) / `op x y park sx sy via` / `op window text ctrl match matches x y w h cx cy` / `op window key state changed expanded total` / `op window target id title steps open` / `op open count name title buttons nbuttons` |
 | `DumpGuiTree` | any scene (the `CaptureScreenshot` row) | `GuiTreeRecorder.ArmForNextRepaint(label)` from the Update-phase pump (the recorder REFUSES to arm from inside an IMGUI pass), then TWO-PHASE, holding the head until the recorder reports THIS arm's dump written to `<KSP root>/Screenshots/<label>.gui.json` | `label`, `path` (relative), `bytes`, `windows`, `nodes`, `patched` (`<ok>/<of>`, the arm-time reading), `hits` |
 | `FlushAndQuit` | any scene (incl. menus) | if a game is loaded, force a scenario/game save so committed data is durable, THEN `Application.Quit()` deferred one frame; response + journal `DONE` written and flushed BEFORE quitting. Deliberately replaces kRPC master's `Quit()` RPC (a bare `Application.Quit()`, not commit-safe). `stay=` is the harness's own argument for a shared boot (`run.py --shared-boot`; refused in a spec): `flush` saves the same way and keeps the process; `menu` saves nothing, unloads to the main menu past the scene-exit interceptor, and arms the read cursor to start over once the command file is shorter than what was read. | `saved` bool; `scene` for `stay=menu` |
 
