@@ -138,8 +138,8 @@ namespace Parsek.Tests
         {
             var plausible = new Dictionary<string, double> { ["Ore"] = 0.2, ["Oxidizer"] = 0.5 };
             var uncapped = new Dictionary<string, double>();
-            GasScoops.AddRates(Rates("Oxidizer", 2.0, "XenonGas", double.NaN), plausible, uncapped);
-            GasScoops.AddRates(Rates("Oxidizer", 1.0), plausible, uncapped);
+            GasScoops.AddRates(Rates("Oxidizer", 2.0, "XenonGas", double.NaN), true, plausible, uncapped);
+            GasScoops.AddRates(Rates("Oxidizer", 1.0), true, plausible, uncapped);
 
             Assert.Equal(0.2, plausible["Ore"]);
             Assert.True(double.IsPositiveInfinity(plausible["Oxidizer"]));
@@ -149,8 +149,64 @@ namespace Parsek.Tests
             Assert.False(uncapped.ContainsKey("Ore"));
 
             // A converter without a limit aboard: the window has none at all, as before.
-            GasScoops.AddRates(Rates("XenonGas", 1.0), null, uncapped);
+            GasScoops.AddRates(Rates("XenonGas", 1.0), true, null, uncapped);
             Assert.Equal(1.0, uncapped["XenonGas"], 9);
+        }
+
+        // A miner with a refinery and a scoop: 60 s in which 5000 fuel landed at once (stock's catch-up
+        // after a load). Only a scoop that runs and finds the fuel here takes its limit away.
+        [Theory]
+        [InlineData(false, 2.0, false)]
+        [InlineData(true, 0.0, false)]
+        [InlineData(true, double.NaN, false)]
+        [InlineData(true, 2.0, true)]
+        public void RefineryBesideAScoop_KeepsItsLimit_UnlessTheScoopGathersTheSame(
+            bool on, double scooped, bool lifted)
+        {
+            var plausible = new Dictionary<string, double> { ["LiquidFuel"] = 0.45 };
+            var uncapped = new Dictionary<string, double>();
+            GasScoops.AddRates(Rates("LiquidFuel", scooped), on, plausible, uncapped);
+            uncapped = GasScoops.KeepUnlimited(plausible, uncapped);
+            var window = new RouteHarvestWindow
+            {
+                StartUT = 0.0, EndUT = 60.0, PlausibleRates = plausible, UncappedRates = uncapped,
+                StartTransportResources = new Dictionary<string, ResourceAmount>
+                    { ["LiquidFuel"] = new ResourceAmount { amount = 0.0, maxAmount = 9000.0 } },
+                EndTransportResources = new Dictionary<string, ResourceAmount>
+                    { ["LiquidFuel"] = new ResourceAmount { amount = 5000.0, maxAmount = 9000.0 } },
+            };
+
+            Assert.Equal(lifted ? 5000.0 : 40.5,
+                RouteHarvestCapture.ComputeWindowPlausibleHarvest(window)["LiquidFuel"], 9);
+            Assert.Equal(lifted, uncapped != null);
+        }
+
+        // Switched on in thin air, a scoop may gather later: a gas nobody else makes has no limit at once.
+        [Fact]
+        public void ScoopThatIsOn_WithNothingHereYet_StillLiftsTheLimitOfItsOwnGas()
+        {
+            var plausible = new Dictionary<string, double>();
+            GasScoops.AddRates(Rates("XenonGas", 0.0), true, plausible, new Dictionary<string, double>());
+            Assert.True(double.IsPositiveInfinity(plausible["XenonGas"]));
+
+            // At the window's close it is off; the faster rate of then still counts for the edge.
+            var atClose = new Dictionary<string, double>();
+            var limits = new Dictionary<string, double>();
+            GasScoops.AddRates(Rates("XenonGas", 0.9), false, limits, atClose);
+            Assert.Empty(limits);
+            Assert.Equal(0.9, GasScoops.KeepUnlimited(plausible, atClose)["XenonGas"]);
+        }
+
+        // A scoop switched on in the window a drill keeps open is sampled then, not only at its ends.
+        [Fact]
+        public void Recorder_SamplesAgain_WhenAScoopIsSwitchedOnInAnOpenWindow()
+        {
+            string poll = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Recording", "FlightRecorder.cs")),
+                "private void PollHarvestActivity(Vessel v)");
+            int test = poll.IndexOf("(scoopsOn & ~harvestWindowScoopsOn) != 0", StringComparison.Ordinal);
+            Assert.True(test > 0);
+            int merge = poll.IndexOf("MergeHarvestRates(openHarvestWindow, v);", test, StringComparison.Ordinal);
+            Assert.InRange(merge, test, poll.IndexOf("IsAnyCachedConverterActive()", test, StringComparison.Ordinal));
         }
 
         private static RouteHarvestWindow ScoopWindow() => new RouteHarvestWindow

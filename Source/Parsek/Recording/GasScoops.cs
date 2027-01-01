@@ -109,13 +109,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Folds the scoops' resources into a window's rates: each has no limit there
-        /// (<paramref name="plausible"/> infinite), and what it gathers now, with what the other
-        /// converters make of it, goes to <paramref name="uncapped"/>. A rate that could not be read
-        /// counts as 0 there. Pure.
+        /// Folds a scoop's resources into a window's rates. One that is switched on lifts the limit of each
+        /// (<paramref name="plausible"/> infinite), except of a resource another converter aboard makes
+        /// while the scoop finds none of it here: a refinery's catch-up after a load stays limited beside
+        /// it. What the scoop can gather now, with what the others make, goes to
+        /// <paramref name="uncapped"/> also when it is off, as at a window's close; a rate that could not
+        /// be read counts as 0 there. Pure.
         /// </summary>
         internal static void AddRates(
-            IList<Rate> scoops, Dictionary<string, double> plausible, Dictionary<string, double> uncapped)
+            IList<Rate> scoops, bool on, Dictionary<string, double> plausible, Dictionary<string, double> uncapped)
         {
             for (int i = 0; scoops != null && i < scoops.Count; i++)
             {
@@ -131,9 +133,34 @@ namespace Parsek
                     sum = others;
                 }
                 uncapped[name] = sum + (rate > 0.0 && !double.IsInfinity(rate) ? rate : 0.0);
-                if (plausible != null)
+                if (on && plausible != null
+                    && (rate > 0.0 || !plausible.TryGetValue(name, out double limit) || !(limit > 0.0)))
                     plausible[name] = double.PositiveInfinity;
             }
+        }
+
+        /// <summary>The gathering rates a window keeps: those of the resources without a limit in it.
+        /// Null when none is left. Pure.</summary>
+        internal static Dictionary<string, double> KeepUnlimited(
+            Dictionary<string, double> plausible, Dictionary<string, double> uncapped)
+        {
+            if (plausible == null || uncapped == null)
+                return uncapped;
+            Dictionary<string, double> kept = null;
+            foreach (KeyValuePair<string, double> rate in uncapped)
+                if (plausible.TryGetValue(rate.Key, out double limit) && double.IsInfinity(limit))
+                    (kept = kept ?? new Dictionary<string, double>(StringComparer.Ordinal))[rate.Key] = rate.Value;
+            return kept;
+        }
+
+        /// <summary>Which scoops of the list are on, one bit each (the first 64). No allocation.</summary>
+        internal static ulong SwitchedOn(IList<PartModule> scoops)
+        {
+            ulong on = 0;
+            for (int i = 0; scoops != null && i < scoops.Count && i < 64; i++)
+                if (IsOnAndAlive(scoops[i]))
+                    on |= 1UL << i;
+            return on;
         }
 
         /// <summary>What the scoop can gather where the ship is now. Empty when it names no resource.</summary>

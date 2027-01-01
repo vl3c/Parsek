@@ -815,6 +815,8 @@ namespace Parsek
         private List<BaseConverter> cachedConverters;
         // SpaceDust's gas scoops, which are no BaseConverter (GasScoops); rebuilt with the list above.
         private List<PartModule> cachedScoops;
+        // Which of them were on at the open window's last rate sample (GasScoops.SwitchedOn).
+        private ulong harvestWindowScoopsOn;
         private int cachedConverterPartCount = -1;
         // Windows live RECORDER-SIDE until stop forwarding (plan D3 rule 2);
         // at most one window is open at a time. lastStopClosedHarvestWindow
@@ -1215,6 +1217,18 @@ namespace Parsek
                 }
             }
 
+            // A scoop switched on in a window a drill keeps open lifts the limit of its gases from here on.
+            ulong scoopsOn = GasScoops.SwitchedOn(cachedScoops);
+            if (openHarvestWindow != null && (scoopsOn & ~harvestWindowScoopsOn) != 0)
+            {
+                MergeHarvestRates(openHarvestWindow, v);
+                ParsekLog.Verbose("Recorder",
+                    $"Harvest window rates resampled on a scoop switched on: window={openHarvestWindow.WindowId} " +
+                    $"plausibleRates={FormatPlausibleRates(openHarvestWindow.PlausibleRates)}" +
+                    FormatUncappedRates(openHarvestWindow.UncappedRates));
+            }
+            harvestWindowScoopsOn = scoopsOn;
+
             bool anyActive = IsAnyCachedConverterActive();
             HarvestActivityTransition transition = RouteHarvestCapture.EvaluateTransition(
                 anyActive,
@@ -1319,6 +1333,8 @@ namespace Parsek
             List<string> converterIds = BuildActiveConverterIds();
             Dictionary<string, double> plausibleRates = BuildPlausibleHarvestRates(
                 v, out Dictionary<string, double> uncappedRates);
+            uncappedRates = GasScoops.KeepUnlimited(plausibleRates, uncappedRates);
+            harvestWindowScoopsOn = GasScoops.SwitchedOn(cachedScoops);
             List<string> converterInputs = BuildConverterInputNames();
 
             openHarvestWindow = RouteHarvestCapture.OpenWindow(
@@ -1379,7 +1395,8 @@ namespace Parsek
             Dictionary<string, double> plausible = BuildPlausibleHarvestRates(
                 v, out Dictionary<string, double> uncapped);
             window.PlausibleRates = RouteHarvestCapture.MergePlausibleRates(window.PlausibleRates, plausible);
-            window.UncappedRates = RouteHarvestCapture.MergeUncappedRates(window.UncappedRates, uncapped);
+            window.UncappedRates = GasScoops.KeepUnlimited(window.PlausibleRates,
+                RouteHarvestCapture.MergeUncappedRates(window.UncappedRates, uncapped));
         }
 
         private static string FormatUncappedRates(Dictionary<string, double> rates)
@@ -1468,8 +1485,8 @@ namespace Parsek
         /// rocks of its kind aboard, ROCK-DRILL-HARVEST-UNCAPPED; no resource with none).
         /// Any other converter - atmospheric or exospheric harvesters, modded subclasses -
         /// makes the window unbounded (null), as does any exception. SpaceDust's gas scoops
-        /// (<see cref="GasScoops"/>) lift the limit for the resources they gather only;
-        /// <paramref name="uncapped"/> is what they gather now, null without a scoop.
+        /// (<see cref="GasScoops"/>) lift the limit for the resources they gather only, while
+        /// switched on; <paramref name="uncapped"/> is what they can gather now, null without a scoop.
         /// </summary>
         private Dictionary<string, double> BuildPlausibleHarvestRates(
             Vessel v, out Dictionary<string, double> uncapped)
@@ -1499,7 +1516,7 @@ namespace Parsek
                         continue; // Unity-null: destroyed/staged-away module
                     if (uncapped == null)
                         uncapped = new Dictionary<string, double>(System.StringComparer.Ordinal);
-                    GasScoops.AddRates(GasScoops.ReadRates(scoop, v), plausible, uncapped);
+                    GasScoops.AddRates(GasScoops.ReadRates(scoop, v), GasScoops.IsOn(scoop), plausible, uncapped);
                 }
                 return plausible;
             }
