@@ -624,6 +624,8 @@ namespace Parsek
         private float stepperValueWidth = LogisticsRoutePresentation.StepperValueMinWidth;
         // The Every / Priority steppers' shared row height (a slot-button line's height).
         private float stepperRowHeight;
+        // One plain detail line's height, without its margins.
+        private float detailLineHeight;
         // The two-line Route cell: line 1 the caret + name, line 2 the grey from/to at the
         // same font size. Both clip rather than wrap, so every row is exactly two lines
         // tall and the grid of single-line cells beside it never shifts. The muted colour
@@ -1094,8 +1096,8 @@ namespace Parsek
 
         // ----- The detail block's Interact column -----
         //
-        // Rename | Delete (a pair, the row's Pause / Send widths), Log, Update parts and
-        // (Advanced) Link round-trip... / Unlink sit at the right of the detail
+        // Rename | Delete (a pair, the row's Pause / Send widths), Warp to next..., Log, Trim...,
+        // Update parts and (Advanced) Link round-trip... / Unlink sit at the right of the detail
         // block's first lines, one 100 px slot per line, under the row's Activate / Pause:
         // there is no button row of their own. Every route-detail line
         // ends in one slot cell of the same width (a button, or a same-width space), so
@@ -1109,11 +1111,12 @@ namespace Parsek
         private int detailSlotNext;
 
         /// <summary>What a detail slot holds (owner layouts 2026-12-12): Rename and Delete side
-        /// by side, Log under them, Trim... under Log, then Update parts, then Link
-        /// round-trip... in Advanced.</summary>
+        /// by side, Warp to next... under them (owner 2027-01-01), then Log, Trim... under Log,
+        /// then Update parts, then Link round-trip... in Advanced.</summary>
         internal enum RouteDetailSlot
         {
             RenameDelete,
+            WarpToNext,
             Log,
             Trim,
             UpdateParts,
@@ -1303,11 +1306,11 @@ namespace Parsek
                 padding = new RectOffset(
                     2, 2, GUI.skin.button.padding.top, GUI.skin.button.padding.bottom)
             };
+            detailLineHeight = detailStyle.CalcHeight(new GUIContent("Every:"), LogisticsRoutePresentation.StepperLabelWidth);
             stepperRowHeight = LogisticsRoutePresentation.StepperRowHeight(
                 detailSlotButtonStyle.CalcHeight(new GUIContent("Link round-trip..."), InteractSingleWidth)
                     + detailSlotButtonStyle.margin.vertical,
-                detailStyle.CalcHeight(new GUIContent("Every:"), LogisticsRoutePresentation.StepperLabelWidth)
-                    + detailStyle.margin.vertical);
+                detailLineHeight + detailStyle.margin.vertical);
             GUIStyle columnHeader = parentUI.GetColumnHeaderStyle();
             interactHeaderContainerStyle = new GUIStyle(columnHeader)
             {

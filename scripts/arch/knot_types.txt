@@ -545,6 +545,7 @@ RouteRunPrompt                          core
 RouteRunRoom                            core
 RouteRunRoomReader                      core
 RouteRunTable                           core
+RouteRunWarp                            cut 3
 RouteSaveWindow                         core
 RouteSendOncePresentation               core
 RouteSplitStay                          core

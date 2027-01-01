@@ -56,6 +56,13 @@ namespace Parsek.Tests.Logistics
         }
 
         // catches: a "-" or "+" that does nothing without saying why.
+        // The skin draws a toggle's text against its box: the row's text starts with a gap.
+        [Fact]
+        public void TickText_StartsWithAGap()
+        {
+            Assert.Equal("  LiquidFuel 154.4", RouteCargoPresentation.TickText("LiquidFuel 154.4"));
+        }
+
         [Theory]
         [InlineData(1, true, RouteCargoPresentation.AtFewestReason, null)]
         [InlineData(5, true, null, null)]
