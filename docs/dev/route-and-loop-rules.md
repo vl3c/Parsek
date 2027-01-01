@@ -238,7 +238,8 @@ drawn relative to the real station, and the coast before the approach is made to
 the station by many km) is fitted the same way, by the coast, not by a faster approach. Follows from his answers of 11:11, 11:16 and 11:17. BUILT 2026-12-24, for loops and routes (`StationLeftOrbit.cs`,
 `StationApproachCoast.cs`), no lane flown with a large push yet. A coast is aimed when that changes the ship's speed by at most 100 m/s (the small rule of 11:15); beyond
 that the ship slides over to the station (the limit below). The same holds the other way round for the first coast after an undock (BUILT 2026-12-27,
-`StationLeaveCoast.cs`, not flown yet): it starts at the real station, joins the flown path by its end and moves no launch, dock or landing.
+`StationLeaveCoast.cs`, lane FFL-44): it starts at the real station, joins the flown path by its end and moves no launch, dock or landing.
+A ship whose recording ends beside the station and which was flown on later joins the path of its next recording (BUILT 2027-01-01, lane LP-17 owed).
 
 **The limit (owner, 2026-12-29; BUILT: the 5 m/s 2026-12-29, lanes FFL-164 (route) and FFL-165 (loop) green; "farther while the ship can reach" and the slide of 5 minutes 2026-12-30, lanes FFL-166 (route) and FFL-167 (loop); on the simulator, tab "Pushed station", seen by him).** It replaces the 500 m of 12-10 and the 2 m/s or 2% of 12-12. His words at 17:36 his time: "docking pushes the station a bit - this is normal in gameplay;
 also while docking some players turn RCS on in the station which changes its orbit a bit.. so maybe we should accept up to 5 m/s changes and +/- 5km changes in orbital

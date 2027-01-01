@@ -199,7 +199,7 @@ namespace Parsek
 
         private Pieces PiecesOf(Recording rec, LoopStationApproachPlan approach)
         {
-            bool fliesOn = PlaybackRows.FliesOnPastItsEnd(rec.RecordingId);
+            bool fliesOn = IsDrawnOn(rec);
             if (piecesById.TryGetValue(rec.RecordingId ?? "", out Pieces known) && ReferenceEquals(known.Own, rec.TrackSections)
                 && ReferenceEquals(known.Approach, approach) && known.FliesOn == fliesOn)
                 return known;
@@ -293,6 +293,9 @@ namespace Parsek
                     Math.Sqrt(p.latitude * p.latitude + p.longitude * p.longitude + p.altitude * p.altitude));
             (to.List = to.List ?? new List<Piece>()).Add(piece);
         }
+
+        private bool IsDrawnOn(Recording rec)
+            => StationLeaveBlend.IsDrawnOn(rec.RecordingId, rec, TreeOf((rec.ShipRowOf ?? rec).RecordingId)?.Recordings);
 
         private RecordingTree TreeOf(string recordingId)
         {

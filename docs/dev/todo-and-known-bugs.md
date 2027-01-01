@@ -3056,6 +3056,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - A ship on its way keeps its coast when the station is pushed or the loop is built again (`Missions/StationsLeft.cs`).
 - Log: `[StationApproach] coast from the station: rec=... undock=... gap=...m joins its own path at ut=... after N coast(s), X m/s`, or why there is none.
 - Still as before, over to the own path beside the station: a coast that would cost more than 100 m/s; a tour whose every launch has a path of its own, and a loop with several ships of one planet's flight at once (`LoopUnit.DrawsEachLaunch`, `UnitMemberOverlaps`); a flight that waits beside the station after its undock.
+- Since 2027-01-01 the coast may end in the ship's next recordings, when the one of the undock ends beside the station (todo MOON-TURN).
 
 ---
 
@@ -3478,7 +3479,11 @@ Not timed, or not exact:
 
 Steps that are left:
 
-- Up to 3 km as the ship leaves a Mun station after a docked stay and a landing (`kerbin-ground-mun-station-base`: the stretch beside the station ends at a recording cut 10 s after the undock, so `StationLeaveBlend.TryFindHandOver` finds no place).
+- ~~Up to 3 km as the ship leaves a Mun station after a docked stay and a landing (`kerbin-ground-mun-station-base`), when its recording is cut some seconds after the undock.~~ [FIXED 2027-01-01, 1.0.7, unit tests; lane LP-17 owed]
+  - Cause: the coast from the real station onto the ship's own path (`StationLeaveCoast`) was looked for in the recording of the undock alone. Ended that one beside the station, as it does when the player switched away and flew the ship on later, the whole way over was taken up in its last seconds. On four recorded flights to Duna that was a slide of 6 to 17 km in 20 s.
+  - Fix: when the recording of the undock has no way onto the path, the coast goes on into the ship's next recordings, four at the most (`BesideStationPaths.TryReadPathOn`), and the gap between two is flown too. `StationLeaveBlend.GoesOnAlone` says which recording goes on with the ship. No launch, dock or landing is moved.
+  - Measured: 0.1 m on the cut flight (741 to 3,125 m before), 13 to 25 m/s on three of the recorded ones; on the fourth, two stations round Duna, a coast would cost more than the 100 m/s allowed on most launches, so the ship goes over within the 188 s to its next recording at 70 to 127 m/s. 48 made-up station flights, cut and uncut, as loop and as route: the same docks, undocks and landings.
+  - Tests: `LeaveIntoTheNextRecordingTests`. Log: `coast from the station: ... over N recording(s)`.
 - 50 to 78 km right after the undock on some launches from a station tilted by some 3 degrees with no level low orbit after it, or stretched by 0.3 to 0.4.
 - Without a low orbit before the landing the path is bent by up to 44 degrees at the edge of Minmus' space.
 

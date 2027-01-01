@@ -12,7 +12,8 @@ namespace Parsek
     /// so the anchor goes over from the live pose to the recorded one before the stretch ends. A stretch
     /// that ends its recording (at a dock) is left alone: the approach to that dock is drawn on the live
     /// station (<see cref="LoopStationAnchor"/>). One that the ship is drawn on from, along the orbit it was left on
-    /// (<see cref="PlaybackRows.FliesOnPastItsEnd"/>), hands over as any other. One rule for loops, routes and a plain replay.
+    /// (<see cref="PlaybackRows.FliesOnPastItsEnd"/>) or in its next recording (<see cref="GoesOnAlone"/>), hands over as any
+    /// other. One rule for loops, routes and a plain replay.
     /// </summary>
     internal static class StationLeaveBlend
     {
@@ -51,6 +52,33 @@ namespace Parsek
                 Math.Min(LastInstantClose(sections, first, last), endUT - LoopStationAnchor.MinHandOverSeconds));
             return endUT > startUT;
         }
+
+        /// <summary>Whether the ship of <paramref name="rec"/>, which ends beside a station, is drawn on from there: on the orbit it
+        /// was left on, or in another recording.</summary>
+        internal static bool IsDrawnOn(string recordingId, Recording rec, IReadOnlyDictionary<string, Recording> recordings)
+            => PlaybackRows.FliesOnPastItsEnd(recordingId) || GoesOnAlone(rec, recordings);
+
+        /// <summary>Whether <paramref name="rec"/> ends beside a station where the same ship's next recording begins on the ship's
+        /// own path. Pure.</summary>
+        internal static bool GoesOnAlone(Recording rec, IReadOnlyDictionary<string, Recording> recordings)
+        {
+            if (rec?.TrackSections == null || rec.TrackSections.Count == 0 || recordings == null
+                || rec.TrackSections[rec.TrackSections.Count - 1].referenceFrame != ReferenceFrame.Relative)
+                return false;
+            foreach (Recording next in recordings.Values)
+                if (IsNextOf(rec, next) && next.TrackSections?.Count > 0 && next.TrackSections[0].referenceFrame != ReferenceFrame.Relative)
+                    return true;
+            return false;
+        }
+
+        /// <summary>Whether <paramref name="next"/> is the same ship from the instant <paramref name="rec"/> ends on, not docked and with
+        /// nothing between. Pure.</summary>
+        internal static bool IsNextOf(Recording rec, Recording next)
+            => next != null && !ReferenceEquals(next, rec) && !next.IsDebris && next.VesselPersistentId != 0u
+                && next.VesselPersistentId == rec.VesselPersistentId
+                && Math.Abs(next.StartUT - rec.EndUT) <= TrajectoryMath.EdgeHoleSeconds && next.EndUT > next.StartUT
+                && rec.TerminalStateValue != TerminalState.Docked && rec.TerminalStateValue != TerminalState.Boarded
+                && !VesselLaunchIdentity.GuidsConclusivelyDiffer(rec.RecordedVesselGuid, next.RecordedVesselGuid);
 
         /// <summary>When the stretch beside one station that Relative section <paramref name="sectionIndex"/>
         /// belongs to begins. Pure.</summary>

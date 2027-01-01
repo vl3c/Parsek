@@ -20,7 +20,9 @@ id = "LP-17-ike-station-three-launches"
 #   2. The docked ship is drawn within 100 m of the real station round Duna: `[GhostNearVessel]`, whose reach is 500 m.
 #   3. The same round Ike, after a docked wait of 8,278, 1,099,585 and 673,236 s: each launch waits its own time.
 #   4. On launch 0, a far watch stays with a ship through 188 s nobody recorded and goes on to its next recording
-#      (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS). Added 2026-12-26, owed a flight.
+#      (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS). Added 2026-12-26.
+#   5. On launch 0, the ship flies from the real station round Duna onto its own path through those 188 s, although the
+#      recording it left the station in ends beside it (todo MOON-TURN). Added 2027-01-01, owed a flight.
 # NOT READ: the edge of Ike, crossed by the ship that left the depot and not by the one the lane's dry flight follows.
 #
 # STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
@@ -229,6 +231,8 @@ required = [
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Duna verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Sun verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Sun to=Duna verdict=clean ",
+  # It coasts from the real station onto the path of its next recording (before: 9 km aside, all of it in 20 s).
+  "coast from the station: rec=1331a21bddfb49418be6ebec99dabf98 [^\\r\\n]*stationPid=1413036399 gap=[0-9]{4,5}m joins its own path at ut=72356[0-9]{3}\\.[0-9] after 1 coast\\(s\\), [0-9]{1,2}\\.[0-9]m/s, over 2 recording\\(s\\)",
   # Watched all through the stretch nobody recorded, up to its next recording.
   "\\[LoopTail\\] drawn past its end: recording=1331a21bddfb49418be6ebec99dabf98 ",
   "(?s)MISSIONMARK label=lp17-unrecorded0 (?:(?!Exiting watch mode for recording|transition from=Following to=HandoverBack|MISSIONMARK label=lp17-recorded0 ).)*?follow re-keyed to the watched recording from=#[0-9]+ id=1331a21bddfb49418be6ebec99dabf98 to=#[0-9]+ id=ebc853b1-5892-4f63-b6ae-6591b36af26c(?:(?!Exiting watch mode for recording|transition from=Following to=HandoverBack).)*?MISSIONMARK label=lp17-recorded0 ",
