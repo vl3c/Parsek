@@ -2,34 +2,36 @@ schema = 1
 id = "RSC-20-supply-runs-around-a-warp"
 # =====================================================================================
 # RSC-20: A SUPPLY ROUTE'S RUNS ON EACH SIDE OF ITS STATION'S BECOMING REAL BY A WARP TO REAL (flight recorder
-# design 14.6). Not flown yet (authored 2026-12-31). IR-15 holds a run for a ship a saved flight uses while the
+# design 14.6). Authored 2026-12-31; its first flight, `2027-01-01_0146`, found a run made for a time at which
+# the station was still a replay (todo LATE-RUN-SEES-THE-STATION-OF-NOW). IR-15 holds a run for a ship a saved flight uses while the
 # clock runs; no lane crosses held runs with the Warp of Real Spawn Control, where the station becomes real in the
 # same moment the runs fall due.
 #
 # THE HOST. IR-6b's `bdock-redock-transfer-recorded` (Station A to Station B, 45 Ore a run; Station A's tanks full,
-# Station B's empty). The docks IR-6b flew: 4547.63, 6504.46, 8461.28.
+# Station B's empty). With both stations real the route docks at 4547.63, 6504.46 and 8461.28 (IR-6b). While Station B
+# is away nothing times the route, so it comes due every 165 s from 4148.95 on.
 #
 # THE FLIGHT
 #   beside     the tug is put 60 m ahead of Station B and saved there; the route is made, still off.
 #   flights    Station B itself is recorded twice, 4000 to 4028 and 7000 to 7020, each under the 30 s below which an
 #              idle end is never cut. The route is off, so the undone future delivers nothing.
 #   rewind     to the first of them: Station B is a replay until 7020. The route goes on at about 3990.
-#   Warp       the tug is flown, 60 m from the replay: Warp to 7020. The runs of 4547 and 6504 fall due in the jump
-#              and are left out, because their station was not there; nothing leaves Station A.
+#   Warp       the tug is flown, 60 m from the replay: Warp to 7020. Every run due in the jump (4149, 4314, ...) is
+#              left out, because its station was not there; nothing leaves Station A.
+#              How many are counted depends on the frame the station stands in, so the number is not pinned.
 #   next run   8461 delivers 45 Ore to the real Station B.
 #
 # STATION B COMES BACK UNDER A NEW PID, as any ship whose own flights are the roots of their trees does (IR-15): its
 # tank is read through the second flight's recording, and the route's end may move to that ship, never to another.
 #
-# READING RUN: the two left-out runs are judged in the frame after the jump, when the station may stand already. A
-# run made there (`FIRED` for cycle 0 or 1) is a finding, not a pin to loosen.
+# A run made for a time before 7019 (`FIRED` with such a `runUT`) is a finding, not a pin to loosen.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: IR-6b's host, whose route runs from its
 # start. 2 explicit UTs. 3 dwells: two scans before the press. 4 two warps at 50x. 5 no burns. 6 retry once. 7 Ore
 # and counters exact. 8 operator until measured. 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "Real Spawn Control beside a supply route's own station: on bdock-redock-transfer-recorded Station B is flown twice and the player goes back to the first flight; from the tug 60 m beside its replay, Warp makes it real at 7020; the two runs due in the jump are left out and take nothing from Station A, and the next run delivers its 45 Ore."
+description = "Real Spawn Control beside a supply route's own station: on bdock-redock-transfer-recorded Station B is flown twice and the player goes back to the first flight; from the tug 60 m beside its replay, Warp makes it real at 7020; the runs due in the jump are left out and take nothing from Station A, and the next run delivers its 45 Ore."
 instanceProfile = "stock-minimal"
 tags = ["RSC-20", "real-spawn-control", "time-jump", "logistics", "route", "rewind-to-launch", "live-state", "ui-seam"]
 
@@ -135,20 +137,20 @@ count = { min = 12, max = 12 }
 required = [
   "placebeside applied: vessel=LSD5 Tug pid=1656397557 target=Station B targetPid=2710513000 ",
   "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='RSC20 Ore Run' status=Paused ",
-  "Captured rewind save at UT 400[0-9]\\.[0-9]*: vessel \"Station B\"",
+  "Captured rewind save at UT (?:3999|400[0-9])\\.[0-9]*: vessel \"Station B\"",
   "MISSIONMARK label=rsc20-rewound ut=(?:39[89][0-9]|400[0-9])\\.",
   "(?s)MISSIONMARK label=rsc20-rewound (?:(?!MISSIONMARK label=rsc20-warp ).)*?routecommand complete action=activate route=[^ \\r\\n]+ name='RSC20 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
   # ---- the Warp ----
-  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?WarpToRecordingEnd: jumping to UT=702[0-9]\\.[0-9] for 'Station B' \\(delta=[0-9]+\\.[0-9]s, mode=placement\\)",
-  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?\\[TimeJump\\] Placement jump: ref=\\S+ kind=Ready T0=40[12][0-9]\\.[0-9] T1=702[0-9]\\.[0-9] ",
+  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?WarpToRecordingEnd: jumping to UT=70(?:19|2[0-9])\\.[0-9] for 'Station B' \\(delta=[0-9]+\\.[0-9]s, mode=placement\\)",
+  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?\\[TimeJump\\] Placement jump: ref=\\S+ kind=Ready T0=40[12][0-9]\\.[0-9] T1=70(?:19|2[0-9])\\.[0-9] ",
   "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?\\[TimeJump\\] Placement spawn check: ref=\\S+ pid=[0-9]+ ut=[0-9.]+ toActive=(?:[4-9][0-9])\\.[0-9]m expected=(?:[4-9][0-9])\\.[0-9]m drift=[0-4]\\.[0-9]m ",
-  # ---- the two runs due while it was a replay ----
-  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 BLOCKED kind=EndpointLost reason=stop-0-endpoint-chain-ghosted[^\\r\\n]* runUT=454[4-9]\\.",
-  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 BLOCKED kind=EndpointLost reason=stop-0-endpoint-chain-ghosted[^\\r\\n]* runUT=650[1-7]\\.",
-  "(?s)MISSIONMARK label=rsc20-real (?:(?!MISSIONMARK label=rsc20-delivered ).)*?listhandles route index=0 id=\\S+ name='RSC20 Ore Run' status=Active completed=0 skipped=2 [^\\r\\n]*dispatched=0 debited=0 pickedUp=0 delivered=0\\b",
+  # ---- the runs due while it was a replay ----
+  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 BLOCKED kind=EndpointLost reason=stop-0-endpoint-chain-ghosted:70(?:19|2[0-9])\\.[^\\r\\n]* runUT=41(?:4[89]|5[01])\\.",
+  "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 BLOCKED kind=EndpointLost reason=stop-0-endpoint-chain-ghosted:70(?:19|2[0-9])\\.[^\\r\\n]* runUT=431[2-6]\\.",
+  "(?s)MISSIONMARK label=rsc20-real (?:(?!MISSIONMARK label=rsc20-delivered ).)*?listhandles route index=0 id=\\S+ name='RSC20 Ore Run' status=Active completed=0 skipped=[1-9][0-9]* [^\\r\\n]*dispatched=0 debited=0 pickedUp=0 delivered=0\\b",
   # ---- the run after it ----
-  "(?s)MISSIONMARK label=rsc20-real (?:(?!MISSIONMARK label=rsc20-delivered ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-2 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=84(?:5[89]|6[0-4])\\.",
-  "(?s)MISSIONMARK label=rsc20-delivered .*?listhandles route index=0 id=\\S+ name='RSC20 Ore Run' status=Active completed=1 skipped=2 [^\\r\\n]*dispatched=1 debited=1 pickedUp=0 delivered=1\\b",
+  "(?s)MISSIONMARK label=rsc20-real (?:(?!MISSIONMARK label=rsc20-delivered ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=84(?:5[89]|6[0-4])\\.",
+  "(?s)MISSIONMARK label=rsc20-delivered .*?listhandles route index=0 id=\\S+ name='RSC20 Ore Run' status=Active completed=1 skipped=[1-9][0-9]* [^\\r\\n]*dispatched=1 debited=1 pickedUp=0 delivered=1\\b",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -157,7 +159,7 @@ forbidden = [
   "window-self-closed",
   "routecommand (?:rejected|refused)",
   "readvesselresources expect [^\\r\\n]*match=false",
-  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[01] FIRED",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ FIRED [^\\r\\n]*runUT=(?:[4-6][0-9]{3}|70[01][0-9])\\.",
   # No other craft takes the held station's place.
   "Route endpoint transferred: [^\\r\\n]* to=[0-9]+/'(?!Station B')",
   "BLOCKED kind=EndpointLost reason=stop-0-no-",

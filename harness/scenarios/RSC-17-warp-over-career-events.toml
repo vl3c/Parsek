@@ -50,7 +50,9 @@ steps = [
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "CommitTree", expect = "OK", budget = 120 },
   { cmd = "StopRecording", expect = "OK" },
-  { cmd = "Recover",    args = { pid = "1846203977" }, expect = "OK", budget = 120 },
+  # Not the in-flight Recover: its summary dialog refuses the warp (`warp-locked holders=MissionSummaryDialog`).
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "1846203977" }, expect = "OK", budget = 60 },
   # ---- the two purchases, on each side of UT 900 ----
   { cmd = "WarpToUT",   args = { ut = "600" }, expect = "OK", budget = 120 },
   { cmd = "KscAction",  args = { action = "upgrade-facility", facility = "SpaceCenter/TrackingStation" }, expect = "OK", budget = 60 },
