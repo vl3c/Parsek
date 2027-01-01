@@ -71,7 +71,7 @@ required = [
   "Post-switch auto-record armed: vessel='DKN Station' pid=2710523000 tracked=False ",
   "MISSIONMARK label=dkn17-open [\\s\\S]*?Post-switch magnet pull under warp: pid=2710523000[\\s\\S]*?MISSIONMARK label=dkn17-met ",
   "MISSIONMARK label=dkn17-open [\\s\\S]*?Post-switch orbit taken again: pid=2710523000 [\\s\\S]*?MISSIONMARK label=dkn17-after ",
-  "Post-switch orbit taken again: pid=2710523000 [\\s\\S]*?Post-switch steadying after time warp is over: pid=2710523000 ut=4[34][0-9]\\.[0-9] playerSteers=False [\\s\\S]*?MISSIONMARK label=dkn17-after ",
+  "Post-switch orbit taken again: pid=2710523000 [\\s\\S]*?Post-switch steadying after time warp is over: pid=2710523000 ut=4[23][0-9]\\.[0-9] playerSteers=False [\\s\\S]*?MISSIONMARK label=dkn17-after ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -39,6 +39,8 @@ namespace Parsek
                 $"Pending split check of parentPid={parentPid} leaves out childPid={childPid}: it has its own branch");
         }
 
+        internal bool HasPendingSplitCheck(uint parentPid) => pendingBackgroundSplitChecks.ContainsKey(parentPid);
+
         private void RunPendingSplitChecks()
         {
             if (pendingBackgroundSplitChecks.Count == 0)

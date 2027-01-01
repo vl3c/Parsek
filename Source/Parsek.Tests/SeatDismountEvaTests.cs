@@ -88,15 +88,16 @@ namespace Parsek.Tests
 
         // Two kerbals leave their seats on one key: the second one's ship is a background leg by then.
         [Theory]
-        [InlineData(11u, 11u, true, "Bob", true)]
-        [InlineData(0u, 11u, true, "Bob", false)]   // a claw let him go, or a port undocked
-        [InlineData(12u, 11u, true, "Bob", false)]
-        [InlineData(11u, 11u, false, "Bob", false)] // a rover no flight follows
-        [InlineData(11u, 11u, true, "", false)]
+        [InlineData(true, 11u, 11u, true, "Bob", true)]
+        [InlineData(false, 11u, 11u, true, "Bob", false)] // thrown out of a background rover by a bump
+        [InlineData(true, 0u, 11u, true, "Bob", false)]   // a claw let him go, or a port undocked
+        [InlineData(true, 12u, 11u, true, "Bob", false)]
+        [InlineData(true, 11u, 11u, false, "Bob", false)] // a rover no flight follows
+        [InlineData(true, 11u, 11u, true, "", false)]
         public void SecondKerbalOffABackgroundShip_OnlyFromASeat(
-            uint seatPart, uint rootPart, bool followed, string name, bool expected)
+            bool second, uint seatPart, uint rootPart, bool followed, string name, bool expected)
             => Assert.Equal(expected,
-                ParsekFlightSplitBrancher.IsSeatLeftOnBackgroundShip(seatPart, rootPart, followed, name));
+                ParsekFlightSplitBrancher.IsSeatLeftOnBackgroundShip(second, seatPart, rootPart, followed, name));
 
         [Fact]
         public void Wiring_SecondKerbalSettlesTheFirstSplitAndBranchesOffTheBackgroundShip()
@@ -107,6 +108,7 @@ namespace Parsek.Tests
             int settle = undock.IndexOf("SettlePendingSplitFor(", StringComparison.Ordinal);
             int recording = undock.IndexOf("host.recorder == null || !host.recorder.IsRecording", StringComparison.Ordinal);
             Assert.True(seat > 0 && settle > seat && recording > settle);
+            Assert.Contains("BorrowedFocus.FlownVessel()?.isEVA == true", undock);
 
             string branch = MethodBody(src, "private bool TryBranchKerbalOffBackgroundSeat(");
             int leaveOut = branch.IndexOf("LeaveOutOfPendingSplitCheck(vehicle.persistentId, kerbal.persistentId)", StringComparison.Ordinal);

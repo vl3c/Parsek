@@ -1179,12 +1179,23 @@ namespace Parsek
 
         // Nothing is compared while a warp runs or the ship is on rails. Ports pull under physics warp
         // too, so the pull is noted for the first comparison after it.
-        private static void NoteWarpFrame(Vessel v, ParsekFlight.PostSwitchAutoRecordState state)
+        // The player's steering is noted as well: a turn made with reaction wheels leaves no other trace.
+        private static void NoteWarpFrame(
+            Vessel v, ParsekFlight.PostSwitchAutoRecordState state, double currentUT)
         {
-            if (!state.BaselineCaptured)
+            if (!state.BaselineCaptured || v == null)
                 return;
+            if (!state.BackFromWarp && !double.IsNaN(state.JumpSteadyingUntilUt))
+                TakeBurnedRcsPropellant(
+                    state.BaselineResources,
+                    VesselSnapshotOps.ExtractResourceManifest(FlightRecorder.TryBackupSnapshot(v)),
+                    RcsPropellantNames(state));
             state.BackFromWarp = true;
-            if (v != null && !v.packed && !state.MagnetPullUnderWarp && IsAnyDockingPortPulling(state))
+            if (!v.packed && !state.TrackedInActiveTree && !state.RotationCommandSeen
+                && currentUT >= state.ComparisonsReadyUt && IsRotationCommandedNow(v, state))
+                LatchRotationCommand(
+                    v, state, TrajectoryMath.SanitizeQuaternion(v.transform.rotation), currentUT);
+            if (!v.packed && !state.MagnetPullUnderWarp && IsAnyDockingPortPulling(state))
             {
                 state.MagnetPullUnderWarp = true;
                 ParsekLog.Info("Flight", $"Post-switch magnet pull under warp: pid={state.VesselPid}");
@@ -1370,8 +1381,6 @@ namespace Parsek
             Quaternion currentWorldRotation,
             double currentUT)
         {
-            bool sasEnabled = ReadSasEnabled(v);
-            int sasMode = ReadSasMode(v);
             bool command = IsRotationCommandedNow(v, state);
             PostSwitchAttitudeBaselineStep step = DecidePostSwitchAttitudeBaselineStep(
                 state.TrackedInActiveTree, state.RotationCommandSeen, command);
@@ -1391,10 +1400,22 @@ namespace Parsek
                         "Post-switch attitude follows passive motion: pid={0} passiveDrift={1:F2} " +
                         "threshold={2:F2} sas={3} - no rotation command yet, not a change",
                         state.VesselPid, state.PassiveAttitudeDriftDegrees,
-                        PostSwitchAttitudeChangeThresholdDegrees, sasEnabled));
+                        PostSwitchAttitudeChangeThresholdDegrees, ReadSasEnabled(v)));
                 return true;
             }
 
+            LatchRotationCommand(v, state, currentWorldRotation, currentUT);
+            return true;
+        }
+
+        private static void LatchRotationCommand(
+            Vessel v,
+            ParsekFlight.PostSwitchAutoRecordState state,
+            Quaternion currentWorldRotation,
+            double currentUT)
+        {
+            bool sasEnabled = ReadSasEnabled(v);
+            int sasMode = ReadSasMode(v);
             state.RotationCommandSeen = true;
             state.BaselineWorldRotation = currentWorldRotation;
             state.AttitudeThresholdExceededAtUt = double.NaN;
@@ -1408,7 +1429,6 @@ namespace Parsek
             // One choice of a SAS mode steers once, not for the rest of the watch.
             state.BaselineSasEnabled = sasEnabled;
             state.BaselineSasMode = sasMode;
-            return true;
         }
 
         private static bool IsRotationCommandedNow(Vessel v, ParsekFlight.PostSwitchAutoRecordState state)
@@ -1446,9 +1466,12 @@ namespace Parsek
                 : PostSwitchAttitudeBaselineStep.FollowPassive;
         }
 
+        // The action group, not Autopilot.Enabled: stock sets that one in the first unpacked
+        // Vessel.Update (decompiled VesselAutopilot.Update), a frame after the baseline of a load, and
+        // the ship's own saved SAS would read as the player switching it on.
         private static bool ReadSasEnabled(Vessel v)
         {
-            return v != null && v.Autopilot != null && v.Autopilot.Enabled;
+            return v != null && v.ActionGroups != null && v.ActionGroups[KSPActionGroup.SAS];
         }
 
         private static int ReadSasMode(Vessel v)
@@ -2272,7 +2295,7 @@ namespace Parsek
             {
                 if (suppression == ParsekFlight.PostSwitchAutoRecordSuppressionReason.WarpActive
                     || suppression == ParsekFlight.PostSwitchAutoRecordSuppressionReason.PackedOrOnRails)
-                    NoteWarpFrame(v, state);
+                    NoteWarpFrame(v, state, currentUT);
                 LogPostSwitchAutoRecordDecision(
                     state,
                     activePid,

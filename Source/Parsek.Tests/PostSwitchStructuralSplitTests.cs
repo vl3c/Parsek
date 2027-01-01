@@ -269,7 +269,7 @@ namespace Parsek.Tests
             Assert.Contains("CacheDockingPorts(state, v);", MethodBody(file, "void RefreshPostSwitchAutoRecordModuleCaches("));
 
             string frame = MethodBody(file, "void OnPostSwitchAutoRecordPhysicsFrame(Vessel v)");
-            Assert.Contains("NoteWarpFrame(v, state);", frame);
+            Assert.Contains("NoteWarpFrame(v, state, currentUT);", frame);
             int steers = frame.IndexOf("backFromWarp && IsPlayerSteering(v, state)", StringComparison.Ordinal);
             int prepare = frame.IndexOf("PrepareFirstComparisonAfterWarp(v, state, currentUT);", StringComparison.Ordinal);
             int compare = frame.IndexOf("EvaluatePostSwitchAutoRecordTrigger(v, state, currentUT)", StringComparison.Ordinal);
@@ -280,6 +280,22 @@ namespace Parsek.Tests
             string first = MethodBody(file, "void PrepareFirstComparisonAfterWarp(");
             Assert.Contains("state.NextManifestEvaluationUt = currentUT;", first);
             Assert.Contains("state.JumpSteadyingUntilUt = double.NaN;", first);
+
+            // A turn on reaction wheels under physics warp leaves nothing else to compare, and what
+            // SAS burned just before the warp is not in the baseline yet.
+            string warp = MethodBody(file, "void NoteWarpFrame(");
+            Assert.Contains("LatchRotationCommand(", warp);
+            int burned = warp.IndexOf("TakeBurnedRcsPropellant(", StringComparison.Ordinal);
+            Assert.True(burned > 0 && warp.IndexOf("state.BackFromWarp = true;", StringComparison.Ordinal) > burned);
+        }
+
+        // catches: the ship's own saved SAS read as the player switching it on, a frame after a load.
+        [Fact]
+        public void SasState_IsReadFromTheActionGroup()
+        {
+            string body = MethodBody("ParsekFlightPostSwitchAutoRecord.cs", "bool ReadSasEnabled(Vessel v)");
+            Assert.Contains("v.ActionGroups[KSPActionGroup.SAS]", body);
+            Assert.DoesNotContain("Autopilot", body);
         }
 
         // catches: a magnet pull that starts a recording, or one that hides the player's own tap.
