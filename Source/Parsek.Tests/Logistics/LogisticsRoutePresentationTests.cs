@@ -490,24 +490,25 @@ namespace Parsek.Tests.Logistics
         // first line, Warp to next... under them (owner 2027-01-01), then Log, Trim... directly
         // under Log (owner ruling 2026-12-12),
         // then Update parts in both modes (it changes which parts take cargo, not when a route
-        // runs, so it is not route tuning), then Link round-trip in Advanced, so a mode switch
-        // never moves the first five.
+        // runs, so it is not route tuning), then Unlink on a route an older save linked, in
+        // Advanced, so a mode switch never moves the first five. No route offers a Link button
+        // (owner ruling 2027-01-01).
         [Fact]
-        public void DetailSlots_RenameDeleteThenWarpThenLogThenTrimThenUpdatePartsThenLinkInAdvanced()
+        public void DetailSlots_RenameDeleteThenWarpThenLogThenTrimThenUpdatePartsThenUnlinkOnALinkedRoute()
         {
             Assert.Equal(5, LogisticsWindowUI.RouteDetailSlotCount(false));
             Assert.Equal(6, LogisticsWindowUI.RouteDetailSlotCount(true));
-            foreach (bool tuning in new[] { false, true })
+            foreach (bool unlink in new[] { false, true })
             {
-                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.RenameDelete, LogisticsWindowUI.RouteDetailSlotAt(0, tuning));
-                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.WarpToNext, LogisticsWindowUI.RouteDetailSlotAt(1, tuning));
-                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Log, LogisticsWindowUI.RouteDetailSlotAt(2, tuning));
-                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Trim, LogisticsWindowUI.RouteDetailSlotAt(3, tuning));
-                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.UpdateParts, LogisticsWindowUI.RouteDetailSlotAt(4, tuning));
-                for (int i = 0; i < LogisticsWindowUI.RouteDetailSlotCount(tuning); i++)
-                    Assert.NotEqual(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(i, tuning));
+                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.RenameDelete, LogisticsWindowUI.RouteDetailSlotAt(0, unlink));
+                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.WarpToNext, LogisticsWindowUI.RouteDetailSlotAt(1, unlink));
+                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Log, LogisticsWindowUI.RouteDetailSlotAt(2, unlink));
+                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Trim, LogisticsWindowUI.RouteDetailSlotAt(3, unlink));
+                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.UpdateParts, LogisticsWindowUI.RouteDetailSlotAt(4, unlink));
+                for (int i = 0; i < LogisticsWindowUI.RouteDetailSlotCount(unlink); i++)
+                    Assert.NotEqual(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(i, unlink));
             }
-            Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Link, LogisticsWindowUI.RouteDetailSlotAt(5, true));
+            Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Unlink, LogisticsWindowUI.RouteDetailSlotAt(5, true));
             Assert.Equal(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(5, false));
             Assert.Equal(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(6, true));
         }

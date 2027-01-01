@@ -11345,7 +11345,9 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
                                        "its questions answered YES - the `Set Parent "
                                        "Group` picker resolved the auto-generated "
                                        "group name, and the link picker opened with "
-                                       "no arming click. ONE OPERATOR CALL REMAINS: "
+                                       "no arming click (both pickers are gone "
+                                       "from the game since, so the lane takes 13 "
+                                       "of each). ONE OPERATOR CALL REMAINS: "
                                        "the layout review of the 14 captures, one of "
                                        "which (the tooltip strip) is a picture of an "
                                        "UN-hovered window - see "
@@ -27635,19 +27637,14 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
     def test_uiaction_recording_arg_is_flagged_on_ops_that_ignore_it(self):
         """The mirror direction of the cell above: `recording=` is read by op=playback
         ONLY, so anywhere else it is sent and silently ignored - the failure this
-        validator exists to catch before a KSP boot. op=picker names it only to refuse it
-        (its own block reports the window or the conflict, once)."""
+        validator exists to catch before a KSP boot."""
         errors = hlib.validate_ui_action_step(
             0, {"op": "open", "window": "missions", "recording": "rec_17"})
         self.assertTrue(
             any("only op=playback reads it" in e for e in errors), errors)
-        picker = hlib.validate_ui_action_step(
-            1, {"op": "picker", "window": "missions", "recording": "first"})
-        self.assertEqual(1, len(picker), picker)
-        self.assertIn("picker-unsupported-window", picker[0])
         # And the owner is silent about it.
         self.assertEqual([], hlib.validate_ui_action_step(
-            2, {"op": "playback", "state": "true", "recording": "first"}))
+            1, {"op": "playback", "state": "true", "recording": "first"}))
 
     def test_uiaction_target_takes_a_mission_on_the_structure_window(self):
         self.assertTrue(any(
@@ -27682,26 +27679,6 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
                     for e in hlib.validate_ui_action_step(1, args)))
         self.assertEqual([], hlib.validate_ui_action_step(
             2, {"op": "target", "window": "profile", "mission": "Kerbal X #2"}))
-
-    def test_uiaction_picker_selectors_are_per_window(self):
-        self.assertTrue(any(
-            "picker-arg-missing" in e for e in hlib.validate_ui_action_step(
-                0, {"op": "picker", "window": "logistics"})))
-        self.assertTrue(any(
-            "picker-arg-conflict" in e for e in hlib.validate_ui_action_step(
-                1, {"op": "picker", "window": "logistics", "group": "G"})))
-        self.assertTrue(any(
-            "picker-unsupported-window" in e for e in hlib.validate_ui_action_step(
-                2, {"op": "picker", "window": "settings", "group": "G"})))
-        # The Missions window's folder picker went with the manual folders (2026-12-09).
-        for args in ({"op": "picker", "window": "missions", "group": "Apollo"},
-                     {"op": "picker", "window": "missions", "recording": "first"}):
-            with self.subTest(args=args):
-                self.assertTrue(any(
-                    "picker-unsupported-window" in e
-                    for e in hlib.validate_ui_action_step(3, args)))
-        self.assertEqual([], hlib.validate_ui_action_step(
-            4, {"op": "picker", "window": "logistics", "route": "Mun Depot"}))
 
     def test_uiaction_pointer_takes_a_pair_or_park_and_names_no_window(self):
         self.assertTrue(any(

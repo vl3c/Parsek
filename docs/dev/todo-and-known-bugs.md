@@ -21,6 +21,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~ROUTE-LINK-REMOVED: no more linking of two supply routes into a round trip~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; lane GUI-25 reads the buttons, not flown yet]
+
+- Asked: "do we really need it? usually supply runs are limited by available resources and trip cadence", then "ok, remove it".
+- Gone: the `Link round-trip...` button of a route's details, its partner window (`LogisticsWindowUI.LinkPicker.cs`, `PickerWindowLayout.cs`), its rows in the Esc table and the Basic close set, and the seam's `UiAction op=picker`, which had nothing else left to open.
+- Kept: a pair an older save holds takes turns as before and has `Unlink` (Advanced) and its note. The partner gate, the saved key `linkedRouteId`, the hold reason and the Trim rule for linked routes are unchanged, so no save format step.
+- Lanes make a pair with `RouteCommand action=link` (GUI-25, IR-16). Without `partner=` it takes the first other route with no partner (`TestCommandRouteCommand.FirstUnlinkedPartner`).
+- Rules: `docs/parsek-logistics-supply-routes-design.md` section 9.
+
 ## ~~ROUTE-WARP-TO-NEXT-RUN: warp to the start of a supply route's next run~~ [ASKED 2027-01-01 by the owner, to check routes by watching them from start to end; supply routes; BUILT 2027-01-01, unit tests; lane RVR-37 written, not flown yet]
 
 - Asked: a button `Warp to next...` among a route's details buttons ("put it under Rename / Delete"), "a soft time warp like we use for Rewatch, stopping at 1x right before the route run starts"; then `Watch` follows the run.
@@ -4028,7 +4036,7 @@ Left by bugs that are fixed and archived (small)
 - ~~S12-G5: "Recording discarded - idle on pad" can still be lost.~~ FIXED 2026-12-30: on the way out of the flight it waits for the next scene like the other end-of-flight lines (`SettledSceneNotices`). With auto-merge on, the default, the next scene's load does the discard and never said it; found by EVA-31's first flight, now it does. `MergeFlowDecisionTests`.
 - ~~A ship put back while the player stands at the Space Center had no marker, so no Fly and no Recover, until the scene was left.~~ FIXED 2026-12-30: stock builds its markers when the scene opens and when a vessel goes, never when one is added (decompiled `KSP.UI.Screens.KSCVesselMarkers`); `KscMarkerRefresh` has it build them again. Found by CI-18's first flight. `KscMarkerRefreshTests`.
 - ~~S11-G2: a hop of over 3 s, likely in low gravity, still takes the Drive rows on both sides of it.~~ FIXED 2026-12-30: up to 10 s off the ground between two stretches on it, with no engine or RCS firing, is part of the drive (`MissionPhaseAnalyzer.IsUnpoweredHop`, design-mission-profile.md 4.3); a low hop on engines has read as ground since 2026-12-26. Display only.
-- S8-G2, second half: a linked route waits for a partner that is held by a full or empty station. Kept unless the owner objects (plan item 32).
+- S8-G2, second half: a linked route waits for a partner that is held by a full or empty station. Kept unless the owner objects (plan item 32). Since 2027-01-01 only for pairs made before 1.0.7 (ROUTE-LINK-REMOVED).
 - ~~S7-G1: no committed fixture has a stop that receives stored parts only; the pause between two stops owes its first flight.~~ DONE 2026-12-27: `rover-relay-c-parts-only` with RVR-33-parts-only-route, and RVR-32-pause-between-two-stops, both live-proven.
 - ~~Lanes:~~ green 2026-12-30 (`autotest-status/2026-12-30-design-review-leftovers.md`): CI-17 (a base that loses its last piece in a later stay), CI-18 (the lost ship in a save that holds an older copy of it), EVA-31 (S1-G1 and S12-G5). X1-G1 has no lane in orbit: a route stops for a missing ship only when a stop after the first one is gone, and no short flight was found in which such a ship is gone and then comes back; `RouteEndpointRescanRecoveryTests` covers it. S4-G4, S4-G5, S11-G2, S14-G1 and the crew of S2-G1 have unit tests only.
 
@@ -4185,7 +4193,7 @@ Not built, with the reason
 
 Still to test, each needs a flight nobody has recorded or a look in the game
 
-- B8: a true linked pair, A to B and B back to A, dispatching in turn (IR-16 links two routes of one save).
+- B8: a true linked pair, A to B and B back to A, dispatching in turn (IR-16 links two routes of one save). Low value since 2027-01-01: no new pair can be made (ROUTE-LINK-REMOVED).
 - B9: routes on the modded installs beyond MC-6 and the Outer Planets lanes, and on the copy of the owner's own game.
 - Really flown: a flight that qualifies only once it is trimmed, one that moves only stored parts, one with a ground dock before a launch to a station. All three are played today on made-up saves (RVR-26, RVR-33, LSD-15).
 - A start station with a tank for the ship's fuel, so that the circling fuel is charged in the game; a career twin of the inter-body fixture.

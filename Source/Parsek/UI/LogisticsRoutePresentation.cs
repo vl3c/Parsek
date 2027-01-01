@@ -31,7 +31,7 @@ namespace Parsek
 
         /// <summary>
         /// True when the route TUNING controls draw (the Every stepper, the Runs column,
-        /// Priority, Link round-trip, Recent runs, Flights used). Derived from
+        /// Priority, a linked route's Unlink, Recent runs, Flights used). Derived from
         /// <see cref="UiSurfaceVisibility.IsVisible"/> like
         /// <c>MissionsWindowUI.ShowsLoopAuthoringControls</c>; every draw site passes the
         /// frame-latched <see cref="ParsekUI.AppliedUiComplexityMode"/>.
@@ -154,7 +154,7 @@ namespace Parsek
 
         /// <summary>
         /// The one height both stepper rows take: the taller of a detail line that carries a
-        /// slot button (<paramref name="slotRowHeight"/>, e.g. "Link round-trip...") and a
+        /// slot button (<paramref name="slotRowHeight"/>, e.g. "Add docked modules") and a
         /// plain label line (<paramref name="labelRowHeight"/>), rounded up. Whether the
         /// block's slot column reaches the Every line depends on how many lines precede it,
         /// so a fixed height keeps the two stepper rows equal in every block.
@@ -945,7 +945,7 @@ namespace Parsek
 
         /// <summary>The detail block's Update parts single: re-captures every endpoint's
         /// current parts (<see cref="RouteEndpointPartAdoption"/>). Named for the situation it
-        /// fixes (owner wording 2026-12-12); no longer than Link round-trip..., the hover explains it.</summary>
+        /// fixes (owner wording 2026-12-12); the block's longest single, the hover explains it.</summary>
         internal const string UpdatePartsButtonLabel = "Add docked modules";
 
         /// <summary>The Update parts hover: what the press counts, the size rule

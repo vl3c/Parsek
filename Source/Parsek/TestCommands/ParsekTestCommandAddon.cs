@@ -992,10 +992,10 @@ namespace Parsek.TestCommands
         // TestCommandUiAction.OpIsTwoPhase, named there rather than counted here - an
         // earlier version of this comment carried a count that went stale twice)
             // (TestCommandUiAction.OpIsTwoPhase is the authority: open, rect, pointer,
-            // find, expand, target, picker). Same bounded-completion contract, but the
+            // find, expand, target). Same bounded-completion contract, but the
             // SIGNAL is not the same for all of them, which is why TryCompleteUiAction
             // routes two of them to their own polls:
-            //   open / rect / expand / target / picker  ONE DRAWN FRAME. Before a draw the
+            //   open / rect / expand / target  ONE DRAWN FRAME. Before a draw the
             //     read-back would compare the field with the value just written to it -
             //     and a window that force-closes itself on its first draw (SpawnControlUI
             //     with nothing in range) would report OK and then not be there.

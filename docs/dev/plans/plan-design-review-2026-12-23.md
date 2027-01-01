@@ -603,6 +603,7 @@ He was told so on 2026-12-29.
   its own include box from its first second.
 - **32. A linked route waits for its partner (S8-G2, second half).** Logistics design 10.14. A pair is one ship going to
   and fro; Unlink ends the wait. A partner that is paused, broken or lost an end is not waited for.
+  Since 2027-01-01 only for pairs made before 1.0.7: no new pair can be made (todo ROUTE-LINK-REMOVED).
 
 ## 6. Settled since 2026-12-23
 

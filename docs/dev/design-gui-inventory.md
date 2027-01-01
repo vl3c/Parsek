@@ -3,9 +3,15 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2027-01-01, no more `Link round-trip...` (owner ruling, 3.6, todo ROUTE-LINK-REMOVED). The button
+is gone from a route's details, and with it its window `Link round-trip partner` (window 7; the number stays unused), so the
+window count is one lower. A route that an older save linked keeps `Unlink` on the last line in Advanced, with a hover that
+says the two cannot be linked again, and its note `Round-trip linked to 'X'` in both modes. `LogisticsLinkPicker` left the Basic
+close set, `link-picker` the Esc table, and the seam lost `op=picker`. The shared picker look went with its last user.
+
 SURFACE CHANGE 2027-01-01, `Warp to next...` in a route's details (owner request, 3.6, todo ROUTE-WARP-TO-NEXT-RUN).
-One new button in the details' Interact column, on line 2 under `Rename` / `Delete` (owner), in Basic and Advanced; `Log`, `Trim...`,
-`Add docked modules` and `Link round-trip...` each move down a line. While its warp runs it reads `Stop warp`.
+One new button in the details' Interact column, on line 2 under `Rename` / `Delete` (owner), in Basic and Advanced; `Log`, `Trim...`
+and `Add docked modules` each move down a line. While its warp runs it reads `Stop warp`.
 Greyed with its reason in the hover when there is no next run to warp
 to or the player's own ship is in the way. One screen message when the warp starts, one when it stops early; no window or dialog.
 
@@ -614,8 +620,7 @@ tab's `Group` column. So the window count is **13** (was 14; row 14 stays an unu
 dialog population is **22** (was 23), and the screen message producers are **100** (was 101:
 the picker's `Cannot move STASH entries to manual groups` toast). A folder header's double-click
 renames only a mission's root folder (`RecordingsTableUI.CanRenameFolder`); any other header only
-expands or collapses, and its hover says so. The seam's `op=picker` reaches only the Logistics
-link picker (`window=missions` answers `unsupported-window`). A cold load folds an older save's
+expands or collapses, and its hover says so. A cold load folds an older save's
 hand-made folders back into the missions' own folders (one Info log line, no message). The
 sections below keep their historical text where it describes the removed controls.
 
@@ -938,8 +943,8 @@ patch that catches every `GUI.Window` overload, `GUILayout.Window` and
 `design-gui-tree-dump.md`; the verb contracts by `design-autotest-command-seam.md`. There is
 NO verb that clicks a control, expands a row, selects a row, or moves the pointer - which is
 why the window table names TWO deliberate exclusions (`TestCommands/TestCommandUiAction.cs:484-504`):
-`GroupPickerUI` and the Logistics link picker, both popups over a SELECTION nothing in the seam
-can arm, so raising either flag would photograph an empty picker. `TestRunnerShortcut` WAS the
+`GroupPickerUI` and the Logistics link picker (both since removed from the game), popups over a SELECTION
+nothing in the seam can arm, so raising either flag would photograph an empty picker. `TestRunnerShortcut` WAS the
 third and is now the `testrunnerglobal` row: a separate MonoBehaviour needs an accessor, not a
 driveable context, and one shipped with GUI-12 (3.11). Adding either survivor still costs a way
 to drive its context first, which is why the source names them rather than leaving them absent.
@@ -1127,7 +1132,7 @@ the second instance of row 8's class, the Mission Profile row 8c (owner ruling 2
 | 4 | `Parsek - Kerbals` | `UI/KerbalsWindowUI.cs:205` | FLIGHT, SPACECENTER | `kerbals` (tabs `roster`, `outcomes`) | 2 labels |
 | 5 | (unused number) | - | - | - | - |
 | 6 | `Parsek - Logistics` | `UI/LogisticsWindowUI.cs:444` | FLIGHT, SPACECENTER | `logistics` | `ksc-logistics-advanced/basic` |
-| 7 | Logistics round-trip link picker (`Link round-trip partner`) | `UI/LogisticsWindowUI.cs` (`DrawLinkPicker`) | as its host | excluded `TestCommandUiAction.cs:374-377`; reached by `op=picker picker=link` | `ib-logistics-linkpicker-advanced` (GUI-3, 198 nodes, `windows=4`) |
+| 7 | (unused number, the Logistics link picker until 2027-01-01) | - | - | - | - |
 | 8 | `Parsek - Log: <mission>` (bare `Parsek - Log` untargeted) | `UI/StructureListWindowUI.cs` (`BuildWindowTitle`) | FLIGHT, SPACECENTER | `structure` (`op=target mission=`) | `ib-structure-route-log-advanced`, `ib-structure-mission-advanced` (GUI-3), `ksc-structure-advanced` (GUI-1) |
 | 8b | `Parsek - Route History: <route>` | `UI/StructureListWindowUI.cs` (second instance, `RouteHistoryWindowIdKey`) | FLIGHT, SPACECENTER | `routehistory` (`op=target route=`) | `ib-routehistory-advanced` (GUI-3) |
 | 8c | `Parsek - Profile: <mission>` (bare `Parsek - Profile` untargeted) | `UI/MissionProfileWindowUI.cs` (frame `UI/LogTableWindowFrame.cs`) | FLIGHT, SPACECENTER | `profile` (`op=target mission=`; `op=mock` states `profile.mission.mun-return`, `profile.mission.empty`) | `ksc-profile-mission-advanced/basic` (GUI-1), `bd-profile-mission-advanced/basic`, `mock-profile-mission-mun-return-advanced`, `mock-profile-mission-empty-advanced` (GUI-4); flown 2026-11-23 (GUI-4) and 2026-11-24 (GUI-1) |
@@ -1500,27 +1505,9 @@ once), GUI-1 `2026-10-01_1221`; `bd-missions-recordings-collapsed-advanced` /
 toggles, an inline rename, the time-range filter strip.
 
 **Group picker** (window 14): removed 2026-12-09 with the manual folders (todo
-MANUAL-FOLDERS-REMOVED); the Logistics link picker is the one picker left.
-
-**The shared picker look** (`UI/PickerWindowLayout.cs`, the Logistics link picker; the group
-picker used it too until 2026-12-09): the main windows'
-5 px gap under the title bar (`ParsekUI.WindowContentTopGapPx`, the `GUILayout.Space` the
-Missions, Logistics, Kerbals, Settings and Log windows open with), a heading in the
-shared table section-header style (`ParsekUI.GetTableSectionHeaderStyle`), then the entries
-inside the shared dark table body box (`GetTableBodyBoxStyle`, the Recordings tab's list-area
-box) around a scroll view on `GetTableScrollViewStyle`, one row per entry at the Missions
-tab's expanded sub-row spacing (a style-less `BeginHorizontal` at
-`MissionsWindowUI.CompositionRowMinHeight`, 22 px, with no table-row vertical margin), group
-names in `GetTableCellStyle`, and buttons at
-the Missions Interact widths (100 px single, 48 px for the one-glyph `+`, 4 px gap). Placement
-(`PickerWindowLayout.PlaceOnOpen`, pure): a click-opened picker opens to the right of the
-click with its top level with it, or to its left when the right side has no room; a picker
-opened with no click point (the census seam) is centred over its parent window; either way
-the rect is clamped fully on screen. The first-open rect is placed BEFORE
-`ParsekUI.HandleResizeDrag`, because the screen fit inside it widens an unplaced zero rect to
-the window's minimum width at the screen origin and the placement would then never run. One
-`Group picker placed ...` / `Logistics link picker placed ...` Verbose line per open. Pinned
-by `PickerWindowLayoutTests`.
+MANUAL-FOLDERS-REMOVED). The Logistics link picker, the last picker, and the shared picker look
+(`UI/PickerWindowLayout.cs`) went 2027-01-01 (todo ROUTE-LINK-REMOVED). Every window opens with a
+5 px gap under its title bar (`ParsekUI.WindowContentTopGapPx`, pinned by `WindowTitleGapTests`).
 
 ### 3.3 Parsek - Timeline
 
@@ -1855,7 +1842,7 @@ Route Trim window's trim form, 3.7c; hover `Choose which part of the recorded fl
 repeats.`, greyed with its reason unless the route is Paused with no run under way, not dormant
 and its mission still there), `Add docked modules` (line 5, both modes; `Update parts` until
 2026-12-12), and in Advanced
-`Link round-trip...` / `Unlink` (line 6); every later line keeps a same-width space. A block
+`Unlink` (line 6) on a route an older save linked; every later line keeps a same-width space. A block
 short of lines for its buttons gets one information line (`Delivered so far: ...` or `Not run
 yet.`); a block still short after it draws bare button lines. While a route is renamed, its
 name field leads the block without taking a slot and Rename greys with its reason.
@@ -1986,17 +1973,8 @@ title, through the resolver the Route History's held rows use
 
 `MinWindowWidth` is 1410 in both modes, so a mode switch never resizes the window.
 
-The link picker (window 7) is its own `GUILayoutWindow`, armed only from an expanded route's
-`Link round-trip...` (Advanced only), reached by the seam's `op=picker picker=link`, which
-refuses `picker-hidden-in-basic` in Basic. A switch to Basic closes it (the `LogisticsLinkPicker`
-entry of the Basic close set). It draws in the shared picker look (3.2, `UI/PickerWindowLayout.cs`):
-the `Link 'X' with:` heading in the table section-header style, one candidate toggle per table
-row inside the dark body box, `Link` / `Cancel` at 100 px. It opens next to the clicked
-`Link round-trip...` button (to its left, since that column sits at the window's right edge),
-or centred over the Logistics window when the seam opens it.
-
 Pictures: GUI-3 (`ib-logistics-collapsed-advanced`, `ib-logistics-expanded-advanced`,
-`ib-logistics-linkpicker-advanced`, `ib-logistics-basic`), GUI-1 (`ksc-logistics-advanced`,
+`ib-logistics-basic`), GUI-1 (`ksc-logistics-advanced`,
 `ksc-logistics-basic`, `ksc-logistics-nearmiss-advanced`), GUI-13 (populated candidates),
 GUI-20..23 (the hold states), GUI-26 (the create dialog).
 
@@ -2453,7 +2431,7 @@ Tracking Station markers, the Logistics tint.
 or two-line help strip in 13 windows: single-line in Missions, Timeline, Logistics, Log, Route
 History, Mission Profile, Route Trim and Real Spawn Control; two-line in the main window,
 Kerbals, Settings and both Test Runners.
-The Logistics link picker has none. It draws exactly one `Space` plus one
+It draws exactly one `Space` plus one
 `Label` per pass at a probe-measured fixed height (23 px single-line, 38 px two-line), so the
 control count and the window height never move on hover, and it marquee-scrolls overflowing
 text at 60 px/s rather than clipping (`UI/TooltipMarquee.cs`). It sits directly above the
@@ -2623,7 +2601,7 @@ frame can never disagree about the control count. Every draw site reads
 | `TabMissions` | `UiComplexityMode.cs` | KEEP | `TimelineWindowUI` (the `Go to` button) | nothing; `Go to` is gated by its TARGET's key, so re-pointing it at a hidden surface would hide it |
 | `MissionsLoopControls` | `UiComplexityMode.cs` | HIDE | `MissionsWindowUI.ShowsLoopAuthoringControls` (read at each draw site) | the loop grid (`Warp to...`, `Loop`, the period cell), the summary's `Next launch` piece, the include checkboxes, the per-vessel interval rows, the foreign partner-journey rows and the loop-selection styling. NOT the `Route` button, `Watch`, `Rewind` / `Forward`, `Log`, the collapse caret, `Fly` / `Seal` or `Go to` |
 | `SettingsSectionLooping` | `:110` | HIDE (`:185`) | `UI/SettingsWindowUI.cs:345`, `:378` | the Looping section |
-| `LogisticsRouteTuning` | `UI/UiComplexityMode.cs` | HIDE | `UI/LogisticsRoutePresentation.cs` (`ShowsRouteTuning`, latched once per pass in `LogisticsWindowUI.DrawWindow`) | the Every stepper (Basic reads the interval), the Runs column, Priority, Link round-trip and its picker, Flights used, the manual-looping clause |
+| `LogisticsRouteTuning` | `UI/UiComplexityMode.cs` | HIDE | `UI/LogisticsRoutePresentation.cs` (`ShowsRouteTuning`, latched once per pass in `LogisticsWindowUI.DrawWindow`) | the Every stepper (Basic reads the interval), the Runs column, Priority, a linked route's Unlink, Flights used, the manual-looping clause |
 | `SettingsSectionDiagnostics` | `:113` | HIDE (`:186`) | `UI/SettingsWindowUI.cs:393` | the Diagnostics section, and with it the only reopen path to `TestRunnerUI` |
 | `SettingsSectionSampleDensity` | `UiComplexityMode.cs` | HIDE | `SettingsWindowUI.DrawSettingsWindow` | the sample-density section |
 
@@ -2632,11 +2610,10 @@ and the `SettingsSectionLooping` gate is read twice in `SettingsWindowUI.DrawSet
 (the section and its click-away commit). `UiSurfaceVisibility.HiddenSurfaces` feeds only the
 mode-change log line (`ParsekUI.FormatHiddenSurfaces`) and is the subject of a doc comment at
 `ParsekUI.cs:471` explaining why the real close set is the hand-written
-`BuildGatedWindowCloseSet`. That set has two targets (GroupPicker left with the group
-picker, 2026-12-09, SpawnControl when Basic got it, 2026-12-31) -
-TestRunner (maps to no `UiSurface`; its launcher lives in the hidden Diagnostics section)
-and LogisticsLinkPicker (its opener is the
-Advanced-only Link control; no lock) - and deliberately omits the Missions, Mission Log, Route
+`BuildGatedWindowCloseSet`. That set has one target (GroupPicker left with the group
+picker, 2026-12-09, SpawnControl when Basic got it, 2026-12-31, LogisticsLinkPicker with its
+window, 2027-01-01) -
+TestRunner (maps to no `UiSurface`; its launcher lives in the hidden Diagnostics section) - and deliberately omits the Missions, Mission Log, Route
 History, Timeline, Logistics and Settings windows.
 
 ## 4. Backend exposure per subsystem
@@ -3163,7 +3140,7 @@ actually bought, against what this table predicted:
 | `find` | every `pointer` step above | CONFIRMED, and it is the half of the pair that worked. The match LADDER is what makes a spec readable: `text=Real Spawn Control` missed the exact rung and PREFIX-matched the live `Real Spawn Control (0)` (`match=prefix matches=1 searched=13`), so a spec never has to guess the count a label carries; the three exact matches read `matches=1 searched=8` / `8` / `13`. GUI-7 pins `match=prefix` so that stays true |
 | `expand` | GUI-3 `ib-logistics-expanded-advanced` and `ib-missions-missions-expanded-advanced`; GUI-4 adds the `key=none` mirror | CONFIRMED with numbers. `key=all` is the affordance that buys the pictures, exactly as predicted: one step over the Logistics window answered `changed=5 expanded=5 total=5` and one over the Missions window `changed=29 expanded=52 total=52` on GUI-3 (`changed=13 expanded=22 total=22` on GUI-4, mirrored by `key=none` -> `changed=22 expanded=0 total=22`). The dumps behind them are 190 and 767 nodes against 121 and 371 collapsed (GUI-4's Missions pair is 402 against 212, and its Recordings pair 513 against 111). The payload's `changed=` is what separates "already open" from "opened by this step" when the two look alike |
 | `target` | GUI-3 `ib-structure-route-advanced` / `ib-structure-mission-advanced`; GUI-4 `bd-structure-mission-advanced` | CONFIRMED and closes GUI-CENSUS-STRUCTURE-WINDOW-HAS-NO-DRIVEABLE-TARGET for the KSC half: the echoes read `steps=4` / `steps=38` / `steps=31` and each window is titled after its subject (`Parsek - Route: KSC -> Mun`, `Parsek - Duna Supply 1`, `Parsek - Kerbal X #2`) instead of "Nothing to show.". NARROWER THAN THIS ROW PROPOSED: it shipped with the two Structure openers only, so `ShowWipeRecordingsConfirmation` and the setter family (`showExpandedStats`, `TimeRangeFilterState`, `showCustomRange`, `sortColumn`, `foldedKerbals`) are still unreachable and every surface this row attributed to them is still dark |
-| `picker` | GUI-3 and GUI-4, both titles each, plus GUI-3's link picker | CONFIRMED: all three excluded window hosts are reachable through their own production openers, and each picker capture's dump carries `windows=4` with the popup's own title - `Manage Groups` (four group rows on GUI-4: `Kerbal X`, `Kerbal X / Debris`, `Kerbal X #2`, `Kerbal X #2 / Debris`), `Set Parent Group` (the `(None / Root level)` toggle plus the non-self rows), and `Link round-trip partner` (`Link 'Route: KSC -> Duna' with:` over a one-route choice). GUI-3's `setparent` also answered its OWN question: `group=Kerbal X #3` resolved, so `GroupPickerPresentation.BuildTreeModel` does publish the auto-generated root group under the name the recording carries. `recording=first` is what lets a committed spec name a row without naming a save-specific id |
+| `picker` (removed 2027-01-01 with the last picker) | GUI-3 and GUI-4, both titles each, plus GUI-3's link picker | CONFIRMED: all three excluded window hosts are reachable through their own production openers, and each picker capture's dump carries `windows=4` with the popup's own title - `Manage Groups` (four group rows on GUI-4: `Kerbal X`, `Kerbal X / Debris`, `Kerbal X #2`, `Kerbal X #2 / Debris`), `Set Parent Group` (the `(None / Root level)` toggle plus the non-self rows), and `Link round-trip partner` (`Link 'Route: KSC -> Duna' with:` over a one-route choice). GUI-3's `setparent` also answered its OWN question: `group=Kerbal X #3` resolved, so `GroupPickerPresentation.BuildTreeModel` does publish the auto-generated root group under the name the recording carries. `recording=first` is what lets a committed spec name a row without naming a save-specific id |
 | `dialog` | wave 2: every lane, as a NEGATIVE assertion. Wave 3: `GUI-10-census-dialogs`, beside each of the six raises | THE OP IS THE READ-ONLY HALF AND STILL IS - it reports a live popup and holds nothing - so the wave-2 reading stands as written: neither prerequisite this row named shipped with `gui-census-ops`, `ExitToSpaceCenter` REFUSES `dialog-required` rather than driving an exit into a modal, `AnswerMergeDialog` drives the re-fly conclusion AND invokes the button inside one call (`DriveReFlyConclusion` -> `TryInvokeMergeButton`) with no frame between, `SimulateStockSwitchClick` turns all three pre-switch cases into typed REJECTEDs, and all six wave-2 lanes' steps answered `open=false count=0 nbuttons=0 name=- title=- buttons=-` so nothing stood over any of the 79 captures. WHAT CHANGED ON 2026-09-15 IS THAT A DIFFERENT DOOR SHIPPED, not that those prerequisites were met: `UiAction op=raise popup=<name>` calls ONE dialog's own production spawn site and STOPS, leaving the modal standing for this op to report and `CaptureScreenshot` to photograph, and `op=dismiss popup=<name> [press=<button>]` takes it down afterwards. So "ALL 21 DIALOGS REMAIN UNPHOTOGRAPHED" is retired: `GUI-10-census-dialogs` (tier operator, host `fixtures/saves/bdock-recorded` at SPACECENTER, run `2026-09-15_1538`, PASS on ATTEMPT 1) photographed SIX, each one read back by this op as `open=true count=1` with its name, title and ordered button list - `actionblocked`, `savefailed`, `wiperecordings`, `wipemilestones`, `fastforward`, `seal`. The seventh raisable row is refused BY NAME on this host (`REJECTED dialog-target-unavailable popup=rewind detail=no-rewind-owner-among=21`) and 14 stay filed with a reason (section 2's dialog row names both sets). THE ONE-MODAL-AT-A-TIME GUARD FIRED LIVE: a second raise while one stood answered `REJECTED dialog-already-open popup=wiperecordings open=ParsekSceneExitSaveFailed count=1`, which is the `count > 1` state this op flags as a finding, prevented. NOTHING MUTATING WAS PRESSED: one harmless `OK` on `actionblocked` (`dismiss popup=actionblocked press=OK via=button`), the other five dismissed unpressed through `DismissPopup`, and the seam REFUSES `press=` on every mutating confirm (`press-not-allowed`) - proven by `recordings.count 21` holding and by all three of `All recordings wiped` / `All milestones wiped` / `Sealed slot=` being `forbidden` and absent. The `seal` row's `ControlTypes.All` input lock, which only its own button callbacks release, was released by the dismiss path (`uiaction dismiss popup=seal released the dialog's own ControlTypes.All input lock`, plus `Seal dialog input lock cleared`). AND THE DUMP IS NOT THE EVIDENCE HERE, STRUCTURALLY: a `PopupDialog` is uGUI while `GuiTreeRecorder` patches the IMGUI funnel, so a dialog CANNOT appear in a `.gui.json` at all - the PNG plus this op's own payload is the whole record |
 | `rect` clamping | every wave-2 lane commands `missions` at 1355 and `logistics` at 1410 | shipped, and GUI-1's own reading run confirmed the width half (`rect=270,8,400,718`). Wave 2 names each floor outright so the spec says what the picture is, and its own echoes report the clamp explicitly - `op=rect window=spawncontrol` came back `rect=270,8,750,300 clamped=false minW=350 minH=150`, and the Timeline floor capture `bd-timeline-refly-minsize-advanced` produced a reading the row did not predict: the seam APPLIED the commanded 520x150 unclamped (`want=270,8,520,150 applied=270,8,520,150 clamped=false min=520,150`) and the window DREW at `270,8,606,245`. So `TimelineWindowUI`'s declared 520x150 is the resize-DRAG floor, not a size the window can occupy - GUILayout expands it to its content, and 606x245 is the smallest the Re-Fly view actually renders at. A "column set pinned wider than its own window" defect therefore cannot be produced at the declared floor for this window, and section 7's floor should be read as a minimum REQUEST rather than a minimum picture |
 
@@ -3173,7 +3150,7 @@ actually bought, against what this table predicted:
 | `find` (resolve a control by label or `ref` from a prior `.gui.json`) | the addressing layer every other op needs; without it a click op can only take indices |
 | `expand` (toggle a disclosure or caret by key) | all 21 Recordings-tab leaf-row cells with their phase colours and status words (tree connectors removed 2026-12-04); chain and grouped blocks; Unfinished Flights member rows; expanded per-vessel interval rows; the `Events (N)` digest and its `Go to` (the digest is removed since Missions Model 1; the `Go to` is on the Docked partner rows); the Logistics route and candidate detail panels (the largest un-photographed control cluster in the mod); the near-miss, dismissed and dormant disclosures; expanded Kerbals owner chains and folded outcome headers; the Career `Pending in timeline` fold |
 | `target` (invoke a typed entry point rather than synthesising a click: `OpenStructureWindowForMission`, `OpenStructureWindowForRoute` (retired 2026-10-01 with the route Log), `ShowWipeRecordingsConfirmation`, `SetUiComplexityMode`-style setters for `showExpandedStats`, `TimeRangeFilterState`, `showCustomRange`, `sortColumn`, `foldedKerbals`) | the populated Structure window in both modes, the Info-expanded stats columns, the time-range filter indicator and every non-default Timeline preset, the custom sliders, every non-default sort direction, the folded Kerbals summary |
-| `picker` (arm a popup over a row selection) | the Group picker in both its titles, and the Logistics link picker - the two windows the seam excludes today by name (`TestCommandUiAction.cs:369-377`) |
+| `picker` (arm a popup over a row selection; removed 2027-01-01 with the last picker) | the Group picker in both its titles, and the Logistics link picker - the two windows the seam excludes today by name (`TestCommandUiAction.cs:369-377`) |
 | `dialog` (raise a `PopupDialog` and HOLD it open for a capture, then answer it) | PREDICTED: all 21 dialogs, behind two prerequisites - `AnswerMergeDialog` needing a surface-only mode (it finds and immediately invokes today, `ParsekTestCommandAddon.cs:2260`) and a path not requiring a live Re-Fly marker (`:2258-2260`), plus the three test hooks that short-circuit a spawn being left null. DELIVERED 2026-09-15, THROUGH A DIFFERENT DOOR and with neither prerequisite met: `op=dialog` stays read-only and the raising is a separate pair, `op=raise popup=<name>` / `op=dismiss popup=<name> [press=<button>]`, each calling ONE dialog's own production spawn site and leaving the modal standing. SIX of the 21 have a picture (`GUI-10-census-dialogs`), the seventh raisable one is refused by name on that host (`dialog-target-unavailable popup=rewind`), and 14 stay filed with the state each would need - section 2's dialog row names all three sets. The two prerequisites above therefore remain the route to the MERGE dialog specifically, not to the family |
 | `rect` clamping (refuse or warn when a commanded rect is below the window's own minimum) | prevents a repeat of the shipped Logistics capture, which was forced to 1280 against a 1410 minimum and photographed a layout no player can produce |
 
@@ -3253,7 +3230,6 @@ instance and a 1920x1080 player screen. "First-open" rects are seeded only when
 | Real Spawn Control | 350 x 150 (`SpawnControlUI.MinWindowWidth` / `MinWindowHeight`) | 750 x rows (`SpawnControlPresentation.FirstOpenHeight`, 241 for one row) | yes | yes | yes |
 | Test Runner (Settings) | 320 x 600 (`TestRunnerUI.MinWindowWidth` / `MinWindowHeight`) | 440 x 600 | yes | yes, 600 of 720 | yes |
 | Test Runner (global) | 320 x 600 (`TestRunnerShortcut.MinWindowWidth` / `MinWindowHeight`) | 440 x 600 at a FIXED screen position (20, 60), not anchored to the main window | yes | yes | yes. GUI-12 commands it to 620x700 through `op=rect window=testrunnerglobal`, the same rect as its twin, so the two are comparable at a glance |
-| Logistics link picker | 260 x 200 (`LogisticsWindowUI.LinkPickerMinW` / `LinkPickerMinH`) | 360 x 320 (`LinkPickerDefaultW` / `LinkPickerDefaultH`), next to the click or centred over the Logistics window, clamped on screen (`PickerWindowLayout.PlaceOnOpen`) | yes | yes | yes |
 
 Two windows are laid out wider than a 1280 px screen: Logistics (1410) and Missions (1355).
 Every other window's minimum and first-open default fit 1024 px, except the Mission Profile's
