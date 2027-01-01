@@ -10,7 +10,7 @@ namespace Parsek
     /// <summary>
     /// The player's own stock warp controls, seen for the Mission Rewatch jump
     /// (docs/dev/design-mission-rewatch.md 13, owner 2026-12-19: a jump ends only on the player's
-    /// own warp input). Stock's warp keys are polled by the jump itself; these are the mouse
+    /// own warp input) and the warp to a supply route's next run (<see cref="RouteRunWarp"/>). Stock's warp keys are polled by the jump itself; these are the mouse
     /// controls (decompiled KSP 1.12.5): the warp gauge's eight buttons
     /// (<c>UITimeWarpController.ClickTimewarp0</c> to <c>7</c>, each <c>CancelAutoWarp</c> then
     /// <c>SetRate(n)</c>), stock's warp-to (<c>TimeWarp.WarpTo</c>, called by the map's "Warp Here",
@@ -94,7 +94,7 @@ namespace Parsek
             if (ParsekGameModeGate.CheckInert("RewatchJumpWarpControlPatch.Prefix")) return; // S9 game-mode gate
             try
             {
-                if (!RewatchSession.IsJumpRunning)
+                if (!RewatchSession.IsJumpRunning && !RouteRunWarp.IsRunning)
                     return;
                 string source = SourceFor(__originalMethod != null ? __originalMethod.Name : null);
                 bool gauge = source.StartsWith("gauge-", StringComparison.Ordinal);
@@ -105,6 +105,7 @@ namespace Parsek
                     return;
                 }
                 RewatchSession.NotePlayerWarpControl(source);
+                RouteRunWarp.NotePlayerWarpControl(source);
             }
             catch (Exception ex)
             {

@@ -73,16 +73,15 @@ namespace Parsek.Tests.Logistics
                 ParsekUI.StatusColor(ParsekUI.StatusColorKind.Orange));
         }
 
-        // The shared stepper value cell holds the widest Every readout: every windowed
-        // form up to two digits, the flat two-digit / widest-compact-duration form, a Priority;
+        // The shared stepper value cell holds the widest value: the window words up to two digits,
+        // the longest time in the Runs every field, a Priority;
         // a narrow measure keeps the floor, NaN never wins.
         [Fact]
         public void StepperValueCell_IsTheWidestMeasuredSamplePlusPadding()
         {
             var samples = LogisticsRoutePresentation.StepperValueSamples();
-            Assert.Contains("1x (every window)", samples);
-            Assert.Contains("23x (every 23rd window)", samples);
-            Assert.Contains("99x (~99y 425d)", samples);
+            Assert.Contains("23rd window", samples);
+            Assert.Contains("99y 425d 5h 59m 59s", samples);
             Assert.Contains("999", samples);
             System.Func<string, float> measure = s => s.Length * 7f;
             float longest = 0f;
@@ -93,7 +92,7 @@ namespace Parsek.Tests.Logistics
                 LogisticsRoutePresentation.StepperValueCellWidth(s => 1f));
             Assert.Equal(LogisticsRoutePresentation.StepperValueMinWidth,
                 LogisticsRoutePresentation.StepperValueCellWidth(s => float.NaN));
-            Assert.Equal(70f, LogisticsRoutePresentation.StepperLabelWidth);
+            Assert.Equal(90f, LogisticsRoutePresentation.StepperLabelWidth);
             Assert.Equal(24f, LogisticsRoutePresentation.StepperButtonWidth);
         }
 
@@ -104,6 +103,15 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(29f, LogisticsRoutePresentation.StepperRowHeight(28.2f, 21f));
             Assert.Equal(22f, LogisticsRoutePresentation.StepperRowHeight(float.NaN, 21.5f));
             Assert.Equal(0f, LogisticsRoutePresentation.StepperRowHeight(-1f, float.PositiveInfinity));
+        }
+
+        // A line without a slot button gets what it lacks to a stepper row; one with a button none.
+        [Fact]
+        public void GapAboveSteppers_MakesUpAPlainLineOnly()
+        {
+            Assert.Equal(7f, LogisticsRoutePresentation.GapAboveSteppers(false, 26f, 19f));
+            Assert.Equal(0f, LogisticsRoutePresentation.GapAboveSteppers(true, 26f, 19f));
+            Assert.Equal(0f, LogisticsRoutePresentation.GapAboveSteppers(false, 18f, 19f));
         }
 
         // The Logistics section accent bars: green Active, soft violet Paused, cyan

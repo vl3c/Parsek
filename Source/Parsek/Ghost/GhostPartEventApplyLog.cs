@@ -95,6 +95,7 @@ namespace Parsek
         ModuleClip,
         ModulePose,
         Paint,
+        DrainValve,
     }
 
     internal static class GhostPartEventApplyLog
@@ -195,6 +196,7 @@ namespace Parsek
                 case GhostPartEventSurface.ModuleClip: return "module-clip";
                 case GhostPartEventSurface.ModulePose: return "module-pose";
                 case GhostPartEventSurface.Paint: return "paint";
+                case GhostPartEventSurface.DrainValve: return "drain-valve";
                 default: return "unknown";
             }
         }

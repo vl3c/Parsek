@@ -11,7 +11,7 @@ namespace Parsek
     /// redesign: the Basic / Advanced tuning gate, the merged Status cell (one colour-coded
     /// word plus a short reason, replacing the old Status + Delivery columns), the Next
     /// countdown (the Missions form: amber "T- " + two units, " (!)" when warned), the
-    /// read-only Every cell, the Runs cell, the two-line Route cell's from/to line, which
+    /// "Runs every" line's texts, the Runs cell, the two-line Route cell's from/to line, which
     /// table a route sits in, and the dated sentences of the expanded detail block.
     /// <para>Unity-free and side-effect-free so every rule is unit tested directly. Dates
     /// come in through a formatter argument (production passes
@@ -30,8 +30,9 @@ namespace Parsek
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// True when the route TUNING controls draw (the Every stepper, the Runs column,
-        /// Priority, Link round-trip, Recent runs, Flights used). Derived from
+        /// True when the route TUNING controls draw (the Runs column, a linked route's Unlink,
+        /// Recent runs, Flights used). The Runs every and Priority steppers draw in both modes
+        /// (owner, 2027-01-01). Derived from
         /// <see cref="UiSurfaceVisibility.IsVisible"/> like
         /// <c>MissionsWindowUI.ShowsLoopAuthoringControls</c>; every draw site passes the
         /// frame-latched <see cref="ParsekUI.AppliedUiComplexityMode"/>.
@@ -91,11 +92,11 @@ namespace Parsek
         }
 
         // ------------------------------------------------------------------
-        // Detail-block steppers (Every / Priority): one fixed grid
+        // Detail-block steppers (Runs every / Priority): one fixed grid
         // ------------------------------------------------------------------
 
-        /// <summary>The label column ("Every:" / "Priority:") both steppers share.</summary>
-        internal const float StepperLabelWidth = 70f;
+        /// <summary>The label column ("Runs every:" / "Priority:") both steppers share.</summary>
+        internal const float StepperLabelWidth = 90f;
 
         /// <summary>The width of every stepper "-" and "+" button.</summary>
         internal const float StepperButtonWidth = 24f;
@@ -109,22 +110,21 @@ namespace Parsek
         /// <summary>The largest multiplier the width samples cover (two digits).</summary>
         internal const int StepperSampleMaxMultiplier = 99;
 
-        /// <summary>The Every readout on a flat schedule: "2x (~4d 2h)".</summary>
-        internal const string CadenceReadoutFormat = "{0}x (~{1})";
+        /// <summary>The longest time the width samples cover, in the field's full form.</summary>
+        internal const string StepperSampleLongestTime = "99y 425d 5h 59m 59s";
 
         /// <summary>
-        /// The value texts the shared stepper cell must hold: every windowed Every readout up
-        /// to <see cref="StepperSampleMaxMultiplier"/> ("1x (every window)", "23x (every 23rd
-        /// window)"), the flat readout with a two-digit multiplier and its widest compact
-        /// duration ("99x (~99y 425d)"), and a three-digit Priority. The window measures each with its
-        /// label style once, so both steppers get one value width.
+        /// The value texts the shared stepper cell must hold: the window words up to
+        /// <see cref="StepperSampleMaxMultiplier"/> ("99th window"), the longest typed time
+        /// and a three-digit Priority. The window measures each with its label style once, so both
+        /// steppers get one value width.
         /// </summary>
         internal static List<string> StepperValueSamples()
         {
             var samples = new List<string>(StepperSampleMaxMultiplier + 2);
             for (int n = 1; n <= StepperSampleMaxMultiplier; n++)
-                samples.Add(RouteWindowBasisPresentation.FormatWindowedCadence(n));
-            samples.Add(string.Format(IC, CadenceReadoutFormat, StepperSampleMaxMultiplier, "99y 425d"));
+                samples.Add(FormatEveryWindow(RouteWindowBasis.ReaimWindows, n));
+            samples.Add(StepperSampleLongestTime);
             samples.Add("999");
             return samples;
         }
@@ -154,15 +154,26 @@ namespace Parsek
 
         /// <summary>
         /// The one height both stepper rows take: the taller of a detail line that carries a
-        /// slot button (<paramref name="slotRowHeight"/>, e.g. "Link round-trip...") and a
+        /// slot button (<paramref name="slotRowHeight"/>, e.g. "Add docked modules") and a
         /// plain label line (<paramref name="labelRowHeight"/>), rounded up. Whether the
-        /// block's slot column reaches the Every line depends on how many lines precede it,
+        /// block's slot column reaches the Runs every line depends on how many lines precede it,
         /// so a fixed height keeps the two stepper rows equal in every block.
         /// </summary>
         internal static float StepperRowHeight(float slotRowHeight, float labelRowHeight)
         {
             float h = Math.Max(Sanitize(slotRowHeight), Sanitize(labelRowHeight));
             return (float)Math.Ceiling(h);
+        }
+
+        /// <summary>
+        /// The space above the first stepper row, so that the line before it is as far from
+        /// Runs every as that is from Priority (owner 2027-01-01): none when that line carried a
+        /// slot button (it is as tall as a stepper row already), else what a plain line of
+        /// <paramref name="lineHeight"/> lacks to <paramref name="stepperHeight"/>.
+        /// </summary>
+        internal static float GapAboveSteppers(bool lineCarriedButton, float stepperHeight, float lineHeight)
+        {
+            return lineCarriedButton ? 0f : Math.Max(0f, Sanitize(stepperHeight) - Sanitize(lineHeight));
         }
 
         private static float Sanitize(float v)
@@ -476,29 +487,60 @@ namespace Parsek
         }
 
         // ------------------------------------------------------------------
-        // Every / Runs cells
+        // The Runs every line (details) and the Runs cell
         // ------------------------------------------------------------------
 
+        // Owner, 2027-01-01 ("Show the time only"): the line names the time between two runs and never
+        // a multiple ("2x"), which reads as twice as often.
+
+        /// <summary>The line's label.</summary>
+        internal const string EveryLabel = "Runs every:";
+
+        /// <summary>Why "-" is greyed at the floor.</summary>
+        internal const string EveryAtFloorReason = "Already as often as this route can run";
+
+        /// <summary>Why the line is greyed while a Send makes its one run.</summary>
+        internal const string EverySendingReason = "This route is sending one run; its schedule starts when you activate it";
+
         /// <summary>
-        /// The read-only Every cell ("4m 42s"; "window" / "2nd window" for a route that runs
-        /// on launch windows). The column header already says Every, so the cell carries no
-        /// "every" of its own. Basic's form of the Advanced stepper, and the form every mode
-        /// shows for a Send-armed route, whose schedule does not apply to its single run.
-        /// <paramref name="formattedInterval"/> is the interval in the house game-time format
-        /// (the same text the stepper field holds).
+        /// The value of the line on a route that runs on launch windows: "window", and with
+        /// multiplier N on transfer windows "2nd window". On a list of launch windows
+        /// (<see cref="RouteWindowBasis.ZeroDriftSchedule"/>) N is the least time between two runs,
+        /// not a count of windows, so the value stays "window" and <see cref="EveryNote"/> names that
+        /// time. Pure.
         /// </summary>
-        internal static string FormatEveryReadOnly(bool windowedBasis, int multiplier, string formattedInterval)
+        internal static string FormatEveryWindow(RouteWindowBasis basis, int multiplier)
         {
-            if (windowedBasis)
-            {
-                int n = Route.ClampCadenceMultiplier(multiplier);
-                return n == 1
-                    ? "window"
-                    : RouteWindowBasisPresentation.Ordinal(n) + " window";
-            }
-            if (string.IsNullOrEmpty(formattedInterval) || formattedInterval == "-")
-                return "-";
-            return formattedInterval;
+            int n = Route.ClampCadenceMultiplier(multiplier);
+            return n == 1 || basis != RouteWindowBasis.ReaimWindows
+                ? "window"
+                : RouteWindowBasisPresentation.Ordinal(n) + " window";
+        }
+
+        /// <summary>
+        /// The words after "+": "(fastest: 2h)" on a fixed time, the length of one run; on launch
+        /// windows the usual time between two runs, "(about 4y 84d)", and on a list of launch windows
+        /// with a raised multiplier also the least time, "(about 1d, at least 4h 0m apart)". Empty while
+        /// nothing is known. <paramref name="runGap"/> comes from <see cref="FormatRunGap"/>
+        /// with its <c>every</c> off. Pure.
+        /// </summary>
+        internal static string EveryNote(RouteWindowBasis basis, int multiplier, double runSeconds,
+            double intervalSeconds, string runGap)
+        {
+            if (basis == RouteWindowBasis.FlatInterval)
+                return IsUsableSpan(runSeconds)
+                    ? "(fastest: " + ParsekTimeFormat.FormatDurationFull(runSeconds) + ")" : string.Empty;
+            string apart = basis == RouteWindowBasis.ZeroDriftSchedule
+                    && Route.ClampCadenceMultiplier(multiplier) > 1 && IsUsableSpan(intervalSeconds)
+                ? "at least " + ParsekTimeFormat.FormatDuration(intervalSeconds) + " apart" : null;
+            if (string.IsNullOrEmpty(runGap))
+                return apart == null ? string.Empty : "(" + apart + ")";
+            return "(" + runGap + (apart == null ? string.Empty : ", " + apart) + ")";
+        }
+
+        private static bool IsUsableSpan(double seconds)
+        {
+            return seconds >= 1.0 && !double.IsInfinity(seconds);
         }
 
         /// <summary>A longest gap this many times the usual one is said beside it.</summary>
@@ -507,27 +549,35 @@ namespace Parsek
         /// <summary>
         /// The time between two runs in words: "about every 2y 42d", and "about every 6h 0m, at times
         /// only after 2d 1h" when some gaps are much longer (<see cref="UnevenGapFactor"/>). Null when it
-        /// is not known. <paramref name="waitsForStations"/> says why a window goes by without a ship. Pure.
+        /// is not known. <paramref name="waitsForStations"/> says why a window goes by without a ship;
+        /// <paramref name="every"/> off leaves "every" out ("about 2y 42d"). Pure.
         /// </summary>
-        internal static string FormatRunGap(double typicalSeconds, double longestSeconds, bool waitsForStations = false)
+        internal static string FormatRunGap(double typicalSeconds, double longestSeconds, bool waitsForStations = false,
+            bool every = true)
         {
             if (!(typicalSeconds > 0.0) || double.IsInfinity(typicalSeconds))
                 return null;
-            string usual = "about every " + ParsekTimeFormat.FormatDuration(typicalSeconds);
+            string usual = (every ? "about every " : "about ") + ParsekTimeFormat.FormatDuration(typicalSeconds);
             if (longestSeconds > UnevenGapFactor * typicalSeconds && !double.IsInfinity(longestSeconds))
                 usual += ", at times only after " + ParsekTimeFormat.FormatDuration(longestSeconds);
             return waitsForStations ? usual + ", when its stations are in place" : usual;
         }
 
-        /// <summary>The read-only Every cell's hover. <paramref name="runGap"/> is the time between two
-        /// runs (<see cref="LogisticsRoutePresentation.FormatRunGap"/>), which the cell of a route on
-        /// launch windows does not say; null leaves it out.</summary>
-        internal static string EveryTooltip(bool windowedBasis, string basisLabel, string runGap = null)
+        /// <summary>The line's hover: what the time is and how to change it. On a fixed time
+        /// <paramref name="runSeconds"/> is one run, by which a click moves it; on launch windows
+        /// <paramref name="runGap"/> is the time between two runs (<see cref="FormatRunGap"/>), null
+        /// while it is not known. Pure.</summary>
+        internal static string EveryTooltip(
+            RouteWindowBasis basis, string basisLabel, string runGap, double runSeconds)
         {
-            return windowedBasis
-                ? "How often this route runs: on launch windows " + (basisLabel ?? string.Empty)
-                  + (string.IsNullOrEmpty(runGap) ? string.Empty : ", " + runGap) + ". Advanced mode can change it."
-                : "How often this route runs. Advanced mode can change it.";
+            if (basis == RouteWindowBasis.FlatInterval)
+                return "Time between two runs. Type numbers with y, d, h, m or s, like 2h or 1d 6h, rounded up to whole runs; anything else is not taken. - / + moves it by one run"
+                    + (IsUsableSpan(runSeconds) ? ", " + ParsekTimeFormat.FormatDurationFull(runSeconds) : string.Empty) + ".";
+            return "Runs on launch windows " + (basisLabel ?? string.Empty)
+                + (string.IsNullOrEmpty(runGap) ? string.Empty : ", " + runGap) + ". "
+                + (basis == RouteWindowBasis.ReaimWindows
+                    ? "Press + to skip more windows between runs, - to skip fewer."
+                    : "Press + for more time between runs, - for less.");
         }
 
         /// <summary>
@@ -882,11 +932,70 @@ namespace Parsek
             };
         }
 
+        // ----- Warp to next... (owner request 2027-01-01) -----
+
+        /// <summary>The detail block's warp to the route's next run, in the owner's words.</summary>
+        internal const string RouteWarpButtonLabel = "Warp to next...";
+
+        /// <summary>The same button while that warp runs.</summary>
+        internal const string RouteWarpStopButtonLabel = "Stop warp";
+
+        internal const string RouteWarpTooltip =
+            "Warps to 5 seconds before this route's next run starts, then back to 1x. Press again to stop.";
+
+        /// <summary>Follows <see cref="RouteWarpTooltip"/> on a route whose last run was held back: the
+        /// next one may be too, which shows only when it is due.</summary>
+        internal const string RouteWarpHeldNote = " The last run was held back, see Status.";
+
+        internal const string RouteWarpStopTooltip = "Stops the warp to this route's next run";
+
+        internal const string RouteWarpPausedReason = "The route is paused: Activate it or Send one run first";
+        internal const string RouteWarpBrokenReason = "The route cannot run now, see Status";
+        internal const string RouteWarpLastRunReason = "The route pauses after this run, so no next run is planned";
+        internal const string RouteWarpUnknownReason = "The start of the next run is not known yet";
+        internal const string RouteWarpTooCloseReason = "The next run starts in a few seconds";
+
+        /// <summary>
+        /// The Warp to next... state: a running warp can always be stopped; else live when the route has
+        /// a next launch far enough ahead and nothing of the player's own is in the way, greyed with the
+        /// reason otherwise. A route whose last run was held stays live with a note: what it lacked can
+        /// be there by the next launch. Pure.
+        /// </summary>
+        internal static RouteWarpView DecideRouteWarp(Route route, RouteRunWarpFacts facts)
+        {
+            if (facts.Running)
+                return new RouteWarpView
+                {
+                    Enabled = true, Running = true, Tooltip = RouteWarpStopTooltip, Reason = string.Empty,
+                };
+            string reason = null;
+            if (route == null || RouteStatusPolicy.Broken(route.Status))
+                reason = RouteWarpBrokenReason;
+            else if (route.Status == RouteStatus.Paused)
+                reason = RouteWarpPausedReason;
+            else if (RouteOrchestrator.IsOnItsLastRun(route))
+                reason = RouteWarpLastRunReason;
+            else if (double.IsNaN(facts.NextLaunchUT))
+                reason = RouteWarpUnknownReason;
+            else if (!string.IsNullOrEmpty(facts.BlockedReason))
+                reason = facts.BlockedReason;
+            else if (!RewatchJumpRows.IsAhead(facts.NextLaunchUT - RewatchJumpRows.LeadSeconds, facts.NowUT))
+                reason = RouteWarpTooCloseReason;
+            bool held = route != null
+                && route.LastHoldKind != RouteDispatchEvaluator.EligibilityFailureKind.None;
+            return new RouteWarpView
+            {
+                Enabled = reason == null,
+                Tooltip = held ? RouteWarpTooltip + RouteWarpHeldNote : RouteWarpTooltip,
+                Reason = reason ?? string.Empty,
+            };
+        }
+
         // ----- Update parts (owner ruling 2026-10-07) -----
 
         /// <summary>The detail block's Update parts single: re-captures every endpoint's
         /// current parts (<see cref="RouteEndpointPartAdoption"/>). Named for the situation it
-        /// fixes (owner wording 2026-12-12); no longer than Link round-trip..., the hover explains it.</summary>
+        /// fixes (owner wording 2026-12-12); the block's longest single, the hover explains it.</summary>
         internal const string UpdatePartsButtonLabel = "Add docked modules";
 
         /// <summary>The Update parts hover: what the press counts, the size rule
@@ -1057,9 +1166,6 @@ namespace Parsek
         /// <summary>The Route header hover.</summary>
         internal const string RouteHeaderTooltip = "The route's name, and where it runs from and to.";
 
-        /// <summary>The Every header hover.</summary>
-        internal const string EveryHeaderTooltip = "How often the route runs.";
-
         /// <summary>The Next header hover.</summary>
         internal const string NextHeaderTooltip = "Time until the route's next run. Hover a row for the exact date.";
 
@@ -1085,6 +1191,16 @@ namespace Parsek
         {
             return n.ToString(IC) + " " + (n == 1 ? one : many);
         }
+    }
+
+    /// <summary>The route detail's Warp to next... slot state
+    /// (<see cref="LogisticsRoutePresentation.DecideRouteWarp"/>).</summary>
+    internal struct RouteWarpView
+    {
+        internal bool Enabled;
+        internal bool Running;
+        internal string Tooltip;
+        internal string Reason;
     }
 
     /// <summary>The route detail's Watch slot state (<see cref="LogisticsRoutePresentation.DecideRouteWatch"/>).</summary>

@@ -651,5 +651,21 @@ namespace Parsek.Tests
         {
             Assert.False(GhostingTriggerClassifier.IsGhostingTrigger(PartEventType.ScienceExperimentRun));
         }
+
+        // A recorder that takes over an open valve, or stops watching one, did not touch it.
+        [Fact]
+        public void ADrainValve_ShowsWhatHappenedToIt_NotTheRecordersHandOvers()
+        {
+            Recording rec = Rec("a", 100, 900);
+            rec.PartEvents.Add(Ev(150, PartEventType.DrainValveOpened, 1, "ReleaseValve", 1, -10f));
+            rec.PartEvents.Add(Ev(200, PartEventType.DrainValveClosed, 1, "ReleaseValve", 0, 0f));
+            rec.PartEvents.Add(Ev(300, PartEventType.DrainValveOpened, 1, "ReleaseValve", 1, 10f));
+            rec.PartEvents.Add(Ev(310, PartEventType.DrainValveOpened, 1, "ReleaseValve", 1, 5f));
+            rec.PartEvents.Add(Ev(320, PartEventType.DrainValveClosed, 1, "ReleaseValve", 0, -2f));
+            rec.PartEvents.Add(Ev(321, PartEventType.DrainValveOpened, 1, "ReleaseValve", 1, -5f));
+            rec.PartEvents.Add(Ev(400, PartEventType.DrainValveClosed, 1, "ReleaseValve", 0, -1f));
+            Assert.Equal(new[] { (200.0, "Valve closed"), (300.0, "Valve opened"), (400.0, "Valve closed") },
+                Actions(Build(Tree(rec))).Select(s => (s.UT, s.Label.Split('(')[0].Trim())));
+        }
     }
 }

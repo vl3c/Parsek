@@ -559,6 +559,19 @@ namespace Parsek
                 $"reason={armReason}");
         }
 
+        /// <summary>A ship the flight follows in the background has its valves recorded there.</summary>
+        internal static bool WatchesDrainValves(ParsekFlight.PostSwitchAutoRecordState state, uint pid)
+            => state != null && state.BaselineCaptured && !state.TrackedInActiveTree && pid == state.VesselPid;
+
+        /// <summary>A recorder started: when it records the watched ship, it takes over what the player did
+        /// to the ship's drain valves during the watch. Called before the watch is disarmed.</summary>
+        internal void HandDrainValvesOver(FlightRecorder recorder)
+        {
+            ParsekFlight.PostSwitchAutoRecordState state = host.postSwitchAutoRecord;
+            if (recorder != null && recorder.IsRecording && WatchesDrainValves(state, recorder.RecordingVesselId))
+                recorder.TakeDrainValveActs(DrainValvePoll.Acts(state.ValveEvents, Planetarium.GetUniversalTime()));
+        }
+
         internal void DisarmPostSwitchAutoRecord(string reason)
         {
             if (host.postSwitchAutoRecord == null)
@@ -629,6 +642,7 @@ namespace Parsek
                 state.EngineThrottleMap[key] = engine.currentThrottle;
             }
 
+            state.DrainValves.Collect(v);
             state.CachedRcsModules = FlightRecorder.CacheRcsModules(v);
             state.RcsFrameCountMap.Clear();
             state.ActiveRcsKeys.Clear();
@@ -1565,7 +1579,9 @@ namespace Parsek
                 resourceChanged = resourceDeltaKeys > 0;
                 if (state.CrashedFlightWaits)
                 {
-                    resourceChanged = WaitingFlightShipActs.ResourcesMovedByPlayer(v, state.ShipPicture);
+                    // A valve can be opened and its tank empty between two comparisons.
+                    resourceChanged = WaitingFlightShipActs.ResourcesMovedByPlayer(v, state.ShipPicture)
+                        || DrainValvePoll.PlayerOpenedOne(state.ValveEvents);
                     // Followed, so that what the base made meanwhile is no change afterwards either.
                     state.BaselineResources = currentResources;
                     state.BaselineCrew = currentCrew;
@@ -2456,6 +2472,8 @@ namespace Parsek
                 && activePid == state.VesselPid && !v.packed)
                 NoteShipControls(v, state, WaitingFlightShipActs.ReadControls(v, ReadSasEnabled(v)),
                     WaitingFlightShipActs.IsPumpingFuel(v));
+            if (WatchesDrainValves(state, activePid))
+                state.DrainValves.Poll(v, currentUT, null, state.ValveEvents, logTag: null);
             var suppression = EvaluatePostSwitchAutoRecordSuppression(
                 ParsekSettings.Current?.autoRecordOnFirstModificationAfterSwitch != false,
                 host.IsRecording,

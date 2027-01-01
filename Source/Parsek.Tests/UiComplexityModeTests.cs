@@ -45,7 +45,7 @@ namespace Parsek.Tests
                 UiSurface.SettingsSectionLooping,
                 UiSurface.SettingsSectionDiagnostics,
                 UiSurface.SettingsSectionSampleDensity,
-                // Logistics Model 1: route tuning (Every stepper, Runs, Priority, Link,
+                // Logistics Model 1: route tuning (Runs, Unlink,
                 // Recent runs, Flights used). The Logistics launcher stays visible.
                 UiSurface.LogisticsRouteTuning,
             };

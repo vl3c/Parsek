@@ -183,6 +183,48 @@ namespace Parsek.Tests
             Assert.Empty(strip.OwnerAliasNames);
         }
 
+        // ---------- The strip check over a long career (REWIND-STRIP-CHECK-FREEZE) ----------
+
+        private sealed class CountingIds : ICollection<string>
+        {
+            private readonly HashSet<string> ids;
+            internal int Asked;
+            internal CountingIds(params string[] ids) { this.ids = new HashSet<string>(ids); }
+            public bool Contains(string item) { Asked++; return ids.Contains(item); }
+            public int Count => ids.Count;
+            public bool IsReadOnly => true;
+            public void Add(string item) => throw new NotSupportedException();
+            public void Clear() => throw new NotSupportedException();
+            public bool Remove(string item) => throw new NotSupportedException();
+            public void CopyTo(string[] array, int arrayIndex) => ids.CopyTo(array, arrayIndex);
+            public IEnumerator<string> GetEnumerator() => ids.GetEnumerator();
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => ids.GetEnumerator();
+        }
+
+        [Fact]
+        public void ReproductionCheck_LooksForAdoptedVesselsOnlyWhereARouteApplies()
+        {
+            // A ship of the past nothing re-produces, among 300 other recordings of other ships.
+            var holder = Rec("holder", "Relay", "t0", 0, 10, 1u);
+            holder.SpawnedVesselPersistentId = 77u;
+            var all = new List<Recording> { holder };
+            for (uint i = 0; i < 300; i++)
+                all.Add(Rec("r" + i, "Ship", "t" + i, 1000, 1010, 1000u + i));
+            var members = new CountingIds("r5");
+
+            Assert.False(RewindSpawnScope.IsSpawnedVesselReproducedByRewindReplay(
+                holder, all, 500.0, out string none, members));
+            Assert.Null(none);
+            Assert.Equal(0, members.Asked);
+
+            // One recording flies that ship on: the list is walked for it alone.
+            all.Add(Rec("on", "Relay", "t0", 1000, 1010, 77u));
+            Assert.True(RewindSpawnScope.IsSpawnedVesselReproducedByRewindReplay(
+                holder, all, 500.0, out string via, members));
+            Assert.Equal("same-vessel-recording-replays:on", via);
+            Assert.InRange(members.Asked, 1, all.Count + 1);
+        }
+
         // ---------- IsTransferMemberId ----------
 
         [Fact]

@@ -21,7 +21,7 @@ namespace Parsek
         internal string TypeName;
         /// <summary>The part is the vessel's root.</summary>
         internal bool Root;
-        /// <summary>A mod welds two docked parts of the vessel together.</summary>
+        /// <summary>A mod welds two parts of the vessel together.</summary>
         internal bool Weld;
         /// <summary>The part breaks off by a joint; false when it dies.</summary>
         internal bool JointBreak;

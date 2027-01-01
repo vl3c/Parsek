@@ -1633,6 +1633,32 @@ namespace Parsek
                 double.IsNaN(stopUT) ? ReadUniversalTimeForHeldPart() : stopUT, ActiveTreeRecording(), PartEvents, "Recorder");
         }
 
+        /// <summary>What the player did to this ship's valves before the recording started
+        /// (<see cref="DrainValvePoll.Acts"/>). Called before the first poll, which reads the events.</summary>
+        internal void TakeDrainValveActs(List<PartEvent> acts)
+        {
+            if (acts.Count == 0) return;
+            PartEvents.AddRange(acts);
+            ParsekLog.Info("Recorder",
+                $"Drain valve used before the recording started: pid={RecordingVesselId} events={acts.Count} first={acts[0].eventType} " +
+                $"'{acts[0].partName}' last={acts[acts.Count - 1].eventType} - counted as the player's, dated at the start");
+        }
+
+        private void CheckDrainValves(Vessel v)
+        {
+            if (drainValvePoll.HasValves)
+                drainValvePoll.Poll(v, Planetarium.GetUniversalTime(), ActiveTreeRecording(), PartEvents, "Recorder");
+        }
+
+        /// <summary>The recording ends or goes to the background, as <see cref="FinishPaint"/>: a valve still
+        /// open is closed there, and the next recorder states it open again.</summary>
+        private void FinishDrainValves(double stopUT)
+        {
+            if (!drainValvePoll.HasValves) return;
+            drainValvePoll.Finish(FindVesselByPid(RecordingVesselId),
+                double.IsNaN(stopUT) ? ReadUniversalTimeForHeldPart() : stopUT, ActiveTreeRecording(), PartEvents, "Recorder");
+        }
+
         private Recording ActiveTreeRecording()
         {
             string id = ActiveTree?.ActiveRecordingId;

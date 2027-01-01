@@ -311,15 +311,7 @@ namespace Parsek.TestCommands
         {
             if (string.IsNullOrEmpty(treeId))
                 return null;
-            RecordingTree tree = null;
-            List<RecordingTree> trees = RecordingStore.CommittedTrees;
-            for (int i = 0; trees != null && i < trees.Count; i++)
-                if (trees[i] != null && string.Equals(trees[i].Id, treeId, System.StringComparison.Ordinal))
-                {
-                    // The first match, as the Profile window's own lookup takes it.
-                    tree = trees[i];
-                    break;
-                }
+            RecordingTree tree = JoinedFlight.Find(RecordingStore.CommittedTrees, treeId);
             if (tree == null)
                 return null;
             Mission mission = MissionStore.FindOriginalMission(treeId);
