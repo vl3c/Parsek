@@ -981,7 +981,8 @@ Starts that keep whole days and the wait are named in the log (`keeps whole days
 by working the unit out a second time on whole days, asked only when the day costs a window, and it keeps whole days when those
 give more launches. The day is counted from the planet's edge (the laps cut before it come back as room), with the wait at the
 target that this unit asks for. `RoomToWaitTests` has rows on both sides. A dropped stage still falling when the mission ends
-(`fall-past-span`) is no such start since 2027-01-01: nothing is held here, so its copies are drawn for every launch.
+(`fall-past-span`) is no such start since 2027-01-01: nothing is held here, so it is drawn for each launch until
+it ends or the next one leaves.
 
 ### On a planet with a long day
 

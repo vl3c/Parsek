@@ -1,7 +1,8 @@
 # A looped ship leaves its station onto the path of its next recording
 
 LP-17's ship leaves the station round Duna in a recording that ends beside it; the next one begins 188 s later. The lane now also
-reads the coast that takes the ship from the real station onto that next recording (todo MOON-TURN). Flight owed.
+reads the coast that takes the ship from the real station onto that next recording (todo MOON-TURN). Green
+`2027-01-01_0300` at 72f06e80: the coast is there on all three launches, over 9 to 19 km at 14 to 21 m/s.
 
 # A looped ship leaves at its hour although a dropped stage still falls at the end
 

@@ -263,8 +263,9 @@ namespace Parsek.Reaim
                     return ReasonDebrisNotTurnable;
                 }
             }
-            // Only a launch that is waited out before the exit holds the clock, and a held clock draws no falling copy per
-            // launch. Every other turned launch does (GhostPlaybackLogic.DrawsOlderLaunches). A loop aimed from its burn
+            // Only a launch that is waited out before the exit holds the clock, and a held clock draws no older launch of a
+            // falling ship. Every other turned launch does (GhostPlaybackLogic.DrawsOlderLaunches); a dropped stage is drawn
+            // until the next launch on all of them. A loop aimed from its burn
             // flies as recorded when refused, and with the hold on each launch's fall plays on in the wait
             // (TryComputeFallLoopUT).
             bool inTheWay = i.LeavesAFallBehind ? waits && !i.LaunchOrbitOnly && !i.KeepsFirstLeg
