@@ -818,6 +818,15 @@ the vessel between the save and the recovery. Both passes read that row
 re-producing its vessel, though a superseding continuation, a chain member or another recording
 flying the vessel still can.
 
+Two launches of one craft file carry the same craft-baked pid when the first no longer has it at the
+second launch (it was recovered, terminated or destroyed, or got a new pid at an undock), so a launch
+save from before can hold the first under the number the second flight is stamped with. Such a stamp takes a
+vessel of the save only when it can be the recording's own launch: the memory pass asks
+`VesselLaunchIdentity.SpawnClaimStillHeld` (launch guid, link rows, then the guid of the end
+snapshot; an unknown one keeps the strip). Another launch is left alone (`Rewind strip scope: spawned
+pid=... left alone`, counted as `otherLaunch=`), so the player finds every ship that stood in the world
+then, and the holds and ghost chains see it as any other (todo REWIND-STRIPS-AN-EARLIER-LAUNCH).
+
 A ship the strip would take but that waits for its next committed flight at the landing (one is over
 and the next is still ahead, or none was recorded before and the first starts after the save's own
 clock) stays in the save for the vessel hold, which removes it from the

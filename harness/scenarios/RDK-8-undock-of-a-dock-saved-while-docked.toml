@@ -18,6 +18,12 @@
 # is committed", no "completed" line is written, and the create step is refused with
 # status=MissingRouteProof.
 #
+# THE OFFER (owner, 2027-01-01): the commit offers the route in the main window. Before it the
+# window holds the `Logistics` button; after it `Open Logistics` and `Dismiss` stand in its
+# place. `op=find` for "Logistics" takes an exact text first, so `match=contains matches=1` on
+# `Open Logistics` says the plain button is not drawn. No step presses either button (the seam
+# clicks nothing), so the way back is not flown.
+#
 # The numbers were read headless over the same save bytes
 # (RouteSavedWhileDockedFixtureTests): one stop, LiquidFuel 10.
 #
@@ -34,7 +40,7 @@ id = "RDK-8-undock-of-a-dock-saved-while-docked"
 tier = "operator"
 description = "RDK-8 (todo ROUTE-SAVED-WHILE-DOCKED): a launched Kerbal X docked with the Station and was saved docked. The save is loaded, 10 LiquidFuel go to the Station, the pair undocks and the flight is committed; the dock's cargo window gets its undock on the later recording and the launch becomes a one-stop supply route."
 instanceProfile = "stock-minimal"
-tags = ["RDK-8", "dock", "undock", "logistics", "route", "route-proof", "kerbin", "sandbox", "pending-flight"]
+tags = ["RDK-8", "dock", "undock", "logistics", "route", "route-proof", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-second-dock-recorded"
@@ -55,7 +61,14 @@ steps = [
   { cmd = "RecordingState",                                                         expect = "OK" },
   { cmd = "RecordingState",                                                         expect = "OK" },
   { cmd = "RecordingState",                                                         expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rdk8-before-offer" },                 expect = "OK" },
+  { cmd = "UiAction",       args = { op = "find", window = "main", text = "Logistics" }, expect = "OK" },
   { cmd = "CommitTree",                                                             expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rdk8-offered" },                      expect = "OK" },
+  { cmd = "UiAction",       args = { op = "find", window = "main", text = "Logistics" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "find", window = "main", text = "Dismiss" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rdk8-offered" },                   expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rdk8-create" },                       expect = "OK" },
   { cmd = "RouteCommand",   args = { action = "create", tree = "ac9641d6642c4853aaed10f8054995a5", name = "RDK8 Fuel Run" }, expect = "OK", budget = 120 },
   { cmd = "ListHandles",    args = { kind = "routes" },                             expect = "OK" },
@@ -89,6 +102,10 @@ required = [
   "Route window delta: .* transportDelta=\\[[^\\]]*LiquidFuel=-10\\.0",
   "Route window delta: .* endpointDelta=\\[[^\\]]*LiquidFuel=\\+10\\.0",
   "committree committed=true",
+  # The main window before the offer, then with it: one button that opens Logistics each time.
+  "(?s)MISSIONMARK label=rdk8-before-offer (?:(?!MISSIONMARK ).)*?uiaction find window=main text=Logistics ctrl=\\w+ match=exact matches=1 ",
+  "RouteRunPrompt armed tree=ac9641d6642c4853aaed10f8054995a5 ",
+  "(?s)MISSIONMARK label=rdk8-offered (?:(?!MISSIONMARK ).)*?uiaction find window=main text=Open Logistics ctrl=\\w+ match=contains matches=1 (?:(?!MISSIONMARK ).)*?uiaction find window=main text=Dismiss ctrl=\\w+ match=exact matches=1 ",
   "(?s)MISSIONMARK label=rdk8-create .*?RouteAnalysis eligible: source=30b49a24c3214903aa9e1f61a1f3b258 window=dock-11794\\.680992191488-target-3620499050 stops=1 resources=1 load=0 ",
   "routecommand create gate tree=ac9641d6642c4853aaed10f8054995a5 treeFound=True dismissed=False sealed=(?:True|False) eligible=True status=Eligible alreadyPromoted=False refusal=None",
   "routecommand complete action=create tree=ac9641d6642c4853aaed10f8054995a5 route=[^ \\r\\n]+ name='RDK8 Fuel Run' status=Paused [^\\r\\n]* stops=1 ",

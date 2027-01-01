@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A ship no longer goes missing after a rewind because you launched the same craft again later:**
+  it stands where it was, also in a Mission Rewatch. (REWIND-STRIPS-AN-EARLIER-LAUNCH)
 - **A kerbal who leaves an outside seat is shown once on replays:** he could stand there twice when
   you had just switched to his rover. (SEAT-LEFT-UNRECORDED-KERBAL-TWICE)
 - **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as
@@ -32,6 +34,8 @@ Not released yet.
   rollout"** in the Timeline.
 - **The Missions window opens at your newest mission,** at the end of the list, instead of the
   oldest at the top. After that it stays where you scroll it. (MISSIONS-OPENS-AT-NEWEST)
+- **One Logistics button while a supply route is offered:** "Open Logistics" and "Dismiss" take the
+  place of the main window's "Logistics" button until you press one.
 - **Smooth time warp with a landed base or miner while recording:** no more stutter, and recordings
   of a parked ship stay small. (WARP-STANDING-SHIP-POINT-PER-STEP)
 - **Radiators and lamps that switch back and forth nonstop no longer swell a recording:** the replay
