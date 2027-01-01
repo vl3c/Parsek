@@ -220,6 +220,8 @@ list on 2026-12-31, and with them this rule, which reads all their flights:
 7. **A ship that is hit later** (2027-01-01, todo WARP-TO-REAL-LEFTOVERS). T1 is the moment the ship becomes
    real, which for a ship another flight still hits or takes a kerbal from is that moment, not the end of its
    own last flight (flight recorder design 14.6). Between the two it waits on the orbit its flight ended on.
+   The orbit at T1 is asked for T1, as the spawn does: a moon can bend it, or the ship leave the body, in
+   between, and then the departure rule or the gate speaks.
    Where the hold of a rewind brings it back, that orbit is the one of the hold's copy.
 
 ### 4.4 Making room for the reference's spawn (ruling Q7b)

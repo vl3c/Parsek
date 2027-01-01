@@ -192,9 +192,15 @@ namespace Parsek.Tests
                 string source = FarWatchMunFixTests.Read(file);
                 Assert.DoesNotContain("Preview(currentUT, rec.EndUT)", source);
                 Assert.DoesNotContain("t1 = rec.EndUT", source);
+                Assert.DoesNotContain("TryResolveReadyEnd(rec, rec.EndUT", source);
                 Assert.DoesNotContain("rec.EndUT > currentUT", source);
                 Assert.Contains("GhostPlaybackLogic.BecomesRealAtUT(rec)", source);
             }
+            // A moon can bend the orbit between the ship's end and the hit: the orbit it becomes real on is asked
+            // for that moment, and only the wait before it is on the orbit of its end.
+            string departure = FarWatchMunFixTests.Read("Controllers/TimeJumpManager.Departure.cs");
+            Assert.Contains("GetReadyEndEstimateForScan(target, realAtUT)", departure);
+            Assert.Contains("GetReadyEndEstimateForScan(rec, rec.EndUT)", departure);
             string host = FarWatchMunFixTests.Read("Controllers/ParsekFlightSpawnHost.cs");
             int warp = host.IndexOf("void WarpToRecordingEnd(int recordingIndex, string drawnKey)", StringComparison.Ordinal);
             int date = host.IndexOf("double targetUT = ", warp, StringComparison.Ordinal);

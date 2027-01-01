@@ -111,6 +111,8 @@ namespace Parsek.InGameTests
                     longitude = lon - 360.0 * (ut - nowUT) / body.rotationPeriod,
                     altitude = alt,
                     rotation = Quaternion.identity,
+                    // Y-up, as the recorder writes it: the fit reads its direction.
+                    velocity = orbit.getOrbitalVelocityAtUT(ut).xzy,
                     bodyName = body.bodyName,
                 });
             }

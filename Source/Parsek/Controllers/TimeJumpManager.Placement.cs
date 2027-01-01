@@ -419,26 +419,28 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The Ready reference's T1 orbit and spawn box for the scan, built once per recording
-        /// and store version (the spawner's resolver logs at that build only).
+        /// The orbit and spawn box of a ship spawned at <paramref name="ut"/>, its end or the moment it becomes
+        /// real, for the scan: built once per recording, moment and store version (the spawner's resolver logs at
+        /// that build only). The two differ for a ship that is hit long after its end, when a moon bends its orbit
+        /// or it leaves the body in between.
         /// </summary>
-        private static ReadyEndEstimate GetReadyEndEstimateForScan(Recording rec)
+        private static ReadyEndEstimate GetReadyEndEstimateForScan(Recording rec, double ut)
         {
             int version = RecordingStore.StateVersion;
-            string key = rec.RecordingId ?? string.Empty;
+            string key = (rec.RecordingId ?? string.Empty) + (ut > rec.EndUT ? "@" + ut.ToString("R", ic) : string.Empty);
             if (readyEndCache.TryGetValue(key, out ReadyEndEstimate cached)
                 && IsReadyEndEstimateCurrent(cached, version))
                 return cached;
-            ReadyEndEstimate built = BuildReadyEndEstimate(rec, hydrateSnapshot: false);
+            ReadyEndEstimate built = BuildReadyEndEstimate(rec, ut, hydrateSnapshot: false);
             built.StateVersion = version;
             readyEndCache[key] = built;
             return built;
         }
 
-        private static ReadyEndEstimate BuildReadyEndEstimate(Recording rec, bool hydrateSnapshot)
+        private static ReadyEndEstimate BuildReadyEndEstimate(Recording rec, double ut, bool hydrateSnapshot)
         {
             var e = new ReadyEndEstimate();
-            e.Ok = TimeJumpReference.TryResolveReadyEnd(rec, rec.EndUT,
+            e.Ok = TimeJumpReference.TryResolveReadyEnd(rec, ut,
                 out e.Segment, out CelestialBody body, out e.SeedSource, out e.Reason);
             e.BodyName = body != null ? body.bodyName : null;
             if (hydrateSnapshot)
@@ -823,8 +825,8 @@ namespace Parsek
                 return false;
             }
             ReadyEndEstimate end = path?.Release != null ? HeldShipEndEstimate(rec, path.Release)
-                : forClick ? BuildReadyEndEstimate(rec, hydrateSnapshot: true)
-                : GetReadyEndEstimateForScan(rec);
+                : forClick ? BuildReadyEndEstimate(rec, t1, hydrateSnapshot: true)
+                : GetReadyEndEstimateForScan(rec, t1);
             CelestialBody body1 = end.Ok ? MapRenderProbe.ResolveBodyByName(end.BodyName) : null;
             if (!end.Ok || body1 == null)
             {

@@ -396,11 +396,11 @@ namespace Parsek
 
         /// <summary>A ship with no flight of its own ahead, which its hold puts back after another flight has hit it or
         /// taken a kerbal out of it: real at that date. Left as it is when the hold puts none back then.</summary>
-        private static void ResolveHeldShipRelease(DrawnShipGhost ghost, ref NearbySpawnTarget target)
+        private void ResolveHeldShipRelease(DrawnShipGhost ghost, ref NearbySpawnTarget target)
         {
             RewindVesselHold.Hold hold = FindRewindHold(ghost.HoldPid, ghost.HoldLaunchGuid);
             double releaseUT = RewindVesselHold.ReleaseUT(
-                hold, EffectiveState.ComputeELS(), ParsekScenario.IsHeldShipUsedItselfNext);
+                hold, EffectiveState.ComputeELS(), IsUsedItselfNextCached);
             if (double.IsNaN(releaseUT))
                 return;
             OrbitSegment? orbit = null;
@@ -411,6 +411,26 @@ namespace Parsek
             target.NeverReal = RewindInvoker.PartLoaderPrecondition.TryFindMissingParts(hold.Snapshot, out _)
                 ? NeverRealReason.MissingParts
                 : NeverRealReason.None;
+        }
+
+        private RewindVesselHold.Hold usedNextHold;
+        private double usedNextFromUT;
+        private int usedNextVersion;
+        private bool usedNext;
+
+        // The question walks every chain, and the scan asks it each 1.5 s beside such a ship.
+        private bool IsUsedItselfNextCached(RewindVesselHold.Hold hold)
+        {
+            int version = RecordingStore.StateVersion;
+            if (!ReferenceEquals(hold, usedNextHold) || version != usedNextVersion
+                || hold.Entry.FirstClaimUT != usedNextFromUT)
+            {
+                usedNext = ParsekScenario.IsHeldShipUsedItselfNext(hold);
+                usedNextHold = hold;
+                usedNextFromUT = hold.Entry.FirstClaimUT;
+                usedNextVersion = version;
+            }
+            return usedNext;
         }
 
         private static bool TryReadHoldOrbit(RewindVesselHold.Hold hold, string bodyName, out OrbitSegment? orbit)

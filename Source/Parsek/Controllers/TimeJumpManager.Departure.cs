@@ -45,7 +45,7 @@ namespace Parsek
             var burnStarts = new List<double>();
             CollectCoastsAhead(target, path, nowUT, coasts, burnStarts);
             double realAtUT = GhostPlaybackLogic.BecomesRealAtUT(target);
-            ReadyEndEstimate end = GetReadyEndEstimateForScan(target);
+            ReadyEndEstimate end = GetReadyEndEstimateForScan(target, realAtUT);
             if (end.Ok || ShipDepartureFinder.EndsOnTheSurface(target))
                 coasts.Add(new ShipStretch
                 {
@@ -97,7 +97,7 @@ namespace Parsek
                 double waitsUntilUT = next != null ? next.StartUT : GhostPlaybackLogic.BecomesRealAtUT(rec);
                 if (!(waitsUntilUT > rec.EndUT) || !(waitsUntilUT > nowUT))
                     continue;
-                ReadyEndEstimate wait = GetReadyEndEstimateForScan(rec);
+                ReadyEndEstimate wait = GetReadyEndEstimateForScan(rec, rec.EndUT);
                 if (wait.Ok)
                     coasts.Add(new ShipStretch
                     {
