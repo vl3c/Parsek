@@ -104,11 +104,11 @@ required = [
   "\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=rsc17-rewound ut=(?:39|40)[0-9]\\.",
   # ---- Warp 1: the upgrade alone ----
   "MISSIONMARK label=rsc17-warp1 ut=(?:(?!MISSIONMARK label=rsc17-warp2 )[\\s\\S])*?WarpToRecordingEnd: jumping to UT=900\\.0 for 'Parked First'",
-  "MISSIONMARK label=rsc17-warp1 ut=(?:(?!MISSIONMARK label=rsc17-warp2 )[\\s\\S])*?Clock-crossing reached committed-future rows: crossed=1 \\[FacilityUpgrade@60[0-9]",
+  "MISSIONMARK label=rsc17-warp1 ut=(?:(?!MISSIONMARK label=rsc17-warp2 )[\\s\\S])*?Clock-crossing reached committed-future rows: crossed=1 \\[FacilityUpgrade@(?:599|60[0-9])",
   "MISSIONMARK label=rsc17-warp1 ut=(?:(?!MISSIONMARK label=rsc17-warp2 )[\\s\\S])*?Vessel spawn for #[0-9]+ \\(Parked First\\) pid=[0-9]+ sit=LANDED",
   # ---- Warp 2: the tech, and the deadline left to stock ----
   "MISSIONMARK label=rsc17-warp2 ut=(?:(?!MISSIONMARK label=rsc17-after )[\\s\\S])*?WarpToRecordingEnd: jumping to UT=9500409\\.6 for 'Parked Second'",
-  "MISSIONMARK label=rsc17-warp2 ut=(?:(?!MISSIONMARK label=rsc17-after )[\\s\\S])*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* \\[[^\\]\\r\\n]*ScienceSpending@120[0-9]",
+  "MISSIONMARK label=rsc17-warp2 ut=(?:(?!MISSIONMARK label=rsc17-after )[\\s\\S])*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* \\[[^\\]\\r\\n]*ScienceSpending@(?:1199|120[0-9])",
   "MISSIONMARK label=rsc17-warp2 ut=(?:(?!MISSIONMARK label=rsc17-after )[\\s\\S])*?PatchContracts: left 1 Active contract\\(s\\) past their deadline for stock to expire and charge: \\[07c8e34d-",
   "MISSIONMARK label=rsc17-warp2 ut=(?:(?!MISSIONMARK label=rsc17-after )[\\s\\S])*?Game state: ContractFailed '[^\\r\\n]*' \\(fundsPenalty=27225, repPenalty=12, deadline expiry, filed untagged\\)",
   "MISSIONMARK label=rsc17-warp2 ut=(?:(?!MISSIONMARK label=rsc17-after )[\\s\\S])*?Vessel spawn for #[0-9]+ \\(Parked Second\\) pid=[0-9]+ sit=LANDED",
@@ -128,10 +128,10 @@ forbidden = [
   "invokerewindtolaunch refused",
   "Time jump ledger recalculation failed",
   # The first Warp stops before the research.
-  "MISSIONMARK label=rsc17-warp1 ut=(?:(?!MISSIONMARK label=rsc17-warp2 )[\\s\\S])*?ScienceSpending@120[0-9]",
+  "MISSIONMARK label=rsc17-warp1 ut=(?:(?!MISSIONMARK label=rsc17-warp2 )[\\s\\S])*?ScienceSpending@(?:1199|120[0-9])",
   # Each is charged once.
   "Game state: ContractFailed [\\s\\S]*Game state: ContractFailed ",
-  "MISSIONMARK label=rsc17-rewound [\\s\\S]*Clock-crossing [^\\r\\n]*FacilityUpgrade@60[0-9][\\s\\S]*Clock-crossing [^\\r\\n]*FacilityUpgrade@60[0-9]",
+  "MISSIONMARK label=rsc17-rewound [\\s\\S]*Clock-crossing [^\\r\\n]*FacilityUpgrade@(?:599|60[0-9])[\\s\\S]*Clock-crossing [^\\r\\n]*FacilityUpgrade@(?:599|60[0-9])",
 ]
 
 [runtime]

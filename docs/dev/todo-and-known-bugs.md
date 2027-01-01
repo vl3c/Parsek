@@ -208,7 +208,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: before the unpack `TimeJumpManager.DestroyWheelCollidersOfThePack` destroys at once the colliders of the wheels the pack switched off, and stock makes new ones, as after a warp. The jumps that place ships in orbit and Real Spawn Control's hold the unpack over frames and never had the fault. Every ship on wheels in range was hit, not only the one in focus.
 - Until the fix a save and a load should have cured it (not tried).
 
-## ~~LATE-RUN-SEES-THE-STATION-OF-NOW: after a Warp to Real a supply run that fell due while the station was still a replay delivers anyway~~ [FOUND 2027-01-01 by lane RSC-20, run `2027-01-01_0146`; supply routes, medium; FIXED 2027-01-01, unit tests, lane RSC-20 to fly again]
+## ~~LATE-RUN-SEES-THE-STATION-OF-NOW: after a Warp to Real a supply run that fell due while the station was still a replay delivers anyway~~ [FOUND 2027-01-01 by lane RSC-20, run `2027-01-01_0146`; supply routes, medium; FIXED 2027-01-01, unit tests; seen fixed in `2027-01-01_0241`, 18 of 18 runs held]
 
 - What happened: the route came due at 4149 and 4314, its station was real from 7020 on. The first run was left out, the second took 45 Ore from Station A and brought it to the station.
 - Why: the run queue spent its 4 ms on the first run and carried the second to the next frame. By then the station was real, and a run looked for its station as the world is now, not as it was at the run's own time. So the outcome hung on the speed of the PC. The rule (owner, 2026-12-16, warp plan R1; logistics design 10.7): each run is checked at its own time.

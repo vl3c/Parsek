@@ -19,7 +19,9 @@ id = "RSC-20-supply-runs-around-a-warp"
 #   Warp       the tug is flown, 60 m from the replay: Warp to 7020. Every run due in the jump (4149, 4314, ...) is
 #              left out, because its station was not there; nothing leaves Station A.
 #              How many are counted depends on the frame the station stands in, so the number is not pinned.
-#   next run   8461 delivers 45 Ore to the real Station B.
+#   next runs  7119 and 8461 deliver 45 Ore each to the real Station B. The ship of 7119 left at 6957, while the
+#              station was still a replay: a missing end is judged at the dock, not at the launch (logistics design
+#              6.5), and at 7119 the station is there.
 #
 # STATION B COMES BACK UNDER A NEW PID, as any ship whose own flights are the roots of their trees does (IR-15): its
 # tank is read through the second flight's recording, and the route's end may move to that ship, never to another.
@@ -31,7 +33,7 @@ id = "RSC-20-supply-runs-around-a-warp"
 # and counters exact. 8 operator until measured. 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "Real Spawn Control beside a supply route's own station: on bdock-redock-transfer-recorded Station B is flown twice and the player goes back to the first flight; from the tug 60 m beside its replay, Warp makes it real at 7020; the runs due in the jump are left out and take nothing from Station A, and the next run delivers its 45 Ore."
+description = "Real Spawn Control beside a supply route's own station: on bdock-redock-transfer-recorded Station B is flown twice and the player goes back to the first flight; from the tug 60 m beside its replay, Warp makes it real at 7020; the runs due in the jump are left out and take nothing from Station A, and the two runs that dock after it deliver their 45 Ore each."
 instanceProfile = "stock-minimal"
 tags = ["RSC-20", "real-spawn-control", "time-jump", "logistics", "route", "rewind-to-launch", "live-state", "ui-seam"]
 
@@ -110,11 +112,11 @@ steps = [
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "r1a", expect = "OK" },
   { cmd = "ReadVesselResources", args = { rec = "${b2.activeRec}", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "r1b", expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
-  # ---- the next run ----
+  # ---- the next two runs ----
   { cmd = "WarpToUT",   args = { ut = "8480", maxRate = "50" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "rsc20-delivered" }, expect = "OK" },
-  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:180", tolerance = "0.01" }, label = "r2a", expect = "OK" },
-  { cmd = "ReadVesselResources", args = { rec = "${b2.activeRec}", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r2b", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:135", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${b2.activeRec}", resources = "Ore", expect = "Ore:90", tolerance = "0.01" }, label = "r2b", expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "SaveGame",   expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -148,9 +150,10 @@ required = [
   "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 BLOCKED kind=EndpointLost reason=stop-0-endpoint-chain-ghosted:70(?:19|2[0-9])\\.[^\\r\\n]* runUT=41(?:4[89]|5[01])\\.",
   "(?s)MISSIONMARK label=rsc20-warp (?:(?!MISSIONMARK label=rsc20-real ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 BLOCKED kind=EndpointLost reason=stop-0-endpoint-chain-ghosted:70(?:19|2[0-9])\\.[^\\r\\n]* runUT=431[2-6]\\.",
   "(?s)MISSIONMARK label=rsc20-real (?:(?!MISSIONMARK label=rsc20-delivered ).)*?listhandles route index=0 id=\\S+ name='RSC20 Ore Run' status=Active completed=0 skipped=[1-9][0-9]* [^\\r\\n]*dispatched=0 debited=0 pickedUp=0 delivered=0\\b",
-  # ---- the run after it ----
+  # ---- the two runs after it ----
+  "(?s)MISSIONMARK label=rsc20-real (?:(?!MISSIONMARK label=rsc20-delivered ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=71(?:1[6-9]|2[01])\\.",
   "(?s)MISSIONMARK label=rsc20-real (?:(?!MISSIONMARK label=rsc20-delivered ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=84(?:5[89]|6[0-4])\\.",
-  "(?s)MISSIONMARK label=rsc20-delivered .*?listhandles route index=0 id=\\S+ name='RSC20 Ore Run' status=Active completed=1 skipped=[1-9][0-9]* [^\\r\\n]*dispatched=1 debited=1 pickedUp=0 delivered=1\\b",
+  "(?s)MISSIONMARK label=rsc20-delivered .*?listhandles route index=0 id=\\S+ name='RSC20 Ore Run' status=Active completed=2 skipped=[1-9][0-9]* [^\\r\\n]*dispatched=2 debited=2 pickedUp=0 delivered=2\\b",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
