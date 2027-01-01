@@ -1817,8 +1817,7 @@ def _acquire_mini_lock(lock_path: str, now_fn, sleep_fn, logger, label: str,
 
 def _shares_stock_files(instance_a: str, instance_b: str) -> bool:
     """True when two copies read one and the same stock folder (junctions to the
-    dev install). A steam-mirror copy has folders of its own and shares none. One
-    copy never waits for itself: it runs one game at a time."""
+    dev install). One copy never waits for itself: it runs one game at a time."""
     return not slots.same_instance_dir(instance_a, instance_b) and any(slots.same_instance_dir(os.path.join(instance_a, "GameData", name),
                                        os.path.join(instance_b, "GameData", name))
                for name in slots.SHARED_STOCK_DIRS)
@@ -1841,33 +1840,34 @@ def _boot_log_reached_file_step(instance_dir: str, started_epoch: float) -> bool
     return False
 
 
-def _wait_for_previous_boot_file_step(umbrella_root: str, instance_dir: str,
-                                      runtime: Runtime, logger) -> None:
-    """Hold this start until the KSP started before it is at the loading step that
-    opens a shared stock file alone (slots.BOOT_FILE_STEP_MARKERS). No wait when
-    the two copies share no stock folder; it ends at once when that game is gone,
-    and at the latest slots.BOOT_FILE_STEP_LIMIT_SECONDS after its start."""
+def _read_launch_records(umbrella_root: str, now_epoch: float) -> List[dict]:
     try:
         with open(slots.launch_record_path(umbrella_root), "r", encoding="utf-8") as fh:
-            record = json.load(fh)
+            return slots.launch_records_to_wait_for(json.load(fh), now_epoch)
     except (OSError, ValueError):
-        return
-    began = runtime.now()
-    outcome = "its time limit is over"
-    shares = None
-    while slots.launch_record_to_wait_for(record, runtime.now()) is not None:
-        if shares is None:
-            shares = _shares_stock_files(record["instance"], instance_dir)
-        if not shares:
-            return
-        if not runtime.pid_alive(record["pid"]):
-            outcome = "that game is gone"
-            break
-        if _boot_log_reached_file_step(record["instance"], record["epoch"]):
-            outcome = "it is there"
-            break
-        runtime.sleep(0.5)
-    if shares:
+        return []
+
+
+def _wait_for_previous_boot_file_step(umbrella_root: str, instance_dir: str,
+                                      runtime: Runtime, logger) -> None:
+    """Hold this start until every KSP started shortly before it is at the loading
+    step that opens a shared stock file alone (slots.BOOT_FILE_STEP_MARKERS). A
+    game whose copy shares no stock folder with this one is not waited for; the
+    wait ends at once when a game is gone, and at the latest
+    slots.BOOT_FILE_STEP_LIMIT_SECONDS after its start."""
+    for record in _read_launch_records(umbrella_root, runtime.now()):
+        if not _shares_stock_files(record["instance"], instance_dir):
+            continue
+        began = runtime.now()
+        outcome = "its time limit is over"
+        while slots.launch_records_to_wait_for([record], runtime.now()):
+            if not runtime.pid_alive(record["pid"]):
+                outcome = "that game is gone"
+                break
+            if _boot_log_reached_file_step(record["instance"], record["epoch"]):
+                outcome = "it is there"
+                break
+            runtime.sleep(0.5)
         logger.info("Launch", "shared stock file: waited %.1fs for the KSP started before "
                               "(pid=%s instance=%s), %s"
                     % (runtime.now() - began, record["pid"], record["instance"], outcome))
@@ -1899,9 +1899,10 @@ def spaced_launch(umbrella_root: str, runtime: Runtime, logger, launch_fn,
         proc = launch_fn()
         # The stamp stays a bare number: worktrees without the record read it too.
         epoch = runtime.now()
-        record = slots.build_launch_record(epoch, instance_dir, getattr(proc, "pid", None))
+        records = _read_launch_records(umbrella_root, epoch) + [
+            slots.build_launch_record(epoch, instance_dir, getattr(proc, "pid", None))]
         for path, text in ((stamp, "%.3f\n" % epoch),
-                           (slots.launch_record_path(umbrella_root), json.dumps(record))):
+                           (slots.launch_record_path(umbrella_root), json.dumps(records))):
             try:
                 tmp = "%s.tmp-%d" % (path, os.getpid())
                 with open(tmp, "w", encoding="utf-8") as fh:

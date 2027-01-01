@@ -465,14 +465,14 @@ class LaunchSiteHelperTests(unittest.TestCase):
                 fh.write(text)
             os.utime(path, (self.t - age, self.t - age))
 
-    def _second_start(self, rt, first, second):
-        """Seconds from the first start to the second."""
+    def _second_start(self, rt, *copies):
+        """Seconds from the first start to the last."""
         class _Proc:
             pid = 4711
         log = self._Log(self.lines)
         with _context(slot=SLOT, umbrella_root=self.box):
-            run.spaced_launch(self.box, rt, log, _Proc, first)
-            run.spaced_launch(self.box, rt, log, _Proc, second)
+            for copy in copies:
+                run.spaced_launch(self.box, rt, log, _Proc, copy)
         return rt.now() - rt.t0
 
     BOOT_LINE = "[LOG 23:55:12.771] AssetLoader: Loading bundle definitions\n"
@@ -485,7 +485,7 @@ class LaunchSiteHelperTests(unittest.TestCase):
                 rt = self._BootClock()
                 # The log of the copy's previous run: it has the line, but it is old.
                 rt.writes(os.path.join(one, log_name), self.BOOT_LINE, age=60.0)
-                rt.at = {4: lambda: rt.writes(os.path.join(one, log_name), "booting\n"),
+                rt.at = {25: lambda: rt.writes(os.path.join(one, log_name), "booting\n"),
                          34: lambda: rt.writes(os.path.join(one, log_name), self.BOOT_LINE)}
                 self.assertAlmostEqual(34.0, self._second_start(rt, one, two), delta=1.0)
                 self.assertTrue(any("shared stock file: waited" in m and "it is there" in m
@@ -501,6 +501,12 @@ class LaunchSiteHelperTests(unittest.TestCase):
         one, two, _three = self._copies(own_folder=("one",))
         self.assertAlmostEqual(15.0, self._second_start(self._BootClock(), one, two), delta=0.1)
 
+    def test_a_start_in_between_does_not_hide_the_game_still_on_its_way(self):
+        one, two, three = self._copies(own_folder=("two",))
+        rt = self._BootClock()
+        rt.at = {45: lambda: rt.writes(os.path.join(one, "KSP.log"), self.BOOT_LINE)}
+        self.assertAlmostEqual(45.0, self._second_start(rt, one, two, three), delta=1.0)
+
     def test_a_copy_started_again_does_not_wait_for_itself(self):
         one, _two, _three = self._copies()
         self.assertAlmostEqual(15.0, self._second_start(self._BootClock(), one, one), delta=0.1)
@@ -510,6 +516,7 @@ class LaunchSiteHelperTests(unittest.TestCase):
         rt = self._BootClock()
         rt.at = {20: lambda: setattr(rt, "alive", False)}
         self.assertAlmostEqual(20.0, self._second_start(rt, one, two), delta=1.0)
+        os.remove(slots.launch_record_path(self.box))
         self.assertAlmostEqual(slots.BOOT_FILE_STEP_LIMIT_SECONDS,
                                self._second_start(self._BootClock(), two, three), delta=1.0)
         self.assertLess(slots.BOOT_FILE_STEP_LIMIT_SECONDS, run.LAUNCH_LOCK_STALE_SECONDS)

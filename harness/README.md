@@ -2004,14 +2004,15 @@ python run.py --slot stock-minimal-2 --ids <lane> --tests-prebuilt --no-coverage
 - Launch spacing: a slot child starts KSP at least 15 s after the previous KSP
   start on the machine (`automation/.ksp-launch-stamp`, guarded by an O_EXCL
   mini-lock; retries pass through it too), so the boot focus grabs and the
-  boot contention do not pile up. It also waits until that game is at the
-  loading step which opens `Squad/KSPedia/squadcorefx.ksp` for itself alone
-  (its KSP.log or Player.log says `AssetLoader: Loading bundle definitions`),
-  because most copies share that file and two games there at once leave one
-  standing still for good. Usually the 15 s cover it; beside other games the
-  step comes after 24 to 35 s. No wait for a copy with a `Squad` folder of its
-  own (`steam-mirror`), none once that game is gone, and never past 90 s after
-  its start. The game started before is named in `automation/.ksp-launch-last.json`.
+  boot contention do not pile up. It also waits until every game started
+  shortly before is at the loading step which opens
+  `Squad/KSPedia/squadcorefx.ksp` for itself alone (its KSP.log or Player.log
+  says `AssetLoader: Loading bundle definitions`), because the copies share
+  that file (a junction to the dev install) and two games there at once leave
+  one standing still for good. Usually the 15 s cover it; beside other games
+  the step comes after 24 to 35 s. No wait for a copy with a `Squad` folder of
+  its own, none once that game is gone, and never past 90 s after its start.
+  The starts of the last 90 s are listed in `automation/.ksp-launch-recent.json`.
 
 **The six parallel-run INVALID subkinds** (`hlib.PARALLEL_RUN_INVALID_SUBKINDS`)
 are pre-boot refusals about the MACHINE, never the scenario: `port-busy`,

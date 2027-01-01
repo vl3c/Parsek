@@ -86,7 +86,7 @@ MAX_COPIES = PORT_BLOCK // 2
 SLOT_LOCK_PREFIX = ".ksp-slot-"
 SLOT_LOCK_SUFFIX = ".lock"
 LAUNCH_STAMP_NAME = ".ksp-launch-stamp"
-LAUNCH_RECORD_NAME = ".ksp-launch-last.json"
+LAUNCH_RECORD_NAME = ".ksp-launch-recent.json"
 UNITY_PREFS_SNAPSHOT_NAME = ".unity-prefs-snapshot.json"
 
 # Minimum wall seconds between two KSP starts on the machine (fewer
@@ -231,19 +231,22 @@ def build_launch_record(epoch: float, instance: str, pid: Optional[int]) -> dict
     return {"epoch": epoch, "instance": instance, "pid": pid}
 
 
-def launch_record_to_wait_for(record: object, now_epoch: float,
-                              limit_seconds: float = BOOT_FILE_STEP_LIMIT_SECONDS
-                              ) -> Optional[dict]:
-    """``record`` when its game may still be short of the file step, else None:
-    no or malformed record, older than the limit, or from the future (a clock
-    jump), so a bad record can never stall a run."""
-    if not isinstance(record, dict):
-        return None
-    epoch, instance, pid = (record.get(k) for k in ("epoch", "instance", "pid"))
-    if (not isinstance(epoch, (int, float)) or not isinstance(instance, str) or not instance
-            or not isinstance(pid, int)):
-        return None
-    return record if 0.0 <= now_epoch - epoch < limit_seconds else None
+def launch_records_to_wait_for(records: object, now_epoch: float,
+                               limit_seconds: float = BOOT_FILE_STEP_LIMIT_SECONDS
+                               ) -> List[dict]:
+    """The starts in ``records`` whose game may still be short of the file step.
+    Drops what is malformed, older than the limit, or from the future (a clock
+    jump), so a bad record can never stall a run. All recent starts are kept, not
+    the last alone: a copy with stock folders of its own may start in between."""
+    kept = []
+    for record in records if isinstance(records, list) else []:
+        if not isinstance(record, dict):
+            continue
+        epoch, instance, pid = (record.get(k) for k in ("epoch", "instance", "pid"))
+        if (isinstance(epoch, (int, float)) and isinstance(instance, str) and instance
+                and isinstance(pid, int) and 0.0 <= now_epoch - epoch < limit_seconds):
+            kept.append(record)
+    return kept
 
 
 def boot_reached_file_step(log_bytes: bytes) -> bool:
