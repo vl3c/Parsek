@@ -850,7 +850,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | LogIO | 348 | 7% | 3% | 4% | 12,612 | 12% | 7% |  |
 | Trajectory * | 442 | 15% | 12% | 3% | 30,125 | 18% | 8% | 87 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,797 | 26% | 0% | 5 |
-| Missions * | 4,443 | 13% | 2% | 12% | 351,324 | 29% | 2% | 218 |
+| Missions * | 4,444 | 13% | 2% | 12% | 351,386 | 29% | 2% | 219 |
 | GameActions | 3,226 | 21% | 10% | 11% | 222,664 | 31% | 16% |  |
 | SwitchIntent | 102 | 25% | 5% | 20% | 10,000 | 33% | 1% |  |
 | Recording | 5,634 | 22% | 15% | 8% | 426,045 | 33% | 19% |  |
@@ -858,15 +858,15 @@ for instructions, and the leaks of the headless ones (`*`):
 | MapRender | 894 | 16% | 7% | 9% | 38,134 | 35% | 19% |  |
 | Reaim * | 1,735 | 12% | 3% | 9% | 118,062 | 35% | 8% | 98 |
 | Crew | 569 | 25% | 17% | 8% | 43,002 | 37% | 21% |  |
-| Logistics | 2,120 | 23% | 6% | 17% | 186,692 | 40% | 9% |  |
+| Logistics | 2,130 | 23% | 6% | 17% | 187,251 | 40% | 9% |  |
 | Rendering | 220 | 24% | 15% | 9% | 17,634 | 44% | 20% |  |
 | Display | 413 | 25% | 19% | 6% | 35,963 | 49% | 43% |  |
-| UI | 2,660 | 35% | 22% | 13% | 148,288 | 55% | 39% |  |
-| Ghost | 7,202 | 37% | 25% | 12% | 536,145 | 58% | 44% |  |
-| Controllers | 6,513 | 44% | 29% | 15% | 475,815 | 63% | 46% |  |
+| UI | 2,667 | 35% | 22% | 13% | 148,713 | 55% | 39% |  |
+| Ghost | 7,204 | 37% | 25% | 12% | 536,209 | 58% | 44% |  |
+| Controllers | 6,558 | 44% | 28% | 15% | 478,326 | 63% | 46% |  |
 | Config | 125 | 37% | 17% | 20% | 4,059 | 66% | 13% |  |
-| Patches | 1,964 | 62% | 44% | 18% | 80,374 | 76% | 61% |  |
-At the pin: 422 leaks in 208 methods, 174 seam calls.
+| Patches | 1,964 | 62% | 44% | 18% | 80,381 | 76% | 61% |  |
+At the pin: 423 leaks in 209 methods, 174 seam calls.
 The live things leaked to most: `CelestialBody` 86, `Orbit` 69, `UnityEngine.Object` 61, `Vessel` 25, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `Planetarium` 6.
 
 **What is declared, and why.** The choice reads each module's description
