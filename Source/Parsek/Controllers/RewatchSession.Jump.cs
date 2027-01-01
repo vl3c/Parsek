@@ -485,7 +485,7 @@ namespace Parsek
             return seams;
         }
 
-        private static double NowUT()
+        internal static double NowUT()
         {
             return UniversalTimeForTesting != null ? UniversalTimeForTesting() : ReadUniversalTimeCore();
         }
@@ -498,7 +498,7 @@ namespace Parsek
             return flight != null && flight.FarWatch != null ? flight.FarWatch.FollowedRecordingId : null;
         }
 
-        private static bool ReadWarpKeyPressed()
+        internal static bool ReadWarpKeyPressed()
         {
             return WarpKeyPressedForTesting != null ? WarpKeyPressedForTesting() : ReadWarpKeyPressedCore();
         }
@@ -508,8 +508,7 @@ namespace Parsek
         {
             try
             {
-                return GameSettings.TIME_WARP_INCREASE.GetKeyDown(true) || GameSettings.TIME_WARP_DECREASE.GetKeyDown(true)
-                    || GameSettings.TIME_WARP_STOP.GetKeyDown(true);
+                return ParsekWindowWarpKeys.StockReadsAWarpKeyNow();
             }
             catch (Exception)
             {
@@ -519,7 +518,7 @@ namespace Parsek
 
         internal static Func<bool> LowWarpModeForTesting;
 
-        private static bool ReadLowWarpMode()
+        internal static bool ReadLowWarpMode()
         {
             return LowWarpModeForTesting != null ? LowWarpModeForTesting() : ReadLowWarpModeCore();
         }
@@ -562,7 +561,7 @@ namespace Parsek
         /// Game seconds until the watched ghost's next stretch under the watch warp cap (0 inside
         /// one), NaN when none is ahead or nothing is watched (design-far-watch.md 8.6).
         /// </summary>
-        private static double ReadWatchWarpCapSecondsAhead()
+        internal static double ReadWatchWarpCapSecondsAhead()
         {
             return WarpRatesForTesting != null ? double.NaN : ReadWatchWarpCapSecondsAheadCore();
         }
@@ -582,7 +581,7 @@ namespace Parsek
             }
         }
 
-        private static IList<float> ReadWarpRates()
+        internal static IList<float> ReadWarpRates()
         {
             return WarpRatesForTesting != null ? WarpRatesForTesting() : ReadWarpRatesCore();
         }
@@ -612,10 +611,15 @@ namespace Parsek
         /// </summary>
         private static void CancelStockAutoWarp(bool retarget)
         {
-            bool cancelled = CancelAutoWarpForTesting != null ? CancelAutoWarpForTesting() : CancelStockAutoWarpCore();
-            if (cancelled)
+            if (TryCancelStockAutoWarp())
                 ParsekLog.Info(Tag, "Jump: cancelled a running stock warp-to at the jump's "
                     + (retarget ? "retarget" : "start") + " ut=" + NowUT().ToString("F1", ic));
+        }
+
+        /// <summary>Ends a running stock warp-to; true when one ran.</summary>
+        internal static bool TryCancelStockAutoWarp()
+        {
+            return CancelAutoWarpForTesting != null ? CancelAutoWarpForTesting() : CancelStockAutoWarpCore();
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -634,7 +638,7 @@ namespace Parsek
             }
         }
 
-        private static void SetWarpRate(int index, bool instant)
+        internal static void SetWarpRate(int index, bool instant)
         {
             if (SetWarpRateForTesting != null)
             {

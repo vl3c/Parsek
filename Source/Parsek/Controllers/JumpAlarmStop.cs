@@ -121,6 +121,13 @@ namespace Parsek
             return ResolvePastDue(nowUT, targetUT, AlarmsNow());
         }
 
+        /// <summary><see cref="Resolve"/> over the player's alarms for a warp that is under way, silent: an
+        /// alarm due now stops it (<see cref="JumpEnd.AlarmDueNow"/>).</summary>
+        internal static JumpEnd OnTheWay(double nowUT, double targetUT)
+        {
+            return Resolve(nowUT, targetUT, AlarmsNow());
+        }
+
         /// <summary>Pure: <see cref="Resolve"/> as if every alarm due now had rung already.</summary>
         internal static JumpEnd ResolvePastDue(double nowUT, double targetUT, IList<JumpAlarm> alarms)
         {

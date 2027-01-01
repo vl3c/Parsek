@@ -656,6 +656,14 @@ namespace Parsek.Tests
                 // reason (both runtime-picked, so the literal scan cannot see them).
                 LogisticsRoutePresentation.FormatUpdatePartsTooltip(100.0, date),
                 LogisticsRoutePresentation.UpdatePartsInFlightReason,
+                // The detail block's Warp to next... hovers and greyed reasons.
+                LogisticsRoutePresentation.RouteWarpTooltip + LogisticsRoutePresentation.RouteWarpHeldNote,
+                LogisticsRoutePresentation.RouteWarpStopTooltip,
+                LogisticsRoutePresentation.RouteWarpPausedReason,
+                LogisticsRoutePresentation.RouteWarpBrokenReason,
+                LogisticsRoutePresentation.RouteWarpLastRunReason,
+                LogisticsRoutePresentation.RouteWarpUnknownReason,
+                LogisticsRoutePresentation.RouteWarpTooCloseReason,
                 "Sending one run. " + LogisticsRoutePresentation.FormatDeliveringTooltip(1.0, 2.0, date),
                 LogisticsRoutePresentation.EveryTooltip(true, "(launch window schedule)"),
                 LogisticsRoutePresentation.EveryTooltip(true, "(launch window schedule)", LongRunGap()),

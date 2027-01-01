@@ -23,6 +23,10 @@ namespace Parsek
         internal const string AtMostReason = "Already at the most inventory slots (99)";
         internal const string LeftOutReason = "This part is left out. Tick it to set its inventory slots";
 
+        /// <summary>A row's text after its tick box, with a gap between them: the skin draws the text
+        /// against the box (owner 2027-01-01; the link picker's two spaces).</summary>
+        internal static string TickText(string label) => "  " + label;
+
         // Holds "1x Probodobodyne Experiment Control Station", the longest stock name seen in a delivery.
         internal const float ItemWidth = 330f;
         internal const float SlotsLabelWidth = 55f;

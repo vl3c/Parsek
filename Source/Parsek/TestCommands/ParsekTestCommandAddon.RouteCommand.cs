@@ -332,6 +332,7 @@ namespace Parsek.TestCommands
                         return;
                     case TestCommandRouteCommand.ActionGoTo:
                     case TestCommandRouteCommand.ActionWatch:
+                    case TestCommandRouteCommand.ActionWarpNext:
                         RouteCommandRowPress(action, sel);
                         return;
                     case TestCommandRouteCommand.ActionCargo:
@@ -567,11 +568,12 @@ namespace Parsek.TestCommands
             SetExecResult("OK", payload, null);
         }
 
-        // ----- action=goto | watch -----
+        // ----- action=goto | watch | warp-next -----
 
         /// <summary>
-        /// The route row's Go to and Watch buttons, through the press bodies the drawn buttons
-        /// call (<c>LogisticsWindowUI.TryPressRouteGoTo</c> / <c>TryPressRouteWatch</c>). Refused
+        /// The route row's Go to and Watch buttons and the details' Warp to next..., through the
+        /// press bodies the drawn buttons call (<c>LogisticsWindowUI.TryPressRouteGoTo</c> /
+        /// <c>TryPressRouteWatch</c> / <c>TryPressRouteWarpToNext</c>). Refused
         /// while the window is closed, and where the window draws the button greyed.
         /// </summary>
         private void RouteCommandRowPress(string action, RouteSelection sel)
@@ -589,10 +591,15 @@ namespace Parsek.TestCommands
             }
 
             bool isWatch = action == TestCommandRouteCommand.ActionWatch;
+            bool isWarp = action == TestCommandRouteCommand.ActionWarpNext;
             string recordingId = string.Empty;
+            string warp = string.Empty;
             bool watching = false;
-            bool pressed = isWatch
-                ? window.TryPressRouteWatch(route, out watching, out string greyed)
+            string greyed;
+            bool pressed = isWarp
+                ? window.TryPressRouteWarpToNext(route, out warp, out greyed)
+                : isWatch
+                ? window.TryPressRouteWatch(route, out watching, out greyed)
                 : window.TryPressRouteGoTo(route, out recordingId, out greyed);
             if (!pressed)
             {
@@ -604,8 +611,8 @@ namespace Parsek.TestCommands
                 return;
             }
 
-            string resultKey = isWatch ? "watching" : "recording";
-            string result = isWatch ? Bool(watching) : recordingId ?? string.Empty;
+            string resultKey = isWarp ? "warp" : isWatch ? "watching" : "recording";
+            string result = isWarp ? warp : isWatch ? Bool(watching) : recordingId ?? string.Empty;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "routecommand complete action={0} route={1} name='{2}' match={3} status={4} {5}={6}",
                 action, route.Id ?? string.Empty, route.Name ?? string.Empty,

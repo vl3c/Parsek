@@ -33,6 +33,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Tests: `SunkWorksTests`, rows in `GhostSeamHandoverStateTests` and `ProceduralPartShapeTests`; the in-game cells `SunkWorksGhostTests`.
 - Left, low: a tank whose vent is left open out of the water, or with its flow switched off, sprays on in the replay (the mod stops the spray, not the vent); foam switched on or off in flight shows as it was at the start; the sounds of pumps, flooding and sonar are not replayed; gear put on or taken off during a flight shows from the next recording on, as stock's packs do.
 
+## ~~ROUTE-WARP-TO-NEXT-RUN: warp to the start of a supply route's next run~~ [ASKED 2027-01-01 by the owner, to check routes by watching them from start to end; supply routes; BUILT 2027-01-01, unit tests; flown green in RVR-37 `2027-01-01_1915`]
+
+- Asked: a button `Warp to next...` among a route's details buttons ("put it under Rename / Delete"), "a soft time warp like we use for Rewatch, stopping at 1x right before the route run starts"; then `Watch` follows the run.
+- Before: the details named the next run's date, and the player warped there by hand and had to slow down in time.
+- Built: `RouteRunWarp` (driver, `Controllers/`), on the rewatch jump's own drive (`RewatchJumpDrive.DecideTick`), ticked by `ParsekScenario.Update`, so it works in every scene the Logistics window opens in. `RouteRunWarpPlanner` (pure) says where it stops. `RouteRunWarpHooks` (`Logistics/`) is the window's way to it. The next launch comes from one place, `RouteOrchestrator.TryGetNextLaunchUT`, and is read again twice a second, so a launch that moves moves the stop.
+- Rules: `docs/parsek-logistics-supply-routes-design.md` section 8, "Warp to next...".
+- Found on the side and fixed: a warp key the game ignores (a dot typed into a text field, a lock of another mod) ended Parsek's own warp and left its rate on. Both this warp and the rewatch jump now end only on a key the game acts on (`ParsekWindowWarpKeys.StockReadsAWarpKeyNow`).
+- Known small case: a Send on a route with a flat schedule may still offer the warp while its one ship is on its way; the warp then ends by itself with `the route has no next run any more`.
+- Tests: `RouteRunWarpTests`. Seam `RouteCommand action=warp-next`. Lane RVR-37.
+
 ## ~~WATCH-LANDED-GHOST-FAR-FROM-SHIP: a watched ship on the ground, far from the player's own, is shown with a leaning, turning picture and no real ground~~ [FOUND 2027-01-01 by the owner, pressing Watch on a harvester route on Minmus from a depot in orbit; watch, high; FIXED 2027-01-01, unit tests; lanes FXC-1 `2027-01-01_1724` and PP-74 `2027-01-01_1741` and FFL-43 `2027-01-01_1759` PASS, near and far watch level in all three; FW-25 changed for the refused case, flight owed]
 
 - The log is on the PC, `logs\steam-playtest-2027-01-01_1744\` (17:34:40). The miner stood on Minmus. The player sat in a depot in a 50 km orbit, 50 to 170 km away, so the near watch was used and the far watch (from 190 km) never was.
@@ -57,13 +67,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Left, low: a part attached to a ship in the background is not watched for its own changes (a lamp switched, a panel opened) until the ship's next recording starts.
 - Tests: `ForeignInventoryTransferTests`, `HeldPartTrackTests`, `BackgroundPartEventAuditTests`; lanes EVA-32 (new) and EVA-11 (held part near him).
 
-## DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT: a stage dropped with its engine burning is noted as burning again in later pieces of the flight [FOUND 2027-01-01 in the owner's save, by the recording check after his playtest; optimizer and ghosts, low; not fixed]
+## ~~DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT: a stage dropped with its engine burning is noted as burning again in later pieces of the flight~~ [FOUND 2027-01-01 in the owner's save, by the recording check after his playtest; ghosts, low; FIXED 2027-01-01, live-proven by GS-14]
 
 - Should: what left the ship does nothing on its later recordings.
-- Is: a cut restates the state of every engine at the start of the second piece. `RecordingOptimizer.BuildTransientStateSeeds` does not read `Decoupled`, so an engine whose last event is an ignition is lit again there although its stage is gone. 15 such seeds in 9 of 794 recordings of that save.
-- Seen by: no flame, because the part is not drawn. By reading, its sound can play, since a ghost's sounds hang on the camera point and not on the part; in space it is silent, on a way down through air it is not. Not heard in a game.
-- Fix idea: drop the seed of an engine or RCS part that left before the cut. The `Decoupled` event names only the part whose joint broke, so the parts behind it come from the snapshot's parent links.
-- A recording already cut keeps its seeds; playback would have to ignore them (an ignition of a part that is not on the ghost any more).
+- Was: a cut restates the state of every engine at the start of the second piece, and `RecordingOptimizer.BuildTransientStateSeeds` does not read `Decoupled`. So an engine whose last event is an ignition was lit again there although its stage was gone: 15 such seeds in 9 of 794 recordings of that save. No flame showed, because the part is not drawn, but its sound hangs on the camera point and not on the part, so in air it could play. Found by reading, not heard in a game.
+- Fix, in playback, so flights already cut are right too: an engine or thruster event above zero on a part the ghost has lost is not applied (`GhostPlaybackLogic.IsFiringOnAPartThatLeft`; the apply line says `ignored-recorded-signal`). The recordings keep their seeds.
+- Tests: `PartEventApplyCharacterizationTests.AnIgnitionOnAPartThatLeft_LightsNothing`; lane GS-14, on `dres-orbit-recorded`.
 
 ## CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL: with a kerbal and his stand-in both aboard, the cabin view's seat list names the same kerbal twice [FOUND 2027-01-01 in the owner's save, by the recording check after his playtest; crew and watch, low; not fixed]
 
@@ -72,11 +81,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Seen by: the cabin view and the step from kerbal to kerbal can take one for the other. Crew, careers and who comes back are right.
 - Fix idea: leave the stand-in his own name while the kerbal he stands in for is aboard the same ship.
 
-## FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING: the first load with a new build of Parsek takes 33 s in a career of 754 recordings and 103 saves [FOUND 2027-01-01 in the log of the owner's playtest; performance, medium; not fixed]
+## FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING: the first load with a new build of Parsek takes 33 s in a career of 754 recordings and 103 saves [FOUND 2027-01-01 in the log of the owner's playtest; performance, low: once per update; not fixed]
 
 - 18.7 s went into the recordings and 13.6 s into reading all 103 saves again: the list of LOAD-SLOW-MANY-SAVES is thrown away when another build wrote it (`SaveReferenceListFile`, `reason=other-build`).
 - Later loads of the same build read only the saves that changed.
-- Fix idea: key the list on a version of its own that moves only when what it holds or how it is read changes, not on the build.
+- On purpose so far: what the scanner collects may change with a build, and a list written by other rules could let a kept file be taken for unused. So it costs this once after each update.
+- Fix idea: key the list on a version of its own that moves only when what it holds or how it is read changes, with a test that fails when the scanner changes and the version does not.
 
 ## BIG-SHIP-SNAPSHOT-HITCH: recording a ship of about 180 parts stalls 25 to 28 ms every 10 s [FOUND 2027-01-01 in the log of the owner's playtest; performance, low; not fixed]
 
@@ -173,13 +183,21 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Nothing records the pair while the player is away, so the copy is written only when the cargo can be the two ships' own (`RouteSplitStay.SavedStay.cs`): not when another flight's ship docked to the pair during the stay, and not when the ship gained more than the other vessel lost and was mined. Before that check, ore a tug of another mission pumped into the parked ship was offered as free cargo.
 - Tests: `RouteSavedStayCargoTests`, `RouteSplitStayTests` (`SavedWhileDocked_*`, `ResumedInPlace_*`), `RouteSavedWhileDockedFixtureTests` (the real save of lane RDK-8), `SplitRuleV4JudgmentTests.LaterFlight_UndockOfADockSavedWhileDocked_*` (the real commit).
 - Left, all refused with a log line or as before, never guessed:
-  - Another flight's ship that docked during the stay and moved nothing (a crew visit) costs the offer too. Checked 2027-01-01: letting such a visit through is not enough. The visitor's mission recorded the docked pair last, so the pair goes on there (recorder design 5.4, `IsLaterMissionOfVessel`) and the undock is in the visitor's mission; the tanker's own flight never gets one. Two ways:
-    - A (preferred, its own PR, for after 1.0.7): a mission whose own dock with the pair is still open goes on before one that only visited, so the tanker's flight home lands in the tanker's mission. Small code in `IsLaterMissionOfVessel`, but it changes 5.4 for every ship several missions recorded, and the tanker's mission would then show the station over a time the visitor's mission shows it too: trace a rewind and a replay over that time first, and count on the committed saves which ships change their mission. It does not help while the crew ship is still docked when the tanker leaves.
-    - B: keep 5.4 and end the tanker's route at its docked recording, with the cargo read at the undock in the other mission. No recorder change, but every reader of a route's end must accept an undock of another mission.
+  - ~~Another flight's ship that docked during the stay and moved nothing (a crew visit) costs the offer too.~~ FIXED 2027-01-01, unit tests, lane RDK-9 (never flown). Two causes: the undock refused the stay, and it was recorded in the visitor's mission, which had recorded the docked pair last. Now a visit that left the pair's cargo as it was does not count (`LeftTheCargoAsItWas`), and the mission whose own dock is still open goes on (`OwnsTheDockedPair`, design 5.4). Traced over a rewind: the station is handed from mission to mission by time and comes back once (`DockedPairAfterAVisitTests`). Of the 14 ships that two or more missions of a save committed in the repo recorded, none changes its mission. Still refused: the crew ship is still docked when the tanker leaves; a stay that began before Parsek recorded the dock. Left: after a rewind to before the visit the chain over the dockings ends with the visit, not with the tanker's return, so a route that waits for the station names too early a day. Moving the chain's end on alone is wrong: see REWIND-BETWEEN-TWO-DOCKINGS-SHOWS-NO-STATION.
   - What the station's own machines made for the ship while the player was away is a gain with no source.
   - A docked ship that Parsek put back in the save has new part ids. The window names the old ones, so its undock "does not part its two sides" and the flight is not offered. Translating the window alone is not enough: the station's parts hidden at a middle stop, the later docks and the cargo check compare part ids with the recordings too.
   - ~~A return by `[` or `]` whose undock comes at once.~~ FIXED 2027-01-01, unit test. Not the missing second sample, as noted before: the undock writes a sample of its own, so a running recorder always leaves two. The recorder was not running: after a switch the ship's saved flight is looked for once a second, and the wait left of the ship before it held for up to that second. A vessel change now makes it due at once (`ParsekFlightSwitchContinuation.NoteVesselChange`).
   - A flight that was already undocked in a later visit before this fix keeps its open window and is not offered.
+
+## REWIND-BETWEEN-TWO-DOCKINGS-SHOWS-NO-STATION: after a rewind to between two dockings at a station, nothing is drawn where the station waits [FOUND 2027-01-01 by the review of ROUTE-SAVED-WHILE-DOCKED, measured headless, not flown; rewind, visual, medium]
+
+- Should: a ship the rewind takes out of the world is drawn where it stands until the next saved flight that uses it (REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING).
+- Today: a station is docked to at 3000 and again at 4000, and the rewind lands at 3500. The station is held, but its hold is dated 3000, which is past, so it counts as in use: no stand-in ghost, no Tracking Station or map row, no relay, its crew not aboard. It is there again from 4000.
+- Cause: the hold has two sources. The chain over the dockings answers with its FIRST docking (`RewindVesselHold.CollectChainHolds`, `GhostChain.GhostStartUT`), the scan of later uses with the next one (4000). `RewindVesselHold.Merge` keeps the earlier of the two.
+- Fix idea: a chain claim at or before the rewind yields to the next use after it, in `Merge` (three callers), and in `ParsekFlightPlaybackHost.WithFirstUseOfTheHold`, which takes the earlier one again in flight. A recording of the ship that plays at that moment already hides the stand-in (`CoveredByRecording`), so it is not drawn twice.
+- After it, `GhostChainWalker.ResolveChainTip` can follow a tip's `TerminalSpawnSupersededByRecordingId` into the mission the ship flew on in. Done before it, a rewind into the gap ahead of that flight loses the station too (tried 2027-01-01, taken out again).
+
+---
 
 ## ~~DOCKED-PAIR-GOES-ON-IN-THE-WRONG-MISSION: a tanker left docked at a station and undocked later goes on in the station's older mission, so the tanker's flight never becomes a supply route~~ [FOUND 2026-12-31 by the code review after the Minmus supply route report (finding F2, checked twice); recorder and routes, medium; FIXED 2027-01-01, unit tests]
 

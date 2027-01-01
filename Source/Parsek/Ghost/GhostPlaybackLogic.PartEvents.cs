@@ -629,7 +629,7 @@ namespace Parsek
                         evt.eventType,
                         GhostPartEventSurface.RcsFx,
                         evt.partPersistentId,
-                        SetRcsEmissionWithOutcome(state, evt, evt.value, stoppedFxFadeUT));
+                        SetRcsEmissionUnlessThePartLeft(state, evt, stoppedFxFadeUT));
                     break;
                 case PartEventType.RCSStopped:
                     tally.Record(
@@ -643,7 +643,7 @@ namespace Parsek
                         evt.eventType,
                         GhostPartEventSurface.RcsFx,
                         evt.partPersistentId,
-                        SetRcsEmissionWithOutcome(state, evt, evt.value, stoppedFxFadeUT));
+                        SetRcsEmissionUnlessThePartLeft(state, evt, stoppedFxFadeUT));
                     break;
                 case PartEventType.RCSNozzles:
                     tally.Record(
@@ -748,6 +748,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A cut restates every engine and thruster that was firing, also one whose stage had left
+        /// by then (<c>RecordingOptimizer.BuildTransientStateSeeds</c> reads no Decoupled). The ghost
+        /// has no such part any more, but its sound hangs on the camera pivot and would play. Pure.
+        /// </summary>
+        internal static bool IsFiringOnAPartThatLeft(GhostPlaybackState state, uint partPersistentId, float power)
+            => power > 0f && state?.logicalPartIds != null && state.logicalPartIds.Count > 0
+               && !state.logicalPartIds.Contains(partPersistentId);
+
+        private static GhostPartEventOutcome SetRcsEmissionUnlessThePartLeft(
+            GhostPlaybackState state, PartEvent evt, double stoppedFxFadeUT)
+            => IsFiringOnAPartThatLeft(state, evt.partPersistentId, evt.value)
+                ? GhostPartEventOutcome.IgnoredRecordedSignal
+                : SetRcsEmissionWithOutcome(state, evt, evt.value, stoppedFxFadeUT);
+
+        /// <summary>
         /// P8 step 1: the engine arms drive TWO surfaces (particle FX and the ghost's
         /// looped audio) and the audio half already had its own boolean, which the
         /// switch consumed for the playback-cap enforcement and then threw away. Both
@@ -761,6 +776,14 @@ namespace Parsek
             ref bool audioPowerTouched,
             double stoppedFxFadeUT)
         {
+            if (IsFiringOnAPartThatLeft(state, evt.partPersistentId, power))
+            {
+                tally.Record(evt.eventType, GhostPartEventSurface.EngineFx, evt.partPersistentId,
+                    GhostPartEventOutcome.IgnoredRecordedSignal);
+                tally.Record(evt.eventType, GhostPartEventSurface.EngineAudio, evt.partPersistentId,
+                    GhostPartEventOutcome.IgnoredRecordedSignal);
+                return;
+            }
             tally.Record(
                 evt.eventType,
                 GhostPartEventSurface.EngineFx,
