@@ -414,7 +414,7 @@ Owner: "we need notification messages in the color of the player when they do so
 
 ### R7-18 A filter button for each rival
 
-- **Status:** asked for by the owner on 2027-01-01, built 2027-01-01 (todo MP-RIVAL-FILTERS). Lane RACE-65: its first flight (2027-01-01_1928) found the buttons without a width, since the bar was measured before KSP had laid it out, its second (2027-01-01_2004) without their colors before a click; flies again.
+- **Status:** asked for by the owner on 2027-01-01, built 2027-01-01 (todo MP-RIVAL-FILTERS). Lane RACE-65: its first flight (2027-01-01_1928) found the buttons without a width, since the bar was measured before KSP had laid it out, its second (2027-01-01_2004) without their colors before a click; both fixed. In the third (2027-01-01_2019) both cells passed and the pictures are right; only a pattern of the lane was wrong, since map view has its CommNet button by the clock.
 - **The owner's words:** "for multiplayer we need 3 extra filter buttons in TS and map view - to easily toggle showing the vessels and
   trajectories of other players; buttons should show a square with the color and the player name on hover, something like that"; "i guess you can put them at the end,
   after all the other buttons; after the commnet one, i think thats the last?"; "also, the regular filters should affect also the other players vessels - like hiding by type

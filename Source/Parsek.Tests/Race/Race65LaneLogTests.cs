@@ -36,11 +36,12 @@ namespace Parsek.Tests.Race
             }
         }
 
-        /// <summary>As <c>RivalFilterButtons.Place</c>, the cell and the runner write it.</summary>
+        /// <summary>As the run 2027-01-01_2019 has it: map view's CommNet button is not in the bar.</summary>
         private void Worked(string scene, string where, int total, int rows)
         {
             Typed("RivalFilter", "buttons placed rivals=3 scene=" + scene
-                + " stockButtons=13 step=60.0 last=600.0 commNet=True commNetAt=660.0 from=660.0 backing=1815+180 screenX=900..1020 of 1280");
+                + (scene == "FLIGHT" ? " stockButtons=15 step=39.0 last=273.0 commNet=False commNetAt=273.0 from=273.0 backing=551+117 screenX=906..964 of 1280 | lane=rival"
+                    : " stockButtons=15 step=35.0 last=511.0 commNet=True commNetAt=543.0 from=543.0 backing=1885+210 screenX=950..1020 of 1280 | lane=rival"));
             Typed("TestRunner", "RaceRivalFilter " + where + " OK: rivals=3 ships=6 lines=6 rows=" + rows + " type=Probe");
             Typed("TestRunner", "BATCH_COMPLETE v1 total=" + total + " passed=" + total + " failed=0 skipped=0 category=RaceRivalFilter" + (scene == "FLIGHT" ? "" : scene == "TRACKSTATION" ? "TrackingStation" : "?") + " scene=" + scene);
         }

@@ -8,7 +8,7 @@ tier = "operator"
 # WHAT IT PROVES. Dan joins a game with the communication network (`fixtures/race/three-fleets`), in which at 12000 s Ada has
 # one ship in orbit, Bela two and Cora three. The cells of RaceRivalFilter and RaceRivalFilterTrackingStation then
 # work the bar in both scenes with the game's own rivals, lane and stock bar:
-#   - a button for each rival stands behind the CommNet button, in the order of the space centers, says the name and
+#   - a button for each rival stands at the end of the bar, behind the CommNet button where the bar has it (the Tracking Station), in the order of the space centers, says the name and
 #     counts the ships; it covers no stock button and is on the screen
 #   - a click takes that rival's icons, orbit lines and rows away and leaves everybody else's; a right click leaves
 #     one rival alone, the next brings all back
@@ -27,6 +27,9 @@ tier = "operator"
 # a button showed stock's picture until its first click. Two faults of the cell: it asked for the whole button to be on the
 # screen, where stock's own stick out by 4 pixels at the top, and it left map view's bar folded up. The cell opens the bar
 # by its tab since, asks for the color at first, and puts the hover beside its button for two of the pictures.
+#
+# THIRD FLIGHT `2027-01-01_2019` (562e071ad7): both cells passed and the pictures are right, PARSEK-FAIL(expectation) on a word of the lane's own:
+# it asked for commNet=True in map view, whose CommNet button stands by the clock and not in the bar. The pattern reads that run's log now.
 #
 # WHAT IT DOES NOT PROVE. The mouse itself: the cells call what stock's button calls. That a choice is there again in the
 # next scene and after a start of the game (RaceRuntimeTests).
@@ -106,7 +109,7 @@ required = [
   "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=3 rival1=p_1{32},1,1,3/3 rival2=p_2{32},1,2,6/6 rival3=p_3{32},1,3,9/9\\s[\\s\\S]*?MISSIONMARK label=race65-joined ut=",
 
   # ---- in each scene three buttons behind CommNet, and the cell's own line after its last check; the second tally holds the first ----
-  "MISSIONMARK label=race65-joined ut=[\\s\\S]*?\\[RivalFilter\\] buttons placed rivals=3 scene=FLIGHT [^\\n]*commNet=True [\\s\\S]*?RaceRivalFilter map OK: rivals=3 ships=6 lines=6 rows=0 [\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalFilter scene=FLIGHT[\\s\\S]*?MISSIONMARK label=race65-map ut=[\\s\\S]*?\\[RivalFilter\\] buttons placed rivals=3 scene=TRACKSTATION [^\\n]*commNet=True [\\s\\S]*?RaceRivalFilter station OK: rivals=3 ships=6 lines=6 rows=[1-3] [\\s\\S]*?BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalFilterTrackingStation scene=TRACKSTATION[\\s\\S]*?MISSIONMARK label=race65-station ut=",
+  "MISSIONMARK label=race65-joined ut=[\\s\\S]*?\\[RivalFilter\\] buttons placed rivals=3 scene=FLIGHT [^\\n]*commNet=False [\\s\\S]*?RaceRivalFilter map OK: rivals=3 ships=6 lines=6 rows=0 [\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalFilter scene=FLIGHT[\\s\\S]*?MISSIONMARK label=race65-map ut=[\\s\\S]*?\\[RivalFilter\\] buttons placed rivals=3 scene=TRACKSTATION [^\\n]*commNet=True [\\s\\S]*?RaceRivalFilter station OK: rivals=3 ships=6 lines=6 rows=[1-3] [\\s\\S]*?BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalFilterTrackingStation scene=TRACKSTATION[\\s\\S]*?MISSIONMARK label=race65-station ut=",
 
   # ---- a click is kept in local.cfg ----
   "\\[Race\\] Rivals filtered: off=p_[123]{32}\\s",
