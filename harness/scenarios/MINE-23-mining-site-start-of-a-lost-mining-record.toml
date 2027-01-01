@@ -2,7 +2,7 @@
 # MINE-23: A MINER THAT LOST ITS MINING RECORD STARTS ITS ROUTE AT THE MINING SITE (todo
 # MINER-ROUTE-HAS-NO-MINING-SECTION).
 #
-# AUTHORED 2027-01-01, never flown.
+# AUTHORED 2027-01-01, flown green the same day (2027-01-01_1505, 64 s).
 #
 # WHAT IT GUARDS. Up to 1.0.6 the record of the mining was dropped when the player left the ship
 # while it was recorded. Such a flight had no mining section in the Create Route window, and a flight
