@@ -137,7 +137,7 @@ namespace Parsek.Tests
 
         // A cut states a dropped stage's engine as burning again at the start of the later piece. The
         // part is gone by then; its sound hangs on the camera pivot and would play all the same.
-        [Fact]
+        [UnityEntryFact]
         public void AnIgnitionOnAPartThatLeft_LightsNothing()
         {
             var gone = new AudioGhostInfo { partPersistentId = 1 };
