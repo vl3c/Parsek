@@ -195,8 +195,6 @@ namespace Parsek.Tests
             yield return Row(ForwardJumpLadderGate.HoverText, RecordingsBudget, "Forward / Mission warp - ladder");
             yield return Row(ForwardJumpLadderGate.HoverText, TimelineBudget, "Timeline forward - ladder");
 
-            yield return Row(LogisticsWindowUI.LinkButtonDisabledReason(null),
-                LogisticsBudget, "Logistics link - no partner");
             yield return Row(LogisticsRoutePresentation.GoToDisabledReason(false),
                 LogisticsBudget, "Logistics go to - mission gone");
             yield return Row(LogisticsRoutePresentation.SendDisabledReason(true, false),
@@ -316,7 +314,6 @@ namespace Parsek.Tests
             Assert.Equal(string.Empty, MissionsWindowUI.MissionWatchDisabledReason(true, true));
             Assert.Equal(string.Empty,
                 MissionsWindowUI.MissionWarpToDisabledReason(true, true, false, true, true));
-            Assert.Equal(string.Empty, LogisticsWindowUI.LinkButtonDisabledReason("route-7"));
             Assert.Equal(string.Empty, LogisticsRoutePresentation.GoToDisabledReason(true));
             Assert.Equal(string.Empty, LogisticsRoutePresentation.SendDisabledReason(false, false));
         }

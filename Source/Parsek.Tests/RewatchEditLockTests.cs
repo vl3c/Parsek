@@ -426,8 +426,6 @@ namespace Parsek.Tests
                 new object[] { "LogisticsWindowUI.Sections.cs", "void DrawDormantSectionBubble(", grey },
                 new object[] { "LogisticsWindowUI.Sections.cs", "void DrawNearMissGroup(", grey },
                 new object[] { "LogisticsWindowUI.Sections.cs", "void DrawDismissedSubsection(", grey },
-                new object[] { "LogisticsWindowUI.LinkPicker.cs", "void OpenLinkPicker(", refuse },
-                new object[] { "LogisticsWindowUI.LinkPicker.cs", "void DrawLinkPickerContents(", refuse },
                 new object[] { "LogisticsWindowUI.MainWindowSection.cs", "void DrawMainWindowSection(", grey },
                 // Route Trim window
                 new object[] { "RouteTrimWindowUI.cs", "void DrawTable(", refuse },
@@ -471,7 +469,6 @@ namespace Parsek.Tests
             string logistics = MethodBody(ReadSource("LogisticsWindowUI.cs"), "void CancelEditsForRewatch(");
             Assert.Contains("ClearRouteRename()", logistics);
             Assert.Contains("ClearIntervalEdit()", logistics);
-            Assert.Contains("linkPickerOpen = false", logistics);
 
             string settings = MethodBody(ReadSource("SettingsWindowUI.cs"), "void DrawSettingsWindow(");
             int cancel = settings.IndexOf("RewatchEditLock.LogCancelled(", StringComparison.Ordinal);

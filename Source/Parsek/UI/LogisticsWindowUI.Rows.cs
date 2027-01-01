@@ -588,17 +588,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Why the round-trip "Link" button is greyed out. The picker commits a PAIR, so
-        /// it stays inert until a partner row is actually selected. Pure for unit testing.
-        /// </summary>
-        internal static string LinkButtonDisabledReason(string selectedPartnerRouteId)
-        {
-            return string.IsNullOrEmpty(selectedPartnerRouteId)
-                ? "Pick a route above to pair this one with"
-                : string.Empty;
-        }
-
-        /// <summary>
         /// Which action armed a route's <see cref="Route.PauseAfterCurrentCycle"/>
         /// flag (M6). There is no separately tracked armedBy field; both arming
         /// paths set the same bool, so the armer is inferred from the send-once flag and from
