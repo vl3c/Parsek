@@ -2,8 +2,9 @@
 # MINE-26: A REPLAYED SHIP IS WATCHED FAR AWAY FROM A SHIP THAT RECORDS A SUPPLY RUN AND MINES. THE RUN KEEPS ITS
 # PROOF: WHEN THE WATCH ENDS THE MINING IS STILL ON RECORD, AND THE FLIGHT IS OFFERED AS A ROUTE FROM THE MINING SITE.
 #
-# AUTHORED 2027-01-01 (design docs/dev/design-far-watch.md 7.4, todo MINED-RUN-PROOF-THROUGH-FAR-WATCH). Flight owed:
-# every token below is read from the code.
+# AUTHORED 2027-01-01 (design docs/dev/design-far-watch.md 7.4, todo MINED-RUN-PROOF-THROUGH-FAR-WATCH). First flight
+# 2027-01-01_2318 INVALID(driver-gate): the way back had stopped the drills (todo FAR-WATCH-STOPS-THE-DRILLS, fixed),
+# so there was no drill left to stop. Green flight owed.
 #
 # THE RULE. Past 50 km the far watch takes a watch over, which puts the player's ship out of the scene while its
 # drills run. The hand-over voids the run's proof as any switch does and holds it in memory (FarWatchRunCarry);
@@ -116,6 +117,8 @@ required = [
   # At 50 km the far watch takes over. The proof is held, the recording's own copy voided as by any switch.
   "(?s)MISSIONMARK label=mine26-mining .*?enterwatchmode complete: index=[0-9]+ .*?\\[FarWatch\\] takeover requested rec=#[0-9]+ id=eb7dab295a327abf7bfa02e2d25cdb76 distToShipKm=5[0-2]\\.[0-9][\\r\\n].*?\\[FarWatch\\] FarWatch transition from=\\S+ to=Following .*?farwatch status state=Following .*?MISSIONMARK label=mine26-past-50-km ",
   "(?s)MISSIONMARK label=mine26-mining .*?RouteRunManifest voided: recording=[^ \\r\\n]+ reason=background-transition.*?RouteRunManifest held for the far watch: recording=.*?MISSIONMARK label=mine26-past-50-km ",
+  # The drills the player left running run on: stock stops them while the ground is not there, and they are started again.
+  "(?s)MISSIONMARK label=mine26-mining .*?Spawned harvester restore armed: far watch vessel=Mining Rover RC pid=110406740 harvesters=4[\\r\\n].*?Harvesters of the ship put away for the far watch: vessel=Mining Rover RC pid=110406740 marked=[0-4] alreadyOn=[0-4] missing=0[\\r\\n].*?MISSIONMARK label=mine26-stop-watch .*?Far watch harvester restore: vessel=Mining Rover RC pid=110406740 restored=[0-4] alreadyOn=[0-4] missing=0 when=settled ",
   # Back on the rover: the same recording goes on, the proof is given back, and the same window stays open until the drills stop.
   "(?s)MISSIONMARK label=mine26-stop-watch .*?Post-switch trigger accepted: vessel='Mining Rover RC' pid=110406740 trigger=[A-Za-z]+ decision=PromoteTrackedRecording.*?RouteRunManifest given back after the far watch: recording=[^ \\r\\n]+ shipPid=110406740 window=(?P<w>[^ \\r\\n(]+)[\\r\\n].*?Harvest window goes on after the far watch: window=(?P=w) ut=[0-9.]+ anyActive=1.*?MISSIONMARK label=mine26-back .*?recordingstate recording=true .*?Harvest window closed: window=(?P=w) ut=[0-9.]+ res=[0-9]+ atStop=0 trigger=toggle",
   "drivevessel dock end: outcome=docked vessel=Mining Rover RC pid=110406740 ",
@@ -135,6 +138,7 @@ forbidden = [
   "RouteRunManifest not given back after the far watch: ",
   "RouteRunManifest no longer held for the far watch: ",
   "start-trim-unresolved",
+  "Harvester left off after the far watch: ",
   "timejump refused reason=",
 ]
 

@@ -1003,6 +1003,7 @@ namespace Parsek
                 return;
             }
             shipPartsAtHandover = ReadShipPartCount(ship);
+            SpawnedHarvesterRestore.ArmForFarWatch(ship);
             bool ok = ForceSwitch(drone, "drone");
             if (!ok)
             {
@@ -2445,6 +2446,7 @@ namespace Parsek
         private void ClearRefs()
         {
             ClearRewatch();
+            SpawnedHarvesterRestore.FarWatchOver();
             EndPrelaunchGuard(false, "watch-ended");
             shipPrelaunchAtStart = false;
             drone = null;
