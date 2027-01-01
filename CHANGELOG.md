@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Priority keeps fuel for your important supply route:** their shared depot always saves it one
+  full load. The higher number is now the more important route. (ROUTE-PRIORITY-AT-A-SHARED-DEPOT)
 - **Warp to next... in a supply route's details** warps to just before its next run starts, so you
   can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
 - **"Link round-trip..." is gone from supply routes:** a route runs when it has cargo and room.

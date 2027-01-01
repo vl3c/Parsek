@@ -110,8 +110,8 @@ but important route that never gets to run.. i think priority is needed". Decide
    resource than it takes. Of a load larger than the tanks, what its stations have room for is kept, or nothing when that does not fit either.
 5. The route that waits names the depot, the resource and the more important route.
 
-Simulator tab "Shared depot"; 13 examples, the numbers behind the choice and the build in `docs/dev/plans/plan-route-priority.md`. Not built yet: until then the number
-decides only between two runs due at the same instant.
+Simulator tab "Shared depot"; 13 examples, the numbers behind the choice and the build in `docs/dev/plans/plan-route-priority.md`. Built 2027-01-01
+(design 6.5 rule 9).
 
 **What a supply run is** (12-27 19:45; routes only): "there's the part from launch to undock which is the supply run which should be offered as a
 candidate route; that part is sealed, it ended at the undocking". What the ship does after it "stays re-fly-able, but it does not affect the supply

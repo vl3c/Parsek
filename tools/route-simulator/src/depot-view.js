@@ -1,5 +1,5 @@
 // ---- the tab "Shared depot": which ship may leave when a depot does not hold enough for all of its routes (depot.js)
-const SIDES = [false, true], // today's game, and one load kept
+const SIDES = [false, true], // without priority, and one load kept
   INK = ["var(--a)", "var(--b)", "var(--s3)"];
 let which = 0, // the example
   D = SHARED[0][1], // what is shown
@@ -48,11 +48,11 @@ function verdict() {
     k = D.routes.indexOf(top),
     [a, b] = sum.map((s) => s.all[k]),
     of = (r) => `${nf(r.left)} of ${nf(r.left + r.home)}`;
-  if (D.routes.every((r) => r.p == top.p)) return ["Equal priority: nothing changes", `Every route has ${signed(top.p)}, so the ship that comes first takes what it needs, as today.`];
+  if (D.routes.every((r) => r.p == top.p)) return ["Equal priority: nothing changes", `Every route has ${signed(top.p)}, so the ship that comes first takes what it needs.`];
   const first = sum.map((s) => s.all[0]),
     other = k ? D.routes[0].name : "";
   return [
-    a.left == b.left ? `${top.name} leaves as often as today` : `${top.name} leaves ${of(b)} times instead of ${nf(a.left)}`,
+    a.left == b.left ? `${top.name} leaves as often as without priority` : `${top.name} leaves ${of(b)} times instead of ${nf(a.left)}`,
     (other ? `${other} makes ${nf(first[1].left)} flights instead of ${nf(first[0].left)}, and its longest wait for a ship is ${days(Math.round(sum[1].stop))} instead of ${days(Math.round(sum[0].stop))}. ` : "") +
       (D.cap < top.load + (top.burn || 0) && a.left == b.left ? `The tanks cannot hold a load of ${top.name}, so nothing is kept for it.` : ""),
   ];
@@ -198,7 +198,7 @@ const ROWS = SHARED.map(([, s]) => SIDES.map((keeps) => tally(s, keeps)));
 function table2() {
   const cell = (s, i, k) => `<td>${s.routes.map((r, j) => `${ROWS[i][k].all[j].left == ROWS[i][0].all[j].left ? "" : "<b>"}${nf(ROWS[i][k].all[j].left)}${ROWS[i][k].all[j].left == ROWS[i][0].all[j].left ? "" : "</b>"}`).join(" / ")}</td>`;
   E("dtab").innerHTML =
-    "<thead><tr><th>Depot</th><th>Flights of</th><th>Today's game</th><th>With priority</th><th>Longest wait for the first one</th></tr></thead><tbody>" +
+    "<thead><tr><th>Depot</th><th>Flights of</th><th>Without priority</th><th>With priority</th><th>Longest wait for the first one</th></tr></thead><tbody>" +
     SHARED.map(
       ([name, s], i) =>
         `<tr${i == which && D == s ? ' class="on"' : ""}><td><button type="button" class="ln" data-i="${i}">${name}</button></td><td>${s.routes.map((r) => r.name).join(" / ")}</td>${cell(s, i, 0)}${cell(s, i, 1)}<td>${days(Math.round(ROWS[i][1].stop))}</td></tr>`,

@@ -199,6 +199,7 @@ InertRecordingTrees                     core
 InheritedEngineState                    core
 InventoryPayloadItem                    with InventoryPayloadItem
 JoinedFlight                            core
+KeptDepot                               core
 KerbalDeathRepPenalty                   core
 KerbalDismissalPatch                    with FacilityMenuUpgradeBlockPatch
 KerbalRosterFacade                      core
@@ -522,6 +523,7 @@ RouteHarvestWindow                      with InventoryPayloadItem
 RouteHistoryBuilder                     core
 RouteIds                                core
 RouteIntervalSwitch                     core
+RouteKeptCargo                          core
 RouteLadderChain                        core
 RouteLastUndock                         core
 RouteLaunchGate                         core

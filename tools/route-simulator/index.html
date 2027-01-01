@@ -1453,7 +1453,7 @@ body > .band:first-child {
         <p>
           <span
             >Several routes load from one depot. A busy one can take everything, so that a rare and important one never leaves. This tab shows who gets
-            the cargo today, and with priority.</span
+            the cargo without priority, and with it, as the game does it from 1.0.7 on.</span
           >
         </p>
         <div class="sf"><label>Example<select id="dex"></select></label></div>
@@ -1482,9 +1482,9 @@ body > .band:first-child {
           ><span><i style="background: var(--b); opacity: 0.75"></i>Kept for a more important route</span
           ><span><i style="background: var(--soft); opacity: 0.45"></i>Promised to ships under way, paid when they dock</span>
         </div>
-        <h3 class="dh">Today's game: who comes first takes it</h3>
+        <h3 class="dh">Without priority: who comes first takes it</h3>
         <div class="key" id="dl0"></div>
-        <svg id="d0" role="img" aria-label="What is in the depot and which ships leave, in today's game"></svg>
+        <svg id="d0" role="img" aria-label="What is in the depot and which ships leave, without priority"></svg>
         <p class="say" id="dsay0" aria-live="off"></p>
         <h3 class="dh">With priority: one load is kept for the more important route</h3>
         <div class="key" id="dl1"></div>
@@ -1492,16 +1492,16 @@ body > .band:first-child {
         <p class="say" id="dsay1" aria-live="off"></p>
         <p class="note">Under each picture: a tall line is a ship that leaves, a short grey one a launch that is left out. Click a picture to jump to a moment.</p>
         <h2 style="margin-top: 36px">Every example at once</h2>
-        <p class="l">How many ships of each route leave. Bold: not as in today's game. Click one to see it above.</p>
+        <p class="l">How many ships of each route leave. Bold: priority changes it. Click one to see it above.</p>
         <div class="scroll"><table id="dtab"></table></div>
       </section>
       <section class="band sea">
         <div class="two short">
           <div>
             <h3>The rule</h3>
-            <p class="note">Decided on 2027-01-01. Not built yet.</p>
+            <p class="note">Decided on 2027-01-01. The game does the same from 1.0.7 on.</p>
             <ul>
-              <li>Every route starts at 0. A higher number is more important, a lower one less. Equal numbers: as today.</li>
+              <li>Every route starts at 0. A higher number is more important, a lower one less. Equal numbers: who comes first takes it.</li>
               <li>The depot keeps one full load for each more important route. A less important ship takes only what is above that.</li>
               <li>A ship that has left keeps its cargo.</li>
               <li>Nothing is kept for a route that is paused or broken, or from a route that brings the depot more than it takes.</li>
@@ -1513,7 +1513,7 @@ body > .band:first-child {
           <div>
             <h3>Good to know</h3>
             <ul>
-              <li>Over 2,500 made-up depots that a route fills, the important route makes 97% of the flights it would make alone, today 34%. The busy one makes 54%, today 98%.</li>
+              <li>Over 2,500 made-up depots that a route fills, the important route makes 97% of the flights it would make alone, 34% without priority. The busy one makes 54%, 98% without.</li>
               <li>When the depot is nearly empty, the busy route waits until one load is saved. Then it runs as before.</li>
               <li>Each resource is kept on its own. Here there is only one.</li>
               <li>The Space Center and mining starts have no depot, so nothing is kept there.</li>
@@ -9478,7 +9478,7 @@ return { show: show1, halt, link, read: read1 };
 const shared = (() => {
 // A depot that several supply routes load from, and which ship may leave when it does not hold enough for all of them. Times in days from the
 // start, cargo in units. As in the game, a ship leaves when the depot has its whole load less what ships on their way still take, and the depot
-// pays when the ship docks. kept: false as in today's game, true when the depot keeps one load of a more important route (owner, 2027-01-01).
+// pays when the ship docks. kept: true as in the game, when the depot keeps one load of a more important route (owner, 2027-01-01), false as without priority.
 // docs/dev/route-and-loop-rules.md has the rule in words.
 // s: { end, cap, start, feed: [{ first, every, amount }], once: [{ t, amount }], routes: [{ name, p, first, every, load, flight, burn, back,
 // station, used: [{ t, amount }], off }] }. A higher p is more important. burn: units the ship itself uses up, back: units it brings to the depot, station: the room
@@ -9516,7 +9516,8 @@ function share(s, keeps, seen) {
     const above = !keeps ? [] : all.filter((o) => o.p > r.p && flies(o, t) && r.back <= r.load && whole(o) > 0),
       tight = promised() + total(above, whole) + want > s.cap;
     return total(above, (o) => {
-      const next = o.first + Math.max(0, Math.ceil((t - o.first) / o.every - 1e-9)) * o.every,
+      // the launch of this very moment was checked just before this one, so the next one is the one after it
+      const next = o.first + Math.max(0, Math.floor((t - o.first) / o.every + 1e-9) + 1) * o.every,
         from = Math.max(next - o.every, o.air.length || o.last == null ? -Infinity : o.last),
         early = (t - from) / (next - from) < 0.5;
       return (tight || wants(o) <= EPS) && early && !o.short ? 0 : whole(o);
@@ -9596,7 +9597,7 @@ const HOP = { name: "Mun hop", p: 0, every: 1, first: 1, load: 300, flight: 0.2 
   ];
 
 // ---- the tab "Shared depot": which ship may leave when a depot does not hold enough for all of its routes (depot.js)
-const SIDES = [false, true], // today's game, and one load kept
+const SIDES = [false, true], // without priority, and one load kept
   INK = ["var(--a)", "var(--b)", "var(--s3)"];
 let which = 0, // the example
   D = SHARED[0][1], // what is shown
@@ -9645,11 +9646,11 @@ function verdict() {
     k = D.routes.indexOf(top),
     [a, b] = sum.map((s) => s.all[k]),
     of = (r) => `${nf(r.left)} of ${nf(r.left + r.home)}`;
-  if (D.routes.every((r) => r.p == top.p)) return ["Equal priority: nothing changes", `Every route has ${signed(top.p)}, so the ship that comes first takes what it needs, as today.`];
+  if (D.routes.every((r) => r.p == top.p)) return ["Equal priority: nothing changes", `Every route has ${signed(top.p)}, so the ship that comes first takes what it needs.`];
   const first = sum.map((s) => s.all[0]),
     other = k ? D.routes[0].name : "";
   return [
-    a.left == b.left ? `${top.name} leaves as often as today` : `${top.name} leaves ${of(b)} times instead of ${nf(a.left)}`,
+    a.left == b.left ? `${top.name} leaves as often as without priority` : `${top.name} leaves ${of(b)} times instead of ${nf(a.left)}`,
     (other ? `${other} makes ${nf(first[1].left)} flights instead of ${nf(first[0].left)}, and its longest wait for a ship is ${days(Math.round(sum[1].stop))} instead of ${days(Math.round(sum[0].stop))}. ` : "") +
       (D.cap < top.load + (top.burn || 0) && a.left == b.left ? `The tanks cannot hold a load of ${top.name}, so nothing is kept for it.` : ""),
   ];
@@ -9795,7 +9796,7 @@ const ROWS = SHARED.map(([, s]) => SIDES.map((keeps) => tally(s, keeps)));
 function table2() {
   const cell = (s, i, k) => `<td>${s.routes.map((r, j) => `${ROWS[i][k].all[j].left == ROWS[i][0].all[j].left ? "" : "<b>"}${nf(ROWS[i][k].all[j].left)}${ROWS[i][k].all[j].left == ROWS[i][0].all[j].left ? "" : "</b>"}`).join(" / ")}</td>`;
   E("dtab").innerHTML =
-    "<thead><tr><th>Depot</th><th>Flights of</th><th>Today's game</th><th>With priority</th><th>Longest wait for the first one</th></tr></thead><tbody>" +
+    "<thead><tr><th>Depot</th><th>Flights of</th><th>Without priority</th><th>With priority</th><th>Longest wait for the first one</th></tr></thead><tbody>" +
     SHARED.map(
       ([name, s], i) =>
         `<tr${i == which && D == s ? ' class="on"' : ""}><td><button type="button" class="ln" data-i="${i}">${name}</button></td><td>${s.routes.map((r) => r.name).join(" / ")}</td>${cell(s, i, 0)}${cell(s, i, 1)}<td>${days(Math.round(ROWS[i][1].stop))}</td></tr>`,

@@ -444,7 +444,8 @@ namespace Parsek.Logistics
         /// <summary>The run's gate, with the propellant its circling burns counted in what the
         /// origin has to hold (<see cref="Route.PendingCirclingFuel"/>, cleared on a held run) and the
         /// cargo that ships which left before it will still take from the same sources left to them
-        /// (<see cref="ReserveForEarlierShips"/>). A run whose launch was held stays held for the
+        /// (<see cref="ReserveForEarlierShips"/>), and at a depot on its way the load kept for a more important
+        /// route (<see cref="ReadKeptCargo"/>). A run whose launch was held stays held for the
         /// same reason, unless the run has a reason that is told before it (a lost end, a linked route's turn).</summary>
         private static RouteDispatchEvaluator.EligibilityResult CheckRunEligibility(
             LoopRouteRun run, long cycle, double runUT, IRouteRuntimeEnvironment env)
@@ -453,6 +454,7 @@ namespace Parsek.Logistics
             route.PendingCirclingFuel = null;
             if (TakeHeldLaunch(run, cycle, out RouteDispatchEvaluator.EligibilityResult held))
                 return ToldHold(route, held, runUT, env);
+            List<KeptDepot> kept = ReadKeptCargo(run, runUT, env, atLaunch: false);
             var earlier = new List<KeyValuePair<string, string>>();
             RouteDispatchEvaluator.EligibilityResult result;
             try
@@ -460,6 +462,9 @@ namespace Parsek.Logistics
                 ReserveForEarlierShips(run, cycle, runUT, env, earlier);
                 route.PendingCirclingFuel = RouteCirclingFuel.ForRun(route, run.Unit, cycle);
                 result = RouteDispatchEvaluator.CheckEligibility(route, runUT, env);
+                if (result.Eligible && kept != null)
+                    result = AskKeptCargo(kept, route, RunIdOfCheck(route),
+                        RouteRunRoomReader.Forecast(route, RouteRunCargo.NewRun(route), 0, env, "kept-cargo"), runUT, env);
             }
             finally
             {

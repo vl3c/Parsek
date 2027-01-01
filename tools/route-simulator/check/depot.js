@@ -5,7 +5,7 @@ const { share, tally, SHARED } = globalThis.D;
 let bad = 0,
   n = 0;
 const say = (ok, what) => (n++, ok || (bad++, console.log("wrong:", what)));
-// The examples of docs/dev/plans/plan-route-priority.md, section 4: ships of each route in today's game and with one load kept, and the longest stop
+// The examples of docs/dev/plans/plan-route-priority.md, section 4: ships of each route without priority and with one load kept, and the longest stop
 // of the first route with it.
 const ROWS = [
   [[2221, 0], [2155, 10], 15],
@@ -16,7 +16,7 @@ const ROWS = [
   [[9, 0], [2, 1], 3998],
   [[2221, 0], [2221, 0], 3],
   [[2221, 0], [2171, 10], 12],
-  [[2221, 0], [2215, 0], 15],
+  [[2221, 0], [2216, 0], 15],
   [[400, 0], [279, 40], 4],
   [[2221, 0, 0], [1718, 130, 10], 20],
   [[9, 10], [9, 10], 401],
@@ -30,10 +30,10 @@ SHARED.forEach(([name, s], i) => {
     say("" + got == "" + ROWS[i][k], `${name}, kept ${keeps}: ${got} instead of ${ROWS[i][k]}`);
     if (k) say(Math.round(r.stop) == ROWS[i][2], `${name}: longest stop ${r.stop} instead of ${ROWS[i][2]} days`);
   }
-  // equal numbers are today's game
+  // equal numbers change nothing
   const flat = { ...s, routes: s.routes.map((r) => ({ ...r, p: 0 })) },
     as = (keeps) => "" + share(flat, keeps).map((r) => r.left);
-  say(as(true) == as(false), `${name}: with equal numbers it is not today's game`);
+  say(as(true) == as(false), `${name}: with equal numbers it is not as without priority`);
 });
 // Made-up depots, the same ones for each rule: what each route flies of the launches it makes when it has the depot for itself, in percent
 let seed = 11;

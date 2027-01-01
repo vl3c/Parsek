@@ -323,6 +323,12 @@ namespace Parsek
         internal const string NamedSourceResourceReserved =
             "{0} has {1} reserved by route '{2}' - delivers when the reservation clears";
 
+        /// <summary>OriginLacksCargo on a "source-kept:*" token: the depot ({0}) has the cargo and keeps a
+        /// load ({1}) for a route with a higher priority ({2}).</summary>
+        internal const string DepotKeepsLoadForRoute =
+            "{0} keeps one load of {1} for '{2}', the more important route"
+            + " - delivers when it holds more";
+
         /// <summary>Escrow hold naming the source but no resource, the reserving route unnamed.</summary>
         internal const string NamedSourceCargoReservedByAnotherRoute =
             "{0} has cargo reserved by another route - delivers when the reservation clears";
@@ -453,6 +459,9 @@ namespace Parsek
 
         /// <summary>Compact escrow hold naming the resource, the reserving route unnamed.</summary>
         internal const string CompactResourceReservedByAnotherRoute = "{0} reserved by another route";
+
+        /// <summary>Compact "source-kept:*": the cargo and the more important route.</summary>
+        internal const string CompactLoadKeptForRoute = "{0} kept for '{1}'";
 
         /// <summary>Compact "source:*" whose shape did not parse.</summary>
         internal const string CompactPickupSourceShortOfCargo = "pickup source short of cargo";
@@ -624,6 +633,7 @@ namespace Parsek
                 Hold("ReservedPickupSourceCargo", ReservedPickupSourceCargo),
                 Hold("NamedSourceCargoReserved", NamedSourceCargoReserved),
                 Hold("NamedSourceResourceReserved", NamedSourceResourceReserved),
+                Hold("DepotKeepsLoadForRoute", DepotKeepsLoadForRoute),
                 Hold("NamedSourceCargoReservedByAnotherRoute", NamedSourceCargoReservedByAnotherRoute),
                 Hold("NamedSourceResourceReservedByAnotherRoute", NamedSourceResourceReservedByAnotherRoute),
 
@@ -665,6 +675,7 @@ namespace Parsek
                 Hold("CompactCargoReservedByNamedRoute", CompactCargoReservedByNamedRoute),
                 Hold("CompactResourceReservedByNamedRoute", CompactResourceReservedByNamedRoute),
                 Hold("CompactResourceReservedByAnotherRoute", CompactResourceReservedByAnotherRoute),
+                Hold("CompactLoadKeptForRoute", CompactLoadKeptForRoute),
                 Hold("CompactPickupSourceShortOfCargo", CompactPickupSourceShortOfCargo),
                 Hold("CompactNamedSourceMissingStoredPart", CompactNamedSourceMissingStoredPart),
                 Hold("CompactNamedSourceMissingNamedPart", CompactNamedSourceMissingNamedPart),

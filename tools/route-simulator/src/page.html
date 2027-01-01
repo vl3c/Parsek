@@ -307,7 +307,7 @@
         <p>
           <span
             >Several routes load from one depot. A busy one can take everything, so that a rare and important one never leaves. This tab shows who gets
-            the cargo today, and with priority.</span
+            the cargo without priority, and with it, as the game does it from 1.0.7 on.</span
           >
         </p>
         <div class="sf"><label>Example<select id="dex"></select></label></div>
@@ -336,9 +336,9 @@
           ><span><i style="background: var(--b); opacity: 0.75"></i>Kept for a more important route</span
           ><span><i style="background: var(--soft); opacity: 0.45"></i>Promised to ships under way, paid when they dock</span>
         </div>
-        <h3 class="dh">Today's game: who comes first takes it</h3>
+        <h3 class="dh">Without priority: who comes first takes it</h3>
         <div class="key" id="dl0"></div>
-        <svg id="d0" role="img" aria-label="What is in the depot and which ships leave, in today's game"></svg>
+        <svg id="d0" role="img" aria-label="What is in the depot and which ships leave, without priority"></svg>
         <p class="say" id="dsay0" aria-live="off"></p>
         <h3 class="dh">With priority: one load is kept for the more important route</h3>
         <div class="key" id="dl1"></div>
@@ -346,16 +346,16 @@
         <p class="say" id="dsay1" aria-live="off"></p>
         <p class="note">Under each picture: a tall line is a ship that leaves, a short grey one a launch that is left out. Click a picture to jump to a moment.</p>
         <h2 style="margin-top: 36px">Every example at once</h2>
-        <p class="l">How many ships of each route leave. Bold: not as in today's game. Click one to see it above.</p>
+        <p class="l">How many ships of each route leave. Bold: priority changes it. Click one to see it above.</p>
         <div class="scroll"><table id="dtab"></table></div>
       </section>
       <section class="band sea">
         <div class="two short">
           <div>
             <h3>The rule</h3>
-            <p class="note">Decided on 2027-01-01. Not built yet.</p>
+            <p class="note">Decided on 2027-01-01. The game does the same from 1.0.7 on.</p>
             <ul>
-              <li>Every route starts at 0. A higher number is more important, a lower one less. Equal numbers: as today.</li>
+              <li>Every route starts at 0. A higher number is more important, a lower one less. Equal numbers: who comes first takes it.</li>
               <li>The depot keeps one full load for each more important route. A less important ship takes only what is above that.</li>
               <li>A ship that has left keeps its cargo.</li>
               <li>Nothing is kept for a route that is paused or broken, or from a route that brings the depot more than it takes.</li>
@@ -367,7 +367,7 @@
           <div>
             <h3>Good to know</h3>
             <ul>
-              <li>Over 2,500 made-up depots that a route fills, the important route makes 97% of the flights it would make alone, today 34%. The busy one makes 54%, today 98%.</li>
+              <li>Over 2,500 made-up depots that a route fills, the important route makes 97% of the flights it would make alone, 34% without priority. The busy one makes 54%, 98% without.</li>
               <li>When the depot is nearly empty, the busy route waits until one load is saved. Then it runs as before.</li>
               <li>Each resource is kept on its own. Here there is only one.</li>
               <li>The Space Center and mining starts have no depot, so nothing is kept there.</li>

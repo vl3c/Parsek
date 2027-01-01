@@ -21,6 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~ROUTE-PRIORITY-AT-A-SHARED-DEPOT: a busy supply route empties the depot, and a rare, important one never gets to run~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; lane H60 has a new cell for it, not flown yet]
+
+- Asked: "if we have a high cadence route which takes all the fuel from a depot.. and a low cadence but important route that never gets to run.. i think priority is needed". Ruled on a card: "Always".
+- Cause: each ship was checked alone against the cargo of that moment, and the priority number decided only between two runs due at the same instant.
+- Fix: the depot keeps one full load of each route with a higher number; a less important ship leaves, or loads on its way, only when its cargo fits above that (`RouteKeptCargo`, `RouteOrchestrator.Kept.cs`). In tanks too small for everything the first half of the wait is free.
+- The number may be negative now, and the window shows the higher one as the more important. The saved key and its order are unchanged, so no format step; a build before 1.0.7 reads a negative number as 0.
+- Equal numbers, the default: the new code returns at once.
+- Rules: logistics design 6.5 rule 9; `docs/dev/route-and-loop-rules.md` "Several routes at one depot"; numbers and the plan in `docs/dev/plans/plan-route-priority.md`.
+
 ## ~~ROUTE-LINK-REMOVED: no more linking of two supply routes into a round trip~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; lane GUI-25 reads the buttons, not flown yet]
 
 - Asked: "do we really need it? usually supply runs are limited by available resources and trip cadence", then "ok, remove it".

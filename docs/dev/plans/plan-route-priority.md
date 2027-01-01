@@ -1,7 +1,7 @@
 # Priority of supply routes: the rule and the plan
 
 Status: DECIDED 2027-01-01. The owner picked "Always" (21:48 his time): the depot keeps one load for the more important route all the time, with the exceptions in points 5 to 7.
-Simulator tab "Shared depot" built (step B). The game is not built yet (step C).
+Simulator tab "Shared depot" built (step B), the game too (step C), both 2027-01-01. Where the build differs from step C as planned: section 8.
 Settled already: Priority is shown in Basic mode too (owner, 2027-01-01 21:27 his time).
 
 ## 1. What the owner asked for
@@ -70,7 +70,7 @@ Hop: every day, 300 of fuel. Duna: every 400 days, 2,000, 300 days under way, at
 | Never filled again, 2,800 in it | 9 / 0 | 2 / 1 | then it is empty |
 | A load of 7,000, tanks for 6,000 | 2,221 / 0 | 2,221 / 0 | nothing is kept |
 | The same, but its station only needs 1,500 each time | 2,221 / 0 | 2,171 / 10 | 12 days |
-| Duna's station is always full | 2,221 / 0 | 2,215 / 0 | 15 days, once |
+| Duna's station is always full | 2,221 / 0 | 2,216 / 0 | 15 days, once |
 | Mun every 10 days with 900, 300 a day come in | 400 / 0 of 40 | 279 / 40 | 4 days |
 | A third route at +1, every 30 days with 1,000, Duna at +2 | 2,221 / 0 and 0 of 133 | 1,718 / 10 and 130 | 20 days |
 | Two routes to planets, same window, 2,000 each, tanks for 5,000 | 9 of 9 / 10 | 9 of 9 / 10 | - |
@@ -128,3 +128,14 @@ With all numbers equal the new code returns at once, so nothing changes for game
 
 A separate agent tried to break the first draft (2027-01-01): 16 findings, all in the rule and plan above except one. Not taken: in a depot too small for both, a rarer less important route would get
 no free half at all. That would shut it out for good, while today's wording lets it fly when its launch falls in the first half.
+
+## 8. As built, where it differs from step C
+
+- **Nothing is held in the escrow.** The kept load is worked out, compared with what is free and forgotten (`RouteOrchestrator.AskKeptCargo`), so nothing has to be dropped after a check that fails half-way.
+  The part scopes are compared directly (`RouteRoomClaims.Overlap`).
+- **It is the last question of a check**, after every check of today has passed. A route whose depot is empty anyway says so, and names the other route only when the kept load is the cause.
+- **What is kept is read before the earlier ships are reserved**, and compared after it. Otherwise the cargo promised to the important route's own ship would make that ship fail its own check.
+- **The made-up depots are in `RouteKeptCargoTests`**, not in `RouteTimelineFuzzerTests`, whose world has one route. They compare with the ship counts of `depot.js`, without priority and with it: 150 depots agreed on
+  2027-01-01, 30 of them are kept as tests.
+- **The simulator was corrected by one launch:** at the moment the important ship was checked it still counted that launch as the next one. "Duna's station is always full" went from 2,215 to 2,216 flights of Hop.
+- **No lane of its own.** No fixture has a depot with two routes, and only a save can set up the numbers of a real one; the cell in lane H60 makes its own depot and routes.

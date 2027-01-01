@@ -1,6 +1,6 @@
 // A depot that several supply routes load from, and which ship may leave when it does not hold enough for all of them. Times in days from the
 // start, cargo in units. As in the game, a ship leaves when the depot has its whole load less what ships on their way still take, and the depot
-// pays when the ship docks. kept: false as in today's game, true when the depot keeps one load of a more important route (owner, 2027-01-01).
+// pays when the ship docks. kept: true as in the game, when the depot keeps one load of a more important route (owner, 2027-01-01), false as without priority.
 // docs/dev/route-and-loop-rules.md has the rule in words.
 // s: { end, cap, start, feed: [{ first, every, amount }], once: [{ t, amount }], routes: [{ name, p, first, every, load, flight, burn, back,
 // station, used: [{ t, amount }], off }] }. A higher p is more important. burn: units the ship itself uses up, back: units it brings to the depot, station: the room
@@ -38,7 +38,8 @@ function share(s, keeps, seen) {
     const above = !keeps ? [] : all.filter((o) => o.p > r.p && flies(o, t) && r.back <= r.load && whole(o) > 0),
       tight = promised() + total(above, whole) + want > s.cap;
     return total(above, (o) => {
-      const next = o.first + Math.max(0, Math.ceil((t - o.first) / o.every - 1e-9)) * o.every,
+      // the launch of this very moment was checked just before this one, so the next one is the one after it
+      const next = o.first + Math.max(0, Math.floor((t - o.first) / o.every + 1e-9) + 1) * o.every,
         from = Math.max(next - o.every, o.air.length || o.last == null ? -Infinity : o.last),
         early = (t - from) / (next - from) < 0.5;
       return (tight || wants(o) <= EPS) && early && !o.short ? 0 : whole(o);
