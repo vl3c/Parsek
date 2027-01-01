@@ -12,6 +12,14 @@ Not released yet.
   aboard, and shows each by their own name. (CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL)
 - **A looped ship that waits is drawn once:** its lamps could shine twice as bright during the
   wait, as two copies stood in one place. (LOOPED-SHIP-DRAWN-TWICE-IN-A-WAIT)
+- **Re-Fly, Rewind and Warp to time save the flight you are flying first,** and refuse in KSP's own
+  words where KSP would not let you switch ships, as in the air. (LIVE-FLIGHT-AT-A-REWIND)
+- **Forward works in the middle of a flight:** the clock jumps and your flight goes on, as with a
+  mission's Warp to. (FORWARD-REFUSED-IN-FLIGHT)
+- **Leave Anyway at the altimeter drops the flight since the last save,** as KSP does and as Quit
+  without saving already did. (LEAVE-ANYWAY-AT-THE-ALTIMETER-KEEPS-THE-FLIGHT)
+- **A ship left on the pad and lost by a rewind to before its launch gives its price back,**
+  instead of being charged again. (PAD-SHIP-LOST-BY-A-REWIND-STAYS-PAID)
 - **The map's vessel type filters hide a replay's trajectory too,** not only its icon, in the map
   and the Tracking Station. Your target stays visible. (MAP-FILTER-LEAVES-REPLAY-LINES)
 - **A replayed probe, station or rover keeps its own icon and filter button for its whole flight:**

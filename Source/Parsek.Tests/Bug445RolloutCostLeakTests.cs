@@ -162,6 +162,26 @@ namespace Parsek.Tests
                 l.Contains("cutoffUT=129"));
         }
 
+        // catches: a ship on the pad lost by a rewind to before its launch, its price charged again.
+        [Theory]
+        [InlineData(false, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 25000.0)]
+        [InlineData(false, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 21195.0)]
+        [InlineData(true, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 21195.0)]
+        public void UnflownShipLostByARewind_GivesItsPriceBack(bool flown, string lostGuid, double funds)
+        {
+            Ledger.AddAction(new GameAction { UT = 0.0, Type = GameActionType.FundsInitial, InitialFunds = 25000f });
+            LedgerOrchestrator.OnVesselRolloutSpending(
+                129.0, 3805.0, 101u, "Pad Hopper", "Launch Pad", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+            if (flown)
+                Ledger.Actions.Single(a => a.Type == GameActionType.FundsSpending).RecordingId = "rec";
+
+            double back = LedgerRolloutAdoption.DropRolloutOfUnflownShip(101u, lostGuid, "Pad Hopper", "plain-rewind");
+            LedgerOrchestrator.RecalculateAndPatch();
+
+            Assert.Equal(25000.0 - funds, 3805.0 - back, 1);
+            Assert.Equal(funds, LedgerOrchestrator.Funds.GetRunningBalance(), 1);
+        }
+
         [Fact]
         public void OnVesselRolloutSpending_NonPositiveCost_Skipped()
         {
