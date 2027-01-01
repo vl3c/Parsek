@@ -751,7 +751,7 @@ namespace Parsek.Tests
         /// Decision 1a, as laid out 2026-10-03: Delete lives in the expanded detail block,
         /// out of the scan line, in the block's own Interact column (owner layout 2026-12-12:
         /// Rename | Delete side by side on the first line, Log on the second, Update parts on
-        /// the third, Link round-trip... on the fourth in Advanced) - never on a button row
+        /// the third) - never on a button row
         /// of its own.
         /// Every route-detail line ends in that slot cell, so the buttons take the block's
         /// first lines. The row and its Interact cell never arm Delete.

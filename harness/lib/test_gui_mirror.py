@@ -241,10 +241,10 @@ class LabelGrammarTests(unittest.TestCase):
         got = self.parse("ksc-missions-recordings-advanced")
         self.assertEqual((got["window"], got["tab"], got["state"]),
                          ("missions", "recordings", ""))
-        # `linkpicker` is not a Logistics tab, so it is a STATE, not a tab.
-        got = self.parse("ib-logistics-linkpicker-advanced")
+        # `linked` is not a Logistics tab, so it is a STATE, not a tab.
+        got = self.parse("ib-logistics-linked-advanced")
         self.assertEqual((got["window"], got["tab"], got["state"]),
-                         ("logistics", None, "linkpicker"))
+                         ("logistics", None, "linked"))
 
     def test_tab_then_multi_token_state(self):
         got = self.parse("play-career-contracts-sandbox-flight-advanced")

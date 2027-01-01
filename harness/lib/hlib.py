@@ -4032,10 +4032,9 @@ UIACTION_OP_VALUES: Tuple[str, ...] = (
     # test runs (hover styles, GUI.tooltip, the tooltip echo strip, the disabled-hover
     # echo); `find` turns a control's TEXT into a rect + centre a pointer step can chain;
     # `expand` drives a window's own set-of-expanded-keys; `target` opens a window ON a
-    # target through its production opener instead of raising a bare IsOpen; `picker`
-    # opens a popup a ROW arms; `dialog` reports the live uGUI PopupDialog, which
-    # DumpGuiTree structurally cannot see.
-    "pointer", "find", "expand", "target", "picker", "dialog",
+    # target through its production opener instead of raising a bare IsOpen; `dialog`
+    # reports the live uGUI PopupDialog, which DumpGuiTree structurally cannot see.
+    "pointer", "find", "expand", "target", "dialog",
     # GUI-P1: `playback` flips the per-recording ghost-playback tick box of the
     # Recordings tab, through RecordingStore.SetRecordingPlaybackEnabled - the single
     # writer every tick-box affordance routes through. It names NO window (the flag
@@ -4399,14 +4398,6 @@ UIACTION_DRAFT_KEY = "draft"
 UIACTION_COMMIT_KEY = "commit"
 UIACTION_COMMIT_VALUES: Tuple[str, ...] = ("true", "false")
 
-# The windows each row-armed popup belongs to, mirroring
-# TestCommandUiState.TryParsePicker: `logistics` takes route= (the round-trip link
-# picker). The Missions window's folder picker (group= / recording=) went with the manual
-# folders (2026-12-09), so op=picker there answers picker-unsupported-window.
-UIACTION_PICKER_ARGS: Dict[str, Tuple[str, ...]] = {
-    "logistics": ("route",),
-}
-
 # `AnswerMergeDialog dialog=`: WHICH popup the verb answers. One value today and
 # deliberately a closed SET rather than a bare default - the arg exists so the verb
 # states its target, and a value outside the set must fail pre-launch instead of
@@ -4509,7 +4500,7 @@ UIACTION_WINDOW_TABS: Dict[str, Tuple[str, ...]] = {
 # other three are about uGUI PopupDialogs, which no window-table row can name - those
 # three take `popup=` instead (UIACTION_POPUP_KEY).
 UIACTION_OPS_NEEDING_WINDOW: Tuple[str, ...] = (
-    "open", "close", "tab", "rect", "find", "expand", "target", "picker", "run",
+    "open", "close", "tab", "rect", "find", "expand", "target", "run",
     "state", "sort", "select", "edit", "warp", "trim")
 
 # The windows `op=warp` is defined for, mirroring TestCommandUiAction.WindowHasWarpButton:
@@ -8822,9 +8813,8 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
         # `recording=` is OPTIONAL and open-valued. Absent means EVERY recording, which is
         # the only form a committed spec can write (a RecordingId is save-specific), so
         # there is nothing to check beyond its presence being legal.
-    elif op != "picker" and UIACTION_RECORDING_KEY in step_args:
-        # The one op that reads it is op=playback (op=picker refuses it as a conflict,
-        # checked in its own block below). Anywhere else the arg is sent and silently
+    elif UIACTION_RECORDING_KEY in step_args:
+        # The one op that reads it is op=playback. Anywhere else the arg is sent and silently
         # ignored, which is the failure this whole validator exists to catch pre-launch.
         errors.append(
             "driver.steps[%d].args.%s: only op=playback reads it, but this "
@@ -9103,32 +9093,6 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
             errors.append(
                 "driver.steps[%d].args: op=target REQUIRES mission=; the seam answers "
                 "REJECTED target-arg-missing" % index)
-
-    if op == "picker":
-        window_name = str(window) if window is not None else None
-        if window_name in UIACTION_WINDOW_VALUES:
-            allowed = UIACTION_PICKER_ARGS.get(window_name)
-            if not allowed:
-                errors.append(
-                    "driver.steps[%d].args.%s: window %r has no row-armed popup, so "
-                    "op=picker answers REJECTED picker-unsupported-window. The ones "
-                    "that do are %s"
-                    % (index, UIACTION_WINDOW_KEY, window_name,
-                       ", ".join(sorted(UIACTION_PICKER_ARGS))))
-            else:
-                named = [k for k in ("group", "recording", "route")
-                         if step_args.get(k) is not None]
-                if not named:
-                    errors.append(
-                        "driver.steps[%d].args: op=picker on window %r REQUIRES one of "
-                        "%s; the seam answers REJECTED picker-arg-missing"
-                        % (index, window_name, ",".join(allowed)))
-                elif len(named) > 1 or named[0] not in allowed:
-                    errors.append(
-                        "driver.steps[%d].args: op=picker on window %r takes exactly "
-                        "one of %s (given: %s); the seam answers REJECTED "
-                        "picker-arg-conflict"
-                        % (index, window_name, ",".join(allowed), ",".join(named)))
 
     if op == "pointer":
         park = step_args.get(UIACTION_PARK_KEY)
@@ -17850,7 +17814,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "partaction-event-arg-unexpected",
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
-    "partaction-tolerance-arg-invalid", "picker-arg-conflict", "picker-arg-missing",
+    "partaction-tolerance-arg-invalid",
     "older-clock-arg-invalid", "pid-arg-invalid", "pointer-arg-conflict",
     "pointer-arg-invalid",
     "pointer-arg-missing", "popup-arg-missing",

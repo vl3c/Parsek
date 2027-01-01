@@ -18,10 +18,14 @@ Not released yet.
   instead of being charged again. (PAD-SHIP-LOST-BY-A-REWIND-STAYS-PAID)
 - **Warp to next... in a supply route's details** warps to just before its next run starts, so you
   can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
+- **"Link round-trip..." is gone from supply routes:** a route runs when it has cargo and room.
+  Routes you linked before keep taking turns until you press Unlink. (ROUTE-LINK-REMOVED)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
   when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**
   it stands where it was, also in a Mission Rewatch. (REWIND-STRIPS-AN-EARLIER-LAUNCH)
+- **A dropped stage's engine no longer sounds on a later part of the replay** when it was still
+  burning as it left. (DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT)
 - **A kerbal who leaves an outside seat is shown once on replays:** he could stand there twice when
   you had just switched to his rover. (SEAT-LEFT-UNRECORDED-KERBAL-TWICE)
 - **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as

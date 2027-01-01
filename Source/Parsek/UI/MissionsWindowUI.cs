@@ -544,7 +544,6 @@ namespace Parsek
         // stride (a skin-size button plus the row margins). The composition cells are mostly plain
         // labels, which alone measure shorter than a recordings row; without this floor the rows
         // pack too tightly and leave no room for the per-row Fly / Seal button.
-        // The pickers' entry rows reuse it (PickerWindowLayout.RowMinHeight).
         internal const float CompositionRowMinHeight = 22f;
 
         // How a Mission row list is ordered. Index = the per-tree index number; Name = alphabetic mission name; StartTime = the mission span start.

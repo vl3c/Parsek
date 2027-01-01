@@ -325,8 +325,7 @@ namespace Parsek.TestCommands
             },
 
             // LogisticsWindowUI.SpawnDeleteRouteConfirmation(route), reached through an
-            // internal wrapper over the SAME private method (the OpenLinkPickerForTesting
-            // precedent). Silently returns on a null route, so the applier resolves a
+            // internal wrapper over the SAME private method. Silently returns on a null route, so the applier resolves a
             // committed route first. `Delete` removes the route from the store.
             new UiRaisableDialog
             {
