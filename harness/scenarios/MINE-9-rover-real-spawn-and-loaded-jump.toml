@@ -3,7 +3,8 @@ id = "MINE-9-rover-real-spawn-and-loaded-jump"
 tier = "nightly"
 # THE MINING PROGRAM, lane MINE-9 (roadmap MINE-3's remainder; plan
 # `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`). Green 2026-12-31
-# (`2026-12-31_1654`) with its first three acts; the fourth, WARP RIGHT AFTER THE SPAWN, is not flown yet.
+# (`2026-12-31_1654`) with its first three acts and on
+# 2027-01-01 (`2027-01-01_0255`, 274 s) with the fourth, WARP RIGHT AFTER THE SPAWN.
 #
 # HOST: `miner-rover-near` (harness/tools/build_miner_rover_near.py): V's real
 # "Mining Rover RC" (index 0, active, radiators on, tanks empty, every converter clock at

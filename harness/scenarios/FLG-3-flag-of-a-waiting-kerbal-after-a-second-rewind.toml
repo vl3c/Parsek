@@ -33,9 +33,9 @@ id = "FLG-3-flag-of-a-waiting-kerbal-after-a-second-rewind"
 #
 # FAST-LANE CHECKLIST: (1) above. (2) explicit-UT waits. (3) 1x: 12 s in each recording, 35 s for the
 # kerbal to stand up, 7 s in the last look. (4)(5) none. (6) retry once (the EVA verbs). (7) window
-# until read. (8) operator until measured. (9) owed. No mouse, no focus.
+# until read. (8) operator until measured. (9) 266 s. No mouse, no focus.
 # =====================================================================================
-# STATUS: NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2027-01-01 on its first flight: `2027-01-01_0250` PASS attempt 1, 266 s.
 tier = "operator"
 description = "A flag planted by a kerbal who waits as a ghost stands again after a second rewind: on fresh-sandbox a kerbal plants a flag in a flight made after a later launch's rewind save was written and is recorded again after that launch; the rewind to a launch in between holds him, the rewind to the older save carries the hold over, and the flag is planted again without a second kerbal."
 instanceProfile = "stock-minimal"

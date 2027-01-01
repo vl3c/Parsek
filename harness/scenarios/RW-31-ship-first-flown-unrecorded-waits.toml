@@ -29,9 +29,9 @@ id = "RW-31-ship-first-flown-unrecorded-waits"
 #
 # FAST-LANE CHECKLIST: (1) above. (2) explicit-UT waits. (3) 1x only where RW-30 has it. (4)(5) no
 # burn, no coast. (6) seam steps, each budgeted, retry once. (7) 35 to 37 until read. (8) operator.
-# (9) owed.
+# (9) 268 s.
 #
-# STATUS: NOT FLOWN YET.
+# STATUS: LIVE-PROVEN 2027-01-01 on its first flight: `2027-01-01_0243` PASS attempt 1, 268 s.
 # =============================================================================
 tier = "operator"
 description = "A ship first flown without a recording is drawn where it waits after a rewind: on cs-career-mun4 a ship goes to orbit unrecorded, another mission is flown an orbit later, the ship is then flown on with a recording from the Tracking Station; after a Rewind to Launch of the mission in between a probe flown near the waiting ship sees it once as a hold ghost and no live ship, the ghost gives way to the recorded flight's replay, and at its end the real ship is there once."
