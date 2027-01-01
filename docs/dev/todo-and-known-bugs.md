@@ -39,7 +39,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: `CreateChainMapStandIn` draws the chain's last recording. Before the first docking that is another ship on another orbit. Where the rewind holds the ship, its own hull and row are shown and this one is not built (`ShowsHeldShipOfChainOnMap`); here the rewind had lost the depot (REWIND-STRIPS-AN-EARLIER-LAUNCH), so with that fixed it should not come up.
 - Left: a ship that exists by a recording only, with no hold. Show its own last recording before the first claim, or nothing.
 
-## ~~ROUTE-LINK-REMOVED: no more linking of two supply routes into a round trip~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; lane GUI-25 reads the buttons, not flown yet]
+## ~~ROUTE-EVERY-COLUMN-REMOVED: a route says how often it runs in its details only, as a time~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in RVR-30 `2027-01-01_2129` and GUI-25 `2027-01-01_2135`; the refused texts and the hover are unit-tested only]
+
+- Asked: "i think the Every column is not useful and we should remove it; we let Every in the dropdown area of the route - and I think we should show it there in Basic also; but we need to clarify what 2x, 10x etc. means; because it can be misinterpreted as 10x more often". Of the wordings offered: "Show the time only". On priority: "we should probably show it also in Basic UI mode".
+- Built: the column, its sort and the seam's sort token `interval` are gone. `Runs every:` in the details (`LogisticsWindowUI.Detail.cs`, `DrawCadenceStepper`) holds the text field the column had, so a time can still be typed; on launch windows it names the windows. It and `Priority:` draw in Basic too; `LogisticsRouteTuning` keeps Runs, Unlink, Flights used and the manual-looping clause.
+- Found on the side and fixed: on a list of launch windows (`ZeroDriftSchedule`) the old `2x (every 2nd window)` was wrong. There the setting is the least time between two runs, and a route at 2x could still take every window. The line says `window` and `at least 4h 0m apart`.
+- Found in GUI-25's pictures and fixed: a paused route on launch windows named the old time between two runs for about a second after a click, because its row reads the launches of the last look and the next look waited for the route tick. `RouteCadence.ApplyMultiplier` now looks at once (`RouteStaySwitch.SwitchIdle`).
+- The time box takes one form only, `1y 3d 2h 4m 5s` with any part left out (`RouteCadence.TryParseDurationText`), keeps no other characters (`SanitizeDurationText`), is centred, and has the line's hover, which says the form. Before, a number without a unit read as seconds, and the box had no hover.
+- The saved keys are unchanged, so no save format step.
+- Rules: `docs/parsek-logistics-supply-routes-design.md` section 0.9 ("Default N = 1").
+
+## ~~ROUTE-LINK-REMOVED: no more linking of two supply routes into a round trip~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in GUI-25 `2027-01-01_2033`]
 
 - Asked: "do we really need it? usually supply runs are limited by available resources and trip cadence", then "ok, remove it".
 - Gone: the `Link round-trip...` button of a route's details, its partner window (`LogisticsWindowUI.LinkPicker.cs`, `PickerWindowLayout.cs`), its rows in the Esc table and the Basic close set, and the seam's `UiAction op=picker`, which had nothing else left to open.

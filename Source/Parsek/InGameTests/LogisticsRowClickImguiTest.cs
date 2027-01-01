@@ -48,9 +48,9 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(hand.Measured, "the route's row was never drawn");
                 Rect row = hand.Row;
                 Rect buttons = hand.Interact;
-                bool advanced = hand.HasEveryCell;
-                Log("row=" + F(row) + " interact=" + F(buttons) + " every=" + F(hand.Every)
-                    + " advanced=" + (advanced ? "true" : "false"));
+                // The buttons are the row's only controls: no other part of it is left out.
+                InGameAssert.AreEqual(1, hand.ExcludedCells, "parts of the row that do not toggle it");
+                Log("row=" + F(row) + " interact=" + F(buttons));
 
                 yield return Click(hand, window, route.Id, "number", h => LeftEdge(h.Row), true);
                 yield return Click(hand, window, route.Id, "status",
@@ -60,16 +60,13 @@ namespace Parsek.InGameTests
                 yield return Click(hand, window, route.Id, "from-to", h => new Vector2(h.Row.x + 90f, h.Row.y + 38f), false);
                 yield return Click(hand, window, route.Id, "beside-buttons",
                     h => new Vector2(h.Interact.x + 2f, h.Interact.y + 6f), false);
-                if (advanced)
-                    yield return Click(hand, window, route.Id, "every-cell",
-                        h => new Vector2(h.Every.xMax - 4f, h.Every.y + 10f), false);
 
-                // Basic holds no control outside the buttons: every column of the row toggles it.
+                // Basic, with its own columns: every one of them toggles the row.
                 ParsekUI.SetUiComplexityMode(UiComplexityMode.Basic);
-                for (int i = 0; i < MaxWaitFrames && (hand.HasEveryCell
-                    || ParsekUI.AppliedUiComplexityMode != UiComplexityMode.Basic); i++)
+                for (int i = 0; i < MaxWaitFrames
+                    && ParsekUI.AppliedUiComplexityMode != UiComplexityMode.Basic; i++)
                     yield return null;
-                InGameAssert.IsTrue(!hand.HasEveryCell, "the row still holds the Every controls in Basic");
+                InGameAssert.IsTrue(ParsekUI.AppliedUiComplexityMode == UiComplexityMode.Basic, "the window never drew Basic");
                 yield return null;
                 bool open = false;
                 for (int i = 0; i < BasicSweepPoints; i++)
@@ -132,9 +129,8 @@ namespace Parsek.InGameTests
             private bool delivering;
 
             internal Rect Row;
-            internal Rect Every;
             internal Rect Interact;
-            internal bool HasEveryCell;
+            internal int ExcludedCells;
             internal bool Measured;
 
             /// <summary>The event Unity showed the row as something else, null when none.</summary>
@@ -200,9 +196,7 @@ namespace Parsek.InGameTests
                     return;
                 Row = row;
                 int count = rows.ExcludedCountForTesting;
-                HasEveryCell = count == 2;
-                if (HasEveryCell)
-                    Every = rows.ExcludedForTesting(0);
+                ExcludedCells = count;
                 if (count > 0)
                     Interact = rows.ExcludedForTesting(count - 1);
                 Measured = count > 0;

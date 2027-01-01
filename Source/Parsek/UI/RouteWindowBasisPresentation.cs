@@ -5,10 +5,9 @@ namespace Parsek
 {
     /// <summary>
     /// (M5 D8 / OQ2) Pure presentation helpers for the Logistics window's
-    /// windowed-basis surfaces: the basis label shown after the cadence
-    /// ("(Duna transfer)" / "(launch window schedule)") and the windowed
-    /// cadence-stepper wording ("2x (every 2nd window)") that replaces the
-    /// interval arithmetic - actively misleading on synodic spacing. Unity-free
+    /// windowed-basis surfaces: the basis label in the Runs every hover
+    /// ("(Duna transfer)" / "(launch window schedule)") and the ordinal of the
+    /// window a route takes ("2nd"). Unity-free
     /// and side-effect-free (mirrors <see cref="LogisticsCountdownPresentation"/>),
     /// so it is unit tested directly off the IMGUI path. A
     /// <see cref="RouteWindowBasis.FlatInterval"/> route gets null / the
@@ -26,7 +25,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The basis label appended after the cadence on the route row / detail:
+        /// The basis label in the route details' Runs every hover:
         /// "(launch window schedule)" for a zero-drift scheduled route,
         /// "({TargetBody} transfer)" for a re-aim route (generic
         /// "(transfer windows)" when the plan carries no body name), and null
@@ -45,20 +44,6 @@ namespace Parsek
                 default:
                     return null;
             }
-        }
-
-        /// <summary>
-        /// The windowed cadence-stepper wording (OQ2): "1x (every window)" /
-        /// "2x (every 2nd window)" / "3x (every 3rd window)" ... instead of the
-        /// interval arithmetic. <paramref name="n"/> is clamped to the
-        /// <c>&gt;= 1</c> floor first.
-        /// </summary>
-        internal static string FormatWindowedCadence(int n)
-        {
-            n = Route.ClampCadenceMultiplier(n);
-            return n == 1
-                ? "1x (every window)"
-                : string.Format(IC, "{0}x (every {1} window)", n, Ordinal(n));
         }
 
         /// <summary>

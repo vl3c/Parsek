@@ -419,8 +419,7 @@ namespace Parsek
 
         /// <summary>
         /// Flips a section. Collapsing one drops an open interval or rename edit on a route
-        /// inside it, exactly as the switch to Basic drops an Every edit (discarded like
-        /// Escape, never committed): its field is about to stop drawing, so its click-away
+        /// inside it (discarded like Escape, never committed): its field is about to stop drawing, so its click-away
         /// commit would land on a control that is gone.
         /// </summary>
         private void ApplySectionToggle(string sectionName)
@@ -603,6 +602,9 @@ namespace Parsek
             if (expandedRows.Contains(key))
             {
                 expandedRows.Remove(key);
+                // The typed time sits in the details, which stop drawing here.
+                if (intervalEditRouteId != null && string.Equals(intervalEditRouteId, key, System.StringComparison.Ordinal))
+                    ClearIntervalEdit();
                 ParsekLog.Verbose("UI", $"Logistics row collapsed: '{nameForLog}'");
             }
             else
