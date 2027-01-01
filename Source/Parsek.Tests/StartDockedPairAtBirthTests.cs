@@ -278,5 +278,188 @@ namespace Parsek.Tests
             Assert.Null(pair.HalfA.StartResources);
             Assert.Null(pair.HalfA.StartInventory);
         }
+
+        // ---- The flight is saved while the ship stands docked, and the undock comes in a later visit.
+
+        private const uint Target = 301u;
+
+        private sealed class LaterVisit
+        {
+            public RecordingTree Tree;
+            public Recording Visit, Away;
+            public bool Bound;
+        }
+
+        /// <summary>Docked from the start with 10 aboard, loaded to <paramref name="leftWith"/>, saved
+        /// and left at 600; flown again from 5000 and undocked at 5100; what is aboard then goes to
+        /// another ship at 5300.</summary>
+        private static LaterVisit LoadsLeavesAndUndocksLater(
+            (double ship, double depot) leftWith, (double ship, double depot) parted,
+            Action<LaterVisit> meanwhile = null, bool saved = true, BranchPointType backBy = BranchPointType.VesselSwitchContinuation)
+        {
+            var f = new LaterVisit { Tree = Tree(out _) };
+            RecorderStarts(f.Tree, Pair(10, 900), Start, out _, out _);
+            f.Tree = SavedAndLoaded(f.Tree);
+            Recording root = f.Tree.Recordings["run"];
+            root.ExplicitEndUT = 600.0;
+            root.StartBodyName = "Mun";
+            root.ChildBranchPointId = "back";
+            f.Visit = new Recording
+            {
+                RecordingId = "visit", TreeId = "tree", VesselName = "Tanker", VesselPersistentId = 77u,
+                ParentBranchPointId = "back", ExplicitStartUT = 5000.0, ExplicitEndUT = 5100.0, StartBodyName = "Mun",
+            };
+            f.Tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "back", Type = backBy, UT = 5000.0,
+                ParentRecordingIds = new List<string> { "run" }, ChildRecordingIds = new List<string> { "visit" },
+            });
+            f.Tree.AddOrReplaceRecording(f.Visit);
+            f.Tree.ActiveRecordingId = "visit";
+            RecorderStarts(f.Tree, Pair(leftWith.ship, leftWith.depot), 5000.0, out _, out _);
+            meanwhile?.Invoke(f);
+
+            ConfigNode ship = Vessel((101u, -1), (102u, parted.ship)), depot = Vessel((201u, parted.depot));
+            f.Visit.VesselSnapshot = Pair(parted.ship, parted.depot);
+            f.Bound = RouteSplitStay.TryBindStartDockedOrigin(f.Tree, f.Visit, 5100.0,
+                77u, "aaaa", ship, 88u, "bbbb", depot, "Flight", id => saved && id == "run");
+
+            var (left, away, stays) = ParsekFlight.BuildSplitBranchData(
+                "visit", "tree", 5100.0, BranchPointType.Undock, 77u, "Tanker", 88u, "Depot");
+            f.Visit.ChildBranchPointId = left.Id;
+            away.ExplicitEndUT = 5300.0;
+            away.StartBodyName = "Mun";
+            away.GhostVisualSnapshot = ship;
+            stays.ExplicitEndUT = 5110.0;
+            stays.GhostVisualSnapshot = depot;
+            f.Tree.BranchPoints.Add(left);
+            f.Tree.AddOrReplaceRecording(away);
+            f.Tree.AddOrReplaceRecording(stays);
+
+            var (met, docked) = ParsekFlight.BuildMergeBranchData(new List<string> { away.RecordingId }, "tree",
+                5300.0, BranchPointType.Dock, 77u, "Tanker", 99u, RouteConnectionKind.DockingPort);
+            away.ChildBranchPointId = met.Id;
+            RouteConnectionWindow window = RouteProofCapture.BuildDockRouteConnectionWindow(
+                5300.0, 99u, RouteConnectionKind.DockingPort, Vessel((101u, -1), (102u, parted.ship), (Target, 0)),
+                ShipParts.ToArray(), new[] { Target },
+                new RouteEndpoint { VesselPersistentId = 99u, BodyName = "Mun", Latitude = 4, Longitude = 5, Altitude = 6, IsSurface = true }, 1);
+            window.EndpointRootPartUId = 3000u;
+            docked.ExplicitEndUT = 5400.0;
+            docked.RouteConnectionWindows = new List<RouteConnectionWindow> { window };
+            f.Tree.BranchPoints.Add(met);
+            f.Tree.AddOrReplaceRecording(docked);
+
+            ConfigNode empty = Vessel((101u, -1), (102u, 0)), filled = Vessel((Target, parted.ship));
+            Assert.NotNull(RouteSplitStay.TryCompleteWindowAtUndock(f.Tree, docked, 5400.0, id => false, empty, filled));
+            var (done, home, other) = ParsekFlight.BuildSplitBranchData(
+                docked.RecordingId, "tree", 5400.0, BranchPointType.Undock, 77u, "Tanker", 99u, "Target");
+            docked.ChildBranchPointId = done.Id;
+            home.ExplicitEndUT = other.ExplicitEndUT = 5410.0;
+            f.Tree.BranchPoints.Add(done);
+            f.Tree.AddOrReplaceRecording(home);
+            f.Tree.AddOrReplaceRecording(other);
+            f.Tree.ActiveRecordingId = home.RecordingId;
+            f.Away = away;
+            return f;
+        }
+
+        private static void AssertDepotOffered(LaterVisit f)
+        {
+            Assert.True(f.Bound);
+            AssertPaidOrigin(f.Visit, 10, 400);
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(f.Tree);
+            Assert.True(r.IsEligible, r.Status + " " + r.RejectDetail);
+            Assert.Equal(400.0, Assert.Single(r.Stops).ResourceDeliveryManifest["LiquidFuel"]);
+            RouteCreationFormatters.RouteOriginIdentity id = RouteCreationFormatters.ResolveOriginIdentity(r, f.Tree);
+            Assert.Equal(RouteCreationFormatters.RouteOriginKind.Depot, id.Kind);
+            Assert.Equal(DepotRoot, id.DepotRootPartUId);
+        }
+
+        // catches: load at a depot, look at the Space Center, come back and undock: the visit opens
+        // with full tanks, nothing rose, and the flight is offered from nowhere.
+        [Theory]
+        [InlineData(BranchPointType.VesselSwitchContinuation, true)]
+        [InlineData(BranchPointType.EVA, false)]
+        public void LoadedThenSavedWhileDocked_TheLaterUndockStillStartsAtTheDepot(BranchPointType backBy, bool saved)
+        {
+            AssertDepotOffered(LoadsLeavesAndUndocksLater((400, 510), (400, 510), saved: saved, backBy: backBy));
+            Assert.Contains(log, l => l.Contains("measured from its first recording: recording=visit stayBegan=run legs=2"));
+        }
+
+        // Mirrors: nothing was loaded; the ship gave more than it took; the tanks filled with more than
+        // the depot lost while nobody looked (the last visit alone saw a load of 50 then).
+        [Theory]
+        [InlineData(10, 900, 10, 900, null)]
+        [InlineData(0, 910, 5, 905, null)]
+        [InlineData(350, 900, 400, 850, "the ship gained cargo the other vessel did not lose")]
+        public void WhatTheWholeStayDidNotLoad_IsNoOrigin(
+            double leftWith, double leftDepot, double parted, double partedDepot, string why)
+        {
+            LaterVisit f = LoadsLeavesAndUndocksLater((leftWith, leftDepot), (parted, partedDepot));
+            Assert.False(RouteAnalysisEngine.HasDockedOriginProof(f.Visit));
+            Assert.Same(f.Tree.Recordings["run"], RouteAnalysisEngine.ResolveOriginRecording(f.Tree, null));
+            Assert.Equal(why != null, log.Any(l => l.Contains("RouteOriginProof of a split stay not bound: " + why)));
+        }
+
+        // catches: cargo another flight's ship may have brought read as loaded from the depot.
+        [Fact]
+        public void AnotherFlightsShipDockedMeanwhile_IsNoOrigin()
+        {
+            RecordingStore.AddRecordingWithTreeForTesting(new Recording
+            {
+                RecordingId = "tug", TreeId = "tugs", ExplicitStartUT = 700, ExplicitEndUT = 800,
+                RouteConnectionWindows = new List<RouteConnectionWindow>
+                {
+                    new RouteConnectionWindow
+                    {
+                        WindowId = "w", DockUT = 700, UndockUT = 800,
+                        TransportPartPersistentIds = new List<uint> { 901u }, EndpointPartPersistentIds = new List<uint> { 201u },
+                    },
+                },
+            });
+            RecordingStore.BumpStateVersion();
+            LaterVisit f = LoadsLeavesAndUndocksLater((400, 510), (400, 510));
+            Assert.False(f.Bound);
+            Assert.False(RouteAnalysisEngine.HasDockedOriginProof(f.Visit));
+            Assert.Contains(log, l => l.Contains("not bound: a ship of another flight docked during the stay"));
+        }
+
+        // Mirror: the ship was away in between, or its parts are not those it had: two stays.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AnotherStay_OrOtherParts_StartsFromItsOwnTanks(bool undockedBetween)
+        {
+            LaterVisit f = LoadsLeavesAndUndocksLater((400, 510), (400, 510),
+                g =>
+                {
+                    if (undockedBetween)
+                        g.Tree.BranchPoints.Single(b => b.Id == "back").Type = BranchPointType.Undock;
+                    else
+                        g.Tree.Recordings["run"].RouteOriginProof.StartDockedPair.HalfA.PartPersistentIds.Add(103u);
+                });
+            Assert.False(RouteAnalysisEngine.HasDockedOriginProof(f.Visit));
+        }
+
+        // The undock after a return within 10 s is recorded into the saved recording's live copy; the
+        // commit keeps the saved row and appends the rest, and the depot goes with that.
+        [Theory]
+        [InlineData(false, true, true)]
+        [InlineData(true, true, false)]
+        [InlineData(false, false, false)]
+        public void AppendedPiece_TakesTheDepotItsUndockBound(bool row, bool live, bool takes)
+        {
+            Recording With(bool bound) => new Recording
+            {
+                RouteOriginProof = new RouteOriginProof
+                {
+                    StartDockedOriginBindState = bound ? StartDockedOriginBindState.BoundAtUndock
+                        : StartDockedOriginBindState.PairPendingBinding,
+                },
+            };
+            var piece = new Recording();
+            TreeCommitService.TakeBoundOriginProof(With(row), With(live), piece);
+            Assert.Equal(takes, piece.RouteOriginProof != null);
+        }
     }
 }

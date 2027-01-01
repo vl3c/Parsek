@@ -80,6 +80,36 @@ namespace Parsek.Logistics
             return stays;
         }
 
+        /// <summary>
+        /// The recording a flight's origin is read from: the tree root, which holds the launch site or
+        /// the proof of the depot it started docked to; <paramref name="fallback"/> when the tree has
+        /// no root. A root that was still docked to its depot when it was saved holds the pair but no
+        /// origin: then the recording of the same stay whose undock bound that pair
+        /// (<see cref="RouteSplitStay.FindPairAtStartOfStay"/>). The analysis, the build and the
+        /// labels all ask here. Pure.
+        /// </summary>
+        internal static Recording ResolveOriginRecording(RecordingTree tree, Recording fallback)
+        {
+            if (tree?.Recordings == null || string.IsNullOrEmpty(tree.RootRecordingId)
+                || !tree.Recordings.TryGetValue(tree.RootRecordingId, out Recording root) || root == null)
+                return fallback;
+            StartDockedSeamPair pair = root.RouteOriginProof?.StartDockedPair;
+            if (pair == null || IsKscOriginRecording(root) || HasDockedOriginProof(root))
+                return root;
+            HashSet<string> path = null;
+            foreach (KeyValuePair<string, Recording> kv in tree.Recordings)
+            {
+                Recording rec = kv.Value;
+                if (ReferenceEquals(rec, root) || !HasDockedOriginProof(rec)
+                    || !RouteSplitStay.IsSamePair(pair, rec.RouteOriginProof.StartDockedPair, withParts: false))
+                    continue;
+                path = path ?? CollectSourcePathRecordingIds(tree);
+                if (path != null && path.Contains(kv.Key) && RouteSplitStay.IsOneStay(tree, root, rec))
+                    return rec;
+            }
+            return root;
+        }
+
         // The branch point a leg began at; null for the flight's first leg and for a chain piece.
         private static BranchPoint EntryOf(RecordingTree tree, Recording leg)
         {

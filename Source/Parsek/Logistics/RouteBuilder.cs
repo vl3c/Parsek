@@ -103,15 +103,10 @@ namespace Parsek.Logistics
             // points at (that child started mid-flight at the dock, so it has no
             // launch site). Resolve the root recording for origin discovery; fall
             // back to the source recording when the tree has no resolvable root.
-            Recording originRec = source;
+            Recording originRec = RouteAnalysisEngine.ResolveOriginRecording(committedTree, source);
             Recording rootRec = null;
-            if (committedTree?.Recordings != null
-                && !string.IsNullOrEmpty(committedTree.RootRecordingId)
-                && committedTree.Recordings.TryGetValue(committedTree.RootRecordingId, out rootRec)
-                && rootRec != null)
-            {
-                originRec = rootRec;
-            }
+            if (committedTree?.Recordings != null && !string.IsNullOrEmpty(committedTree.RootRecordingId))
+                committedTree.Recordings.TryGetValue(committedTree.RootRecordingId, out rootRec);
 
             var ic = CultureInfo.InvariantCulture;
 
