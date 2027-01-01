@@ -654,15 +654,9 @@ namespace Parsek
                 return refused;
             if (!finishesRuns)
             {
-                if (refused != null)
-                    return refused;
-                if (ofRoute)
-                {
-                    KeepSavedRuns(mission, unit, rows, bodyInfo as StationReadings, saved);
-                    unit = KeepsShipOfSeveral(mission, unit, rows, BuildClock(plan.Mission, bodyInfo), bodyInfo as IStationGeometrySource);
-                }
-                StationLaunchCommitment.KeepDockedShips(mission.Id, unit, BuildClock(mission, bodyInfo));
-                return null;
+                if (refused == null)
+                    unit = KeepsShipOfRoute(mission, plan.Mission, ofRoute, unit, rows, bodyInfo, saved);
+                return refused;
             }
             if (refused != null)
             {

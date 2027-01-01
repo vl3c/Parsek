@@ -122,8 +122,8 @@ Not released yet.
   every one; most missed a stop by up to 1,600 km. (TWO-STATIONS-OF-ONE-MOON)
 - **Loops and routes by two Kerbin stations and the Mun or Minmus** dock with every one, also when
   the orbits are tilted; they missed by up to 1,900 km. (LOOP-BACK-AT-ITS-START-AND-ON)
-- **Loops and supply routes to another planet meet stations on stretched orbits too,** and drift
-  over to them before the dock, not in a rush. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+- **Loops and supply routes to another planet meet stations on stretched orbits too,** and the stop
+  after them, and drift over to each in good time. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **A looped ship that heads home right after leaving a tilted station** drifts gently back to its
   path; it raced up to 60 km sideways. (LOOP-SLIDES-HOME-FROM-A-TILTED-STATION-IN-SECONDS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
@@ -436,7 +436,7 @@ Not released yet.
 - **A looped or supply ship bound for another planet docks with a station you nudge** while it is
   on its way there, if its stay there is short. (LOOP-MISSES-A-STATION-PUSHED-WHILE-ON-ITS-WAY)
 - **A looped or supply ship with stops near home (stations, Mun, Minmus) before another planet**
-  docks at each, tilted or not, and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+  docks at each, also on one orbit, and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **A looped ship that goes up to a tilted station lifts off from its own pad,** not up to 750 m
   beside it. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **A looped or supply ship to another planet no longer stands or jumps at its planet's edge** after

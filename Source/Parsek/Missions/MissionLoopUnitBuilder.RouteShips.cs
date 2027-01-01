@@ -157,12 +157,15 @@ namespace Parsek
             if (kept)
             {
                 if (left != last.LeftBy)
-                {
                     untilUT = Math.Max(untilUT, EndOfLaunchNear(unit, launchUT, SameWindowSeconds(unit, left.Unit)));
-                    if (!SuppressLogging)
-                        ParsekLog.Info("Mission",
-                            $"MissionLoopUnit: mission='{mission.Name}' a station moved while ship {ShipRowId.ShipOf(mission.Id).ToString(CultureInfo.InvariantCulture)} of its route is on its way: " +
-                            $"the ship launched at {launchUT.ToString("F1", CultureInfo.InvariantCulture)} flies on as it left, until {untilUT.ToString("F1", CultureInfo.InvariantCulture)}");
+                else
+                    now.LeftBySaid = last.LeftBySaid;
+                if (!now.LeftBySaid && !SuppressLogging)
+                {
+                    now.LeftBySaid = true;
+                    ParsekLog.Info("Mission",
+                        $"MissionLoopUnit: mission='{mission.Name}' a station moved while ship {ShipRowId.ShipOf(mission.Id).ToString(CultureInfo.InvariantCulture)} of its route is on its way: " +
+                        $"the ship launched at {launchUT.ToString("F1", CultureInfo.InvariantCulture)} flies on as it left, until {untilUT.ToString("F1", CultureInfo.InvariantCulture)}");
                 }
                 left.LeftBy = null;
                 now.LeftBy = left;
@@ -171,6 +174,19 @@ namespace Parsek
             }
             StationLaunchCommitment.KeepRun(mission.Id, now);
             return kept ? unit.WithShipOnItsWay(now.Finishing) : unit;
+        }
+
+        // A further ship whose runs no clock of the flight finishes: of a route it is kept as it left, or taken up from the save.
+        private static GhostPlaybackLogic.LoopUnit KeepsShipOfRoute(
+            Mission mission, Mission flight, bool ofRoute, GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> rows, IBodyInfo bodyInfo, List<SavedRun> saved)
+        {
+            if (ofRoute)
+            {
+                KeepSavedRuns(mission, unit, rows, bodyInfo as StationReadings, saved);
+                unit = KeepsShipOfSeveral(mission, unit, rows, BuildClock(flight, bodyInfo), bodyInfo as IStationGeometrySource);
+            }
+            StationLaunchCommitment.KeepDockedShips(mission.Id, unit, BuildClock(mission, bodyInfo));
+            return unit;
         }
 
         // When the run of the launch of `unit` within nearSeconds of launchUT is over; NegativeInfinity where it has none.
