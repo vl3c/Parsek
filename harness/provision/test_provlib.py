@@ -621,12 +621,13 @@ class ModdedPlanetsProfileTests(unittest.TestCase):
 
 
 class ModdedNerteaProfileTests(unittest.TestCase):
-    """modded-nertea (todo NERTEA-PARTS-2, lanes PP-53 to PP-56) is modded-compat plus EXACTLY
-    Nertea's engine and tank packs and what they need, each folder owned by one pin."""
+    """modded-nertea (todo NERTEA-PARTS-2, lanes PP-53 to PP-56 and MINE-25) is modded-compat plus
+    EXACTLY Nertea's engine and tank packs, what they need and SpaceDustNext, each folder owned by one pin."""
 
     ADDED = [("KerbalAtomics", "kerbalatomics"), ("CryoEngines", "cryoengines"),
              ("CryoTanks", "cryotanks"), ("FarFutureTechnologies", "farfuturetechnologies"),
-             ("SpaceDust", "spacedust"), ("SystemHeat", "systemheat")]
+             ("SpaceDust", "spacedust"), ("SystemHeat", "systemheat"),
+             ("SpaceDustNext", "spacedustnext")]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:

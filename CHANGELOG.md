@@ -38,6 +38,8 @@ Not released yet.
   (BIG-SHIP-SNAPSHOT-HITCH)
 - **A supply route's details say how often it runs as a time you can type,** also in Basic mode. The
   Every column with its "2x" is gone, and Priority shows in Basic too. (ROUTE-EVERY-COLUMN-REMOVED)
+- **Gas gathered with SpaceDust's scoops can be delivered by a supply route,** and the scoops work
+  through a Parsek time jump, also with SpaceDustNext. (SPACEDUST-SCOOPS-NO-ROUTE)
 - **"Link round-trip..." is gone from supply routes:** a route runs when it has cargo and room.
   Routes you linked before keep taking turns until you press Unlink. (ROUTE-LINK-REMOVED)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
