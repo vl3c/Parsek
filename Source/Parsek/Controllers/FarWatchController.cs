@@ -427,10 +427,10 @@ namespace Parsek
         // ------------------------------------------------------------------ takeover and W
 
         /// <summary>
-        /// Takeover from the near watch at 190 km (8.4): starts the far watch on the watched ghost
+        /// Takeover from the near watch at 50 km (8.4): starts the far watch on the watched ghost
         /// when the far start is allowed. Every refusal paces the next attempt to one per real
         /// second (<see cref="FarWatchTakeoverGate"/>) and is remembered for this watch, so the
-        /// 200 km snap-back names its reason once.
+        /// 50 km snap-back names its reason once.
         /// </summary>
         internal void CheckTakeover(int recordingIndex, string recordingId, double distanceToShip, bool needsGround = false)
         {
@@ -1685,7 +1685,7 @@ namespace Parsek
             ghostShipName = rec.VesselName;
             ghostEnvironment = WatchedShipReadings.EnvironmentAt(trajectory != null ? trajectory.TrackSections : null, playbackUT);
 
-            // Hand back for distance (8.4): the ghost came within 150 km of the ship on its body.
+            // Hand back for distance (8.4): the ghost came within 30 km of the ship on its body.
             // A ghost at another body never hands back for distance (its near watch needs the body).
             // One that only passes the ship stays with the far watch, and a hold at a loop's end has nothing to hand over.
             if (ship != null && pendingWatchEntryIndex < 0 && lastFollowSource != FarWatchFollowSource.HoldLast)
@@ -1695,9 +1695,9 @@ namespace Parsek
                 if (!FarWatchDecisions.ShouldHandBackForDistance(state, onShipBody, distToShip))
                 {
                     passGoesOn = false;
-                    groundKeepsWatch = false;
+                    shipPassGoesOn = false;
                 }
-                else if (!KeepsForGround(body, world, r, vSrf, canDifference, ut, distToShip, index)
+                else if (!ShipOnlyPassesStandingGhost(body, world, r, vSrf, canDifference, ut, distToShip, index)
                     && !GhostOnlyPassesShip(body, r, vObt, canDifference, ut, distToShip, index))
                 {
                     ParsekLog.Info(Tag, string.Format(ic,
@@ -1770,34 +1770,33 @@ namespace Parsek
 
         // The watched ghost is within the hand-back distance and only passes the ship (one line per pass).
         private bool passGoesOn;
-        // The same, kept because it is low over the ground away from the ship (one line each time).
-        private bool groundKeepsWatch;
+        // The same, with the ghost standing on the ground and the ship passing over it (one line per pass).
+        private bool shipPassGoesOn;
 
         /// <summary>
-        /// A ghost within the hand-back distance that the drone keeps because the ground round it is only
-        /// drawn with the drone there (<see cref="FarWatchGroundView"/>): low over the ground and not near
-        /// the ship, or standing on the ground while the player's ship only passes over it.
+        /// <see cref="FarWatchPass.ShipPassesStandingGhost"/> for this tick's ghost: it stands on the ground while
+        /// the player's ship only passes over it, and the ground round it is drawn only with the drone there
+        /// (<see cref="FarWatchGroundView"/>). A tick with no measured velocity keeps the last answer.
         /// </summary>
-        private bool KeepsForGround(CelestialBody body, Vector3d world, Vector3d r, Vector3d vSrf, bool velocityMeasured,
-            double ut, double distToShip, int index)
+        private bool ShipOnlyPassesStandingGhost(CelestialBody body, Vector3d world, Vector3d r, Vector3d vSrf,
+            bool velocityMeasured, double ut, double distToShip, int index)
         {
+            if (!velocityMeasured)
+                return shipPassGoesOn;
             double height = ReadHeightOverGround(body, world);
-            bool keeps = FarWatchGroundView.Keeps(height, distToShip);
-            double closest = distToShip;
-            if (!keeps && !velocityMeasured)
-                keeps = groundKeepsWatch;
-            else if (!keeps && FarWatchGroundView.Stands(height, vSrf.magnitude) && ship.orbit != null
-                && !ship.LandedOrSplashed && ship.situation != Vessel.Situations.PRELAUNCH)
-                keeps = FarWatchPass.ShipPassesStandingGhost(r, ship.GetWorldPos3D() - body.position,
+            double closest = double.NaN;
+            bool passes = FarWatchGroundView.Stands(height, vSrf.magnitude) && ship.orbit != null
+                && !ship.LandedOrSplashed && ship.situation != Vessel.Situations.PRELAUNCH
+                && FarWatchPass.ShipPassesStandingGhost(r, ship.GetWorldPos3D() - body.position,
                     ship.orbit.getOrbitalVelocityAtUT(ut).xzy, body.angularVelocity, body.gravParameter,
                     body.Radius + (body.atmosphere ? body.atmosphereDepth : 0.0), out closest, out _);
-            if (keeps && !groundKeepsWatch)
+            if (passes && !shipPassGoesOn)
                 ParsekLog.Info(Tag, string.Format(ic,
-                    "ghost low over the ground distToShipKm={0} heightM={1} closestKm={2} rec=#{3}; the far watch goes on",
+                    "the ship only passes the ghost on the ground distToShipKm={0} heightM={1} closestKm={2} rec=#{3}; the far watch goes on",
                     (distToShip / 1000.0).ToString("F1", ic), height.ToString("F0", ic),
                     (closest / 1000.0).ToString("F1", ic), index));
-            groundKeepsWatch = keeps;
-            return keeps;
+            shipPassGoesOn = passes;
+            return passes;
         }
 
         /// <summary>The height of a point over the ground or sea of <paramref name="body"/>; NaN for a body with no ground.</summary>

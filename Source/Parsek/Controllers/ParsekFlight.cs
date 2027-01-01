@@ -2300,6 +2300,7 @@ namespace Parsek
                 FocusBorrowed = BorrowedFocus.IsLent || BorrowedFocus.HoldsShips,
                 ShipPhysicsHold = active != null && active.HoldPhysics,
                 ReFlyActive = ParsekScenario.Instance != null && ParsekScenario.Instance.ActiveReFlySessionMarker != null,
+                RecordsMinedRun = recorder != null && recorder.FarWatchWouldLoseMinedRun(),
                 GhostResolvable = ghostResolvable,
                 FollowGhost = follow,
             };
@@ -3468,7 +3469,7 @@ namespace Parsek
         internal bool IsGhostWithinVisualRange(int index) => watchMode.IsGhostWithinVisualRange(index);
 
         /// <summary>
-        /// A Watch button's range term (design-far-watch.md 12.2): inside today's 200 km watch
+        /// A Watch button's range term (design-far-watch.md 12.2): inside today's 50 km watch
         /// range, or past it where a far watch can start. While a far watch runs it is the W
         /// decision alone (the active vessel is the drone, so today's range reads the wrong
         /// vessel). <paramref name="farRefusal"/> is the hover reason when the far watch refuses.
@@ -3596,14 +3597,6 @@ namespace Parsek
             if (!(distanceToShip >= FarWatchGroundView.EnterDistanceMeters)
                 || FarWatchDecisions.IsUnknownDistance(distanceToShip) || !IsGhostOnShipBody(index))
                 return false;
-            // A supply run that mines while it is recorded keeps its proof only in a near watch.
-            if (recorder != null && (farWatch == null || farWatch.State == FarWatchState.Idle)
-                && recorder.FarWatchWouldLoseMinedRun())
-            {
-                ParsekLog.VerboseRateLimited("FarWatch", "ground-view-mined-run",
-                    "near watch kept over a low ghost: the recorded supply run has mined", 30.0);
-                return false;
-            }
             GhostPlaybackState gs = WatchedGhostStateForFarWatch(index);
             if (gs == null || gs.ghost == null || string.IsNullOrEmpty(gs.lastInterpolatedBodyName))
                 return false;
@@ -3665,7 +3658,7 @@ namespace Parsek
             return ((Vector3d)ghost.position - ship.GetWorldPos3D()).magnitude;
         }
 
-        /// <summary>Watch entry with the 200 km entry guard skipped (the drone is moved to the ghost).</summary>
+        /// <summary>Watch entry with the 50 km entry guard skipped (the drone is moved to the ghost).</summary>
         internal void EnterWatchModeForFarWatch(int index) => watchMode.EnterWatchModeForFarWatch(index);
 
         /// <summary>

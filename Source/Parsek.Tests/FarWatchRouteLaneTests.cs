@@ -74,27 +74,11 @@ namespace Parsek.Tests
                 {
                     Assert.True(Away(marks[from]) > FarWatchDecisions.TakeoverDistanceMeters, from);
                     Assert.True(Away(marks[till]) > FarWatchDecisions.TakeoverDistanceMeters, till);
-                    int passes = 0;
-                    bool near = false;
+                    // It comes over the launch site again at 101 to 141 km: beyond the near watch's range.
+                    double closest = double.MaxValue;
                     for (double ut = marks[from]; ut < marks[till]; ut += 1.0)
-                    {
-                        bool isNear = Away(ut) <= FarWatchDecisions.HandbackDistanceMeters;
-                        if (isNear)
-                        {
-                            Assert.True(Drawn(ut, out Vector3d at) & Drawn(ut + 0.1, out Vector3d next));
-                            Vector3d turn = Ground(ut + 1.0) - Ground(ut), pad = Ground(ut);
-                            Vector3d spin = Vector3d.Cross(pad, turn) / pad.sqrMagnitude;
-                            // The product's axis turns a place on the ground with the ground.
-                            if ((FarWatchConicMath.RotateAbout(pad, spin, spin.magnitude) - Ground(ut + 1.0)).magnitude > 1.0) spin = -spin;
-                            Assert.InRange((FarWatchConicMath.RotateAbout(pad, spin, spin.magnitude) - Ground(ut + 1.0)).magnitude, 0.0, 1.0);
-                            Assert.True(FarWatchPass.Passes(at, (next - at) / 0.1, pad, Vector3d.zero, true, spin,
-                                world["Kerbin"].gravParameter, 670e3, out double closest, out _), from + " at " + ut.ToString("F0", IC));
-                            Assert.InRange(closest, 90e3, 150e3);
-                        }
-                        if (isNear && !near) passes++;
-                        near = isNear;
-                    }
-                    Assert.Equal(1, passes);
+                        if (Drawn(ut, out _)) closest = Math.Min(closest, Away(ut));
+                    Assert.True(closest > FarWatchDecisions.TakeoverDistanceMeters, from + ": " + closest.ToString("F0", IC));
                 }
 
                 // Each end of the wait in the low orbit, by the far watch's tick between the frame before it and the one

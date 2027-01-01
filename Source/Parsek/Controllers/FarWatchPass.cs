@@ -11,10 +11,22 @@ namespace Parsek
     {
         /// <summary>How far ahead a pass must be over, game seconds. A low orbit of the Mun leaves a base's range in about 11 minutes.</summary>
         internal const double LookAheadSeconds = 1200.0;
-        private const double StepSeconds = 10.0;
+        private const double LongestStepSeconds = 10.0;
+        private const double ShortestStepSeconds = 0.5;
         /// <summary>A ghost that comes closer than this is handed back all the same: the drone flies beside it,
-        /// and stock would load the player's ship around the drone.</summary>
-        internal const double MinPassDistanceMeters = 30_000.0;
+        /// and stock would load the player's ship around the drone. Twice stock's load distance
+        /// (<c>VesselRanges</c>: 2.25 km).</summary>
+        internal const double MinPassDistanceMeters = 5_000.0;
+
+        /// <summary>
+        /// The time to the next look at two bodies <paramref name="distance"/> apart: half of what they need to
+        /// come within <see cref="MinPassDistanceMeters"/> at their speed, so a close pass is not stepped over.
+        /// </summary>
+        internal static double StepSeconds(double distance, double relativeSpeed)
+        {
+            double half = (distance - MinPassDistanceMeters) / (2.0 * Math.Max(relativeSpeed, 1.0));
+            return Math.Max(ShortestStepSeconds, Math.Min(LongestStepSeconds, half));
+        }
 
         /// <summary>
         /// True when the ghost, coasting on from here above <paramref name="airTopRadius"/>, is
@@ -38,15 +50,24 @@ namespace Parsek
                 return false;
             double turnRate = bodyAngularVelocity.magnitude;
             double closest = double.MaxValue;
-            for (double t = 0.0; t <= LookAheadSeconds; t += StepSeconds)
+            double step;
+            for (double t = 0.0; t <= LookAheadSeconds; t += step)
             {
-                ghost.GetStateAtUT(t, out Vector3d g, out _);
+                ghost.GetStateAtUT(t, out Vector3d g, out Vector3d gVel);
                 Vector3d s;
                 if (shipOnGround)
+                {
                     s = FarWatchConicMath.RotateAbout(shipPos, bodyAngularVelocity, turnRate * t);
+                    // The ground's own speed can add to the ghost's.
+                    step = gVel.magnitude + turnRate * s.magnitude;
+                }
                 else
-                    ship.GetStateAtUT(t, out s, out _);
+                {
+                    ship.GetStateAtUT(t, out s, out Vector3d sVel);
+                    step = (gVel - sVel).magnitude;
+                }
                 double distance = (g - s).magnitude;
+                step = StepSeconds(distance, step);
                 if (!(g.magnitude > airTopRadius) || !(distance >= MinPassDistanceMeters))
                     return false;
                 closest = Math.Min(closest, distance);
@@ -64,7 +85,7 @@ namespace Parsek
         /// The mirror case: the ghost stands on the ground and turns with the body, and the player's ship
         /// coasts past it. True when the ship is <see cref="FarWatchGroundView.EnterDistanceMeters"/> away
         /// again within <see cref="LookAheadSeconds"/> and never nearer than
-        /// <see cref="FarWatchGroundView.MinStandingPassMeters"/> nor at or under <paramref name="airTopRadius"/>
+        /// <see cref="MinPassDistanceMeters"/> nor at or under <paramref name="airTopRadius"/>
         /// on the way. Axes as in <see cref="Passes"/>.
         /// </summary>
         internal static bool ShipPassesStandingGhost(Vector3d ghostPos, Vector3d shipPos, Vector3d shipVel,
@@ -76,11 +97,13 @@ namespace Parsek
                 return false;
             double turnRate = bodyAngularVelocity.magnitude;
             double closest = double.MaxValue;
-            for (double t = 0.0; t <= LookAheadSeconds; t += StepSeconds)
+            double step;
+            for (double t = 0.0; t <= LookAheadSeconds; t += step)
             {
-                ship.GetStateAtUT(t, out Vector3d s, out _);
+                ship.GetStateAtUT(t, out Vector3d s, out Vector3d sVel);
                 double distance = (FarWatchConicMath.RotateAbout(ghostPos, bodyAngularVelocity, turnRate * t) - s).magnitude;
-                if (!(s.magnitude > airTopRadius) || !(distance >= FarWatchGroundView.MinStandingPassMeters))
+                step = StepSeconds(distance, sVel.magnitude + turnRate * ghostPos.magnitude);
+                if (!(s.magnitude > airTopRadius) || !(distance >= MinPassDistanceMeters))
                     return false;
                 closest = Math.Min(closest, distance);
                 if (distance >= FarWatchGroundView.EnterDistanceMeters)

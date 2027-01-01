@@ -304,8 +304,7 @@ namespace Parsek.Tests
                 // A ship low over the ground is with the camera drone from 40 km on (design-far-watch.md 8.4). The heights
                 // here are over the body's radius, as the recorded ones are.
                 double height = (ship.Pos - m.World.BodyPos(ship.Body, now)).magnitude - m.World.Row(ship.Body).Radius;
-                if (watching && FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, away)
-                    && !FarWatchGroundView.Keeps(height, away))
+                if (watching && FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, away))
                 {
                     Assert.True(farForGround, "the far watch hands back" + where);
                     (watchingNear, watching, farForGround) = (true, false, false);

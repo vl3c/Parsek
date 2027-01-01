@@ -69,7 +69,7 @@ namespace Parsek
             shipLastBody = null;
             loopEndHeldRecordingId = null;
             passGoesOn = false;
-            groundKeepsWatch = false;
+            shipPassGoesOn = false;
         }
 
         // ------------------------------------------------------------------ item 17
@@ -1114,8 +1114,7 @@ namespace Parsek
             bool onShipBody = ship != null && body != null && ship.mainBody == body;
             double dist = resolved && ship != null ? (world - ship.GetWorldPos3D()).magnitude : double.NaN;
             FarWatchMissionCopyStep step = FarWatchGapDecisions.DecideMissionCopyAfterHold(
-                state == FarWatchState.Following && followGhost, flying, resolved, onShipBody, dist,
-                resolved && FarWatchGroundView.Needs(onShipBody, ReadHeightOverGround(body, world), dist));
+                state == FarWatchState.Following && followGhost, flying, resolved, onShipBody, dist);
             ParsekLog.Info(Tag, string.Format(ic,
                 "mission copy after the hold root=#{0} id={1} flying={2} onShipBody={3} distToShipKm={4} step={5} betweenLaunches={6} loopUT={7}",
                 root, rec.RecordingId, flying, onShipBody,

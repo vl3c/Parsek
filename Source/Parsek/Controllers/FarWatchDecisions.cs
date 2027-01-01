@@ -6,7 +6,7 @@ namespace Parsek
     /// <summary>What a W / Watch request does (design-far-watch.md 8.4, 12.2).</summary>
     internal enum FarWatchWatchRequest
     {
-        /// <summary>Today's near watch (ghost within 200 km of the ship, no far watch running).</summary>
+        /// <summary>Today's near watch (ghost within 50 km of the ship, no far watch running).</summary>
         NearWatch,
         /// <summary>A far ghost, or a ghost at another body, with the ship safe: the far watch starts directly.</summary>
         FarWatchDirect,
@@ -83,14 +83,16 @@ namespace Parsek
     /// </summary>
     internal static class FarWatchDecisions
     {
-        internal const double TakeoverDistanceMeters = 190_000.0;
-        internal const double HandbackDistanceMeters = 150_000.0;
-        internal const double NearWatchRangeMeters = 200_000.0;
+        // V, 2027-01-01: "we can be conservative with always 50km" (200 km before). 50 km is the distance
+        // at which replayed ships nobody watches stop being drawn.
+        internal const double NearWatchRangeMeters = 50_000.0;
+        internal const double TakeoverDistanceMeters = NearWatchRangeMeters;
+        internal const double HandbackDistanceMeters = 30_000.0;
 
         /// <summary>
-        /// Takeover from the near watch (8.4): the watched ghost has reached 190 km from the ship
-        /// while no far watch runs. The switch completes before 200 km. Since step 4 the body
-        /// does not matter: a near-watched ghost that crosses into another SOI before 190 km is
+        /// Takeover from the near watch (8.4): the watched ghost has reached the near watch's range
+        /// (50 km from the ship) while no far watch runs. Since step 4 the body
+        /// does not matter: a near-watched ghost that crosses into another SOI before that is
         /// taken over as soon as its distance qualifies. A ghost low over the ground is taken over
         /// nearer (<paramref name="needsGround"/>, <see cref="FarWatchGroundView.Needs"/>).
         /// </summary>
@@ -121,7 +123,7 @@ namespace Parsek
         internal static bool IsUnknownDistance(double distanceMeters) => distanceMeters == double.MaxValue;
 
         /// <summary>
-        /// A near watch is today's entry (8.4): the ghost on the ship's body within 200 km. A
+        /// A near watch is today's entry (8.4): the ghost on the ship's body within 50 km. A
         /// ghost at another body is never near, whatever its distance (today's near watch keeps
         /// its same-body guard), so it always needs the far watch.
         /// </summary>
@@ -141,7 +143,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Hand back for distance (8.4): the watched ghost is within 150 km of the ship on the
+        /// Hand back for distance (8.4): the watched ghost is within 30 km of the ship on the
         /// ship's body. A ghost at another body never triggers it (its distance to the ship is
         /// across an SOI boundary, and the near watch it would hand to needs the same body).
         /// </summary>
@@ -152,7 +154,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Today's 205 km near-watch exit does not apply while a far watch runs: the drone is the
+        /// The near watch's own exit by distance does not apply while a far watch runs: the drone is the
         /// active vessel (or about to be), so the distance it reads is not the ship's.
         /// </summary>
         internal static bool SuppressNearWatchCutoff(FarWatchState state)
@@ -204,7 +206,9 @@ namespace Parsek
                     return FarWatchWatchRequest.RefusedWatchSettling;
                 if (!ghostResolvable || !finite)
                     return FarWatchWatchRequest.RefusedNoReading;
-                if (near && !(needsGround && followingGhost))
+                // Following a ghost: a near watch only of one the drone would hand back at once (30 km), as
+                // the far watch keeps any other up to there. A hold beside the ship: any within the near range.
+                if (followingGhost ? ShouldHandBackForDistance(state, ghostOnShipBody, distanceToShip) : near)
                     return FarWatchWatchRequest.HandBackThenNearWatch;
                 return followingGhost ? FarWatchWatchRequest.FollowInFarWatch : FarWatchWatchRequest.RefusedHoldWatch;
             }
@@ -238,6 +242,7 @@ namespace Parsek
 
         internal const string SettlingHoverText = "The camera is still moving, try again in a moment";
         internal const string EvaHoverText = "Board your ship first to follow this far";
+        internal const string MinedRunHoverText = "Your ship is recording a supply run that mines";
         internal const string NoShipHoverText = "Fly your own ship to follow this far";
 
         /// <summary>
@@ -267,6 +272,7 @@ namespace Parsek
             {
                 case "refly-active": return FarWatchShipSafety.ReFlyHoverText;
                 case "active-is-eva": return EvaHoverText;
+                case FarWatchTransitions.MinedRunRefusal: return MinedRunHoverText;
                 case "already-active": return FarWatchShipSafety.NotWhileWatchingFarHoverText;
                 case "not-flight":
                 case "no-active-vessel":
@@ -665,7 +671,7 @@ namespace Parsek
         /// <summary>The snap-back screen message when the far watch was refused (ruled: stock's reason).</summary>
         internal static string SnapBackMessage(string reasonText)
         {
-            return string.IsNullOrEmpty(reasonText) ? "Watch ended at 200 km" : "Watch ended at 200 km: " + reasonText;
+            return string.IsNullOrEmpty(reasonText) ? "Watch ended at 50 km" : "Watch ended at 50 km: " + reasonText;
         }
 
         private static bool IsFinite(double x)
@@ -675,10 +681,10 @@ namespace Parsek
     }
 
     /// <summary>
-    /// The takeover attempts of one near watch (8.4): at 190 km and beyond the takeover is tried
+    /// The takeover attempts of one near watch (8.4): at the near range (50 km) and beyond the takeover is tried
     /// at most once per real second while it keeps being refused, whatever refused it (an entry
     /// refusal never reaches the safety check, so the verdict's time cannot pace it), and the
-    /// 200 km snap-back message names the last refusal's own reason.
+    /// 50 km snap-back message names the last refusal's own reason.
     /// </summary>
     internal sealed class FarWatchTakeoverGate
     {
@@ -696,7 +702,7 @@ namespace Parsek
         /// the player's ship could not be left when the ghost came low. Asked again each second it would
         /// take the view over by itself the moment the ship's engine stops. It stands until the ghost no
         /// longer needs the ground or the player presses Watch (<see cref="ForgetGroundRefusal"/>); the
-        /// 190 km takeover does not read it. Not kept per recording: a ship that lands goes on in its
+        /// takeover at the near watch's range does not read it. Not kept per recording: a ship that lands goes on in its
         /// next recording, and the watch moves there without a press.
         /// </summary>
         internal bool GroundRefusalStands => groundRefusalStands;
@@ -713,7 +719,7 @@ namespace Parsek
                 return false;
             if (token.StartsWith("unsafe:", StringComparison.Ordinal))
                 return token != "unsafe:" + FarWatchShipSafety.RefusalToken(FarWatchRefusal.Busy);
-            return token == "active-is-eva" || token == "refly-active";
+            return token == "active-is-eva" || token == "refly-active" || token == FarWatchTransitions.MinedRunRefusal;
         }
 
         /// <summary>False within <see cref="RetrySeconds"/> of a refusal of the same watch.</summary>

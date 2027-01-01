@@ -267,23 +267,6 @@ namespace Parsek.Tests
         // ---------------------------------------------------------------
 
         /// <summary>
-        /// V7M's measured separations, against the constant the production range predicate
-        /// actually uses. All four archived readings are comfortably INSIDE 300 km, so the range
-        /// term returned true on every refusing frame - which is what excludes it as the cause.
-        /// </summary>
-        [Theory]
-        [InlineData(144349.0)]
-        [InlineData(144356.0)]
-        [InlineData(144365.0)]
-        [InlineData(191499.0)]
-        [InlineData(198711.0)]
-        public void IsWithinWatchEntryRange_AcceptsEveryV7mRefusalDistance(double measuredMeters)
-        {
-            Assert.True(measuredMeters < WatchModeController.WatchEnterCutoffMeters);
-            Assert.True(WatchModeController.IsWithinWatchEntryRange(measuredMeters));
-        }
-
-        /// <summary>
         /// THE ESTABLISHED MECHANISM, at the seam that produces it, with the values V7M
         /// measured. <c>lastInterpolatedBodyName</c> is SEEDED at spawn
         /// (<c>CreatePendingSpawnState</c> -&gt; <c>TryResolvePendingPlaybackInterpolation</c>)
