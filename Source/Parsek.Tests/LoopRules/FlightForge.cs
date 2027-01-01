@@ -442,7 +442,10 @@ namespace Parsek.Tests.LoopRules
             double meet = t + 0.5 * conic.Period;
             Vector3d there = conic.Pos(meet).normalized;
             Vector3d n = turnsPlane ? ForgeSky.TiltedNormalThrough(there, s.IncDeg, true) : conic.W;
-            ForgeConic goes = ForgeConic.FromPeriapsis(conic.Mu, rp / (1.0 - s.Ecc), s.Ecc, there, Vector3d.Cross(n, there), meet);
+            // Stretched by less than nothing: met at the highest place of its orbit, not the lowest.
+            Vector3d ahead = Vector3d.Cross(n, there);
+            ForgeConic goes = s.Ecc < 0.0 ? ForgeConic.FromState(conic.Mu, rp * there, Math.Sqrt(conic.Mu * (1.0 + s.Ecc) / rp) * ahead, meet)
+                : ForgeConic.FromPeriapsis(conic.Mu, rp / (1.0 - s.Ecc), s.Ecc, there, ahead, meet);
             Dock(NewStation(s, goes.Pos, goes), meet);
         }
 

@@ -63,6 +63,8 @@ namespace Parsek
             internal bool Found;
             internal OrbitSegment Elements;
             internal TwoBodyOrbit Orbit;
+            // The top of the air there, or the ground.
+            internal double LowestRadius;
             // Its surface-relative attitude at AttitudeUT; not a rotation when it was not read.
             internal Quaternion Attitude;
             internal double AttitudeUT;
@@ -379,6 +381,7 @@ namespace Parsek
                 return default(LiveStation);
             return new LiveStation
             {
+                LowestRadius = rotation.Radius + (live.BodyHasAtmosphere ? live.BodyAtmosphereDepth : 0.0),
                 Found = true, Elements = live.Elements, Orbit = orbit, Attitude = live.SurfaceAttitude, AttitudeUT = live.ReadUT > 0.0 ? live.ReadUT : liveUT,
             };
         }

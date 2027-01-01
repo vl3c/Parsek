@@ -50,7 +50,7 @@ namespace Parsek
                     request.Extraction.Constraints, request.Bodies.ReferenceBodyName, out _, out _);
             if (decline == null)
             {
-                LaunchStation station = ReadLaunchStation(geometry, start, plan.LaunchBody);
+                LaunchStation station = ReadLaunchStation(geometry, start, plan.LaunchBody, request.Settings.FollowsTimingOf106);
                 ClimbToStation climb = null;
                 if (station == null)
                     decline = StationLaunchDeclineOrbit;
@@ -120,7 +120,7 @@ namespace Parsek
             string why = start.Match.Class != StationOrbitClass.Match ? StationLaunchDeclineMoved
                 : start.Meeting.BodyName != shape.LaunchMoon ? StationLaunchDeclineElsewhere : null;
             LaunchStation station = null;
-            if (why == null && (station = ReadLaunchStation(geometry, start, shape.LaunchMoon)) == null)
+            if (why == null && (station = ReadLaunchStation(geometry, start, shape.LaunchMoon, request.Settings.FollowsTimingOf106)) == null)
                 why = StationLaunchDeclineOrbit;
             if (why == null)
                 return station;
@@ -160,13 +160,13 @@ namespace Parsek
             return true;
         }
 
-        private static LaunchStation ReadLaunchStation(IStationGeometrySource geometry, in StationLockResult start, string body)
+        private static LaunchStation ReadLaunchStation(IStationGeometrySource geometry, in StationLockResult start, string body, bool asOf106)
         {
             StationLiveOrbit live = geometry.ReadStationOrbit(start.Candidate.StationPid, start.Candidate.StationGuid);
             TrajectoryMath.BoundaryFrame.BodyRotation? round = geometry.BodyRotationOf(body);
             return !live.Found || !round.HasValue ? null
                 : LaunchStation.TryRead(start.Candidate.StationPid, start.Candidate.StationGuid, start.StationName, live.Elements,
-                    round.Value, start.Match.PeriodSeconds, start.Candidate.UT, start.Match.PassUT, start.AsRecorded);
+                    round.Value, start.Match.PeriodSeconds, start.Candidate.UT, start.Match.PassUT, start.AsRecorded, asOf106);
         }
 
         /// <summary>The recordings of a station a flight is timed to. Pure.</summary>

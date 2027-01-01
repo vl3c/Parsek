@@ -193,6 +193,8 @@ namespace Parsek.Reaim
         /// </summary>
         internal TourAim Last(TourAimer aimer, double latestUT, double notBeforeUT, bool orNearest)
         {
+            if (MeetsByFitsAndStarts)
+                return LastOfBoth(aimer, latestUT, notBeforeUT);
             TourAim last = null;
             double at = latestUT - Piece.PlayedSinceAnchor(stopsAtUT), step = StepSeconds(aimer.Bodies), fromUT = at, least = double.PositiveInfinity;
             for (int tried = 0, tries = Tries(aimer, step, MostTries); tried < tries; tried++, at -= step)
@@ -233,6 +235,8 @@ namespace Parsek.Reaim
         /// the one that brings them nearest where none has both in place until <paramref name="untilUT"/>. Pure.</summary>
         internal TourAim First(TourAimer aimer, double notBeforeUT, double untilUT, bool fromTheStop)
         {
+            if (MeetsByFitsAndStarts)
+                return FirstOfBoth(aimer, notBeforeUT, untilUT, fromTheStop);
             TourAim first = null, leastStep = null, nearest = null;
             double fromAnchorUT = notBeforeUT - Piece.PlayedSinceAnchor(fromTheStop ? stopsAtUT : Plan.StartUT), untilAnchorUT = fromAnchorUT + untilUT - notBeforeUT;
             double at = fromAnchorUT, nextAt = at, step = StepSeconds(aimer.Bodies), nearestShare = double.PositiveInfinity, leastStepShare = double.PositiveInfinity;
@@ -280,6 +284,113 @@ namespace Parsek.Reaim
                     return leastStep;
             }
             return (Plan.MoonToMoon == null ? first ?? leastStep : leastStep ?? first) ?? nearest;
+        }
+
+        // Of two stations on other tilts, one recorded on a stretched orbit, each is the faster one for a part of every lap. The times both are in place
+        // then come by fits and starts, some close together, and steps of their mean length pass by the very ones the path is hardly turned at.
+        private bool MeetsByFitsAndStarts => !double.IsNaN(meetSeconds) && !double.IsInfinity(mostTurnDeg) && (turner.Value.Station.IsStretched || exact.Value.Station.IsStretched);
+
+        // Where none has both in place in that time, one that nearly has: some pairs keep step for years. So with the first one.
+        private TourAim LastOfBoth(TourAimer aimer, double latestUT, double notBeforeUT)
+        {
+            TourAim last = null;
+            double fromUT = latestUT - Piece.PlayedSinceAnchor(stopsAtUT) + TourAimer.StayRoundsSeconds;
+            double leastUT = Math.Max(fromUT - MostTriesForBoth * meetSeconds, notBeforeUT - Piece.PlayedSinceAnchor(Plan.StartUT));
+            for (double most = mostTurnDeg; last == null; most *= WidensBy)
+            {
+                double at = fromUT;
+                while (TryNextOfBoth(aimer, at, leastUT, most, out TourAim aim))
+                {
+                    at = aim.AnchorUT[0];
+                    if (!aimer.TryWaitInLowOrbit(aim))
+                        continue;
+                    if (LaunchUT(aim) < notBeforeUT)
+                        break;
+                    if (aimer.ReachesItsMoons(aim))
+                        return aim;
+                    aim.CornerDeg = TourSearch.OutOfReachDeg;
+                    last = last ?? aim;
+                }
+                if (most >= MostLookedAtDeg)
+                    break;
+            }
+            return last;
+        }
+
+        private TourAim FirstOfBoth(TourAimer aimer, double notBeforeUT, double untilUT, bool fromTheStop)
+        {
+            TourAim first = null;
+            double fromUT = notBeforeUT - Piece.PlayedSinceAnchor(fromTheStop ? stopsAtUT : Plan.StartUT) - TourAimer.StayRoundsSeconds;
+            for (double most = mostTurnDeg; first == null; most *= WidensBy)
+            {
+                double at = fromUT;
+                while (TryNextOfBoth(aimer, at, fromUT + untilUT - notBeforeUT, most, out TourAim aim))
+                {
+                    at = aim.AnchorUT[0];
+                    if (!aimer.TryWaitInLowOrbit(aim) || (fromTheStop ? StopUT(aim) : LaunchUT(aim)) < notBeforeUT - TourAimer.StayRoundsSeconds)
+                        continue;
+                    if (aimer.ReachesItsMoons(aim))
+                        return aim;
+                    aim.CornerDeg = TourSearch.OutOfReachDeg;
+                    first = first ?? aim;
+                }
+                if (most >= MostLookedAtDeg)
+                    break;
+            }
+            return first;
+        }
+
+        // How wide the turns looked at are at most, and in how wide a part of them both are in place at most once.
+        private const double MostLookedAtDeg = 120.0, PartDeg = 10.0, WidensBy = 2.0;
+        // Two times both are in place are no nearer to each other than this.
+        private const double ApartSeconds = 1.0;
+
+        // The next time after `fromUT`, or the last one before it where `untilUT` is earlier, at which both are in place with the path turned by at most
+        // `mostDeg`. On each lap of the one station the turns it may be met with are gone through, and the other one is asked what it lacks at each.
+        private bool TryNextOfBoth(TourAimer aimer, double fromUT, double untilUT, double mostDeg, out TourAim aim)
+        {
+            aim = null;
+            if (!(Math.Abs(untilUT - fromUT) > 0.0))
+                return false;
+            mostDeg = Math.Min(mostDeg, MostLookedAtDeg);
+            double lap = turner.Value.Station.LapSeconds, way = Math.Sign(untilUT - fromUT);
+            double inPlaceUT = fromUT + aimer.ExactLagDeg(0, turner.Value, fromUT, 0.0) / 360.0 * lap;
+            // It stands there as much earlier or later on every lap.
+            double Later(double turnDeg) => aimer.ExactLagDeg(0, turner.Value, inPlaceUT, turnDeg) / 360.0 * lap;
+            int parts = (int)Math.Ceiling(2.0 * mostDeg / PartDeg);
+            bool turnsBack = Later(mostDeg) > Later(-mostDeg) != way > 0.0;
+            var turns = new double[parts + 1];
+            var later = new double[parts + 1];
+            for (int i = 0; i <= parts; i++)
+                later[i] = Later(turns[i] = (turnsBack ? -1.0 : 1.0) * (2.0 * i / parts - 1.0) * mostDeg);
+            aim = new TourAim(new[] { fromUT }) { Limits = Plan.Limits };
+            for (double at = inPlaceUT - way * lap; way * (untilUT - at) > -lap; at += way * lap)
+            {
+                double LagAt(double turnDeg, double laterSeconds) => aimer.ExactLagDeg(0, exact.Value, at + laterSeconds, turnDeg);
+                double before = LagAt(turns[0], later[0]);
+                for (int i = 1; i <= parts; i++)
+                {
+                    double next = LagAt(turns[i], later[i]);
+                    if (IsPassed(before, next))
+                    {
+                        double low = turns[i - 1], high = turns[i], turn = low, lag = before;
+                        for (int pass = 0; pass < MostPasses && Math.Abs(lag) > SettledDeg; pass++)
+                        {
+                            turn = 0.5 * (low + high);
+                            lag = LagAt(turn, Later(turn));
+                            if (lag <= 0.0 == before <= 0.0)
+                                low = turn;
+                            else
+                                high = turn;
+                        }
+                        aim.AnchorUT[0] = at + Later(turn);
+                        if (way * (aim.AnchorUT[0] - fromUT) >= ApartSeconds && way * (untilUT - aim.AnchorUT[0]) >= 0.0 && Math.Abs(lag) <= SettledDeg)
+                            return Settled(aim, turn);
+                    }
+                    before = next;
+                }
+            }
+            return false;
         }
 
         // How the angle that says whether all is in place goes on from one time to the next: by the same angle, after as long, where the orbits are round.
@@ -364,7 +475,56 @@ namespace Parsek.Reaim
                 }
                 aim.AnchorUT[0] += lag / 360.0 * (!double.IsNaN(meetSeconds) ? meetSeconds : exact.Value.ComesBackSeconds(aimer.Bodies.Find(exact.Value.Body)));
             }
+            return !double.IsNaN(meetSeconds) && TryLookForBoth(aimer, nearUT, aim);
+        }
+
+        // How finely a lap is looked at where two stations come together by fits and starts, and how many looks that may take.
+        private const double LooksPerLap = 16.0;
+        private const int MostLooks = 4000;
+
+        // Two stations with laps nearly as long, one on a stretched orbit: each is the faster one for a part of every lap, so no time still
+        // lacking says how far off the next meeting is. It is looked for from the time on, both ways.
+        private bool TryLookForBoth(TourAimer aimer, double nearUT, TourAim aim)
+        {
+            double turnDeg = 0.0, step = exact.Value.Station.LapSeconds / LooksPerLap;
+            double LagAt(double ut) => TryTurn(aimer, ut, ref turnDeg) ? aimer.ExactLagDeg(0, exact.Value, ut, turnDeg) : double.NaN;
+            double after = LagAt(nearUT), before = after;
+            for (int k = 1; k <= MostLooks && (k - 1) * step <= Math.Abs(meetSeconds); k++)
+            {
+                double next = LagAt(nearUT + k * step), last = LagAt(nearUT - k * step);
+                double from = IsPassed(after, next) ? nearUT + (k - 1) * step : IsPassed(last, before) ? nearUT - k * step : double.NaN;
+                if (!double.IsNaN(from))
+                    return TrySettle(LagAt, from, from + step, aim) && TryTurn(aimer, aim.AnchorUT[0], ref turnDeg) && Settled(aim, turnDeg);
+                after = next;
+                before = last;
+            }
             return false;
+        }
+
+        // The lag goes through nothing between the two, not through half a lap.
+        private static bool IsPassed(double one, double other) => one <= 0.0 != other <= 0.0 && Math.Abs(one - other) < 180.0;
+
+        private static bool TrySettle(Func<double, double> lagAt, double from, double until, TourAim aim)
+        {
+            bool begins = lagAt(from) <= 0.0;
+            for (int pass = 0; pass < MostPasses; pass++)
+            {
+                double middle = aim.AnchorUT[0] = 0.5 * (from + until), lag = lagAt(middle);
+                if (Math.Abs(lag) <= SettledDeg)
+                    return true;
+                if (lag <= 0.0 == begins)
+                    from = middle;
+                else
+                    until = middle;
+            }
+            return false;
+        }
+
+        private bool Settled(TourAim aim, double turnDeg)
+        {
+            aim.TurnDeg[0] = turnDeg;
+            aim.Turn[0] = Piece.TurnBy(turnDeg);
+            return true;
         }
 
         private bool TryTurn(TourAimer aimer, double anchorUT, ref double turnDeg)

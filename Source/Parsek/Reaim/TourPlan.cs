@@ -41,6 +41,9 @@ namespace Parsek.Reaim
         /// null for the pole.</summary>
         internal Vector3d? Axis => lap?.Axis?.Normal;
 
+        /// <summary>Its recorded orbit is stretched so far that it does not go round evenly; no push changes that.</summary>
+        internal bool IsStretched => lap?.StretchedShare > StationLap.MaxMissShareOf106;
+
         /// <param name="passUT">When it passes the place the flight met it at.</param>
         /// <param name="orbit">Its orbit now; null where nothing asks how fast it goes.</param>
         internal TourStation(uint pid, StationLap lap, double lapSeconds, double passUT, OrbitSegment? orbit = null)
@@ -627,8 +630,10 @@ namespace Parsek.Reaim
             TourPartings partings = null, bool keepsFarBurns = true, bool lapsAsFlown = false, SpeedLimits limits = default,
             bool waitsAtAMoonOfHome = false, Func<string, double, Vector3d?> placeAt = null)
         {
+            // A wait in a low orbit turns the ship on, and a station it docks with after it may go round on another tilt: then it waits docked.
+            bool waitsBeforeAStation = !waitsAtAMoonOfHome;
             TourPlan Once(HomeStop splits, out string why, bool atEachStop = false, bool turnsALittle = false, bool turnsFreely = false) => ReadOnce(recorded, groundTouches, bodies, spanStartUT, spanEndUT, out why, moonsMetByOthers,
-                stands, alone, leftThere, stations, ship, parted, partings ?? new TourPartings(), keepsFarBurns, lapsAsFlown, limits, splits, atEachStop, turnsALittle, turnsFreely, placeAt);
+                stands, alone, leftThere, stations, ship, parted, partings ?? new TourPartings(), keepsFarBurns, lapsAsFlown, limits, splits, atEachStop, turnsALittle, turnsFreely, placeAt, waitsBeforeAStation);
             // What is flown after the stop may be nothing a launch can time; then the flight is read as one of no stop.
             TourPlan plan = waitsAtAMoonOfHome ? Once(HomeStop.AtAMoon, out reason) : null;
             if (plan == null)
@@ -653,6 +658,12 @@ namespace Parsek.Reaim
                             reason = null;
                             return stops;
                         }
+            if (plan == null && !waitsBeforeAStation)
+            {
+                waitsBeforeAStation = true;
+                plan = Once(HomeStop.AtAMoon, out _) ?? Once(HomeStop.None, out reason);
+                reason = plan == null ? reason : null;
+            }
             return plan;
         }
 
@@ -664,7 +675,7 @@ namespace Parsek.Reaim
             ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands, Func<double, double, bool, bool> alone,
             Func<string, double, bool> leftThere, IReadOnlyList<TourTie> stations, TourShipPlaces ship, bool parted,
-            TourPartings partings, bool keepsFarBurns, bool lapsAsFlown, SpeedLimits limits, HomeStop splits, bool atEachStop, bool turnsALittle, bool turnsFreely, Func<string, double, Vector3d?> placeAt)
+            TourPartings partings, bool keepsFarBurns, bool lapsAsFlown, SpeedLimits limits, HomeStop splits, bool atEachStop, bool turnsALittle, bool turnsFreely, Func<string, double, Vector3d?> placeAt, bool waitsBeforeAStation)
         {
             List<OrbitSegment> segments = FlownIn(recorded, spanStartUT, spanEndUT, parted);
             if (segments.Count == 0)
@@ -677,7 +688,7 @@ namespace Parsek.Reaim
             var plan = new TourPlan
             {
                 LeftOut = leftOut, Limits = limits,
-                Root = root, RootMu = bodies.Find(root).Mu, StartUT = spanStartUT, EndUT = spanEndUT, Recorded = segments, lapsAsFlown = lapsAsFlown, MayTurnALittle = turnsALittle,
+                Root = root, RootMu = bodies.Find(root).Mu, StartUT = spanStartUT, EndUT = spanEndUT, Recorded = segments, lapsAsFlown = lapsAsFlown, MayTurnALittle = turnsALittle, docksAtHome = waitsBeforeAStation ? null : stations,
             };
             // Round a planet the start may be its ground, and the wait of a moon before the ship leaves another method's.
             if (segments[0].bodyName == root && bodies.Find(root).Parent != null)
@@ -788,7 +799,7 @@ namespace Parsek.Reaim
                     }
                     if (at == 0 && plan.PassesAMoonAtHome && plan.WayThere == null)
                     {
-                        plan.LowOrbit = LowOrbitBeforeTheMoon(piece, run, groundTouches, moonsMetByOthers, alone, bodies, partings)
+                        plan.LowOrbit = plan.LowOrbitBeforeTheMoon(piece, run, groundTouches, moonsMetByOthers, alone, bodies, partings)
                             ?? plan.LapsBeforeTheMoon(piece, run, groundTouches, moonsMetByOthers, alone, bodies, partings);
                         if (plan.LowOrbit != null)
                         {
@@ -887,7 +898,7 @@ namespace Parsek.Reaim
                 if (groundTouches[i].Value <= untilUT && groundTouches[i].Value >= piece.FromUT)
                     (groundTouches[i].Key == moon ? there : home).Add(groundTouches[i]);
             // From a stop it leaves when it suits.
-            plan.LowOrbit = before != null ? null : LowOrbitBeforeTheMoon(piece, run, home, moonsMetByOthers, alone, bodies, partings);
+            plan.LowOrbit = before != null ? null : flight.LowOrbitBeforeTheMoon(piece, run, home, moonsMetByOthers, alone, bodies, partings);
             if (plan.LowOrbit != null)
                 plan.LaunchGround = GroundTie(FirstIn(home, piece));
             List<KeyValuePair<string, double>> grounds = plan.LowOrbit != null ? NotIn(home, piece) : home;
@@ -1391,17 +1402,28 @@ namespace Parsek.Reaim
         }
 
         // The wait in the round, level orbit the ship left for the first moon it passes. Null without one.
-        private static LowOrbitWait LowOrbitBeforeTheMoon(TourPiece piece, List<OrbitSegment> run,
+        private LowOrbitWait LowOrbitBeforeTheMoon(TourPiece piece, List<OrbitSegment> run,
             IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers,
             Func<double, double, bool, bool> alone, ITourBodies bodies, TourPartings partings)
         {
             int moon = run.FindIndex(s => s.bodyName != piece.Planet);
             int low = moon <= 0 ? -1 : run.FindLastIndex(moon - 1, s => LowOrbitWait.IsRound(s) && LowOrbitWait.IsLevel(s));
-            if (low < 0 || !MayWaitAtTheEndOf(run[low], piece, groundTouches, moonsMetByOthers, alone, bodies, partings))
+            if (low < 0 || DocksBetween(piece.Planet, run[low].endUT, run[moon].startUT) || !MayWaitAtTheEndOf(run[low], piece, groundTouches, moonsMetByOthers, alone, bodies, partings))
                 return null;
             TourBody planet = bodies.Find(piece.Planet);
             LowOrbitWait wait = LowOrbitWait.AtTheEndOf(run[low], 0u, planet.Mu);
             return wait != null && wait.MostSeconds(2.0 * Math.PI / planet.DaySeconds) <= MostLapsInLowOrbit * wait.LapSeconds ? wait : null;
+        }
+
+        // The stations no low orbit is waited in before; null where that counts for none.
+        private IReadOnlyList<TourTie> docksAtHome;
+
+        private bool DocksBetween(string planet, double fromUT, double untilUT)
+        {
+            for (int i = 0; docksAtHome != null && i < docksAtHome.Count; i++)
+                if (docksAtHome[i].Body == planet && docksAtHome[i].RecordedUT > fromUT && docksAtHome[i].RecordedUT < untilUT)
+                    return true;
+            return false;
         }
 
         // From a stretched or tilted orbit the ship leaves at the recorded place alone, so it goes round in whole laps, and what the

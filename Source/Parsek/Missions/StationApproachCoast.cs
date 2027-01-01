@@ -217,6 +217,11 @@ namespace Parsek
         internal static double SlideSecondsFor(double gapMeters)
             => Math.Max(SlideSeconds, SlideSteepness * gapMeters / SlideMetersPerSecond);
 
+        /// <summary>When a ship that docks at <paramref name="dockUT"/> begins to slide, to be there at <paramref name="untilUT"/>:
+        /// <paramref name="notBeforeUT"/> at the earliest, and it is faster then. Pure.</summary>
+        internal static double SlideStartUT(double gapMeters, double dockUT, double untilUT, double notBeforeUT)
+            => Math.Max(notBeforeUT, Math.Min(dockUT - SlideSeconds, untilUT - SlideSecondsFor(gapMeters)));
+
         /// <summary>The fastest it slides. Pure.</summary>
         internal static double SlideSpeed(double gapMeters, double seconds) => SlideSteepness * gapMeters / seconds;
 
@@ -346,7 +351,7 @@ namespace Parsek
 
         // The last instant before the approach at which the drawn path is not the ship's alone: it was beside
         // another vessel (drawn relative to that one), or something left it.
-        private static double LastPartingUT(Recording carrier, double meetingUT, RecordingTree tree)
+        internal static double LastPartingUT(Recording carrier, double meetingUT, RecordingTree tree)
         {
             double last = double.NegativeInfinity;
             for (int i = 0; carrier.TrackSections != null && i < carrier.TrackSections.Count; i++)
@@ -506,8 +511,7 @@ namespace Parsek
             {
                 LoopStationApproachPlan plan = owner.plan;
                 double until = plan.HandOverEndUT > plan.MeetingUT ? plan.HandOverEndUT : plan.MeetingUT;
-                double from = Math.Max(Math.Max(owner.ownPathUT, NotBeforeUT),
-                    Math.Min(plan.DockUT - SlideSeconds, until - SlideSecondsFor(gap)));
+                double from = SlideStartUT(gap, plan.DockUT, until, Math.Max(owner.ownPathUT, NotBeforeUT));
                 if (!(plan.MeetingUT - from >= ShortestCoastSeconds))
                     return false;
                 fromUT = from;
