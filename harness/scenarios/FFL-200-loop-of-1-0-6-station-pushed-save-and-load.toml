@@ -3,7 +3,7 @@ id = "FFL-200-loop-of-1-0-6-station-pushed-save-and-load"
 tier = "operator"
 # =====================================================================================
 # A LOOPED SHIP THAT LEFT BEFORE THE UPDATE TO 1.0.7 KEEPS ITS PLACE WHEN ITS STATION IS PUSHED AND THE GAME IS SAVED AND LOADED.
-# AUTHORED 2027-01-01, not flown yet.
+# AUTHORED 2027-01-01, not green yet.
 #
 # In gameplay terms: a loop goes by way of a station round the Mun to an orbit of Duna. 1.0.6 sent a ship, and it is on its way round
 # the Sun when the player updates. The player docks with the station, which pushes it, saves and loads: the ship was up to 1,163 km from
@@ -70,6 +70,8 @@ steps = [
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "ffl200-loaded" }, expect = "OK" },
+  # The ship on the pad settles on its legs after a load, and a watch is refused while it moves (run 2027-01-01_0329).
+  { cmd = "WarpToUT", args = { ut = "25946760", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "25946800" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "start", rec = "22a6d20b0c1b97f5a31d03a7a96fdb3e", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "25946820", maxRate = "1" }, expect = "OK", budget = 180 },
