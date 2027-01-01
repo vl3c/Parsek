@@ -888,6 +888,10 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *A coast flown without time warp* (2026-12-31): it is recorded in samples, and on a launch that aims the coast anew the own game moves them onto the new orbit. A rival has them where they were recorded, so its ship
   jumped aside there, 30 to 5,000 km on the way to or from a moon. Such a stretch is told as the orbit now, where the moved sample lies on it within a metre (`LaunchStretchReader.TryLookOnItsCoast`; no new key). Found with
   `ForgeWriter.SamplesInCoasts`, which records part of every coast of a made-up flight that way. Tests `ARouteWithCoastsFlownAtNormalSpeed_IsWhereItsOwnerSeesIt`, `ALoopWithCoastsFlownAtNormalSpeed_IsWhereItsOwnerSeesIt`.
+- *A way in and a way out to other planets' stations* (main up to #4272, 2027-01-02): a launch to another planet slides over to its station although that may be on a wholly different orbit by then, and a
+  ship that left a station goes on with that in its next recordings. The first is told by `wayIn` in the `BESIDE`, the second by what the ship's own game says of it (`BesideStationPaths.TellLeave`, `GoesOn`). What a ship did beside a
+  station (coast, burn, approach) is carried to the rival's copy, because the way between two samples hangs on it (`CoastArcScope`). Tests `AFriendSeesTheShipsOfEachRoute_WhereItsOwnerDoes`,
+  `WhenAStationIsPushed_AFriendIsToldWhatItsOwnerSees`. Todo MP-RIVALS-BY-MAIN-6EF6.
 - *Proof:* the routes of `LoopRules/LaunchListTests` (several stations), and its rows with a station pushed by 10 to 28 km.
 
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)

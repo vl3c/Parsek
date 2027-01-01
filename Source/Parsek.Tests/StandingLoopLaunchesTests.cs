@@ -491,6 +491,38 @@ namespace Parsek.Tests
             Assert.False(LoopLaunches.IsSameBeside(was, beside));
         }
 
+        /// <summary>A way in to a station that may be on a wholly different orbit than it was.</summary>
+        [Fact]
+        public void AWayInToAStation_IsReadAndWritten()
+        {
+            Standing read = Read(With(WayIn("slides", "38.25 600000")));
+            Assert.Empty(read.LoopsPassedOver);
+            StandingLoopBeside was = read.Loops.Single().LoopWays[0].Ships[0].Besides.Single();
+            StandingLoopBeside beside = Read(StandingCodec.Write(read, 1)).Loops.Single().LoopWays[0].Ships[0].Besides.Single();
+            Assert.Equal((38.25, 600000.0), (beside.WayIn.Value.MeetingUT, beside.WayIn.Value.LowestRadius));
+            Assert.True(LoopLaunches.IsSameBeside(was, beside));
+            beside.WayIn = new StationWayIn { MeetingUT = 37.0, LowestRadius = 600000.0 };
+            Assert.False(LoopLaunches.IsSameBeside(was, beside));
+            beside.WayIn = null;
+            Assert.False(LoopLaunches.IsSameBeside(was, beside));
+        }
+
+        [Theory]
+        [InlineData("slides", "38.25", "bad-value:wayIn")]
+        [InlineData("slides", "15 600000", "bad-value:wayIn")]
+        [InlineData("slides", "38.25 0", "bad-value:wayIn")]
+        [InlineData("slides", "38.25 1E+30", "bad-number:wayIn")]
+        [InlineData("slidesBack", "38.25 600000", "bad-value:wayIn")]
+        [InlineData(null, "38.25 600000", "bad-value:wayIn")]
+        public void AWayIn_NeedsTheDatesItGoesBetween_AMeetingAfterThem_AndAHeight(string slides, string way, string why)
+            => Assert.Equal(why, Assert.Single(Read(With(WayIn(slides, way))).LoopsPassedOver));
+
+        private static Action<ConfigNode> WayIn(string slides, string way) => loops =>
+        {
+            WithAStation(slides ?? "comes", "20 40")(loops);
+            loops.GetNode("LOOP").GetNode("WAY").GetNodes("SHIP")[0].GetNode("BESIDE").AddValue("wayIn", way);
+        };
+
         /// <summary>A ship that circles before it is back on its own path, on the way there and on the way back.</summary>
         [Theory]
         [InlineData("slides")]

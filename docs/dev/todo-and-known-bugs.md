@@ -4507,9 +4507,9 @@ committed lane loads a refused save while a game runs.
 ## MP-RIVAL-FILTERS: a filter button for each rival on the map and in the Tracking Station [BUILT 2027-01-01, branch `mp/rival-filters`; multiplayer R7-18, design 7.7; owner request 2027-01-01]
 
 - Built: one button per rival behind stock's CommNet button (`UI/RivalFilterButtons.cs`), decided in a Postfix on stock's `MapViewFiltering.checkAgainstFilter`; kept in `local.cfg`. Plan and the owner's words: `docs/dev/plans/multiplayer/r7-owner-review.md` R7-18. The number of ships on a button is gone again (owner, 2027-01-01, branch `mp/filter-buttons-no-number`).
-- Found beside it: stock's type filters did not hide the orbit line of ANY ghost. `GhostOrbitLinePatch.PostfixCore` runs after stock's `OrbitRendererBase.LateUpdate` and switched the line on again. Fixed here for every ghost with a stock line (`map-filter` in its reason); main still has it.
-- Open, for main: the lines Parsek draws itself for the player's own ghosts (`GhostTrajectoryPolylineRenderer`) ignore the type filters as well. Rivals have no such lines.
-- Lane RACE-65: PARSEK-FAIL 2027-01-01_1928, the buttons lay on each other without a width because the bar was measured before KSP had laid it out. Fixed by measuring at every tick. PARSEK-FAIL 2027-01-01_2004, a button had its color only after a click; fixed. Green 2027-01-01_2030 (0c476fc1f2).
+- Found beside it: stock's type filters did not hide the orbit line of ANY ghost. `GhostOrbitLinePatch.PostfixCore` runs after stock's `OrbitRendererBase.LateUpdate` and switched the line on again. Fixed here for every ghost with a stock line (`map-filter` in its reason), and in main by #4272, which came in with the merge of 6ef6dd6761.
+- The lines Parsek draws itself for the player's own ghosts ignored the type filters as well: fixed in main by #4272 (`GhostMapFilter`). Rivals have no such lines.
+- Lane RACE-65: PARSEK-FAIL 2027-01-01_1928, the buttons lay on each other without a width because the bar was measured before KSP had laid it out. Fixed by measuring at every tick. PARSEK-FAIL 2027-01-01_2004, a button had its color only after a click; fixed. Green 2027-01-01_2030 (0c476fc1f2), and without the numbers 2027-01-01_2126 (5628ec3a2e).
 
 ## MP-HOST-FILTERED-SKIP: a neutral skip reason for an entry its host leaves out, `HostFiltered` [BUILT 2026-12-22, branch `mp/r3w-01-host-filtered-skip`; multiplayer R3W-01; no player-visible change, no host sets it until R3W-09]
 
@@ -5157,6 +5157,17 @@ date on, with no explosion (`RivalFlight.AddLosses`); a loop or route of that fl
 the ship's saved craft is not shared and says so in the log (`loss of a standing ship not shared`).
 Tests: `RaceExportStandsTests.WhatOtherShipsBrokeOffIt_...`, `StandingCodecTests.WhatAStandingShipLost`,
 `RivalLeftoverTests.WhatOthersBrokeOffIt_...`; in game RACE-24 `LeftoverStaysInOrbit` (28 parts; RACE-23's pod has one).
+
+---
+
+## ~~MP-RIVALS-BY-MAIN-6EF6: what main's loops and routes learned between 2026-12-31 and 2027-01-01 is drawn for rivals too~~ [BUILT 2027-01-02, branch `mp/main-into-mp-0101`, before any player had it]
+
+Main up to 6ef6dd6761 (#4272) is in `multiplayer`. Found with the computed flights (`LaunchListTests`), which compare the place of
+each ship in a rival's game with the one in its owner's, and mended in the merge:
+- A launch to another planet, or one whose times are searched for, slides over to its station before the dock (`StationArriveSlide`). A rival's game moves it by the same rule (`Core/StationWayIn.cs`), told by `wayIn` in the `BESIDE` row.
+- A ship that leaves a station goes on with that over its next recordings (`StationLeaveCoast.GoesOn`), and is told so.
+- A burn or an approach flown beside a station was drawn on a coast's curve between two samples, 3 m off at Tylo. What is told beside a station now says what the ship did there (`RivalFlight.AddBeside`).
+- **Found in main's own code, mended here too:** a ship that waits near its station (`StationLeaveCoast.TryCircleAside`) and whose recording ends exactly where its clock stands was taken for one that had waited, and its last seconds were placed up to 27 km off. It is still on the way there (`EndsAtTheStand`). Main needs the same lines.
 
 ---
 
@@ -6437,8 +6448,8 @@ Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests
 
 What: two rivals who join before either's file has reached the other can get the same space center. At the
 first look at the shared folder that shows it, the later one (join time, then player id) gets the first free
-one and is told so: `Ana joined at the same moment and has space center 3. Yours is now space center 2, from the
-next scene on.` The numbers are those of the join page. Once he has launched both stay, and each is told once.
+one and is told so: `Ana joined at the same moment and has KSC C. Yours is now KSC B, from the
+next scene on.` The names are those of the join page (KSC A to KSC D since 2027-01-02; before, space center 1 to 4). Once he has launched both stay, and each is told once.
 
 How it is made:
 

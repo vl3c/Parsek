@@ -25,6 +25,8 @@ namespace Parsek
             // Of the recorded path, as its own legs are.
             private readonly List<LeaveLeg> legs;
 
+            internal List<LeaveLeg> Legs => legs;
+
             private GoesOn(StationLeaveCoast leave, Recording row, List<LeaveLeg> legs)
             {
                 this.leave = leave;

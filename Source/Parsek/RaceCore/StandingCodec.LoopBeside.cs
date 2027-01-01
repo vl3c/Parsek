@@ -17,6 +17,8 @@ namespace Parsek
     //     slidesBack = <recorded date> <recorded date> (from there to its own path; at most one of the two)
     //     circlesAside = <x> <y> <z> <x> <y> <z> (it circles as far beside its own path as the second place is from the first, in the frame of
     //             "then": from the station to there between the dates of "slides", back from there between those of "slidesBack")
+    //     wayIn = <recorded date of the meeting> <radius> (with "slides": its path is moved over by this rule in place of a plain slide, and it
+    //             is taken no lower than that; StationWayIn)
     //     ahead = <seconds> (how far after the ship's clock "then" is moved to where the station is; missing for 0)
     //     at = <recorded date> <x> <y> <z> <the ship's attitude beside the station's: x y z w>
     //     along = <recorded date> <x away from the planet> <y forward> <z out of the plane of the station's orbit>
@@ -34,6 +36,7 @@ namespace Parsek
         internal const string KeySlides = "slides";
         internal const string KeySlidesBack = "slidesBack";
         internal const string KeyCirclesAside = "circlesAside";
+        internal const string KeyWayIn = "wayIn";
         internal const string KeyAhead = "ahead";
         internal const string KeyAt = "at";
         internal const string KeyAlong = "along";
@@ -67,6 +70,8 @@ namespace Parsek
                     node.AddValue(beside.SlidesBack ? KeySlidesBack : KeySlides, Number(beside.SlidesFromUT.Value) + " " + Number(beside.SlidesUntilUT.Value));
                 if (beside.Aside.HasValue)
                     node.AddValue(KeyCirclesAside, TextOf(beside.Aside.Value.From) + " " + TextOf(beside.Aside.Value.To));
+                if (beside.WayIn.HasValue)
+                    node.AddValue(KeyWayIn, Number(beside.WayIn.Value.MeetingUT) + " " + Number(beside.WayIn.Value.LowestRadius));
                 if (beside.AheadSeconds.HasValue)
                     node.AddValue(KeyAhead, Number(Rounded(beside.AheadSeconds.Value)));
                 foreach (StandingLoopPlace p in beside.Places)
@@ -118,6 +123,17 @@ namespace Parsek
                     return Bad(slides, out reason);
                 if (of.HasValue(KeyCirclesAside) && !TryReadAside(of.GetValue(KeyCirclesAside), beside, out reason))
                     return false;
+                if (of.HasValue(KeyWayIn))
+                {
+                    string[] words = of.GetValue(KeyWayIn).Split(' ');
+                    if (words.Length != 2)
+                        return Bad(KeyWayIn, out reason);
+                    if (!TryReadNumbers(KeyWayIn, words, 0, 2, out double[] way, out reason))
+                        return false;
+                    if (!beside.SlidesFromUT.HasValue || beside.SlidesBack || beside.Aside.HasValue || !(way[0] > beside.SlidesFromUT.Value) || !(way[1] > 0.0) || RacePayloadLimits.IsBad(way[1]))
+                        return Bad(KeyWayIn, out reason);
+                    beside.WayIn = new StationWayIn { MeetingUT = way[0], LowestRadius = way[1] };
+                }
                 if (of.HasValue(KeyAhead))
                 {
                     if (!TryReadNumbers(KeyAhead, of.GetValue(KeyAhead).Split(' '), 0, 1, out double[] ahead, out reason))

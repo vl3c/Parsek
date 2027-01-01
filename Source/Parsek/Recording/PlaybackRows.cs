@@ -172,6 +172,29 @@ namespace Parsek
                     view.TakeLiveStateOfTailFrom(view.Tail.Of);
         }
 
+        /// <summary>Up to its end the rows are drawn on as <paramref name="rows"/> has them: for whoever reads how a launch to come will
+        /// be drawn, before the first of its loop has left.</summary>
+        internal static ShownAs ShowAs(IReadOnlyList<Recording> rows)
+        {
+            var before = new ShownAs(tails);
+            IReadOnlyList<Recording> flown = WithoutTails;
+            Dictionary<int, Recording> views = null;
+            for (int i = 0; rows != null && i < rows.Count && i < flown.Count; i++)
+                if (rows[i]?.Tail != null && string.Equals(rows[i].RecordingId, flown[i]?.RecordingId, StringComparison.Ordinal))
+                    (views = views ?? new Dictionary<int, Recording>())[i] = rows[i];
+            tails = views;
+            return before;
+        }
+
+        internal struct ShownAs : IDisposable
+        {
+            private readonly IReadOnlyDictionary<int, Recording> before;
+
+            internal ShownAs(IReadOnlyDictionary<int, Recording> before) { this.before = before; }
+
+            public void Dispose() => tails = before;
+        }
+
         /// <summary>Whether the recording <paramref name="recordingId"/> is drawn on along an orbit behind its end now
         /// (<see cref="DrawnTail.FliesOn"/>).</summary>
         internal static bool FliesOnPastItsEnd(string recordingId)

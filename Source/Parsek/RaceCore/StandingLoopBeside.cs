@@ -47,6 +47,9 @@ namespace Parsek
         /// that as the one place is from the other, in the frame of <see cref="Then"/>. The ship goes over to there from the station
         /// between the dates, or back to its own path from there (<see cref="SlidesBack"/>).</summary>
         internal StationAside? Aside;
+        /// <summary>For a way in to a station on which its path is moved over to there by this between those dates, in place of a plain
+        /// slide.</summary>
+        internal StationWayIn? WayIn;
         /// <summary>With <see cref="Then"/>: the path of the ship moves with the station as it is so many seconds after the date of the
         /// ship's own clock. Its game may aim it a little early or late, and it comes to its place beside the station from there. Null
         /// for a path that is where the station is.</summary>

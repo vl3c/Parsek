@@ -42,6 +42,9 @@ namespace Parsek
         /// <summary>For a ship that circles before it is back on its own path: how far beside that it circles. It goes over to there from
         /// the station first, and back to its own path from there then (<see cref="SlidesBack"/>).</summary>
         internal StationAside? Aside;
+        /// <summary>For a way in to a station that no coast is aimed at: its path is moved over to there by this between the dates of the
+        /// slide (<see cref="StationArriveSlide"/>).</summary>
+        internal StationWayIn? WayIn;
         /// <summary>How far after the date of the ship's clock the station is where its path moves with it; not a number for a path that
         /// is where the station is.</summary>
         internal double AheadSeconds = double.NaN;

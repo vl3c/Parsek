@@ -164,7 +164,8 @@ namespace Parsek
         /// date, and nothing the scenes ask for is changed by it.</summary>
         internal ReadingAhead ReadAhead(double nowUT)
         {
-            var before = new ReadingAhead(this, ahead, aheadNowUT);
+            var before = new ReadingAhead(this, ahead, aheadArrivals, aheadNowUT);
+            aheadArrivals = new Dictionary<(string id, double launchUT, object launches), AimedArrival>();
             ahead = new Dictionary<(string id, double launchUT, object launches), AimedLeave>();
             aheadNowUT = nowUT;
             return before;
@@ -173,19 +174,21 @@ namespace Parsek
         internal struct ReadingAhead : IDisposable
         {
             private readonly BesideStationPaths of;
-            private readonly object before;
+            private readonly object before, arrivalsBefore;
             private readonly double beforeUT;
 
-            internal ReadingAhead(BesideStationPaths of, object before, double beforeUT)
+            internal ReadingAhead(BesideStationPaths of, object before, object arrivalsBefore, double beforeUT)
             {
                 this.of = of;
                 this.before = before;
+                this.arrivalsBefore = arrivalsBefore;
                 this.beforeUT = beforeUT;
             }
 
             public void Dispose()
             {
                 of.ahead = (Dictionary<(string id, double launchUT, object launches), AimedLeave>)before;
+                of.aheadArrivals = (Dictionary<(string id, double launchUT, object launches), AimedArrival>)arrivalsBefore;
                 of.aheadNowUT = beforeUT;
             }
         }
@@ -212,6 +215,8 @@ namespace Parsek
         internal struct ToldLeave
         {
             internal StationLeaveCoast Coast;
+            /// <summary>For a later recording of the ship, in which it goes on with that: what it is there.</summary>
+            internal LaunchPathChange GoesOn;
             internal uint StationPid;
             internal string StationGuid;
             /// <summary>The station's orbit it was aimed with, and how far ahead on it the launch has the station.</summary>
@@ -232,12 +237,15 @@ namespace Parsek
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, long cycle, out ToldLeave told)
         {
             told = new ToldLeave { WaitUT = double.NaN, OffsetSeconds = double.NaN };
-            AimedLeave leave = ahead == null ? null : AimedLeaveOf(units, index, unit, aheadNowUT, cycle);
-            if (leave == null || (leave.Coast == null && !leave.Circles))
+            int from = ahead == null || aiming ? -1 : LeftInRow(unit, index);
+            AimedLeave leave = ahead == null ? null : AimedLeaveOf(units, from >= 0 ? from : index, unit, aheadNowUT, cycle);
+            LaunchPathChange rest = null;
+            if (leave == null || (from >= 0 ? leave.GoesOn?.TryGetValue(rows[index].RecordingId, out rest) != true || leave.Coast == null
+                    : leave.Coast == null && !leave.Circles))
                 return false;
             told = new ToldLeave
             {
-                Coast = leave.Coast, StationPid = leave.StationPid, StationGuid = leave.StationGuid, StationOrbit = leave.Station.Elements,
+                Coast = leave.Coast, GoesOn = rest, StationPid = leave.StationPid, StationGuid = leave.StationGuid, StationOrbit = leave.Station.Elements,
                 WaitUT = leave.WaitUT, OffsetSeconds = leave.OffsetSeconds,
                 AheadSeconds = leave.Coast != null && leave.Station.Start.IsSet ? leave.Station.Start.LeadSeconds(leave.Coast.EndUT, leave.LeaveUT) : 0.0,
             };

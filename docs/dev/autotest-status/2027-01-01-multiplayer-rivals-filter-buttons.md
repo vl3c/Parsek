@@ -14,6 +14,8 @@ Third flight 2027-01-01_2019 on 562e071ad7: both cells passed and the eight pict
 
 Fourth flight 2027-01-01_2030 on 0c476fc1f2, the same game code: PASS, 3 of 3 patterns.
 
+Fifth flight 2027-01-01_2126 on 5628ec3a2e, the buttons without numbers: PASS.
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | RACE-65-rivals-filter-buttons | operator by the calibration discipline (stock-tree) | **LIVE-PROVEN 2027-01-01** (`2027-01-01_2030` PASS on `0c476fc1f2`; `total=1 passed=1`, `total=2 passed=2`) (multiplayer R7-18). One filter button per rival behind the CommNet button, in map view and in the Tracking Station, and the type filters over rivals' ships | D19 join, rival-filters, ingame |

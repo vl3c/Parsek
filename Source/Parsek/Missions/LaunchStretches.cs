@@ -217,6 +217,7 @@ namespace Parsek
             };
             reader.ReadTheWayItLeftOn();
             DrawnLaunch drawn;
+            using (PlaybackRows.ShowAs(rows))
             using (units.BesideStations?.ReadAhead(nowUT))
                 drawn = reader.Read(from);
             goesOver = reader.GoesOver || reader.left?.GoesOver == true;
@@ -678,7 +679,7 @@ namespace Parsek
                 return look;
             LoopTurnBack turn = GhostPlaybackLogic.ResolveSampleLoopTurnBack(index, ut, at, rows, units, turnBodies, CoastLeadClock.Flight);
             IPlaybackTrajectory flown = unit.FliesAimedOrbits ? OfTheWindow(index, rec) : GhostPlaybackLogic.AimedCopyTrajectory(unit, rec, ut, GhostPlaybackLogic.PrimaryCopyCycle);
-            IPlaybackTrajectory leaving = LeaveOf(index).Coast?.TrajectoryOf(flown) ?? flown;
+            IPlaybackTrajectory leaving = LeavesAndArrives(index, flown);
             IPlaybackTrajectory drawn = ReaimedTrajectory.DrawnSourceAt(CrossOverOf(index)?.TrajectoryOf(leaving) ?? leaving, at);
             turn.TurnedConicBodies = ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn);
             string body;
@@ -734,6 +735,7 @@ namespace Parsek
                 // Its samples are moved with it, as for a coast it is aimed on, and the way over is what comes last.
                 bool isOnASample = !look.On.HasValue && look.AtStation == null;
                 LookWhereItLeaves(index, ut, at, ref look);
+                LookWhereItArrives(index, ut, at, ref look);
                 LookWhereItIsAimed(index, ut, at, ref look);
                 LookOnItsWayDown(index, ut, at, ref look);
                 LookPastAMoon(index, ut, at, ref look);

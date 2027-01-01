@@ -83,7 +83,10 @@ namespace Parsek
                 return null;
             (string, double) key = (rows[index].RecordingId, launchUT);
             bool known = arrivals.TryGetValue(key, out AimedArrival arrival) && ReferenceEquals(arrival.Plan, plan);
-            if (known && !IsDue(arrival, liveUT))
+            // One that is on its way is told as it is drawn.
+            if (ahead != null && !(known && aheadNowUT >= arrival.FromUT && arrival.MadeUT >= arrival.FromUT))
+                return ArrivalAhead(units, index, unit, plan, cycle, launchUT);
+            if (known && (ahead != null || !IsDue(arrival, liveUT)))
                 return arrival;
             double leftUntilUT = LeftUntilUT(units, index, unit, liveUT, copyCycle);
             if (known && leftUntilUT == arrival.LeftUntilUT && Stands(arrival, liveUT))
@@ -103,6 +106,33 @@ namespace Parsek
             arrivals[key] = arrival;
             return arrival;
         }
+
+        // While a list of launches to come is read (ReadAhead).
+        private Dictionary<(string id, double launchUT, object launches), AimedArrival> aheadArrivals;
+
+        private AimedArrival ArrivalAhead(
+            GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, LoopStationApproachPlan plan, long cycle, double launchUT)
+        {
+            (string, double, object) key = (rows[index].RecordingId, launchUT, unit.Launches);
+            if (aheadArrivals.TryGetValue(key, out AimedArrival arrival))
+                return arrival;
+            arrival = new AimedArrival { Plan = plan, MadeUT = aheadNowUT, LeftUntilUT = LeftUntilUT(units, index, unit, aheadNowUT, cycle) };
+            aiming = true;
+            try
+            {
+                SlideIn(units, index, unit, cycle, launchUT, arrival);
+            }
+            finally
+            {
+                aiming = false;
+            }
+            return aheadArrivals[key] = arrival;
+        }
+
+        /// <summary>How launch <paramref name="cycle"/> will slide over to its station in row <paramref name="index"/>
+        /// (<see cref="ArrivalOf"/>), within <see cref="ReadAhead"/>. Null for one that does not.</summary>
+        internal StationArriveSlide TellArrival(GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, long cycle)
+            => ahead == null ? null : ArrivalOf(units, index, unit, aheadNowUT, cycle);
 
         private double LeftUntilUT(
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, double liveUT, long copyCycle)
