@@ -651,6 +651,24 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # purges. No RP. Consumer:
                                         # RS-1-relay-route-endpoint-lost-rescan.
                                         "rescan-substitute",
+                                        # docked-pair-visited: ONE committed tree
+                                        # APPENDED to bdock-second-dock-recorded's
+                                        # own missions: a crew ship docks to the
+                                        # Station and the Kerbal X left docked there,
+                                        # moves nothing, undocks and is recovered,
+                                        # all before the save's clock. `--filter
+                                        # InjectDockedPairVisited`; refuses a save at
+                                        # another UT. No RP. Consumer:
+                                        # RDK-9-tanker-goes-home-after-a-crew-visit.
+                                        "docked-pair-visited",
+                                        # drift-station-visited: ONE committed tree
+                                        # APPENDED to dkn-drift-dock-lko: a crew ship
+                                        # docks to the DKN Station and leaves it, all
+                                        # before the save's clock. `--filter
+                                        # InjectDriftStationVisited`; refuses a save
+                                        # at another UT. No RP. Consumer:
+                                        # WSH-15-station-waits-between-two-dockings.
+                                        "drift-station-visited",
                                         # old-ground-route: no recording. The
                                         # two-stop relay route of
                                         # rover-relay-c-recorded as a build
@@ -1269,7 +1287,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     refusals deployable-not-found / wheel-not-found)|jettison (a shroud's own "Jettison",
     #     ModuleJettison's or ModuleDecouplerShroud's)|repaint (Textures Unlimited's own
     #     enableTextureSet / setSectionColors: magenta, then yellow)|deploylimit (the Deploy
-    #     Limit slider of a ModuleAnimateGeneric: 100, 20, 0, 100 percent ...)|takedata|collectall|takeall (the EVA
+    #     Limit slider of a ModuleAnimateGeneric: 100, 20, 0, 100 percent ...)|drainvalve (a
+    #     ModuleResourceDrain opened for all its tank holds, or shut)|takedata|collectall|takeall (the EVA
     #     kerbal's "Take Data" on another vessel's experiment, ModuleScienceExperiment.
     #     CollectDataExternalEvent with the kerbal active; a container's "Collect All",
     #     ModuleScienceContainer.CollectAllAction on the active vessel; takeall is the EVA
@@ -4290,7 +4309,7 @@ UIACTION_PRESET_VALUES: Tuple[str, ...] = (
 UIACTION_SORT_COLUMNS: Dict[str, Tuple[str, ...]] = {
     "missions": ("index", "name", "start", "phase", "site", "launch", "duration",
                  "status"),
-    "logistics": ("name", "origin", "destination", "interval", "cycles", "next",
+    "logistics": ("name", "origin", "destination", "cycles", "next",
                   "status", "delivery"),
     # One token per sortable header, each on its own key. The Spawn date column shows
     # the same moment as Spawns, so it is a plain header with no token.
@@ -5134,7 +5153,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
     "collectall", "takeall", "jettison", "wildbluetransmit", "menu", "repaint",
-    "deploylimit",
+    "deploylimit", "drainvalve",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")

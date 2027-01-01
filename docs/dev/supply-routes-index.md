@@ -524,6 +524,17 @@ Owner ruling of 2027-01-01 (19:27 and 19:48 UTC), on routes that share a depot:
   broken routes keep nothing, and the route that waits names the depot and the other route. Rule: `route-and-loop-rules.md`, "Several routes at one depot". Plan and
   examples: `plans/plan-route-priority.md`. Built 2027-01-01 (logistics design 6.5 rule 9; todo ROUTE-PRIORITY-AT-A-SHARED-DEPOT).
 
+Owner rulings of 2027-01-01 (19:43 and 19:46 UTC), on how a route says how often it runs:
+
+- "i think the Every column is not useful and we should remove it; we let Every in the dropdown area of the route - and I
+  think we should show it there in Basic also; but we need to clarify what 2x, 10x etc. means; because it can be
+  misinterpreted as 10x more often". Of the wordings offered he chose "Show the time only": `Runs every: 6h (fastest: 2h)`,
+  and on transfer windows `Runs every: 2nd window (about 4y 84d)`; no multiple anywhere (logistics design section 0.9;
+  todo ROUTE-EVERY-COLUMN-REMOVED).
+- On typing that time (21:17 and 21:18 UTC): "we enforce the formatting? make sure to mention it in the hover text", "don't
+  accept any other input if not proper formatting, sanitate string", "center that text in the box".
+- On a route's priority, the same evening: "i think priority is needed; we should probably show it also in Basic UI mode".
+
 ## 6. Build order
 
 `docs/dev/plans/plan-one-launch-planner.md` section 4, for loops and routes together. The feature order

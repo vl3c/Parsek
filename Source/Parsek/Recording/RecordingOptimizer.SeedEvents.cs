@@ -260,6 +260,7 @@ namespace Parsek
             var paintStates = new Dictionary<ulong, TransientPartState>();
             var deployLimitStates = new Dictionary<ulong, TransientPartState>();
             var helmetStates = new Dictionary<ulong, TransientPartState>();
+            var drainValveStates = new Dictionary<ulong, TransientPartState>();
 
             for (int i = 0; i < indexedEvents.Count; i++)
             {
@@ -415,6 +416,14 @@ namespace Parsek
                     // Both directions: the tail's snapshot is the launch-time one.
                     case PartEventType.KerbalHelmetSet:
                         helmetStates[key] = BuildTransientState(evt, active: true, value: evt.value);
+                        break;
+                    // Below zero: the tail finds the valve open, nobody opened it there. A shut valve
+                    // needs no seed: nothing but an event opens one on a ghost.
+                    case PartEventType.DrainValveOpened:
+                        drainValveStates[key] = BuildTransientState(evt, active: true, value: -DrainValveEvents.Rate(evt));
+                        break;
+                    case PartEventType.DrainValveClosed:
+                        drainValveStates.Remove(key);
                         break;
                     // The THRUST pair follows the RCS RULE and is absent from this reducer on
                     // purpose: "not thrusting" is the prefab default, so only the ACTIVE direction
@@ -605,6 +614,7 @@ namespace Parsek
             visualStateSeeds += AppendActiveStateSeeds(evaMotionStates, seeds, splitUT);
             visualStateSeeds += AppendActiveStateSeeds(paintStates, seeds, splitUT);
             visualStateSeeds += AppendActiveStateSeeds(helmetStates, seeds, splitUT);
+            visualStateSeeds += AppendActiveStateSeeds(drainValveStates, seeds, splitUT);
             // Heat stays ACTIVE-ONLY on purpose. The inactive direction here is
             // ThermalAnimationCold, and cold is what the spawn pass already lays down
             // unconditionally (PopulateHeatInfos / step 3a of the loop-cycle re-apply) —
@@ -803,6 +813,8 @@ namespace Parsek
                 case PartEventType.PartRepainted:
                 case PartEventType.DeployLimitSet:
                 case PartEventType.KerbalHelmetSet:
+                case PartEventType.DrainValveOpened:
+                case PartEventType.DrainValveClosed:
                     return true;
                 default:
                     return false;
@@ -894,6 +906,9 @@ namespace Parsek
                     return 20;
                 case PartEventType.KerbalHelmetSet:
                     return 21;
+                case PartEventType.DrainValveOpened:
+                case PartEventType.DrainValveClosed:
+                    return 22;
                 default:
                     return 0;
             }

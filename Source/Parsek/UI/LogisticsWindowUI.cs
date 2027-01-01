@@ -30,8 +30,8 @@ namespace Parsek
     /// <para>Basic / Advanced (<see cref="UiSurface.LogisticsRouteTuning"/>): the header,
     /// every row and every detail block read ONE bool latched at the top of
     /// <see cref="DrawWindow"/> (<see cref="drawTuning"/>), so a Layout pass and its
-    /// Repaint pass always draw the same control set. Basic shows the Every column
-    /// read-only and hides Runs, the steppers, Link, Recent runs and Flights used.</para>
+    /// Repaint pass always draw the same control set. Basic hides the Runs
+    /// column, Unlink, Recent runs and Flights used.</para>
     /// </summary>
     internal partial class LogisticsWindowUI : ILogisticsWindow
     {
@@ -369,14 +369,11 @@ namespace Parsek
             public string NextLine;
 
             // The route's window basis + the label after the cadence ("(Duna transfer)";
-            // null for a flat route). Read by the Advanced stepper and the Every hover.
+            // null for a flat route). Read by the Runs every line.
             public RouteWindowBasis Basis;
             public string BasisLabel;
-            // The read-only Every cell ("4m 42s" / "2nd window") and its hover.
-            public string EveryText;
-            // The time between two runs, for the Every hovers ("about every 2y 42d"); null for a
-            // flat route, whose cell names it.
-            public string RunGapText;
+            // The Runs every line's note ("(fastest: 2h)" / "(about 4y 84d)") and hover.
+            public string EveryNote;
             public string EveryTooltip;
 
             // Realized deliveries from the route event log: whether any, the latest run's line and
@@ -513,7 +510,7 @@ namespace Parsek
         private string pendingRestoreTreeId;
         private string pendingRestoreLabel;
 
-        // M1 inline interval text field (deferred-commit, SettingsWindowUI idiom).
+        // The Runs every line's typed time in the details (deferred-commit, SettingsWindowUI idiom).
         // Keyed by route.Id (NOT a row index) because routes are re-sectioned /
         // added / removed between frames. While editing, the typed text is held here
         // and committed on Enter or click-outside through ParseAndSnapInterval ->
@@ -548,10 +545,13 @@ namespace Parsek
         private GUIStyle detailStyle;
         // A stepper's value, centred between its "-" and "+".
         private GUIStyle stepperValueStyle;
+        private GUIStyle stepperFieldStyle;
         // The Every / Priority steppers' shared value-cell width (measured with detailStyle).
         private float stepperValueWidth = LogisticsRoutePresentation.StepperValueMinWidth;
         // The Every / Priority steppers' shared row height (a slot-button line's height).
         private float stepperRowHeight;
+        // One plain detail line's height, without its margins.
+        private float detailLineHeight;
         // The two-line Route cell: line 1 the caret + name, line 2 the grey from/to at the
         // same font size. Both clip rather than wrap, so every row is exactly two lines
         // tall and the grid of single-line cells beside it never shifts. The muted colour
@@ -600,22 +600,20 @@ namespace Parsek
         // same per-section box, so columns line up like the Recordings window.
         private const float ColW_Num = 30f;        // "#" row-index column (per section)
         // Route tables (Model 1): # | Route (expands; name + grey from/to line) | Delivers |
-        // Every | Runs (Advanced) | Next | Status | Interact. Origin and Destination fold
+        // Runs (Advanced) | Next | Status | Interact. Origin and Destination fold
         // into the Route cell's second line.
         private const float ColW_Delivers = 200f;
-        // The Every column holds the Advanced inline "[-] field [+] Nx" stepper or Basic's
-        // read-only "4m 42s"; one width so a mode switch never moves a column.
-        private const float ColW_Interval = 150f;
         private const float ColW_Runs = 80f;       // Advanced only: "3" / "3, 1 held"
         private const float ColW_NextDelivery = 135f; // the amber "T- 1y 291d" countdown (+ " (!)")
         private const float ColW_Status = 260f;    // merged Status: one word + a short reason, wraps
         // The candidates table follows the route tables' grid: # | Route (expands; the
         // candidate name over a grey "Origin -> Destination" line) | Would deliver |
-        // Transit | Interact. Transit takes the Every column's width and the Interact
+        // Transit | Interact. The Interact
         // column is the route tables' measured one, so a candidate's buttons sit under
         // the routes' Activate / Pause. Would deliver keeps its own wider cell (it carries
         // the net-cost suffix) and wraps.
         private const float ColW_WouldDeliver = 260f;
+        private const float ColW_Transit = 150f;
 
         // Bottom "hovered control help text" strip. See TooltipEchoBox for why it is a
         // permanently visible box of constant height. Single-line: the widest window in
@@ -626,10 +624,9 @@ namespace Parsek
 
         private const float SpacingSmall = 3f;
         private const float SpacingLarge = 8f;
-        // The route tables' fixed columns total 891 px in Basic (Num 30 + Delivers 200 +
-        // Every 150 + Next 135 + Status 260 + Interact 116) and 971 px in Advanced (+ Runs
-        // 80), so at this floor the expanding Route column keeps over 400 px in either
-        // mode. One floor for both modes: a mode switch never resizes the window. The
+        // The route tables' fixed columns total 741 px in Basic (Num 30 + Delivers 200 +
+        // Next 135 + Status 260 + Interact 116) and 821 px in Advanced (+ Runs 80), so at
+        // this floor the expanding Route column keeps over 550 px in either mode. One floor for both modes: a mode switch never resizes the window. The
         // candidates table (556 px fixed) fits too.
         internal const float MinWindowWidth = 1410f;
 
@@ -735,8 +732,6 @@ namespace Parsek
             // ONE read of the tuning gate per pass: the header, every row and every
             // detail block below draw from this latched bool (Layout and Repaint agree).
             drawTuning = LogisticsRoutePresentation.ShowsRouteTuning(ParsekUI.AppliedUiComplexityMode);
-            if (!drawTuning)
-                DropTuningStateForBasic();
             drawWatch = parentUI.InFlightMode;
 
             double currentUT = TryGetCurrentUT();
@@ -936,23 +931,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Drops the state of a tuning control that is not drawn in Basic, on the first
-        /// Basic pass after a switch: an in-progress Every edit (its field is gone, so
-        /// its click-outside commit would fire against a control that is no longer
-        /// drawn). Nothing is committed: a half-typed interval is discarded, exactly like
-        /// Escape.
-        /// </summary>
-        private void DropTuningStateForBasic()
-        {
-            if (intervalEditRouteId != null)
-            {
-                ParsekLog.Verbose("UI",
-                    $"Logistics: interval edit dropped for Basic route={ShortId(intervalEditRouteId)}");
-                ClearIntervalEdit();
-            }
-        }
-
-        /// <summary>
         /// True when a route is armed by Send to make one run (and has not landed back in
         /// Paused yet): the "Sending one run" Status word, its live Cancel / greyed
         /// Delivering... and its greyed Send all read this one predicate. The provenance is
@@ -997,9 +975,6 @@ namespace Parsek
         // M6 dismissed-candidates subsection key (collapsible via the shared
         // expandedRows set, mirroring NearMissSectionKey).
         private const string DismissedSectionKey = "dismissed:section";
-
-        internal const string WindowedIntervalFieldDisabledReason =
-            "This route delivers on launch windows, so it takes no typed interval; use -/+ to deliver every Nth window";
 
         // ----- The detail block's Interact column -----
         //
@@ -1165,6 +1140,7 @@ namespace Parsek
             detailStyle = new GUIStyle(GUI.skin.label) { wordWrap = true };
             detailStyle.normal.textColor = ParsekUI.MutedTextColor;
             stepperValueStyle = new GUIStyle(detailStyle) { alignment = TextAnchor.UpperCenter };
+            stepperFieldStyle = new GUIStyle(GUI.skin.textField) { alignment = TextAnchor.MiddleCenter };
             // The Every / Priority steppers' shared value cell, measured once with the
             // style that draws it.
             stepperValueWidth = LogisticsRoutePresentation.StepperValueCellWidth(
@@ -1213,11 +1189,11 @@ namespace Parsek
                 padding = new RectOffset(
                     2, 2, GUI.skin.button.padding.top, GUI.skin.button.padding.bottom)
             };
+            detailLineHeight = detailStyle.CalcHeight(new GUIContent(LogisticsRoutePresentation.EveryLabel), LogisticsRoutePresentation.StepperLabelWidth);
             stepperRowHeight = LogisticsRoutePresentation.StepperRowHeight(
                 detailSlotButtonStyle.CalcHeight(new GUIContent(LogisticsRoutePresentation.UpdatePartsButtonLabel), InteractSingleWidth)
                     + detailSlotButtonStyle.margin.vertical,
-                detailStyle.CalcHeight(new GUIContent("Every:"), LogisticsRoutePresentation.StepperLabelWidth)
-                    + detailStyle.margin.vertical);
+                detailLineHeight + detailStyle.margin.vertical);
             GUIStyle columnHeader = parentUI.GetColumnHeaderStyle();
             interactHeaderContainerStyle = new GUIStyle(columnHeader)
             {
