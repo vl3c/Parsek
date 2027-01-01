@@ -130,7 +130,7 @@ namespace Parsek.Logistics
         /// windows and the cursors own the dispatch phase (design 0.5 decision b).</para>
         /// </summary>
         private static bool PrepareLoopRoute(
-            Route route, double currentUT, int order, LoopRouteRun run, ref int skipped)
+            Route route, double currentUT, int order, LoopRouteRun run, IRouteRuntimeEnvironment env, ref int skipped)
         {
             // Status gate: only ghost-driving routes run the loop clock. Paused /
             // EndpointLost / MissingSourceRecording / SourceChanged render no
@@ -143,6 +143,7 @@ namespace Parsek.Logistics
                 // first observation seeds without a message.
                 StationLoopCancel.ForgetRouteHold(route.Id);
                 ForgetNoLoopUnit(route);
+                ForgetReturnWait(route);
                 // A paused route takes this branch every tick: the message is built only
                 // when the line emits.
                 ParsekLog.VerboseRateLimitedComposed(Tag, logKeys.SkipStatus, route,
@@ -194,7 +195,7 @@ namespace Parsek.Logistics
                 // A route of 1.0.5 that takes today's clock as it is has no run of 1.0.6 to finish. The launches of a flight
                 // past several planets are told apart by the date itself.
                 bool of105 = !route.CountsTodaysLaunches && !double.IsNaN(route.TrueWindowsFromUT);
-                ReconcileCursorClock(route, unit, clockUT, ClockChangeUT(route, unit, clockUT));
+                ReconcileCursorClock(route, unit, clockUT, ClockChangeUT(route, unit, clockUT, env));
                 if (route.HasBackingClock || route.CountsTodaysLaunches)
                 {
                     if (of105 && !unit.DrawsEachLaunch)
@@ -266,13 +267,15 @@ namespace Parsek.Logistics
             // FlatInterval + marker false = steady-state None; no field writes,
             // no logs).
             RouteWindowBasis basis = RouteLoopClock.DeriveWindowBasis(unit);
-            double changedUT = handingOver ? clockUT : ClockChangeUT(route, unit, clockUT);
+            double changedUT = handingOver ? clockUT : ClockChangeUT(route, unit, clockUT, env);
+            // A seed asked for earlier owes nothing before now, whatever changes the clock today.
+            bool seedWasPending = route.CursorSeedPending;
             double changedLoopUT = loopUT;
             long changedCycle = cycleIndex;
             if (changedUT < clockUT)
                 RouteLoopClock.TryGetRouteLoopState(unit, changedUT, out changedLoopUT, out changedCycle, out _);
             if (ApplyWindowBasisTransition(route, basis, changedLoopUT, changedCycle, changedUT, unit)
-                    != WindowBasisTransitionKind.None && changedUT < clockUT)
+                    != WindowBasisTransitionKind.None && changedUT < clockUT && !seedWasPending)
                 route.CursorSeedFromUT = changedUT;
 
             // Warp catch-up (plan 4.2): a reset that kept the anchor (a cadence change, a

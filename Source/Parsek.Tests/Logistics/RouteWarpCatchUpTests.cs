@@ -573,7 +573,7 @@ namespace Parsek.Tests.Logistics
             public bool WasAwayAt(RouteEndpoint endpoint, double runUT, bool found, out string reason, out double returnUT)
             {
                 returnUT = ReturnUT;
-                bool away = IsStation(endpoint) && runUT < ReturnUT;
+                bool away = IsStation(endpoint) && runUT < ReturnUT && (!found || InWorld);
                 reason = RouteEndpointChainHold.FormatReason(away ? ReturnUT : double.NaN);
                 return away || (!found && IsStation(endpoint));
             }
@@ -773,33 +773,75 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(Rows(RouteEventType.RouteHeld));
         }
 
-        // catches: a station in orbit gives its route the launch list back when it returns, and the cursors were
-        // moved onto that list as of now: every waiting run but the newest was dropped.
-        [Fact]
-        public void StationThatGivesTheRouteItsLaunchListBack_OwesEveryLaunchSinceItsReturn()
+        private static GhostPlaybackLogic.LoopUnit ListedUnit(double floorUT)
         {
-            var env = new ReturningStationEnv { ReturnUT = DockInstant(3) + 10.0 };
-            var schedule = new MissionRelaunchSchedule(1000.0, 700.0, null, null, floorUT: 1000.0, lookaheadMultiples: 100);
-            var listed = new GhostPlaybackLogic.LoopUnit(
-                ownerIndex: 0, memberIndices: new[] { 0 }, spanStartUT: 1000.0, spanEndUT: 1000.0 + Cadence,
+            var schedule = new MissionRelaunchSchedule(floorUT, 700.0, null, null, floorUT: floorUT, lookaheadMultiples: 100);
+            return new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: 0, memberIndices: new[] { 0 }, spanStartUT: floorUT, spanEndUT: floorUT + Cadence,
                 cadenceSeconds: 700.0, phaseAnchorUT: schedule.FirstLaunchUT,
                 overlapCadenceSeconds: 700.0, memberWindows: null, relaunchSchedule: schedule);
+        }
+
+        private static double[] ListedDocks(GhostPlaybackLogic.LoopUnit unit, double afterUT, double untilUT) =>
+            Enumerable.Range(0, 20).Select(k => unit.Launches.LaunchUT(k) + 150.0)
+                .Where(ut => ut > afterUT && ut <= untilUT).Select(ut => Math.Round(ut, 2)).ToArray();
+
+        private double[] Delivered(string id) =>
+            Rows(RouteEventType.RouteCargoDelivered, id).Select(e => Math.Round(e.RunUT, 2)).ToArray();
+
+        // catches: a station in orbit gives its route the launch list back when it returns, and the cursors were
+        // moved onto that list as of now: every waiting run but the newest was dropped. returnCycle 1: the list
+        // begins after the return. jump: the station stands before the routes look for the first time.
+        [Theory]
+        [InlineData(3, false)]
+        [InlineData(1, false)]
+        [InlineData(3, true)]
+        [InlineData(1, true)]
+        public void StationThatGivesTheRouteItsLaunchListBack_OwesEveryLaunchSinceItsReturn(int returnCycle, bool jump)
+        {
+            var env = new ReturningStationEnv { ReturnUT = DockInstant(returnCycle) + 10.0 };
+            GhostPlaybackLogic.LoopUnit listed = ListedUnit(1000.0);
             RouteStore.AddRoute(SingleStop(ksc: false));
             RouteOrchestrator.LoopUnitResolverForTesting = (route, ut) => env.InWorld ? listed : Unit();
             InstallFakeDelivery(null);
             RouteOrchestrator.SetClockRate(1000.0);
-            double end = schedule.FirstLaunchUT + 3 * 700.0 + 200.0;
-            for (double ut = DockInstant(0) - 1.0; ut < end; ut += 250.0)
+            double end = listed.Launches.LaunchUT(3) + 200.0;
+            for (double ut = DockInstant(0) - 1.0; ut < (jump ? env.ReturnUT : end); ut += 250.0)
                 RouteOrchestrator.Tick(ut, env);
             Assert.Empty(Rows(RouteEventType.RouteCargoDelivered));
 
             env.InWorld = true;
             RouteOrchestrator.Tick(end, env);
+            RouteOrchestrator.Tick(end + 1.0, env);
 
-            double[] docks = Enumerable.Range(0, 4).Select(k => schedule.FirstLaunchUT + k * 700.0 + 150.0)
-                .Where(ut => ut > env.ReturnUT).ToArray();
-            Assert.Equal(3, docks.Length);
-            Assert.Equal(docks, Rows(RouteEventType.RouteCargoDelivered).Select(e => Math.Round(e.RunUT, 2)).ToArray());
+            double[] docks = ListedDocks(listed, env.ReturnUT, end);
+            Assert.Equal(returnCycle == 3 ? 3 : 4, docks.Length);
+            Assert.Equal(docks, Delivered("route-warp"));
+        }
+
+        // catches: the second route to the same station, whose next event is a launch: it waited for the first one
+        // without noting the return, and its own runs were dropped with its old clock.
+        [Fact]
+        public void SecondRouteToTheReturningStation_OwesItsLaunchesToo()
+        {
+            var env = new ReturningStationEnv { ReturnUT = 2300.0 };
+            GhostPlaybackLogic.LoopUnit listedA = ListedUnit(1000.0), listedB = ListedUnit(1160.0);
+            RouteStore.AddRoute(SingleStop("a-first", ksc: false));
+            RouteStore.AddRoute(SingleStop("b-second", ksc: false, anchor: 1160.0));
+            RouteOrchestrator.LoopUnitResolverForTesting = (route, ut) => route.Id == "a-first"
+                ? (env.InWorld ? listedA : Unit()) : (env.InWorld ? listedB : Unit(1160.0));
+            InstallFakeDelivery(null);
+            RouteOrchestrator.SetClockRate(1000.0);
+            for (double ut = 1149.0; ut < 4160.0; ut += 250.0)
+                RouteOrchestrator.Tick(ut, env);
+            Assert.Empty(Rows(RouteEventType.RouteCargoDelivered));
+
+            env.InWorld = true;
+            RouteOrchestrator.Tick(4160.0, env);
+
+            Assert.Equal(ListedDocks(listedA, env.ReturnUT, 4160.0), Delivered("a-first"));
+            Assert.Equal(ListedDocks(listedB, env.ReturnUT, 4160.0), Delivered("b-second"));
+            Assert.Equal(3, Delivered("b-second").Length);
         }
 
         // catches: a jump path that sets the clock without telling the routes (Warp to Real did), so its

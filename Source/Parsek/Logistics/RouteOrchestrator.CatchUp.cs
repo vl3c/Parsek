@@ -363,7 +363,7 @@ namespace Parsek.Logistics
                         budgetHit = true;
                         break;
                     }
-                    if (LaunchFollowsAWait(leaving))
+                    if (LaunchFollowsAWait(leaving, currentUT, env))
                     {
                         leaving.Waits = true;
                         leaving.HasWindow = false;
@@ -454,7 +454,7 @@ namespace Parsek.Logistics
                 best.HasLaunch = NextLaunchToCheck(best);
                 // The last window of an earlier clock: the route goes on with today's in this tick.
                 if (!best.HasWindow && best.ClockUT < currentUT
-                    && PrepareLoopRoute(route, currentUT, best.Order, best, ref skipped))
+                    && PrepareLoopRoute(route, currentUT, best.Order, best, env, ref skipped))
                     best.HasWindow = NextOwedWindow(route, best.Unit, best.ClockUT, out best.Window);
             }
 

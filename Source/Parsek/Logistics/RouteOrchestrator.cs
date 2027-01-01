@@ -691,6 +691,7 @@ namespace Parsek.Logistics
                 ParsekLog.Warn(Tag, "Tick: null env — skipped");
                 return;
             }
+            NoteTickForReturns(currentUT);
 
             // Dormant-routes extension: materialize due dormant routes BEFORE
             // the committed-count early return, so a save whose only routes are
@@ -756,7 +757,7 @@ namespace Parsek.Logistics
                     {
                         TryRestartWithOwnShipBack(route, currentUT, env);
                         LoopRouteRun run = RentLoopRouteRun(loopRuns);
-                        if (PrepareLoopRoute(route, currentUT, i, run, ref skipped))
+                        if (PrepareLoopRoute(route, currentUT, i, run, env, ref skipped))
                             loopRuns++;
                         else
                             run.Clear();
