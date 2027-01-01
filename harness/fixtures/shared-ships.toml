@@ -87,6 +87,8 @@
 # opens the stock Jumping Flea in the VAB after its rewind to try the dead kerbal in the
 # crew dialog (the fixture's own Flea is a pad VESSEL, not a craft file).
 "career-pad-craft" = ["Jumping Flea", "Settings Probe"]
+# FLG-3 launches the uncrewed probe three times, so no other flight books the kerbal it holds.
+"fresh-sandbox" = ["Settings Probe"]
 # RLH-11 launches the Flea whose rewind save holds the put-back capsule.
 "put-back-pod-career" = ["Jumping Flea"]
 # L13 launches the probe from the VAB for its ground-truth window after the Re-Fly merge

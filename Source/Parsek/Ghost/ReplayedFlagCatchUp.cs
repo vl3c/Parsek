@@ -22,7 +22,8 @@ namespace Parsek
     /// <para>
     /// The gates are the end spawn's: a historical recording (the playhead was never wound back
     /// before it, <see cref="PlaybackScopeTracker"/>) owns no replay, its flags are the live
-    /// flight's own and what the player did to them since is theirs; a timeline-inactive, session
+    /// flight's own and what the player did to them since is theirs, unless a rewind landed in a
+    /// world saved before it was flown (<see cref="PlaybackScopeTracker.OwesFlags"/>); a timeline-inactive, session
     /// suppressed or currently flown recording replays nothing.
     /// </para>
     /// </summary>

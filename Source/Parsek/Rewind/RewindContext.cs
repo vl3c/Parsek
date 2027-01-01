@@ -25,6 +25,7 @@ namespace Parsek
             internal HashSet<string> RewindHistoricalSpawnKeepRecordingIds;
             internal RewindSpawnScope.RewindSaveInventory RewindSaveInventory;
             internal HashSet<string> RewindMaterializeRecordingIds;
+            internal HashSet<string> RewindFlagsOwedRecordingIds;
             internal RewindSpawnScope.RewindSaveInventory PendingRestoredWorldInventory;
             internal string PendingRestoredWorldContext;
             internal string PendingRestoredWorldExemptTreeId;
@@ -100,6 +101,10 @@ namespace Parsek
         /// Null when there is nothing to bring back.
         /// </summary>
         internal static HashSet<string> RewindMaterializeRecordingIds { get => state.RewindMaterializeRecordingIds; private set => state.RewindMaterializeRecordingIds = value; }
+
+        /// <summary>The recordings the rewind plants only the flags of
+        /// (<see cref="RewindSpawnScope.RewindMaterializePlan.FlagsOwedIds"/>); null when none.</summary>
+        internal static HashSet<string> RewindFlagsOwedRecordingIds { get => state.RewindFlagsOwedRecordingIds; private set => state.RewindFlagsOwedRecordingIds = value; }
 
         /// <summary>
         /// The committed routes the rewind save's own <c>ParsekScenario</c> node carries, read
@@ -178,6 +183,7 @@ namespace Parsek
             RewindHistoricalSpawnKeepRecordingIds = null;
             RewindSaveInventory = null;
             RewindMaterializeRecordingIds = null;
+            RewindFlagsOwedRecordingIds = null;
             RewindSaveRoutes = null;
             RewindSaveClockUT = double.NaN;
             RewindSaveOwnClockUT = double.NaN;
@@ -213,6 +219,7 @@ namespace Parsek
             RewindHistoricalSpawnKeepRecordingIds = null;
             RewindSaveInventory = null;
             RewindMaterializeRecordingIds = null;
+            RewindFlagsOwedRecordingIds = null;
             RewindSaveRoutes = null;
             RewindSaveClockUT = double.NaN;
             RewindSaveOwnClockUT = double.NaN;
@@ -301,12 +308,13 @@ namespace Parsek
         /// Sets the ids of the historical recordings the rewind brings back (see
         /// <see cref="RewindMaterializeRecordingIds"/>). Called from the rewind strip-scope resolver.
         /// </summary>
-        internal static void SetRewindMaterializeRecordingIds(HashSet<string> ids)
+        internal static void SetRewindMaterializeRecordingIds(HashSet<string> ids, HashSet<string> flagsOwed = null)
         {
+            RewindFlagsOwedRecordingIds = flagsOwed != null && flagsOwed.Count > 0 ? flagsOwed : null;
             RewindMaterializeRecordingIds = ids != null && ids.Count > 0 ? ids : null;
             int count = RewindMaterializeRecordingIds?.Count ?? 0;
             ParsekLog.Verbose("RewindContext",
-                $"SetRewindMaterializeRecordingIds: {count} recording(s)");
+                $"SetRewindMaterializeRecordingIds: {count} recording(s), flagsOwed={RewindFlagsOwedRecordingIds?.Count ?? 0}");
         }
 
         /// <summary>
