@@ -313,7 +313,8 @@ namespace Parsek
                 }
                 into.Add(v);
             }
-            ParsekLog.Verbose("FarWatchSafety", string.Format(ic,
+            // A refused start is asked again every second for as long as the ghost needs the drone.
+            ParsekLog.VerboseRateLimited("FarWatchSafety", "exposed|" + into.Count + "|" + skipped, string.Format(ic,
                 "exposed vessels collected count={0} skipped={1} loaded={2}", into.Count, skipped, loaded.Count));
             return into;
         }
@@ -431,16 +432,23 @@ namespace Parsek
         /// second (<see cref="FarWatchTakeoverGate"/>) and is remembered for this watch, so the
         /// 200 km snap-back names its reason once.
         /// </summary>
-        internal void CheckTakeover(int recordingIndex, string recordingId, double distanceToShip)
+        internal void CheckTakeover(int recordingIndex, string recordingId, double distanceToShip, bool needsGround = false)
         {
-            if (!FarWatchDecisions.ShouldTakeOver(host.IsWatchingGhost, state, distanceToShip))
+            if (!FarWatchDecisions.ShouldTakeOver(host.IsWatchingGhost, state, distanceToShip, needsGround))
                 return;
             double real = Time.realtimeSinceStartup;
             if (!takeoverGate.ShouldAttempt(recordingId, real))
                 return;
-            string line = string.Format(ic, "takeover requested rec=#{0} id={1} distToShipKm={2}",
-                recordingIndex, recordingId ?? "(null)", (distanceToShip / 1000.0).ToString("F1", ic));
-            if (takeoverGate.IsFirstAttempt(recordingId))
+            if (needsGround && takeoverGate.GroundRefusalStands)
+            {
+                ParsekLog.VerboseRateLimited(Tag, "takeover-ground-stands",
+                    "near watch goes on over a low ghost: its takeover was refused rec=#" + recordingIndex.ToString(ic), 30.0);
+                return;
+            }
+            string line = string.Format(ic, "takeover requested rec=#{0} id={1} distToShipKm={2}{3}",
+                recordingIndex, recordingId ?? "(null)", (distanceToShip / 1000.0).ToString("F1", ic),
+                needsGround ? " for=ground" : "");
+            if (takeoverGate.IsFirstAttempt(recordingId, needsGround))
                 ParsekLog.Info(Tag, line);
             else
                 ParsekLog.VerboseRateLimited(Tag, "takeover-requested", line, 5.0);
@@ -453,13 +461,17 @@ namespace Parsek
             }
             // A refusal past the predicate (watch entry, the build) has no player-facing reason.
             string hover = check.Refusal != null ? check.Hover : null;
-            bool changed = takeoverGate.RecordRefusal(recordingId, real, refusal ?? "(none)", hover);
+            bool changed = takeoverGate.RecordRefusal(recordingId, real, refusal ?? "(none)", hover, needsGround);
             string refusedLine = "takeover refused reason=" + (refusal ?? "(none)") + " rec=#" + recordingIndex.ToString(ic);
             if (changed)
                 ParsekLog.Info(Tag, refusedLine);
             else
                 ParsekLog.VerboseRateLimited(Tag, "takeover-refused-" + (refusal ?? "none"), refusedLine, 5.0);
         }
+
+        /// <summary>The near-watched ghost asks for no takeover on this frame, or the player pressed Watch
+        /// (<see cref="FarWatchTakeoverGate.ForgetGroundRefusal"/>).</summary>
+        internal void ForgetGroundRefusal() => takeoverGate.ForgetGroundRefusal();
 
         /// <summary>
         /// Today's snap-back at the near-watch cutoff (8.4): when the takeover of this watch was
@@ -481,15 +493,17 @@ namespace Parsek
         /// refusal's hover reason, or null for today's.
         /// </summary>
         internal FarWatchWatchRequest DecideWatchRequest(int recordingIndex, bool ghostResolvable, bool isWatchedIndex,
-            bool ghostOnShipBody, double distanceToShip, string trigger, bool useCache, out string hover)
+            bool ghostOnShipBody, double distanceToShip, string trigger, bool useCache, out string hover,
+            bool needsGround = false)
         {
             hover = null;
             // Any body (step 4): a far start is any resolvable ghost not within today's near watch.
             bool farStart = state == FarWatchState.Idle && ghostResolvable && !isWatchedIndex
-                && IsFiniteD(distanceToShip) && !FarWatchDecisions.IsWithinNearWatch(ghostOnShipBody, distanceToShip);
+                && IsFiniteD(distanceToShip)
+                && (needsGround || !FarWatchDecisions.IsWithinNearWatch(ghostOnShipBody, distanceToShip));
             FarWatchStartCheck check = farStart ? EvaluateFarStart(recordingIndex, true, trigger, useCache) : default(FarWatchStartCheck);
             FarWatchWatchRequest d = FarWatchDecisions.DecideWatchRequest(state, followGhost, ghostResolvable, isWatchedIndex,
-                ghostOnShipBody, distanceToShip, farStart && check.IsAllowed, rewatch, IsRewatchMemberIndex(recordingIndex));
+                ghostOnShipBody, distanceToShip, farStart && check.IsAllowed, rewatch, IsRewatchMemberIndex(recordingIndex), needsGround);
             hover = FarWatchDecisions.WatchRequestHover(d, check.Hover);
             return d;
         }
@@ -1681,8 +1695,10 @@ namespace Parsek
                 if (!FarWatchDecisions.ShouldHandBackForDistance(state, onShipBody, distToShip))
                 {
                     passGoesOn = false;
+                    groundKeepsWatch = false;
                 }
-                else if (!GhostOnlyPassesShip(body, r, vObt, canDifference, ut, distToShip, index))
+                else if (!KeepsForGround(body, world, r, vSrf, canDifference, ut, distToShip, index)
+                    && !GhostOnlyPassesShip(body, r, vObt, canDifference, ut, distToShip, index))
                 {
                     ParsekLog.Info(Tag, string.Format(ic,
                         "ghost came near the ship distToShipKm={0} rec=#{1}; handing back to the near watch",
@@ -1754,6 +1770,44 @@ namespace Parsek
 
         // The watched ghost is within the hand-back distance and only passes the ship (one line per pass).
         private bool passGoesOn;
+        // The same, kept because it is low over the ground away from the ship (one line each time).
+        private bool groundKeepsWatch;
+
+        /// <summary>
+        /// A ghost within the hand-back distance that the drone keeps because the ground round it is only
+        /// drawn with the drone there (<see cref="FarWatchGroundView"/>): low over the ground and not near
+        /// the ship, or standing on the ground while the player's ship only passes over it.
+        /// </summary>
+        private bool KeepsForGround(CelestialBody body, Vector3d world, Vector3d r, Vector3d vSrf, bool velocityMeasured,
+            double ut, double distToShip, int index)
+        {
+            double height = ReadHeightOverGround(body, world);
+            bool keeps = FarWatchGroundView.Keeps(height, distToShip);
+            double closest = distToShip;
+            if (!keeps && !velocityMeasured)
+                keeps = groundKeepsWatch;
+            else if (!keeps && FarWatchGroundView.Stands(height, vSrf.magnitude) && ship.orbit != null
+                && !ship.LandedOrSplashed && ship.situation != Vessel.Situations.PRELAUNCH)
+                keeps = FarWatchPass.ShipPassesStandingGhost(r, ship.GetWorldPos3D() - body.position,
+                    ship.orbit.getOrbitalVelocityAtUT(ut).xzy, body.angularVelocity, body.gravParameter,
+                    body.Radius + (body.atmosphere ? body.atmosphereDepth : 0.0), out closest, out _);
+            if (keeps && !groundKeepsWatch)
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "ghost low over the ground distToShipKm={0} heightM={1} closestKm={2} rec=#{3}; the far watch goes on",
+                    (distToShip / 1000.0).ToString("F1", ic), height.ToString("F0", ic),
+                    (closest / 1000.0).ToString("F1", ic), index));
+            groundKeepsWatch = keeps;
+            return keeps;
+        }
+
+        /// <summary>The height of a point over the ground or sea of <paramref name="body"/>; NaN for a body with no ground.</summary>
+        private static double ReadHeightOverGround(CelestialBody body, Vector3d world)
+        {
+            if (body == null || body.pqsController == null)
+                return double.NaN;
+            body.GetLatLonAlt(world, out double lat, out double lon, out double alt);
+            return FarWatchGroundView.HeightOverGround(alt, SafeTerrain(body, lat, lon), body.ocean);
+        }
 
         /// <summary>
         /// <see cref="FarWatchPass.Passes"/> for this tick's ghost. A tick with no measured velocity (the first

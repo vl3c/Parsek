@@ -38,6 +38,9 @@ namespace Parsek
         private int cameraCheckArmedFrame;
         // The takeover's view, held until the drone's first follow write moves its frame to the ghost.
         private bool takeoverViewHoldPending;
+
+        /// <summary>A takeover made the drone the active vessel and it still stands beside the ship.</summary>
+        internal bool IsDroneStillAtShip => takeoverViewHoldPending;
         private Vector3 cameraCheckHorizonDir;
         private string cameraCheckAt;
 
@@ -49,11 +52,11 @@ namespace Parsek
         /// The camera's offset from its pivot in the horizon of the body under the pivot (the
         /// watched ghost's), as a unit direction, and the distance.
         /// </summary>
-        private static bool TryReadCameraHorizon(FlightCamera cam, out Vector3 horizonDir, out float distance)
+        private bool TryReadCameraHorizon(FlightCamera cam, out Vector3 horizonDir, out float distance)
             => TryReadCameraHorizon(cam, null, out horizonDir, out distance);
 
         /// <summary>The same in the horizon of <paramref name="body"/>; null reads the body under the pivot.</summary>
-        private static bool TryReadCameraHorizon(FlightCamera cam, CelestialBody body, out Vector3 horizonDir, out float distance)
+        private bool TryReadCameraHorizon(FlightCamera cam, CelestialBody body, out Vector3 horizonDir, out float distance)
         {
             horizonDir = Vector3.zero;
             distance = 0f;
@@ -79,14 +82,14 @@ namespace Parsek
         /// pivot (Camera Tools, 7.10), the picture is the mod's, so the view under it comes from
         /// stock's angles and zoom.
         /// </summary>
-        private static Vector3 WatchViewOffset(FlightCamera cam, Transform pivot)
+        private Vector3 WatchViewOffset(FlightCamera cam, Transform pivot)
         {
             if (cam.transform.parent != pivot)
             {
                 FarWatchCameraFrame frame = FarWatchCameraCarry.ResolveFrame(cam.mode, cam.autoMode);
                 if (frame != FarWatchCameraFrame.Unsupported)
                     return FarWatchCameraCarry.ComposeDirection(
-                        FlightGlobals.GetFoR(frame == FarWatchCameraFrame.SurfaceNorth ? FoRModes.SRF_NORTH : FoRModes.OBT_ABS),
+                        host.ReadWatchCameraFrame(frame != FarWatchCameraFrame.SurfaceNorth),
                         cam.camPitch, cam.camHdg) * cam.Distance;
             }
             return cam.transform.position - pivot.position;
@@ -379,11 +382,11 @@ namespace Parsek
                 : (pivot != null ? cam.transform.position - pivot.position : Vector3.zero);
             if (carryView)
                 lastOffset = FarWatchCameraCarry.ViewBeforeModeChange(host.IsMapViewOnForFarWatch, lastOffset,
-                    FlightGlobals.GetFoR(heldBefore == FlightCamera.Modes.ORBITAL ? FoRModes.OBT_ABS : FoRModes.SRF_NORTH),
+                    host.ReadWatchCameraFrame(heldBefore == FlightCamera.Modes.ORBITAL),
                     shownPitch, shownHdg);
             float onScreenPitch = cam.camPitch, onScreenHdg = cam.camHdg, onScreenDist;
             bool viewRead = FarWatchCameraCarry.TryDecomposeOffset(
-                FlightGlobals.GetFoR(toFrame == FarWatchCameraFrame.SurfaceNorth ? FoRModes.SRF_NORTH : FoRModes.OBT_ABS),
+                host.ReadWatchCameraFrame(toFrame != FarWatchCameraFrame.SurfaceNorth),
                 lastOffset, out onScreenPitch, out onScreenHdg, out onScreenDist);
             bool onScreen = !remembered && viewRead;
             float toPitch, toHdg;
@@ -472,7 +475,7 @@ namespace Parsek
             ghostSwitchFramePending = true;
             ghostSwitchTurnedFrames = 0;
             Vector3 sight = FarWatchCameraCarry.ComposeDirection(
-                FlightGlobals.GetFoR(cam.autoMode == FlightCamera.Modes.ORBITAL ? FoRModes.OBT_ABS : FoRModes.SRF_NORTH),
+                host.ReadWatchCameraFrame(cam.autoMode == FlightCamera.Modes.ORBITAL),
                 cam.camPitch, cam.camHdg);
             FlightCamera.GetAutoModeForVessel(active); // reads the new ship's height, may flip the held frame
             bool frameChanged = holdStartCarryPending;
@@ -500,7 +503,7 @@ namespace Parsek
         /// </summary>
         internal void TurnPivotToGhostFrame(FlightCamera cam, Transform pivot)
         {
-            if (!ghostSwitchFramePending)
+            if (!ghostSwitchFramePending || takeoverViewHoldPending) // held: stock was given the ghost's horizon already
                 return;
             Vessel active = FlightGlobals.ActiveVessel;
             if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost || active == null || !CameraDrone.Is(active)
@@ -608,7 +611,7 @@ namespace Parsek
                 cam.autoMode = autoFor;
             SetFrameBlendDone(cam);
             StopModeEase("carry");
-            Quaternion f = FlightGlobals.GetFoR(frame == FarWatchCameraFrame.SurfaceNorth ? FoRModes.SRF_NORTH : FoRModes.OBT_ABS);
+            Quaternion f = host.ReadWatchCameraFrame(frame != FarWatchCameraFrame.SurfaceNorth);
             if (!FarWatchCameraCarry.TryDecomposeOffset(f, worldOffset, out pitchRad, out hdgRad, out dist))
                 return false;
             cam.camPitch = pitchRad;
@@ -652,6 +655,12 @@ namespace Parsek
             FarWatchCameraFrame frame = FarWatchCameraFrame.Unsupported;
             string autoMode = "none";
             float p = 0f, h = 0f, d = 0f;
+            // The drone still sits beside the ship at the switch; its first follow write moves it,
+            // and with it the frame, to the ghost. Until then the horizon is read at the ghost, as
+            // the near watch does, so the picture does not lean for those frames. The view is
+            // written again after that write and the check waits for it (a direct far start is
+            // placed after that write already).
+            takeoverViewHoldPending = followGhost && followJumpPending;
             bool applied = active != null
                 && TryWriteCarriedView(cam, active, switchCameraOffset, out frame, out autoMode, out p, out h, out d);
             if (!applied)
@@ -665,9 +674,6 @@ namespace Parsek
             float hp = 0f, hh = 0f;
             if (switchHorizonValid)
                 FarWatchCameraCarry.HorizonAngles(switchHorizonDir, out hp, out hh);
-            // The drone still sits beside the ship at the switch; its first follow write moves it,
-            // and with it the frame, to the ghost. The view is written again after that write and
-            // the check waits for it (a direct far start is placed after that write already).
             takeoverViewHoldPending = applied && followGhost && followJumpPending;
             ParsekLog.Info(CameraTag, FarWatchCameraCarry.FormatCarryLine("takeover", cam.mode.ToString(), autoMode, frame,
                 host.WatchCameraModeNameForFarWatch, switchCameraPitchRad, switchCameraHdgRad, p, h, d, hp, hh, applied)

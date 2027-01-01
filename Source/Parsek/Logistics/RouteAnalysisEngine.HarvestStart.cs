@@ -335,9 +335,7 @@ namespace Parsek.Logistics
             AddLostMining(harvests, tree, carrierLine, cargoWindows, logMode);
             List<RouteConnectionWindow> openStays = OpenDockStays(tree, carrierLine, ordered);
             cargoWindows.AddRange(openStays);
-            List<RouteConnectionWindow> startStays = StartDockedStays(
-                tree, carrierLine,
-                built.Count > 0 ? built[built.Count - 1].Window?.TransportPartPersistentIds : null);
+            List<RouteConnectionWindow> startStays = StartDockedStays(tree, carrierLine, built);
             cargoWindows.AddRange(startStays);
             // Stops are visits (todo A7); mining between two docks at one vessel already
             // splits them, so a start at T never falls inside a visit.
@@ -638,7 +636,8 @@ namespace Parsek.Logistics
         /// cheat, not opened while docked inside any of <paramref name="cargoWindows"/>,
         /// kept or dropped) whose StartUT is at or after <paramref name="startUT"/>,
         /// in (previous dock, this dock], plus the D5 bridged boundary gains on
-        /// <paramref name="carrierLine"/> whose boundary lies there.
+        /// <paramref name="carrierLine"/> whose boundary lies there and the gains between two
+        /// windows of one recording (<see cref="AddResumedGains"/>), neither while docked.
         /// <para>In <paramref name="convertedBefore"/>
         /// the input the same windows and bridges turned into route cargo
         /// (<see cref="RouteHarvestCapture.ComputeWindowConvertedInputs"/>, scaled by the
@@ -682,8 +681,11 @@ namespace Parsek.Logistics
             bridgeCount = 0;
             List<RouteHarvestAnalysis.BridgedHarvestGain> bridges =
                 RouteHarvestAnalysis.CollectBridgedHarvestGains(tree, carrierLine, startUT);
+            AddResumedGains(bridges, harvests, startUT);
             for (int i = 0; i < bridges.Count; i++)
             {
+                if (TouchesConnectionWindow(bridges[i], cargoWindows))
+                    continue;
                 int stop = StopIndexFor(kept, bridges[i].BoundaryUT);
                 if (stop < 0)
                     continue;
@@ -700,6 +702,36 @@ namespace Parsek.Logistics
                     convertedBefore[i] = null;
             }
             return pools;
+        }
+
+        // What the converters made inside one recording between two of its windows, while the
+        // player flew another ship near by or went back to a save (CollectResumedWindowGains).
+        private static void AddResumedGains(
+            List<RouteHarvestAnalysis.BridgedHarvestGain> gains, List<HarvestOnRecording> harvests, double startUT)
+        {
+            var byRecording = new Dictionary<Recording, List<RouteHarvestWindow>>();
+            for (int h = 0; h < harvests.Count; h++)
+            {
+                if (!byRecording.TryGetValue(harvests[h].Source, out List<RouteHarvestWindow> own))
+                    byRecording[harvests[h].Source] = own = new List<RouteHarvestWindow>();
+                own.Add(harvests[h].Window);
+            }
+            foreach (List<RouteHarvestWindow> own in byRecording.Values)
+                gains.AddRange(RouteHarvestAnalysis.CollectResumedWindowGains(own, startUT, double.PositiveInfinity));
+        }
+
+        // A gain while docked came through the port for all the recordings show, like the gain of
+        // a window opened while docked (OpensInsideConnectionWindow): the stop's load counts it.
+        private static bool TouchesConnectionWindow(
+            RouteHarvestAnalysis.BridgedHarvestGain gain, IList<RouteConnectionWindow> connectionWindows)
+        {
+            for (int i = 0; connectionWindows != null && i < connectionWindows.Count; i++)
+            {
+                RouteConnectionWindow c = connectionWindows[i];
+                if (c != null && gain.BoundaryUT >= c.DockUT && gain.GapStartUT < c.UndockUT)
+                    return true;
+            }
+            return false;
         }
 
         // The first kept stop whose dock is at or after ut; -1 past the last dock.

@@ -22,6 +22,23 @@ namespace Parsek.Logistics
     internal static partial class RouteAnalysisEngine
     {
         /// <summary>
+        /// The times the ship was docked, for what its drills and refineries made meanwhile: the
+        /// cargo windows and the stays no dock was recorded for. Pure.
+        /// </summary>
+        private static List<RouteConnectionWindow> DockedTimes(
+            RecordingTree tree, HashSet<string> carrierLine, List<PerWindowManifests> built)
+        {
+            List<RouteConnectionWindow> times = ConnectionWindowsOf(built);
+            times.AddRange(StartDockedStays(tree, carrierLine, built));
+            return times;
+        }
+
+        private static List<RouteConnectionWindow> StartDockedStays(
+            RecordingTree tree, HashSet<string> carrierLine, List<PerWindowManifests> built)
+            => StartDockedStays(tree, carrierLine,
+                built.Count > 0 ? built[built.Count - 1].Window?.TransportPartPersistentIds : null);
+
+        /// <summary>
         /// One window per leg of <paramref name="carrierLine"/> that was docked, whole except where
         /// a half with no command part left in the middle of it (that undock starts no new
         /// recording). <paramref name="transportParts"/> are the ship's parts at the last dock: a
@@ -78,6 +95,36 @@ namespace Parsek.Logistics
                     });
             }
             return stays;
+        }
+
+        /// <summary>
+        /// The recording a flight's origin is read from: the tree root, which holds the launch site or
+        /// the proof of the depot it started docked to; <paramref name="fallback"/> when the tree has
+        /// no root. A root that was still docked to its depot when it was saved holds the pair but no
+        /// origin: then the recording of the same stay whose undock bound that pair
+        /// (<see cref="RouteSplitStay.FindPairAtStartOfStay"/>). The analysis, the build and the
+        /// labels all ask here. Pure.
+        /// </summary>
+        internal static Recording ResolveOriginRecording(RecordingTree tree, Recording fallback)
+        {
+            if (tree?.Recordings == null || string.IsNullOrEmpty(tree.RootRecordingId)
+                || !tree.Recordings.TryGetValue(tree.RootRecordingId, out Recording root) || root == null)
+                return fallback;
+            StartDockedSeamPair pair = root.RouteOriginProof?.StartDockedPair;
+            if (pair == null || IsKscOriginRecording(root) || HasDockedOriginProof(root))
+                return root;
+            HashSet<string> path = null;
+            foreach (KeyValuePair<string, Recording> kv in tree.Recordings)
+            {
+                Recording rec = kv.Value;
+                if (ReferenceEquals(rec, root) || !HasDockedOriginProof(rec)
+                    || !RouteSplitStay.IsSamePair(pair, rec.RouteOriginProof.StartDockedPair, withParts: false))
+                    continue;
+                path = path ?? CollectSourcePathRecordingIds(tree);
+                if (path != null && path.Contains(kv.Key) && RouteSplitStay.IsOneStay(tree, root, rec))
+                    return rec;
+            }
+            return root;
         }
 
         // The branch point a leg began at; null for the flight's first leg and for a chain piece.

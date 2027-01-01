@@ -91,12 +91,14 @@ namespace Parsek
         /// Takeover from the near watch (8.4): the watched ghost has reached 190 km from the ship
         /// while no far watch runs. The switch completes before 200 km. Since step 4 the body
         /// does not matter: a near-watched ghost that crosses into another SOI before 190 km is
-        /// taken over as soon as its distance qualifies.
+        /// taken over as soon as its distance qualifies. A ghost low over the ground is taken over
+        /// nearer (<paramref name="needsGround"/>, <see cref="FarWatchGroundView.Needs"/>).
         /// </summary>
-        internal static bool ShouldTakeOver(bool watchingGhost, FarWatchState state, double distanceToShip)
+        internal static bool ShouldTakeOver(bool watchingGhost, FarWatchState state, double distanceToShip,
+            bool needsGround = false)
         {
             return watchingGhost && state == FarWatchState.Idle
-                && IsFinite(distanceToShip) && distanceToShip >= TakeoverDistanceMeters;
+                && IsFinite(distanceToShip) && (needsGround || distanceToShip >= TakeoverDistanceMeters);
         }
 
         /// <summary>
@@ -173,11 +175,14 @@ namespace Parsek
         /// leaves by its own controls), and a ghost with no reading is refused. A ghost that is
         /// not a vessel of the rewatched mission (<paramref name="rewatchMember"/> false) is
         /// refused first (design-mission-rewatch.md 2: only the mission's vessels can be watched).
+        /// A near ghost that needs the ground round it (<paramref name="needsGround"/>,
+        /// <see cref="FarWatchGroundView.Needs"/>) takes the far watch where it may run and the near
+        /// watch everywhere else: it is never refused for it.
         /// </remarks>
         internal static FarWatchWatchRequest DecideWatchRequest(
             FarWatchState state, bool followingGhost, bool ghostResolvable, bool isWatchedIndex,
             bool ghostOnShipBody, double distanceToShip, bool startAllowed, bool rewatch = false,
-            bool rewatchMember = true)
+            bool rewatchMember = true, bool needsGround = false)
         {
             if (rewatch)
             {
@@ -199,11 +204,11 @@ namespace Parsek
                     return FarWatchWatchRequest.RefusedWatchSettling;
                 if (!ghostResolvable || !finite)
                     return FarWatchWatchRequest.RefusedNoReading;
-                if (near)
+                if (near && !(needsGround && followingGhost))
                     return FarWatchWatchRequest.HandBackThenNearWatch;
                 return followingGhost ? FarWatchWatchRequest.FollowInFarWatch : FarWatchWatchRequest.RefusedHoldWatch;
             }
-            if (!ghostResolvable || !finite || near)
+            if (!ghostResolvable || !finite || (near && !(needsGround && startAllowed)))
                 return FarWatchWatchRequest.NearWatch;
             return startAllowed ? FarWatchWatchRequest.FarWatchDirect : FarWatchWatchRequest.RefusedUnsafe;
         }
@@ -683,7 +688,33 @@ namespace Parsek
         private double refusedAtRealTime = double.NegativeInfinity;
         private string refusalToken;
         private string refusalHover;
+        private bool refusedForGround;
+        private bool groundRefusalStands;
 
+        /// <summary>
+        /// Whether a takeover for the ground's sake (<see cref="FarWatchGroundView"/>) is not asked again:
+        /// the player's ship could not be left when the ghost came low. Asked again each second it would
+        /// take the view over by itself the moment the ship's engine stops. It stands until the ghost no
+        /// longer needs the ground or the player presses Watch (<see cref="ForgetGroundRefusal"/>); the
+        /// 190 km takeover does not read it. Not kept per recording: a ship that lands goes on in its
+        /// next recording, and the watch moves there without a press.
+        /// </summary>
+        internal bool GroundRefusalStands => groundRefusalStands;
+
+        internal void ForgetGroundRefusal() => groundRefusalStands = false;
+
+        /// <summary>
+        /// Whether a refusal says that the player's ship cannot be left. A window that is over in a moment
+        /// (busy, a pending step) and a ghost with no reading are asked again.
+        /// </summary>
+        internal static bool IsLastingRefusal(string token)
+        {
+            if (string.IsNullOrEmpty(token))
+                return false;
+            if (token.StartsWith("unsafe:", StringComparison.Ordinal))
+                return token != "unsafe:" + FarWatchShipSafety.RefusalToken(FarWatchRefusal.Busy);
+            return token == "active-is-eva" || token == "refly-active";
+        }
 
         /// <summary>False within <see cref="RetrySeconds"/> of a refusal of the same watch.</summary>
         internal bool ShouldAttempt(string recordingId, double realNow)
@@ -694,15 +725,18 @@ namespace Parsek
         }
 
         /// <summary>The first attempt of this watch (the requested line is logged at Info once).</summary>
-        internal bool IsFirstAttempt(string recordingId)
+        internal bool IsFirstAttempt(string recordingId, bool forGround = false)
         {
-            return refusedRecordingId == null || refusedRecordingId != recordingId;
+            return refusedRecordingId == null || refusedRecordingId != recordingId || refusedForGround != forGround;
         }
 
         /// <summary>True when the refusal reason changed (logged at once, otherwise rate-limited).</summary>
-        internal bool RecordRefusal(string recordingId, double realNow, string token, string hover)
+        internal bool RecordRefusal(string recordingId, double realNow, string token, string hover, bool forGround = false)
         {
-            bool changed = refusedRecordingId != recordingId || refusalToken != token;
+            bool changed = IsFirstAttempt(recordingId, forGround) || refusalToken != token;
+            refusedForGround = forGround;
+            if (forGround && IsLastingRefusal(token))
+                groundRefusalStands = true;
             refusedRecordingId = recordingId;
             refusedAtRealTime = realNow;
             refusalToken = token;
@@ -716,6 +750,8 @@ namespace Parsek
             refusedAtRealTime = double.NegativeInfinity;
             refusalToken = null;
             refusalHover = null;
+            refusedForGround = false;
+            groundRefusalStands = false;
         }
 
         /// <summary>
