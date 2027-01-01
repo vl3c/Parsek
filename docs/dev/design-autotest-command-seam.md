@@ -1715,7 +1715,7 @@ window's row buttons and the in-game `RouteRewindTimeline` cells call.
 
 | arg | values | meaning |
 |---|---|---|
-| `action` | `create` \| `send-once` \| `pause` \| `activate` \| `link` \| `unlink` \| `set-cadence` \| `rescan` \| `delete` \| `trim` \| `sections` \| `goto` \| `watch` \| `cancel` \| `cargo` | required; fail-closed and case-sensitive |
+| `action` | `create` \| `send-once` \| `pause` \| `activate` \| `link` \| `unlink` \| `set-cadence` \| `rescan` \| `delete` \| `trim` \| `sections` \| `goto` \| `watch` \| `cancel` \| `cargo` \| `warp-next` | required; fail-closed and case-sensitive |
 | `tree` | committed `RecordingTree.Id` | `create` only; the candidate tree |
 | `name` | route name (percent-encoded ON THE WIRE; a spec carries the RAW name) | `create` only; absent lets `RouteBuilder` generate one |
 | `interval` | seconds, InvariantCulture, finite and > 0 | `create` only; absent = the route's snapped minimum |
@@ -1879,6 +1879,14 @@ live in flight only, while the route's ghost flies). Payload `action`, `route`, 
 `status`, then `recording` (the recording whose mission the Missions tab opens on) or `watching`
 (read back after the press; a second press stops the watch and answers `false`). Closing line
 `Info` "routecommand complete action= route= name= match= status= recording=|watching=".
+
+**`action=warp-next route=<sel>` (added 2027-01-01, todo ROUTE-WARP-TO-NEXT-RUN).** The route
+details' Warp to next... button, through the press body the drawn button calls
+(`LogisticsWindowUI.TryPressRouteWarpToNext`), with the same two refusals. Payload as above, then
+`warp=start`, or `warp=stop` when this route's warp was running. It answers at the press: the warp
+starts with the next Update and its end is the log line `[RouteWarp] Warp arrived route= '' stop= ut=
+targetUT= errS= launchInS= maxRate= realS=` (or `Warp ended route= reason=`). A lane waits for it in real time
+with `FrameProbe`, never with `WarpToUT`, which would set the rate itself.
 
 **What v1 leaves for later:** `delete` / `dismiss` / `link` / cadence edits. Each is a
 separate production surface with its own confirmation dialog and none is on the

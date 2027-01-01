@@ -253,17 +253,18 @@ namespace Parsek.Tests
             Assert.False(TestCommandRouteCommand.IsStatusOperation("delete"));
             Assert.False(TestCommandRouteCommand.IsStatusOperation("goto"));
             Assert.False(TestCommandRouteCommand.IsStatusOperation("watch"));
+            Assert.False(TestCommandRouteCommand.IsStatusOperation("warp-next"));
             Assert.False(TestCommandRouteCommand.IsStatusOperation("create"));
             Assert.False(TestCommandRouteCommand.IsStatusOperation(null));
         }
 
         [Fact]
-        public void TheActionVocabularyIsExactlyTheFifteenTokens()
+        public void TheActionVocabularyIsExactlyTheSixteenTokens()
         {
             Assert.Equal(
                 new[] { "create", "send-once", "pause", "activate",
                         "link", "unlink", "set-cadence", "rescan", "delete", "trim", "sections",
-                        "goto", "watch", "cancel", "cargo" },
+                        "goto", "watch", "cancel", "cargo", "warp-next" },
                 TestCommandRouteCommand.KnownActions);
             // Every admitted action is either create or a route operation - no token can
             // pass IsKnownAction and then fall through both appliers.

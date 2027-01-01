@@ -222,7 +222,7 @@ namespace Parsek
             }
         }
 
-        private static double ReadFrameBoundRealS()
+        internal static double ReadFrameBoundRealS()
         {
             return FrameBoundRealSForTesting != null ? FrameBoundRealSForTesting() : ReadFrameBoundRealSCore();
         }
