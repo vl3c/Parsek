@@ -818,8 +818,9 @@ the vessel between the save and the recovery. Both passes read that row
 re-producing its vessel, though a superseding continuation, a chain member or another recording
 flying the vessel still can.
 
-A ship the strip would take but that waits between two of its committed flights at the landing (one
-is over, the next is still ahead) stays in the save for the vessel hold, which removes it from the
+A ship the strip would take but that waits for its next committed flight at the landing (one is over
+and the next is still ahead, or none was recorded before and the first starts after the save's own
+clock) stays in the save for the vessel hold, which removes it from the
 world and draws it until the next flight (`Rewind strip scope: leave spawned pid=...`, counted as
 `leftForHoldPids=`; rewind design 10.13, todo REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING).
 
@@ -970,7 +971,9 @@ Station, a time jump, a load, the Space Center for anything off Kerbin) gets its
 `ReplayedFlagCatchUp`, in flight and at the Space Center, once per scene, when the clock is past the
 recording's end and its last flag plant or pick-up. It runs under the end spawn's gates (in replay
 scope, timeline-active, not session-suppressed, not being flown), so plain forward play never replants
-the live flight's own flags. The Tracking Station plants nothing itself; the flag stands from the next
+the live flight's own flags. One kind of flight passes without being in replay scope: one that a rewind's
+save was written before and whose ship comes from elsewhere (a hold, the save itself), so that only its
+flags are missing (`PlaybackScopeTracker.OwesFlags`, saved as `owedFlags`). The Tracking Station plants nothing itself; the flag stands from the next
 flight or Space Center visit. A plant never looks for a craft standing on the spot: a replayed flag can
 stand against a relaunched craft and block its hatch until the craft moves or the flag is removed
 (owner ruling 2026-11-24: leave it; holding the plant could lose a committed flag). The world dedup (a flag already standing within 1 m; for the catch-up walk also one of the same name within 3 m, since
@@ -2775,7 +2778,7 @@ After the chain tip fires and the real vessel spawns, all passive processes resu
 
 **A jump is working time, like a stock warp (owner ruling 2026-12-29, "Like stock time warp").** The player's rule: drills, refineries and labs work for the whole time a Parsek jump skips, up to where it really ends when an alarm stops it (Fast Forward, warp to a time, Warp to Spawn, Real Spawn Control), on every ship that was there before it, near or far. A ship that only appears during the jump comes with the tanks and the clocks its recording ended with and catches nothing up (owner ruling 2026-10-17).
 
-- **Ships that were there.** Parsek leaves their clocks alone. Stock works off the time since a converter last ran, in slices of 6 hours at most (`BaseConverter.GetDeltaTime`): a loaded one on its next fixed updates, one farther away when its ship loads. Wild Blue's part clocks catch up the same way. Three mods get help from `ConverterJumpPolicy.Apply`, right after the clock moves: a loaded Orbital Material Science lab counts ticks, not the clock, so the jump is added to the work it owes; and Wild Blue's scenario module, which works for all unloaded ships off one clock, runs at once, so that a ship put back a moment later gets no share of the jump. For Background Resource Processing every unloaded ship is worked up to the new time at once, so that a route that stops there right after the jump finds what was made and no more. A miner that was put back a few seconds before the jump counts as there: KSP switches its drills off while the ship waits for ground contact, so the jump starts them again before stock works it off (`SpawnedHarvesterRestore.CarryThroughJump`).
+- **Ships that were there.** Parsek leaves their clocks alone. Stock works off the time since a converter last ran, in slices of 6 hours at most (`BaseConverter.GetDeltaTime`): a loaded one on its next fixed updates, one farther away when its ship loads. Wild Blue's part clocks catch up the same way. Three mods get help from `ConverterJumpPolicy.Apply`, right after the clock moves: a loaded Orbital Material Science lab counts ticks, not the clock, so the jump is added to the work it owes; and Wild Blue's scenario module, which works for all unloaded ships off one clock, runs at once, so that a ship put back a moment later gets no share of the jump. For Background Resource Processing every unloaded ship is worked up to the new time at once, so that a route that stops there right after the jump finds what was made and no more. A miner that was put back a few seconds before the jump counts as there: KSP switches its drills off while the ship waits for ground contact, so the jump starts them again before stock works it off (`SpawnedHarvesterRestore.CarryThroughJump`). Stock time warp started in those seconds is working time too: the drills stay off until the ship stands, and then get their clock back to where they stopped, so stock works the warp off.
 - **Ships put back.** Every jumped span since the last load is remembered. The spawn moves each work clock of the snapshot on by the part of those spans that lies after the clock and after the recording's end (`ConverterJumpPolicy.ApplyToSpawnSnapshot`): stock's `lastUpdateTime` and the clocks `ModClockKey` names. A mod that runs converters on unloaded ships starts from the tanks and the clock of the recording's end. A ship that never left the world (a stale chain tip taken away and put back in its place, a ghosting that failed) keeps its clock as it is.
 - **Rewind.** The save a rewind loads holds the tanks and clocks of its own time, and a ship a saved flight goes on with is a replay until its date, so the work of a jump is not paid twice.
 

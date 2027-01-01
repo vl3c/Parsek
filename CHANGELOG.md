@@ -30,8 +30,8 @@ Not released yet.
   real is listed with the reason.
 - **Warping with Real Spawn Control no longer starts a recording by itself** when SAS steadies your
   ship with RCS after the jump. (WARP-STARTS-A-RECORDING-WITH-RCS-ON)
-- **A miner that has just become real keeps drilling through a time jump** made in its first
-  seconds; that time could be lost. (JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING)
+- **A miner that has just become real keeps drilling through a time jump or time warp** started in
+  its first seconds; that time could be lost. (JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING)
 - **Warp in Real Spawn Control keeps your distance to the ship exactly:** it could put you up to
   43 m farther along the orbit. (WARP-TO-REAL-ONE-STEP-OFF)
 - **Real Spawn Control sees when a later flight takes a ship to another orbit or place:** Warp
@@ -59,7 +59,7 @@ Not released yet.
 - **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
   dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
 - **A ship that waits for its saved flight stays in sight through further rewinds and reverts,**
-  and after you merge a Re-Fly: a ghost until that flight takes it. (SECOND-REWIND-LOSES-HELD-SHIPS)
+  and after you merge a Re-Fly, with the flags it planted. (SECOND-REWIND-LOSES-HELD-SHIPS)
 - **No second copy of a ship appears where its older flight ends** when you rewound, flew the ship
   on and then merged both flights. (CUT-HELD-FLIGHT-SPAWNS-SECOND-SHIP)
 - **A ship Parsek put back is recovered on the record of its flight, and only once:** after a rewind
@@ -449,8 +449,8 @@ Not released yet.
   (REFLOWN-SHIP-LOST-AFTER-A-REWIND)
 - **Flying beside another ship of the same launch after a rewind no longer pays a Rendezvous
   record.** (PUT-BACK-SHIP-COUNTS-AS-ANOTHER-LAUNCH)
-- **A ship that waits between two of its flights is seen there after a rewind** to the time between
-  them. (REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING)
+- **A ship that waits for its next flight is seen there after a rewind,** also when it was first
+  flown without a recording. (REWIND-BETWEEN-TWO-FLIGHTS-OF-A-SHIP-SHOWS-NOTHING)
 - **A Re-Fly of a ship you had later flown on replaces its whole old flight,** so the ship never
   shows twice. (REFLY-FIRST-PIECE-STAYS)
 - **Fly also works on a part you let go while its ship stood on the pad.** The game used to open a
