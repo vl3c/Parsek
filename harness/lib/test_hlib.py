@@ -16006,6 +16006,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-30-probe-carrier-rewatched",
         # A tug's mission through its dock with a station held back: the save comes back as it was.
         "MRW-31-rewatch-a-mission-that-docks",
+        # A flight saved as two missions, over its seam and into its dock: the save comes back as it was.
+        "MRW-35-rewatch-a-flight-saved-as-two-missions",
         # A visit that watches a kerbal walk, plant a flag and play golf: the save comes back as it was.
         "EVA-27-kerbals-move-in-replays",
         # A visit that watches a kerbal walk with his helmet lamp on: the save comes back as it was.

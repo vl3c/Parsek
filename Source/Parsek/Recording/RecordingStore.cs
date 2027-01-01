@@ -992,6 +992,7 @@ namespace Parsek
             PlaybackRows.Clear();
             committedTrees.Clear();
             InertRecordingTrees.ResetForTesting();
+            JoinedFlight.ResetForTesting();
             BumpStateVersion();
             ResetCommittedListNotificationsForTesting();
             RecordingGroupStore.ResetForTesting();
