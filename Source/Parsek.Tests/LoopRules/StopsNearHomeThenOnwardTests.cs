@@ -30,6 +30,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         // "K3": a station (K, L, J round Kerbin, M, V round the Mun, N round Minmus) tilted by 3 degrees. "m", "n": the ground of the Mun or Minmus.
+        // "*" in front of them all: the flight starts docked at the first.
         private static Stop StopAt(string at)
         {
             double tilt = at.Length > 1 ? double.Parse(at.Substring(1), CultureInfo.InvariantCulture) : 0.0;
@@ -53,7 +54,7 @@ namespace Parsek.Tests.LoopRules
         {
             MissionLoopUnitBuilder.SuppressLogging = false;
             ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT,
-                new[] { Stop.Ground("Kerbin", -0.0972, -74.5577) }.Concat(stops.Split(' ').Select(StopAt)).ToArray());
+                (stops[0] == '*' ? new Stop[0] : new[] { Stop.Ground("Kerbin", -0.0972, -74.5577) }).Concat(stops.TrimStart('*').Split(' ').Select(StopAt)).ToArray());
             made.Name = stops;
             LoopFlight f = ForgedFlights.Play(world, made, route);
             Assert.True(f.Refusal == null, f.Refusal);
@@ -128,6 +129,40 @@ namespace Parsek.Tests.LoopRules
             f.BuildAgain(ut);
             AuditResult audit = RuleAudit.Run(f, 3, ut);
             Assert.True(audit.Worst(LoopEventKind.Dock) < 5.0 && audit.Worst(LoopEventKind.Undock) < 5.0 && audit.WorstEdgeFraction < 0.1, audit.Table());
+        }
+
+        // catches: a ship that docked beside its station (93 m to 29 km), jumped as it docked or, on a route, went to another place at once or vanished,
+        // because its station was nudged while it was on its way there. Where the station stood years later, at the end of the run, was what was asked.
+        [Theory]
+        [InlineData("M D", 0, 0, 1500.0, 0.1, false)]
+        [InlineData("M D", 0, 0, 400.0, 5.0, false)]
+        [InlineData("K D", 0, 0, 400.0, 0.1, false)]
+        [InlineData("K D", 0, 0, 1500.0, 5.0, false)]
+        [InlineData("M K D", 1, 1, 1500.0, 5.0, false)]
+        [InlineData("*M K D", 1, 0, 1500.0, 5.0, true)]
+        [InlineData("*K M D", 1, 1, 1500.0, 0.1, true)]
+        public void AStationNudgedWhileTheShipIsOnItsWayToIt_IsDockedWithWhereItIs(
+            string stops, int dock, int which, double secondsBefore, double metersPerSecond, bool route)
+        {
+            LoopFlight f = Fly(stops, route, "method=");
+            Dictionary<int, Vector3d> BuiltAt(double ut)
+            {
+                world.ClockUT = ut;
+                PushedStationTests.Build(f, ut);
+                return PushedStationTests.ShipsDrawn(f, ut);
+            }
+            double docksUT = RuleAudit.Run(f, 2, f.NowUT).Of(LoopEventKind.Dock).Where(r => r.Launch == 1).ElementAt(stops[0] == '*' ? dock - 1 : dock).LiveUT, now = docksUT - secondsBefore;
+            uint[] pids = world.StationPids.OrderBy(pid => pid).ToArray();
+            BuiltAt(now - 1.0);
+            Dictionary<int, Vector3d> was = BuiltAt(now);
+            world.BurnStation(pids[which], now, metersPerSecond, 0.0, 0.0);
+            Dictionary<int, Vector3d> then = BuiltAt(now);
+            Assert.Equal(was.Keys, then.Keys);
+            Assert.All(was, ship => Assert.InRange((then[ship.Key] - ship.Value).magnitude, 0.0, 1.0));
+            var jumps = new ShipJumps(f, now, docksUT + 60.0);
+            Assert.True(jumps.Meters < 10.0, jumps.Where);
+            Vector3d station = world.StationPos(pids[dock], docksUT + 1.0);
+            Assert.Contains(PushedStationTests.ShipsDrawn(f, docksUT + 1.0).Values, place => (place - station).magnitude < 5.0);
         }
 
         // Where in the recorded flight it is.
