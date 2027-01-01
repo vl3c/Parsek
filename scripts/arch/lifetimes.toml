@@ -83,6 +83,11 @@ ships = "scene: the rows of further ships the flight scene plays; Clear forgets 
 tails = "scene: the drawn-on views of this frame's rows; LoopTails.Show sets it anew in every frame of a scene that draws, Clear forgets it"
 
 [[type]]
+name = "Parsek.JoinedFlight"
+default = "process"
+reason = "the flights saved as several missions, read for one state of the committed trees, dropped when the tree list is another instance or its count, RecordingStore.StateVersion or the supersede version moved, so another save never reads it"
+
+[[type]]
 name = "Parsek.ShipRowId"
 reason = "the ids of the rows of further ships"
 [type.fields]
@@ -1668,6 +1673,23 @@ reason = "opened around one debug-menu contract handler call, closed by its Fina
 name = "Parsek.GhostIconPlacement"
 default = "scene"
 reason = "map icons step 6: the latest placement per ghost map vessel; cleared by the placement pass on a scene change, with the ghost map vessels and by GhostMapPresence.ResetForTesting"
+
+[[type]]
+name = "Parsek.GhostCommNetView"
+default = "scene"
+reason = "the stand-in connection of the map's CommNet view: its component dies with the scene and is then built anew, with its empty node"
+
+[[type]]
+name = "Parsek.GhostCommNetManager"
+reason = "one manager for each scene host; its other static is untagged"
+
+[type.fields]
+Current = "scene: the running scene host's manager; set by its constructor, cleared by its Shutdown"
+
+[[type]]
+name = "Parsek.GhostMapFilter"
+default = "scene"
+reason = "the ships whose lines the map's type filter keeps off, read only to log a change once; cleared by the polyline driver on a scene change"
 
 [[type]]
 name = "Parsek.GhostIconPlacedWriter"
