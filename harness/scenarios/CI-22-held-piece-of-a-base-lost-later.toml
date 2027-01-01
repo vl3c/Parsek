@@ -19,7 +19,7 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md): (1) CI-17 rewinds to before the damage, where the base is whole; (2)
 # explicit-UT waits; (3) 6 s after each explosion; (4)(5) none; (6) retry once; (7) window; (8) operator;
 # (9) owed.
-# STATUS: not flown yet.
+# STATUS: LIVE-PROVEN 2027-01-01 (`2027-01-01_2253`, 237 s).
 description = "A base made by a recorded dock loses one half in flight (damaged, not lost) and its other half in a later recorded flight (lost); after a rewind to that later flight the half that still stood is held and drawn where it stood until the loss, its loss is not written a second time, and after it nothing of the base stands."
 instanceProfile = "stock-minimal"
 tags = ["CI-22", "sandbox", "seam-verbs", "dock", "rewind-to-launch", "rewind-hold", "vessel-destroyed", "damaged-ship"]
