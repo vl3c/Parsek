@@ -408,6 +408,8 @@ namespace Parsek.Tests.Logistics
             InstallUnitResolver(BuildUnit());
             InstallRealPathRowEmitter();
 
+            // A first tick gives a ship that is due back its moment to come (RouteOrchestrator.ReturnWait.cs).
+            RouteOrchestrator.Tick(1000.0 + 149.0 - RouteOrchestrator.ReturnWaitGraceSeconds, new MissingStopEnv { Reason = reason });
             TickAtDock(b, 0, new MissingStopEnv { Reason = reason });
             Assert.Equal(0, Dispatched("route-b"));
             Assert.Equal(RouteDispatchEvaluator.EligibilityFailureKind.WaitingForPartner, b.LastHoldKind);

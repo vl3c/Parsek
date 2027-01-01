@@ -756,7 +756,7 @@ namespace Parsek.Logistics
                     {
                         TryRestartWithOwnShipBack(route, currentUT, env);
                         LoopRouteRun run = RentLoopRouteRun(loopRuns);
-                        if (PrepareLoopRoute(route, currentUT, i, run, ref skipped))
+                        if (PrepareLoopRoute(route, currentUT, i, run, env, ref skipped))
                             loopRuns++;
                         else
                             run.Clear();
