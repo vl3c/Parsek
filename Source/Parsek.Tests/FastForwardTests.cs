@@ -65,7 +65,7 @@ namespace Parsek.Tests
             var rec = MakeFutureRecording();
             RewindContext.BeginRewind(0, default(BudgetSummary), 0, 0, 0);
             string reason;
-            Assert.False(RewindLauncher.CanFastForward(rec, out reason, isRecording: false));
+            Assert.False(RewindLauncher.CanFastForward(rec, out reason));
             Assert.Equal("Rewind already in progress", reason);
             // Bug #117: blocked-path VERBOSE logs removed (per-frame UI spam).
             // Reason is conveyed via the out parameter, not log output.
@@ -77,7 +77,7 @@ namespace Parsek.Tests
         public void CanFastForward_NullRecording_ReturnsFalse()
         {
             string reason;
-            Assert.False(RewindLauncher.CanFastForward(null, out reason, isRecording: false));
+            Assert.False(RewindLauncher.CanFastForward(null, out reason));
             Assert.Equal("Recording not available", reason);
         }
 
@@ -86,7 +86,7 @@ namespace Parsek.Tests
         {
             var rec = new Recording { VesselName = "Empty" };
             string reason;
-            Assert.False(RewindLauncher.CanFastForward(rec, out reason, isRecording: false));
+            Assert.False(RewindLauncher.CanFastForward(rec, out reason));
             Assert.Equal("Recording not available", reason);
         }
 
@@ -98,7 +98,7 @@ namespace Parsek.Tests
             rec.Points.Add(new TrajectoryPoint { ut = 150.0 });
 
             string reason;
-            Assert.False(RewindLauncher.CanFastForwardAtUT(rec, 100.0, out reason, isRecording: false));
+            Assert.False(RewindLauncher.CanFastForwardAtUT(rec, 100.0, out reason));
             Assert.Equal("Recording is not in the future", reason);
         }
 
@@ -110,7 +110,7 @@ namespace Parsek.Tests
             rec.Points.Add(new TrajectoryPoint { ut = 150.0 });
 
             string reason;
-            Assert.False(RewindLauncher.CanFastForwardAtUT(rec, 500.0, out reason, isRecording: false));
+            Assert.False(RewindLauncher.CanFastForwardAtUT(rec, 500.0, out reason));
             Assert.Equal("Recording is not in the future", reason);
         }
 
@@ -122,7 +122,7 @@ namespace Parsek.Tests
             rec.Points.Add(new TrajectoryPoint { ut = 150.0 });
 
             string reason;
-            Assert.True(RewindLauncher.CanFastForwardAtUT(rec, 50.0, out reason, isRecording: false));
+            Assert.True(RewindLauncher.CanFastForwardAtUT(rec, 50.0, out reason));
             Assert.Equal(string.Empty, reason);
         }
 
@@ -135,9 +135,9 @@ namespace Parsek.Tests
             rec.Points.Add(new TrajectoryPoint { ut = 600 });
 
             string reason;
-            Assert.False(RewindLauncher.CanFastForwardAtUT(rec, 100.0, out reason, false, kerbalOnLadder: true));
+            Assert.False(RewindLauncher.CanFastForwardAtUT(rec, 100.0, out reason, kerbalOnLadder: true));
             Assert.Equal(ForwardJumpLadderGate.HoverText, reason);
-            Assert.True(RewindLauncher.CanFastForwardAtUT(rec, 100.0, out reason, false, kerbalOnLadder: false));
+            Assert.True(RewindLauncher.CanFastForwardAtUT(rec, 100.0, out reason, kerbalOnLadder: false));
         }
 
         [Fact]
@@ -150,32 +150,11 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void CanFastForward_IsRecording_ReturnsFalse()
-        {
-            var rec = MakeFutureRecording();
-            string reason;
-            Assert.False(RewindLauncher.CanFastForward(rec, out reason, isRecording: true));
-            Assert.Equal("Leave the flight first, then fast-forward", reason);
-        }
-
-        [Fact]
-        public void CanFastForward_HasPendingTree_ReturnsFalse()
-        {
-            var rec = MakeFutureRecording();
-            PendingTreeSlot.StashPendingTree(new RecordingTree());
-            Assert.True(PendingTreeSlot.HasPendingTree);
-
-            string reason;
-            Assert.False(RewindLauncher.CanFastForward(rec, out reason, isRecording: false));
-            Assert.Equal("Merge or discard your last flight first", reason);
-        }
-
-        [Fact]
         public void CanFastForward_NoSaveFile_PassesPreRuntimeGuards()
         {
             // Key difference from CanRewind: FF does NOT require a save file.
-            // Verify it passes all non-runtime guards (IsRewinding, null, isRecording,
-            // HasPendingTree). The Planetarium.GetUniversalTime() timing
+            // Verify it passes all non-runtime guards (IsRewinding, null, a
+            // retired recording). The Planetarium.GetUniversalTime() timing
             // check requires KSP runtime and can't be tested here.
             var rec = MakeFutureRecording();
             Assert.Null(rec.RewindSaveFileName);
@@ -186,7 +165,7 @@ namespace Parsek.Tests
             // The fact that it throws (not returns false) proves all prior guards passed.
             string reason;
             Assert.Throws<System.NullReferenceException>(() =>
-                RewindLauncher.CanFastForward(rec, out reason, isRecording: false));
+                RewindLauncher.CanFastForward(rec, out reason));
         }
     }
 }

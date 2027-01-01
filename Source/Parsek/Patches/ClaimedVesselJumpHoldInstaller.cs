@@ -24,6 +24,7 @@ namespace Parsek.Patches
                 ClaimedVesselDisposalGate.IsHeldLive(v, site, out _, failureMeansHeld: true));
             TimeJumpManager.InstallShipLostNote(ParsekScenario.NoteUnrecordedVesselDestroyed);
             WarpToTimeController.InstallSaveBeforeLeaving(SceneExitInterceptor.TryWritePersistentToLeaveFlight);
+            WarpToTimeController.InstallLeaveAnswers(ParsekFlight.WarpRefusedNow, ParsekFlight.WarpSavedFirstText);
             ParsekLog.Verbose(ClaimedVesselDisposalGate.Tag, "Held-ship rule, lost-ship note and save before leaving a flight installed for clock jumps");
         }
     }

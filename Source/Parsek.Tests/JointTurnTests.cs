@@ -466,6 +466,35 @@ namespace Parsek.Tests
             Assert.False(Find(3, out _, out _));
         }
 
+        [Theory]
+        [InlineData(2, 20.0, PartEventType.Destroyed, true)]
+        [InlineData(2, 20.0, PartEventType.ParachuteDestroyed, true)]
+        // A snapshot from after the weld has the part on one that is still there, or that went later.
+        [InlineData(9, 20.0, PartEventType.Destroyed, false)]
+        [InlineData(2, 25.0, PartEventType.Destroyed, false)]
+        [InlineData(2, 20.0, PartEventType.Decoupled, false)]
+        public void ThePartTheGlueTookOutIsFoundWithItsTwoNodes(int goes, double at, PartEventType how, bool found)
+        {
+            // 0 root - 1 tank - 2 battery - 3 tank; the battery also has a part on its side.
+            var parts = new[]
+            {
+                Part(100, 0), Part(101, 0, "bottom, 0", "top, 2"),
+                Part(102, 1, "side, 4", "bottom, 1", "top, 3"), Part(103, 2, "bottom, 2"), Part(104, 2),
+            };
+            for (int i = 0; i < parts.Length; i++) parts[i].AddValue("persistentId", (i + 10).ToString());
+            var events = new List<PartEvent>();
+            JointWeld.AddSlide(events, 13, "fuelTank", 0f, 0.2f, 20.0);
+            JointWeld.AddSlide(events, 13, "fuelTank", 0.2f, 0.2f, 25.5);
+            events.Add(new PartEvent { ut = at, partPersistentId = (uint)goes + 10, eventType = how });
+
+            Assert.Equal(found, JointTurn.TryFindGluedPart(parts, 3, events, out int gone, out string moved, out string staying));
+            if (found) Assert.Equal((2, "top", "bottom"), (gone, moved, staying));
+            // The root, a part with nothing before its own, no part, and no events.
+            foreach (int other in new[] { 0, 1, 4, 9, -1 })
+                Assert.False(JointTurn.TryFindGluedPart(parts, other, events, out _, out _, out _));
+            Assert.False(JointTurn.TryFindGluedPart(parts, 3, null, out _, out _, out _));
+        }
+
         [Fact]
         public void TheChildOfTheDockedPairMovesWhicheverPartHasTheNode()
         {

@@ -9,7 +9,7 @@ namespace Parsek.Tests.Logistics
     /// <summary>
     /// Pins the pure L2 route sort comparer
     /// <see cref="LogisticsSortPresentation.SortRoutes"/>. The comparer reads only
-    /// <see cref="Route"/> scalar fields (Name / DispatchInterval / CompletedCycles) and
+    /// <see cref="Route"/> scalar fields (Name / CompletedCycles) and
     /// the injected per-route <see cref="RouteSortKeys"/> (Origin / Destination /
     /// NextDelivery / Status / Delivery), never Unity / the orchestrator / the ledger,
     /// so it is exercised directly. Mirrors
@@ -19,7 +19,7 @@ namespace Parsek.Tests.Logistics
     /// </summary>
     public class LogisticsSortPresentationTests
     {
-        // Three routes with distinct Name / Interval / Cycles so every column has a
+        // Three routes with distinct Name / Cycles so every column has a
         // strict ordering, plus a keys dictionary giving each a distinct Origin /
         // Destination / NextDelivery / Status / Delivery sort value.
         private static (List<Route> routes, Dictionary<string, RouteSortKeys> keys) BuildFixture()
@@ -102,16 +102,6 @@ namespace Parsek.Tests.Logistics
                 routes, LogisticsRouteSortColumn.Name, ascending: false, keys);
             asc.Reverse();
             Assert.Equal(Ids(asc), Ids(desc));
-        }
-
-        [Fact]
-        public void SortRoutes_ByInterval_OrdersByDispatchInterval()
-        {
-            (List<Route> routes, Dictionary<string, RouteSortKeys> keys) = BuildFixture();
-            List<Route> sorted = LogisticsSortPresentation.SortRoutes(
-                routes, LogisticsRouteSortColumn.Interval, ascending: true, keys);
-            // intervals: b=100 < c=200 < a=300
-            Assert.Equal(new List<string> { "rb", "rc", "ra" }, Ids(sorted));
         }
 
         [Fact]

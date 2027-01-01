@@ -282,7 +282,7 @@ namespace Parsek
         /// <summary>
         /// Builds one route's legibility values: the countdown (next dock crossing, next
         /// launch window, or the held route's recheck) and its Next cell / hover / detail
-        /// line, the read-only Every cell, one event-log scan for realized deliveries (the
+        /// line, the Runs every line's note and hover, one event-log scan for realized deliveries (the
         /// dated Last delivered line and the Advanced Recent runs), the destination and
         /// from/to names, the run cost, the dated hold and partial-delivery lines, and the
         /// merged Status cell with its sentence. Every date goes through
@@ -322,13 +322,17 @@ namespace Parsek
                 ? currentUT + countdown.Seconds
                 : double.NaN;
 
-            // The read-only Every cell (Basic, and a Send-armed row in either mode).
-            bool windowed = RouteWindowBasisPresentation.IsWindowedBasis(basis);
-            leg.EveryText = LogisticsRoutePresentation.FormatEveryReadOnly(
-                windowed, route.CadenceMultiplier, FormatDuration(route.DispatchInterval));
-            leg.RunGapText = windowed && RouteOrchestrator.TryGetRunGaps(route, currentUT, out double gap, out double longestGap)
-                ? LogisticsRoutePresentation.FormatRunGap(gap, longestGap, RouteOrchestrator.WaitsForItsStations(route, currentUT)) : null;
-            leg.EveryTooltip = LogisticsRoutePresentation.EveryTooltip(windowed, leg.BasisLabel, leg.RunGapText);
+            // The Runs every line's note and hover (its value reads the live multiplier).
+            double gap = double.NaN, longestGap = double.NaN;
+            bool gapKnown = RouteWindowBasisPresentation.IsWindowedBasis(basis)
+                && RouteOrchestrator.TryGetRunGaps(route, currentUT, out gap, out longestGap);
+            leg.EveryNote = LogisticsRoutePresentation.EveryNote(
+                basis, route.CadenceMultiplier, route.RunSeconds, route.DispatchInterval,
+                gapKnown ? LogisticsRoutePresentation.FormatRunGap(gap, longestGap, every: false) : null);
+            leg.EveryTooltip = LogisticsRoutePresentation.EveryTooltip(basis, leg.BasisLabel,
+                gapKnown ? LogisticsRoutePresentation.FormatRunGap(
+                    gap, longestGap, RouteOrchestrator.WaitsForItsStations(route, currentUT)) : null,
+                route.RunSeconds);
 
             // Realized deliveries: one event-log scan -> the latest run, its shortfall flag and
             // the cumulative total. (The route's runs themselves are the Route History

@@ -41,7 +41,7 @@ namespace Parsek.Tests.Logistics
                 LogisticsRoutePresentation.EffectiveSortColumn(LogisticsRouteSortColumn.Cycles, true));
             foreach (LogisticsRouteSortColumn col in new[]
                      {
-                         LogisticsRouteSortColumn.Name, LogisticsRouteSortColumn.Interval,
+                         LogisticsRouteSortColumn.Name,
                          LogisticsRouteSortColumn.NextDelivery, LogisticsRouteSortColumn.Status,
                      })
                 Assert.Equal(col, LogisticsRoutePresentation.EffectiveSortColumn(col, false));
@@ -351,18 +351,8 @@ namespace Parsek.Tests.Logistics
         }
 
         // ------------------------------------------------------------------
-        // Every / Runs (decision 2b: Basic reads the interval, Advanced edits it)
+        // Runs
         // ------------------------------------------------------------------
-
-        [Fact]
-        public void EveryReadOnly_FlatAndWindowed()
-        {
-            // The column header says Every, so the cell carries no "every" of its own.
-            Assert.Equal("4m 42s", LogisticsRoutePresentation.FormatEveryReadOnly(false, 1, "4m 42s"));
-            Assert.Equal("window", LogisticsRoutePresentation.FormatEveryReadOnly(true, 1, "1y 3d"));
-            Assert.Equal("2nd window", LogisticsRoutePresentation.FormatEveryReadOnly(true, 2, "2y 6d"));
-            Assert.Equal("-", LogisticsRoutePresentation.FormatEveryReadOnly(false, 1, "-"));
-        }
 
         [Theory]
         [InlineData(3, 1, "3, 1 held")]
