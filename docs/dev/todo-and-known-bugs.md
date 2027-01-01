@@ -46,8 +46,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Should: a stand-in's seat is written under the name of the kerbal he stands in for, as the snapshots do, and when both are aboard the two stay apart.
 - Is: `CrewSeatingTracker.ReadSeats` renames every stand-in, so the list holds the kerbal twice. The snapshots keep a record beside the seats that tells them apart (`KerbalsModule.SeatStandInsWhoFlew`); the seat list has none.
 - Seen by: the cabin view and the step from kerbal to kerbal can take one for the other. Crew, careers and who comes back are right.
-- Seen as 7 seat layouts of the owner's station, where a kerbal and his stand-in both live.
-- Not a one-line fix (checked 2027-01-01). With his own name in the seat list while both are aboard, the stand-in is told apart in the cabin, but his EVA row is still read by the snapshot's name (`WatchKerbalItinerary.AddStaysOn`), so the view would lose him at the hatch and go out with him while the kerbal himself is watched. The seat list, the EVA row (`EvaCrewName` can be the stand-in's own) and the snapshots have to agree on the name for the whole flight, and design 4.15 and `design-far-watch.md` 7.12 say today that the snapshots' name is used.
+- Fix idea: leave the stand-in his own name while the kerbal he stands in for is aboard the same ship.
 
 ## FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING: the first load with a new build of Parsek takes 33 s in a career of 754 recordings and 103 saves [FOUND 2027-01-01 in the log of the owner's playtest; performance, low: once per update; not fixed]
 
