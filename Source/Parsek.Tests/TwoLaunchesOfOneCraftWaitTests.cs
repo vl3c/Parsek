@@ -317,6 +317,36 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: the stand-in beside the ship's own drawn flight, when Parsek put the ship back under another number two
+        // hidden flights later and a docking follows that flight.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ADrawnFlightOfThePutBackShip_EndsTheWaitBeforeItsDocking(bool docksLater)
+        {
+            Saved("B", 500, 600, shown: false).TerminalSpawnSupersededByRecordingId = "C";
+            Recording c = Saved("C", 610, 630, shown: false);
+            c.TerminalSpawnSupersededByRecordingId = "D";
+            c.ChildBranchPointId = "switch";
+            Recording d = Saved("D", 650, 680, launch: LaunchB);
+            d.VesselPersistentId = 88u;
+            d.ParentBranchPointId = "switch";
+            d.SwitchSegmentSessionId = "session";
+            if (docksLater)
+            {
+                d.TerminalSpawnSupersededByRecordingId = "J";
+                Recording joined = Saved("J", 700, 900, launch: LaunchC);
+                joined.VesselPersistentId = 77u;
+                joined.ParentBranchPointId = "dock";
+            }
+            Saved("another ship", 1000, 1100, launch: LaunchC).VesselPersistentId = 99u;
+            EffectiveState.ResetCachesForTesting();
+            Assert.Null(HideReason(Hold(LaunchA, 500), 649));
+            Assert.Equal("claimed", HideReason(Hold(LaunchA, 500), 660));
+            Assert.Equal("claimed", HideReason(Hold(LaunchA, 500), 690));
+            Assert.Equal("claimed", HideReason(Hold(LaunchA, 500), 750));
+        }
+
         // A docking of another launch of the craft says nothing about this one.
         [Fact]
         public void ADockingOfAnotherLaunch_LeavesTheWait()

@@ -151,7 +151,8 @@ namespace Parsek
         /// The dockings, grabs and boardings that take a held ship in after its first use, as a ghost chain's links. The
         /// joined ship may fly on under the other ship's number, so the ship's own recordings do not show it. Not every
         /// view has the scene's ghost chains, and a hold knows its first use alone, so both signs are read here: a branch
-        /// point that names the ship, and the mark of one of its flights that names another ship's. Pure.
+        /// point that names the ship, and the mark of one of its flights that names another ship's. So is a drawn flight of
+        /// the ship itself after Parsek put it back. Pure.
         /// </summary>
         internal static GhostChain DockingsAhead(ReFlyHoldEntry entry, Recording waiting,
             IReadOnlyList<Recording> ers, IReadOnlyList<RecordingTree> trees)
@@ -174,6 +175,9 @@ namespace Parsek
                 Recording next = ById(ers, flights[f].TerminalSpawnSupersededByRecordingId);
                 if (next != null && !flights.Contains(next))
                     Add(next.StartUT, next.ParentBranchPointId);
+                // Its own drawn flight, under a number the waiting ship's recordings do not lead to in one step.
+                if (f > 0 && flights[f].GhostVisible && !GhostCommNetMath.CarriesTheVesselOn(waiting, flights[f]))
+                    Add(flights[f].StartUT, flights[f].ParentBranchPointId);
             }
             for (int t = 0; trees != null && t < trees.Count; t++)
             {
