@@ -501,7 +501,8 @@ def judge_main_thread(used: Optional[float], elapsed: float) -> str:
     if used is None or elapsed <= 0:
         return "not measured"
     if used >= 0.2 * elapsed:
-        return "RUNS (a loop or very long work)"
+        return ("RUNS (a loop, or ordinary long work such as a load: only the stacks below "
+                "can tell the two apart)")
     return "WAITS (for another thread, a lock or the graphics card)" if used < 0.02 * elapsed \
         else "mostly waits"
 

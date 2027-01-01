@@ -98,9 +98,11 @@ DEFAULT_LAUNCH_SPACING_SECONDS = 15.0
 # install share that one file, and a second KSP at that step stands still for good
 # (todo TWO-TEST-GAMES-WRITE-ONE-STOCK-FILE). The step begins with the first line
 # and ends with the second, 0.2 to 1.2 s later, and a new game needs at least 7 s
-# to get there, so either line frees the next start.
+# to get there, so either line frees the next start. The third, a few seconds on,
+# is for a loader that words the first two differently.
 BOOT_FILE_STEP_MARKERS = (b"AssetLoader: Loading bundle definitions",
-                          b"AssetLoader: Finished loading")
+                          b"AssetLoader: Finished loading",
+                          b"PartLoader: Creating part database")
 # The stock folders a copy may share with the dev install.
 SHARED_STOCK_DIRS = ("Squad", "SquadExpansion")
 # A start gets to the step 8 to 53 s after its log begins (417 runs). Past this
