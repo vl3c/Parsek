@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Xunit;
 
 namespace Parsek.Tests
@@ -112,6 +113,76 @@ namespace Parsek.Tests
             Assert.True(SpawnedHarvesterRestore.RestartsForJump(true, true));
             Assert.False(SpawnedHarvesterRestore.RestartsForJump(true, false));
             Assert.False(SpawnedHarvesterRestore.RestartsForJump(false, false));
+        }
+
+        // catches: stock warp pressed in the first seconds after the spawn losing the ore of the warp.
+        // Stock moves the clock of a drill that is off on without working (BaseConverter.GetDeltaTime).
+        [Fact]
+        public void WarpBeforeTheRestore_IsWorkedOffFromWhereTheDrillStopped()
+        {
+            double stopped = SpawnedHarvesterRestore.NoteStopped(double.NaN, running: true, clock: 99.98);
+            Assert.True(double.IsNaN(stopped));
+            stopped = SpawnedHarvesterRestore.NoteStopped(stopped, running: false, clock: 100.0);
+            stopped = SpawnedHarvesterRestore.NoteStopped(stopped, running: false, clock: 2000.0);
+            stopped = SpawnedHarvesterRestore.NoteStopped(stopped, running: false, clock: 3700.0);
+            Assert.Equal(100.0, SpawnedHarvesterRestore.ClockForRestart(stopped, 3700.0));
+
+            // On in between (a time jump started it): what it did then is not done twice.
+            stopped = SpawnedHarvesterRestore.NoteStopped(stopped, running: true, clock: 3700.0);
+            stopped = SpawnedHarvesterRestore.NoteStopped(stopped, running: false, clock: 3701.0);
+            Assert.Equal(3701.0, SpawnedHarvesterRestore.ClockForRestart(stopped, 3702.0));
+        }
+
+        [Theory]
+        [InlineData(double.NaN, 500.0, 500.0)]  // never seen off
+        [InlineData(0.0, 500.0, 500.0)]         // stock's "never ran"
+        [InlineData(600.0, 500.0, 500.0)]       // never forward
+        [InlineData(400.0, 500.0, 400.0)]
+        public void ClockForRestart_OnlyGoesBack(double stoppedAt, double clock, double expected)
+        {
+            Assert.Equal(expected, SpawnedHarvesterRestore.ClockForRestart(stoppedAt, clock));
+        }
+
+        [Theory]
+        [InlineData(true, true, true, 300.0)]   // warp on rails: the wait starts again after it
+        [InlineData(true, true, false, 10.0)]   // packed without warp still gives up
+        [InlineData(true, false, true, 10.0)]   // physics warp: the ship can settle
+        [InlineData(false, true, true, 10.0)]   // out of range
+        public void ArmedAt_AWarpOnRailsDoesNotUseUpTheWait(bool loaded, bool packed, bool warping, double expected)
+        {
+            Assert.Equal(expected, SpawnedHarvesterRestore.ArmedAtAfterFrame(10.0, 300.0, loaded, packed, warping));
+        }
+
+        [Fact]
+        public void StockClockField_IsTheOneTheRestoreWrites()
+        {
+            FieldInfo clock = HarmonyLib.AccessTools.Field(typeof(BaseConverter), SpawnedHarvesterRestore.StockClockKey);
+            Assert.Equal(ConverterJumpPolicy.TimestampKey, SpawnedHarvesterRestore.StockClockKey);
+            Assert.NotNull(clock);
+            Assert.Equal(typeof(double), clock.FieldType);
+        }
+
+        [Fact]
+        public void MarkSavedHarvestersActive_PutsTheSavedClockBackToWhereTheDrillStopped()
+        {
+            var parts = new List<List<SpawnedHarvesterRestore.SavedModule>>
+            {
+                Modules(("ModuleResourceHarvester", "False"), ("ModuleResourceHarvester", "False")),
+            };
+            parts[0][0].Values.AddValue("lastUpdateTime", "3700.5");
+            parts[0][1].Values.AddValue("lastUpdateTime", "3700.5");
+            var keys = new List<SpawnedHarvesterRestore.HarvesterKey>
+            {
+                new SpawnedHarvesterRestore.HarvesterKey { PartIndex = 0, PartPersistentId = 100u, HarvesterOrdinal = 0 },
+                new SpawnedHarvesterRestore.HarvesterKey { PartIndex = 0, PartPersistentId = 100u, HarvesterOrdinal = 1 },
+            };
+
+            SpawnedHarvesterRestore.MarkSavedHarvestersActive(new List<uint> { 100u }, parts, keys, IsHarvester,
+                out int marked, out _, out _, new[] { 100.25, double.NaN });
+
+            Assert.Equal(2, marked);
+            Assert.Equal("100.25", parts[0][0].Values.GetValue("lastUpdateTime"));
+            Assert.Equal("3700.5", parts[0][1].Values.GetValue("lastUpdateTime"));
         }
 
         private class ModDrill : ModuleResourceHarvester { }

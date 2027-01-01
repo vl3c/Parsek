@@ -329,7 +329,7 @@ a re-aimed window never draws samples round the Sun.
   where they were recorded, as on every aimed landing. And a stage still flying when the ship has landed (42 minutes
   here) no longer refuses the early liftoff (`fall-past-span`): the engine draws that fall once per launch, in the
   wait before the next (`GhostPlaybackLogic.TryComputeFallLoopUT`). A launch turned in place has no such wait and
-  is still refused.
+  was refused until 2027-01-01; it draws the fall of each older launch beside the next one instead.
 
 **Built 2026-12-24 (step 5).** `ReaimKeptFirstLegTests`, `ReaimKeptFirstLegReaderTests`, `LoopHandOverLaneSpecTests`.
 

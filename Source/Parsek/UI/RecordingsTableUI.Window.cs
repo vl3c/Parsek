@@ -404,7 +404,7 @@ namespace Parsek
                 // height, so neither the control count nor the window height depends on whether
                 // the cursor is over a tooltipped control.
                 recordingsWindowTooltipText = string.Empty;
-                ParsekWindowSet.Of(parentUI).GetMissionsUI().DrawMissionsTabContent(wideScroll);
+                ParsekWindowSet.Of(parentUI).GetMissionsUI().DrawMissionsTabContent(wideScroll, recordingsWindowRect.height);
                 DrawMissionsTabBottomBar();
                 return;
             }
@@ -518,7 +518,8 @@ namespace Parsek
 
                 // -- Draw tree --
                 bool deleted = false;
-                rowList.BeginRows(recordingsScrollPos.y, 0, drawAll: false, openEditField: OpenEditFieldName());
+                rowList.BeginRows(recordingsScrollPos.y, recordingsWindowRect.height, 0, drawAll: false,
+                    openEditField: OpenEditFieldName());
 
                 for (int i = 0; i < rootItems.Count && !deleted; i++)
                 {

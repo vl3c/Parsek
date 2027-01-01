@@ -338,6 +338,12 @@ namespace Parsek
                 refusal = LaunchRefusals.SeveralAtOnce;
                 reason = "several of its flights are under way at once, one from each of its windows";
             }
+            // One turn and one time have the moons in place, not what the ship meets there: where it can wait at its stops for that, it does.
+            else if (moon != null && trip.VisitsSeveralMoons && TimeByWaitsAtEachStop(request, new LaunchPlan { CadenceSeconds = request.CadenceSeconds }) == null)
+            {
+                refusal = LaunchRefusals.WaitsAtItsStops;
+                reason = "it waits at each of its stops until the next one is in place";
+            }
             else if (moon != null)
             {
                 double spanStartUT = request.SpanStartUT, spanEndUT = request.SpanEndUT;

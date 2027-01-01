@@ -313,6 +313,7 @@ namespace Parsek.Logistics
                 }
             }
             if (!string.IsNullOrEmpty(route.BackingMissionTreeId)
+                && !JoinedFlight.IsJoinedId(route.BackingMissionTreeId)
                 && seen.Add(route.BackingMissionTreeId))
             {
                 totalCleared += ForceClearManualLoopForRouteTree(route.BackingMissionTreeId, currentUT, clearedMissions);
@@ -370,20 +371,13 @@ namespace Parsek.Logistics
         // grep-gated surface (the ERS/ELS gate only fires on the raw committed-
         // recording list and the raw ledger-actions list), and walking a tree's
         // own Recordings dictionary is tree-scoped, not an ERS read.
+        // An id that names several trees (a flight saved as several missions) answers with their
+        // joined read-only view.
         // Exposed internal so other callers can reuse the one tree-by-id
         // lookup instead of duplicating the walk.
         internal static RecordingTree FindCommittedTree(string treeId)
         {
-            var trees = RecordingStore.CommittedTrees;
-            if (trees == null)
-                return null;
-            for (int i = 0; i < trees.Count; i++)
-            {
-                RecordingTree t = trees[i];
-                if (t != null && string.Equals(t.Id, treeId, StringComparison.Ordinal))
-                    return t;
-            }
-            return null;
+            return JoinedFlight.Find(RecordingStore.CommittedTrees, treeId);
         }
 
         private static string ShortId(string id)

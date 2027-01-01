@@ -152,6 +152,16 @@ namespace Parsek.TestCommands
             {
                 analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
                 eligible = analysis != null && analysis.IsEligible;
+                // The Logistics window offers the whole of a flight saved as several missions.
+                RecordingTree whole = RouteCandidateFinder.WholeFlightOffer(
+                    tree, analysis, RecordingStore.CommittedTrees, EffectiveState.CurrentReFlyTreeIdOrNull(),
+                    out RouteAnalysisResult wholeAnalysis, RouteAnalysisLogMode.Diagnostic);
+                if (whole != null)
+                {
+                    tree = whole;
+                    analysis = wholeAnalysis;
+                    eligible = true;
+                }
                 if (eligible)
                     alreadyPromoted = IsSourceAlreadyPromoted(analysis);
                 // A flight refused whole can still be a route in part: the asked-for part is

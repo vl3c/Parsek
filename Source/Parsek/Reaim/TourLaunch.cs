@@ -184,11 +184,24 @@ namespace Parsek.Reaim
                     from = plan.LowOrbit.LeaveUT;
                 }
                 TourPiece at = plan.Pieces[i];
+                if (plan.MoonToMoon is TourMoonToMoon between)
+                {
+                    var turner = new TurnedPart { Planet = at.Planet, Turn = aim.Turn[i], Moon = at.MoonOfTheAxis,
+                        AtTheMoon = at.MoonAxis.HasValue ? TrajectoryMath.AxisTurn.About(at.MoonAxis.Value, aim.TurnDeg[i]) : aim.Turn[i] };
+                    var aimed = new TurnedPart { Planet = at.Planet, Turn = aim.Turn[i], Moon = between.Aimed, AtTheMoon = between.TurnAt(aim) };
+                    TurnedPart first = between.LeavesTheAimed ? aimed : turner, then = between.LeavesTheAimed ? turner : aimed;
+                    (first.FromUT, first.UntilUT, then.FromUT, then.UntilUT) = (from, between.HalfWayUT, between.HalfWayUT, at.EdgeUT);
+                    parts.Add(first);
+                    parts.Add(then);
+                    continue;
+                }
                 double atTheMoonDeg = aim.TurnDeg[i] + aim.TurnedMoreAtTheMoonDeg;
+                // Its ground goes round the pole, also where the way there is turned about a station's axis.
+                bool turnsForItself = aim.TurnedMoreAtTheMoonDeg != 0.0 || at.Axis.HasValue;
                 parts.Add(new TurnedPart { FromUT = from, UntilUT = at.EdgeUT, Planet = at.Planet, Turn = aim.Turn[i],
-                    Moon = at.MoonOfTheAxis ?? (aim.TurnedMoreAtTheMoonDeg != 0.0 ? at.Ties.Find(tie => !tie.IsExact).Body : null),
+                    Moon = at.MoonOfTheAxis ?? (turnsForItself ? at.Ties.Find(tie => !tie.IsExact).Body : null),
                     AtTheMoon = at.MoonAxis.HasValue ? TrajectoryMath.AxisTurn.About(at.MoonAxis.Value, atTheMoonDeg)
-                        : aim.TurnedMoreAtTheMoonDeg != 0.0 ? at.TurnBy(atTheMoonDeg) : aim.Turn[i] });
+                        : turnsForItself ? TrajectoryMath.AxisTurn.About(TourAimer.Pole, atTheMoonDeg) : aim.Turn[i] });
             }
             return parts;
         }

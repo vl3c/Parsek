@@ -276,10 +276,8 @@ namespace Parsek.Tests
             return head;
         }
 
-        // catches: a launch timed twice, by its hour and by a wait before the edge, and a stage still falling when the
-        // mission ends drawn beside a planet that no longer waits for it.
+        // catches: a launch timed twice, by its hour and by a wait before the edge.
         [Theory]
-        [InlineData("moho2-landing-stock", OrbitDepartureTurn.ReasonFallPastSpan)]
         [InlineData("eve-gilly-recorded", OrbitDepartureTurn.ReasonLaunchMoon)]
         public void AStartThatCannotTurnWithItsHour_KeepsWholeDays_AndSaysWhy(string fixture, string reason)
         {
@@ -287,6 +285,20 @@ namespace Parsek.Tests
             Assert.Null(f.Unit.MoonLaunch);
             Assert.False(f.Unit.ReaimPlan.Value.MoonTurnEligible);
             Assert.Contains(lines, l => l.Contains("ground launch Kerbin->") && l.Contains("keeps whole days: reason=" + reason));
+        }
+
+        // catches: the recorded flight to Moho held at Kerbin's edge (5 hours on its first launches) for a stage that falls
+        // on for 42 minutes after its landing.
+        [Fact]
+        public void AStageStillFallingAtTheEnd_LeavesTheLaunchItsHour()
+        {
+            LoopFlight f = LoopFlight.Fixture(world, "moho2-landing-stock").Loop();
+            Assert.NotNull(f.Unit.MoonLaunch?.Ground);
+            Assert.True(f.Unit.ReaimPlan.Value.MoonTurnEligible);
+            Assert.False(f.Unit.LaunchHoldEngaged);
+            AuditResult r = RuleAudit.Run(f, 4);
+            Assert.Equal(0.0, r.LongestWait(WaitWhere.Edge), 1);
+            Assert.InRange(r.Worst(LoopEventKind.Landing), 0.0, 1.0);
         }
 
         // catches: a climb from slow ground turned by the hour while its path round the Sun turns with the planet, which

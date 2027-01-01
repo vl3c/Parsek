@@ -1229,6 +1229,7 @@ namespace Parsek
                 KeepsFirstLeg = plan.KeptLeg != null,
                 FlightRows = plan.FlightRows,
                 FallsPastSpan = falls,
+                LeavesAFallBehind = request.Settings.LeavesItsStagesFalling,
                 TransferMember = transferMemberIndex >= 0 && transferMemberIndex < committed.Count
                     ? committed[transferMemberIndex] : null,
                 Members = members,
@@ -2827,7 +2828,7 @@ namespace Parsek
                     continue;
                 bool linked = cr.LoopSyncParentIdx >= 0 && members.Contains(cr.LoopSyncParentIdx);
                 bool treeDebris = cr.IsDebris && !string.IsNullOrEmpty(tree?.Id)
-                    && string.Equals(cr.TreeId, tree.Id, StringComparison.Ordinal)
+                    && JoinedFlight.HasPart(tree.Id, cr.TreeId)
                     && cr.RecordingId != null && tree.Recordings.ContainsKey(cr.RecordingId);
                 if (linked || treeDebris)
                     riders.Add(cr);
@@ -2837,12 +2838,7 @@ namespace Parsek
 
         private static RecordingTree FindTree(IReadOnlyList<RecordingTree> trees, string treeId)
         {
-            if (trees == null || string.IsNullOrEmpty(treeId))
-                return null;
-            for (int i = 0; i < trees.Count; i++)
-                if (trees[i] != null && trees[i].Id == treeId)
-                    return trees[i];
-            return null;
+            return JoinedFlight.Find(trees, treeId);
         }
 
         // The body a member's trajectory STARTS on, for descent-set identification: StartBodyName when set,

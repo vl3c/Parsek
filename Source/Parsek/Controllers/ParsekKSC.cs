@@ -668,7 +668,7 @@ namespace Parsek
             // With a ghost still up, its own timeline-complete exit walks them this frame.
             if (!kscGhosts.ContainsKey(i))
                 flagCatchUp.Tick(rec, currentUT,
-                    replays: !replayScope.HoldsSpawn
+                    replays: (!replayScope.HoldsSpawn || PlaybackScopeTracker.OwesFlags(rec.RecordingId))
                         && (SessionSuppressionState.ActiveMarker == null
                             || !SessionSuppressionState.IsSuppressedRecordingIndex(i)));
 

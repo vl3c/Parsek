@@ -16,6 +16,7 @@ namespace Parsek.InGameTests
     /// not find its lane's injected recording skips, so a batch in a player's game moves no clock.
     /// <list type="bullet">
     /// <item><c>JumpAlarmOrbit</c> (lane H81, <c>eva2-lko-crewed</c> + <c>spawn-room</c>).</item>
+    /// <item><c>JumpAlarmStation</c> (lane RSC-16, <c>eva2-lko-crewed</c> + <c>station-raised</c>).</item>
     /// <item><c>JumpAlarmLanded</c> (lane H82, <c>gloops-airshow</c> + <c>spawn-control-target</c>).</item>
     /// <item><c>JumpAlarmTrackingStation</c> (lane H83) and <c>JumpAlarmSpaceCenter</c> (lane H84),
     /// both <c>eva2-lko-crewed</c> + <c>leaves-departure</c>.</item>
@@ -27,6 +28,7 @@ namespace Parsek.InGameTests
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         private const string OrbitTargetId = "srm-target-rec";
+        private const string RaisedStationId = "rsc7-station-tip";
         private const string LandedTargetName = "Spawn Control Target";
         private const string StationTargetId = "ldp-target-rec";
 
@@ -91,6 +93,92 @@ namespace Parsek.InGameTests
             {
                 RemoveAlarms(alarms);
             }
+        }
+
+        [InGameTest(Category = "JumpAlarmStation", Scene = GameScenes.FLIGHT,
+            Description = "Beside a station that a later flight raises, a Warp to its departure ends beside its replay just before an alarm on the way, the next one reaches the departure's lead although an alarm rings between the two, and nothing becomes real")]
+        public IEnumerator DepartureWarp_StopsAtTheAlarm_ThenGoesOnToTheDeparture()
+        {
+            ParsekFlight flight = ParsekFlight.Instance;
+            if (flight == null || !GhostMapPresence.TryGetCommittedRecordingById(
+                    RaisedStationId, out int index, out Recording rec))
+            {
+                InGameAssert.Skip("needs the recording " + RaisedStationId + " (preset station-raised)");
+                yield break;
+            }
+            yield return WaitForCandidate(flight, index);
+            NearbySpawnCandidate row = flight.NearbySpawnCandidates.Find(c => c.recordingIndex == index);
+            InGameAssert.IsTrue(row.willDepart, "the station's later flight raises it, so the row must read Leaves");
+            double lead = row.departureUT - JumpLead.Seconds;
+            double t0 = Planetarium.GetUniversalTime();
+            const double alarmLead = 30.0;
+            InGameAssert.IsTrue(t0 + alarmLead + 30.0 < lead, string.Format(IC,
+                "the lane reached the cell too late: ut={0:F1} departure={1:F1}", t0, row.departureUT));
+
+            Vessel active = FlightGlobals.ActiveVessel;
+            double distanceBefore = Vector3d.Distance(DrawnStation(flight, index), active.CoMD);
+            var alarms = new List<AlarmTypeBase>();
+            try
+            {
+                AlarmTypeBase onTheWay = AddAlarm(alarms, "station stop", t0 + alarmLead, AlarmActions.WarpEnum.KillWarp);
+                // Between the Warp's end and the burn: no part of the jump.
+                AlarmTypeBase atTheEnd = AddAlarm(alarms, "station burn", lead + 8.0, AlarmActions.WarpEnum.KillWarp);
+                flight.WarpToDeparture(index, row.departureUT, row.drawnKey);
+                double landed = Planetarium.GetUniversalTime();
+                AssertStoppedBefore(onTheWay, landed);
+                yield return WaitForRing(onTheWay);
+                // Two new scans: the station waits for its later flight now, so its row names another replay.
+                int scan = flight.ProximityCheckGeneration;
+                float settled = Time.realtimeSinceStartup + CandidateWaitSeconds;
+                while ((active.packed || flight.ProximityCheckGeneration < scan + 2) && Time.realtimeSinceStartup < settled)
+                    yield return null;
+                yield return WaitForCandidate(flight, index);
+                yield return new WaitForFixedUpdate();
+                double distanceAtAlarm = Vector3d.Distance(DrawnStation(flight, index), active.CoMD);
+                NearbySpawnCandidate again = flight.NearbySpawnCandidates.Find(c => c.recordingIndex == index);
+                flight.WarpToDeparture(index, again.departureUT, again.drawnKey);
+                double landedAgain = Planetarium.GetUniversalTime();
+                bool rangInTheJump = atTheEnd.Triggered;
+                yield return WaitForRing(atTheEnd);
+                yield return new WaitForFixedUpdate();
+                double distanceAtDeparture = Vector3d.Distance(DrawnStation(flight, index), active.CoMD);
+
+                ParsekLog.Info(Tag, string.Format(IC,
+                    "cell=station from={0:F1} alarm={1:F1} stoppedAt={2:F1} secondWarpTo={3:F1} lead={4:F1} departure={5:F1}/{6:F1} "
+                    + "distanceBefore={7:F1}m distanceAtAlarm={8:F1}m distanceAtDeparture={9:F1}m spawned={10}",
+                    t0, onTheWay.ut, landed, landedAgain, lead, row.departureUT, again.departureUT,
+                    distanceBefore, distanceAtAlarm, distanceAtDeparture, rec.SpawnedVesselPersistentId != 0));
+                InGameAssert.IsTrue(again.willDepart && Math.Abs(again.departureUT - row.departureUT) < 0.01,
+                    "the departure must be the same after the stop at the alarm");
+                InGameAssert.IsTrue(Math.Abs(landedAgain - lead) < ClockToleranceSeconds, string.Format(IC,
+                    "the second Warp must reach the departure's lead: ut={0:F1} lead={1:F1}", landedAgain, lead));
+                InGameAssert.IsFalse(rangInTheJump, "an alarm after the jump's end must ring by itself");
+                InGameAssert.IsTrue(Math.Abs(distanceAtAlarm - distanceBefore) < 5.0
+                    && Math.Abs(distanceAtDeparture - distanceBefore) < 8.0, string.Format(IC,
+                    "the player's ship is not beside the replay: {0:F1} m before, {1:F1} m at the alarm, {2:F1} m at the departure",
+                    distanceBefore, distanceAtAlarm, distanceAtDeparture));
+                InGameAssert.IsTrue(rec.SpawnedVesselPersistentId == 0, "the station became real before it left");
+            }
+            finally
+            {
+                RemoveAlarms(alarms);
+            }
+        }
+
+        private static Vector3d DrawnStation(ParsekFlight flight, int index)
+        {
+            foreach (NearbySpawnCandidate c in flight.NearbySpawnCandidates)
+            {
+                if (c.recordingIndex != index)
+                    continue;
+                Vector3d? at = flight.SpawnHost.TryGetDrawnGhostWorldPosition(c.drawnKey);
+                if (at.HasValue)
+                    return at.Value;
+            }
+            // Between two scans the station's next flight may have taken over from the one listed.
+            Vector3d? tip = flight.SpawnHost.TryGetDrawnGhostWorldPosition(RaisedStationId);
+            InGameAssert.IsTrue(tip.HasValue, "the station's replay must be drawn");
+            return tip.Value;
         }
 
         // ---------- flight, on the ground ----------

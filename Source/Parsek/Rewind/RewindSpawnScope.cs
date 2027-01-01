@@ -703,7 +703,7 @@ namespace Parsek
                 EffectiveState.IsRecoveredByLedgerRowLive,
                 EffectiveState.IsTerminatedByLedgerRowLive);
             RewindContext.SetHistoricalSpawnKeepRecordingIds(scope.KeptHolderRecordingIds);
-            RewindContext.SetRewindMaterializeRecordingIds(plan.LatchRecordingIds);
+            RewindContext.SetRewindMaterializeRecordingIds(plan.LatchRecordingIds, plan.FlagsOwedIds);
             return scope.StripPids;
         }
 
