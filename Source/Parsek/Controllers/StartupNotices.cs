@@ -51,7 +51,7 @@ namespace Parsek
             (new[] { "RecoveryPayoutScope", "RecoveryFundsEffectScope" }, "vessel recovery funds"),
             (new[] { "FxMongerGhostVolume" }, "the volume of explosions on ghosts"),
             (new[] { "HackGravity" }, "the Hack Gravity cheat block"),
-            (new[] { "PhysicsFrame", "ConverterOwnStep", "CoreHeatShutdown", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "DockingHelperUndock", "FlagPickUp", "EvaConstructionPickup", "ClawGrab", "DockRotateWeld", "KonstructionWeld", "KonstructionShipyard", "Launchpads", "NearbyVesselsReplay" }, "flight recording"),
+            (new[] { "PhysicsFrame", "ConverterOwnStep", "CoreHeatShutdown", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "DockingHelperUndock", "FlagPickUp", "EvaConstructionPickup", "ClawGrab", "DockRotateWeld", "KonstructionWeld", "KaboomWeld", "KonstructionShipyard", "Launchpads", "NearbyVesselsReplay" }, "flight recording"),
             (new[] { "Revert", "HighLogic_LoadScene", "FloatingOrigin", "VesselCycleReFly", "ParsekRemoval" }, "revert, rewind and scene changes"),
             (new[] { "FlightResultsDialogLog" }, "diagnostic logging"),
             (new[] { "VesselRenameAccept", "PartVesselNamingAccept", "VesselRenameDialog" }, "vessel names"),

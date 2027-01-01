@@ -10,7 +10,7 @@ namespace Parsek.Tests
     /// <summary>
     /// Two ships welded at their docking ports by the mod Dock Rotate (<see cref="JointWeld"/>): the
     /// joints it builds again are no separation, and its two ports go without an explosion. And by
-    /// Konstruction, which also moves the welded half up.
+    /// Konstruction and Kaboom!, which also move the welded half up.
     /// </summary>
     [Collection("Sequential")]
     public class JointWeldTests : IDisposable
@@ -53,6 +53,9 @@ namespace Parsek.Tests
             public Part LinkedPartB { get; set; }
         }
 
+        // Kaboom! as read from 1.4.2.0 (Welding.cs, WeldingData.cs).
+        private class GlueData : WeldData { public Part KaboomGluedPart { get; set; } }
+
         private class WeldDataWithoutPorts { public Part LinkedPartB { get; set; } }
 
 #pragma warning disable xUnit1013, IDE0051, IDE0060
@@ -60,6 +63,8 @@ namespace Parsek.Tests
         {
             private void PerformWeld(WeldData wData, bool compress, bool fixRotation = false) { }
         }
+
+        private class Gluer { private bool PerformWeld(GlueData wData, bool compress) => true; }
 
         private class WeldablePortWithOtherData { private void PerformWeld(WeldDataWithoutPorts wData) { } }
 
@@ -94,6 +99,7 @@ namespace Parsek.Tests
         [InlineData(typeof(DockRotateWeldJointsPatch))]
         [InlineData(typeof(DockRotateWeldPortPatch))]
         [InlineData(typeof(KonstructionWeldPatch))]
+        [InlineData(typeof(KaboomWeldPatch))]
         public void WithoutTheModThePatchIsSkippedInSilence(Type patch)
         {
             MethodInfo prepare = patch.GetMethod("Prepare", BindingFlags.Static | BindingFlags.NonPublic);
@@ -146,22 +152,49 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void KonstructionsWeldIsFoundWithItsThreeParts()
+        public void KonstructionsWeldIsFoundWithItsTwoParts()
         {
             MethodBase weld = KonstructionWeldPatch.Resolve(typeof(WeldablePort),
-                out PropertyInfo moved, out PropertyInfo port, out PropertyInfo far);
+                out PropertyInfo moved, out PropertyInfo port);
             Assert.Equal("PerformWeld", weld.Name);
-            Assert.Equal(("LinkedPartB", "DockingPortB", "DockingPortA"), (moved.Name, port.Name, far.Name));
+            Assert.Equal(("LinkedPartB", "DockingPortB"), (moved.Name, port.Name));
             foreach (Type changed in new[] { typeof(WeldablePortWithOtherData), typeof(WeldablePortWithoutData),
                 typeof(ChangedWelder), null })
-                Assert.Null(KonstructionWeldPatch.Resolve(changed, out _, out _, out _));
+                Assert.Null(KonstructionWeldPatch.Resolve(changed, out _, out _));
+        }
+
+        [Fact]
+        public void KaboomsGlueIsFoundWithThePartItTakesOut()
+        {
+            MethodBase glue = KaboomWeldPatch.Resolve(typeof(Gluer),
+                out PropertyInfo moved, out PropertyInfo port, out PropertyInfo glued);
+            Assert.Equal("PerformWeld", glue.Name);
+            Assert.Equal(("LinkedPartB", "DockingPortB", "KaboomGluedPart"), (moved.Name, port.Name, glued.Name));
+            foreach (Type changed in new[] { typeof(WeldablePort), typeof(WeldablePortWithoutData), null })
+                Assert.Null(KaboomWeldPatch.Resolve(changed, out _, out _, out _));
+        }
+
+        // Glue takes two parts out before the same part, one after the other: it goes on from where the
+        // first left it, also when the recorder's own list was saved and emptied in between.
+        [Fact]
+        public void ASecondWeldGoesOnFromWhereTheFirstEnded()
+        {
+            var saved = new List<PartEvent>();
+            Assert.Equal(0f, JointWeld.MovedSoFar(9, null, saved));
+            JointWeld.AddSlide(saved, 9, "fuelTank", 0f, 0.5f, 40.0);
+            Assert.Equal(0f, JointWeld.MovedSoFar(8, saved, null));
+            var events = new List<PartEvent>();
+            float before = JointWeld.MovedSoFar(9, saved, events);
+            JointWeld.AddSlide(events, 9, "fuelTank", before, 0.25f, 50.0);
+            Assert.Equal(new[] { 0.5f, 0.75f }, events.ConvertAll(e => e.value));
+            Assert.Equal(0.75f, JointWeld.MovedSoFar(9, saved, events));
         }
 
         [Fact]
         public void TheWeldedHalfMovesUpAtOnce()
         {
             var events = new List<PartEvent>();
-            JointWeld.AddSlide(events, 9, "fuelTank", 0.56f, 40.0);
+            JointWeld.AddSlide(events, 9, "fuelTank", 0f, 0.56f, 40.0);
             Assert.Collection(events,
                 e => Assert.Equal((PartEventType.RoboticMotionStarted, 0f), (e.eventType, e.value)),
                 e => Assert.Equal((PartEventType.RoboticMotionStopped, 0.56f), (e.eventType, e.value)));
@@ -171,7 +204,7 @@ namespace Parsek.Tests
 
             // "Weld", unlike "Compress", leaves the half where it was.
             events.Clear();
-            JointWeld.AddSlide(events, 9, "fuelTank", 0.001f, 41.0);
+            JointWeld.AddSlide(events, 9, "fuelTank", 0f, 0.001f, 41.0);
             Assert.Empty(events);
             Assert.Contains(logLines, l => l.Contains("0.001 m, not recorded"));
         }
