@@ -73,6 +73,7 @@ namespace Parsek
             (new[] { "CameraDrone", "FarWatch", "FlightCameraTransform" }, "far watch camera"),
             (new[] { "Rewatch", "MainMenuLoadRewatch" }, "mission rewatch"),
             (new[] { "WatchWarpCap" }, "the watch time warp cap"),
+            (new[] { "WatchCameraHorizon" }, "the watch camera's horizon"),
             (new[] { "Hullcam" }, "HullcamVDS Continued cameras while watching"),
             (new[] { "Trajectories" }, "Trajectories switching off while watching"),
             (new[] { "EasyVesselSwitchFocus" }, "Easy Vessel Switch camera focus while watching"),

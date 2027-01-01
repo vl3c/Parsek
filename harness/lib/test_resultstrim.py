@@ -410,6 +410,71 @@ class AutoTests(_Box):
             self.assertTrue(any("items=0" in l for l in log.lines), log.lines)
 
 
+class CountBudgetTests(_Box):
+    """run.py's passes that bound ``_save`` and ``_shots`` by count keep a cited flight."""
+
+    def setUp(self):
+        super().setUp()
+        shutil.rmtree(self.results)
+        os.makedirs(self.results)
+        self.log = _MemLogger()
+        for patch in (mock.patch.object(run, "RESULTS_DIR", self.results),
+                      mock.patch.object(run, "_CTX",
+                                        mock.Mock(slot_mode=False, umbrella_root=self.box)),
+                      mock.patch.object(run, "_citations_cache", None),
+                      mock.patch.object(run.hlib, "ARTIFACT_SHOTS_KEEP_DIRS", 1),
+                      mock.patch.object(run.hlib, "SAVE_SNAPSHOT_KEEP_PER_SCENARIO", 1)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        # Four flights of one lane, oldest first; each pass keeps the newest by its budget.
+        self.runs = ["2026-12-0%d_1000_L-1-lane" % d for d in (1, 2, 3, 4)]
+        for i, rid in enumerate(self.runs):
+            self._write(os.path.join(self.results, rid + ".json"), b'{"scenarioId": "L-1-lane"}')
+            for kind in ("_save", "_shots"):
+                path = os.path.join(self.results, rid + kind)
+                self._write(os.path.join(path, "persistent.sfs"))
+                os.utime(path, (1000 + i, 1000 + i))
+
+    def _sweep(self, citations):
+        """The runs left per kind after both passes; ``citations`` stands for the documents."""
+        module = mock.Mock()
+        module.collect_citations.side_effect = citations
+        with mock.patch.object(run, "_load_trim_results_module", lambda: module):
+            run._prune_shots_dirs("", self.log)
+            run._prune_save_snapshot_dirs("", self.log)
+        names = os.listdir(self.results)
+        return [[r for r in self.runs if r + kind in names] for kind in ("_shots", "_save")], module
+
+    def test_cited_and_marked_flights_stay_past_the_budget_and_the_others_go(self):
+        self._write(os.path.join(self.results, self.runs[1] + rt.KEEP_MARKER_SUFFIX))
+        left, module = self._sweep(lambda *_a: {"2026-12-01_1000"})
+        self.assertEqual([[self.runs[0], self.runs[1], self.runs[3]]] * 2, left)
+        # One reading of the documents serves both passes.
+        module.collect_citations.assert_called_once_with(run.WORKTREE_ROOT, self.box)
+
+    def test_nothing_cited_goes_by_the_budget_as_before(self):
+        self.assertEqual([[self.runs[3]]] * 2, self._sweep(lambda *_a: set())[0])
+
+    def test_unreadable_documents_keep_every_flight(self):
+        left, module = self._sweep(tr.CitationError("git grep: exit 128"))
+        self.assertEqual([self.runs] * 2, left)
+        self.assertEqual(1, module.collect_citations.call_count)
+        self.assertTrue(any("could not be read" in l for l in self.log.lines), self.log.lines)
+
+    def test_the_documents_are_not_read_within_the_budget(self):
+        with mock.patch.object(run.hlib, "ARTIFACT_SHOTS_KEEP_DIRS", 4), \
+                mock.patch.object(run.hlib, "SAVE_SNAPSHOT_KEEP_PER_SCENARIO", 4):
+            left, module = self._sweep(AssertionError("read"))
+        self.assertEqual([self.runs] * 2, left)
+        module.collect_citations.assert_not_called()
+
+    def test_the_documents_are_read_again_after_a_while(self):
+        self._sweep(lambda *_a: {"2026-12-01_1000", "2026-12-02_1000"})
+        with mock.patch.object(run, "CITATIONS_MAX_AGE_SECONDS", 0.0):
+            left, _module = self._sweep(lambda *_a: {"2026-12-02_1000"})
+        self.assertEqual([[self.runs[1], self.runs[3]]] * 2, left)
+
+
 class CommandLineTests(_Box):
     def _main(self, *args, answer=""):
         out = io.StringIO()

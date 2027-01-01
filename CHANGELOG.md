@@ -8,16 +8,24 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
+  when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
+- **A ship no longer goes missing after a rewind because you launched the same craft again later:**
+  it stands where it was, also in a Mission Rewatch. (REWIND-STRIPS-AN-EARLIER-LAUNCH)
 - **A kerbal who leaves an outside seat is shown once on replays:** he could stand there twice when
   you had just switched to his rover. (SEAT-LEFT-UNRECORDED-KERBAL-TWICE)
 - **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as
   you do something, and that ship continues its own mission. (CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP)
+- **Discard Re-fly and Retry after a crash leave nothing of that try behind:** its debris stayed
+  in the mission as extra recordings. (REFLY-DISCARD-AFTER-A-CRASH-KEEPS-THE-DEBRIS)
 - **A ship left docked and undocked in a later visit makes a supply route:** leaving it at the
   station for the Space Center or another ship no longer spoils it. (ROUTE-SAVED-WHILE-DOCKED)
 - **A docked pair you come back to goes on in the mission that recorded it last,** so a tanker
   undocked later keeps its supply route. (DOCKED-PAIR-GOES-ON-IN-THE-WRONG-MISSION)
-- **A tanker docked before you recorded it keeps its route from that depot** when you quickload
-  between loading and undocking. (START-DOCKED-LOADING-LOST-BY-A-QUICKLOAD)
+- **A tanker docked before you recorded it keeps its route from that depot** when you quickload or
+  leave it between loading and undocking. (START-DOCKED-LOADING-LOST-BY-A-QUICKLOAD)
+- **A route that starts at the mining site delivers all the ship mined,** also what it made while
+  you flew another ship. (MINING-START-SKIPS-ORE-MADE-WHILE-AWAY)
 - **A flight stays offered as a route** when you fly or re-fly another piece of it afterwards,
   such as its booster. (ROUTE-OFFER-GONE-AFTER-ANOTHER-PIECE)
 - **New flights say where they ended and what they used:** the biome in the Timeline, and fuel,
@@ -32,6 +40,8 @@ Not released yet.
   rollout"** in the Timeline.
 - **The Missions window opens at your newest mission,** at the end of the list, instead of the
   oldest at the top. After that it stays where you scroll it. (MISSIONS-OPENS-AT-NEWEST)
+- **One Logistics button while a supply route is offered:** "Open Logistics" and "Dismiss" take the
+  place of the main window's "Logistics" button until you press one.
 - **Smooth time warp with a landed base or miner while recording:** no more stutter, and recordings
   of a parked ship stay small. (WARP-STANDING-SHIP-POINT-PER-STEP)
 - **Radiators and lamps that switch back and forth nonstop no longer swell a recording:** the replay
@@ -124,6 +134,9 @@ Not released yet.
   path; it raced up to 60 km sideways. (LOOP-SLIDES-HOME-FROM-A-TILTED-STATION-IN-SECONDS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+- **Watching a low or landed ship far from yours shows real ground under a level horizon:** the view
+  leaned and turned, over a flat picture of the ground. (WATCH-LANDED-GHOST-FAR-FROM-SHIP)
+- **The Logistics window's watch button reads Watching** while you watch that route, no longer W*.
 - **A watched looped ship stays in view when it leaves a station that was moved meanwhile:** the
   watch ended by itself at that undock. (FAR-WATCH-ENDS-AT-A-GHOST-STATIONS-UNDOCK)
 - **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when

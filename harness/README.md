@@ -2775,7 +2775,11 @@ one lane can share it, and the first keeps the entry), and is verdict-neutral: a
 ### Trimming old flights (`tools/trim_results.py`)
 
 The retention passes above bound each worktree by COUNT (3 saves per scenario, 40
-`_shots` dirs, 6 `_partparity` dirs), which over many worktrees is still tens of GB.
+`_shots` dirs, 6 `_partparity` dirs), which over many worktrees is still tens of GB. The
+passes over saves and `_shots` leave out what "Documents read" below names and what a
+`.keep` file marks, so such a flight stays past the count; while the documents cannot be
+read, every dated one stays. They read the documents only when something would go, and at
+most every 30 minutes.
 This one goes by AGE. Rules: `lib/resultstrim.py` (pure); files: `tools/trim_results.py`.
 
 - **What goes:** the `_save` copies, the pictures and the archived KSP.log in `_shots`, and
