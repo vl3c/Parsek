@@ -62,7 +62,7 @@ namespace Parsek.Tests
         // ---------- Capture ----------
 
         // catches: a hide remembering a closed window, a never-drawn window's zero rect, or the
-        // trim form / link picker (a hide cancels those for good).
+        // trim form (a hide cancels it for good).
         [Fact]
         public void Capture_RemembersOpenWindowsWithTheirRectsAndTargets()
         {
@@ -71,11 +71,10 @@ namespace Parsek.Tests
             var log = new FakeWindow { Open = true, Rect = new Rect(50, 60, 900, 320), Target = Mission("tree1") };
             var settings = new FakeWindow { Open = true }; // open, never drawn: zero rect
             var trim = new FakeWindow { Open = true, Rect = new Rect(1, 2, 300, 300) };
-            var picker = new FakeWindow { Open = true, Rect = new Rect(1, 2, 300, 300) };
             var table = new List<LayoutWindow>
             {
                 timeline.Table("timeline"), kerbals.Table("kerbals"), log.Table("mission-log", true),
-                settings.Table("settings"), trim.Table("route-trim"), picker.Table("link-picker"),
+                settings.Table("settings"), trim.Table("route-trim"),
             };
 
             WindowLayoutSnapshot s = ParsekWindowLayout.Capture(table, new Rect(20, 100, 250, 250));

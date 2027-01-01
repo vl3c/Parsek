@@ -444,6 +444,22 @@ namespace Parsek.Tests
                 TestCommandRouteCommand.LinkRefusalToken(RouteLinkRefusal.NoCandidate));
         }
 
+        // catches: an action=link without partner= taking itself, a route that already has a
+        // partner, or a broken row, instead of the first free route in list order.
+        [Fact]
+        public void FirstUnlinkedPartner_IsTheFirstOtherFreeRoute()
+        {
+            Route R(string id, string linkedTo = null) => new Parsek.Tests.Generators.RouteFixtureBuilder()
+                .WithId(id).WithLinkedRouteId(linkedTo).Build();
+            var routes = new List<Route> { R("a"), null, R(""), R("b", "c"), R("c", "b"), R("z"), R("m") };
+
+            Assert.Equal("z", TestCommandRouteCommand.FirstUnlinkedPartner(routes, "a").Id);
+            Assert.Equal("a", TestCommandRouteCommand.FirstUnlinkedPartner(routes, "z").Id);
+            Assert.Null(TestCommandRouteCommand.FirstUnlinkedPartner(new List<Route> { R("a"), R("b", "c") }, "a"));
+            Assert.Null(TestCommandRouteCommand.FirstUnlinkedPartner(routes, ""));
+            Assert.Null(TestCommandRouteCommand.FirstUnlinkedPartner(null, "a"));
+        }
+
         [Fact]
         public void LinkRefusalToken_IsNullForNone()
         {

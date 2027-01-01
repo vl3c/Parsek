@@ -48,7 +48,7 @@ namespace Parsek
         /// default when <c>width &lt; 1</c>, so a commanded rect suppresses the seed rather
         /// than being overwritten by it.</para>
         /// </summary>
-        // ----- GUI-census seam accessors (UiAction op=expand / op=picker) -----
+        // ----- GUI-census seam accessors (UiAction op=expand) -----
         //
         // One set backs every disclosure in this window, and these are ALL FOUR key shapes
         // it holds, re-derived from the four sites that write `expandedRows` rather than
@@ -66,12 +66,6 @@ namespace Parsek
         // (fixed 2026-09-11); a route with a null id is deliberately still skipped,
         // because "<no-id>" collides across every such route and naming one would toggle
         // an arbitrary other.
-        //
-        // The link picker's opener is the one genuinely unreachable surface in the census's
-        // click-gated list: it is armed from an expanded route row's button and is private.
-        // Exposed as a wrapper over the SAME private method, so the picker opens through its
-        // own production path (source validation, rect reset, selection cleared) and the
-        // seam adds no second opener.
 
         internal const string DormantSectionKeyForTesting = DormantSectionKey;
         internal const string NearMissSectionKeyForTesting = NearMissSectionKey;
@@ -129,56 +123,6 @@ namespace Parsek
         /// symptom of.</summary>
         internal static string CandidateRowKey(RouteCandidate candidate)
             => "cand:" + (candidate?.Tree?.Id ?? "<no-tree>");
-
-        /// <summary>Opens the round-trip link picker on a route through the production
-        /// opener. The click point only places the popup's first rect, and the seam has no
-        /// cursor, so it passes none and the picker centres over this window.</summary>
-        internal bool OpenLinkPickerForTesting(Logistics.Route source)
-        {
-            if (source == null) return false;
-            OpenLinkPicker(source, PickerWindowLayout.NoClickPoint);
-            return linkPickerOpen;
-        }
-
-        /// <summary>Whether the link picker is up, for the seam's post-settle
-        /// read-back.</summary>
-        internal bool LinkPickerOpenForTesting => linkPickerOpen;
-
-        /// <summary>Whether the link picker's opener (the detail block's Link control) is
-        /// drawn in the applied mode. The <c>op=picker window=logistics</c> seam refuses
-        /// with <c>picker-hidden-in-basic</c> when it is not, rather than opening a picker
-        /// the next Basic pass would close.</summary>
-        internal bool LinkPickerAvailableForTesting =>
-            LogisticsRoutePresentation.ShowsRouteTuning(ParsekUI.AppliedUiComplexityMode);
-
-        /// <summary>Whether the round-trip link picker popup is open (the Basic close
-        /// set's read; see <c>ParsekUI.BuildGatedWindowCloseSet</c>).</summary>
-        public bool IsLinkPickerOpen => linkPickerOpen;
-
-        /// <summary>
-        /// Closes the round-trip link picker on a switch to Basic: its opener (the detail
-        /// block's Link control) is Advanced-only, so a picker left standing would offer a
-        /// tuning action Basic does not show. Owns no input lock; the Logistics window
-        /// itself stays open.
-        /// </summary>
-        /// <summary>The link picker's IMGUI window id key.</summary>
-        internal const string LinkPickerWindowIdKey = "ParsekLogiLinkPicker";
-
-        /// <summary>Closes the link picker as its Cancel button does (the Esc key).</summary>
-        internal void CloseLinkPicker(string via)
-        {
-            if (!linkPickerOpen) return;
-            linkPickerOpen = false;
-            ParsekLog.Verbose("UI", $"Logistics: link picker closed via {via} source={ShortId(linkPickerSourceRouteId)}");
-        }
-
-        public void CloseLinkPickerForModeChange()
-        {
-            if (!linkPickerOpen) return;
-            linkPickerOpen = false;
-            linkPickerSelectedId = null;
-            ParsekLog.Verbose("UI", "Logistics: link picker closed for the switch to Basic");
-        }
 
         // The two route confirms the GUI census raises (UiAction op=raise popup=
         // deleteroute | deletedormantroute). Wrappers over the SAME private
@@ -455,6 +399,9 @@ namespace Parsek
             public string DeliversCellText;  // per-run manifest for the Delivers column
             public string DeliversLine;      // "Delivers each run: ... to <destination>."
 
+            // Whether an older save linked this route to another (the Advanced Unlink slot).
+            public bool IsLinked;
+
             // The cargo rows under that line, with the player's settings (RouteCargoPresentation).
             public List<RouteCargoPresentation.Row> CargoRows;
 
@@ -589,25 +536,6 @@ namespace Parsek
         private Rect renamingRouteRect;
         private string renameCommitQueuedFor;
 
-        // M4c round-trip link picker (synchronous IMGUI popup over its host window).
-        // Persistent state (deliberately NOT in the frame-top pending reset): armed by
-        // the detail-panel "Link round-trip..." button, drawn as its OWN window from
-        // DrawIfOpen after the main window (a nested GUILayoutWindow is illegal), and
-        // committed inline on the Link button (RouteStore.LinkRoutes) so the QW2
-        // deferred-field trap does not apply (the commit runs inside the draw pass).
-        private bool linkPickerOpen;
-        private string linkPickerSourceRouteId;
-        private string linkPickerSourceName;
-        private string linkPickerSelectedId;
-        private Vector2 linkPickerPosition;
-        private Rect linkPickerRect;
-        private bool linkPickerResizing;
-        private Vector2 linkPickerScroll;
-        internal const float LinkPickerMinW = 260f;
-        internal const float LinkPickerMinH = 200f;
-        internal const float LinkPickerDefaultW = 360f;
-        internal const float LinkPickerDefaultH = 320f;
-
         // Status text styles (lazy; mirrors RecordingsTableUI.EnsureStatusStyles). The
         // five colours come from the shared ParsekUI palette; Scheduled is the label's
         // default white (statusStyleWhite).
@@ -718,12 +646,7 @@ namespace Parsek
         public bool IsOpen
         {
             get { return showWindow; }
-            // M4c: closing the window must also dismiss the round-trip link picker
-            // (it draws as its own window from DrawIfOpen, which is skipped while the
-            // host is closed). Without this, re-opening the window the same scene
-            // re-pops a picker armed with stale source state — the leak the mirrored
-            // host's own Close() call avoids.
-            set { showWindow = value; if (!value) linkPickerOpen = false; }
+            set { showWindow = value; }
         }
 
         internal LogisticsWindowUI(ParsekUI parentUI)
@@ -783,11 +706,6 @@ namespace Parsek
             // Capture the (possibly moved or resized) rect so it survives the next
             // scene change and is restored by the constructor of the next instance.
             sessionWindowRect = windowRect;
-
-            // M4c: the round-trip link picker draws as its own window on top of the
-            // logistics window (drawn after the host window).
-            // Armed from the detail panel; commits synchronously on Link.
-            DrawLinkPicker();
 
             if (windowRect.Contains(Event.current.mousePosition))
             {
@@ -922,7 +840,6 @@ namespace Parsek
             if (GUILayout.Button("Close"))
             {
                 showWindow = false;
-                linkPickerOpen = false; // M4c: dismiss the link picker with the window.
                 ParsekLog.Verbose("UI", "Logistics window closed");
             }
 
@@ -990,8 +907,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Drops the route rename, the interval edit and the link picker left open when a
-        /// rewatch started, each with one Info line; never commits them.
+        /// Drops the route rename and the interval edit left open when a rewatch started,
+        /// each with one Info line; never commits them.
         /// </summary>
         internal void CancelEditsForRewatch()
         {
@@ -1004,11 +921,6 @@ namespace Parsek
             {
                 ClearIntervalEdit();
                 RewatchEditLock.LogCancelled("logistics-interval");
-            }
-            if (linkPickerOpen)
-            {
-                linkPickerOpen = false;
-                RewatchEditLock.LogCancelled("logistics-link");
             }
         }
 
@@ -1029,10 +941,8 @@ namespace Parsek
         /// Drops the state of a tuning control that is not drawn in Basic, on the first
         /// Basic pass after a switch: an in-progress Every edit (its field is gone, so
         /// its click-outside commit would fire against a control that is no longer
-        /// drawn) and the round-trip link picker (its opener is Advanced-only; the Basic
-        /// close set closes it too, this is the belt-and-braces for a picker opened by
-        /// the automation seam). Nothing is committed: a half-typed interval is
-        /// discarded, exactly like Escape.
+        /// drawn). Nothing is committed: a half-typed interval is discarded, exactly like
+        /// Escape.
         /// </summary>
         private void DropTuningStateForBasic()
         {
@@ -1042,7 +952,6 @@ namespace Parsek
                     $"Logistics: interval edit dropped for Basic route={ShortId(intervalEditRouteId)}");
                 ClearIntervalEdit();
             }
-            CloseLinkPickerForModeChange();
         }
 
         /// <summary>
@@ -1097,7 +1006,7 @@ namespace Parsek
         // ----- The detail block's Interact column -----
         //
         // Rename | Delete (a pair, the row's Pause / Send widths), Warp to next..., Log, Trim...,
-        // Update parts and (Advanced) Link round-trip... / Unlink sit at the right of the detail
+        // Update parts and (Advanced, on a linked route) Unlink sit at the right of the detail
         // block's first lines, one 100 px slot per line, under the row's Activate / Pause:
         // there is no button row of their own. Every route-detail line
         // ends in one slot cell of the same width (a button, or a same-width space), so
@@ -1112,7 +1021,7 @@ namespace Parsek
 
         /// <summary>What a detail slot holds (owner layouts 2026-12-12): Rename and Delete side
         /// by side, Warp to next... under them (owner 2027-01-01), then Log, Trim... under Log,
-        /// then Update parts, then Link round-trip... in Advanced.</summary>
+        /// then Update parts, then Unlink in Advanced on a route an older save linked.</summary>
         internal enum RouteDetailSlot
         {
             RenameDelete,
@@ -1120,7 +1029,7 @@ namespace Parsek
             Log,
             Trim,
             UpdateParts,
-            Link,
+            Unlink,
             None,
         }
 
@@ -1308,7 +1217,7 @@ namespace Parsek
             };
             detailLineHeight = detailStyle.CalcHeight(new GUIContent("Every:"), LogisticsRoutePresentation.StepperLabelWidth);
             stepperRowHeight = LogisticsRoutePresentation.StepperRowHeight(
-                detailSlotButtonStyle.CalcHeight(new GUIContent("Link round-trip..."), InteractSingleWidth)
+                detailSlotButtonStyle.CalcHeight(new GUIContent(LogisticsRoutePresentation.UpdatePartsButtonLabel), InteractSingleWidth)
                     + detailSlotButtonStyle.margin.vertical,
                 detailLineHeight + detailStyle.margin.vertical);
             GUIStyle columnHeader = parentUI.GetColumnHeaderStyle();
