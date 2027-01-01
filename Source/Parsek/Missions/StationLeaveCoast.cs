@@ -44,6 +44,10 @@ namespace Parsek
             /// <see cref="Ship"/> alone.</summary>
             internal List<OrbitSegment> RecordedOrbits;
             internal double RecordedUntilUT;
+            /// <summary>The turn the launch hands out the samples beside the station with. Those of the recordings the ship goes on in
+            /// have it too; there it is not read off their samples, as one of them may lie on a turn of its own after a wait, or be
+            /// moved onto the next station.</summary>
+            internal TrajectoryMath.AxisTurn SampleTurn;
 
             internal List<OrbitSegment> Recorded => RecordedOrbits ?? Ship.OrbitSegments;
             internal double ShipEndUT => RecordedOrbits != null ? RecordedUntilUT : Ship.EndUT;
@@ -615,7 +619,7 @@ namespace Parsek
 
         private TrajectoryMath.AxisTurn SampleTurnOf(List<TrackSection> flown)
             => ask.Ship.StartUT > ask.EndUT - TrajectoryMath.EdgeHoleSeconds
-                ? SampleTurnBetween(ask.Ship.TrackSections, flown, ask.Ship.StartUT, JoinUT, ask.Body)
+                ? ask.SampleTurn
                 : SampleTurnBetween(ask.Ship.TrackSections, flown, ask.StartUT, ask.EndUT, ask.Body);
 
         /// <summary>The turn a launch hands out the samples of a recording with, between the two times: read off two of them

@@ -37,9 +37,9 @@ namespace Parsek.Tests.LoopRules
 
         // The flight with the recording of the ship cut where it ends to be beside the Mun station; the seconds after that are not
         // recorded at all with gap, as when the player went to the Space Center and came back.
-        private ForgedFlight Cut(bool gap)
+        private ForgedFlight Cut(bool gap, string flight = Flight)
         {
-            ForgedFlight f = ForgedFlights.Make(world, Flight);
+            ForgedFlight f = ForgedFlights.Make(world, flight);
             Recording first = f.Committed.First(r => r.TrackSections.Count > 2 && r.TrackSections[0].referenceFrame == ReferenceFrame.Relative);
             Recording then = RecordingOptimizer.SplitAtSection(first, 1);
             then.VesselPersistentId = first.VesselPersistentId;
@@ -166,6 +166,25 @@ namespace Parsek.Tests.LoopRules
             Vector3d at = new ReplayProbe(f).Flight(ut).Single(g => g.Placed).Pos;
             f.SetUnit(built);
             return at;
+        }
+
+        // catches: a burn in the next recording placed with the turn of other samples of it, 249 m to 22 km beside the coasts before
+        // and after it, when the station is off its recorded orbit.
+        [Theory]
+        [InlineData("kerbin-ground-two-near-stations", false, false)]
+        [InlineData("kerbin-ground-minmus-station-base", false, false)]
+        [InlineData("kerbin-ground-minmus-station-base", false, true)]
+        [InlineData("kerbin-ground-laythe-tylo-stations", false, false)]
+        [InlineData("kerbin-ground-laythe-tylo-stations", true, false)]
+        public void ABurnInTheNextRecording_StaysOnThePath_WhenTheStationsArePushed(string flight, bool gap, bool route)
+        {
+            LoopFlight f = ForgedFlights.Play(world, Cut(gap, flight), route);
+            foreach (uint pid in world.StationPids.ToList())
+                if (!world.StationOnSurface(pid))
+                    world.BurnStation(pid, f.NowUT, 2.0, 0.0, 2.0);
+            f.BuildAgain(f.NowUT);
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.InRange(RuleAudit.Run(f, 4).WorstJump, 0.0, 5.0);
         }
 
         // catches: a stretch that hands over to a recording that is not the same ship's, does not follow at once, or begins beside

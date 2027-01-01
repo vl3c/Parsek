@@ -297,8 +297,8 @@ namespace Parsek
             // A part of the flight that the launch hands out turned into the station's orbit (MoonTurn).
             Recording flown = GhostPlaybackLogic.TryGetAimedLaunch(unit, stretch.StartUT + offset, cycle, out IAimedLaunch aim, out double aimedOffset, out _)
                 ? aim.DrawnRecording(rec, aimedOffset) : rec;
-            TrajectoryMath.AxisTurn asRecorded = StationLeaveCoast.SampleTurnBetween(
-                rec.TrackSections, flown.TrackSections, stretch.StartUT, stretch.EndUT, s.Rotation).Inverse();
+            TrajectoryMath.AxisTurn samples = StationLeaveCoast.SampleTurnBetween(
+                rec.TrackSections, flown.TrackSections, stretch.StartUT, stretch.EndUT, s.Rotation), asRecorded = samples.Inverse();
             var own = new Vector3d[3];
             for (int i = 0; i < 3; i++)
                 if (!TryOwnAnchor(stretch, rec, s, times[i], out own[i]))
@@ -321,7 +321,7 @@ namespace Parsek
                 StartUT = stretch.StartUT, EndUT = stretch.EndUT,
                 EndsThere = EndsThere(unit, index, rec),
                 Now = now, Then = then, OffsetSeconds = offset,
-                Limits = unit.Limits, MaySlide = true,
+                Limits = unit.Limits, MaySlide = true, SampleTurn = samples,
             };
             double gone = Math.Min(rec.EndUT, FirstPartingUT(rec, stretch.EndUT));
             ask.UntilUT = LastOnTheClock(unit, cycle, ask.EndUT, offset, gone);
