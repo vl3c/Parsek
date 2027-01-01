@@ -15,7 +15,7 @@
 # WHY TWO VALVES. What one lets out pushes the ship (about 10 kN), and a changed orbit keeps a visit by itself.
 # The two stand on opposite sides of the tank and are pressed together, so the events are what keeps it.
 #
-# HOST: `fresh-sandbox` with the craft `Drain Tank` (committed there; this lane is its only user): an OKTO2, a
+# HOST: `fresh-sandbox` with the craft `Drain Tank` (committed there; DRV-2 uses it too): an OKTO2, a
 # Z-200 battery, a full FL-T100 (45 / 55), two FTE-1 valves at stock's 10 percent a second each. Together
 # they empty it in 5 s: 3 s open, shut by the player, then about 2 s more until they shut themselves.
 #

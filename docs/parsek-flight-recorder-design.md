@@ -1366,11 +1366,14 @@ DRAIN-VALVE-VENTS-NOTHING-ON-A-REPLAY, owner 2027-01-01.)
 - **On the ghost.** The two plumes are copies of the part's own effects, kept beside the thrusters' (`RcsGhostInfo`), so
   time warp, hiding, loops and a part that breaks off treat them alike. A cut repeats an open valve at its start.
 - **In the Log.** "Valve opened" and "Valve closed", for what happened to the valve, not for a recorder's start or stop.
-- **Known limits.** A valve opened before the recorder's first look reads as found open: in the second before a visit's
-  recording starts, or as the very first thing done to a ship no saved flight owns or while a crashed flight waits. A ship in the background that goes on
-  rails near you drains on for a while without an event.
+- **A valve used before the recording starts.** A parked ship no saved flight owns, and any ship while a crashed flight
+  waits, starts its recording at its first change (Section 5.4). The watch before it reads the valves too, and hands what
+  the player did over as events of the start (`DrainValvePoll.Acts`), also when the tank is empty by then. So a visit in
+  which the valve is the first and only thing used is kept.
+- **Known limits.** A valve opened in the first second of a scene that opens on a saved ship reads as found open. A ship
+  in the background that goes on rails near you drains on for a while without an event.
 - **Log:** `Part event: DrainValveOpened '<part>' pid= ut= rate= plume= by=player|found-open` and
-  `DrainValveClosed ... by=player|empty|recorder-stop`; the ghost `[GhostPartEvents] apply family=DrainValveOpened
+  `DrainValveClosed ... by=player|empty|recorder-stop`; `Drain valve used before the recording started:`; the ghost `[GhostPartEvents] apply family=DrainValveOpened
   surface=drain-valve`.
 
 ## 5. Multi-Vessel Recording Sessions

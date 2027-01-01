@@ -1,0 +1,104 @@
+# =============================================================================
+# DRV-2: A PARKED SHIP WHOSE DRAIN VALVE IS THE FIRST AND ONLY THING YOU USE IS RECORDED AND KEPT.
+#
+# THE STORY. A tank stands on the runway, no saved flight owns it. The player switches to it from a ship on the
+# pad, empties it through its drain valves and goes back to the Space Center.
+#
+# WHAT IT PROVES (todo DRAINED-FUEL-BACK-AFTER-A-REWIND, design 4.19). The recording of such a ship starts AFTER its
+# first change. BEFORE: the recorder found the valves open, by nobody, and the flight was dropped as idle
+# (`within 30m - idle on pad`, forbidden; 0 recordings). NOW: the watch before the recording saw them open, hands
+# that over, and the flight is kept for its valves.
+#
+# HOST: DRV-1's craft `Drain Tank` in `fresh-sandbox`, two valves facing each other. The runway is about 1.8 km from
+# the pad, inside the 2.25 km at which stock loads a ship waiting for its launch. The switch happens in flight on
+# purpose: a scene that opens on a ship waiting for its launch arms no watch (design 5.4, row 5).
+#
+# THE CLOCK. 100 the second launch, 106 the switch, 8 s for the watch to take the ship and the ground to settle (5 s),
+# 114 the press (v1), empty about 5 s later, v1+15 leave.
+#
+# READING A RED. `target-unloaded`: the two sites are farther apart than stock loads. No `trigger=ResourceChange`: the
+# watch was not armed, read `Post-switch auto-record`.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) DRV-1's visit is to a saved ship, recorded before the press; (2)
+# explicit-UT waits; (3) about 35 s of 1x; (4)(5) no burn, no coast; (6) no retry, deterministic; (7) count exact;
+# (8) operator until read; (9) owed. No mouse, no focus.
+#
+# STATUS: not flown yet.
+# =============================================================================
+schema = 1
+id = "DRV-2-valve-is-the-only-thing-used-on-a-parked-ship"
+tier = "operator"
+description = "A ship no saved flight owns stands on the runway; the player switches to it in flight and only empties its tank through two drain valves: the recording that starts at that change says the player opened them, and the flight is kept when he leaves."
+instanceProfile = "stock-minimal"
+tags = ["DRV-2", "part-events", "drain-valve", "auto-record-first-mod-switch", "idle-on-pad", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The exit with a live flight needs it (ExitToSpaceCenter refuses `dialog-required`).
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- the tank on the runway, and another ship on the pad ----
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Drain Tank" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "a", expect = "OK", budget = 180 },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "100", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Settings Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "106", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  # ---- over to the tank, and its valves are all he uses ----
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${a.pid}" }, label = "sw", expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "drv2-at-the-tank" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "114", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "PartAction", args = { button = "drainvalve", part = "ReleaseValve", all = "true" }, label = "v1", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${v1.ut+15}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "ReadVesselResources", args = { pid = "${a.pid}", resources = "LiquidFuel,Oxidizer" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "drv2-leaving" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "drv2-left-${c0.count}" }, expect = "OK" },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["auto-record-first-mod-switch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-editor", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=drv2-at-the-tank [\\s\\S]*?partaction drain valve: part='ReleaseValve' [\\s\\S]*?Post-switch trigger accepted: vessel='Drain Tank' pid=[0-9]+ trigger=ResourceChange decision=StartFreshRecording[\\s\\S]*?MISSIONMARK label=drv2-leaving ",
+  "Drain valve used before the recording started: pid=[0-9]+ events=2 first=DrainValveOpened 'ReleaseValve' last=DrainValveOpened ",
+  "(?:Part event: DrainValveClosed 'ReleaseValve' pid=[0-9]+ ut=[0-9.]+ by=empty\\b[\\s\\S]*?){2}MISSIONMARK label=drv2-leaving ",
+  "readvesselresources vessel index=0 rec=- found=true pid=[0-9]+ name='Drain Tank' loaded=true parts=5 LiquidFuel=0\\.0[0-9]{3}/45\\.0000 Oxidizer=0\\.0[0-9]{3}/55\\.0000(?:(?!MISSIONMARK)[\\s\\S])*?MISSIONMARK label=drv2-leaving ",
+  "MISSIONMARK label=drv2-leaving [\\s\\S]*?not idle - tree has 2 converter or valve toggle\\(s\\) tree='Drain Tank'[\\s\\S]*?MISSIONMARK label=drv2-left-1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "within 30m - idle on pad",
+  "Part event: DrainValveOpened '[^']*' pid=[0-9]+ ut=[0-9.]+ rate=[0-9.]+ plume=[0-9]+ by=found-open",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

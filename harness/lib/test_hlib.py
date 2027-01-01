@@ -24879,6 +24879,41 @@ class DrainValveLaneTests(unittest.TestCase):
         self.assertEqual([{"button": "drainvalve", "part": "ReleaseValve", "all": "true"}] * 3, presses)
 
 
+class DrainValveFirstActLaneTests(unittest.TestCase):
+    """DRV-2: the log patterns against the lines the code writes."""
+
+    def test_the_patterns_read_a_flight_kept_for_its_valves(self):
+        spec = load_spec("DRV-2-valve-is-the-only-thing-used-on-a-parked-ship.toml")
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        contracts = spec["expectations"]["logContracts"]
+        taken = ("[Parsek][INFO][Recorder] Drain valve used before the recording started: pid=5 events=2 "
+                 "first=DrainValveOpened 'ReleaseValve' last=DrainValveOpened - counted as the player's, dated at the start")
+        kept = ("[Parsek][INFO][Flight] IsActiveTreeIdleOnPad: not idle - tree has 2 converter or valve toggle(s) "
+                "tree='Drain Tank'")
+        closed = "[Parsek][INFO][Recorder] Part event: DrainValveClosed 'ReleaseValve' pid=7 ut=45.02 by=empty"
+        good = "\n".join([
+            "MISSIONMARK label=drv2-at-the-tank ut=31",
+            "partaction drain valve: part='ReleaseValve' pid=7 open=False->True rate=10 resources=2",
+            "[Parsek][INFO][Flight] Post-switch trigger accepted: vessel='Drain Tank' pid=5 trigger=ResourceChange "
+            "decision=StartFreshRecording",
+            taken, closed, closed,
+            "readvesselresources vessel index=0 rec=- found=true pid=5 name='Drain Tank' loaded=true parts=5 "
+            "LiquidFuel=0.0000/45.0000 Oxidizer=0.0000/55.0000",
+            "MISSIONMARK label=drv2-leaving ut=55", kept, "MISSIONMARK label=drv2-left-1 ut=55"])
+        met = lambda text: [bool(re.search(p, text)) for p in contracts["required"]]
+        broken = lambda text: any(re.search(p, text) for p in contracts["forbidden"])
+        self.assertEqual([True] * 5, met(good))
+        self.assertFalse(broken(good))
+        # The defect: the recorder finds the valves open, and the flight is dropped.
+        self.assertFalse(met(good.replace(taken, ""))[1])
+        self.assertFalse(met(good.replace("drv2-left-1", "drv2-left-0"))[4])
+        self.assertTrue(broken(good + "\n[Recorder] Part event: DrainValveOpened 'ReleaseValve' pid=7 ut=40.30 "
+                                      "rate=10.0 plume=1 by=found-open"))
+        self.assertTrue(broken(good + "\nIsActiveTreeIdleOnPad: all 1 recordings within 30m - idle on pad"))
+
+
 class PartParityNerteaLanesShapeTests(unittest.TestCase):
     """PP-53 to PP-56 (todo NERTEA-PARTS-2): Nertea's engine and tank packs stowed, deployed, at
     work and in motion, report-only."""

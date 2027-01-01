@@ -121,7 +121,8 @@ namespace Parsek
 
         /// <summary>Reads the valves and appends what changed to <paramref name="events"/>.
         /// <paramref name="recording"/> is what is saved of the flight so far; <paramref name="events"/> may be
-        /// its own list or the recorder's. Returns the events written.</summary>
+        /// its own list or the recorder's. Returns the events written. No <paramref name="logTag"/>, no log line:
+        /// nothing is recorded yet (<see cref="Acts"/>).</summary>
         internal int Poll(Vessel v, double ut, Recording recording, List<PartEvent> events, string logTag)
             => valves == null ? 0 : PollValves(v, ut, recording, events, logTag, finish: false);
 
@@ -144,7 +145,7 @@ namespace Parsek
                 int from = events.Count;
                 string name = part.partInfo?.name ?? "unknown";
                 Step(track, pid, name, Read(part, valves[i].Value, track.Open), ut, finish, events);
-                for (int e = from; e < events.Count; e++) Log(events[e], logTag);
+                for (int e = from; logTag != null && e < events.Count; e++) Log(events[e], logTag);
             }
             if (finish) tracks.Clear();
             return events.Count - before;
@@ -291,6 +292,43 @@ namespace Parsek
                 ut = ut, partPersistentId = pid, eventType = PartEventType.DrainValveClosed, partName = partName,
                 value = how,
             };
+
+        /// <summary>
+        /// Pure: what the player did to the valves of a ship before its recording started, as events of the
+        /// start. <paramref name="watched"/> is what a poll wrote until then. A parked ship no saved flight owns
+        /// starts its recording AFTER its first change; when that is a valve, the recorder alone finds it open,
+        /// or empty again, and the visit holds no act of the player. A valve nobody touched is left to the
+        /// recorder, which states it.
+        /// </summary>
+        internal static List<PartEvent> Acts(List<PartEvent> watched, double startUT)
+        {
+            var acts = new List<PartEvent>();
+            var done = new HashSet<uint>();
+            for (int i = 0; watched != null && i < watched.Count; i++)
+            {
+                uint pid = watched[i].partPersistentId;
+                if (!done.Add(pid)) continue;
+                bool touched = false, opened = false;
+                PartEvent? open = null, last = null;
+                for (int e = i; e < watched.Count; e++)
+                {
+                    PartEvent evt = watched[e];
+                    if (evt.partPersistentId != pid) continue;
+                    last = evt;
+                    touched |= DrainValveEvents.IsPlayerAct(evt);
+                    if (evt.eventType != PartEventType.DrainValveOpened) continue;
+                    opened |= DrainValveEvents.IsPlayerAct(evt);
+                    open = evt;
+                }
+                if (!touched) continue;
+                if (open.HasValue)
+                    acts.Add(Opened(pid, open.Value.partName, startUT, DrainValveEvents.Rate(open.Value),
+                        open.Value.moduleIndex, act: opened));
+                if (last.Value.eventType == PartEventType.DrainValveClosed)
+                    acts.Add(Closed(pid, last.Value.partName, startUT, last.Value.value));
+            }
+            return acts;
+        }
 
         /// <summary>Pure: a valve as the recording leaves it at its end so far; shut when it says nothing.</summary>
         internal static Track NewTrack(Recording recording, List<PartEvent> own, uint pid)

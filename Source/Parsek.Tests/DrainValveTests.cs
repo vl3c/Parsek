@@ -178,6 +178,76 @@ namespace Parsek.Tests
             Assert.Equal((Shut, 30.0, DrainValveEvents.NoLongerWatched, 0), Written().Single());
         }
 
+        // ---- a valve used before the recording starts ---------------------------
+
+        private static (PartEventType, double, float, int)[] Acts(params PartEvent[] watched)
+            => DrainValvePoll.Acts(watched.ToList(), 50.0).Select(e => (e.eventType, e.ut, e.value, e.moduleIndex)).ToArray();
+
+        [Fact]
+        public void AValveUsedBeforeTheStart_IsTheVisitsAct_DatedAtTheStart()
+        {
+            // Still open: one act; the recorder finds it as stated and adds nothing.
+            Assert.Equal(new[] { (Open, 50.0, 10f, Gas) }, Acts(Ev(45.0, Open, 10f, Gas)));
+            events.AddRange(DrainValvePoll.Acts(new List<PartEvent> { Ev(45.0, Open, 10f, Gas) }, 50.0));
+            DrainValvePoll.Track taken = DrainValvePoll.NewTrack(null, events, Pid);
+            DrainValvePoll.Step(taken, Pid, "ReleaseValve", Draining(), 50.02, false, events);
+            Assert.Single(events);
+            // The tank was empty before the recording started, as after a time warp.
+            Assert.Equal(new[] { (Open, 50.0, 10f, Gas), (Shut, 50.0, DrainValveEvents.RanEmpty, 0) },
+                Acts(Ev(45.0, Open, 10f, Gas), Ev(48.0, Shut, DrainValveEvents.RanEmpty)));
+            // Opened, shut, opened with another rate: how it ended up.
+            Assert.Equal(new[] { (Open, 50.0, 5f, Ore) },
+                Acts(Ev(45.0, Open, 10f, Gas), Ev(46.0, Shut, 0f), Ev(47.0, Open, 5f, Ore)));
+        }
+
+        [Fact]
+        public void AValveNobodyTouchedBeforeTheStart_IsLeftToTheRecorder()
+        {
+            Assert.Empty(Acts());
+            Assert.Empty(Acts(Ev(45.0, Open, -10f, Gas)));
+            Assert.Empty(Acts(Ev(45.0, Open, -10f, Gas), Ev(48.0, Shut, DrainValveEvents.RanEmpty)));
+            // Shutting a valve that was open is an act.
+            Assert.Equal(new[] { (Open, 50.0, -10f, Gas), (Shut, 50.0, 0f, 0) },
+                Acts(Ev(45.0, Open, -10f, Gas), Ev(48.0, Shut, DrainValveEvents.ShutByHand)));
+        }
+
+        [Fact]
+        public void TwoValves_KeepTheirOwnActs()
+        {
+            PartEvent other = Ev(46.0, Open, 20f, Ore);
+            other.partPersistentId = Pid + 1;
+            List<PartEvent> acts = DrainValvePoll.Acts(
+                new List<PartEvent> { Ev(45.0, Open, -10f, Gas), other, Ev(47.0, Shut, DrainValveEvents.RanEmpty) }, 50.0);
+            Assert.Equal((Pid + 1, 20f), (acts.Single().partPersistentId, acts.Single().value));
+        }
+
+        [Theory]
+        [InlineData(true, false, Pid, true)]
+        [InlineData(false, false, Pid, false)]
+        // The background recorder wrote it already.
+        [InlineData(true, true, Pid, false)]
+        // Another ship's recording.
+        [InlineData(true, false, Pid + 1, false)]
+        public void TheWatch_ReadsTheValvesOfAShipNothingRecords(bool baseline, bool tracked, uint recorded, bool expected)
+            => Assert.Equal(expected, ParsekFlightPostSwitchAutoRecord.WatchesDrainValves(
+                new ParsekFlight.PostSwitchAutoRecordState
+                {
+                    VesselPid = Pid, BaselineCaptured = baseline, TrackedInActiveTree = tracked,
+                }, recorded));
+
+        [Fact]
+        public void AParkedShipWhoseOnlyUseWasItsValve_IsNotIdle()
+        {
+            var recorder = new FlightRecorder();
+            recorder.TakeDrainValveActs(DrainValvePoll.Acts(new List<PartEvent> { Ev(99.9, Open, 10f, Gas) }, 100.0));
+            Assert.Contains(logLines, l => l.Contains("[Recorder]") && l.Contains("Drain valve used before the recording started")
+                && l.Contains("first=DrainValveOpened 'ReleaseValve'"));
+            var tree = new RecordingTree { Id = "t", TreeName = "T", RootRecordingId = "seg", ActiveRecordingId = "seg" };
+            tree.Recordings["seg"] = Visit(recorder.PartEvents.ToArray());
+            Assert.True(ParsekFlight.TreeHasConverterWorkForIdle(tree, "test"));
+            Assert.False(SwitchSegmentNoOpClassifier.IsNoOpSegment(tree.Recordings["seg"], false, out _));
+        }
+
         // ---- the recorders -----------------------------------------------------
 
         private static void Set(object target, string name, object value)
