@@ -288,6 +288,7 @@ namespace Parsek.Logistics
             waiting = 0;
             for (int i = 0; i < runCount; i++)
             {
+                NoteReturnsSeen(loopRunPool[i].Route);
                 if (loopRunPool[i].Waits)
                 {
                     waiting++;
@@ -295,7 +296,6 @@ namespace Parsek.Logistics
                 }
                 if (loopRunPool[i].HasWindow || loopRunPool[i].HasLaunch)
                     carried++;
-                returnWaitedForUT.Remove(loopRunPool[i].Route.Id ?? string.Empty);
             }
             for (int i = 0; i < runCount && carried == 0; i++)
                 if (!loopRunPool[i].Waits)
@@ -363,7 +363,7 @@ namespace Parsek.Logistics
                         budgetHit = true;
                         break;
                     }
-                    if (LaunchFollowsAWait(leaving, currentUT, env))
+                    if (LaunchFollowsAWait(leaving))
                     {
                         leaving.Waits = true;
                         leaving.HasWindow = false;

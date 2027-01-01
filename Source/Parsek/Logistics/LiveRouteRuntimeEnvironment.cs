@@ -73,26 +73,31 @@ namespace Parsek.Logistics
             => RouteEndpointResolver.TryResolveEndpoint(endpoint, out _, out string reason, ownShipOnly: true)
                 || RouteEndpointChainHold.IsHold(reason);
 
-        public bool WasAwayAt(
-            RouteEndpoint endpoint, double runUT, bool found, out string reason, out double returnUT)
+        public bool WasAwayAt(RouteEndpoint endpoint, double runUT, bool found, out string reason)
         {
             reason = string.Empty;
-            returnUT = double.NaN;
             if (!found)
             {
                 if (!RouteEndpointChainHold.IsEndpointHeldLive(endpoint, runUT, out SavedFlightHold.Answer hold))
                     return false;
                 reason = RouteEndpointChainHold.FormatReason(hold.UntilUT);
-                returnUT = hold.ReturnUT;
                 return true;
             }
             if (!RouteEndpointChainHold.AnyShipReturnedAfter(runUT)
                 || !RouteEndpointResolver.TryResolveEndpoint(endpoint, out Vessel vessel, out _) || vessel == null
                 || !RouteEndpointChainHold.ReturnedAfter(
-                    vessel.persistentId, runUT, Planetarium.GetUniversalTime(), out returnUT))
+                    vessel.persistentId, runUT, Planetarium.GetUniversalTime(), out double returnUT))
                 return false;
             reason = RouteEndpointChainHold.FormatReason(returnUT);
             return true;
+        }
+
+        public bool CameBackSince(RouteEndpoint endpoint, int seenReturns, out double returnUT)
+        {
+            returnUT = double.NaN;
+            return RouteEndpointChainHold.ReturnCount > seenReturns
+                && RouteEndpointResolver.TryResolveEndpoint(endpoint, out Vessel vessel, out _) && vessel != null
+                && RouteEndpointChainHold.CameBackSince(vessel.persistentId, seenReturns, out returnUT);
         }
 
         public bool TryResolveEndpointVessel(RouteEndpoint endpoint, out Vessel vessel, out string reason)

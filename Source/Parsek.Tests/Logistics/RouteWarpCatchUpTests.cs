@@ -555,7 +555,17 @@ namespace Parsek.Tests.Logistics
         private sealed class ReturningStationEnv : IRouteRuntimeEnvironment, IRouteShipAwayProbe
         {
             internal double ReturnUT;
-            internal bool InWorld;
+            internal bool InWorld
+            {
+                get { return inWorld; }
+                set
+                {
+                    if (value && !inWorld)
+                        RouteEndpointChainHold.NoteReturnedAt(OnlyPid == 0u ? 42u : OnlyPid, ReturnUT);
+                    inWorld = value;
+                }
+            }
+            private bool inWorld;
             internal Func<Route, bool> OriginFull;
             internal uint OnlyPid; // the other ends always stand; 0: every end is the station
             private bool IsStation(RouteEndpoint endpoint) => OnlyPid == 0u || endpoint.VesselPersistentId == OnlyPid;
@@ -570,12 +580,16 @@ namespace Parsek.Tests.Logistics
                 vessel = null;
                 return TryResolveEndpoint(endpoint, out reason);
             }
-            public bool WasAwayAt(RouteEndpoint endpoint, double runUT, bool found, out string reason, out double returnUT)
+            public bool WasAwayAt(RouteEndpoint endpoint, double runUT, bool found, out string reason)
             {
-                returnUT = ReturnUT;
-                bool away = IsStation(endpoint) && runUT < ReturnUT && (!found || InWorld);
+                bool away = IsStation(endpoint) && runUT < ReturnUT;
                 reason = RouteEndpointChainHold.FormatReason(away ? ReturnUT : double.NaN);
                 return away || (!found && IsStation(endpoint));
+            }
+            public bool CameBackSince(RouteEndpoint endpoint, int seenReturns, out double returnUT)
+            {
+                returnUT = ReturnUT;
+                return InWorld && IsStation(endpoint) && RouteEndpointChainHold.ReturnCount > seenReturns;
             }
             public bool OriginHasCargo(Route route, out string lackingResource, out double shortfall)
             {
@@ -773,11 +787,12 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(Rows(RouteEventType.RouteHeld));
         }
 
-        private static GhostPlaybackLogic.LoopUnit ListedUnit(double floorUT)
+        private static GhostPlaybackLogic.LoopUnit ListedUnit(double floorUT, double spanUT = double.NaN)
         {
+            spanUT = double.IsNaN(spanUT) ? floorUT : spanUT;
             var schedule = new MissionRelaunchSchedule(floorUT, 700.0, null, null, floorUT: floorUT, lookaheadMultiples: 100);
             return new GhostPlaybackLogic.LoopUnit(
-                ownerIndex: 0, memberIndices: new[] { 0 }, spanStartUT: floorUT, spanEndUT: floorUT + Cadence,
+                ownerIndex: 0, memberIndices: new[] { 0 }, spanStartUT: spanUT, spanEndUT: spanUT + Cadence,
                 cadenceSeconds: 700.0, phaseAnchorUT: schedule.FirstLaunchUT,
                 overlapCadenceSeconds: 700.0, memberWindows: null, relaunchSchedule: schedule);
         }
@@ -817,6 +832,50 @@ namespace Parsek.Tests.Logistics
             double[] docks = ListedDocks(listed, env.ReturnUT, end);
             Assert.Equal(returnCycle == 3 ? 3 : 4, docks.Length);
             Assert.Equal(docks, Delivered("route-warp"));
+        }
+
+        // catches: a warp that ends before the route's next plain run is due: nothing of it had waited, so the launch
+        // flown since the return was taken for one before it. The same at normal speed, one step late.
+        [Theory]
+        [InlineData(1000.0)]
+        [InlineData(1.0)]
+        public void WarpThatEndsBeforeTheNextRunIsDue_OwesTheLaunchSinceTheReturn(double rate)
+        {
+            var env = new ReturningStationEnv { ReturnUT = 2060.0 };
+            GhostPlaybackLogic.LoopUnit listed = ListedUnit(1300.0, spanUT: 1000.0);
+            RouteStore.AddRoute(SingleStop(ksc: false));
+            RouteOrchestrator.LoopUnitResolverForTesting = (route, ut) => env.InWorld ? listed : Unit();
+            InstallFakeDelivery(null);
+            RouteOrchestrator.SetClockRate(rate);
+            double real = rate > 1.0 ? 2340.0 : 2061.0, step = rate > 1.0 ? 40.0 : 1.0;
+            for (double ut = 1149.0; ut < real; ut += step)
+                RouteOrchestrator.Tick(ut, env);
+
+            env.InWorld = true;
+            for (double ut = real; ut < 2345.0; ut += step)
+                RouteOrchestrator.Tick(ut, env);
+
+            Assert.Equal(2150.0, listed.Launches.LaunchUT(0) + 150.0, 3);
+            Assert.Equal(new[] { 2150.0 }, Delivered("route-warp"));
+        }
+
+        // catches: a return that was blocked for long at normal speed and comes at last: the runs held meanwhile were
+        // used up and are not owed again by the new launch list.
+        [Fact]
+        public void ReturnBlockedAtNormalSpeed_OwesNothingThatWasHeldMeanwhile()
+        {
+            var env = new ReturningStationEnv { ReturnUT = 1060.0 };
+            GhostPlaybackLogic.LoopUnit listed = ListedUnit(1000.0);
+            RouteStore.AddRoute(SingleStop(ksc: false));
+            RouteOrchestrator.LoopUnitResolverForTesting = (route, ut) => env.InWorld ? listed : Unit();
+            InstallFakeDelivery(null);
+            double back = listed.Launches.LaunchUT(3) + 200.0;
+            for (double ut = 1001.0; ut < back; ut += 1.0)
+                RouteOrchestrator.Tick(ut, env);
+            env.InWorld = true;
+            for (double ut = back; ut < back + 700.0; ut += 1.0)
+                RouteOrchestrator.Tick(ut, env);
+            Assert.Equal(ListedDocks(listed, back, back + 700.0), Delivered("route-warp"));
         }
 
         // catches: the second route to the same station, whose next event is a launch: it waited for the first one

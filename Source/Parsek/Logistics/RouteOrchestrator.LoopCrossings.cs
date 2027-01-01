@@ -143,7 +143,7 @@ namespace Parsek.Logistics
                 // first observation seeds without a message.
                 StationLoopCancel.ForgetRouteHold(route.Id);
                 ForgetNoLoopUnit(route);
-                ForgetReturnWait(route);
+                NoteReturnsSeen(route);
                 // A paused route takes this branch every tick: the message is built only
                 // when the line emits.
                 ParsekLog.VerboseRateLimitedComposed(Tag, logKeys.SkipStatus, route,

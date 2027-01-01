@@ -17,15 +17,13 @@ namespace Parsek.Logistics
         // fast tick: one step of a high warp is longer than the wait, and the warp can end inside it.
         private static double normalSpeedSinceUT = double.NaN;
 
-        // Route id -> the return of the ship it waits for. The route's clock can change when its station is back
-        // (PrepareLoopRoute), and what it owes is then counted from the return on, as at normal speed.
-        private static readonly Dictionary<string, double> returnWaitedForUT =
-            new Dictionary<string, double>(StringComparer.Ordinal);
+        // The last tick in which no run could wait: up to it every run was flown or held.
+        private static double lastTickWithoutWaitUT = double.NaN;
 
-        // The route tick before this one and this one; NaN after a load. A ship that came back between them was
-        // never waited for (a time jump can put it into the world before the routes look).
-        private static double previousTickUT = double.NaN;
-        private static double thisTickUT = double.NaN;
+        // Route id -> how many ships had been put back when the route was last looked at
+        // (RouteEndpointChainHold.ReturnCount). The route's clock can change when its station is back
+        // (PrepareLoopRoute); what it owes is then counted from the return on, as at normal speed.
+        private static readonly Dictionary<string, int> returnsSeen = new Dictionary<string, int>(StringComparer.Ordinal);
 
         // The ends and the ids of the routes that wait in this tick: whatever shares one waits too, or it would
         // read tanks that an earlier run has not filled or emptied yet.
@@ -40,34 +38,36 @@ namespace Parsek.Logistics
                 normalSpeedSinceUT = double.NaN;
             else if (double.IsNaN(normalSpeedSinceUT) || currentUT < normalSpeedSinceUT)
                 normalSpeedSinceUT = currentUT;
+            if (!RunsMayWait(currentUT) || currentUT < lastTickWithoutWaitUT)
+                lastTickWithoutWaitUT = currentUT;
+        }
+
+        private static bool RunsMayWait(double currentUT)
+        {
+            return !(currentUT - normalSpeedSinceUT > ReturnWaitGraceSeconds);
         }
 
         private static void ForgetReturnWaits()
         {
-            normalSpeedSinceUT = previousTickUT = thisTickUT = double.NaN;
-            returnWaitedForUT.Clear();
+            normalSpeedSinceUT = lastTickWithoutWaitUT = double.NaN;
+            returnsSeen.Clear();
         }
 
-        private static void NoteTickForReturns(double currentUT)
+        /// <summary>The route was looked at, or does not run: a later change of its clock is not made by a ship
+        /// put back before now.</summary>
+        private static void NoteReturnsSeen(Route route)
         {
-            previousTickUT = thisTickUT;
-            thisTickUT = currentUT;
-        }
-
-        /// <summary>A route that stopped running waits for nothing.</summary>
-        private static void ForgetReturnWait(Route route)
-        {
-            if (returnWaitedForUT.Count > 0)
-                returnWaitedForUT.Remove(route.Id ?? string.Empty);
+            returnsSeen[route.Id ?? string.Empty] = RouteEndpointChainHold.ReturnCount;
         }
 
         /// <summary>The UT at which the clock of <paramref name="route"/> changed, if it did: now, or the return
-        /// of the ship it waited for. A <paramref name="unit"/> that starts after the return counts from its first
-        /// launch, which at normal speed is where its cursors begin.</summary>
+        /// of its ship when that was put back since the route was last looked at. A <paramref name="unit"/> that
+        /// starts after the return counts from its first launch, which at normal speed is where its cursors begin.
+        /// </summary>
         private static double ClockChangeUT(
             Route route, in GhostPlaybackLogic.LoopUnit unit, double clockUT, IRouteRuntimeEnvironment env)
         {
-            double changedUT = ReturnSinceTheLastRun(route, env);
+            double changedUT = ReturnSinceLastLook(route, env);
             if (!(changedUT < clockUT))
                 return clockUT;
             if (RouteLoopClock.TryGetRouteLoopState(unit, changedUT, out _, out _, out _))
@@ -78,26 +78,24 @@ namespace Parsek.Logistics
                     ? firstUT : clockUT;
         }
 
-        // The return of a ship of the route after the last run it looked at; NaN when there is none.
-        private static double ReturnSinceTheLastRun(Route route, IRouteRuntimeEnvironment env)
+        // Since when the route's ship is back, if it was put there since the route was last looked at; NaN otherwise.
+        // Not before the last tick in which nothing waited, whose runs are settled.
+        private static double ReturnSinceLastLook(Route route, IRouteRuntimeEnvironment env)
         {
-            if (returnWaitedForUT.TryGetValue(route.Id ?? string.Empty, out double waitedForUT))
-                return waitedForUT;
             double latestUT = double.NaN;
-            if (env is IRouteShipAwayProbe probe && previousTickUT < thisTickUT)
+            if (env is IRouteShipAwayProbe probe
+                && returnsSeen.TryGetValue(route.Id ?? string.Empty, out int seen) && RouteEndpointChainHold.ReturnCount > seen)
                 foreach (RouteEndpoint end in ShipsOf(route))
-                    if (probe.WasAwayAt(end, previousTickUT, true, out _, out double returnUT))
-                        latestUT = double.IsNaN(latestUT) ? returnUT : Math.Max(latestUT, returnUT);
-            return latestUT;
+                    if (probe.CameBackSince(end, seen, out double returnUT) && !(returnUT <= latestUT))
+                        latestUT = returnUT;
+            return latestUT < lastTickWithoutWaitUT ? lastTickWithoutWaitUT : latestUT;
         }
 
-        /// <summary>Does the run's next launch follow a run that waits? It is judged by what that run leaves. The
-        /// route's own runs after it are not looked at then, so the return they wait for is noted here.</summary>
-        private static bool LaunchFollowsAWait(LoopRouteRun run, double currentUT, IRouteRuntimeEnvironment env)
+        /// <summary>Does the run's next launch follow a run that waits? It is judged by what that run leaves.</summary>
+        private static bool LaunchFollowsAWait(LoopRouteRun run)
         {
             if (waitingRoutes.Count == 0 || !SharesWithAWait(run.Route))
                 return false;
-            OwnReturnOutstanding(run, currentUT, env);
             AddWait(run.Route);
             return true;
         }
@@ -133,10 +131,10 @@ namespace Parsek.Logistics
         /// </summary>
         private static bool WaitsForAReturn(LoopRouteRun run, double currentUT, IRouteRuntimeEnvironment env)
         {
-            if (currentUT - normalSpeedSinceUT > ReturnWaitGraceSeconds)
+            if (!RunsMayWait(currentUT))
                 return false;
             Route route = run.Route;
-            bool own = OwnReturnOutstanding(run, run.Window.InstantUT, env);
+            bool own = AnyEndHeld(run, env) && AnyReturnOutstanding(run, env);
             if (!own && !SharesWithAWait(route))
                 return false;
             AddWait(route);
@@ -147,30 +145,23 @@ namespace Parsek.Logistics
             return true;
         }
 
-        // Is a ship of the route itself due back before runUT but not there yet? Notes the return.
-        private static bool OwnReturnOutstanding(LoopRouteRun run, double runUT, IRouteRuntimeEnvironment env)
+        // One look per tick finds the routes with no ship outstanding, which is nearly all.
+        private static bool AnyEndHeld(LoopRouteRun run, IRouteRuntimeEnvironment env)
         {
-            bool own = false;
-            double returnUT = double.NaN;
-            // One look per tick finds the routes with no ship outstanding, which is nearly all.
             if (run.MayWaitForAReturn == null)
-                run.MayWaitForAReturn = AnyEndHeld(run.Route, env);
-            if (run.MayWaitForAReturn == true)
+            {
+                run.MayWaitForAReturn = false;
                 foreach (RouteEndpoint end in ShipsOf(run.Route))
-                    if (RouteEndpointChainHold.IsReturnOutstanding(env, end, runUT, out double endReturnUT))
-                    {
-                        own = true;
-                        returnUT = double.IsNaN(returnUT) ? endReturnUT : Math.Max(returnUT, endReturnUT);
-                    }
-            if (!double.IsNaN(returnUT))
-                returnWaitedForUT[run.Route.Id] = returnUT;
-            return own;
+                    if (!env.TryResolveEndpoint(end, out string reason) && RouteEndpointChainHold.IsHold(reason))
+                        run.MayWaitForAReturn = true;
+            }
+            return run.MayWaitForAReturn == true;
         }
 
-        private static bool AnyEndHeld(Route route, IRouteRuntimeEnvironment env)
+        private static bool AnyReturnOutstanding(LoopRouteRun run, IRouteRuntimeEnvironment env)
         {
-            foreach (RouteEndpoint end in ShipsOf(route))
-                if (!env.TryResolveEndpoint(end, out string reason) && RouteEndpointChainHold.IsHold(reason))
+            foreach (RouteEndpoint end in ShipsOf(run.Route))
+                if (RouteEndpointChainHold.IsReturnOutstanding(env, end, run.Window.InstantUT))
                     return true;
             return false;
         }

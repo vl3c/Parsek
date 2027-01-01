@@ -506,9 +506,8 @@ noLoopUnitSinceUT = "save: when each route's loop unit went missing, for the no-
 loopRunPool = "process: pooled per-tick scratch rows of the run queue, refilled on every tick"
 clockRate = "process: the game clock's rate, handed in by the scenario before every route tick"
 normalSpeedSinceUT = "save: when the clock went back to normal speed, for the wait on a ship that is due back; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
-returnWaitedForUT = "save: the return each waiting route waits for; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
-previousTickUT = "save: the route tick before this one, for a ship that came back between the two; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
-thisTickUT = "save: this route tick; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
+lastTickWithoutWaitUT = "save: the last route tick in which no run could wait for its ship; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
+returnsSeen = "save: how many returned ships each route has seen; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
 waitingEnds = "process: scratch of the run queue, cleared at the start of every tick"
 waitingRoutes = "process: scratch of the run queue, cleared at the start of every tick"
 
@@ -548,6 +547,8 @@ name = "Parsek.Logistics.RouteEndpointChainHold"
 reason = "when Parsek put a ship of a saved flight back into the world, for the supply runs flown late"
 [type.fields]
 returnedAt = "save: live pid to return UT; RouteStore.LoadRoutesFrom clears it through RouteOrchestrator.ResetCatchUpSessionState, and a return ahead of the clock is not read"
+returnOrder = "save: live pid to its place in the order of the returns; cleared with returnedAt"
+returnCount = "save: how many ships were put back since the route load; cleared with returnedAt"
 
 [[type]]
 name = "Parsek.RewindVesselHold"

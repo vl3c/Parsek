@@ -691,7 +691,6 @@ namespace Parsek.Logistics
                 ParsekLog.Warn(Tag, "Tick: null env — skipped");
                 return;
             }
-            NoteTickForReturns(currentUT);
 
             // Dormant-routes extension: materialize due dormant routes BEFORE
             // the committed-count early return, so a save whose only routes are

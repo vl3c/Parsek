@@ -76,8 +76,6 @@ namespace Parsek
             public bool Held;
             /// <summary>When the ship is back; NaN when the return is already due.</summary>
             public double UntilUT;
-            /// <summary>When the ship is back, also when that is already due.</summary>
-            public double ReturnUT;
             public Source Source;
             public string RecordingId;
         }
@@ -119,7 +117,6 @@ namespace Parsek
             if (chosen < 0) return false;
             answer.Held = true;
             answer.UntilUT = ahead >= 0 ? claims[chosen].ReturnUT : double.NaN;
-            answer.ReturnUT = claims[chosen].ReturnUT;
             answer.Source = claims[chosen].Source;
             answer.RecordingId = claims[chosen].RecordingId;
             return true;

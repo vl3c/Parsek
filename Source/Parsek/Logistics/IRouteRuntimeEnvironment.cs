@@ -80,6 +80,14 @@ namespace Parsek.Logistics
         /// <paramref name="runUT"/>, with the hold's reason and return date.
         /// <paramref name="found"/>: a ship was found for the endpoint now.
         /// </summary>
-        bool WasAwayAt(RouteEndpoint endpoint, double runUT, bool found, out string reason, out double returnUT);
+        bool WasAwayAt(RouteEndpoint endpoint, double runUT, bool found, out string reason);
+
+        /// <summary>
+        /// Did Parsek put the endpoint's ship back into the world after the first
+        /// <paramref name="seenReturns"/> ships it put back (<see cref="RouteEndpointChainHold.ReturnCount"/>)?
+        /// <paramref name="returnUT"/>: since when the ship counts as back, which a warp makes earlier than the
+        /// moment it was put there.
+        /// </summary>
+        bool CameBackSince(RouteEndpoint endpoint, int seenReturns, out double returnUT);
     }
 }
