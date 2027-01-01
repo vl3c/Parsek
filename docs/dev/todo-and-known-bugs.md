@@ -111,12 +111,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 - A flight that has a route is not offered again when another piece's line, or the saved row instead of the appended piece, is read now (`RouteCandidateFinder.TreeBacksRoute`, also for each mission of a joined flight), and the Trim window of that route keeps the line it was made from (`RouteAnalysisEngine.AlongLineOf`). Before, a booster that docked later took the Trim window over.
 - Tests: `RouteSourcePathTests`, `RouteOnePerFlightTests`.
 
-## END-FACTS-NOT-SAVED: where a flight landed (biome) and what it used (fuel, cargo, crew) are not saved for a flight that ends normally [FOUND 2026-12-31 by the code review after the Minmus supply route report (finding A-2, checked twice); recorder, low, display only, nearly every flight; not fixed, for after 1.0.7]
+## ~~END-FACTS-NOT-SAVED: where a flight landed (biome) and what it used (fuel, cargo, crew) are not saved for a flight that ends normally~~ [FOUND 2026-12-31 by the code review after the Minmus supply route report (finding A-2, checked twice); recorder, low, display only, nearly every flight; FIXED 2027-01-01, unit tests; lane CX-6 owed]
 
 - Should: the Timeline says "Landed at Midlands on Mun", the End column and the Structure list name the biome, and the Status hover says what was used and carried.
-- Today: they name the body only, and the hover has no such part. Of 69 landed recordings in the committed saves none has an end biome.
-- Cause: leaving the ship stops the recorder with no capture (`ForceStop`), and `EndBiome`, the start and end resources and inventory and `EndCrew` are copied from a capture only. `EndBiome` is not copied by `AppendCapturedDataToRecording` even with one. After a quickload the start amounts are those of the reload.
-- Fix idea: write the start amounts at the recorder's start, as the run manifest does, and the end facts at the finalize from the ship's snapshot. Do not read a biome from a Relative-frame point (`FlatPointFrameDispatch`), and leave the end amounts out for a destroyed ship or one with no snapshot.
+- Was: they named the body only, and the hover had no such part. Of 69 landed recordings in the committed saves none has an end biome.
+- Cause: leaving the ship stops the recorder with no capture (`ForceStop`), and `EndBiome`, the start and end resources and inventory and `EndCrew` were copied from a capture only. After a quickload the start amounts were those of the reload.
+- Fix: the start amounts go onto the tree recording at its birth (`AdoptStartAmountsAtBirth`, the run manifest's own birth test). The finalization takes the end facts once every ending is final (`EndFacts.TakeForFinalizedTree`): the biome at the recorded landing place, never a Relative-frame point, and the amounts from the end snapshot, only when this finalization took it. The hover of a flight cut into pieces compares the last piece with the first (`EndFacts.StartOf`). An ending taken back (the ship flies on, a predicted landing turned into a loss) takes its facts with it.
+- Flights already saved stay as they are: a committed recording is not changed.
+- Tests: `EndFactsTests`, `FlightCutShort_TakesTheCargoAndCrewOfTheSavedShip`.
+- Left: a flight that ends destroyed says nothing of what it used. A ship whose last kerbal left has no crew list at its end, so the hover does not name the crew it lost.
 
 ## SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION: undocking or decoupling within a second after `[` or `]` onto a ship of a saved mission starts a second mission for it [FOUND 2026-12-31 by the same review (finding F3, checked twice); recorder, low, rare; not fixed, for after 1.0.7]
 
@@ -125,12 +128,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: the restore runs once a second and a switch does not reset its timer (`nextCommittedSpawnedRestoreRetryAt`); the watcher's `StartFreshRecording` asks for a saved owner only while a tree is live.
 - Fix idea: reset the timer in `OnVesselSwitchComplete`, on a real change of ship only (the missed-switch recovery replays that call). A restore inside `StartFreshRecording` comes after the split, when the ids may have changed.
 
-## CUT-SHORT-FLIGHT-RUN-MANIFEST-HAS-NO-END: a flight ended by a crash or a killed game keeps a run manifest with no end amounts [FOUND 2026-12-31 by the same review (what is left of finding B1); recorder, low, no lost route shown; not fixed, for after 1.0.7]
+## ~~CUT-SHORT-FLIGHT-RUN-MANIFEST-HAS-NO-END: a flight ended by a crash or a killed game keeps a run manifest with no end amounts~~ [FOUND 2026-12-31 by the same review (what is left of finding B1); recorder, low, no lost route shown; FIXED 2027-01-01, unit tests; lane QL-23 owed]
 
-- Should: the same ending as leaving for the Space Center at that moment (`docs/dev/design-load-restores-the-save.md`), which now fills the end half.
-- Today: `TakeEndingFromSavedShip` gives the recording its ship and situation, not the end half of `RouteRunManifest`.
-- It costs no route that could be shown: a flight that landed and took off has no whole manifest either, and the mining start needs none.
-- Fix idea: take the end half from the saved ship, over the manifest's own parts, when it has a start half and is not voided.
+- Should: the same ending as leaving for the Space Center at that moment (`docs/dev/design-load-restores-the-save.md`), which fills the end half.
+- Was: `TakeEndingFromSavedShip` gave the recording its ship and situation, not the end half of `RouteRunManifest`.
+- It cost no route that could be shown: a flight that landed and took off has no whole manifest either, and the mining start needs none.
+- Fix: the end half comes from the saved ship, over the manifest's own parts, when it has a start half and is not voided (`RouteProofCapture.CompleteRunCargoManifestFromSavedShip`). A flight set aside and brought back gets it the same way. A wreck that lost every recorded controller gets none.
+- Test: `FlightCutShort_TakesTheCargoAndCrewOfTheSavedShip`.
 
 ## EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND: a result stored aboard during a visit that is otherwise idle is gone after the next rewind [FOUND 2026-12-31 by the same review (finding F4); recorder, low, likely by reading, not proven; not fixed, for after 1.0.7]
 
@@ -491,7 +495,7 @@ Suspects left over from the search for ships that vanish. All were real by readi
 - Tests: `CoupleEventRecordedVesselTests`, `SeparationPieceRecordedOnceTests`, `PostSwitchStructuralSplitTests`.
 - ~~One action-group key makes two kerbals leave their command seats in the same frame; the second got no recording.~~ `HandleKerbalLeftVehicleUndock` took the parked recorder for "nothing is recording", and its deferred start then found the recorder running. Fix (2027-01-01): the second kerbal's `onPartUndock`, while he still sits on the seat, finishes the first one's branch (`KerbalPartLeavingSeat`). Only the second kerbal of one key goes this way: one a bump throws out of a background rover gets no focus and stays with the background split check. The ship is a background leg then, and his EVA branches off that leg (`TryBranchKerbalOffBackgroundSeat`). Lane DKN-15, cell `two-seats`, green `2027-01-01_0434`.
 - ~~A decoupler that fires after a dock and before the Update that writes the dock; the stopped recorder did not see the joint break.~~ Fix (2027-01-01): `onPartDeCouple`, or `onPartJointBreak` with a force, on the joined ship writes the dock first (`ParsekFlightSplitBrancher.OnPartDeCouple` / `OnPartJointBreak`) and hands the event to the new recorder, which is no receiver of an event that is already running. The breaks without force that `Part.Couple` makes itself are left alone. A break the background recorder has taken already, on the partner's leg, stays there. Lane DKN-15, cell `decouple-after-dock`, green `2027-01-01_0434`.
-- Left, very rare, older than these fixes (by reading): a part torn off by force in the frame of a dock with a station that is a background leg. The piece is recorded, but on the station's ended leg, and its breakup replaces that leg's `ChildBranchPointId`, which named the dock (`WireBreakupIntoTree`, both have the same UT).
+- ~~A part torn off by force in the frame of a dock with a station that is a background leg.~~ The piece was recorded, but its breakup replaced the station leg's `ChildBranchPointId`, which named the dock (both have the same UT). Fix (2027-01-01, unit tests, not flown): a branch at the same time that ends the recording keeps the link (`ShouldKeepEndingBranchLink`), and the leg keeps its own end snapshot instead of the joined ship's. The piece still hangs on the station's ended leg.
 - Left, very rare: a decoupler of the same ship and a second seat on one key, all in one frame; and two kerbals who leave a rover no flight records on one key (only the one with the focus is recorded).
 
 ## ~~MAGNET-PULL-KEEPS-A-VISIT: two ships that pull each other by their docking magnets and never dock~~ [NOTED 2026-12-31 while flying DKN-16; recorder, low; FIXED 2027-01-01, unit tests; lanes DKN-16 green `2027-01-01_0436`, DKN-17 `2027-01-01_0618`]

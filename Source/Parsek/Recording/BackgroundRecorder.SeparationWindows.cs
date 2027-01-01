@@ -316,7 +316,15 @@ namespace Parsek
             // The recording continues past the split, so its spawn snapshot must show the
             // surviving vessel, not the pre-split one (focused ProcessBreakupEvent, #224).
             Vessel parentVessel = FlightRecorder.FindVesselByPid(parentPid);
-            if (parentVessel != null && parentVessel.persistentId == parentRec.VesselPersistentId)
+            // One that docked in the same frame has ended: a live vessel with its pid is the
+            // joined ship, not the one this recording ends with.
+            if (parentRec.TerminalStateValue == TerminalState.Docked)
+            {
+                ParsekLog.Info("BgRecorder",
+                    $"Background separation: parent ended docked, its VesselSnapshot stays " +
+                    $"parentRec={parentRec.RecordingId} bp={bp.Id}");
+            }
+            else if (parentVessel != null && parentVessel.persistentId == parentRec.VesselPersistentId)
             {
                 ConfigNode snap = FlightRecorder.TryBackupSnapshot(parentVessel);
                 if (snap != null)
