@@ -439,10 +439,16 @@ namespace Parsek
             double real = Time.realtimeSinceStartup;
             if (!takeoverGate.ShouldAttempt(recordingId, real))
                 return;
+            if (needsGround && takeoverGate.GroundRefusalStands(recordingId))
+            {
+                ParsekLog.VerboseRateLimited(Tag, "takeover-ground-stands",
+                    "near watch goes on over a low ghost: its takeover was refused rec=#" + recordingIndex.ToString(ic), 30.0);
+                return;
+            }
             string line = string.Format(ic, "takeover requested rec=#{0} id={1} distToShipKm={2}{3}",
                 recordingIndex, recordingId ?? "(null)", (distanceToShip / 1000.0).ToString("F1", ic),
                 needsGround ? " for=ground" : "");
-            if (takeoverGate.IsFirstAttempt(recordingId))
+            if (takeoverGate.IsFirstAttempt(recordingId, needsGround))
                 ParsekLog.Info(Tag, line);
             else
                 ParsekLog.VerboseRateLimited(Tag, "takeover-requested", line, 5.0);
@@ -455,13 +461,17 @@ namespace Parsek
             }
             // A refusal past the predicate (watch entry, the build) has no player-facing reason.
             string hover = check.Refusal != null ? check.Hover : null;
-            bool changed = takeoverGate.RecordRefusal(recordingId, real, refusal ?? "(none)", hover);
+            bool changed = takeoverGate.RecordRefusal(recordingId, real, refusal ?? "(none)", hover, needsGround);
             string refusedLine = "takeover refused reason=" + (refusal ?? "(none)") + " rec=#" + recordingIndex.ToString(ic);
             if (changed)
                 ParsekLog.Info(Tag, refusedLine);
             else
                 ParsekLog.VerboseRateLimited(Tag, "takeover-refused-" + (refusal ?? "none"), refusedLine, 5.0);
         }
+
+        /// <summary>The near-watched ghost asks for no takeover on this frame, or the player pressed Watch
+        /// (<see cref="FarWatchTakeoverGate.ForgetGroundRefusal"/>).</summary>
+        internal void ForgetGroundRefusal() => takeoverGate.ForgetGroundRefusal();
 
         /// <summary>
         /// Today's snap-back at the near-watch cutoff (8.4): when the takeover of this watch was

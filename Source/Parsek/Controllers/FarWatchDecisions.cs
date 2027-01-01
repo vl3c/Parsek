@@ -688,7 +688,35 @@ namespace Parsek
         private double refusedAtRealTime = double.NegativeInfinity;
         private string refusalToken;
         private string refusalHover;
+        private bool refusedForGround;
+        private string groundRefusedRecordingId;
 
+        /// <summary>
+        /// Whether a takeover of this ghost for the ground's sake (<see cref="FarWatchGroundView"/>) is not asked again:
+        /// the player's ship could not be left when the ghost came low. Asked again each second it would
+        /// take the view over by itself the moment the ship's engine stops. It stands until the ghost no
+        /// longer needs the ground or the player presses Watch (<see cref="ForgetGroundRefusal"/>); the
+        /// 190 km takeover does not read it.
+        /// </summary>
+        internal bool GroundRefusalStands(string recordingId)
+        {
+            return groundRefusedRecordingId != null && groundRefusedRecordingId == recordingId;
+        }
+
+        internal void ForgetGroundRefusal() => groundRefusedRecordingId = null;
+
+        /// <summary>
+        /// Whether a refusal says that the player's ship cannot be left. A window that is over in a moment
+        /// (busy, a pending step) and a ghost with no reading are asked again.
+        /// </summary>
+        internal static bool IsLastingRefusal(string token)
+        {
+            if (string.IsNullOrEmpty(token))
+                return false;
+            if (token.StartsWith("unsafe:", StringComparison.Ordinal))
+                return token != "unsafe:" + FarWatchShipSafety.RefusalToken(FarWatchRefusal.Busy);
+            return token == "active-is-eva" || token == "refly-active";
+        }
 
         /// <summary>False within <see cref="RetrySeconds"/> of a refusal of the same watch.</summary>
         internal bool ShouldAttempt(string recordingId, double realNow)
@@ -699,15 +727,18 @@ namespace Parsek
         }
 
         /// <summary>The first attempt of this watch (the requested line is logged at Info once).</summary>
-        internal bool IsFirstAttempt(string recordingId)
+        internal bool IsFirstAttempt(string recordingId, bool forGround = false)
         {
-            return refusedRecordingId == null || refusedRecordingId != recordingId;
+            return refusedRecordingId == null || refusedRecordingId != recordingId || refusedForGround != forGround;
         }
 
         /// <summary>True when the refusal reason changed (logged at once, otherwise rate-limited).</summary>
-        internal bool RecordRefusal(string recordingId, double realNow, string token, string hover)
+        internal bool RecordRefusal(string recordingId, double realNow, string token, string hover, bool forGround = false)
         {
-            bool changed = refusedRecordingId != recordingId || refusalToken != token;
+            bool changed = IsFirstAttempt(recordingId, forGround) || refusalToken != token;
+            refusedForGround = forGround;
+            if (forGround && IsLastingRefusal(token))
+                groundRefusedRecordingId = recordingId;
             refusedRecordingId = recordingId;
             refusedAtRealTime = realNow;
             refusalToken = token;
@@ -721,6 +752,8 @@ namespace Parsek
             refusedAtRealTime = double.NegativeInfinity;
             refusalToken = null;
             refusalHover = null;
+            refusedForGround = false;
+            groundRefusedRecordingId = null;
         }
 
         /// <summary>

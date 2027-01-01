@@ -159,6 +159,58 @@ namespace Parsek.Tests
             Assert.True(g.ShouldAttempt("rec", 1.01));
         }
 
+        // catches: a low ghost's refused takeover asked again each second, which swaps the view by
+        // itself the moment the player's ship stops its engine.
+        [Theory]
+        [InlineData("unsafe:NOT_WHILE_THROTTLED_UP", true)]
+        [InlineData("unsafe:NOT_UNDER_ACCELERATION", true)]
+        [InlineData("unsafe:ReturnTooClose", true)]
+        [InlineData("active-is-eva", true)]
+        [InlineData("refly-active", true)]
+        [InlineData("unsafe:Busy", false)]
+        [InlineData("pending-split", false)]
+        [InlineData("(none)", false)]
+        public void GroundRefusal_StandsOnlyWhenTheShipCannotBeLeft(string token, bool stands)
+        {
+            var g = new FarWatchTakeoverGate();
+            g.RecordRefusal("rec", 1.0, token, "y", forGround: true);
+            Assert.Equal(stands, g.GroundRefusalStands("rec"));
+            Assert.False(g.GroundRefusalStands("other"));
+            g.ForgetGroundRefusal();
+            Assert.False(g.GroundRefusalStands("rec"));
+            // The 190 km takeover keeps asking, and its refusal never stands.
+            g.Clear();
+            g.RecordRefusal("rec", 1.0, token, "y");
+            Assert.False(g.GroundRefusalStands("rec"));
+            Assert.True(g.ShouldAttempt("rec", 2.0));
+        }
+
+        [Fact]
+        public void TheFirst190KmAttemptAfterAGroundRefusal_IsLoggedAtOnce()
+        {
+            var g = new FarWatchTakeoverGate();
+            g.RecordRefusal("rec", 1.0, "unsafe:ReturnTooClose", "y", forGround: true);
+            Assert.False(g.IsFirstAttempt("rec", forGround: true));
+            Assert.True(g.IsFirstAttempt("rec"));
+            Assert.True(g.RecordRefusal("rec", 2.0, "unsafe:ReturnTooClose", "y"));
+            Assert.False(g.RecordRefusal("rec", 3.0, "unsafe:ReturnTooClose", "y"));
+        }
+
+        [Fact]
+        public void SourceGate_TheGroundRefusalIsReadAndForgotten()
+        {
+            string check = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.cs")),
+                "internal void CheckTakeover(");
+            int stands = check.IndexOf("if (needsGround && takeoverGate.GroundRefusalStands(recordingId))", StringComparison.Ordinal);
+            Assert.True(stands >= 0 && check.IndexOf("EvaluateFarStart(", StringComparison.Ordinal) > stands);
+            Assert.Contains("farWatch?.ForgetGroundRefusal();",
+                FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.GhostPositioner.cs")));
+            string flight = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.cs"));
+            Assert.Contains("farWatch.ForgetGroundRefusal();", FarWatchSource.Body(flight, "internal void EnterWatchMode(int index)"));
+            Assert.Contains("recorder.FarWatchWouldLoseMinedRun()",
+                FarWatchSource.Body(flight, "internal bool GhostNeedsGroundView(int index, double distanceToShip)"));
+        }
+
         [Fact]
         public void Clear_ForgetsTheRefusal()
         {

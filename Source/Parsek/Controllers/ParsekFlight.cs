@@ -3541,6 +3541,7 @@ namespace Parsek
             }
             if (FarWatchDecisions.RoutesToTodaysEntry(d, stateBefore))
             {
+                farWatch.ForgetGroundRefusal();
                 watchMode.EnterWatchMode(index);
                 return;
             }
@@ -3592,6 +3593,14 @@ namespace Parsek
             if (!(distanceToShip >= FarWatchGroundView.EnterDistanceMeters)
                 || FarWatchDecisions.IsUnknownDistance(distanceToShip) || !IsGhostOnShipBody(index))
                 return false;
+            // A supply run that mines while it is recorded keeps its proof only in a near watch.
+            if (recorder != null && (farWatch == null || farWatch.State == FarWatchState.Idle)
+                && recorder.FarWatchWouldLoseMinedRun())
+            {
+                ParsekLog.VerboseRateLimited("FarWatch", "ground-view-mined-run",
+                    "near watch kept over a low ghost: the recorded supply run has mined", 30.0);
+                return false;
+            }
             GhostPlaybackState gs = WatchedGhostStateForFarWatch(index);
             if (gs == null || gs.ghost == null || string.IsNullOrEmpty(gs.lastInterpolatedBodyName))
                 return false;

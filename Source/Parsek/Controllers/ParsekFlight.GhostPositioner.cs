@@ -102,6 +102,10 @@ namespace Parsek
                     if (FarWatchDecisions.SuppressNearWatchCutoff(farWatch.State))
                         cachedCutoffTripped = false;
                 }
+                else
+                {
+                    farWatch?.ForgetGroundRefusal();
+                }
                 cutoffTriggered = watchMode.RegisterWatchCutoffSampleAndShouldExit(cachedCutoffTripped);
                 if (cachedCutoffTripped && !cutoffTriggered)
                 {
