@@ -14827,6 +14827,7 @@ namespace Parsek.Tests
         internal const double SpawnRoomEndOffsetSeconds = 60.0;
         /// <summary>The ghost's mean-anomaly lead over the Kerbal X: about 6 m along the orbit.</summary>
         internal const double SpawnRoomMnaLead = 8.6e-6;
+        internal const double SpawnRoomTakenMnaLead = 1.72e-6;
 
         internal static uint SpawnRoomPid =>
             ScenarioWriter.DeriveVesselPersistentId(SpawnRoomRecordingId);
@@ -14851,9 +14852,9 @@ namespace Parsek.Tests
             };
         }
 
-        internal static RecordingBuilder SpawnRoomRecording(double baseUT)
+        internal static RecordingBuilder SpawnRoomRecording(double baseUT, double mnaLead = SpawnRoomMnaLead)
         {
-            OrbitSegment coast = SpawnRoomCoast(baseUT);
+            OrbitSegment coast = SpawnRoomCoast(baseUT, mnaLead);
             var b = new RecordingBuilder(SpawnRoomName)
                 .WithRecordingId(SpawnRoomRecordingId)
                 .WithVesselPersistentId(SpawnRoomPid)
@@ -14931,17 +14932,36 @@ namespace Parsek.Tests
             Assert.InRange(slide.ShiftMeters, -99.0, -10.0);
         }
 
+        // catches: a preset that leaves air between the two hulls, so that the lane asks for a slide
+        // that nothing needs. The Kerbal X's tank is 2.5 m wide and reaches past its middle both ways.
+        [Fact]
+        public void SpawnRoomTaken_StandsInsideTheKerbalXsHull()
+        {
+            OrbitSegment coast = SpawnRoomCoast(SinglePointHoldSaveUT, SpawnRoomTakenMnaLead);
+            OrbitSegment kerbalX = coast;
+            kerbalX.meanAnomalyAtEpoch = ChainTipDockKerbalXMna;
+            Assert.InRange((KerbinFixed(kerbalX, coast.endUT) - KerbinFixed(coast, coast.endUT)).magnitude, 1.1, 1.25);
+        }
+
         /// <summary>
         /// Injects ONLY <see cref="SpawnRoomRecording"/> (the <c>spawn-room</c> preset behind
-        /// <c>RSC-3-ready-spawn-room</c>): one committed single-recording tree, no RewindPoint
+        /// <c>H81-jump-alarm-orbit</c> and <c>RSC-22-alarm-during-a-docking</c>): one committed single-recording tree, no RewindPoint
         /// sidecar. Authored against <c>eva2-lko-crewed</c>'s focused Kerbal X, so a target
         /// save at any other UT is refused.
         /// </summary>
         [Trait("Category", "Manual")]
         [InjectTargetFact("spawn-room-fixture")]
-        public void InjectSpawnRoom()
+        public void InjectSpawnRoom() => InjectSpawnRoomAt("spawn-room-fixture", SpawnRoomMnaLead);
+
+        /// <summary>The same recording 1.2 m ahead of the Kerbal X's middle, so its parts are inside the Kerbal X's
+        /// hull whichever way that lies (<c>spawn-room-taken</c>, RSC-3-ready-spawn-room).</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("spawn-room-taken-fixture")]
+        public void InjectTakenSpawnRoom() => InjectSpawnRoomAt("spawn-room-taken-fixture", SpawnRoomTakenMnaLead);
+
+        private void InjectSpawnRoomAt(string target, double mnaLead)
         {
-            InjectSingleSubjectPreset("spawn-room-fixture",
+            InjectSingleSubjectPreset(target,
                 (writer, baseUT) =>
                 {
                     Assert.True(Math.Abs(baseUT - SinglePointHoldSaveUT) < 1e-3,
@@ -14949,7 +14969,7 @@ namespace Parsek.Tests
                         + SinglePointHoldSaveUT.ToString("R", CultureInfo.InvariantCulture)
                         + "); target save UT is "
                         + baseUT.ToString("R", CultureInfo.InvariantCulture));
-                    writer.AddRecordingAsTree(SpawnRoomRecording(baseUT));
+                    writer.AddRecordingAsTree(SpawnRoomRecording(baseUT, mnaLead));
                 },
                 content =>
                 {
@@ -15004,12 +15024,12 @@ namespace Parsek.Tests
             b.AddModuleToPart(0, "ModuleCommand");
             foreach (string at in new[] { "9,12,0", "-9,12,0", "9,-12,0", "-9,-12,0" })
                 b.AddPart("probeStackLarge", position: at);
-            // Two stacks of panels, 4 m towards the Kerbal X and 4 m away from it so that the middle of
+            // Two stacks of panels, 6 m towards the Kerbal X and 6 m away from it so that the middle of
             // the mass stays at the root, each turned all ways: whichever of its own axes a Gigantor
             // opens along, one of the near stack opens straight at the Kerbal X.
             const string half = "0.70710678", minus = "-0.70710678";
             int part = 5;
-            foreach (string at in new[] { "0,4,0", "0,-4,0" })
+            foreach (string at in new[] { "0,6,0", "0,-6,0" })
                 foreach (string turn in new[]
                          {
                              "0,0,0,1", "1,0,0,0", half + ",0,0," + half, minus + ",0,0," + half,

@@ -94,14 +94,13 @@ namespace Parsek
 
         /// <summary>
         /// The attitude of a ship that becomes real <paramref name="secondsAhead"/> from now, in the world
-        /// axes of now. Stock puts it into the world with its saved attitude over the body's axes
-        /// (<c>ProtoVessel.Load</c>), and the body turns east until then, which
-        /// <c>ShiftSurfaceRelativeRotation</c> undoes for a positive shift and so does for a negative one.
+        /// axes of now: stock puts it into the world with its saved attitude over the body's axes
+        /// (<c>ProtoVessel.Load</c>), and the body turns until then.
         /// </summary>
         internal static Quaternion AttitudeAhead(
             Quaternion bodyRotationNow, Quaternion overTheBody, double secondsAhead, CelestialBody body)
-            => TrajectoryMath.PureMultiply(bodyRotationNow,
-                TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(overTheBody, -secondsAhead, body));
+            => TrajectoryMath.FrameTransform.AttitudeOnTurnedBody(bodyRotationNow, overTheBody,
+                TrajectoryMath.FrameTransform.RotationAngleAtUT(body, secondsAhead));
 
         /// <summary>
         /// Where the ships stand at the spawn, from the reference's state at the click and at the spawn

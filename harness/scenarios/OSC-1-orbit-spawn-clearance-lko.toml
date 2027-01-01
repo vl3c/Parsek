@@ -90,7 +90,7 @@ required  = [
   "OrbitSpawnClearance phase test: shift=-?[0-9.]+m shiftSeconds=-?[0-9.]+ attempts=[0-9]+",
   "OrbitSpawnClearance rock test: pushOut=[0-9.]+m distance=[0-9.]+m separation [0-9.]+m -> [0-9.]+m",
   "OrbitSpawnClearance single-point test: blocked by '[^']+', block=1, spawned=False",
-  "OrbitSpawnClearance open panels test: parts=[1-9][0-9]* notRead=0 widest=\\S+ reach=[0-9.]+m largeSolarPanel=[0-9.]+m folded=[0-9.]+m",
+  "OrbitSpawnClearance open panels test: parts=[1-9][0-9]* notRead=0 widest=\\S+ reach=[0-9.]+m largeSolarPanel=[0-9.]+m folded=[0-9.]+m rigid=\\S+",
   "SpawnGate live lookup after Vessel.Die: guid=[0-9a-f]+ live=False",
   # The production summary lines the two orbit cells drive.
   "\\[SpawnCollision\\] Orbit spawn clearance: site=ingame-test active-vessel-orbit outcome=PhaseShifted ",

@@ -242,8 +242,10 @@ RP_SIDECAR_BY_PRESET = {
     "long-last-stay": None,
     # RSC-2's leaves-departure recording: one committed single-recording tree, no RP.
     "leaves-departure": None,
-    # RSC-3's spawn-room recording: one committed single-recording tree, no RP.
+    # The spawn-room recording, ~6 m ahead of the Kerbal X or (RSC-3) inside its hull: one committed
+    # single-recording tree, no RP.
     "spawn-room": None,
+    "spawn-room-taken": None,
     # RSC-23's and RSC-24's station, its panels folded or open: one committed single-recording
     # tree each, no RP.
     "station-panels-folded": None,

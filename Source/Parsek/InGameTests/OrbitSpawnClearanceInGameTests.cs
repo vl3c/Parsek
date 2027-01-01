@@ -335,13 +335,24 @@ namespace Parsek.InGameTests
             float widest = 0f;
             string widestName = null;
             var notRead = new System.Collections.Generic.List<string>();
+            var rigid = new System.Collections.Generic.List<string>();
             foreach (AvailablePart available in PartLoader.LoadedPartsList)
             {
                 ModuleDeployablePart deployable = available?.partPrefab != null
                     ? available.partPrefab.FindModuleImplementing<ModuleDeployablePart>()
                     : null;
-                if (deployable == null || !deployable.useAnimation)
+                if (deployable == null)
                     continue;
+                // Stock's FindAnimations, which a prefab has not run: with no clip nothing folds, and the
+                // part has one size.
+                Animation animation = deployable.GetComponentInChildren<Animation>();
+                if (!deployable.useAnimation || animation == null || animation[deployable.animationName] == null)
+                {
+                    float fixedReach = ReachOfOnePart(available.name, deployable.moduleName, "EXTENDED");
+                    InGameAssert.IsTrue(fixedReach > 0f, available.name + " does not fold and has a size");
+                    rigid.Add(available.name + "=" + fixedReach.ToString("F2", IC) + "m");
+                    continue;
+                }
                 parts++;
                 float folded = ReachOfOnePart(available.name, deployable.moduleName, "RETRACTED");
                 float open = ReachOfOnePart(available.name, deployable.moduleName, "EXTENDED");
@@ -354,10 +365,11 @@ namespace Parsek.InGameTests
                 }
             }
             ParsekLog.Info("TestRunner", string.Format(IC,
-                "OrbitSpawnClearance open panels test: parts={0} notRead={1} widest={2} reach={3:F1}m largeSolarPanel={4:F1}m folded={5:F1}m",
+                "OrbitSpawnClearance open panels test: parts={0} notRead={1} widest={2} reach={3:F1}m largeSolarPanel={4:F1}m folded={5:F1}m rigid={6}",
                 parts, notRead.Count, widestName ?? "none", widest,
                 ReachOfOnePart("largeSolarPanel", "ModuleDeployableSolarPanel", "EXTENDED"),
-                ReachOfOnePart("largeSolarPanel", "ModuleDeployableSolarPanel", "RETRACTED")));
+                ReachOfOnePart("largeSolarPanel", "ModuleDeployableSolarPanel", "RETRACTED"),
+                rigid.Count > 0 ? string.Join(",", rigid.ToArray()) : "none"));
             InGameAssert.IsTrue(parts > 0, "the install has parts that open");
             InGameAssert.AreEqual(0, notRead.Count,
                 "parts that are no larger open than folded: " + string.Join(", ", notRead.ToArray()));

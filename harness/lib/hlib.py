@@ -697,13 +697,19 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # from the save) on the focused Kerbal
                                         # X's own orbit ~6 m ahead that ends
                                         # Orbiting 60 s after load, so its Real
-                                        # Spawn Control row reads Ready and its
-                                        # spawn spot is inside the Kerbal X.
+                                        # Spawn Control row reads Ready. Its parts
+                                        # are ~2 m clear of the Kerbal X's.
                                         # `--filter InjectSpawnRoom`; the
                                         # injector refuses a target save at
-                                        # another UT. No RP. Consumer:
-                                        # RSC-3-ready-spawn-room.
+                                        # another UT. No RP. Consumers:
+                                        # H81-jump-alarm-orbit,
+                                        # RSC-22-alarm-during-a-docking.
                                         "spawn-room",
+                                        # spawn-room-taken: the same recording
+                                        # 1.2 m from the Kerbal X's middle, inside
+                                        # its hull, so the Ready Warp has to make
+                                        # room. Consumer: RSC-3-ready-spawn-room.
+                                        "spawn-room-taken",
                                         # station-panels-folded / -open: spawn-room's
                                         # recording with a 17-part station ~14 m
                                         # ahead of the Kerbal X instead, two hull
