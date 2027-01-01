@@ -31,17 +31,16 @@
 # FAST-LANE CHECKLIST (harness/README.md): (1) EVA-25 and EVA-11 change a ship that is NOT in the
 # flight, and their recording starts on the kerbal, so neither can carry this; (2) explicit-UT waits;
 # (3) the exit's settle is the only dwell; (4)(5) no burn, no coast; (6) every verb refuses at once;
-# (7) count exact; (8) operator until flown; (9) owed.
+# (7) count exact; (8) operator (3 flights so far); (9) owed.
 #
-# STATUS: not green yet. 2027-01-01_1722 proved the three changes on the ship's recording and stopped
-# at the full pocket, before the commit.
+# STATUS: LIVE-PROVEN 2027-01-01 (`2027-01-01_1736`, PASS, 154 s wall).
 # =============================================================================
 schema = 1
 id = "EVA-32-construction-on-own-ship"
 tier = "operator"
 description = "EVA-32 (todo OWN-SHIP-CONSTRUCTION-SHOWS-LATE): engineer Bill steps out of the recorded Kerbal X, attaches a cubic strut to its docking port, detaches it and detaches a solar panel. Each change must be on the ship's own recording and show on the replay when it happened, with no second claim on the ship."
 instanceProfile = "stock-minimal"
-tags = ["EVA-32", "eva", "eva-construction", "ghost-render", "rewind-to-launch", "kerbin", "sandbox"]
+tags = ["EVA-32", "eva", "eva-construction", "ghost-render", "rewind-to-launch", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-descent"
