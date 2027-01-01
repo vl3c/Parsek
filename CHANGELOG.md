@@ -390,7 +390,9 @@ Not released yet.
 - **A supply route by way of a Mun or Minmus station to another planet delivers on time** when you
   move a station while its ship flies. (ROUTE-CARGO-EARLY-WHILE-A-STATION-IS-AWAY)
 - **A looped or supply ship with stops near home (stations, Mun, Minmus) before another planet**
-  waits there for its window and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+  docks at each, tilted or not, and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+- **A looped ship that goes up to a tilted station lifts off from its own pad,** not up to 750 m
+  beside it. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **Supply routes fly like loops here too: they meet Ike at Duna and make a big burn far from any
   planet.** A ship under way at the update keeps its path. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.

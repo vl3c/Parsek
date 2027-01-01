@@ -26,7 +26,7 @@ namespace Parsek.Reaim
         // Where the two go round different axes, a turn has both in place only as long as it is this small, degrees.
         private double mostTurnDeg = double.PositiveInfinity;
         /// <summary>True when it has more in place than a flight whose stops before the last one are no waits.</summary>
-        internal bool FitsTwoStops => !double.IsNaN(meetSeconds) || atTheMoon.HasValue || !double.IsInfinity(mostTurnDeg);
+        internal bool FitsTwoStops => !double.IsNaN(meetSeconds) || atTheMoon.HasValue || !double.IsInfinity(mostTurnDeg) && !(turner.Value.Ground && turner.Value.Body == exact.Value.Body);
 
         // What says when comes round in at most this share of the time the other one takes: each pass of TryAim then halves what is left.
         private const double MostPaceShare = 0.5;

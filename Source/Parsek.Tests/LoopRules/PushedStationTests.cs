@@ -1090,6 +1090,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("mun-station-base-station-home", false, 5.0)]
         [InlineData("mun-station-base-station-home", false, -5.0)]
         [InlineData("kerbin-ground-laythe-vall-tylo-stations", false, 5.0)]
+        [InlineData("kerbin-minmus-orbit-station-duna-orbit", false, 5.0)]
         public void ALongStayAtAPushedStation_IsLeftWithNoJump(string name, bool route, double metersPerSecond, int launches = 2)
         {
             LoopFlight f = Pushed(name, route, metersPerSecond, across: false);
@@ -1106,7 +1107,7 @@ namespace Parsek.Tests.LoopRules
         // catches: the launches falling to a method that knows no dock, so the ship misses the station it is drawn for by hundreds of
         // km and jumps there.
         [Theory]
-        [InlineData("kerbin-minmus-orbit-station-duna-orbit", 5.0)]
+        [InlineData("kerbin-minmus-orbit-station-duna-orbit", 15.0)]
         [InlineData("kerbin-station-duna-ground-and-back", 15.0)]
         public void ALoopThatNoTurnBringsToItsPushedStation_FliesToTheRecordedOne(string name, double metersPerSecond)
         {
