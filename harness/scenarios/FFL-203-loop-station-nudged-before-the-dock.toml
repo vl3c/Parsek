@@ -3,7 +3,7 @@ id = "FFL-203-loop-station-nudged-before-the-dock"
 tier = "operator"
 # =====================================================================================
 # A LOOPED SHIP IS ON ITS WAY UP TO A KERBIN STATION, AND DUNA AFTER IT, WHEN THE PLAYER NUDGES THE STATION: IT DOCKS WITH THE STATION WHERE IT IS.
-# AUTHORED 2027-01-01, not flown yet.
+# AUTHORED 2027-01-01. Green on its first flight, `2027-01-01_1126` (321 s, commit 3c0e9d2668).
 #
 # In gameplay terms: the player docks with the station, or moves it a little, ten minutes before the looped ship comes. The ship docked beside it,
 # up to 29 km away, or jumped as it docked (todo LOOP-MISSES-A-STATION-PUSHED-WHILE-ON-ITS-WAY).

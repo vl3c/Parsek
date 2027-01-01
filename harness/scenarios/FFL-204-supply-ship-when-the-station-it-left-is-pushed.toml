@@ -3,7 +3,7 @@ id = "FFL-204-supply-ship-when-the-station-it-left-is-pushed"
 # =====================================================================================
 # A SUPPLY SHIP IS ON ITS WAY FROM A MUN STATION TO A KERBIN STATION, AND DUNA AFTER IT, WHEN THE PLAYER NUDGES THE STATION IT LEFT: IT STAYS WHERE
 # IT IS, DOCKS WITH THE REAL STATION AT ITS OWN TIME AND DELIVERS ONCE.
-# AUTHORED 2027-01-01, not flown yet. Flown dry by `RouteTimelineLaneTests`.
+# AUTHORED 2027-01-01. Green on its first flight, `2027-01-01_1136` (177 s, commit 3c0e9d2668, under its first, longer name). Flown dry by `RouteTimelineLaneTests`.
 #
 # In gameplay terms: the launches of this route are timed by its stations, so a nudge of one moves them by hours. The ship on its way was drawn by the
 # new launches at once: it stood somewhere else, or docked before it came (todo LOOP-MISSES-A-STATION-PUSHED-WHILE-ON-ITS-WAY).
