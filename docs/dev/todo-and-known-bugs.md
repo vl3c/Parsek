@@ -21,6 +21,19 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~SEAT-LEFT-UNRECORDED-KERBAL-TWICE: a kerbal who leaves an outside seat of a ship nothing records yet is replayed twice, and gets a rewind point~~ [FOUND 2027-01-01 by lane SEAT-4, run `2027-01-01_0910` on main 15389d6e88 (in the run archive on the PC); recorder, high; FIXED 2027-01-01, unit tests; flown green in SEAT-5 `2027-01-01_1003`, DKN-15 `2027-01-01_1008`, SEAT-4 `2027-01-01_1012` and SEAT-1 `2027-01-01_1016`]
+
+- Should: a kerbal leaving a seat is one EVA, never an undock, and an EVA never gets a rewind point (recorder design 5.4; owner rulings 2026-10-24 and 2026-09-27).
+- Was: after a switch to a ship the flight follows, nothing records it live until its first change. A kerbal who left its seat then got two recordings from the same instant. The replay drew him twice to the end (109 frames) and not at all for 4 frames, and the mission got a rewind point for him.
+- Cause: two roads both took the event. Stock takes him out with `Part.Undock`, so the background recorder's split check found a new vessel off a background ship and wrote an Undock branch with a rewind point. `HandleKerbalLeftVehicleUndock`, with nothing recording, then started the EVA route, which branched him off the ship's new leg. The ship's recording ended on the Undock, so the seat-to-EVA handoff of the replay did not hold his part (`reason=not-eva-split`): the missing frames.
+- Older than the recorder fixes of 1.0.7: both roads were there before PR 4209, and PR 4233 added only the case of a second kerbal while another vessel is recorded. SEAT-4 met it by chance: the first-change watch of a kerbal who boards within its 5 s wait never starts a recording.
+- Fix, the flown ship: his EVA branches off the ship's background leg at once and the split check leaves him out (`TryBranchKerbalOffBackgroundSeat`, the road of the second kerbal on one key). The late start also steps back when the flight already records him.
+- Fix, a ship nobody flies: a kerbal a bump throws out of his seat, or a claw lets go of, is still recorded by the background recorder, now as an EVA with his name and no rewind point (`BranchKerbalsWhoLeft`).
+- Fix, something else leaves the ship in the same frame: a kerbal no longer shares the ship's split check. The check his own joint break scheduled is dropped, so the other piece gets one of its own with the right cause, and his EVA branches off the leg the ship has after it. The first-change watch waits until both are written (`HasPendingDepartures`).
+- A flight recorded before the fix keeps its two recordings: committed recordings do not change.
+- Tests: `SeatDismountEvaTests`, `BackgroundSplitTests`; lane SEAT-5 (the watch off, so nothing records when he leaves, every time, and he stands on the ground before he boards); DKN-15 cells `unrecorded-seat`, `thrown-off-seat`, both again with a probe that undocks in the same frame, and `two-thrown-off-front`. `SeparationPieceRecordedOnceTests` has the shared check.
+- Left, older: a kerbal whose ship is destroyed in the very frame he is thrown out gets no recording (logged as a warning).
+
 ## ~~AWARD-RIGHT-AFTER-AN-EVA-FILED-UNDER-NO-FLIGHT: a flag planted within 5 seconds of stepping out pays its world first under no recording~~ [FOUND 2027-01-01 by lane WF-1, run `2027-01-01_0646` on main 15389d6e88; ledger, medium; FIXED 2027-01-01, unit tests; lane WF-1 flew green 2027-01-01]
 
 - Should: what a flight earns is that flight's (game actions design 3.14, flight recorder design 5.4 row 3: the flight records the ship in the background while it waits, so waiting loses nothing).
