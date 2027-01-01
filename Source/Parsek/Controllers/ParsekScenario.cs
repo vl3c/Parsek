@@ -424,6 +424,16 @@ namespace Parsek
             {
                 ParsekLog.WarnRateLimited("Rewatch", "tick-threw", "Tick threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
             }
+            // The warp to a supply route's next run (the route detail's "Warp to next...").
+            try
+            {
+                RouteRunWarp.Tick(this);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(RouteRunWarp.Tag, "tick-threw",
+                    "Tick threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
+            }
             // The teleport test mode (design-teleport-test-mode.md 4): the confirmed entry and
             // the one replay after the entry reload, which runs while Parsek is inert.
             try

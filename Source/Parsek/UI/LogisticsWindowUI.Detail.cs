@@ -78,6 +78,8 @@ namespace Parsek
 
             if (drawTuning)
             {
+                GUILayout.Space(LogisticsRoutePresentation.GapAboveSteppers(
+                    detailSlotNext <= RouteDetailSlotCount(drawTuning), stepperRowHeight, detailLineHeight));
                 DrawCadenceStepper(route, leg);
                 DrawPriorityStepper(route);
 
@@ -87,9 +89,8 @@ namespace Parsek
             // The buttons take detail lines and never sit on an empty one. A block short of
             // lines (no next-run line or no source mission to name) gets one more
             // INFORMATION line - the delivered total, or "Not run yet." - before anything
-            // else; only a block still short after that (Basic with neither, three slots
-            // against Delivers + this line; Advanced always has its two steppers) gets a
-            // bare button line, so every slot button is always reachable.
+            // else; only a block still short after that gets bare button lines, so every slot
+            // button is always reachable.
             int required = RouteDetailSlotCount(drawTuning);
             if (detailSlotNext < required)
                 DetailLine(LogisticsRoutePresentation.FormatFillerInfoLine(leg.HasDeliveries, leg.CumulativeText));
@@ -316,27 +317,29 @@ namespace Parsek
             return !string.IsNullOrEmpty(name) ? name : ShortId(treeId);
         }
 
-        /// <summary>How many slots the detail block fills: Rename | Delete, Log, Trim..., Update
-        /// parts, plus Link in Advanced. Trim... and Update parts are in both modes (they change
-        /// what a run repeats and which parts take cargo, not when a route runs) and precede
-        /// Link, so a mode switch never moves them. Pure.</summary>
+        /// <summary>How many slots the detail block fills: Rename | Delete, Warp to next...,
+        /// Log, Trim..., Update parts, plus Link in Advanced. Warp to next..., Trim... and Update
+        /// parts are in both modes (they change the game's clock, what a run repeats and which
+        /// parts take cargo, not when a route runs) and precede Link, so a mode switch never
+        /// moves them. Pure.</summary>
         internal static int RouteDetailSlotCount(bool showsTuning)
         {
-            return showsTuning ? 5 : 4;
+            return showsTuning ? 6 : 5;
         }
 
-        /// <summary>What detail slot <paramref name="slot"/> holds (owner layouts 2026-12-12):
-        /// Rename | Delete first, Log under them, Trim... under Log, then Update parts, then
-        /// Link round-trip... in Advanced. Pure.</summary>
+        /// <summary>What detail slot <paramref name="slot"/> holds (owner layouts 2026-12-12 and
+        /// 2027-01-01): Rename | Delete first, Warp to next... under them, then Log, Trim... under
+        /// Log, then Update parts, then Link round-trip... in Advanced. Pure.</summary>
         internal static RouteDetailSlot RouteDetailSlotAt(int slot, bool showsTuning)
         {
             switch (slot)
             {
                 case 0: return RouteDetailSlot.RenameDelete;
-                case 1: return RouteDetailSlot.Log;
-                case 2: return RouteDetailSlot.Trim;
-                case 3: return RouteDetailSlot.UpdateParts;
-                case 4: return showsTuning ? RouteDetailSlot.Link : RouteDetailSlot.None;
+                case 1: return RouteDetailSlot.WarpToNext;
+                case 2: return RouteDetailSlot.Log;
+                case 3: return RouteDetailSlot.Trim;
+                case 4: return RouteDetailSlot.UpdateParts;
+                case 5: return showsTuning ? RouteDetailSlot.Link : RouteDetailSlot.None;
                 default: return RouteDetailSlot.None;
             }
         }
@@ -463,6 +466,9 @@ namespace Parsek
                     }
                     return;
                 }
+                case RouteDetailSlot.WarpToNext:
+                    DrawRouteWarpToNextButton(route, w);
+                    return;
                 case RouteDetailSlot.Link:
                     // Round-trip link control (Advanced). Unlinked: "Link round-trip..." arms
                     // the partner picker. Linked: "Unlink" breaks the pair inline, DIRECTLY in
@@ -601,6 +607,87 @@ namespace Parsek
             PressRouteWatch(route);
             watching = ReadRouteWatchView(route).Watching;
             return true;
+        }
+
+        // ----- Warp to next... (owner request 2027-01-01) -----
+        //
+        // Warps the game to just before the route's next run starts, at 1x again there, so a run
+        // can be watched from its start (RouteRunWarp, reached through RouteRunWarpHooks). While
+        // it warps the button reads Stop warp. The state (a launch search and a look at the
+        // player's ship) is read at most every RouteWarpRefreshSeconds per route; a press reads
+        // it again.
+
+        private const float RouteWarpRefreshSeconds = 0.5f;
+
+        private struct RouteWarpCache
+        {
+            public float Realtime;
+            public RouteWarpView View;
+        }
+
+        private readonly Dictionary<string, RouteWarpCache> routeWarpCache =
+            new Dictionary<string, RouteWarpCache>(System.StringComparer.Ordinal);
+
+        private static RouteWarpView ReadRouteWarpView(Route route)
+        {
+            return LogisticsRoutePresentation.DecideRouteWarp(route, RouteRunWarpHooks.ReadFacts(route.Id));
+        }
+
+        private RouteWarpView GetRouteWarpView(Route route)
+        {
+            string key = route.Id ?? string.Empty;
+            bool have = routeWarpCache.TryGetValue(key, out RouteWarpCache cached);
+            float now = Time.realtimeSinceStartup;
+            if (have && now >= cached.Realtime && now - cached.Realtime < RouteWarpRefreshSeconds)
+                return cached.View;
+            RouteWarpView view = ReadRouteWarpView(route);
+            if (!have || view.Enabled != cached.View.Enabled || view.Running != cached.View.Running
+                || !string.Equals(view.Reason, cached.View.Reason, System.StringComparison.Ordinal))
+                ParsekLog.Verbose("UI",
+                    $"Logistics: route warp state route={ShortId(route.Id)} enabled={view.Enabled} " +
+                    $"running={view.Running} reason='{view.Reason}'");
+            routeWarpCache[key] = new RouteWarpCache { Realtime = now, View = view };
+            return view;
+        }
+
+        private void DrawRouteWarpToNextButton(Route route, float width)
+        {
+            RouteWarpView view = GetRouteWarpView(route);
+            // A rewatch owns the clock, so it greys this too, its reason first.
+            bool rewatchLocked = RewatchEditLock.IsLocked;
+            bool enabled = view.Enabled && !rewatchLocked;
+            bool prev = GUI.enabled;
+            GUI.enabled = enabled;
+            bool clicked = GUILayout.Button(new GUIContent(
+                    view.Running ? LogisticsRoutePresentation.RouteWarpStopButtonLabel
+                        : LogisticsRoutePresentation.RouteWarpButtonLabel, view.Tooltip),
+                detailSlotButtonStyle, GUILayout.Width(width));
+            DisabledHoverEcho.CarryLastControl(enabled,
+                RewatchEditLock.ReasonFirst(rewatchLocked, view.Reason ?? string.Empty));
+            GUI.enabled = prev;
+            if (clicked && enabled)
+                TryPressRouteWarpToNext(route, out _, out _);
+        }
+
+        /// <summary>The Warp to next... press, drawn or by the command seam: refused with the greyed
+        /// reason where the detail draws the button greyed; <paramref name="result"/> is what was
+        /// asked (<c>start</c> / <c>stop</c>).</summary>
+        internal bool TryPressRouteWarpToNext(Route route, out string result, out string greyedReason)
+        {
+            result = string.Empty;
+            if (RewatchEditLock.IsLocked)
+            {
+                RewatchEditLock.RefuseEdit("logistics-warp-next");
+                greyedReason = RewatchEditLock.DisabledReason(true);
+                return false;
+            }
+            RouteWarpView view = ReadRouteWarpView(route);
+            greyedReason = view.Reason ?? string.Empty;
+            routeWarpCache.Clear();
+            if (!view.Enabled)
+                return false;
+            result = RouteRunWarpHooks.Press(route.Id) ?? string.Empty;
+            return result.Length > 0;
         }
 
         /// <summary>
@@ -861,7 +948,7 @@ namespace Parsek
                 GUILayout.BeginHorizontal(GUILayout.Height(stepperRowHeight));
                 GUILayout.Space(24f);
                 bool deliver = RewatchEditLock.Toggle("logistics-cargo", row.Deliver,
-                    new GUIContent(row.Label, RouteCargoPresentation.DeliverTooltip),
+                    new GUIContent(RouteCargoPresentation.TickText(row.Label), RouteCargoPresentation.DeliverTooltip),
                     GUILayout.Width(RouteCargoPresentation.ItemWidth));
                 if (deliver != row.Deliver)
                 {

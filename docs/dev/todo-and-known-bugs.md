@@ -21,6 +21,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~ROUTE-WARP-TO-NEXT-RUN: warp to the start of a supply route's next run~~ [ASKED 2027-01-01 by the owner, to check routes by watching them from start to end; supply routes; BUILT 2027-01-01, unit tests; flown green in RVR-37 `2027-01-01_1915`]
+
+- Asked: a button `Warp to next...` among a route's details buttons ("put it under Rename / Delete"), "a soft time warp like we use for Rewatch, stopping at 1x right before the route run starts"; then `Watch` follows the run.
+- Before: the details named the next run's date, and the player warped there by hand and had to slow down in time.
+- Built: `RouteRunWarp` (driver, `Controllers/`), on the rewatch jump's own drive (`RewatchJumpDrive.DecideTick`), ticked by `ParsekScenario.Update`, so it works in every scene the Logistics window opens in. `RouteRunWarpPlanner` (pure) says where it stops. `RouteRunWarpHooks` (`Logistics/`) is the window's way to it. The next launch comes from one place, `RouteOrchestrator.TryGetNextLaunchUT`, and is read again twice a second, so a launch that moves moves the stop.
+- Rules: `docs/parsek-logistics-supply-routes-design.md` section 8, "Warp to next...".
+- Found on the side and fixed: a warp key the game ignores (a dot typed into a text field, a lock of another mod) ended Parsek's own warp and left its rate on. Both this warp and the rewatch jump now end only on a key the game acts on (`ParsekWindowWarpKeys.StockReadsAWarpKeyNow`).
+- Known small case: a Send on a route with a flat schedule may still offer the warp while its one ship is on its way; the warp then ends by itself with `the route has no next run any more`.
+- Tests: `RouteRunWarpTests`. Seam `RouteCommand action=warp-next`. Lane RVR-37.
+
 ## ~~WATCH-LANDED-GHOST-FAR-FROM-SHIP: a watched ship on the ground, far from the player's own, is shown with a leaning, turning picture and no real ground~~ [FOUND 2027-01-01 by the owner, pressing Watch on a harvester route on Minmus from a depot in orbit; watch, high; FIXED 2027-01-01, unit tests; lanes FXC-1 `2027-01-01_1724` and PP-74 `2027-01-01_1741` and FFL-43 `2027-01-01_1759` PASS, near and far watch level in all three; FW-25 changed for the refused case, flight owed]
 
 - The log is on the PC, `logs\steam-playtest-2027-01-01_1744\` (17:34:40). The miner stood on Minmus. The player sat in a depot in a 50 km orbit, 50 to 170 km away, so the near watch was used and the far watch (from 190 km) never was.
