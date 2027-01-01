@@ -6,7 +6,7 @@ id = "OSC-1-orbit-spawn-clearance-lko"
 # `rsr-wp9-orbit-spawn-clear`): a blocked recorded-terminal-orbit spawn moves along its own
 # orbit (up to 1000 m) to a clear spot, and a spawn inside an asteroid is pushed out with
 # the rock's velocity. The xUnit suite covers the pure search; this lane drives the in-game
-# category `OrbitSpawnClearance` (4 FLIGHT cells) against real stock orbits, real part
+# category `OrbitSpawnClearance` (5 FLIGHT cells) against real stock orbits, real part
 # colliders and the live Physics.OverlapBox:
 # - OrbitSpawnOnTheActiveVessel_MovesAlongItsOwnOrbitToAClearSpot (batchable): a spawn on
 #   the focused Kerbal X's own orbit point reads blocked, is phase-shifted along the same
@@ -18,6 +18,9 @@ id = "OSC-1-orbit-spawn-clearance-lko"
 #   single-point collision branch EX-2 no longer reaches since its widened preset.
 # - SpawnGateLiveLookup_AVesselJustDestroyedIsGone (isolated): the end-spawn gate's live
 #   lookup reads a vessel Vessel.Die just removed as gone.
+# - OpenPanelsTakeMoreRoomThanFoldedOnes (batchable): every panel, antenna and radiator of the
+#   install that opens is larger in a ship's shape open than folded (todo
+#   WARP-TO-REAL-ROOM-LARGER-THAN-THE-STATION; added 2027-01-01).
 # The two isolated cells need the ISOLATED batch entry point (`isolated = "true"`), which
 # restores the flight baseline after each of them, so the spawned rock and probes leave
 # nothing behind.
@@ -34,8 +37,8 @@ id = "OSC-1-orbit-spawn-clearance-lko"
 # costs one boot, so the two stay apart. (2) no idle waits: none. (3) no dwells beyond the
 # rock cell's own 3 s co-move check. (4) / (5) no burns or coasts. (6) the batch is
 # deterministic, but a cell spawns real vessels next to a physics-loaded ship, so
-# `retry = "once"`. (7) the tally pins `total=4` exactly; it regexed the split until the
-# first flight, and pins it whole since (4 of 4); the four TestRunner lines each
+# `retry = "once"`. (7) the tally pins `total=5` whole (4 of 4 until the
+# panels cell); the TestRunner lines each
 # cell writes only on its passing path make every cell's pass a gate. (8) / (9) measured on
 # the first green flight.
 #
@@ -80,13 +83,14 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required  = [
-  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=OrbitSpawnClearance scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=OrbitSpawnClearance scene=FLIGHT",
   "runtests start category=OrbitSpawnClearance isolated=true",
   "Using batch baseline slot .* for 2 restore-after-run test\\(s\\)",
   # Each cell's own line, written only on its passing path.
   "OrbitSpawnClearance phase test: shift=-?[0-9.]+m shiftSeconds=-?[0-9.]+ attempts=[0-9]+",
   "OrbitSpawnClearance rock test: pushOut=[0-9.]+m distance=[0-9.]+m separation [0-9.]+m -> [0-9.]+m",
   "OrbitSpawnClearance single-point test: blocked by '[^']+', block=1, spawned=False",
+  "OrbitSpawnClearance open panels test: parts=[1-9][0-9]* notRead=0 widest=\\S+ reach=[0-9.]+m largeSolarPanel=[0-9.]+m folded=[0-9.]+m",
   "SpawnGate live lookup after Vessel.Die: guid=[0-9a-f]+ live=False",
   # The production summary lines the two orbit cells drive.
   "\\[SpawnCollision\\] Orbit spawn clearance: site=ingame-test active-vessel-orbit outcome=PhaseShifted ",

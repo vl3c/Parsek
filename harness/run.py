@@ -244,6 +244,10 @@ RP_SIDECAR_BY_PRESET = {
     "leaves-departure": None,
     # RSC-3's spawn-room recording: one committed single-recording tree, no RP.
     "spawn-room": None,
+    # RSC-23's and RSC-24's station, its panels folded or open: one committed single-recording
+    # tree each, no RP.
+    "station-panels-folded": None,
+    "station-panels-open": None,
     # SPW-12's three probes that burn after their last stored orbit: three committed
     # single-recording trees, no RP.
     "spawn-late-tail": None,

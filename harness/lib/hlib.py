@@ -704,6 +704,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # another UT. No RP. Consumer:
                                         # RSC-3-ready-spawn-room.
                                         "spawn-room",
+                                        # station-panels-folded / -open: spawn-room's
+                                        # recording with a 17-part station ~14 m
+                                        # ahead of the Kerbal X instead, two hull
+                                        # parts level with it on either side and a
+                                        # Gigantor panel pointing at it; the two
+                                        # differ in the panels' saved state alone.
+                                        # `--filter InjectStationPanels...`. No RP.
+                                        # Consumers:
+                                        # RSC-23-warp-between-the-arms-of-a-station,
+                                        # RSC-24-warp-beside-an-open-panel.
+                                        "station-panels-folded",
+                                        "station-panels-open",
                                         # spawn-late-tail: THREE committed
                                         # single-recording trees on
                                         # eva2-lko-crewed, "Late Burn Probe",

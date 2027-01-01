@@ -14834,7 +14834,7 @@ namespace Parsek.Tests
             ScenarioWriter.DeriveVesselLaunchGuid(SpawnRoomRecordingId);
 
         /// <summary>The whole recording: the Kerbal X's orbit, led by about 6 m.</summary>
-        internal static OrbitSegment SpawnRoomCoast(double baseUT)
+        internal static OrbitSegment SpawnRoomCoast(double baseUT, double mnaLead = SpawnRoomMnaLead)
         {
             return new OrbitSegment
             {
@@ -14845,7 +14845,7 @@ namespace Parsek.Tests
                 semiMajorAxis = ChainTipDockKerbalXSma,
                 longitudeOfAscendingNode = ChainTipDockKerbalXLan,
                 argumentOfPeriapsis = ChainTipDockKerbalXLpe,
-                meanAnomalyAtEpoch = ChainTipDockKerbalXMna + SpawnRoomMnaLead,
+                meanAnomalyAtEpoch = ChainTipDockKerbalXMna + mnaLead,
                 epoch = SinglePointHoldSaveUT,
                 bodyName = "Kerbin",
             };
@@ -14925,7 +14925,7 @@ namespace Parsek.Tests
             };
             Assert.True(TimeJumpPlacement.OverlapsSpawnAtShift(
                 spawnHalf, members, 0.0, (float)VesselGhoster.SpawnCollisionPadding, out _));
-            SlideResult slide = TimeJumpPlacement.ComputeReadySpawnRoomSlide(
+            SlideResult slide = SpawnRoomByPartsTests.CubeSlide(
                 spawnHalf, members, -6.0, (float)VesselGhoster.SpawnCollisionPadding);
             Assert.True(slide.Cleared);
             Assert.InRange(slide.ShiftMeters, -99.0, -10.0);
@@ -14956,6 +14956,193 @@ namespace Parsek.Tests
                     Assert.Contains("persistentId = "
                         + ChainTipDockKerbalXPid.ToString(CultureInfo.InvariantCulture), content);
                     Assert.Contains(SpawnRoomRecordingId, content);
+                });
+        }
+
+        // ---------------------------------------------------------------------------------
+        // station-panels-folded and station-panels-open presets (RSC-23, RSC-24): spawn-room's
+        // recording with a station about 14 m ahead of the focused Kerbal X in the probe's place.
+        // Four hull parts stand 9 m aside of the line to the Kerbal X, two of them level with it,
+        // and one of its Gigantor panels points at it. Folded, no part is near
+        // the Kerbal X and the Warp leaves it where it is; open, the panel reaches past it and the
+        // Warp moves the group clear. The two differ in the panels' saved state alone.
+        // ---------------------------------------------------------------------------------
+
+        internal const string PanelStationName = "Panel Station";
+        internal const string PanelStationRecordingId = "panel-station-rec";
+        internal const double PanelStationMnaLead = 20e-6;
+
+        internal static RecordingBuilder PanelStationRecording(double baseUT, bool open)
+        {
+            OrbitSegment coast = SpawnRoomCoast(baseUT, PanelStationMnaLead);
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(PanelStationRecordingId);
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(PanelStationRecordingId);
+            var b = new RecordingBuilder(PanelStationName)
+                .WithRecordingId(PanelStationRecordingId)
+                .WithVesselPersistentId(pid)
+                .WithRecordedVesselGuid(guid);
+            b.AddPoint(baseUT, ChainTipDockKerbalXLat, ChainTipDockKerbalXLon, ChainTipDockKerbalXAlt);
+            b.AddOrbitSegment(coast.startUT, coast.endUT,
+                inc: coast.inclination, ecc: coast.eccentricity, sma: coast.semiMajorAxis,
+                lan: coast.longitudeOfAscendingNode, argPe: coast.argumentOfPeriapsis,
+                mna: coast.meanAnomalyAtEpoch, epoch: coast.epoch);
+            b.WithTerminalState((int)TerminalState.Orbiting);
+            b.WithTerminalOrbit("Kerbin", coast.semiMajorAxis, coast.eccentricity,
+                coast.inclination, coast.longitudeOfAscendingNode, coast.argumentOfPeriapsis,
+                coast.meanAnomalyAtEpoch, coast.epoch);
+            b.WithGhostVisualSnapshot(PanelStationSnapshot(coast, pid, guid, open));
+            b.WithVesselSnapshot(PanelStationSnapshot(coast, pid, guid, open));
+            return b;
+        }
+
+        private static VesselSnapshotBuilder PanelStationSnapshot(
+            OrbitSegment coast, uint pid, string guid, bool open)
+        {
+            var b = new VesselSnapshotBuilder().WithName(PanelStationName).WithPersistentId(pid)
+                .WithType("Station").WithLaunchGuid(guid);
+            b.AddPart("probeStackLarge");
+            b.AddModuleToPart(0, "ModuleCommand");
+            foreach (string at in new[] { "9,12,0", "-9,12,0", "9,-12,0", "-9,-12,0" })
+                b.AddPart("probeStackLarge", position: at);
+            // Two stacks of panels, 4 m towards the Kerbal X and 4 m away from it so that the middle of
+            // the mass stays at the root, each turned all ways: whichever of its own axes a Gigantor
+            // opens along, one of the near stack opens straight at the Kerbal X.
+            const string half = "0.70710678", minus = "-0.70710678";
+            int part = 5;
+            foreach (string at in new[] { "0,4,0", "0,-4,0" })
+                foreach (string turn in new[]
+                         {
+                             "0,0,0,1", "1,0,0,0", half + ",0,0," + half, minus + ",0,0," + half,
+                             "0,0," + half + "," + half, "0,0," + minus + "," + half,
+                         })
+                {
+                    b.AddPart("largeSolarPanel", position: at, rotation: turn);
+                    b.AddModuleToPart(part++, "ModuleDeployableSolarPanel",
+                        ("deployState", open ? "EXTENDED" : "RETRACTED"));
+                }
+            Vector3 toKerbalX = PanelStationToKerbalX(coast);
+            return b.WithSurfaceRelativeRotation(TrajectoryMath.PureLookRotation(
+                    Vector3.Cross(toKerbalX, new Vector3(0f, 1f, 0f)).normalized, toKerbalX))
+                .AsOrbiting(coast.semiMajorAxis, coast.eccentricity, coast.inclination,
+                    lan: coast.longitudeOfAscendingNode, argPe: coast.argumentOfPeriapsis,
+                    mna: coast.meanAnomalyAtEpoch, epoch: coast.epoch);
+        }
+
+        /// <summary>Unit direction from the station to the Kerbal X at the recording's end, in Kerbin's own axes,
+        /// those of a saved vessel's <c>rot</c>.</summary>
+        private static Vector3 PanelStationToKerbalX(OrbitSegment coast)
+        {
+            OrbitSegment kerbalX = coast;
+            kerbalX.meanAnomalyAtEpoch = ChainTipDockKerbalXMna;
+            Vector3d d = KerbinFixed(kerbalX, coast.endUT) - KerbinFixed(coast, coast.endUT);
+            return (Vector3)d.normalized;
+        }
+
+        private static Vector3d KerbinFixed(OrbitSegment orbit, double ut)
+        {
+            TrajectoryMath.BoundaryFrame.BodyRotation? Kerbin(string _) => new TrajectoryMath.BoundaryFrame.BodyRotation
+            {
+                BodyName = "Kerbin", Radius = 600000.0, GravParameter = KerbinGravParameter,
+                RotationPeriod = 21549.425183089825, InitialRotationDeg = 90.0, Rotates = true,
+            };
+            Assert.True(TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(
+                new List<OrbitSegment> { orbit }, ut, Kerbin, out _, out double lat, out double lon, out double alt));
+            double phi = lat * Math.PI / 180.0, lambda = lon * Math.PI / 180.0;
+            return new Vector3d(Math.Cos(phi) * Math.Cos(lambda), Math.Sin(phi), Math.Cos(phi) * Math.Sin(lambda))
+                * (600000.0 + alt);
+        }
+
+        // catches: a station whose arms or panel do not lie where the two lanes say, so that the
+        // folded one moves the player or the open one does not.
+        [Theory]
+        [InlineData(1f, 0f, 0f)]
+        [InlineData(-1f, 0f, 0f)]
+        [InlineData(0f, 1f, 0f)]
+        [InlineData(0f, -1f, 0f)]
+        [InlineData(0f, 0f, 1f)]
+        [InlineData(0f, 0f, -1f)]
+        public void PanelStation_OnlyItsOpenPanelReachesTheKerbalX(float opensX, float opensY, float opensZ)
+        {
+            var opens = new Vector3(opensX, opensY, opensZ);
+            OrbitSegment coast = SpawnRoomCoast(SinglePointHoldSaveUT, PanelStationMnaLead);
+            OrbitSegment kerbalX = coast;
+            kerbalX.meanAnomalyAtEpoch = ChainTipDockKerbalXMna;
+            // The frame the attitude is authored in is the save's: the Kerbal X is where its VESSEL node says.
+            kerbalX.startUT -= 1.0;
+            Vector3d saved = KerbinFixed(kerbalX, SinglePointHoldSaveUT);
+            double lon = Math.Atan2(saved.z, saved.x) * 180.0 / Math.PI;
+            Assert.Equal(ChainTipDockKerbalXLon, lon, 2);
+            Assert.InRange((KerbinFixed(kerbalX, coast.endUT) - KerbinFixed(coast, coast.endUT)).magnitude, 13.0, 15.0);
+
+            // A panel 2.5 m wide that opens 9 m along one of its own axes.
+            Vector3 along = new Vector3(Math.Abs(opensX), Math.Abs(opensY), Math.Abs(opensZ));
+            var wide = new Vector3(2.5f, 2.5f, 2.5f);
+            List<PartCube> Cubes(string name) => name == "largeSolarPanel"
+                ? new List<PartCube>
+                {
+                    new PartCube { Name = "RETRACTED", Center = opens * 0.5f, Size = wide - along * 1.5f },
+                    new PartCube { Name = "EXTENDED_A", Center = opens * 4.5f, Size = wide + along * 6.5f },
+                    new PartCube { Name = "EXTENDED_B", Center = opens * 4.5f, Size = wide + along * 6.5f },
+                }
+                : new List<PartCube> { new PartCube { Name = "Default", Size = new Vector3(2.5f, 1f, 2.5f) } };
+            foreach (bool open in new[] { false, true })
+            {
+                ConfigNode snapshot = PanelStationSnapshot(coast, 1u, Guid.NewGuid().ToString("N"), open).Build();
+                Assert.True(GhostVisualBuilder.TryParseQuaternion(snapshot.GetValue("rot"), out Quaternion attitude));
+                var members = new List<SpawnRoomMember>
+                {
+                    new SpawnRoomMember
+                    {
+                        Name = "Kerbal X",
+                        Boxes = new List<ShapeBox>
+                        {
+                            new ShapeBox
+                            {
+                                Center = PanelStationToKerbalX(coast) * 14f,
+                                HalfExtents = new Vector3(3f, 3f, 3f), Rotation = Quaternion.identity,
+                            },
+                        },
+                    },
+                };
+                var check = new SpawnRoomCheck(members, 20.0, 5f, SpawnRoomCheck.Place(
+                    SpawnCollisionDetector.ReadOrbitShape(snapshot, Cubes), attitude, Vector3.zero),
+                    PanelStationToKerbalX(coast) * -1f);
+                double slide = check.Slide(-14.0).ShiftMeters;
+                if (open)
+                    Assert.InRange(slide, -14.0, -5.0);
+                else
+                    Assert.Equal(0.0, slide);
+            }
+        }
+
+        /// <summary>Injects ONLY <see cref="PanelStationRecording"/> with its panels folded
+        /// (RSC-23-warp-between-the-arms-of-a-station); a target save at any other UT is refused.</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("station-panels-folded-fixture")]
+        public void InjectStationPanelsFolded() => InjectPanelStation("station-panels-folded", open: false);
+
+        /// <summary>The same station with its panels open (RSC-24-warp-beside-an-open-panel).</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("station-panels-open-fixture")]
+        public void InjectStationPanelsOpen() => InjectPanelStation("station-panels-open", open: true);
+
+        private void InjectPanelStation(string preset, bool open)
+        {
+            InjectSingleSubjectPreset(preset + "-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - SinglePointHoldSaveUT) < 1e-3,
+                        preset + " is authored against eva2-lko-crewed (UT="
+                        + SinglePointHoldSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                        + "); target save UT is "
+                        + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    writer.AddRecordingAsTree(PanelStationRecording(baseUT, open));
+                },
+                content =>
+                {
+                    Assert.Contains("persistentId = "
+                        + ChainTipDockKerbalXPid.ToString(CultureInfo.InvariantCulture), content);
+                    Assert.Contains(PanelStationRecordingId, content);
                 });
         }
 

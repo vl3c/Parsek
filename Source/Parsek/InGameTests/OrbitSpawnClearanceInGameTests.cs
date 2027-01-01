@@ -118,8 +118,8 @@ namespace Parsek.InGameTests
                 Vector3d rockCentre = rock.rootPart.transform.position;
 
                 InGameAssert.IsTrue(SpawnCollisionDetector.TryFindRockBlocker(
-                        insideRock.getPositionAtUT(ut), box, VesselGhoster.SpawnCollisionPadding, ut, body,
-                        out SpawnRockBlocker found),
+                        insideRock.getPositionAtUT(ut), box, VesselGhoster.SpawnCollisionPadding,
+                        VesselGhoster.SpawnCollisionPadding, ut, body, out SpawnRockBlocker found),
                     "a spawn at the rock's own orbit point must find the rock as its blocker");
                 InGameAssert.AreEqual(rock, found.Vessel, "the blocker must be the spawned PotatoRoid");
 
@@ -130,7 +130,7 @@ namespace Parsek.InGameTests
                 InGameAssert.AreEqual(OrbitSpawnClearanceOutcome.RockPushedOut, result.Outcome,
                     "a spawn inside a rock must be pushed out, not moved along its orbit");
                 InGameAssert.IsFalse(SpawnCollisionDetector.TryFindRockBlocker(
-                        result.WorldPos, box, 0f, ut, body, out _),
+                        result.WorldPos, box, 0f, 0f, ut, body, out _),
                     "the pushed spot must clear the rock's colliders");
                 Vector3d rockVelocity = rock.orbit.getOrbitalVelocityAtUT(ut);
                 InGameAssert.IsTrue((result.VelocityZup - rockVelocity).magnitude < 1e-3,
@@ -324,6 +324,56 @@ namespace Parsek.InGameTests
             {
                 if (probe != null && probe.state != Vessel.State.DEAD) probe.Die();
             }
+        }
+
+        [InGameTest(Category = "OrbitSpawnClearance", Scene = GameScenes.FLIGHT,
+            Description = "Every solar panel, antenna and radiator of the install that opens takes more room in a " +
+                "ship's shape when its saved state is open than when it is folded, so a spawn does not land in an open one")]
+        public void OpenPanelsTakeMoreRoomThanFoldedOnes()
+        {
+            int parts = 0;
+            float widest = 0f;
+            string widestName = null;
+            var notRead = new System.Collections.Generic.List<string>();
+            foreach (AvailablePart available in PartLoader.LoadedPartsList)
+            {
+                ModuleDeployablePart deployable = available?.partPrefab != null
+                    ? available.partPrefab.FindModuleImplementing<ModuleDeployablePart>()
+                    : null;
+                if (deployable == null || !deployable.useAnimation)
+                    continue;
+                parts++;
+                float folded = ReachOfOnePart(available.name, deployable.moduleName, "RETRACTED");
+                float open = ReachOfOnePart(available.name, deployable.moduleName, "EXTENDED");
+                if (!(open > folded))
+                    notRead.Add(available.name + " " + folded.ToString("F2", IC) + "m");
+                if (open > widest)
+                {
+                    widest = open;
+                    widestName = available.name;
+                }
+            }
+            ParsekLog.Info("TestRunner", string.Format(IC,
+                "OrbitSpawnClearance open panels test: parts={0} notRead={1} widest={2} reach={3:F1}m largeSolarPanel={4:F1}m folded={5:F1}m",
+                parts, notRead.Count, widestName ?? "none", widest,
+                ReachOfOnePart("largeSolarPanel", "ModuleDeployableSolarPanel", "EXTENDED"),
+                ReachOfOnePart("largeSolarPanel", "ModuleDeployableSolarPanel", "RETRACTED")));
+            InGameAssert.IsTrue(parts > 0, "the install has parts that open");
+            InGameAssert.AreEqual(0, notRead.Count,
+                "parts that are no larger open than folded: " + string.Join(", ", notRead.ToArray()));
+        }
+
+        private static float ReachOfOnePart(string partName, string moduleName, string deployState)
+        {
+            var vessel = new ConfigNode("VESSEL");
+            ConfigNode part = vessel.AddNode("PART");
+            part.AddValue("name", partName);
+            part.AddValue("position", "0,0,0");
+            part.AddValue("rotation", "0,0,0,1");
+            ConfigNode module = part.AddNode("MODULE");
+            module.AddValue("name", moduleName);
+            module.AddValue("deployState", deployState);
+            return SpawnCollisionDetector.ReadOrbitShape(vessel)?.Reach ?? 0f;
         }
 
         private static Vessel RequireOrbitingActiveVessel()
