@@ -212,7 +212,8 @@ allowedAnomalies = []
 [expectations.recordings]
 # MEASURED 9 on the reading run: GS-4's structural 8 (pod stack + 6 booster debris + the
 # core child) plus the re-fly's in-place fork of the core's slot, which the merge keeps.
-count = { min = 9, max = 9 }
+# 10 since PR 4074 (`2027-01-01_0645`): the core's first half second, up to the rewind point, stays.
+count = { min = 10, max = 10 }
 
 [expectations.logContracts]
 # ORDERED AS THE MECHANISM RUNS.

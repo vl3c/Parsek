@@ -84,12 +84,13 @@ flybyMaxWarpFactor         = 4
 nodeArrivalMarginSeconds   = 15
 flipPhysicsWarpFactor      = 1
 # Above the ground (kRPC surface_altitude), where parkMinPeriapsisMeters is above sea level: Ike's highest
-# ground is about 12.7 km, so a 20 km orbit keeps 7 km. The first flight read 14302 m on a 20.9 km orbit.
-targetPeriapsisFloorMeters = 7000
+# ground is about 12.7 km, so a 16 km orbit keeps 3 km. The first flight read 14302 m on a 20.9 km orbit;
+# the pilot aims at 150 km, but its corrections leave it at 18 to 46 km (`2027-01-01_0727`, `_0745`).
+targetPeriapsisFloorMeters = 3000
 captureEnabled             = true
 capturePlanTimeoutSeconds  = 300
 captureBurnTimeoutSeconds  = 60000
-parkMinPeriapsisMeters     = 20000
+parkMinPeriapsisMeters     = 16000
 parkMaxApoapsisMeters      = 500000
 parkMaxEccentricity        = 0.25
 parkMaxAngularVelocityRadPerSec = 0.05

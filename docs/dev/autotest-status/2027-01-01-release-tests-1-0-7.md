@@ -8,3 +8,10 @@ No new lane here.
   ground before it was recovered, and the cut at the landing needs 5.0 s. Right by the rule. The pin is 1 or 2 now, as on
   `L3-career-science-recover`.
 - `RSC-19-heavy-station-from-the-owners-game`: the game stood still once while loading (`2027-01-01_0347`), todo FREEZE-ON-LOAD-ONCE.
+- `AST-4-klaw-refly`, `RF-14-rtl-refly-load-sweep` and `RF-29-restart-after-a-merged-refly` each read one recording more than their pin
+  (`2027-01-01_0634`, `_0645`, `_0842`). Right by the rule: since PR 4074 a merge keeps the re-flown ship's first half second, up to the
+  rewind point, as a piece of its own. The pins count it now. Four lanes whose last green flight had that cut refused get the same number
+  before they fly: `ESP-2`, `RF-33`, `RF-35`, `VN-14` (derived); `STR-2`'s window moves by one.
+- `DSI-1-duna-station-ike-orbit-record` was given up by its pilot twice (`2027-01-01_0727`, `_0745`): its orbits of Ike ended at 19.1 and
+  18.0 km where it wanted 20 km or more. It takes 16 km now, 3 km above the highest ground.
+- `WF-1-world-first-reearned-after-rewind` found a fault, mended in PR 4248 (todo AWARD-RIGHT-AFTER-AN-EVA-FILED-UNDER-NO-FLIGHT).

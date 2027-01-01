@@ -85,8 +85,9 @@ D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The host's 34, the ship, the stand and the attempt (37 in the first flight).
-count = { min = 37, max = 37 }
+# The host's 34, the ship, the stand's first half second (kept since PR 4074), its replaced rest and the
+# attempt (37 in the first flight, where that cut was still refused).
+count = { min = 38, max = 38 }
 
 [expectations.logContracts]
 required = [

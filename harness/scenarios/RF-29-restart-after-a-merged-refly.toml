@@ -23,8 +23,9 @@ tier = "operator"
 # tender beside it must be the attempt that was merged, never the lost one. Merge that too.
 # The commit is at 500, not SWL-3's 372, so that the two have drifted apart when the lab comes back.
 #
-# NUMBERS. Recordings: lab, tender, first attempt = 3 at the restart. The second merge cuts the lab's
-# recording at the undock (+1) and adds its attempt (+1) = 5.
+# NUMBERS. Recordings: lab, tender, first attempt = 3, and the tender's first half second, which the
+# merge keeps since PR 4074 = 4 at the restart. The second merge cuts the lab's recording at the undock
+# (+1) and adds its attempt (+1) = 6.
 #
 # FAST-LANE CHECKLIST: (1) nine lanes relaunch, none after a Re-Fly. (2) explicit-UT waits. (3) about
 # 8 + 8 + 21 + 15 + 14 s at 1x, the last one over a 10 s census heartbeat. (6) seam steps, each budgeted;
@@ -120,7 +121,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # See NUMBERS.
-count = { min = 5, max = 5 }
+count = { min = 6, max = 6 }
 
 # Report-only until the first green flight: one row for each merge.
 [expectations.rewind]
@@ -131,11 +132,11 @@ required = [
   # --- boot 1: both slots open, the tender re-flown, its old recording replaced ---
   "CommitTree promoted rec=[0-9a-f]{32} vessel='LABX Orbital Lab Probe' slot=1 rp=rp_[0-9a-f]{32} reason=stableLeafUnconcluded to CommittedProvisional",
   "stashslot complete rp=rp_[0-9a-f]{32} slot=0 tip=\\S+ tipMergeState=Immutable->CommittedProvisional stashed=true ",
-  "(?s)CommitTree promoted rec=([0-9a-f]{32}) vessel='LABX Orbital Lab Probe' slot=1 .*?MISSIONMARK label=rf29-merge1 .*?rel=rsr_[0-9a-f]{32} old=\\1 new=rec_[0-9a-f]{32}.*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=rf29-merged1-1-rp_[0-9a-f]{32}-true-false-3-end ",
+  "(?s)CommitTree promoted rec=([0-9a-f]{32}) vessel='LABX Orbital Lab Probe' slot=1 .*?MISSIONMARK label=rf29-merge1 .*?Split origin \\1 at UT=36[0-9]\\.[0-9]{2}: HEAD=\\[[^\\]]*\\] \\(kept, id unchanged\\), TIP=([0-9a-f]{32}) .*?rel=rsr_[0-9a-f]{32} old=\\2 new=rec_[0-9a-f]{32}.*?answermergedialog choice=merge result=committed.*?MISSIONMARK label=rf29-merged1-1-rp_[0-9a-f]{32}-true-false-4-end ",
   # --- THE SUBJECT: a new process reads the same point, slot states and recordings back ---
   "(?s)\\[harness\\] ---- relaunch: boot 2 .*?Load classified: early=Cold refined=Cold .*?MISSIONMARK label=rf29-cold-",
   "(?s)\\[harness\\] ---- relaunch: boot 2 .*?RecordingSupersedes loaded: 1(?![0-9]).*?MISSIONMARK label=rf29-cold-",
-  "(?s)MISSIONMARK label=rf29-merged1-(1-rp_[0-9a-f]{32}-true-false-3-end) .*?\\[harness\\] ---- relaunch: boot 2 .*?MISSIONMARK label=rf29-cold-\\1 ",
+  "(?s)MISSIONMARK label=rf29-merged1-(1-rp_[0-9a-f]{32}-true-false-4-end) .*?\\[harness\\] ---- relaunch: boot 2 .*?MISSIONMARK label=rf29-cold-\\1 ",
   # --- the world after the restart: the lab comes back at the end of its recording ---
   # The lab is still flying when the Re-Fly is merged. The merge ends at the Space Center, whose ghosts
   # write no census, so the first proof that it is drawn comes after the restart.
