@@ -230,6 +230,22 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ForgetDetachedPart_APartPutBackCountsAtItsNextSeparation()
+        {
+            var bgRecorder = new BackgroundRecorder(MakeTree((100, "rec_bg1")));
+            bgRecorder.InjectLoadedStateForTesting(100, "rec_bg1");
+            var decoupledIds = bgRecorder.GetDecoupledPartIdsForTesting(100);
+            decoupledIds.Add(42u);
+            decoupledIds.Add(43u);
+
+            bgRecorder.ForgetDetachedPart(100, 42u);
+            bgRecorder.ForgetDetachedPart(999, 43u); // no such ship: nothing happens
+
+            Assert.DoesNotContain(42u, decoupledIds);
+            Assert.Contains(43u, decoupledIds);
+        }
+
+        [Fact]
         public void DecoupledPartIds_SetIsTheDedupSurfaceExposedPerVessel()
         {
             // What this pins: the per-vessel decoupledPartIds set the loaded state

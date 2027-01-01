@@ -12,6 +12,10 @@ Not released yet.
   and the Tracking Station. Your target stays visible. (MAP-FILTER-LEAVES-REPLAY-LINES)
 - **A replayed probe, station or rover keeps its own icon and filter button for its whole flight:**
   parts of a longer flight and crashed ships showed as a "Ship". (GHOST-TYPE-SHIP-ON-EARLIER-PIECES)
+- **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
+  when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
+- **A ship no longer goes missing after a rewind because you launched the same craft again later:**
+  it stands where it was, also in a Mission Rewatch. (REWIND-STRIPS-AN-EARLIER-LAUNCH)
 - **A kerbal who leaves an outside seat is shown once on replays:** he could stand there twice when
   you had just switched to his rover. (SEAT-LEFT-UNRECORDED-KERBAL-TWICE)
 - **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as
@@ -128,6 +132,9 @@ Not released yet.
   path; it raced up to 60 km sideways. (LOOP-SLIDES-HOME-FROM-A-TILTED-STATION-IN-SECONDS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+- **Watching a low or landed ship far from yours shows real ground under a level horizon:** the view
+  leaned and turned, over a flat picture of the ground. (WATCH-LANDED-GHOST-FAR-FROM-SHIP)
+- **The Logistics window's watch button reads Watching** while you watch that route, no longer W*.
 - **A watched looped ship stays in view when it leaves a station that was moved meanwhile:** the
   watch ended by itself at that undock. (FAR-WATCH-ENDS-AT-A-GHOST-STATIONS-UNDOCK)
 - **A kerbal who takes off the helmet on EVA has it off on replays too,** and the neck ring when

@@ -155,6 +155,7 @@ members = [
 "Parsek.WatchModeController::PressCameraToolsForSeam(string,string&)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "design-far-watch.md 7.10: the test seam's Target Self button, which the mod reads from the active vessel" }
 "Parsek.WatchModeController::DescribeScreenMarker(UnityEngine.UI.Graphic,UnityEngine.Canvas,float32,float32,float32,float32)" = { count = 1, codes = ["CAMERA-OK"], audit = "todo REWATCH-MARKER-OVER-KERBAL: a read-only log line says whether a stock vessel label near the watched ghost belongs to the active vessel, which during a far watch names the drone on purpose" }
 "Parsek.WatchModeController::ReadActiveVesselCore()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.Runtime.cs:46" }
+"Parsek.WatchModeController::ReadGhostHorizonPivot(FlightCamera)" = { count = 1, codes = ["CAMERA-OK"], audit = "todo WATCH-LANDED-GHOST-FAR-FROM-SHIP: asks whether the drone is the active vessel, whose frame stock's camera reads; design-far-watch.md 7.7" }
 "Parsek.WatchModeController::SamplePostExitCameraCore(string&)" = { count = 1, codes = ["CAMERA-OK"], audit = "A WatchModeController.ExitCameraProbe.cs:113" }
 
 [sites.IsGhostMapVessel]

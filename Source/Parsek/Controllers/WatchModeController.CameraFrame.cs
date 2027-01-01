@@ -157,7 +157,7 @@ namespace Parsek
             if (!nearFrameHoldActive || cam.mode != FlightCamera.Modes.AUTO)
                 return false;
             direction = FarWatchCameraCarry.ViewBeforeModeChange(true, Vector3.zero,
-                FlightGlobals.GetFoR(cam.autoMode == FlightCamera.Modes.ORBITAL ? FoRModes.OBT_ABS : FoRModes.SRF_NORTH),
+                ReadWatchCameraFrame(cam.autoMode == FlightCamera.Modes.ORBITAL),
                 cam.camPitch, cam.camHdg);
             return true;
         }
@@ -269,8 +269,7 @@ namespace Parsek
         /// </summary>
         private bool TryStartNearModeEase(FlightCamera cam, Vector3 viewOffset, WatchCameraMode fromMode, string context)
         {
-            Quaternion frame = FlightGlobals.GetFoR(nearHeldMode == FlightCamera.Modes.ORBITAL
-                ? FoRModes.OBT_ABS : FoRModes.SRF_NORTH);
+            Quaternion frame = ReadWatchCameraFrame(nearHeldMode == FlightCamera.Modes.ORBITAL);
             float startPitch, startHdg, dist;
             if (!FarWatchCameraCarry.TryDecomposeOffset(frame, viewOffset, out startPitch, out startHdg, out dist))
                 return false;
@@ -418,8 +417,7 @@ namespace Parsek
             hdgRad = cam.camHdg;
             cam.autoMode = nearHeldMode;
             SetNearForLerpDone(cam);
-            Quaternion frame = FlightGlobals.GetFoR(nearHeldMode == FlightCamera.Modes.ORBITAL
-                ? FoRModes.OBT_ABS : FoRModes.SRF_NORTH);
+            Quaternion frame = ReadWatchCameraFrame(nearHeldMode == FlightCamera.Modes.ORBITAL);
             float dist;
             if (!FarWatchCameraCarry.TryDecomposeOffset(frame, offset, out pitchRad, out hdgRad, out dist))
                 return false;

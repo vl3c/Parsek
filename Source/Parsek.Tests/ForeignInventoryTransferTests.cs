@@ -312,6 +312,24 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ResolveOwnShipRecording_OnlyAShipOfTheFlightItself()
+        {
+            var (tree, kerbal, _, _) = BuildTransferTree();
+            tree.BackgroundMap[LanderPid] = "lander-cont";
+
+            Recording lander = ForeignInventoryTransfer.ResolveOwnShipRecording(tree, LanderPid);
+            Assert.NotNull(lander);
+            Assert.Equal("lander-cont", lander.RecordingId);
+            // The cargo partner keeps its own road, the kerbal is not in the background, and
+            // nothing else belongs to the flight.
+            Assert.Null(ForeignInventoryTransfer.ResolveOwnShipRecording(tree, RoverPid));
+            Assert.Null(ForeignInventoryTransfer.ResolveOwnShipRecording(tree, KerbalPid));
+            Assert.Null(ForeignInventoryTransfer.ResolveOwnShipRecording(tree, 12345u));
+            Assert.Null(ForeignInventoryTransfer.ResolveOwnShipRecording(tree, 0u));
+            Assert.Null(ForeignInventoryTransfer.ResolveOwnShipRecording(null, LanderPid));
+        }
+
+        [Fact]
         public void ResolveMembership_ForeignCargoPartnerOrOtherTreeVessel()
         {
             var (tree, kerbal, member, _) = BuildTransferTree();

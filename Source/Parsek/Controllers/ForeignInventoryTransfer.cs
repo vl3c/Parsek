@@ -319,6 +319,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The recording that carries <paramref name="vesselPid"/> in the background as a ship of
+        /// the flight itself, not as a cargo partner; null for any other vessel.
+        /// </summary>
+        internal static Recording ResolveOwnShipRecording(RecordingTree tree, uint vesselPid)
+        {
+            string recId;
+            Recording rec;
+            if (tree == null || vesselPid == 0 || tree.BackgroundMap == null
+                || !tree.BackgroundMap.TryGetValue(vesselPid, out recId)
+                || !tree.Recordings.TryGetValue(recId, out rec) || rec == null)
+                return null;
+            return IsTransferMember(tree, rec) ? null : rec;
+        }
+
+        /// <summary>
         /// True when <paramref name="rec"/> was created by an
         /// <see cref="BranchPointType.InventoryTransfer"/> branch point of <paramref name="tree"/>.
         /// </summary>

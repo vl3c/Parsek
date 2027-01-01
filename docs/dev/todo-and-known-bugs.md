@@ -54,6 +54,68 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Low twin: a click on a ghost in the Tracking Station while the view is on Path changes it to Network. Stock does the same for a real piece of debris, but not for a ship with an antenna.
 - For a fix: at least put the Tracking Station's view back after the watch. The flight map's own view while watching needs a connection for Path and First hop, and a replay's relay node (`GhostCommNetManager`) belongs to no vessel.
 
+## ~~WATCH-LANDED-GHOST-FAR-FROM-SHIP: a watched ship on the ground, far from the player's own, is shown with a leaning, turning picture and no real ground~~ [FOUND 2027-01-01 by the owner, pressing Watch on a harvester route on Minmus from a depot in orbit; watch, high; FIXED 2027-01-01, unit tests; lanes FXC-1 `2027-01-01_1724` and PP-74 `2027-01-01_1741` and FFL-43 `2027-01-01_1759` PASS, near and far watch level in all three; FW-25 changed for the refused case, flight owed]
+
+- The log is on the PC, `logs\steam-playtest-2027-01-01_1744\` (17:34:40). The miner stood on Minmus. The player sat in a depot in a 50 km orbit, 50 to 170 km away, so the near watch was used and the far watch (from 190 km) never was.
+- Should: the horizon camera is level at the ship you watch, and a ship on the ground stands on the ground.
+- Was, the picture: stock reads the frame of its horizon camera from the active vessel (decompiled 1.12.5 `FlightCamera.GetCameraFoR`, `FlightGlobals.GetFoR`), in a near watch the player's own ship. Up at the depot is not up at the miner: up to 139 degrees off on so small a moon, and turning as the depot goes round.
+- Was, the ground: stock builds the real ground round the active vessel only (`PQSMod_CelestialBodyTransform.OnPreUpdate`, `PQ`), and switches it off with that vessel high up. Under the miner there was only the flat far picture of Minmus.
+- Fix, the picture: while the camera is on a ghost the horizon is read at the ghost (`WatchCameraHorizonPatch`, `WatchModeController.ReadWatchCameraFrame`), and every place that turns a view into camera angles reads the same frame.
+- Fix, the ground: a watched ghost under 10 km over the ground and 40 km or more from the player's ship is followed by the far watch, whose camera drone has the real ground with it (`FarWatchGroundView`, `design-far-watch.md` 8.4). It goes back to the near watch above 15 km, or within 30 km of the ship. A ship standing on the ground keeps the far watch also while the player's ship passes over it, if never nearer than 5 km. When the far watch is refused (the player's ship is not safe on rails), the near watch goes on as before, and it is not asked again until the ghost has been higher or nearer or Watch is pressed: asked each second, the view would have jumped by itself the moment the player's engine stopped. A supply run being recorded that has mined keeps the near watch as well, since a far watch costs it its proof.
+- Tests: `WatchGhostHorizonTests`, `FarWatchGroundViewTests`, `FarWatchTakeoverGateTests`, `RouteRunManifestCaptureTests`, the dry flight of `ReplayLaneSpecTests`. Lane FFL-43 is the owner's case (the player in a station 50 km over the Mun, a ship landing at a base 78 to 93 km away) and now asks for the far watch for the ground and a level picture. FXC-1 and PP-74 watch a splashdown 50 to 76 km from the pad, so the far watch takes their last kilometres now. FW-25 has a ship that cannot be left and a low ship 114 km away: refused once, not asked again.
+- Left: at 1000x a watched looped ship can go in and out of the physics range each frame, and each change writes a `Watch focus` line (17:38:13 to 15 in the same log). Only log noise.
+
+## ~~OWN-SHIP-CONSTRUCTION-SHOWS-LATE: a part a kerbal attaches to a ship of his own flight shows on the replay only when he boards~~ [FOUND 2027-01-01 in the owner's playtest (drain valves put on his station); recorder and ghosts, medium, looks only; FIXED 2027-01-01, unit tests; flown green in EVA-32 `2027-01-01_1736`, EVA-11 `2027-01-01_1652` and EVA-25 `2027-01-01_1654`]
+
+- Should: EVA construction changes the replayed ship at the moment it happened (recorder design 13.10 item 6).
+- Was: four drain valves, one of them taken off and put back: all six changes were refused (`Foreign construction change not recorded: reason=ChangedVesselIsTreeMember`). On the replay each valve vanishes from the kerbal's hand and all four stand on the station when he boards, 29 to 64 s late.
+- Nothing was lost: the real station, the saves and the next recording of the station have the valves, and a ship nobody boards gets its end snapshot taken again at the commit (`TryRefreshStableTerminalSnapshot`).
+- Cause: the gate of 2026-10-15 was made for claims. A ship the flight records needs no second claim, and its end snapshot carries the change, so it was left alone. The ghost-shape event of CONSTRUCTION-GHOST-NEVER-CHANGES-SHAPE (2026-10-16) was then added only behind that gate. A taken-off part with a joint of its own did go on time (its `Decoupled` event); one without (a drain valve) did not.
+- Fix: the ship's own recording gets the same ghost-shape event, with no cargo partner and no claim, also while the kerbal waits for his first change. A part put back can be recorded as breaking off again (`ForgetDetachedPart`; cargo partners had the same gap).
+- Also fixed, the part in his hand: 13 of 14 holds began with a sample 0.9 to 2 km away, where stock builds a part taken from an inventory before the pointer is near the kerbal, so a replay drew the valve flying in. The recorder waits until it is within construction range, and playback skips such samples in older flights.
+- Also fixed, for a recording cut in two around the work (`RecordingOptimizer`): a part attached after the cut was drawn from the start of the first piece, and one taken off and put back before it was gone in the second.
+- The flight that showed it keeps the late valves: its recording never noted the moments. The fly-in is gone from it too.
+- Left, low: a part attached to a ship in the background is not watched for its own changes (a lamp switched, a panel opened) until the ship's next recording starts.
+- Tests: `ForeignInventoryTransferTests`, `HeldPartTrackTests`, `BackgroundPartEventAuditTests`; lanes EVA-32 (new) and EVA-11 (held part near him).
+
+## DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT: a stage dropped with its engine burning is noted as burning again in later pieces of the flight [FOUND 2027-01-01 in the owner's save, by the recording check after his playtest; optimizer and ghosts, low; not fixed]
+
+- Should: what left the ship does nothing on its later recordings.
+- Is: a cut restates the state of every engine at the start of the second piece. `RecordingOptimizer.BuildTransientStateSeeds` does not read `Decoupled`, so an engine whose last event is an ignition is lit again there although its stage is gone. 15 such seeds in 9 of 794 recordings of that save.
+- Seen by: no flame, because the part is not drawn. By reading, its sound can play, since a ghost's sounds hang on the camera point and not on the part; in space it is silent, on a way down through air it is not. Not heard in a game.
+- Fix idea: drop the seed of an engine or RCS part that left before the cut. The `Decoupled` event names only the part whose joint broke, so the parts behind it come from the snapshot's parent links.
+- A recording already cut keeps its seeds; playback would have to ignore them (an ignition of a part that is not on the ghost any more).
+
+## CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL: with a kerbal and his stand-in both aboard, the cabin view's seat list names the same kerbal twice [FOUND 2027-01-01 in the owner's save, by the recording check after his playtest; crew and watch, low; not fixed]
+
+- Should: a stand-in's seat is written under the name of the kerbal he stands in for, as the snapshots do, and when both are aboard the two stay apart.
+- Is: `CrewSeatingTracker.ReadSeats` renames every stand-in, so the list holds the kerbal twice. The snapshots keep a record beside the seats that tells them apart (`KerbalsModule.SeatStandInsWhoFlew`); the seat list has none.
+- Seen by: the cabin view and the step from kerbal to kerbal can take one for the other. Crew, careers and who comes back are right.
+- Fix idea: leave the stand-in his own name while the kerbal he stands in for is aboard the same ship.
+
+## FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING: the first load with a new build of Parsek takes 33 s in a career of 754 recordings and 103 saves [FOUND 2027-01-01 in the log of the owner's playtest; performance, medium; not fixed]
+
+- 18.7 s went into the recordings and 13.6 s into reading all 103 saves again: the list of LOAD-SLOW-MANY-SAVES is thrown away when another build wrote it (`SaveReferenceListFile`, `reason=other-build`).
+- Later loads of the same build read only the saves that changed.
+- Fix idea: key the list on a version of its own that moves only when what it holds or how it is read changes, not on the build.
+
+## BIG-SHIP-SNAPSHOT-HITCH: recording a ship of about 180 parts stalls 25 to 28 ms every 10 s [FOUND 2027-01-01 in the log of the owner's playtest; performance, low; not fixed]
+
+- It is the periodic whole-ship snapshot. Another cause than RECORDER-SNAPSHOT-BACKUP-SPIKES (`done/todo-and-known-bugs-v12.md`), which was garbage collection: none ran in these frames.
+- Fix idea: none decided. Stock's `Vessel.BackupVessel` is one call on the main thread, so only taking it less often on large ships helps.
+
+## ~~REWIND-STRIPS-AN-EARLIER-LAUNCH: a rewind takes a real ship out of the world because the same craft was launched again later~~ [FOUND 2027-01-01 in the owner's Mission Rewatch of a Minmus miner (Steam, main 74dfce2f6a; log on the PC, `logs\steam-playtest-2027-01-01_1705`); rewind, high; FIXED 2027-01-01, lane RLH-12 green]
+
+- Should: the rewound world holds every ship that stood in it then. A station a later flight docks with is held and drawn until that docking (recorder design, ghost chains).
+- Was: the launch save held the depot in orbit, pid 4128370813. The strip removed it "via holder-replays" on account of a transporter launched 2,000,000 s later from the same craft file, which carries the same pid. The miner flew up to an empty place; the chain logged `not loaded in scene - nothing to ghost`.
+- Cause: KSP bakes the pid into the craft file and gives a new launch another one only while a ship in the world has it. The depot had got a new pid at an undock. `ResolveRewindSpawnStripScope` put the later flight's stamp in the strip set by the number alone; its save-stamp pass and the owner strip already asked for the launch.
+- When: (1) an earlier launch stands in the launch save, (2) it later left its number (recovered, terminated, destroyed, docked or undocked under a new pid), (3) the same craft was launched again after that and its flight is committed, (4) a rewind to a launch between. Every plain rewind, Warp to a date and Mission Rewatch goes this way.
+- What it cost: after a Mission Rewatch nothing, the save comes back whole. After a plain rewind the ship was gone for good when no later flight uses it, else until the end of that flight's replay, which puts it back.
+- Fix: such a stamp strips the save's vessel only when it can be that recording's launch (`RewindSpawnScope.SaveVesselIsAnotherLaunch`: launch guid, link rows, end snapshot; unknown keeps the strip, so no second copy is left). A recording of the earlier launch itself now also keeps its spawn state.
+- The owner's career lost none: 13 craft numbers in it were flown by more than one launch, and every such ship that is not in the world was recovered, terminated or docked.
+- Checked the other way: the keep side already asks for the launch (`SaveHoldsVesselOf`), and so do the vessel holds and the ghost chains.
+- Tests: `RewindStripOtherLaunchTests`. Lane RLH-12 green 2027-01-01_1621; WSH-12 green on the same build, 2027-01-01_1628.
+
 ## ~~ROUTE-HOLD-SAYS-THE-EXPECTED-ORBIT: a route that waits for a moved station does not say which orbit to put it back on~~ [ASKED 2027-01-01 by the owner, after a docking raised his station by 3 km; supply routes, text only; DONE 2027-01-01, unit tests; the message read in game in LSD-5 `2027-01-01_1645` (green) and LSD-6 `2027-01-01_1658` (its one red line was a fault of the spec, corrected)]
 
 Before: the Status cell said "station moved off its orbit", the hover, the details and the message how far off it was, and apoapsis and periapsis were named
@@ -191,6 +253,7 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Today, an ending: a ship at rest lets fuel out in the last stretch of its flight. That stretch still counts as quiet and is cut to 10 s, so after a rewind the ship becomes real earlier, already without the fuel.
 - Cause: no part event for `ModuleResourceDrain`. `SwitchSegmentNoOpClassifier.IsNoOpSegment` reads no amounts, and the ending's witnesses are a harvest window and a running converter. The valve takes a resource off the ship with no engine, thruster or converter event. In orbit its push can keep the visit through the orbit check, but only where two orbits were recorded (`OrbitElementsUnchangedSince` with no sample says unchanged).
 - Not affected, by reading: a valve left open (stock saves `isDraining`, `resourcesToRelease` and the rate with the part, and it goes on only while the ship is loaded, for Parsek's snapshots as for any save); the size of a recording (no event, no extra snapshot); supply routes as a rule (a stop's cargo is the lesser of what one ship lost and the other gained, and a mined amount is net, so a drain lowers it). Two rare exceptions: ore let out while an ISRU makes the cargo is charged as ore it used, and a tanker that drains while the station it is docked to makes the same fuel itself is credited with a delivery.
+- Seen 2027-01-01 in the owner's playtest: 1440 liquid fuel, 1760 oxidizer and 1574 monopropellant drained from a station are on the recording and in the save. That visit was kept for other reasons (panels opened, the spin). Two valves facing each other give no push, so a visit that only drains through such a pair has nothing that keeps it. The drain goes on in time warp.
 - Fix idea: one event when a valve opens and one when it closes (also by itself on an empty tank), and a closing one when the recording ends with it open. A visit then counts by the event, and the quiet ending starts after it without touching the frozen trim rule. A valve that was open when the visit began is a state seed, no act. The same event feeds DRAIN-VALVE-VENTS-NOTHING-ON-A-REPLAY. EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND is the same kind of gap.
 
 ## DRAIN-VALVE-VENTS-NOTHING-ON-A-REPLAY: a replayed ship's open drain valve shows no gas or ore coming out [FOUND 2027-01-01 by reading; ghosts, visual, low; not started]
@@ -482,11 +545,12 @@ Each was checked against the code and the design first; two turned out to be ano
 
 ---
 
-## CAREER-COMPARE-FLOORS-COUNT-A-STAND-IN: lanes that compare two saves still expect a stand-in kerbal that is no longer made [FOUND 2026-12-31 by lane MRW-1, run `2026-12-31_1423`; test lanes only, low; seven lanes FIXED, eleven to be read]
+## ~~CAREER-COMPARE-FLOORS-COUNT-A-STAND-IN: lanes that compare two saves still expect a stand-in kerbal that is no longer made~~ [FOUND 2026-12-31 by lane MRW-1, run `2026-12-31_1423`; test lanes only, low; FIXED 2027-01-01: seven lanes changed, the other eleven were right]
 
 - MRW-1 was red with one line: `minCompared kerbals: compared 4 < 5`. The two saves agree in everything. The fifth kerbal was Jebediah's stand-in. The reference save is made while he still sits in the landed pod (`InferCrewEndState: ... -> Aboard`, then `reservations=1 ... slots=0`), and since PR 4106 nobody stands in for a kerbal who is away (game actions design 9.4.1). The stand-in now comes inside the rewatch, after its rewind, and leaving puts the save back without it.
 - Fixed: the floor is 4 in MRW-1, 2, 3, 4, 19, 33 and 34, which fly the same hop from the same start save. The saves of that run, read again with the new floor, pass (4 kerbals, 1 vessel, 6 milestones, nothing different).
-- Left: MRW-25, MRW-26, MRW-27, RWL-1, RWL-2, RWL-3, LBR-1, RF-31, RF-48, SOAK-1 and SWS-2 ask for 5 or 6 kerbals from other start saves. Those that last flew before PR 4106 (2026-12-29) may be red the same way: if that line is the only one, look for the stand-in before looking for a fault.
+- Read on 2027-01-01, no change needed: MRW-25, MRW-26, MRW-27, RWL-1, RWL-2, RWL-3, LBR-1, RF-31, RF-48, SOAK-1 and SWS-2. They all start from `cs-career-mun4`, which has five kerbals of its own (MRW-1's save has four), so their 5 counts no stand-in; the 6 of RWL-1 and RWL-2 is those five and the one the lane hires, whom no clean-up of stand-ins removes. All were green on their newest run, and two flew after PR 4106 with exactly 5: RF-31 (`2026-12-31_0022`) and RF-48 (`2026-12-31_0023`). The other nine last flew before it (2026-12-27 to 2026-12-29), and the largest counts there (8 in RWL-1) had stand-ins on top.
+- A test now holds every lane with a committed start save to this: `CareerCompareVerifierWiringTests.test_no_kerbal_floor_counts_more_than_the_crew_of_the_start_save_and_the_hires`.
 
 ## ~~JUMP-BREAKS-ROVER-WHEELS: after a jump of the clock with a rover active, its wheels throw errors on every step and only physics warp is left~~ [FOUND 2026-12-31 by lane FFL-182, run `2026-12-31_0223`; time jumps, medium; FIXED 2026-12-31, lane H91 green `2026-12-31_0351`]
 
@@ -512,11 +576,11 @@ Each was checked against the code and the design first; two turned out to be ano
 - No time paradox: a run due while the ship was still a replay is held as before, and the cargo of a later one goes into the real ship after it stands.
 - Tests: `RouteWarpCatchUpTests.StationBackInsideAWarp_TheRunsAfterItsReturnWaitForIt`, `ReturnThatStaysBlocked_HoldsItsRunsAfterTheGrace`, `RouteThatSharesNothing_GoesOnWhileAnotherWaits`, `LaunchAfterAWaitingRun_IsJudgedByWhatThatRunLeaves`, `StationThatGivesTheRouteItsLaunchListBack_OwesEveryLaunchSinceItsReturn`, `SecondRouteToTheReturningStation_OwesItsLaunchesToo`, `WarpThatEndsBeforeTheNextRunIsDue_OwesTheLaunchSinceTheReturn`, `ReturnBlockedAtNormalSpeed_OwesNothingThatWasHeldMeanwhile`.
 
-## LOW-ORBIT-GROUND-CHECK-NOT-FLOWN: no lane leaves a ship in an orbit lower than the highest ground of its body [FOUND 2027-01-01 while fixing lane RSC-12; test lanes only, low]
+## ~~LOW-ORBIT-GROUND-CHECK-NOT-FLOWN: no lane leaves a ship in an orbit lower than the highest ground of its body~~ [FOUND 2027-01-01 while fixing lane RSC-12; test lanes only, low; FIXED 2027-01-01, lane ASR-14 green `2027-01-01_1739`]
 
 - The rule (owner, 2026-11-22, ruling Q15; `docs/parsek-recording-finalization-design.md`, edge case 39): a flight left with its low point between the ground and the highest ground of an airless body is checked against the ground at its end, and becomes a real ship when no crash is found (`Recording.GroundScanEndOrbit`, which skips the periapsis floor of the spawn).
 - Only unit tests cover it (`GroundScanEndOrbitTests`, `AbandonedStageAccuracyTests`). RSC-12 showed the other side: a written recording at 7.8 km round Gilly (highest ground 8,150 m) has no such check and is refused with `periapsis-below-safe-altitude`, as it should be.
-- **Fix:** a lane that leaves a ship at about 7 km round Gilly, goes back to the Space Center, rewinds, warps to the ship and requires it real once.
+- **Fix:** lane ASR-14 leaves a crewed ship at 7 km round Gilly, goes back to the Space Center, rewinds to the launch, warps past the end of the ground check (40 laps, about 250,000 s) and requires the ship real once. Green on its first flight: the check ended at UT 247,677 with no crash found, and the ship came back once, where it was left.
 
 ## ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS: a ship last seen leaving the Sun's reach is not shown until its next flight [FOUND 2026-12-30 by reading; flight, map and relays, very rare, low]
 
@@ -3434,7 +3498,7 @@ Written on 2026-12-25 and 2026-12-26 and still there: about 18 GB of flight resu
 
 **Follow-up (2026-12-28):** `run.py` and `collect-logs.py` compress the text files they leave behind in place (`scripts/compress_text.py`, Windows' lossless LZX): 60 GB of old logs and saves shrank to about 10 GB that way.
 
-**Not covered:** the other count-based passes in `run.py` (saves, `_shots`) can still remove cited flights. The part comparison one keeps red and yellow pictures since PR 3873.
+**Follow-up (2027-01-01):** the two passes of `run.py` that go by count (saves, `_shots`) keep a flight that a document names or that has a `.keep` file, also past their number, and keep every dated one while the documents cannot be read (`_drop_cited_runs`, `CountBudgetTests`). The part comparison pass is as it was: it keeps red and yellow pictures since PR 3873, and the pictures of parts that passed go by number.
 
 ---
 
