@@ -866,7 +866,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Controllers | 6,484 | 44% | 29% | 15% | 474,252 | 63% | 46% |  |
 | Config | 125 | 37% | 17% | 20% | 4,059 | 66% | 13% |  |
 | Patches | 1,962 | 62% | 44% | 18% | 80,312 | 76% | 61% |  |
-At the pin: 419 leaks in 205 methods, 173 seam calls.
+At the pin: 420 leaks in 206 methods, 174 seam calls.
 The live things leaked to most: `CelestialBody` 86, `Orbit` 69, `UnityEngine.Object` 61, `Vessel` 25, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `Planetarium` 6.
 
 **What is declared, and why.** The choice reads each module's description
