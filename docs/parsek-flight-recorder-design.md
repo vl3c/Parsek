@@ -226,6 +226,8 @@ Recording
 
 **Finalization note:** `TerminalStateValue`, `ExplicitEndUT`, terminal orbit/surface metadata, and predicted `OrbitSegment` tails must be finalized consistently even if KSP destroys or unloads the vessel before scene exit. The reliability contract and cache design are documented in [`parsek-recording-finalization-design.md`](parsek-recording-finalization-design.md).
 
+**End facts:** every recording says where it ended and what was aboard, whichever way it ended. A stop that captures the vessel (dock, undock, Stop) writes `EndBiome` and the end resources, stored parts and crew from it. A scene exit, a commit and a flight the end of the game cut short capture nothing, so the finalization takes them (`EndFacts`, once every ending is final): the biome at `TerminalPosition` for Landed and Splashed only, the amounts from an end snapshot taken by that finalization, none for a destroyed ship or debris. The start amounts are written at the recording's birth, never at a resume. A committed recording is not given them afterwards. The optimizer leaves the start amounts on the first piece of a flight it cuts and moves the end amounts to the last, so the Recordings hover compares the last piece with the first.
+
 **BranchPoint** — a DAG node where the tree branches or merges. This is the TreeEvent of the design model.
 
 ```

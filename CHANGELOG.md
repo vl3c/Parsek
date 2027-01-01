@@ -60,6 +60,8 @@ Not released yet.
   you flew another ship. (MINING-START-SKIPS-ORE-MADE-WHILE-AWAY)
 - **A flight stays offered as a route** when you fly or re-fly another piece of it afterwards,
   such as its booster. (ROUTE-OFFER-GONE-AFTER-ANOTHER-PIECE)
+- **New flights say where they ended and what they used:** the biome in the Timeline, and fuel,
+  cargo and crew in the Recordings hover. (END-FACTS-NOT-SAVED)
 - **A miner that returns to the station it left is offered as a supply route from its mining site:**
   a kerbal outside at the site does not lose the mining. (MINER-BACK-AT-ITS-STATION-NOT-OFFERED)
 - **Create Route has a mining section also for miners you have already flown,** so the route can
