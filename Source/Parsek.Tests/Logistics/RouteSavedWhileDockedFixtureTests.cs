@@ -27,10 +27,13 @@ namespace Parsek.Tests.Logistics
             ParsekLog.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ResourceTransferability.ResetForTesting();
+            RecordingStore.SuppressLogging = true;
+            RecordingStore.ResetForTesting();
         }
 
         public void Dispose()
         {
+            RecordingStore.ResetForTesting();
             ResourceTransferability.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
@@ -55,15 +58,27 @@ namespace Parsek.Tests.Logistics
             fuel.SetValue("amount", (double.Parse(fuel.GetValue("amount"), inv) + amount).ToString("R", inv));
         }
 
-        // catches: the undock of a later visit refusing the flight (no window closed), and a fixture
+        // catches: the undock of a later visit refusing the flight (no window closed; the docks of the
+        // Station's other missions taken for visitors), and a fixture
         // change that would leave the lane nothing to prove.
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
         public void UndockOfALaterVisit_MakesTheLaunchARoute(bool undockTold)
         {
-            RecordingTree tree = FixtureCorpus.HarnessScenarioNode("bdock-second-dock-recorded")
-                .GetNodes("RECORDING_TREE").Select(n => RecordingTree.Load(n)).Single(t => t.Id == TreeId);
+            List<RecordingTree> trees = FixtureCorpus.HarnessScenarioNode("bdock-second-dock-recorded")
+                .GetNodes("RECORDING_TREE").Select(n => RecordingTree.Load(n)).ToList();
+            RecordingTree tree = trees.Single(t => t.Id == TreeId);
+            // The missions that built the Station and docked there before are committed too.
+            foreach (RecordingTree other in trees)
+            {
+                RecordingStore.AddCommittedTreeForTesting(other);
+                foreach (Recording rec in other.Recordings.Values)
+                    RecordingStore.AddRecordingWithTreeForTesting(rec);
+            }
+            RecordingStore.BumpStateVersion();
+            Assert.Contains(EffectiveState.ComputeERS(), r => r.TreeId != TreeId
+                && r.RouteConnectionWindows?.Any(w => w.DockUT < 11794.0) == true);
             ConfigNode save = FixtureCorpus.LoadNode(Path.Combine(
                 FixtureCorpus.HarnessSavesRoot(), "bdock-second-dock-recorded", "persistent.sfs"));
             ConfigNode pair = (save.GetNode("GAME") ?? save).GetNode("FLIGHTSTATE").GetNodes("VESSEL")

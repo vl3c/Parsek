@@ -38,8 +38,11 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: leaving the ship commits the docked recording, which holds the dock's cargo window without an undock. Committed recordings are never written, so the undock of the later visit left the window open (`RouteSplitStay`, "its recording is committed").
 - Fix: the undock writes a completed copy of the window, with the same `WindowId`, on the recording it ends, flown or in the background; the saved one stays as it is. `RouteWindowPairs.WindowsOf` reads the two as one dock on the dock's own recording, for the stops, the check for docks with no undock, the mining start, the docked stays and the drawing of a middle stop. A copy off the line read (a Re-Fly replaced the undock) closes nothing.
 - The same pair of windows came from a return within 10 s by `[` or `]`, which records on into the saved recording: the commit keeps the saved row and the appended piece takes the closed window. It is read the same way.
-- Tests: `RouteSplitStayTests` (`SavedWhileDocked_*`, `ResumedInPlace_*`), `RouteSavedWhileDockedFixtureTests` (the real save of lane RDK-8), `SplitRuleV4JudgmentTests.LaterFlight_UndockOfADockSavedWhileDocked_*` (the real commit).
+- Nothing records the pair while the player is away, so the copy is written only when the cargo can be the two ships' own (`RouteSplitStay.SavedStay.cs`): not when another flight's ship docked to the pair during the stay, and not when the ship gained more than the other vessel lost and was mined. Before that check, ore a tug of another mission pumped into the parked ship was offered as free cargo.
+- Tests: `RouteSavedStayCargoTests`, `RouteSplitStayTests` (`SavedWhileDocked_*`, `ResumedInPlace_*`), `RouteSavedWhileDockedFixtureTests` (the real save of lane RDK-8), `SplitRuleV4JudgmentTests.LaterFlight_UndockOfADockSavedWhileDocked_*` (the real commit).
 - Left, all refused with a log line or as before, never guessed:
+  - Another flight's ship that docked during the stay and moved nothing (a crew visit) costs the offer too: what it moved is not known.
+  - What the station's own machines made for the ship while the player was away is a gain with no source.
   - A docked ship that Parsek put back in the save has new part ids. The window names the old ones, so its undock "does not part its two sides" and the flight is not offered. Translating the window alone is not enough: the station's parts hidden at a middle stop, the later docks and the cargo check compare part ids with the recordings too.
   - A return by `[` or `]` whose undock comes before the second sample after the switch: the commit keeps no piece for so short a flight, and the closed window goes with it.
   - A flight that was already undocked in a later visit before this fix keeps its open window and is not offered.
@@ -51,7 +54,8 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: the route is read back to the launch from the piece flown last (`RecordingTree.ActiveRecordingId`). A Re-Fly merge and a later Fly both move that pointer to the other piece, whose line has no dock.
 - Fix: when that line has no undocked dock, the line of the latest undock is read (`RouteAnalysisEngine.SourcePath.cs`), one place for the analysis, the visits, the build and the trim offer. A line through a recording that a Re-Fly replaced or a rewind retired is never read, so a delivery that was re-flown and crashed is not offered. A last piece with its own dock gives the same result as before.
 - With no active piece (the player switched ships before the commit) every recording was read, and the docks of two ships of one flight made one run. Now one ship's line is read.
-- Tests: `RouteSourcePathTests`.
+- A flight that has a route is not offered again when another piece's line, or the saved row instead of the appended piece, is read now (`RouteCandidateFinder.TreeBacksRoute`, also for each mission of a joined flight), and the Trim window of that route keeps the line it was made from (`RouteAnalysisEngine.AlongLineOf`). Before, a booster that docked later took the Trim window over.
+- Tests: `RouteSourcePathTests`, `RouteOnePerFlightTests`.
 
 ## ~~MINER-BACK-AT-ITS-STATION-NOT-OFFERED: a miner that undocks from a station, lands, mines and docks back to the same station is not offered as a supply route, or only with its two docks as one stop~~ [FOUND 2026-12-31 by reading, after MINER-ROUTE-NOT-OFFERED; supply routes, high; FIXED 2027-01-01, unit tests; lane MINE-22 to fly]
 

@@ -33,8 +33,7 @@ namespace Parsek.Logistics
             if (active != null && HoldsClosedWindow(tree, active))
                 return active;
 
-            var recordings = new List<Recording>(tree.Recordings.Values);
-            ICollection<string> gone = EffectiveState.ComputeLiveTimelineInactiveRecordingIds(recordings).Keys;
+            ICollection<string> gone = EffectiveState.ComputeLiveTimelineInactiveRecordingIdsFor(tree).Keys;
             HashSet<string> line = CollectLatestDockLine(tree, gone);
             if (line != null)
                 return line;
@@ -71,24 +70,7 @@ namespace Parsek.Logistics
         // null when there is none, or when that line does not reach the launch.
         private static HashSet<string> CollectLatestDockLine(RecordingTree tree, ICollection<string> gone)
         {
-            var closed = new List<WindowOnRecording>();
-            foreach (Recording rec in tree.Recordings.Values)
-            {
-                if (rec?.RouteConnectionWindows == null)
-                    continue;
-                foreach (RouteConnectionWindow window in rec.RouteConnectionWindows)
-                {
-                    if (window != null && window.IsComplete)
-                        closed.Add(new WindowOnRecording { Source = rec, Window = window });
-                }
-            }
-            closed.Sort((a, b) =>
-            {
-                int byUndock = b.Window.UndockUT.CompareTo(a.Window.UndockUT);
-                return byUndock != 0 ? byUndock
-                    : string.CompareOrdinal(a.Source.RecordingId, b.Source.RecordingId);
-            });
-
+            List<WindowOnRecording> closed = ClosedWindowsLatestFirst(tree);
             int replaced = 0;
             foreach (WindowOnRecording dock in closed)
             {
@@ -117,6 +99,64 @@ namespace Parsek.Logistics
                 return path;
             }
             return null;
+        }
+
+        private static List<WindowOnRecording> ClosedWindowsLatestFirst(RecordingTree tree)
+        {
+            var closed = new List<WindowOnRecording>();
+            foreach (Recording rec in tree.Recordings.Values)
+            {
+                if (rec?.RouteConnectionWindows == null)
+                    continue;
+                foreach (RouteConnectionWindow window in rec.RouteConnectionWindows)
+                {
+                    if (window != null && window.IsComplete)
+                        closed.Add(new WindowOnRecording { Source = rec, Window = window });
+                }
+            }
+            closed.Sort((a, b) =>
+            {
+                int byUndock = b.Window.UndockUT.CompareTo(a.Window.UndockUT);
+                return byUndock != 0 ? byUndock
+                    : string.CompareOrdinal(a.Source.RecordingId, b.Source.RecordingId);
+            });
+            return closed;
+        }
+
+        /// <summary>
+        /// <paramref name="tree"/> read along the line that docked at <paramref name="dockUT"/>, to the
+        /// latest dock of that line: a stored route keeps the ship it was made from when another piece of
+        /// the flight docks later. The tree itself when that line is the one read anyway, or no closed
+        /// dock is at that time; else a view with that line's piece as the active one.
+        /// </summary>
+        internal static RecordingTree AlongLineOf(RecordingTree tree, double dockUT)
+        {
+            HashSet<string> read = CollectSourcePathRecordingIds(tree);
+            if (read == null)
+                return tree;
+            RecordingTree timed = tree.WithoutUndockedHalves();
+            List<WindowOnRecording> closed = ClosedWindowsLatestFirst(timed);
+            WindowOnRecording own = closed.Find(d => Math.Abs(d.Window.DockUT - dockUT) <= 1e-3);
+            string ownLeaf = own.Window == null ? null
+                : RouteSplitStay.FindUndockedLeg(timed, own.Source, own.Window)?.RecordingId;
+            if (string.IsNullOrEmpty(ownLeaf) || read.Contains(ownLeaf))
+                return tree;
+            ICollection<string> gone = EffectiveState.ComputeLiveTimelineInactiveRecordingIdsFor(timed).Keys;
+            foreach (WindowOnRecording dock in closed)
+            {
+                string leaf = RouteSplitStay.FindUndockedLeg(timed, dock.Source, dock.Window)?.RecordingId;
+                if (string.IsNullOrEmpty(leaf))
+                    continue;
+                HashSet<string> path = CollectPathBack(timed, leaf);
+                if (!path.Contains(ownLeaf) || path.Overlaps(gone))
+                    continue;
+                ParsekLog.VerboseRateLimited(RouteOrchestrator.Tag, "along-line-" + (tree.Id ?? "<none>") + leaf,
+                    $"Route source path: a stored route keeps its own line tree={tree.Id ?? "<none>"} " +
+                    $"dockUT={dockUT.ToString("R", CultureInfo.InvariantCulture)} leaf={leaf} " +
+                    $"active={tree.ActiveRecordingId ?? "<none>"}");
+                return tree.WithActive(leaf);
+            }
+            return tree;
         }
 
         private static HashSet<string> CollectPathBack(RecordingTree tree, string leafId)

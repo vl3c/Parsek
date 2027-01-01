@@ -651,6 +651,15 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>A view of the tree, on its own recordings, whose active piece is
+        /// <paramref name="activeId"/>.</summary>
+        internal RecordingTree WithActive(string activeId)
+        {
+            var view = (RecordingTree)MemberwiseClone();
+            view.ActiveRecordingId = activeId;
+            return view;
+        }
+
         /// <summary>
         /// The tree as if no half with no command part had been recorded at its undock
         /// (<see cref="Recording.UndockedHalf"/>): without those recordings and what broke off them, without
