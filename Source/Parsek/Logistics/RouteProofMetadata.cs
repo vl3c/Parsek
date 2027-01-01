@@ -437,6 +437,11 @@ namespace Parsek
         // does not model, or a window recorded before the bound existed): the
         // window's harvest is then credited uncapped. Hash-excluded.
         public Dictionary<string, double> PlausibleRates;
+        // What a gas scoop's resources were gathered at when it was sampled (units/s, with what
+        // the other converters make of them): they have no limit in PlausibleRates (infinite
+        // there, GasScoops), so the production at the window's edges is read from here. Null
+        // without a scoop. Sparse codec node, hash-excluded.
+        public Dictionary<string, double> UncappedRates;
         // Stock's Infinite propellant or Infinite electricity cheat was on at some
         // poll of this window (CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE): stock's
         // ResourceConverter then skips its input check and produces from nothing,
@@ -496,6 +501,9 @@ namespace Parsek
                 SituationAtOpen = SituationAtOpen,
                 PlausibleRates = PlausibleRates != null
                     ? new Dictionary<string, double>(PlausibleRates)
+                    : null,
+                UncappedRates = UncappedRates != null
+                    ? new Dictionary<string, double>(UncappedRates)
                     : null,
                 FreeInputsCheat = FreeInputsCheat,
                 ConverterInputs = ConverterInputs != null ? new List<string>(ConverterInputs) : null

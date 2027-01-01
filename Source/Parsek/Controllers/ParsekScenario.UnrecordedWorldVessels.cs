@@ -306,7 +306,7 @@ namespace Parsek
         private static void NoteRecordedVesselLost(
             uint pid, string guid, string name, string typeName, double ut, string source,
             Func<uint, double, bool> isFreshSpawn, Func<bool> pieceStands, Func<string> causeTag,
-            IReadOnlyList<string> crewAboard)
+            IReadOnlyList<string> crewAboard, Func<Recording, double, bool> lossSaved = null)
         {
             string skip = typeName != null && typeName.StartsWith("Deployed", StringComparison.Ordinal)
                 ? "type-" + typeName
@@ -328,6 +328,7 @@ namespace Parsek
                     : !ResurrectionRetirementEligibility.VesselOutlivedTerminal(owner.TerminalStateValue)
                         ? "its recording left no ship"
                     : spawnDeath ? "spawn death"
+                    : lossSaved != null && lossSaved(owner, ut) ? "its loss is saved already"
                     : pieceStands != null && pieceStands()
                         ? "damaged only, a piece with crew or a command part stands" : null;
                 string written = null;
@@ -440,7 +441,18 @@ namespace Parsek
 
         private static void NoteDamagedShipLost(DamagedShip ship, double ut, IReadOnlyList<string> crewLost)
             => NoteRecordedVesselLost(ship.Pid, ship.Guid, ship.Name, ship.TypeName, ut,
-                (ship.Source ?? "?") + ", its last piece", null, null, () => RecordedShipLosses.TagOf(ship.Cause), crewLost);
+                (ship.Source ?? "?") + ", its last piece", null, null, () => RecordedShipLosses.TagOf(ship.Cause), crewLost,
+                IsLossSavedAlready);
+
+        /// <summary>
+        /// Does a saved flight, or none, already have the loss of the ship <paramref name="owner"/> left, by
+        /// <paramref name="ut"/>? After a rewind its held piece goes at that very loss. The loss of a flight
+        /// that is being flown again does not count: it may not happen.
+        /// </summary>
+        private static bool IsLossSavedAlready(Recording owner, double ut)
+            => EffectiveState.ComputeELS().Any(a => a != null && a.Type == GameActionType.VesselDestroyed
+                && a.LostRecordingId == owner.RecordingId && a.UT <= ut
+                && !SessionSuppressionState.IsSuppressed(a.RecordingId));
 
         /// <summary>
         /// <c>onPartCouple</c>, whatever the recorder state: the absorbed vessel now leaves the
@@ -685,6 +697,24 @@ namespace Parsek
             return held.Count;
         }
 
+        /// <summary>
+        /// The ships held out of the restored world, by the rewind and by the running Re-Fly. What stood in the
+        /// world before the rewind can be the same ship later, for a piece of a base its wreck, and no recording
+        /// need be of it.
+        /// </summary>
+        internal static List<(uint pid, string guid)> CollectHeldShips()
+        {
+            var held = new List<(uint pid, string guid)>();
+            foreach (RewindVesselHold.Hold hold in RewindVesselHold.Holds)
+                if (hold?.Entry != null)
+                    held.Add((hold.Entry.Pid, hold.Entry.LaunchGuid));
+            List<ReFlyHoldEntry> invoke = Instance?.ActiveReFlySessionMarker?.InvokeHolds;
+            for (int i = 0; invoke != null && i < invoke.Count; i++)
+                if (invoke[i] != null)
+                    held.Add((invoke[i].Pid, invoke[i].LaunchGuid));
+            return held;
+        }
+
         private static int ApplyUnrecordedCopies(
             FlightState flightState, double landingUT, ICollection<uint> excludedPids,
             Func<uint, string, bool> isRecorded, bool liveWorld, string context)
@@ -714,7 +744,7 @@ namespace Parsek
                 captured, CollectSurvivingVesselIdentities(protoVessels), landingUT, isRecorded, excludedPids,
                 name => ReadCrewFact(roster, name, aboard.Contains(name), landingUT),
                 name => PreRewindWorldCapture.TryGetVesselKerbal(name, out ConfigNode _),
-                context, surface, ReadBodyRadiusCore);
+                context, surface, ReadBodyRadiusCore, CollectHeldShips());
             int copied = 0, failed = 0;
             for (int i = 0; i < plan.Decisions.Count; i++)
             {
@@ -739,7 +769,7 @@ namespace Parsek
                 "Restored-world unrecorded vessels ({0}): captured={1} copied={2} copyFailed={3} inSave={4} " +
                 "recorded={5} afterLanding={6} unknownCreation={7} untrackedSpaceObject={8} debris={9} flag={10} " +
                 "ghost={11} noIdentity={12} excluded={13} pidInUse={14} evaKerbalElsewhere={15} landingUT={16} " +
-                "parsekSpawn={17} spotOccupied={18}",
+                "parsekSpawn={17} spotOccupied={18} held={19}",
                 context, plan.Captured, copied, failed,
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.InSave),
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.Recorded),
@@ -755,7 +785,8 @@ namespace Parsek
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.EvaKerbalElsewhere),
                 landingUT.ToString("F1", CultureInfo.InvariantCulture),
                 plan.Count(UnrecordedWorldVessels.CopyVerdict.ParsekSpawn),
-                plan.Count(UnrecordedWorldVessels.CopyVerdict.SpotOccupied));
+                plan.Count(UnrecordedWorldVessels.CopyVerdict.SpotOccupied),
+                plan.Count(UnrecordedWorldVessels.CopyVerdict.Held));
         }
 
         /// <summary>The vessels of the restored world standing on a surface (landed, splashed

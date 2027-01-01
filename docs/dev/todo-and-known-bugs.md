@@ -90,6 +90,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: `CreateChainMapStandIn` draws the chain's last recording. Before the first docking that is another ship on another orbit. Where the rewind holds the ship, its own hull and row are shown and this one is not built (`ShowsHeldShipOfChainOnMap`); here the rewind had lost the depot (REWIND-STRIPS-AN-EARLIER-LAUNCH), so with that fixed it should not come up.
 - Left: a ship that exists by a recording only, with no hold. Show its own last recording before the first claim, or nothing.
 
+## ~~SPACEDUST-SCOOPS-NO-ROUTE: cargo gathered with SpaceDust's scoops never makes a supply route~~ [FOUND 2027-01-01 on the owner's question about SpaceDust and SpaceDustNext; logistics, mod support, medium; FIXED 2027-01-01, unit tests; lane MINE-25 green `2027-01-01_2217`]
+
+- Should: cargo the environment gave the ship during the recorded flight is mined cargo, whatever gathered it (supply routes design 19.2.2, item 3).
+- Was: a flight that scooped gas and delivered it was refused, "Cargo gained with no recorded source". Parsek opens a harvest window for a `BaseConverter` only, and `ModuleSpaceDustHarvester` is none. A Parsek time jump gave a running scoop nothing, because it keeps no clock to catch up.
+- Fix: `GasScoops.cs` names the module's members and reads its switch, its rates and its heat; the recorder opens, closes and samples a window for it like for a drill; while it is on the gases have no limit in `PlausibleRates` (a resource a refinery aboard makes too keeps its limit where the scoop finds none of it) and their read rate goes to `UncappedRates`, for the edge slack; `ConverterJumpPolicy` lets the mod's own code gather for the time of the jump. `SupportedModTable` checks the members, so an update of the mod that renames one is reported.
+- Far Future Technologies' atmosphere and exosphere scoops carry the same module and are covered. SpaceDustNext and SpaceDust Unbound are configs and need nothing.
+- Tests: `GasScoopTests`, `RouteAnalysisEngineTests.AnalyzeTree_ScoopRun_HarvestOrigin_DeliversAllItGathered`, lane MINE-25 on `modded-nertea`.
+- Limits: a flight recorded before this has no window for its scoop and stays refused; a ship far away during a jump is unit-tested only.
+
 ## ~~ROUTE-EVERY-COLUMN-REMOVED: a route says how often it runs in its details only, as a time~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in RVR-30 `2027-01-01_2129` and GUI-25 `2027-01-01_2135`; the refused texts and the hover are unit-tested only]
 
 - Asked: "i think the Every column is not useful and we should remove it; we let Every in the dropdown area of the route - and I think we should show it there in Basic also; but we need to clarify what 2x, 10x etc. means; because it can be misinterpreted as 10x more often". Of the wordings offered: "Show the time only". On priority: "we should probably show it also in Basic UI mode".
@@ -814,7 +823,7 @@ Full history: `done/todo-and-known-bugs-v15.md`.
 
 ## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules [every question but S9-G2 ANSWERED by the owner 2026-12-29 and built, the texts too; OPEN: S9-G2 and one rare case; ghosts and ships after a rewind, low]
 
-- What is left, S2-G1 (partial damage, recorder design 12.9.6): after a rewind to between the damage and the loss of a base, the piece that broke off stands there for real and nothing removes it at the loss, since no recording is of the piece. What 12.9.6 lists as not covered stays so.
+- S2-G1 (partial damage, recorder design 12.9.6): the piece that broke off and stays after a rewind to between the damage and the loss of its base is FIXED 2027-01-01 (held as a ghost until the loss, `VesselDestroyedRowTests`), flown green in lane CI-22 (`2027-01-01_2253`). What 12.9.6 lists as not covered stays so.
 - S9-G2, postponed: a looped mission grows when its ship flies again. The ruled short wait is built (2026-12-29), so look again (plan item 9).
 - S8-G2, second half: a linked route waits for a partner that is held by a full or empty station. Kept unless the owner objects (plan item 32). Since 2027-01-01 only for pairs made before 1.0.7 (ROUTE-LINK-REMOVED).
 - Decided or known already, do not file again: a landed depot replaced by a newer ship (S7-G6; kept, owner 2026-12-29), the Log follows the loop checkboxes (S9-G5), no ghost switch in Basic (S12-G2), reserved money cannot pay for the same upgrade earlier (S3-G4) nor for a launch after a rewind, also when the timeline could repay it (S3-G3; owner ruling 2026-12-23: no purchase or launch takes funds below 0), and the price of a rolled-out ship that a rewind removes stays charged (X2-G3: a saved purchase is never taken off the timeline).
@@ -1080,7 +1089,6 @@ Nearly all were found by reading the code or on made-up flights, not by the owne
 **Recording, rewind and ships**
 
 - REFLY-DISCARD-AFTER-A-CRASH-KEEPS-THE-DEBRIS: with the attempt in the side slot and another flight's merge dialog open at a scene exit, that dialog's Discard does not look in the side slot (rare, by reading).
-- REWIND-BETWEEN-TWO-DOCKINGS-SHOWS-NO-STATION: a ship held by the chain alone, with no rewind hold (a stock revert's flight load, F9) between two dockings, and a ship whose only later use is a hit that damages it.
 - DRAINED-FUEL-BACK-AFTER-A-REWIND: a valve opened in the first second of a scene that opens on a saved ship reads as already open, so a visit with nothing else is dropped. A background ship that goes on rails near the player drains on without an event, for 100 s at most.
 - DRAIN-VALVE-VENTS-NOTHING-ON-A-REPLAY: the push of a drain valve has no engine event, so the Mission Profile likely shows that stretch as a coast.
 - CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP: opening a parachute, a rotor craft lifted only by an action group or a custom axis, and a drive key held since before the switch are not taken as the first change to the other ship, so the crashed flight waits for the next change or the end of the scene (by review).

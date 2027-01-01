@@ -625,6 +625,12 @@ Todo NERTEA-PARTS-2. Read from the configs and the decompiled plugins of Far Fut
 - **Waterfall's `custom` controllers.** The plumes of the pulsed engines hang on controllers Waterfall leaves to other modules. The plume reader draws them only when a pulse engine of the part names them (`WaterfallPlumeInput.Pushed`); any other custom controller still leaves its effect out.
 - **High warp.** When one frame covers more than a quarter of a cycle the pulses cannot be seen apart, and the engine burns steadily at the brightest of each curve (`GhostPlaybackLogic.PulseSteadyShare`), as every steady flame does under warp.
 
+**What a scoop gathers is mined cargo** (todo SPACEDUST-SCOOPS-NO-ROUTE, `GasScoops.cs`). `ModuleSpaceDustHarvester` is on SpaceDust's two processors and on Far Future Technologies' atmosphere and exosphere scoops. It is a plain `PartModule`, not a stock `BaseConverter`, and keeps no clock.
+
+- While its `Enabled` is on, a harvest window is open, like a drill's (supply routes design 19.4 M2). How much a scoop gathers hangs on speed, height and heading, so while it is on its gases have no limit in the window's `PlausibleRates` (one a refinery aboard makes too only where the scoop finds it); the rate read from the mod's own map at the opening, closing and part changes stands in `UncappedRates` and serves the edge slack alone.
+- Over a Parsek jump the mod's own code gathers: a loaded scoop's `DoFocusedHarvesting` once with the seconds of the jump, an unloaded ship's `SpaceDustHarvesterBackground.Process` (recorder design 15.7). Not Parsek's: for a ship far away in an atmosphere that code leaves out the gas's density, so it gathers far less than the loaded scoop.
+- SpaceDustNext (commit `17050f0`) and SpaceDust Unbound (2022, its forerunner) are configs: more gases and bands for the same modules, nothing of their own. Parsek reads the gases off the part and the mod's map, so both need nothing. SpaceDustNext is on the test install (lane MINE-25); Unbound was read, not run. The regolith scoops both change are `ModuleSystemHeatHarvester`, a stock drill by inheritance.
+
 Known gaps, all small:
 
 - The ghost's pulses start at the recorded ignition, or where the ghost comes into view, so a replay is not flash for flash the flight.
@@ -635,6 +641,7 @@ Known gaps, all small:
 - Not Parsek's: the thin steering rods of Kerbal Atomics' smallest engine (`ntr-sc-0625-1`) stand along the part's axis, the one direction in which stock's look-at leaves the turn about the rod open. The shine on them can sit on another side than on the ship.
 - The Orion's plate moves by its own stroke all the time it burns, so a picture of the ship and one of its replay show it at two heights.
 - Not Parsek's: the Harrier of Cryogenic Engines draws its old particle flames and its Waterfall plume together, because the pack's patch does not remove the first (`!EFFECTS` without braces).
+- Parsek's record of a scoop's work is the ship's own tanks over the time it ran. A scoop that overheats switches itself off, which is recorded as a retract like one the player switched off.
 - SpaceDust's found resource bands (`SpaceDustScenario`) come back as of the rewind point like the state of any mod without an adapter ("Any mod with its own saved state").
 
 ## Station, shuttle and surface part packs (HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2)

@@ -38,6 +38,8 @@ Not released yet.
   (BIG-SHIP-SNAPSHOT-HITCH)
 - **A supply route's details say how often it runs as a time you can type,** also in Basic mode. The
   Every column with its "2x" is gone, and Priority shows in Basic too. (ROUTE-EVERY-COLUMN-REMOVED)
+- **Gas gathered with SpaceDust's scoops can be delivered by a supply route,** and the scoops work
+  through a Parsek time jump, also with SpaceDustNext. (SPACEDUST-SCOOPS-NO-ROUTE)
 - **"Link round-trip..." is gone from supply routes:** a route runs when it has cargo and room.
   Routes you linked before keep taking turns until you press Unlink. (ROUTE-LINK-REMOVED)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
@@ -132,7 +134,7 @@ Not released yet.
   map icon stays while it flies close beside another ship. (SHIP-GONE-IN-A-CHAIN-PAUSE)
 - **The Space Center view shows ships and bases near the KSC that wait for their next flight,**
   except on the launchpad or at the start of the runway.
-- **A ship that a bigger one docks with later stays in sight after a rewind to before that,**
+- **A ship that a bigger one docks with later stays in sight after a rewind or revert to before,**
   also between two dockings, as a ghost until the next one. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
 - **A rewind no longer removes a ship for good** when its flights are all over and one of them was
   very short. (REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT)
@@ -258,8 +260,8 @@ Not released yet.
   flew it with nothing recording. (DESIGN-REVIEW-2026-12-23)
 - **A base that another ship broke parts off stays without them after a rewind:** a ghost until
   the hit, then the real base as it was left. (DESIGN-REVIEW-2026-12-23)
-- **A base whose last piece is destroyed in a later flight counts as lost,** and no longer comes
-  back beside that piece. (DESIGN-REVIEW-2026-12-23)
+- **A base whose last piece is destroyed in a later flight counts as lost:** after a rewind neither
+  it nor that piece stays past the loss. (DESIGN-REVIEW-2026-12-23)
 - **The crew that died with a base another ship destroyed is back after the respawn time,** instead
   of staying reserved for good with a stand-in in their place. (DESIGN-REVIEW-2026-12-23)
 - **The Missions window and the Mission Profile name the stand-in who flew,** with how the flight
