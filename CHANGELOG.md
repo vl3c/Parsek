@@ -10,6 +10,14 @@ Not released yet.
 
 - **Priority keeps fuel for your important supply route:** their shared depot always saves it one
   full load. The higher number is now the more important route. (ROUTE-PRIORITY-AT-A-SHARED-DEPOT)
+- **The map's vessel type filters hide a replay's trajectory too,** not only its icon, in the map
+  and the Tracking Station. Your target stays visible. (MAP-FILTER-LEAVES-REPLAY-LINES)
+- **A replayed probe, station or rover keeps its own icon and filter button for its whole flight:**
+  parts of a longer flight and crashed ships showed as a "Ship". (GHOST-TYPE-SHIP-ON-EARLIER-PIECES)
+- **The ship you watch far away or in a rewatch always shows on the map,** as the ship you fly does,
+  whatever the type filters hide. (WATCHED-SHIP-HIDDEN-BY-THE-MAP-FILTER)
+- **The map's CommNet view stays as you set it while you watch a replay,** and shows the links of
+  the ship you watch. (COMMNET-VIEW-CHANGES-IN-A-FAR-WATCH)
 - **A flight that was saved as several missions is one row in the Missions window,** and its
   Rewatch plays on to the last docking. (REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS)
 - **Fuel you let out through a drain valve stays out after a rewind,** and replays show it coming
