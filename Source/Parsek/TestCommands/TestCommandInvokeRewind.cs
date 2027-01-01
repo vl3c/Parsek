@@ -78,6 +78,22 @@ namespace Parsek.TestCommands
             return raw == null || shipMissing;
         }
 
+        /// <summary>The optional <c>liveFlight=save</c> arg: the Re-Fly starts from a running
+        /// recording, as a player's click does, so the flight is saved first
+        /// (<see cref="LeaveFlightSettle"/>). Without it a running recorder refuses the verb.</summary>
+        internal const string LiveFlightKey = "liveFlight";
+        internal const string LiveFlightSaveValue = "save";
+
+        /// <summary>Reject reason for a <c>liveFlight=</c> that is not the one accepted value.</summary>
+        internal const string LiveFlightArgInvalidReason = "live-flight-arg-invalid";
+
+        /// <summary>Parses <c>liveFlight=</c>, fail-closed and case-sensitive: absent admits nothing.</summary>
+        internal static bool TryParseLiveFlight(string raw, out bool save)
+        {
+            save = raw == LiveFlightSaveValue;
+            return raw == null || save;
+        }
+
         /// <summary>The gate-decline <c>msg</c>: the real <c>RewindInvoker.CanInvoke</c>
         /// reason surfaced VERBATIM behind a stable <c>refly-gate</c> prefix so the
         /// orchestrator sees WHY, not a bare failure.</summary>

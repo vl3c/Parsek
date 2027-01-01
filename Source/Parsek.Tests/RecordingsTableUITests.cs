@@ -783,7 +783,7 @@ namespace Parsek.Tests
             int groupEnd = groupSrc.IndexOf("// Hide group checkbox", groupStart, StringComparison.Ordinal);
             string groupBlock = SourceScanText.StripCSharpComments(groupSrc).Substring(groupStart, groupEnd - groupStart);
 
-            Assert.Contains("RewindLauncher.CanFastForward(mainRec, out ffReason, isRecording: isRecording)", groupBlock);
+            Assert.Contains("RewindLauncher.CanFastForward(mainRec, out ffReason)", groupBlock);
             Assert.Contains("RewindLauncher.CanRewind(rewindRec, out rewindReason, isRecording: isRecording)", groupBlock);
             Assert.Contains("Rewind to launch: {targetName}", groupBlock);
             Assert.DoesNotContain("canWatch", groupBlock);
@@ -795,7 +795,7 @@ namespace Parsek.Tests
             int blockEnd = rowsSrc.IndexOf("GUILayout.Label(\"\", bodyCellLabel, KeptGUILayout.Width(ColW_ReFly));", blockStart, StringComparison.Ordinal);
             string blockTemporal = SourceScanText.StripCSharpComments(rowsSrc).Substring(blockStart, blockEnd - blockStart);
 
-            Assert.Contains("RewindLauncher.CanFastForward(forwardRec, out ffReason, isRecording: isRecording)", blockTemporal);
+            Assert.Contains("RewindLauncher.CanFastForward(forwardRec, out ffReason)", blockTemporal);
             Assert.Contains("RewindLauncher.CanRewind(rewindRec, out rewindReason, isRecording: isRecording)", blockTemporal);
             Assert.DoesNotContain("canWatch", blockTemporal);
             Assert.DoesNotContain("hasGhost", blockTemporal);

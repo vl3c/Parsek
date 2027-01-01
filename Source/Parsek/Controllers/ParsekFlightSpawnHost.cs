@@ -2016,7 +2016,7 @@ namespace Parsek
             // Land RewindToLaunchLeadTimeSeconds before launch, matching Rewind's pre-launch lead.
             double targetUT = TimeJumpManager.ApplyJumpLead(rec.StartUT, currentUT);
 
-            if (!RewindLauncher.CanFastForwardAtUT(rec, currentUT, out string ffReason, host.IsRecording))
+            if (!RewindLauncher.CanFastForwardAtUT(rec, currentUT, out string ffReason))
             {
                 ParsekLog.Warn("Flight",
                     $"FastForwardToRecording: '{rec.VesselName}' id={rec.RecordingId ?? "<none>"} blocked: {ffReason}");
